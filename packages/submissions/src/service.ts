@@ -16,6 +16,7 @@ import {
   kernelParseFormula,
   publicDefinition,
   isRecord,
+  readHostContext,
   resolveLocalizedText,
   runInspect,
   submissionEnvelopeOf,
@@ -226,7 +227,8 @@ export type ReceiveInput = DeliveryInput & { submissionKey: string };
  * What the server knows of a request beside its body, for one `receive` or `validate`: the values
  * the form's `host.` paths read (`host.role`, `host.region`), worked out by the host from its own
  * session, never from the browser (whose `hostContext` is for display, and could say anything).
- * A plain JSON object: copied through JSON before the sandbox reads it. Left out, a rule reading
+ * A plain JSON object: copied as one before the sandbox reads it, and refused with a
+ * {@link HostContextError} when it holds an object that is not plain. Left out, a rule reading
  * `host.` is not judged (lenient: the field keeps its configured state, a calculation is kept as
  * sent); given, the sandbox judges every such rule against it, a key it lacks reading as no answer.
  */
@@ -418,19 +420,34 @@ export class HostContextError extends TypeError {
 }
 
 /**
- * A host context as the sandbox reads it ({@link JudgeOptions}): a plain object, copied through JSON
- * so the in-process kernel and a sandbox program read the same data (a function left out, `NaN` as
- * `null`). `undefined` stays undefined; anything that is no plain object is the host's mistake, and
- * refused as one (a {@link HostContextError}, not a verdict on the filler's answers).
+ * A host context as the sandbox reads it ({@link JudgeOptions}): the engine's own copy of it
+ * (`readHostContext`, the walk `<datum-form>` keeps its `hostContext` by), so one set of rules
+ * says what plain data is and the in-process kernel and a sandbox program read the same values.
+ * `undefined` stays undefined. A function, a symbol, `NaN` or an infinity is left out, as JSON
+ * leaves a function out. Anything the copy would hold less of than the host handed over is the
+ * host's mistake, and refused as one (a {@link HostContextError}, not a verdict on the filler's
+ * answers): a context that is no plain object, an object inside it that is not plain (a session
+ * class, a `Map` or a `Date` would be read as nothing, and a rule such as `host.role = "admin"`
+ * would hold for no one), a bigint, and a context nested or grown past the sandbox's bounds.
  */
 function plainHostContext(value: unknown): Record<string, unknown> | undefined {
   if (value === undefined) {
     return undefined;
   }
-  if (value === null || typeof value !== "object" || Array.isArray(value)) {
+  const { context, issues } = readHostContext(value);
+  for (const issue of issues) {
+    if (issue.kind !== "function" && issue.kind !== "symbol" && issue.kind !== "non-finite") {
+      throw new HostContextError(
+        issue.kind === "not-a-record"
+          ? "hostContext must be a plain object of JSON values"
+          : `hostContext is not a plain object of JSON values: ${issue.message}`
+      );
+    }
+  }
+  if (context === undefined) {
     throw new HostContextError("hostContext must be a plain object of JSON values");
   }
-  return JSON.parse(JSON.stringify(value)) as Record<string, unknown>;
+  return context;
 }
 
 /** The local calendar date of a moment, `YYYY-MM-DD`: the day a person at the server's clock would write. */

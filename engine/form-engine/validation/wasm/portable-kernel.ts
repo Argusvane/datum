@@ -43,6 +43,7 @@ import { SEMANTIC_STATE_FUNCTIONS } from "../../core/state/semantic-state.js";
 import {
   SUBMITTABLE_FOLD_FUNCTIONS,
   kernelOwn,
+  kernelFoldJudgedAt,
   kernelRecord,
   type KernelFoldResult
 } from "../../core/state/submittable-fold.js";
@@ -232,6 +233,8 @@ import {
   kernelRuleRowBound,
   kernelCollectionOwners,
   kernelRecomputeCalculations,
+  kernelRecordCalculationReads,
+  kernelCalculationReadsKey,
   kernelLockedAnswers,
   KERNEL_RULE_FUNCTIONS
 } from "./kernel/rules.js";
@@ -244,6 +247,8 @@ export {
   kernelRuleRowBound,
   kernelCollectionOwners,
   kernelRecomputeCalculations,
+  kernelRecordCalculationReads,
+  kernelCalculationReadsKey,
   kernelLockedAnswers
 };
 import {
@@ -1367,7 +1372,10 @@ export function runKernel(
       kernelPreparedGet(prepared, root, "optionQuestions" + kernelKindsSlot(kinds), () =>
         kernelOptionQuestions(root, baseOf)
       ),
-      baseOf
+      baseOf,
+      function (componentId: string, key: string): boolean {
+        return kernelFoldJudgedAt(effective, fold.rows, key, componentId);
+      }
     );
     // A loop, not a spread: a call takes at most 65,535 arguments.
     for (const optionError of optionErrors) {

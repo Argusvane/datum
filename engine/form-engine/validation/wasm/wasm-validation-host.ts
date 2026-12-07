@@ -460,6 +460,26 @@ function assertSerializableExternalData(
     }
     refuse(path, `a ${typeof value}`);
   };
+  // The value itself is held to the same: a `Map`, a `Date` or a class instance (a session whose
+  // fields are getters) would cross as `{}` or a string, and every key read as no answer.
+  const top = externalData as unknown;
+  if (typeof top === "function" || typeof top === "symbol" || typeof top === "bigint") {
+    throw new Error(`WASM ${label} is not serializable: a ${typeof top}`);
+  }
+  if (typeof top === "number" && !Number.isFinite(top)) {
+    throw new Error(`WASM ${label} is not serializable: a number JSON cannot carry (NaN or an infinity)`);
+  }
+  if (typeof top === "object" && !Array.isArray(top)) {
+    const prototype = Object.getPrototypeOf(top) as unknown;
+    if (prototype !== Object.prototype && prototype !== null) {
+      const name = (top as { constructor?: { name?: unknown } }).constructor?.name;
+      throw new Error(
+        `WASM ${label} is not serializable: an object that is not a plain object (${
+          typeof name === "string" && name !== "" ? name : "unknown prototype"
+        })`
+      );
+    }
+  }
   for (const [key, value] of Object.entries(externalData)) {
     if (allowedKeys && !allowedKeys.includes(key)) {
       throw new Error(`WASM external data key not allowed: ${key}`);

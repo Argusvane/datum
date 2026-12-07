@@ -26,24 +26,61 @@ export interface PlainHostContext {
   problems: string[];
 }
 
+/**
+ * Why a value of a host context was left out:
+ * - `not-a-record`: the context itself is no plain object;
+ * - `not-plain`: an object that is no plain object (a class instance, a `Map`, a `Date`);
+ * - `function`, `symbol`, `bigint`: a value of that type;
+ * - `non-finite`: `NaN` or an infinity;
+ * - `too-deep`, `too-many`: past {@link HOST_CONTEXT_MAX_DEPTH} or {@link HOST_CONTEXT_MAX_VALUES}.
+ */
+export type HostContextIssueKind =
+  "not-a-record" | "not-plain" | "function" | "symbol" | "bigint" | "non-finite" | "too-deep" | "too-many";
+
+export interface HostContextIssue {
+  kind: HostContextIssueKind;
+  /** The path of the value left out (`user.roles[2]`); empty for the context itself. */
+  path: string;
+  /** The line {@link PlainHostContext.problems} carries for it. */
+  message: string;
+}
+
 /** `value` as `<datum-form>` keeps it: see the module comment. `null` and `undefined` are no context. */
 export function plainHostContext(value: unknown): PlainHostContext {
-  const problems: string[] = [];
+  const read = readHostContext(value);
+  return { context: read.context, problems: read.issues.map((issue) => issue.message) };
+}
+
+/**
+ * The one walk over a host context: the copy {@link plainHostContext} keeps, with what was left out
+ * by kind, so a caller that must refuse some of it (a server, for which a context read as less than
+ * it holds is a wrong verdict) decides by kind, not by wording.
+ */
+export function readHostContext(value: unknown): {
+  context: Record<string, unknown> | undefined;
+  issues: HostContextIssue[];
+} {
+  const issues: HostContextIssue[] = [];
+  const problem = (kind: HostContextIssueKind, path: string, message: string): void => {
+    issues.push({ kind, path, message });
+  };
   if (value === undefined || value === null) {
-    return { context: undefined, problems };
+    return { context: undefined, issues };
   }
   if (typeof value !== "object" || Array.isArray(value) || !isPlainObject(value)) {
-    problems.push(
+    problem(
+      "not-a-record",
+      "",
       `hostContext must be a plain object of JSON values, not ${Array.isArray(value) ? "a list" : typeof value === "object" ? "an object of another kind" : `a ${typeof value}`}`
     );
-    return { context: undefined, problems };
+    return { context: undefined, issues };
   }
   let count = 0;
   const copy = (item: unknown, path: string, depth: number): { keep: boolean; value?: unknown } => {
     count += 1;
     if (count > HOST_CONTEXT_MAX_VALUES) {
       if (count === HOST_CONTEXT_MAX_VALUES + 1) {
-        problems.push(`${path}: more than ${HOST_CONTEXT_MAX_VALUES} values in all; the rest are left out`);
+        problem("too-many", path, `${path}: more than ${HOST_CONTEXT_MAX_VALUES} values in all; the rest are left out`);
       }
       return { keep: false };
     }
@@ -52,17 +89,17 @@ export function plainHostContext(value: unknown): PlainHostContext {
     }
     if (typeof item === "number") {
       if (!Number.isFinite(item)) {
-        problems.push(`${path}: a number JSON cannot carry (NaN or an infinity)`);
+        problem("non-finite", path, `${path}: a number JSON cannot carry (NaN or an infinity)`);
         return { keep: false };
       }
       return { keep: true, value: item === 0 ? 0 : item };
     }
     if (typeof item !== "object") {
-      problems.push(`${path}: a ${typeof item}`);
+      problem(typeof item as "function" | "symbol" | "bigint", path, `${path}: a ${typeof item}`);
       return { keep: false };
     }
     if (depth >= HOST_CONTEXT_MAX_DEPTH) {
-      problems.push(`${path}: nested deeper than ${HOST_CONTEXT_MAX_DEPTH} levels`);
+      problem("too-deep", path, `${path}: nested deeper than ${HOST_CONTEXT_MAX_DEPTH} levels`);
       return { keep: false };
     }
     if (Array.isArray(item)) {
@@ -77,7 +114,9 @@ export function plainHostContext(value: unknown): PlainHostContext {
     }
     if (!isPlainObject(item)) {
       const name = (item as { constructor?: { name?: unknown } }).constructor?.name;
-      problems.push(
+      problem(
+        "not-plain",
+        path,
         `${path}: an object that is not a plain object (${typeof name === "string" && name !== "" ? name : "unknown prototype"})`
       );
       return { keep: false };
@@ -99,5 +138,5 @@ export function plainHostContext(value: unknown): PlainHostContext {
     }
     return Object.fromEntries(entries);
   };
-  return { context: record(value as Record<string, unknown>, "", 1), problems };
+  return { context: record(value as Record<string, unknown>, "", 1), issues };
 }

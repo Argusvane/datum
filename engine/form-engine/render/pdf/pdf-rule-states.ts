@@ -125,7 +125,6 @@ export function computePdfRuleStates(input: PdfRuleStatesInput): PdfRuleStates {
   const rows = kernelFoldRowStates(
     plan,
     values,
-    values,
     idValues,
     semantic,
     nodeById,
@@ -133,7 +132,7 @@ export function computePdfRuleStates(input: PdfRuleStatesInput): PdfRuleStates {
     (node, _idValues, _pathValues, row) => (row !== undefined ? input.resolve(node, row) : semantic[node.id]!),
     undefined
   );
-  const rowRequired = kernelFoldRowRequired(plan, values, values, idValues, nodeById, (node, _ids, _paths, row) =>
+  const rowRequired = kernelFoldRowRequired(plan, values, idValues, nodeById, (node, _ids, _paths, row) =>
     ruleRequired(node, row)
   );
   return {

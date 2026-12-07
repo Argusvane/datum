@@ -30,7 +30,9 @@ import {
   kernelJsonAnswers,
   kernelJsonValue,
   kernelFoldHoldsOwnAnswer,
-  kernelFoldRowStateOf,
+  kernelFoldStateAt,
+  kernelFoldRowShape,
+  kernelRowReadShape,
   type KernelFoldRow
 } from "../../../core/state/submittable-fold.js";
 import type { EffectiveNodeState, SemanticNodeState } from "../../../core/state/effective-state.js";
@@ -321,6 +323,58 @@ export function kernelCollectionOwners(index: {
 }
 
 /**
+ * Records what one calculation reads, as the names a withheld answer's key is asked against
+ * ({@link kernelCalculationReadsKey}): each path as written; the component it names by id
+ * (`kernelCalculationInput`: for a read of a section's entries, the section); and, for a
+ * calculation of a section's entries (`collection` that section's path), each `row.` read as its
+ * row shape (`row.qty` -> `items[].qty`). The one record of a calculation's reads: the server's
+ * recompute and the browser's settle loop both fill theirs through this.
+ */
+export function kernelRecordCalculationReads(
+  reads: Record<string, true>,
+  paths: readonly string[],
+  collection: string | undefined
+): void {
+  for (const read of paths) {
+    reads[read] = true;
+    const input = kernelCalculationInput(read);
+    if (input !== "") {
+      reads[input] = true;
+    }
+    const shape = collection !== undefined ? kernelRowReadShape(collection, read) : undefined;
+    if (shape !== undefined) {
+      reads[shape] = true;
+    }
+  }
+}
+
+/**
+ * Whether a calculation reads the answer at `key`, by the record {@link kernelRecordCalculationReads}
+ * fills: the key itself; a component that owns it (`owners`, the ids at that path); the section
+ * whose entry it belongs to (`section`: a calculation that names a section reads every entry's
+ * answers); or, for an entry's answer, its row shape (a `row.` read in its own entry).
+ */
+export function kernelCalculationReadsKey(
+  reads: Record<string, true>,
+  key: string,
+  owners: readonly string[] | undefined,
+  section: string | undefined
+): boolean {
+  if (kernelOwn(reads, key) === true || (section !== undefined && kernelOwn(reads, section) === true)) {
+    return true;
+  }
+  if (owners !== undefined) {
+    for (const id of owners) {
+      if (kernelOwn(reads, id) === true) {
+        return true;
+      }
+    }
+  }
+  const shape = section !== undefined ? kernelFoldRowShape(key) : undefined;
+  return shape !== undefined && kernelOwn(reads, shape) === true;
+}
+
+/**
  * The calculations (`rules.value`) worked out again from what was submitted, before the fold
  * reads them: the browser's `RuntimeOrchestrator.runValueRules`, defaults aside. A
  * calculated answer is not one the person gave. Taken as sent, a forged one could hide a
@@ -468,13 +522,12 @@ export function kernelRecomputeCalculations(
   /** Every path a worked-out calculation reads: what {@link kernelFoldSubmission} asks before it settles the view again. */
   const reads = kernelRecord() as Record<string, true>;
   for (const id of Object.keys(expressions)) {
-    for (const read of kernelExprReadPaths(expressions[id] as Expression)) {
-      const input = kernelCalculationInput(read);
-      reads[read] = true;
-      if (input !== "") {
-        reads[input] = true;
-      }
-    }
+    const rowField = kernelOwn(rowOf, id);
+    kernelRecordCalculationReads(
+      reads,
+      kernelExprReadPaths(expressions[id] as Expression),
+      rowField !== undefined ? rowField.collection : undefined
+    );
   }
   /** The calculations in document order: how a cycle is named, whatever order they run in. */
   const documented = calculated.slice();
@@ -634,7 +687,29 @@ export function kernelRecomputeCalculations(
   // moving on the last pass (a guarded self-reference the static check also names, or a
   // calculation that flips with its own result).
   let cycle: string[] | undefined;
-  if (!converged) {
+  // A cycle among the calculations as they name one another (a section's entries not followed):
+  // the browser refuses to open such a form, so no browser sent this. Refused whether or not the
+  // recompute settled: one seeded with the sent values settles on whichever result was sent.
+  if (converged) {
+    const ids: string[] = [];
+    const inputs: string[][] = [];
+    for (const node of documented) {
+      const reads: string[] = [];
+      for (const read of kernelExprReadPaths(expressions[node.id] as Expression)) {
+        const input = kernelCalculationInput(read);
+        if (input !== "" && kernelOwn(calculatedById, input) === true) {
+          reads.push(input);
+        }
+      }
+      ids.push(node.id);
+      inputs.push(reads);
+    }
+    cycle = kernelFindCalculationCycle(ids, inputs);
+    if (cycle !== undefined) {
+      converged = false;
+    }
+  }
+  if (!converged && cycle === undefined) {
     const ids: string[] = [];
     const inputs: string[][] = [];
     for (const node of documented) {
@@ -815,8 +890,7 @@ export function kernelLockedAnswers(
     let held: unknown;
     let worked = false;
     for (const path of paths) {
-      const state =
-        (rowField !== undefined ? kernelFoldRowStateOf(rows, path, id) : undefined) ?? kernelOwn(effective, id);
+      const state = kernelFoldStateAt(effective, rows, path, id);
       // A field hidden with `hiddenValueBehavior: "clear"` submits no answer, whatever its lock:
       // the browser clears it, so there is nothing to hold.
       if (state === undefined || !state.submitValue || state.clearValue || (!state.disabled && !state.readonly)) {
@@ -855,6 +929,8 @@ export const KERNEL_RULE_FUNCTIONS: readonly ((...args: never[]) => unknown)[] =
   kernelRuleValid,
   kernelRuleRowBound,
   kernelCollectionOwners,
+  kernelRecordCalculationReads,
+  kernelCalculationReadsKey,
   kernelRecomputeCalculations,
   kernelLockedAnswers
 ];

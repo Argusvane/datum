@@ -24,7 +24,10 @@ import {
   kernelFoldCollectionOwner,
   kernelFoldRelaxUnreplayable,
   kernelFoldHoldsOwnAnswer,
-  kernelFoldRowStateOf,
+  kernelFoldStateAt,
+  kernelFoldRowShape,
+  kernelSettleWithheld,
+  kernelPutBackWithheld,
   kernelRuleSkipped,
   type KernelFoldResult,
   type KernelFoldInput
@@ -63,6 +66,7 @@ import { kernelPreparedGet, type KernelPrepared } from "./prepared.js";
 import { kernelRowFields } from "./field-constraints.js";
 import {
   kernelRecomputeCalculations,
+  kernelCalculationReadsKey,
   kernelCollectionOwners,
   kernelResolveSemanticState,
   kernelRuleRequired,
@@ -130,9 +134,11 @@ export interface KernelSubmissionFold extends KernelFoldResult {
  * like any answer; the list says which of the judged values a host should not read as verified
  * arithmetic. An alias is never listed: its answer is the person's. A `null` or withheld
  * answer is not a value. A calculation inside a repeating section is listed by an entry's key
- * (`items[0].total`) when that entry's was kept as sent; one that reads
- * such an answer is not followed through. The kernel reads no own node's rule and no worked-out value's expression for this:
- * only which form fields a presentation says it works out.
+ * (`items[0].total`): when that entry's was kept as sent, when it reads an answer of its own entry
+ * taken on trust (`row.`), or when it reads a form-level one; and one that reads a section with
+ * such an entry (`sum(pluck(items, "total"))`) is followed through it, given the form's `rows`
+ * (the section fields and the collection owners). The kernel reads no own node's rule and no
+ * worked-out value's expression for this: only which form fields a presentation says it works out.
  */
 export function kernelClientDerived(
   ownership: JourneyOwnership | undefined,
@@ -140,12 +146,18 @@ export function kernelClientDerived(
   unreproduced: readonly string[],
   index: { order: string[]; nodeById: Record<string, ComponentNode>; parentOf: Record<string, string> },
   pathOf: Record<string, string>,
-  idsByPath: Record<string, string[]>
+  idsByPath: Record<string, string[]>,
+  rows?: {
+    rowFields: Record<string, { collection: string; suffix: string }>;
+    collectionOwners: Record<string, string>;
+  }
 ): string[] {
   // The value paths taken on trust, submitted or not; and what a calculation's read names them
   // by: the ids of the components stored there.
   const trusted = kernelRecord() as Record<string, true>;
   const names = kernelRecord() as Record<string, true>;
+  // The entries' keys taken on trust, in the order they were found.
+  const entryOrder: string[] = [];
   let found = false;
   function submitted(path: string): boolean {
     const value = kernelOwn(fold.submittable, path);
@@ -154,6 +166,15 @@ export function kernelClientDerived(
   function add(path: string): void {
     trusted[path] = true;
     found = true;
+    if (path.indexOf("[") >= 0) {
+      entryOrder.push(path);
+      // A read of the section reads its entries: one taken on trust makes the section a name of one.
+      const section = rows !== undefined ? kernelFoldCollectionOwner(rows.collectionOwners, path) : undefined;
+      if (section !== undefined) {
+        names[section] = true;
+      }
+      return;
+    }
     const ids = kernelOwn(idsByPath, path);
     if (ids !== undefined && ids.length > 0) {
       for (const id of ids) {
@@ -196,9 +217,82 @@ export function kernelClientDerived(
       calculations.push(node);
     }
   }
-  let changed = calculations.length > 0;
-  for (let pass = 0; pass <= calculations.length && changed; pass += 1) {
+  // The calculations of a section's entries, and each one's submitted keys (`items[0].total`, …).
+  const rowCalculations: ComponentNode[] = [];
+  const keysOf = kernelRecord() as Record<string, string[]>;
+  if (rows !== undefined) {
+    const byShape = kernelRecord() as Record<string, string>;
+    for (const id of index.order) {
+      const node = kernelOwn(index.nodeById, id);
+      const field = kernelOwn(rows.rowFields, id);
+      if (
+        node !== undefined &&
+        field !== undefined &&
+        node.rules &&
+        node.rules.value &&
+        kernelCompiledRule(node.rules.value) !== undefined &&
+        kernelClaimsData(node)
+      ) {
+        rowCalculations.push(node);
+        keysOf[id] = [];
+        byShape[field.collection + "[]" + field.suffix] = id;
+      }
+    }
+    for (const key of Object.keys(fold.submittable)) {
+      const shape = kernelFoldRowShape(key);
+      const id = shape !== undefined ? kernelOwn(byShape, shape) : undefined;
+      if (id !== undefined) {
+        (keysOf[id] as string[]).push(key);
+      }
+    }
+  }
+  /** Whether a read (not a scope's) names a value taken on trust: the whole path as a key first, else its leading segment. */
+  function namesTrusted(read: string): boolean {
+    let name = read;
+    if (name.startsWith("ancestor.")) {
+      name = name.slice("ancestor.".length);
+    } else if (
+      name === "component" ||
+      name.startsWith("component.") ||
+      name.startsWith("row.") ||
+      name.startsWith("host.")
+    ) {
+      return false;
+    }
+    const dot = name.indexOf(".");
+    return kernelOwn(names, name) === true || (dot > 0 && kernelOwn(names, name.slice(0, dot)) === true);
+  }
+  const bound = calculations.length + rowCalculations.length;
+  let changed = bound > 0;
+  for (let pass = 0; pass <= bound && changed; pass += 1) {
     changed = false;
+    for (const node of rowCalculations) {
+      const expression = kernelCompiledRule((node.rules as { value: unknown }).value) as Expression;
+      const readsList = kernelExprReadPaths(expression);
+      let all = false;
+      for (const read of readsList) {
+        if (namesTrusted(read)) {
+          all = true;
+          break;
+        }
+      }
+      for (const key of keysOf[node.id] as string[]) {
+        if (kernelOwn(trusted, key) === true) {
+          continue;
+        }
+        let reads = all;
+        // `row.x` in this entry: the entry's own answer at `x`.
+        const entry = key.slice(0, key.indexOf("]") + 1);
+        for (let at = 0; !reads && at < readsList.length; at += 1) {
+          const read = readsList[at] as string;
+          reads = read.startsWith("row.") && kernelOwn(trusted, entry + "." + read.slice(4)) === true;
+        }
+        if (reads) {
+          add(key);
+          changed = true;
+        }
+      }
+    }
     for (const node of calculations) {
       const path = kernelOwn(pathOf, node.id) ?? node.id;
       if (kernelOwn(trusted, path) === true) {
@@ -208,20 +302,7 @@ export function kernelClientDerived(
       for (const read of kernelExprReadPaths(
         kernelCompiledRule((node.rules as { value: unknown }).value) as Expression
       )) {
-        let name = read;
-        if (name.startsWith("ancestor.")) {
-          name = name.slice("ancestor.".length);
-        } else if (
-          name === "component" ||
-          name.startsWith("component.") ||
-          name.startsWith("row.") ||
-          name.startsWith("host.")
-        ) {
-          continue;
-        }
-        // The whole path as a key first, else its leading segment, as the evaluator reads it.
-        const dot = name.indexOf(".");
-        if (kernelOwn(names, name) === true || (dot > 0 && kernelOwn(names, name.slice(0, dot)) === true)) {
+        if (namesTrusted(read)) {
           reads = true;
           break;
         }
@@ -241,11 +322,11 @@ export function kernelClientDerived(
     }
   }
   // An entry's calculation taken on trust is listed by its entry's key, after the
-  // rest, in the order `unreproduced` has it. A data key holds no bracket, so a key with one is
-  // an entry's.
+  // rest, in the order it was found (`unreproduced` first). A data key holds no bracket, so a key
+  // with one is an entry's.
   const entryKeys = kernelRecord() as Record<string, true>;
-  for (const path of unreproduced) {
-    if (path.indexOf("[") >= 0 && kernelOwn(entryKeys, path) !== true && submitted(path)) {
+  for (const path of entryOrder) {
+    if (kernelOwn(entryKeys, path) !== true && submitted(path)) {
       entryKeys[path] = true;
       out.push(path);
     }
@@ -384,25 +465,10 @@ export function kernelFoldSubmission(
       }
     }
     if (withheld !== undefined && Object.keys(withheld).length > 0) {
-      const back = kernelRecord() as Record<string, unknown>;
-      for (const key of Object.keys(answers)) {
-        if (
-          kernelOwn(withheld, key) === true &&
-          answers[key] !== undefined &&
-          !Object.prototype.hasOwnProperty.call(folded, key) &&
-          kernelOwn(worked.workedOut ?? {}, key) !== true
-        ) {
-          back[key] = answers[key];
-        } else if (Object.prototype.hasOwnProperty.call(folded, key)) {
-          back[key] = folded[key];
-        }
-      }
-      for (const key of Object.keys(folded)) {
-        if (!Object.prototype.hasOwnProperty.call(back, key)) {
-          back[key] = folded[key];
-        }
-      }
-      folded = back;
+      const workedOut = worked.workedOut ?? (kernelRecord() as Record<string, true>);
+      folded = kernelPutBackWithheld(answers, folded, withheld, function (key: string): boolean {
+        return kernelOwn(workedOut, key) === true;
+      });
     }
     return { worked, folded };
   }
@@ -470,61 +536,36 @@ export function kernelFoldSubmission(
     };
   }
   let fold = kernelFoldSubmittable(input);
-  // A calculation reads the settled view: the answers the fold withheld (hidden and
-  // excluded, or on pages a journey's path skips) are no input to it, as in the browser, whose
-  // calculations run over the same view. So where a calculation reads one, it is worked out again
-  // over the answers less those the last fold left out, and the fold re-run over all of them,
-  // until the answers withheld stop changing. Never where no calculation reads one, which is
-  // every submission to a form without such a calculation. A view that comes back to one already
-  // tried (a calculation that hides the field that feeds it) or does not settle within the bound
-  // is `fold.unsettled`, here and in the browser alike.
+  // A calculation reads the settled view: the answers the fold withheld (hidden and excluded, or
+  // on pages a journey's path skips) are no input to it, as in the browser, which runs the same
+  // loop (`kernelSettleWithheld`). A view that comes back to one already tried, or does not settle
+  // within the bound, is `fold.unsettled`, here and in the browser alike.
   {
-    let settled = false;
     const readBy = calculations.reads ?? (kernelRecord() as Record<string, true>);
-    /** The views tried, in order; the first is the one worked out before any answer was withheld. */
-    const tried: string[] = ["?"];
-    let triedRead = false;
-    for (let again = 0; again <= 5 && !settled; again += 1) {
-      const nextWithheld = kernelRecord() as Record<string, true>;
-      let read = false;
-      const submittable = fold.submittable;
-      for (const key of Object.keys(answers)) {
-        if (
-          answers[key] !== undefined &&
-          submittable[key] === undefined &&
-          kernelDefinesKey(knownShapes, key, definedMemo, shapesMemo)
-        ) {
-          nextWithheld[key] = true;
-          const owners = kernelOwn(idsByPath, key);
-          // An entry's answer is read by a calculation that names its section.
-          const section = kernelFoldCollectionOwner(input.collectionOwners, key);
-          if (
-            kernelOwn(readBy, key) === true ||
-            (owners !== undefined && owners.some((id: string) => kernelOwn(readBy, id) === true)) ||
-            (section !== undefined && kernelOwn(readBy, section) === true)
-          ) {
-            read = true;
-          }
-        }
-      }
-      const key = Object.keys(nextWithheld).sort().join("\n") + "\u0000";
-      if (key === tried[tried.length - 1]) {
-        settled = true;
-      } else if (!read && !triedRead) {
-        settled = true;
-      } else if (tried.indexOf(key) >= 0) {
-        break;
-      } else if (again < 5) {
-        tried.push(key);
-        triedRead = read;
-        const again2 = calculate(nextWithheld);
-        calculations = again2.worked;
-        foldValues = again2.folded;
+    const settle = kernelSettleWithheld(
+      answers,
+      fold,
+      function (key: string): boolean {
+        return kernelDefinesKey(knownShapes, key, definedMemo, shapesMemo);
+      },
+      function (key: string): boolean {
+        return kernelCalculationReadsKey(
+          readBy,
+          key,
+          kernelOwn(idsByPath, key),
+          kernelFoldCollectionOwner(input.collectionOwners, key)
+        );
+      },
+      function (withheld: Record<string, true>): KernelFoldResult {
+        const round = calculate(withheld);
+        calculations = round.worked;
+        foldValues = round.folded;
         input.values = foldValues;
-        fold = kernelFoldSubmittable(input);
+        return kernelFoldSubmittable(input);
       }
-    }
-    if (!settled) {
+    );
+    fold = settle.fold;
+    if (!settle.settled) {
       fold.converged = false;
     }
   }
@@ -643,7 +684,10 @@ export function kernelFoldSubmission(
     recalculated: calculations.recalculated,
     calculationsConverged: calculations.converged,
     requiredByRule,
-    clientDerived: kernelClientDerived(ownership, fold, calculations.unreproduced, index, pathOf, idsByPath),
+    clientDerived: kernelClientDerived(ownership, fold, calculations.unreproduced, index, pathOf, idsByPath, {
+      rowFields: input.rowFields as Record<string, { collection: string; suffix: string }>,
+      collectionOwners: input.collectionOwners as Record<string, string>
+    }),
     clockDependent,
     serverRules,
     visibilitySkipped
@@ -920,11 +964,10 @@ export function kernelErrorPassesFold(
   }
   // An error at one entry's key is judged by the component's state in that entry, when the fold
   // read it per entry (`fold.rows`).
-  const inRow = typeof error.path === "string" ? kernelFoldRowStateOf(rows, error.path, error.componentId) : undefined;
-  if (inRow === undefined && !Object.prototype.hasOwnProperty.call(effective, error.componentId)) {
+  const state = kernelFoldStateAt(effective, rows, typeof error.path === "string" ? error.path : "", error.componentId);
+  if (state === undefined) {
     return true;
   }
-  const state = inRow !== undefined ? inRow : (effective[error.componentId] as EffectiveNodeState);
   const code = typeof error.code === "string" ? error.code : "";
   if (!state.runValidation) {
     return (

@@ -5,6 +5,7 @@ import {
   InMemorySubmissionStore,
   createKernelValidator,
   createSubmissionService,
+  HostContextError,
   type SubmissionPdfRenderInput,
   type SubmissionPdfRenderer,
   type SubmissionValidator
@@ -136,12 +137,65 @@ describe("SubmissionService: a host context per call", () => {
     expect(kept.record.clientDerived).toEqual(["region"]);
   });
 
-  it("copies the context through JSON and refuses one that is no object", async () => {
+  it("copies the context as plain JSON data and refuses one that is no object", async () => {
     const { service, contexts } = await make();
     const document = envelope({ name: "N" });
-    await service.validate({ document }, { hostContext: { role: "user", drop: () => 1, n: Number.NaN } as never });
-    expect(contexts.at(-1)?.["hostContext"]).toEqual({ role: "user", n: null });
+    const handed = { role: "user", drop: () => 1, n: Number.NaN, list: [1, Number.NaN], nested: { zero: -0 } };
+    await service.validate({ document }, { hostContext: handed as never });
+    const copied = contexts.at(-1)?.["hostContext"];
+    // A function and a number JSON cannot carry are left out (in a list, null holds the place).
+    expect(copied).toEqual({ role: "user", list: [1, null], nested: { zero: 0 } });
+    expect(copied).not.toBe(handed);
+    expect(JSON.parse(JSON.stringify(copied))).toEqual(copied);
     await expect(service.validate({ document }, { hostContext: "admin" as never })).rejects.toThrow(TypeError);
     await expect(service.validate({ document }, { hostContext: ["admin"] as never })).rejects.toThrow(TypeError);
+  });
+
+  it("refuses a context holding an object that is not plain, at any depth, rather than read it as {}", async () => {
+    class Session {
+      readonly #role: string;
+      constructor(role: string) {
+        this.#role = role;
+      }
+      get role(): string {
+        return this.#role;
+      }
+    }
+    const { service, contexts } = await make();
+    const document = envelope({ name: "N" });
+    const before = contexts.length;
+    for (const hostContext of [
+      new Session("admin"),
+      new Map([["role", "admin"]]),
+      new Date(0),
+      { user: new Session("admin") },
+      { at: [new Date(0)] }
+    ]) {
+      await expect(service.validate({ document }, { hostContext: hostContext as never })).rejects.toThrow(
+        HostContextError
+      );
+      await expect(
+        service.receive({ submissionKey: crypto.randomUUID(), document }, { hostContext: hostContext as never })
+      ).rejects.toThrow(HostContextError);
+    }
+    expect(contexts.length).toBe(before);
+  });
+
+  it("refuses a context the copy would hold less of: a bigint, a cycle, one nested past the sandbox's bound", async () => {
+    const { service, contexts } = await make();
+    const document = envelope({ name: "N" });
+    const cycle: Record<string, unknown> = { role: "admin" };
+    cycle["self"] = cycle;
+    let deep: Record<string, unknown> = { role: "admin" };
+    for (let level = 0; level < 80; level += 1) {
+      deep = { inner: deep };
+    }
+    const before = contexts.length;
+    for (const hostContext of [{ limit: 10n }, cycle, deep]) {
+      await expect(service.validate({ document }, { hostContext: hostContext as never })).rejects.toThrow(
+        HostContextError
+      );
+    }
+    expect(contexts.length).toBe(before);
   });
 });
