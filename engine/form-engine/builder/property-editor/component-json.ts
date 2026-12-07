@@ -8,6 +8,7 @@
  * and column where it can be placed.
  */
 import { kernelIsRuleKey } from "../../core/expressions/compile.js";
+import { editDistance } from "../../core/util/edit-distance.js";
 import type { ComponentNode, ComponentRules } from "../../core/schema/types.js";
 import { isPrototypeName } from "../../core/tree/prototype-names.js";
 import { readPropertyPath } from "../../core/tree/property-path.js";
@@ -72,26 +73,6 @@ const RULE_KEYS: readonly string[] = [
   "minRows",
   "maxRows"
 ];
-
-/** Edit distance between two short keys. */
-function editDistance(a: string, b: string): number {
-  let previous = Array.from({ length: b.length + 1 }, (_, at) => at);
-  for (let row = 1; row <= a.length; row += 1) {
-    const current = [row];
-    for (let column = 1; column <= b.length; column += 1) {
-      const cost = a[row - 1] === b[column - 1] ? 0 : 1;
-      current.push(
-        Math.min(
-          (previous[column] as number) + 1,
-          (current[column - 1] as number) + 1,
-          (previous[column - 1] as number) + cost
-        )
-      );
-    }
-    previous = current;
-  }
-  return previous[b.length] as number;
-}
 
 /**
  * The words an author reaches for that are no rule key, lower-cased, with the rule that does

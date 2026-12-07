@@ -8,7 +8,8 @@
  * The words come from the builder's catalog (`settings.formulaErrors.*`), English where it has
  * none, so a catalog that lacks the keys, or a host that sets none, still draws the section.
  */
-import { builderText, type BuilderTextKey, type BuilderTextOptions } from "../logic/builder-texts.js";
+import { builderText, type BuilderTextOptions } from "../logic/builder-texts.js";
+import { escapeHtml } from "../../render/core/escape-html.js";
 
 export type FormulaErrorsChoice = "fail" | "warn";
 
@@ -25,11 +26,6 @@ export const FORMULA_ERRORS_CHOICES: readonly FormulaErrorsChoice[] = ["fail", "
 /** The form's own default when nothing is set. */
 export const DEFAULT_FORMULA_ERRORS: FormulaErrorsChoice = "fail";
 
-/** The catalog's text for a key, else the builder's English. */
-function say(key: string, texts: BuilderTextOptions | undefined): string {
-  return builderText(key as BuilderTextKey, undefined, texts);
-}
-
 /** The setting as the Form panel shows it: a word it knows, else the default. */
 export function formulaErrorsOf(value: unknown): FormulaErrorsChoice {
   return value === "warn" || value === "fail" ? value : DEFAULT_FORMULA_ERRORS;
@@ -37,11 +33,7 @@ export function formulaErrorsOf(value: unknown): FormulaErrorsChoice {
 
 /** The line under the select for a choice: what it does. */
 export function formulaErrorsHint(choice: FormulaErrorsChoice, texts?: BuilderTextOptions): string {
-  return say(`settings.formulaErrors.${choice}.hint`, texts);
-}
-
-function escape(text: string): string {
-  return text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+  return builderText(`settings.formulaErrors.${choice}.hint`, undefined, texts);
 }
 
 /**
@@ -52,14 +44,14 @@ export function formulaSettingsSectionHtml(view: FormulaSettingsView, open: bool
   const texts = view.texts;
   const options = FORMULA_ERRORS_CHOICES.map(
     (choice) =>
-      `<option value="${choice}"${choice === view.value ? " selected" : ""}>${escape(say(`settings.formulaErrors.${choice}`, texts))}</option>`
+      `<option value="${choice}"${choice === view.value ? " selected" : ""}>${escapeHtml(builderText(`settings.formulaErrors.${choice}`, undefined, texts))}</option>`
   ).join("");
   return `<details class="inspector-section" data-inspector-section="formulas"${open ? " open" : ""}>
-      <summary>${escape(say("settings.formulaErrors.title", texts))}</summary>
+      <summary>${escapeHtml(builderText("settings.formulaErrors.title", undefined, texts))}</summary>
       <div class="inspector-section-body">
-        <label class="property-row"><strong>${escape(say("settings.formulaErrors.label", texts))}</strong>
+        <label class="property-row"><strong>${escapeHtml(builderText("settings.formulaErrors.label", undefined, texts))}</strong>
           <select data-formula-errors aria-describedby="formula-errors-hint">${options}</select></label>
-        <p class="options-note" id="formula-errors-hint" data-formula-errors-hint>${escape(formulaErrorsHint(view.value, texts))}</p>
+        <p class="options-note" id="formula-errors-hint" data-formula-errors-hint>${escapeHtml(formulaErrorsHint(view.value, texts))}</p>
       </div>
     </details>`;
 }

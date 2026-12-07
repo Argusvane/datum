@@ -11,6 +11,7 @@
  * `list` for a repeating section since a formula reads its entries as one.
  */
 import { readInlineOptions } from "../../core/schema/inline-options.js";
+import { editDistance } from "../../core/util/edit-distance.js";
 import type { TranslationCatalog } from "../../core/schema/contracts.js";
 import type { ComponentNode } from "../../core/schema/types.js";
 import {
@@ -195,35 +196,6 @@ export function isKnownFormulaPathIn(text: string, from: number, to: number, fie
     }
   }
   return false;
-}
-
-/** Edit distance between two short names, for the nearest-field suggestion. */
-function editDistance(a: string, b: string): number {
-  if (a === b) {
-    return 0;
-  }
-  if (a.length === 0 || b.length === 0) {
-    return Math.max(a.length, b.length);
-  }
-  let previous: number[] = [];
-  for (let at = 0; at <= b.length; at += 1) {
-    previous.push(at);
-  }
-  for (let row = 1; row <= a.length; row += 1) {
-    const current: number[] = [row];
-    for (let column = 1; column <= b.length; column += 1) {
-      const cost = a[row - 1] === b[column - 1] ? 0 : 1;
-      current.push(
-        Math.min(
-          (previous[column] as number) + 1,
-          (current[column - 1] as number) + 1,
-          (previous[column - 1] as number) + cost
-        )
-      );
-    }
-    previous = current;
-  }
-  return previous[b.length] as number;
 }
 
 function normalize(text: string): string {

@@ -67,13 +67,14 @@ import { journeyFromTree } from "./journey-tree.js";
 import {
   REVIEW_ANSWERS_SLOT,
   reviewAnswersForm,
+  formIndex,
   reviewDropsEntry,
   reviewListedIds,
   reviewPageOf,
   reviewRowComponent,
   reviewRowIdPrefix
 } from "./step-review.js";
-import { asRecord } from "../../core/util/values.js";
+import { asRecord, stringOrEmpty } from "../../core/util/values.js";
 
 /** The `type` of a worked-out value (`PRESENTATION_VALUE_TYPE`), spelled here to import nothing of the schema's values. */
 const WORKED_OUT_TYPE = "journey-value";
@@ -205,25 +206,8 @@ export interface StepCanvas {
   reviewRow(journeyTree: ComponentNode, elementId: string): string | undefined;
 }
 
-function stringOf(value: unknown): string {
-  return typeof value === "string" ? value : "";
-}
-
 function pagesOf(tree: ComponentNode): ComponentNode[] {
   return tree.children?.[JOURNEY_PAGES_SLOT] ?? [];
-}
-
-function formIndex(root: ComponentNode): Map<string, ComponentNode> {
-  const byId = new Map<string, ComponentNode>();
-  const stack = [root];
-  while (stack.length > 0) {
-    const node = stack.pop() as ComponentNode;
-    if (!byId.has(node.id)) {
-      byId.set(node.id, node);
-    }
-    stack.push(...Object.values(node.children ?? {}).flat());
-  }
-  return byId;
 }
 
 interface Built {
@@ -338,7 +322,7 @@ export function createStepCanvas(context: StepCanvasContext): StepCanvas {
       }
       const configuration = asRecord(node.configuration);
       if (node.type === JOURNEY_FIELD_TYPE) {
-        const componentId = stringOf(configuration.componentId);
+        const componentId = stringOrEmpty(configuration.componentId);
         const field = byId.get(componentId);
         if (!field || field.id === form.id) {
           // A missing field (or none chosen yet) is not drawn; the findings card reports it with a Remove fix.
@@ -362,7 +346,7 @@ export function createStepCanvas(context: StepCanvasContext): StepCanvas {
         return { ...placeForm(field, node.id), id: node.id };
       }
       if (node.type === WORKED_OUT_TYPE) {
-        const to = stringOf(configuration.to);
+        const to = stringOrEmpty(configuration.to);
         const field = byId.get(to);
         roles.set(node.id, { role: "worked-out", nodeId: node.id, to });
         sources.set(node.id, node);
@@ -370,7 +354,7 @@ export function createStepCanvas(context: StepCanvasContext): StepCanvas {
           return undefined;
         }
         drawn.set(node.id, node.id);
-        const own = stringOf(configuration.label);
+        const own = stringOrEmpty(configuration.label);
         return {
           id: node.id,
           type: field.type,
@@ -379,7 +363,7 @@ export function createStepCanvas(context: StepCanvasContext): StepCanvas {
       }
       // A node of the journey's own: drawn as it stands (rules stripped), what it holds converted.
       drawn.set(node.id, node.id);
-      const fills = stringOf(configuration.fills);
+      const fills = stringOrEmpty(configuration.fills);
       roles.set(node.id, { role: "own", nodeId: node.id, ...(fills !== "" ? { fills } : {}) });
       const { rules: _rules, children, ...rest } = node;
       const copy: ComponentNode = {
@@ -555,7 +539,10 @@ export function createStepCanvas(context: StepCanvasContext): StepCanvas {
       const stack = [...(page.children?.[JOURNEY_CONTENT_SLOT] ?? [])].reverse();
       while (stack.length > 0) {
         const node = stack.pop() as ComponentNode;
-        if (node.type === JOURNEY_FIELD_TYPE && stringOf(asRecord(node.configuration).componentId) === componentId) {
+        if (
+          node.type === JOURNEY_FIELD_TYPE &&
+          stringOrEmpty(asRecord(node.configuration).componentId) === componentId
+        ) {
           out.push({ pageNodeId: page.id, nodeId: node.id });
         }
         stack.push(
@@ -596,7 +583,7 @@ export function createStepCanvas(context: StepCanvasContext): StepCanvas {
     const counted = pagesOf(tree).filter((node) => kindOf(node) !== "exit");
     const at = counted.findIndex((node) => node.id === page.id);
     const configuration = asRecord(page.configuration);
-    const name = stringOf(configuration.title) || stringOf(configuration.label) || writtenPageId(page);
+    const name = stringOrEmpty(configuration.title) || stringOrEmpty(configuration.label) || writtenPageId(page);
     return { id: page.id, label: words.step({ number: at < 0 ? undefined : at + 1, name }) };
   };
 

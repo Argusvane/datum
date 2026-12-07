@@ -55,7 +55,7 @@ import {
 import type { BuilderTextOptions } from "../logic/builder-texts.js";
 import { JOURNEY_AUTHORING_EN, builderText } from "./journey-authoring-texts-en.js";
 import type { StepTagWords } from "./step-canvas-adapter.js";
-import { asRecord } from "../../core/util/values.js";
+import { asRecord, stringOrEmpty } from "../../core/util/values.js";
 
 /** What this chunk reads of the designer's definitions, lent by the designer (`JOURNEY_AUTHORING_LENT`); see the module comment. */
 export interface JourneyAuthoringLent {
@@ -116,10 +116,6 @@ function fillsField(text?: BuilderTextOptions): PropertyEditorField {
     label: builderText("journey.designer.own.fillsField", undefined, text),
     description: builderText("journey.designer.own.fillsField.description", undefined, text)
   };
-}
-
-function stringOf(value: unknown): string {
-  return typeof value === "string" ? value : "";
 }
 
 /** The words a journey-only field's box is tagged with on the Step view's canvas (`StepCanvas.tags`). */
@@ -207,11 +203,11 @@ function placedIn(tree: ComponentNode): {
     for (const node of within(page)) {
       const configuration = asRecord(node.configuration);
       if (node.type === JOURNEY_FIELD_TYPE) {
-        listed.add(stringOf(configuration.componentId));
+        listed.add(stringOrEmpty(configuration.componentId));
       } else if (node.type === PRESENTATION_VALUE_TYPE) {
-        workedOutBy.set(stringOf(configuration.to), node.id);
-      } else if (stringOf(configuration.fills) !== "") {
-        filledBy.set(stringOf(configuration.fills), node.id);
+        workedOutBy.set(stringOrEmpty(configuration.to), node.id);
+      } else if (stringOrEmpty(configuration.fills) !== "") {
+        filledBy.set(stringOrEmpty(configuration.fills), node.id);
       }
     }
   }
@@ -409,7 +405,7 @@ export function withJourneyAuthoring(
    * it fills nothing, and the answer stays in the browser. Before the tree can be written, as set.
    */
   const filled = (id: string, node: ComponentNode): string | undefined => {
-    const set = stringOf(asRecord(node.configuration).fills);
+    const set = stringOrEmpty(asRecord(node.configuration).fills);
     const ownership = context.view().check.ownership;
     return set !== "" && (!ownership || ownership.aliasOf?.[id] === set) ? set : undefined;
   };
@@ -527,8 +523,8 @@ export function withJourneyAuthoring(
           {
             field:
               labelOf(node, locale(), context.sources()) ??
-              (stringOf(asRecord(node.configuration).to) !== ""
-                ? formLabel(stringOf(asRecord(node.configuration).to))
+              (stringOrEmpty(asRecord(node.configuration).to) !== ""
+                ? formLabel(stringOrEmpty(asRecord(node.configuration).to))
                 : builderText("journey.designer.own.noField", undefined, text()))
           },
           text()
@@ -657,7 +653,7 @@ export function askDifferently(
     ids.add(node.id);
   }
   const question = all.find((node) => node.id === nodeId && node.type === JOURNEY_FIELD_TYPE);
-  const componentId = question ? stringOf(asRecord(question.configuration).componentId) : "";
+  const componentId = question ? stringOrEmpty(asRecord(question.configuration).componentId) : "";
   const target = nodeById[componentId];
   if (!target || componentId === formRoot.id) {
     return undefined;
@@ -692,7 +688,7 @@ export function askDifferentlyOffered(
   offeredTypes: readonly string[]
 ): boolean {
   const plan = askDifferently(tree, nodeId, formRoot, keep);
-  const fills = plan ? stringOf(asRecord(plan.node.configuration).fills) : "";
+  const fills = plan ? stringOrEmpty(asRecord(plan.node.configuration).fills) : "";
   if (!plan || !offeredTypes.includes(plan.node.type) || fills === "") {
     return false;
   }

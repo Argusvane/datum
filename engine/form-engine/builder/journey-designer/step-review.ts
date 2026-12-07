@@ -126,7 +126,8 @@ export interface ReviewListing {
   count: number;
 }
 
-function formIndex(root: ComponentNode): Map<string, ComponentNode> {
+/** Every node of the tree under `root`, `root` included, by id. Where an id repeats, the walk keeps the first it meets, taking each node's last child first. */
+export function formIndex(root: ComponentNode): Map<string, ComponentNode> {
   const byId = new Map<string, ComponentNode>();
   const stack = [root];
   while (stack.length > 0) {
