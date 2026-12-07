@@ -35,6 +35,7 @@ import {
 import type { ComponentNode } from "../../core/schema/types.js";
 import type { FormState } from "../../core/state/form-state.js";
 import { ComponentTree } from "../../core/tree/component-tree.js";
+import { readPropertyPath } from "../../core/tree/property-path.js";
 import { buildComponentIdsByPath, buildRowKeys, collectionPathOf, isGroupNode } from "../../core/tree/data-scope.js";
 import type { DrawingCapabilityId } from "../../registry/capabilities/drawing-capabilities.js";
 import type { RenderComponentModel } from "../../render/core/component-model.js";
@@ -588,14 +589,7 @@ export function acceptsFreeText(node: ComponentNode): boolean {
 }
 
 function readConfigurationFlag(node: ComponentNode, path: string): boolean {
-  let cursor: unknown = node.configuration;
-  for (const part of path.split(".")) {
-    if (!cursor || typeof cursor !== "object" || Array.isArray(cursor)) {
-      return false;
-    }
-    cursor = (cursor as Record<string, unknown>)[part];
-  }
-  return cursor === true;
+  return readPropertyPath(node.configuration, path) === true;
 }
 
 function configurationOf(node: ComponentNode): Record<string, unknown> {

@@ -6,6 +6,7 @@
  */
 import type { ComponentNode, ComponentRules } from "../../core/schema/types.js";
 import { ComponentTree } from "../../core/tree/component-tree.js";
+import { writePropertyPath } from "../../core/tree/property-path.js";
 import { assertSafePropertyPath, isPrototypeName } from "../../core/tree/prototype-names.js";
 import { GRID_COMPONENT_TYPE, foldGridChildrenIntoColumns, gridColumnSlotIds } from "../../core/schema/grid.js";
 import {
@@ -20,7 +21,7 @@ import { keepDraftsInStep } from "./controller-drafts.js";
 import type { ControllerInternals } from "./controller-internals.js";
 import { translationsCommand } from "./controller-languages.js";
 import { refuseReservedPageId, refuseRepeatedChromeId } from "./controller-problems.js";
-import { canonicalJson, isPlainObject, writeRule, setNestedValue } from "./controller-property-paths.js";
+import { canonicalJson, isPlainObject, writeRule } from "./controller-property-paths.js";
 import { executeMovingData } from "./controller-renames.js";
 import { componentDepthProblem } from "./controller-tree-shape.js";
 import { sweepConfigurationTexts, type RenamedTextId } from "./translation-rules.js";
@@ -99,7 +100,7 @@ export function setProperty(
   const nextConfiguration: Record<string, unknown> = isPlainObject(node.configuration)
     ? structuredClone(node.configuration)
     : {};
-  setNestedValue(nextConfiguration, propertyPath, value);
+  writePropertyPath(nextConfiguration, propertyPath, value);
   // A value the component already has is no edit: no undo entry for the author to step through.
   // An open draft is still kept in step, as by any other write.
   if (canonicalJson(nextConfiguration) === canonicalJson(node.configuration ?? {})) {
@@ -175,7 +176,7 @@ export function setPropertyUnrecorded(
   const nextConfiguration: Record<string, unknown> = isPlainObject(node.configuration)
     ? structuredClone(node.configuration)
     : {};
-  setNestedValue(nextConfiguration, propertyPath, value);
+  writePropertyPath(nextConfiguration, propertyPath, value);
   refuseReservedPageId(controller, node.configuration, nextConfiguration);
   controller.editor.executeUnrecorded(new SetPropertyCommand(tree, componentId, propertyPath, value));
   const draft = controller.drafts.get(componentId);
@@ -184,7 +185,7 @@ export function setPropertyUnrecorded(
       draft.configuration = {};
     }
     // A copy: the caller editing its object later never changes what Save commits.
-    setNestedValue(draft.configuration as Record<string, unknown>, propertyPath, structuredClone(value));
+    writePropertyPath(draft.configuration as Record<string, unknown>, propertyPath, structuredClone(value));
   }
   controller.emitChange("edit");
 }
@@ -272,7 +273,7 @@ export function setProperties(
     }
     const configuration =
       next.get(edit.componentId) ?? (isPlainObject(node.configuration) ? structuredClone(node.configuration) : {});
-    setNestedValue(configuration, edit.propertyPath, edit.value);
+    writePropertyPath(configuration, edit.propertyPath, edit.value);
     next.set(edit.componentId, configuration);
   }
   // A batch that leaves every component as it was is no edit: no undo entry, and nothing heard.

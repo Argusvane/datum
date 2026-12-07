@@ -93,6 +93,7 @@ import {
 import { bindableComponents } from "./pdf-designer.js";
 import { clampAreaRect } from "./template-mode.js";
 import { slotChildren } from "../../core/tree/slots.js";
+import { readPropertyPath } from "../../core/tree/property-path.js";
 import { isRecord } from "../../core/util/values.js";
 
 export interface PdfTemplateDesignerOptions {
@@ -561,15 +562,6 @@ function findIn(root: ComponentNode, id: string): ComponentNode | undefined {
     }
   }
   return undefined;
-}
-
-/** A configuration value by its dotted path (`field.name`). */
-function readNested(node: ComponentNode, path: string): unknown {
-  let value: unknown = node.configuration;
-  for (const key of path.split(".")) {
-    value = isRecord(value) ? value[key] : undefined;
-  }
-  return value;
 }
 
 export function createPdfTemplateDesigner(options: PdfTemplateDesignerOptions): PdfTemplateDesigner {
@@ -1279,8 +1271,8 @@ export function createPdfTemplateDesigner(options: PdfTemplateDesignerOptions): 
           (issue) =>
             issue.target === "source.path" ||
             !committed ||
-            JSON.stringify(readNested(edited, issue.target) ?? null) ===
-              JSON.stringify(readNested(committed, issue.target) ?? null)
+            JSON.stringify(readPropertyPath(edited.configuration, issue.target) ?? null) ===
+              JSON.stringify(readPropertyPath(committed.configuration, issue.target) ?? null)
         )
         .map((issue) => ({ target: issue.target, message: issue.message }));
       // The Values notice follows the draft as the map is edited, so it is not held to the committed node.

@@ -30,6 +30,7 @@ import { validateJourneyShape, type Journey, type JourneyConfiguration } from ".
 import { kernelStructureLimits, kernelStructureMessage } from "../../core/expressions/definition-structure.js";
 import { fitsComponentIdGrammar } from "../../core/tree/component-id.js";
 import { isPrototypeName } from "../../core/tree/prototype-names.js";
+import { readPropertyPath } from "../../core/tree/property-path.js";
 import { builderText, type BuilderTextKey, type BuilderTextOptions } from "../logic/builder-texts.js";
 import { isRecord } from "../../core/util/values.js";
 
@@ -553,17 +554,6 @@ export const JOURNEY_TEXT_FIELDS: {
   ]
 };
 
-function readText(owner: unknown, path: string): unknown {
-  let cursor: unknown = owner;
-  for (const part of path.split(".")) {
-    if (!isRecord(cursor)) {
-      return undefined;
-    }
-    cursor = cursor[part];
-  }
-  return cursor;
-}
-
 /** A definition text is a plain string in the default language; anything else reads as unwritten. */
 function defaultOf(value: unknown): string {
   return typeof value === "string" ? value : "";
@@ -616,7 +606,7 @@ export function journeyLabelText(
       componentLabel: groupLabel,
       propertyPath: "label",
       label: builderText("journey.designer.grid.label", undefined, text),
-      default: defaultOf(readText(node.configuration, "label")),
+      default: defaultOf(readPropertyPath(node.configuration, "label")),
       address: addressOf.component(node.id, "label")
     }
   ];
@@ -654,7 +644,7 @@ export function journeyTranslatableTexts(
         propertyPath: field.propertyPath,
         label: builderText(field.label as BuilderTextKey, undefined, text),
         section: field.section,
-        default: defaultOf(readText(owner, field.propertyPath)),
+        default: defaultOf(readPropertyPath(owner, field.propertyPath)),
         address: journeyTextAddress(journeyId, field.propertyPath, pageId)
       });
     }

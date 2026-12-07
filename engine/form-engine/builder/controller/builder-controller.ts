@@ -126,7 +126,7 @@ import {
   moveIndexAfterRemoval
 } from "./controller-placement.js";
 import { identityLimitProblems, validateId, problemsOf, notesOf } from "./controller-problems.js";
-import { getNestedValue } from "./controller-property-paths.js";
+import { readPropertyPath } from "../../core/tree/property-path.js";
 import { remove, removeComponents, removeEachWithReferences } from "./controller-removal.js";
 import { renameWith, followRename } from "./controller-renames.js";
 import { textsOf } from "./controller-texts.js";
@@ -2513,7 +2513,7 @@ export class BuilderController {
   /** Reads a draft configuration value, falling back to the committed one. */
   public draftProperty(componentId: string, propertyPath: string): unknown {
     const draft = this.drafts.get(componentId);
-    return draft ? getNestedValue(draft.configuration, propertyPath) : this.getProperty(componentId, propertyPath);
+    return draft ? readPropertyPath(draft.configuration, propertyPath) : this.getProperty(componentId, propertyPath);
   }
 
   /**

@@ -1,5 +1,6 @@
 import type { CapabilityDefinition, PropertyEditorContribution } from "./contracts.js";
 import type { ComponentNode } from "./types.js";
+import { readPropertyPath } from "../tree/property-path.js";
 
 /** Where a component names its data source unless a request says otherwise. */
 export const DEFAULT_SOURCE_PROPERTY_PATH = "data.sourceId";
@@ -9,13 +10,7 @@ export const ANSWERS_FREE_PROPERTY_PATH = "data.answersFree";
 
 /** The data source id a configuration names at `path`, or `undefined` when it names none. */
 export function readSourceId(configuration: unknown, path: string = DEFAULT_SOURCE_PROPERTY_PATH): string | undefined {
-  let cursor: unknown = configuration;
-  for (const part of path.split(".")) {
-    if (!cursor || typeof cursor !== "object" || Array.isArray(cursor)) {
-      return undefined;
-    }
-    cursor = (cursor as Record<string, unknown>)[part];
-  }
+  const cursor = readPropertyPath(configuration, path);
   return typeof cursor === "string" && cursor.length > 0 ? cursor : undefined;
 }
 

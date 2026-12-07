@@ -22,6 +22,7 @@ import type { ComponentNode } from "../../core/schema/types.js";
 import { addressOf, resolveText, type TextAddress, type TextSources } from "../../core/localization/translations.js";
 import { JOURNEY_END, PRESENTATION_VALUE_TYPE } from "../../core/schema/journey.js";
 import { collectionPathOf, holdsData } from "../../core/tree/data-scope.js";
+import { readPropertyPath } from "../../core/tree/property-path.js";
 import type {
   BuilderComponentType,
   BuilderIdRow,
@@ -884,17 +885,6 @@ function withStated(entry: SelectChoices, stored: unknown, text: BuilderTextOpti
   return choices;
 }
 
-function readPath(node: ComponentNode, path: string): unknown {
-  let cursor: unknown = node.configuration;
-  for (const part of path.split(".")) {
-    if (!isRecord(cursor)) {
-      return undefined;
-    }
-    cursor = cursor[part];
-  }
-  return cursor;
-}
-
 /**
  * The choices of a designer select (`BuilderControllerOptions.fieldChoices`): a question's
  * form component (every component of the form, "Label (id)"), a route's page (every page — a
@@ -991,7 +981,9 @@ export function journeyFieldChoices(
     return choices;
   }
   const fixed = SELECT_CHOICES[field.id];
-  return fixed ? withStated(fixed, readPath(node, field.propertyPath), wordsOf(context)) : undefined;
+  return fixed
+    ? withStated(fixed, readPropertyPath(node.configuration, field.propertyPath), wordsOf(context))
+    : undefined;
 }
 
 /**

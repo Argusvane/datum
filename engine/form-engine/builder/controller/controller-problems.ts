@@ -32,7 +32,8 @@ import {
   checkScopeDataFor
 } from "./controller-data-paths.js";
 import type { ControllerInternals } from "./controller-internals.js";
-import { isPlainObject, canonicalJson, getNestedValue } from "./controller-property-paths.js";
+import { readPropertyPath } from "../../core/tree/property-path.js";
+import { isPlainObject, canonicalJson } from "./controller-property-paths.js";
 import { ancestorsOf } from "./controller-tree-shape.js";
 import type { FormIdentity, BuilderNote, BuilderProblem } from "./controller-types.js";
 import { newlyRepeatedChromeId } from "./translation-rules.js";
@@ -410,8 +411,8 @@ export function ruleProblemsFor(controller: ControllerInternals, componentId: st
   const problems: BuilderProblem[] = [];
   // A tree owner's own rule properties (see ruleTargets): the draft's value against the stored one.
   for (const path of controller.ruleTargetsOption) {
-    const rule = getNestedValue(draft.configuration, path);
-    if (canonicalJson(rule ?? null) === canonicalJson(getNestedValue(node.configuration, path) ?? null)) {
+    const rule = readPropertyPath(draft.configuration, path);
+    if (canonicalJson(rule ?? null) === canonicalJson(readPropertyPath(node.configuration, path) ?? null)) {
       continue;
     }
     const text = ruleText(rule);
@@ -460,8 +461,8 @@ export function hookProblemsFor(controller: ControllerInternals, componentId: st
   const changes = (target: string): boolean =>
     target === "id"
       ? draft.id.trim() !== node.id
-      : JSON.stringify(getNestedValue(draft.configuration, target) ?? null) !==
-        JSON.stringify(getNestedValue(node.configuration, target) ?? null);
+      : JSON.stringify(readPropertyPath(draft.configuration, target) ?? null) !==
+        JSON.stringify(readPropertyPath(node.configuration, target) ?? null);
   return hook(edited, controller.editor.snapshot(), componentId)
     .filter((problem) => changes(problem.target))
     .map((problem) => ({ target: problem.target, message: problem.message }));

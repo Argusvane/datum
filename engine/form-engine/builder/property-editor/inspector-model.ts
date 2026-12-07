@@ -18,6 +18,8 @@ import { validationCodesRaisedBy } from "../../validation/core/field-constraints
 import type { LocalizedText, PropertyEditorAssetChoice } from "../../core/schema/contracts.js";
 import { composePropertyEditor } from "./editor-composer.js";
 import { DATA_KEY_PROPERTY } from "../../core/tree/data-scope.js";
+import { readPropertyPath } from "../../core/tree/property-path.js";
+import { asRecord } from "../../core/util/values.js";
 import { HIDDEN_VALUE_FIELD } from "../../registry/capabilities/field-capabilities.js";
 import { defaultHiddenValueBehaviorFor } from "../../core/state/effective-state.js";
 import { DATA_GRID_COMPONENT_TYPE } from "../../core/schema/data-grid.js";
@@ -284,20 +286,6 @@ const NO_DATA_SOURCE_CHOICE: InspectorChoice = { value: "", label: "— none —
  */
 const FRAME_NOT_SET_CHOICE: InspectorChoice = { value: "", label: "Not set (the host's frame)" };
 
-function readConfigValue(node: ComponentNode, path: string): unknown {
-  if (!node.configuration || typeof node.configuration !== "object" || Array.isArray(node.configuration)) {
-    return undefined;
-  }
-  let cursor: unknown = node.configuration;
-  for (const part of path.split(".")) {
-    if (!cursor || typeof cursor !== "object") {
-      return undefined;
-    }
-    cursor = (cursor as Record<string, unknown>)[part];
-  }
-  return cursor;
-}
-
 /**
  * The codes the messages editor offers for `node`, in tiers: what the node's own constraints
  * raise (the whole form's on the root), the engine's other codes, then what the host named —
@@ -351,7 +339,7 @@ function fieldShown(node: ComponentNode, field: PropertyEditorField): boolean {
   if (typeof propertyPath !== "string") {
     return true;
   }
-  const stored = readConfigValue(node, propertyPath);
+  const stored = readPropertyPath(asRecord(node.configuration), propertyPath);
   return (stored === undefined ? "" : stored) === equals;
 }
 
@@ -380,7 +368,7 @@ function toInspectorField(
   placeholderOf?: InspectorModelOptions["placeholder"]
 ): InspectorField {
   const declared = CONTROL_BY_FIELD_TYPE[field.type];
-  const stored = readConfigValue(node, field.propertyPath);
+  const stored = readPropertyPath(asRecord(node.configuration), field.propertyPath);
   // Unset shows the field's declared default (a switch that is on unless turned off), so the
   // panel says what the form will do rather than showing a blank that means the same thing.
   // What a hidden answer does is read off the component itself: one that asks to be required or
@@ -817,7 +805,7 @@ function drawingReport(
     const entry = { propertyPath: field.propertyPath, capability };
     if (support === "degraded") {
       report.degraded.push(entry);
-    } else if (holdsValue(readConfigValue(node, field.propertyPath))) {
+    } else if (holdsValue(readPropertyPath(asRecord(node.configuration), field.propertyPath))) {
       report.kept.push(entry);
     } else {
       report.hidden.push(entry);

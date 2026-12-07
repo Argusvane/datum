@@ -39,6 +39,10 @@ release across npm, Maven Central and PyPI. 0.1.0, 0.2.0 and 0.3.0 are published
   every answer the hidden-value policy withheld, so the server's verdict could turn on an answer it then left out
   of the stored values, and an answer shown only on "the second row" was dropped. The browser posts such a row as
   `{}`, so a grid's `rows.min`, which counts every row, agrees on both sides.
+- A builder write through a list that is not there yet (`setProperty`, `setProperties` or `setDraftProperty` of
+  `items.0.label` on a component with no `items`) makes the list in an open draft as it does in the form. The draft
+  made an object keyed `"0"` instead: it stayed unsaved after its own edits were undone, and its Save replaced the
+  list with that object. A property path now reads a list only by an entry's index, so `options.length` reads nothing.
 
 ### Changed
 
