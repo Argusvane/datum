@@ -19,7 +19,7 @@ import type { ComponentNode } from "../../../core/schema/types.js";
 import { kernelMaxComponentDepth } from "../../../core/expressions/compile.js";
 import { kernelRecord, kernelOwn, kernelFoldHoldsOwnAnswer } from "../../../core/state/submittable-fold.js";
 import type { InspectedPath } from "../../../core/expressions/inspect.js";
-import { kernelOptionSourceId, kernelOptionSourceFree } from "../portable-options.js";
+import { kernelOptionKeyShape, kernelOptionSourceId, kernelOptionSourceFree } from "../portable-options.js";
 import { kernelPreparedGet, type KernelPrepared } from "./prepared.js";
 import { kernelSortKeys } from "./serialization.js";
 import type { KernelIndexRow } from "../portable-kernel.js";
@@ -396,10 +396,8 @@ export function kernelKnownValuePaths(root: ComponentNode): Record<string, true>
  * not hold.
  */
 export function kernelKeyShape(key: string): string | undefined {
-  if (/[[\]]/.test(key.replace(/\[(?:0|[1-9][0-9]{0,8})\]/g, ""))) {
-    return undefined;
-  }
-  return key.replace(/\[(?:0|[1-9][0-9]{0,8})\]/g, "[]");
+  // Written once, in the option check's module (which imports nothing): both ask the same shape.
+  return kernelOptionKeyShape(key);
 }
 
 /**

@@ -281,7 +281,11 @@ for (const [name, budget] of Object.entries(BUDGETS_KB)) {
 // Raised to 229,700 and 569,000 for rules read per row, calculations from judged answers, locked defaults
 // held per entry and after a late host context, the wrong-shape check per row cell and choice, the bounded
 // html id prefix and the files counted in flight (measured 229,116 B and 568,425 B).
-const GZIP_GATE = { "datum-form.js": 229_700, "datum-builder.js": 569_000 };
+// datum-builder.js raised to 569,900 for what an audit of the two validators changed in the browser: the
+// rows posted as `{}`, a row calculation's `row.` reads counted against withheld cells, the settle loop,
+// the entry-key reading and the calculation reads shared with the validation program, and the host context
+// read with its problems by kind (measured 569,329 B; datum-form.js measured 229,629 B, under its gate).
+const GZIP_GATE = { "datum-form.js": 229_700, "datum-builder.js": 569_900 };
 const pairGzip = (name) =>
   [name, ...coreOf(name.replace(/\.js$/, ""))].reduce(
     (total, part) => total + gzipSync(readFileSync(join(dist, part)), { level: 9, mtime: 0 }).length,

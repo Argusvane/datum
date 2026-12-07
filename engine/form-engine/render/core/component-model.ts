@@ -1,4 +1,5 @@
 import { ownValue, type FormState } from "../../core/state/form-state.js";
+import { kernelEntryKeyParts } from "../../core/state/submittable-fold.js";
 import type { ComponentNode } from "../../core/schema/types.js";
 import { buildAccessibilitySemantics } from "../../core/accessibility/accessibility-semantics.js";
 import { workedOutTextOwner } from "../../core/journey/worked-out-text.js";
@@ -64,17 +65,9 @@ export function collectionEntryCount(values: Readonly<Record<string, unknown>>, 
     if (!key.startsWith(prefix)) {
       continue;
     }
-    const close = key.indexOf("]", prefix.length);
-    if (close <= prefix.length || key.charAt(close + 1) !== ".") {
-      continue;
-    }
-    const digits = key.slice(prefix.length, close);
-    if (!/^(?:0|[1-9][0-9]*)$/.test(digits)) {
-      continue;
-    }
-    const index = Number(digits);
-    if (index + 1 > count) {
-      count = index + 1;
+    const parts = kernelEntryKeyParts(key);
+    if (parts !== undefined && parts.collection === collectionPath && parts.index + 1 > count) {
+      count = parts.index + 1;
     }
   }
   // A key naming an entry far past the rest is drawn no further than a grid may hold.

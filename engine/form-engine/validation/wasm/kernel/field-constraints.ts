@@ -18,6 +18,7 @@ import { kernelIsPlainRecord, kernelRegexTooDeep, kernelRegexRisky } from "../..
 import type { ComponentNode } from "../../../core/schema/types.js";
 import {
   kernelRecord,
+  kernelEntryKeyParts,
   kernelFoldHoldsOwnAnswer,
   kernelOwn,
   kernelJsonValue
@@ -465,33 +466,16 @@ export function kernelRowFields(root: ComponentNode): Record<string, { collectio
 }
 
 /**
- * A key as an entry's answer: `collection[n].rest` for a collection in
- * `collections` (a record keyed by collection path), `n` digits with no leading zero as the
- * runtime writes them, `rest` the field's place within the entry (`name`, `address.city`). The
- * parts, else `undefined` for any other key: no listed collection, another bracket before the
- * index, no field after it.
+ * A key as an entry's answer ({@link kernelEntryKeyParts}: `collection[n].rest`) for a collection
+ * in `collections` (a record keyed by collection path). The parts, else `undefined` for any other
+ * key: no listed collection, another bracket before the index, no field after it.
  */
 export function kernelRowKeyParts(
   key: string,
   collections: Record<string, true>
 ): { collection: string; digits: string; rest: string } | undefined {
-  const open = key.indexOf("[");
-  if (open < 1) {
-    return undefined;
-  }
-  const collection = key.slice(0, open);
-  if (kernelOwn(collections, collection) !== true) {
-    return undefined;
-  }
-  const close = key.indexOf("]", open);
-  if (close < 0 || key.charAt(close + 1) !== "." || close + 2 >= key.length) {
-    return undefined;
-  }
-  const digits = key.slice(open + 1, close);
-  if (!/^(?:0|[1-9][0-9]*)$/.test(digits)) {
-    return undefined;
-  }
-  return { collection, digits, rest: key.slice(close + 2) };
+  const parts = kernelEntryKeyParts(key);
+  return parts !== undefined && kernelOwn(collections, parts.collection) === true ? parts : undefined;
 }
 
 /**
@@ -527,6 +511,58 @@ export function kernelRowIndexes(
     });
   }
   return lists;
+}
+
+/**
+ * The rows each collection holds: every row the person had, whether or not it holds an answer.
+ * The entries some key carries ({@link kernelRowIndexes}) and the rows posted as `{}`
+ * (`emptyRows`, entry prefixes such as `items[2]`), each index once, ascending.
+ *
+ * A run reads a collection two ways, and they are not the same list:
+ * - its **entries**, the rows holding a submitted answer ({@link kernelRowIndexes} over the
+ *   answers): what `row.`, `rowIndex()` and `rowCount()` read, what a per-entry rule and an
+ *   entry's calculation are worked out for, and what a server stores;
+ * - its **rows**, this list: what a grid's `rows.min` and `rows.max` count and where a required
+ *   cell applies, since a row left empty is still a row the person was shown.
+ */
+export function kernelRowsHeld(
+  values: Record<string, unknown>,
+  emptyRows: readonly string[] | undefined,
+  collections: Record<string, true>
+): Record<string, number[]> {
+  const entries = kernelRowIndexes(values, collections);
+  if (emptyRows === undefined || emptyRows.length === 0) {
+    return entries;
+  }
+  const touched = kernelRecord() as Record<string, true>;
+  // What each collection holds already, by entry, so a long list of empty rows is one pass.
+  const have = kernelRecord() as Record<string, true>;
+  for (const name of Object.keys(entries)) {
+    for (const index of entries[name] as number[]) {
+      have[name + "[" + index + "]"] = true;
+    }
+  }
+  for (let at = 0; at < emptyRows.length; at += 1) {
+    const parts = kernelRowKeyParts(String(emptyRows[at]) + ".x", collections);
+    if (parts === undefined) {
+      continue;
+    }
+    const mark = parts.collection + "[" + Number(parts.digits) + "]";
+    if (have[mark] === true) {
+      continue;
+    }
+    have[mark] = true;
+    const list = kernelOwn(entries, parts.collection) ?? [];
+    list.push(Number(parts.digits));
+    entries[parts.collection] = list;
+    touched[parts.collection] = true;
+  }
+  for (const name of Object.keys(touched)) {
+    (entries[name] as number[]).sort(function (a: number, b: number): number {
+      return a - b;
+    });
+  }
+  return entries;
 }
 
 /**
@@ -698,8 +734,8 @@ export function kernelRunFieldConstraints(
   const rowInvalidBy = options !== undefined ? options.rowInvalidBy : undefined;
   const paths = kernelPreparedGet(prepared, root, "pathOf", () => kernelValuePaths(root));
   const rowFields = kernelPreparedGet(prepared, root, "rowFields", () => kernelRowFields(root));
-  /** The entries each section holds, worked out once and only when a row field is met. */
-  let entries: Record<string, number[]> | undefined;
+  /** The rows each section holds ({@link kernelRowsHeld}), worked out once and only when a row field is met. */
+  let rows: Record<string, number[]> | undefined;
   const log = options !== undefined ? options.log : undefined;
   const failClosed = options !== undefined && options.formulaErrors === "fail";
   // A pattern of a catastrophic shape is a definition problem like an uncompilable one, unless the host allows it.
@@ -749,8 +785,8 @@ export function kernelRunFieldConstraints(
     }
     return kernelOwn(rowMax, collection);
   }
-  function entriesOf(collection: string): number[] {
-    if (entries === undefined) {
+  function rowsOf(collection: string): number[] {
+    if (rows === undefined) {
       const collections = kernelRecord() as Record<string, true>;
       for (const id of Object.keys(rowFields)) {
         collections[(rowFields[id] as { collection: string }).collection] = true;
@@ -761,41 +797,10 @@ export function kernelRunFieldConstraints(
       for (const path of Object.keys(lists)) {
         collections[path] = true;
       }
-      entries = kernelRowIndexes(values, collections);
       // A row posted as `{}` has no key but is a row all the same: its required cells apply.
-      const empties = options !== undefined ? options.emptyRows : undefined;
-      if (Array.isArray(empties)) {
-        const touched = kernelRecord() as Record<string, true>;
-        // What each collection holds already, by entry, so a long list of empty rows is one pass.
-        const have = kernelRecord() as Record<string, true>;
-        for (const name of Object.keys(entries)) {
-          for (const index of entries[name] as number[]) {
-            have[name + "[" + index + "]"] = true;
-          }
-        }
-        for (let at = 0; at < empties.length; at += 1) {
-          const parts = kernelRowKeyParts(String(empties[at]) + ".x", collections);
-          if (parts === undefined) {
-            continue;
-          }
-          const mark = parts.collection + "[" + Number(parts.digits) + "]";
-          if (have[mark] === true) {
-            continue;
-          }
-          have[mark] = true;
-          const list = kernelOwn(entries, parts.collection) ?? [];
-          list.push(Number(parts.digits));
-          entries[parts.collection] = list;
-          touched[parts.collection] = true;
-        }
-        for (const name of Object.keys(touched)) {
-          (entries[name] as number[]).sort(function (a: number, b: number): number {
-            return a - b;
-          });
-        }
-      }
+      rows = kernelRowsHeld(values, options !== undefined ? options.emptyRows : undefined, collections);
     }
-    return kernelOwn(entries, collection) ?? [];
+    return kernelOwn(rows, collection) ?? [];
   }
 
   /**
@@ -856,7 +861,7 @@ export function kernelRunFieldConstraints(
     if (row !== undefined) {
       // Rows past a grid's maximum are refused as a whole (`rows.max`, below): their cells are
       // not checked one by one, so a body of a thousand rows past the bound costs one error.
-      const held = entriesOf(row.collection);
+      const held = rowsOf(row.collection);
       const max = rowMaxOf(row.collection);
       const checked = max !== undefined && held.length > max ? max : held.length;
       for (let at = 0; at < checked; at += 1) {
@@ -1097,7 +1102,7 @@ export function kernelRunFieldConstraints(
    * `rows.max` (`{ max, count }`) against the grid at its collection path; a grid with no
    * maximum, fixed or resolved, is held to the row cap, as adding a row is in the browser, so a
    * client cannot post more rows than a person could add. The count is the
-   * grid's entries as {@link entriesOf} reads them, a row posted as `{}` included, so an empty
+   * grid's entries as {@link rowsOf} reads them, a row posted as `{}` included, so an empty
    * row the browser drew counts here as there. A grid whose path defines no key (written with
    * brackets, or inside a section that is) has no entries to count and is passed over.
    */
@@ -1114,7 +1119,7 @@ export function kernelRunFieldConstraints(
       // Hidden, not validated, its rows still submitted: the author's bounds are not checked (the
       // browser drops the same errors), but no person could add rows past the cap, so a post that
       // has them is refused here as for a grid that is shown.
-      const held = entriesOf(collection).length;
+      const held = rowsOf(collection).length;
       if (held > kernelDataGridRowsCap()) {
         errors.push({
           code: "rows.max",
@@ -1133,7 +1138,7 @@ export function kernelRunFieldConstraints(
       kernelDataGridRowBounds(node),
       rowBoundsBy !== undefined ? kernelOwn(rowBoundsBy, node.id) : undefined
     );
-    const count = entriesOf(collection).length;
+    const count = rowsOf(collection).length;
     if (count < bounds.min) {
       errors.push({
         code: "rows.min",
@@ -1203,6 +1208,7 @@ export const KERNEL_FIELD_CONSTRAINT_FUNCTIONS: readonly ((...args: never[]) => 
   kernelRowKeyParts,
   kernelFieldReadPerEntry,
   kernelRowIndexes,
+  kernelRowsHeld,
   kernelRowValues,
   kernelRunFieldConstraints
 ];

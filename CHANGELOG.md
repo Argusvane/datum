@@ -10,6 +10,56 @@ release across npm, Maven Central and PyPI. 0.1.0, 0.2.0 and 0.3.0 are published
 
 ## [Unreleased]
 
+### Security
+
+- A choice that shares its data key with a text box ("Other, please specify") is held to its options again while
+  the text box is hidden and withheld: until now the validation program skipped the key's option check whenever the
+  definition had such a text box, so with it hidden any value or JSON shape was stored on the choice's key. Among
+  choices sharing a key, one the form hides and withholds no longer admits its options for the others.
+- A host context or external data value that is itself not a plain object (a session class whose fields are
+  getters, a `Map`, a `Date`, a function) is refused before the run, as one nested inside already was: it crossed
+  as `{}` or a string, and every `host.` rule read no answer, so a field required for admins only was enforced for
+  no one. `@argusvane/datum-submissions` refuses such a `hostContext`, at any depth, with `HostContextError`.
+- A data grid cell's per-row `validWhen` is read for every row the validation program checks: rows whose answers
+  were all withheld no longer use up the 500-row cap, so a row past them is no longer accepted unchecked.
+- A row calculation that reads a cell hidden in its own entry (`row.qty` with `qty` hidden there) is worked out over
+  no answer, in the browser and in the validation program: a forged envelope that carried the hidden answer had it
+  read and the result kept, and the browser sent a result worked out from an answer it withheld.
+- A calculation cycle the browser refuses to open a form for (`a` reads `b`, `b` reads `a`) is refused on the server
+  as `formula.invalid` even when the recompute settles: seeded with the sent values, it settled on whichever result
+  the sender chose.
+- `clientDerived` follows a value taken on trust into and out of a repeating section: a section total over an entry
+  calculation kept as sent, and an entry calculation over a form calculation kept as sent, are listed with it.
+
+### Fixed
+
+- `rowIndex()` and `rowCount()` count the entries holding a submitted answer everywhere, as the rules already did on
+  the server: the browser's calculations counted an empty row too, so an honest submission with an empty middle row
+  was worked out to other values on the server and refused; and the per-row rules on both sides counted a row whose
+  every answer the hidden-value policy withheld, so the server's verdict could turn on an answer it then left out
+  of the stored values, and an answer shown only on "the second row" was dropped. The browser posts such a row as
+  `{}`, so a grid's `rows.min`, which counts every row, agrees on both sides.
+
+### Changed
+
+- `@argusvane/datum-submissions` reads a `hostContext` with the engine's own walk (`readHostContext`, exported beside
+  `plainHostContext`, which names what it left out by kind), not a JSON round trip of its own. A function or a symbol
+  is still left out; `NaN` or an infinity in a record is now left out too, where it crossed as `null`. A bigint, a
+  context that holds itself, one nested past 64 levels and one of more than 10,000 values are a `HostContextError`:
+  the first two were a bare `TypeError` from `JSON.stringify`, the last two reached the sandbox as they were.
+- The browser and the validation program share more of one reading of a submission, each written once: what makes a
+  key an entry's answer (`kernelEntryKeyParts`; an index with a leading zero, `items[01].qty`, is an entry's key to
+  no reader), a component's state at an answer's key (`kernelFoldStateAt`), what a calculation reads
+  (`kernelRecordCalculationReads`, `kernelCalculationReadsKey`), and the loop that settles the calculations with the
+  hidden-value fold (`kernelSettleWithheld`). The allowlist's key shape and the option check's are one function.
+  Verdicts do not change.
+- A seeded differential suite (`engine/tests/both-sides-invariants.test.ts`) fills generated forms through the
+  browser runtime, takes the envelope `submit()` builds and holds three things against the validation program:
+  both report the same errors and the server stores what was posted; the server's stored values judged again come
+  to the same verdict; a forged answer at a key the browser hid changes nothing. It runs with `npm test` on a fixed
+  seed, nightly on fresh ones (`test:fuzz`), and from `npm run test:parity`. The disagreements it found and does
+  not yet hold are written out in that file as expected failures.
+
 ## [0.3.0] - 2026-12-05
 
 ### Security

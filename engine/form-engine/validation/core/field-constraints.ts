@@ -28,7 +28,7 @@ import {
 import type { ComponentNode } from "../../core/schema/types.js";
 import { DATA_GRID_ROWS_CAP, dataGridSettingsOf, isDataGrid, normalizeDataGrids } from "../../core/schema/data-grid.js";
 import type { DataGridSettings } from "../../core/schema/data-grid.js";
-import { kernelFoldHoldsOwnAnswer } from "../../core/state/submittable-fold.js";
+import { kernelEntryKeyParts, kernelFoldHoldsOwnAnswer } from "../../core/state/submittable-fold.js";
 import { buildRowKeys, buildValuePaths, collectionPathOf } from "../../core/tree/data-scope.js";
 import { kernelOptionChoiceOf, kernelOptionPicked, type KernelOptionKind } from "../wasm/portable-options.js";
 
@@ -776,11 +776,13 @@ export function createFieldConstraintsStage(
       const errors: ValidationResult["errors"] = [];
       const byRule = context.requiredComponents;
       const byRow = context.requiredRowPaths;
-      // The entries each section holds, worked out once and only when a row field is met.
-      let entries: Map<string, number[]> | undefined;
-      const entriesOf = (collection: string): number[] => {
-        entries ??= rowIndexesOf(context.values, collections);
-        return entries.get(collection) ?? [];
+      // The rows each section holds, worked out once and only when a row field is met. The
+      // runtime keeps a key for every field of every row it draws, so these are the rows the
+      // person has (the kernel's `kernelRowsHeld`), an empty one included.
+      let rows: Map<string, number[]> | undefined;
+      const rowsOf = (collection: string): number[] => {
+        rows ??= rowIndexesOf(context.values, collections);
+        return rows.get(collection) ?? [];
       };
 
       const byCheck = (context as FieldConstraintsContext).invalidComponents;
@@ -988,7 +990,7 @@ export function createFieldConstraintsStage(
        * collection path, an empty row (`{}`) counted.
        */
       const rowCountOf = (collection: string): number => {
-        const indexes = entriesOf(collection);
+        const indexes = rowsOf(collection);
         if (indexes.length > 0) {
           return indexes.length;
         }
@@ -1036,7 +1038,7 @@ export function createFieldConstraintsStage(
         }
         if (constraint.row) {
           // Each entry at its own key; a section with no entry has nothing to report.
-          for (const at of entriesOf(constraint.row.collection)) {
+          for (const at of rowsOf(constraint.row.collection)) {
             check(constraint, `${constraint.row.collection}[${at}]${constraint.row.suffix}`);
           }
         } else {
@@ -1050,35 +1052,23 @@ export function createFieldConstraintsStage(
 
 /**
  * The entries each repeating section holds in `values`: collection path -> the entry indexes
- * some key carries, ascending and each once. A key is `collection[n].field` with `n` digits and
- * no leading zero, as the runtime writes them, for a collection in `collections`; the kernel's
- * `kernelRowIndexes` reads the same keys the same way. One pass over the keys.
+ * some key carries, ascending and each once. A key is an entry's answer as `kernelEntryKeyParts`
+ * reads one (the reading the kernel's `kernelRowIndexes` takes too), for a collection in
+ * `collections`. One pass over the keys.
  */
 function rowIndexesOf(values: Record<string, unknown>, collections: ReadonlySet<string>): Map<string, number[]> {
   const seen = new Map<string, Set<number>>();
   for (const key of Object.keys(values)) {
-    const open = key.indexOf("[");
-    if (open < 1) {
+    const parts = kernelEntryKeyParts(key);
+    if (parts === undefined || !collections.has(parts.collection)) {
       continue;
     }
-    const collection = key.slice(0, open);
-    if (!collections.has(collection)) {
-      continue;
-    }
-    const close = key.indexOf("]", open);
-    if (close < 0 || key.charAt(close + 1) !== "." || close + 2 >= key.length) {
-      continue;
-    }
-    const digits = key.slice(open + 1, close);
-    if (!/^(?:0|[1-9][0-9]*)$/.test(digits)) {
-      continue;
-    }
-    let marks = seen.get(collection);
+    let marks = seen.get(parts.collection);
     if (marks === undefined) {
       marks = new Set<number>();
-      seen.set(collection, marks);
+      seen.set(parts.collection, marks);
     }
-    marks.add(Number(digits));
+    marks.add(parts.index);
   }
   const out = new Map<string, number[]>();
   for (const [collection, marks] of seen) {

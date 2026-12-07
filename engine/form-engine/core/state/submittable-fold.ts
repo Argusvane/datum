@@ -474,25 +474,153 @@ export function kernelFoldCollectionOwner(
 }
 
 /**
- * The field an entry's answer belongs to: `collection[n]rest` (`n` digits) -> the id
- * `rowFieldIds` lists under `collection[]rest`, else `undefined`.
+ * A value key read as one answer of a repeating section's entry: `collection[n].rest`, `n` digits
+ * with no leading zero as the runtime writes them, `rest` the answer's place within the entry
+ * (`name`, `address.city`). The parts (`entry` the entry's key prefix, `items[2]`), else
+ * `undefined` for any other key: nothing before the bracket, an index that is not such digits, no
+ * `.` and a field after it.
+ *
+ * The one reading of an entry's key: the fold, the kernel's row checks and calculations, the
+ * browser's constraint stage, the runtime's rows and the renderer's row count all take a key apart
+ * here, so none of them can call a key an entry's answer that another does not. Whether
+ * `collection` is a repeating section's path is the caller's to ask, as is any bound on `index`.
+ */
+export function kernelEntryKeyParts(
+  key: string
+): { collection: string; digits: string; index: number; rest: string; entry: string } | undefined {
+  const open = key.indexOf("[");
+  if (open < 1) {
+    return undefined;
+  }
+  const close = key.indexOf("]", open);
+  if (close < 0 || key.charAt(close + 1) !== "." || close + 2 >= key.length) {
+    return undefined;
+  }
+  const digits = key.slice(open + 1, close);
+  if (!/^(?:0|[1-9][0-9]*)$/.test(digits)) {
+    return undefined;
+  }
+  return {
+    collection: key.slice(0, open),
+    digits,
+    index: Number(digits),
+    rest: key.slice(close + 2),
+    entry: key.slice(0, close + 1)
+  };
+}
+
+/**
+ * The field an entry's answer belongs to: `collection[n].rest` ({@link kernelEntryKeyParts}) -> the
+ * id `rowFieldIds` lists under `collection[].rest`, else `undefined`.
  */
 export function kernelFoldRowFieldOf(rowFieldIds: Record<string, string> | undefined, key: string): string | undefined {
   if (rowFieldIds === undefined) {
     return undefined;
   }
-  const open = key.indexOf("[");
-  const close = open > 0 ? key.indexOf("]", open) : -1;
-  if (close <= open + 1) {
-    return undefined;
+  const shape = kernelFoldRowShape(key);
+  return shape !== undefined ? kernelOwn(rowFieldIds, shape) : undefined;
+}
+
+/**
+ * An entry's answer key as its row shape, its entry index taken out: `items[0].qty` ->
+ * `items[].qty` (the first index only); `undefined` for a key that is no entry's answer
+ * ({@link kernelEntryKeyParts}). What a row calculation's `row.qty` read is recorded as
+ * ({@link kernelRowReadShape}), so a settle loop can tell that it read a withheld answer of its row.
+ */
+export function kernelFoldRowShape(key: string): string | undefined {
+  const parts = kernelEntryKeyParts(key);
+  return parts !== undefined ? parts.collection + "[]." + parts.rest : undefined;
+}
+
+/**
+ * The row shape a `row.` read of a calculation in the entries of `collection` names
+ * (`row.qty` -> `items[].qty`), else `undefined`: compared with {@link kernelFoldRowShape} of a
+ * withheld answer's key.
+ */
+export function kernelRowReadShape(collection: string, read: string): string | undefined {
+  return read.startsWith("row.") && read.length > 4 ? collection + "[]." + read.slice(4) : undefined;
+}
+
+/**
+ * The settle loop of the calculations and the fold, the one a browser and a server both run.
+ *
+ * A calculation reads the settled view: an answer the fold withheld (hidden and excluded, or off a
+ * journey's path) is no input to it. So where a calculation reads a withheld answer
+ * (`readByCalculation`), the calculations are worked out again over the answers less the withheld
+ * ones and the fold over all of them (`again`, handed the withheld keys, returns the new fold),
+ * until the withheld answers stop changing. `answers` are the answers a key may be withheld from;
+ * `first` the fold worked out before any was; `defines` whether the form defines a key (a key it
+ * does not is never counted as withheld).
+ *
+ * Settled when a round withholds what the last one did, or when no calculation has read a withheld
+ * answer in this round or the one before. Not settled when a view comes back to one already tried
+ * (a calculation that hides the field that feeds it), or after five rounds. Never runs `again`
+ * where no calculation reads a withheld answer: every submission to a form without such a
+ * calculation.
+ */
+export function kernelSettleWithheld<Fold extends { submittable: Record<string, unknown> }>(
+  answers: Record<string, unknown>,
+  first: Fold,
+  defines: (key: string) => boolean,
+  readByCalculation: (key: string) => boolean,
+  again: (withheld: Record<string, true>) => Fold
+): { fold: Fold; settled: boolean } {
+  let fold = first;
+  /** The views tried, in order; the first is the one worked out before any answer was withheld. */
+  const tried: string[] = ["?"];
+  let triedRead = false;
+  for (let round = 0; round <= 5; round += 1) {
+    const withheld = kernelRecord() as Record<string, true>;
+    let read = false;
+    for (const key of Object.keys(answers)) {
+      if (answers[key] !== undefined && kernelOwn(fold.submittable, key) === undefined && defines(key)) {
+        withheld[key] = true;
+        if (readByCalculation(key)) {
+          read = true;
+        }
+      }
+    }
+    const view = Object.keys(withheld).sort().join("\n") + "\u0000";
+    if (view === tried[tried.length - 1] || (!read && !triedRead)) {
+      return { fold, settled: true };
+    }
+    if (tried.indexOf(view) >= 0 || round === 5) {
+      break;
+    }
+    tried.push(view);
+    triedRead = read;
+    fold = again(withheld);
   }
-  for (let at = open + 1; at < close; at += 1) {
-    const code = key.charCodeAt(at);
-    if (code < 48 || code > 57) {
-      return undefined;
+  return { fold, settled: false };
+}
+
+/**
+ * The values a fold reads in a round of {@link kernelSettleWithheld}: `worked`, the calculations'
+ * results over the answers less the withheld ones, with each withheld answer put back in its place
+ * as it was sent. The fold decides afresh each round whether an answer is still withheld, so a key
+ * withheld once is not withheld for good. A calculation's own result (`calculated`) is never put
+ * back as it was sent. Keys in the order of `answers`, then whatever `worked` adds.
+ */
+export function kernelPutBackWithheld(
+  answers: Record<string, unknown>,
+  worked: Record<string, unknown>,
+  withheld: Record<string, true>,
+  calculated: (key: string) => boolean
+): Record<string, unknown> {
+  const back = kernelRecord() as Record<string, unknown>;
+  for (const key of Object.keys(answers)) {
+    if (Object.prototype.hasOwnProperty.call(worked, key)) {
+      back[key] = worked[key];
+    } else if (kernelOwn(withheld, key) === true && answers[key] !== undefined && !calculated(key)) {
+      back[key] = answers[key];
     }
   }
-  return kernelOwn(rowFieldIds, key.slice(0, open) + "[]" + key.slice(close + 1));
+  for (const key of Object.keys(worked)) {
+    if (!Object.prototype.hasOwnProperty.call(back, key)) {
+      back[key] = worked[key];
+    }
+  }
+  return back;
 }
 
 /**
@@ -520,6 +648,34 @@ export function kernelFoldRowStateOf(
   const entry = kernelFoldRowEntryOf(key);
   const states = entry !== undefined ? kernelOwn(rows, entry) : undefined;
   return states !== undefined ? kernelOwn(states, id) : undefined;
+}
+
+/**
+ * A node's state at an answer key: its state in the key's entry when the fold read it there
+ * ({@link kernelFoldRowStateOf}), else its form-level one; `undefined` for a node the fold holds no
+ * state for. The one place a caller asks "what is this component's state for this answer".
+ */
+export function kernelFoldStateAt(
+  effective: Record<string, EffectiveNodeState> | undefined,
+  rows: Record<string, Record<string, EffectiveNodeState>> | undefined,
+  key: string,
+  id: string
+): EffectiveNodeState | undefined {
+  return kernelFoldRowStateOf(rows, key, id) ?? (effective !== undefined ? kernelOwn(effective, id) : undefined);
+}
+
+/**
+ * Whether a node's answer at a key is judged ({@link kernelFoldStateAt}): validated, or hidden and
+ * still stored (held to its shape). A node the fold holds no state for is judged.
+ */
+export function kernelFoldJudgedAt(
+  effective: Record<string, EffectiveNodeState> | undefined,
+  rows: Record<string, Record<string, EffectiveNodeState>> | undefined,
+  key: string,
+  id: string
+): boolean {
+  const state = kernelFoldStateAt(effective, rows, key, id);
+  return state === undefined || state.runValidation || (state.submitValue && !state.clearValue);
 }
 
 /**
@@ -631,7 +787,7 @@ export function kernelFoldRowPlan(
  * The entries of each collection in `collections`, from one pass over the keys of `values`:
  * collection path -> its entries' indexes, ascending, each once, and -> each entry's answers keyed
  * within it (`row.` reads them; an answer holding `undefined` left out). A key is an entry's
- * answer when it reads `collection[n].rest`, `n` digits with no leading zero.
+ * answer as {@link kernelEntryKeyParts} reads one.
  */
 export function kernelFoldRowEntries(
   values: Record<string, unknown>,
@@ -640,22 +796,12 @@ export function kernelFoldRowEntries(
   const indexes = kernelRecord() as Record<string, number[]>;
   const answers = kernelRecord() as Record<string, Record<string, Record<string, unknown>>>;
   for (const key of Object.keys(values)) {
-    const open = key.indexOf("[");
-    if (open < 1) {
+    const parts = kernelEntryKeyParts(key);
+    if (parts === undefined || kernelOwn(collections, parts.collection) !== true) {
       continue;
     }
-    const collection = key.slice(0, open);
-    if (kernelOwn(collections, collection) !== true) {
-      continue;
-    }
-    const close = key.indexOf("]", open);
-    if (close < 0 || key.charAt(close + 1) !== "." || close + 2 >= key.length) {
-      continue;
-    }
-    const digits = key.slice(open + 1, close);
-    if (!/^(?:0|[1-9][0-9]*)$/.test(digits)) {
-      continue;
-    }
+    const collection = parts.collection;
+    const digits = parts.digits;
     let entries = kernelOwn(answers, collection);
     if (entries === undefined) {
       entries = kernelRecord() as Record<string, Record<string, unknown>>;
@@ -666,11 +812,11 @@ export function kernelFoldRowEntries(
     if (entry === undefined) {
       entry = kernelRecord() as Record<string, unknown>;
       entries[digits] = entry;
-      (indexes[collection] as number[]).push(Number(digits));
+      (indexes[collection] as number[]).push(parts.index);
     }
     const value = values[key];
     if (value !== undefined) {
-      entry[key.slice(close + 2)] = value;
+      entry[parts.rest] = value;
     }
   }
   for (const collection of Object.keys(indexes)) {
@@ -682,7 +828,7 @@ export function kernelFoldRowEntries(
 }
 
 /**
- * The state of each node the plan reads per entry, in each entry `values` holds
+ * The state of each node the plan reads per entry, in each entry holding an answer in `view`
  * ({@link KernelFoldResult.rows}). A node with a state rule of its own is resolved for the entry
  * (`resolve` with the entry's {@link KernelFoldRow}, its answers read from `view`, the
  * rules' view), then placed by `place` (a journey's placement, when there is one); any other
@@ -693,7 +839,6 @@ export function kernelFoldRowEntries(
  */
 export function kernelFoldRowStates(
   plan: KernelFoldRowPlan,
-  values: Record<string, unknown>,
   view: Record<string, unknown>,
   idValues: Record<string, unknown>,
   semantic: Record<string, SemanticNodeState>,
@@ -703,11 +848,13 @@ export function kernelFoldRowStates(
   place: ((id: string, own: SemanticNodeState) => SemanticNodeState) | undefined
 ): Record<string, Record<string, EffectiveNodeState>> {
   const out = kernelRecord() as Record<string, Record<string, EffectiveNodeState>>;
-  const listed = kernelFoldRowEntries(values, plan.collections);
+  // The entries are those holding a submitted answer (the settled view): a row whose every answer
+  // the hidden-value policy withheld, or one left empty, is no entry, so `rowIndex()` and
+  // `rowCount()` count the same rows on both sides and in the values a server stores.
   const read = kernelFoldRowEntries(view, plan.collections);
   for (const collection of Object.keys(plan.members)) {
     const members = plan.members[collection] as string[];
-    const indexes = kernelOwn(listed.indexes, collection) ?? [];
+    const indexes = kernelOwn(read.indexes, collection) ?? [];
     const byEntry = kernelOwn(read.answers, collection);
     for (let at = 0; at < indexes.length; at += 1) {
       const digits = String(indexes[at]);
@@ -763,12 +910,11 @@ export function kernelFoldRowStates(
  * Each entry's requiredness of the fields the plan reads a `requiredWhen` for
  * ({@link KernelFoldResult.rowRequired}): `configuration.required`, else — unless the field is in
  * `ruleUnread` (its tick alone counts) — the rule holding for that entry (`ruleRequired` with the
- * entry's {@link KernelFoldRow}). In every entry `values` holds, over the settled `view`.
+ * entry's {@link KernelFoldRow}). In every entry holding an answer in the settled `view`.
  * `undefined` when the plan reads no such field or there is no `ruleRequired`.
  */
 export function kernelFoldRowRequired(
   plan: KernelFoldRowPlan,
-  values: Record<string, unknown>,
   view: Record<string, unknown>,
   idValues: Record<string, unknown>,
   nodeById: Record<string, ComponentNode>,
@@ -779,11 +925,13 @@ export function kernelFoldRowRequired(
     return undefined;
   }
   const out = kernelRecord() as Record<string, Record<string, boolean>>;
-  const listed = kernelFoldRowEntries(values, plan.collections);
+  // The entries are those holding a submitted answer (the settled view): a row whose every answer
+  // the hidden-value policy withheld, or one left empty, is no entry, so `rowIndex()` and
+  // `rowCount()` count the same rows on both sides and in the values a server stores.
   const read = kernelFoldRowEntries(view, plan.collections);
   for (const collection of Object.keys(plan.members)) {
     const members = plan.members[collection] as string[];
-    const indexes = kernelOwn(listed.indexes, collection) ?? [];
+    const indexes = kernelOwn(read.indexes, collection) ?? [];
     const byEntry = kernelOwn(read.answers, collection);
     for (let at = 0; at < indexes.length; at += 1) {
       const digits = String(indexes[at]);
@@ -819,7 +967,7 @@ export function kernelFoldRowRequired(
 /**
  * The entries whose cell's `rules.validWhen` does not hold for that entry
  * ({@link KernelFoldResult.rowInvalid}): for each field the plan reads a check for, in every entry
- * `values` holds, `ruleValid` with the entry's {@link KernelFoldRow} over the settled `view`;
+ * holding an answer in the settled `view`, `ruleValid` with the entry's {@link KernelFoldRow} over the settled `view`;
  * a failing one is listed (`true`), nothing else. A field in `ruleUnread` (on no page of a
  * journey, its check one the server cannot replay) is not read, as at the form level. A data
  * grid's entries past the row cap are not read: no grid holds more rows, and the cells of rows
@@ -828,7 +976,6 @@ export function kernelFoldRowRequired(
  */
 export function kernelFoldRowInvalid(
   plan: KernelFoldRowPlan,
-  values: Record<string, unknown>,
   view: Record<string, unknown>,
   idValues: Record<string, unknown>,
   nodeById: Record<string, ComponentNode>,
@@ -839,11 +986,13 @@ export function kernelFoldRowInvalid(
     return undefined;
   }
   const out = kernelRecord() as Record<string, Record<string, boolean>>;
-  const listed = kernelFoldRowEntries(values, plan.collections);
+  // The entries are those holding a submitted answer (the settled view): a row whose every answer
+  // the hidden-value policy withheld, or one left empty, is no entry, so `rowIndex()` and
+  // `rowCount()` count the same rows on both sides and in the values a server stores.
   const read = kernelFoldRowEntries(view, plan.collections);
   for (const collection of Object.keys(plan.members)) {
     const members = plan.members[collection] as string[];
-    const indexes = kernelOwn(listed.indexes, collection) ?? [];
+    const indexes = kernelOwn(read.indexes, collection) ?? [];
     const byEntry = kernelOwn(read.answers, collection);
     const cap = kernelOwn(plan.gridCollections, collection) === true ? kernelStructureGridRowsCap() : indexes.length;
     const count = indexes.length < cap ? indexes.length : cap;
@@ -907,8 +1056,8 @@ export function kernelFoldRowFieldIds(
  * (`count(items)`, `sum(pluck(items, "amount"))`): section id -> its entries in index order,
  * each an object of the entry's answers keyed within the entry (`amount`, `address.city`), the
  * answers as `values` holds them. `collectionOwners` is collection path -> section id
- * ({@link KernelFoldInput.collectionOwners}); an entry's answer is a key `collection[n].rest`, `n`
- * digits with no leading zero as the runtime writes them. A key holding `undefined` is no
+ * ({@link KernelFoldInput.collectionOwners}); an entry's answer is a key as
+ * {@link kernelEntryKeyParts} reads one. A key holding `undefined` is no
  * answer, and an entry with no answer is no entry, so the list holds the entries a submission
  * carries: the entries `row.` and `rowCount()` read on the server. Every section is listed, one
  * with no entry as an empty list. A section nested in another is a list of its own (its entries
@@ -923,24 +1072,12 @@ export function kernelSectionEntries(
   const indexes = kernelRecord() as Record<string, number[]>;
   for (const key of Object.keys(values)) {
     const value = values[key];
-    const open = key.indexOf("[");
-    if (value === undefined || open < 1) {
+    const parts = value !== undefined ? kernelEntryKeyParts(key) : undefined;
+    if (parts === undefined || kernelOwn(collectionOwners, parts.collection) === undefined) {
       continue;
     }
-    const collection = key.slice(0, open);
-    const close = key.indexOf("]", open);
-    if (
-      kernelOwn(collectionOwners, collection) === undefined ||
-      close < 0 ||
-      key.charAt(close + 1) !== "." ||
-      close + 2 >= key.length
-    ) {
-      continue;
-    }
-    const digits = key.slice(open + 1, close);
-    if (!/^(?:0|[1-9][0-9]*)$/.test(digits)) {
-      continue;
-    }
+    const collection = parts.collection;
+    const digits = parts.digits;
     let entries = byCollection[collection];
     if (entries === undefined) {
       entries = kernelRecord() as Record<string, Record<string, unknown>>;
@@ -951,9 +1088,9 @@ export function kernelSectionEntries(
     if (entry === undefined) {
       entry = {};
       entries[digits] = entry;
-      (indexes[collection] as number[]).push(Number(digits));
+      (indexes[collection] as number[]).push(parts.index);
     }
-    Object.defineProperty(entry, key.slice(close + 2), { value, enumerable: true, writable: true, configurable: true });
+    Object.defineProperty(entry, parts.rest, { value, enumerable: true, writable: true, configurable: true });
   }
   const out = kernelRecord() as Record<string, Array<Record<string, unknown>>>;
   for (const collection of Object.keys(collectionOwners)) {
@@ -1040,8 +1177,7 @@ export function kernelApplyValuePolicy(
     const state =
       (ownerId !== undefined ? kernelOwn(effective, ownerId) : undefined) ??
       kernelOwn(effective, key) ??
-      (fieldId !== undefined ? kernelFoldRowStateOf(rows, key, fieldId) : undefined) ??
-      (fieldId !== undefined ? kernelOwn(effective, fieldId) : undefined) ??
+      (fieldId !== undefined ? kernelFoldStateAt(effective, rows, key, fieldId) : undefined) ??
       section ??
       kernelOwn(effective, kernelFoldLeadingSegment(key));
     if (state === undefined) {
@@ -1689,7 +1825,6 @@ export function kernelFoldSubmittable(input: KernelFoldInput): KernelFoldResult 
         rowPlan !== undefined
           ? kernelFoldRowStates(
               rowPlan,
-              values,
               view,
               idValues,
               placedUnassigned,
@@ -1771,7 +1906,6 @@ export function kernelFoldSubmittable(input: KernelFoldInput): KernelFoldResult 
       const offPath = input.journey !== undefined ? input.journey.journey.offPathValues : undefined;
       rows = kernelFoldRowStates(
         rowPlan,
-        values,
         view,
         idValues,
         semantic,
@@ -1846,7 +1980,7 @@ export function kernelFoldSubmittable(input: KernelFoldInput): KernelFoldResult 
   // Each entry's requiredness, over the same settled view.
   const rowRequired =
     rowPlan !== undefined
-      ? kernelFoldRowRequired(rowPlan, values, view, idValues, input.nodeById, input.ruleRequired, ruleUnread)
+      ? kernelFoldRowRequired(rowPlan, view, idValues, input.nodeById, input.ruleRequired, ruleUnread)
       : undefined;
   if (rowRequired !== undefined) {
     result.rowRequired = rowRequired;
@@ -1854,7 +1988,7 @@ export function kernelFoldSubmittable(input: KernelFoldInput): KernelFoldResult 
   // Each entry's check of its cells, over the same settled view.
   const rowInvalid =
     rowPlan !== undefined
-      ? kernelFoldRowInvalid(rowPlan, values, view, idValues, input.nodeById, input.ruleValid, validUnread)
+      ? kernelFoldRowInvalid(rowPlan, view, idValues, input.nodeById, input.ruleValid, validUnread)
       : undefined;
   if (rowInvalid !== undefined) {
     result.rowInvalid = rowInvalid;
@@ -1882,11 +2016,18 @@ export const SUBMITTABLE_FOLD_FUNCTIONS: readonly ((...args: never[]) => unknown
   kernelFoldRuleView,
   kernelFoldLeadingSegment,
   kernelFoldCollectionOwner,
+  kernelEntryKeyParts,
   kernelFoldRowFieldOf,
   kernelFoldRowEntryOf,
   kernelFoldRowStateOf,
+  kernelFoldStateAt,
+  kernelFoldJudgedAt,
   kernelFoldRowPlan,
   kernelFoldRowEntries,
+  kernelFoldRowShape,
+  kernelRowReadShape,
+  kernelSettleWithheld,
+  kernelPutBackWithheld,
   kernelFoldRowStates,
   kernelFoldRowRequired,
   kernelFoldRowInvalid,

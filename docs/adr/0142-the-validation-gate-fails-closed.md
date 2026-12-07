@@ -175,7 +175,8 @@ one (19) what stays lenient whatever is supplied.
     already holds `externalData` to.
 
     `@argusvane/datum-submissions` is the reference for a server: `receive` and `validate` take
-    `{ hostContext }`, copy the value through JSON and pass it to the sandbox, and the record's PDF is
+    `{ hostContext }`, copy the value as plain JSON data (the engine's `readHostContext`; an object that
+    is not plain is refused) and pass it to the sandbox, and the record's PDF is
     drawn with the same context.
 
 19. **Two readings stay lenient.** Both are decided from the definition alone, so both sides make

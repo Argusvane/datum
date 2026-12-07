@@ -19,7 +19,12 @@ import {
   kernelJsonValue,
   kernelOwn,
   kernelFoldRowEntryOf,
+  kernelFoldRowShape,
   kernelFoldRowStateOf,
+  kernelFoldStateAt,
+  kernelPutBackWithheld,
+  kernelRecord,
+  kernelSettleWithheld,
   type KernelFoldJourney,
   type KernelFoldResult,
   type KernelFoldRow
@@ -46,9 +51,11 @@ import { formulaFunctionSignatures } from "../../core/expressions/function-table
 import type { FormulaFunctionSignature } from "../../core/expressions/formula-types.js";
 import { DependencyGraph } from "../../rules/dependencies/dependency-graph.js";
 import {
+  kernelCalculationReadsKey,
   kernelClaimsData,
   kernelDefinesKey,
   kernelKnownKeyShapes,
+  kernelRecordCalculationReads,
   kernelRowFields,
   kernelRowIndexes,
   kernelRowValues,
@@ -329,7 +336,7 @@ export class RuntimeOrchestrator {
   /** The nodes whose default the server holds a locked answer to ({@link fixedDefaultNodes}). */
   private rowFieldIds: Record<string, string> | undefined;
   private fixedDefaults: ReadonlyArray<{ node: ComponentNode; expression: Expression }> | undefined;
-  private valueRuleReadIds: ReadonlySet<string> | undefined;
+  private valueRuleReadNames: Record<string, true> | undefined;
   /** See {@link valueRuleTargets}. */
   private valueRuleTargetPaths: ReadonlySet<string> | undefined;
   private readonly nodesInOrder: ComponentNode[];
@@ -853,22 +860,33 @@ export class RuntimeOrchestrator {
   }
 
   /**
-   * The calculation inputs: the ids every calculation and default reads, from the dependency
-   * graph (a superset: a node's other rules count too). Worked out once, when first asked.
+   * What the calculations and defaults read, as the names a withheld answer's key is asked against
+   * (`kernelCalculationReadsKey`): each rule's reads as the kernel records them
+   * (`kernelRecordCalculationReads`), and the ids the dependency graph lists for the node (a
+   * superset: a node's other rules count too, and a section named counts with the fields of its
+   * entries). So whatever the server counts as read, this side does. Worked out once, when first
+   * asked.
    */
-  private valueRuleReads(): ReadonlySet<string> {
-    if (this.valueRuleReadIds === undefined) {
-      const reads = new Set<string>();
+  private valueRuleReads(): Record<string, true> {
+    if (this.valueRuleReadNames === undefined) {
+      const reads = kernelRecord() as Record<string, true>;
       for (const node of this.nodesInOrder) {
-        if ((this.ruleOf(node.rules, "value") || this.ruleOf(node.rules, "defaultValue")) && kernelClaimsData(node)) {
+        const rules = [this.ruleOf(node.rules, "value"), this.ruleOf(node.rules, "defaultValue")];
+        if ((rules[0] || rules[1]) && kernelClaimsData(node)) {
           for (const read of this.dependencyGraph.dependenciesOf(node.id)) {
-            reads.add(read);
+            reads[read] = true;
+          }
+          const rowField = kernelOwn(this.rowFieldsOf(), node.id);
+          for (const rule of rules) {
+            if (rule) {
+              kernelRecordCalculationReads(reads, kernelExprReadPaths(rule), rowField?.collection);
+            }
           }
         }
       }
-      this.valueRuleReadIds = reads;
+      this.valueRuleReadNames = reads;
     }
-    return this.valueRuleReadIds;
+    return this.valueRuleReadNames;
   }
 
   /** The value paths a calculation writes (what a withheld answer must not be put back over). */
@@ -878,6 +896,12 @@ export class RuntimeOrchestrator {
       for (const node of this.nodesInOrder) {
         if (this.ruleOf(node.rules, "value") && kernelClaimsData(node)) {
           targets.add(this.pathOf(node.id));
+          // An entry's calculation writes at each entry's key: held by its row shape
+          // (`items[].total`), which `kernelFoldRowShape` gives an entry key.
+          const rowField = kernelOwn(this.rowFieldsOf(), node.id);
+          if (rowField !== undefined) {
+            targets.add(rowField.collection + "[]" + rowField.suffix);
+          }
         }
       }
       this.valueRuleTargetPaths = targets;
@@ -886,13 +910,10 @@ export class RuntimeOrchestrator {
   }
 
   /**
-   * The calculations worked out over the settled view: an answer the fold withheld (hidden
-   * and excluded, or off a journey's path) is no input to a calculation, so where one reads such an answer the
-   * calculations run again over the answers less the withheld ones and the fold over all of them
-   * (the fold decides afresh each round, so a key withheld once is not
-   * withheld for good), until the withheld answers stop changing. The same loop as
-   * `kernelFoldSubmission`'s, so a browser and a server land on the same view; a view that comes
-   * back to one already tried is not settled, and neither is one that does not within the bound.
+   * The calculations worked out over the settled view: an answer the fold withheld (hidden and
+   * excluded, or off a journey's path) is no input to a calculation. The loop is the kernel's own
+   * (`kernelSettleWithheld`, with the same test of what a calculation reads and the same step that
+   * puts a withheld answer back for the fold), so a browser and a server land on the same view.
    */
   private settleValueRules(
     working: FormValues,
@@ -902,67 +923,33 @@ export class RuntimeOrchestrator {
     note: (round: ReadonlyArray<{ componentId: string; value: unknown }>) => void
   ): { fold: KernelFoldResult; settled: boolean } {
     const reads = this.valueRuleReads();
-    if (reads.size === 0) {
+    if (Object.keys(reads).length === 0) {
       return { fold: first, settled: true };
     }
     const targets = this.valueRuleTargets();
-    let fold = first;
-    /** The views tried, in order; the first is the one worked out before any answer was withheld. */
-    const tried: string[] = ["?"];
-    let triedRead = false;
-    for (let again = 0; again <= 5; again += 1) {
-      const next = new Set<string>();
-      let read = false;
-      for (const key of Object.keys(working)) {
-        if (working[key] !== undefined && kernelOwn(fold.submittable, key) === undefined && this.foldDefines(key)) {
-          next.add(key);
-          // An entry's answer is read by a calculation that names its section.
-          const section = this.collectionOwnerOf(key);
-          if (
-            reads.has(key) ||
-            (this.componentIdsByPath.get(key) ?? []).some((id) => reads.has(id)) ||
-            (section !== undefined && reads.has(section))
-          ) {
-            read = true;
+    return kernelSettleWithheld(
+      working,
+      first,
+      (key) => this.foldDefines(key),
+      (key) => kernelCalculationReadsKey(reads, key, this.componentIdsByPath.get(key), this.collectionOwnerOf(key)),
+      (withheld) => {
+        const view: FormValues = {};
+        for (const held of Object.keys(working)) {
+          if (kernelOwn(withheld, held) !== true) {
+            view[held] = working[held];
           }
         }
+        note(this.runValueRules(view, withheld));
+        // The fold sees the withheld answers again, bar a calculation's own: it decides afresh.
+        const folded = kernelPutBackWithheld(
+          working,
+          view,
+          withheld,
+          (key) => targets.has(key) || targets.has(kernelFoldRowShape(key) ?? "")
+        );
+        return this.foldOver({ ...folded }, locale, journey);
       }
-      const key = [...next].sort().join("\n") + "\u0000";
-      if (key === tried[tried.length - 1]) {
-        return { fold, settled: true };
-      }
-      if (!read && !triedRead) {
-        return { fold, settled: true };
-      }
-      if (tried.indexOf(key) >= 0 || again === 5) {
-        break;
-      }
-      tried.push(key);
-      triedRead = read;
-      const view: FormValues = {};
-      for (const held of Object.keys(working)) {
-        if (!next.has(held)) {
-          view[held] = working[held];
-        }
-      }
-      note(this.runValueRules(view, next));
-      // The fold sees the withheld answers again, bar a calculation's own: it decides afresh.
-      const folded: FormValues = {};
-      for (const held of Object.keys(working)) {
-        if (next.has(held) && !targets.has(held) && !Object.prototype.hasOwnProperty.call(view, held)) {
-          folded[held] = working[held];
-        } else if (Object.prototype.hasOwnProperty.call(view, held)) {
-          folded[held] = view[held];
-        }
-      }
-      for (const held of Object.keys(view)) {
-        if (!Object.prototype.hasOwnProperty.call(folded, held)) {
-          folded[held] = view[held];
-        }
-      }
-      fold = this.foldOver(folded, locale, journey);
-    }
-    return { fold, settled: false };
+    );
   }
 
   /** The shared fold over one set of form values: what is shown, validated and submitted. */
@@ -1159,9 +1146,7 @@ export class RuntimeOrchestrator {
       let expected: unknown;
       let worked = false;
       for (const path of paths) {
-        const state =
-          (rowField !== undefined ? kernelFoldRowStateOf(fold.rows, path, node.id) : undefined) ??
-          kernelOwn(fold.effective, node.id);
+        const state = kernelFoldStateAt(fold.effective, fold.rows, path, node.id);
         // Hidden with `hiddenValueBehavior: "clear"`, the field submits no answer: nothing to hold.
         if (state === undefined || !state.submitValue || state.clearValue || (!state.disabled && !state.readonly)) {
           continue;
@@ -1701,7 +1686,7 @@ export class RuntimeOrchestrator {
    */
   private runValueRules(
     working: FormValues,
-    withheld?: ReadonlySet<string>
+    withheld?: Record<string, true>
   ): Array<{ componentId: string; value: unknown }> {
     // The calculations and defaults this side applies (`ruleOf`: a `server` calculation is the
     // kernel's alone), on nodes that hold data.
@@ -1748,7 +1733,9 @@ export class RuntimeOrchestrator {
       // after every write made a form of n calculations cost n squared).
       const written: string[] = [];
       // Each section's entries and each entry's answers, as of the start of the pass and after a write.
-      const entries = hasRows ? kernelRowIndexes(working, rowCollections) : undefined;
+      // Only entries holding an answer, as JSON carries them (a key holding `undefined` is none): the
+      // kernel's `kernelRowIndexes` over the envelope, so an empty row is no entry on either side.
+      const entries = hasRows ? kernelRowIndexes(kernelJsonAnswers(working), rowCollections) : undefined;
       let rowValues = hasRows ? kernelRowValues(working, rowCollections) : undefined;
 
       for (const { node, value, defaultValue } of calcNodes) {
@@ -1796,7 +1783,11 @@ export class RuntimeOrchestrator {
               changed = true;
               stale = true;
             }
-          } else if (defaultValue && kernelOwn(working, path) === undefined && withheld?.has(path) !== true) {
+          } else if (
+            defaultValue &&
+            kernelOwn(working, path) === undefined &&
+            (withheld === undefined || kernelOwn(withheld, path) !== true)
+          ) {
             this.evaluating = "rules:" + node.id + ":defaultValue";
             const next = evaluateExpression(defaultValue, evaluation);
             if (next !== undefined) {

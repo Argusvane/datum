@@ -179,10 +179,13 @@ export interface KernelOptionQuestions {
   byPath: Record<string, number[]>;
   /** Every key shape the schema defines, exactly as `kernelKnownKeyShapes` lists them. */
   knownShapes: Record<string, true>;
-  /** The shapes a plain text input (text, textarea) stores at too; any other sharer keeps a choice's check. */
-  otherShapes: Record<string, true>;
+  /**
+   * The shapes a plain text input (text, textarea) stores at too, each -> the ids of those inputs;
+   * any other sharer keeps a choice's check.
+   */
+  otherShapes: Record<string, string[]>;
   /** {@link otherShapes} index-free. */
-  otherPaths: Record<string, true>;
+  otherPaths: Record<string, string[]>;
   /** A repeating section's collection path (a data grid's among them): where rows may be posted whole. */
   rowShapes: Record<string, true>;
 }
@@ -377,13 +380,14 @@ export function kernelOptionQuestions(root: ComponentNode, baseOf?: (type: strin
   const byShape = Object.create(null) as Record<string, number[]>;
   const byPath = Object.create(null) as Record<string, number[]>;
   const knownShapes = Object.create(null) as Record<string, true>;
-  const otherShapes = Object.create(null) as Record<string, true>;
-  const otherPaths = Object.create(null) as Record<string, true>;
+  const otherShapes = Object.create(null) as Record<string, string[]>;
+  const otherPaths = Object.create(null) as Record<string, string[]>;
   const rowShapes = Object.create(null) as Record<string, true>;
 
-  function other(shape: string): void {
-    otherShapes[shape] = true;
-    otherPaths[shape.replace(/\[\]/g, "")] = true;
+  function other(shape: string, componentId: string): void {
+    const path = shape.replace(/\[\]/g, "");
+    (otherShapes[shape] ??= []).push(componentId);
+    (otherPaths[path] ??= []).push(componentId);
   }
 
   function add(
@@ -454,7 +458,7 @@ export function kernelOptionQuestions(root: ComponentNode, baseOf?: (type: strin
         if (choice !== undefined) {
           add(String(node.id), String(path), choice);
         } else if (kernelOptionIsPlainText(node, baseOf)) {
-          other(String(path));
+          other(String(path), String(node.id));
         }
       }
       childPrefix = kernelOptionScopesData(node) ? path : prefix;
@@ -469,8 +473,9 @@ export function kernelOptionQuestions(root: ComponentNode, baseOf?: (type: strin
 }
 
 /**
- * Mirrors `kernelKeyShape`: each entry index (digits, no leading zero) as `[]`, or nothing for
- * a key with any other bracket in it.
+ * A submitted key's shape: each entry index (digits with no leading zero, at most nine) as `[]`, or
+ * nothing for a key with any other bracket in it. The allowlist's `kernelKeyShape`
+ * (`kernel/data-scope.ts`) is this function, so the option check and the allowlist read one shape.
  */
 export function kernelOptionKeyShape(key: string): string | undefined {
   if (/[[\]]/.test(key.replace(/\[(?:0|[1-9][0-9]{0,8})\]/g, ""))) {
@@ -602,7 +607,11 @@ export function kernelOptionSnapshotValues(snapshot: unknown, sourceId: string):
  * source the snapshot does not have, and at `warn` which answers were refused for it. The full
  * set of rules is in this module's header. `questions`, when given, are the form's choice questions
  * already worked out (`kernelOptionQuestions(root)`, plain data a host may keep per definition and
- * must not write to); the answer is the same with or without them.
+ * must not write to); the answer is the same with or without them. `judged`, when given, says whether
+ * a component is judged at a key in this run (validated, or held to its shape): a text input sharing
+ * a choice's key lifts the choice's check only while it is judged there, so a hidden "please
+ * specify" box does not leave the choice's answer unchecked; and among choices sharing a key only
+ * the judged ones are asked (all of them when none is).
  */
 export function kernelCheckOptions(
   root: ComponentNode,
@@ -610,7 +619,8 @@ export function kernelCheckOptions(
   snapshot: KernelOptionSnapshot | undefined,
   log?: KernelOptionLog,
   questions?: KernelOptionQuestions,
-  baseOf?: (type: string) => string
+  baseOf?: (type: string) => string,
+  judged?: (componentId: string, key: string) => boolean
 ): KernelOptionCheck[] {
   const errors: KernelOptionCheck[] = [];
   if (root === null || typeof root !== "object" || values === null || typeof values !== "object") {
@@ -679,6 +689,22 @@ export function kernelCheckOptions(
     return "";
   }
 
+  /** Whether a text input sharing the key (`ids`) is judged at `key`: then any text is its answer. */
+  function textJudged(ids: string[] | undefined, key: string): boolean {
+    if (ids === undefined) {
+      return false;
+    }
+    if (judged === undefined) {
+      return true;
+    }
+    for (let at = 0; at < ids.length; at += 1) {
+      if (judged(ids[at] as string, key)) {
+        return true;
+      }
+    }
+    return false;
+  }
+
   function visit(key: string, value: unknown, depth: number): void {
     // An entry holding `undefined` is not an answer: JSON would not have carried it.
     if (value === undefined) {
@@ -706,10 +732,13 @@ export function kernelCheckOptions(
     }
     let matched: number[] | undefined;
     if (shape !== undefined && Object.prototype.hasOwnProperty.call(found.knownShapes, shape)) {
-      // Defined by the schema: a choice answer only where no other component stores too.
+      // Defined by the schema: a choice answer only where no judged text input stores too.
       if (
         Object.prototype.hasOwnProperty.call(found.byShape, shape) &&
-        !Object.prototype.hasOwnProperty.call(found.otherShapes, shape)
+        !textJudged(
+          Object.prototype.hasOwnProperty.call(found.otherShapes, shape) ? found.otherShapes[shape] : undefined,
+          key
+        )
       ) {
         matched = found.byShape[shape];
       }
@@ -717,13 +746,29 @@ export function kernelCheckOptions(
       const path = key.replace(/\[\d+\]/g, "");
       if (
         Object.prototype.hasOwnProperty.call(found.byPath, path) &&
-        !Object.prototype.hasOwnProperty.call(found.otherPaths, path)
+        !textJudged(
+          Object.prototype.hasOwnProperty.call(found.otherPaths, path) ? found.otherPaths[path] : undefined,
+          key
+        )
       ) {
         matched = found.byPath[path];
       }
     }
     if (matched === undefined) {
       return;
+    }
+    if (judged !== undefined && matched.length > 1) {
+      // Only the choices judged here: one the fold hid and withholds does not accept for the rest.
+      const asked: number[] = [];
+      for (let at = 0; at < matched.length; at += 1) {
+        const which = matched[at] as number;
+        if (judged((found.questions[which] as KernelOptionQuestion).componentId, key)) {
+          asked.push(which);
+        }
+      }
+      if (asked.length > 0) {
+        matched = asked;
+      }
     }
     const codes: string[] = [];
     for (let at = 0; at < matched.length; at += 1) {

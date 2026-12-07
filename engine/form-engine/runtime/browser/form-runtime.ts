@@ -14,7 +14,7 @@ import type {
   JourneyView
 } from "../../core/journey/journey-types.js";
 import type { PresentationIndex } from "../../core/journey/presentation.js";
-import { kernelJsonAnswers, kernelOwn } from "../../core/state/submittable-fold.js";
+import { kernelEntryKeyParts, kernelJsonAnswers, kernelOwn } from "../../core/state/submittable-fold.js";
 // The journey functions (the path, the presentation index, the server-check helpers) are asked
 // of the runtime's journey engine, never imported here: the renderer entry carries
 // this module and loads the engine on its own.
@@ -326,26 +326,20 @@ export function pluginFormulaSignatures(plugins: readonly FormPlugin[]): Formula
 }
 
 /**
- * A key as one field of a collection's entry (`items[2].sku` -> entry 2, field `sku`), the
- * index digits as the runtime writes them and below the most rows a grid may hold;
+ * A key as one field of a collection's entry (`items[2].sku` -> entry 2, field `sku`), as
+ * `kernelEntryKeyParts` reads an entry's key and below the most rows a grid may hold;
  * `undefined` for any other key.
  */
 function entryKeyOf(key: string, collectionPath: string): { index: number; field: string } | undefined {
-  const start = collectionPath.length + 1;
-  if (!key.startsWith(collectionPath) || key.charAt(start - 1) !== "[") {
+  // The cheap test first: this is asked of every key for every collection.
+  if (key.charCodeAt(collectionPath.length) !== 91 || !key.startsWith(collectionPath)) {
     return undefined;
   }
-  const close = key.indexOf("]", start);
-  const digits = close > start ? key.slice(start, close) : "";
-  if (
-    !/^(?:0|[1-9][0-9]*)$/.test(digits) ||
-    key.charAt(close + 1) !== "." ||
-    close + 2 >= key.length ||
-    Number(digits) >= DATA_GRID_ROWS_CAP
-  ) {
+  const parts = kernelEntryKeyParts(key);
+  if (parts === undefined || parts.collection !== collectionPath || parts.index >= DATA_GRID_ROWS_CAP) {
     return undefined;
   }
-  return { index: Number(digits), field: key.slice(close + 2) };
+  return { index: parts.index, field: parts.rest };
 }
 
 /** Whether the value path `path` is an answer of the collection entry at `entryPath` (`items[1]`, not `items[10]`). */
@@ -2051,7 +2045,11 @@ export class FormRuntime {
     for (const [collectionPath, entry] of this.collections) {
       const state = this.orchestrator.effectiveStates().get(entry.componentId);
       const submits = state === undefined || (state.submitValue && !state.clearValue);
-      let count = submits ? this.drawnEntryCount(drawn, collectionPath) : 0;
+      // Every row the person has, even one whose answers the hidden-value policy all withheld:
+      // the browser counts it (`rows.min`, `rowIndex()`), so the kernel is sent it as `{}`.
+      let count = submits
+        ? Math.max(this.drawnEntryCount(drawn, collectionPath), this.collectionRuntime.count(collectionPath))
+        : 0;
       const found: Array<{ key: string; index: number; field: string }> = [];
       for (const key of Object.keys(values)) {
         const at = entryKeyOf(key, collectionPath);

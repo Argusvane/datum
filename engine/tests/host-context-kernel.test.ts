@@ -147,6 +147,30 @@ describe("the host context crosses the ABI as JSON only", () => {
       abi.serializeContext({ ...base, hostContext: { role: "admin" } } as never, WasmValidationHost.STRICT_POLICY)
     ).toContain('"hostContext":{"role":"admin"}');
   });
+
+  it("refuses a context that is itself no plain object: a session class, a Map, a Date, a function", () => {
+    class Session {
+      readonly #role: string;
+      constructor(role: string) {
+        this.#role = role;
+      }
+      get role(): string {
+        return this.#role;
+      }
+    }
+    const abi = new JsonWasmAbi();
+    const base = { formId: "host", values: {}, locale: "en", form: FORM };
+    const wire = (extra: Record<string, unknown>): string =>
+      abi.serializeContext({ ...base, ...extra } as never, WasmValidationHost.STRICT_POLICY);
+    expect(() => wire({ hostContext: new Session("admin") })).toThrow(/host context.*Session/);
+    expect(() => wire({ hostContext: new Map([["role", "admin"]]) })).toThrow(/host context.*Map/);
+    expect(() => wire({ hostContext: new Date(0) })).toThrow(/host context.*Date/);
+    expect(() => wire({ hostContext: () => ({ role: "admin" }) })).toThrow(/host context.*function/);
+    expect(() => wire({ externalData: new Map([["rates", [1]]]) })).toThrow(/external data.*Map/);
+    expect(wire({ hostContext: Object.assign(Object.create(null) as object, { role: "admin" }) })).toContain(
+      '"hostContext":{"role":"admin"}'
+    );
+  });
 });
 
 describe("the browser and the server agree once both have the same host context", () => {
