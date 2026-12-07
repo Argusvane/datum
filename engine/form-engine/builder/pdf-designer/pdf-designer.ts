@@ -14,6 +14,7 @@
  * designer's binding.
  */
 import type { DataSourceSet } from "../../core/schema/contracts.js";
+import { asRecord } from "../../core/util/values.js";
 import type { RuleSource } from "../../core/expressions/expression.js";
 import type { ComponentNode } from "../../core/schema/types.js";
 import {
@@ -114,13 +115,6 @@ export interface PdfDesigner {
   fieldPreview(componentId: string): HTMLElement | undefined;
 }
 
-function readConfig(node: ComponentNode): Record<string, unknown> {
-  const configuration = node.configuration;
-  return configuration && typeof configuration === "object" && !Array.isArray(configuration)
-    ? (configuration as Record<string, unknown>)
-    : {};
-}
-
 /** A text a definition authors: a string in the form's default language. */
 function readText(value: unknown): string | undefined {
   return typeof value === "string" ? value : undefined;
@@ -132,15 +126,15 @@ function readText(value: unknown): string | undefined {
  * no name.
  */
 function rootNamed(root: ComponentNode, name: string | undefined): ComponentNode {
-  if (name === undefined || readText(readConfig(root).name) === name) {
+  if (name === undefined || readText(asRecord(root.configuration).name) === name) {
     return root;
   }
-  return { ...root, configuration: { ...readConfig(root), name } };
+  return { ...root, configuration: { ...asRecord(root.configuration), name } };
 }
 
 /** The document root with no name of its own: the layout's name lives at its top level. The root as given when it has none. */
 function rootUnnamed(root: ComponentNode): ComponentNode {
-  const configuration = readConfig(root);
+  const configuration = asRecord(root.configuration);
   if (!("name" in configuration)) {
     return root;
   }
@@ -176,7 +170,7 @@ function settingsOnRoot(layout: PdfGeneratedLayout): PdfGeneratedLayout {
     return layout;
   }
   const rest: Record<string, unknown> = { ...record };
-  const configuration: Record<string, unknown> = { ...readConfig(layout.root) };
+  const configuration: Record<string, unknown> = { ...asRecord(layout.root.configuration) };
   for (const key of moved) {
     configuration[key] = record[key];
     delete rest[key];
@@ -191,7 +185,7 @@ function settingsOnRoot(layout: PdfGeneratedLayout): PdfGeneratedLayout {
  * root is never the layout's own: seeding replaces it, and `layoutFrom` lifts it back.
  */
 function rootConditioned(root: ComponentNode, when: unknown): ComponentNode {
-  const configuration = readConfig(root);
+  const configuration = asRecord(root.configuration);
   if (when === undefined) {
     if (!("when" in configuration)) {
       return root;
@@ -212,13 +206,13 @@ const PX_PER_POINT = 96 / 72;
  * — the width is the page's, so the canvas offers no picker or grips to change it.
  */
 export function pdfSheetWidth(root: ComponentNode): number {
-  const { width } = pdfPageDimensions(resolvePdfPageSetup(readConfig(root).page));
+  const { width } = pdfPageDimensions(resolvePdfPageSetup(asRecord(root.configuration).page));
   return Math.round(width * PX_PER_POINT);
 }
 
 /** A component's label for the picker: its translation at `components › id › label` in `locale`, else the string, else the id. */
 function pickerLabel(node: ComponentNode, locale: string, sources: TextSources): string {
-  const label = readText(readConfig(node).label);
+  const label = readText(asRecord(node.configuration).label);
   return label === undefined
     ? node.id
     : resolveText(label, addressOf.component(node.id, "label"), locale, sources) || node.id;
@@ -400,7 +394,7 @@ export async function createPdfDesigner(options: PdfDesignerOptions): Promise<Pd
     components,
     layoutFrom: (root) => {
       const { name: _seeded, when: _given, ...rest } = layout;
-      const configuration = readConfig(root);
+      const configuration = asRecord(root.configuration);
       const name = readText(configuration.name);
       // Written as it stands, an expression or not: one the evaluator cannot run never holds,
       // and is the author's to see and mend rather than the designer's to drop.

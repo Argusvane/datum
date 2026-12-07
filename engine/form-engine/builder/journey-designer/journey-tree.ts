@@ -97,7 +97,7 @@ import {
   JOURNEY_ROUTE_TYPE,
   JOURNEY_ROUTES_SLOT
 } from "./journey-mode-model.js";
-import { isRecord } from "../../core/util/values.js";
+import { asRecord, isRecord } from "../../core/util/values.js";
 
 export interface JourneyTreeOptions {
   /**
@@ -135,10 +135,6 @@ export interface JourneyTreeOptions {
 export interface JourneyFromTreeOptions extends JourneyTreeOptions {
   /** Hears why the tree could not be written as a usable journey (`validateJourneyShape`'s problems). */
   onError?: (problems: string[]) => void;
-}
-
-function configurationOf(node: ComponentNode): Record<string, unknown> {
-  return isRecord(node.configuration) ? node.configuration : {};
 }
 
 function clone<T>(value: T): T {
@@ -343,7 +339,7 @@ export function treeFromJourney(journey: Journey, options: JourneyTreeOptions = 
     return {
       id,
       type: JOURNEY_FIELD_TYPE,
-      configuration: clone(isRecord(reference.configuration) ? reference.configuration : {})
+      configuration: clone(asRecord(reference.configuration))
     };
   };
 
@@ -548,7 +544,7 @@ function isFrameType(type: string): boolean {
 
 /** A question's component id, when one is chosen. */
 function chosenComponent(node: ComponentNode): string | undefined {
-  const componentId = configurationOf(node).componentId;
+  const componentId = asRecord(node.configuration).componentId;
   return typeof componentId === "string" && componentId.trim() !== "" ? componentId : undefined;
 }
 
@@ -596,7 +592,7 @@ function finishedWorkedOutValue(value: unknown): boolean {
  * written, it would fail the shape check and the whole journey could not be saved.
  */
 function unfinishedWorkedOut(node: Record<string, unknown>): boolean {
-  const configuration = isRecord(node.configuration) ? node.configuration : {};
+  const configuration = asRecord(node.configuration);
   return (
     node.type === PRESENTATION_VALUE_TYPE &&
     (typeof configuration.to !== "string" || configuration.to === "" || !finishedWorkedOutValue(configuration.value))
@@ -696,7 +692,7 @@ export function withoutStaleMissingTarget(node: ComponentNode): Record<string, u
   if (node.type !== JOURNEY_ROUTE_TYPE) {
     return undefined;
   }
-  const configuration = configurationOf(node);
+  const configuration = asRecord(node.configuration);
   if (
     !Object.prototype.hasOwnProperty.call(configuration, "missingTo") ||
     typeof configuration.to !== "string" ||
@@ -725,7 +721,7 @@ export function journeyFromTree(
   // Page ids first, so a route can name any page, earlier or later.
   const explicit = new Set<string>();
   for (const node of pageNodes) {
-    const pageId = configurationOf(node).pageId;
+    const pageId = asRecord(node.configuration).pageId;
     if (typeof pageId === "string" && pageId.trim() !== "") {
       explicit.add(pageId);
     }
@@ -733,7 +729,7 @@ export function journeyFromTree(
   const pageIdOfNode = new Map<string, string>();
   const used = new Set<string>(explicit);
   for (const node of pageNodes) {
-    const pageId = configurationOf(node).pageId;
+    const pageId = asRecord(node.configuration).pageId;
     if (typeof pageId === "string" && pageId.trim() !== "") {
       pageIdOfNode.set(node.id, pageId);
       continue;
@@ -780,7 +776,7 @@ export function journeyFromTree(
     // page whose id is blank again (its id typed, then undone) never takes it.
     const link = options.routeLinks?.get(routeId);
     const linkedNode = link !== undefined ? pageNodes.find((node) => node.id === link) : undefined;
-    const linkedId = linkedNode !== undefined ? configurationOf(linkedNode).pageId : undefined;
+    const linkedId = linkedNode !== undefined ? asRecord(linkedNode.configuration).pageId : undefined;
     if (typeof linkedId === "string" && linkedId.trim() !== "") {
       return linkedId;
     }
@@ -801,7 +797,7 @@ export function journeyFromTree(
   // refused, as the shape check refuses one, so none ever reaches the definition.
   const misplaced: string[] = [];
   const pages = pageNodes.map((node): JourneyPage => {
-    const configuration = configurationOf(node);
+    const configuration = asRecord(node.configuration);
     const page: Record<string, unknown> = { id: pageIdOfNode.get(node.id) as string };
     const kind = selected(configuration.kind);
     put(page, "kind", kind === "questions" ? undefined : clone(kind));
@@ -812,7 +808,7 @@ export function journeyFromTree(
     put(page, "components", components.length > 0 ? components : undefined);
 
     const routes = childrenOfType(node, JOURNEY_ROUTE_TYPE, JOURNEY_ROUTES_SLOT).flatMap((routeNode) => {
-      const routeConfiguration = configurationOf(routeNode);
+      const routeConfiguration = asRecord(routeNode.configuration);
       const to = routeTarget(routeNode.id, routeConfiguration);
       if (to === undefined) {
         return [];
@@ -836,7 +832,7 @@ export function journeyFromTree(
     options.pageIds?.set(nodeId, pageId);
   }
 
-  const configuration = configurationOf(root);
+  const configuration = asRecord(root.configuration);
   const journey: Record<string, unknown> = { id: journeyId };
   put(journey, "name", text(configuration.name));
   put(journey, "progress", clone(selected(configuration.progress)));

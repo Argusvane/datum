@@ -40,7 +40,7 @@ import { OWN_RULE_KEYS, isScopedPath, renameConditionPaths, renameEntry } from "
 import { ownedNodeReferences } from "../references/collect-journeys.js";
 import type { PathSegment, Reference, ReferenceSite } from "../references/reference-types.js";
 import { renameJourneyEdit } from "../references/rewrite-journeys.js";
-import { isRecord } from "../../core/util/values.js";
+import { asRecord, isRecord } from "../../core/util/values.js";
 
 // The configuration-level rename lives in an eager module of its own, so the builder
 // follows a rename into the definition's journeys without the Journeys mode's chunk.
@@ -268,7 +268,7 @@ function treeNodeReferences(node: ComponentNode): Reference[] {
     ownedNodeReferences(node as unknown as Record<string, unknown>, [], site, out);
     return out;
   }
-  const configuration = isRecord(node.configuration) ? node.configuration : {};
+  const configuration = asRecord(node.configuration);
   const review = configuration.review;
   const labels = isRecord(review) ? review.labels : undefined;
   if (node.type === "journey-page" && isRecord(labels)) {
@@ -308,7 +308,7 @@ function ownRenamesOf(node: ComponentNode, from: string, to: string): JourneyTre
   if (from === "" || from === to || !isOwnTreeNode(node)) {
     return out;
   }
-  const configuration = isRecord(node.configuration) ? node.configuration : {};
+  const configuration = asRecord(node.configuration);
   if (
     node.type === PRESENTATION_VALUE_TYPE &&
     (isRecord(configuration.value) || typeof configuration.value === "string")
@@ -363,7 +363,7 @@ export function journeyRenameEdits(
       changed = true;
       let target = edit.rules
         ? ((node.rules ??= {}) as Record<string, unknown>)
-        : (node.configuration = isRecord(node.configuration) ? node.configuration : {});
+        : (node.configuration = asRecord(node.configuration));
       // A dotted property (`review.labels`) is a path, as `setProperties` reads it.
       const parts = edit.property.split(".");
       const last = parts.pop()!;

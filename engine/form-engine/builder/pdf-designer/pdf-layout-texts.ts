@@ -38,7 +38,7 @@ import { builderText, type BuilderTextKey, type BuilderTextOptions } from "../lo
 import type { TranslatableText } from "../controller/builder-controller.js";
 import type { RenamedTextId } from "../controller/translation-rules.js";
 import type { BuilderCommand } from "../history/command-history.js";
-import { isRecord } from "../../core/util/values.js";
+import { asRecord, isRecord } from "../../core/util/values.js";
 import { readPropertyPath } from "../../core/tree/property-path.js";
 
 /** The localized-text property each PDF component type declares in its inspector (render/pdf/pdf-components.ts). */
@@ -61,11 +61,6 @@ const LAYOUT_TEXTS: ReadonlyArray<{ propertyPath: string; label: BuilderTextKey 
 
 /** The suffix a template mapping's text sits under in the mapping itself. */
 const FILL_SUFFIX = ".source.text";
-
-/** A node's configuration, `{}` when it has none. */
-function configurationOf(node: ComponentNode): Record<string, unknown> {
-  return isRecord(node.configuration) ? node.configuration : {};
-}
 
 /** Whether the map may hold the address (no unsafe segment, which a node id or a field name might be). */
 function isKeyable(address: TextAddress): boolean {
@@ -132,7 +127,7 @@ function layoutTextEntries(configuration: PdfConfiguration | undefined): LayoutT
     }
     const visit = (node: ComponentNode): void => {
       for (const entry of NODE_TEXTS[node.type] ?? []) {
-        const value = configurationOf(node)[entry.propertyPath];
+        const value = asRecord(node.configuration)[entry.propertyPath];
         add({
           group: `${group}.${node.id}`,
           property: entry.propertyPath,
@@ -198,7 +193,7 @@ export function pdfLayoutTexts(
 
 /** What a node says in `locale`, for the group's heading; its id when it says nothing. */
 function worded(node: ComponentNode, property: string, locale: string, sources: TextSources, layoutId: string): string {
-  const authored = configurationOf(node)[property];
+  const authored = asRecord(node.configuration)[property];
   const said =
     typeof authored === "string"
       ? resolveText(authored, pdfNodeTextAddress(layoutId, node.id, property), locale, sources)
@@ -245,7 +240,7 @@ export function setPdfLayoutDefaults(
       if (!node || !(NODE_TEXTS[node.type] ?? []).some((entry) => entry.propertyPath === path[2])) {
         continue;
       }
-      const configuration: Record<string, unknown> = isRecord(node.configuration) ? node.configuration : {};
+      const configuration: Record<string, unknown> = asRecord(node.configuration);
       node.configuration = configuration;
       setPathValue(configuration, path[2]!, value);
       landed = true;

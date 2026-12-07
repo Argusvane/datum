@@ -62,7 +62,7 @@ import {
   type BuilderTextOptions
 } from "../logic/builder-texts.js";
 import { effectivePdfDefaultLayoutId, pdfLayoutLabel, pdfLayoutsOf } from "./layout-catalog.js";
-import { isRecord } from "../../core/util/values.js";
+import { asRecord, isRecord } from "../../core/util/values.js";
 
 /** A layout's condition on its root's Rules tab: stored as the root's `when`, lifted to the layout's top level by the designers. */
 function conditionRules(text?: BuilderTextOptions): readonly RuleDescriptor[] {
@@ -708,7 +708,7 @@ export function followStringProperty(
   writes?: TreeRenameWrites,
   key: string = property
 ): boolean {
-  const config = isRecord(node.configuration) ? node.configuration : {};
+  const config = asRecord(node.configuration);
   const stored = property.includes(".") ? readPropertyPath(config, property) : config[key];
   const committed = typeof stored === "string" ? stored : undefined;
   const draftValue = controller.hasPendingChanges(node.id) ? controller.draftProperty(node.id, property) : committed;

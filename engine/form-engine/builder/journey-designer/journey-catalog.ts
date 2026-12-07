@@ -32,7 +32,7 @@ import { fitsComponentIdGrammar } from "../../core/tree/component-id.js";
 import { isPrototypeName } from "../../core/tree/prototype-names.js";
 import { readPropertyPath } from "../../core/tree/property-path.js";
 import { builderText, type BuilderTextKey, type BuilderTextOptions } from "../logic/builder-texts.js";
-import { isRecord } from "../../core/util/values.js";
+import { asRecord, isRecord } from "../../core/util/values.js";
 
 /** What the form opens as when the host does not say: its default journey, or the whole form. */
 export type JourneyOpensAs = NonNullable<JourneyConfiguration["opensAs"]>;
@@ -202,7 +202,7 @@ function patched(
   configuration: JourneyConfiguration | undefined,
   changes: Record<string, unknown>
 ): JourneyConfiguration {
-  const base: Record<string, unknown> = isRecord(configuration) ? configuration : {};
+  const base: Record<string, unknown> = asRecord(configuration);
   const out: Array<[string, unknown]> = [];
   const has = (key: string): boolean => Object.prototype.hasOwnProperty.call(changes, key);
   for (const [key, value] of Object.entries(base)) {

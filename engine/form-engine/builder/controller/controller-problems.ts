@@ -11,6 +11,7 @@ import {
   kernelStructureVersionMax
 } from "../../core/expressions/definition-structure.js";
 import { isPrototypeName } from "../../core/tree/prototype-names.js";
+import { asRecord } from "../../core/util/values.js";
 import { validationCodesRaisedBy } from "../../validation/core/field-constraints.js";
 import { ENGINE_VALIDATION_CODES } from "../../core/localization/validation-messages.js";
 import { paperOnlyApplies, readComponentPrintSettings } from "../../render/core/print-options.js";
@@ -551,14 +552,12 @@ export function unwordedErrorNotes(
     typeof value === "string"
       ? value.trim() !== ""
       : value !== undefined && value !== null && typeof value === "object";
-  const configurationOf = (node: ComponentNode): Record<string, unknown> =>
-    (node.configuration ?? {}) as Record<string, unknown>;
-  const catalogs = [edited, ...ancestorsOf(tree, componentId)].map((node) => configurationOf(node).messages);
+  const catalogs = [edited, ...ancestorsOf(tree, componentId)].map((node) => asRecord(node.configuration).messages);
   const authored = (code: string): boolean =>
     catalogs.some(
       (catalog) => catalog !== null && typeof catalog === "object" && worded((catalog as Record<string, unknown>)[code])
     ) ||
-    (code === "pattern" && worded(configurationOf(edited).patternMessage));
+    (code === "pattern" && worded(asRecord(edited.configuration).patternMessage));
   const unworded = raised.filter((code) => !authored(code));
   if (unworded.length === 0) {
     return [];

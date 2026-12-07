@@ -13,7 +13,7 @@ import { isPrototypeName } from "../../core/tree/prototype-names.js";
 import { readPropertyPath } from "../../core/tree/property-path.js";
 import { componentIdProblem, isReservedComponentId } from "../../core/tree/component-id.js";
 import { isRuleSourceShape } from "./rules-model.js";
-import { isRecord, canonicalJson } from "../../core/util/values.js";
+import { asRecord, isRecord, canonicalJson } from "../../core/util/values.js";
 
 /** What the box can say is wrong with its text, and where (1-based) when there is a place to point at. */
 export interface ComponentJsonProblem {
@@ -166,7 +166,7 @@ export function componentJsonText(node: ComponentNode): string {
   const shown: Record<string, unknown> = {
     id: node.id,
     type: node.type,
-    configuration: isRecord(node.configuration) ? node.configuration : {}
+    configuration: asRecord(node.configuration)
   };
   if (node.rules && Object.keys(node.rules).length > 0) {
     shown.rules = node.rules;
@@ -536,7 +536,7 @@ export function readComponentJson(
 
 /** What drafting `next` over `node` (as drafted) takes: only what differs. */
 export function componentJsonChanges(node: ComponentNode, next: ComponentJsonValue): ComponentJsonChanges {
-  const current = isRecord(node.configuration) ? node.configuration : {};
+  const current = asRecord(node.configuration);
   const set = Object.entries(next.configuration)
     .filter(([key, value]) => !(key in current) || !same(current[key], value))
     .map(([key, value]) => ({ key, value: structuredClone(value) }));

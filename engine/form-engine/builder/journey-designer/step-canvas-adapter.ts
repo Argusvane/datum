@@ -73,7 +73,7 @@ import {
   reviewRowComponent,
   reviewRowIdPrefix
 } from "./step-review.js";
-import { isRecord } from "../../core/util/values.js";
+import { asRecord } from "../../core/util/values.js";
 
 /** The `type` of a worked-out value (`PRESENTATION_VALUE_TYPE`), spelled here to import nothing of the schema's values. */
 const WORKED_OUT_TYPE = "journey-value";
@@ -205,10 +205,6 @@ export interface StepCanvas {
   reviewRow(journeyTree: ComponentNode, elementId: string): string | undefined;
 }
 
-function configurationOf(node: ComponentNode): Record<string, unknown> {
-  return isRecord(node.configuration) ? node.configuration : {};
-}
-
 function stringOf(value: unknown): string {
   return typeof value === "string" ? value : "";
 }
@@ -242,7 +238,7 @@ interface Built {
 }
 
 function kindOf(node: ComponentNode): JourneyPageKind {
-  const kind = configurationOf(node).kind;
+  const kind = asRecord(node.configuration).kind;
   return kind === "exit" || kind === "review" ? kind : "questions";
 }
 
@@ -340,7 +336,7 @@ export function createStepCanvas(context: StepCanvasContext): StepCanvas {
       if (reviewPage && reviewDropsEntry(node)) {
         return undefined;
       }
-      const configuration = configurationOf(node);
+      const configuration = asRecord(node.configuration);
       if (node.type === JOURNEY_FIELD_TYPE) {
         const componentId = stringOf(configuration.componentId);
         const field = byId.get(componentId);
@@ -378,7 +374,7 @@ export function createStepCanvas(context: StepCanvasContext): StepCanvas {
         return {
           id: node.id,
           type: field.type,
-          configuration: { ...structuredClone(configurationOf(field)), ...(own !== "" ? { label: own } : {}) }
+          configuration: { ...structuredClone(asRecord(field.configuration)), ...(own !== "" ? { label: own } : {}) }
         };
       }
       // A node of the journey's own: drawn as it stands (rules stripped), what it holds converted.
@@ -490,7 +486,7 @@ export function createStepCanvas(context: StepCanvasContext): StepCanvas {
     // The counter counts questions and Check answers pages, as the engine's JourneyView does; an exit page has no number.
     const counted = pages.filter((node) => kindOf(node) !== "exit");
     const review = built.review;
-    const { pageId: _pageId, ...pageConfiguration } = configurationOf(page);
+    const { pageId: _pageId, ...pageConfiguration } = asRecord(page.configuration);
     // A Check answers step is the page as the journey is written (its settings as the engine reads them, a select's
     // "false" a boolean), else the page as the tree holds it.
     const journeyPage = (review?.journey.pages[index] ?? {
@@ -498,7 +494,8 @@ export function createStepCanvas(context: StepCanvasContext): StepCanvas {
       id: writtenPageId(page)
     }) as JourneyPage;
     const journey =
-      review?.journey ?? ({ ...configurationOf(tree), id: context.journeyId(), pages: [] } as unknown as Journey);
+      review?.journey ??
+      ({ ...asRecord(tree.configuration), id: context.journeyId(), pages: [] } as unknown as Journey);
     const ids = review ? review.journey.pages.map((entry) => entry.id) : pages.map(writtenPageId);
     const back = index > 0 ? ids[index - 1] : undefined;
     // No path while editing: the counter and Back follow the list order (the map's), the last step submits
@@ -558,7 +555,7 @@ export function createStepCanvas(context: StepCanvasContext): StepCanvas {
       const stack = [...(page.children?.[JOURNEY_CONTENT_SLOT] ?? [])].reverse();
       while (stack.length > 0) {
         const node = stack.pop() as ComponentNode;
-        if (node.type === JOURNEY_FIELD_TYPE && stringOf(configurationOf(node).componentId) === componentId) {
+        if (node.type === JOURNEY_FIELD_TYPE && stringOf(asRecord(node.configuration).componentId) === componentId) {
           out.push({ pageNodeId: page.id, nodeId: node.id });
         }
         stack.push(
@@ -598,7 +595,7 @@ export function createStepCanvas(context: StepCanvasContext): StepCanvas {
     }
     const counted = pagesOf(tree).filter((node) => kindOf(node) !== "exit");
     const at = counted.findIndex((node) => node.id === page.id);
-    const configuration = configurationOf(page);
+    const configuration = asRecord(page.configuration);
     const name = stringOf(configuration.title) || stringOf(configuration.label) || writtenPageId(page);
     return { id: page.id, label: words.step({ number: at < 0 ? undefined : at + 1, name }) };
   };

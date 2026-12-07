@@ -35,6 +35,7 @@
  * at once — history, a language removed, Save, the catalog's own edits — stays here and never waits for it.
  */
 import { setRootStyles } from "../../render/web-component/root-styles.js";
+import { asRecord } from "../../core/util/values.js";
 import type { DataSourceSet, TranslationCatalog } from "../../core/schema/contracts.js";
 import {
   copyTranslations,
@@ -575,13 +576,6 @@ interface LayoutEntry {
   /** What the root's inspector notes about the layout's condition: the controller's `notes` hook, one per entry. */
   notes: NonNullable<BuilderControllerOptions["notes"]>;
   unsubscribe: () => void;
-}
-
-function readConfig(node: ComponentNode | undefined): Record<string, unknown> {
-  const configuration = node?.configuration;
-  return configuration && typeof configuration === "object" && !Array.isArray(configuration)
-    ? (configuration as Record<string, unknown>)
-    : {};
 }
 
 /** How many pruned subtrees the mode holds against an Undo (see `PdfBuilderModeImpl.pruned`). */
@@ -2408,7 +2402,7 @@ class PdfBuilderModeImpl implements PdfBuilderMode {
     }
     const root = entry.controller.editedNode(entry.controller.rootId());
     return root
-      ? withPdfLayoutCondition(this.model.configuration, selected.id, readConfig(root).when)
+      ? withPdfLayoutCondition(this.model.configuration, selected.id, asRecord(root.configuration).when)
       : this.model.configuration;
   }
 
@@ -2418,7 +2412,7 @@ class PdfBuilderModeImpl implements PdfBuilderMode {
    * condition — and so above the Properties tab's sections too. They never hold a Save.
    */
   private rootNotes(entry: LayoutEntry, edited: ComponentNode): BuilderNote[] {
-    const live = withPdfLayoutCondition(this.model.configuration, entry.id, readConfig(edited).when);
+    const live = withPdfLayoutCondition(this.model.configuration, entry.id, asRecord(edited.configuration).when);
     return pdfLayoutConditionFindings(this.conditionContext(), live)
       .filter((finding) => finding.layoutId === undefined || finding.layoutId === entry.id)
       .map((finding) => ({ target: "rules:when", message: finding.message, severity: "warning" as const }));

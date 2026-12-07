@@ -81,7 +81,7 @@ import { estimateTextWidth, wrapText, type FlowLayoutInput } from "./journey-map
 import type { JourneyMapLayout } from "./journey-map-preferences.js";
 import type { BuilderPluralKey, BuilderTextKey, BuilderTextOptions } from "../logic/builder-texts.js";
 import { builderPlural, builderText } from "./journey-map-texts-en.js";
-import { isRecord } from "../../core/util/values.js";
+import { asRecord } from "../../core/util/values.js";
 
 // The layout is the viewer's preference, read by the mode before this chunk loads: its type and
 // its reading live in the static preferences module, and are shared from there.
@@ -334,10 +334,6 @@ export const JOURNEY_MAP_METRICS = {
 
 const START = "$start";
 const END = "$end";
-
-function configurationOf(node: ComponentNode): Record<string, unknown> {
-  return isRecord(node.configuration) ? node.configuration : {};
-}
 
 function tx(words: JourneyMapWords, key: BuilderTextKey, params?: Record<string, string | number>): string {
   return builderText(key, params, words.text);
@@ -1174,7 +1170,7 @@ function pagesOnlyGraph(
   let exits = 0;
   view.index.pages.forEach((entry, index) => {
     const name = words.pageName(entry);
-    const exit = configurationOf(entry.node).kind === "exit";
+    const exit = asRecord(entry.node.configuration).kind === "exit";
     if (exit) {
       exits += 1;
     }
@@ -1182,7 +1178,7 @@ function pagesOnlyGraph(
     const { findings } = content;
     const badge = badgeOf(findings);
     const titleLines = wrapText(name, m.titleWidth, m.titlePx, 2);
-    const review = configurationOf(entry.node).kind === "review" ? reviewWhat(view, words) : undefined;
+    const review = asRecord(entry.node.configuration).kind === "review" ? reviewWhat(view, words) : undefined;
     const noFields = !content.any && !exit && review === undefined;
     const notes = [
       ...(noFields ? [tx(words, "journey.map.note.nothing")] : []),

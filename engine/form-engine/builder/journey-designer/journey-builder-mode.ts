@@ -230,7 +230,7 @@ import { slotChildren } from "../../core/tree/slots.js";
 import { collectNodes, walkNodes } from "../../core/tree/walk.js";
 // The id lives with the mode's loader, so naming the mode never carries the mode.
 import { JOURNEY_BUILDER_MODE } from "./journey-mode-loader.js";
-import { isRecord } from "../../core/util/values.js";
+import { asRecord, isRecord } from "../../core/util/values.js";
 import { hold, holds, whileHeld } from "../held.js";
 
 export { JOURNEY_BUILDER_MODE };
@@ -2285,7 +2285,7 @@ class JourneyBuilderModeImpl implements JourneyBuilderMode {
           const own: ComponentNode = {
             id: node.id,
             type: node.type,
-            configuration: isRecord(node.configuration) ? node.configuration : {}
+            configuration: asRecord(node.configuration)
           };
           // A worked-out value is no type of the form's: its one text is its label.
           out.push(
@@ -2393,7 +2393,7 @@ class JourneyBuilderModeImpl implements JourneyBuilderMode {
     const pages = entry.controller.previewSnapshot().children?.[JOURNEY_PAGES_SLOT] ?? [];
     const listed = new Set<string>();
     const collect = (node: ComponentNode): void => {
-      const configuration = isRecord(node.configuration) ? node.configuration : {};
+      const configuration = asRecord(node.configuration);
       for (const key of ["componentId", "fills"]) {
         const value = configuration[key];
         if (typeof value === "string" && value !== "") {
