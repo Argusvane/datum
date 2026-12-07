@@ -44,7 +44,8 @@ import { validateId } from "./controller-problems.js";
 import { isPlainObject } from "./controller-property-paths.js";
 import { textsOf } from "./controller-texts.js";
 import { moveRowKeysInRules, repointCopiedReferences } from "../references/rewrite-rules.js";
-import { FORM_TOO_DEEP, reusedNodes, collectIds, collectNodes, isSeededSubmit } from "./controller-tree-shape.js";
+import { FORM_TOO_DEEP, reusedNodes, collectIds, isSeededSubmit } from "./controller-tree-shape.js";
+import { collectNodes } from "../../core/tree/walk.js";
 import type {
   AddComponentInit,
   InsertComponentEntry,

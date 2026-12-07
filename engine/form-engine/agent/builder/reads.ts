@@ -15,6 +15,7 @@ import { DATA_GRID_COMPONENT_TYPE } from "../../core/schema/data-grid.js";
 import { readAgentToolsSetting } from "../../core/schema/agent-tools-setting.js";
 import { readSourceId } from "../../core/schema/data-source-capability.js";
 import { supportedLocaleEntries } from "../../core/localization/supported-locales.js";
+import { findNode, walkNodes } from "../../core/tree/walk.js";
 import { configuredSlotIds } from "../../render/core/tab-slots.js";
 import type { BuilderController } from "../../builder/controller/builder-controller.js";
 import { dependentLines } from "../../builder/controller/dependents.js";
@@ -230,20 +231,6 @@ function ruleKeysFor(node: ComponentNode): string[] {
     keys.push("filter");
   }
   return keys;
-}
-
-function findNode(root: ComponentNode, id: string): ComponentNode | undefined {
-  const stack = [root];
-  while (stack.length > 0) {
-    const node = stack.pop() as ComponentNode;
-    if (node.id === id) {
-      return node;
-    }
-    for (const group of Object.values(node.children ?? {})) {
-      stack.push(...group);
-    }
-  }
-  return undefined;
 }
 
 /** The form's title: the root's `title`, else its `label`, as text. */
@@ -463,9 +450,7 @@ export function readTools(shared: BuilderToolsShared): Tool[] {
       let components = 0;
       let containers = 0;
       let fields = 0;
-      const stack = [root];
-      while (stack.length > 0) {
-        const node = stack.pop() as ComponentNode;
+      walkNodes(root, (node) => {
         components += 1;
         byType[node.type] = (byType[node.type] ?? 0) + 1;
         if (node.children !== undefined) {
@@ -474,10 +459,7 @@ export function readTools(shared: BuilderToolsShared): Tool[] {
         if (node !== root && controller.offersDataKey(node.type)) {
           fields += 1;
         }
-        for (const group of Object.values(node.children ?? {})) {
-          stack.push(...group);
-        }
-      }
+      });
       const top = Object.values(root.children ?? {}).flat();
       const empty = top.length === 0 || (top.length === 1 && isSeededSubmit(top[0]));
       const definition = host.definition();

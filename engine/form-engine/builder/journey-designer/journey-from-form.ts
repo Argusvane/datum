@@ -44,6 +44,7 @@ import { journeyOwn } from "../../core/journey/journey-shared.js";
 import { TABS_COMPONENT_TYPE, readTabDescriptors, tabSlotIds } from "../../render/core/tab-slots.js";
 import { trailingButtonIds } from "../data-model/generate.js";
 import { slotChildren } from "../../core/tree/slots.js";
+import { walkNodes } from "../../core/tree/walk.js";
 import { isRecord } from "../../core/util/values.js";
 
 /** How a journey made from the form divides it into pages. */
@@ -129,10 +130,9 @@ function hasChildren(node: ComponentNode): boolean {
 }
 
 function collectIds(node: ComponentNode, into: Set<string>): void {
-  into.add(node.id);
-  for (const child of childrenOf(node)) {
-    collectIds(child, into);
-  }
+  walkNodes(node, (each) => {
+    into.add(each.id);
+  });
 }
 
 /**

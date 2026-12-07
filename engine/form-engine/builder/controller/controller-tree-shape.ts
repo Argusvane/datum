@@ -6,6 +6,7 @@
 import type { ComponentNode } from "../../core/schema/types.js";
 import { kernelComponentTooDeep, kernelMaxComponentDepth } from "../../core/expressions/compile.js";
 import { NESTING_MAX, nestsPast } from "../../core/tree/nesting.js";
+import { collectNodes } from "../../core/tree/walk.js";
 import { normalizeDataGrids } from "../../core/schema/data-grid.js";
 import { canonicalJson } from "./controller-property-paths.js";
 
@@ -37,24 +38,13 @@ export function normalizeRoot(root: ComponentNode | undefined): ComponentNode {
   return structuredClone(normalizeDataGrids(root ?? defaultRoot()));
 }
 
-/** Every node in a subtree, the top one first. */
-export function subtreeNodes(node: ComponentNode): ComponentNode[] {
-  const nodes = [node];
-  for (const group of Object.values(node.children ?? {})) {
-    for (const child of group) {
-      nodes.push(...subtreeNodes(child));
-    }
-  }
-  return nodes;
-}
-
 /** Each node of `gone`'s subtree that `arriving` puts back under its id, with the node that takes its place. */
 export function reusedNodes(
   gone: ComponentNode,
   arriving: readonly ComponentNode[]
 ): Array<{ before: ComponentNode; after: ComponentNode }> {
-  const incoming = new Map(arriving.flatMap(subtreeNodes).map((node) => [node.id, node] as const));
-  return subtreeNodes(gone).flatMap((before) => {
+  const incoming = new Map(arriving.flatMap(collectNodes).map((node) => [node.id, node] as const));
+  return collectNodes(gone).flatMap((before) => {
     const after = incoming.get(before.id);
     return after ? [{ before, after }] : [];
   });
@@ -62,13 +52,7 @@ export function reusedNodes(
 
 /** Every id in a subtree, so removing a component takes its descendants' drafts with it. */
 export function collectIds(node: ComponentNode): string[] {
-  const ids = [node.id];
-  for (const group of Object.values(node.children ?? {})) {
-    for (const child of group) {
-      ids.push(...collectIds(child));
-    }
-  }
-  return ids;
+  return collectNodes(node).map((each) => each.id);
 }
 
 /**
@@ -147,16 +131,6 @@ export function componentLevels(root: ComponentNode): Map<string, number> {
   };
   walk(root, 1);
   return levels;
-}
-
-/** Every node in a subtree, in document order. */
-export function collectNodes(node: ComponentNode): ComponentNode[] {
-  return [
-    node,
-    ...Object.values(node.children ?? {})
-      .flat()
-      .flatMap(collectNodes)
-  ];
 }
 
 /** A tree's ids, types and slots in order, nothing of their configuration: what a structural step changes. */

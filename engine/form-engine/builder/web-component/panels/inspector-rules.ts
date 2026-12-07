@@ -129,22 +129,6 @@ function loadLogicModel(): Promise<LogicModelModule> {
   return logicModelLoad;
 }
 
-/** The committed node `id` under `root`, walking every slot. */
-function findComponentNode(root: ComponentNode, id: string): ComponentNode | undefined {
-  if (root.id === id) {
-    return root;
-  }
-  for (const slot of Object.values(root.children ?? {})) {
-    for (const child of slot) {
-      const found = findComponentNode(child, id);
-      if (found) {
-        return found;
-      }
-    }
-  }
-  return undefined;
-}
-
 /** A token of a rule's sentence or printed formula as the "Reads as" line draws it. */
 function readsToken(kind: string, text: string): RuleReadsToken {
   return { kind: kind === "field" ? "field" : kind === "value" ? "value" : "word", text };
@@ -962,7 +946,7 @@ function committedRuleSourceOf(panel: InspectorInternals, nodeId: string, descri
   if (descriptor.target) {
     return controller.getProperty(nodeId, descriptor.target.propertyPath) ?? undefined;
   }
-  return findComponentNode(controller.snapshot(), nodeId)?.rules?.[descriptor.key as RuleKey];
+  return controller.snapshotNode(nodeId)?.rules?.[descriptor.key as RuleKey];
 }
 
 /**

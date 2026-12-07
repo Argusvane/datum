@@ -130,7 +130,8 @@ import { readPropertyPath } from "../../core/tree/property-path.js";
 import { remove, removeComponents, removeEachWithReferences } from "./controller-removal.js";
 import { renameWith, followRename } from "./controller-renames.js";
 import { textsOf } from "./controller-texts.js";
-import { defaultRoot, assertOpenable, normalizeRoot, collectIds, collectNodes } from "./controller-tree-shape.js";
+import { defaultRoot, assertOpenable, normalizeRoot, collectIds } from "./controller-tree-shape.js";
+import { collectNodes } from "../../core/tree/walk.js";
 import type {
   TranslatableText,
   LocalizationActions,
@@ -2066,6 +2067,17 @@ export class BuilderController {
    */
   public snapshot(): ComponentNode {
     return this.editor.snapshot();
+  }
+
+  /**
+   * The committed component `componentId` and its subtree, copied as {@link snapshot} copies the
+   * whole tree (fresh nodes sharing the tree's own `configuration` and `rules` objects, which a
+   * caller must never write into); `undefined` when the tree holds no such id. What a panel that
+   * reads one component's type or settings asks for, rather than copying every node of the form
+   * to find it. Draft edits are not applied: {@link editedNode} is the component as edited.
+   */
+  public snapshotNode(componentId: string): ComponentNode | undefined {
+    return this.editor.componentTree().getNode(componentId);
   }
 
   /**
