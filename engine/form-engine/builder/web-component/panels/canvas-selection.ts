@@ -14,6 +14,7 @@ import type { DatumBuilderPropertiesElement } from "./inspector-element.js";
 import type { CanvasInternals } from "./canvas-shared.js";
 import { clearDropIndicator, ensureMarker } from "./canvas-drop.js";
 import { formLoad, hold } from "../../held.js";
+import { retryingImport } from "../../retrying-import.js";
 
 /** The canvas's components in reading order (depth first, slot by slot), the root left out: what the arrow keys walk. */
 export function readingOrder(view: NestedTreeNodeView): NestedTreeNodeView[] {
@@ -37,19 +38,10 @@ export function readingOrder(view: NestedTreeNodeView): NestedTreeNodeView[] {
 type MoveUiModule = typeof import("../../drag-drop/move-ui.js");
 export type CanvasMoveType = InstanceType<MoveUiModule["CanvasMove"]>;
 
-let moveUiLoad: Promise<MoveUiModule> | undefined;
+const moveUiChunk = /* @__PURE__ */ retryingImport(() => import("../../drag-drop/move-ui.js"));
 
 function loadMoveUi(): Promise<MoveUiModule> {
-  if (!moveUiLoad) {
-    const next = import("../../drag-drop/move-ui.js");
-    next.catch(() => {
-      if (moveUiLoad === next) {
-        moveUiLoad = undefined;
-      }
-    });
-    moveUiLoad = next;
-  }
-  return moveUiLoad;
+  return moveUiChunk.load();
 }
 
 /** The selection bar's actions, in its order. */

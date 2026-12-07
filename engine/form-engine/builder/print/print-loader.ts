@@ -2,19 +2,12 @@
  * The Print workspace's loader: its chunk is fetched the first time the author opens Print, once
  * per page; a failed load is tried again on the next call (Retry on the failure card).
  */
+import { retryingImport } from "../retrying-import.js";
+
 export type PrintSurfaceModule = typeof import("./print-surface.js");
 
-let memo: Promise<PrintSurfaceModule> | undefined;
+const chunk = /* @__PURE__ */ retryingImport(() => import("./print-surface.js"));
 
 export function loadPrintSurface(): Promise<PrintSurfaceModule> {
-  if (!memo) {
-    const next = import("./print-surface.js");
-    next.catch(() => {
-      if (memo === next) {
-        memo = undefined;
-      }
-    });
-    memo = next;
-  }
-  return memo;
+  return chunk.load();
 }
