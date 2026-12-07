@@ -3479,7 +3479,9 @@ export class BuilderController {
    * Writes a configuration value straight to the tree **without** an undo entry, the open draft
    * kept in step as {@link setProperty} keeps it. For a value a catalog owns and mirrors into
    * the tree, whose changes are not the tree's to undo: a journey renamed from the documents
-   * menu, so the author's next Undo takes back their own last edit.
+   * menu, so the author's next Undo takes back their own last edit. Refused as
+   * {@link setProperties} refuses an unrecorded edit; a value the component already has writes
+   * nothing and, with no draft open to keep in step, is not heard.
    */
   public setPropertyUnrecorded(componentId: string, propertyPath: string, value: unknown): void {
     return setPropertyUnrecorded(this.internals, componentId, propertyPath, value);

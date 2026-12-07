@@ -79,7 +79,8 @@ export function setRules(
  * Writes a configuration value straight to the tree (one undo entry per call; none for the
  * value it has). The properties panel goes through {@link setDraftProperty} instead; this
  * stays the direct path for a host driving the builder programmatically. An open draft is
- * kept in step so the canvas preview does not fall behind the tree.
+ * kept in step so the canvas preview does not fall behind the tree. It is a batch of one
+ * edit ({@link setProperties}), whose refusals, fold, translations and data moves it shares.
  */
 export function setProperty(
   controller: ControllerInternals,
@@ -87,78 +88,17 @@ export function setProperty(
   propertyPath: string,
   value: unknown
 ): void {
+  // A path through a prototype is named before an unknown id or a value too deep for its place.
   assertSafePropertyPath(propertyPath);
-  const tree = controller.editor.componentTree();
-  const node = tree.find(componentId);
-  if (!node) {
-    throw new Error(`Component not found: ${componentId}`);
-  }
-  assertFitsAt(controller, componentId, propertyPath.split(".").length, value, `The value for "${propertyPath}"`);
-  const set = new SetPropertyCommand(tree, componentId, propertyPath, value);
-  // What the configuration will be once `set` runs — a grid's column fold is decided from
-  // it, and joins the same undo entry (see commitDraft).
-  const nextConfiguration: Record<string, unknown> = isPlainObject(node.configuration)
-    ? structuredClone(node.configuration)
-    : {};
-  writePropertyPath(nextConfiguration, propertyPath, value);
-  // A value the component already has is no edit: no undo entry for the author to step through.
-  // An open draft is still kept in step, as by any other write.
-  if (canonicalJson(nextConfiguration) === canonicalJson(node.configuration ?? {})) {
-    if (keepDraftsInStep(controller, [{ componentId, propertyPath, value }])) {
-      controller.idError = undefined;
-      controller.refreshCssClassChecks();
-      controller.emitChange("edit");
-    }
-    return;
-  }
-  refuseRepeatedChromeId(controller, componentId, node.configuration, nextConfiguration);
-  refuseReservedPageId(controller, node.configuration, nextConfiguration);
-  const fold = gridColumnFoldFor(controller, componentId, nextConfiguration);
-  // An option, message, tab or part this write deletes takes its translations with it, in the same entry.
-  const renamedTexts: RenamedTextId[] = [];
-  const swept = translationsCommand(
-    controller,
-    controller.translationsValue,
-    sweepConfigurationTexts(
-      controller.translationsValue ?? {},
-      componentId,
-      componentId === controller.rootId(),
-      node.configuration,
-      nextConfiguration,
-      renamedTexts
-    )
-  );
-  const steps: BuilderCommand[] = [set, ...(fold ? [fold] : []), ...(swept ? [swept] : [])];
-  const command = steps.length > 1 ? new CompositeCommand(set.id, steps) : set;
-  // A key that moves where answers are stored takes what reads them by path along, in one step,
-  // and is refused when it would put the answer where another component's is.
-  const moving = movesData(node.configuration, nextConfiguration);
-  const clash = moving
-    ? dataPathProblemAfter(controller, (scratch) =>
-        replaceScratchConfiguration(scratch, componentId, nextConfiguration)
-      )
-    : undefined;
-  if (clash) {
-    throw new Error(clash);
-  }
-  const moved = moving ? executeMovingData(controller, command) : (controller.editor.execute(command), undefined);
-  controller.announceRenames(renamedTexts);
-  keepDraftsInStep(controller, [{ componentId, propertyPath, value }]);
-  controller.idError = undefined;
-  controller.refreshCssClassChecks();
-  // Heard inside the step a move of data opened, so a follow-up made as it is heard joins it.
-  if (moved) {
-    moved.join(() => controller.emitChange("edit"));
-  } else {
-    controller.emitChange("edit");
-  }
+  setProperties(controller, [{ componentId, propertyPath, value }]);
 }
 
 /**
  * Writes a configuration value straight to the tree **without** an undo entry, the open draft
  * kept in step as {@link setProperty} keeps it. For a value a catalog owns and mirrors into
  * the tree, whose changes are not the tree's to undo: a journey renamed from the documents
- * menu, so the author's next Undo takes back their own last edit.
+ * menu, so the author's next Undo takes back their own last edit. A batch of one unrecorded
+ * edit ({@link setProperties}): a value the component already has writes nothing.
  */
 export function setPropertyUnrecorded(
   controller: ControllerInternals,
@@ -167,34 +107,14 @@ export function setPropertyUnrecorded(
   value: unknown
 ): void {
   assertSafePropertyPath(propertyPath);
-  const tree = controller.editor.componentTree();
-  const node = tree.find(componentId);
-  if (!node) {
-    throw new Error(`Component not found: ${componentId}`);
-  }
-  assertFitsAt(controller, componentId, propertyPath.split(".").length, value, `The value for "${propertyPath}"`);
-  const nextConfiguration: Record<string, unknown> = isPlainObject(node.configuration)
-    ? structuredClone(node.configuration)
-    : {};
-  writePropertyPath(nextConfiguration, propertyPath, value);
-  refuseReservedPageId(controller, node.configuration, nextConfiguration);
-  controller.editor.executeUnrecorded(new SetPropertyCommand(tree, componentId, propertyPath, value));
-  const draft = controller.drafts.get(componentId);
-  if (draft) {
-    if (!isPlainObject(draft.configuration)) {
-      draft.configuration = {};
-    }
-    // A copy: the caller editing its object later never changes what Save commits.
-    writePropertyPath(draft.configuration as Record<string, unknown>, propertyPath, structuredClone(value));
-  }
-  controller.emitChange("edit");
+  setProperties(controller, [{ componentId, propertyPath, value }], { unrecorded: true });
 }
 
 /**
  * Writes several configuration values straight to the tree as **one** undo entry (none when
  * every value is as it was): the PDF designer filling every field of a template at once, say.
- * Each is written as
- * {@link setProperty} writes it, in order, and a grid's column fold joins the same entry.
+ * Each is written in order, and a grid's column fold joins the same entry; {@link setProperty}
+ * is a batch of one.
  * An edit with `target: "rules"` sets the node's rule `propertyPath` (a key of its `rules`;
  * `undefined` removes it) in the same entry instead — a journey following a rename into the
  * rules of a presentation's own nodes; one with `target: "children"` puts `value`
@@ -202,10 +122,10 @@ export function setPropertyUnrecorded(
  * rename into nodes that share an id, which no edit by id reaches. Every id is checked first, so an unknown one
  * throws before anything is written. The translations of an option, message, tab or header
  * or footer part an edit deletes go in the same entry. Translations are written
- * with {@link setTranslations}, never here. `unrecorded` writes them with no entry at all, as
- * {@link setPropertyUnrecorded} does: a journey's tree following a form rename, which the form's
- * step re-derives on its Undo and Redo. A recorded batch that would put two components' answers
- * in one place throws before anything is written, as {@link setProperty} does.
+ * with {@link setTranslations}, never here. `unrecorded` writes them with no entry at all
+ * ({@link setPropertyUnrecorded} is a batch of one such edit): a journey's tree following a form
+ * rename, which the form's step re-derives on its Undo and Redo. A recorded batch that would put
+ * two components' answers in one place throws before anything is written.
  */
 export function setProperties(
   controller: ControllerInternals,

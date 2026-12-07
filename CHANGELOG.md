@@ -66,6 +66,10 @@ release across npm, Maven Central and PyPI. 0.1.0, 0.2.0 and 0.3.0 are published
   to the same verdict; a forged answer at a key the browser hid changes nothing. It runs with `npm test` on a fixed
   seed, nightly on fresh ones (`test:fuzz`), and from `npm run test:parity`. The disagreements it found and does
   not yet hold are written out in that file as expected failures.
+- Builder: `setPropertyUnrecorded` writes as an unrecorded one-edit `setProperties` does. A value the component
+  already has writes nothing and, with no draft open, is not heard; a write that deletes an option, message, tab or
+  header or footer part takes its translations with it, a grid folds a removed column, and a repeated header or
+  footer part id is refused.
 
 ## [0.3.0] - 2026-12-05
 
