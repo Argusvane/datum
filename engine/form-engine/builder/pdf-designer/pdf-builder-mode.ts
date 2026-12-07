@@ -38,6 +38,7 @@ import { setRootStyles } from "../../render/web-component/root-styles.js";
 import { asRecord } from "../../core/util/values.js";
 import type { DataSourceSet, TranslationCatalog } from "../../core/schema/contracts.js";
 import {
+  addressKey,
   copyTranslations,
   listTranslations,
   moveTranslations,
@@ -2168,7 +2169,7 @@ class PdfBuilderModeImpl implements PdfBuilderMode {
         path.every((segment, at) => item.address.path[at] === segment)
     );
     if (held.length > 0) {
-      const key = JSON.stringify([prefix.kind, prefix.owner ?? null, ...path]);
+      const key = addressKey(prefix);
       this.pruned.delete(key);
       this.pruned.set(key, held);
       // An Undo that never comes must not grow the session without end: the oldest are let go.
@@ -2186,7 +2187,7 @@ class PdfBuilderModeImpl implements PdfBuilderMode {
   private defaultsOf(layouts: readonly PdfLayoutDocument[], skip?: ReadonlyMap<string, string>): Map<string, string> {
     const out = new Map<string, string>();
     for (const text of pdfOutsideTexts({ layouts: [...layouts] } as PdfConfiguration)) {
-      const key = JSON.stringify([text.address.kind, text.address.owner ?? null, ...text.address.path]);
+      const key = addressKey(text.address);
       if (!skip?.has(key)) {
         out.set(key, text.default);
       }
@@ -2205,9 +2206,7 @@ class PdfBuilderModeImpl implements PdfBuilderMode {
     }
     let next = map;
     for (const [key, items] of [...this.pruned]) {
-      const back = items.filter((item) =>
-        returning.has(JSON.stringify([item.address.kind, item.address.owner ?? null, ...item.address.path]))
-      );
+      const back = items.filter((item) => returning.has(addressKey(item.address)));
       if (back.length === 0) {
         continue;
       }

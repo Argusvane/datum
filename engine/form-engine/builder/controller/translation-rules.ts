@@ -40,11 +40,6 @@ export interface RenamedTextId {
   path?: string[];
 }
 
-/** A stable key for an address, to find a text by where it lives. */
-export function addressKey(address: TextAddress): string {
-  return JSON.stringify([address.kind, address.owner ?? null, ...address.path]);
-}
-
 /**
  * How deep the walks below follow a group inside a group: the nesting a definition may have at
  * most (the renderer's reader stops there too), so a chrome nested without end is read to that

@@ -2,6 +2,7 @@ import { normalizeLocaleTag, primaryLocaleSubtag } from "../../core/localization
 import { languageCodeProblem } from "../controller/language-edits.js";
 import { guardSpreadsheetCell, unguardSpreadsheetCell } from "../../core/text/spreadsheet-cell.js";
 import {
+  addressKey,
   isSafeSegment,
   isSourceHash,
   sourceHash,
@@ -275,10 +276,6 @@ function unescapeSegment(segment: string): string | undefined {
 
 function pathString(address: TextAddress): string {
   return address.path.map(escapeSegment).join("/");
-}
-
-function addressKey(address: TextAddress): string {
-  return JSON.stringify([address.kind, address.owner ?? null, address.path]);
 }
 
 function isKind(value: string): value is TranslationKind {

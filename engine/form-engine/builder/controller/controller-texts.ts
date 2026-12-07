@@ -11,6 +11,7 @@ import { TABS_COMPONENT_TYPE } from "../../render/core/tab-descriptors.js";
 import { isInlineOption } from "../../core/schema/inline-options.js";
 import { resolveLocalizedText } from "../../core/localization/localized-text.js";
 import {
+  addressKey,
   addressOf,
   addressOfPropertyPath,
   isSafeSegment,
@@ -24,7 +25,7 @@ import type { ControllerInternals } from "./controller-internals.js";
 import { readPropertyPath } from "../../core/tree/property-path.js";
 import { isRecord } from "../../core/util/values.js";
 import type { TranslatableText } from "./controller-types.js";
-import { addressKey, chromeTextRows, tabLabelAddress } from "./translation-rules.js";
+import { chromeTextRows, tabLabelAddress } from "./translation-rules.js";
 
 /**
  * Where the text a component's editor declares at `propertyPath` is translated: the module's own

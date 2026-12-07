@@ -84,6 +84,7 @@
 import type { JourneyNavigationResult, JourneyTrace, JourneyView } from "../../core/journey/journey-types.js";
 import type { ComponentDefinition, TranslationCatalog } from "../../core/schema/contracts.js";
 import {
+  addressKey,
   addressOf,
   copyTranslations,
   listTranslations,
@@ -625,11 +626,6 @@ function withHeadingHidden(journey: Journey): Journey {
 
 /** How many pruned subtrees the mode holds against an Undo (see `JourneyBuilderModeImpl.pruned`). */
 const PRUNED_KEPT = 200;
-
-/** A key for a text address or a prefix of one, for the maps that remember them. */
-function addressKey(address: TextAddress | TranslationPrefix): string {
-  return JSON.stringify([address.kind, address.owner ?? null, ...(address.path ?? [])]);
-}
 
 /** Whether `address` is the prefix itself or below it. */
 function underPrefix(address: TextAddress, prefix: TranslationPrefix): boolean {

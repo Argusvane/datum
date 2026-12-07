@@ -9,6 +9,7 @@ import type { LocalizationConfiguration } from "../../core/schema/types.js";
 import { normalizeLocaleTag } from "../../core/localization/localized-text.js";
 import { supportedLocaleCodes, supportedLocaleEntries } from "../../core/localization/supported-locales.js";
 import {
+  addressKey,
   isStale,
   makeDefaultLocale as swapDefaultTranslations,
   reconcileTranslation,
@@ -46,7 +47,7 @@ import {
   withLanguageRemoved,
   withLanguageRenamed
 } from "./language-edits.js";
-import { addressKey, writeTextInConfiguration, type RenamedTextId } from "./translation-rules.js";
+import { writeTextInConfiguration, type RenamedTextId } from "./translation-rules.js";
 
 /**
  * One history command rewriting the outside documents `rewrite` changes, or `undefined` when

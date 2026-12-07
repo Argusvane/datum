@@ -23,6 +23,7 @@
  */
 import { setPathValue, type OutsideDefaultEdit, type OutsideText } from "../../core/localization/locale-documents.js";
 import {
+  addressKey,
   isSafeSegment,
   resolveText,
   type FormTranslations,
@@ -362,10 +363,6 @@ export function layoutTextChanges(before: PdfLayoutDocument, after: PdfLayoutDoc
     }
   }
   return changes;
-}
-
-function addressKey(address: TextAddress): string {
-  return JSON.stringify([address.kind, address.owner, address.path]);
 }
 
 /** The definition's translations as the form's controller holds them now; `undefined` when it has none or is not there. */

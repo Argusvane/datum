@@ -92,6 +92,15 @@ export interface TranslationPrefix {
   path?: readonly string[];
 }
 
+/**
+ * A stable key for an address or a prefix of one, to find a text, or a subtree of the map, by
+ * where it lives: the JSON of its kind, its owner (`null` for none) and its path's segments, one
+ * after another. A prefix whose path is an address's whole path makes the address's key.
+ */
+export function addressKey(address: TextAddress | TranslationPrefix): string {
+  return JSON.stringify([address.kind, address.owner ?? null, ...(address.path ?? [])]);
+}
+
 /** What {@link resolveText} reads besides the default: the definition's map and the host's catalog. */
 export interface TextSources {
   translations?: FormTranslations | undefined;
