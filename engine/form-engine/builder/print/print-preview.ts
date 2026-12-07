@@ -22,7 +22,7 @@ import {
   writePrintDocument,
   type PrintDocumentPrepare
 } from "../../render/web-component/print-frame.js";
-import type { PrintPageSize, PrintSlotPiece } from "../../render/print/index.js";
+import type { PrintSlotPiece } from "../../render/print/index.js";
 import type { PreparedPrint } from "../../render/print/document.js";
 import type { PrintModel, PrintNode } from "../../render/print/model.js";
 import { estimatePageStarts, type PrintBlock, type PrintPagination } from "./print-breaks.js";
@@ -68,11 +68,6 @@ export function cssLengthPx(value: string | undefined): number {
     default:
       return (amount * 96) / 25.4;
   }
-}
-
-/** The page size the preview asks the print for: the paper it shows. */
-export function pageSizeOf(paper: PrintPaper): PrintPageSize {
-  return paper;
 }
 
 /** The measure a browser gives: each block's box against the top of the body's content. */

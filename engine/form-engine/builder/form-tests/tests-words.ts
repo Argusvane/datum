@@ -845,11 +845,3 @@ export function createTestsWords(options: TestsWordsOptions): TestsWords {
     status
   };
 }
-
-/** The sentence for a reason Accept new behaviour offers no rewrite, from the outcome's `refused`. */
-export function acceptRefusalText(
-  refused: "formula" | "noActual" | "notExpectation" | "action",
-  options?: TestsWordsOptions["text"]
-): string {
-  return builderText(`tests.accept.refused.${refused}` as BuilderTextKey, undefined, options);
-}
