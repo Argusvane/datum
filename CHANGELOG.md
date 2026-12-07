@@ -43,6 +43,8 @@ release across npm, Maven Central and PyPI. 0.1.0, 0.2.0 and 0.3.0 are published
   `items.0.label` on a component with no `items`) makes the list in an open draft as it does in the form. The draft
   made an object keyed `"0"` instead: it stayed unsaved after its own edits were undone, and its Save replaced the
   list with that object. A property path now reads a list only by an entry's index, so `options.length` reads nothing.
+  The agent's `set_properties` reads such a write as the form does: one whole option written at `options.0` on a
+  component with no options is written as a list of that option, where it was refused.
 - Builder: a Save compares a component's settings by what they hold, not the order of their keys, as the unsaved
   marker already did. Setting the form's Frame to Not set and back, then changing its id or version, no longer saves an
   undo entry that changes nothing.
