@@ -91,11 +91,65 @@ describe("walkNodes", () => {
     expect(seen).toEqual(["only"]);
   });
 
-  it("walks a node object met again (a cycle) only once", () => {
+  it("does not walk a node again below itself (a cycle), so the walk ends", () => {
     const root: ComponentNode = { id: "root", type: "form", configuration: {}, children: { content: [] } };
     const child: ComponentNode = { id: "child", type: "group", configuration: {}, children: { content: [root] } };
     root.children!["content"]!.push(child);
     expect(ids(collectNodes(root))).toEqual(["root", "child"]);
+  });
+
+  it("walks one node object placed in two slots at each place, in document order", () => {
+    const shared = leaf("x", "panel");
+    const root: ComponentNode = {
+      id: "p",
+      type: "panel",
+      configuration: {},
+      children: { a: [shared, leaf("between")], b: [shared] }
+    };
+    const nodes = collectNodes(root);
+    expect(ids(nodes)).toEqual(["p", "x", "between", "x"]);
+    expect(nodes[1]).toBe(shared);
+    expect(nodes[3]).toBe(shared);
+    expect(findNode(root, "x")).toBe(shared);
+    const stopped: string[] = [];
+    walkNodes(root, (node) => {
+      stopped.push(node.id);
+      return node.id !== "between";
+    });
+    expect(stopped).toEqual(["p", "x", "between"]);
+  });
+
+  it("walks a shared node that holds children in full at each place", () => {
+    const shared: ComponentNode = {
+      id: "s",
+      type: "group",
+      configuration: {},
+      children: {
+        content: [leaf("s1"), { id: "s2", type: "group", configuration: {}, children: { content: [leaf("s3")] } }]
+      }
+    };
+    const root: ComponentNode = {
+      id: "root",
+      type: "form",
+      configuration: {},
+      children: {
+        content: [shared, leaf("mid")],
+        footer: [{ id: "f", type: "group", configuration: {}, children: { content: [shared] } }]
+      }
+    };
+    expect(ids(collectNodes(root))).toEqual(["root", "s", "s1", "s2", "s3", "mid", "f", "s", "s1", "s2", "s3"]);
+  });
+
+  it("ends a cycle reached through a shared node at each place it is reached", () => {
+    const shared: ComponentNode = { id: "s", type: "group", configuration: {}, children: { content: [] } };
+    shared.children!["content"]!.push(shared);
+    const root: ComponentNode = {
+      id: "root",
+      type: "form",
+      configuration: {},
+      children: { a: [shared], b: [shared] }
+    };
+    expect(ids(collectNodes(root))).toEqual(["root", "s", "s"]);
   });
 
   it("walks a tree nested far past the call stack's depth", () => {
