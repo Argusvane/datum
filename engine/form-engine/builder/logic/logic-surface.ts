@@ -889,7 +889,6 @@ export class DatumBuilderLogicElement extends BuilderControllerElement {
     } else {
       this.restoreFocus(focus);
     }
-    this.reportSheet(this.working !== undefined);
     if (this.working?.ruleId !== undefined) {
       this.sheetRuleId = this.working.ruleId;
     }
@@ -955,19 +954,6 @@ export class DatumBuilderLogicElement extends BuilderControllerElement {
     working.baseline = this.serialize(working);
     this.editorState = undefined;
     this.editor?.setText(text);
-  }
-
-  /** Whether the editor is up, as last said: a phone draws it as a sheet over the shell's bars. */
-  private sheetReported = false;
-
-  private reportSheet(open: boolean): void {
-    if (open === this.sheetReported) {
-      return;
-    }
-    this.sheetReported = open;
-    this.dispatchEvent(
-      new CustomEvent<{ open: boolean }>("builder-sheet-change", { detail: { open }, bubbles: true, composed: true })
-    );
   }
 
   private filtersHtml(model: LogicModel): string {

@@ -231,19 +231,6 @@ export class DatumBuilderDataElement extends BuilderControllerElement {
     return this.words.text(key, params);
   }
 
-  /** Whether the editor is up, as last said: a phone draws it as a sheet over the shell's bars. */
-  private sheetReported = false;
-
-  private reportSheet(open: boolean): void {
-    if (open === this.sheetReported) {
-      return;
-    }
-    this.sheetReported = open;
-    this.dispatchEvent(
-      new CustomEvent<{ open: boolean }>("builder-sheet-change", { detail: { open }, bubbles: true, composed: true })
-    );
-  }
-
   /** The answer the editor shows: the selection, when it is one of the table's rows. */
   private subject(): SchemaRow | undefined {
     const selected = this.ctrl?.selectedComponentId();
@@ -326,7 +313,6 @@ export class DatumBuilderDataElement extends BuilderControllerElement {
     const subject = this.subject();
     const focus = this.captureFocus();
     main.toggleAttribute("data-editing", subject !== undefined);
-    this.reportSheet(subject !== undefined);
     main.innerHTML = `<section class="data-main card${this.view === "table" ? "" : " data-main--json"}" aria-labelledby="data-title">
           ${this.headHtml()}
           ${this.notice ? `<p class="note" data-data-notice>${esc(this.notice)}</p>` : ""}

@@ -6,7 +6,9 @@
  * (swipe down dismisses, a tap toggles tall). The surfaces keep their own Close buttons.
  *
  * The surfaces repaint their whole shadow root, so `sync` runs after every paint and puts the
- * dialog attributes, the scrim and the grabber back on the new markup.
+ * dialog attributes, the scrim and the grabber back on the new markup. It also tells the shell,
+ * with `builder-sheet-change` from the surface, whether the editor is up: a phone draws it as a
+ * sheet over the shell's bars, and the shell dims and stills them.
  */
 import { composingKey } from "./builder-shared.js";
 import { attachSheetGestures } from "./sheet-gestures.js";
@@ -44,6 +46,11 @@ export class SurfaceSheet {
   private off: (() => void) | undefined;
   private tall = false;
   private active = false;
+  /**
+   * Whether the editor is up, as last told to the shell. Kept across {@link dispose}: a surface
+   * taken off the page and put back says only what changed since it last said anything.
+   */
+  private reported = false;
 
   public constructor(private readonly o: SurfaceSheetOptions) {}
 
@@ -52,8 +59,17 @@ export class SurfaceSheet {
     return this.active;
   }
 
-  /** Runs after each paint; `open` says whether the surface has an editor to show. */
+  /**
+   * Runs after each paint; `open` says whether the surface has an editor to show. A change of
+   * `open` is told first, whatever the tier: the shell decides what a phone does with it.
+   */
   public sync(open: boolean): void {
+    if (open !== this.reported) {
+      this.reported = open;
+      this.o.host.dispatchEvent(
+        new CustomEvent<{ open: boolean }>("builder-sheet-change", { detail: { open }, bubbles: true, composed: true })
+      );
+    }
     this.off?.();
     this.off = undefined;
     const sheet = this.o.sheet();
