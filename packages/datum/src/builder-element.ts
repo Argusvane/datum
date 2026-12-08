@@ -80,6 +80,7 @@ import {
   rootStyleMarkup
 } from "@argusvane/datum-engine";
 
+import { ChunkLoadError } from "./chunk-load-error.js";
 import type { DatumFormDataSources } from "./form-element.js";
 import type { IntegrityManifest } from "./integrity.js";
 import {
@@ -4355,10 +4356,20 @@ export class DatumFormBuilderElement extends ElementBase {
         : import("./integrity.js").then(({ pinnedModuleOptions }) =>
             pinnedModuleOptions(defaultPdfModuleUrl(), { manifest, manifestIntegrity })
           );
+    // Either way the support is built once and shared: a preview or a PDF setting that assigns the
+    // side its support again reuses it, and a failed load is forgotten, so the next use tries again.
+    // The bundle's own executor is two chunks a host deletes together, the small one that keeps the
+    // shared support and the executor it loads: either missing is a ChunkLoadError naming the executor.
+    const missing = (error: unknown): never => {
+      throw new ChunkLoadError("The PDF executor (datum-builder-pdf-*.js)", error);
+    };
     const support = pdfByUrl
       ? () => loadPdfSupport(spec ?? "auto", { integrity: pdfIntegrity, manifest, manifestIntegrity })
       : () =>
-          Promise.all([import("./pdf.js"), ownOptions()]).then(([module, options]) => module.createPdfSupport(options));
+          import("./builder-pdf-support.js").then(
+            (module) => module.loadBundledPdfSupport({ manifest, manifestIntegrity }, ownOptions, missing),
+            missing
+          );
     const pages = pagesByUrl
       ? () =>
           loadPdfPageRasterizer(resolvePdfPagesModuleUrl(pagesSpec, pdfModuleUrl), {
