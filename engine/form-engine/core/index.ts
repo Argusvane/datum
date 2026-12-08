@@ -65,6 +65,7 @@ export * from "./state/semantic-state.js";
 export * from "./state/submittable-fold.js";
 export * from "./state/hidden-value-policy.js";
 export * from "./state/host-context.js";
+export { sameAnswer } from "./state/answer-shape.js";
 export * from "./tree/component-id.js";
 export * from "./tree/component-path.js";
 export * from "./tree/component-tree.js";

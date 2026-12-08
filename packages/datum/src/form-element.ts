@@ -21,6 +21,7 @@ import {
   resolveJourneySelection,
   resolveFormText,
   resolveText,
+  sameAnswer,
   stringifyComponentPath,
   supportedLocaleCodes,
   type AgentProvenance,
@@ -697,14 +698,6 @@ interface PendingChange {
   timer?: ReturnType<typeof setTimeout> | undefined;
 }
 const DRAFT_STORE_PREFIX = "datum-form:";
-
-/** Whether two answers are the same: the same value, or the same JSON (an object rebuilt by a recompute). */
-function sameAnswer(before: unknown, after: unknown): boolean {
-  return (
-    Object.is(before, after) ||
-    (typeof before === "object" && typeof after === "object" && JSON.stringify(before) === JSON.stringify(after))
-  );
-}
 
 /** The value path a change event is about, as `datum-change` reports it; `""` when the event names none. */
 function changedPathOf(event: { path?: ComponentPath; componentId?: string }): string {
