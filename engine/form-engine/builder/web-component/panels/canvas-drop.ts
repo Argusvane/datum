@@ -16,6 +16,7 @@ import {
 } from "../builder-shared.js";
 import { isStarterSubmitButton } from "../starter-submit.js";
 import { writeText, type CanvasInternals } from "./canvas-shared.js";
+import { attrSelector } from "../shared/selectors.js";
 
 export function ensureMarker(canvas: CanvasInternals): HTMLElement {
   if (!canvas.marker || !canvas.marker.isConnected) {
@@ -75,9 +76,7 @@ export function markZones(canvas: CanvasInternals): void {
     const startingOnly = view.type === "form" && children.length === 1 && isStarterSubmitButton(children[0]!.node);
     const empty =
       (children.length === 0 || startingOnly) &&
-      root.querySelector(
-        `[data-dropzone]:not([data-db-zone])[data-parent-id="${view.id.replace(/["\\]/g, "\\$&")}"]`
-      ) === null;
+      root.querySelector(`[data-dropzone]:not([data-db-zone])${attrSelector("data-parent-id", view.id)}`) === null;
     // A blank hint says nothing (a journey's Check answers or exit step, which asks no field): no prompt.
     const text = empty
       ? ((primary !== undefined ? slotEmptyHintsByComponent(view).get(view.id)?.get(primary) : undefined) ??

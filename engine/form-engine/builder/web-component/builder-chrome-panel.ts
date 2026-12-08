@@ -56,6 +56,7 @@ import {
 } from "./builder-shared.js";
 import type { BuilderLanguagesGotoDetail } from "../languages/languages-surface.js";
 import { showBuilderModal } from "./modal-place.js";
+import { cssAttrValue } from "./shared/selectors.js";
 
 // Re-exported for the element's load check (`@argusvane/datum-engine` has no other door to the schema layer's reader).
 export { chromePartIdProblems } from "../../core/schema/form-chrome.js";
@@ -89,11 +90,6 @@ const MORE_GLYPH =
 /** The property a region's parts live under on the form root. */
 export function chromeRegionPath(region: FormChromeRegion): string {
   return `chrome.${region}`;
-}
-
-/** A row key (`0.2`) or move token (`0.2:1`) quoted for an attribute selector; jsdom has no `CSS.escape`. */
-function chromeKey(value: string): string {
-  return value.replace(/["\\]/g, "\\$&");
 }
 
 /** The text of a part property, for its box: a string in the default language, blank when unset. */
@@ -1185,7 +1181,7 @@ export class DatumBuilderChromePanelElement extends BuilderPanelElement {
     const add = target.closest?.<HTMLElement>("[data-chrome-add]")?.dataset.chromeAdd;
     if (add !== undefined) {
       const picker = this.regionRoot(region)?.querySelector<HTMLSelectElement>(
-        `[data-chrome-add-type="${chromeKey(add)}"]`
+        `[data-chrome-add-type="${cssAttrValue(add)}"]`
       );
       const type = (picker?.value ?? "text") as FormChromePartType;
       const parts = this.draftParts(region);
@@ -1198,7 +1194,7 @@ export class DatumBuilderChromePanelElement extends BuilderPanelElement {
       const key = add === "" ? String(list.length - 1) : `${add}.${list.length - 1}`;
       this.regionRoot(region)
         ?.querySelector<HTMLElement>(
-          `[data-chrome-part-row="${chromeKey(key)}"] input, [data-chrome-part-row="${chromeKey(key)}"] select`
+          `[data-chrome-part-row="${cssAttrValue(key)}"] input, [data-chrome-part-row="${cssAttrValue(key)}"] select`
         )
         ?.focus();
       return;
@@ -1218,10 +1214,10 @@ export class DatumBuilderChromePanelElement extends BuilderPanelElement {
         const movedKey = key!.replace(/\d+$/, String(next));
         const root = this.regionRoot(region);
         const same = root?.querySelector<HTMLButtonElement>(
-          `[data-chrome-move="${chromeKey(`${movedKey}:${delta}`)}"]`
+          `[data-chrome-move="${cssAttrValue(`${movedKey}:${delta}`)}"]`
         );
         const back = root?.querySelector<HTMLButtonElement>(
-          `[data-chrome-move="${chromeKey(`${movedKey}:${-Number(delta)}`)}"]`
+          `[data-chrome-move="${cssAttrValue(`${movedKey}:${-Number(delta)}`)}"]`
         );
         (same && !same.disabled ? same : back)?.focus();
       }

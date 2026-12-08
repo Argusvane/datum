@@ -54,6 +54,7 @@ import type { RulesWorkingState } from "./inspector-shared.js";
 import type { InspectorInternals } from "./inspector-shared.js";
 import { refreshFooterLive } from "./inspector-problems.js";
 import { loadChunk } from "../../retrying-import.js";
+import { attrSelector, cssAttrValue } from "../shared/selectors.js";
 
 /**
  * Why a "Required when" on `node` would never be enforced, or `undefined` where the
@@ -714,7 +715,7 @@ export function refreshRuleLive(panel: InspectorInternals, nodeId: string, key: 
   if (!controller || !descriptor || panel.subjectId() !== nodeId) {
     return;
   }
-  const quoted = key.replace(/["\\]/g, "\\$&");
+  const quoted = cssAttrValue(key);
   const context = formulaContext(panel, nodeId);
   const view = ruleView(panel, controller, nodeId, descriptor, panel.rules(nodeId), context);
   const options: RuleHtmlOptions = key.startsWith(FIELD_FORMULA_PREFIX)
@@ -1085,7 +1086,7 @@ export function handleFormulaFeedbackClick(panel: InspectorInternals, target: El
     // The write is live, which paints nothing, so the box (and the editor over it) is set
     // here: the formula is what the author sees next, not only what the draft holds.
     const box = panel.root.querySelector<HTMLTextAreaElement>(
-      `textarea[data-rule-formula][data-rule="${key.replace(/["\\]/g, "\\$&")}"]`
+      `textarea[data-rule-formula]${attrSelector("data-rule", key)}`
     );
     const editor = panel.formulaEditors.get(key);
     if (box) {

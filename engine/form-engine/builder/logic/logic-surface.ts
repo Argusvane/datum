@@ -112,6 +112,7 @@ import type {
   TestsPinsOf
 } from "../form-tests/tests-model.js";
 import { showBuilderModal } from "../web-component/modal-place.js";
+import { cssAttrValue } from "../web-component/shared/selectors.js";
 
 export const DATUM_BUILDER_LOGIC_TAG = "datum-builder-logic";
 
@@ -538,7 +539,7 @@ export class DatumBuilderLogicElement extends HTMLElementBase {
     grabLabel: (tall) => this.text(tall ? "shell.sheet.grabTall" : "shell.sheet.grab"),
     opener: () => {
       const byRule = this.sheetRuleId
-        ? this.root.querySelector<HTMLElement>(`[data-logic-rule="${quoteAttr(this.sheetRuleId)}"]`)
+        ? this.root.querySelector<HTMLElement>(`[data-logic-rule="${cssAttrValue(this.sheetRuleId)}"]`)
         : null;
       return byRule ?? this.root.querySelector<HTMLElement>("[data-logic-new]");
     },
@@ -3166,7 +3167,7 @@ export class DatumBuilderLogicElement extends HTMLElementBase {
     for (const attribute of active.getAttributeNames()) {
       if (attribute.startsWith("data-logic") || attribute === "data-unsaved-stay") {
         const value = active.getAttribute(attribute);
-        return `[${attribute}${value ? `="${quoteAttr(value)}"` : ""}]${active instanceof HTMLInputElement && (active.type === "checkbox" || active.type === "radio") ? `[value="${quoteAttr(active.value)}"]` : ""}`;
+        return `[${attribute}${value ? `="${cssAttrValue(value)}"` : ""}]${active instanceof HTMLInputElement && (active.type === "checkbox" || active.type === "radio") ? `[value="${cssAttrValue(active.value)}"]` : ""}`;
       }
     }
     return undefined;
@@ -3206,11 +3207,6 @@ function parseRouteKey(value: string): { journeyId: string; pageId: string } | u
   } catch {
     return undefined;
   }
-}
-
-/** A value inside a quoted attribute selector: its quotes and backslashes escaped. */
-function quoteAttr(value: string): string {
-  return value.replace(/["\\]/g, "\\$&");
 }
 
 /** A worked-out value in Try it's words: a list or flags object as its items, text as is. */

@@ -19,6 +19,7 @@ import type { BuilderTextCatalog, BuilderTextOptions } from "../logic/builder-te
 import { builderPlural, builderText } from "./pdf-texts-en.js";
 import { clampAreaRect, templateFieldBoxesHtml, type PdfAreaRect } from "./template-mode.js";
 import { hold, type Ticket } from "../held.js";
+import { attrSelector } from "../web-component/shared/selectors.js";
 
 export type TemplatePageViewerStatus = "empty" | "loading" | "images" | "blank";
 
@@ -164,11 +165,6 @@ function setAttributes(element: Element, attributes: Record<string, string | num
   }
 }
 
-/** `[data-x="…"]` with the value quoted for a selector (no `CSS.escape` under jsdom). */
-function byAttribute(name: string, value: string): string {
-  return `[${name}="${value.replace(/["\\]/g, "\\$&")}"]`;
-}
-
 export function createTemplatePageViewer(options: TemplatePageViewerOptions): TemplatePageViewer {
   const words = (): BuilderTextOptions => {
     const catalog = options.textCatalog?.();
@@ -230,7 +226,7 @@ export function createTemplatePageViewer(options: TemplatePageViewerOptions): Te
 
   const areaBox = (area: PdfTemplateArea): SVGGElement | null => {
     for (const page of pages) {
-      const found = page.areas.querySelector<SVGGElement>(byAttribute("data-area", area.id));
+      const found = page.areas.querySelector<SVGGElement>(attrSelector("data-area", area.id));
       if (found) {
         return found;
       }
@@ -299,7 +295,7 @@ export function createTemplatePageViewer(options: TemplatePageViewerOptions): Te
         text: words()
       });
       if (focusedField !== undefined) {
-        page.fields.querySelector(byAttribute("data-field", focusedField))?.classList.add("is-focused");
+        page.fields.querySelector(attrSelector("data-field", focusedField))?.classList.add("is-focused");
       }
     }
   };
@@ -649,7 +645,7 @@ export function createTemplatePageViewer(options: TemplatePageViewerOptions): Te
         : resized(drag.from, drag.handle, dx, dy, size);
     drag.rect = clampAreaRect(next, size);
     drag.moved = true;
-    const group = page.areas.querySelector<SVGGElement>(byAttribute("data-area", drag.id));
+    const group = page.areas.querySelector<SVGGElement>(attrSelector("data-area", drag.id));
     const box = group?.querySelector<SVGRectElement>(".dpd-area__box");
     if (box) {
       setAttributes(box, { x: drag.rect.x, y: drag.rect.y, width: drag.rect.width, height: drag.rect.height });

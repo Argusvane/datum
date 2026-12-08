@@ -95,6 +95,7 @@ import { builderTokens, composingKey, esc, unsavedChangesPromptHtml } from "./bu
 import { showBuilderModal } from "./modal-place.js";
 import { panelMemoryStore } from "./panel-memory.js";
 import { hold } from "../held.js";
+import { attrSelector } from "./shared/selectors.js";
 
 // The rename seam: the shell loads this chunk and calls it when a component is renamed,
 // and when an edit moves where answers are stored (a data key).
@@ -1423,7 +1424,7 @@ export class DatumBuilderTestsPanelElement extends BuilderPanelElement {
     for (const attribute of active.getAttributeNames()) {
       if (attribute.startsWith("data-tests-") || attribute.startsWith("data-unsaved-")) {
         const value = active.getAttribute(attribute) ?? "";
-        return value === "" ? `[${attribute}]` : `[${attribute}="${value.replace(/["\\]/g, "\\$&")}"]`;
+        return value === "" ? `[${attribute}]` : attrSelector(attribute, value);
       }
     }
     return undefined;

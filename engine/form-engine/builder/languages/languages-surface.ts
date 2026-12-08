@@ -74,6 +74,7 @@ import {
 } from "./languages-model.js";
 import { showBuilderModal } from "../web-component/modal-place.js";
 import { isRecord } from "../../core/util/values.js";
+import { cssAttrValue } from "../web-component/shared/selectors.js";
 
 export const DATUM_BUILDER_LANGUAGES_TAG = "datum-builder-languages";
 
@@ -1439,13 +1440,13 @@ export class DatumBuilderLanguagesElement extends HTMLElementBase {
     this.texts = texts;
     for (const key of keys) {
       const row = texts.rows.find((entry) => rowKey(entry.address) === key);
-      const tr = this.root.querySelector<HTMLElement>(`tr[data-languages-row="${quoteAttr(key)}"]`);
+      const tr = this.root.querySelector<HTMLElement>(`tr[data-languages-row="${cssAttrValue(key)}"]`);
       if (row && tr) {
         tr.outerHTML = this.rowHtml(row, shown);
       }
     }
     for (const entry of columns) {
-      const stats = this.root.querySelector(`[data-languages-lang-stats="${quoteAttr(entry.code)}"]`);
+      const stats = this.root.querySelector(`[data-languages-lang-stats="${cssAttrValue(entry.code)}"]`);
       if (stats) {
         stats.innerHTML = this.statsHtml(entry);
       }
@@ -1478,7 +1479,7 @@ export class DatumBuilderLanguagesElement extends HTMLElementBase {
     }
     if (locale) {
       const entry = languageEntries(this.config()).find((candidate) => candidate.code === locale);
-      const stats = this.root.querySelector(`[data-languages-lang-stats="${quoteAttr(locale)}"]`);
+      const stats = this.root.querySelector(`[data-languages-lang-stats="${cssAttrValue(locale)}"]`);
       if (entry && stats) {
         stats.innerHTML = this.statsHtml(entry);
       }
@@ -1578,7 +1579,7 @@ export class DatumBuilderLanguagesElement extends HTMLElementBase {
     const last = this.lastTyped;
     const cell = last
       ? this.root.querySelector<HTMLElement>(
-          `input[data-languages-cell="${quoteAttr(last.key)}"][data-languages-locale="${quoteAttr(last.locale)}"]`
+          `input[data-languages-cell="${cssAttrValue(last.key)}"][data-languages-locale="${cssAttrValue(last.locale)}"]`
         )
       : null;
     (cell ?? this.root.querySelector<HTMLElement>("[data-languages-search]"))?.focus();
@@ -1598,7 +1599,7 @@ export class DatumBuilderLanguagesElement extends HTMLElementBase {
     );
     const next = at >= 0 ? buttons[at + 1] : undefined;
     const nextSelector = next
-      ? `[data-languages-reconcile="${quoteAttr(next.dataset.languagesReconcile ?? "")}"][data-languages-locale="${quoteAttr(next.dataset.languagesLocale ?? "")}"]`
+      ? `[data-languages-reconcile="${cssAttrValue(next.dataset.languagesReconcile ?? "")}"][data-languages-locale="${cssAttrValue(next.dataset.languagesLocale ?? "")}"]`
       : undefined;
     // Marked as the surface's own write so the change it raises is not repainted over the page;
     // only the row it touched (and the cards' figures) is drawn again.
@@ -1618,7 +1619,7 @@ export class DatumBuilderLanguagesElement extends HTMLElementBase {
       const target =
         (nextSelector ? this.root.querySelector<HTMLElement>(nextSelector) : null) ??
         this.root.querySelector<HTMLElement>(
-          `[data-languages-cell="${quoteAttr(key)}"][data-languages-locale="${quoteAttr(locale)}"]`
+          `[data-languages-cell="${cssAttrValue(key)}"][data-languages-locale="${cssAttrValue(locale)}"]`
         ) ??
         this.root.querySelector<HTMLElement>("[data-languages-status]");
       target?.focus();
@@ -1813,7 +1814,7 @@ export class DatumBuilderLanguagesElement extends HTMLElementBase {
     this.renaming = undefined;
     this.renameProblem = undefined;
     this.paint();
-    this.root.querySelector<HTMLElement>(`[data-languages-menu="${quoteAttr(to)}"]`)?.focus();
+    this.root.querySelector<HTMLElement>(`[data-languages-menu="${cssAttrValue(to)}"]`)?.focus();
     this.say(this.t("languages.say.renamed", { from, to }));
   }
 
@@ -1830,7 +1831,7 @@ export class DatumBuilderLanguagesElement extends HTMLElementBase {
     if (controller.localizationActions.makeDefaultLocale(code)) {
       this.paint();
       // The question went with the Make default pressed: focus goes back to the card, now the default.
-      this.root.querySelector<HTMLElement>(`[data-languages-menu="${quoteAttr(code)}"]`)?.focus();
+      this.root.querySelector<HTMLElement>(`[data-languages-menu="${cssAttrValue(code)}"]`)?.focus();
       this.say(
         this.t("languages.say.default", {
           name: supportedLocaleOptions(this.config()).find((option) => option.code === code)?.label ?? code
@@ -1966,7 +1967,7 @@ export class DatumBuilderLanguagesElement extends HTMLElementBase {
     this.confirmingDefault = undefined;
     this.paint();
     if (code !== undefined) {
-      this.root.querySelector<HTMLElement>(`[data-languages-menu="${quoteAttr(code)}"]`)?.focus();
+      this.root.querySelector<HTMLElement>(`[data-languages-menu="${cssAttrValue(code)}"]`)?.focus();
     }
   }
 
@@ -1976,7 +1977,7 @@ export class DatumBuilderLanguagesElement extends HTMLElementBase {
     this.renameProblem = undefined;
     this.paint();
     if (code !== undefined) {
-      this.root.querySelector<HTMLElement>(`[data-languages-menu="${quoteAttr(code)}"]`)?.focus();
+      this.root.querySelector<HTMLElement>(`[data-languages-menu="${cssAttrValue(code)}"]`)?.focus();
     }
   }
 
@@ -1985,7 +1986,7 @@ export class DatumBuilderLanguagesElement extends HTMLElementBase {
     this.confirmingRemoval = undefined;
     this.paint();
     if (code !== undefined) {
-      this.root.querySelector<HTMLElement>(`[data-languages-menu="${quoteAttr(code)}"]`)?.focus();
+      this.root.querySelector<HTMLElement>(`[data-languages-menu="${cssAttrValue(code)}"]`)?.focus();
     }
   }
 
@@ -2106,7 +2107,7 @@ export class DatumBuilderLanguagesElement extends HTMLElementBase {
         const code = this.menuOpen;
         this.menuOpen = undefined;
         this.paint();
-        this.root.querySelector<HTMLElement>(`[data-languages-menu="${quoteAttr(code)}"]`)?.focus();
+        this.root.querySelector<HTMLElement>(`[data-languages-menu="${cssAttrValue(code)}"]`)?.focus();
       } else if (
         keyboard.key === "Escape" &&
         this.confirmingRemoval !== undefined &&
@@ -2155,7 +2156,7 @@ export class DatumBuilderLanguagesElement extends HTMLElementBase {
       return;
     }
     this.menuOpen = undefined;
-    const button = this.root.querySelector<HTMLElement>(`[data-languages-menu="${quoteAttr(code)}"]`);
+    const button = this.root.querySelector<HTMLElement>(`[data-languages-menu="${cssAttrValue(code)}"]`);
     button?.setAttribute("aria-expanded", "false");
     const menu = button?.getAttribute("aria-controls");
     if (menu) {
@@ -2318,7 +2319,7 @@ export class DatumBuilderLanguagesElement extends HTMLElementBase {
       const code = menu.dataset.languagesMenu;
       this.menuOpen = this.menuOpen === code ? undefined : code;
       this.paint();
-      this.root.querySelector<HTMLElement>(`[data-languages-menu="${quoteAttr(code ?? "")}"]`)?.focus();
+      this.root.querySelector<HTMLElement>(`[data-languages-menu="${cssAttrValue(code ?? "")}"]`)?.focus();
       return;
     }
     const makeDefault = hit("[data-languages-default]");
@@ -2490,7 +2491,7 @@ export class DatumBuilderLanguagesElement extends HTMLElementBase {
     const selector = attributes
       .map((name) => {
         const value = active.getAttribute(name);
-        return `[${name}${value ? `="${quoteAttr(value)}"` : ""}]`;
+        return `[${name}${value ? `="${cssAttrValue(value)}"` : ""}]`;
       })
       .join("");
     const text = active instanceof HTMLInputElement && (active.type === "text" || active.type === "search");
@@ -2566,11 +2567,6 @@ function copyOnto(live: Node, fresh: Node): void {
   for (let index = 0; index < live.childNodes.length; index++) {
     copyOnto(live.childNodes[index]!, fresh.childNodes[index]!);
   }
-}
-
-/** A value inside a quoted attribute selector: its quotes and backslashes escaped. */
-function quoteAttr(value: string): string {
-  return value.replace(/["\\]/g, "\\$&");
 }
 
 /**

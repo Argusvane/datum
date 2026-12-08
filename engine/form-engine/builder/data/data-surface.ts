@@ -44,6 +44,7 @@ import {
   type BuilderDataModelApplyDetail
 } from "./data-model-import.js";
 import { MODAL_BACKDROP_CLIP, MODAL_H, MODAL_INSET, MODAL_W, showBuilderModal } from "../web-component/modal-place.js";
+import { attrSelector, cssAttrValue } from "../web-component/shared/selectors.js";
 
 export const DATUM_BUILDER_DATA_TAG = "datum-builder-data";
 
@@ -142,9 +143,7 @@ export class DatumBuilderDataElement extends HTMLElementBase {
     },
     grabLabel: (tall) => this.t(tall ? "shell.sheet.grabTall" : "shell.sheet.grab"),
     opener: () =>
-      this.sheetRowId
-        ? this.root.querySelector<HTMLElement>(`[data-data-row="${this.sheetRowId.replace(/["\\]/g, "\\$&")}"]`)
-        : null,
+      this.sheetRowId ? this.root.querySelector<HTMLElement>(attrSelector("data-data-row", this.sheetRowId)) : null,
     firstControl: (sheet) =>
       sheet.querySelector<HTMLElement>("[data-data-key], [data-data-hidden], [data-data-close], [data-data-discard]")
   });
@@ -945,10 +944,12 @@ export class DatumBuilderDataElement extends HTMLElementBase {
       if (attribute.startsWith("data-data") || attribute.startsWith("data-unsaved")) {
         const value = active.getAttribute(attribute);
         const extra =
-          active instanceof HTMLInputElement && active.type === "radio" ? `[value="${quoteAttr(active.value)}"]` : "";
+          active instanceof HTMLInputElement && active.type === "radio"
+            ? `[value="${cssAttrValue(active.value)}"]`
+            : "";
         const text = active instanceof HTMLInputElement && active.type === "text";
         return {
-          selector: `[${attribute}${value ? `="${quoteAttr(value)}"` : ""}]${extra}`,
+          selector: `[${attribute}${value ? `="${cssAttrValue(value)}"` : ""}]${extra}`,
           start: text ? (active as HTMLInputElement).selectionStart : null,
           end: text ? (active as HTMLInputElement).selectionEnd : null
         };
@@ -972,11 +973,6 @@ export class DatumBuilderDataElement extends HTMLElementBase {
       // A selector the repaint no longer matches: focus stays where the browser put it.
     }
   }
-}
-
-/** A value inside a quoted attribute selector: its quotes and backslashes escaped. */
-function quoteAttr(value: string): string {
-  return value.replace(/["\\]/g, "\\$&");
 }
 
 /**
