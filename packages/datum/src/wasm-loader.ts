@@ -6,7 +6,13 @@
  * element on the page; each element builds a host of its own from it, since the plugins are
  * wired in at instantiation.
  */
-import { WASM_ABI_VERSION, type WasmPluginModule, type WasmValidationHost } from "@argusvane/datum-engine";
+import {
+  WASM_ABI_VERSION,
+  wasmAbiAccepted,
+  type WasmAbiCheck,
+  type WasmPluginModule,
+  type WasmValidationHost
+} from "@argusvane/datum-engine";
 
 import { ChunkLoadError, importUrl, noteImportFailure } from "./chunk-load-error.js";
 import { moduleRedirectProblem } from "./support.js";
@@ -37,9 +43,12 @@ export function resolveWasmModuleUrl(spec: string): string {
   return new URL(trimmed, document.baseURI).href;
 }
 
-/** Why a sandbox that says it speaks `found` is refused, in the one sentence both ways to a sandbox use; `undefined` when it speaks this element's ABI. */
-function abiProblem(what: string, found: unknown): string | undefined {
-  if (found === WASM_ABI_VERSION) {
+/**
+ * Why a sandbox that says it speaks `found` is refused, in the one sentence both ways to a sandbox
+ * use; `undefined` when it speaks this element's ABI, or states none and `check` allows that.
+ */
+function abiProblem(what: string, found: unknown, check?: WasmAbiCheck): string | undefined {
+  if (wasmAbiAccepted(found, check)) {
     return undefined;
   }
   const spoken = typeof found === "string" ? `ABI ${found}` : "no ABI version";
@@ -52,11 +61,16 @@ function abiProblem(what: string, found: unknown): string | undefined {
  * module, which nothing here loaded and so nothing here compared: it is held to the same version
  * a module the element loads is, read from the host itself (`abiVersion`). A host that names none
  * (one built before hosts said, or something that is no host at all) is as stale as one naming
- * another. `undefined` when the host may run.
+ * another, unless the page allows it (`check` is `"allow-unstated"`, the element's
+ * `wasm-abi-check`): then only a host naming another version is refused. `undefined` when the
+ * host may run.
  */
-export function assignedHostAbiProblem(host: unknown): string | undefined {
-  const found = typeof host === "object" && host !== null ? (host as { abiVersion?: unknown }).abiVersion : undefined;
-  return abiProblem("The sandbox the page assigned", found);
+export function assignedHostAbiProblem(host: unknown, check?: WasmAbiCheck): string | undefined {
+  // Something that is no object is no host: it names no version, and no word lets it run.
+  if (typeof host !== "object" || host === null) {
+    return abiProblem("The sandbox the page assigned", undefined);
+  }
+  return abiProblem("The sandbox the page assigned", (host as { abiVersion?: unknown }).abiVersion, check);
 }
 
 /** What loading the sandbox may be told besides where it is. */

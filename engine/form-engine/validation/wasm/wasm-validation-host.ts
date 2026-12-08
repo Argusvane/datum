@@ -388,6 +388,24 @@ export function isSourcePlugin(module: WasmPluginModule): module is WasmPluginSo
 export const WASM_ABI_VERSION = "1.0.0";
 
 /**
+ * How a sandbox host handed to a runtime or to `<datum-form>` is held to {@link WASM_ABI_VERSION}:
+ * `"strict"` (the default) runs only a host whose `abiVersion` is this ABI, so one that states
+ * none is refused; `"allow-unstated"` also runs a host that states no version at all (a host
+ * standing for a server that does not expose its ABI). A host that states another version is
+ * refused under either word.
+ */
+export type WasmAbiCheck = "strict" | "allow-unstated";
+
+/**
+ * Whether a host stating `found` as its `abiVersion` may run under `check`
+ * ({@link WasmAbiCheck}; absent, `"strict"`). No version stated is `undefined` or `null`; any
+ * other value that is not this ABI is another version, refused whatever the word.
+ */
+export function wasmAbiAccepted(found: unknown, check?: WasmAbiCheck): boolean {
+  return found === WASM_ABI_VERSION || (check === "allow-unstated" && (found === undefined || found === null));
+}
+
+/**
  * The serialization contract across the host boundary, versioned independently of the
  * engine so client/server drift is detectable: the context carries the schema, the result
  * is a {@link WasmSubmissionOutcome}, and canonical key order is code-unit comparison

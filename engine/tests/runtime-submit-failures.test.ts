@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import type { FormDefinition } from "../form-engine/core/schema/types.js";
 import type { SubmissionVersionContext } from "../form-engine/core/submission/canonical-submission.js";
@@ -303,5 +303,34 @@ describe("a sandbox host of another ABI", () => {
       /speaks no ABI version/
     );
     expect(() => build()).not.toThrow();
+  });
+
+  it("is strict unless the host of the runtime allows a host that states no version, and never takes another version", async () => {
+    const run = async () => ({ errors: [], values: {} });
+    const silent = { run, dispose() {} } as unknown as WasmValidationHost;
+    expect(() => build({ wasmValidationHost: silent, wasmAbiCheck: "strict" })).toThrow(/speaks no ABI version/);
+    for (const stated of ["0.9.0", "2.0.0", "", 1]) {
+      expect(() =>
+        build({
+          wasmValidationHost: { run, abiVersion: stated } as unknown as WasmValidationHost,
+          wasmAbiCheck: "allow-unstated"
+        })
+      ).toThrow(/this runtime needs ABI/);
+    }
+    // A host that states none, or this ABI, is built over and run at submit.
+    const ran = vi.fn();
+    const answering = {
+      run: async () => {
+        ran();
+        return { errors: [], values: { name: "Ada" } };
+      },
+      dispose() {}
+    } as unknown as WasmValidationHost;
+    const lenient = build({ wasmValidationHost: answering, wasmAbiCheck: "allow-unstated" });
+    expect((await lenient.submit("submit", VERSION)).accepted).toBe(true);
+    expect(ran).toHaveBeenCalledTimes(1);
+    expect(() =>
+      build({ wasmValidationHost: hostReturning({ errors: [] }), wasmAbiCheck: "allow-unstated" })
+    ).not.toThrow();
   });
 });

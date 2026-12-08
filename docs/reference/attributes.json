@@ -293,6 +293,14 @@
         "notes": "auto fetches datum-wasm.js beside the bundle and runs the validation sandbox in the page, for development and testing. In production the server validates. A page that imported the module assigns wasmValidationHost; plugins and external data are properties. Held to the page's origin: a URL on another origin is reported as datum-error and the attribute is treated as absent, unless allow-origins lists that origin; the property may name any."
       },
       {
+        "attribute": "wasm-abi-check",
+        "prop": "wasmAbiCheck",
+        "values": "strict | allow-unstated",
+        "default": "strict",
+        "category": "O",
+        "notes": "How a sandbox host the page assigns (wasmValidationHost) is held to the element's sandbox ABI: strict refuses a host of another version and one that states none; allow-unstated takes a host that states none, for one whose ABI the page cannot see. A host that states another version is always refused."
+      },
+      {
         "attribute": "wasm-log-level",
         "prop": "wasmLogLevel",
         "values": "off | error | warn | info | debug",

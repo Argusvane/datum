@@ -316,7 +316,7 @@ Each code names one cause. A code in the first group is raised by both elements.
 | `journeys.unavailable` | `<datum-form>`: the journeys file did not arrive. The form shows an alert with Retry |
 | `journey.page-failed` | `<datum-form>`: the page a call asked for could not be opened |
 | `journey.diagnostics-failed` | `<datum-form>`: the journey checks under `debug` threw |
-| `sandbox.unavailable` | `<datum-form>`: the validation sandbox named by `wasm` could not be loaded |
+| `sandbox.unavailable` | `<datum-form>`: the validation sandbox named by `wasm` could not be loaded, or the host assigned as `wasmValidationHost` speaks another sandbox ABI or names none (`wasm-abi-check="allow-unstated"` takes one that names none) |
 | `sandbox.build-failed` | `<datum-form>`: the sandbox a page assigned as `wasmValidationHost` could not be built |
 | `submit.failed` | `<datum-form>`: the submit, or submit and download, a button started threw |
 | `submit.delivery-failed` | `<datum-form>`: the promise handed to `datum-submit`'s `waitUntil` rejected |

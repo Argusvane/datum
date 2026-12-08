@@ -226,7 +226,7 @@ Some settings are read when the form is built, so changing one builds the form a
 - `componentDefinitions`, `features`, `formulaErrors` and `riskyPatterns`
 - the signing properties
 - `validateTimeout`, `dataSourceTimeout` and `rowsCap`
-- `wasm` or `wasmValidationHost`, when the sandbox appears or goes
+- `wasm` or `wasmValidationHost`, when the sandbox appears or goes (`wasmAbiCheck` rebuilds nothing: the assigned host is judged again where it stands)
 
 A rebuild:
 

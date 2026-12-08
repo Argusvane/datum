@@ -138,6 +138,7 @@ export {
   type SubmissionVersionContext,
   type TranslationCatalog,
   type ValidationMessageCatalog,
+  type WasmAbiCheck,
   type WasmLogEntry,
   type WasmLogLevel,
   type WasmSandboxPolicy,

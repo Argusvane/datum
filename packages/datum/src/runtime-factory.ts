@@ -19,6 +19,7 @@ import {
   type SubmissionSigningOptions,
   type SubmissionVersionContext,
   type TranslationCatalog,
+  type WasmAbiCheck,
   type WasmLogLevel,
   type WasmSandboxPolicy,
   type WasmValidationHost
@@ -69,6 +70,12 @@ export interface FormRuntimeConfig {
    * constraints alone, in-process.
    */
   wasmValidationHost?: WasmValidationHost | undefined;
+  /**
+   * How `wasmValidationHost` is held to this engine's sandbox ABI: `"strict"` (the default)
+   * refuses a host of another version and one that states none; `"allow-unstated"` takes a host
+   * that states none (see `FormRuntimeDependencies.wasmAbiCheck`).
+   */
+  wasmAbiCheck?: WasmAbiCheck | undefined;
   /**
    * What the sandbox may read beside the values, resolved by the page per submit:
    * the sandbox itself never fetches.
@@ -228,6 +235,7 @@ export function createFormRuntime(definition: FormDefinition, config: FormRuntim
     ...(config.translations ? { translationCatalog: config.translations } : {}),
     ...(config.draftStore ? { draftStore: config.draftStore } : {}),
     ...(config.wasmValidationHost ? { wasmValidationHost: config.wasmValidationHost } : {}),
+    ...(config.wasmAbiCheck !== undefined ? { wasmAbiCheck: config.wasmAbiCheck } : {}),
     ...(config.wasmExternalDataProvider ? { wasmExternalDataProvider: config.wasmExternalDataProvider } : {}),
     ...(config.wasmPolicy ? { wasmPolicy: config.wasmPolicy } : {}),
     ...(config.wasmLogLevel ? { wasmLogLevel: config.wasmLogLevel } : {}),
