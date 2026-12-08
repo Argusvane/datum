@@ -504,7 +504,8 @@ export const OPTIONS_VECTORS: Vector[] = [
   }),
   vector({
     id: "OPT-14",
-    title: "A data grid's row count is held to its minimum and maximum, an empty row posted as {} counted",
+    title:
+      "A data grid's row count is held to its minimum and maximum, an empty row posted as {} counted toward the maximum and not the minimum",
     class: "options",
     severity: "S3",
     attacker: "filler",
@@ -527,7 +528,19 @@ export const OPTIONS_VECTORS: Vector[] = [
     input: run(flatValid({ "orders[0].item": "one" })),
     expect: all(accepted(false), { op: "codes", exactly: ["rows.min@orders"] }),
     variants: [
-      { id: "empty-rows-count", input: run(flatValid({ orders: [{}, {}] })), expect: fine },
+      // The minimum counts the rows that hold an answer: two empty rows are none, two filled
+      // rows meet it, with or without an empty row beside them.
+      {
+        id: "empty-rows-do-not-meet-the-minimum",
+        input: run(flatValid({ orders: [{}, {}] })),
+        expect: all(accepted(false), { op: "codes", exactly: ["rows.min@orders"] })
+      },
+      { id: "filled-rows-count", input: run(flatValid({ orders: [{ item: "a" }, { item: "b" }] })), expect: fine },
+      {
+        id: "an-empty-row-beside-filled-rows",
+        input: run(flatValid({ orders: [{ item: "a" }, {}, { item: "c" }] })),
+        expect: fine
+      },
       {
         id: "one-empty-row",
         input: run(flatValid({ orders: [{}] })),
@@ -543,13 +556,13 @@ export const OPTIONS_VECTORS: Vector[] = [
       {
         id: "formula-minimum",
         fixture: formulaBoundGrid,
-        input: run(flatValid({ guests: 3, orders: [{}, {}] })),
+        input: run(flatValid({ guests: 3, orders: [{ item: "a" }, { item: "b" }] })),
         expect: all(accepted(false), { op: "codes", exactly: ["rows.min@orders"] })
       },
       {
         id: "formula-not-a-whole-number",
         fixture: formulaBoundGrid,
-        input: run(flatValid({ guests: 2.5, orders: [{}, {}] })),
+        input: run(flatValid({ guests: 2.5, orders: [{ item: "a" }, { item: "b" }] })),
         expect: fine
       },
       // A grid with no maximum is held to the row cap (500), as adding a row is in the browser.
