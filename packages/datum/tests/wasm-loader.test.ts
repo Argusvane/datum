@@ -4,7 +4,7 @@ import { WASM_ABI_VERSION } from "@argusvane/datum-engine";
 
 import { ChunkLoadError, importUrl } from "../src/chunk-load-error.js";
 import { loadPdfSupport } from "../src/pdf-loader.js";
-import { loadWasmValidationHost } from "../src/wasm-loader.js";
+import { assignedHostAbiProblem, loadWasmValidationHost } from "../src/wasm-loader.js";
 
 const mod = (body: string) => `data:text/javascript,${encodeURIComponent(body)}`;
 const fnExport =
@@ -17,6 +17,20 @@ describe("wasm loader", () => {
     const noFn = mod(`export const WASM_ABI_VERSION=${JSON.stringify(WASM_ABI_VERSION)};`);
     for (const url of [wrong, none, noFn]) {
       await expect(loadWasmValidationHost(url, [])).rejects.toThrow(/ABI|createWasmValidationHost/);
+    }
+  });
+
+  it("holds a host the page assigned to the same ABI, in the same words", () => {
+    expect(assignedHostAbiProblem({ abiVersion: WASM_ABI_VERSION })).toBeUndefined();
+    expect(assignedHostAbiProblem({ abiVersion: "0.0.1" })).toBe(
+      `The sandbox the page assigned speaks ABI 0.0.1, this element needs ABI ${WASM_ABI_VERSION}; rebuild or update datum-wasm.js`
+    );
+    // Near misses are another ABI, and a host that names none is as stale as one naming another.
+    for (const version of ["2.0.0", "1.1.0", "", "1.0", `${WASM_ABI_VERSION} `]) {
+      expect(assignedHostAbiProblem({ abiVersion: version }), JSON.stringify(version)).toMatch(/speaks ABI /);
+    }
+    for (const host of [{}, { abiVersion: 1 }, { abiVersion: null }, { run() {} }, null, undefined, "1.0.0", 1]) {
+      expect(assignedHostAbiProblem(host), JSON.stringify(host)).toMatch(/speaks no ABI version/);
     }
   });
 

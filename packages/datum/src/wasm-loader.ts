@@ -37,6 +37,28 @@ export function resolveWasmModuleUrl(spec: string): string {
   return new URL(trimmed, document.baseURI).href;
 }
 
+/** Why a sandbox that says it speaks `found` is refused, in the one sentence both ways to a sandbox use; `undefined` when it speaks this element's ABI. */
+function abiProblem(what: string, found: unknown): string | undefined {
+  if (found === WASM_ABI_VERSION) {
+    return undefined;
+  }
+  const spoken = typeof found === "string" ? `ABI ${found}` : "no ABI version";
+  return `${what} speaks ${spoken}, this element needs ABI ${WASM_ABI_VERSION}; rebuild or update datum-wasm.js`;
+}
+
+/**
+ * Why a host the page assigned (`wasmValidationHost`) is refused: it speaks another ABI than this
+ * element, or does not say which. Such a host was built by the page's own copy of the sandbox
+ * module, which nothing here loaded and so nothing here compared: it is held to the same version
+ * a module the element loads is, read from the host itself (`abiVersion`). A host that names none
+ * (one built before hosts said, or something that is no host at all) is as stale as one naming
+ * another. `undefined` when the host may run.
+ */
+export function assignedHostAbiProblem(host: unknown): string | undefined {
+  const found = typeof host === "object" && host !== null ? (host as { abiVersion?: unknown }).abiVersion : undefined;
+  return abiProblem("The sandbox the page assigned", found);
+}
+
 /** What loading the sandbox may be told besides where it is. */
 export interface LoadWasmOptions {
   /** Milliseconds the module may take to arrive and build a host before the load fails; `0` or unset, no limit. */
@@ -126,13 +148,10 @@ async function loadHost(
         }
         // Fail closed on a stale sandbox: a program of another ABI would judge
         // submissions by other rules (a 2.8 program checks no choice answer), and never run.
-        if (module.WASM_ABI_VERSION !== WASM_ABI_VERSION) {
+        const stale = abiProblem(`The sandbox module at ${url}`, module.WASM_ABI_VERSION);
+        if (stale !== undefined) {
           noteImportFailure(url);
-          const found =
-            typeof module.WASM_ABI_VERSION === "string" ? `ABI ${module.WASM_ABI_VERSION}` : "no ABI version";
-          throw new Error(
-            `The sandbox module at ${url} speaks ${found}, this element needs ABI ${WASM_ABI_VERSION}; rebuild or update datum-wasm.js`
-          );
+          throw new Error(stale);
         }
         return module;
       },

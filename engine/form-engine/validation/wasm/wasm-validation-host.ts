@@ -689,6 +689,16 @@ export class WasmValidationHost {
     return new WasmValidationHost(input, { ...options, abi, adapter, instance });
   }
 
+  /**
+   * The ABI version this host speaks: its ABI's, which the constructor held its instance to.
+   * What is handed a host built elsewhere (a page's own copy of the sandbox module, assigned to
+   * `<datum-form>`) compares this with its own {@link WASM_ABI_VERSION} before running anything
+   * in it, as it compares a module's export before building a host from one.
+   */
+  public get abiVersion(): string {
+    return this.abi.version;
+  }
+
   public async run(request: WasmValidationRequest): Promise<WasmSubmissionOutcome> {
     this.assertStrictPolicy(request.policy);
     const serialized = this.abi.serializeContext(request.context, request.policy);

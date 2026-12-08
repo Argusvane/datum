@@ -135,7 +135,10 @@ and marked required is then enforced by no server. So the server can be given th
 15. **A sandbox module names its ABI.** A loaded `datum-wasm.js` must export `WASM_ABI_VERSION` equal
     to the element's. One that names another, or none, is refused before its host is built, the load
     error reaches `datum-error`, and the submit is not accepted. A load that takes over `wasm-timeout`
-    fails, and a submit reports the validator unavailable; the failure is not cached.
+    fails, and a submit reports the validator unavailable; the failure is not cached. A host the page
+    assigns to `wasmValidationHost` is held to the same version, read from the host
+    (`WasmValidationHost.abiVersion`): one that names another, or none, is never run, the same error
+    reaches `datum-error`, and the submit is not accepted.
 
 The formula language's own rules (the `formulaErrors` default of `fail` on every side, conditions
 that hold only for the boolean `true`, the order of two texts, and what a function does with an

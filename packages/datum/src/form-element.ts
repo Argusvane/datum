@@ -104,7 +104,7 @@ import { plugins as sharedPlugins, withPluginDataSources, type DatumPluginRegist
 // Journey diagnostics come in a lazy chunk, loaded by `debug` alone.
 import { reportJourneyDiagnostics } from "./journey-debug.js";
 import type { DatumPdfSupport } from "./pdf.js";
-import { loadWasmValidationHost } from "./wasm-loader.js";
+import { assignedHostAbiProblem, loadWasmValidationHost } from "./wasm-loader.js";
 import { loadWebAuthn } from "./webauthn-loader.js";
 import { ChunkLoadError } from "./chunk-load-error.js";
 // The journeys runtime: the engine and the render kit a journey form runs and draws
@@ -1860,7 +1860,9 @@ export class DatumFormElement extends ElementBase {
    * has arrived. A page that imports `datum-wasm.js` itself assigns what its
    * `createWasmValidationHost` returns — the promise will do, and a submit before it settles
    * waits for it. Such a host carries its own plugins; `wasmPlugins` is for the module the
-   * element loads.
+   * element loads. Its ABI (`host.abiVersion`) must be this element's `WASM_ABI_VERSION`, as a
+   * loaded module's must: a host that speaks another, or names none, is never the sandbox in
+   * use, is reported as `datum-error` `sandbox.unavailable`, and every submit is refused.
    */
   public get wasmValidationHost(): WasmValidationHost | undefined {
     return this.wasmHostReady ?? this.wasmLoad?.ready;
@@ -1873,10 +1875,23 @@ export class DatumFormElement extends ElementBase {
     if (value !== undefined) {
       Promise.resolve(value).then(
         (host) => {
-          if (this.wasmHostValue === value) {
-            this.wasmHostReady = host;
-            emit<DatumFormWasmReadyDetail>(this, "datum-wasm-ready", { host });
+          if (this.wasmHostValue !== value) {
+            return;
           }
+          // Held to this element's ABI as a module the element loads is: a host of another is
+          // never the sandbox in use, and a submit fails closed on it (ensureWasmHost).
+          const stale = assignedHostAbiProblem(host);
+          if (stale !== undefined) {
+            reportError(
+              this,
+              "sandbox.unavailable",
+              "The validation sandbox the page assigned cannot be used",
+              new Error(stale)
+            );
+            return;
+          }
+          this.wasmHostReady = host;
+          emit<DatumFormWasmReadyDetail>(this, "datum-wasm-ready", { host });
         },
         (error: unknown) => {
           if (this.wasmHostValue === value) {
@@ -4102,7 +4117,16 @@ export class DatumFormElement extends ElementBase {
       return Promise.reject(this.leftOut("wasm", "The validation sandbox"));
     }
     if (this.wasmHostValue !== undefined) {
-      return Promise.resolve(this.wasmHostValue);
+      // The page's host is no module this element loaded, so its ABI is compared here, before
+      // every run: one that speaks another rejects, and the submit is refused, never sent on
+      // unvalidated (the runtime reads a sandbox that could not run as `wasm.execution_error`).
+      return Promise.resolve(this.wasmHostValue).then((host) => {
+        const stale = assignedHostAbiProblem(host);
+        if (stale !== undefined) {
+          throw new Error(stale);
+        }
+        return host;
+      });
     }
     const spec = this.wasmSpec;
     if (spec === undefined) {
