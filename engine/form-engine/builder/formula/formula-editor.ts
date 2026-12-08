@@ -56,8 +56,7 @@ import {
   type Range,
   RangeSetBuilder,
   StateEffect,
-  StateField,
-  type Text
+  StateField
 } from "@codemirror/state";
 import {
   Decoration,
@@ -84,6 +83,8 @@ import {
   type FormulaFunctionRow,
   type FormulaSnippet
 } from "./feel-functions.js";
+import { snapshotHistory } from "../web-component/editor-history.js";
+import { skipString } from "../web-component/editor-stream.js";
 import { isKnownFormulaPath, type FormulaField } from "./formula-fields.js";
 import {
   formulaEditorState,
@@ -554,18 +555,6 @@ let language: Extension | undefined;
 let look: Extension | undefined;
 let editMark: AnnotationType<"undo" | "set"> | undefined;
 
-function skipString(stream: { next(): string | void; eol(): boolean }, quote: string): void {
-  stream.next();
-  while (!stream.eol()) {
-    const ch = stream.next();
-    if (ch === "\\") {
-      stream.next();
-    } else if (ch === quote) {
-      return;
-    }
-  }
-}
-
 /** The FEEL subset's tokens for the highlighter; strings and names stay within a line here. */
 function feelStreamParser(): StreamParser<unknown> {
   return {
@@ -690,74 +679,6 @@ class FieldChip extends WidgetType {
   override ignoreEvent(): boolean {
     return false;
   }
-}
-
-/** One state of the text an undo can go back to; whole snapshots, as the JSON viewer keeps them. */
-interface Snapshot {
-  doc: Text;
-  selection: EditorSelection;
-}
-
-/**
- * Undo and redo without the commands package: the text before each burst of edits of one kind
- * less than half a second apart. A host's `setText` starts the history over.
- */
-function snapshotHistory(mark: AnnotationType<"undo" | "set">): { extension: Extension; reset(): void } {
-  const undone: Snapshot[] = [];
-  const redone: Snapshot[] = [];
-  let last = { kind: "", time: 0 };
-  const kindOf = (update: ViewUpdate): string => {
-    for (const kind of ["input.type", "delete", "input.paste", "input.drop", "input"]) {
-      if (update.transactions.some((tr) => tr.isUserEvent(kind))) {
-        return kind;
-      }
-    }
-    return "other";
-  };
-  const step = (view: EditorView, from: Snapshot[], to: Snapshot[]): boolean => {
-    const entry = from.pop();
-    if (!entry) {
-      return true;
-    }
-    to.push({ doc: view.state.doc, selection: view.state.selection });
-    last = { kind: "", time: 0 };
-    view.dispatch({
-      changes: { from: 0, to: view.state.doc.length, insert: entry.doc },
-      selection: entry.selection,
-      scrollIntoView: true,
-      annotations: mark.of("undo")
-    });
-    return true;
-  };
-  return {
-    extension: [
-      EditorView.updateListener.of((update) => {
-        if (!update.docChanged || update.transactions.some((tr) => tr.annotation(mark) !== undefined)) {
-          return;
-        }
-        const kind = kindOf(update);
-        const now = Date.now();
-        if (kind !== last.kind || kind === "input.paste" || kind === "other" || now - last.time > 500) {
-          undone.push({ doc: update.startState.doc, selection: update.startState.selection });
-          if (undone.length > 200) {
-            undone.shift();
-          }
-        }
-        last = { kind, time: now };
-        redone.length = 0;
-      }),
-      keymap.of([
-        { key: "Mod-z", run: (view) => step(view, undone, redone), preventDefault: true },
-        { key: "Mod-Shift-z", run: (view) => step(view, redone, undone), preventDefault: true },
-        { key: "Mod-y", run: (view) => step(view, redone, undone), preventDefault: true }
-      ])
-    ],
-    reset(): void {
-      undone.length = 0;
-      redone.length = 0;
-      last = { kind: "", time: 0 };
-    }
-  };
 }
 
 /** Which field with options the text names just before `=`, `!=` or inside `in (…)`, with where the partial value starts. */
@@ -899,7 +820,12 @@ export function mountFormulaEditor(
     builderText(key, params, words);
   const multiline = options.multiline === true;
   const mark = marks();
-  const history = snapshotHistory(mark);
+  // An accepted suggestion (`input.complete`) is a step of its own, like a paste: a function
+  // then a field for its argument, accepted in quick succession, are taken back one at a time.
+  const history = snapshotHistory<Extension>(mark, {
+    kinds: ["input.type", "delete", "input.paste", "input.drop", "input.complete", "input"],
+    alone: ["input.paste", "input.complete"]
+  });
   const refresh = StateEffect.define<null>();
   let fields: readonly FormulaField[] = options.fields;
   let destroyed = false;

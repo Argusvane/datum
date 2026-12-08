@@ -55,18 +55,12 @@ import {
   StateField,
   type Text
 } from "@codemirror/state";
-import {
-  Decoration,
-  type DecorationSet,
-  EditorView,
-  GutterMarker,
-  type ViewUpdate,
-  gutter,
-  keymap
-} from "@codemirror/view";
+import { Decoration, type DecorationSet, EditorView, GutterMarker, gutter, keymap } from "@codemirror/view";
 import { tags } from "@lezer/highlight";
 
 import type { BuilderTextOptions } from "../logic/builder-texts.js";
+import { snapshotHistory } from "../web-component/editor-history.js";
+import { skipString } from "../web-component/editor-stream.js";
 import { builderText } from "./tests-editor-texts-en.js";
 import type { TESTS_EDITOR_EN } from "./tests-editor-texts-en.js";
 import {
@@ -170,18 +164,6 @@ interface LineState {
   expectCode: boolean;
   /** Inside the page list of `expect path = (a, b)`. */
   pageList: boolean;
-}
-
-function skipString(stream: { next(): string | void; eol(): boolean }, quote: string): void {
-  stream.next();
-  while (!stream.eol()) {
-    const ch = stream.next();
-    if (ch === "\\") {
-      stream.next();
-    } else if (ch === quote) {
-      return;
-    }
-  }
 }
 
 function startOfLine(state: LineState): void {
@@ -833,82 +815,6 @@ export function testsCompletionSource(env: TestsCompletionEnv): CompletionSource
   };
 }
 
-// --- the history -------------------------------------------------------------------------------
-
-interface Snapshot {
-  doc: Text;
-  selection: EditorSelection;
-}
-
-/**
- * Undo and redo without the commands package (the formula editor's reasoning): the text before
- * each burst of edits of one kind less than half a second apart. The host's `setText` starts
- * the history over.
- */
-function snapshotHistory(mark: AnnotationType<"undo" | "set">): { extension: Extension; reset(): void } {
-  const undone: Snapshot[] = [];
-  const redone: Snapshot[] = [];
-  let last = { kind: "", time: 0 };
-  const kindOf = (update: ViewUpdate): string => {
-    for (const kind of ["input.type", "delete", "input.paste", "input.drop", "input.complete", "input"]) {
-      if (update.transactions.some((tr) => tr.isUserEvent(kind))) {
-        return kind;
-      }
-    }
-    return "other";
-  };
-  const step = (view: EditorView, from: Snapshot[], to: Snapshot[]): boolean => {
-    const entry = from.pop();
-    if (!entry) {
-      return true;
-    }
-    to.push({ doc: view.state.doc, selection: view.state.selection });
-    last = { kind: "", time: 0 };
-    view.dispatch({
-      changes: { from: 0, to: view.state.doc.length, insert: entry.doc },
-      selection: entry.selection,
-      scrollIntoView: true,
-      annotations: mark.of("undo")
-    });
-    return true;
-  };
-  return {
-    extension: [
-      EditorView.updateListener.of((update) => {
-        if (!update.docChanged || update.transactions.some((tr) => tr.annotation(mark) !== undefined)) {
-          return;
-        }
-        const kind = kindOf(update);
-        const now = Date.now();
-        if (
-          kind !== last.kind ||
-          kind === "input.paste" ||
-          kind === "input.complete" ||
-          kind === "other" ||
-          now - last.time > 500
-        ) {
-          undone.push({ doc: update.startState.doc, selection: update.startState.selection });
-          if (undone.length > 200) {
-            undone.shift();
-          }
-        }
-        last = { kind, time: now };
-        redone.length = 0;
-      }),
-      keymap.of([
-        { key: "Mod-z", run: (view) => step(view, undone, redone), preventDefault: true },
-        { key: "Mod-Shift-z", run: (view) => step(view, redone, undone), preventDefault: true },
-        { key: "Mod-y", run: (view) => step(view, redone, undone), preventDefault: true }
-      ])
-    ],
-    reset(): void {
-      undone.length = 0;
-      redone.length = 0;
-      last = { kind: "", time: 0 };
-    }
-  };
-}
-
 // --- the editor ----------------------------------------------------------------------------------
 
 /**
@@ -921,7 +827,11 @@ export const mountTestsEditor: MountTestsEditor = (parent, options) => {
   const text = (key: EditorTextKey, params?: Record<string, string | number>): string =>
     builderText(key, params, words);
   const { language, look, edit, setMarks, setProblemLines, markField } = pieces();
-  const history = snapshotHistory(edit);
+  // An accepted completion is a step of its own, like a paste.
+  const history = snapshotHistory<Extension>(edit, {
+    kinds: ["input.type", "delete", "input.paste", "input.drop", "input.complete", "input"],
+    alone: ["input.paste", "input.complete"]
+  });
   const completions: TestsCompletions = options.completions;
   let destroyed = false;
   let problems: readonly TestsEditorProblem[] = [];
