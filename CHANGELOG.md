@@ -135,6 +135,11 @@ release across npm, Maven Central and PyPI. 0.1.0, 0.2.0 and 0.3.0 are published
   `deterministic-vector-parity` stays as it was: it compares the three adapters over a fixed validator's vectors,
   which says nothing of the runtime or of the program's reading of a form.
 
+### Added
+
+- `DatumFormBuilderFileWarning`, the type of each entry in a `datum-builder-file-action` event's `warnings`, is
+  exported from the builder bundle, so a page can name the type it is handed.
+
 ## [0.3.0] - 2026-12-05
 
 ### Security

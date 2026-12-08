@@ -20,6 +20,7 @@ export {
   type DatumFormBuilderChangeDetail,
   type DatumFormBuilderFileActionDetail,
   type DatumFormBuilderFileActions,
+  type DatumFormBuilderFileWarning,
   type DatumFormBuilderSaveDetail,
   type DatumFormBuilderModeChangeDetail,
   type DatumFormBuilderWorkspaceChangeDetail,
