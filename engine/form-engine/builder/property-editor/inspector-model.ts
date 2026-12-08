@@ -4,7 +4,6 @@ import type {
   PropertyEditorField,
   PropertyEditorFieldType
 } from "../../core/schema/contracts.js";
-import { asRecord } from "../../core/util/values.js";
 import type { ComponentNode } from "../../core/schema/types.js";
 import { resolveLocalizedText } from "../../core/localization/localized-text.js";
 import { parseInlineOptions, type InlineOption } from "../../core/schema/inline-options.js";
