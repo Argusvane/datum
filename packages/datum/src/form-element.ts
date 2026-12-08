@@ -78,10 +78,10 @@ import {
   ElementBase,
   canDefineCustomElements,
   MAX_DEFINITION_BYTES,
-  allowOriginsProblem,
   DatumCodedError,
   absoluteModuleAttribute,
   attributeOriginProblem,
+  AttributeOriginGate,
   codeOf,
   definitionShapeProblem,
   differsOnlyInAgent,
@@ -1073,14 +1073,10 @@ export class DatumFormElement extends ElementBase {
   private draftStoreValue: DraftStore | undefined;
   /** The `draft-store` attribute, read: where the draft goes when no `draftStore` object was assigned. */
   private draftStoreSpec: DraftStoreSpec | undefined;
-  /** The origin-bound attributes whose value was refused (another origin): what a change to `allow-origins` looks at again. */
-  private readonly refusedUrlAttributes = new Set<string>();
-  /**
-   * The origin-bound attributes whose own callback has run: an element upgraded from markup has every
-   * attribute before the first callback, and `allow-origins` must not apply (and report) one
-   * whose callback is still to come.
-   */
-  private readonly seenUrlAttributes = new Set<string>();
+  /** The origin-bound attributes refused for their origin, and what a change to `allow-origins` applies again. */
+  private readonly origins = new AttributeOriginGate(this, ORIGIN_BOUND_ATTRIBUTES, (name, value) =>
+    this.originProblem(name, value)
+  );
 
   /**
    * The absolute URL the `wasm` and `pdf` attributes last set, by attribute: a spec equal to it came
@@ -1259,10 +1255,6 @@ export class DatumFormElement extends ElementBase {
 
   public attributeChangedCallback(name: string, _previous: string | null, value: string | null): void {
     try {
-      // An attribute naming another origin's code or endpoint is as good as absent (see attributeOriginProblem).
-      if (name in ORIGIN_BOUND_ATTRIBUTES) {
-        this.seenUrlAttributes.add(name);
-      }
       // A URL is resolved once, here: the origin check judges the absolute URL, and the element
       // stores and later loads (or posts to) that same URL, whatever the page's base becomes.
       if (value !== null && (name === "wasm" || name === "pdf" || name === "pdf-manifest")) {
@@ -1271,9 +1263,8 @@ export class DatumFormElement extends ElementBase {
         const named = namedValue(value);
         value = named === undefined ? value : absoluteModuleAttribute(named);
       }
-      if (value !== null && name in ORIGIN_BOUND_ATTRIBUTES && !this.originAllows(name, value)) {
-        value = null;
-      }
+      // An attribute naming another origin's code or endpoint is as good as absent (see attributeOriginProblem).
+      value = this.origins.admit(name, value);
       if (name === "wasm" || name === "pdf") {
         if (value === null) {
           this.attributeModuleSpecs.delete(name);
@@ -1283,7 +1274,7 @@ export class DatumFormElement extends ElementBase {
       }
       switch (name) {
         case "allow-origins":
-          this.allowOriginsChanged(value);
+          this.origins.changed(value);
           break;
         case "definition":
           this.definition = value === null ? undefined : toFormDefinition(parseJsonAttribute("definition", value));
@@ -1482,21 +1473,9 @@ export class DatumFormElement extends ElementBase {
   }
 
   /**
-   * Whether an origin-bound attribute may use `value`; a refusal is reported and remembered, so a
-   * later `allow-origins` that lists the origin takes the attribute after all. A value that does
-   * not parse is left to its own case to report.
+   * Why an origin-bound attribute may not use `value` (see attributeOriginProblem); `undefined`
+   * when it may. A value that does not parse is left to its own case to report.
    */
-  private originAllows(name: string, value: string): boolean {
-    const problem = this.originProblem(name, value);
-    if (problem === undefined) {
-      this.refusedUrlAttributes.delete(name);
-      return true;
-    }
-    this.refusedUrlAttributes.add(name);
-    reportError(this, "attribute.origin-refused", problem);
-    return false;
-  }
-
   private originProblem(name: string, value: string): string | undefined {
     let url: string | undefined;
     try {
@@ -1529,25 +1508,6 @@ export class DatumFormElement extends ElementBase {
       reportError(this, "attribute.origin-refused", problem);
     }
     return problem;
-  }
-
-  /** A new `allow-origins`: each origin-bound attribute whose verdict it changes is applied again (or dropped). */
-  private allowOriginsChanged(value: string | null): void {
-    const problem = allowOriginsProblem(value);
-    if (problem) {
-      reportError(this, "allow-origins.invalid", problem);
-    }
-    for (const name of Object.keys(ORIGIN_BOUND_ATTRIBUTES)) {
-      const current = this.getAttribute(name);
-      if (
-        current === null ||
-        !this.seenUrlAttributes.has(name) ||
-        this.refusedUrlAttributes.has(name) === (this.originProblem(name, current) !== undefined)
-      ) {
-        continue;
-      }
-      this.attributeChangedCallback(name, current, current);
-    }
   }
 
   // --- configuration -----------------------------------------------------
