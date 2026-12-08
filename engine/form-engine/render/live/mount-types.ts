@@ -68,6 +68,8 @@ export interface LiveRuntime extends RenderableRuntime {
   ): string;
   /** Each data grid's row bounds as its formulas came to. */
   dataGridRowBounds?(): Readonly<Record<string, { minRows: number; maxRows: number | undefined }>>;
+  /** The most rows a collection may hold (`FormRuntime.rowsCap`): what Add is disabled at. Absent, 500. */
+  rowsCap?(): number;
 }
 
 // ── Extension points ───────────────────────────────────────────────────────────────────────

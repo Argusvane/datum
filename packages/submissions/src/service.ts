@@ -168,6 +168,18 @@ export interface SubmissionServiceDeps {
    * takes file uploads inline raises it. `Infinity` turns the check off.
    */
   maxBodyBytes?: number;
+  /**
+   * The most rows a collection may hold in a delivery, a data grid and a repeating section alike:
+   * the host's cap, a positive safe integer, handed to every run as the sandbox context's
+   * `rowsCap`. A collection with more is refused by the sandbox with `rows.max` at its collection
+   * path (`parameters` `{ max, count }`). Absent, the sandbox's default, 500. One number for every
+   * form: it is not a setting of a form and a definition cannot raise it; a grid's own `maxRows`
+   * applies below it, and an authored `minRows` or `maxRows` is read as at most 500 whatever the
+   * cap. A page that draws these forms sets the same number on its runtime (`rowsCap`, the
+   * `rows-cap` attribute of `<datum-form>`), so the browser stops adding rows where the server
+   * refuses them. Any other value throws a {@link RowsCapError} when the service is created.
+   */
+  rowsCap?: number;
 }
 
 /** The default for {@link SubmissionServiceDeps.maxBodyBytes}: 1 MiB. */
@@ -422,6 +434,19 @@ export class HostContextError extends TypeError {
   constructor(message: string) {
     super(message);
     this.name = "HostContextError";
+  }
+}
+
+/**
+ * A row cap ({@link SubmissionServiceDeps.rowsCap}) that is not a positive safe integer: the
+ * host's mistake, made once in its configuration, so it is a `RangeError` for the programmer,
+ * thrown by {@link createSubmissionService} before any delivery is read. A wrong cap is never
+ * read as the default, which may be higher than the host meant.
+ */
+export class RowsCapError extends RangeError {
+  constructor(message: string) {
+    super(message);
+    this.name = "RowsCapError";
   }
 }
 
@@ -901,6 +926,11 @@ export function createSubmissionService(deps: SubmissionServiceDeps): Submission
       "Bind a QuickJS host instead: createQuickJsValidator from @argusvane/datum-submissions/node."
     );
   }
+  // The host's row cap: a positive safe integer, or none (the sandbox's default).
+  const rowsCap = deps.rowsCap;
+  if (rowsCap !== undefined && !(typeof rowsCap === "number" && Number.isSafeInteger(rowsCap) && rowsCap > 0)) {
+    throw new RowsCapError(`rowsCap must be a positive safe integer, not ${String(rowsCap)}`);
+  }
   const clock = deps.clock ?? (() => new Date());
   const ids = deps.ids ?? (() => globalThis.crypto.randomUUID());
   const { store } = deps;
@@ -1192,7 +1222,9 @@ export function createSubmissionService(deps: SubmissionServiceDeps): Submission
       ...(options.hostContext !== undefined ? { hostContext: options.hostContext } : {}),
       reportFold: true,
       formulaErrors: policy,
-      ...(settings.validation.riskyPatterns !== undefined ? { riskyPatterns: settings.validation.riskyPatterns } : {})
+      ...(settings.validation.riskyPatterns !== undefined ? { riskyPatterns: settings.validation.riskyPatterns } : {}),
+      // The host's row cap, the same for every form; absent, the sandbox holds its default.
+      ...(rowsCap !== undefined ? { rowsCap } : {})
     };
     // The answer is read inside the same guard as the call: a sandbox that answers something
     // other than a verdict (a `null`, `{}`, a string, `errors` that is no list) is as

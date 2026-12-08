@@ -39,6 +39,17 @@ export const DATA_GRID_LAYOUTS: readonly DataGridLayout[] = ["auto", "table", "s
  */
 export const DATA_GRID_ROWS_CAP = 500;
 
+/**
+ * The most rows a collection (a data grid or a repeating section) may hold where a host set a
+ * cap of its own: `given` when it is a positive safe integer, else {@link DATA_GRID_ROWS_CAP}.
+ * The kernel's `kernelRowsCap` (validation/wasm/kernel/data-scope.ts) reads the same; a test
+ * holds the two equal. The host's number bounds the rows a run holds; what an author may write
+ * as `minRows` / `maxRows` stays held to {@link DATA_GRID_ROWS_CAP} whatever it is.
+ */
+export function rowsCapOf(given: unknown): number {
+  return typeof given === "number" && Number.isSafeInteger(given) && given > 0 ? given : DATA_GRID_ROWS_CAP;
+}
+
 /** What `configuration` may carry on a `dataGrid`. Every key is optional. */
 export interface DataGridConfiguration {
   label?: string;

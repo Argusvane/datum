@@ -246,6 +246,17 @@ export function kernelDataGridRowsCap(): number {
 }
 
 /**
+ * The most rows a collection (a data grid or a repeating section) may hold in a run: the host's
+ * `rowsCap` when it is a positive safe integer, else the default ({@link kernelDataGridRowsCap}).
+ * One number for grids and sections alike, on both sides: the browser's runtime reads its own
+ * through this function too. A grid's own `maxRows` applies below it. What an author may write
+ * as a bound is still held to the default (`kernelDataGridRowBounds`), whatever the host's cap.
+ */
+export function kernelRowsCap(given: unknown): number {
+  return typeof given === "number" && Number.isSafeInteger(given) && given > 0 ? given : kernelDataGridRowsCap();
+}
+
+/**
  * A data grid's row-count bounds as `dataGridSettingsOf` reads them (core/schema/data-grid.ts):
  * `minRows` a whole number from 0 (a fraction floored, past the cap read as the cap,
  * anything else 0); `maxRows` the same, absent (or unreadable) for no bound, and never below
@@ -1025,6 +1036,7 @@ export const KERNEL_DATA_SCOPE_FUNCTIONS: readonly ((...args: never[]) => unknow
   kernelDataGridsPending,
   kernelNormalizeDataGrids,
   kernelDataGridRowsCap,
+  kernelRowsCap,
   kernelDataGridRowBounds,
   kernelResolveDataGridRowBounds,
   kernelValuePaths,

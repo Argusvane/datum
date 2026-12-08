@@ -68,7 +68,8 @@ const REBUILDS: Array<[string, (element: DatumFormElement) => void]> = [
   ["signingProviders", (element) => (element.signingProviders = [])],
   ["signing", (element) => (element.signing = { scope: "values" })],
   ["validateTimeout", (element) => (element.validateTimeout = 5000)],
-  ["the data-source-timeout attribute", (element) => element.setAttribute("data-source-timeout", "5000")]
+  ["the data-source-timeout attribute", (element) => element.setAttribute("data-source-timeout", "5000")],
+  ["the rows-cap attribute", (element) => element.setAttribute("rows-cap", "50")]
 ];
 
 describe("<datum-form> keeps the typed answers across a rebuild for the same definition", () => {

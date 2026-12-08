@@ -1869,6 +1869,7 @@ export function mountLive(root: ShadowRoot, options: LiveMountOptions): LiveForm
       kinds,
       ...(options.journeyKit ? { journeyKit: options.journeyKit } : {}),
       ...(runtime.dataGridRowBounds ? { dataGridRowBounds: runtime.dataGridRowBounds() } : {}),
+      ...(runtime.rowsCap ? { rowsCap: runtime.rowsCap() } : {}),
       ...(options.includeHidden === true ? { includeHidden: true } : {}),
       // A screen: a component drawn on paper only is left out, as a hidden one is.
       surface: "screen",

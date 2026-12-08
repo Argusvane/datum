@@ -12,9 +12,9 @@ import {
 } from "../../core/schema/steps.js";
 import {
   DATA_GRID_COMPONENT_TYPE,
-  DATA_GRID_ROWS_CAP,
   dataGridSettingsOf,
-  rowOperationsOf
+  rowOperationsOf,
+  rowsCapOf
 } from "../../core/schema/data-grid.js";
 import { holdsData, isDataScopeContainer } from "../../core/tree/data-scope.js";
 import { baseTypeOf, drawnBaseOf } from "../../registry/kinds.js";
@@ -593,7 +593,8 @@ export function foldPresentation(output: PresentationFoldInput, options: Present
       canAdd:
         actions.add &&
         !locked &&
-        count < (maxRows ?? DATA_GRID_ROWS_CAP) &&
+        // The grid's own maximum where it is below the row cap, else the cap (the runtime's).
+        count < Math.min(maxRows ?? Infinity, rowsCapOf(options.rowsCap)) &&
         holdsAnswers(Object.values(model.node.children ?? {}).flat()),
       minRows,
       maxRows,

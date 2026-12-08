@@ -360,6 +360,19 @@ function toTimeoutMs(name: string, value: string): number {
   return parsed;
 }
 
+/** A whole number of rows above 0: `rows-cap`. */
+function isRowsCap(value: unknown): value is number {
+  return typeof value === "number" && Number.isSafeInteger(value) && value > 0;
+}
+
+function toRowsCap(value: string): number {
+  const parsed = Number(value.trim());
+  if (value.trim() === "" || !isRowsCap(parsed)) {
+    throw new Error(`rows-cap must be a whole number of rows above 0, not "${value}"`);
+  }
+  return parsed;
+}
+
 /** Whether a list of chrome parts holds a language switcher, at the top or inside a group. */
 function hasLanguageSwitcherPart(parts: FormChromeConfiguration["header"]): boolean {
   return (parts ?? []).some(
@@ -918,6 +931,7 @@ export class DatumFormElement extends ElementBase {
       "pdf-unknown-components",
       "formula-errors",
       "risky-patterns",
+      "rows-cap",
       "wasm",
       "wasm-log-level",
       "wasm-timeout",
@@ -947,6 +961,7 @@ export class DatumFormElement extends ElementBase {
   private pdfUnknownComponentsValue: PdfUnknownComponentPolicy | undefined;
   private formulaErrorsValue: FormulaErrorPolicy | undefined;
   private riskyPatternsValue: "refuse" | "allow" | undefined;
+  private rowsCapValue: number | undefined;
   private pdfSignerValue: PdfSigner | undefined;
   private pdfSignatureValue: PdfSignatureOptions | undefined;
 
@@ -1310,6 +1325,9 @@ export class DatumFormElement extends ElementBase {
           break;
         case "risky-patterns":
           this.riskyPatterns = value === null ? undefined : oneOf("risky-patterns", RISKY_PATTERN_POLICIES, value);
+          break;
+        case "rows-cap":
+          this.rowsCap = value === null ? undefined : toRowsCap(value);
           break;
         case "mode":
           if (value !== null && value !== "interactive" && value !== "readonly") {
@@ -1807,6 +1825,29 @@ export class DatumFormElement extends ElementBase {
 
   public set riskyPatterns(value: "refuse" | "allow" | undefined) {
     this.riskyPatternsValue = value;
+    this.request("runtime");
+  }
+
+  /**
+   * The most rows a data grid or a repeating section may hold: the host's cap, a whole number
+   * above 0, 500 when unset. Add is disabled at it and a submission holding more is refused
+   * (`rows.max`); a grid's own `maxRows` applies below it. It is the page's and the server's
+   * setting, not the form's: a definition cannot raise it, and a server is given the same number
+   * (`rowsCap` of the sandbox's context) so the two agree. A value that is no such number is
+   * reported (`attribute.invalid`) and the cap keeps the value it had. The runtime reads it when
+   * the form is built, so changing it rebuilds the runtime, and the answers typed so far carry
+   * over. Also the `rows-cap` attribute.
+   */
+  public get rowsCap(): number | undefined {
+    return this.rowsCapValue;
+  }
+
+  public set rowsCap(value: number | undefined) {
+    if (value !== undefined && !isRowsCap(value)) {
+      reportError(this, "attribute.invalid", `rowsCap must be a whole number of rows above 0, not ${String(value)}`);
+      return;
+    }
+    this.rowsCapValue = value;
     this.request("runtime");
   }
 
@@ -3902,6 +3943,8 @@ export class DatumFormElement extends ElementBase {
         // The policy for rules the parser rejects (formulas), for the runtime's compile and its sandbox.
         ...(this.formulaErrorsValue !== undefined ? { formulaErrors: this.formulaErrorsValue } : {}),
         ...(this.riskyPatternsValue !== undefined ? { riskyPatterns: this.riskyPatternsValue } : {}),
+        // The host's cap on a grid's or a section's rows, for the runtime and its sandbox.
+        ...(this.rowsCapValue !== undefined ? { rowsCap: this.rowsCapValue } : {}),
         // What the rules' `host.` paths read, from the start: the first paint already follows it.
         ...(this.hostContextValue !== undefined ? { hostContext: this.hostContextValue } : {}),
         // With a way to a sandbox, the runtime gets a stage that defers to it: what the

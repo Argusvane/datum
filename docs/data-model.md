@@ -140,6 +140,15 @@ or not a number reads as its default, one above 500 reads as 500, `maxRows` belo
 constraints alike, so a client cannot post more rows than a person could add, and a hidden grid with no
 `maxRows` is held to the same cap in the kernel.
 
+A host may set the row cap itself: `rowsCap`, a positive whole number, on `FormRuntime` (the
+`rows-cap` attribute of `<datum-form>`), on the sandbox's run context and on
+`createSubmissionService`. It replaces the 500 a collection is held to when it is counted, for a
+grid and for a repeating section alike (a section has no bounds of its own, and is refused past
+the cap with the same `rows.max`). It does not change what an author may write: `minRows`,
+`maxRows` and `initialRows` are still clamped to 500 whatever the host's cap, so a cap above 500
+lifts a grid with no `maxRows` and a section, not a grid that names a maximum. A definition has no
+key for it.
+
 A grid's `collection.operations` is derived from the settings above (`rowOperationsOf`) and never
 authored. For any other collection-bound container it is read as written, and an absent flag defaults to
 add and remove on, reorder off: a host calling `reorderRow` on such a section must set the flag.

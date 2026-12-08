@@ -27,7 +27,7 @@ import {
   readFileUploadConfiguration
 } from "../../core/schema/file-upload.js";
 import type { ComponentNode } from "../../core/schema/types.js";
-import { DATA_GRID_ROWS_CAP, dataGridSettingsOf, isDataGrid, normalizeDataGrids } from "../../core/schema/data-grid.js";
+import { dataGridSettingsOf, isDataGrid, normalizeDataGrids, rowsCapOf } from "../../core/schema/data-grid.js";
 import type { DataGridSettings } from "../../core/schema/data-grid.js";
 import { kernelEntryKeyParts, kernelFoldHoldsOwnAnswer } from "../../core/state/submittable-fold.js";
 import { buildRowKeys, buildValuePaths, collectionPathOf } from "../../core/tree/data-scope.js";
@@ -110,6 +110,13 @@ export type FieldConstraintsContext = ValidationContext & {
    * formulas out itself.
    */
   dataGridRowBounds?: Readonly<Record<string, Pick<DataGridSettings, "minRows" | "maxRows">>> | undefined;
+  /**
+   * The host's cap on the rows a collection may hold, a data grid and a repeating section alike
+   * (`FormRuntimeDependencies.rowsCap`; the kernel's `context.rowsCap`): a positive safe
+   * integer, else 500 (`rowsCapOf`). A collection holding more is refused with `rows.max`; a
+   * grid's own maximum applies below it.
+   */
+  rowsCap?: number | undefined;
   /**
    * The value keys whose answer is held but left out of the submission (hidden and excluded or
    * cleared, in a section that does not submit, off a journey's path) -> `true`. The stage reads
@@ -222,8 +229,9 @@ export interface FieldConstraint {
    * Present for every data grid: its collection path and its fixed bounds as
    * `dataGridSettingsOf` reads them, the fallback when the context's `dataGridRowBounds` does not
    * name the grid; `minRule` / `maxRule` when the grid has the formula. `max` absent is no
-   * maximum of the author's: the rows are then held to `DATA_GRID_ROWS_CAP`. The stage counts
-   * the grid's rows, nothing else.
+   * maximum of the author's: the rows are then held to the row cap (the context's `rowsCap`,
+   * else `DATA_GRID_ROWS_CAP`). Present for a repeating section too, with no bounds of its own
+   * (`min` 0, no `max`): held to the cap alone. The stage counts the rows, nothing else.
    */
   rows?:
     | {
@@ -448,7 +456,17 @@ export function collectFieldConstraints(
     const bracketed = own !== undefined && (own.includes("[") || own.includes("]"));
     // A data grid's row count, after the grid's own constraints and before its
     // fields', as the kernel reports it; not for a path that defines no key. Every grid: one
-    // with no maximum is held to the row cap (`DATA_GRID_ROWS_CAP`) when the rows are counted.
+    // with no maximum is held to the row cap when the rows are counted. A repeating section is
+    // held to the cap alone, as the kernel holds it.
+    if (!isDataGrid(node) && own !== undefined && !bracketed && !blocked) {
+      out.push({
+        componentId: node.id,
+        path: own,
+        required: false,
+        type: node.type,
+        rows: { collection: own, min: 0 }
+      });
+    }
     if (isDataGrid(node) && own !== undefined && !bracketed && !blocked) {
       const settings = dataGridSettingsOf(node);
       // By truthiness, as every rule is read: `minRows: null` is no formula.
@@ -1067,15 +1085,18 @@ export function createFieldConstraintsStage(
 
       // The bounds the runtime resolved from the grids' formulas, else the fixed ones.
       const resolvedBounds = (context as FieldConstraintsContext).dataGridRowBounds;
+      // The most rows a collection may hold in this run: the host's cap, else the default.
+      const rowsCap = rowsCapOf((context as FieldConstraintsContext).rowsCap);
       const boundsOf = (constraint: FieldConstraint & { rows: NonNullable<FieldConstraint["rows"]> }) => {
         const resolved =
           resolvedBounds !== undefined && Object.prototype.hasOwnProperty.call(resolvedBounds, constraint.componentId)
             ? resolvedBounds[constraint.componentId]
             : undefined;
+        const own = resolved !== undefined ? resolved.maxRows : constraint.rows.max;
         return {
           min: resolved !== undefined ? resolved.minRows : constraint.rows.min,
-          // No maximum, fixed or resolved: the row cap adding a row is held to, as the kernel holds it.
-          max: (resolved !== undefined ? resolved.maxRows : constraint.rows.max) ?? DATA_GRID_ROWS_CAP
+          // No maximum below the cap, fixed or resolved: the row cap adding a row is held to, as the kernel holds it.
+          max: own !== undefined && own < rowsCap ? own : rowsCap
         };
       };
       // Each grid's most rows, by collection path: rows past it are refused as a whole

@@ -123,6 +123,7 @@ import {
   kernelDataGridsPending,
   kernelNormalizeDataGrids,
   kernelDataGridRowsCap,
+  kernelRowsCap,
   kernelDataGridRowBounds,
   kernelResolveDataGridRowBounds,
   kernelValuePaths,
@@ -157,6 +158,7 @@ export {
   kernelDataGridsPending,
   kernelNormalizeDataGrids,
   kernelDataGridRowsCap,
+  kernelRowsCap,
   kernelDataGridRowBounds,
   kernelResolveDataGridRowBounds,
   kernelValuePaths,
@@ -798,6 +800,12 @@ export interface KernelEvaluation {
  * `portable-options.ts`): inline options from the definition, a data source's from
  * `context.optionSnapshot`, a source absent from the snapshot refused (`option.sourceUnavailable`), the answer's shape
  * always. A refusal is an `option.notAllowed` error and stands on a hidden component too.
+ *
+ * **Rows.** A collection, a data grid or a repeating section, holding more rows than
+ * `context.rowsCap` (the host's; 500 when absent) is refused with `rows.max` at its collection
+ * path (`parameters` `{ max, count }`); a grid's own `maxRows` applies below the cap. A
+ * `rowsCap` that is not a positive safe integer refuses the run with `rowsCap.invalid` (stage
+ * `validation`), and the log says so at `error`.
  */
 export function runKernel(
   context: ValidationContext & {
@@ -812,6 +820,12 @@ export function runKernel(
     hostContext?: unknown;
     formulaErrors?: FormulaErrorPolicy;
     riskyPatterns?: string;
+    /**
+     * The host's cap on the rows a collection may hold, a data grid and a repeating section
+     * alike: a positive safe integer. Absent (or `null`), 500. Anything else refuses the run
+     * (`rowsCap.invalid`). Never read from the definition: a form author cannot raise it.
+     */
+    rowsCap?: number | null | undefined;
     reportFold?: boolean;
     document?: unknown;
     optionSnapshot?: KernelOptionSnapshot;
@@ -915,6 +929,14 @@ export function runKernel(
     } else {
       log.warn("context.today is not a YYYY-MM-DD calendar date; treated as absent", { today: context.today });
     }
+  }
+  // The host's cap on a collection's rows: a positive safe integer, or none (the default). Any
+  // other value is refused, not read as the default: a host that meant a lower cap and wrote it
+  // wrongly (`"100"`, `0`) would otherwise be held to a higher one without a word. The run goes
+  // on under the default, so what else it finds is reported beside the refusal.
+  if (context.rowsCap !== undefined && context.rowsCap !== null && kernelRowsCap(context.rowsCap) !== context.rowsCap) {
+    errors.push({ code: "rowsCap.invalid", stage: "validation", source: "wasm" });
+    log.error("context.rowsCap is not a positive safe integer; the submission is refused");
   }
   // `refuseRisky` makes `matches` refuse a pattern of a catastrophic shape built at run time, as
   // the compile refuses a literal one, unless the host allows risky patterns.
@@ -1481,7 +1503,8 @@ export function runKernel(
       rowBoundsBy: fold.rowBounds,
       translations: context.translations,
       catalog: context.catalog,
-      kinds
+      kinds,
+      rowsCap: context.rowsCap
     });
     for (const constraintError of constraintErrors) {
       errors.push(constraintError);

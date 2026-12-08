@@ -64,7 +64,7 @@ import type { JourneyActionOutcome, JourneyActionPage } from "./journey/journey-
 import { readTypedMonth } from "../../render/web-component/typed-answers.js";
 import type { CollectionOperations } from "../../core/schema/collection.js";
 import {
-  DATA_GRID_ROWS_CAP,
+  rowsCapOf,
   dataGridSettingsOf,
   isDataGrid,
   normalizeDataGrids,
@@ -327,16 +327,16 @@ export function pluginFormulaSignatures(plugins: readonly FormPlugin[]): Formula
 
 /**
  * A key as one field of a collection's entry (`items[2].sku` -> entry 2, field `sku`), as
- * `kernelEntryKeyParts` reads an entry's key and below the most rows a grid may hold;
- * `undefined` for any other key.
+ * `kernelEntryKeyParts` reads an entry's key and below the most rows a collection may hold
+ * (`cap`, the runtime's `rowsCap()`); `undefined` for any other key.
  */
-function entryKeyOf(key: string, collectionPath: string): { index: number; field: string } | undefined {
+function entryKeyOf(key: string, collectionPath: string, cap: number): { index: number; field: string } | undefined {
   // The cheap test first: this is asked of every key for every collection.
   if (key.charCodeAt(collectionPath.length) !== 91 || !key.startsWith(collectionPath)) {
     return undefined;
   }
   const parts = kernelEntryKeyParts(key);
-  if (parts === undefined || parts.collection !== collectionPath || parts.index >= DATA_GRID_ROWS_CAP) {
+  if (parts === undefined || parts.collection !== collectionPath || parts.index >= cap) {
     return undefined;
   }
   return { index: parts.index, field: parts.rest };
@@ -646,6 +646,17 @@ export interface FormRuntimeDependencies {
    * of its own judges by the browser's.
    */
   today?: string | (() => string);
+  /**
+   * The most rows a collection may hold, a data grid and a repeating section alike: the host's
+   * cap, a positive safe integer; absent, 500. Adding a row past it is refused (`addRow`, a
+   * `setValue` at an entry past it), the Add button is disabled there, and the field-constraints
+   * stage refuses a collection holding more (`rows.max`). A grid's own `maxRows` applies below
+   * it. Not a setting of the form: an author cannot raise it, and an authored `minRows` or
+   * `maxRows` is read as at most 500 whatever the cap. What the sandbox is told at submit, and
+   * what a server is given as its own `rowsCap`, so both sides hold the same number. Any other
+   * value throws a `RangeError` when the runtime is built.
+   */
+  rowsCap?: number;
   /**
    * Formula functions beyond the plugin platform's: a host wiring functions without
    * a platform registers them here. The platform's registry (`pluginPlatform.formulaFunctions`)
@@ -1048,6 +1059,10 @@ export class FormRuntime {
   private readonly signatures: FormulaFunctionSignature[];
   /** The day the rules read; see {@link today}. */
   private readonly todayOf: () => string;
+  /** The most rows a collection may hold; see {@link rowsCap}. */
+  private readonly rowsCapValue: number;
+  /** Whether the host set the cap itself: only then is it told to the stage and the sandbox. */
+  private readonly rowsCapGiven: boolean;
   /** What `host.` reads, when the host supplied it (`deps.hostContext`, {@link setHostContext}); see {@link hostContext}. */
   private hostContextValue: Record<string, unknown> | undefined;
 
@@ -1095,6 +1110,13 @@ export class FormRuntime {
     if (deps.submissionHandlerRegistry) {
       this.submissionHandlers.push(...deps.submissionHandlerRegistry.listLatest());
     }
+    // The host's row cap: a positive safe integer or nothing. A wrong one is refused here, not
+    // read as the default, which may be higher than the host meant.
+    if (deps.rowsCap !== undefined && rowsCapOf(deps.rowsCap) !== deps.rowsCap) {
+      throw new RangeError(`rowsCap must be a positive safe integer, not ${String(deps.rowsCap)}`);
+    }
+    this.rowsCapGiven = deps.rowsCap !== undefined;
+    this.rowsCapValue = rowsCapOf(deps.rowsCap);
     const dayDep = deps.today;
     this.todayOf =
       typeof dayDep === "function" ? dayDep : dayDep !== undefined ? () => dayDep : () => localCalendarDate(new Date());
@@ -1335,6 +1357,15 @@ export class FormRuntime {
    */
   public today(): string {
     return this.todayOf();
+  }
+
+  /**
+   * The most rows a collection may hold, a data grid and a repeating section alike: the host's
+   * (`FormRuntimeDependencies.rowsCap`), else 500. What adding a row, a write at an entry's key,
+   * the Add button and the field-constraints stage's `rows.max` are held to.
+   */
+  public rowsCap(): number {
+    return this.rowsCapValue;
   }
 
   /**
@@ -1850,7 +1881,8 @@ export class FormRuntime {
       if (!node || !isDataGrid(node) || this.collectionRuntime.count(collectionPath) > 0) {
         continue;
       }
-      const initial = dataGridSettingsOf(node).initialRows;
+      // No more than the collection may hold: a host's cap below the grid's starting rows wins.
+      const initial = Math.min(dataGridSettingsOf(node).initialRows, this.rowsCapValue);
       for (let index = 0; index < initial; index += 1) {
         this.collectionRuntime.addRow(collectionPath, this.emptyRow(collectionPath));
       }
@@ -1903,7 +1935,7 @@ export class FormRuntime {
     for (const collectionPath of this.collections.keys()) {
       const rows: Record<string, unknown>[] = [];
       for (const key of Object.keys(values)) {
-        const entry = entryKeyOf(key, collectionPath);
+        const entry = entryKeyOf(key, collectionPath, this.rowsCapValue);
         if (entry === undefined) {
           continue;
         }
@@ -1937,7 +1969,7 @@ export class FormRuntime {
     }
     const values = this.stateStore.readView().values;
     for (const key of Object.keys(values)) {
-      const entry = entryKeyOf(key, collectionPath);
+      const entry = entryKeyOf(key, collectionPath, this.rowsCapValue);
       if (entry !== undefined && entry.index < count) {
         (rows[entry.index] as Record<string, unknown>)[entry.field] = values[key];
       }
@@ -1989,7 +2021,7 @@ export class FormRuntime {
     this.writeEntryKeys(collectionPath);
     // What the controls of the rows replaced said is about answers no longer there.
     for (const key of [...this.inputStates.keys()]) {
-      if (entryKeyOf(key, collectionPath) !== undefined) {
+      if (entryKeyOf(key, collectionPath, this.rowsCapValue) !== undefined) {
         this.inputStates.delete(key);
       }
     }
@@ -2013,7 +2045,7 @@ export class FormRuntime {
       }
       out ??= { ...values };
       delete out[collectionPath];
-      if (Object.keys(values).some((key) => entryKeyOf(key, collectionPath) !== undefined)) {
+      if (Object.keys(values).some((key) => entryKeyOf(key, collectionPath, this.rowsCapValue) !== undefined)) {
         continue;
       }
       list.forEach((row, index) => {
@@ -2052,7 +2084,7 @@ export class FormRuntime {
         : 0;
       const found: Array<{ key: string; index: number; field: string }> = [];
       for (const key of Object.keys(values)) {
-        const at = entryKeyOf(key, collectionPath);
+        const at = entryKeyOf(key, collectionPath, this.rowsCapValue);
         if (at === undefined) {
           continue;
         }
@@ -2112,7 +2144,7 @@ export class FormRuntime {
   private drawnEntryCount(values: Readonly<Record<string, unknown>>, collectionPath: string): number {
     let count = 0;
     for (const key of Object.keys(values)) {
-      const entry = entryKeyOf(key, collectionPath);
+      const entry = entryKeyOf(key, collectionPath, this.rowsCapValue);
       if (entry !== undefined && entry.index + 1 > count) {
         count = entry.index + 1;
       }
@@ -2176,14 +2208,14 @@ export class FormRuntime {
   /**
    * Refuses `adding` rows past the most a collection may hold, as the Add button is
    * disabled there: a data grid's maximum as of the last recompute (its formula's, else its
-   * fixed one), else the cap every collection is drawn to.
+   * fixed one) where it is below the cap, else the cap every collection is held to
+   * ({@link rowsCap}).
    */
   private assertRowRoom(collectionPath: string, adding: number): void {
     const componentId = this.collections.get(collectionPath)?.componentId;
-    const limit =
-      (componentId !== undefined
-        ? kernelOwn(this.orchestrator.dataGridRowBounds(), componentId)?.maxRows
-        : undefined) ?? DATA_GRID_ROWS_CAP;
+    const own =
+      componentId !== undefined ? kernelOwn(this.orchestrator.dataGridRowBounds(), componentId)?.maxRows : undefined;
+    const limit = own !== undefined && own < this.rowsCapValue ? own : this.rowsCapValue;
     if (this.collectionRuntime.count(collectionPath) + adding > limit) {
       throw new Error(`Collection ${collectionPath} holds the most rows it may (${limit})`);
     }
@@ -2585,13 +2617,13 @@ export class FormRuntime {
    */
   private rowsStored(collectionPath: string, rows: ReadonlyArray<Record<string, unknown>>): boolean {
     for (const key of this.inputStates.keys()) {
-      if (entryKeyOf(key, collectionPath) !== undefined) {
+      if (entryKeyOf(key, collectionPath, this.rowsCapValue) !== undefined) {
         return false;
       }
     }
     const count = this.collectionRuntime.count(collectionPath);
     for (const key of Object.keys(this.stateStore.readView().values)) {
-      const entry = entryKeyOf(key, collectionPath);
+      const entry = entryKeyOf(key, collectionPath, this.rowsCapValue);
       if (entry !== undefined && entry.index >= count) {
         return false;
       }
@@ -2715,7 +2747,7 @@ export class FormRuntime {
         this.rowFieldNodes = byCollection;
       }
       for (const collectionPath of this.collections.keys()) {
-        const entry = entryKeyOf(key, collectionPath);
+        const entry = entryKeyOf(key, collectionPath, this.rowsCapValue);
         if (entry !== undefined) {
           node = this.rowFieldNodes.get(collectionPath)?.get(entry.field);
           break;
@@ -2805,10 +2837,10 @@ export class FormRuntime {
     if (
       collectionPath !== undefined &&
       entry?.index !== undefined &&
-      entry.index >= DATA_GRID_ROWS_CAP &&
+      entry.index >= this.rowsCapValue &&
       this.collections.has(collectionPath)
     ) {
-      throw new RangeError(`"${key}" is past the last entry a collection can hold (${DATA_GRID_ROWS_CAP} rows)`);
+      throw new RangeError(`"${key}" is past the last entry a collection can hold (${this.rowsCapValue} rows)`);
     }
     this.stateStore.setValue(parsed, value);
     // A written answer, empty included, replaces what the control said. A control
@@ -3158,7 +3190,7 @@ export class FormRuntime {
    */
   private clearStoredAnswer(key: string): void {
     for (const collectionPath of this.collections.keys()) {
-      const entry = entryKeyOf(key, collectionPath);
+      const entry = entryKeyOf(key, collectionPath, this.rowsCapValue);
       if (entry !== undefined) {
         this.stateStore.setComputedValue(parseComponentPath(key), undefined);
         this.collectionRuntime.setRowField(collectionPath, entry.index, entry.field, undefined);
@@ -3677,10 +3709,16 @@ export class FormRuntime {
     return filteredErrors;
   }
 
-  /** The data grids' bounds as a context's `dataGridRowBounds`, or nothing on a form without a grid. */
-  private gridBoundsContext(): Pick<FieldConstraintsContext, "dataGridRowBounds"> {
+  /**
+   * The data grids' bounds as a context's `dataGridRowBounds`, or nothing on a form without a
+   * grid; and the host's row cap as its `rowsCap`, when the host set one.
+   */
+  private gridBoundsContext(): Pick<FieldConstraintsContext, "dataGridRowBounds" | "rowsCap"> {
     const bounds = this.orchestrator.dataGridRowBounds();
-    return Object.keys(bounds).length > 0 ? { dataGridRowBounds: bounds } : {};
+    return {
+      ...(Object.keys(bounds).length > 0 ? { dataGridRowBounds: bounds } : {}),
+      ...(this.rowsCapGiven ? { rowsCap: this.rowsCapValue } : {})
+    };
   }
 
   /**
@@ -3707,7 +3745,7 @@ export class FormRuntime {
       }
       let count = 0;
       for (const key of Object.keys(values)) {
-        const at = entryKeyOf(key, collectionPath);
+        const at = entryKeyOf(key, collectionPath, this.rowsCapValue);
         if (at !== undefined && at.index + 1 > count && this.orchestrator.submits(key)) {
           count = at.index + 1;
         }
@@ -3794,7 +3832,7 @@ export class FormRuntime {
   private entriesHolding(key: string): string[] {
     const out: string[] = [];
     for (const collectionPath of this.collections.keys()) {
-      const entry = entryKeyOf(key, collectionPath);
+      const entry = entryKeyOf(key, collectionPath, this.rowsCapValue);
       if (entry !== undefined) {
         out.push(`${collectionPath}#${this.collectionRuntime.rowKeys(collectionPath)[entry.index] ?? ""}`);
       }
@@ -3897,7 +3935,7 @@ export class FormRuntime {
 
   /** Calls off the checks of one field still out on the entries of `collectionPath`: its rows were removed, moved or replaced. */
   private callOffEntryChecks(collectionPath: string): void {
-    this.pathRuns.cancelWhere((path) => entryKeyOf(path, collectionPath) !== undefined);
+    this.pathRuns.cancelWhere((path) => entryKeyOf(path, collectionPath, this.rowsCapValue) !== undefined);
     // An entry continued from names a row by its place, which no longer holds the same row.
     this.attemptedEntries = this.attemptedEntries.filter((attempt) => !attempt.entry.startsWith(`${collectionPath}[`));
   }
@@ -4727,6 +4765,8 @@ export class FormRuntime {
         ...(logLevel !== undefined ? { logLevel } : {}),
         ...(formulaErrors !== undefined ? { formulaErrors } : {}),
         ...(this.hostRiskyPatterns !== undefined ? { riskyPatterns: this.hostRiskyPatterns } : {}),
+        // The host's row cap, when it set one, so the in-page sandbox holds the same number.
+        ...(this.rowsCapGiven ? { rowsCap: this.rowsCapValue } : {}),
         ...(wasmExternalData !== undefined ? { externalData: wasmExternalData } : {}),
         ...(wasmOptionSnapshot !== undefined ? { optionSnapshot: wasmOptionSnapshot } : {}),
         ...(wasmJourney !== undefined ? { journey: wasmJourney } : {})

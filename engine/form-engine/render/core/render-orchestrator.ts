@@ -133,6 +133,8 @@ export interface RenderOrchestratorRequest {
   workedOutComponents?: ReadonlySet<string> | undefined;
   /** The runtime's stable entry keys by collection path (`FormRuntime.entryKeysByCollection`), carried onto the row models as `row.rowKey`. */
   entryKeys?: ReadonlyMap<string, readonly string[]> | undefined;
+  /** The runtime's row cap (`FormRuntime.rowsCap`): no more entries of a collection are drawn. Absent, 500. */
+  rowsCap?: number | undefined;
 }
 
 /**
@@ -278,7 +280,8 @@ export async function buildRenderOutput(request: RenderOrchestratorRequest): Pro
     translationCatalog: request.translationCatalog,
     ...(request.valuePathOverrides ? { valuePathOverrides: request.valuePathOverrides } : {}),
     ...(request.workedOutComponents ? { workedOutComponents: request.workedOutComponents } : {}),
-    ...(request.entryKeys ? { entryKeys: request.entryKeys } : {})
+    ...(request.entryKeys ? { entryKeys: request.entryKeys } : {}),
+    ...(request.rowsCap !== undefined ? { rowsCap: request.rowsCap } : {})
   };
 
   // The summary is worded against the finished models: a row's heading, a grid's cell error and

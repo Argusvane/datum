@@ -524,6 +524,19 @@ describe("presentation fold: data grids", () => {
       "kids"
     );
     expect(widened.canAdd).toBe(true);
+    // The host's row cap holds below the grid's own maximum, and holds a grid with none.
+    const capped = find(
+      (await foldRuntime(rt, "interactive", { dataGridRowBounds: { kids: { minRows: 0, maxRows: 5 } }, rowsCap: 2 }))
+        .nodes,
+      "grid",
+      "kids"
+    );
+    expect(capped.canAdd).toBe(false);
+    const open = runtimeOf(grid());
+    open.setValues({ "kids[0].given": "Ada", "kids[1].given": "Bo" });
+    expect(find((await foldRuntime(open)).nodes, "grid", "kids").canAdd).toBe(true);
+    expect(find((await foldRuntime(open, "interactive", { rowsCap: 2 })).nodes, "grid", "kids").canAdd).toBe(false);
+    expect(find((await foldRuntime(open, "interactive", { rowsCap: 3 })).nodes, "grid", "kids").canAdd).toBe(true);
   });
 
   it("keys rows and their cells by the entry's stable key, so a removal leaves each key with its row", async () => {

@@ -260,6 +260,22 @@ const service = createSubmissionService({
 - A provider that throws or rejects refuses the call: `validator_unavailable` (503), nothing kept.
 - `receive` and `validate` both use it, so a journey's checks and the final delivery agree.
 
+## The row cap
+
+`createSubmissionService({ rowsCap })` sets the most rows a data grid or a repeating section may
+hold in a delivery: one number for every form, 500 when left out. It is handed to the sandbox with
+every run (the context's `rowsCap`), and a collection holding more is refused with `rows.max` at
+its collection path (`parameters: { max, count }`), on `receive` and `validate` alike.
+
+- A grid's own `maxRows` applies below the cap, and a cap below a grid's `maxRows` wins over it.
+- It is the host's setting, not the form's: no key of a definition raises it. An authored `minRows`
+  or `maxRows` is still read as at most 500, so a cap above 500 lifts a repeating section and a
+  grid with no `maxRows`, not a grid that names one.
+- Give the page the same number (`rows-cap` on `<datum-form>`, `rowsCap` on `FormRuntime`), so Add
+  stops where the server refuses.
+- A value that is not a positive safe integer is the host's mistake: `createSubmissionService`
+  throws a `RowsCapError` (a `RangeError`) before any delivery is read.
+
 ## The catalog and secret rules
 
 `listCatalog()` serves every caller (it is what `GET /api/forms` answers): each entry's

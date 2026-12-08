@@ -40,7 +40,7 @@ import {
   kernelValuePaths,
   kernelResolveDataGridRowBounds,
   kernelDataGridRowBounds,
-  kernelDataGridRowsCap,
+  kernelRowsCap,
   kernelRowListPaths,
   kernelConfigurationOf
 } from "./data-scope.js";
@@ -723,6 +723,11 @@ export function kernelRunFieldConstraints(
      * a component of a type it names is checked as its base. Read tolerantly.
      */
     kinds?: unknown;
+    /**
+     * The host's cap on the rows a collection may hold, a grid or a repeating section alike
+     * ({@link kernelRowsCap}: a positive safe integer, else the default).
+     */
+    rowsCap?: unknown;
   }
 ): KernelValidationError[] {
   const errors: KernelValidationError[] = [];
@@ -738,6 +743,8 @@ export function kernelRunFieldConstraints(
   /** The rows each section holds ({@link kernelRowsHeld}), worked out once and only when a row field is met. */
   let rows: Record<string, number[]> | undefined;
   const log = options !== undefined ? options.log : undefined;
+  // The most rows a collection may hold in this run: the host's cap, else the default.
+  const rowsCap = kernelRowsCap(options !== undefined ? options.rowsCap : undefined);
   const failClosed = options !== undefined && options.formulaErrors === "fail";
   // A pattern of a catastrophic shape is a definition problem like an uncompilable one, unless the host allows it.
   const riskyAllowed = options !== undefined && options.riskyPatterns === "allow";
@@ -746,9 +753,9 @@ export function kernelRunFieldConstraints(
   const catalog = options !== undefined ? options.catalog : undefined;
 
   /**
-   * Each data grid's most rows, by collection path, as {@link checkRows} resolves it (the row cap
-   * for a grid with no maximum of its own, and for a grid held only to its shape); worked out
-   * once, when a row field is met.
+   * Each collection's most rows, by collection path, as {@link checkRows} resolves it (the row cap
+   * for a repeating section, for a grid with no maximum of its own below it, and for a grid held
+   * only to its shape); worked out once, when a row field is met.
    */
   let rowMax: Record<string, number> | undefined;
   function rowMaxOf(collection: string): number | undefined {
@@ -765,17 +772,16 @@ export function kernelRunFieldConstraints(
             ? (effective[node.id] as EffectiveNodeState)
             : undefined;
         const shapeOnly = state !== undefined && !state.runValidation && state.submitValue && !state.clearValue;
-        if (node.type === "dataGrid" && (state === undefined || state.runValidation || shapeOnly)) {
-          const path = kernelCollectionPathOf(node);
-          const max = shapeOnly
-            ? undefined
-            : kernelResolveDataGridRowBounds(
-                kernelDataGridRowBounds(node),
-                boundsBy !== undefined ? kernelOwn(boundsBy, node.id) : undefined
-              ).max;
-          if (path !== undefined) {
-            rowMax[path] = max !== undefined ? max : kernelDataGridRowsCap();
-          }
+        const path = kernelCollectionPathOf(node);
+        if (path !== undefined && (state === undefined || state.runValidation || shapeOnly)) {
+          const max =
+            shapeOnly || node.type !== "dataGrid"
+              ? undefined
+              : kernelResolveDataGridRowBounds(
+                  kernelDataGridRowBounds(node),
+                  boundsBy !== undefined ? kernelOwn(boundsBy, node.id) : undefined
+                ).max;
+          rowMax[path] = max !== undefined && max < rowsCap ? max : rowsCap;
         }
         for (const group of Object.values(node.children ?? {})) {
           for (const child of group) {
@@ -1101,13 +1107,14 @@ export function kernelRunFieldConstraints(
   /**
    * A data grid's rows counted against its bounds: `rows.min` (`{ min, count }`) or
    * `rows.max` (`{ max, count }`) against the grid at its collection path; a grid with no
-   * maximum, fixed or resolved, is held to the row cap, as adding a row is in the browser, so a
-   * client cannot post more rows than a person could add. The count is the
+   * maximum, fixed or resolved, below the row cap is held to the cap, as adding a row is in the
+   * browser, so a client cannot post more rows than a person could add. A repeating section has
+   * no bounds of its own and is held to the cap alone (`capOnly`), with the same error. The count is the
    * grid's entries as {@link rowsOf} reads them, a row posted as `{}` included, so an empty
    * row the browser drew counts here as there. A grid whose path defines no key (written with
    * brackets, or inside a section that is) has no entries to count and is passed over.
    */
-  function checkRows(node: ComponentNode, shapeOnly: boolean): void {
+  function checkRows(node: ComponentNode, capOnly: boolean): void {
     const collection = kernelCollectionPathOf(node);
     if (collection === undefined || errors.length > kernelErrorCap()) {
       return;
@@ -1116,19 +1123,20 @@ export function kernelRunFieldConstraints(
     if (kernelOwn(lists, collection) !== true) {
       return;
     }
-    if (shapeOnly) {
-      // Hidden, not validated, its rows still submitted: the author's bounds are not checked (the
-      // browser drops the same errors), but no person could add rows past the cap, so a post that
-      // has them is refused here as for a grid that is shown.
+    if (capOnly) {
+      // A repeating section, which has no bounds of its own; or a grid hidden, not validated, its
+      // rows still submitted: the author's bounds are not checked (the browser drops the same
+      // errors), but no person could add rows past the cap, so a post that has them is refused
+      // here as for a grid that is shown.
       const held = rowsOf(collection).length;
-      if (held > kernelDataGridRowsCap()) {
+      if (held > rowsCap) {
         errors.push({
           code: "rows.max",
           componentId: node.id,
           path: collection,
           stage: "field-constraints",
           source: "wasm",
-          parameters: { max: kernelDataGridRowsCap(), count: held }
+          parameters: { max: rowsCap, count: held }
         });
       }
       return;
@@ -1140,6 +1148,8 @@ export function kernelRunFieldConstraints(
       rowBoundsBy !== undefined ? kernelOwn(rowBoundsBy, node.id) : undefined
     );
     const count = rowsOf(collection).length;
+    // The grid's own maximum applies below the cap; the cap holds a grid with none, or a higher one.
+    const most = bounds.max !== undefined && bounds.max < rowsCap ? bounds.max : rowsCap;
     // The least rows are counted among the rows that hold an answer: what is stored, so the stored
     // values judged again count the same. A row left empty is a row for the most (and the cap).
     let filled = 0;
@@ -1169,14 +1179,14 @@ export function kernelRunFieldConstraints(
         source: "wasm",
         parameters: { min: bounds.min, count: filled }
       });
-    } else if (count > (bounds.max !== undefined ? bounds.max : kernelDataGridRowsCap())) {
+    } else if (count > most) {
       errors.push({
         code: "rows.max",
         componentId: node.id,
         path: collection,
         stage: "field-constraints",
         source: "wasm",
-        parameters: { max: bounds.max !== undefined ? bounds.max : kernelDataGridRowsCap(), count }
+        parameters: { max: most, count }
       });
     }
   }
@@ -1192,10 +1202,10 @@ export function kernelRunFieldConstraints(
     // A field read per entry is checked in the entries where it shows, whatever its form-level state.
     if (node.type !== "form" && (checked || kernelFieldReadPerEntry(rowStates, node.id))) {
       checkField(node, node.id, state, shapeOnly, checked);
-      // A data grid's row count; a grid held only to the shape of what it
-      // still submits is held to the row cap alone (see checkRows).
-      if (node.type === "dataGrid" && checked) {
-        checkRows(node, shapeOnly);
+      // A collection's row count; a repeating section, and a grid held only to the shape of
+      // what it still submits, are held to the row cap alone (see checkRows).
+      if (kernelCollectionPathOf(node) !== undefined && checked) {
+        checkRows(node, shapeOnly || node.type !== "dataGrid");
       }
     }
     for (const group of Object.values(node.children ?? {})) {

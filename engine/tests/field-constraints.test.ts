@@ -580,8 +580,15 @@ describe("field constraints — Required when", () => {
     ]);
     const constraints = collectFieldConstraints(gated);
     // Only the ticks are collected, and the row field's rule (read per row); none of the groups'
-    // rules is (the grid is, for its row count alone).
-    expect(constraints.map((constraint) => constraint.componentId)).toEqual(["orders", "sku", "qty", "ticked"]);
+    // rules is (the grid is, for its row count alone, and so is the section, for the row cap).
+    expect(constraints.map((constraint) => constraint.componentId)).toEqual([
+      "orders",
+      "items",
+      "sku",
+      "qty",
+      "ticked"
+    ]);
+    expect(constraints[1]).toMatchObject({ required: false, rows: { collection: "items", min: 0 } });
     expect(constraints[0]?.required).toBe(false);
     expect(constraints.filter((constraint) => "requiredWhen" in constraint).map((c) => c.componentId)).toEqual(["sku"]);
     // So the messages editor is offered no `required` for a code the stage never raises.
