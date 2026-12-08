@@ -15,7 +15,6 @@
 import { rootStyleMarkup } from "../../render/web-component/root-styles.js";
 import { canDefineCustomElements } from "../../render/web-component/custom-element-base.js";
 import { writeDragPayload } from "../drag-drop/html5-drag-drop.js";
-import { BuilderWords, type BuilderTextCatalog } from "../logic/builder-texts.js";
 import type { BuilderChangeReason } from "../controller/builder-controller.js";
 import type { BuilderModeFormFieldRow, BuilderModeFormFields } from "./builder-modes.js";
 import { BuilderPanelElement } from "./builder-panels.js";
@@ -51,7 +50,6 @@ const FORM_FIELDS_STYLES = `
 const FIELD_GLYPH = `<svg class="field-glyph" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><rect x="2" y="5" width="12" height="6" rx="1.5"></rect><path d="M5 8h1"></path></svg>`;
 
 export class DatumBuilderFormFieldsElement extends BuilderPanelElement {
-  private readonly words = new BuilderWords();
   private source: BuilderModeFormFields | undefined;
   private unsubscribe: (() => void) | undefined;
   private filter = "";
@@ -66,22 +64,10 @@ export class DatumBuilderFormFieldsElement extends BuilderPanelElement {
   /** What the list last drew, so a paint that would look the same writes nothing. */
   private signature: string | undefined;
 
-  /** The builder's own language for its words, not the form's. */
-  public set textLocale(value: string | undefined) {
-    if (this.words.locale !== value) {
-      this.words.locale = value;
-      this.built = false;
-      this.paint();
-    }
-  }
-
-  /** A host's translations of the builder's words, by key; absent keys fall back to English. */
-  public set textCatalog(value: BuilderTextCatalog | undefined) {
-    if (this.words.catalog !== value) {
-      this.words.catalog = value;
-      this.built = false;
-      this.paint();
-    }
+  /** The words moved: the panel's shell is written again with them. */
+  protected override onWordsChange(): void {
+    this.built = false;
+    this.paint();
   }
 
   /**

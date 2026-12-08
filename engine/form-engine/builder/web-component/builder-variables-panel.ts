@@ -44,12 +44,7 @@ import {
   dataKeyOf
 } from "../../core/tree/data-scope.js";
 import { JOURNEY_END, PRESENTATION_REFERENCE_TYPE, PRESENTATION_VALUE_TYPE } from "../../core/schema/journey.js";
-import {
-  builderText,
-  type BuilderTextCatalog,
-  type BuilderTextKey,
-  type BuilderTextOptions
-} from "../logic/builder-texts.js";
+import { builderText, type BuilderTextKey, type BuilderTextOptions } from "../logic/builder-texts.js";
 import { canDefineCustomElements } from "../../render/web-component/custom-element-base.js";
 import type { NestedTreeNodeView } from "../tree-editor/nested-tree-view.js";
 import { BuilderPanelElement } from "./builder-panels.js";
@@ -688,7 +683,7 @@ export class DatumBuilderVariablesPanelElement extends BuilderPanelElement {
 
   /** The builder's locale and catalog, for every word the panel draws. */
   private textOptions(): BuilderTextOptions {
-    return { locale: this.textLocaleValue, catalog: this.textCatalogValue };
+    return { locale: this.words.locale, catalog: this.words.catalog };
   }
 
   private journeyCtrl: BuilderController | undefined;
@@ -715,8 +710,6 @@ export class DatumBuilderVariablesPanelElement extends BuilderPanelElement {
   }
 
   private workspaceValue: VariablesWorkspace | undefined;
-  private textLocaleValue: string | undefined;
-  private textCatalogValue: BuilderTextCatalog | undefined;
 
   /** The workspace the shell is in (set as it moves between them); Data and Journeys list their own content. */
   public set workspace(value: VariablesWorkspace | undefined) {
@@ -731,15 +724,8 @@ export class DatumBuilderVariablesPanelElement extends BuilderPanelElement {
     return this.workspaceValue;
   }
 
-  /** The builder's own language for the per-workspace words. */
-  public set textLocale(value: string | undefined) {
-    this.textLocaleValue = value;
-    this.signature = undefined;
-    this.paint();
-  }
-
-  public set textCatalog(value: BuilderTextCatalog | undefined) {
-    this.textCatalogValue = value;
+  /** The words moved (the per-workspace groups are worded with them): the list is drawn again. */
+  protected override onWordsChange(): void {
     this.signature = undefined;
     this.paint();
   }

@@ -12,12 +12,7 @@ import {
   type BuilderChangeEvent,
   type BuilderChangeReason
 } from "../../controller/builder-controller.js";
-import {
-  BuilderWords,
-  type BuilderTextCatalog,
-  type BuilderTextKey,
-  type BuilderTextOptions
-} from "../../logic/builder-texts.js";
+import type { BuilderTextKey, BuilderTextOptions } from "../../logic/builder-texts.js";
 import { supportedLocaleCodes } from "../../../core/localization/supported-locales.js";
 import { INLINE_OPTIONS_PROPERTY } from "../../../core/schema/inline-options.js";
 import type { DefinitionBudget } from "../../definition-budget.js";
@@ -653,9 +648,6 @@ export class DatumBuilderPropertiesElement extends BuilderPanelElement {
     return this as unknown as InspectorInternals;
   }
 
-  /** The builder's words (the text catalog) for this panel's own chrome. */
-  private readonly words = new BuilderWords();
-
   /**
    * What the whole definition would weigh with `extraBytes` more in it, against the most a load
    * accepts (see `DefinitionBudget`). A file picked into a `file` control is embedded in the
@@ -669,22 +661,6 @@ export class DatumBuilderPropertiesElement extends BuilderPanelElement {
    * Unset, the editors draw no link: the builder has no documentation page of its own to point at.
    */
   public formulaReferenceHref: string | undefined;
-
-  /** The builder's own language for its words (the text catalog's locale), not the form's. */
-  public set textLocale(value: string | undefined) {
-    if (this.words.locale !== value) {
-      this.words.locale = value;
-      this.paint();
-    }
-  }
-
-  /** A host's translations of the builder's words, by key; absent keys fall back to English. */
-  public set textCatalog(value: BuilderTextCatalog | undefined) {
-    if (this.words.catalog !== value) {
-      this.words.catalog = value;
-      this.paint();
-    }
-  }
 
   /** The words options: the builder's own locale and catalog when the host set them, else the form's locale. */
   private wordsFor(fallbackLocale: string | undefined): BuilderTextOptions {
