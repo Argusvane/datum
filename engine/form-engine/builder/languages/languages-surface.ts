@@ -34,7 +34,7 @@
 import { rootStyleMarkup } from "../../render/web-component/root-styles.js";
 import type { BuilderChangeEvent, BuilderController, TranslatableText } from "../controller/builder-controller.js";
 import { languageCodeIssue, languageRenameIssue, type LanguageCodeIssue } from "../controller/language-edits.js";
-import type { BuilderTextCatalog, BuilderTextKey } from "../logic/builder-texts.js";
+import type { BuilderTextKey } from "../logic/builder-texts.js";
 import { areaWords } from "./languages-texts-en.js";
 import { openExportDialog, openImportDialog } from "./languages-exchange-dialog.js";
 import type { ExchangeHost } from "./languages-exchange-dialog.js";
@@ -46,7 +46,8 @@ import {
   unsavedAnswerOf
 } from "../web-component/builder-shared.js";
 import type { BuilderTextOptions } from "../logic/builder-texts.js";
-import { HTMLElementBase, canDefineCustomElements } from "../../render/web-component/custom-element-base.js";
+import { canDefineCustomElements } from "../../render/web-component/custom-element-base.js";
+import { BuilderControllerElement } from "../web-component/controller-element.js";
 import type { FormDefinition, LocalizationConfiguration } from "../../core/schema/types.js";
 import { isRtlLocale, primaryLocaleSubtag } from "../../core/localization/localized-text.js";
 import { TEXTS_MESSAGES_OWNER, type TranslationCatalog } from "../../core/localization/translations.js";
@@ -250,10 +251,7 @@ interface TextsFilter {
   chromePartId: string | undefined;
 }
 
-export class DatumBuilderLanguagesElement extends HTMLElementBase {
-  private readonly root: ShadowRoot;
-  private ctrl: BuilderController | undefined;
-  private unsubscribe: (() => void) | undefined;
+export class DatumBuilderLanguagesElement extends BuilderControllerElement {
   private definitionSource: (() => FormDefinition | undefined) | undefined;
   private localeValue: string | undefined;
   private hostCatalogValue = false;
@@ -318,16 +316,10 @@ export class DatumBuilderLanguagesElement extends HTMLElementBase {
   private lastTyped: { key: string; locale: string } | undefined;
   /** Import was asked for while typed cells waited: the surface's own Apply or Discard question is up. */
   private askingImport = false;
-  /**
-   * Where the surface's Undo and Redo keys go (as on `DatumBuilderPanelBase`): the
-   * shell's one method, which asks the mode's history first. Unset (the surface on its own): the
-   * controller's own Undo and Redo.
-   */
-  public historyStep: ((controller: BuilderController, direction: "undo" | "redo") => void) | undefined;
 
+  /** The surface's words read the Languages area's English as well as the core's. */
   public constructor() {
-    super();
-    this.root = this.attachShadow({ mode: "open" });
+    super(areaWords());
     // The shell's copy of the goto event (a panel's "Open in Languages") reaches the surface itself
     // and does not bubble; the surface's own raise (show it in Form) bubbles and is not for it.
     this.addEventListener("builder-languages-goto", (event) =>
@@ -337,27 +329,20 @@ export class DatumBuilderLanguagesElement extends HTMLElementBase {
 
   public connectedCallback(): void {
     this.bind();
-    this.subscribe();
+    this.listen();
     this.paint();
   }
 
   public disconnectedCallback(): void {
-    this.unsubscribe?.();
-    this.unsubscribe = undefined;
+    this.unlisten();
     this.releaseGuard();
     this.closeExchange();
     this.cancelSearchPaint();
   }
 
-  /**
-   * Listens to the controller's changes while the surface is on the page. A surface the shell drops
-   * (a reconnect replaces its markup) would otherwise stay in the controller's listener list for
-   * the controller's life, so it lets go on disconnect and takes the listener again on connect.
-   * The controller itself stays: the setter owns that, and the leave guard with it.
-   */
-  private subscribe(): void {
-    this.unsubscribe?.();
-    this.unsubscribe = this.ctrl?.on("change", (change) => this.onChange(change));
+  /** The surface hears the controller's changes; the leave guard stays with the `controller` setter. */
+  protected override listeners(controller: BuilderController): Array<() => void> {
+    return [controller.on("change", (change) => this.onChange(change))];
   }
 
   /**
@@ -390,8 +375,7 @@ export class DatumBuilderLanguagesElement extends HTMLElementBase {
     if (value === this.ctrl) {
       return;
     }
-    this.unsubscribe?.();
-    this.unsubscribe = undefined;
+    this.unlisten();
     this.releaseGuard();
     this.ctrl = value;
     this.pending.clear();
@@ -402,7 +386,7 @@ export class DatumBuilderLanguagesElement extends HTMLElementBase {
     this.confirmingDefault = undefined;
     this.renaming = undefined;
     if (this.isConnected) {
-      this.subscribe();
+      this.listen();
     }
     this.paint();
   }
@@ -433,27 +417,11 @@ export class DatumBuilderLanguagesElement extends HTMLElementBase {
     return this.localeValue;
   }
 
-  /** The builder's words (the text catalog), English until the host sets a locale or catalog. */
-  private readonly words = areaWords();
-
-  /** The builder's own language for its words, not the form's (`locale` is the bar's preview language). */
-  public set textLocale(value: string | undefined) {
-    if (this.words.locale !== value) {
-      this.words.locale = value;
-      this.paintWords();
-    }
-  }
-
-  /** A host's translations of the builder's words, by key; absent keys fall back to English. */
-  public set textCatalog(value: BuilderTextCatalog | undefined) {
-    if (this.words.catalog !== value) {
-      this.words.catalog = value;
-      this.paintWords();
-    }
-  }
-
-  /** New builder words: every label changes, which the texts' key does not see. */
-  private paintWords(): void {
+  /**
+   * New builder words (`textLocale`, the builder's own language, not `locale`, the bar's preview
+   * language): every label changes, which the texts' key does not see.
+   */
+  protected override onWordsChange(): void {
     this.paintedKey = undefined;
     this.refresh();
   }
@@ -2201,21 +2169,6 @@ export class DatumBuilderLanguagesElement extends HTMLElementBase {
     // The dialog gives focus back to its opener when it closes.
     this.root.querySelector<HTMLElement>("[data-languages-import]")?.focus();
     this.openImport();
-  }
-
-  /** Undo or Redo from the surface's keys: through {@link historyStep} when the shell set one, else on the controller. */
-  private stepHistory(direction: "undo" | "redo"): void {
-    const controller = this.ctrl;
-    if (!controller) {
-      return;
-    }
-    if (this.historyStep) {
-      this.historyStep(controller, direction);
-    } else if (direction === "undo") {
-      controller.undo();
-    } else {
-      controller.redo();
-    }
   }
 
   /**
