@@ -25,6 +25,7 @@ import type {
   WasmValidationHost,
   WasmValidationRequest
 } from "../../form-engine/validation/wasm/wasm-validation-host.js";
+import { WASM_ABI_VERSION } from "../../form-engine/validation/wasm/wasm-validation-host.js";
 
 /*
  * Journeys in FormRuntime: navigation policy, page validation, events and what a
@@ -529,7 +530,8 @@ describe("journey runtime: what is validated and submitted", () => {
       run: async (request: WasmValidationRequest): Promise<WasmSubmissionOutcome> => {
         requests.push(request.context);
         return { errors: [], values: request.context.values };
-      }
+      },
+      abiVersion: WASM_ABI_VERSION
     } as unknown as WasmValidationHost;
     const runtime = makeRuntime({ wasmValidationHost: recording });
     runtime.setValue("abroad.nation", "FR");
@@ -545,7 +547,8 @@ describe("journey runtime: what is validated and submitted", () => {
         errors: [
           { code: "plugin.flag", componentId: "country", path: "abroad.nation", stage: "plugin", source: "custom" }
         ]
-      })
+      }),
+      abiVersion: WASM_ABI_VERSION
     } as unknown as WasmValidationHost;
     const closed = makeRuntime({ wasmValidationHost: blocking });
     await walkResidentBranch(closed);
@@ -877,7 +880,8 @@ describe("journey runtime: repeating sections stored at their own collection pat
       run: async (request: WasmValidationRequest): Promise<WasmSubmissionOutcome> => {
         requests.push(request.context);
         return { errors: [], values: request.context.values };
-      }
+      },
+      abiVersion: WASM_ABI_VERSION
     } as unknown as WasmValidationHost;
     const runtime = makeRuntime({ form: orders(), wasmValidationHost: recording });
     runtime.setValue("kind", "full");
@@ -977,7 +981,8 @@ describe("journey runtime: a fold that does not settle", () => {
       run: async (request: WasmValidationRequest): Promise<WasmSubmissionOutcome> => {
         asked += 1;
         return { errors: [], values: request.context.values };
-      }
+      },
+      abiVersion: WASM_ABI_VERSION
     } as unknown as WasmValidationHost;
     const runtime = makeRuntime({ form: cycling(), wasmValidationHost: sandbox });
     runtime.setValue("a", "x");

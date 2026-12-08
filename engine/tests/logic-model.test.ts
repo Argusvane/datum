@@ -963,6 +963,7 @@ describe("visibility cycles", () => {
     expect(model.diagnostics).toEqual([
       {
         code: "visibility-cycle",
+        severity: "error",
         message: "Alpha and Beta hide each other, so the form cannot settle.",
         ruleIds: ["form:a:visibleWhen", "form:b:visibleWhen"]
       }
@@ -984,6 +985,7 @@ describe("visibility cycles", () => {
     expect(cycles).toEqual([
       {
         code: "visibility-cycle",
+        severity: "error",
         message: "Section and Outside hide each other, so the form cannot settle.",
         ruleIds: ["form:section:visibleWhen", "form:outside:visibleWhen"]
       }
@@ -995,6 +997,7 @@ describe("visibility cycles", () => {
     expect(self.diagnostics).toEqual([
       {
         code: "visibility-cycle",
+        severity: "error",
         message: "Ex is hidden by an answer it hides, so the form cannot settle.",
         ruleIds: ["form:x:visibleWhen"]
       }

@@ -20,6 +20,7 @@ import type {
   WasmValidationHost,
   WasmValidationRequest
 } from "../../form-engine/validation/wasm/wasm-validation-host.js";
+import { WASM_ABI_VERSION } from "../../form-engine/validation/wasm/wasm-validation-host.js";
 
 /*
  * A journey's checks against the host's server: a page's on Continue and the
@@ -695,7 +696,8 @@ describe("journey server checks: the journey's, at its end", () => {
       run: async (request: WasmValidationRequest): Promise<WasmSubmissionOutcome> => {
         order.push("wasm");
         return { errors: [], values: request.context.values };
-      }
+      },
+      abiVersion: WASM_ABI_VERSION
     } as unknown as WasmValidationHost;
     const signer: SigningProvider = {
       id: "stub",

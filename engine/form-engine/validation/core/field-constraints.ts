@@ -31,6 +31,7 @@ import { dataGridSettingsOf, isDataGrid, normalizeDataGrids, rowsCapOf } from ".
 import type { DataGridSettings } from "../../core/schema/data-grid.js";
 import { kernelEntryKeyParts, kernelFoldHoldsOwnAnswer } from "../../core/state/submittable-fold.js";
 import { buildRowKeys, buildValuePaths, collectionPathOf } from "../../core/tree/data-scope.js";
+import { kernelRowFields } from "../wasm/kernel/field-constraints.js";
 import { kernelOptionChoiceOf, kernelOptionPicked, type KernelOptionKind } from "../wasm/portable-options.js";
 
 /**
@@ -763,6 +764,15 @@ export function createFieldConstraintsStage(
    * edited. The stage's own `kinds` option wins; without it the context's map is read, so a
    * stage a host built from the root alone still reads the definition's types through it.
    */
+  /** The row shape (`items[].sku`) of every cell that holds an answer in a section's rows. */
+  let cellShapes: Set<string> | undefined;
+  const definedCells = (): Set<string> => {
+    if (cellShapes === undefined) {
+      const fields = kernelRowFields(normalizeDataGrids(root));
+      cellShapes = new Set(Object.keys(fields).map((id) => fields[id]!.collection + "[]" + fields[id]!.suffix));
+    }
+    return cellShapes;
+  };
   const prepare = (kinds: Readonly<Record<string, string>> | undefined) => {
     const constraints = collectFieldConstraints(root, {
       ...(options.pathOf !== undefined ? { pathOf: options.pathOf } : {}),
@@ -1050,7 +1060,11 @@ export function createFieldConstraintsStage(
           : 0;
       };
 
-      /** How many of a grid's rows carry an answer in the submission. */
+      /**
+       * How many of a grid's rows carry an answer in the submission: a value other than `null`
+       * at a key one of the grid's cells defines (`definedCells`). A key the form does not
+       * define and a container holding nothing fill no row, as the kernel counts what is stored.
+       */
       const filledRowsOf = (collection: string): number => {
         const held = new Set(rowsOf(collection));
         const filled = new Set<number>();
@@ -1060,6 +1074,7 @@ export function createFieldConstraintsStage(
             parts !== undefined &&
             parts.collection === collection &&
             held.has(parts.index) &&
+            definedCells().has(collection + "[]." + parts.rest) &&
             valueAt(key) !== undefined &&
             valueAt(key) !== null
           ) {
@@ -1072,15 +1087,27 @@ export function createFieldConstraintsStage(
         const posted = Object.prototype.hasOwnProperty.call(context.values, collection)
           ? context.values[collection]
           : undefined;
-        return Array.isArray(posted)
-          ? posted.filter(
-              (row) =>
-                row !== null &&
-                typeof row === "object" &&
-                !Array.isArray(row) &&
-                Object.values(row as Record<string, unknown>).some((answer) => answer !== undefined && answer !== null)
-            ).length
-          : 0;
+        if (!Array.isArray(posted)) {
+          return 0;
+        }
+        const cells = [...definedCells()]
+          .filter((shape) => shape.startsWith(collection + "[]."))
+          .map((shape) => shape.slice(collection.length + 3).split("."));
+        return posted.filter((row) =>
+          cells.some((path) => {
+            let at: unknown = row;
+            for (const step of path) {
+              at =
+                at !== null &&
+                typeof at === "object" &&
+                !Array.isArray(at) &&
+                Object.prototype.hasOwnProperty.call(at, step)
+                  ? (at as Record<string, unknown>)[step]
+                  : undefined;
+            }
+            return at !== undefined && at !== null;
+          })
+        ).length;
       };
 
       // The bounds the runtime resolved from the grids' formulas, else the fixed ones.

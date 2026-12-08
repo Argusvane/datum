@@ -11,7 +11,7 @@ import {
   localCalendarDate,
   type FormRuntimeDependencies
 } from "../form-engine/runtime/browser/form-runtime.js";
-import { JsonWasmAbi } from "../form-engine/validation/wasm/wasm-validation-host.js";
+import { JsonWasmAbi, WASM_ABI_VERSION } from "../form-engine/validation/wasm/wasm-validation-host.js";
 import { EventBus } from "../form-engine/core/events/event-bus.js";
 import type { Expression } from "../form-engine/core/expressions/expression.js";
 import {
@@ -1579,7 +1579,8 @@ describe("form runtime: no presentation key leaves the browser", () => {
       run: async (request: WasmValidationRequest): Promise<WasmSubmissionOutcome> => {
         record("sandbox request", request.context.values);
         return { errors: [], values: request.context.values };
-      }
+      },
+      abiVersion: WASM_ABI_VERSION
     } as unknown as WasmValidationHost;
 
     const runtime = presentationRuntime({

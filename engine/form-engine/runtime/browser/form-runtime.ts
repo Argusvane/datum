@@ -133,6 +133,7 @@ import {
 } from "../../core/schema/file-upload.js";
 import { ErrorStore } from "../../validation/core/error-store.js";
 import {
+  WASM_ABI_VERSION,
   WasmValidationHost,
   type WasmSandboxPolicy,
   type WasmSubmissionContext,
@@ -1076,6 +1077,17 @@ export class FormRuntime {
     this.hooks = deps.hooks ?? {};
     this.validationPipeline = deps.validationPipeline;
     this.submissionModes = deps.submissionModes;
+    // A sandbox host that speaks another ABI than this engine, or names none, is not run: its
+    // verdicts would be read wrongly, so the runtime is not built over it.
+    if (
+      deps.wasmValidationHost !== undefined &&
+      (deps.wasmValidationHost as { abiVersion?: unknown }).abiVersion !== WASM_ABI_VERSION
+    ) {
+      const found = (deps.wasmValidationHost as { abiVersion?: unknown }).abiVersion;
+      throw new Error(
+        `The sandbox host speaks ${typeof found === "string" ? `ABI ${found}` : "no ABI version"}, this runtime needs ABI ${WASM_ABI_VERSION}; rebuild or update the sandbox module`
+      );
+    }
     this.wasmValidationHost = deps.wasmValidationHost;
     this.hostContextValue = deps.hostContext;
     this.wasmExternalDataProvider = deps.wasmExternalDataProvider;

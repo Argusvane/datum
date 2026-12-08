@@ -1537,7 +1537,7 @@ function visibilityCycles(rules: LogicRule[], context: WordContext): LogicDiagno
             { fields: formatListText(labels, { ...context.text, type: "conjunction" }) },
             context.text
           );
-    diagnostics.push({ code: "visibility-cycle", message, ruleIds: cycle.ruleIds });
+    diagnostics.push({ code: "visibility-cycle", severity: "error", message, ruleIds: cycle.ruleIds });
   }
   return diagnostics;
 }
