@@ -308,7 +308,13 @@ describe("summary entries and the markup's summary", () => {
     await settled(m.form);
     const output = await buildRuntimeRenderOutput(m.runtime, "interactive");
     const links = Array.from(m.root.querySelectorAll(".datum-form__summary a")).map((link) => link.textContent);
-    expect(output.meta.errorSummary.entries).toHaveLength(2);
+    // The name, the grid (its one starting row is blank, so it holds too few rows) and that
+    // row's cell.
+    expect(output.meta.errorSummary.entries.map((entry) => entry.targetPath)).toEqual([
+      "name",
+      "lines",
+      "items[0].sku"
+    ]);
     expect(links).toEqual(output.meta.errorSummary.entries.map((entry) => entry.text));
   });
 });

@@ -126,7 +126,7 @@ optional:
 | `showRowNumbers` | on | Each row's "Row n" heading. Off, no row header cell is drawn, and the row's name is a visually hidden span in its first cell, still naming the row's buttons for assistive technology. |
 | `canAdd`, `canRemove` | on | The Add button and each row's Remove button. |
 | `canReorder` | off | Each row's Move up and Move down buttons. |
-| `minRows` | 0 | The fewest rows a submission may carry. |
+| `minRows` | 0 | The fewest rows holding an answer a submission may carry. A row left empty does not count toward it. |
 | `maxRows` | none | The most rows a submission may carry. With none set, a grid holds at most 500 rows. |
 | `initialRows` | 1 | The rows the form opens with when the grid has no entries yet. |
 | `addLabel`, `removeLabel`, `emptyText` | form texts | Translatable captions of the Add button, each Remove button and the empty grid; each falls back to a form text. |
@@ -174,7 +174,7 @@ container that is not a grid is drawn the same way in the stacked layout. The ca
 listed in [translation-support.md](translation-support.md) ("Data grids").
 
 A submission carries a collection-bound container's entries as **one list at the collection
-path**, a row the person left empty included as `{}`, so the server counts the rows the person
+path**, a row the person left empty included as `{}`, so the server reads the rows the person
 saw:
 
 ```json
@@ -183,7 +183,10 @@ saw:
 
 The kernel flattens the list to the canonical keys (`items[0].sku`), so a host reads the
 row cells at those paths. An empty grid posts an empty list. The row count is checked as `rows.min` and
-`rows.max` against the grid, at its collection path.
+`rows.max` against the grid, at its collection path. `rows.min` counts only the rows that hold an
+answer (a row with at least one key whose value is not `null`), and its `count` parameter is that
+number; `rows.max` and the 500-row cap count every row, an empty one included. So a grid that
+opens with blank starting rows does not meet its minimum until those rows are filled in.
 
 ---
 

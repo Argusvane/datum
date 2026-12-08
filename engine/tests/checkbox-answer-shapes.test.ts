@@ -9,7 +9,8 @@ import { FormRuntime } from "../form-engine/runtime/browser/form-runtime.js";
 import { createInProcessWasmValidationHost } from "../form-engine/validation/wasm/in-process-host.js";
 import {
   kernelFormTestServerAnswerFor,
-  kernelRunFieldConstraints
+  kernelRunFieldConstraints,
+  runKernel
 } from "../form-engine/validation/wasm/portable-kernel.js";
 import { kernelIsEmptyValue } from "../form-engine/core/schema/answer-kinds.js";
 import { journeyEmptyAnswer } from "../form-engine/core/journey/journey-diagnostics.js";
@@ -179,7 +180,11 @@ describe("a checkbox's answer is stored in the one shape every surface reads", (
 describe("only true answers a checkbox, and only a record with a box ticked answers a group", () => {
   const CONSENT = root([
     { id: "consent", type: "checkbox", configuration: { label: "I agree", required: true } },
-    { id: "topics", type: "checkboxes", configuration: { label: "Topics", required: true } }
+    {
+      id: "topics",
+      type: "checkboxes",
+      configuration: { label: "Topics", required: true, options: [{ value: "news", label: "News" }] }
+    }
   ] as ComponentNode[]);
   const stage = createFieldConstraintsStage(CONSENT);
   const clientCodes = (values: Record<string, unknown>): string[] =>
@@ -208,11 +213,26 @@ describe("only true answers a checkbox, and only a record with a box ticked answ
   });
 
   it("reads a list or a text for a required checkbox group as nothing picked, on both sides", () => {
-    for (const value of [["news"], "news", { news: false }, {}, true]) {
+    for (const value of [{ news: false }, {}]) {
       const values = { consent: true, topics: value };
       const label = JSON.stringify(value);
       expect(clientCodes(values), label).toEqual(["topics:required"]);
       expect(kernelCodes(values), label).toEqual(["topics:required"]);
+    }
+    // A list, a text or a boolean picks nothing either. The browser's stage says besides that it
+    // is no shape a choice's answer takes; on the server that is the option check's to say, a
+    // stage of its own after the kernel's field constraints.
+    for (const value of [["news"], "news", true]) {
+      const values = { consent: true, topics: value };
+      const label = JSON.stringify(value);
+      expect(clientCodes(values), label).toEqual(["topics:required", "topics:option.notAllowed"]);
+      expect(kernelCodes(values), label).toEqual(["topics:required"]);
+      expect(
+        runKernel({ formId: "f", values, locale: "en", form: CONSENT }, []).errors.map(
+          (error) => `${error.componentId}:${error.code}`
+        ),
+        label
+      ).toEqual(["topics:option.notAllowed", "topics:required"]);
     }
   });
 

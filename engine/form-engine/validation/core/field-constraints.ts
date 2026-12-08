@@ -85,7 +85,7 @@ import { kernelOptionChoiceOf, kernelOptionPicked, type KernelOptionKind } from 
  * code write the entries. A data grid is such a section: its fields are checked per
  * entry, and its row count is held to its bounds — `rows.min` (`{ min, count }`) and `rows.max`
  * (`{ max, count }`) against the grid at its collection path, the count read as the kernel reads
- * it. Whether a hidden grid's count is reported is the runtime's hidden-error
+ * it: the rows holding an answer for `rows.min`, every row (an empty one included) for `rows.max`. Whether a hidden grid's count is reported is the runtime's hidden-error
  * filter's decision, as for every other error of this stage. A grid's bounds may be formulas
  * (`rules.minRows` / `rules.maxRows`): the runtime works them out over its settled view and
  * hands the stage the resolved numbers (the context's `dataGridRowBounds`, from

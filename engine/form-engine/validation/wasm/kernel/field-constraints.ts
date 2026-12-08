@@ -1109,9 +1109,10 @@ export function kernelRunFieldConstraints(
    * `rows.max` (`{ max, count }`) against the grid at its collection path; a grid with no
    * maximum, fixed or resolved, below the row cap is held to the cap, as adding a row is in the
    * browser, so a client cannot post more rows than a person could add. A repeating section has
-   * no bounds of its own and is held to the cap alone (`capOnly`), with the same error. The count is the
-   * grid's entries as {@link rowsOf} reads them, a row posted as `{}` included, so an empty
-   * row the browser drew counts here as there. A grid whose path defines no key (written with
+   * no bounds of its own and is held to the cap alone (`capOnly`), with the same error. The most
+   * is counted among the rows as {@link rowsOf} reads them, a row posted as `{}` included, so an
+   * empty row the browser drew counts here as there; the least among the rows that hold an
+   * answer. A grid whose path defines no key (written with
    * brackets, or inside a section that is) has no entries to count and is passed over.
    */
   function checkRows(node: ComponentNode, capOnly: boolean): void {

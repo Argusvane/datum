@@ -4861,8 +4861,9 @@ describe("reportFold: the fold's results in the outcome", () => {
 
 /**
  * A data grid's row count: `rows.min` / `rows.max` against the grid at its
- * collection path, the count read as the browser posts rows — every drawn row, an empty one as
- * `{}` — and as the browser's field-constraints stage reads them.
+ * collection path, read as the browser posts rows — every drawn row, an empty one as `{}` —
+ * and as the browser's field-constraints stage reads them. The least is counted among the rows
+ * that hold an answer; the most (and the cap) among every row, an empty one included.
  */
 describe("portable kernel: a data grid's row count", () => {
   const sku: ComponentNode = { id: "sku", type: "text", configuration: {} };
@@ -4891,31 +4892,32 @@ describe("portable kernel: a data grid's row count", () => {
       }
     ).errors.filter((error) => error.code.startsWith("rows."));
 
-  it("counts every posted row, an empty one included: two rows sent as {} against a minimum of three", () => {
+  it("counts toward the minimum only the rows holding an answer: two rows sent as {} against a minimum of three are none", () => {
     const form = formWith(gridOf({ minRows: 3 }));
-    expect(rowErrors(run(form, { items: [{}, {}] }))).toEqual([
+    const least = (count: number) => [
       {
         code: "rows.min",
         componentId: "items_grid",
         path: "items",
         stage: "field-constraints",
         source: "wasm",
-        parameters: { min: 3, count: 2 }
+        parameters: { min: 3, count }
       }
-    ]);
-    // A row is there as soon as one of its keys is: one flat key, one row.
-    expect(rowErrors(run(form, { "items[0].sku": "A1" }))).toEqual([
-      {
-        code: "rows.min",
-        componentId: "items_grid",
-        path: "items",
-        stage: "field-constraints",
-        source: "wasm",
-        parameters: { min: 3, count: 1 }
-      }
-    ]);
-    expect(rowErrors(run(form, {}))[0]?.parameters).toEqual({ min: 3, count: 0 });
-    expect(rowErrors(run(form, { items: [{}, { sku: "a" }, {}] }))).toEqual([]);
+    ];
+    // An empty row is not stored, so it is no row toward the least; the count is the rows that
+    // hold an answer.
+    expect(rowErrors(run(form, { items: [{}, {}] }))).toEqual(least(0));
+    expect(rowErrors(run(form, { items: [{}, {}, {}] }))).toEqual(least(0));
+    expect(rowErrors(run(form, { items: [{}, { sku: "a" }, {}] }))).toEqual(least(1));
+    // A row holds an answer as soon as one of its keys does: one flat key, one row.
+    expect(rowErrors(run(form, { "items[0].sku": "A1" }))).toEqual(least(1));
+    // A key holding no answer (a cleared one) fills no row, sent in a list or flat.
+    expect(rowErrors(run(form, { items: [{ sku: null }, { sku: "b" }, { sku: "c" }] }))).toEqual(least(2));
+    expect(rowErrors(run(form, { "items[0].sku": null, "items[1].sku": "b", "items[2].sku": "c" }))).toEqual(least(2));
+    expect(rowErrors(run(form, {}))).toEqual(least(0));
+    // Three rows holding an answer meet the least, with or without an empty row among them.
+    expect(rowErrors(run(form, { items: [{ sku: "a" }, { sku: "b" }, { sku: "c" }] }))).toEqual([]);
+    expect(rowErrors(run(form, { items: [{ sku: "a" }, {}, { sku: "b" }, { sku: "c" }] }))).toEqual([]);
   });
 
   it("refuses more rows than the maximum, and accepts a count within the bounds", () => {
@@ -4937,9 +4939,10 @@ describe("portable kernel: a data grid's row count", () => {
 
   it("reads the bounds as dataGridSettingsOf does: a maximum below the minimum is the minimum, past 500 is 500", () => {
     expect(
-      rowErrors(run(formWith(gridOf({ minRows: 2, maxRows: 1 })), { items: [{}, {}, {}] }))[0]?.parameters
+      rowErrors(run(formWith(gridOf({ minRows: 2, maxRows: 1 })), { items: [{ sku: "a" }, { sku: "b" }, {}] }))[0]
+        ?.parameters
     ).toEqual({ max: 2, count: 3 });
-    expect(rowErrors(run(formWith(gridOf({ minRows: 9000 })), { items: [{}] }))[0]?.parameters).toEqual({
+    expect(rowErrors(run(formWith(gridOf({ minRows: 9000 })), { items: [{ sku: "a" }] }))[0]?.parameters).toEqual({
       min: 500,
       count: 1
     });
@@ -4976,6 +4979,11 @@ describe("portable kernel: a data grid's row count", () => {
       { "items[0].sku": "A1" },
       { "items[0].sku": "A1", "items[2].sku": "C3" },
       { items: [{}, { sku: "b" }, {}, {}, {}] },
+      { items: [{ sku: "a" }, { sku: "b" }, {}] },
+      { items: [{ sku: "a" }, { sku: "b" }, { sku: "c" }, {}] },
+      { items: [{ sku: "a" }, { sku: "b" }, { sku: "c" }, {}, {}] },
+      { items: [{ sku: null }, { sku: "b" }, { sku: "c" }] },
+      { "items[0].sku": null, "items[1].sku": "b", "items[2].sku": "c" },
       { items: [] },
       // Flat keys win over a list sent beside them, on both sides.
       { items: [{}, {}, {}, {}, {}], "items[0].sku": "A1" }
@@ -4988,16 +4996,26 @@ describe("portable kernel: a data grid's row count", () => {
       const browser = stageRowErrors(form, values).map((error) => [error.code, error.parameters]);
       expect(browser, JSON.stringify(values)).toEqual(kernel);
     }
+    // The least among the rows holding an answer, the most among every row, in the stage too.
     expect(stageRowErrors(form, { items: [{}, {}] })[0]).toMatchObject({
       componentId: "items_grid",
       path: "items",
+      parameters: { min: 3, count: 0 }
+    });
+    expect(stageRowErrors(form, { items: [{ sku: "a" }, { sku: "b" }, {}] })[0]).toMatchObject({
+      code: "rows.min",
       parameters: { min: 3, count: 2 }
+    });
+    expect(stageRowErrors(form, { items: [{ sku: "a" }, { sku: "b" }, { sku: "c" }, {}, {}] })[0]).toMatchObject({
+      code: "rows.max",
+      parameters: { max: 4, count: 5 }
     });
   });
 
-  // A posted row none of whose keys is stored is a row all the same, so the
-  // kernel counts the list the person sent, as the browser's stage counts it.
-  it("counts a row whose every key is stripped, or that holds only empty objects, as the stage does", () => {
+  // A posted row none of whose keys is stored holds no answer, so it is no row toward the least;
+  // it is a row all the same toward the most, the list the person sent. The browser's stage
+  // counts as the kernel does when it strips, its default.
+  it("counts a row whose every key is stripped, or that holds only empty objects, toward the most and not the least, as the stage does", () => {
     const address: ComponentNode = {
       id: "address",
       type: "container",
@@ -5005,26 +5023,39 @@ describe("portable kernel: a data grid's row count", () => {
       children: { content: [{ id: "city", type: "text", configuration: {} }] }
     };
     const form = formWith(gridOf({ minRows: 3, maxRows: 4 }, { children: { content: [sku, address] } }));
-    const cases: Array<Record<string, unknown>> = [
-      { items: [{ junk: 1 }, {}] },
-      { items: [{ junk: 1, more: "x" }, { sku: "b" }] },
-      { items: [{ address: {} }] },
-      { items: [{ address: {} }, { address: { city: "Ottawa" } }, { junk: true }] },
-      { items: [{ address: { zone: 3 } }, {}, {}, {}, { junk: 1 }] },
-      { items: [{ sku: "a", junk: 1 }, { junk: 2 }, { address: {} }, {}] }
+    // `stored`: the rows that hold an answer once the keys the form does not define are gone
+    // (`strip`, and `reject`, which refuses them besides); `kept`: with those keys kept.
+    const cases: Array<{ values: Record<string, unknown>; stored: number; kept: number }> = [
+      { values: { items: [{ junk: 1 }, {}] }, stored: 0, kept: 1 },
+      { values: { items: [{ junk: 1, more: "x" }, { sku: "b" }] }, stored: 1, kept: 2 },
+      { values: { items: [{ address: {} }] }, stored: 0, kept: 0 },
+      { values: { items: [{ address: {} }, { address: { city: "Ottawa" } }, { junk: true }] }, stored: 1, kept: 2 },
+      { values: { items: [{ address: { zone: 3 } }, {}, {}, {}, { junk: 1 }] }, stored: 0, kept: 2 },
+      { values: { items: [{ sku: "a", junk: 1 }, { junk: 2 }, { address: {} }, {}] }, stored: 1, kept: 2 },
+      { values: { items: [{ junk: 1 }, { sku: "b" }, { sku: "c" }] }, stored: 2, kept: 3 },
+      { values: { items: [{ address: {} }, { sku: "b" }, { sku: "c" }] }, stored: 2, kept: 2 },
+      // Enough rows holding an answer: the rows that store nothing are counted toward the most.
+      { values: { items: [{ sku: "a" }, { sku: "b" }, { sku: "c" }, { junk: 1 }] }, stored: 3, kept: 4 },
+      {
+        values: { items: [{ sku: "a" }, { sku: "b" }, { sku: "c" }, { junk: 1 }, { address: {} }] },
+        stored: 3,
+        kept: 4
+      }
     ];
-    for (const values of cases) {
+    const expectedOf = (filled: number, posted: number) =>
+      filled < 3
+        ? [["rows.min", { min: 3, count: filled }]]
+        : posted > 4
+          ? [["rows.max", { max: 4, count: posted }]]
+          : [];
+    for (const { values, stored, kept } of cases) {
       const posted = (values.items as unknown[]).length;
       for (const unknownFields of ["strip", "keep", "reject"] as const) {
         const outcome = runKernel({ formId: "f", values, locale: "en", form, unknownFields }, []);
         const kernel = rowErrors(outcome).map((error) => [error.code, (error as { parameters?: unknown }).parameters]);
-        const expected =
-          posted < 3
-            ? [["rows.min", { min: 3, count: posted }]]
-            : posted > 4
-              ? [["rows.max", { max: 4, count: posted }]]
-              : [];
-        expect(kernel, `${JSON.stringify(values)} ${unknownFields}`).toEqual(expected);
+        expect(kernel, `${JSON.stringify(values)} ${unknownFields}`).toEqual(
+          expectedOf(unknownFields === "keep" ? kept : stored, posted)
+        );
       }
       const browser = stageRowErrors(form, values).map((error) => [error.code, error.parameters]);
       const strip = rowErrors(run(form, values)).map((error) => [
@@ -5079,12 +5110,15 @@ describe("portable kernel: a data grid's bound formulas", () => {
     runKernel({ formId: "f", values, locale: "en", form, ...extra } as Parameters<typeof runKernel>[0], []);
   const rowErrors = (outcome: { errors: ReadonlyArray<{ code: string; parameters?: unknown }> }) =>
     outcome.errors.filter((error) => error.code.startsWith("rows.")).map((error) => [error.code, error.parameters]);
-  const rows = (count: number) => Array.from({ length: count }, () => ({}));
+  // Rows that each hold an answer: what a grid's least counts.
+  const rows = (count: number) => Array.from({ length: count }, () => ({ sku: "a" }));
 
   it("lets a formula over another answer set the minimum, the fixed bound standing while it comes to no number", () => {
     const form = formWith(people, gridOf({ minRows: 1 }, { minRows: "people" }));
     expect(rowErrors(run(form, { people: 3, items: rows(2) }))).toEqual([["rows.min", { min: 3, count: 2 }]]);
     expect(rowErrors(run(form, { people: 2, items: rows(2) }))).toEqual([]);
+    // The formula's least is counted among the rows holding an answer, as a fixed one is.
+    expect(rowErrors(run(form, { people: 2, items: [...rows(1), {}] }))).toEqual([["rows.min", { min: 2, count: 1 }]]);
     expect(rowErrors(run(form, { people: 0, items: [] }))).toEqual([]);
     // No answer, a fraction, a negative: the fixed minimum of one stands.
     for (const value of [undefined, 2.5, -4]) {
@@ -5100,6 +5134,10 @@ describe("portable kernel: a data grid's bound formulas", () => {
   it("lets a formula set the maximum, one below the resolved minimum read as the minimum", () => {
     const form = formWith(people, gridOf({ maxRows: 10 }, { maxRows: "people * 2" }));
     expect(rowErrors(run(form, { people: 1, items: rows(3) }))).toEqual([["rows.max", { max: 2, count: 3 }]]);
+    // The formula's most is counted among every row, an empty one included.
+    expect(rowErrors(run(form, { people: 1, items: [...rows(1), {}, {}] }))).toEqual([
+      ["rows.max", { max: 2, count: 3 }]
+    ]);
     expect(rowErrors(run(form, { items: rows(11) }))).toEqual([["rows.max", { max: 10, count: 11 }]]);
     const both = formWith(people, gridOf({}, { minRows: "people", maxRows: "1" }));
     expect(rowErrors(run(both, { people: 3, items: rows(4) }))).toEqual([["rows.max", { max: 3, count: 4 }]]);

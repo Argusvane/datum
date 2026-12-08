@@ -43,7 +43,7 @@ The id is what rules, errors and the builder's selection use, and it is unique a
 - Only a `container` adds a level to the data, and its **Nest data under this id** switch turns that off.
 - Fieldsets, panels, grids, tabs, steps and button groups only arrange the form.
 - A data grid, or any container bound to a collection, stores its rows as one list at its path.
-- A row the person left empty is kept as `{}`, so the server counts the rows the person saw.
+- A row the person left empty is kept as `{}`, so the server reads the rows the person saw. An empty row counts toward a grid's maximum, and not toward its minimum.
 
 ## Answers of hidden fields
 
@@ -220,6 +220,7 @@ How an answer is read:
 - A `checkboxes` answer is an object of booleans. Only the keys set to `true` are picked, and each must be an item's `value`. A key set to `false` picks nothing, so a list that changed since leaves no refusal behind.
 - An answer that picks nothing (an empty string, nothing ticked) passes the check. It still meets `required`.
 - Any other shape of answer is refused as `option.notAllowed`.
+- A `select`, `radio` or `checkboxes` with no data source and no inline option offers nothing to pick, so any answer to it is refused as `option.notAllowed`.
 - A choice whose component sets **Answers may be free text** (`data.answersFree`) is not held to the list at all: no `option.notAllowed`, and no `option.sourceUnavailable` for a missing source. Its own limits still apply.
 - Every row of a data grid is checked, with the path reported as `items.sku` without the row number.
 - When several components store at one path, an answer is refused only when no choice stored there accepts it, and it is not checked at all when a plain text field stores there too.

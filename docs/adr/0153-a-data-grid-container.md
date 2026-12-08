@@ -106,7 +106,10 @@ components side by side and adds nothing to the data.
 6. **The row count is checked, on both sides.** The codes `rows.min` and `rows.max` (parameters
    `{ min | max, count }`, reported against the grid at its collection path) are raised by
    `field-constraints.ts` and the kernel alike; the browser's submitted document carries every row
-   the person saw, an empty one included, so the kernel counts what the browser counted. Each cell
+   the person saw, an empty one included, so the kernel counts what the browser counted. The
+   minimum counts only the rows that hold an answer (`count` is that number), since an empty row
+   is not stored and the stored values judged again must count the same; the maximum and the
+   500-row cap count every row. Each cell
    is held to its own field's checks per entry (`docs/reference/sandbox-abi.md`).
    `validWhen`, `requiredWhen` and `visibleWhen` are never read inside a row (ADR 0120 decision 3).
    The kernel, field constraints and the browser's fold share one walk that reaches a grid's fields

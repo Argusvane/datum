@@ -74,7 +74,7 @@ export interface DataGridConfiguration {
   canRemove?: boolean;
   /** Whether each row offers Move up / Move down. Default false. */
   canReorder?: boolean;
-  /** Fewest rows a submission may carry (`rows.min`). Default 0. */
+  /** Fewest rows holding an answer a submission may carry (`rows.min`); a row left empty is not counted. Default 0. */
   minRows?: number;
   /** Most rows a submission may carry (`rows.max`); absent means no bound. */
   maxRows?: number;

@@ -1872,8 +1872,9 @@ export class FormRuntime {
 
   /**
    * Opens every data grid with its starting rows (`initialRows`) when the answers
-   * hold none of its entries: empty rows, each holding a key per field so the row is counted
-   * and checked as one (see {@link writeEntryKeys}). Not marked dirty: nobody typed anything.
+   * hold none of its entries: empty rows, each holding a key per field so the row is drawn,
+   * counted toward the grid's most and checked as one (see {@link writeEntryKeys}); it counts
+   * toward the grid's least once it holds an answer. Not marked dirty: nobody typed anything.
    */
   private seedInitialRows(): void {
     for (const [collectionPath, entry] of this.collections) {
@@ -2078,7 +2079,7 @@ export class FormRuntime {
       const state = this.orchestrator.effectiveStates().get(entry.componentId);
       const submits = state === undefined || (state.submitValue && !state.clearValue);
       // Every row the person has, even one whose answers the hidden-value policy all withheld:
-      // the browser counts it (`rows.min`, `rowIndex()`), so the kernel is sent it as `{}`.
+      // the browser counts it (`rows.max`, a required cell's rows), so the kernel is sent it as `{}`.
       let count = submits
         ? Math.max(this.drawnEntryCount(drawn, collectionPath), this.collectionRuntime.count(collectionPath))
         : 0;

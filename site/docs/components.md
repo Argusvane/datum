@@ -149,8 +149,8 @@ Tabs are `"tabs": [{ "id": "tab_1", "label": "First" }, { "id": "tab_2", "label"
 | Setting | Meaning |
 |---|---|
 | `layout` | `auto` (a table where the form is wide enough, stacked rows where it is not), `table` or `stacked`. |
-| `minRows`, `maxRows` | Fixed bounds. `minRows` defaults to 0; a `maxRows` below `minRows` reads as `minRows`. A grid with no `maxRows` holds at most 500 rows. A formula under `rules.minRows` or `rules.maxRows` can work either out from other answers. |
-| `initialRows` | Empty rows the form opens with when the grid has no entries yet. Default 1, held between `minRows` and `maxRows`. |
+| `minRows`, `maxRows` | Fixed bounds. `minRows` defaults to 0 and counts only the rows that hold an answer; `maxRows` counts every row, an empty one included. A `maxRows` below `minRows` reads as `minRows`. A grid with no `maxRows` holds at most 500 rows. A formula under `rules.minRows` or `rules.maxRows` can work either out from other answers. |
+| `initialRows` | Empty rows the form opens with when the grid has no entries yet. Default 1, held between `minRows` and `maxRows`. They do not count toward `minRows` until they are filled in. |
 | `canAdd`, `canRemove`, `canReorder` | Which row buttons exist. Add and remove default to on, reorder to off. |
 | `showHeader`, `showRowNumbers`, `rowLabel` | The column headings, the row numbers, and the row heading (`Applicant {{n}}`). |
 | `addLabel`, `removeLabel`, `emptyText` | The words on the buttons and the empty state. |

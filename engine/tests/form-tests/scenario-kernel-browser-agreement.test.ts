@@ -645,10 +645,19 @@ describe("a data grid opens with its starting rows and holds its most", () => {
     expect(pair.kernel.status, describePair(pair)).toBe("passed");
   });
 
-  it("raised to the minimum rows", async () => {
+  it("raised to the minimum rows, which the grid holds once they are filled", async () => {
+    // The row the grid opens with is blank, and a row left empty is no row toward the least:
+    // the submit is refused for the grid until the row holds an answer.
     const pair = await runBoth(grid({ initialRows: 0, minRows: 1 }), [
       "given journey = none",
       "expect rows of deps = 1",
+      "check",
+      "expect error on deps: rows.min",
+      "submit",
+      "expect refused",
+      'set deps[0].dep_name = "Ada"',
+      "check",
+      "expect no error on deps",
       "submit",
       "expect accepted"
     ]);

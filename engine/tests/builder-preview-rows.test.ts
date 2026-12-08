@@ -41,7 +41,7 @@ async function draw(rt: BuilderPreviewRuntime): Promise<ShadowRoot> {
 }
 
 describe("the builder's preview runtime draws a grid's rows", () => {
-  it("opens a grid with its starting rows, not typed in, and Try it's checks count them", async () => {
+  it("opens a grid with its starting rows, not typed in, and Try it's checks count the ones that hold an answer", async () => {
     const rt = new BuilderPreviewRuntime(root());
     const values = rt.state().values;
     expect(Object.keys(values).sort()).toEqual(["dependants[0].dependantBorn", "dependants[0].dependantName"]);
@@ -50,20 +50,27 @@ describe("the builder's preview runtime draws a grid's rows", () => {
     expect(host.querySelectorAll(".datum-form__datagrid-row")).toHaveLength(1);
     expect(host.querySelector(".datum-form__datagrid-empty")).toBeNull();
     expect(host.querySelector(".datum-form__datagrid > .datum-form__error")).toBeNull();
-    // Try it's answers and checks: one row, no rows.min; its required cell reported.
+    // Try it's answers and checks: one row, posted empty. A row left empty is no row toward the
+    // least, so the grid is refused (rows.min) beside the row's required cell, until it is filled.
     expect(previewSubmissionAnswers(rt.formRoot(), values as Record<string, unknown>, () => true)).toEqual({
       dependants: [{}]
     });
-    const errors = checkAnswerErrors(
-      rt.formRoot(),
-      previewCheckedAnswers(rt.formRoot(), values as Record<string, unknown>),
-      {
-        locale: "en",
-        required: rt.requiredMap(),
-        hidden: () => false
-      }
-    );
-    expect(errors.map((error) => [error.code, error.path])).toEqual([["required", "dependants[0].dependantName"]]);
+    const check = () =>
+      checkAnswerErrors(
+        rt.formRoot(),
+        previewCheckedAnswers(rt.formRoot(), rt.state().values as Record<string, unknown>),
+        {
+          locale: "en",
+          required: rt.requiredMap(),
+          hidden: () => false
+        }
+      ).map((error) => [error.code, error.path, error.parameters]);
+    expect(check()).toEqual([
+      ["rows.min", "dependants", { min: 1, count: 0 }],
+      ["required", "dependants[0].dependantName", undefined]
+    ]);
+    rt.setValue("dependants[0].dependantName", "Ada");
+    expect(check()).toEqual([]);
   });
 
   it("adds, moves and removes rows through the renderer's buttons, publishing a repaint", async () => {
