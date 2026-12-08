@@ -4,6 +4,10 @@
  *
  * Imported only by those three editors, which are lazy chunks sharing CodeMirror: nothing eager
  * may import it, and no barrel re-exports it, or CodeMirror would reach the eager bundle.
+ *
+ * Its exported signature names no CodeMirror type: the published declarations hold every module
+ * the public entries reach, this one among them, and a declaration that named a CodeMirror package
+ * would make that package a peer of the published packages. Each editor names its own types instead.
  */
 import type { AnnotationType, EditorSelection, Extension, Text } from "@codemirror/state";
 import { EditorView, keymap, type ViewUpdate } from "@codemirror/view";
@@ -12,6 +16,19 @@ import { EditorView, keymap, type ViewUpdate } from "@codemirror/view";
 interface Snapshot {
   doc: Text;
   selection: EditorSelection;
+}
+
+/** A box's own annotation, as much of it as the history uses (CodeMirror's `AnnotationType<"undo" | "set">`). */
+export interface HistoryMark {
+  of(value: "undo" | "set"): unknown;
+}
+
+/** One box's history; see {@link snapshotHistory}. */
+export interface SnapshotHistory<E> {
+  /** The CodeMirror extension that records and steps the history (the editor names it `Extension`). */
+  extension: E;
+  /** Starts the history over (the host set the text). */
+  reset(): void;
 }
 
 /** How a box's history tells its edits apart; see {@link snapshotHistory}. */
@@ -44,10 +61,9 @@ const BURST = 500;
  * Mod-Shift-z and Mod-y redo; with nothing to take back the key is still handled, so the
  * browser's own undo never runs against the editor's DOM.
  */
-export function snapshotHistory(
-  mark: AnnotationType<"undo" | "set">,
-  options: SnapshotHistoryOptions
-): { extension: Extension; reset(): void } {
+export function snapshotHistory<E = unknown>(mark: HistoryMark, options: SnapshotHistoryOptions): SnapshotHistory<E> {
+  // The editors pass CodeMirror's annotation type; the signature names only what it is used as.
+  const annotation = mark as AnnotationType<"undo" | "set">;
   const undone: Snapshot[] = [];
   const redone: Snapshot[] = [];
   let last = { kind: "", time: 0 };
@@ -70,33 +86,35 @@ export function snapshotHistory(
       changes: { from: 0, to: view.state.doc.length, insert: entry.doc },
       selection: entry.selection,
       scrollIntoView: true,
-      annotations: mark.of("undo")
+      annotations: annotation.of("undo")
     });
     return true;
   };
+  const extension: Extension = [
+    EditorView.updateListener.of((update) => {
+      if (!update.docChanged || update.transactions.some((tr) => tr.annotation(annotation) !== undefined)) {
+        return;
+      }
+      const kind = kindOf(update);
+      const now = Date.now();
+      if (kind !== last.kind || kind === "other" || options.alone.includes(kind) || now - last.time > BURST) {
+        undone.push({ doc: update.startState.doc, selection: update.startState.selection });
+        if (undone.length > KEPT) {
+          undone.shift();
+        }
+      }
+      last = { kind, time: now };
+      redone.length = 0;
+    }),
+    keymap.of([
+      { key: "Mod-z", run: (view) => step(view, undone, redone), preventDefault: true },
+      { key: "Mod-Shift-z", run: (view) => step(view, redone, undone), preventDefault: true },
+      { key: "Mod-y", run: (view) => step(view, redone, undone), preventDefault: true }
+    ])
+  ];
   return {
-    extension: [
-      EditorView.updateListener.of((update) => {
-        if (!update.docChanged || update.transactions.some((tr) => tr.annotation(mark) !== undefined)) {
-          return;
-        }
-        const kind = kindOf(update);
-        const now = Date.now();
-        if (kind !== last.kind || kind === "other" || options.alone.includes(kind) || now - last.time > BURST) {
-          undone.push({ doc: update.startState.doc, selection: update.startState.selection });
-          if (undone.length > KEPT) {
-            undone.shift();
-          }
-        }
-        last = { kind, time: now };
-        redone.length = 0;
-      }),
-      keymap.of([
-        { key: "Mod-z", run: (view) => step(view, undone, redone), preventDefault: true },
-        { key: "Mod-Shift-z", run: (view) => step(view, redone, undone), preventDefault: true },
-        { key: "Mod-y", run: (view) => step(view, redone, undone), preventDefault: true }
-      ])
-    ],
+    // The editor names its extension type at the call (`snapshotHistory<Extension>`).
+    extension: extension as E,
     reset(): void {
       undone.length = 0;
       redone.length = 0;

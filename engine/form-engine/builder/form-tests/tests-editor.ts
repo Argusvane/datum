@@ -828,7 +828,7 @@ export const mountTestsEditor: MountTestsEditor = (parent, options) => {
     builderText(key, params, words);
   const { language, look, edit, setMarks, setProblemLines, markField } = pieces();
   // An accepted completion is a step of its own, like a paste.
-  const history = snapshotHistory(edit, {
+  const history = snapshotHistory<Extension>(edit, {
     kinds: ["input.type", "delete", "input.paste", "input.drop", "input.complete", "input"],
     alone: ["input.paste", "input.complete"]
   });

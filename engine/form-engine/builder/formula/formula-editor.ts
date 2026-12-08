@@ -822,7 +822,7 @@ export function mountFormulaEditor(
   const mark = marks();
   // An accepted suggestion (`input.complete`) is a step of its own, like a paste: a function
   // then a field for its argument, accepted in quick succession, are taken back one at a time.
-  const history = snapshotHistory(mark, {
+  const history = snapshotHistory<Extension>(mark, {
     kinds: ["input.type", "delete", "input.paste", "input.drop", "input.complete", "input"],
     alone: ["input.paste", "input.complete"]
   });

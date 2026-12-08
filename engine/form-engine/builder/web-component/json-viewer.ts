@@ -183,7 +183,7 @@ export function mountJsonViewer(parent: HTMLElement, text: string, options: Json
   const mark = marks();
   // The editable box's undo, kept per editor; a drag within the box (`move`) is a kind of its own.
   const history = editable
-    ? snapshotHistory(mark, {
+    ? snapshotHistory<Extension>(mark, {
         kinds: ["input.type", "delete", "input.paste", "input.drop", "move", "input"],
         alone: ["input.paste"]
       })

@@ -5,7 +5,7 @@
  * stubbed so a burst and a pause are exact.
  */
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { Annotation, EditorState } from "@codemirror/state";
+import { Annotation, EditorState, type Extension } from "@codemirror/state";
 import { EditorView } from "@codemirror/view";
 
 import { snapshotHistory } from "../form-engine/builder/web-component/editor-history.js";
@@ -54,7 +54,7 @@ describe("the editors' snapshot history", () => {
   const mark = Annotation.define<"undo" | "set">();
 
   const mount = (doc = "") => {
-    const history = snapshotHistory(mark, {
+    const history = snapshotHistory<Extension>(mark, {
       kinds: ["input.type", "delete", "input.paste", "input.complete", "input"],
       alone: ["input.paste", "input.complete"]
     });
