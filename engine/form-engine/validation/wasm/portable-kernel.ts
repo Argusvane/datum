@@ -1351,6 +1351,53 @@ export function runKernel(
     }
     if (withheld.length > 0) {
       log.info("hidden values withheld", { fields: withheld });
+      // A withheld answer decides nothing. Where rules run in a loop (a field shown while its own
+      // row counts), a hidden answer read on the fold's first pass can pick which of two settled
+      // views the loop holds, so the answers are folded again without the withheld ones: all of
+      // them (what a browser posts), then each withheld field's alone. A fold that comes to
+      // another view is two views of one submission and no one of them to judge: refused as a
+      // fold that did not settle. Asked only of a sender that posts hidden answers (a browser's
+      // own post holds none), once per field withheld, so by the form's size, not the post's.
+      if (fold.converged && fold.calculationsConverged) {
+        const groups = kernelRecord() as Record<string, true>;
+        const groupOf = function (key: string): string {
+          const parts = kernelEntryKeyParts(key);
+          return parts !== undefined ? parts.collection + "[]." + parts.rest : key;
+        };
+        for (const key of withheld) {
+          groups[groupOf(key)] = true;
+        }
+        const held = kernelRecord() as Record<string, true>;
+        for (const key of withheld) {
+          held[key] = true;
+        }
+        const names = Object.keys(groups);
+        const view =
+          kernelStableStringify(fold.submittable) +
+          kernelStableStringify(fold.required) +
+          kernelStableStringify(fold.invalid);
+        // `-1`: every withheld answer left out; then one field's at a time (not again where
+        // there is one field alone).
+        for (let at = -1; at < (names.length > 1 ? names.length : 0); at += 1) {
+          const sent = kernelRecord() as Record<string, unknown>;
+          for (const key of Object.keys(values)) {
+            if (kernelOwn(held, key) !== true || (at >= 0 && groupOf(key) !== names[at])) {
+              sent[key] = values[key];
+            }
+          }
+          const other = kernelFoldSubmission(root, sent, journey, evaluation, prepared, keyMemo);
+          if (
+            kernelStableStringify(other.submittable) +
+              kernelStableStringify(other.required) +
+              kernelStableStringify(other.invalid) !==
+            view
+          ) {
+            errors.push({ code: "fold.unsettled", stage: "state", source: "wasm" });
+            log.error("a withheld answer changes what the rest folds to; the submission is refused");
+            break;
+          }
+        }
+      }
     }
     // A row whose every answer was withheld is still a row the person had: the browser posts it
     // as `{}`, and it is read as one here too, whichever way it was sent, so its required cells

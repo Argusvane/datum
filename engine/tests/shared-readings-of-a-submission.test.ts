@@ -139,11 +139,12 @@ describe("what a calculation reads", () => {
   it("names a withheld key by path, owner, section or row shape", () => {
     const reads = Object.create(null) as Record<string, true>;
     kernelRecordCalculationReads(reads, expressionOf("row.qty * rate + address.city"), "items");
-    expect(Object.keys(reads).sort()).toEqual(["address", "address.city", "items[].qty", "rate", "row.qty"]);
+    expect(Object.keys(reads).sort()).toEqual(["address", "address.city", "items[]", "items[].qty", "rate", "row.qty"]);
     expect(kernelCalculationReadsKey(reads, "rate", undefined, undefined)).toBe(true);
     expect(kernelCalculationReadsKey(reads, "the.rate", ["rate"], undefined)).toBe(true);
     expect(kernelCalculationReadsKey(reads, "items[3].qty", undefined, "items")).toBe(true);
-    expect(kernelCalculationReadsKey(reads, "items[3].price", undefined, "items")).toBe(false);
+    // Which rows are entries turns on every answer in them, so every cell of its section is read.
+    expect(kernelCalculationReadsKey(reads, "items[3].price", undefined, "items")).toBe(true);
     // The same cell of another section's entries is not this calculation's `row.qty`.
     expect(kernelCalculationReadsKey(reads, "lines[3].qty", undefined, "lines")).toBe(false);
     // A calculation naming the section reads every entry's answers.
@@ -153,8 +154,8 @@ describe("what a calculation reads", () => {
     expect(kernelCalculationReadsKey(total, "other", ["other"], undefined)).toBe(false);
   });
 
-  it("counts a row calculation that reads its place among the entries as reading every answer of the rows", () => {
-    for (const formula of ["rowCount() + 1", "if row.qty != null then rowIndex()", "count(row)"]) {
+  it("counts a row calculation as reading every answer of its section's rows, whatever it names", () => {
+    for (const formula of ["rowCount() + 1", "if row.qty != null then rowIndex()", "count(row)", "7"]) {
       const reads = Object.create(null) as Record<string, true>;
       kernelRecordCalculationReads(reads, expressionOf(formula), "items");
       expect(reads["items[]"], formula).toBe(true);

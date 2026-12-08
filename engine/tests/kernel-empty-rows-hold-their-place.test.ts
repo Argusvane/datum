@@ -192,15 +192,15 @@ describe("a grid's rows whose every cell is hidden", () => {
     } as unknown as ComponentNode
   ]);
 
-  it("are posted as {} and count toward rows.min", async () => {
+  it("are posted as {} and do not count toward rows.min, which counts the rows that hold an answer", async () => {
     const runtime = runtimeOf(definition);
     runtime.setValues({ "items[0].note": "a", "items[1].note": "b" });
     runtime.setValue("brief", true);
     await runtime.validate();
-    expect(browserCodes(runtime)).toEqual([]);
     const sent = envelopeOf(runtime);
     expect(sent["items"]).toEqual([{}, {}]);
-    expect(server(definition, sent).errors).toEqual([]);
+    expect(server(definition, sent).errors).toEqual(browserCodes(runtime));
+    expect(server(definition, sent).errors.some((error) => error.includes("rows.min"))).toBe(true);
   });
 });
 

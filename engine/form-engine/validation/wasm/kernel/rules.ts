@@ -16,7 +16,6 @@
 import type { ComponentNode } from "../../../core/schema/types.js";
 import {
   kernelEvaluateExpression,
-  kernelExprCalls,
   kernelExprReadPaths,
   kernelExprReadsClock,
   kernelExprReadsHost,
@@ -328,9 +327,7 @@ export function kernelCollectionOwners(index: {
  * ({@link kernelCalculationReadsKey}): each path as written; the component it names by id
  * (`kernelCalculationInput`: for a read of a section's entries, the section); and, for a
  * calculation of a section's entries (`collection` that section's path), each `row.` read as its
- * row shape (`row.qty` -> `items[].qty`), and the section's rows as a whole (`items[]`) when it
- * reads the whole row (`row`) or its place among the entries (`rowIndex()`, `rowCount()`): which
- * rows are entries turns on every answer in them. The one record of a calculation's reads: the
+ * row shape (`row.qty` -> `items[].qty`), and the section's rows as a whole (`items[]`). The one record of a calculation's reads: the
  * server's recompute and the browser's settle loop both fill theirs through this.
  */
 export function kernelRecordCalculationReads(
@@ -348,12 +345,14 @@ export function kernelRecordCalculationReads(
       const shape = kernelRowReadShape(collection, read);
       if (shape !== undefined) {
         reads[shape] = true;
-      } else if (read === "row") {
-        reads[collection + "[]"] = true;
       }
     }
   }
-  if (collection !== undefined && kernelExprCalls(expression, ["rowIndex", "rowCount"])) {
+  // A calculation of a section's entries is worked out for the rows that are entries, and which
+  // rows are turns on every answer in them: it reads the section's rows as a whole, whatever its
+  // formula names. So a row left with no answer once its hidden ones are withheld is no entry,
+  // and nothing is worked out for it.
+  if (collection !== undefined) {
     reads[collection + "[]"] = true;
   }
 }

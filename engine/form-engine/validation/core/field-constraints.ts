@@ -1030,6 +1030,39 @@ export function createFieldConstraintsStage(
           : 0;
       };
 
+      /** How many of a grid's rows carry an answer in the submission. */
+      const filledRowsOf = (collection: string): number => {
+        const held = new Set(rowsOf(collection));
+        const filled = new Set<number>();
+        for (const key of Object.keys(context.values)) {
+          const parts = kernelEntryKeyParts(key);
+          if (
+            parts !== undefined &&
+            parts.collection === collection &&
+            held.has(parts.index) &&
+            valueAt(key) !== undefined &&
+            valueAt(key) !== null
+          ) {
+            filled.add(parts.index);
+          }
+        }
+        if (held.size > 0) {
+          return filled.size;
+        }
+        const posted = Object.prototype.hasOwnProperty.call(context.values, collection)
+          ? context.values[collection]
+          : undefined;
+        return Array.isArray(posted)
+          ? posted.filter(
+              (row) =>
+                row !== null &&
+                typeof row === "object" &&
+                !Array.isArray(row) &&
+                Object.values(row as Record<string, unknown>).some((answer) => answer !== undefined && answer !== null)
+            ).length
+          : 0;
+      };
+
       // The bounds the runtime resolved from the grids' formulas, else the fixed ones.
       const resolvedBounds = (context as FieldConstraintsContext).dataGridRowBounds;
       const boundsOf = (constraint: FieldConstraint & { rows: NonNullable<FieldConstraint["rows"]> }) => {
@@ -1055,14 +1088,17 @@ export function createFieldConstraintsStage(
         if (constraint.rows) {
           const count = rowCountOf(constraint.rows.collection);
           const { min, max } = boundsOf({ ...constraint, rows: constraint.rows });
-          if (count < min) {
+          // The least rows are counted among the rows that carry an answer, as the kernel counts
+          // them (its entries): an empty row is not stored.
+          const filled = min > 0 ? filledRowsOf(constraint.rows.collection) : 0;
+          if (filled < min) {
             errors.push({
               code: "rows.min",
               componentId: constraint.componentId,
               path: constraint.path,
               stage: stageId,
               source: "client",
-              parameters: { min, count }
+              parameters: { min, count: filled }
             });
           } else if (count > max) {
             errors.push({

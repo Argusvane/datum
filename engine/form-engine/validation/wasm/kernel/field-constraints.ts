@@ -522,8 +522,9 @@ export function kernelRowIndexes(
  * - its **entries**, the rows holding a submitted answer ({@link kernelRowIndexes} over the
  *   answers): what `row.`, `rowIndex()` and `rowCount()` read, what a per-entry rule and an
  *   entry's calculation are worked out for, and what a server stores;
- * - its **rows**, this list: what a grid's `rows.min` and `rows.max` count and where a required
- *   cell applies, since a row left empty is still a row the person was shown.
+ * - its **rows**, this list: what a grid's `rows.max` counts and where a required cell applies,
+ *   since a row left empty is still a row the person was shown. A grid's `rows.min` counts its
+ *   entries: an empty row is not stored, and the stored values judged again must count the same.
  */
 export function kernelRowsHeld(
   values: Record<string, unknown>,
@@ -1139,14 +1140,34 @@ export function kernelRunFieldConstraints(
       rowBoundsBy !== undefined ? kernelOwn(rowBoundsBy, node.id) : undefined
     );
     const count = rowsOf(collection).length;
-    if (count < bounds.min) {
+    // The least rows are counted among the rows that hold an answer: what is stored, so the stored
+    // values judged again count the same. A row left empty is a row for the most (and the cap).
+    let filled = 0;
+    if (bounds.min > 0) {
+      const seen = kernelRecord() as Record<string, true>;
+      for (const key of Object.keys(values)) {
+        const parts = kernelEntryKeyParts(key);
+        // A key holding no answer (a cleared one) fills no row: JSON does not carry it.
+        if (
+          parts !== undefined &&
+          parts.collection === collection &&
+          values[key] !== undefined &&
+          values[key] !== null &&
+          seen[parts.digits] !== true
+        ) {
+          seen[parts.digits] = true;
+          filled += 1;
+        }
+      }
+    }
+    if (filled < bounds.min) {
       errors.push({
         code: "rows.min",
         componentId: node.id,
         path: collection,
         stage: "field-constraints",
         source: "wasm",
-        parameters: { min: bounds.min, count }
+        parameters: { min: bounds.min, count: filled }
       });
     } else if (count > (bounds.max !== undefined ? bounds.max : kernelDataGridRowsCap())) {
       errors.push({
