@@ -298,6 +298,18 @@ describe("the Step view's one history", () => {
     s.history.dispose();
   });
 
+  it("tells a listener still subscribed nothing once disposed", async () => {
+    const s = await rig();
+    let heard = 0;
+    s.history.subscribe(() => (heard += 1));
+    s.history.dispose();
+    s.form.setDraftProperty("email", "label", "Em");
+    s.form.commitDraft("email");
+    await turn();
+    s.history.undo();
+    expect(heard).toBe(0);
+  });
+
   it("tells its listeners when what it can undo or redo may have moved, and stops once disposed", async () => {
     const s = await rig();
     let heard = 0;

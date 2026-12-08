@@ -46,6 +46,7 @@
  */
 import type { BuilderController } from "../controller/builder-controller.js";
 import type { BuilderModeHistory } from "../web-component/builder-modes.js";
+import { Listeners } from "../listeners.js";
 
 /** How the history reads a controller's top undo and redo steps: opaque, compared by identity. */
 export interface StepHistoryMarks {
@@ -91,18 +92,14 @@ export function createStepHistory(
   const seen = new Map<BuilderController, unknown>(
     controllers.map((controller) => [controller, marks.undo(controller)])
   );
-  const listeners = new Set<() => void>();
+  const listeners = new Listeners();
   let open: Step[] | undefined;
   let stepping = false;
   /** The controllers of the entry being stepped. */
   let acting: ReadonlySet<BuilderController> | undefined;
   let disposed = false;
 
-  const notify = (): void => {
-    for (const listener of [...listeners]) {
-      listener();
-    }
-  };
+  const notify = (): void => listeners.notify();
 
   /** Records a new step on `controller` when its mark moved since last heard (into the open entry of this turn, else a new one). */
   const record = (controller: BuilderController): void => {
@@ -250,12 +247,7 @@ export function createStepHistory(
     stepping: (controller) => acting?.has(controller) === true,
     canUndo: () => !disposed && done.some((group) => live(group, marks.undo)),
     canRedo: () => !disposed && undone.some((group) => live(group, marks.redo)),
-    subscribe: (listener) => {
-      listeners.add(listener);
-      return () => {
-        listeners.delete(listener);
-      };
-    },
+    subscribe: (listener) => listeners.add(listener),
     entries: () => done.map((group) => group.map((step) => step.controller)),
     dispose: () => {
       disposed = true;
