@@ -1305,7 +1305,7 @@
   },
   "engine/form-engine/builder/web-component/shell/workspace-surfaces.ts": {
     "@typescript-eslint/no-unnecessary-condition": {
-      "count": 13
+      "count": 8
     }
   },
   "engine/form-engine/builder/web-component/shell/workspaces.ts": {

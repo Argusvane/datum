@@ -5,15 +5,15 @@
  * element, which keeps the surfaces it made.
  */
 import type { BuilderTextKey, BuilderTextOptions } from "../../logic/builder-texts.js";
-import type { TranslatableText } from "../../controller/builder-controller.js";
+import type { BuilderController, TranslatableText } from "../../controller/builder-controller.js";
 import type { TranslationCatalog } from "../../../core/schema/contracts.js";
 import { escapeHtml } from "../../../render/core/escape-html.js";
 import { PRIMARY_BUILDER_MODE } from "../builder-modes.js";
-import { loadLogicSurface } from "../../logic/logic-loader.js";
-import { loadDataSurface } from "../../data/data-loader.js";
-import { loadLanguagesSurface } from "../../languages/languages-loader.js";
-import { loadPrintSurface } from "../../print/print-loader.js";
-import { loadOverviewSurface } from "../../overview/overview-loader.js";
+import { loadLogicSurface, type LogicSurfaceModule } from "../../logic/logic-loader.js";
+import { loadDataSurface, type DataSurfaceModule } from "../../data/data-loader.js";
+import { loadLanguagesSurface, type LanguagesSurfaceModule } from "../../languages/languages-loader.js";
+import { loadPrintSurface, type PrintSurfaceModule } from "../../print/print-loader.js";
+import { loadOverviewSurface, type OverviewSurfaceModule } from "../../overview/overview-loader.js";
 import { featureOn } from "../builder-features.js";
 import type { DatumBuilderOverviewElement, OverviewSection } from "../../overview/overview-surface.js";
 import type { DatumBuilderDataElement } from "../../data/data-surface.js";
@@ -65,69 +65,156 @@ export function failedCard(shell: ShellInternals, key: BuilderTextKey, retryAttr
   return `<div class="logic-state" role="alert"><p><strong>${escapeHtml(shell.words.text(key))}</strong></p><p>${escapeHtml(shell.words.text("shell.load.check"))}</p><button type="button" class="btn" ${retryAttribute}>${escapeHtml(shell.words.text("shell.load.retry"))}</button></div>`;
 }
 
-/** Draws the workspace on the bar and the strip: the current tab, the menu, the items it owns. */
+/** The names of the shell's fields that hold exactly a `V`. */
+type ShellField<V> = {
+  [K in keyof ShellInternals]-?: [ShellInternals[K]] extends [V]
+    ? [V] extends [ShellInternals[K]]
+      ? K
+      : never
+    : never;
+}[keyof ShellInternals];
+
+/**
+ * One workspace surface the shell loads the first time it is shown, from its own chunk, and
+ * keeps afterwards. `syncSurface` runs the steps every surface shares; this says what is each
+ * surface's own.
+ */
+interface LazySurface<M, E extends HTMLElement> {
+  /** `logic`, `data`, …: the host is `[data-<name>-host]`, the failure card's Retry carries `data-<name>-retry`. */
+  name: string;
+  /** The chunk, through the surface's own loader, so a missing chunk fails that surface alone. */
+  load(): Promise<M>;
+  /** The element's tag, from the loaded module. */
+  tag(module: M): string;
+  /** Whether the surface is on the page now. */
+  on(shell: ShellInternals): boolean;
+  /** What else follows the host being shown or hidden, before anything is fed or loaded (the overview's bar and drawer). */
+  toggled?(shell: ShellInternals, on: boolean): void;
+  /** What the shell does when the surface is not on (close its dialogs, mark it hidden). */
+  hidden?(shell: ShellInternals): void;
+  /** The shell's field that holds the surface once it is made (other modules read it there). */
+  element: ShellField<E | undefined>;
+  /** The shell's field that says a load is under way (the shell clears it when it rebuilds its markup). */
+  loading: ShellField<boolean>;
+  /** The words of the card shown while the chunk loads, and of the card shown when it fails. */
+  loadingKey: BuilderTextKey;
+  failedKey: BuilderTextKey;
+  /** What a mounted surface is handed on every sync. */
+  feed(shell: ShellInternals, element: E): void;
+  /** What a new surface is handed before it is connected. */
+  configure(shell: ShellInternals, element: E): void;
+  /** How it gets the builder's words once connected and held: `applyPanelTexts` unless said otherwise. */
+  words?(shell: ShellInternals): void;
+  /** What follows the words and `data-phone` (focus, a pending open). */
+  afterMount?(shell: ShellInternals, element: E): void;
+}
+
+/**
+ * Shows or hides a surface's host and, while it is on, feeds the surface the shell holds or loads
+ * it: a loading card meanwhile, then the element made, configured, connected and held; a failure
+ * card with Retry when the chunk does not arrive or the element cannot be wired. The load holds
+ * a ticket on the shell's markup, so a chunk that arrives after the markup was rebuilt lands
+ * nowhere.
+ */
+function syncSurface<M, E extends HTMLElement>(shell: ShellInternals, surface: LazySurface<M, E>): void {
+  const host = shell.rootNode?.querySelector<HTMLElement>(`[data-${surface.name}-host]`);
+  if (!host) {
+    return;
+  }
+  const fields = shell as unknown as Record<string, unknown>;
+  const on = surface.on(shell);
+  host.hidden = !on;
+  surface.toggled?.(shell, on);
+  if (!on) {
+    surface.hidden?.(shell);
+    return;
+  }
+  const mounted = fields[surface.element] as E | undefined;
+  if (mounted) {
+    surface.feed(shell, mounted);
+    return;
+  }
+  if (fields[surface.loading]) {
+    return;
+  }
+  fields[surface.loading] = true;
+  host.innerHTML = loadingCard(shell, surface.loadingKey);
+  const failed = (cause: unknown): void =>
+    surfaceFailed(shell, host, surface.failedKey, `data-${surface.name}-retry`, cause);
+  const ticket = hold(shellDom(shell));
+  surface.load().then(
+    whileHeld(ticket, (module) => {
+      fields[surface.loading] = false;
+      try {
+        const element = document.createElement(surface.tag(module)) as E;
+        // It declares the token defaults on its own host: the theme goes on it too (themeTargets).
+        shell.paintThemeVars(element);
+        surface.configure(shell, element);
+        host.replaceChildren(element);
+        fields[surface.element] = element;
+        (surface.words ?? applyPanelTexts)(shell);
+        element.toggleAttribute("data-phone", shell.phone);
+        surface.afterMount?.(shell, element);
+      } catch (cause) {
+        fields[surface.element] = undefined;
+        failed(cause);
+      }
+    }),
+    whileHeld(ticket, (cause: unknown) => {
+      fields[surface.loading] = false;
+      failed(cause);
+    })
+  );
+}
+
+/** The form's own controller, the one every workspace surface edits. */
+function formController(shell: ShellInternals): BuilderController {
+  return shell.modeMap.get(PRIMARY_BUILDER_MODE)!.controller;
+}
+
+const logicSurface: LazySurface<LogicSurfaceModule, DatumBuilderLogicElement> = {
+  name: "logic",
+  load: () => loadLogicSurface(),
+  tag: (module) => module.DATUM_BUILDER_LOGIC_TAG,
+  on: (shell) => shell.workspaceValue === "logic",
+  element: "logicEl",
+  loading: "logicLoading",
+  loadingKey: "shell.load.logic",
+  failedKey: "shell.load.failed.logic",
+  feed: (shell, element) => {
+    element.controller = formController(shell);
+    feedTestsPins(shell);
+    flushPendingRuleOpen(shell);
+  },
+  configure: (shell, element) => {
+    element.definition = () => shell.logicDefinitionSource?.();
+    element.controller = formController(shell);
+    element.openableDocuments = {
+      pdf: featureOn(shell.featuresValue, "pdf"),
+      journeys: featureOn(shell.featuresValue, "journeys")
+    };
+  },
+  // Logic's words go with the formula functions.
+  words: (shell) => applyFormulaFunctions(shell),
+  afterMount: (shell, element) => {
+    feedTestsPins(shell);
+    // The selection carries over: its rule opens, when it has one.
+    const selected = element.controller?.selectedComponentId();
+    if (selected !== undefined) {
+      element.openRuleFor(selected);
+    }
+    // A rule the Tests panel asked for wins over the selection's.
+    flushPendingRuleOpen(shell);
+  }
+};
+
 /**
  * Logic's surface: shown while Logic is on, its chunk loaded the first time, a
  * card with Retry when the load fails. It gets the form's controller and the
  * whole definition (for the journeys' and layouts' rules it lists read-only).
  */
 export function syncLogic(shell: ShellInternals): void {
-  const host = shell.rootNode?.querySelector<HTMLElement>("[data-logic-host]");
-  if (!host) {
-    return;
-  }
-  const on = shell.workspaceValue === "logic";
-  host.hidden = !on;
-  if (!on) {
-    return;
-  }
-  if (shell.logicEl) {
-    shell.logicEl.controller = shell.modeMap.get(PRIMARY_BUILDER_MODE)!.controller;
-    feedTestsPins(shell);
-    flushPendingRuleOpen(shell);
-    return;
-  }
-  if (shell.logicLoading) {
-    return;
-  }
-  shell.logicLoading = true;
-  host.innerHTML = loadingCard(shell, "shell.load.logic");
-  const ticket = hold(shellDom(shell));
-  loadLogicSurface().then(
-    whileHeld(ticket, (module) => {
-      shell.logicLoading = false;
-      try {
-        const element = document.createElement(module.DATUM_BUILDER_LOGIC_TAG) as DatumBuilderLogicElement;
-        // It declares the token defaults on its own host: the theme goes on it too (themeTargets).
-        shell.paintThemeVars(element);
-        element.definition = () => shell.logicDefinitionSource?.();
-        element.controller = shell.modeMap.get(PRIMARY_BUILDER_MODE)!.controller;
-        element.openableDocuments = {
-          pdf: featureOn(shell.featuresValue, "pdf"),
-          journeys: featureOn(shell.featuresValue, "journeys")
-        };
-        host.replaceChildren(element);
-        shell.logicEl = element;
-        applyFormulaFunctions(shell);
-        element.toggleAttribute("data-phone", shell.phone);
-        feedTestsPins(shell);
-        // The selection carries over: its rule opens, when it has one.
-        const selected = element.controller?.selectedComponentId();
-        if (selected !== undefined) {
-          element.openRuleFor(selected);
-        }
-        // A rule the Tests panel asked for wins over the selection's.
-        flushPendingRuleOpen(shell);
-      } catch (cause) {
-        shell.logicEl = undefined;
-        surfaceFailed(shell, host, "shell.load.failed.logic", "data-logic-retry", cause);
-      }
-    }),
-    whileHeld(ticket, (cause: unknown) => {
-      shell.logicLoading = false;
-      surfaceFailed(shell, host, "shell.load.failed.logic", "data-logic-retry", cause);
-    })
-  );
+  syncSurface(shell, logicSurface);
 }
 
 /** Whether a designer's workspace is showing its overview: the workspace on, no document's designer on the page. */
@@ -251,142 +338,96 @@ export function rescueFocus(
  * its overview on the canvas.
  */
 export function syncOverview(shell: ShellInternals): void {
-  const host = shell.rootNode?.querySelector<HTMLElement>("[data-overview-host]");
-  if (!host) {
-    return;
-  }
-  const workspace = shell.workspaceValue;
-  const overview = onOverview(shell);
-  host.hidden = !overview;
-  // From an overview into a designer, the designer opens bare: no panel is chosen for the author.
-  const wasDesigner = shell.designerShown;
-  shell.designerShown = isDesignerWorkspace(workspace) && !overview;
-  shell.overviewShown = overview;
-  // Back on the overview from a designer: its drawer is put away.
-  if (overview && wasDesigner && shell.activePanel !== undefined) {
-    setPanel(shell, undefined);
-  }
-  shell.wrapEl?.toggleAttribute("data-overview", overview);
-  syncOverviewBack(shell);
-  if (!overview || !isDesignerWorkspace(workspace)) {
-    shell.pendingOverviewFocus = undefined;
-    return;
-  }
-  const section: OverviewSection = workspace;
-  const modes = [...shell.modeMap.keys()].filter((id) => id !== PRIMARY_BUILDER_MODE);
-  if (shell.overviewEl) {
-    shell.overviewEl.section = section;
-    shell.overviewEl.controller = shell.modeMap.get(PRIMARY_BUILDER_MODE)!.controller;
-    shell.overviewEl.modes = modes;
-    shell.overviewEl.refresh();
-    return;
-  }
-  if (shell.overviewLoading) {
-    return;
-  }
-  shell.overviewLoading = true;
+  // Read when the overview is on, where the workspace is a designer's.
+  const section = shell.workspaceValue as OverviewSection;
   const what = section === "pdf" ? "layouts" : "journeys";
-  host.innerHTML = loadingCard(shell, `shell.load.${what}`);
-  const ticket = hold(shellDom(shell));
-  loadOverviewSurface().then(
-    whileHeld(ticket, (module) => {
-      shell.overviewLoading = false;
-      try {
-        const element = document.createElement(module.DATUM_BUILDER_OVERVIEW_TAG) as DatumBuilderOverviewElement;
-        // It declares the token defaults on its own host: the theme goes on it too (themeTargets).
-        shell.paintThemeVars(element);
-        element.section = isDesignerWorkspace(shell.workspaceValue) ? shell.workspaceValue : section;
-        element.definition = () => shell.logicDefinitionSource?.();
-        element.modes = modes;
-        element.controller = shell.modeMap.get(PRIMARY_BUILDER_MODE)!.controller;
-        host.replaceChildren(element);
-        shell.overviewEl = element;
-        applyPanelTexts(shell);
-        element.toggleAttribute("data-phone", shell.phone);
-        // Focus that went down with a designer waits for the overview's cards.
-        const pending = shell.pendingOverviewFocus;
-        shell.pendingOverviewFocus = undefined;
-        if (pending && shell.overviewShown && !shownFocus(shell)) {
-          element.focusCard(pending.documentId);
-        }
-      } catch (cause) {
-        shell.overviewEl = undefined;
-        surfaceFailed(shell, host, `shell.load.failed.${what}`, "data-overview-retry", cause);
+  const modes = [...shell.modeMap.keys()].filter((id) => id !== PRIMARY_BUILDER_MODE);
+  syncSurface<OverviewSurfaceModule, DatumBuilderOverviewElement>(shell, {
+    name: "overview",
+    load: () => loadOverviewSurface(),
+    tag: (module) => module.DATUM_BUILDER_OVERVIEW_TAG,
+    on: onOverview,
+    toggled: (shell, overview) => {
+      // From an overview into a designer, the designer opens bare: no panel is chosen for the author.
+      const wasDesigner = shell.designerShown;
+      shell.designerShown = isDesignerWorkspace(shell.workspaceValue) && !overview;
+      shell.overviewShown = overview;
+      // Back on the overview from a designer: its drawer is put away.
+      if (overview && wasDesigner && shell.activePanel !== undefined) {
+        setPanel(shell, undefined);
       }
-    }),
-    whileHeld(ticket, (cause: unknown) => {
-      shell.overviewLoading = false;
-      surfaceFailed(shell, host, `shell.load.failed.${what}`, "data-overview-retry", cause);
-    })
-  );
+      shell.wrapEl?.toggleAttribute("data-overview", overview);
+      syncOverviewBack(shell);
+    },
+    hidden: (shell) => {
+      shell.pendingOverviewFocus = undefined;
+    },
+    element: "overviewEl",
+    loading: "overviewLoading",
+    loadingKey: `shell.load.${what}`,
+    failedKey: `shell.load.failed.${what}`,
+    feed: (shell, element) => {
+      element.section = section;
+      element.controller = formController(shell);
+      element.modes = modes;
+      element.refresh();
+    },
+    configure: (shell, element) => {
+      // The workspace may have moved on while the chunk came.
+      element.section = isDesignerWorkspace(shell.workspaceValue) ? shell.workspaceValue : section;
+      element.definition = () => shell.logicDefinitionSource?.();
+      element.modes = modes;
+      element.controller = formController(shell);
+    },
+    afterMount: (shell, element) => {
+      // Focus that went down with a designer waits for the overview's cards.
+      const pending = shell.pendingOverviewFocus;
+      shell.pendingOverviewFocus = undefined;
+      if (pending && shell.overviewShown && !shownFocus(shell)) {
+        element.focusCard(pending.documentId);
+      }
+    }
+  });
 }
+
+const dataSurface: LazySurface<DataSurfaceModule, DatumBuilderDataElement> = {
+  name: "data",
+  load: () => loadDataSurface(),
+  tag: (module) => module.DATUM_BUILDER_DATA_TAG,
+  on: (shell) => shell.workspaceValue === "data",
+  hidden: (shell) => {
+    // A modal Import dialog must not outlive its host's hiding, as Languages' exchange dialogs do not.
+    shell.dataEl?.closeImport();
+  },
+  element: "dataEl",
+  loading: "dataLoading",
+  loadingKey: "shell.load.data",
+  failedKey: "shell.load.failed.data",
+  feed: (shell, element) => {
+    element.controller = formController(shell);
+  },
+  configure: (shell, element) => {
+    element.definition = () => shell.logicDefinitionSource?.();
+    element.importEnabled = featureOn(shell.featuresValue, "data-model");
+    element.jsonEnabled = featureOn(shell.featuresValue, "json");
+    element.controller = formController(shell);
+  }
+};
 
 /**
  * Data's surface: shown while Data is on, its chunk loaded the first time, a card
  * with Retry when the load fails. It edits the form's controller through the selection's draft.
  */
 export function syncData(shell: ShellInternals): void {
-  const host = shell.rootNode?.querySelector<HTMLElement>("[data-data-host]");
-  if (!host) {
-    return;
-  }
-  const on = shell.workspaceValue === "data";
-  host.hidden = !on;
-  if (!on) {
-    // A modal Import dialog must not outlive its host's hiding, as Languages' exchange dialogs do not.
-    shell.dataEl?.closeImport();
-    return;
-  }
-  if (shell.dataEl) {
-    shell.dataEl.controller = shell.modeMap.get(PRIMARY_BUILDER_MODE)!.controller;
-    return;
-  }
-  if (shell.dataLoading) {
-    return;
-  }
-  shell.dataLoading = true;
-  host.innerHTML = loadingCard(shell, "shell.load.data");
-  const ticket = hold(shellDom(shell));
-  loadDataSurface().then(
-    whileHeld(ticket, (module) => {
-      shell.dataLoading = false;
-      try {
-        const element = document.createElement(module.DATUM_BUILDER_DATA_TAG) as DatumBuilderDataElement;
-        // It declares the token defaults on its own host: the theme goes on it too (themeTargets).
-        shell.paintThemeVars(element);
-        element.definition = () => shell.logicDefinitionSource?.();
-        element.importEnabled = featureOn(shell.featuresValue, "data-model");
-        element.jsonEnabled = featureOn(shell.featuresValue, "json");
-        element.controller = shell.modeMap.get(PRIMARY_BUILDER_MODE)!.controller;
-        host.replaceChildren(element);
-        shell.dataEl = element;
-        applyPanelTexts(shell);
-        element.toggleAttribute("data-phone", shell.phone);
-      } catch (cause) {
-        shell.dataEl = undefined;
-        surfaceFailed(shell, host, "shell.load.failed.data", "data-data-retry", cause);
-      }
-    }),
-    whileHeld(ticket, (cause: unknown) => {
-      shell.dataLoading = false;
-      surfaceFailed(shell, host, "shell.load.failed.data", "data-data-retry", cause);
-    })
-  );
+  syncSurface(shell, dataSurface);
 }
 
-/**
- * Languages' surface: shown while Languages is on, its chunk loaded the first time,
- * a card with Retry when the load fails. It edits the form's controller; the other modes' texts
- * (a journey's wording) are listed with it, read only, refreshed on every visit.
- */
-export function syncLanguages(shell: ShellInternals): void {
-  const host = shell.rootNode?.querySelector<HTMLElement>("[data-languages-host]");
-  if (!host) {
-    return;
-  }
-  const on = shell.workspaceValue === "languages";
-  host.hidden = !on;
-  if (!on) {
+const languagesSurface: LazySurface<LanguagesSurfaceModule, DatumBuilderLanguagesElement> = {
+  name: "languages",
+  load: () => loadLanguagesSurface(),
+  tag: (module) => module.DATUM_BUILDER_LANGUAGES_TAG,
+  on: (shell) => shell.workspaceValue === "languages",
+  hidden: (shell) => {
     // A modal dialog the surface opened must not outlive its host's hiding (a workspace change
     // from code never goes through the inert UI): it would leave the page inert behind nothing.
     shell.languagesEl?.closeExchange();
@@ -398,103 +439,69 @@ export function syncLanguages(shell: ShellInternals): void {
     if (shell.languagesFed) {
       shell.languagesFed.visiting = false;
     }
-    return;
-  }
-  if (shell.languagesEl) {
-    feedLanguages(shell, shell.languagesEl);
-    shell.languagesEl.shown = true;
-    return;
-  }
-  if (shell.languagesLoading) {
-    return;
-  }
-  shell.languagesLoading = true;
-  host.innerHTML = loadingCard(shell, "shell.load.languages");
-  const ticket = hold(shellDom(shell));
-  loadLanguagesSurface().then(
-    whileHeld(ticket, (module) => {
-      shell.languagesLoading = false;
-      try {
-        const element = document.createElement(module.DATUM_BUILDER_LANGUAGES_TAG) as DatumBuilderLanguagesElement;
-        // It declares the token defaults on its own host: the theme goes on it too (themeTargets).
-        shell.paintThemeVars(element);
-        feedLanguages(shell, element);
-        // The workspace may have moved on while the chunk came: a surface connected hidden draws
-        // nothing until syncLanguages shows it, and the next visit hands the modes' texts again.
-        const visiting = shell.workspaceValue === "languages";
-        element.shown = visiting;
-        if (!visiting && shell.languagesFed) {
-          shell.languagesFed.visiting = false;
-        }
-        host.replaceChildren(element);
-        shell.languagesEl = element;
-        applyPanelTexts(shell);
-        element.toggleAttribute("data-phone", shell.phone);
-        deliverLanguagesFocus(shell);
-      } catch (cause) {
-        shell.languagesEl = undefined;
-        surfaceFailed(shell, host, "shell.load.failed.languages", "data-languages-retry", cause);
-      }
-    }),
-    whileHeld(ticket, (cause: unknown) => {
-      shell.languagesLoading = false;
-      surfaceFailed(shell, host, "shell.load.failed.languages", "data-languages-retry", cause);
-    })
-  );
+  },
+  element: "languagesEl",
+  loading: "languagesLoading",
+  loadingKey: "shell.load.languages",
+  failedKey: "shell.load.failed.languages",
+  feed: (shell, element) => {
+    feedLanguages(shell, element);
+    element.shown = true;
+  },
+  configure: (shell, element) => {
+    feedLanguages(shell, element);
+    // The workspace may have moved on while the chunk came: a surface connected hidden draws
+    // nothing until syncLanguages shows it, and the next visit hands the modes' texts again.
+    const visiting = shell.workspaceValue === "languages";
+    element.shown = visiting;
+    if (!visiting && shell.languagesFed) {
+      shell.languagesFed.visiting = false;
+    }
+  },
+  afterMount: (shell) => deliverLanguagesFocus(shell)
+};
+
+/**
+ * Languages' surface: shown while Languages is on, its chunk loaded the first time,
+ * a card with Retry when the load fails. It edits the form's controller; the other modes' texts
+ * (a journey's wording) are listed with it, read only, refreshed on every visit.
+ */
+export function syncLanguages(shell: ShellInternals): void {
+  syncSurface(shell, languagesSurface);
 }
+
+const printSurface: LazySurface<PrintSurfaceModule, DatumBuilderPrintElement> = {
+  name: "print",
+  load: () => loadPrintSurface(),
+  tag: (module) => module.DATUM_BUILDER_PRINT_TAG,
+  on: (shell) => shell.workspaceValue === "print",
+  hidden: (shell) => {
+    // Hidden, the surface draws nothing: an edit made elsewhere is drawn when Print is back.
+    if (shell.printEl) {
+      shell.printEl.shown = false;
+    }
+  },
+  element: "printEl",
+  loading: "printLoading",
+  loadingKey: "shell.load.print",
+  failedKey: "shell.load.failed.print",
+  feed: (shell, element) => {
+    feedPrint(shell, element);
+    element.shown = true;
+  },
+  configure: (shell, element) => {
+    feedPrint(shell, element);
+    // The workspace may have moved on while the chunk came.
+    element.shown = shell.workspaceValue === "print";
+  }
+};
 
 /**
  * Print's surface: shown while Print is on, its chunk loaded the first time, a card with Retry
  * when the load fails. It edits the form's controller; its samples are its own, never the form's.
  */
 export function syncPrint(shell: ShellInternals): void {
-  const host = shell.rootNode?.querySelector<HTMLElement>("[data-print-host]");
-  if (!host) {
-    return;
-  }
-  const on = shell.workspaceValue === "print";
-  host.hidden = !on;
-  if (!on) {
-    // Hidden, the surface draws nothing: an edit made elsewhere is drawn when Print is back.
-    if (shell.printEl) {
-      shell.printEl.shown = false;
-    }
-    return;
-  }
-  if (shell.printEl) {
-    feedPrint(shell, shell.printEl);
-    shell.printEl.shown = true;
-    return;
-  }
-  if (shell.printLoading) {
-    return;
-  }
-  shell.printLoading = true;
-  host.innerHTML = loadingCard(shell, "shell.load.print");
-  const ticket = hold(shellDom(shell));
-  loadPrintSurface().then(
-    whileHeld(ticket, (module) => {
-      shell.printLoading = false;
-      try {
-        const element = document.createElement(module.DATUM_BUILDER_PRINT_TAG) as DatumBuilderPrintElement;
-        shell.paintThemeVars(element);
-        feedPrint(shell, element);
-        // The workspace may have moved on while the chunk came.
-        element.shown = shell.workspaceValue === "print";
-        host.replaceChildren(element);
-        shell.printEl = element;
-        applyPanelTexts(shell);
-        element.toggleAttribute("data-phone", shell.phone);
-      } catch (cause) {
-        shell.printEl = undefined;
-        surfaceFailed(shell, host, "shell.load.failed.print", "data-print-retry", cause);
-      }
-    }),
-    whileHeld(ticket, (cause: unknown) => {
-      shell.printLoading = false;
-      surfaceFailed(shell, host, "shell.load.failed.print", "data-print-retry", cause);
-    })
-  );
+  syncSurface(shell, printSurface);
 }
 
 /** What Print draws from: the form's controller, the whole definition, the canvas's answers and renderer set-up, a journey's runtime. */
@@ -513,7 +520,7 @@ export function feedPrint(shell: ShellInternals, element: DatumBuilderPrintEleme
       opensAsJourney(shell) ? shell.modeMap.get(DESIGNER_WORKSPACES.journeys)?.printSession?.(answers) : undefined,
     configureRenderer: (renderer) => shell.canvasEl?.configurePrintRenderer(renderer)
   };
-  element.controller = shell.modeMap.get(PRIMARY_BUILDER_MODE)!.controller;
+  element.controller = formController(shell);
 }
 
 /** The definition's `journey` block as the modes hold it. */
@@ -562,7 +569,7 @@ export function hostCatalogData(shell: ShellInternals): TranslationCatalog | und
  * registered modes changed. Edits to the texts themselves reach the surface through the controller.
  */
 export function feedLanguages(shell: ShellInternals, element: DatumBuilderLanguagesElement): void {
-  const controller = shell.modeMap.get(PRIMARY_BUILDER_MODE)!.controller;
+  const controller = formController(shell);
   const modes = [...shell.modeMap.keys()].join("\u0000");
   const fed = shell.languagesFed?.element === element ? shell.languagesFed : undefined;
   shell.languagesFed = { element, modes, visiting: true };
