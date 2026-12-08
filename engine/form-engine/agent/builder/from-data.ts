@@ -27,7 +27,6 @@ import {
   structureProblem,
   structureRefusal,
   subtreeIds,
-  subtreeNodes,
   type ComponentPlan,
   type PlannedRow
 } from "./components.js";
@@ -36,6 +35,7 @@ import type { DataModelKit } from "./host.js";
 import { badInput, isRecord, tooLarge } from "./properties.js";
 import type { DataModelReport } from "./types.js";
 import { slotChildren } from "../../core/tree/slots.js";
+import { collectNodes, findNode } from "../../core/tree/walk.js";
 
 /** The caps of the report's lists. */
 const ADDED_CAP = 200;
@@ -146,7 +146,7 @@ function plannedRows(
   for (const entry of entries) {
     const parentId = entry.parentId ?? rootId;
     const slotId = entry.slotId ?? "content";
-    const parent = subtreeNodes(committed).find((node) => node.id === parentId);
+    const parent = findNode(committed, parentId);
     const key = `${parentId}/${slotId}`;
     // A replace puts its nodes first in the slot; an add lands after what the slot holds.
     const at = entry.index ?? counts.get(key) ?? (fresh ? 0 : (slotChildren(parent, slotId)?.length ?? 0));
@@ -271,7 +271,7 @@ export async function planFromData(
 
   // The caps the import path lacks: the node caps of a hand-written list, then the server's
   // structure limits over the form the write would leave.
-  const nodeCount = placed.reduce((sum, node) => sum + subtreeNodes(node).length, 0);
+  const nodeCount = placed.reduce((sum, node) => sum + collectNodes(node).length, 0);
   if (placed.length > MAX_TOP_LEVEL) {
     throw tooLarge("fromData", MAX_TOP_LEVEL, placed.length);
   }

@@ -169,22 +169,6 @@ interface FocusMark {
 /** `value` made safe inside a double-quoted attribute selector. */
 const cssString = (value: string): string => value.replace(/["\\]/g, "\\$&");
 
-/** The node with `id` under `root`. */
-function findNode(root: ComponentNode, id: string): ComponentNode | undefined {
-  if (root.id === id) {
-    return root;
-  }
-  for (const group of Object.values(root.children ?? {})) {
-    for (const child of Array.isArray(group) ? group : []) {
-      const hit = findNode(child, id);
-      if (hit) {
-        return hit;
-      }
-    }
-  }
-  return undefined;
-}
-
 /** Whether the form holds anything to print beside its root. */
 function hasContent(root: ComponentNode): boolean {
   return Object.values(root.children ?? {}).some((group) => Array.isArray(group) && group.length > 0);
@@ -637,7 +621,7 @@ export class DatumBuilderPrintElement extends HTMLElementBase {
   }
 
   private labelOf(id: string | undefined): string {
-    const node = id !== undefined && this.ctrl ? findNode(this.ctrl.snapshot(), id) : undefined;
+    const node = id !== undefined && this.ctrl ? this.ctrl.snapshotNode(id) : undefined;
     return node ? componentLabel(node, this.ctrl!.currentLocale(), labelSourcesOf(this.ctrl!)) : (id ?? "");
   }
 
@@ -696,7 +680,7 @@ export class DatumBuilderPrintElement extends HTMLElementBase {
       this.settingsKey = undefined;
       return;
     }
-    if (this.selectedId !== undefined && !findNode(controller.snapshot(), this.selectedId)) {
+    if (this.selectedId !== undefined && !controller.snapshotNode(this.selectedId)) {
       this.selectedId = undefined;
       this.openHelp.clear();
     }
@@ -1072,7 +1056,7 @@ export class DatumBuilderPrintElement extends HTMLElementBase {
 
   private componentCardHtml(id: string): string {
     const controller = this.ctrl!;
-    const node = findNode(controller.snapshot(), id)!;
+    const node = controller.snapshotNode(id)!;
     const section = controller.inspectorModel(id)?.sections.find((entry) => entry.id === "print");
     const rows = section
       ? inspectorSectionRowsHtml(section, {
@@ -1414,7 +1398,7 @@ export class DatumBuilderPrintElement extends HTMLElementBase {
     }
     if (reason === "select") {
       // A selection made elsewhere (an undo, an agent) does not take the card over; one the card shows that went is let go.
-      if (this.selectedId !== undefined && this.ctrl && !findNode(this.ctrl.snapshot(), this.selectedId)) {
+      if (this.selectedId !== undefined && this.ctrl && !this.ctrl.snapshotNode(this.selectedId)) {
         this.selectedId = undefined;
         this.paintSettings();
       }
@@ -1434,7 +1418,7 @@ export class DatumBuilderPrintElement extends HTMLElementBase {
    */
   private selectFromSheet(id: string, from: "sheet" | "picker" = "sheet"): void {
     const controller = this.ctrl;
-    if (!controller || id === controller.rootId() || !findNode(controller.snapshot(), id)) {
+    if (!controller || id === controller.rootId() || !controller.snapshotNode(id)) {
       return;
     }
     this.flushWrites();
@@ -1793,7 +1777,7 @@ export class DatumBuilderPrintElement extends HTMLElementBase {
 
   private writeComponent(id: string, path: string, value: unknown): void {
     const controller = this.ctrl;
-    if (!controller || !findNode(controller.snapshot(), id)) {
+    if (!controller || !controller.snapshotNode(id)) {
       return;
     }
     try {

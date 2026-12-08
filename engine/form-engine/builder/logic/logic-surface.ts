@@ -54,6 +54,7 @@ import {
 } from "../../core/state/effective-state.js";
 import { DATA_GRID_COMPONENT_TYPE, normalizeDataGrids } from "../../core/schema/data-grid.js";
 import type { ComponentNode, FormDefinition } from "../../core/schema/types.js";
+import { collectNodes } from "../../core/tree/walk.js";
 import {
   FORMULA_SNIPPETS,
   feelName,
@@ -1661,7 +1662,7 @@ export class DatumBuilderLogicElement extends HTMLElementBase {
     let kind = field?.kind;
     const controller = this.ctrl;
     if (kind === "other" && field?.componentId !== undefined && controller) {
-      const type = findNode(controller.snapshot(), field.componentId)?.type;
+      const type = controller.snapshotNode(field.componentId)?.type;
       if (type !== undefined) {
         kind = formulaFieldKind(baseTypeOf(type, controller.definitionKinds(controller.openedKinds?.())));
       }
@@ -1737,7 +1738,7 @@ export class DatumBuilderLogicElement extends HTMLElementBase {
     const componentId = working.componentId;
     const label = this.labelOf(componentId);
     const states = runtime.effectiveStatesMap();
-    const type = findNode(controller.snapshot(), componentId)?.type ?? "";
+    const type = controller.snapshotNode(componentId)?.type ?? "";
     /** What the rule makes of one reading: the field's state, requiredness, answer key and verdict there. */
     const outcomeOf = (reading: {
       state: EffectiveNodeState | undefined;
@@ -2404,7 +2405,7 @@ export class DatumBuilderLogicElement extends HTMLElementBase {
     }
     if (working.kind === "show" || working.kind === "hide") {
       const storedBehavior = (
-        findNode(controller.snapshot(), working.componentId)?.configuration as Record<string, unknown> | undefined
+        controller.snapshotNode(working.componentId)?.configuration as Record<string, unknown> | undefined
       )?.hiddenValueBehavior;
       // The same key the inspector's "When hidden" writes, and like it only for a choice other than the default.
       const next = working.hidden === this.hiddenDefaultOf(working.componentId) ? undefined : working.hidden;
@@ -2423,7 +2424,7 @@ export class DatumBuilderLogicElement extends HTMLElementBase {
       const wasPaper = this.printShowOf(working.componentId) === "always";
       if (working.paper && !wasPaper) {
         edits.push({ componentId: working.componentId, propertyPath: "print.show", value: "always" });
-        const configuration = findNode(controller.snapshot(), working.componentId)?.configuration as
+        const configuration = controller.snapshotNode(working.componentId)?.configuration as
           Record<string, unknown> | undefined;
         const existing = (configuration?.print as Record<string, unknown> | undefined)?.note;
         if (existing === undefined && expression.expression && this.words) {
@@ -2633,7 +2634,7 @@ export class DatumBuilderLogicElement extends HTMLElementBase {
     ];
     // A check's words go with it, in the same undo step.
     const messages = this.ctrl
-      ? (findNode(this.ctrl.snapshot(), componentId)?.configuration as Record<string, unknown> | undefined)?.messages
+      ? (this.ctrl.snapshotNode(componentId)?.configuration as Record<string, unknown> | undefined)?.messages
       : undefined;
     if (
       working.kind === "validate" &&
@@ -2700,17 +2701,7 @@ export class DatumBuilderLogicElement extends HTMLElementBase {
       return [];
     }
     const labels = this.treeLabels();
-    const out: Array<{ node: ComponentNode; label: string }> = [];
-    const walk = (node: ComponentNode): void => {
-      out.push({ node, label: labels.get(node.id) ?? node.id });
-      for (const group of Object.values(node.children ?? {})) {
-        for (const child of group) {
-          walk(child);
-        }
-      }
-    };
-    walk(controller.snapshot());
-    return out;
+    return collectNodes(controller.snapshot()).map((node) => ({ node, label: labels.get(node.id) ?? node.id }));
   }
 
   /** A component's `print.show` as stored. */
@@ -2720,13 +2711,13 @@ export class DatumBuilderLogicElement extends HTMLElementBase {
    * the rule the inspector's "When hidden" row and the runtime read too).
    */
   private hiddenDefaultOf(componentId: string | undefined): HiddenValueBehavior {
-    const node = componentId !== undefined && this.ctrl ? findNode(this.ctrl.snapshot(), componentId) : undefined;
+    const node = componentId !== undefined && this.ctrl ? this.ctrl.snapshotNode(componentId) : undefined;
     return node ? defaultHiddenValueBehaviorFor(node.configuration) : DEFAULT_HIDDEN_VALUE_BEHAVIOR;
   }
 
   private printShowOf(componentId: string): string | undefined {
     const configuration = this.ctrl
-      ? (findNode(this.ctrl.snapshot(), componentId)?.configuration as Record<string, unknown> | undefined)
+      ? (this.ctrl.snapshotNode(componentId)?.configuration as Record<string, unknown> | undefined)
       : undefined;
     const show = (configuration?.print as Record<string, unknown> | undefined)?.show;
     return typeof show === "string" ? show : undefined;
@@ -3050,17 +3041,15 @@ export class DatumBuilderLogicElement extends HTMLElementBase {
       }
       working.componentId = componentId;
       if (componentId) {
-        const stored = (
-          findNode(this.ctrl!.snapshot(), componentId)?.configuration as Record<string, unknown> | undefined
-        )?.hiddenValueBehavior;
+        const stored = (this.ctrl!.snapshotNode(componentId)?.configuration as Record<string, unknown> | undefined)
+          ?.hiddenValueBehavior;
         working.hidden = (stored as HiddenValueBehavior | undefined) ?? this.hiddenDefaultOf(componentId);
         if (working.kind === "validate" && working.message.trim() === working.openedMessage.trim()) {
           // The field's stored words are what a save would replace, so the box starts from them.
           // Words the author already typed are theirs: only an untouched box is seeded.
           const cleanBefore = !this.dirtyBeyondTarget();
-          const messages = (
-            findNode(this.ctrl!.snapshot(), componentId)?.configuration as Record<string, unknown> | undefined
-          )?.messages;
+          const messages = (this.ctrl!.snapshotNode(componentId)?.configuration as Record<string, unknown> | undefined)
+            ?.messages;
           const storedWords =
             messages && typeof messages === "object" && !Array.isArray(messages)
               ? (messages as Record<string, unknown>).rule
@@ -3222,21 +3211,6 @@ function parseRouteKey(value: string): { journeyId: string; pageId: string } | u
 /** A value inside a quoted attribute selector: its quotes and backslashes escaped. */
 function quoteAttr(value: string): string {
   return value.replace(/["\\]/g, "\\$&");
-}
-
-function findNode(root: ComponentNode, id: string): ComponentNode | undefined {
-  if (root.id === id) {
-    return root;
-  }
-  for (const group of Object.values(root.children ?? {})) {
-    for (const child of group) {
-      const hit = findNode(child, id);
-      if (hit) {
-        return hit;
-      }
-    }
-  }
-  return undefined;
 }
 
 /** A worked-out value in Try it's words: a list or flags object as its items, text as is. */

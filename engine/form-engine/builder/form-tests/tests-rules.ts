@@ -12,6 +12,7 @@
  */
 import type { ComponentNode } from "../../core/schema/types.js";
 import { buildDataPaths, buildValuePaths } from "../../core/tree/data-scope.js";
+import { findNode } from "../../core/tree/walk.js";
 import type { FormTestStepResult } from "../../core/form-tests/form-test-types.js";
 
 export type TestsRuleKind = "visibleWhen" | "requiredWhen" | "enabledWhen" | "readonlyWhen" | "validWhen" | "calculate";
@@ -55,21 +56,6 @@ export function decidingRuleKind(code: string, params?: Record<string, unknown>)
     default:
       return undefined;
   }
-}
-
-function findNode(node: ComponentNode, id: string): ComponentNode | undefined {
-  if (node.id === id) {
-    return node;
-  }
-  for (const group of Object.values(node.children ?? {})) {
-    for (const child of group) {
-      const found = findNode(child, id);
-      if (found !== undefined) {
-        return found;
-      }
-    }
-  }
-  return undefined;
 }
 
 /**

@@ -33,6 +33,7 @@ import {
 import { pdfFillTextAddress, pdfLayoutTextAddress, pdfNodeTextAddress } from "../../render/pdf/pdf-text-addresses.js";
 import type { PdfConfiguration, PdfLayoutDocument } from "../../core/schema/pdf-layout.js";
 import type { ComponentNode } from "../../core/schema/types.js";
+import { collectNodes, findNode } from "../../core/tree/walk.js";
 import { builderText, type BuilderTextKey, type BuilderTextOptions } from "../logic/builder-texts.js";
 import type { TranslatableText } from "../controller/builder-controller.js";
 import type { RenamedTextId } from "../controller/translation-rules.js";
@@ -210,22 +211,6 @@ export function pdfOutsideTexts(configuration: PdfConfiguration | undefined): Ou
   return layoutTextEntries(configuration).map((entry) => ({ address: entry.address, default: entry.default }));
 }
 
-/** Finds the node `id` below `node`. */
-function findNode(node: ComponentNode, id: string): ComponentNode | undefined {
-  if (node.id === id) {
-    return node;
-  }
-  for (const children of Object.values(node.children ?? {})) {
-    for (const child of children) {
-      const found = findNode(child, id);
-      if (found) {
-        return found;
-      }
-    }
-  }
-  return undefined;
-}
-
 /**
  * `configuration` with the default strings of `edits` written (a copy: the input is untouched),
  * each at the place {@link pdfLayoutTexts} lists the address from. An edit whose layout, node or
@@ -286,15 +271,7 @@ function nodeIdsOf(layout: PdfLayoutDocument): string[] {
   if (layout.kind === "template") {
     return [];
   }
-  const out: string[] = [];
-  const visit = (node: ComponentNode): void => {
-    out.push(node.id);
-    for (const children of Object.values(node.children ?? {})) {
-      children.forEach(visit);
-    }
-  };
-  visit(layout.root);
-  return out;
+  return collectNodes(layout.root).map((node) => node.id);
 }
 
 /** What an edit of a layout does to the addresses of its texts: what to prune and what to move. */

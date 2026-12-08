@@ -6,6 +6,7 @@ import type { DataModelComparison } from "./compare.js";
 import type { BuilderTextOptions } from "../logic/builder-texts.js";
 import { builderText } from "../data/data-texts-en.js";
 import { isReservedComponentId } from "../../core/tree/component-id.js";
+import { findNode, walkNodes } from "../../core/tree/walk.js";
 import { mappingFor, RADIO_MAX_OPTIONS } from "./mapping.js";
 import { printFormula } from "../formula/feel-print.js";
 import { asRecord } from "../../core/util/values.js";
@@ -80,12 +81,9 @@ function asId(raw: string): string {
 }
 
 function collectIds(node: ComponentNode, into: Set<string>): void {
-  into.add(node.id);
-  for (const group of Object.values(node.children ?? {})) {
-    for (const child of group) {
-      collectIds(child, into);
-    }
-  }
+  walkNodes(node, (each) => {
+    into.add(each.id);
+  });
 }
 
 /** An option's words: its title, else the value in words when it reads as a name (`in_progress` → "In progress"), else the value. */
@@ -319,21 +317,6 @@ export function trailingButtonIds(content: readonly ComponentNode[]): string[] {
     ids.unshift(content[index]!.id);
   }
   return ids;
-}
-
-function findNode(root: ComponentNode, id: string): ComponentNode | undefined {
-  if (root.id === id) {
-    return root;
-  }
-  for (const group of Object.values(root.children ?? {})) {
-    for (const child of group) {
-      const found = findNode(child, id);
-      if (found) {
-        return found;
-      }
-    }
-  }
-  return undefined;
 }
 
 function firstSlotOf(node: ComponentNode | undefined): string {

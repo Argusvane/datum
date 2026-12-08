@@ -1,7 +1,7 @@
 // A frozen copy of the code the reference index replaced, kept as the differential tests' oracle.
 import type { ControllerInternals } from "../../../form-engine/builder/controller/controller-internals.js";
 import { isPlainObject } from "../../../form-engine/builder/controller/controller-property-paths.js";
-import { collectNodes } from "../../../form-engine/builder/controller/controller-tree-shape.js";
+import { collectNodes } from "../../../form-engine/core/tree/walk.js";
 import { followCollectionPath } from "../../../form-engine/builder/controller/controller-data-paths.js";
 import type { BuilderCommand } from "../../../form-engine/builder/history/command-history.js";
 import { JOURNEY_PAGE_TYPE } from "../../../form-engine/builder/journey-designer/journey-mode-model.js";

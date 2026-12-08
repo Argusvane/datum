@@ -18,7 +18,8 @@ import { dataPathProblemAfter, scratchAfter } from "./controller-data-paths.js";
 import type { ControllerInternals } from "./controller-internals.js";
 import { newReservedPageId, reservedPageIdMessage } from "./controller-problems.js";
 import { isPlainObject } from "./controller-property-paths.js";
-import { componentDepth, structureProblem, componentLevels, collectNodes } from "./controller-tree-shape.js";
+import { componentDepth, structureProblem, componentLevels } from "./controller-tree-shape.js";
+import { collectNodes, walkNodes } from "../../core/tree/walk.js";
 import type { BuilderMoveTarget, BuilderMoveToResult } from "./controller-types.js";
 import { tabLabelAddress } from "./translation-rules.js";
 
@@ -150,18 +151,12 @@ export function lastAccepting(
   type: string
 ): { parentId: string; slotId: string } | undefined {
   let found: { parentId: string; slotId: string } | undefined;
-  const visit = (node: ComponentNode): void => {
+  walkNodes(controller.editor.componentTree().getRoot(), (node) => {
     const slotId = acceptingSlotOf(controller, node, type);
     if (slotId !== undefined) {
       found = { parentId: node.id, slotId };
     }
-    for (const group of Object.values(node.children ?? {})) {
-      for (const child of group) {
-        visit(child);
-      }
-    }
-  };
-  visit(controller.editor.componentTree().getRoot());
+  });
   return found;
 }
 

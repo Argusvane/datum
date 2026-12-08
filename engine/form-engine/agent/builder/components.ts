@@ -56,6 +56,7 @@ import { isSeededSubmit } from "./reads.js";
 import type { FormulaProblem, MoveTargetRef } from "./types.js";
 import { NESTING_MAX, nestsPast } from "../../core/tree/nesting.js";
 import { ensureSlot, slotChildren } from "../../core/tree/slots.js";
+import { collectNodes, findNode } from "../../core/tree/walk.js";
 
 /** Input caps. */
 export const MAX_TOP_LEVEL = 500;
@@ -152,49 +153,9 @@ function textOf(value: unknown): string | undefined {
   return typeof value === "string" ? value : undefined;
 }
 
-/** Every id in a subtree, pre-order (explicit stack). */
+/** Every id in a subtree, pre-order. */
 export function subtreeIds(node: ComponentNode): string[] {
-  const out: string[] = [];
-  const stack = [node];
-  while (stack.length > 0) {
-    const next = stack.pop() as ComponentNode;
-    out.push(next.id);
-    const children = Object.values(next.children ?? {}).flat();
-    for (let at = children.length - 1; at >= 0; at -= 1) {
-      stack.push(children[at] as ComponentNode);
-    }
-  }
-  return out;
-}
-
-/** Every node in a subtree, pre-order. */
-export function subtreeNodes(node: ComponentNode): ComponentNode[] {
-  const out: ComponentNode[] = [];
-  const stack = [node];
-  while (stack.length > 0) {
-    const next = stack.pop() as ComponentNode;
-    out.push(next);
-    const children = Object.values(next.children ?? {}).flat();
-    for (let at = children.length - 1; at >= 0; at -= 1) {
-      stack.push(children[at] as ComponentNode);
-    }
-  }
-  return out;
-}
-
-/** The node with `id` under `root`, or `undefined`. */
-export function findNode(root: ComponentNode, id: string): ComponentNode | undefined {
-  const stack = [root];
-  while (stack.length > 0) {
-    const next = stack.pop() as ComponentNode;
-    if (next.id === id) {
-      return next;
-    }
-    for (const group of Object.values(next.children ?? {})) {
-      stack.push(...group);
-    }
-  }
-  return undefined;
+  return collectNodes(node).map((each) => each.id);
 }
 
 /**
@@ -984,7 +945,7 @@ export function planComponents(
     warnings.push("kept-submit-last: placed before the Submit button so it stays last.");
   }
 
-  const builtNodes = planned.flatMap((entry) => subtreeNodes(entry.node));
+  const builtNodes = planned.flatMap((entry) => collectNodes(entry.node));
   // Every node the pass could build, placed or not: its blockers and formulas are judged too,
   // so a refusal names everything one round trip has to fix.
   const checkedNodes = items.flatMap((item) => (item.node !== undefined ? [item.node] : []));
@@ -1099,7 +1060,7 @@ export function planComponents(
   }
 
   // Submit buttons: a second one is reported, never refused.
-  const existingSubmit = subtreeNodes(committed).find(
+  const existingSubmit = collectNodes(committed).find(
     (node) =>
       isSubmitButton(node) &&
       (mode.kind === "add" || keep.has(node.id) || !isUnderSlot(committed, node.id, replaceSlot as string))

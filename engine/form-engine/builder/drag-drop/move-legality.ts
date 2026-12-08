@@ -1,6 +1,7 @@
 import type { ComponentNode } from "../../core/schema/types.js";
 import { canAcceptInSlot, canLeaveSlot, type ParentConstraintsResolver } from "../tree-editor/slot-constraints.js";
 import { slotChildren } from "../../core/tree/slots.js";
+import { findNode } from "../../core/tree/walk.js";
 
 /**
  * Where a component may move: the rules a drop of it meets, asked without trying the
@@ -43,10 +44,10 @@ export function moveRefusal(
   if (isFixed?.(found.node)) {
     return { code: "fixed", reason: `Component "${componentId}" is fixed and cannot be moved` };
   }
-  if (find(found.node, parentId)) {
+  if (findNode(found.node, parentId)) {
     return { code: "inside-itself", reason: "A component cannot be moved into itself" };
   }
-  const parent = find(root, parentId);
+  const parent = findNode(root, parentId);
   if (!parent) {
     return { code: "missing", reason: `Component not found: ${parentId}` };
   }
@@ -65,22 +66,6 @@ export function moveRefusal(
         resolveParentConstraints
       );
   return leaving.ok ? undefined : { code: "slot", reason: leaving.reason ?? `Slot ${found.slotId} keeps it` };
-}
-
-/** `id` in `node`'s subtree, `node` itself included. */
-function find(node: ComponentNode, id: string): ComponentNode | undefined {
-  if (node.id === id) {
-    return node;
-  }
-  for (const children of Object.values(node.children ?? {})) {
-    for (const child of children ?? []) {
-      const hit = find(child, id);
-      if (hit) {
-        return hit;
-      }
-    }
-  }
-  return undefined;
 }
 
 /** The node `id` with the parent and slot it sits in; `undefined` for the root or an id not in the tree. */

@@ -94,6 +94,7 @@ import { bindableComponents } from "./pdf-designer.js";
 import { clampAreaRect } from "./template-mode.js";
 import { slotChildren } from "../../core/tree/slots.js";
 import { readPropertyPath } from "../../core/tree/property-path.js";
+import { collectNodes, findNode, walkNodes } from "../../core/tree/walk.js";
 import { isRecord } from "../../core/util/values.js";
 
 export interface PdfTemplateDesignerOptions {
@@ -549,21 +550,6 @@ function childrenOf(root: ComponentNode, slot: string): ComponentNode[] {
   return slotChildren(root, slot) ?? [];
 }
 
-function findIn(root: ComponentNode, id: string): ComponentNode | undefined {
-  if (root.id === id) {
-    return root;
-  }
-  for (const group of Object.values(root.children ?? {})) {
-    for (const child of group) {
-      const found = findIn(child, id);
-      if (found) {
-        return found;
-      }
-    }
-  }
-  return undefined;
-}
-
 export function createPdfTemplateDesigner(options: PdfTemplateDesignerOptions): PdfTemplateDesigner {
   const locale = options.locale ?? "en";
   const text: BuilderTextOptions = { locale, ...(options.textCatalog ? { catalog: options.textCatalog } : {}) };
@@ -607,7 +593,7 @@ export function createPdfTemplateDesigner(options: PdfTemplateDesignerOptions): 
   const formNodes = new Map<string, ComponentNode>();
   // The names a value path may lead with: an id, a data key or where a section keeps its entries.
   const dataNames = new Set<string>();
-  const collectIds = (node: ComponentNode): void => {
+  walkNodes(options.formRoot, (node) => {
     formIds.add(node.id);
     formNodes.set(node.id, node);
     dataNames.add(node.id);
@@ -616,11 +602,7 @@ export function createPdfTemplateDesigner(options: PdfTemplateDesignerOptions): 
     if (collection !== undefined) {
       dataNames.add(journeyLeadingSegment(collection));
     }
-    for (const group of Object.values(node.children ?? {})) {
-      group.forEach(collectIds);
-    }
-  };
-  collectIds(options.formRoot);
+  });
   // The saved paths, as the Data workspace lists them: the path each answer is stored under, with its name.
   const savedPaths = buildDataPaths(options.formRoot);
   const dataPathChoices = formulaFieldsOf(options.formRoot, { locale, dataPathOf: (id) => savedPaths.get(id) }).map(
@@ -1140,12 +1122,7 @@ export function createPdfTemplateDesigner(options: PdfTemplateDesignerOptions): 
     read === stored || stored.startsWith(`${read}.`) || stored.startsWith(`${read}[]`);
 
   const coverageOf = (tree: ComponentNode, formRoot: ComponentNode = options.formRoot): TemplateCoverage => {
-    const ids = new Set<string>();
-    const gather = (node: ComponentNode): void => {
-      ids.add(node.id);
-      Object.values(node.children ?? {}).forEach((group) => group.forEach(gather));
-    };
-    gather(formRoot);
+    const ids = new Set(collectNodes(formRoot).map((node) => node.id));
     const mappings = fieldsFrom(tree);
     // What the layout reads, by id and by path: the mappings of the fields and of the areas drawn on the pages.
     const sources: Array<{ source: PdfFieldMappingSource | undefined; address: TextAddress }> = [
@@ -1188,7 +1165,7 @@ export function createPdfTemplateDesigner(options: PdfTemplateDesignerOptions): 
     );
     const unplaced: TemplateCoverage["unplaced"] = [];
     for (const [id, label] of labels) {
-      const node = findIn(formRoot, id);
+      const node = findNode(formRoot, id);
       if (!node || !kernelFoldHoldsOwnAnswer(node) || readIds.has(id)) {
         continue;
       }
@@ -1262,7 +1239,7 @@ export function createPdfTemplateDesigner(options: PdfTemplateDesignerOptions): 
     staleSummary,
     coverageOf,
     notesFor: (edited, tree, componentId) => {
-      const committed = findIn(tree, componentId);
+      const committed = findNode(tree, componentId);
       // What the committed node already has, and the draft leaves as it is: what the draft
       // changes is a problem, said once, under its box (`problemsFor`).
       const issues = issuesOf(edited, tree, false)

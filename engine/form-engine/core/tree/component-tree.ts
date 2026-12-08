@@ -175,6 +175,15 @@ export class ComponentTree {
     return cloneNode(this.root);
   }
 
+  /**
+   * The node `id` and its subtree, copied as {@link getRoot} copies the whole tree; `undefined`
+   * when no node has that id. One component read without copying every other node of the tree.
+   */
+  public getNode(id: string): ComponentNode | undefined {
+    const node = this.find(id);
+    return node ? cloneNode(node) : undefined;
+  }
+
   /** The root's id, without the deep copy {@link getRoot} makes (read on every change of a large form). */
   public rootId(): string {
     return this.root.id;

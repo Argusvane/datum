@@ -227,6 +227,7 @@ import {
 import { journeyOwnNodeIds, journeyPageIds, journeyRenameEdits, journeyTreeOwnIds } from "./journey-references.js";
 
 import { slotChildren } from "../../core/tree/slots.js";
+import { collectNodes, walkNodes } from "../../core/tree/walk.js";
 // The id lives with the mode's loader, so naming the mode never carries the mode.
 import { JOURNEY_BUILDER_MODE } from "./journey-mode-loader.js";
 import { isRecord } from "../../core/util/values.js";
@@ -650,16 +651,7 @@ function underPrefix(address: TextAddress, prefix: TranslationPrefix): boolean {
 
 /** The ids of every node of a form's tree. */
 function formIdsOf(root: ComponentNode): Set<string> {
-  const ids = new Set<string>();
-  const stack = [root];
-  while (stack.length > 0) {
-    const node = stack.pop() as ComponentNode;
-    ids.add(node.id);
-    for (const held of Object.values(node.children ?? {})) {
-      stack.push(...held);
-    }
-  }
-  return ids;
+  return new Set(collectNodes(root).map((node) => node.id));
 }
 
 /** One journey's editing state: its controller, the designer over it, and what it last reported. */
@@ -2316,18 +2308,14 @@ class JourneyBuilderModeImpl implements JourneyBuilderMode {
 
   /** A form field's label in `locale` (its id when it has none or the form no longer has it): what a row of a Check answers step is worded as by default. */
   private fieldLabelOf(componentId: string, locale: string, sources: TextSources): string {
-    const stack: ComponentNode[] = [this.options.form.snapshot()];
-    while (stack.length > 0) {
-      const node = stack.pop() as ComponentNode;
-      if (node.id === componentId) {
-        const label = isRecord(node.configuration) ? node.configuration.label : undefined;
-        const said =
-          typeof label === "string" ? resolveText(label, addressOf.component(node.id, "label"), locale, sources) : "";
-        return said.trim() !== "" ? said : componentId;
-      }
-      stack.push(...Object.values(node.children ?? {}).flat());
+    const node = this.options.form.snapshotNode(componentId);
+    if (node === undefined) {
+      return componentId;
     }
-    return componentId;
+    const label = isRecord(node.configuration) ? node.configuration.label : undefined;
+    const said =
+      typeof label === "string" ? resolveText(label, addressOf.component(node.id, "label"), locale, sources) : "";
+    return said.trim() !== "" ? said : componentId;
   }
 
   // --- internals ---------------------------------------------------------------
@@ -2447,16 +2435,7 @@ class JourneyBuilderModeImpl implements JourneyBuilderMode {
 
   /** Every component id of the form as committed, the root's included: what a designer's own node ids are numbered around. */
   private formIds(): string[] {
-    const ids: string[] = [];
-    const stack: ComponentNode[] = [this.formRoot()];
-    while (stack.length > 0) {
-      const node = stack.pop() as ComponentNode;
-      ids.push(node.id);
-      for (const group of Object.values(node.children ?? {})) {
-        stack.push(...group);
-      }
-    }
-    return ids;
+    return collectNodes(this.formRoot()).map((node) => node.id);
   }
 
   /**
@@ -4108,14 +4087,9 @@ class JourneyBuilderModeImpl implements JourneyBuilderMode {
           const before = firstBlank >= 0 ? found.placed.routes[firstBlank] : undefined;
           const index = before !== undefined ? found.treeRoutes.findIndex((node) => node.id === before) : -1;
           const taken = new Set<string>(this.formIds());
-          const stack: ComponentNode[] = [entry.controller.snapshot()];
-          while (stack.length > 0) {
-            const node = stack.pop() as ComponentNode;
+          walkNodes(entry.controller.snapshot(), (node) => {
             taken.add(node.id);
-            for (const group of Object.values(node.children ?? {})) {
-              stack.push(...group);
-            }
-          }
+          });
           let n = 1;
           while (taken.has(`${JOURNEY_ROUTE_TYPE}_${n}`)) {
             n += 1;

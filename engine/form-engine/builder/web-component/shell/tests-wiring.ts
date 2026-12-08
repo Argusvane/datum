@@ -6,6 +6,7 @@
  */
 import type { ComponentNode, FormDefinition } from "../../../core/schema/types.js";
 import { findJourney, readJourneys } from "../../../core/schema/journey.js";
+import { findNode } from "../../../core/tree/walk.js";
 import { pluckKeyMovesOf, type PluckKeyMove, type ValuePathMove } from "../../formula/rename.js";
 import { formulaSignatures, formulaSignaturesKey } from "../../formula/feel-functions.js";
 import { supportedLocaleCodes } from "../../../core/localization/supported-locales.js";
@@ -31,23 +32,6 @@ import { setPanel, switchPanel, ensureLazyPanel } from "./strip-panel-state.js";
 import { panelOff } from "./features.js";
 import { reportFailure } from "./workspace-surfaces.js";
 import { hold, newest, offered, testsTurn, whileHeld } from "./held-facts.js";
-
-/** What a refusal says: an Error's (or a DOMException's) message, or the thrown value itself. */
-/** The node with this id in a tree, if any. */
-export function findNodeById(node: ComponentNode, id: string): ComponentNode | undefined {
-  if (node.id === id) {
-    return node;
-  }
-  for (const children of Object.values(node.children ?? {})) {
-    for (const child of children) {
-      const found = findNodeById(child, id);
-      if (found) {
-        return found;
-      }
-    }
-  }
-  return undefined;
-}
 
 /**
  * Hands a scenario's step to the canvas for Show me, or ends the showing. The canvas method is
@@ -409,7 +393,7 @@ export function followRenameInTests(
   }
   // A component with a data key keeps its value path under a new id: the scenarios' value
   // paths stay, and only an `expect <formula>`, which reads the component by id, follows.
-  const node = findNodeById(root, renamed.to);
+  const node = findNode(root, renamed.to);
   const dataKey = (node?.configuration as { dataKey?: unknown } | undefined)?.dataKey;
   // A row field's key moved with its id: a `pluck(<section>, "<key>")` follows it, read against the form now.
   const pluckKeys = renamed.dataPath !== undefined ? pluckKeyMovesOf(root, [renamed.dataPath]) : [];

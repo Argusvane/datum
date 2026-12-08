@@ -606,3 +606,49 @@ describe("a data grid", () => {
     expect(ids(ctrl)).toEqual(["lines"]);
   });
 });
+
+describe("one node object placed in two slots", () => {
+  // A host building nodes in code can place one object twice; the tree copies it into two
+  // components with one id, so the id checks must see it at each place.
+  const twinController = (): BuilderController =>
+    new BuilderController({
+      initialRoot: { id: "root", type: "form", configuration: {}, children: { content: [node("name")] } },
+      componentDefinitions: [
+        ...DEFINITIONS,
+        group("twin", [
+          { id: "a", multiple: true },
+          { id: "b", multiple: true }
+        ])
+      ]
+    });
+
+  /** A twin holding one panel object (no answer of its own, so no data path can clash) in both slots. */
+  const sharedSubtree = (): ComponentNode => {
+    const shared: ComponentNode = { id: "x", type: "panel", configuration: { label: "X" } };
+    return { id: "p", type: "twin", configuration: {}, children: { a: [shared], b: [shared] } };
+  };
+
+  it("is refused by replaceContent as a repeated id, and the form is left as it was", () => {
+    const ctrl = twinController();
+    const before = ctrl.snapshot();
+    expect(ctrl.replaceContent([sharedSubtree()])).toEqual({
+      ok: false,
+      ids: [],
+      error: 'The id "x" is already used.'
+    });
+    expect(ctrl.snapshot()).toEqual(before);
+    expect(ctrl.canUndo()).toBe(false);
+  });
+
+  it("is refused by insertComponents as a repeated id, and the form is left as it was", () => {
+    const ctrl = twinController();
+    const before = ctrl.snapshot();
+    expect(ctrl.insertComponents([{ node: sharedSubtree() }])).toEqual({
+      ok: false,
+      ids: [],
+      error: 'The id "x" is already used.'
+    });
+    expect(ctrl.snapshot()).toEqual(before);
+    expect(ctrl.canUndo()).toBe(false);
+  });
+});

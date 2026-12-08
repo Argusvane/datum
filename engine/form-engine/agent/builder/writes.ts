@@ -44,7 +44,6 @@ import {
   blockedRefusal,
   dataPathRefusal,
   defaultSlotOf,
-  findNode,
   firstFailure,
   newDataProblems,
   planComponents,
@@ -54,7 +53,6 @@ import {
   structureProblem,
   structureRefusal,
   subtreeIds,
-  subtreeNodes,
   type ComponentPlan
 } from "./components.js";
 import { draftRefusal, type BuilderCallScope, type BuilderToolsShared } from "./context.js";
@@ -99,6 +97,7 @@ import type {
 } from "./types.js";
 import { NESTING_MAX, nestsPast } from "../../core/tree/nesting.js";
 import { ensureSlot, slotChildren } from "../../core/tree/slots.js";
+import { collectNodes, findNode } from "../../core/tree/walk.js";
 import { TABS_COMPONENT_TYPE } from "../../render/core/tab-slots.js";
 
 type Input = Record<string, unknown>;
@@ -295,7 +294,7 @@ function slotSubject(
   const named = /^"?([^\s":]+)"? cannot go in "?([^\s":]+)"?: (.+)$/.exec(message);
   if (named !== null) {
     for (const entry of placed) {
-      const child = subtreeNodes(entry.node).find((node) => node.id === named[1]);
+      const child = findNode(entry.node, named[1] as string);
       if (child !== undefined) {
         return {
           parentId: named[2] as string,
@@ -1952,7 +1951,7 @@ export function writeTools(shared: BuilderToolsShared): AgentTool<Record<string,
       const parentArg = stringOf(input.parentId);
       const container = parentArg ?? from.parentId;
       const byPage = (id: string): ComponentNode | undefined =>
-        subtreeNodes(committed).find((node) => isRecord(node.configuration) && node.configuration.pageId === id);
+        collectNodes(committed).find((node) => isRecord(node.configuration) && node.configuration.pageId === id);
       const containerNode = findNode(committed, container) ?? byPage(container);
       if (containerNode === undefined) {
         throw shared.unknownComponent(scope, container);
@@ -2320,8 +2319,8 @@ export function writeTools(shared: BuilderToolsShared): AgentTool<Record<string,
       const after = controller.snapshot();
       const copyId = controller.selectedComponentId();
       const copy = copyId !== undefined && !before.has(copyId) ? findNode(after, copyId) : undefined;
-      const originals = subtreeNodes(original);
-      const copies = copy !== undefined ? subtreeNodes(copy) : [];
+      const originals = collectNodes(original);
+      const copies = copy !== undefined ? collectNodes(copy) : [];
       if (copy === undefined || copies.length !== originals.length) {
         // The history moved but the copy cannot be told from the selection: say so, never guess.
         throw internalRefusal("The copy was made but could not be identified; the form changed.");
