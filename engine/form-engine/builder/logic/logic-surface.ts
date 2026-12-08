@@ -36,7 +36,13 @@
 import { rootStyleMarkup } from "../../render/web-component/root-styles.js";
 import type { BuilderController, BuilderChangeReason } from "../controller/builder-controller.js";
 import { BuilderPreviewRuntime, type BuilderPreviewRuntimeOptions } from "../preview/builder-preview-runtime.js";
-import { builderTokens, composingKey, esc, unsavedChangesPromptHtml } from "../web-component/builder-shared.js";
+import {
+  builderTokens,
+  composingKey,
+  esc,
+  unsavedChangesPromptHtml,
+  unsavedAnswerOf
+} from "../web-component/builder-shared.js";
 import { SURFACE_SHEET_STYLES, SurfaceSheet } from "../web-component/surface-sheet.js";
 import { HTMLElementBase, canDefineCustomElements } from "../../render/web-component/custom-element-base.js";
 import { isEmptyValue } from "../../validation/core/field-constraints.js";
@@ -2794,16 +2800,9 @@ export class DatumBuilderLogicElement extends HTMLElementBase {
   private onClick(event: Event): void {
     const target = event.target as HTMLElement;
     const hit = (selector: string): HTMLElement | null => target.closest<HTMLElement>(selector);
-    if (hit("[data-unsaved-stay]")) {
-      this.answerPrompt("stay");
-      return;
-    }
-    if (hit("[data-unsaved-discard]")) {
-      this.answerPrompt("discard");
-      return;
-    }
-    if (hit("[data-unsaved-save]")) {
-      this.answerPrompt("save");
+    const answer = unsavedAnswerOf(event.target);
+    if (answer) {
+      this.answerPrompt(answer);
       return;
     }
     const filter = hit("[data-logic-filter]");

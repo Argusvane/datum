@@ -38,7 +38,13 @@ import type { BuilderTextCatalog, BuilderTextKey } from "../logic/builder-texts.
 import { areaWords } from "./languages-texts-en.js";
 import { openExportDialog, openImportDialog } from "./languages-exchange-dialog.js";
 import type { ExchangeHost } from "./languages-exchange-dialog.js";
-import { builderTokens, composingKey, esc, nextChromePartId } from "../web-component/builder-shared.js";
+import {
+  builderTokens,
+  composingKey,
+  esc,
+  nextChromePartId,
+  unsavedAnswerOf
+} from "../web-component/builder-shared.js";
 import type { BuilderTextOptions } from "../logic/builder-texts.js";
 import { HTMLElementBase, canDefineCustomElements } from "../../render/web-component/custom-element-base.js";
 import type { FormDefinition, LocalizationConfiguration } from "../../core/schema/types.js";
@@ -2239,16 +2245,9 @@ export class DatumBuilderLanguagesElement extends HTMLElementBase {
       this.menuOpen = undefined;
       this.paint();
     }
-    if (hit("[data-unsaved-stay]")) {
-      this.answerPrompt("stay");
-      return;
-    }
-    if (hit("[data-unsaved-discard]")) {
-      this.answerPrompt("discard");
-      return;
-    }
-    if (hit("[data-unsaved-save]")) {
-      this.answerPrompt("save");
+    const answer = unsavedAnswerOf(event.target);
+    if (answer) {
+      this.answerPrompt(answer);
       return;
     }
     const goto = hit("[data-languages-goto]");

@@ -19,7 +19,13 @@ import { rootStyleMarkup } from "../../render/web-component/root-styles.js";
 import type { BuilderController, BuilderChangeReason } from "../controller/builder-controller.js";
 import { type BuilderTextCatalog, type BuilderTextKey } from "../logic/builder-texts.js";
 import { areaWords } from "./data-texts-en.js";
-import { builderTokens, composingKey, esc, unsavedChangesPromptHtml } from "../web-component/builder-shared.js";
+import {
+  builderTokens,
+  composingKey,
+  esc,
+  unsavedChangesPromptHtml,
+  unsavedAnswerOf
+} from "../web-component/builder-shared.js";
 import { SURFACE_SHEET_STYLES, SurfaceSheet } from "../web-component/surface-sheet.js";
 import { mountJsonViewerAfter } from "../web-component/json-viewer-loader.js";
 import { HTMLElementBase, canDefineCustomElements } from "../../render/web-component/custom-element-base.js";
@@ -692,16 +698,9 @@ export class DatumBuilderDataElement extends HTMLElementBase {
     if (!controller) {
       return;
     }
-    if (hit("[data-unsaved-stay]")) {
-      controller.answerUnsavedChangesPrompt("stay");
-      return;
-    }
-    if (hit("[data-unsaved-discard]")) {
-      controller.answerUnsavedChangesPrompt("discard");
-      return;
-    }
-    if (hit("[data-unsaved-save]")) {
-      controller.answerUnsavedChangesPrompt("save");
+    const answer = unsavedAnswerOf(event.target);
+    if (answer) {
+      controller.answerUnsavedChangesPrompt(answer);
       return;
     }
     if (hit("[data-import-close]")) {

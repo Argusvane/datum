@@ -52,7 +52,8 @@ import {
   esc,
   translationCoverageReader,
   translationPointerHtml,
-  unsavedChangesPromptHtml
+  unsavedChangesPromptHtml,
+  unsavedAnswerOf
 } from "./builder-shared.js";
 import type { BuilderLanguagesGotoDetail } from "../languages/languages-surface.js";
 import { showBuilderModal } from "./modal-place.js";
@@ -1046,16 +1047,9 @@ export class DatumBuilderChromePanelElement extends BuilderPanelElement {
     this.root.addEventListener("click", (event) => {
       const target = event.target as Element;
       // A prompt is modal while it is up, so its buttons are the only clicks that can arrive.
-      if (target.closest?.("[data-unsaved-save]")) {
-        this.ctrl?.answerUnsavedChangesPrompt("save");
-        return;
-      }
-      if (target.closest?.("[data-unsaved-discard]")) {
-        this.ctrl?.answerUnsavedChangesPrompt("discard");
-        return;
-      }
-      if (target.closest?.("[data-unsaved-stay]")) {
-        this.ctrl?.answerUnsavedChangesPrompt("stay");
+      const answer = unsavedAnswerOf(target);
+      if (answer) {
+        this.ctrl?.answerUnsavedChangesPrompt(answer);
         return;
       }
       // The tabs' ⋯ opens its menu; a click anywhere else in the panel closes it.

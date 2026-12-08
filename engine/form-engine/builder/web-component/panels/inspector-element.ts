@@ -64,7 +64,8 @@ import {
   PROPERTIES_STYLES,
   INSPECTOR_STUB_STYLES,
   type OptionsEditorRow,
-  type OptionsEditorView
+  type OptionsEditorView,
+  unsavedAnswerOf
 } from "../builder-shared.js";
 import type { JsonViewer } from "../json-viewer.js";
 import type { FormulaEditorModule } from "../../formula/formula-editor-loader.js";
@@ -2162,23 +2163,20 @@ export class DatumBuilderPropertiesElement extends BuilderPanelElement {
 
       // A prompt is modal (see openPrompt), so while one is up its buttons are the only
       // clicks that can arrive. The unsaved-changes prompt first.
-      if (target.closest?.("[data-unsaved-save]")) {
-        this.ctrl?.answerUnsavedChangesPrompt("save");
-        return;
-      }
-      if (target.closest?.("[data-unsaved-discard]")) {
-        // Working rule state is derived from the draft, so it goes with it (as on Cancel), and
-        // so does the text typed in an expression box.
-        this.rulesState = emptyRulesState("");
-        this.expressionState = emptyExpressionState("");
-        this.ctrl?.answerUnsavedChangesPrompt("discard");
-        return;
-      }
-      if (target.closest?.("[data-unsaved-stay]")) {
-        this.ctrl?.answerUnsavedChangesPrompt("stay");
-        // Keeping on editing a draft Save could not take goes to what held it back; any other
-        // goes back to the box the author left.
-        this.keepEditing();
+      const answer = unsavedAnswerOf(target);
+      if (answer) {
+        if (answer === "discard") {
+          // Working rule state is derived from the draft, so it goes with it (as on Cancel), and
+          // so does the text typed in an expression box.
+          this.rulesState = emptyRulesState("");
+          this.expressionState = emptyExpressionState("");
+        }
+        this.ctrl?.answerUnsavedChangesPrompt(answer);
+        if (answer === "stay") {
+          // Keeping on editing a draft Save could not take goes to what held it back; any other
+          // goes back to the box the author left.
+          this.keepEditing();
+        }
         return;
       }
 

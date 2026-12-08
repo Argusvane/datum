@@ -17,6 +17,7 @@ import { BUILTIN_ICON_ATTRS } from "../../../render/icons/builtin-icons.js";
 import { PALETTE_GLYPH_BODIES, PALETTE_GLYPH_VIEWBOX } from "../palette-glyphs.js";
 import type { DatumIconName } from "../../../render/icons/icon-names.js";
 import { escapeHtml } from "../../../render/core/escape-html.js";
+import type { UnsavedChangesDecision } from "../../controller/controller-types.js";
 import type { FormChromePart, FormChromePartType } from "../../../core/schema/form-chrome.js";
 
 /** Re-exported so the builder panels keep one escaper, shared with the form markup. */
@@ -172,6 +173,27 @@ export function unsavedChangesPromptHtml(
       </div>
     </dialog>`;
 }
+
+/**
+ * Which of the unsaved-changes prompt's buttons ({@link unsavedChangesPromptHtml}) a click
+ * landed on, if any: on the button or inside it. `undefined` for any other target, including one
+ * that is not an element.
+ */
+export function unsavedAnswerOf(target: EventTarget | null): UnsavedChangesDecision | undefined {
+  // Read by shape, not `instanceof Element`: the target may come from another window's DOM.
+  const closest = (target as Partial<Element> | null)?.closest;
+  const button = typeof closest === "function" ? closest.call(target, UNSAVED_ANSWER_BUTTONS) : null;
+  if (!button) {
+    return undefined;
+  }
+  if (button.hasAttribute("data-unsaved-save")) {
+    return "save";
+  }
+  return button.hasAttribute("data-unsaved-discard") ? "discard" : "stay";
+}
+
+/** The prompt's three answers, as the markup marks their buttons. */
+const UNSAVED_ANSWER_BUTTONS = "[data-unsaved-stay], [data-unsaved-discard], [data-unsaved-save]";
 
 // --- options editor -------------------------------------------------------
 
