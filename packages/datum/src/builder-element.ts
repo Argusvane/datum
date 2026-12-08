@@ -58,6 +58,7 @@ import {
   type JourneyBuilderMode,
   type JourneyBuilderModeModule,
   FormulaFunctionRegistry,
+  hasSubmitButton,
   isStarterSubmitButton,
   starterSubmitButton,
   bindingAssetsById,
@@ -451,17 +452,6 @@ function startingFormRoot(): FormDefinition["root"] {
   const root = emptyFormRoot();
   root.children = { content: [starterSubmitButton()] };
   return root;
-}
-
-/** Whether a button anywhere in the tree submits the form (`action` `submit`, or `download`, which submits and saves the file). */
-function hasSubmitButton(node: FormDefinition["root"]): boolean {
-  if (node.type === "button") {
-    const action = (node.configuration as { action?: unknown } | undefined)?.action;
-    if (action === "submit" || action === "download") {
-      return true;
-    }
-  }
-  return Object.values(node.children ?? {}).some((group) => (group ?? []).some((child) => hasSubmitButton(child)));
 }
 
 /** The text-table key of what a Download says when the form it saves has no submit button. */

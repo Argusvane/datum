@@ -29,3 +29,22 @@ export function isStarterSubmitButton(node: ComponentNode): boolean {
     Object.values(rest).every((value) => value === undefined)
   );
 }
+
+/**
+ * Whether a button anywhere in the tree submits the form: `action` `submit`, or `download`,
+ * which submits and saves the file. Try it's missing-submit notice, the builder element's
+ * Download warning and the agent's form check read it. The agent's own `isSubmitButton`
+ * leaves `download` out on purpose and is not this test.
+ */
+export function hasSubmitButton(node: ComponentNode): boolean {
+  if (node.type === "button") {
+    const action = (node.configuration as { action?: unknown } | undefined)?.action;
+    if (action === "submit" || action === "download") {
+      return true;
+    }
+  }
+  // A tree a host or an agent hands over may hold a missing slot; it holds no button.
+  return Object.values<ComponentNode[] | undefined>(node.children ?? {}).some((group) =>
+    (group ?? []).some((child) => hasSubmitButton(child))
+  );
+}
