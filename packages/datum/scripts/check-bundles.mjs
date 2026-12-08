@@ -285,7 +285,11 @@ for (const [name, budget] of Object.entries(BUDGETS_KB)) {
 // rows posted as `{}`, a row calculation's `row.` reads counted against withheld cells, the settle loop,
 // the entry-key reading and the calculation reads shared with the validation program, and the host context
 // read with its problems by kind (measured 569,329 B; datum-form.js measured 229,629 B, under its gate).
-const GZIP_GATE = { "datum-form.js": 229_700, "datum-builder.js": 569_900 };
+// datum-form.js raised to 230,300 for a property path written one way in the tree, the builder's drafts
+// and the agent tools: a write is checked against every list it steps into or would make before anything
+// is written, and a read steps into a list only by an entry's index (measured 229,733 B; datum-builder.js
+// measured 568,810 B, under its gate).
+const GZIP_GATE = { "datum-form.js": 230_300, "datum-builder.js": 569_900 };
 const pairGzip = (name) =>
   [name, ...coreOf(name.replace(/\.js$/, ""))].reduce(
     (total, part) => total + gzipSync(readFileSync(join(dist, part)), { level: 9, mtime: 0 }).length,
