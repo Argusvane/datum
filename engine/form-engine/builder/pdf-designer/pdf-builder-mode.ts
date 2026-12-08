@@ -169,6 +169,7 @@ import type { PdfTemplateDesigner } from "./pdf-template-designer.js";
 import type { TemplateFormFieldsPlan } from "./template-mode.js";
 import type { TemplatePageViewer } from "./template-pages.js";
 import { hold, holds, whileHeld } from "../held.js";
+import { Listeners } from "../listeners.js";
 
 export const PDF_BUILDER_MODE = "pdf";
 
@@ -622,7 +623,7 @@ class PdfBuilderModeImpl implements PdfBuilderMode {
   private readonly pruned = new Map<string, Array<{ locale: string; address: TextAddress; entry: TranslationEntry }>>();
   /** What the panels point at while the form has no layout: an empty tree, no palette. */
   private readonly idleController = new BuilderController({ componentTypes: [] });
-  private readonly historyListeners = new Set<() => void>();
+  private readonly historyListeners = new Listeners();
   /**
    * The form's mutations, heard from the first activation until the mode is disposed: a held
    * step undone or redone while the PDF workspace is not up (the Form workspace's Undo) is held
@@ -649,8 +650,8 @@ class PdfBuilderModeImpl implements PdfBuilderMode {
   private chunkFailure: unknown;
   private failedEl: HTMLElement | undefined;
   private readonly inspections: Inspected[] = [];
-  private readonly listeners = new Set<() => void>();
-  private readonly settingsListeners = new Set<() => void>();
+  private readonly listeners = new Listeners();
+  private readonly settingsListeners = new Listeners();
   /** What the conditions, the order and the default were when the Form panel's group was last told (see {@link conditionsSignature}). */
   private settingsSignature = "";
   private supportValue: PdfBuilderModeSupport | undefined;
@@ -742,12 +743,7 @@ class PdfBuilderModeImpl implements PdfBuilderMode {
       list: () => this.documentList(),
       selectedId: () => this.model.selected()?.id,
       select: (id) => this.selectLayout(id),
-      subscribe: (listener) => {
-        this.listeners.add(listener);
-        return () => {
-          this.listeners.delete(listener);
-        };
-      },
+      subscribe: (listener) => this.listeners.add(listener),
       add: (anchor, _kind, options) => this.openAdd(anchor, options),
       rename: (id, name) => this.renameLayout(id, name),
       duplicate: (id) => {
@@ -792,12 +788,7 @@ class PdfBuilderModeImpl implements PdfBuilderMode {
       // drafted row would let a pending Form-panel draft override it.
       rows: () => [],
       readOnlyRows: () => this.orderRows(),
-      subscribe: (listener) => {
-        this.settingsListeners.add(listener);
-        return () => {
-          this.settingsListeners.delete(listener);
-        };
-      }
+      subscribe: (listener) => this.settingsListeners.add(listener)
     };
 
     // Last, once the controls exist to reflect it.
@@ -817,10 +808,7 @@ class PdfBuilderModeImpl implements PdfBuilderMode {
   }
 
   public subscribeHistory(listener: () => void): () => void {
-    this.historyListeners.add(listener);
-    return () => {
-      this.historyListeners.delete(listener);
-    };
+    return this.historyListeners.add(listener);
   }
 
   public async activate(context: BuilderModeContext): Promise<void> {
@@ -2372,9 +2360,7 @@ class PdfBuilderModeImpl implements PdfBuilderMode {
   }
 
   private notifyDocuments(): void {
-    for (const listener of this.listeners) {
-      listener();
-    }
+    this.listeners.notify();
   }
 
   /** The form a layout's condition reads, as the builder names its components. */
@@ -3383,9 +3369,7 @@ class PdfBuilderModeImpl implements PdfBuilderMode {
     const settings = this.conditionsSignature();
     if (settings !== this.settingsSignature) {
       this.settingsSignature = settings;
-      for (const listener of [...this.settingsListeners]) {
-        listener();
-      }
+      this.settingsListeners.notify();
     }
   }
 }

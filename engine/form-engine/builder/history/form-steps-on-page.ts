@@ -100,20 +100,20 @@ const peers = new WeakMap<object, Set<(controller: FormHistory) => void>>();
 const pairedUndone = new WeakSet<object>();
 
 /**
- * `documents` are the mode's documents, each with its controller; `listeners` hear when what Undo
- * and Redo would do may have moved. `block` reads the block the mode owns (its journeys, its
+ * `documents` are the mode's documents, each with its controller; `listeners` are told when what
+ * Undo and Redo would do may have moved. `block` reads the block the mode owns (its journeys, its
  * layouts), `command` makes its change from one state to another a step ({@link appliedStep}),
  * and `onPage` says whether the designer is on the page.
  */
 export function formStepsOnPage<T>(
   form: () => FormHistory | undefined,
   documents: ReadonlyMap<string, { readonly controller: BuilderController }>,
-  listeners: ReadonlySet<() => void>,
+  listeners: { notify(): void },
   block: () => T,
   command: (before: T, after: T) => BuilderCommand,
   onPage: () => boolean
 ): FormStepsOnPage<T> {
-  const changed = (): void => listeners.forEach((listener) => listener());
+  const changed = (): void => listeners.notify();
   /** Set while a {@link FormStepsOnPage.stepped} run goes: only the outermost records. */
   let running = 0;
   /**
