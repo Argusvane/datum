@@ -129,7 +129,6 @@ describe("what a calculation reads", () => {
     }
     return parsed.expression;
   };
-  const paths = (formula: string): string[] => kernelExprReadPaths(expressionOf(formula));
 
   it("is one walk: the dependency graph's reads are the kernel's", () => {
     const expression = expressionOf('if a > 1 then sum(pluck(items, "x")) + row.qty else host.rate * a');
@@ -139,7 +138,7 @@ describe("what a calculation reads", () => {
 
   it("names a withheld key by path, owner, section or row shape", () => {
     const reads = Object.create(null) as Record<string, true>;
-    kernelRecordCalculationReads(reads, paths("row.qty * rate + address.city"), "items");
+    kernelRecordCalculationReads(reads, expressionOf("row.qty * rate + address.city"), "items");
     expect(Object.keys(reads).sort()).toEqual(["address", "address.city", "items[].qty", "rate", "row.qty"]);
     expect(kernelCalculationReadsKey(reads, "rate", undefined, undefined)).toBe(true);
     expect(kernelCalculationReadsKey(reads, "the.rate", ["rate"], undefined)).toBe(true);
@@ -149,9 +148,23 @@ describe("what a calculation reads", () => {
     expect(kernelCalculationReadsKey(reads, "lines[3].qty", undefined, "lines")).toBe(false);
     // A calculation naming the section reads every entry's answers.
     const total = Object.create(null) as Record<string, true>;
-    kernelRecordCalculationReads(total, paths('sum(pluck(items, "price"))'), undefined);
+    kernelRecordCalculationReads(total, expressionOf('sum(pluck(items, "price"))'), undefined);
     expect(kernelCalculationReadsKey(total, "items[3].price", undefined, "items")).toBe(true);
     expect(kernelCalculationReadsKey(total, "other", ["other"], undefined)).toBe(false);
+  });
+
+  it("counts a row calculation that reads its place among the entries as reading every answer of the rows", () => {
+    for (const formula of ["rowCount() + 1", "if row.qty != null then rowIndex()", "count(row)"]) {
+      const reads = Object.create(null) as Record<string, true>;
+      kernelRecordCalculationReads(reads, expressionOf(formula), "items");
+      expect(reads["items[]"], formula).toBe(true);
+      expect(kernelCalculationReadsKey(reads, "items[3].anything", undefined, "items"), formula).toBe(true);
+      expect(kernelCalculationReadsKey(reads, "lines[3].anything", undefined, "lines"), formula).toBe(false);
+    }
+    // Outside a section's entries the same calls read no row.
+    const form = Object.create(null) as Record<string, true>;
+    kernelRecordCalculationReads(form, expressionOf("rowCount() + 1"), undefined);
+    expect(Object.keys(form)).toEqual([]);
   });
 });
 

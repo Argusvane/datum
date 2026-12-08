@@ -27,6 +27,7 @@ Apart from the registries, the engine carries release gates that CI evaluates on
 | Check | Passes when |
 |---|---|
 | `deterministic-vector-parity` | the same validation vectors give the same error signatures through the browser, sandbox and server adapters (`runParity`) |
+| `runtime-kernel-parity` | real forms filled through the browser runtime and posted through `submit()` are judged the same by the validation program: the same errors, and the stored values equal to what was posted (`runRuntimeKernelParity` over `runtimeKernelCases`, one case per rule the two sides have been found to read differently) |
 | `performance:<name>` | each observed time is within its budget (`render-model-build-50-fields`, 50 ms by default) |
 | `security:wasm-sandbox-isolation` | the sandbox host throws before a run when handed a policy that allows the network |
 | `security:plugin-failure-isolation` | a plugin whose `initialize` throws is recorded as failed and a healthy plugin still initializes |

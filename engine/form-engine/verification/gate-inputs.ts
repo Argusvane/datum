@@ -7,6 +7,7 @@ import { createBrowserAdapter } from "../validation/parity/browser-adapter.js";
 import { createWasmAdapter } from "../validation/parity/wasm-adapter.js";
 import { createServerAdapter } from "../validation/parity/server-adapter.js";
 import { runParity } from "../validation/parity/parity-runner.js";
+import { runRuntimeKernelParity, runtimeKernelCases } from "../validation/parity/runtime-kernel-parity.js";
 import {
   coreDeterministicValidator,
   coreValidationRoot,
@@ -174,9 +175,12 @@ export async function collectReleaseGateInputs(options: GateInputOptions = {}): 
       ? pdfRenderIsDeterministic(options.pdfProvider, options.pdfFonts ?? NO_PDF_FONTS)
       : Promise.resolve<PdfDeterminismGate>({ applicable: false, passed: true })
   ]);
+  // After the rest, so the forms it opens take no time from the render measurement.
+  const runtimeKernelParity = await runRuntimeKernelParity(runtimeKernelCases);
 
   return {
     deterministicVectorParityPassed: parityPassed,
+    runtimeKernelParityPassed: runtimeKernelParity.mismatches.length === 0,
     performanceBudgets: [
       { name: "render-model-build-50-fields", observedMs: observedRenderMs, budgetMs: renderBudgetMs }
     ],

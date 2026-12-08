@@ -16,6 +16,7 @@
 import type { ComponentNode } from "../../../core/schema/types.js";
 import {
   kernelEvaluateExpression,
+  kernelExprCalls,
   kernelExprReadPaths,
   kernelExprReadsClock,
   kernelExprReadsHost,
@@ -31,7 +32,7 @@ import {
   kernelJsonValue,
   kernelFoldHoldsOwnAnswer,
   kernelFoldStateAt,
-  kernelFoldRowShape,
+  kernelEntryKeyParts,
   kernelRowReadShape,
   type KernelFoldRow
 } from "../../../core/state/submittable-fold.js";
@@ -327,24 +328,33 @@ export function kernelCollectionOwners(index: {
  * ({@link kernelCalculationReadsKey}): each path as written; the component it names by id
  * (`kernelCalculationInput`: for a read of a section's entries, the section); and, for a
  * calculation of a section's entries (`collection` that section's path), each `row.` read as its
- * row shape (`row.qty` -> `items[].qty`). The one record of a calculation's reads: the server's
- * recompute and the browser's settle loop both fill theirs through this.
+ * row shape (`row.qty` -> `items[].qty`), and the section's rows as a whole (`items[]`) when it
+ * reads the whole row (`row`) or its place among the entries (`rowIndex()`, `rowCount()`): which
+ * rows are entries turns on every answer in them. The one record of a calculation's reads: the
+ * server's recompute and the browser's settle loop both fill theirs through this.
  */
 export function kernelRecordCalculationReads(
   reads: Record<string, true>,
-  paths: readonly string[],
+  expression: Expression,
   collection: string | undefined
 ): void {
-  for (const read of paths) {
+  for (const read of kernelExprReadPaths(expression)) {
     reads[read] = true;
     const input = kernelCalculationInput(read);
     if (input !== "") {
       reads[input] = true;
     }
-    const shape = collection !== undefined ? kernelRowReadShape(collection, read) : undefined;
-    if (shape !== undefined) {
-      reads[shape] = true;
+    if (collection !== undefined) {
+      const shape = kernelRowReadShape(collection, read);
+      if (shape !== undefined) {
+        reads[shape] = true;
+      } else if (read === "row") {
+        reads[collection + "[]"] = true;
+      }
     }
+  }
+  if (collection !== undefined && kernelExprCalls(expression, ["rowIndex", "rowCount"])) {
+    reads[collection + "[]"] = true;
   }
 }
 
@@ -352,7 +362,9 @@ export function kernelRecordCalculationReads(
  * Whether a calculation reads the answer at `key`, by the record {@link kernelRecordCalculationReads}
  * fills: the key itself; a component that owns it (`owners`, the ids at that path); the section
  * whose entry it belongs to (`section`: a calculation that names a section reads every entry's
- * answers); or, for an entry's answer, its row shape (a `row.` read in its own entry).
+ * answers); or, for an entry's answer, its row shape (a `row.` read in its own entry) or its
+ * section's rows as a whole (a calculation of the entries that reads `row`, `rowIndex()` or
+ * `rowCount()`).
  */
 export function kernelCalculationReadsKey(
   reads: Record<string, true>,
@@ -370,8 +382,12 @@ export function kernelCalculationReadsKey(
       }
     }
   }
-  const shape = section !== undefined ? kernelFoldRowShape(key) : undefined;
-  return shape !== undefined && kernelOwn(reads, shape) === true;
+  const parts = section !== undefined ? kernelEntryKeyParts(key) : undefined;
+  return (
+    parts !== undefined &&
+    (kernelOwn(reads, parts.collection + "[]." + parts.rest) === true ||
+      kernelOwn(reads, parts.collection + "[]") === true)
+  );
 }
 
 /**
@@ -469,6 +485,8 @@ export function kernelRecomputeCalculations(
   const owners = kernelPreparedGet(prepared, root, "collectionOwners", () => kernelCollectionOwners(index));
   /** Section id -> the calculations of its entries' fields: what a read of the section reads. */
   const members = kernelRecord() as Record<string, string[]>;
+  /** Each calculated field of a section's entries, by its row shape (`items[].total`): what a `row.` read of a cell in the same row names. */
+  const rowCalculations = kernelRecord() as Record<string, string>;
   for (const id of index.order) {
     const node = kernelOwn(index.nodeById, id);
     if (node === undefined || id === root.id || !kernelClaimsData(node)) {
@@ -504,6 +522,10 @@ export function kernelRecomputeCalculations(
       ) {
         calculated.push(node);
         if (rowField !== undefined) {
+          const shape = rowField.collection + "[]" + rowField.suffix;
+          if (kernelOwn(rowCalculations, shape) === undefined) {
+            rowCalculations[shape] = id;
+          }
           const section = kernelOwn(owners, rowField.collection);
           if (section !== undefined) {
             const list = kernelOwn(members, section) ?? [];
@@ -525,7 +547,7 @@ export function kernelRecomputeCalculations(
     const rowField = kernelOwn(rowOf, id);
     kernelRecordCalculationReads(
       reads,
-      kernelExprReadPaths(expressions[id] as Expression),
+      expressions[id] as Expression,
       rowField !== undefined ? rowField.collection : undefined
     );
   }
@@ -700,6 +722,13 @@ export function kernelRecomputeCalculations(
         if (input !== "" && kernelOwn(calculatedById, input) === true) {
           reads.push(input);
         }
+        // A cell that reads another cell of its own row reads that cell's calculation.
+        const inRow = kernelOwn(rowOf, node.id);
+        const shape = inRow !== undefined ? kernelRowReadShape(inRow.collection, read) : undefined;
+        const cell = shape !== undefined ? kernelOwn(rowCalculations, shape) : undefined;
+        if (cell !== undefined) {
+          reads.push(cell);
+        }
       }
       ids.push(node.id);
       inputs.push(reads);
@@ -718,6 +747,13 @@ export function kernelRecomputeCalculations(
         const input = kernelCalculationInput(read);
         if (input !== "" && kernelOwn(calculatedById, input) === true) {
           reads.push(input);
+        }
+        // A cell that reads another cell of its own row reads that cell's calculation.
+        const inRow = kernelOwn(rowOf, node.id);
+        const shape = inRow !== undefined ? kernelRowReadShape(inRow.collection, read) : undefined;
+        const cell = shape !== undefined ? kernelOwn(rowCalculations, shape) : undefined;
+        if (cell !== undefined) {
+          reads.push(cell);
         }
         // A read of a section reads the calculations of its entries: `total` summing a column
         // that reads `total` back is a cycle.

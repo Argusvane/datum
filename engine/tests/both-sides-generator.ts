@@ -49,8 +49,6 @@ export interface GeneratedCollection {
   type: "repeatingSection" | "dataGrid";
   /** How many rows the form opens with, as far as the generator knows. */
   opensWith: number;
-  /** The most rows a grid may hold, when it says. */
-  maxRows?: number;
 }
 
 export interface GeneratedForm {
@@ -87,8 +85,6 @@ interface Scope {
   readables: Readable[];
   /** Whether the formula is a cell's, so `rowIndex()` and `rowCount()` mean something. */
   inRow: boolean;
-  /** Whether a cell's calculation may read `rowIndex()` and `rowCount()`; its rules always may. */
-  countsInCalculations?: boolean;
   /** The sections a form-level formula may total, each with the number cells it holds. */
   totals: Array<{ path: string; cells: string[] }>;
 }
@@ -178,8 +174,7 @@ function numberOperand(random: Random, scope: Scope): string {
 }
 
 /** A calculation of a field of this kind. */
-function calculation(random: Random, kind: Kind, given: Scope): string {
-  const scope = { ...given, inRow: given.inRow && given.countsInCalculations === true };
+function calculation(random: Random, kind: Kind, scope: Scope): string {
   if (kind === "checkbox") {
     return condition(random, scope);
   }
@@ -279,10 +274,8 @@ function otherPattern(random: Random, prefix: string, collection: string | undef
         configuration: {
           label: "Other",
           dataKey: pickId,
-          // In a row the text box carries no check of its own: the browser does not apply one
-          // there (see "known divergences" in both-sides-invariants.test.ts).
-          ...(collection === undefined && chance(random, 0.6) ? { maxLength: whole(random, 3, 6) } : {}),
-          ...(collection === undefined && chance(random, 0.4) ? { pattern: "[A-Za-z ]+" } : {})
+          ...(chance(random, 0.6) ? { maxLength: whole(random, 3, 6) } : {}),
+          ...(chance(random, 0.4) ? { pattern: "[A-Za-z ]+" } : {})
         },
         rules: { visibleWhen: collection !== undefined ? `row.${allowId} = true` : `${allowId} = true` }
       }
@@ -318,27 +311,20 @@ function configurationOf(random: Random, field: Planned, strict: number): Record
   return configuration;
 }
 
-interface Odds {
-  /** Scales the odds of what refuses an answer: a constraint, `requiredWhen`, `validWhen`. */
-  strict: number;
-  /** Whether the field may be hidden by a rule or a setting of its own. */
-  hides: boolean;
-  /** Whether the field may ask to be required or validated while hidden. */
-  asksWhileHidden: boolean;
-}
-
-/** The field's node: its constraints, and each rule with its own odds, read from `scope`. */
-function nodeOf(random: Random, field: Planned, scope: Scope, odds: Odds): ComponentNode {
+/**
+ * The field's node: its constraints, and each rule with its own odds, read from `scope`. `strict`
+ * scales the odds of what refuses an answer: a constraint, `requiredWhen`, `validWhen`.
+ */
+function nodeOf(random: Random, field: Planned, scope: Scope, strict: number): ComponentNode {
   if (field.fixed !== undefined) {
     return field.fixed;
   }
-  const { strict } = odds;
   const configuration = configurationOf(random, field, strict);
   const rules: ComponentRules = {};
   if (chance(random, CALCULATES[field.kind])) {
     rules.value = calculation(random, field.kind, scope);
   }
-  if (odds.hides && chance(random, 0.3)) {
+  if (chance(random, 0.3)) {
     rules.visibleWhen = condition(random, scope);
     const behaviour = random();
     if (behaviour < 0.2) {
@@ -348,15 +334,14 @@ function nodeOf(random: Random, field: Planned, scope: Scope, odds: Odds): Compo
     } else if (behaviour < 0.4) {
       configuration.hiddenValueBehavior = "exclude-from-submission";
     }
-    if (odds.asksWhileHidden && chance(random, 0.08)) {
-      configuration.hiddenRequiredBehavior = "required";
-    }
-    // Validated while hidden only where the hidden answer is sent: the browser checks one it
-    // leaves out or clears, which the kernel never sees (see "known divergences").
-    if (odds.asksWhileHidden && chance(random, 0.08) && (behaviour < 0.2 || behaviour >= 0.4)) {
+    if (chance(random, 0.1)) {
       configuration.hiddenValidationBehavior = "validate";
     }
-  } else if (odds.hides && chance(random, 0.04)) {
+    // An answer is required of a hidden field that asks for both.
+    if (chance(random, 0.1)) {
+      configuration.hiddenRequiredBehavior = "required";
+    }
+  } else if (chance(random, 0.04)) {
     configuration.hidden = true;
   }
   if (chance(random, 0.08)) {
@@ -433,25 +418,15 @@ export function generateForm(random: Random): GeneratedForm {
     if ("cells" in entry) {
       const rowBefore: Readable[] = [];
       const everyCell = uniqueByRef(entry.cells.map((cell) => readableOf(cell, "row.")));
-      // Either the row's calculations read `rowIndex()` and `rowCount()` or its cells may be
-      // hidden, not both: over a row whose every answer is hidden the browser's calculations
-      // count it and the kernel's do not (see "known divergences" in both-sides-invariants.test.ts).
-      const counts = chance(random, 0.5);
-      // A section hidden as a whole posts no row, so a cell in it never asks to be checked while
-      // hidden: the browser would, over rows the kernel is not sent (see "known divergences").
       const sectionHides = chance(random, 0.1);
+      const sectionKeeps = sectionHides && chance(random, 0.3) ? pick(random, ["retain", "clear"]) : undefined;
       const content = entry.cells.map((cell) => {
         // A cell reads the cells before it in its row and the form's fields; now and then any
         // cell of the row, which is how a calculation cycle comes about.
         const reads = chance(random, 0.1) ? everyCell : rowBefore;
         const outer = chance(random, 0.5) ? everyTop : [];
-        const scope = {
-          readables: uniqueByRef([...reads, ...outer]),
-          inRow: true,
-          countsInCalculations: counts,
-          totals: []
-        };
-        const node = nodeOf(random, cell, scope, { strict, hides: !counts, asksWhileHidden: !sectionHides });
+        const scope = { readables: uniqueByRef([...reads, ...outer]), inRow: true, totals: [] };
+        const node = nodeOf(random, cell, scope, strict);
         rowBefore.push(readableOf(cell, "row."));
         return node;
       });
@@ -464,19 +439,21 @@ export function generateForm(random: Random): GeneratedForm {
         const maxRows = chance(random, 0.4) ? minRows + whole(random, 0, 2) : undefined;
         if (maxRows !== undefined && maxRows > 0) {
           configuration.maxRows = maxRows;
-          entry.maxRows = maxRows;
         }
         const initialRows = chance(random, 0.5) ? whole(random, 0, 2) : undefined;
         if (initialRows !== undefined) {
           configuration.initialRows = initialRows;
         }
-        entry.opensWith = Math.max(minRows, Math.min(initialRows ?? 1, entry.maxRows ?? 500));
+        entry.opensWith = Math.max(
+          minRows,
+          Math.min(initialRows ?? 1, maxRows !== undefined && maxRows > 0 ? maxRows : 500)
+        );
       }
       const rules: ComponentRules = {};
       if (sectionHides) {
         rules.visibleWhen = condition(random, { readables: before, inRow: false, totals: [] });
-        if (chance(random, 0.3)) {
-          configuration.hiddenValueBehavior = pick(random, ["retain", "clear"]);
+        if (sectionKeeps !== undefined) {
+          configuration.hiddenValueBehavior = sectionKeeps;
         }
       }
       children.push({
@@ -494,7 +471,7 @@ export function generateForm(random: Random): GeneratedForm {
       // A form's field reads the fields before it; now and then any field, a later one included.
       const reads = chance(random, 0.12) ? everyTop : before;
       const scope = { readables: reads, inRow: false, totals };
-      children.push(nodeOf(random, entry, scope, { strict, hides: true, asksWhileHidden: true }));
+      children.push(nodeOf(random, entry, scope, strict));
       if (!before.some((readable) => readable.ref === entry.key)) {
         before.push(readableOf(entry, ""));
       }
@@ -517,12 +494,7 @@ export function generateForm(random: Random): GeneratedForm {
         ...(collection !== undefined ? { collection } : {})
       })
     ),
-    collections: collections.map(({ path, type, opensWith, maxRows }) => ({
-      path,
-      type,
-      opensWith,
-      ...(maxRows !== undefined ? { maxRows } : {})
-    }))
+    collections: collections.map(({ path, type, opensWith }) => ({ path, type, opensWith }))
   };
 }
 
@@ -549,12 +521,9 @@ export function generateSteps(random: Random, form: GeneratedForm): Step[] {
       return field.key;
     }
     const count = rows.get(field.collection) ?? 0;
-    const most = form.collections.find((collection) => collection.path === field.collection)?.maxRows;
-    // Mostly a row that is there; now and then the next one, which the write itself makes. Never
-    // a row past a grid's `maxRows`: Add stops there, and past it the two sides list different
-    // errors beside `rows.max` (see "known divergences" in both-sides-invariants.test.ts).
-    const next = count === 0 || chance(random, 0.08) ? count : whole(random, 0, count - 1);
-    const row = most !== undefined ? Math.min(next, most - 1) : next;
+    // Mostly a row that is there; now and then the next one, which the write itself makes, past a
+    // grid's `maxRows` too.
+    const row = count === 0 || chance(random, 0.08) ? count : whole(random, 0, count - 1);
     rows.set(field.collection, Math.max(count, row + 1));
     return `${field.collection}[${row}].${field.key}`;
   };
@@ -586,12 +555,9 @@ export function generateSteps(random: Random, form: GeneratedForm): Step[] {
   return steps;
 }
 
-/** A form the generator keeps (see {@link hidesThroughCalculation}) and a fill of it. */
+/** A form and a fill of it. */
 export function generateCase(random: Random): GeneratedCase {
-  let form = generateForm(random);
-  while (hidesThroughCalculation(form.definition)) {
-    form = generateForm(random);
-  }
+  const form = generateForm(random);
   return { definition: form.definition, steps: generateSteps(random, form) };
 }
 
@@ -757,44 +723,34 @@ export const pathOf = (section: ComponentNode): string => section.collection?.co
  * Every member whose answer can move whether `member` shows: the ones its `visibleWhen` (and its
  * section's) names, and through those the ones their calculations and visibility name in turn. A
  * section's path names all its cells, and so does `rowIndex()` or `rowCount()` in a cell's
- * formula, since which rows count turns on which hold an answer. `calculated` holds the ones
- * reached by way of a calculation or a calculated answer.
+ * formula, since which rows count turns on which hold an answer.
  */
-function movers(members: readonly Member[], member: Member): { all: Set<Member>; calculated: Set<Member> } {
+function movers(members: readonly Member[], member: Member): Set<Member> {
   const all = new Set<Member>();
-  const calculated = new Set<Member>();
   interface Formula {
     text: string;
     within: ComponentNode | undefined;
-    calculation: boolean;
   }
-  const formulasOf = (each: Member, calculation: boolean, value: boolean): Formula[] => [
-    ...[each.node.rules?.visibleWhen, each.within?.rules?.visibleWhen]
+  const formulasOf = (each: Member, value: boolean): Formula[] =>
+    [each.node.rules?.visibleWhen, each.within?.rules?.visibleWhen, value ? each.node.rules?.value : undefined]
       .filter((rule) => rule !== undefined)
-      .map((rule) => ({ text: JSON.stringify(rule), within: each.within, calculation })),
-    ...(value && each.node.rules?.value !== undefined
-      ? [{ text: JSON.stringify(each.node.rules.value), within: each.within, calculation: true }]
-      : [])
-  ];
-  const pending = formulasOf(member, member.node.rules?.value !== undefined, false);
+      .map((rule) => ({ text: JSON.stringify(rule), within: each.within }));
+  const pending = formulasOf(member, false);
   for (let formula = pending.pop(); formula !== undefined; formula = pending.pop()) {
-    const { text, within, calculation } = formula;
+    const { text, within } = formula;
     const countsRows = /row(Index|Count)\(\)/.test(text);
     for (const other of members) {
       const read =
         named(text, other.cell.key) ||
         (other.within !== undefined && named(text, pathOf(other.within))) ||
         (countsRows && other.within !== undefined && other.within === within);
-      const through = calculation || other.node.rules?.value !== undefined;
-      const reached = through ? calculated : all;
-      if (read && !reached.has(other)) {
-        reached.add(other);
+      if (read && !all.has(other)) {
         all.add(other);
-        pending.push(...formulasOf(other, through, true));
+        pending.push(...formulasOf(other, true));
       }
     }
   }
-  return { all, calculated };
+  return all;
 }
 
 /**
@@ -802,52 +758,15 @@ function movers(members: readonly Member[], member: Member): { all: Set<Member>;
  * answer (through its rule, a calculation or a row count), and everything such a field reads.
  * A loop can settle more than one way, and the answers a fold is first handed pick the way, on
  * both sides, so a forged answer there is not one the kernel can be held to ignore (see "known
- * divergences" for one written out).
+ * divergences" in both-sides-invariants.test.ts for one written out).
  */
 export function loopFed(members: readonly Member[]): Set<Member> {
   const fed = new Set<Member>();
   for (const member of members) {
-    const moved = movers(members, member).all;
+    const moved = movers(members, member);
     if (moved.has(member)) {
       moved.forEach((other) => fed.add(other));
     }
   }
   return fed;
-}
-
-/**
- * Whether a calculation of the form reads its own result, straight or through other
- * calculations. Neither side finds such a loop through a row when the form is opened, only when
- * an answer wakes it, and a forged row can: the kernel then refuses the submission, in a hidden
- * section too (see "known divergences").
- */
-export function calculationLoops(members: readonly Member[]): boolean {
-  const reads = (member: Member): Member[] => {
-    const text = JSON.stringify(member.node.rules?.value ?? "");
-    return members.filter(
-      (other) => named(text, other.cell.key) || (other.within !== undefined && named(text, pathOf(other.within)))
-    );
-  };
-  return members.some((member) => {
-    const found = new Set<Member>();
-    const pending = reads(member);
-    for (let other = pending.pop(); other !== undefined; other = pending.pop()) {
-      if (!found.has(other)) {
-        found.add(other);
-        pending.push(...reads(other));
-      }
-    }
-    return member.node.rules?.value !== undefined && found.has(member);
-  });
-}
-
-/**
- * Whether some field's showing turns on its own answer by way of a calculation or a calculated
- * answer (a section of calculated cells shown while a count of its own rows is nought). The
- * kernel finds such a fold unsettled; the browser posts one of the views it passed through (see
- * "known divergences" in both-sides-invariants.test.ts), so no such form is generated.
- */
-export function hidesThroughCalculation(definition: FormDefinition): boolean {
-  const members = membersOf(definition);
-  return members.some((member) => movers(members, member).calculated.has(member));
 }

@@ -3,7 +3,8 @@
 // the server, in rules and calculations alike: a row left empty, or one whose every answer the
 // hidden-value policy withheld, is no entry to either (and so not to the values a server stores).
 // A grid's `rows.min` still counts every row the person had: the browser posts such a row as `{}`.
-// Rows whose answers were all withheld do not use up the grid row cap a per-row check is read up to.
+// A row whose answers were all withheld is a row all the same, to the server as to the browser: its
+// cells are checked up to the grid's row cap, and a submission past the cap is refused.
 import { afterEach, describe, expect, it } from "vitest";
 
 import type { ComponentNode, FormDefinition } from "../form-engine/core/schema/types.js";
@@ -220,12 +221,22 @@ describe("a grid cell's per-row validWhen after many rows of withheld answers", 
     } as unknown as ComponentNode
   ]);
 
-  it("is still read: withheld rows do not use up the row cap", () => {
+  const sent = (withheldRows: number): Record<string, unknown> => {
     const values: Record<string, unknown> = { brief: true };
-    for (let at = 0; at < 500; at += 1) {
+    for (let at = 0; at < withheldRows; at += 1) {
       values[`items[${at}].note`] = "withheld";
     }
-    values["items[500].qty"] = 999;
-    expect(server(definition, values).errors).toContain("qty:rule:items[500].qty");
+    values[`items[${withheldRows}].qty`] = 999;
+    return values;
+  };
+
+  it("is read in the last row a grid may hold", () => {
+    expect(server(definition, sent(499)).errors).toEqual(["qty:rule:items[499].qty"]);
+  });
+
+  it("is not passed over in a row past the cap: such rows are rows, and too many are refused", () => {
+    // A row whose every answer is withheld is a row the person had (the browser posts it as
+    // `{}`), so 500 of them and one more are 501 rows: refused, never accepted unchecked.
+    expect(server(definition, sent(500)).errors).toEqual(["items:rows.max:items"]);
   });
 });

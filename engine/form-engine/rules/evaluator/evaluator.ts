@@ -862,11 +862,10 @@ export function kernelExprReadsHost(expression: Expression): boolean {
 }
 
 /**
- * Whether `expression` reads the day anywhere in it: a `today()` or an `age()` call, in any
- * branch. A side with no `context.today` treats such a rule as it treats a `host.` read, and
- * a submission outcome lists the components whose rules did (`clockDependent`). Explicit stack.
+ * Whether `expression` calls one of the functions in `names` anywhere in it, in any branch,
+ * whether or not evaluation would reach the call. Explicit stack.
  */
-export function kernelExprReadsClock(expression: Expression): boolean {
+export function kernelExprCalls(expression: Expression, names: readonly string[]): boolean {
   const stack: Expression[] = [expression];
   while (stack.length > 0) {
     const node = stack.pop() as Expression;
@@ -880,7 +879,7 @@ export function kernelExprReadsClock(expression: Expression): boolean {
         stack.push(node.left, node.right);
         break;
       case "call":
-        if (node.name === "today" || node.name === "age") {
+        if (names.indexOf(node.name) >= 0) {
           return true;
         }
         for (const arg of node.args) {
@@ -900,6 +899,15 @@ export function kernelExprReadsClock(expression: Expression): boolean {
     }
   }
   return false;
+}
+
+/**
+ * Whether `expression` reads the day anywhere in it: a `today()` or an `age()` call, in any
+ * branch. A side with no `context.today` treats such a rule as it treats a `host.` read, and
+ * a submission outcome lists the components whose rules did (`clockDependent`).
+ */
+export function kernelExprReadsClock(expression: Expression): boolean {
+  return kernelExprCalls(expression, ["today", "age"]);
 }
 
 /**
@@ -979,6 +987,7 @@ export const EXPRESSION_EVALUATOR_FUNCTIONS: readonly ((...args: never[]) => unk
   kernelExprStep,
   kernelEvaluateExpression,
   kernelExprReadsHost,
+  kernelExprCalls,
   kernelExprReadsClock,
   kernelExprReadPaths
 ];
