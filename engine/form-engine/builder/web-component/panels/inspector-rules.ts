@@ -53,7 +53,7 @@ import { extractDependencies } from "../../../rules/dependencies/dependency-extr
 import type { RulesWorkingState } from "./inspector-shared.js";
 import type { InspectorInternals } from "./inspector-shared.js";
 import { refreshFooterLive } from "./inspector-problems.js";
-import { retryingImport } from "../../retrying-import.js";
+import { loadChunk } from "../../retrying-import.js";
 
 /**
  * Why a "Required when" on `node` would never be enforced, or `undefined` where the
@@ -108,7 +108,7 @@ export interface FormulaContext {
 /** The Logic workspace's model, which words a condition as a sentence; see {@link loadLogicModel}. */
 export type LogicModelModule = typeof import("../../logic/logic-model.js");
 
-const logicModelChunk = /* @__PURE__ */ retryingImport(() => import("../../logic/logic-model.js"));
+const logicModelChunk = { fetch: () => import("../../logic/logic-model.js") };
 
 /**
  * The "Reads as" sentence comes from the Logic workspace's model (`logic-model.ts`), which
@@ -118,7 +118,7 @@ const logicModelChunk = /* @__PURE__ */ retryingImport(() => import("../../logic
  * rejected load is forgotten so the next rule drawn asks again.
  */
 function loadLogicModel(): Promise<LogicModelModule> {
-  return logicModelChunk.load();
+  return loadChunk(logicModelChunk);
 }
 
 /** A token of a rule's sentence or printed formula as the "Reads as" line draws it. */

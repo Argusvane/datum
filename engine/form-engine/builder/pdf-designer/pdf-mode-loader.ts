@@ -10,18 +10,18 @@
  * Engine hosts that build their own `<datum-builder>` keep `createPdfBuilderMode` from the
  * engine's exports; this loader is for a bundle that must not carry the mode up front.
  */
-import { retryingImport } from "../retrying-import.js";
+import { loadChunk, loadedChunk } from "../retrying-import.js";
 
 /** The PDF mode's module, as `loadPdfBuilderMode` resolves it. */
 export type PdfBuilderModeModule = typeof import("./pdf-builder-mode.js");
 
-const chunk = /* @__PURE__ */ retryingImport(() => import("./pdf-builder-mode.js"));
+const chunk = { fetch: () => import("./pdf-builder-mode.js") };
 
 export function loadPdfBuilderMode(): Promise<PdfBuilderModeModule> {
-  return chunk.load();
+  return loadChunk(chunk);
 }
 
 /** The PDF mode's module when an earlier `loadPdfBuilderMode` has brought it in; `undefined` before. */
 export function loadedPdfBuilderMode(): PdfBuilderModeModule | undefined {
-  return chunk.loaded();
+  return loadedChunk(chunk);
 }

@@ -229,7 +229,7 @@ import { journeyOwnNodeIds, journeyPageIds, journeyRenameEdits, journeyTreeOwnId
 
 import { slotChildren } from "../../core/tree/slots.js";
 import { collectNodes, walkNodes } from "../../core/tree/walk.js";
-import { retryingImport } from "../retrying-import.js";
+import { loadChunk } from "../retrying-import.js";
 // The id lives with the mode's loader, so naming the mode never carries the mode.
 import { JOURNEY_BUILDER_MODE } from "./journey-mode-loader.js";
 import { asRecord, isRecord } from "../../core/util/values.js";
@@ -243,7 +243,7 @@ export type { JourneyMapLayout } from "../journey-map/journey-map-preferences.js
 export type JourneyDesignerModule = typeof import("./journey-designer.js");
 
 /** One load of the designer per page, shared by every Journeys mode on it. */
-const designerChunk = /* @__PURE__ */ retryingImport(() => import("./journey-designer.js"));
+const designerChunk = { fetch: () => import("./journey-designer.js") };
 
 /**
  * The Journeys designer's chunk, loaded on demand: what `activate()` awaits. A failed
@@ -251,7 +251,7 @@ const designerChunk = /* @__PURE__ */ retryingImport(() => import("./journey-des
  * next time rather than remembered, so the tab is not broken for the rest of the page's life.
  */
 export function loadJourneyDesigner(): Promise<JourneyDesignerModule> {
-  return designerChunk.load();
+  return loadChunk(designerChunk);
 }
 
 /** A change to the definition's journeys. */

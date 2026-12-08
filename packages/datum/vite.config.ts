@@ -9,7 +9,7 @@ import { coreChunk, coreModules, libraryBuild } from "./scripts/vite-bundle.js";
  * a failed load. A browser
  * keeps a failed `import()` in the page's module map for the page's life: asked for the same URL
  * again, Chrome answers with the same failure at once and fetches nothing, so the builder's
- * retrying loaders (`loadJourneyDesigner` and the others built on `retryingImport`, `loadJourneyDiagnostics`)
+ * retrying loaders (`loadJourneyDesigner` and the others built on `loadChunk`, `loadJourneyDiagnostics`)
  * retried a failure until the page was reloaded. In the module build each `import()` of a chunk
  * goes through one small function the chunk carries instead: the first load is the import it
  * always was, of the same URL; after n failed loads of a chunk it asks for `<chunk>?retry=<n>`,

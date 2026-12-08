@@ -8,21 +8,21 @@
  * Nothing here imports the panel's module statically: a value import would put the chunk back in
  * the builder's entry. The tag is repeated here for the same reason.
  */
-import { retryingImport } from "../retrying-import.js";
+import { loadChunk, loadedChunk } from "../retrying-import.js";
 
 export type TestsPanelModule = typeof import("./builder-tests-panel.js");
 
 /** Same as `DATUM_BUILDER_TESTS_PANEL_TAG`, which lives in the lazy module. */
 export const TESTS_PANEL_TAG = "datum-builder-tests-panel";
 
-const chunk = /* @__PURE__ */ retryingImport(() => import("./builder-tests-panel.js"));
+const chunk = { fetch: () => import("./builder-tests-panel.js") };
 
 /** The panel's module, fetched once. Does not define the element: the shell does, when it is ready to feed it. */
 export function loadTestsPanel(): Promise<TestsPanelModule> {
-  return chunk.load();
+  return loadChunk(chunk);
 }
 
 /** The module once a load has finished, so a shell drawn after it wires the panel at once. */
 export function testsPanelLoaded(): TestsPanelModule | undefined {
-  return chunk.loaded();
+  return loadedChunk(chunk);
 }

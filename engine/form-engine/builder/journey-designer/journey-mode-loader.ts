@@ -10,7 +10,7 @@
  * The mode's id lives here, not in the mode's module, so the shell can name the mode (the PDF
  * side goes ahead of it on the bar) without carrying the mode.
  */
-import { retryingImport } from "../retrying-import.js";
+import { loadChunk, loadedChunk } from "../retrying-import.js";
 
 /** The Journeys mode's id: its tab, its workspace's designer, its documents. */
 export const JOURNEY_BUILDER_MODE = "journeys";
@@ -18,13 +18,13 @@ export const JOURNEY_BUILDER_MODE = "journeys";
 /** The Journeys mode's module, as `loadJourneyBuilderMode` resolves it. */
 export type JourneyBuilderModeModule = typeof import("./journey-builder-mode.js");
 
-const chunk = /* @__PURE__ */ retryingImport(() => import("./journey-builder-mode.js"));
+const chunk = { fetch: () => import("./journey-builder-mode.js") };
 
 export function loadJourneyBuilderMode(): Promise<JourneyBuilderModeModule> {
-  return chunk.load();
+  return loadChunk(chunk);
 }
 
 /** The Journeys mode's module when an earlier `loadJourneyBuilderMode` has brought it in; `undefined` before. */
 export function loadedJourneyBuilderMode(): JourneyBuilderModeModule | undefined {
-  return chunk.loaded();
+  return loadedChunk(chunk);
 }

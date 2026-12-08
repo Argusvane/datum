@@ -9,7 +9,7 @@ import { BuilderController } from "../../controller/builder-controller.js";
 import type { BuilderTrySession } from "../builder-modes.js";
 import { setRootStyles } from "../../../render/web-component/root-styles.js";
 import { BuilderPreviewRuntime } from "../../preview/builder-preview-runtime.js";
-import { retryingImport } from "../../retrying-import.js";
+import { loadChunk } from "../../retrying-import.js";
 // A type only: a value import from under form-tests/ would put the Tests chunk in the entry.
 import type { CanvasScenarioShowing, TestsRecordListener, TestsShowingGivens } from "../../form-tests/tests-model.js";
 import type { ComponentNode } from "../../../core/schema/types.js";
@@ -55,15 +55,15 @@ function showingSourceIds(root: ComponentNode): Map<string, string> {
 
 /**
  * The Try it chunk: the panel's markup and checks and the logic behind it, fetched the
- * first time the author tries the form. A rejected load is forgotten (`retryingImport`), never kept
+ * first time the author tries the form. A rejected load is forgotten (`loadChunk`), never kept
  * with `??=`, so Try again asks the network again.
  */
 type TryItModule = typeof import("../try-it.js");
 
-const tryItChunk = /* @__PURE__ */ retryingImport(() => import("../try-it.js"));
+const tryItChunk = { fetch: () => import("../try-it.js") };
 
 function loadTryIt(): Promise<TryItModule> {
-  return tryItChunk.load();
+  return loadChunk(tryItChunk);
 }
 
 /**

@@ -6,22 +6,23 @@
  * A host page that wants the box itself keeps importing `mountJsonViewer` (json-viewer.ts).
  */
 import type { JsonViewer, JsonViewerOptions } from "./json-viewer.js";
-import { retryingImport } from "../retrying-import.js";
+import { loadChunk } from "../retrying-import.js";
 
 /** Whether the page has heard of a failed load since the last success: one datum-error per burst, not one per box. */
 let failureReported = false;
 
 // A failed load is forgotten so the next open retries; a load that lands ends the burst.
-const chunk = /* @__PURE__ */ retryingImport(() =>
-  import("./json-viewer.js").then((module) => {
-    failureReported = false;
-    return module;
-  })
-);
+const chunk = {
+  fetch: () =>
+    import("./json-viewer.js").then((module) => {
+      failureReported = false;
+      return module;
+    })
+};
 
 /** The editor's module, loaded once. */
 export function loadJsonViewer(): Promise<typeof import("./json-viewer.js")> {
-  return chunk.load();
+  return loadChunk(chunk);
 }
 
 /**

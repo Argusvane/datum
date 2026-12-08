@@ -102,7 +102,7 @@ import { emptyJourneyTree, journeyFromTree, treeFromJourney, withoutStaleMissing
 import { createJourneyStepView, type JourneyStepView } from "./step-view.js";
 import { createStepCanvas } from "./step-canvas-adapter.js";
 import { journeyReviewListing, reviewDropsEntry } from "./step-review.js";
-import { retryingImport } from "../retrying-import.js";
+import { loadChunk } from "../retrying-import.js";
 
 export { emptyJourneyTree, journeyFromTree, journeyNodeTemplate, treeFromJourney } from "./journey-tree.js";
 export { isOnePageShape, journeyFromForm, journeyPagesFromForm, unassignedMembers } from "./journey-from-form.js";
@@ -174,23 +174,23 @@ export const JOURNEY_AUTHORING_LENT: JourneyAuthoringLent = {
 /** The flow map's chunk, as `loadJourneyMap` resolves it. */
 export type JourneyMapModule = typeof import("../journey-map/journey-map.js");
 
-const journeyMapChunk = /* @__PURE__ */ retryingImport(() => import("../journey-map/journey-map.js"));
+const journeyMapChunk = { fetch: () => import("../journey-map/journey-map.js") };
 
 /** The flow map's chunk, loaded the first time the Map view is chosen. */
-export const loadJourneyMap: () => Promise<JourneyMapModule> = () => journeyMapChunk.load();
+export const loadJourneyMap: () => Promise<JourneyMapModule> = () => loadChunk(journeyMapChunk);
 
 /** The try session's chunk, as `loadJourneyPreview` resolves it. */
 export type JourneyPreviewModule = typeof import("./journey-preview.js");
 
-const journeyPreviewChunk = /* @__PURE__ */ retryingImport(() => import("./journey-preview.js"));
+const journeyPreviewChunk = { fetch: () => import("./journey-preview.js") };
 
 /** The try session's chunk, loaded ahead once a journey is on the page, at the latest on the first Try it. */
-export const loadJourneyPreview: () => Promise<JourneyPreviewModule> = () => journeyPreviewChunk.load();
+export const loadJourneyPreview: () => Promise<JourneyPreviewModule> = () => loadChunk(journeyPreviewChunk);
 
 /** The page-only fields' chunk, as `loadJourneyAuthoring` resolves it. */
 export type JourneyAuthoringModule = typeof import("./journey-authoring.js");
 
-const journeyAuthoringChunk = /* @__PURE__ */ retryingImport(() => import("./journey-authoring.js"));
+const journeyAuthoringChunk = { fetch: () => import("./journey-authoring.js") };
 
 /**
  * The page-only fields' chunk: their palette entries, their cards and what their inspector
@@ -198,7 +198,7 @@ const journeyAuthoringChunk = /* @__PURE__ */ retryingImport(() => import("./jou
  * built — the types a controller edits are fixed when it is built, and adding them later would
  * take its history.
  */
-export const loadJourneyAuthoring: () => Promise<JourneyAuthoringModule> = () => journeyAuthoringChunk.load();
+export const loadJourneyAuthoring: () => Promise<JourneyAuthoringModule> = () => loadChunk(journeyAuthoringChunk);
 
 /** What the designer reads from the builder around it. */
 export interface JourneyDesignerContext {

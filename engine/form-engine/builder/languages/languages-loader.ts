@@ -3,12 +3,12 @@
  * opens Languages, once per page; a failed load is tried again on the next call (Retry on the
  * failure card).
  */
-import { retryingImport } from "../retrying-import.js";
+import { loadChunk } from "../retrying-import.js";
 
 export type LanguagesSurfaceModule = typeof import("./languages-surface.js");
 
-const chunk = /* @__PURE__ */ retryingImport(() => import("./languages-surface.js"));
+const chunk = { fetch: () => import("./languages-surface.js") };
 
 export function loadLanguagesSurface(): Promise<LanguagesSurfaceModule> {
-  return chunk.load();
+  return loadChunk(chunk);
 }
