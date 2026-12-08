@@ -50,19 +50,31 @@ and marked required is then enforced by no server. So the server can be given th
    `configuration.maxFiles`, else 100; a declared `size` that is negative or not an integer is
    `fileSize` (kernel only).
 
-4. **A row field is held at each entry.** A field inside a repeating section is checked at each
-   entry's key and the error's `path` names it. `required` errors only for entries that lack the
-   field; no entries, no error. `requiredWhen` inside a section stays unread (ADR 0120 decision
-   3); only the tick is per entry.
+4. **A row field is held at each entry.** A field inside a repeating section or a data grid is
+   checked at each row's key and the error's `path` names it. The rows are the ones the person
+   had: every row that holds a submitted answer and every row posted empty (the browser posts
+   each row whole, an empty one as `{}`). A row whose every answer was withheld is read as an
+   empty row, unless its section itself does not submit. `required` errors only for the rows that
+   lack the field; no rows, no error. In a row that holds a submitted answer the field is held by
+   what the fold read for that entry: its state there (a state rule reading `row.`), its
+   `requiredWhen` (ADR 0120 decision 3) and its `validWhen`. A row with no submitted answer takes
+   the field's form-level state and requiredness. Rows past a data grid's maximum are refused as a
+   whole (`rows.max`) and their cells are not checked. The browser's stage judges the same rows by
+   what the submission carries: an answer held but left out of it is read as no answer.
 
 5. **A row calculation is recomputed per entry.** `rules.value` on a row field is evaluated for
-   each entry with `row.` reading that entry. A forged `items[0].total` is replaced, and the run log
-   says so. An entry whose inputs are missing, or that reads `host.` or runs in the browser, is kept
-   as sent and listed in `clientDerived` by its entry key. A calculation that names the section
-   (`sum(pluck(items, "total"))`) reads its entries as one list, as the browser does, and is
-   worked out again after the entries' own calculations; a section with no entry is an unanswered
-   read, kept as sent when its entries might have been withheld. A dotted read into a section
-   (`sum(items.total)`) names no answer and is kept as sent.
+   each entry the values carry, with `row.` reading that entry, `rowIndex()` its place among those
+   entries and `rowCount()` their number. A forged `items[0].total` is replaced, and the run log
+   says so. A cell the entry lacks reads as empty and the calculation is worked out over it; an
+   entry is one the person submitted a field of, so a calculation alone creates none. Only an
+   entry's calculation the server cannot replay (it reads `host.` and the run carries no host
+   context, runs in the browser, or reads the clock with no day) is kept as sent and listed in
+   `clientDerived` by its entry key, with the calculations that read it. A calculation that names
+   the section (`sum(pluck(items, "total"))`) reads its entries as one list, as the browser does,
+   each entry's results as the server worked them out, and is worked out again after the entries'
+   own calculations; a section with no entry is an empty list. A dotted read into a section
+   (`sum(items.total)`) names no answer and reads as empty. An answer the fold withholds is no
+   input here either (decision 12).
 
 6. **A source the snapshot lacks refuses.** A choice bound to `data.sourceId` whose source is not in
    `optionSnapshot` refuses an answer that picks a value, with `option.sourceUnavailable`. An answer
@@ -103,18 +115,24 @@ and marked required is then enforced by no server. So the server can be given th
     are built from the pristine object. A write from sloppy code is ignored; from strict code (every
     ES module and the sandbox program's own text) it throws and becomes `validator.failed`.
 
-12. **An omitted input is the person's empty answer.** A calculation is kept as sent only when an
-    unanswered read may have been withheld: the read names no data-holding component of the form, or
-    sits in a repeating section, or the component can be hidden and its own `hiddenValueBehavior` is
-    anything but `retain` (by default a hidden answer is left out of the submission).
+12. **An omitted input is the person's empty answer.** A calculation the server can replay is
+    always worked out, never kept as sent. A read that comes back with no answer is the empty
+    operand whatever the reason it is empty (optional or required, never answered, hidden, in a
+    repeating section, naming no data-holding component of the form): a forged sent value is
+    replaced, the run log says the calculation was recomputed, and what reads it follows.
 
-    With a journey, a read is also a maybe until the fold has placed the components; after that a
-    component only on pages the path skips is withheld for certain, so its read is the empty
-    operand, and a component on the path follows the rule above.
+    An answer the fold withholds (hidden and excluded or cleared, or only on pages the journey's
+    path skips and not kept) is no input either, though it was sent. Where a calculation reads
+    one, the calculations are worked out again over the answers less the withheld ones and the
+    fold over the result, until the withheld answers stop changing (`kernelSettleWithheld`, the
+    loop the browser runs too, so both land on the same view). A view that comes back to one
+    already tried, or does not settle within five rounds, refuses the submission as
+    `fold.unsettled`.
 
-    Any other unanswered read (optional or required, never hidden, or hidden but retained) is worked
-    out over the empty answer: a forged sent value is replaced, the run log says the calculation was
-    recomputed, and what reads it follows.
+    A calculation is kept as sent only where the server cannot replay it at all: it reads `host.`
+    and the run carries no host context (decision 18), it runs `browser`, it reads the clock with
+    no day, or its formula does not parse. It is then listed in `clientDerived`, with the
+    calculations that read it.
 
 13. **A visibility the server cannot replay does not demand the field.** For a node whose own or
     inherited `visibleWhen` reads `host.` (and the run was given no host context, decision 18), runs
@@ -206,7 +224,8 @@ one (19) what stays lenient whatever is supplied.
   browser hid would make the server stricter than the browser on facts only the browser has; the
   author can still say `hiddenRequiredBehavior: "required"`.
 - **An omitted input is the empty answer**, because a forged sent value over a missing input would
-  otherwise be trusted; only an input that may have been withheld keeps the value as sent.
+  otherwise be trusted; a withheld input is left out and the calculation worked out again, and
+  only a calculation the server cannot replay keeps the value as sent.
 - **The host context never travels in the submission.** A server that took the values from the
   browser would judge by whatever a client chose to send; the server works them out from the request.
 - **Two readings stay lenient whatever is supplied**, because the definition alone decides them and
