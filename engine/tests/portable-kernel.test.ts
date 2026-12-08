@@ -5023,23 +5023,23 @@ describe("portable kernel: a data grid's row count", () => {
       children: { content: [{ id: "city", type: "text", configuration: {} }] }
     };
     const form = formWith(gridOf({ minRows: 3, maxRows: 4 }, { children: { content: [sku, address] } }));
-    // `stored`: the rows that hold an answer once the keys the form does not define are gone
-    // (`strip`, and `reject`, which refuses them besides); `kept`: with those keys kept.
+    // `stored`: the rows that hold an answer at a key the form defines. A key it does not
+    // define is no cell's answer, so it fills no row whether it is stripped, refused or kept.
     const cases: Array<{ values: Record<string, unknown>; stored: number; kept: number }> = [
-      { values: { items: [{ junk: 1 }, {}] }, stored: 0, kept: 1 },
-      { values: { items: [{ junk: 1, more: "x" }, { sku: "b" }] }, stored: 1, kept: 2 },
+      { values: { items: [{ junk: 1 }, {}] }, stored: 0, kept: 0 },
+      { values: { items: [{ junk: 1, more: "x" }, { sku: "b" }] }, stored: 1, kept: 1 },
       { values: { items: [{ address: {} }] }, stored: 0, kept: 0 },
-      { values: { items: [{ address: {} }, { address: { city: "Ottawa" } }, { junk: true }] }, stored: 1, kept: 2 },
-      { values: { items: [{ address: { zone: 3 } }, {}, {}, {}, { junk: 1 }] }, stored: 0, kept: 2 },
-      { values: { items: [{ sku: "a", junk: 1 }, { junk: 2 }, { address: {} }, {}] }, stored: 1, kept: 2 },
-      { values: { items: [{ junk: 1 }, { sku: "b" }, { sku: "c" }] }, stored: 2, kept: 3 },
+      { values: { items: [{ address: {} }, { address: { city: "Ottawa" } }, { junk: true }] }, stored: 1, kept: 1 },
+      { values: { items: [{ address: { zone: 3 } }, {}, {}, {}, { junk: 1 }] }, stored: 0, kept: 0 },
+      { values: { items: [{ sku: "a", junk: 1 }, { junk: 2 }, { address: {} }, {}] }, stored: 1, kept: 1 },
+      { values: { items: [{ junk: 1 }, { sku: "b" }, { sku: "c" }] }, stored: 2, kept: 2 },
       { values: { items: [{ address: {} }, { sku: "b" }, { sku: "c" }] }, stored: 2, kept: 2 },
       // Enough rows holding an answer: the rows that store nothing are counted toward the most.
-      { values: { items: [{ sku: "a" }, { sku: "b" }, { sku: "c" }, { junk: 1 }] }, stored: 3, kept: 4 },
+      { values: { items: [{ sku: "a" }, { sku: "b" }, { sku: "c" }, { junk: 1 }] }, stored: 3, kept: 3 },
       {
         values: { items: [{ sku: "a" }, { sku: "b" }, { sku: "c" }, { junk: 1 }, { address: {} }] },
         stored: 3,
-        kept: 4
+        kept: 3
       }
     ];
     const expectedOf = (filled: number, posted: number) =>
@@ -5063,6 +5063,92 @@ describe("portable kernel: a data grid's row count", () => {
         (error as { parameters?: unknown }).parameters
       ]);
       expect(browser, JSON.stringify(values)).toEqual(strip);
+    }
+  });
+
+  // A row fills the least only with an answer `required` would take: each cell read by its type.
+  it("counts toward the minimum only a row with an answer required would take, on both sides", () => {
+    const cells: ComponentNode[] = [
+      sku,
+      { id: "agree", type: "checkbox", configuration: {} },
+      {
+        id: "tags",
+        type: "checkboxes",
+        configuration: {
+          options: [
+            { value: "a", label: "A" },
+            { value: "b", label: "B" }
+          ]
+        }
+      },
+      { id: "qty", type: "number", configuration: {} },
+      { id: "consent", type: "tickbox", configuration: {} },
+      {
+        id: "address",
+        type: "container",
+        configuration: {},
+        children: { content: [{ id: "city", type: "text", configuration: {} }] }
+      }
+    ];
+    const form = formWith(gridOf({ minRows: 1 }, { children: { content: cells } }));
+    const kinds = { tickbox: "checkbox" };
+    const filledBy = (row: Record<string, unknown>, flat: Record<string, unknown>): boolean[] =>
+      [{ items: [row] }, flat].flatMap((values) => {
+        const kernel = rowErrors(runKernel({ formId: "f", values, locale: "en", form, kinds }, []));
+        const browser = (
+          createFieldConstraintsStage(form, { kinds }).validate({ formId: "f", locale: "en", values }) as {
+            errors: Array<{ code: string; parameters?: unknown }>;
+          }
+        ).errors.filter((error) => error.code.startsWith("rows."));
+        const least = [{ min: 1, count: 0 }];
+        for (const errors of [kernel, browser]) {
+          if (errors.length > 0) {
+            expect(
+              errors.map((error) => [error.code, error.parameters]),
+              JSON.stringify(values)
+            ).toEqual([["rows.min", least[0]]]);
+          }
+        }
+        return [kernel.length === 0, browser.length === 0];
+      });
+    const empty: Array<[Record<string, unknown>, Record<string, unknown>]> = [
+      [{ sku: "" }, { "items[0].sku": "" }],
+      [{ sku: "  \u200B\u00AD " }, { "items[0].sku": "  \u200B\u00AD " }],
+      [{ agree: false }, { "items[0].agree": false }],
+      [{ consent: false }, { "items[0].consent": false }],
+      [{ tags: { a: false, b: false } }, { "items[0].tags": { a: false, b: false } }],
+      [{ tags: [] }, { "items[0].tags": [] }],
+      [{ tags: {} }, { "items[0].tags": {} }],
+      [{ qty: null }, { "items[0].qty": null }],
+      [{ address: { city: " " } }, { "items[0].address.city": " " }],
+      [
+        { sku: "", agree: false, consent: false, tags: { a: false }, address: { city: "" } },
+        {
+          "items[0].sku": "",
+          "items[0].agree": false,
+          "items[0].consent": false,
+          "items[0].tags": { a: false },
+          "items[0].address.city": ""
+        }
+      ]
+    ];
+    for (const [row, flat] of empty) {
+      expect(filledBy(row, flat), JSON.stringify(row)).toEqual([false, false, false, false]);
+    }
+    const answered: Array<[Record<string, unknown>, Record<string, unknown>]> = [
+      [{ sku: "a" }, { "items[0].sku": "a" }],
+      [{ agree: true }, { "items[0].agree": true }],
+      [{ consent: true }, { "items[0].consent": true }],
+      [{ tags: { a: false, b: true } }, { "items[0].tags": { a: false, b: true } }],
+      [{ qty: 0 }, { "items[0].qty": 0 }],
+      [{ address: { city: "Ottawa" } }, { "items[0].address.city": "Ottawa" }],
+      [
+        { sku: "", agree: false, qty: 2 },
+        { "items[0].sku": "", "items[0].agree": false, "items[0].qty": 2 }
+      ]
+    ];
+    for (const [row, flat] of answered) {
+      expect(filledBy(row, flat), JSON.stringify(row)).toEqual([true, true, true, true]);
     }
   });
 

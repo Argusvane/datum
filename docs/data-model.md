@@ -126,7 +126,7 @@ optional:
 | `showRowNumbers` | on | Each row's "Row n" heading. Off, no row header cell is drawn, and the row's name is a visually hidden span in its first cell, still naming the row's buttons for assistive technology. |
 | `canAdd`, `canRemove` | on | The Add button and each row's Remove button. |
 | `canReorder` | off | Each row's Move up and Move down buttons. |
-| `minRows` | 0 | The fewest rows holding an answer a submission may carry. A row left empty does not count toward it. |
+| `minRows` | 0 | The fewest rows holding an answer a submission may carry. A row left empty, or holding only blank text, unticked boxes or empty lists, does not count toward it: a row counts when a cell holds an answer `required` would accept. |
 | `maxRows` | none | The most rows a submission may carry. With none set, a grid holds at most 500 rows. |
 | `initialRows` | 1 | The rows the form opens with when the grid has no entries yet. |
 | `addLabel`, `removeLabel`, `emptyText` | form texts | Translatable captions of the Add button, each Remove button and the empty grid; each falls back to a form text. |

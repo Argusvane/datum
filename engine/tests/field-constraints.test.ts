@@ -836,7 +836,9 @@ describe("a data grid's row count", () => {
         expect(stage, `${root.children!.content![0]!.id} ${JSON.stringify(values)}`).toEqual(kernel);
       }
     }
+    // A row of blank text holds no answer: the row is not one toward the least.
     expect(verdicts(formOf(unbound), { "lines[0].sku": "" }).stage).toEqual([
+      ["rows.min", "lines", "lines", { min: 1, count: 0 }],
       ["required", "sku", "lines[0].sku", null]
     ]);
     expect(verdicts(formOf(bound), {}).stage).toEqual([["rows.min", "lines_grid", "lines", { min: 2, count: 0 }]]);
