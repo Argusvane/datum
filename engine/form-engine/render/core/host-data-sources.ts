@@ -14,6 +14,34 @@ export interface DataSourceSetLookup {
 }
 
 /**
+ * Asks `dataSources` for the source `node` names, when the set holds it; `undefined` when it
+ * does not. `context` is asked for the locale and the values only once the set is known to
+ * hold the source: for a runtime both are a read of its whole state.
+ */
+function askDataSourceSet(
+  dataSources: DataSourceSet,
+  node: ComponentNode | undefined,
+  request: DataSourceSetLookup["request"],
+  context: () => Pick<DataSourceSetLookup, "locale" | "values">
+): Promise<DataSourceResult> | undefined {
+  const sourceId = readSourceId(node?.configuration, request.sourcePropertyPath);
+  if (!sourceId || !dataSources.has(sourceId)) {
+    return undefined;
+  }
+  const { locale, values } = context();
+  return Promise.resolve(dataSources.load(sourceId, request.query, { locale, values: { ...values } })).then(
+    (result) => {
+      // A source that ran and answered nothing has failed; `undefined` would read as "no
+      // source here" and bring the author's inline list back.
+      if (result === undefined || result === null) {
+        throw new Error(`The data source "${sourceId}" answered nothing`);
+      }
+      return result;
+    }
+  );
+}
+
+/**
  * Resolves a request through a host-defined {@link DataSourceSet}, or reports that the set
  * does not hold the source the component names (`undefined`) so the caller can fall back to
  * whatever else it has — a `FormRuntime`'s registered sources, a builder's host resolver.
@@ -26,26 +54,7 @@ export function resolveThroughDataSourceSet(
   dataSources: DataSourceSet | undefined,
   lookup: DataSourceSetLookup
 ): Promise<DataSourceResult> | undefined {
-  if (!dataSources) {
-    return undefined;
-  }
-  const sourceId = readSourceId(lookup.node?.configuration, lookup.request.sourcePropertyPath);
-  if (!sourceId || !dataSources.has(sourceId)) {
-    return undefined;
-  }
-  return Promise.resolve(
-    dataSources.load(sourceId, lookup.request.query, {
-      locale: lookup.locale,
-      values: { ...lookup.values }
-    })
-  ).then((result) => {
-    // A source that ran and answered nothing has failed; `undefined` would read as "no
-    // source here" and bring the author's inline list back.
-    if (result === undefined || result === null) {
-      throw new Error(`The data source "${sourceId}" answered nothing`);
-    }
-    return result;
-  });
+  return dataSources && askDataSourceSet(dataSources, lookup.node, lookup.request, () => lookup);
 }
 
 /**
@@ -66,19 +75,18 @@ export function createHostDataSourceResolver(
 ): DataSourceResolver {
   return {
     resolveDataSource: (request) => {
-      const state = runtime.state();
       const asked = request.locale ?? locale;
       // The component is looked up only when there is a set to ask: the lookup walks the tree,
-      // and a render asks once per component.
+      // and a render asks once per component. The state is read only for a component whose
+      // source the set holds: a read copies every answer, so one per component made a render's
+      // cost grow with the square of the form's size.
       return (
-        (dataSources
-          ? resolveThroughDataSourceSet(dataSources, {
-              node: tree().find(request.componentId),
-              request,
-              locale: asked ?? state.locale,
-              values: runtime.formValues?.() ?? state.values
-            })
-          : undefined) ?? runtime.resolveDataSource(asked !== undefined ? { ...request, locale: asked } : request)
+        (dataSources &&
+          askDataSourceSet(dataSources, tree().find(request.componentId), request, () => ({
+            locale: asked ?? runtime.state().locale,
+            values: runtime.formValues?.() ?? runtime.state().values
+          }))) ??
+        runtime.resolveDataSource(asked !== undefined ? { ...request, locale: asked } : request)
       );
     }
   };
