@@ -88,6 +88,8 @@ describe("the hosts that print the builder's token defaults", () => {
     for (const field of ["paletteEl"]) {
       expect(shell, field).toMatch(new RegExp(`paintThemeVars\\((this|shell)\\.${field}\\)`));
     }
-    expect(shell.match(/(this|shell)\.paintThemeVars\(element\)/g)?.length ?? 0).toBeGreaterThanOrEqual(4);
+    // The workspace surfaces are all made by syncSurface, which paints the element it makes; each of the five mounts through it.
+    expect(shell).toMatch(/shell\.paintThemeVars\(element\)/);
+    expect(shell.match(/\bsyncSurface(<[^>]*>)?\(shell, /g)?.length ?? 0).toBeGreaterThanOrEqual(5);
   });
 });
