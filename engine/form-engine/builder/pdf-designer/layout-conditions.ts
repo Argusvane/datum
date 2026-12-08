@@ -20,12 +20,7 @@ import type { TranslationCatalog } from "../../core/schema/contracts.js";
 import type { ComponentNode } from "../../core/schema/types.js";
 import { isScopedExpressionPath } from "../../core/expressions/condition-shape.js";
 import { journeyLeadingSegment } from "../../core/journey/journey-shared.js";
-import {
-  addressOf,
-  type FormTranslations,
-  type TextSources,
-  resolveText
-} from "../../core/localization/translations.js";
+import type { FormTranslations, TextSources } from "../../core/localization/translations.js";
 import { PDF_TEMPLATE_COMPONENT_TYPE } from "../../render/pdf/pdf-template-constants.js";
 import {
   PDF_DOCUMENT_COMPONENT_TYPE,
@@ -63,6 +58,7 @@ import {
 } from "../logic/builder-texts.js";
 import { effectivePdfDefaultLayoutId, pdfLayoutLabel, pdfLayoutsOf } from "./layout-catalog.js";
 import { asRecord, isRecord } from "../../core/util/values.js";
+import { componentName } from "../component-name.js";
 
 /** A layout's condition on its root's Rules tab: stored as the root's `when`, lifted to the layout's top level by the designers. */
 function conditionRules(text?: BuilderTextOptions): readonly RuleDescriptor[] {
@@ -126,17 +122,7 @@ function sourcesOf(context: PdfLayoutConditionContext): TextSources {
 
 /** A component's label in the builder's locale (its translation at `components › id › label`, else the string); `undefined` without one. */
 function componentLabel(node: ComponentNode, context: PdfLayoutConditionContext): string | undefined {
-  const label = isRecord(node.configuration) ? node.configuration.label : undefined;
-  if (typeof label !== "string" || label.trim() === "") {
-    return undefined;
-  }
-  const resolved = resolveText(
-    label,
-    addressOf.component(node.id, "label"),
-    context.locale ?? "en",
-    sourcesOf(context)
-  );
-  return resolved.trim() === "" ? undefined : resolved;
+  return componentName(node, { keys: ["label"], locale: context.locale ?? "en", sources: sourcesOf(context) });
 }
 
 /** "Province (province)"; the id alone when the component has no label of its own. */

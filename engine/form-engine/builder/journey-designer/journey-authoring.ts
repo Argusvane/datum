@@ -35,7 +35,7 @@ import type {
 import type { ComponentNode } from "../../core/schema/types.js";
 import { journeyAliasFits } from "../../core/journey/journey-diagnostics.js";
 import { journeyMaxDepth, journeyTargetUsable } from "../../core/journey/journey-path.js";
-import { addressOf, resolveText, type TextSources } from "../../core/localization/translations.js";
+import type { TextSources } from "../../core/localization/translations.js";
 import { PRESENTATION_REFERENCE_TYPE, PRESENTATION_VALUE_TYPE } from "../../core/schema/journey.js";
 import { holdsData, isDataScopeContainer } from "../../core/tree/data-scope.js";
 import type { BuilderComponentType, BuilderControllerOptions } from "../controller/builder-controller.js";
@@ -56,6 +56,7 @@ import type { BuilderTextOptions } from "../logic/builder-texts.js";
 import { JOURNEY_AUTHORING_EN, builderText } from "./journey-authoring-texts-en.js";
 import type { StepTagWords } from "./step-canvas-adapter.js";
 import { asRecord, stringOrEmpty } from "../../core/util/values.js";
+import { componentName } from "../component-name.js";
 
 /** What this chunk reads of the designer's definitions, lent by the designer (`JOURNEY_AUTHORING_LENT`); see the module comment. */
 export interface JourneyAuthoringLent {
@@ -246,13 +247,8 @@ const OWN_FINDING_BOXES: Readonly<Record<string, string>> = {
 
 /** The label of a node, in the builder's locale; `undefined` when it has none. */
 function labelOf(node: ComponentNode, locale: string, sources: TextSources | undefined): string | undefined {
-  const written = asRecord(node.configuration).label;
-  if (typeof written !== "string") {
-    return undefined;
-  }
   // A page-only node is worded under its own id, as the renderer resolves it.
-  const text = resolveText(written, addressOf.component(node.id, "label"), locale, sources ?? {});
-  return text.trim() !== "" ? text : undefined;
+  return componentName(node, { keys: ["label"], locale, sources });
 }
 
 /** "Label (id)" for a form component. */

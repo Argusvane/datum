@@ -69,6 +69,7 @@ import type {
   LogicToken
 } from "./logic-types.js";
 import { isRecord } from "../../core/util/values.js";
+import { componentName } from "../component-name.js";
 
 export interface LogicModelOptions {
   /** Supplies the journeys and PDF layouts, listed read-only. Absent: the form's rules alone. */
@@ -261,30 +262,22 @@ function localized(value: unknown): string | undefined {
   return typeof value === "string" ? value : undefined;
 }
 
+/** The label (else the title) worded for `locale` through the translations at the component's id; the form root's are the form's own. */
 function configurationLabel(
   node: ComponentNode | undefined,
   locale: string,
   sources: TextSources,
   isRoot: boolean
 ): string | undefined {
-  if (!node || !isRecord(node.configuration)) {
+  if (!node) {
     return undefined;
   }
-  const configuration = node.configuration;
-  // The label (else the title) worded for `locale` through the translations at the component's id; the form root's are the form's own.
-  const read = (property: "label" | "title"): string | undefined => {
-    const value = localized(configuration[property]);
-    if (value === undefined || value.trim() === "") {
-      return undefined;
-    }
-    return resolveText(
-      value,
-      isRoot ? addressOf.form(property) : addressOf.component(node.id, property),
-      locale,
-      sources
-    );
-  };
-  return read("label") ?? read("title");
+  return componentName(node, {
+    keys: ["label", "title"],
+    locale,
+    sources,
+    addressOf: isRoot ? (key) => addressOf.form(key) : undefined
+  });
 }
 
 function createWordContext(

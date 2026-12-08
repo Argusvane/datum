@@ -16,8 +16,6 @@ import {
 } from "../../core/schema/print.js";
 import { readComponentPrintSettings, type ComponentPrintSettings } from "../../render/core/print-options.js";
 import {
-  addressOf,
-  resolveText,
   type FormTranslations,
   type TextSources,
   type TranslationCatalog
@@ -25,7 +23,8 @@ import {
 import { buildValuePaths } from "../../core/tree/data-scope.js";
 import { drawnBaseOf, kindOf } from "../../registry/kinds.js";
 import type { ComponentNode } from "../../core/schema/types.js";
-import { asRecord, isRecord } from "../../core/util/values.js";
+import { isRecord } from "../../core/util/values.js";
+import { componentName } from "../component-name.js";
 
 export type PrintRegion = "header" | "footer";
 export type PrintSlotName = "start" | "end";
@@ -308,18 +307,8 @@ export function componentLabel(
   locale: string,
   sources: TextSources = {}
 ): string {
-  const configuration = asRecord(node.configuration);
-  for (const key of ["label", "title", "legend", "heading", "text"]) {
-    const value = configuration[key];
-    if (typeof value !== "string" || value.trim() === "") {
-      continue;
-    }
-    const text = resolveText(value, addressOf.component(node.id, key), locale, sources);
-    if (text.trim() !== "") {
-      return text.trim();
-    }
-  }
-  return node.id;
+  const name = componentName(node, { keys: ["label", "title", "legend", "heading", "text"], locale, sources });
+  return name !== undefined ? name.trim() : node.id;
 }
 
 /** A component whose print settings the form sets, for the "Page breaks and what prints" list. */

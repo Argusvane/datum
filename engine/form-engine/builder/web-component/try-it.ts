@@ -19,7 +19,8 @@ import {
   resolveValidationMessage,
   type ValidationMessageCatalog
 } from "../../core/localization/validation-messages.js";
-import { addressOf, resolveText, type TextSources } from "../../core/localization/translations.js";
+import type { TextSources } from "../../core/localization/translations.js";
+import { componentName } from "../component-name.js";
 import { createFieldConstraintsStage } from "../../validation/core/field-constraints.js";
 import type { FormError } from "../../core/errors/form-error.js";
 import type { BuilderController } from "../controller/builder-controller.js";
@@ -260,8 +261,7 @@ function formKinds(controller: BuilderController | undefined): Record<string, st
 
 /** A component's label in the preview language: its translation if the sources hold one, else the authored label. */
 function labelIn(node: ComponentNode, locale: string, sources: TextSources): string {
-  const label = (node.configuration as { label?: unknown } | undefined)?.label;
-  return typeof label === "string" ? resolveText(label, addressOf.component(node.id, "label"), locale, sources) : "";
+  return componentName(node, { keys: ["label"], locale, sources }) ?? "";
 }
 
 /** The browser's checks on the answers, worded for the panel. */

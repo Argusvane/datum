@@ -1,6 +1,7 @@
 import type { ComponentNode, SlotDefinition } from "../../core/schema/types.js";
 import type { ParentConstraintsResolver } from "./slot-constraints.js";
-import { addressOf, resolveText, type TextSources } from "../../core/localization/translations.js";
+import type { TextSources } from "../../core/localization/translations.js";
+import { componentName } from "../component-name.js";
 import { configuredSlotIds } from "../../render/core/tab-slots.js";
 import { slotChildren } from "../../core/tree/slots.js";
 
@@ -28,14 +29,7 @@ export interface NestedTreeNodeView {
  * the form's translations or the host's catalog word it there; else its id.
  */
 function readLabel(node: ComponentNode, locale: string, sources: TextSources | undefined): string {
-  const cfg = node.configuration;
-  if (cfg && typeof cfg === "object" && !Array.isArray(cfg)) {
-    const label = (cfg as Record<string, unknown>).label;
-    if (typeof label === "string" && label.length > 0) {
-      return sources ? resolveText(label, addressOf.component(node.id, "label"), locale, sources) : label;
-    }
-  }
-  return node.id;
+  return componentName(node, { keys: ["label"], locale: sources ? locale : undefined, sources }) ?? node.id;
 }
 
 /**

@@ -92,7 +92,6 @@ import {
   pruneTranslations,
   isStale,
   readTranslation,
-  resolveText,
   writeTranslation,
   type FormTranslations,
   type TextAddress,
@@ -233,6 +232,7 @@ import { loadChunk } from "../retrying-import.js";
 // The id lives with the mode's loader, so naming the mode never carries the mode.
 import { JOURNEY_BUILDER_MODE } from "./journey-mode-loader.js";
 import { asRecord, isRecord } from "../../core/util/values.js";
+import { componentName } from "../component-name.js";
 import { hold, holds, whileHeld } from "../held.js";
 
 export { JOURNEY_BUILDER_MODE };
@@ -2258,15 +2258,16 @@ class JourneyBuilderModeImpl implements JourneyBuilderMode {
             continue;
           }
           const group = `journey.${journey.id}.${node.id}`;
-          const label = isRecord(node.configuration) ? node.configuration.label : undefined;
-          const said =
-            typeof label === "string" ? resolveText(label, addressOf.component(node.id, "label"), locale, sources) : "";
+          const said = componentName(
+            { id: node.id, configuration: node.configuration },
+            { keys: ["label"], locale, sources }
+          );
           const groupLabel = builderText(
             "journey.designer.grid.page",
             {
               name: journeyLabel(journey, locale, sources),
               number: index + 1,
-              title: said.trim() !== "" ? said : node.id
+              title: said ?? node.id
             },
             text
           );
@@ -2300,10 +2301,7 @@ class JourneyBuilderModeImpl implements JourneyBuilderMode {
     if (node === undefined) {
       return componentId;
     }
-    const label = isRecord(node.configuration) ? node.configuration.label : undefined;
-    const said =
-      typeof label === "string" ? resolveText(label, addressOf.component(node.id, "label"), locale, sources) : "";
-    return said.trim() !== "" ? said : componentId;
+    return componentName(node, { keys: ["label"], locale, sources }) ?? componentId;
   }
 
   // --- internals ---------------------------------------------------------------
