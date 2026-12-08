@@ -1237,7 +1237,7 @@ export class DatumFormBuilderElement extends ElementBase {
           }
           break;
         case "hidden-workspaces":
-          this.hiddenWorkspaces = (value ?? "").split(/[\s,]+/).filter(Boolean) as BuilderWorkspace[];
+          this.hiddenWorkspaces = parseList(value) as BuilderWorkspace[];
           break;
         case "workspaces":
           this.applyWorkspaces(value);
@@ -1246,10 +1246,10 @@ export class DatumFormBuilderElement extends ElementBase {
           this.layoutId = value ?? undefined;
           break;
         case "hidden-panels":
-          this.hiddenPanels = (value ?? "").split(/[\s,]+/).filter(Boolean);
+          this.hiddenPanels = parseList(value);
           break;
         case "managed-settings":
-          this.managedSettings = (value ?? "").split(/[\s,]+/).filter(Boolean);
+          this.managedSettings = parseList(value);
           break;
         case "features": {
           // Left out rather than read as "everything": a typo can only narrow what exists, so say which word it was.
@@ -2369,9 +2369,7 @@ export class DatumFormBuilderElement extends ElementBase {
     const named =
       text === null
         ? undefined
-        : text
-            .split(/[\s,]+/)
-            .filter((id): id is BuilderWorkspace => BUILDER_WORKSPACES.includes(id as BuilderWorkspace));
+        : parseList(text).filter((id): id is BuilderWorkspace => BUILDER_WORKSPACES.includes(id as BuilderWorkspace));
     this.changeShownWorkspaces(() => {
       // A list that names no workspace (empty, or all unknown) is no list: an empty builder helps nobody.
       this.workspacesValue = named && named.length > 0 ? [...new Set(named)] : undefined;
