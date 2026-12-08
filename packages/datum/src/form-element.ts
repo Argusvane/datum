@@ -382,10 +382,10 @@ function toChangeDebounce(value: string): number {
   return parsed;
 }
 
-/** `data-source-wait`: `none` (paint at once) or `all` (paint when every source has answered or timed out). */
 /** Absent `wasm-timeout`: fifteen seconds for the sandbox module to arrive. */
 const DEFAULT_WASM_TIMEOUT_MS = 15000;
 
+/** `data-source-wait`: `none` (paint at once) or `all` (paint when every source has answered or timed out). */
 function toDataSourceWait(value: string): "none" | "all" {
   const wait = value.trim().toLowerCase();
   if (wait !== "none" && wait !== "all") {
@@ -857,6 +857,30 @@ function openBuildGate(): BuildGate {
   return { promise, resolve, reject };
 }
 
+/** The `submitting-placement` attribute: the ends named, separated by spaces or commas. */
+function parseSubmittingPlacement(raw: string): FormNoticePlacement[] {
+  return parseList(raw).map((token) => {
+    if (token !== "top" && token !== "bottom") {
+      throw new Error(`submitting-placement lists "top" and/or "bottom", not "${token}"`);
+    }
+    return token;
+  });
+}
+
+/** The `error-summary` attribute: the ends named, separated by spaces or commas, or "none". */
+function parseErrorSummaryPlacement(raw: string): FormNoticePlacement[] {
+  const tokens = parseList(raw);
+  if (tokens.length === 0 || (tokens.length === 1 && tokens[0] === "none")) {
+    return [];
+  }
+  return tokens.map((token) => {
+    if (token !== "top" && token !== "bottom") {
+      throw new Error(`error-summary lists "top" and/or "bottom", or "none", not "${token}"`);
+    }
+    return token;
+  });
+}
+
 /**
  * The form renderer as one element a page configures with a form definition and plain data.
  *
@@ -916,30 +940,6 @@ function openBuildGate(): BuildGate {
  * (a function) or `validate-url` (a URL the element posts the check to, as a Datum host's
  * `POST /api/submissions/validate` takes it) is how the element reaches it; `validate-timeout` bounds each check.
  */
-/** The `submitting-placement` attribute: the ends named, separated by spaces or commas. */
-function parseSubmittingPlacement(raw: string): FormNoticePlacement[] {
-  return parseList(raw).map((token) => {
-    if (token !== "top" && token !== "bottom") {
-      throw new Error(`submitting-placement lists "top" and/or "bottom", not "${token}"`);
-    }
-    return token;
-  });
-}
-
-/** The `error-summary` attribute: the ends named, separated by spaces or commas, or "none". */
-function parseErrorSummaryPlacement(raw: string): FormNoticePlacement[] {
-  const tokens = parseList(raw);
-  if (tokens.length === 0 || (tokens.length === 1 && tokens[0] === "none")) {
-    return [];
-  }
-  return tokens.map((token) => {
-    if (token !== "top" && token !== "bottom") {
-      throw new Error(`error-summary lists "top" and/or "bottom", or "none", not "${token}"`);
-    }
-    return token;
-  });
-}
-
 export class DatumFormElement extends ElementBase {
   static get observedAttributes(): string[] {
     return [
