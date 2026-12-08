@@ -36,7 +36,7 @@ import {
   type JourneyConfiguration,
   type JourneyHostChoice
 } from "../../core/schema/journey.js";
-import { parseFormFeatures, type FormFeature } from "./form-features.js";
+import { featureIgnoredMessage, parseFormFeatures, type FormFeature } from "./form-features.js";
 import { escapeHtml } from "../core/escape-html.js";
 import { printRenditionsOf } from "../../core/schema/print.js";
 
@@ -595,9 +595,7 @@ export class DatumFormHostElement extends HTMLElementBase {
       // and the one warning is the renderer's when the runtime runs a journey (it says so itself).
       if (this.journeyValue !== undefined && !this.warnedJourneysLeftOut && runtime.journeyView?.() === undefined) {
         this.warnedJourneysLeftOut = true;
-        console.warn(
-          `[${DATUM_FORM_HOST_TAG}] Ignoring the journey setting: the features list does not include "journeys".`
-        );
+        console.warn(featureIgnoredMessage(DATUM_FORM_HOST_TAG, "journeys", "the journey setting"));
       }
       return;
     }
