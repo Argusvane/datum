@@ -14,7 +14,13 @@
  */
 import { kernelStructureIsTabId } from "../../core/expressions/definition-structure.js";
 import { isInlineOption } from "../../core/schema/inline-options.js";
-import { readPropertyPath, writePropertyPath } from "../../core/tree/property-path.js";
+import {
+  isListIndex,
+  propertyPathSegments,
+  propertyPathStep,
+  readPropertyPath,
+  writePropertyPath
+} from "../../core/tree/property-path.js";
 import { isPrototypeName } from "../../core/tree/prototype-names.js";
 import type { ComponentNode } from "../../core/schema/types.js";
 import type { BuilderController } from "../../builder/controller/builder-controller.js";
@@ -124,7 +130,8 @@ export interface NormalisedOptions {
 /**
  * An option list as the agent sent it (strings or `{ value, label }` pairs) as the inline
  * options the runtime reads. Throws `bad-input` on an entry that is neither (keyed
- * `<key>[<i>]`), after the round trip the runtime's reader makes (`isInlineOption`).
+ * `<key>[<i>]`), after the round trip the runtime's reader makes (`isInlineOption`). Every
+ * index is read, so an empty slot in the list is such an entry too, not one passed over.
  */
 export function normaliseOptions(raw: unknown, key: string): NormalisedOptions {
   if (!Array.isArray(raw)) {
@@ -139,7 +146,8 @@ export function normaliseOptions(raw: unknown, key: string): NormalisedOptions {
   const options: NormalisedOptions["options"] = [];
   const derived: string[] = [];
   const problems: InputProblem[] = [];
-  raw.forEach((entry, index) => {
+  for (let index = 0; index < raw.length; index += 1) {
+    const entry: unknown = raw[index];
     if (typeof entry === "string") {
       let value = deriveValue(entry);
       if (value === "") {
@@ -155,11 +163,11 @@ export function normaliseOptions(raw: unknown, key: string): NormalisedOptions {
       taken.add(value);
       derived.push(value);
       options.push({ value, label: entry });
-      return;
+      continue;
     }
     if (!isInlineOption(entry)) {
       problems.push({ key: `${key}[${index}]`, expected: 'a string or { "value": "...", "label": "..." }' });
-      return;
+      continue;
     }
     const prototype = prototypeKeyIn(entry, `${key}[${index}]`);
     if (prototype !== undefined) {
@@ -170,7 +178,7 @@ export function normaliseOptions(raw: unknown, key: string): NormalisedOptions {
       option.description = entry.description;
     }
     options.push(option);
-  });
+  }
   if (problems.length > 0) {
     throw badInput(problems);
   }
@@ -454,8 +462,17 @@ export function readPath(target: unknown, path: string): unknown {
  * otherwise. A segment that steps into a list must be an index the controller takes
  * (`assertListSegment`: not `length`, `01` or one far past the end); any other is `bad-input`
  * at `key`, the edit's `propertyPath`, rather than the controller's throw at the write.
+ *
+ * An agent's write is held to more than the controller's: it may step into a list only at an
+ * index up to the list's length as `target` holds it (the next entry, or one already there), so
+ * nothing it writes leaves an empty slot in a list. A list the write makes has no entries, so
+ * only its index 0 is taken. Every list is held to it, wherever the path reaches one.
  */
 export function writePath(target: Record<string, unknown>, path: string, value: unknown, key = "propertyPath"): void {
+  const gap = listGapProblem(target, path);
+  if (gap !== undefined) {
+    throw badInput([{ key, expected: gap }]);
+  }
   try {
     writePropertyPath(target, path, value);
   } catch (error) {
@@ -463,6 +480,31 @@ export function writePath(target: Record<string, unknown>, path: string, value: 
       { key, expected: error instanceof Error ? error.message : "an index of the list the path steps into" }
     ]);
   }
+}
+
+/**
+ * What is wrong with `path` stepping into a list past its end below `target`, `undefined` when
+ * nothing is: an index greater than the list's length, the list counted as having no entries
+ * where the write would make it. Any other segment a list refuses is `writePropertyPath`'s to say.
+ */
+function listGapProblem(target: Record<string, unknown>, path: string): string | undefined {
+  const parts = propertyPathSegments(path);
+  let cursor: unknown = target;
+  for (let at = 0; at < parts.length; at += 1) {
+    const segment = parts[at]!;
+    const holds = typeof cursor === "object" && cursor !== null;
+    // Where nothing holds the segment yet, the write makes what it steps into: a list, for an index.
+    let length: number | undefined = holds ? undefined : 0;
+    if (Array.isArray(cursor)) {
+      length = cursor.length;
+    }
+    if (length !== undefined && isListIndex(segment) && Number(segment) > length) {
+      const list = parts.slice(0, at).join(".");
+      return `an index of ${list} no greater than its length (${list} holds ${length} entries; index ${segment} would leave empty slots before it): write the next entry at ${list}.${length}, or the whole list at ${list}`;
+    }
+    cursor = holds ? propertyPathStep(cursor, segment) : undefined;
+  }
+  return undefined;
 }
 
 /** Whether two values serialise alike (a no-op edit). */

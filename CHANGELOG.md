@@ -90,6 +90,15 @@ release across npm, Maven Central and PyPI. 0.1.0, 0.2.0 and 0.3.0 are published
   the rows past it are refused as a whole (`rows.max`), without an error for each of their cells.
 - Builder: a component whose label is only spaces is named by its id in the outline, the Journeys designer and
   Try it's answers, as it already was in the rest of the builder.
+- Builder: clearing a draft's value under a list entry (`setDraftProperty` of `options.0.hint` back to `""` or
+  `undefined`) removes it. It did nothing: the draft kept the value and stayed unsaved. The list keeps every entry
+  where it is; an entry the draft made at the end of the list goes again, and so does a list the draft made, so a
+  value set and cleared leaves nothing to save.
+- The agent's `set_properties` refuses a write that steps into a list past its end (`options.5` on a component
+  with three options, `options.2` on one with none, `chrome.header.1` on an empty header) as `bad-input`, naming the
+  index, the list's length and where the next entry goes (`options.3`) or the whole list (`options`). It was
+  accepted and the saved list held empty entries. An option list written whole with an empty slot is refused at that
+  entry too, where the slot was passed over and the entries after it moved up.
 
 ### Changed
 
