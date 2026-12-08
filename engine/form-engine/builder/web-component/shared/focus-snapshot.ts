@@ -3,8 +3,10 @@
  * markup again takes a snapshot of the focused control first, finds the control again in the new
  * markup and puts focus and caret back. How a control is found differs per site on purpose (each
  * names its own attributes), so the finding is the caller's: a selector, or a key computed from
- * the element. The capturing and the restoring are here, once.
+ * the element. The capturing and the restoring are here, once; the key-based ones are in
+ * `focus-key.ts`.
  */
+import { caretOf, focusWithCaret } from "./focus-key.js";
 import { attrSelector } from "./selectors.js";
 
 /** The focused control, to be found again after a repaint by a selector. */
@@ -108,72 +110,4 @@ export function attributesSelector(
       ? attrSelector("value", element.value)
       : "";
   return `${parts.join("")}${suffix}`;
-}
-
-// --- found by key ---------------------------------------------------------------------
-
-/**
- * The focused control addressed by a key computed from its attributes rather than a selector:
- * matching then compares keys over the drawn controls, and no value needs quoting for a selector.
- */
-export interface KeyedFocus {
-  key: string;
-  start: number | null;
-  end: number | null;
-}
-
-/** Where `element` is, to be found again by `keyOf` after a repaint; `undefined` when it has no key. */
-export function keyedFocusOf(
-  element: HTMLElement | null,
-  keyOf: (element: HTMLElement) => string | undefined,
-  caret: (element: HTMLElement) => boolean
-): KeyedFocus | undefined {
-  if (!element) {
-    return undefined;
-  }
-  const key = keyOf(element);
-  if (key === undefined) {
-    return undefined;
-  }
-  const [start, end] = caret(element) ? caretOf(element) : [null, null];
-  return { key, start, end };
-}
-
-/** The first control under `root` whose key is `key`. */
-export function findByFocusKey(
-  root: ParentNode,
-  key: string,
-  keyOf: (element: HTMLElement) => string | undefined
-): HTMLElement | undefined {
-  for (const candidate of root.querySelectorAll<HTMLElement>("input, select, textarea, button")) {
-    if (keyOf(candidate) === key) {
-      return candidate;
-    }
-  }
-  return undefined;
-}
-
-/** Focuses `element` and, for a text box, puts the caret at `start`..`end` when `start` is known. */
-export function focusWithCaret(element: HTMLElement, start: number | null, end: number | null): void {
-  element.focus();
-  if (start !== null && (element instanceof HTMLInputElement || element instanceof HTMLTextAreaElement)) {
-    try {
-      element.setSelectionRange(start, end ?? start);
-    } catch {
-      // Not every input type supports a selection range.
-    }
-  }
-}
-
-/** A text box's selection; `[null, null]` for anything else, or a box that cannot report one. */
-function caretOf(element: HTMLElement): [number | null, number | null] {
-  if (!(element instanceof HTMLInputElement || element instanceof HTMLTextAreaElement)) {
-    return [null, null];
-  }
-  try {
-    return [element.selectionStart, element.selectionEnd];
-  } catch {
-    // An older DOM throws for an input type with no selection.
-    return [null, null];
-  }
 }

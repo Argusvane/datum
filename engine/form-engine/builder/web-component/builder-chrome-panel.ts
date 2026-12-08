@@ -59,7 +59,7 @@ import type { BuilderLanguagesGotoDetail } from "../languages/languages-surface.
 import { showBuilderModal } from "./modal-place.js";
 import { cssAttrValue } from "./shared/selectors.js";
 import { menuItemsOf, rovingIndex } from "./shared/menu-keys.js";
-import { findByFocusKey, focusWithCaret, keyedFocusOf, type KeyedFocus } from "./shared/focus-snapshot.js";
+import { findByFocusKey, focusWithCaret, keyedFocusOf, type KeyedFocus } from "./shared/focus-key.js";
 
 // Re-exported for the element's load check (`@argusvane/datum-engine` has no other door to the schema layer's reader).
 export { chromePartIdProblems } from "../../core/schema/form-chrome.js";
