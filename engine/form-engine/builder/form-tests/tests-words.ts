@@ -25,7 +25,14 @@ import type { LocalizedText } from "../../core/schema/contracts.js";
 import type { ComponentNode, FormDefinition } from "../../core/schema/types.js";
 import { buildDataPaths, buildValuePaths } from "../../core/tree/data-scope.js";
 import { formulaErrorText, type BuilderTextKey } from "../logic/builder-texts.js";
-import type { TestsEntryModel, TestsEntryStatus, TestsNaming, TestsWords, TestsWordsOptions } from "./tests-model.js";
+import type {
+  TestsAcceptOutcome,
+  TestsEntryModel,
+  TestsEntryStatus,
+  TestsNaming,
+  TestsWords,
+  TestsWordsOptions
+} from "./tests-model.js";
 import { testsLiteral, testsStringLiteral } from "./tests-accept.js";
 import { builderPlural, builderText, formatListText } from "./tests-texts-en.js";
 import { isRecord } from "../../core/util/values.js";
@@ -844,4 +851,23 @@ export function createTestsWords(options: TestsWordsOptions): TestsWords {
     summary,
     status
   };
+}
+
+/** Why Accept new behaviour offers no rewrite: the outcome's `refused`. */
+export type TestsAcceptRefusal = Extract<TestsAcceptOutcome, { refused: unknown }>["refused"];
+
+/** The sentence for each refusal, one literal key apiece so the catalog's checks see every one read. */
+const ACCEPT_REFUSAL_KEYS: Readonly<Record<TestsAcceptRefusal, BuilderTextKey>> = {
+  formula: "tests.accept.refused.formula",
+  noActual: "tests.accept.refused.noActual",
+  notExpectation: "tests.accept.refused.notExpectation",
+  action: "tests.accept.refused.action"
+};
+
+/**
+ * The sentence for a reason Accept new behaviour offers no rewrite, from the outcome's `refused`,
+ * in the host's catalog and locale when `options` carries them.
+ */
+export function acceptRefusalText(refused: TestsAcceptRefusal, options?: TestsWordsOptions["text"]): string {
+  return builderText(ACCEPT_REFUSAL_KEYS[refused], undefined, options);
 }
