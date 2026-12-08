@@ -58,7 +58,6 @@ import {
   type RenderMode,
   type SignedSubmissionDocument,
   type SigningProvider,
-  type SubmissionSigningFormat,
   type SubmissionSigningOptions,
   type SubmitOptions,
   type SubmitResult,
@@ -296,37 +295,17 @@ export interface DatumFormJourneyOption {
 
 const WASM_LOG_LEVELS: readonly WasmLogLevel[] = ["off", "error", "warn", "info", "debug"];
 
-function toWasmLogLevel(value: string): WasmLogLevel {
-  if (!(WASM_LOG_LEVELS as readonly string[]).includes(value)) {
-    throw new Error(`wasm-log-level must be one of ${WASM_LOG_LEVELS.join(", ")}, not "${value}"`);
+/** A word from a fixed list, or the attribute's "must be one of" error naming the list. */
+function oneOf<T extends string>(name: string, allowed: readonly T[], value: string): T {
+  if (!(allowed as readonly string[]).includes(value)) {
+    throw new Error(`${name} must be one of ${allowed.join(", ")}, not "${value}"`);
   }
-  return value as WasmLogLevel;
-}
-
-function toSigningScope(value: string): SubmissionSigningFormat["scope"] {
-  if (!(SUBMISSION_SIGNING_SCOPES as readonly string[]).includes(value)) {
-    throw new Error(`signing-scope must be one of ${SUBMISSION_SIGNING_SCOPES.join(", ")}, not "${value}"`);
-  }
-  return value as SubmissionSigningFormat["scope"];
-}
-
-function toSigningPlacement(value: string): SubmissionSigningFormat["placement"] {
-  if (!(SUBMISSION_SIGNING_PLACEMENTS as readonly string[]).includes(value)) {
-    throw new Error(`signing-placement must be one of ${SUBMISSION_SIGNING_PLACEMENTS.join(", ")}, not "${value}"`);
-  }
-  return value as SubmissionSigningFormat["placement"];
+  return value as T;
 }
 
 const PDF_UNKNOWN_COMPONENT_POLICIES: readonly PdfUnknownComponentPolicy[] = ["ignore", "warn", "fail"];
 
 const FORMULA_ERROR_POLICIES: readonly FormulaErrorPolicy[] = ["fail", "warn"];
-
-function toFormulaErrors(value: string): FormulaErrorPolicy {
-  if (!(FORMULA_ERROR_POLICIES as readonly string[]).includes(value)) {
-    throw new Error(`formula-errors must be one of ${FORMULA_ERROR_POLICIES.join(", ")}, not "${value}"`);
-  }
-  return value as FormulaErrorPolicy;
-}
 
 /** The `agent-access` sentence for a word outside the three. */
 function agentAccessError(value: unknown): string {
@@ -342,22 +321,6 @@ function toAgentAccess(value: string): AgentAccess {
 
 const RISKY_PATTERN_POLICIES: readonly ("refuse" | "allow")[] = ["refuse", "allow"];
 
-function toRiskyPatterns(value: string): "refuse" | "allow" {
-  if (!(RISKY_PATTERN_POLICIES as readonly string[]).includes(value)) {
-    throw new Error(`risky-patterns must be one of ${RISKY_PATTERN_POLICIES.join(", ")}, not "${value}"`);
-  }
-  return value as "refuse" | "allow";
-}
-
-function toPdfUnknownComponents(value: string): PdfUnknownComponentPolicy {
-  if (!(PDF_UNKNOWN_COMPONENT_POLICIES as readonly string[]).includes(value)) {
-    throw new Error(
-      `pdf-unknown-components must be one of ${PDF_UNKNOWN_COMPONENT_POLICIES.join(", ")}, not "${value}"`
-    );
-  }
-  return value as PdfUnknownComponentPolicy;
-}
-
 /**
  * When a value typed into a field is reported as `datum-change`: `"input"` once
  * typing pauses for `change-debounce` ms (or the field is left), `"commit"` only when the
@@ -366,13 +329,6 @@ function toPdfUnknownComponents(value: string): PdfUnknownComponentPolicy {
 export type DatumFormChangeOn = "input" | "commit";
 
 const CHANGE_ON_VALUES: readonly DatumFormChangeOn[] = ["input", "commit"];
-
-function toChangeOn(value: string): DatumFormChangeOn {
-  if (!(CHANGE_ON_VALUES as readonly string[]).includes(value)) {
-    throw new Error(`change-on must be one of ${CHANGE_ON_VALUES.join(", ")}, not "${value}"`);
-  }
-  return value as DatumFormChangeOn;
-}
 
 function toChangeDebounce(value: string): number {
   const parsed = Number(value.trim());
@@ -394,19 +350,11 @@ function toDataSourceWait(value: string): "none" | "all" {
   return wait;
 }
 
-/** A whole number of milliseconds, `0` for no limit: `data-source-timeout` and `wasm-timeout`. */
+/** A whole number of milliseconds, `0` for no limit: `data-source-timeout`, `wasm-timeout` and `validate-timeout`. */
 function toTimeoutMs(name: string, value: string): number {
   const parsed = Number(value.trim());
   if (value.trim() === "" || !Number.isInteger(parsed) || parsed < 0) {
     throw new Error(`${name} must be a whole number of milliseconds (0 for no limit), not "${value}"`);
-  }
-  return parsed;
-}
-
-function toValidateTimeout(value: string): number {
-  const parsed = Number(value.trim());
-  if (value.trim() === "" || !Number.isInteger(parsed) || parsed < 0) {
-    throw new Error(`validate-timeout must be a whole number of milliseconds (0 for no limit), not "${value}"`);
   }
   return parsed;
 }
@@ -1358,17 +1306,18 @@ export class DatumFormElement extends ElementBase {
           this.pdfTheme = value ?? undefined;
           break;
         case "pdf-unknown-components":
-          this.pdfUnknownComponents = value === null ? undefined : toPdfUnknownComponents(value);
+          this.pdfUnknownComponents =
+            value === null ? undefined : oneOf("pdf-unknown-components", PDF_UNKNOWN_COMPONENT_POLICIES, value);
           break;
         case "formula-errors":
-          this.formulaErrors = value === null ? undefined : toFormulaErrors(value);
+          this.formulaErrors = value === null ? undefined : oneOf("formula-errors", FORMULA_ERROR_POLICIES, value);
           break;
         case "agent-access":
           // A word outside the three throws here and is reported below; the property keeps its value.
           this.agentAccess = value === null ? undefined : toAgentAccess(value);
           break;
         case "risky-patterns":
-          this.riskyPatterns = value === null ? undefined : toRiskyPatterns(value);
+          this.riskyPatterns = value === null ? undefined : oneOf("risky-patterns", RISKY_PATTERN_POLICIES, value);
           break;
         case "mode":
           if (value !== null && value !== "interactive" && value !== "readonly") {
@@ -1475,7 +1424,7 @@ export class DatumFormElement extends ElementBase {
           this.wasm = value ?? undefined;
           break;
         case "wasm-log-level":
-          this.wasmLogLevel = value === null ? undefined : toWasmLogLevel(value);
+          this.wasmLogLevel = value === null ? undefined : oneOf("wasm-log-level", WASM_LOG_LEVELS, value);
           break;
         case "signing-scope": {
           const { scope: _scope, ...rest } = this.signingValue ?? {};
@@ -1484,7 +1433,7 @@ export class DatumFormElement extends ElementBase {
               ? Object.keys(rest).length > 0
                 ? rest
                 : undefined
-              : { ...rest, scope: toSigningScope(value) };
+              : { ...rest, scope: oneOf("signing-scope", SUBMISSION_SIGNING_SCOPES, value) };
           break;
         }
         case "signing-placement": {
@@ -1494,14 +1443,14 @@ export class DatumFormElement extends ElementBase {
               ? Object.keys(rest).length > 0
                 ? rest
                 : undefined
-              : { ...rest, placement: toSigningPlacement(value) };
+              : { ...rest, placement: oneOf("signing-placement", SUBMISSION_SIGNING_PLACEMENTS, value) };
           break;
         }
         case "sign-with":
           this.signWith = value;
           break;
         case "change-on":
-          this.changeOn = value === null ? "input" : toChangeOn(value);
+          this.changeOn = value === null ? "input" : oneOf("change-on", CHANGE_ON_VALUES, value);
           break;
         case "change-debounce":
           this.changeDebounce = value === null ? DEFAULT_CHANGE_DEBOUNCE_MS : toChangeDebounce(value);
@@ -1516,7 +1465,7 @@ export class DatumFormElement extends ElementBase {
           this.validateUrl = namedValue(value);
           break;
         case "validate-timeout":
-          this.validateTimeout = value === null ? undefined : toValidateTimeout(value);
+          this.validateTimeout = value === null ? undefined : toTimeoutMs("validate-timeout", value);
           break;
         default:
           break;

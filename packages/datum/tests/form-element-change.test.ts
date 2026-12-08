@@ -205,6 +205,32 @@ describe("<datum-form> datum-change timing", () => {
   });
 });
 
+// Every attribute that takes one word from a fixed list refuses another word with the same sentence.
+describe("<datum-form> attributes that take a word from a list", () => {
+  it("refuses a word outside the list as attribute.invalid, naming the attribute and every word it takes", () => {
+    const consoleError = vi.spyOn(console, "error").mockImplementation(() => {});
+    const element = document.createElement("datum-form") as DatumFormElement;
+    const errors: DatumErrorDetail[] = [];
+    element.addEventListener("datum-error", (event) => errors.push((event as CustomEvent<DatumErrorDetail>).detail));
+    const refusals: [string, string][] = [
+      ["wasm-log-level", 'wasm-log-level must be one of off, error, warn, info, debug, not "loud"'],
+      ["signing-scope", 'signing-scope must be one of envelope, submission, values, not "loud"'],
+      ["signing-placement", 'signing-placement must be one of embedded, wrapper, not "loud"'],
+      ["formula-errors", 'formula-errors must be one of fail, warn, not "loud"'],
+      ["risky-patterns", 'risky-patterns must be one of refuse, allow, not "loud"'],
+      ["pdf-unknown-components", 'pdf-unknown-components must be one of ignore, warn, fail, not "loud"'],
+      ["change-on", 'change-on must be one of input, commit, not "loud"']
+    ];
+    for (const [name] of refusals) {
+      element.setAttribute(name, "loud");
+    }
+    expect(errors.map((error) => [error.code, error.message])).toEqual(
+      refusals.map(([, message]) => ["attribute.invalid", message])
+    );
+    consoleError.mockRestore();
+  });
+});
+
 // The character count is redrawn with the value; its live region speaks once typing pauses.
 describe("<datum-form> character count", () => {
   it("redraws the visible count on each keystroke and reads it out once, a second after the last", async () => {
