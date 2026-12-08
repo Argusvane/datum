@@ -81,6 +81,13 @@ import {
 import { showBuilderModal } from "../web-component/modal-place.js";
 import { isRecord } from "../../core/util/values.js";
 import { cssAttrValue } from "../web-component/shared/selectors.js";
+import {
+  attributesSelector,
+  captureFocusSnapshot,
+  inputOfType,
+  restoreFocusSnapshot,
+  type FocusSnapshot
+} from "../web-component/shared/focus-snapshot.js";
 
 export const DATUM_BUILDER_LANGUAGES_TAG = "datum-builder-languages";
 
@@ -230,12 +237,6 @@ export function chromeWithSwitcherLabel(chrome: unknown, label: string): unknown
     }
   }
   return next;
-}
-
-interface FocusSnapshot {
-  selector: string;
-  start: number | null;
-  end: number | null;
 }
 
 /** What the Texts list is narrowed to. */
@@ -2475,44 +2476,21 @@ export class DatumBuilderLanguagesElement extends HTMLElementBase {
 
   // --- focus across repaints --------------------------------------------------------
 
+  /** The focused control by every Languages attribute it has (a cell is a key and a locale), with a text box's caret. */
   private captureFocus(): FocusSnapshot | undefined {
-    const active = this.root.activeElement as HTMLElement | null;
-    if (!active) {
-      return undefined;
-    }
-    const attributes = active
-      .getAttributeNames()
-      .filter((name) => name.startsWith("data-languages") || name.startsWith("data-unsaved"));
-    if (attributes.length === 0) {
-      return undefined;
-    }
-    const selector = attributes
-      .map((name) => {
-        const value = active.getAttribute(name);
-        return `[${name}${value ? `="${cssAttrValue(value)}"` : ""}]`;
-      })
-      .join("");
-    const text = active instanceof HTMLInputElement && (active.type === "text" || active.type === "search");
-    return {
-      selector,
-      start: text ? (active as HTMLInputElement).selectionStart : null,
-      end: text ? (active as HTMLInputElement).selectionEnd : null
-    };
+    return captureFocusSnapshot(
+      this.root,
+      (active) =>
+        attributesSelector(active, (name) => name.startsWith("data-languages") || name.startsWith("data-unsaved"), {
+          every: true
+        }),
+      { caret: inputOfType("text", "search") }
+    );
   }
 
+  /** A selector the repaint no longer matches leaves focus where the browser put it. */
   private restoreFocus(snapshot: FocusSnapshot | undefined): void {
-    if (!snapshot) {
-      return;
-    }
-    try {
-      const target = this.root.querySelector<HTMLElement>(snapshot.selector);
-      target?.focus();
-      if (target instanceof HTMLInputElement && snapshot.start !== null && snapshot.end !== null) {
-        target.setSelectionRange(snapshot.start, snapshot.end);
-      }
-    } catch {
-      // A selector the repaint no longer matches: focus stays where the browser put it.
-    }
+    restoreFocusSnapshot(this.root, snapshot);
   }
 }
 

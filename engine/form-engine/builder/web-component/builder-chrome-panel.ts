@@ -59,6 +59,7 @@ import type { BuilderLanguagesGotoDetail } from "../languages/languages-surface.
 import { showBuilderModal } from "./modal-place.js";
 import { cssAttrValue } from "./shared/selectors.js";
 import { menuItemsOf, rovingIndex } from "./shared/menu-keys.js";
+import { findByFocusKey, focusWithCaret, keyedFocusOf, type KeyedFocus } from "./shared/focus-snapshot.js";
 
 // Re-exported for the element's load check (`@argusvane/datum-engine` has no other door to the schema layer's reader).
 export { chromePartIdProblems } from "../../core/schema/form-chrome.js";
@@ -406,12 +407,6 @@ const FOCUS_KEY_ATTRIBUTES = [
   "inspectorSave",
   "inspectorCancel"
 ] as const;
-
-interface FocusSnapshot {
-  key: string;
-  start: number | null;
-  end: number | null;
-}
 
 export class DatumBuilderChromePanelElement extends BuilderPanelElement {
   private bound = false;
@@ -970,44 +965,23 @@ export class DatumBuilderChromePanelElement extends BuilderPanelElement {
   }
 
   /** Every keystroke repaints from the draft; the box being typed in, and the caret, come back after it. */
-  private captureFocus(): FocusSnapshot | undefined {
-    const active = this.root.activeElement as HTMLElement | null;
-    if (!active) {
-      return undefined;
-    }
-    const key = this.focusKeyFor(active);
-    if (key === undefined) {
-      return undefined;
-    }
-    const text =
-      active instanceof HTMLTextAreaElement || (active instanceof HTMLInputElement && active.type === "text");
-    return {
-      key,
-      start: text ? (active as HTMLInputElement).selectionStart : null,
-      end: text ? (active as HTMLInputElement).selectionEnd : null
-    };
+  private captureFocus(): KeyedFocus | undefined {
+    // The caret of a textarea or a `type=text` box.
+    return keyedFocusOf(
+      this.root.activeElement as HTMLElement | null,
+      (element) => this.focusKeyFor(element),
+      (element) =>
+        element instanceof HTMLTextAreaElement || (element instanceof HTMLInputElement && element.type === "text")
+    );
   }
 
-  private restoreFocus(snapshot: FocusSnapshot | undefined): void {
+  private restoreFocus(snapshot: KeyedFocus | undefined): void {
     if (!snapshot) {
       return;
     }
-    for (const candidate of this.root.querySelectorAll<HTMLElement>("input, select, textarea, button")) {
-      if (this.focusKeyFor(candidate) !== snapshot.key) {
-        continue;
-      }
-      candidate.focus();
-      if (
-        snapshot.start !== null &&
-        (candidate instanceof HTMLInputElement || candidate instanceof HTMLTextAreaElement)
-      ) {
-        try {
-          candidate.setSelectionRange(snapshot.start, snapshot.end ?? snapshot.start);
-        } catch {
-          // Not every input type supports a selection range.
-        }
-      }
-      return;
+    const candidate = findByFocusKey(this.root, snapshot.key, (element) => this.focusKeyFor(element));
+    if (candidate) {
+      focusWithCaret(candidate, snapshot.start, snapshot.end);
     }
   }
 

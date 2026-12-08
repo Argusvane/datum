@@ -95,8 +95,13 @@ import { builderTokens, composingKey, esc, unsavedChangesPromptHtml, unsavedAnsw
 import { showBuilderModal } from "./modal-place.js";
 import { panelMemoryStore } from "./panel-memory.js";
 import { hold } from "../held.js";
-import { attrSelector } from "./shared/selectors.js";
 import { menuItemsOf, rovingIndex } from "./shared/menu-keys.js";
+import {
+  attributesSelector,
+  captureFocusSnapshot,
+  restoreFocusSnapshot,
+  type FocusSnapshot
+} from "./shared/focus-snapshot.js";
 
 // The rename seam: the shell loads this chunk and calls it when a component is renamed,
 // and when an edit moves where answers are stored (a data key).
@@ -1416,33 +1421,22 @@ export class DatumBuilderTestsPanelElement extends BuilderPanelElement {
     );
   }
 
-  /** A stable handle on the focused control, so focus comes back to it after the markup is written again. */
-  private focusKey(): string | undefined {
-    const active = this.root.activeElement as HTMLElement | null;
-    if (!active) {
-      return undefined;
-    }
-    for (const attribute of active.getAttributeNames()) {
-      if (attribute.startsWith("data-tests-") || attribute.startsWith("data-unsaved-")) {
-        const value = active.getAttribute(attribute) ?? "";
-        return value === "" ? `[${attribute}]` : attrSelector(attribute, value);
-      }
-    }
-    return undefined;
+  /**
+   * A stable handle on the focused control, so focus comes back to it after the markup is
+   * written again: its first tests-panel attribute, and the caret of any `<input>` that has one.
+   */
+  private captureFocus(): FocusSnapshot | undefined {
+    return captureFocusSnapshot(
+      this.root,
+      (active) =>
+        attributesSelector(active, (name) => name.startsWith("data-tests-") || name.startsWith("data-unsaved-")),
+      { caret: (active) => active instanceof HTMLInputElement }
+    );
   }
 
-  private restoreFocus(key: string | undefined, caret?: [number | null, number | null]): void {
-    if (key === undefined) {
-      return;
-    }
-    const target = this.root.querySelector<HTMLElement>(key);
-    if (!target || target === this.root.activeElement) {
-      return;
-    }
-    target.focus();
-    if (caret && target instanceof HTMLInputElement && caret[0] !== null && caret[1] !== null) {
-      target.setSelectionRange(caret[0], caret[1]);
-    }
+  /** Focus back on the control, unless it has focus already; a selector that no longer matches leaves focus as it is. */
+  private restoreFocus(snapshot: FocusSnapshot | undefined): void {
+    restoreFocusSnapshot(this.root, snapshot, { leaveFocused: true });
   }
 
   /**
@@ -1650,11 +1644,7 @@ export class DatumBuilderTestsPanelElement extends BuilderPanelElement {
     if (!host) {
       return false;
     }
-    const inside = host.contains(this.root.activeElement);
-    const focus = inside ? this.focusKey() : undefined;
-    const active = inside ? (this.root.activeElement as HTMLInputElement | null) : null;
-    const caret: [number | null, number | null] | undefined =
-      active instanceof HTMLInputElement ? [active.selectionStart, active.selectionEnd] : undefined;
+    const focus = host.contains(this.root.activeElement) ? this.captureFocus() : undefined;
     // A rewritten popover is a fresh node with the style sheet's cap and no scroll: carry the fitted height and the list's scroll
     // over before focus returns, or focus() would scroll the panel to show a box the cap pushed out of view.
     const popover = ".tests-add-pop, .tests-assert-pop";
@@ -1667,7 +1657,7 @@ export class DatumBuilderTestsPanelElement extends BuilderPanelElement {
       after.style.maxBlockSize = kept.maxBlockSize;
       after.scrollTop = kept.scrollTop;
     }
-    this.restoreFocus(focus, caret);
+    this.restoreFocus(focus);
     return true;
   }
 

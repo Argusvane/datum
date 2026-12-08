@@ -120,6 +120,12 @@ import { isRecord } from "../../core/util/values.js";
 import { formLoad, hold, holds } from "../held.js";
 import { attrSelector, cssAttrValue } from "../web-component/shared/selectors.js";
 import { menuItemsOf, rovingIndex } from "../web-component/shared/menu-keys.js";
+import {
+  captureFocusSnapshot,
+  inputOfType,
+  restoreFocusSnapshot,
+  type FocusSnapshot
+} from "../web-component/shared/focus-snapshot.js";
 
 /** The zoom's minus and plus, the strokes the canvas bar draws its own with. */
 const zoomIcon = (path: string): string =>
@@ -158,14 +164,6 @@ interface SampleRuntime {
   runtime: RenderHostRuntime;
   session: boolean;
   dispose?(): void;
-}
-
-/** A captured focus: which control, its value and its selection, to put back after a paint. */
-interface FocusMark {
-  selector: string;
-  value: string | undefined;
-  start: number | null;
-  end: number | null;
 }
 
 /** Whether the form holds anything to print beside its root. */
@@ -625,45 +623,30 @@ export class DatumBuilderPrintElement extends HTMLElementBase {
   }
 
   /** Records the focused control (its identifying attribute, value and selection) before a paint. */
-  private captureFocus(): FocusMark | undefined {
-    const active = this.root.activeElement as HTMLElement | null;
-    if (!active) {
-      return undefined;
-    }
-    const name = active
-      .getAttributeNames()
-      .find((attribute) => attribute.startsWith("data-") && attribute !== "data-control");
-    if (!name) {
-      return undefined;
-    }
-    const value = active.getAttribute(name) ?? "";
-    const selector = `${active.localName}[${name}="${cssAttrValue(value)}"]`;
-    const field = active as HTMLInputElement;
-    const typed = active instanceof HTMLInputElement && (active.type === "text" || active.type === "number");
-    let start: number | null = null;
-    let end: number | null = null;
-    if (active instanceof HTMLInputElement && active.type === "text") {
-      start = active.selectionStart;
-      end = active.selectionEnd;
-    }
-    return { selector, value: typed || active instanceof HTMLTextAreaElement ? field.value : undefined, start, end };
+  private captureFocus(): FocusSnapshot | undefined {
+    return captureFocusSnapshot(
+      this.root,
+      (active) => {
+        const name = active
+          .getAttributeNames()
+          .find((attribute) => attribute.startsWith("data-") && attribute !== "data-control");
+        return name ? `${active.localName}${attrSelector(name, active.getAttribute(name) ?? "")}` : undefined;
+      },
+      {
+        caret: inputOfType("text"),
+        // The text as typed in a text or number box or a textarea, written back before focus returns.
+        value: (active) =>
+          (active instanceof HTMLInputElement && (active.type === "text" || active.type === "number")) ||
+          active instanceof HTMLTextAreaElement
+            ? (active as HTMLInputElement | HTMLTextAreaElement).value
+            : undefined
+      }
+    );
   }
 
-  private restoreFocus(mark: FocusMark | undefined): void {
-    if (!mark) {
-      return;
-    }
-    const element = this.root.querySelector<HTMLElement>(mark.selector);
-    if (!element) {
-      return;
-    }
-    if (mark.value !== undefined && (element instanceof HTMLInputElement || element instanceof HTMLTextAreaElement)) {
-      element.value = mark.value;
-    }
-    element.focus();
-    if (element instanceof HTMLInputElement && element.type === "text" && mark.start !== null) {
-      element.setSelectionRange(mark.start, mark.end ?? mark.start);
-    }
+  /** The typed value first, then focus and caret; a selector the repaint no longer matches leaves focus where it is. */
+  private restoreFocus(snapshot: FocusSnapshot | undefined): void {
+    restoreFocusSnapshot(this.root, snapshot);
   }
 
   // --- the settings card ---------------------------------------------------------------------------
@@ -693,7 +676,7 @@ export class DatumBuilderPrintElement extends HTMLElementBase {
     } else {
       const focus = this.captureFocus();
       if (focus && this.staleTyping) {
-        focus.value = undefined;
+        delete focus.value;
       }
       card.innerHTML = html;
       this.settingsKey = key;

@@ -5,16 +5,14 @@
  * Functions of the panel's shadow root: they keep no state of their own.
  */
 import { numberBoxValue } from "./inspector-shared.js";
+import { findByFocusKey, focusWithCaret, keyedFocusOf, type KeyedFocus } from "../shared/focus-snapshot.js";
 
 /**
  * Addresses the focused control across a panel repaint (see `captureFocus`). Every property
  * and rule edit repaints the whole panel, which would otherwise drop focus after a single
  * character and make a text box impossible to type into.
  */
-export interface FocusedControl {
-  key: string;
-  start: number | null;
-  end: number | null;
+export interface FocusedControl extends KeyedFocus {
   /**
    * The live control itself, kept when it cannot report its caret — a `type="number"` box has
    * no selection API — so the repaint can put it back in place of its fresh copy instead of
@@ -82,40 +80,24 @@ function focusKeyFor(element: HTMLElement): string | undefined {
   return parts.length > 0 ? parts.join("|") : undefined;
 }
 
+/** The inspector's text boxes, whose caret is kept: a textarea, or an input of type `text` or none. */
+function hasCaret(element: HTMLElement): boolean {
+  return (
+    element instanceof HTMLTextAreaElement ||
+    (element instanceof HTMLInputElement && (element.type === "text" || element.type === ""))
+  );
+}
+
+/** The focused control: {@link focusOf} it, with the live number box itself (see {@link FocusedControl.live}). */
 export function captureFocus(root: ShadowRoot): FocusedControl | undefined {
-  const active = root.activeElement as HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement | null;
-  if (!active) {
-    return undefined;
-  }
-  const key = focusKeyFor(active);
-  if (key === undefined) {
-    return undefined;
-  }
-  const hasSelection =
-    active instanceof HTMLTextAreaElement ||
-    (active instanceof HTMLInputElement && (active.type === "text" || active.type === ""));
-  return {
-    key,
-    start: hasSelection ? active.selectionStart : null,
-    end: hasSelection ? active.selectionEnd : null,
-    ...(active instanceof HTMLInputElement && active.type === "number" ? { live: active } : {})
-  };
+  const active = root.activeElement as HTMLElement | null;
+  const focus = focusOf(active);
+  return focus && active instanceof HTMLInputElement && active.type === "number" ? { ...focus, live: active } : focus;
 }
 
 /** Where `element` is, to be found again after a repaint: its key and caret, never the element itself. */
-export function focusOf(element: HTMLElement): FocusedControl | undefined {
-  const key = focusKeyFor(element);
-  if (key === undefined) {
-    return undefined;
-  }
-  const hasSelection =
-    element instanceof HTMLTextAreaElement ||
-    (element instanceof HTMLInputElement && (element.type === "text" || element.type === ""));
-  return {
-    key,
-    start: hasSelection ? (element as HTMLInputElement | HTMLTextAreaElement).selectionStart : null,
-    end: hasSelection ? (element as HTMLInputElement | HTMLTextAreaElement).selectionEnd : null
-  };
+export function focusOf(element: HTMLElement | null): FocusedControl | undefined {
+  return keyedFocusOf(element, focusKeyFor, hasCaret);
 }
 
 /**
@@ -167,13 +149,7 @@ export function restoreFocus(root: ShadowRoot, snapshot: FocusedControl | undefi
   if (!snapshot) {
     return;
   }
-  let next: HTMLElement | undefined;
-  for (const candidate of root.querySelectorAll<HTMLElement>("input, select, textarea, button")) {
-    if (focusKeyFor(candidate) === snapshot.key) {
-      next = candidate;
-      break;
-    }
-  }
+  let next = findByFocusKey(root, snapshot.key, focusKeyFor);
   // "Remove stale entries" is drawn only while there are stale entries: pressed, it is gone, and
   // focus goes to the Values section's next control rather than to nothing.
   if (!next && snapshot.key.startsWith("valueMapStale=")) {
@@ -189,12 +165,5 @@ export function restoreFocus(root: ShadowRoot, snapshot: FocusedControl | undefi
   if (snapshot.live) {
     next = keepLiveControl(snapshot.live, next);
   }
-  next.focus();
-  if (snapshot.start !== null && (next instanceof HTMLInputElement || next instanceof HTMLTextAreaElement)) {
-    try {
-      next.setSelectionRange(snapshot.start, snapshot.end ?? snapshot.start);
-    } catch {
-      // Not every input type supports a selection range.
-    }
-  }
+  focusWithCaret(next, snapshot.start, snapshot.end);
 }
