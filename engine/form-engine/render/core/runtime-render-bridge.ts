@@ -122,6 +122,8 @@ export interface RenderableRuntime {
   entryKeysByCollection?(): ReadonlyMap<string, readonly string[]>;
   /** The most rows a collection may hold (`FormRuntime.rowsCap`, the host's cap); absent, 500. */
   rowsCap?(): number;
+  /** The definition (`FormRuntime.definition`), for its `kinds` map: validation reads a row's cells through it. */
+  definition?(): { kinds?: Readonly<Record<string, string>> | undefined };
 }
 
 /**
@@ -257,6 +259,7 @@ export function buildRuntimeRenderOutput(
   // A page of a presentation with nodes of its own is drawn from the combined root;
   // a review, a printed copy and a PDF keep the form's, where no own node is ever drawn.
   const presentation = journey ? presentationRender(runtime) : undefined;
+  const kinds = runtime.definition?.().kinds;
   const current = runtime.state();
   // Own answers are the live page's alone: everything else — a review, a printed copy,
   // a PDF's paths, texts and expressions — reads the form's answers, as a server's copy would.
@@ -318,6 +321,7 @@ export function buildRuntimeRenderOutput(
     componentTree: presentation?.tree ?? runtime.componentTree(),
     ...(runtime.entryKeysByCollection ? { entryKeys: runtime.entryKeysByCollection() } : {}),
     ...(runtime.rowsCap ? { rowsCap: runtime.rowsCap() } : {}),
+    ...(kinds !== undefined ? { kinds } : {}),
     ...(presentation
       ? { valuePathOverrides: presentation.valuePathOverrides, workedOutComponents: presentation.workedOutComponents }
       : {}),

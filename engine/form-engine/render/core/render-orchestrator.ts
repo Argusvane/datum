@@ -135,6 +135,11 @@ export interface RenderOrchestratorRequest {
   entryKeys?: ReadonlyMap<string, readonly string[]> | undefined;
   /** The runtime's row cap (`FormRuntime.rowsCap`): no more entries of a collection are drawn. Absent, 500. */
   rowsCap?: number | undefined;
+  /**
+   * The definition's `kinds` map (`FormDefinition.kinds`): which of a grid's drawn rows are
+   * filled is read through it, as validation reads them, for where a `rows.min` error goes.
+   */
+  kinds?: Readonly<Record<string, string>> | undefined;
 }
 
 /**
@@ -299,7 +304,8 @@ export async function buildRenderOutput(request: RenderOrchestratorRequest): Pro
           locale,
           translations: request.translations,
           translationCatalog: request.translationCatalog
-        }
+        },
+        ...(request.kinds !== undefined ? { kinds: request.kinds } : {})
       });
       Object.assign(meta.errorSummary, summary);
       // The first error goes where the summary's first line does (a row's control, a grid for

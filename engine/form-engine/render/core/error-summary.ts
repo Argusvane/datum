@@ -18,6 +18,7 @@ import {
   rowHeadingOf,
   rowModelOfError,
   rowModelsByValuePath,
+  unfilledRowTargetOf,
   type ComponentMessageOptions
 } from "./error-wording.js";
 
@@ -30,7 +31,9 @@ export interface ErrorSummaryEntry {
   /**
    * The value path of the control the entry goes to: the row's control for an error at a data
    * grid's entry (`items[1].qty`), the grid for a cell error no row owns, else the field's own
-   * path (its id when the render output does not carry the component).
+   * path (its id when the render output does not carry the component). A grid's too-few-rows
+   * error (`rows.min`) goes to the first control of its first drawn row that is not filled
+   * (`unfilledRowTargetOf`), and to the grid when no such row is drawn.
    */
   targetPath: string;
   /** The component the entry goes to (the grid, for a cell error no row owns). */
@@ -81,6 +84,8 @@ export interface ErrorSummaryInput {
   formErrors: readonly FormError[];
   locale: string;
   wording: ComponentMessageOptions;
+  /** The definition's `kinds` map: a row's cell is read as its base type when a grid's filled rows are told apart. */
+  kinds?: Readonly<Record<string, string>> | undefined;
 }
 
 /**
@@ -196,9 +201,11 @@ export function wordErrorSummary(input: ErrorSummaryInput): WordedErrorSummary {
         );
         return;
       }
+      // Too few filled rows: a drawn row still to fill is where the answer goes, before another row.
+      const unfilled = error.code === "rows.min" ? unfilledRowTargetOf(model, input.kinds) : undefined;
       add(
         {
-          targetPath: model.valuePath,
+          targetPath: unfilled ?? model.valuePath,
           componentId: id,
           label: model.label,
           message,

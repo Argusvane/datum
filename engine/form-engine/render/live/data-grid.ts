@@ -25,7 +25,9 @@
  * - the grid's own errors, shown when the form shows inline errors.
  *
  * The Add button carries `GridState.addId`; `gridAddId` names it for the summary, whose entry for a
- * cell error no row owns goes there. `defaultGridAdapter` is the look Datum draws when neither the
+ * cell error no row owns goes there, as does a too-few-rows error (`rows.min`) when every drawn row
+ * is filled; while a drawn row is not, that error goes to the row's first control (the summary
+ * entry's `targetPath`, `render/core/row-errors.ts`). `defaultGridAdapter` is the look Datum draws when neither the
  * binding nor the Datum binding has a grid adapter.
  */
 import { gridLayoutFor, type GridAdapter, type GridColumn, type GridRow, type GridState } from "./contract.js";
@@ -312,7 +314,8 @@ function applyFocus(live: LiveContext, pending: PendingFocus): void {
 }
 
 /**
- * Focus for an error the grid itself owns (its row count, a cell error no row owns): the Add
+ * Focus for an error the grid itself owns that names no drawn control (its most rows, its least
+ * with every drawn row filled, a cell error no row owns): the Add
  * button where it is there and can be pressed, else the grid's first row control. `false` when
  * `gridId` is no grid drawn here, or the grid offers neither.
  */

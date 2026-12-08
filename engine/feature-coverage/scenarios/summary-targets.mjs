@@ -2,8 +2,10 @@
 // `coverage-summary` an empty check gives name, contact (radios), birth (a date), a grid cell
 // and each grid's least rows (their rows are drawn but hold no answer, and only a filled row
 // counts). A line goes to its field's focus target: a radio group's checked option else its first,
-// a date's first missing part, a grid row's own field; a cell error no row owns goes to the
-// grid's Add button; a form-level error is listed with no link.
+// a date's first missing part, a grid row's own field; a grid's too-few-rows line goes to the
+// first control of its first drawn row that is not filled, and to the grid's Add button once
+// every drawn row is filled; a cell error no row owns goes to the Add button too; a form-level
+// error is listed with no link.
 
 const LINKS = "[data-datum-summary] a[href]";
 const ids = (list) => list.map((d) => d.id);
@@ -50,7 +52,36 @@ export default {
       { valuePath: "rows[0].cost", tag: "input" },
       "SUM-03: a grid cell's line goes to that row's field"
     );
+    // A grid with too few filled rows: the first control of its first drawn row that is not filled.
+    await follow(t, "Costs");
+    await t.expectFocus(
+      { valuePath: "rows[0].cost", tag: "input" },
+      "SUM-03: a too-few-rows line goes to the first control of the drawn row that is not filled"
+    );
     await t.shared("after the first links");
+
+    // With the first of two rows filled, the line goes to the second; with every drawn row
+    // filled, to the grid's Add button.
+    await t.type({ path: "pair[0].left" }, "a");
+    await t.key("Tab");
+    await t.validate();
+    await follow(t, "Pairs");
+    await t.expectFocus(
+      { valuePath: "pair[1].left", tag: "input" },
+      "SUM-03: with the first row filled the too-few-rows line goes to the next row that is not"
+    );
+    await t.type({ path: "rows[0].cost" }, "12");
+    await t.key("Tab");
+    await t.fc("setErrors", [
+      { code: "rows.min", componentId: "rows", path: "rows", parameters: { min: 2, count: 1 } }
+    ]);
+    await t.drawn();
+    await follow(t, "Costs");
+    await t.expectFocus(
+      { id: "rows__add", tag: "button" },
+      "SUM-03: with every drawn row filled the too-few-rows line goes to the grid's Add button"
+    );
+    await t.shared("a grid's too-few-rows line");
 
     // A date typed in part: the line goes to the first part still missing.
     await t.type({ path: "birth" }, "7");

@@ -13,7 +13,8 @@ export interface ErrorFocusTarget {
   /**
    * The value path of the control the first error goes to (the summary entry's `targetPath`):
    * the row's control for an error at a data grid's entry (`items[1].sku`), the grid for a cell
-   * error no row owns, else the component's own path. Set by the render orchestrator once the
+   * error no row owns, the first control of a grid's first drawn row that is not filled for its
+   * too-few-rows error, else the component's own path. Set by the render orchestrator once the
    * summary is worded; absent from a target resolved on its own.
    */
   targetPath?: string | undefined;
