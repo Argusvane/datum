@@ -84,6 +84,7 @@ import {
   attributeOriginProblem,
   codeOf,
   definitionShapeProblem,
+  differsOnlyInAgent,
   moduleAttributeUrl,
   emit,
   fetchJson,
@@ -406,20 +407,6 @@ function mergeChromeShorthand(
       ? { frame: shorthand.frame }
       : {})
   };
-}
-
-/**
- * Whether two `features` lists name the same capabilities apart from the opt-in `agent` token: an absent list is every capability but the opt-in ones, the same as `all`.
- */
-function differsOnlyInAgent(
-  previous: ReadonlySet<FormFeature> | undefined,
-  next: ReadonlySet<FormFeature> | undefined
-): boolean {
-  const words = (set: ReadonlySet<FormFeature> | undefined): FormFeature[] =>
-    [...(set ?? FORM_FEATURE_PRESETS.all)].filter((feature) => feature !== "agent").sort();
-  const before = words(previous);
-  const after = words(next);
-  return before.length === after.length && before.every((feature, index) => feature === after[index]);
 }
 
 /** An attribute that names something, trimmed; empty is the same as absent. */
@@ -1602,7 +1589,7 @@ export class DatumFormElement extends ElementBase {
     this.warnedFeatures.clear();
     // A list that differs only in `agent`: the runtime is built the same either
     // way, so it is kept with its answers and only the agent tools are registered or withdrawn.
-    if (!differsOnlyInAgent(previous, this.featuresValue)) {
+    if (!differsOnlyInAgent(previous, this.featuresValue, FORM_FEATURE_PRESETS.all)) {
       this.request("runtime");
     }
     this.syncAgent(true);

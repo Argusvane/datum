@@ -116,6 +116,7 @@ import {
   fetchJson,
   chromePartProblem,
   definitionTreeProblem,
+  differsOnlyInAgent,
   formDefinitionProblem,
   isDefinitionByteLimit,
   moduleAttributeUrl,
@@ -367,17 +368,6 @@ export interface DatumFormBuilderSaveDetail {
 type FileActionName = "new" | "open" | "download";
 
 const FILE_ACTION_NAMES: readonly FileActionName[] = ["new", "open", "download"];
-
-/**
- * Whether two `features` lists name the same parts apart from the opt-in `agent` token: an absent list is every part but the opt-in ones, the same as `all`.
- */
-function differsOnlyInAgent(previous: BuilderFeatureSet, next: BuilderFeatureSet): boolean {
-  const words = (set: BuilderFeatureSet): string[] =>
-    [...(set ?? parseBuilderFeatures("all") ?? [])].filter((feature) => feature !== "agent").sort();
-  const before = words(previous);
-  const after = words(next);
-  return before.length === after.length && before.every((feature, index) => feature === after[index]);
-}
 
 /**
  * The file actions the `file-actions` attribute names: `undefined` for the element's own
@@ -2529,7 +2519,7 @@ export class DatumFormBuilderElement extends ElementBase {
     // The inner builder still takes the list: its `features` setter only re-syncs its
     // parts, never the tree, so its history, selection and drafts stay, and its own
     // `featureEnabled("agent")` reads what this element's does.
-    if (differsOnlyInAgent(previous, next)) {
+    if (differsOnlyInAgent(previous, next, parseBuilderFeatures("all") ?? [])) {
       const builder = this.builderEl;
       if (builder) {
         builder.features = this.innerFeatures();

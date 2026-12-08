@@ -570,6 +570,22 @@ function journeyProblem(value: unknown): string | undefined {
 }
 
 /**
+ * Whether two `features` lists name the same features apart from the opt-in `agent` token. An
+ * absent list is `all`: every feature but the opt-in ones, the list each element passes.
+ */
+export function differsOnlyInAgent(
+  previous: ReadonlySet<string> | undefined,
+  next: ReadonlySet<string> | undefined,
+  all: Iterable<string>
+): boolean {
+  const words = (set: ReadonlySet<string> | undefined): string[] =>
+    [...(set ?? all)].filter((feature) => feature !== "agent").sort();
+  const before = words(previous);
+  const after = words(next);
+  return before.length === after.length && before.every((feature, index) => feature === after[index]);
+}
+
+/**
  * The words of a builder `features` value that name no part and no preset, in the order written
  * and lower-cased, each once; `-<part>` (a part left out) is known when the part is. Such a word
  * is left out of the list (a typo can only narrow what exists), so the page is told which.
