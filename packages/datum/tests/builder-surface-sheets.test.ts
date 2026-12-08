@@ -153,3 +153,52 @@ describe("the Data row editor as a phone sheet", () => {
     expect(root.querySelector("[data-sheet-scrim]")).toBeNull();
   });
 });
+
+describe.each([
+  {
+    workspace: "logic" as const,
+    ready: "[data-logic-rule]",
+    surface: logicEl,
+    open: '[data-logic-rule="form:email:visibleWhen"]',
+    close: "[data-logic-close], [data-logic-discard]"
+  },
+  {
+    workspace: "data" as const,
+    ready: "[data-data-row]",
+    surface: dataEl,
+    open: "[data-data-row]",
+    close: "[data-data-close]"
+  }
+])("the $workspace surface telling the shell its editor is up", ({ workspace, ready, surface, open, close }) => {
+  it("says so once per change, whatever the tier, and not for a repaint, a tier change or a reconnect", async () => {
+    const element = await mount(workspace, ready);
+    const host = surface(element);
+    const root = host.shadowRoot!;
+    const seen: Array<CustomEvent<{ open: boolean }>> = [];
+    host.addEventListener("builder-sheet-change", (event) => seen.push(event as CustomEvent<{ open: boolean }>));
+    const said = (): boolean[] => seen.map((event) => event.detail.open);
+
+    root.querySelector<HTMLButtonElement>(open)!.click();
+    expect(said()).toEqual([true]);
+    expect(seen[0]!.bubbles).toBe(true);
+    expect(seen[0]!.composed).toBe(true);
+
+    // A repaint with the editor still up says nothing new.
+    (host as unknown as { paint(): void }).paint();
+    expect(said()).toEqual([true]);
+
+    // The tier changing under the open editor turns it into a sheet and back without a report.
+    host.setAttribute("data-phone", "");
+    host.removeAttribute("data-phone");
+    expect(said()).toEqual([true]);
+
+    // Off the page and back: what was said is remembered, so the paint on return says nothing.
+    const parent = host.parentNode!;
+    host.remove();
+    parent.appendChild(host);
+    expect(said()).toEqual([true]);
+
+    root.querySelector<HTMLButtonElement>(close)!.click();
+    expect(said()).toEqual([true, false]);
+  });
+});

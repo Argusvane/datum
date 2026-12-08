@@ -44,7 +44,8 @@ import {
   unsavedAnswerOf
 } from "../web-component/builder-shared.js";
 import { SURFACE_SHEET_STYLES, SurfaceSheet } from "../web-component/surface-sheet.js";
-import { HTMLElementBase, canDefineCustomElements } from "../../render/web-component/custom-element-base.js";
+import { canDefineCustomElements } from "../../render/web-component/custom-element-base.js";
+import { BuilderControllerElement } from "../web-component/controller-element.js";
 import { isEmptyValue } from "../../validation/core/field-constraints.js";
 import { kernelFoldHoldsOwnAnswer } from "../../core/state/submittable-fold.js";
 import { kernelRowFields } from "../../validation/wasm/kernel/field-constraints.js";
@@ -86,7 +87,7 @@ import {
 } from "../formula/formula-textarea.js";
 import type { FormulaFunctionSignature } from "../../core/expressions/formula-types.js";
 import type { BuilderTextCatalog, BuilderTextKey, BuilderTextOptions } from "./builder-texts.js";
-import { LOGIC_EN, builderPlural, builderText } from "./logic-texts-en.js";
+import { LOGIC_EN, areaWords, builderPlural, builderText } from "./logic-texts-en.js";
 import {
   buildLogicModelAndWords,
   createLogicWords,
@@ -358,10 +359,7 @@ interface Working {
   route?: WorkingRoute | undefined;
 }
 
-export class DatumBuilderLogicElement extends HTMLElementBase {
-  private readonly root: ShadowRoot;
-  private ctrl: BuilderController | undefined;
-  private unsubscribe: (() => void) | undefined;
+export class DatumBuilderLogicElement extends BuilderControllerElement {
   /** Listening to the Journeys mode's host (a journey changed, the map asks for a rule), while the surface is on the page. */
   private hostOff: (() => void) | undefined;
   /** Listening for the Journeys mode to register (or leave) after the surface looked: it may arrive late. */
@@ -369,8 +367,6 @@ export class DatumBuilderLogicElement extends HTMLElementBase {
   /** Set while the surface moves a Go to rule itself, so the change it raises does not repaint over the rule's old position. */
   private movingRoute = false;
   private definitionSource: (() => FormDefinition | undefined) | undefined;
-  private localeValue: string | undefined;
-  private catalogValue: BuilderTextCatalog | undefined;
   private functionSource: FormulaFunctionTableSource | undefined;
   private referenceHrefValue: string | undefined;
   private filter: LogicFilterId = "all";
@@ -413,7 +409,8 @@ export class DatumBuilderLogicElement extends HTMLElementBase {
     | { stamp: number; ctrl: BuilderController; fields: Record<string, { collection: string; suffix: string }> }
     | undefined;
   private model: LogicModel | undefined;
-  private words: LogicWords | undefined;
+  /** The rules' sentences as the model last worded them (`buildLogicModelAndWords`). */
+  private logicWords: LogicWords | undefined;
   private bound = false;
   /** The formula box, kept across repaints; `undefined` until an editable rule is open. */
   private editor: FormulaEditor | undefined;
@@ -424,14 +421,14 @@ export class DatumBuilderLogicElement extends HTMLElementBase {
   /** How the CodeMirror editor is loaded; a test swaps in a rejecting loader to see the fallback. */
   public formulaEditorLoader: () => Promise<FormulaEditorModule> = loadFormulaEditor;
 
+  /** The surface's words read the Logic area's English as well as the core's. */
   public constructor() {
-    super();
-    this.root = this.attachShadow({ mode: "open" });
+    super(areaWords());
   }
 
   public connectedCallback(): void {
     this.bind();
-    if (this.unsubscribe === undefined && this.ctrl !== undefined) {
+    if (!this.listening && this.ctrl !== undefined) {
       // Back on the page: changes made while it was away are unseen, so cached reads are stale.
       this.changeStamp += 1;
     }
@@ -441,8 +438,7 @@ export class DatumBuilderLogicElement extends HTMLElementBase {
   }
 
   public disconnectedCallback(): void {
-    this.unsubscribe?.();
-    this.unsubscribe = undefined;
+    this.unlisten();
     this.hostOff?.();
     this.hostOff = undefined;
     this.hostWatchOff?.();
@@ -451,16 +447,17 @@ export class DatumBuilderLogicElement extends HTMLElementBase {
     this.sheet.dispose();
   }
 
+  /** The surface hears the controller's changes. */
+  protected override listeners(controller: BuilderController): Array<() => void> {
+    return [controller.on("change", (event) => this.onChange(event.reason))];
+  }
+
   /**
-   * Listens to the controller's changes while the surface is on the page. A surface the shell drops
-   * (a reconnect replaces its markup) would otherwise stay in the controller's listener list for
-   * the controller's life, so it lets go on disconnect and takes the listener again on connect.
-   * The controller itself stays: the setter owns that, and clearing it would also clear the
-   * controller's single leave-guard slot.
+   * Listens to the controller (see {@link listen}) and to the Journeys mode's host while the
+   * surface is on the page, and watches for that host to register late.
    */
   private subscribe(): void {
-    this.unsubscribe?.();
-    this.unsubscribe = this.ctrl?.on("change", (event) => this.onChange(event.reason));
+    this.listen();
     this.hostWatchOff?.();
     this.hostWatchOff = undefined;
     const form = this.ctrl;
@@ -570,8 +567,7 @@ export class DatumBuilderLogicElement extends HTMLElementBase {
     if (value === this.ctrl) {
       return;
     }
-    this.unsubscribe?.();
-    this.unsubscribe = undefined;
+    this.unlisten();
     this.hostOff?.();
     this.hostOff = undefined;
     this.hostWatchOff?.();
@@ -624,14 +620,23 @@ export class DatumBuilderLogicElement extends HTMLElementBase {
     return mode === "form" ? false : this.openableValue[mode];
   }
 
-  /** The builder's own language for its words (the text catalog's locale), not the form's. */
+  /**
+   * The builder's own language for its words (the text catalog's locale), not the form's. The
+   * shell sets this and {@link catalog}; they write the same words as `textLocale` and
+   * `textCatalog`, but repaint on every assignment, as they always have.
+   */
   public set locale(value: string | undefined) {
-    this.localeValue = value;
+    this.words.locale = value;
     this.paint();
   }
 
   public set catalog(value: BuilderTextCatalog | undefined) {
-    this.catalogValue = value;
+    this.words.catalog = value;
+    this.paint();
+  }
+
+  /** `textLocale` or `textCatalog` moved: the surface draws its words again. */
+  protected override onWordsChange(): void {
     this.paint();
   }
 
@@ -738,8 +743,8 @@ export class DatumBuilderLogicElement extends HTMLElementBase {
 
   private textOptions(): BuilderTextOptions {
     return {
-      ...(this.localeValue ? { locale: this.localeValue } : {}),
-      ...(this.catalogValue ? { catalog: this.catalogValue } : {})
+      ...(this.words.locale ? { locale: this.words.locale } : {}),
+      ...(this.words.catalog ? { catalog: this.words.catalog } : {})
     };
   }
 
@@ -791,8 +796,8 @@ export class DatumBuilderLogicElement extends HTMLElementBase {
       memo.ctrl === controller &&
       memo.definition === definition &&
       memo.notes === notes &&
-      memo.locale === this.localeValue &&
-      memo.catalog === this.catalogValue &&
+      memo.locale === this.words.locale &&
+      memo.catalog === this.words.catalog &&
       memo.functions === functions &&
       memo.authored === this.authoredStamp
     ) {
@@ -803,8 +808,8 @@ export class DatumBuilderLogicElement extends HTMLElementBase {
       ...(definition ? { definition } : {}),
       ...(host ? { journeys: host.journeys(), journeysEditable: host.ready() } : {}),
       ...(notes.length > 0 ? { renameNotes: notes } : {}),
-      ...(this.localeValue ? { locale: this.localeValue } : {}),
-      ...(this.catalogValue ? { catalog: this.catalogValue } : {}),
+      ...(this.words.locale ? { locale: this.words.locale } : {}),
+      ...(this.words.catalog ? { catalog: this.words.catalog } : {}),
       // The form's translations name fields and options in the surface's language.
       translations: controller.translations(),
       translationCatalog: controller.translationCatalog(),
@@ -818,7 +823,7 @@ export class DatumBuilderLogicElement extends HTMLElementBase {
     } catch (error) {
       // One rule the model cannot read must not take the workspace down: no rules, and why.
       built = {
-        model: failedLogicModel(error, { locale: this.localeValue, catalog: this.catalogValue }),
+        model: failedLogicModel(error, { locale: this.words.locale, catalog: this.words.catalog }),
         words: createLogicWords(root, options)
       };
     }
@@ -828,8 +833,8 @@ export class DatumBuilderLogicElement extends HTMLElementBase {
       ctrl: controller,
       definition,
       notes,
-      locale: this.localeValue,
-      catalog: this.catalogValue,
+      locale: this.words.locale,
+      catalog: this.words.catalog,
       functions,
       authored: this.authoredStamp,
       ...built
@@ -851,7 +856,7 @@ export class DatumBuilderLogicElement extends HTMLElementBase {
     const built = this.buildModel()!;
     const model = built.model;
     this.model = model;
-    this.words = built.words;
+    this.logicWords = built.words;
     // The rule being edited may have gone (an undo, a delete in Form): its copy goes with it.
     // A clean copy follows the stored rule (an undo after Apply puts the earlier text back).
     if (this.working?.ruleId !== undefined && !this.dirty) {
@@ -884,7 +889,6 @@ export class DatumBuilderLogicElement extends HTMLElementBase {
     } else {
       this.restoreFocus(focus);
     }
-    this.reportSheet(this.working !== undefined);
     if (this.working?.ruleId !== undefined) {
       this.sheetRuleId = this.working.ruleId;
     }
@@ -950,19 +954,6 @@ export class DatumBuilderLogicElement extends HTMLElementBase {
     working.baseline = this.serialize(working);
     this.editorState = undefined;
     this.editor?.setText(text);
-  }
-
-  /** Whether the editor is up, as last said: a phone draws it as a sheet over the shell's bars. */
-  private sheetReported = false;
-
-  private reportSheet(open: boolean): void {
-    if (open === this.sheetReported) {
-      return;
-    }
-    this.sheetReported = open;
-    this.dispatchEvent(
-      new CustomEvent<{ open: boolean }>("builder-sheet-change", { detail: { open }, bubbles: true, composed: true })
-    );
   }
 
   private filtersHtml(model: LogicModel): string {
@@ -1304,7 +1295,7 @@ export class DatumBuilderLogicElement extends HTMLElementBase {
   private ordinal(n: number): string {
     let category = "other";
     try {
-      category = new Intl.PluralRules(this.localeValue ?? "en", { type: "ordinal" }).select(n);
+      category = new Intl.PluralRules(this.words.locale ?? "en", { type: "ordinal" }).select(n);
     } catch {
       category = "other";
     }
@@ -1488,7 +1479,7 @@ export class DatumBuilderLogicElement extends HTMLElementBase {
   /** The "Reads as" line: the rule-list sentence the copy would have. */
   private readsHtml(): string {
     const working = this.working;
-    const words = this.words;
+    const words = this.logicWords;
     if (!working || !words) {
       return "";
     }
@@ -1992,11 +1983,11 @@ export class DatumBuilderLogicElement extends HTMLElementBase {
       onChange: (text, state) => this.onFormulaEdit(text, state),
       onCommit: (text, state) => this.onFormulaEdit(text, state)
     };
-    if (this.localeValue) {
-      options.locale = this.localeValue;
+    if (this.words.locale) {
+      options.locale = this.words.locale;
     }
-    if (this.catalogValue) {
-      options.catalog = this.catalogValue;
+    if (this.words.catalog) {
+      options.catalog = this.words.catalog;
     }
     return options;
   }
@@ -2013,8 +2004,8 @@ export class DatumBuilderLogicElement extends HTMLElementBase {
     this.editorState = formulaEditorState(working.text, {
       fields: this.formulaFields(),
       signatures: this.signatures(),
-      ...(this.localeValue ? { locale: this.localeValue } : {}),
-      ...(this.catalogValue ? { catalog: this.catalogValue } : {})
+      ...(this.words.locale ? { locale: this.words.locale } : {}),
+      ...(this.words.catalog ? { catalog: this.words.catalog } : {})
     });
     return this.editorState;
   }
@@ -2439,8 +2430,8 @@ export class DatumBuilderLogicElement extends HTMLElementBase {
         const configuration = controller.snapshotNode(working.componentId)?.configuration as
           Record<string, unknown> | undefined;
         const existing = (configuration?.print as Record<string, unknown> | undefined)?.note;
-        if (existing === undefined && expression.expression && this.words) {
-          const words = sentenceText(this.words.conditionSentence(expression.expression));
+        if (existing === undefined && expression.expression && this.logicWords) {
+          const words = sentenceText(this.logicWords.conditionSentence(expression.expression));
           edits.push({
             componentId: working.componentId,
             propertyPath: "print.note",

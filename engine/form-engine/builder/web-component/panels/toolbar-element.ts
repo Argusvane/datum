@@ -3,7 +3,7 @@
  * from by click, keyboard or drag, with its roving list and its Skip to canvas.
  */
 import type { BuilderChangeReason, BuilderComponentType } from "../../controller/builder-controller.js";
-import { BuilderWords, type BuilderTextCatalog, type BuilderTextOptions } from "../../logic/builder-texts.js";
+import type { BuilderTextOptions } from "../../logic/builder-texts.js";
 import { writeDragPayload } from "../../drag-drop/html5-drag-drop.js";
 import { rootStyleMarkup } from "../../../render/web-component/root-styles.js";
 import { builderTokens, paletteGroupsHtml, esc, TOOLBAR_STYLES } from "../builder-shared.js";
@@ -60,25 +60,6 @@ export class DatumBuilderToolbarElement extends BuilderPanelElement {
   private collapsedGroups = new Set<string>();
   /** Live text of the palette's filter box; entries not matching it are left out. */
   private paletteFilter = "";
-  /** The builder's words (the text catalog) for the panel's head and filter. */
-  private readonly words = new BuilderWords();
-
-  /** The builder's own language for its words, not the form's. */
-  public set textLocale(value: string | undefined) {
-    if (this.words.locale !== value) {
-      this.words.locale = value;
-      this.paint();
-    }
-  }
-
-  /** A host's translations of the builder's words, by key; absent keys fall back to English. */
-  public set textCatalog(value: BuilderTextCatalog | undefined) {
-    if (this.words.catalog !== value) {
-      this.words.catalog = value;
-      this.paint();
-    }
-  }
-
   private wordsFor(fallbackLocale: string | undefined): BuilderTextOptions {
     const locale = this.words.locale ?? fallbackLocale;
     return {

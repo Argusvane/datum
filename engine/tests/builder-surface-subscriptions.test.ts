@@ -9,6 +9,7 @@ import {
 } from "../form-engine/builder/languages/languages-surface.js";
 import { defineBuilderLogic, DATUM_BUILDER_LOGIC_TAG } from "../form-engine/builder/logic/logic-surface.js";
 import { defineBuilderOverview, DATUM_BUILDER_OVERVIEW_TAG } from "../form-engine/builder/overview/overview-surface.js";
+import { defineBuilderPrint, DATUM_BUILDER_PRINT_TAG } from "../form-engine/builder/print/print-surface.js";
 import { languagesController } from "./fixtures/builder-languages.js";
 
 /*
@@ -23,6 +24,7 @@ defineBuilderLogic();
 defineBuilderData();
 defineLanguagesSurface();
 defineBuilderOverview();
+defineBuilderPrint();
 
 afterEach(() => {
   document.body.innerHTML = "";
@@ -57,7 +59,9 @@ describe.each([
   { name: "Data", tag: DATUM_BUILDER_DATA_TAG, paints: true },
   { name: "Overview", tag: DATUM_BUILDER_OVERVIEW_TAG, paints: true },
   // Languages only paints while connected anyway; the listener count is what shows the leak.
-  { name: "Languages", tag: DATUM_BUILDER_LANGUAGES_TAG, paints: false }
+  { name: "Languages", tag: DATUM_BUILDER_LANGUAGES_TAG, paints: false },
+  // Print draws a change through its scheduled refresh, not `paint`; the listener count is what shows the leak.
+  { name: "Print", tag: DATUM_BUILDER_PRINT_TAG, paints: false }
 ])("the $name surface and its controller's change events", ({ tag, paints }) => {
   function mount(): { surface: Surface; controller: BuilderController; live: () => number } {
     const controller = languagesController();

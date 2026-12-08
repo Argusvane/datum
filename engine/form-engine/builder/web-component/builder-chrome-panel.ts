@@ -30,7 +30,7 @@ import {
 import { kernelMaxComponentDepth } from "../../core/expressions/compile.js";
 import { isSafeSegment } from "../../core/localization/translations.js";
 import { canDefineCustomElements } from "../../render/web-component/custom-element-base.js";
-import { BuilderWords, type BuilderTextCatalog, type BuilderTextKey } from "../logic/builder-texts.js";
+import { BuilderWords, type BuilderTextKey } from "../logic/builder-texts.js";
 import {
   BuilderPanelElement,
   PANEL_TITLE_STYLES,
@@ -59,7 +59,7 @@ import type { BuilderLanguagesGotoDetail } from "../languages/languages-surface.
 import { showBuilderModal } from "./modal-place.js";
 import { cssAttrValue } from "./shared/selectors.js";
 import { menuItemsOf, rovingIndex } from "./shared/menu-keys.js";
-import { findByFocusKey, focusWithCaret, keyedFocusOf, type KeyedFocus } from "./shared/focus-snapshot.js";
+import { findByFocusKey, focusWithCaret, keyedFocusOf, type KeyedFocus } from "./shared/focus-key.js";
 
 // Re-exported for the element's load check (`@argusvane/datum-engine` has no other door to the schema layer's reader).
 export { chromePartIdProblems } from "../../core/schema/form-chrome.js";
@@ -413,27 +413,8 @@ export class DatumBuilderChromePanelElement extends BuilderPanelElement {
   /** What the panel drew last, cheap to recompute, so a change elsewhere in the form costs no markup. */
   private stateKey: string | undefined;
   private tab: ChromePanelTab = "parts";
-  /** The builder's words (the text catalog), English until the host sets a locale or catalog. */
-  private readonly words = new BuilderWords();
-
-  /** The builder's own language for its words, not the form's. */
-  public set textLocale(value: string | undefined) {
-    if (this.words.locale !== value) {
-      this.words.locale = value;
-      this.repaintForWords();
-    }
-  }
-
-  /** A host's translations of the builder's words, by key; absent keys fall back to English. */
-  public set textCatalog(value: BuilderTextCatalog | undefined) {
-    if (this.words.catalog !== value) {
-      this.words.catalog = value;
-      this.repaintForWords();
-    }
-  }
-
   /** The words moved: the panel draws again, keeping the focus and caret a repaint keeps. */
-  private repaintForWords(): void {
+  protected override onWordsChange(): void {
     this.stateKey = undefined;
     this.paint();
   }

@@ -36,7 +36,7 @@
  */
 import { rootStyleMarkup } from "../../render/web-component/root-styles.js";
 import type { BuilderChangeEvent, BuilderController } from "../controller/builder-controller.js";
-import type { BuilderTextCatalog, BuilderTextKey } from "../logic/builder-texts.js";
+import type { BuilderTextKey } from "../logic/builder-texts.js";
 import type { BuilderPrintSession } from "../web-component/builder-modes.js";
 import type { FormulaFunctionsSource } from "../web-component/builder-panels.js";
 import type { FormDefinition, ComponentNode } from "../../core/schema/types.js";
@@ -47,7 +47,8 @@ import { areaWords } from "./print-texts-en.js";
 import { printStyles } from "./print-styles.js";
 import { builderTokens, esc, inspectorSectionRowsHtml } from "../web-component/builder-shared.js";
 import { rovingToolbar } from "../web-component/toolbar-roving.js";
-import { HTMLElementBase, canDefineCustomElements } from "../../render/web-component/custom-element-base.js";
+import { canDefineCustomElements } from "../../render/web-component/custom-element-base.js";
+import { BuilderControllerElement } from "../web-component/controller-element.js";
 import {
   DATUM_FORM_RENDERER_TAG,
   defineDatumFormRendererElement,
@@ -171,10 +172,7 @@ function hasContent(root: ComponentNode): boolean {
   return Object.values(root.children ?? {}).some((group) => Array.isArray(group) && group.length > 0);
 }
 
-export class DatumBuilderPrintElement extends HTMLElementBase {
-  private readonly root: ShadowRoot;
-  private ctrl: BuilderController | undefined;
-  private unsubscribe: (() => void) | undefined;
+export class DatumBuilderPrintElement extends BuilderControllerElement {
   /** Stops hearing the author's agreements to load remote pictures. */
   private stopHearingRemote: (() => void) | undefined;
   private definitionSource: (() => FormDefinition | undefined) | undefined;
@@ -183,7 +181,6 @@ export class DatumBuilderPrintElement extends HTMLElementBase {
   private printThemeValue: PrintTheme | undefined;
   private sourcesValue: PrintWorkspaceSources = {};
   private measurer: PrintMeasurer = measurePrintDocument;
-  private readonly words = areaWords();
 
   // --- session state: never the form's ---------------------------------------------------
   /** The version previewed; `undefined` is the form's default. */
@@ -231,16 +228,9 @@ export class DatumBuilderPrintElement extends HTMLElementBase {
   /** Bumped whenever the scenarios' replays are let go: a replay that started before is used for its own draw, never kept. */
   private replayGeneration = 0;
 
-  /**
-   * Where the surface's Undo and Redo keys go: the shell's one method, which asks the mode's
-   * history first, as for the builder's panels. No paint. Unset (the surface used on its own):
-   * the controller's own Undo and Redo.
-   */
-  public historyStep: ((controller: BuilderController, direction: "undo" | "redo") => void) | undefined;
-
+  /** The surface's words read the Print area's English as well as the core's. */
   public constructor() {
-    super();
-    this.root = this.attachShadow({ mode: "open" });
+    super(areaWords());
     this.root.addEventListener("click", (event) => this.onClick(event));
     this.root.addEventListener("input", (event) => this.onInput(event));
     this.root.addEventListener("change", (event) => this.onChangeEvent(event));
@@ -249,7 +239,7 @@ export class DatumBuilderPrintElement extends HTMLElementBase {
   }
 
   public connectedCallback(): void {
-    this.subscribe();
+    this.listen();
     // The author agreed to load this form's remote pictures (here or on the canvas): the sheet shows them.
     this.stopHearingRemote ??= onRemoteContentConfirmed((token) => {
       if (token === this.ctrl?.remoteLoadToken()) {
@@ -275,8 +265,7 @@ export class DatumBuilderPrintElement extends HTMLElementBase {
   public disconnectedCallback(): void {
     this.flushWrites();
     this.closeInsertMenu();
-    this.unsubscribe?.();
-    this.unsubscribe = undefined;
+    this.unlisten();
     this.stopHearingRemote?.();
     this.stopHearingRemote = undefined;
     this.resizeObserver?.disconnect();
@@ -304,11 +293,9 @@ export class DatumBuilderPrintElement extends HTMLElementBase {
     this.dirty = true;
   }
 
-  private subscribe(): void {
-    this.unsubscribe?.();
-    this.unsubscribe = this.ctrl?.on("change", (detail) =>
-      this.onControllerChange(detail as BuilderChangeEvent | undefined)
-    );
+  /** The surface hears the controller's changes. */
+  protected override listeners(controller: BuilderController): Array<() => void> {
+    return [controller.on("change", (detail) => this.onControllerChange(detail as BuilderChangeEvent | undefined))];
   }
 
   /**
@@ -355,14 +342,13 @@ export class DatumBuilderPrintElement extends HTMLElementBase {
       return;
     }
     this.flushWrites();
-    this.unsubscribe?.();
-    this.unsubscribe = undefined;
+    this.unlisten();
     this.ctrl = value;
     this.selectedId = undefined;
     this.scenarios = undefined;
     this.forgetReplays();
     if (this.isConnected) {
-      this.subscribe();
+      this.listen();
     }
     this.paint();
     this.scheduleRefresh(0);
@@ -437,18 +423,9 @@ export class DatumBuilderPrintElement extends HTMLElementBase {
     return this.measurer;
   }
 
-  public set textLocale(value: string | undefined) {
-    if (this.words.locale !== value) {
-      this.words.locale = value;
-      this.repaintAll();
-    }
-  }
-
-  public set textCatalog(value: BuilderTextCatalog | undefined) {
-    if (this.words.catalog !== value) {
-      this.words.catalog = value;
-      this.repaintAll();
-    }
+  /** The builder's words changed: everything the surface draws is drawn again. */
+  protected override onWordsChange(): void {
+    this.repaintAll();
   }
 
   /** The renderer the sheet is drawn by (the test page prints through it). */
@@ -1832,20 +1809,12 @@ export class DatumBuilderPrintElement extends HTMLElementBase {
       }
       event.preventDefault();
       this.flushWrites();
-      const controller = this.ctrl;
-      if (!controller) {
+      if (!this.ctrl) {
         return;
       }
       // The paint the step makes gives the focused box the form's value, not what was typed.
       this.staleTyping = true;
-      const direction = key === "y" || event.shiftKey ? "redo" : "undo";
-      if (this.historyStep) {
-        this.historyStep(controller, direction);
-      } else if (direction === "undo") {
-        controller.undo();
-      } else {
-        controller.redo();
-      }
+      this.stepHistory(key === "y" || event.shiftKey ? "redo" : "undo");
       if (this.staleTyping) {
         // Nothing stepped on this form (no paint came): the boxes are put back to its values all the same.
         this.paintSettings();

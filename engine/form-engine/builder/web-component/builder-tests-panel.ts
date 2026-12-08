@@ -35,7 +35,7 @@ import type {
   FormTestScenarioResult,
   FormTestStepResult
 } from "../../core/form-tests/form-test-types.js";
-import type { BuilderTextCatalog, BuilderTextKey, BuilderTextOptions } from "../logic/builder-texts.js";
+import type { BuilderTextKey, BuilderTextOptions } from "../logic/builder-texts.js";
 import type {
   BuilderChangeEvent,
   BuilderChangeReason,
@@ -346,8 +346,6 @@ interface Showing {
 }
 
 export class DatumBuilderTestsPanelElement extends BuilderPanelElement {
-  private textLocaleValue: string | undefined;
-  private textCatalogValue: BuilderTextCatalog | undefined;
   private definitionSource: (() => FormDefinition | undefined) | undefined;
   private functionsSource: FormulaFunctionsSource | undefined;
   private dataSourcesSource: (() => DataSourceSet | undefined) | undefined;
@@ -741,26 +739,11 @@ export class DatumBuilderTestsPanelElement extends BuilderPanelElement {
     return this.referenceHrefValue;
   }
 
-  public set textLocale(value: string | undefined) {
-    this.textLocaleValue = value;
+  /** The words moved: what was worked out in them, and every region drawn with them, is drawn again. */
+  protected override onWordsChange(): void {
     this.forgetWords();
     this.regions.clear();
     this.paint();
-  }
-
-  public get textLocale(): string | undefined {
-    return this.textLocaleValue;
-  }
-
-  public set textCatalog(value: BuilderTextCatalog | undefined) {
-    this.textCatalogValue = value;
-    this.forgetWords();
-    this.regions.clear();
-    this.paint();
-  }
-
-  public get textCatalog(): BuilderTextCatalog | undefined {
-    return this.textCatalogValue;
   }
 
   /** Reads the block again and repaints, for a host that changed something the panel cannot hear. */
@@ -1229,8 +1212,8 @@ export class DatumBuilderTestsPanelElement extends BuilderPanelElement {
 
   private textOptions(): BuilderTextOptions {
     return {
-      ...(this.textLocaleValue ? { locale: this.textLocaleValue } : {}),
-      ...(this.textCatalogValue ? { catalog: this.textCatalogValue } : {})
+      ...(this.words.locale ? { locale: this.words.locale } : {}),
+      ...(this.words.catalog ? { catalog: this.words.catalog } : {})
     };
   }
 
@@ -1243,7 +1226,7 @@ export class DatumBuilderTestsPanelElement extends BuilderPanelElement {
    * definition, so it is built once per change of the form (and of the words, a run, an opening)
    * rather than on every keystroke's repaint.
    */
-  private words(): TestsWords {
+  private testsWords(): TestsWords {
     if (this.wordsCache) {
       return this.wordsCache;
     }
@@ -1463,7 +1446,7 @@ export class DatumBuilderTestsPanelElement extends BuilderPanelElement {
         </div>
         <div class="card" data-tests-region="list-foot"></div>`;
     }
-    const words = this.words();
+    const words = this.testsWords();
     const shown = this.entries.map((entry) => this.shown(entry));
     this.region(
       "list-head",
@@ -1662,7 +1645,7 @@ export class DatumBuilderTestsPanelElement extends BuilderPanelElement {
   }
 
   private updateRegions(working: Working): void {
-    const words = this.words();
+    const words = this.testsWords();
     const entry = this.workingEntry(working);
     const clean = !this.dirty;
     // Marks and the card speak about the text as it ran: an unapplied edit or a stale result has moved its lines.
@@ -2380,7 +2363,7 @@ export class DatumBuilderTestsPanelElement extends BuilderPanelElement {
     if (replay.error) {
       const failed = this.text("tests.panel.showing.failed", {
         step: at + 1,
-        reason: this.words().reason({
+        reason: this.testsWords().reason({
           name: scenario.name,
           status: "error",
           reason: replay.error.reason,

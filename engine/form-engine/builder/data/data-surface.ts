@@ -17,7 +17,7 @@
  */
 import { rootStyleMarkup } from "../../render/web-component/root-styles.js";
 import type { BuilderController, BuilderChangeReason } from "../controller/builder-controller.js";
-import { type BuilderTextCatalog, type BuilderTextKey } from "../logic/builder-texts.js";
+import type { BuilderTextKey } from "../logic/builder-texts.js";
 import { areaWords } from "./data-texts-en.js";
 import {
   builderTokens,
@@ -28,7 +28,8 @@ import {
 } from "../web-component/builder-shared.js";
 import { SURFACE_SHEET_STYLES, SurfaceSheet } from "../web-component/surface-sheet.js";
 import { mountJsonViewerAfter } from "../web-component/json-viewer-loader.js";
-import { HTMLElementBase, canDefineCustomElements } from "../../render/web-component/custom-element-base.js";
+import { canDefineCustomElements } from "../../render/web-component/custom-element-base.js";
+import { BuilderControllerElement } from "../web-component/controller-element.js";
 import { defaultHiddenValueBehaviorFor, type HiddenValueBehavior } from "../../core/state/effective-state.js";
 import type { FormDefinition } from "../../core/schema/types.js";
 import { DATA_KEY_PROPERTY } from "../../core/tree/data-scope.js";
@@ -69,10 +70,7 @@ const HIDDEN_CHOICES: ReadonlyArray<{ value: HiddenValueBehavior; label: Builder
   { value: "clear", label: "data.hidden.clear" }
 ];
 
-export class DatumBuilderDataElement extends HTMLElementBase {
-  private readonly root: ShadowRoot;
-  private ctrl: BuilderController | undefined;
-  private unsubscribe: (() => void) | undefined;
+export class DatumBuilderDataElement extends BuilderControllerElement {
   private definitionSource: (() => FormDefinition | undefined) | undefined;
   private filter = "all";
   private view: DataView = "table";
@@ -102,34 +100,26 @@ export class DatumBuilderDataElement extends HTMLElementBase {
   /** What the import results show, so an unrelated change costs no markup. */
   private importResultsKey: string | undefined;
 
+  /** The surface's words read the Data area's English as well as the core's. */
   public constructor() {
-    super();
-    this.root = this.attachShadow({ mode: "open" });
+    super(areaWords());
   }
 
   public connectedCallback(): void {
     this.bind();
-    this.subscribe();
+    this.listen();
     this.paint();
   }
 
   public disconnectedCallback(): void {
-    this.unsubscribe?.();
-    this.unsubscribe = undefined;
+    this.unlisten();
     this.importer.dispose();
     this.sheet.dispose();
   }
 
-  /**
-   * Listens to the controller's changes while the surface is on the page. A surface the shell drops
-   * (a reconnect replaces its markup) would otherwise stay in the controller's listener list for
-   * the controller's life, so it lets go on disconnect and takes the listener again on connect.
-   * The controller itself stays: the setter owns that, and clearing it would also clear the
-   * controller's single leave-guard slot.
-   */
-  private subscribe(): void {
-    this.unsubscribe?.();
-    this.unsubscribe = this.ctrl?.on("change", (event) => this.onChange(event.reason));
+  /** The surface hears the controller's changes. */
+  protected override listeners(controller: BuilderController): Array<() => void> {
+    return [controller.on("change", (event) => this.onChange(event.reason))];
   }
 
   public static get observedAttributes(): string[] {
@@ -213,11 +203,10 @@ export class DatumBuilderDataElement extends HTMLElementBase {
     if (value === this.ctrl) {
       return;
     }
-    this.unsubscribe?.();
-    this.unsubscribe = undefined;
+    this.unlisten();
     this.ctrl = value;
     if (this.isConnected) {
-      this.subscribe();
+      this.listen();
     }
     this.paint();
   }
@@ -228,27 +217,8 @@ export class DatumBuilderDataElement extends HTMLElementBase {
     this.paint();
   }
 
-  /** The builder's words (the text catalog), English until the host sets a locale or catalog. */
-  private readonly words = areaWords();
-
-  /** The builder's own language for its words, not the form's. */
-  public set textLocale(value: string | undefined) {
-    if (this.words.locale !== value) {
-      this.words.locale = value;
-      this.repaintWords();
-    }
-  }
-
-  /** A host's translations of the builder's words, by key; absent keys fall back to English. */
-  public set textCatalog(value: BuilderTextCatalog | undefined) {
-    if (this.words.catalog !== value) {
-      this.words.catalog = value;
-      this.repaintWords();
-    }
-  }
-
   /** The words moved: the frame (the Import dialog's head) and the surface are drawn again. */
-  private repaintWords(): void {
+  protected override onWordsChange(): void {
     const frame = this.root.querySelector("[data-data-main]");
     if (frame) {
       this.root.querySelector<HTMLElement>("#data-import-title")!.textContent = this.words.text("data.import.title");
@@ -259,19 +229,6 @@ export class DatumBuilderDataElement extends HTMLElementBase {
 
   private t(key: BuilderTextKey, params?: Record<string, string | number>): string {
     return this.words.text(key, params);
-  }
-
-  /** Whether the editor is up, as last said: a phone draws it as a sheet over the shell's bars. */
-  private sheetReported = false;
-
-  private reportSheet(open: boolean): void {
-    if (open === this.sheetReported) {
-      return;
-    }
-    this.sheetReported = open;
-    this.dispatchEvent(
-      new CustomEvent<{ open: boolean }>("builder-sheet-change", { detail: { open }, bubbles: true, composed: true })
-    );
   }
 
   /** The answer the editor shows: the selection, when it is one of the table's rows. */
@@ -356,7 +313,6 @@ export class DatumBuilderDataElement extends HTMLElementBase {
     const subject = this.subject();
     const focus = this.captureFocus();
     main.toggleAttribute("data-editing", subject !== undefined);
-    this.reportSheet(subject !== undefined);
     main.innerHTML = `<section class="data-main card${this.view === "table" ? "" : " data-main--json"}" aria-labelledby="data-title">
           ${this.headHtml()}
           ${this.notice ? `<p class="note" data-data-notice>${esc(this.notice)}</p>` : ""}

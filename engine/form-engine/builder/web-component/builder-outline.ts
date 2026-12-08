@@ -12,7 +12,6 @@
 import type { NestedTreeNodeView } from "../tree-editor/nested-tree-view.js";
 import { canDefineCustomElements } from "../../render/web-component/custom-element-base.js";
 import { BuilderPanelElement } from "./builder-panels.js";
-import { BuilderWords, type BuilderTextCatalog } from "../logic/builder-texts.js";
 import { applyTreeIndents, builderTokens, esc, treeTabHtml, TREE_STYLES } from "./builder-shared.js";
 import { rootStyleMarkup } from "../../render/web-component/root-styles.js";
 
@@ -37,25 +36,10 @@ export class DatumBuilderOutlineElement extends BuilderPanelElement {
   private bound = false;
   private signature: string | undefined;
   private hiddenSource: (() => ReadonlySet<string>) | undefined;
-  /** The builder's words (the text catalog), English until the host sets a locale or catalog. */
-  private readonly words = new BuilderWords();
-
-  /** The builder's own language for its words, not the form's. */
-  public set textLocale(value: string | undefined) {
-    if (this.words.locale !== value) {
-      this.words.locale = value;
-      this.signature = undefined;
-      this.paint();
-    }
-  }
-
-  /** A host's translations of the builder's words, by key; absent keys fall back to English. */
-  public set textCatalog(value: BuilderTextCatalog | undefined) {
-    if (this.words.catalog !== value) {
-      this.words.catalog = value;
-      this.signature = undefined;
-      this.paint();
-    }
+  /** The words moved: the outline draws again, whatever it drew last. */
+  protected override onWordsChange(): void {
+    this.signature = undefined;
+    this.paint();
   }
 
   /**

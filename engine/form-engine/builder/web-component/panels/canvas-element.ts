@@ -15,12 +15,7 @@ import {
 import type { BuilderMode, BuilderTrySession, CanvasSurfaceOptions } from "../builder-modes.js";
 import type { PdfConfiguration } from "../../../core/schema/pdf-layout.js";
 import type { ComponentNode } from "../../../core/schema/types.js";
-import {
-  BuilderWords,
-  type BuilderTextCatalog,
-  type BuilderTextKey,
-  type BuilderTextOptions
-} from "../../logic/builder-texts.js";
+import type { BuilderTextKey, BuilderTextOptions } from "../../logic/builder-texts.js";
 import {
   SEAMLESS_FRAME_ID,
   readFormChromeConfiguration,
@@ -1968,25 +1963,6 @@ export class DatumBuilderCanvasElement extends BuilderPanelElement implements Te
     return binding;
   }
 
-  /** The builder's words (the text catalog) for this panel's own chrome. */
-  private readonly words = new BuilderWords();
-
-  /** The builder's own language for its words (the text catalog's locale), not the form's. */
-  public set textLocale(value: string | undefined) {
-    if (this.words.locale !== value) {
-      this.words.locale = value;
-      this.onWordsChanged();
-    }
-  }
-
-  /** A host's translations of the builder's words, by key; absent keys fall back to English. */
-  public set textCatalog(value: BuilderTextCatalog | undefined) {
-    if (this.words.catalog !== value) {
-      this.words.catalog = value;
-      this.onWordsChanged();
-    }
-  }
-
   /** The words options: the builder's own locale and catalog when the host set them, else the form's locale. */
   private wordsFor(fallbackLocale: string | undefined): BuilderTextOptions {
     const locale = this.words.locale ?? fallbackLocale;
@@ -2001,7 +1977,7 @@ export class DatumBuilderCanvasElement extends BuilderPanelElement implements Te
    * place (the dynamic ones, such as the zoom readout and the selection bar, are written again
    * by the next sync) and repaints the preview for the words the chrome draws inside it.
    */
-  private onWordsChanged(): void {
+  protected override onWordsChange(): void {
     this.hooksMemo = undefined;
     if (this.rendererEl) {
       this.relabelShell();

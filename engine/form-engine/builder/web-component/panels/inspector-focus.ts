@@ -5,7 +5,7 @@
  * Functions of the panel's shadow root: they keep no state of their own.
  */
 import { numberBoxValue } from "./inspector-shared.js";
-import { findByFocusKey, focusWithCaret, keyedFocusOf, type KeyedFocus } from "../shared/focus-snapshot.js";
+import { findByFocusKey, focusWithCaret, keyedFocusOf, type KeyedFocus } from "../shared/focus-key.js";
 
 /**
  * Addresses the focused control across a panel repaint (see `captureFocus`). Every property

@@ -1,15 +1,16 @@
 /**
- * The base every builder panel extends: the shadow root, the controller it listens to, the
- * paints it holds and makes up, and the markup guard. Separate from the panels so a lazy panel
+ * The base every builder panel extends: when it listens to its controller, the paints it holds
+ * and makes up, and the markup guard (the shadow root, the controller, the Undo and Redo keys and
+ * the words are {@link BuilderControllerElement}'s). Separate from the panels so a lazy panel
  * (Header & footer, Variables, Tests) extends it without reaching for the docked panels' code.
  */
-import {
+import type {
   BuilderController,
-  type BuilderChangeEvent,
-  type BuilderChangeReason
+  BuilderChangeEvent,
+  BuilderChangeReason
 } from "../../controller/builder-controller.js";
-import { HTMLElementBase } from "../../../render/web-component/custom-element-base.js";
 import { defaultIconSet, type IconSet } from "../../../render/icons/icon-set.js";
+import { BuilderControllerElement } from "../controller-element.js";
 
 /**
  * Base for the independently-usable builder panels. Assign a shared
@@ -17,9 +18,7 @@ import { defaultIconSet, type IconSet } from "../../../render/icons/icon-set.js"
  * controller `change` / `selection`. It stops listening while out of the document and listens
  * again when put back, so a panel moved in the DOM keeps its controller.
  */
-export abstract class BuilderPanelElement extends HTMLElementBase {
-  protected readonly root: ShadowRoot;
-  protected ctrl: BuilderController | undefined;
+export abstract class BuilderPanelElement extends BuilderControllerElement {
   /**
    * Whether the controller on the panel is the builder's own — the form, the primary mode —
    * rather than another mode's. The form-level controls, the properties panel's
@@ -31,35 +30,12 @@ export abstract class BuilderPanelElement extends HTMLElementBase {
    */
   protected primaryValue = true;
   private iconsValue: IconSet | undefined;
-  private unsub: Array<() => void> = [];
   /** What this panel last wrote into its root; see {@link writeMarkup}. */
   private lastMarkup: string | undefined;
   /** Depth of {@link suspendPaints} calls: a caller setting several properties paints once. */
   private suspended = 0;
   /** Set when a paint was skipped, so it is made up as soon as the panel can draw again. */
   private missedPaint = false;
-  /**
-   * Where the panel's own Undo and Redo keys go: the shell's one method, which asks
-   * the mode's history first (a journey's Step view undoes over the form and the journey). No
-   * paint. Unset (a panel used on its own): the panel's controller's own Undo and Redo.
-   */
-  public historyStep: ((controller: BuilderController, direction: "undo" | "redo") => void) | undefined;
-
-  /** Undo or Redo from the panel's keys: through {@link historyStep} when the shell set one, else on the panel's controller. */
-  protected stepHistory(direction: "undo" | "redo"): void {
-    const controller = this.ctrl;
-    if (!controller) {
-      return;
-    }
-    if (this.historyStep) {
-      this.historyStep(controller, direction);
-    } else if (direction === "undo") {
-      controller.undo();
-    } else {
-      controller.redo();
-    }
-  }
-
   /**
    * Paints — unless there is nobody to paint to. A panel behind its strip item is not on
    * screen, and a caller part-way through setting several properties has not finished saying
@@ -111,11 +87,6 @@ export abstract class BuilderPanelElement extends HTMLElementBase {
   /** The canvas drew the form and how the selection is drawn moved (`BuilderController.drawingChanged`); nothing to do by default. */
   protected onDrawingChange(): void {}
 
-  constructor() {
-    super();
-    this.root = this.attachShadow({ mode: "open" });
-  }
-
   /**
    * The icon set the panel's chrome is drawn from. Unset, the default set —
    * whatever the page registered with `setDefaultIconSet`, else the engine's own drawings.
@@ -149,9 +120,8 @@ export abstract class BuilderPanelElement extends HTMLElementBase {
   }
 
   public set controller(controller: BuilderController | undefined) {
-    this.teardown();
     this.ctrl = controller;
-    this.subscribe();
+    this.listen();
     this.paint();
   }
 
@@ -196,32 +166,28 @@ export abstract class BuilderPanelElement extends HTMLElementBase {
   public connectedCallback(): void {
     // Back in the document after a move: the subscriptions the disconnect dropped come back.
     // The paint draws whatever the controller did meanwhile.
-    if (this.unsub.length === 0) {
-      this.subscribe();
+    if (!this.listening) {
+      this.listen();
     }
     this.paint();
   }
 
   public disconnectedCallback(): void {
-    this.teardown();
+    this.unlisten();
   }
 
-  /** Listens to the controller on the panel, if there is one; {@link teardown} stops it. */
-  private subscribe(): void {
-    const controller = this.ctrl;
-    if (!controller) {
-      return;
-    }
-    this.unsub.push(controller.on("change", (event) => this.onControllerChange(event.reason, event)));
-    this.unsub.push(controller.on("selection", () => this.onSelectionChange()));
-    this.unsub.push(controller.on("drawing", () => this.onDrawingChange()));
+  /** A panel hears the controller's changes, its selection and its drawing. */
+  protected override listeners(controller: BuilderController): Array<() => void> {
+    return [
+      controller.on("change", (event) => this.onControllerChange(event.reason, event)),
+      controller.on("selection", () => this.onSelectionChange()),
+      controller.on("drawing", () => this.onDrawingChange())
+    ];
   }
 
-  private teardown(): void {
-    for (const off of this.unsub) {
-      off();
-    }
-    this.unsub = [];
+  /** The builder's words changed: a full repaint by default. */
+  protected override onWordsChange(): void {
+    this.paint();
   }
 
   protected toggleCollapsed(): void {

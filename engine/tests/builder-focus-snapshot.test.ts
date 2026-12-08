@@ -1,12 +1,11 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it } from "vitest";
 
+import { findByFocusKey, keyedFocusOf } from "../form-engine/builder/web-component/shared/focus-key.js";
 import {
   attributesSelector,
   captureFocusSnapshot,
-  findByFocusKey,
   inputOfType,
-  keyedFocusOf,
   restoreFocusSnapshot
 } from "../form-engine/builder/web-component/shared/focus-snapshot.js";
 

@@ -11,7 +11,8 @@
 import { rootStyleMarkup } from "../../render/web-component/root-styles.js";
 import type { BuilderController } from "../controller/builder-controller.js";
 import { builderTokens, esc } from "../web-component/builder-shared.js";
-import { HTMLElementBase, canDefineCustomElements } from "../../render/web-component/custom-element-base.js";
+import { canDefineCustomElements } from "../../render/web-component/custom-element-base.js";
+import { BuilderControllerElement } from "../web-component/controller-element.js";
 import { journeyPageFormIds } from "../../core/schema/journey.js";
 import type { ComponentNode, FormDefinition } from "../../core/schema/types.js";
 import type { PdfLayoutDocument } from "../../core/schema/pdf-layout.js";
@@ -21,7 +22,6 @@ import { pdfLayoutLabel, pdfLayoutsOf } from "../pdf-designer/layout-catalog.js"
 import { journeyLabel } from "../journey-designer/journey-catalog.js";
 import { missingLayoutBindings } from "../pdf-designer/layout-bindings.js";
 import { conditionSentence } from "../logic/logic-model.js";
-import type { BuilderTextCatalog } from "../logic/builder-texts.js";
 import { areaWords } from "./overview-texts-en.js";
 import { loadChunk } from "../retrying-import.js";
 
@@ -58,10 +58,7 @@ function loadDiagnoser(): Promise<JourneyDiagnoser> {
   return loadChunk(diagnoserChunk);
 }
 
-export class DatumBuilderOverviewElement extends HTMLElementBase {
-  private readonly root: ShadowRoot;
-  private ctrl: BuilderController | undefined;
-  private unsubscribe: (() => void) | undefined;
+export class DatumBuilderOverviewElement extends BuilderControllerElement {
   private definitionSource: (() => FormDefinition | undefined) | undefined;
   private modeIds: readonly string[] = [];
   private sectionValue: OverviewSection = "journeys";
@@ -71,55 +68,36 @@ export class DatumBuilderOverviewElement extends HTMLElementBase {
   /** The definition (by signature) whose diagnostics failed to load: shown as "Couldn't check", not asked for again until it changes. */
   private diagnoseFailed: string | undefined;
   private bound = false;
-  /** The builder's words (the text catalog) for the overview's own lines. */
-  private readonly words = areaWords();
 
-  /** The builder's own language for its words, not the form's. */
-  public set textLocale(value: string | undefined) {
-    if (this.words.locale !== value) {
-      this.words.locale = value;
-      this.paint();
-    }
-  }
-
-  /** A host's translations of the builder's words, by key; absent keys fall back to English. */
-  public set textCatalog(value: BuilderTextCatalog | undefined) {
-    if (this.words.catalog !== value) {
-      this.words.catalog = value;
-      this.paint();
-    }
-  }
-
+  /** The overview's own lines read its area's English as well as the core's. */
   public constructor() {
-    super();
-    this.root = this.attachShadow({ mode: "open" });
+    super(areaWords());
+  }
+
+  /** The builder's words changed: the overview draws its lines again. */
+  protected override onWordsChange(): void {
+    this.paint();
   }
 
   public connectedCallback(): void {
     this.bind();
-    this.subscribe();
+    this.listen();
     this.paint();
   }
 
   public disconnectedCallback(): void {
-    this.unsubscribe?.();
-    this.unsubscribe = undefined;
+    this.unlisten();
   }
 
-  /**
-   * Listens to the controller's changes while the surface is on the page. A surface the shell drops
-   * (a reconnect replaces its markup) would otherwise stay in the controller's listener list for
-   * the controller's life, so it lets go on disconnect and takes the listener again on connect.
-   * The controller itself stays: the setter owns that, and clearing it would also clear the
-   * controller's single leave-guard slot.
-   */
-  private subscribe(): void {
-    this.unsubscribe?.();
-    this.unsubscribe = this.ctrl?.on("change", (event) => {
-      if (event.reason !== "select" && event.reason !== "preview") {
-        this.paint();
-      }
-    });
+  /** The overview hears the controller's changes, and repaints for all but a selection or a preview. */
+  protected override listeners(controller: BuilderController): Array<() => void> {
+    return [
+      controller.on("change", (event) => {
+        if (event.reason !== "select" && event.reason !== "preview") {
+          this.paint();
+        }
+      })
+    ];
   }
 
   /** The form's controller: its changes repaint the overview. */
@@ -127,11 +105,10 @@ export class DatumBuilderOverviewElement extends HTMLElementBase {
     if (value === this.ctrl) {
       return;
     }
-    this.unsubscribe?.();
-    this.unsubscribe = undefined;
+    this.unlisten();
     this.ctrl = value;
     if (this.isConnected) {
-      this.subscribe();
+      this.listen();
     }
     this.paint();
   }
