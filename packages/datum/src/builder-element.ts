@@ -74,7 +74,6 @@ import {
   type PdfLayoutDocument,
   type PdfPageRasterizer,
   type PdfTemplateResolver,
-  type PdfThemeDefinition,
   type PrintTheme,
   type TranslationCatalog,
   rootStyleMarkup
@@ -126,6 +125,7 @@ import {
   parseList,
   codeOf,
   reportError,
+  resolveElementPdfTheme,
   reportUnresolved,
   reportWarning,
   type DatumWarningDetail,
@@ -4468,7 +4468,7 @@ export class DatumFormBuilderElement extends ElementBase {
     const element = this;
     const dress = (support: PdfBuilderModeSupport): PdfBuilderModeSupport => ({
       ...support,
-      theme: this.resolvedPdfTheme() ?? support.theme,
+      theme: resolveElementPdfTheme(this, this.themesValue, this.pdfThemeValue, this.unresolvedThemes) ?? support.theme,
       themes: support.themes ?? this.themesValue.pdfLookup,
       get binding() {
         return element.canvasPdfSuggestion() ?? support.binding;
@@ -4488,22 +4488,6 @@ export class DatumFormBuilderElement extends ElementBase {
     const id = picked ?? (typeof value === "string" ? value : undefined);
     const binding = own ?? (id === undefined ? undefined : bindingById(id));
     return binding?.pdfTheme === undefined ? undefined : { id: binding.id, pdfTheme: binding.pdfTheme };
-  }
-
-  /** The `pdf-theme` attribute's theme; unset is `undefined`, a typo is reported once and ignored. */
-  private resolvedPdfTheme(): PdfThemeDefinition | undefined {
-    if (this.pdfThemeValue === undefined || this.pdfThemeValue === null) {
-      return undefined;
-    }
-    const key = `pdf:${String(this.pdfThemeValue)}`;
-    try {
-      const theme = this.themesValue.resolvePdf(this.pdfThemeValue);
-      this.unresolvedThemes.delete(key);
-      return theme;
-    } catch (error) {
-      reportUnresolved(this, this.unresolvedThemes, key, error, "pdf-theme.unresolved");
-      return undefined;
-    }
   }
 
   /** What the canvas draws the form with: the binding and its files, and the bindings the picker offers. */

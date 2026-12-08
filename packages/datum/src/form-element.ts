@@ -91,7 +91,7 @@ import {
   parseJsonAttribute,
   parseList,
   reportError,
-  reportUnresolved,
+  resolveElementPdfTheme,
   reportWarning,
   resolveStorage,
   toDefinitionByteLimit,
@@ -136,7 +136,6 @@ import type {
   PdfTemplateResolver,
   LiveAssets,
   LiveBinding,
-  PdfThemeDefinition,
   PdfUnknownComponentPolicy
 } from "@argusvane/datum-engine";
 
@@ -4315,7 +4314,7 @@ export class DatumFormElement extends ElementBase {
     // in datum-pdf.js maps them (pdf-render.ts), so the element and the function draw one document.
     const drawing = pdf
       ? pdfServiceDependencies(this.pdfSupportValue, {
-          theme: this.resolvedPdfTheme(),
+          theme: resolveElementPdfTheme(this, this.themesValue, this.pdfThemeValue, this.unresolvedThemes),
           themes: this.themesValue.pdfLookup,
           templates: this.pdfTemplatesValue
         })
@@ -4332,22 +4331,6 @@ export class DatumFormElement extends ElementBase {
     const signs = pdf && this.allowsSigning("pdfSigner and pdfSignature");
     renderer.pdfSigner = signs ? this.pdfSignerValue : undefined;
     renderer.pdfSignature = signs ? this.pdfSignatureValue : undefined;
-  }
-
-  /** The `pdf-theme` attribute's theme; unset is `undefined` (the support's, else the engine default), a typo is reported once. */
-  private resolvedPdfTheme(): PdfThemeDefinition | undefined {
-    if (this.pdfThemeValue === undefined || this.pdfThemeValue === null) {
-      return undefined;
-    }
-    const key = `pdf:${String(this.pdfThemeValue)}`;
-    try {
-      const theme = this.themesValue.resolvePdf(this.pdfThemeValue);
-      this.unresolvedThemes.delete(key);
-      return theme;
-    } catch (error) {
-      reportUnresolved(this, this.unresolvedThemes, key, error, "pdf-theme.unresolved");
-      return undefined;
-    }
   }
 
   /** A PDF that failed in the renderer: the PDF service chunk not arriving is told to the page, then the failure goes on to the caller. */
