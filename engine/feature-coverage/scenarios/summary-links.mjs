@@ -1,5 +1,6 @@
 // SUM-01, SUM-02: the error summary's lines and links. On the `single` corpus form an empty
-// submit gives two blocking errors, in form order: `name`, then `amount` in the grid's first row.
+// submit gives three blocking errors, in form order: `name`, the grid's least rows (its one row is
+// drawn but holds no answer, and only a filled row counts), then `amount` in that row.
 
 const LINKS = "[data-datum-summary] a[href]";
 
@@ -20,15 +21,17 @@ export default {
     t.check(
       "SUM-01: lines in form order, each with its label and message",
       /Full name/.test(texts[0] ?? "") &&
-        /Amount/.test(texts[1] ?? "") &&
-        texts.every((x) => x.includes("This field is required")),
+        /Expenses/.test(texts[1] ?? "") &&
+        /Amount/.test(texts[2] ?? "") &&
+        [texts[0] ?? "", texts[2] ?? ""].every((x) => x.includes("This field is required")) &&
+        (texts[1] ?? "").includes("Too few rows filled in"),
       texts
     );
-    t.check("SUM-01: a row field's line names its row", /Row 1/.test(texts[1] ?? ""), texts[1]);
+    t.check("SUM-01: a row field's line names its row", /Row 1/.test(texts[2] ?? ""), texts[2]);
 
     // Each link goes to its field's control: the href names an id in the same root, a click focuses it.
     const expected = blocking.map((e) => e.path);
-    t.equal(expected, ["name", "grid[0].amount"], "SUM-02: the errors' value paths");
+    t.equal(expected, ["name", "grid", "grid[0].amount"], "SUM-02: the errors' value paths");
     for (let i = 0; i < links.length; i += 1) {
       const href = await t.page.locator(LINKS).nth(i).getAttribute("href");
       const id = (href ?? "").replace(/^#/, "");
@@ -36,7 +39,11 @@ export default {
       t.check(`SUM-02: link ${i + 1}'s href ${href} names one element`, target.length === 1, target);
       await t.page.locator(LINKS).nth(i).click();
       await t.drawn();
-      await t.expectFocus({ valuePath: expected[i], id }, `SUM-02: link ${i + 1} focuses ${expected[i]}'s control`);
+      // A grid's own line (its row count) goes to the grid's Add button; a field's to its control.
+      await t.expectFocus(
+        expected[i] === "grid" ? { id: "grid__add", tag: "button" } : { valuePath: expected[i], id },
+        `SUM-02: link ${i + 1} focuses ${expected[i]}'s control`
+      );
       const active = await t.active();
       t.check(
         `SUM-02: link ${i + 1} lands on a control, not the wrapper`,
@@ -53,8 +60,8 @@ export default {
     await t.key("Tab");
     await t.validate();
     const left = await t.query(LINKS);
-    t.equal(left.length, 1, "SUM-02: one line left after answering the name");
-    await t.page.locator(LINKS).first().click();
+    t.equal(left.length, 2, "SUM-02: the grid's two lines are left after answering the name");
+    await t.page.locator(LINKS).nth(1).click();
     await t.drawn();
     await t.expectFocus(
       { valuePath: "grid[0].amount" },

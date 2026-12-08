@@ -1,6 +1,7 @@
 // SUM-02 (radios, a date), SUM-03, SUM-04, SUM-05: where each kind of summary line goes. On
-// `coverage-summary` an empty check gives name, contact (radios), birth (a date) and a grid
-// cell. A line goes to its field's focus target: a radio group's checked option else its first,
+// `coverage-summary` an empty check gives name, contact (radios), birth (a date), a grid cell
+// and each grid's least rows (their rows are drawn but hold no answer, and only a filled row
+// counts). A line goes to its field's focus target: a radio group's checked option else its first,
 // a date's first missing part, a grid row's own field; a cell error no row owns goes to the
 // grid's Add button; a form-level error is listed with no link.
 
@@ -27,7 +28,9 @@ export default {
         "Full name: This field is required",
         "Contact by: This field is required",
         "Date of birth: This field is required",
-        "Row 1: Cost: This field is required"
+        "Costs: Too few rows filled in: fill in at least 1.",
+        "Row 1: Cost: This field is required",
+        "Pairs: Too few rows filled in: fill in at least 2."
       ],
       "SUM-01: the lines, in form order, with the row's name on the grid's"
     );
@@ -124,11 +127,11 @@ export default {
     // The summary follows the errors: answering takes the line away, and the last one takes the summary with it.
     await t.load("coverage-summary");
     await t.validate();
-    t.equal((await t.query(LINKS)).length, 4, "SUM-05: four lines to start");
+    t.equal((await t.query(LINKS)).length, 6, "SUM-05: six lines to start");
     await t.type({ path: "name" }, "Ada Lovelace");
     await t.key("Tab");
     await t.validate();
-    t.equal((await t.query(LINKS)).length, 3, "SUM-05: answering the name took its line away");
+    t.equal((await t.query(LINKS)).length, 5, "SUM-05: answering the name took its line away");
     await t.page.locator("#contact__2").check();
     await t.drawn();
     await t.type({ path: "birth" }, "7");
@@ -138,6 +141,10 @@ export default {
     await t.page.keyboard.type("1990");
     await t.drawn();
     await t.type({ path: "rows[0].cost" }, "12");
+    await t.key("Tab");
+    await t.type({ path: "pair[0].left" }, "a");
+    await t.key("Tab");
+    await t.type({ path: "pair[1].left" }, "b");
     await t.key("Tab");
     await t.validate();
     t.equal(await t.errors(), [], "SUM-05: no errors are left");

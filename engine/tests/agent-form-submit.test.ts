@@ -96,7 +96,7 @@ describe("submit refusals", () => {
     // toward the least, so the grid is refused beside its row's required cell.
     expect(((result.details as Row).errors as Row[]).map((error) => [error.path, error.code, error.message])).toEqual([
       ["name", "required", "This field is required"],
-      ["grid", "rows.min", "Too few rows: add at least 1."],
+      ["grid", "rows.min", "Too few rows filled in: fill in at least 1."],
       ["grid[0].amount", "required", "This field is required"]
     ]);
     expect(setup.runtime.errors().length).toBe(3);

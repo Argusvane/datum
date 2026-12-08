@@ -146,7 +146,7 @@ export const QUEBEC_MESSAGES: LanguagePackTable = {
     fileCount: "Trop de fichiers : le maximum est {maxFiles}.",
     "option.notAllowed": "Choisissez l'une des options proposées.",
     rule: "Vérifiez cette réponse.",
-    "rows.min": "Il manque des lignes : ajoutez-en au moins {min}.",
+    "rows.min": "Il manque des lignes remplies : remplissez-en au moins {min}.",
     "rows.max": "Trop de lignes : le maximum est {max}."
   }
 };

@@ -161,7 +161,7 @@ export const DEFAULT_VALIDATION_MESSAGES: Readonly<Record<string, string>> = {
     "Your answers could not be checked: some questions depend on each other. Change an answer and try again.",
   "validator.failed": "This answer could not be checked. Try again later.",
   rule: "Check this answer",
-  "rows.min": "Too few rows: add at least {min}.",
+  "rows.min": "Too few rows filled in: fill in at least {min}.",
   "rows.max": "Too many rows: at most {max}."
 };
 

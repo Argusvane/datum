@@ -136,6 +136,8 @@ release across npm, Maven Central and PyPI. 0.1.0, 0.2.0 and 0.3.0 are published
   too few rows when its stored values were judged again. A grid that opens with blank starting rows to meet its
   minimum is under it until they are filled; the error's `count` is the number of filled rows. The most rows
   (`maxRows`, `rows.max`) and the row cap still count every row.
+  The message now reads "Too few rows filled in: fill in at least {min}." (in English and in the Quebec binding's
+  French), since the rows may be there and blank.
 - The validation program works nothing out for a row left with no answer once its hidden answers are withheld, as
   for the `{}` a browser posts: a calculated cell of such a row was stored when a host sent the hidden answer.
 - The validation program folds a submission that carries hidden answers again without them (all of them, then each

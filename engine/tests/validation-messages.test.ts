@@ -338,7 +338,7 @@ describe("DEFAULT_VALIDATION_MESSAGES", () => {
   it("words a data grid's row count with no plural to agree with the bound, in English and in a translation", () => {
     // "Add at least 1 rows." read wrong for a bound of one: the bound stands alone after the colon.
     expect(resolveValidationMessage({ code: "rows.min", parameters: { min: 1, count: 0 } }, undefined, "en")).toBe(
-      "Too few rows: add at least 1."
+      "Too few rows filled in: fill in at least 1."
     );
     expect(resolveValidationMessage({ code: "rows.max", parameters: { max: 1, count: 2 } }, undefined, "en")).toBe(
       "Too many rows: at most 1."
