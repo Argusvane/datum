@@ -16,8 +16,8 @@ export * from "./builder/web-component/studio-dark-theme.js";
 export * from "./builder/web-component/builder-theme-registry.js";
 // The size sentence for a definition past its cap, shared by the builder's Open and the elements: pure, so it adds nothing to a bundle.
 export { bytesInWords, definitionSizeProblem } from "./builder/web-component/definition-size.js";
-// The Submit button a new form starts with, shared by the builder element and Try it: pure, so it adds nothing to a bundle.
-export { isStarterSubmitButton, starterSubmitButton } from "./builder/web-component/starter-submit.js";
+// The Submit button a new form starts with, and the test for a button that submits, shared by the builder element and Try it: pure, so it adds nothing to a bundle.
+export { hasSubmitButton, isStarterSubmitButton, starterSubmitButton } from "./builder/web-component/starter-submit.js";
 export * from "./registry/index.js";
 export * from "./validation/core/validation-pipeline.js";
 export * from "./validation/core/field-constraints.js";

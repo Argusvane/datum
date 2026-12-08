@@ -203,6 +203,10 @@ release across npm, Maven Central and PyPI. 0.1.0, 0.2.0 and 0.3.0 are published
   exported from the builder bundle, so a page can name the type it is handed.
 - `sameAnswer(a, b)` is exported from the engine's root: the runtime's comparison of two answers by content, with
   a record's keys in any order, which `<datum-form>` now uses for a journey's worked-out value.
+- `hasSubmitButton(node)`, whether a button anywhere in a tree submits the form, and `featureLeftOutMessage`,
+  `featureIgnoredMessage` and `unknownFeaturesMessage`, the sentences for a feature the `features` list leaves out
+  and for words in it that name no feature, are exported from the engine's root. `<datum-form>`,
+  `<datum-form-builder>`, Try it and the agent's form check now use them, so each is written in one place.
 
 ### Removed
 

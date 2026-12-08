@@ -31,7 +31,7 @@ import { FormEventType, type PageBlockedEventData, type PageChangedEventData } f
 import type { FormEvent } from "../../core/events/event-bus.js";
 import { TRY_SUBMISSION_FAILED_MESSAGE, trySubmissionReference } from "../controller/try-submission.js";
 import { esc } from "./builder-shared.js";
-import { starterSubmitButton } from "./starter-submit.js";
+import { hasSubmitButton, starterSubmitButton } from "./starter-submit.js";
 import type { BuilderWords } from "../logic/builder-texts.js";
 import type {
   CanvasScenarioShowing,
@@ -117,17 +117,6 @@ export interface CheckAnswersOptions {
   rowBounds?: Readonly<Record<string, { minRows: number; maxRows: number | undefined }>> | undefined;
   /** What a label resolves through in {@link checkAnswers} (the form's map, the host's catalog); absent, the authored label. */
   sources?: TextSources;
-}
-
-/** Whether a button anywhere in the tree submits the form (`action` `submit`, or `download`, which submits and saves the file). */
-export function hasSubmitButton(node: ComponentNode): boolean {
-  if (node.type === "button") {
-    const action = (node.configuration as { action?: unknown } | undefined)?.action;
-    if (action === "submit" || action === "download") {
-      return true;
-    }
-  }
-  return Object.values(node.children ?? {}).some((group) => (group ?? []).some((child) => hasSubmitButton(child)));
 }
 
 /** The browser's checks on the answers as errors, as the form's field rules make them; those on hidden components are left out. */

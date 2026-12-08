@@ -142,3 +142,25 @@ export function parseFormFeatures(input: FormFeaturesInput): ParsedFormFeatures 
   }
   return { features: FORM_FEATURES.filter((feature) => named.has(feature) && !excluded.has(feature)), unknown };
 }
+
+/**
+ * The error a method of a feature the `features` list leaves out fails with: `what` (the call,
+ * `renderPdf()`) is not available on the element whose tag is `tag`. The form elements and the
+ * builder element word it the same.
+ */
+export function featureLeftOutMessage(tag: string, feature: string, what: string): string {
+  return `${what} is not available: the features list of this <${tag}> does not include "${feature}"`;
+}
+
+/**
+ * The console warning for something the page asked of a feature the `features` list leaves out
+ * (`asked`, as "the pdfSigner setting"): it is ignored, and the element whose tag is `tag` says so.
+ */
+export function featureIgnoredMessage(tag: string, feature: string, asked: string): string {
+  return `[${tag}] Ignoring ${asked}: the features list does not include "${feature}".`;
+}
+
+/** What a `features` list holding words that name no feature and no preset is reported with, each word quoted. */
+export function unknownFeaturesMessage(unknown: readonly string[]): string {
+  return `features names no such feature or preset: ${unknown.map((word) => `"${word}"`).join(", ")}`;
+}

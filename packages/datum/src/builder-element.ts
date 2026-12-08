@@ -17,6 +17,7 @@ import {
   isBuilderHostControlRoot,
   normalizeBuilderFeatures,
   parseBuilderFeatures,
+  unknownFeaturesMessage,
   warnBuilderFeatureOnce,
   loadJourneyBuilderMode,
   definitionSizeProblem,
@@ -58,6 +59,9 @@ import {
   type JourneyBuilderMode,
   type JourneyBuilderModeModule,
   FormulaFunctionRegistry,
+  escapeHtml,
+  featureLeftOutMessage,
+  hasSubmitButton,
   isStarterSubmitButton,
   starterSubmitButton,
   bindingAssetsById,
@@ -451,17 +455,6 @@ function startingFormRoot(): FormDefinition["root"] {
   const root = emptyFormRoot();
   root.children = { content: [starterSubmitButton()] };
   return root;
-}
-
-/** Whether a button anywhere in the tree submits the form (`action` `submit`, or `download`, which submits and saves the file). */
-function hasSubmitButton(node: FormDefinition["root"]): boolean {
-  if (node.type === "button") {
-    const action = (node.configuration as { action?: unknown } | undefined)?.action;
-    if (action === "submit" || action === "download") {
-      return true;
-    }
-  }
-  return Object.values(node.children ?? {}).some((group) => (group ?? []).some((child) => hasSubmitButton(child)));
 }
 
 /** The text-table key of what a Download says when the form it saves has no submit button. */
@@ -1245,11 +1238,7 @@ export class DatumFormBuilderElement extends ElementBase {
           // Left out rather than read as "everything": a typo can only narrow what exists, so say which word it was.
           const unknown = unknownBuilderFeatureTokens(value);
           if (unknown.length > 0) {
-            reportError(
-              this,
-              "features.unknown",
-              `features names no such feature or preset: ${unknown.map((word) => `"${word}"`).join(", ")}`
-            );
+            reportError(this, "features.unknown", unknownFeaturesMessage(unknown));
           }
           this.applyFeatures(value === null ? undefined : parseBuilderFeatures(value));
           break;
@@ -3090,11 +3079,7 @@ export class DatumFormBuilderElement extends ElementBase {
   /** The chunk's attachment for a call: the token must be on and the element on the page. */
   private requireAgent(what: string): Promise<BuilderAgentAttachment> {
     if (this.featuresValue?.has("agent") !== true) {
-      return Promise.reject(
-        new Error(
-          `${what} is not available: the features list of this <${this.tagName.toLowerCase()}> does not include "agent"`
-        )
-      );
+      return Promise.reject(new Error(featureLeftOutMessage(this.tagName.toLowerCase(), "agent", what)));
     }
     if (!this.isConnected) {
       return Promise.reject(new Error(`${what} needs this <${this.tagName.toLowerCase()}> to be on the page`));
@@ -3426,9 +3411,7 @@ export class DatumFormBuilderElement extends ElementBase {
    */
   private innerBuilderAttributes(): string {
     const attr = (name: string, value: string | undefined): string =>
-      value === undefined
-        ? ""
-        : ` ${name}="${value.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;")}"`;
+      value === undefined ? "" : ` ${name}="${escapeHtml(value)}"`;
     return (
       attr("persist-panels", this.persistPanelsValue) +
       attr("workspace", this.workspaceValue) +
@@ -3829,7 +3812,7 @@ export class DatumFormBuilderElement extends ElementBase {
       return;
     }
     const cards: string[] = [];
-    const word = (key: string): string => escapeText(this.shellWord(key));
+    const word = (key: string): string => escapeHtml(this.shellWord(key));
     // The failure card; after Retry it stays while the chunk comes (busy: the same button, aria-disabled so it keeps focus).
     const card = (side: "pdf" | "journeys", busy: boolean): string => {
       const name = side === "pdf" ? "layouts" : "journeys";
@@ -4554,11 +4537,6 @@ function sameData(a: unknown, b: unknown): boolean {
     keys.length === Object.keys(right).length &&
     keys.every((key) => Object.prototype.hasOwnProperty.call(right, key) && sameData(left[key], right[key]))
   );
-}
-
-/** Text for the status card's markup. */
-function escapeText(text: string): string {
-  return text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 }
 
 /** `definition` with its `journey` block replaced, in place when it had one; `undefined` drops the key. */
