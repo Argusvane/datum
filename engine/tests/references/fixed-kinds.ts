@@ -222,6 +222,18 @@ export function isComponentIdThatIsNoId(key: string, value: unknown): boolean {
 }
 
 /**
+ * For an open designer's follow-up: a bare placeholder led by a word the frozen oracles read as a
+ * scope (`{{host.x}}`, `{{row.x}}`, `{{ancestor.x}}`, `{{component.x}}`). The oracles leave one as
+ * written; a bare name now always reads a field (#92), so it follows a rename or a move of that
+ * field's data. The fixtures hold none (`withoutRendererPlaceholders`), but a rename to `host` or
+ * `row` makes one in an open tree, and from the next step on the two differ by design. Whether
+ * `text` (a text, or a tree's and its drafts' JSON) holds one.
+ */
+export function spellsScopeWordPlaceholder(text: string): boolean {
+  return /\{\{\s*(?:host|row|ancestor|component)\.[^{}]*\}\}/.test(text);
+}
+
+/**
  * For a duplicate (`copyOf`): the key each rule of the copy reads in its grid row (`row.<key>`).
  * A copied row field with no data key takes its row key from its id, which the copy renames, so
  * the copy's rules now read the copy's keys (#59); the frozen copy left them reading the
