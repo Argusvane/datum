@@ -20,6 +20,7 @@ import { kernelStructureLimits, kernelStructureMessage } from "../../core/expres
 import { sizeWords } from "../definition-budget.js";
 import { supportedLocaleCodes } from "../../core/localization/supported-locales.js";
 import {
+  addressKey,
   copyTranslations,
   listTranslations,
   pruneTranslations,
@@ -41,7 +42,7 @@ import type { ControllerInternals } from "./controller-internals.js";
 import { translationsCommand } from "./controller-languages.js";
 import { addTarget, subtreeSlotProblem } from "./controller-placement.js";
 import { validateId } from "./controller-problems.js";
-import { isPlainObject } from "./controller-property-paths.js";
+import { isRecord } from "../../core/util/values.js";
 import { textsOf } from "./controller-texts.js";
 import { moveRowKeysInRules, repointCopiedReferences } from "../references/rewrite-rules.js";
 import { FORM_TOO_DEEP, reusedNodes, collectIds, isSeededSubmit } from "./controller-tree-shape.js";
@@ -52,7 +53,7 @@ import type {
   InsertComponentsOptions,
   InsertComponentsResult
 } from "./controller-types.js";
-import { addressKey, sweepConfigurationTexts, type RenamedTextId } from "./translation-rules.js";
+import { sweepConfigurationTexts, type RenamedTextId } from "./translation-rules.js";
 
 /** {@link add} at `index` in the slot (the end when `undefined`); the new id, or `undefined` when refused. */
 export function addNode(
@@ -75,7 +76,7 @@ export function addNode(
   }
   if (init?.configuration) {
     node.configuration = {
-      ...(isPlainObject(node.configuration) ? (node.configuration as Record<string, unknown>) : {}),
+      ...(isRecord(node.configuration) ? (node.configuration as Record<string, unknown>) : {}),
       ...structuredClone(init.configuration)
     };
   }
@@ -577,9 +578,7 @@ export function copyOf(
   const copy = structuredClone(original);
   const visit = (node: ComponentNode, sameScope: boolean): void => {
     node.id = renames.get(node.id) ?? node.id;
-    const configuration = isPlainObject(node.configuration)
-      ? (node.configuration as Record<string, unknown>)
-      : undefined;
+    const configuration = isRecord(node.configuration) ? (node.configuration as Record<string, unknown>) : undefined;
     if (sameScope && configuration && DATA_KEY_PROPERTY in configuration) {
       delete configuration[DATA_KEY_PROPERTY];
     }

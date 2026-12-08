@@ -17,7 +17,7 @@ import { sameData } from "../../core/localization/locale-documents.js";
 import { isValidComponentId } from "../../core/tree/component-id.js";
 import { NESTING_MAX, nestsPast } from "../../core/tree/nesting.js";
 import type { ControllerInternals } from "./controller-internals.js";
-import { isPlainObject } from "./controller-property-paths.js";
+import { isRecord } from "../../core/util/values.js";
 import { structureProblem } from "./controller-tree-shape.js";
 
 /** A container's switch between holding its children's answers in a record of its own and leaving them where it sits. */
@@ -68,7 +68,7 @@ export function replaceScratchConfiguration(scratch: ComponentTree, componentId:
 
 /** Whether a configuration change may move where answers are stored. */
 export function movesData(before: unknown, after: unknown): boolean {
-  const read = (value: unknown, key: string): unknown => (isPlainObject(value) ? value[key] : undefined);
+  const read = (value: unknown, key: string): unknown => (isRecord(value) ? value[key] : undefined);
   return ["dataKey", "scopeData"].some((key) => !sameData(read(before, key) ?? null, read(after, key) ?? null));
 }
 
@@ -122,7 +122,7 @@ export function checkDataKeyFor(controller: ControllerInternals, componentId: st
     return problem;
   }
   const node = controller.editor.componentTree().find(componentId);
-  const configuration = isPlainObject(node?.configuration) ? (node.configuration as Record<string, unknown>) : {};
+  const configuration = isRecord(node?.configuration) ? (node.configuration as Record<string, unknown>) : {};
   return renameDataProblem(controller, componentId, seatAfterSave(controller, componentId), {
     ...configuration,
     [DATA_KEY_PROPERTY]: blank(edited) ? undefined : edited
@@ -141,7 +141,7 @@ export function checkScopeDataFor(controller: ControllerInternals, componentId: 
     return undefined;
   }
   const read = (configuration: unknown): unknown =>
-    (isPlainObject(configuration) ? configuration[SCOPE_DATA_PROPERTY] : undefined) ?? null;
+    (isRecord(configuration) ? configuration[SCOPE_DATA_PROPERTY] : undefined) ?? null;
   if (sameData(read(draft.configuration), read(controller.editor.componentTree().find(componentId)?.configuration))) {
     return undefined;
   }

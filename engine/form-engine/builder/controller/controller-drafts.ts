@@ -27,9 +27,9 @@ import {
   ruleProblemsFor,
   hookProblemsFor
 } from "./controller-problems.js";
+import { isRecord } from "../../core/util/values.js";
 import {
   canonicalJson,
-  isPlainObject,
   writeRule,
   UNSET_WHEN_EMPTY,
   UNSET_WHEN_DEFAULT,
@@ -75,7 +75,7 @@ export function restoreTouchedPaths(draft: unknown, before: unknown, after: unkn
   }
   const from = before ?? {};
   const to = after ?? {};
-  if (isPlainObject(from) && isPlainObject(to) && isPlainObject(draft)) {
+  if (isRecord(from) && isRecord(to) && isRecord(draft)) {
     const out: Record<string, unknown> = { ...draft };
     for (const key of new Set([...Object.keys(from), ...Object.keys(to)])) {
       const value = restoreTouchedPaths(draft[key], from[key], to[key], keepEdited);
@@ -172,7 +172,7 @@ export function setDraftProperty(
   if (!draft) {
     return;
   }
-  if (!isPlainObject(draft.configuration)) {
+  if (!isRecord(draft.configuration)) {
     draft.configuration = {};
   }
   // Back to what the form holds — the saved value, or, where the form sets nothing, what the
@@ -457,12 +457,12 @@ export function keepDraftsInStep(
     }
     kept = true;
     if (edit.target === "rules") {
-      const rules = isPlainObject(draft.rules) ? { ...(draft.rules as Record<string, unknown>) } : {};
+      const rules = isRecord(draft.rules) ? { ...(draft.rules as Record<string, unknown>) } : {};
       // A copy, as for a setting below.
       writeRule(rules, edit.propertyPath, structuredClone(edit.value));
       draft.rules = Object.keys(rules).length > 0 ? (rules as ComponentRules) : undefined;
     } else {
-      if (!isPlainObject(draft.configuration)) {
+      if (!isRecord(draft.configuration)) {
         draft.configuration = {};
       }
       // A copy: the caller editing its object later never changes what Save commits.
@@ -482,7 +482,7 @@ export function draftRulesCommand(
 ): DraftRulesCommand | undefined {
   const changes: { id: string; before: ComponentRules | undefined; after: ComponentRules | undefined }[] = [];
   for (const [id, draft] of controller.drafts) {
-    if (!isPlainObject(draft.rules)) {
+    if (!isRecord(draft.rules)) {
       continue;
     }
     const after = rewrite(id, draft.rules);
@@ -594,7 +594,7 @@ export function restoreIntoDraft(
   }
   draft.configuration =
     restoreTouchedPaths(
-      isPlainObject(draft.configuration) ? draft.configuration : {},
+      isRecord(draft.configuration) ? draft.configuration : {},
       was.configuration,
       now.configuration
     ) ?? {};
@@ -602,6 +602,6 @@ export function restoreIntoDraft(
   // drafts' rules (a rename followed, a removal's references) has already been taken back or
   // made again on it, and the tree's copy of the rule would lose what they added.
   const rules = restoreTouchedPaths(draft.rules ?? {}, was.rules, now.rules, true);
-  draft.rules = isPlainObject(rules) && Object.keys(rules).length > 0 ? (rules as ComponentRules) : undefined;
+  draft.rules = isRecord(rules) && Object.keys(rules).length > 0 ? (rules as ComponentRules) : undefined;
   return controller.hasPendingChanges(id);
 }

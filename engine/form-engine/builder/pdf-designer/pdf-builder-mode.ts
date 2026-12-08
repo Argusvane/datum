@@ -35,8 +35,10 @@
  * at once — history, a language removed, Save, the catalog's own edits — stays here and never waits for it.
  */
 import { setRootStyles } from "../../render/web-component/root-styles.js";
+import { asRecord } from "../../core/util/values.js";
 import type { DataSourceSet, TranslationCatalog } from "../../core/schema/contracts.js";
 import {
+  addressKey,
   copyTranslations,
   listTranslations,
   moveTranslations,
@@ -575,13 +577,6 @@ interface LayoutEntry {
   /** What the root's inspector notes about the layout's condition: the controller's `notes` hook, one per entry. */
   notes: NonNullable<BuilderControllerOptions["notes"]>;
   unsubscribe: () => void;
-}
-
-function readConfig(node: ComponentNode | undefined): Record<string, unknown> {
-  const configuration = node?.configuration;
-  return configuration && typeof configuration === "object" && !Array.isArray(configuration)
-    ? (configuration as Record<string, unknown>)
-    : {};
 }
 
 /** How many pruned subtrees the mode holds against an Undo (see `PdfBuilderModeImpl.pruned`). */
@@ -2174,7 +2169,7 @@ class PdfBuilderModeImpl implements PdfBuilderMode {
         path.every((segment, at) => item.address.path[at] === segment)
     );
     if (held.length > 0) {
-      const key = JSON.stringify([prefix.kind, prefix.owner ?? null, ...path]);
+      const key = addressKey(prefix);
       this.pruned.delete(key);
       this.pruned.set(key, held);
       // An Undo that never comes must not grow the session without end: the oldest are let go.
@@ -2192,7 +2187,7 @@ class PdfBuilderModeImpl implements PdfBuilderMode {
   private defaultsOf(layouts: readonly PdfLayoutDocument[], skip?: ReadonlyMap<string, string>): Map<string, string> {
     const out = new Map<string, string>();
     for (const text of pdfOutsideTexts({ layouts: [...layouts] } as PdfConfiguration)) {
-      const key = JSON.stringify([text.address.kind, text.address.owner ?? null, ...text.address.path]);
+      const key = addressKey(text.address);
       if (!skip?.has(key)) {
         out.set(key, text.default);
       }
@@ -2211,9 +2206,7 @@ class PdfBuilderModeImpl implements PdfBuilderMode {
     }
     let next = map;
     for (const [key, items] of [...this.pruned]) {
-      const back = items.filter((item) =>
-        returning.has(JSON.stringify([item.address.kind, item.address.owner ?? null, ...item.address.path]))
-      );
+      const back = items.filter((item) => returning.has(addressKey(item.address)));
       if (back.length === 0) {
         continue;
       }
@@ -2408,7 +2401,7 @@ class PdfBuilderModeImpl implements PdfBuilderMode {
     }
     const root = entry.controller.editedNode(entry.controller.rootId());
     return root
-      ? withPdfLayoutCondition(this.model.configuration, selected.id, readConfig(root).when)
+      ? withPdfLayoutCondition(this.model.configuration, selected.id, asRecord(root.configuration).when)
       : this.model.configuration;
   }
 
@@ -2418,7 +2411,7 @@ class PdfBuilderModeImpl implements PdfBuilderMode {
    * condition — and so above the Properties tab's sections too. They never hold a Save.
    */
   private rootNotes(entry: LayoutEntry, edited: ComponentNode): BuilderNote[] {
-    const live = withPdfLayoutCondition(this.model.configuration, entry.id, readConfig(edited).when);
+    const live = withPdfLayoutCondition(this.model.configuration, entry.id, asRecord(edited.configuration).when);
     return pdfLayoutConditionFindings(this.conditionContext(), live)
       .filter((finding) => finding.layoutId === undefined || finding.layoutId === entry.id)
       .map((finding) => ({ target: "rules:when", message: finding.message, severity: "warning" as const }));

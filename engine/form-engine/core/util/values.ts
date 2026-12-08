@@ -27,6 +27,11 @@ export function asRecord(value: unknown): Record<string, unknown> {
   return isRecord(value) ? value : {};
 }
 
+/** `value` when it is a string, else `""`. For reading a text setting that may be absent or of the wrong kind. */
+export function stringOrEmpty(value: unknown): string {
+  return typeof value === "string" ? value : "";
+}
+
 /**
  * Whether `value` is a plain object: a non-null object, not an array, whose prototype is
  * `Object.prototype` or `null` (an `Object.create(null)` object). A class instance, a `Date`

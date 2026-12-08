@@ -33,7 +33,7 @@ import { scratchTreeOf, dataPlacesOf, renameDataProblem } from "./controller-dat
 import { draftRulesCommand } from "./controller-drafts.js";
 import type { ControllerInternals } from "./controller-internals.js";
 import { translationsCommand } from "./controller-languages.js";
-import { isPlainObject } from "./controller-property-paths.js";
+import { isRecord } from "../../core/util/values.js";
 import type { BuilderRenameNote } from "./controller-types.js";
 import type { RenamedTextId } from "./translation-rules.js";
 
@@ -47,7 +47,7 @@ export { renameRules, repointRules as repointRulePaths } from "../references/rew
  * object.
  */
 export function renameLayoutLanguage(block: unknown, from: string, to: string): unknown {
-  return isPlainObject(block) ? renamePdfLayoutLanguage(block, from, to) : block;
+  return isRecord(block) ? renamePdfLayoutLanguage(block, from, to) : block;
 }
 
 /**
@@ -576,7 +576,7 @@ export function followRenameInRules(
   }
   // The drafts' rules follow as a part of the rename's entry, so its Undo takes them back.
   for (const [draftId, draft] of controller.drafts) {
-    if (isPlainObject(draft.rules)) {
+    if (isRecord(draft.rules)) {
       report(draftId, renameRules(draft.rules, from, to).unparsed);
     }
   }

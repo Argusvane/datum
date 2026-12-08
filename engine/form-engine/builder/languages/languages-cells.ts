@@ -7,6 +7,7 @@
  */
 import type { LocalizationConfiguration } from "../../core/schema/types.js";
 import {
+  addressKey,
   isStale,
   readCatalogText,
   readPrimaryTranslationText,
@@ -17,7 +18,7 @@ import {
   type TranslationCatalog
 } from "../../core/localization/translations.js";
 import { effectiveDefaultLocale } from "../controller/language-edits.js";
-import { addressKey } from "../controller/translation-rules.js";
+
 import { supportedLocaleEntries, supportedLocaleOptions } from "../../core/localization/supported-locales.js";
 
 /** What one cell of the grid is: the four states the filter and the coverage count. */

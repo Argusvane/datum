@@ -13,7 +13,7 @@ import { PRINT_SLOTS } from "./collect-form.js";
 import type { Reference } from "./reference-types.js";
 
 /** The text of a translation entry (`{ text, source }`), if it is one. */
-function entryText(value: unknown): string | undefined {
+export function entryText(value: unknown): string | undefined {
   return isRecord(value) && typeof value.text === "string" ? value.text : undefined;
 }
 

@@ -31,7 +31,7 @@ import type { JourneyOwnership, JourneyTrace } from "../../core/journey/journey-
 import { readInlineOptions } from "../../core/schema/inline-options.js";
 import { collectionPathOf, createValuePathResolver, holdsData } from "../../core/tree/data-scope.js";
 import { printFormula } from "../formula/feel-print.js";
-import { isRecord } from "../../core/util/values.js";
+import { asRecord, isRecord } from "../../core/util/values.js";
 
 /** The slot of the step's drawn root that holds the form, which the review lists from and never draws. */
 export const REVIEW_ANSWERS_SLOT = "review-answers";
@@ -94,7 +94,7 @@ export function reviewListedIds(journey: Journey, pageOf: Readonly<Record<string
         return;
       }
       const node = isRecord(entry) ? entry : {};
-      const configuration = isRecord(node.configuration) ? node.configuration : {};
+      const configuration = asRecord(node.configuration);
       // A reference names a form component; an alias fills one; a worked-out value is the journey's sum, not an answer.
       if (node.type === PRESENTATION_REFERENCE_TYPE) {
         take(configuration.componentId);
@@ -126,7 +126,8 @@ export interface ReviewListing {
   count: number;
 }
 
-function formIndex(root: ComponentNode): Map<string, ComponentNode> {
+/** Every node of the tree under `root`, `root` included, by id. Where an id repeats, the walk keeps the first it meets, taking each node's last child first. */
+export function formIndex(root: ComponentNode): Map<string, ComponentNode> {
   const byId = new Map<string, ComponentNode>();
   const stack = [root];
   while (stack.length > 0) {

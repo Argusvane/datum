@@ -12,6 +12,7 @@ import {
   TESTS_RUN_AS_I_EDIT_KEY
 } from "../../form-engine/builder/web-component/builder-tests-panel.js";
 import type { ComponentNode } from "../../form-engine/core/schema/types.js";
+import { panelMemoryStore } from "../../form-engine/builder/web-component/panel-memory.js";
 
 /**
  * Record and Assert this over the real canvas and the real panel. The
@@ -39,6 +40,8 @@ beforeEach(() => {
 
 afterEach(() => {
   document.body.innerHTML = "";
+  // The panel keeps the switch in the shell's store, which lives as long as the module does.
+  panelMemoryStore().removeItem(TESTS_RUN_AS_I_EDIT_KEY);
   vi.unstubAllGlobals();
 });
 
@@ -113,7 +116,7 @@ function localDay(): string {
 async function mount(
   options: { root?: ComponentNode; ready?: boolean } = {}
 ): Promise<{ canvas: DatumBuilderCanvasElement; panel: Panel; shadow: ShadowRoot }> {
-  localStorage.setItem(TESTS_RUN_AS_I_EDIT_KEY, "false");
+  panelMemoryStore().setItem(TESTS_RUN_AS_I_EDIT_KEY, "false");
   const root = options.root ?? FORM;
   const controller = new BuilderController({ initialRoot: root });
   controller.setTests({ scenarios: [{ id: "a", source: 'test "a"\n  set first = "x"\n' }] }, { silent: true });

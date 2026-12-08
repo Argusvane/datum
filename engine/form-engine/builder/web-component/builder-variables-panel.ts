@@ -30,6 +30,7 @@
  */
 import { rootStyleMarkup } from "../../render/web-component/root-styles.js";
 import type { ComponentNode } from "../../core/schema/types.js";
+import { asRecord } from "../../core/util/values.js";
 import { BUTTON_COMPONENT_TYPE } from "../../core/schema/button.js";
 import { HTML_COMPONENT_TYPE } from "../../core/schema/static-html.js";
 import { IMAGE_COMPONENT_TYPE } from "../../core/schema/image.js";
@@ -278,11 +279,6 @@ const JOURNEY_FRAME_TYPES: ReadonlySet<string> = new Set([
   PRESENTATION_REFERENCE_TYPE
 ]);
 
-function configurationOf(view: NestedTreeNodeView): Record<string, unknown> {
-  const configuration = view.node.configuration as unknown;
-  return typeof configuration === "object" && configuration !== null ? (configuration as Record<string, unknown>) : {};
-}
-
 function viewsOf(view: NestedTreeNodeView): NestedTreeNodeView[] {
   const out: NestedTreeNodeView[] = [];
   const walk = (node: NestedTreeNodeView): void => {
@@ -335,7 +331,7 @@ function journeyGroups(view: NestedTreeNodeView | undefined, text: BuilderTextOp
   const pages: VariableEntry[] = [];
   const own: VariableEntry[] = [];
   for (const node of view ? viewsOf(view) : []) {
-    const configuration = configurationOf(node);
+    const configuration = asRecord(node.node.configuration);
     if (node.type === "journey-page") {
       const id =
         typeof configuration.pageId === "string" && configuration.pageId !== "" ? configuration.pageId : node.id;
@@ -613,7 +609,7 @@ function treeSignature(view: NestedTreeNodeView): string {
           : "";
     // A data key moves a field's value path, which the placeholders list.
     const key = dataKeyOf(node.node);
-    const own = configurationOf(node);
+    const own = asRecord(node.node.configuration);
     const extra = [own.pageId, own.to, own.fills].filter((value) => typeof value === "string").join("|");
     parts.push(
       `${depth}:${node.id}:${node.type}:${node.label}${scope}${key === node.id ? "" : `~${key}`}${extra === "" ? "" : `^${extra}`}`

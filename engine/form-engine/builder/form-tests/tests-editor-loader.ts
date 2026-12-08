@@ -5,20 +5,13 @@
  * on failure with a Retry. A failed load is tried again on the next call rather than remembered
  * (the formula editor's and the Logic surface's rule), so Retry works.
  */
+import { loadChunk } from "../retrying-import.js";
+
 export type TestsEditorModule = typeof import("./tests-editor.js");
 
-let memo: Promise<TestsEditorModule> | undefined;
+const chunk = { fetch: () => import("./tests-editor.js") };
 
 /** The editor's module, loaded once; a rejected load is forgotten so the next call tries again. */
 export function loadTestsEditor(): Promise<TestsEditorModule> {
-  if (!memo) {
-    const next = import("./tests-editor.js");
-    next.catch(() => {
-      if (memo === next) {
-        memo = undefined;
-      }
-    });
-    memo = next;
-  }
-  return memo;
+  return loadChunk(chunk);
 }

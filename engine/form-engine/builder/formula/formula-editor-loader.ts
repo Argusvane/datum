@@ -5,28 +5,15 @@
  * the textarea on failure with a Retry. A failed load is tried again on the next call rather
  * than remembered (the Logic surface's and journeys designer's rule), so Retry works.
  */
+import { loadChunk, loadedChunk } from "../retrying-import.js";
+
 export type FormulaEditorModule = typeof import("./formula-editor.js");
 
-let memo: Promise<FormulaEditorModule> | undefined;
-let loaded: FormulaEditorModule | undefined;
+const chunk = { fetch: () => import("./formula-editor.js") };
 
 /** The editor's module, loaded once; a rejected load is forgotten so the next call tries again. */
 export function loadFormulaEditor(): Promise<FormulaEditorModule> {
-  if (!memo) {
-    const next = import("./formula-editor.js");
-    next.then(
-      (module) => {
-        loaded = module;
-      },
-      () => {
-        if (memo === next) {
-          memo = undefined;
-        }
-      }
-    );
-    memo = next;
-  }
-  return memo;
+  return loadChunk(chunk);
 }
 
 /**
@@ -35,5 +22,5 @@ export function loadFormulaEditor(): Promise<FormulaEditorModule> {
  * such as the agent's `check_form` linting a formula.
  */
 export function formulaEditorLoaded(): FormulaEditorModule | undefined {
-  return loaded;
+  return loadedChunk(chunk);
 }

@@ -156,8 +156,9 @@ function unescapeSegment(segment: string): string | undefined {
 /**
  * A stable string for an address — `kind/owner/path…`, each segment with `%` and `/` escaped
  * (`form/title`, `components/contact/options/email/label`) — what the pending edits, the cells
- * and the exchange's unit ids are keyed by. Segments are ids, values and codes: a code may hold
- * a dot or a slash, so nothing here splits on a dot.
+ * and the exchange dialog's preview rows are keyed by. Segments are ids, values and codes: a code
+ * may hold a dot or a slash, so nothing here splits on a dot. The exchange files spell their own
+ * unit ids (`exchange.ts`), which escape more: whitespace and control characters too.
  */
 export function rowKey(address: TextAddress): string {
   const segments = address.kind === "form" ? address.path : [address.owner ?? "", ...address.path];

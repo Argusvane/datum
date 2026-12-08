@@ -60,7 +60,6 @@ export class DatumBuilderDataElement extends HTMLElementBase {
   private ctrl: BuilderController | undefined;
   private unsubscribe: (() => void) | undefined;
   private definitionSource: (() => FormDefinition | undefined) | undefined;
-  private localeValue: string | undefined;
   private filter = "all";
   private view: DataView = "table";
   private table: SchemaTable | undefined;
@@ -217,11 +216,6 @@ export class DatumBuilderDataElement extends HTMLElementBase {
     this.paint();
   }
 
-  public set locale(value: string | undefined) {
-    this.localeValue = value;
-    this.paint();
-  }
-
   /** The builder's words (the text catalog), English until the host sets a locale or catalog. */
   private readonly words = areaWords();
 
@@ -333,7 +327,7 @@ export class DatumBuilderDataElement extends HTMLElementBase {
       return;
     }
     const definition = this.definitionSource?.();
-    const locale = this.localeValue ?? controller.currentLocale();
+    const locale = controller.currentLocale();
     this.table = buildSchemaTable(controller.previewSnapshot(), {
       locale,
       words: this.words,
@@ -489,7 +483,7 @@ export class DatumBuilderDataElement extends HTMLElementBase {
     // The journeys say which answers a path may pass over, and so are not always required.
     const journeys = this.definitionSource?.()?.journey?.journeys;
     const model = dataModelFromForm(controller.previewSnapshot(), {
-      locale: this.localeValue ?? controller.currentLocale(),
+      locale: controller.currentLocale(),
       ...(journeys ? { journeys } : {})
     });
     return this.view === "schema" ? dataModelToJsonSchema(model) : dataModelExample(model);
@@ -561,7 +555,7 @@ export class DatumBuilderDataElement extends HTMLElementBase {
   /** What the server checks of the answer when the form is sent, in words (the fold's rules). */
   private checksText(row: SchemaRow): string {
     const model = dataModelFromForm(this.ctrl!.previewSnapshot(), {
-      locale: this.localeValue ?? this.ctrl!.currentLocale()
+      locale: this.ctrl!.currentLocale()
     });
     const node: DataModelNode | undefined = indexDataModel(model).get(row.path);
     const parts: string[] = [];

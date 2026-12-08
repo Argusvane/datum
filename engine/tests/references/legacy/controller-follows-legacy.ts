@@ -1,6 +1,6 @@
 // A frozen copy of the code the reference index replaced, kept as the differential tests' oracle.
 import type { ControllerInternals } from "../../../form-engine/builder/controller/controller-internals.js";
-import { isPlainObject } from "../../../form-engine/builder/controller/controller-property-paths.js";
+import { isRecord } from "../../../form-engine/core/util/values.js";
 import { collectNodes } from "../../../form-engine/core/tree/walk.js";
 import { followCollectionPath } from "../../../form-engine/builder/controller/controller-data-paths.js";
 import type { BuilderCommand } from "../../../form-engine/builder/history/command-history.js";
@@ -27,12 +27,12 @@ export function repointRulePaths(rules: ComponentRules, renames: ReadonlyMap<str
  * so a language renamed in the form must reach it. The block itself when no layout names `from`.
  */
 export function renameLayoutLanguage(block: unknown, from: string, to: string): unknown {
-  if (!isPlainObject(block) || !Array.isArray(block.layouts)) {
+  if (!isRecord(block) || !Array.isArray(block.layouts)) {
     return block;
   }
   let touched = false;
   const layouts = block.layouts.map((layout: unknown) => {
-    if (!isPlainObject(layout) || !isPlainObject(layout.accessibility) || layout.accessibility.lang !== from) {
+    if (!isRecord(layout) || !isRecord(layout.accessibility) || layout.accessibility.lang !== from) {
       return layout;
     }
     touched = true;
@@ -122,9 +122,7 @@ export function copyOf(
   const copy = structuredClone(original);
   const visit = (node: ComponentNode, sameScope: boolean): void => {
     node.id = renames.get(node.id) ?? node.id;
-    const configuration = isPlainObject(node.configuration)
-      ? (node.configuration as Record<string, unknown>)
-      : undefined;
+    const configuration = isRecord(node.configuration) ? (node.configuration as Record<string, unknown>) : undefined;
     if (sameScope && configuration && DATA_KEY_PROPERTY in configuration) {
       delete configuration[DATA_KEY_PROPERTY];
     }

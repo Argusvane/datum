@@ -8,12 +8,13 @@
  * and column where it can be placed.
  */
 import { kernelIsRuleKey } from "../../core/expressions/compile.js";
+import { editDistance } from "../../core/util/edit-distance.js";
 import type { ComponentNode, ComponentRules } from "../../core/schema/types.js";
 import { isPrototypeName } from "../../core/tree/prototype-names.js";
 import { readPropertyPath } from "../../core/tree/property-path.js";
 import { componentIdProblem, isReservedComponentId } from "../../core/tree/component-id.js";
 import { isRuleSourceShape } from "./rules-model.js";
-import { isRecord, canonicalJson } from "../../core/util/values.js";
+import { asRecord, isRecord, canonicalJson } from "../../core/util/values.js";
 
 /** What the box can say is wrong with its text, and where (1-based) when there is a place to point at. */
 export interface ComponentJsonProblem {
@@ -72,26 +73,6 @@ const RULE_KEYS: readonly string[] = [
   "minRows",
   "maxRows"
 ];
-
-/** Edit distance between two short keys. */
-function editDistance(a: string, b: string): number {
-  let previous = Array.from({ length: b.length + 1 }, (_, at) => at);
-  for (let row = 1; row <= a.length; row += 1) {
-    const current = [row];
-    for (let column = 1; column <= b.length; column += 1) {
-      const cost = a[row - 1] === b[column - 1] ? 0 : 1;
-      current.push(
-        Math.min(
-          (previous[column] as number) + 1,
-          (current[column - 1] as number) + 1,
-          (previous[column - 1] as number) + cost
-        )
-      );
-    }
-    previous = current;
-  }
-  return previous[b.length] as number;
-}
 
 /**
  * The words an author reaches for that are no rule key, lower-cased, with the rule that does
@@ -166,7 +147,7 @@ export function componentJsonText(node: ComponentNode): string {
   const shown: Record<string, unknown> = {
     id: node.id,
     type: node.type,
-    configuration: isRecord(node.configuration) ? node.configuration : {}
+    configuration: asRecord(node.configuration)
   };
   if (node.rules && Object.keys(node.rules).length > 0) {
     shown.rules = node.rules;
@@ -536,7 +517,7 @@ export function readComponentJson(
 
 /** What drafting `next` over `node` (as drafted) takes: only what differs. */
 export function componentJsonChanges(node: ComponentNode, next: ComponentJsonValue): ComponentJsonChanges {
-  const current = isRecord(node.configuration) ? node.configuration : {};
+  const current = asRecord(node.configuration);
   const set = Object.entries(next.configuration)
     .filter(([key, value]) => !(key in current) || !same(current[key], value))
     .map(([key, value]) => ({ key, value: structuredClone(value) }));

@@ -10,7 +10,6 @@ import { propertyPathSegments, propertyPathStep } from "../../core/tree/property
 import { assertSafePropertyPath, isPrototypeName } from "../../core/tree/prototype-names.js";
 import { isRecord } from "../../core/util/values.js";
 export { canonicalJson } from "../../core/util/values.js";
-export { isRecord as isPlainObject } from "../../core/util/values.js";
 
 /** Sets one rule of a rules object, or removes it when `value` is `undefined` ({@link BuilderController.setProperties}'s `target: "rules"`). */
 export function writeRule(rules: Record<string, unknown>, key: string, value: unknown): void {

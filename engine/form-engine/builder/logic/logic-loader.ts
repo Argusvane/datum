@@ -3,19 +3,12 @@
  * Logic, once per page. A failed load is tried again on the next call rather than remembered, so
  * Retry on the failure card works (the journeys designer's rule).
  */
+import { loadChunk } from "../retrying-import.js";
+
 export type LogicSurfaceModule = typeof import("./logic-surface.js");
 
-let memo: Promise<LogicSurfaceModule> | undefined;
+const chunk = { fetch: () => import("./logic-surface.js") };
 
 export function loadLogicSurface(): Promise<LogicSurfaceModule> {
-  if (!memo) {
-    const next = import("./logic-surface.js");
-    next.catch(() => {
-      if (memo === next) {
-        memo = undefined;
-      }
-    });
-    memo = next;
-  }
-  return memo;
+  return loadChunk(chunk);
 }

@@ -84,6 +84,7 @@
 import type { JourneyNavigationResult, JourneyTrace, JourneyView } from "../../core/journey/journey-types.js";
 import type { ComponentDefinition, TranslationCatalog } from "../../core/schema/contracts.js";
 import {
+  addressKey,
   addressOf,
   copyTranslations,
   listTranslations,
@@ -228,9 +229,10 @@ import { journeyOwnNodeIds, journeyPageIds, journeyRenameEdits, journeyTreeOwnId
 
 import { slotChildren } from "../../core/tree/slots.js";
 import { collectNodes, walkNodes } from "../../core/tree/walk.js";
+import { loadChunk } from "../retrying-import.js";
 // The id lives with the mode's loader, so naming the mode never carries the mode.
 import { JOURNEY_BUILDER_MODE } from "./journey-mode-loader.js";
-import { isRecord } from "../../core/util/values.js";
+import { asRecord, isRecord } from "../../core/util/values.js";
 import { hold, holds, whileHeld } from "../held.js";
 
 export { JOURNEY_BUILDER_MODE };
@@ -241,7 +243,7 @@ export type { JourneyMapLayout } from "../journey-map/journey-map-preferences.js
 export type JourneyDesignerModule = typeof import("./journey-designer.js");
 
 /** One load of the designer per page, shared by every Journeys mode on it. */
-let designerLoad: Promise<JourneyDesignerModule> | undefined;
+const designerChunk = { fetch: () => import("./journey-designer.js") };
 
 /**
  * The Journeys designer's chunk, loaded on demand: what `activate()` awaits. A failed
@@ -249,16 +251,7 @@ let designerLoad: Promise<JourneyDesignerModule> | undefined;
  * next time rather than remembered, so the tab is not broken for the rest of the page's life.
  */
 export function loadJourneyDesigner(): Promise<JourneyDesignerModule> {
-  if (!designerLoad) {
-    const load = import("./journey-designer.js");
-    load.catch(() => {
-      if (designerLoad === load) {
-        designerLoad = undefined;
-      }
-    });
-    designerLoad = load;
-  }
-  return designerLoad;
+  return loadChunk(designerChunk);
 }
 
 /** A change to the definition's journeys. */
@@ -633,11 +626,6 @@ function withHeadingHidden(journey: Journey): Journey {
 
 /** How many pruned subtrees the mode holds against an Undo (see `JourneyBuilderModeImpl.pruned`). */
 const PRUNED_KEPT = 200;
-
-/** A key for a text address or a prefix of one, for the maps that remember them. */
-function addressKey(address: TextAddress | TranslationPrefix): string {
-  return JSON.stringify([address.kind, address.owner ?? null, ...(address.path ?? [])]);
-}
 
 /** Whether `address` is the prefix itself or below it. */
 function underPrefix(address: TextAddress, prefix: TranslationPrefix): boolean {
@@ -2285,7 +2273,7 @@ class JourneyBuilderModeImpl implements JourneyBuilderMode {
           const own: ComponentNode = {
             id: node.id,
             type: node.type,
-            configuration: isRecord(node.configuration) ? node.configuration : {}
+            configuration: asRecord(node.configuration)
           };
           // A worked-out value is no type of the form's: its one text is its label.
           out.push(
@@ -2393,7 +2381,7 @@ class JourneyBuilderModeImpl implements JourneyBuilderMode {
     const pages = entry.controller.previewSnapshot().children?.[JOURNEY_PAGES_SLOT] ?? [];
     const listed = new Set<string>();
     const collect = (node: ComponentNode): void => {
-      const configuration = isRecord(node.configuration) ? node.configuration : {};
+      const configuration = asRecord(node.configuration);
       for (const key of ["componentId", "fills"]) {
         const value = configuration[key];
         if (typeof value === "string" && value !== "") {

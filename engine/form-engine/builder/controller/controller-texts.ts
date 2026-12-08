@@ -11,6 +11,7 @@ import { TABS_COMPONENT_TYPE } from "../../render/core/tab-descriptors.js";
 import { isInlineOption } from "../../core/schema/inline-options.js";
 import { resolveLocalizedText } from "../../core/localization/localized-text.js";
 import {
+  addressKey,
   addressOf,
   addressOfPropertyPath,
   isSafeSegment,
@@ -22,9 +23,9 @@ import { FORM_ROOT_COMPONENT_TYPE } from "../property-editor/inspector-model.js"
 import { composePropertyEditor } from "../property-editor/editor-composer.js";
 import type { ControllerInternals } from "./controller-internals.js";
 import { readPropertyPath } from "../../core/tree/property-path.js";
-import { isPlainObject } from "./controller-property-paths.js";
+import { isRecord } from "../../core/util/values.js";
 import type { TranslatableText } from "./controller-types.js";
-import { addressKey, chromeTextRows, tabLabelAddress } from "./translation-rules.js";
+import { chromeTextRows, tabLabelAddress } from "./translation-rules.js";
 
 /**
  * Where the text a component's editor declares at `propertyPath` is translated: the module's own
@@ -114,7 +115,7 @@ export function textsOf(
   const sources = labelSources;
   const texts: TranslatableText[] = [];
   const visit = (node: ComponentNode): void => {
-    const config = isPlainObject(node.configuration) ? node.configuration : {};
+    const config = isRecord(node.configuration) ? node.configuration : {};
     const formRoot = isForm && node.id === root.id;
     const ownDefault = config[formRoot ? "title" : "label"];
     const own =
@@ -194,7 +195,7 @@ export function textsOf(
     if (node.type === TABS_COMPONENT_TYPE) {
       const tabs = Array.isArray(config.tabs) ? config.tabs : [];
       tabs.forEach((tab: unknown, index) => {
-        const id = isPlainObject(tab) ? tab.id : undefined;
+        const id = isRecord(tab) ? tab.id : undefined;
         if (typeof id !== "string" || id.length === 0) {
           return;
         }
@@ -208,7 +209,7 @@ export function textsOf(
       });
     }
     // The validation messages the form or the component words, by their code.
-    if (isPlainObject(config.messages)) {
+    if (isRecord(config.messages)) {
       for (const [code, value] of Object.entries(config.messages)) {
         if (code.trim().length === 0 || typeof value !== "string") {
           continue;
@@ -248,11 +249,11 @@ export function textsOf(
     // The printed form's running header and footer slots: the ones the author wrote, each a
     // template whose translation keeps its placeholders. A slot left to its default has no
     // words of the author's to translate.
-    if (formRoot && isPlainObject(config.print)) {
+    if (formRoot && isRecord(config.print)) {
       for (const band of ["header", "footer"] as const) {
         const slots = (config.print as Record<string, unknown>)[band];
         for (const slot of ["start", "end"] as const) {
-          const text = isPlainObject(slots) ? (slots as Record<string, unknown>)[slot] : undefined;
+          const text = isRecord(slots) ? (slots as Record<string, unknown>)[slot] : undefined;
           if (typeof text === "string" && text.length > 0) {
             const key =
               `controller.print${band === "header" ? "Header" : "Footer"}${slot === "start" ? "Start" : "End"}` as const;

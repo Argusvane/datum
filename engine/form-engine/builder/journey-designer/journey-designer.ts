@@ -102,6 +102,7 @@ import { emptyJourneyTree, journeyFromTree, treeFromJourney, withoutStaleMissing
 import { createJourneyStepView, type JourneyStepView } from "./step-view.js";
 import { createStepCanvas } from "./step-canvas-adapter.js";
 import { journeyReviewListing, reviewDropsEntry } from "./step-review.js";
+import { loadChunk } from "../retrying-import.js";
 
 export { emptyJourneyTree, journeyFromTree, journeyNodeTemplate, treeFromJourney } from "./journey-tree.js";
 export { isOnePageShape, journeyFromForm, journeyPagesFromForm, unassignedMembers } from "./journey-from-form.js";
@@ -158,28 +159,6 @@ export { createStepCanvas, createStepInspection } from "./step-canvas-adapter.js
 export { createStepHistory } from "./step-history.js";
 
 /**
- * A chunk's loader, one load per page shared by every designer on it: a failed load (the chunk
- * missing from the page's copy of the bundle, a network hiccup) is tried again next time rather
- * than remembered (the `loadJourneyDesigner` rule), so the view is not broken for the rest of
- * the page's life. Making one loads nothing.
- */
-function retryingLoad<T>(load: () => Promise<T>): () => Promise<T> {
-  let memo: Promise<T> | undefined;
-  return () => {
-    if (!memo) {
-      const next = load();
-      next.catch(() => {
-        if (memo === next) {
-          memo = undefined;
-        }
-      });
-      memo = next;
-    }
-    return memo;
-  };
-}
-
-/**
  * What the try session's chunk reads of this one's modules, lent rather than imported: a chunk this
  * one loads never imports it, so a designer's chunk fetched again after a failed load, under
  * another URL, is the one the chunks it loads then read — see
@@ -195,21 +174,23 @@ export const JOURNEY_AUTHORING_LENT: JourneyAuthoringLent = {
 /** The flow map's chunk, as `loadJourneyMap` resolves it. */
 export type JourneyMapModule = typeof import("../journey-map/journey-map.js");
 
+const journeyMapChunk = { fetch: () => import("../journey-map/journey-map.js") };
+
 /** The flow map's chunk, loaded the first time the Map view is chosen. */
-export const loadJourneyMap: () => Promise<JourneyMapModule> = /* @__PURE__ */ retryingLoad(
-  () => import("../journey-map/journey-map.js")
-);
+export const loadJourneyMap: () => Promise<JourneyMapModule> = () => loadChunk(journeyMapChunk);
 
 /** The try session's chunk, as `loadJourneyPreview` resolves it. */
 export type JourneyPreviewModule = typeof import("./journey-preview.js");
 
+const journeyPreviewChunk = { fetch: () => import("./journey-preview.js") };
+
 /** The try session's chunk, loaded ahead once a journey is on the page, at the latest on the first Try it. */
-export const loadJourneyPreview: () => Promise<JourneyPreviewModule> = /* @__PURE__ */ retryingLoad(
-  () => import("./journey-preview.js")
-);
+export const loadJourneyPreview: () => Promise<JourneyPreviewModule> = () => loadChunk(journeyPreviewChunk);
 
 /** The page-only fields' chunk, as `loadJourneyAuthoring` resolves it. */
 export type JourneyAuthoringModule = typeof import("./journey-authoring.js");
+
+const journeyAuthoringChunk = { fetch: () => import("./journey-authoring.js") };
 
 /**
  * The page-only fields' chunk: their palette entries, their cards and what their inspector
@@ -217,9 +198,7 @@ export type JourneyAuthoringModule = typeof import("./journey-authoring.js");
  * built — the types a controller edits are fixed when it is built, and adding them later would
  * take its history.
  */
-export const loadJourneyAuthoring: () => Promise<JourneyAuthoringModule> = /* @__PURE__ */ retryingLoad(
-  () => import("./journey-authoring.js")
-);
+export const loadJourneyAuthoring: () => Promise<JourneyAuthoringModule> = () => loadChunk(journeyAuthoringChunk);
 
 /** What the designer reads from the builder around it. */
 export interface JourneyDesignerContext {

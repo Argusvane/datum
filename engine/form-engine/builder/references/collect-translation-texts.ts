@@ -10,12 +10,8 @@ import type { PdfConfiguration } from "../../core/schema/pdf-layout.js";
 import type { FormTranslations } from "../../core/localization/translations.js";
 import { isRecord } from "../../core/util/values.js";
 import { PDF_TEMPLATE_TEXT_KEYS } from "./collect-pdf.js";
+import { entryText } from "./collect-translations.js";
 import type { Reference } from "./reference-types.js";
-
-/** The text of a translation entry (`{ text, source }`), if it is one. */
-function entryText(value: unknown): string | undefined {
-  return isRecord(value) && typeof value.text === "string" ? value.text : undefined;
-}
 
 /** Every translated PDF text of `translations` that takes placeholders in `pdf`, appended to `out`. */
 export function collectTranslationTextReferences(

@@ -11,6 +11,7 @@ import {
   kernelStructureVersionMax
 } from "../../core/expressions/definition-structure.js";
 import { isPrototypeName } from "../../core/tree/prototype-names.js";
+import { asRecord, isRecord } from "../../core/util/values.js";
 import { validationCodesRaisedBy } from "../../validation/core/field-constraints.js";
 import { ENGINE_VALIDATION_CODES } from "../../core/localization/validation-messages.js";
 import { paperOnlyApplies, readComponentPrintSettings } from "../../render/core/print-options.js";
@@ -33,7 +34,7 @@ import {
 } from "./controller-data-paths.js";
 import type { ControllerInternals } from "./controller-internals.js";
 import { readPropertyPath } from "../../core/tree/property-path.js";
-import { isPlainObject, canonicalJson } from "./controller-property-paths.js";
+import { canonicalJson } from "./controller-property-paths.js";
 import { ancestorsOf } from "./controller-tree-shape.js";
 import type { FormIdentity, BuilderNote, BuilderProblem } from "./controller-types.js";
 import { newlyRepeatedChromeId } from "./translation-rules.js";
@@ -59,11 +60,11 @@ export function identityLimitProblems(identity: FormIdentity | undefined): { id?
  * (`translations.journeys.<journey>.pages.<page>`), and a map cannot hold a name every object has, so no write gives a page one; a page that already has one keeps it until renamed.
  */
 export function newReservedPageId(before: unknown, after: unknown): string | undefined {
-  const next = isPlainObject(after) ? after.pageId : undefined;
+  const next = isRecord(after) ? after.pageId : undefined;
   if (typeof next !== "string" || !isPrototypeName(next.trim())) {
     return undefined;
   }
-  const previous = isPlainObject(before) ? before.pageId : undefined;
+  const previous = isRecord(before) ? before.pageId : undefined;
   return previous === next ? undefined : next.trim();
 }
 
@@ -79,7 +80,7 @@ export function reservedPageIdMessage(pageId: string): string {
  * that holds a Save back.
  */
 export function invertedLimitNotes(node: ComponentNode): BuilderNote[] {
-  if (!isPlainObject(node.configuration)) {
+  if (!isRecord(node.configuration)) {
     return [];
   }
   const configuration = node.configuration;
@@ -260,7 +261,7 @@ export function nestingProblemsFor(controller: ControllerInternals, componentId:
   const words = (what: string) =>
     `The value for "${what}" nests more than ${NESTING_MAX} levels deep, counted from the form's root (rules, settings and components together).`;
   const problems: BuilderProblem[] = [];
-  for (const [key, value] of Object.entries(isPlainObject(draft.configuration) ? draft.configuration : {})) {
+  for (const [key, value] of Object.entries(isRecord(draft.configuration) ? draft.configuration : {})) {
     if (nestsPast(value, NESTING_MAX - holder)) {
       problems.push({ target: key, message: words(key) });
     }
@@ -365,7 +366,7 @@ export function rowBoundProblemsFor(controller: ControllerInternals, componentId
     return [];
   }
   const draft = controller.drafts.get(componentId)!.configuration as Record<string, unknown>;
-  const stored = (isPlainObject(node.configuration) ? node.configuration : {}) as Record<string, unknown>;
+  const stored = (isRecord(node.configuration) ? node.configuration : {}) as Record<string, unknown>;
   const changed = (key: string): boolean => JSON.stringify(draft[key] ?? null) !== JSON.stringify(stored[key] ?? null);
   const words = controller.builderWords();
   const problems: BuilderProblem[] = [];
@@ -551,14 +552,12 @@ export function unwordedErrorNotes(
     typeof value === "string"
       ? value.trim() !== ""
       : value !== undefined && value !== null && typeof value === "object";
-  const configurationOf = (node: ComponentNode): Record<string, unknown> =>
-    (node.configuration ?? {}) as Record<string, unknown>;
-  const catalogs = [edited, ...ancestorsOf(tree, componentId)].map((node) => configurationOf(node).messages);
+  const catalogs = [edited, ...ancestorsOf(tree, componentId)].map((node) => asRecord(node.configuration).messages);
   const authored = (code: string): boolean =>
     catalogs.some(
       (catalog) => catalog !== null && typeof catalog === "object" && worded((catalog as Record<string, unknown>)[code])
     ) ||
-    (code === "pattern" && worded(configurationOf(edited).patternMessage));
+    (code === "pattern" && worded(asRecord(edited.configuration).patternMessage));
   const unworded = raised.filter((code) => !authored(code));
   if (unworded.length === 0) {
     return [];

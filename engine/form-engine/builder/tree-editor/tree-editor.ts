@@ -553,6 +553,8 @@ export class ReplaceChildrenCommand extends ComponentCommand implements BuilderC
  *
  * Execution is all-or-nothing: a command that throws after earlier ones ran has those undone
  * before the error propagates, so a refused edit leaves the tree as it was. Undoing is too.
+ * `commands` is read at each run, not copied: a list the caller adds to later (`RenameStep`'s
+ * follow-ups) is run whole.
  */
 export class CompositeCommand implements BuilderCommand {
   constructor(

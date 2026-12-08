@@ -8,34 +8,21 @@
  * Nothing here imports the panel's module statically: a value import would put it back in the
  * builder's entry chunk. The tag is repeated here for the same reason.
  */
+import { loadChunk, loadedChunk } from "../retrying-import.js";
+
 export type VariablesPanelModule = typeof import("./builder-variables-panel.js");
 
 /** Same as `DATUM_BUILDER_VARIABLES_PANEL_TAG`, which lives in the lazy module. */
 export const VARIABLES_PANEL_TAG = "datum-builder-variables-panel";
 
-let memo: Promise<VariablesPanelModule> | undefined;
-let loaded: VariablesPanelModule | undefined;
+const chunk = { fetch: () => import("./builder-variables-panel.js") };
 
 /** The panel's module, fetched once. Does not define the element: the shell does, when it is ready to feed it. */
 export function loadVariablesPanel(): Promise<VariablesPanelModule> {
-  if (!memo) {
-    const next = import("./builder-variables-panel.js");
-    next.then(
-      (module) => {
-        loaded = module;
-      },
-      () => {
-        if (memo === next) {
-          memo = undefined;
-        }
-      }
-    );
-    memo = next;
-  }
-  return memo;
+  return loadChunk(chunk);
 }
 
 /** The module once a load has finished, so a shell drawn after it wires the panel at once. */
 export function variablesPanelLoaded(): VariablesPanelModule | undefined {
-  return loaded;
+  return loadedChunk(chunk);
 }

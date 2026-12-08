@@ -23,6 +23,7 @@ import { missingLayoutBindings } from "../pdf-designer/layout-bindings.js";
 import { conditionSentence } from "../logic/logic-model.js";
 import type { BuilderTextCatalog } from "../logic/builder-texts.js";
 import { areaWords } from "./overview-texts-en.js";
+import { loadChunk } from "../retrying-import.js";
 
 export const DATUM_BUILDER_OVERVIEW_TAG = "datum-builder-overview";
 
@@ -45,22 +46,16 @@ type JourneyDiagnoser = (definition: {
   journey?: unknown;
 }) => Array<{ severity: "error" | "warning"; journeyId: string }>;
 
-let diagnoserLoad: Promise<JourneyDiagnoser> | undefined;
+const diagnoserChunk = {
+  fetch: () =>
+    import("../../core/journey/journey-diagnostics.js").then(
+      (module) => module.diagnoseJourneys as unknown as JourneyDiagnoser
+    )
+};
 
 /** The journey diagnostics, from the chunk they already ride in; a failed load is tried again. */
 function loadDiagnoser(): Promise<JourneyDiagnoser> {
-  if (!diagnoserLoad) {
-    const next = import("../../core/journey/journey-diagnostics.js").then(
-      (module) => module.diagnoseJourneys as unknown as JourneyDiagnoser
-    );
-    next.catch(() => {
-      if (diagnoserLoad === next) {
-        diagnoserLoad = undefined;
-      }
-    });
-    diagnoserLoad = next;
-  }
-  return diagnoserLoad;
+  return loadChunk(diagnoserChunk);
 }
 
 export class DatumBuilderOverviewElement extends HTMLElementBase {

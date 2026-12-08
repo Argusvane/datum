@@ -1,4 +1,5 @@
 import type { BuilderCommand } from "./command-history.js";
+import { CompositeCommand } from "../tree-editor/tree-editor.js";
 
 /**
  * A component's rename and everything it rewrites, as one entry of the form's history: the id itself, then each follow-up — the rules that read it, its
@@ -12,7 +13,10 @@ import type { BuilderCommand } from "./command-history.js";
  * made since (the history offers it the follow-up in the top's place).
  */
 export class RenameStep implements BuilderCommand {
+  /** The rename and its follow-ups, in order; {@link absorb} adds to it. */
   private readonly commands: BuilderCommand[];
+  /** Runs and takes back {@link commands} all or nothing; it reads the list as it stands, follow-ups included. */
+  private readonly parts: CompositeCommand;
   private joining = 0;
   private ran = false;
   private undone = false;
@@ -41,10 +45,11 @@ export class RenameStep implements BuilderCommand {
     public readonly id: "RENAME_COMPONENT" | "MOVE_DATA" = "RENAME_COMPONENT"
   ) {
     this.commands = [...commands];
+    this.parts = new CompositeCommand(id, this.commands);
   }
 
   public execute(): void {
-    this.run();
+    this.parts.execute();
     this.undone = false;
     if (this.ran) {
       this.onStep?.("redo");
@@ -52,34 +57,8 @@ export class RenameStep implements BuilderCommand {
     this.ran = true;
   }
 
-  private run(): void {
-    const done: BuilderCommand[] = [];
-    try {
-      for (const command of this.commands) {
-        command.execute();
-        done.push(command);
-      }
-    } catch (error) {
-      for (const command of done.reverse()) {
-        command.undo();
-      }
-      throw error;
-    }
-  }
-
   public undo(): void {
-    const undone: BuilderCommand[] = [];
-    try {
-      for (const command of [...this.commands].reverse()) {
-        command.undo();
-        undone.push(command);
-      }
-    } catch (error) {
-      for (const command of undone.reverse()) {
-        command.execute();
-      }
-      throw error;
-    }
+    this.parts.undo();
     this.undone = true;
     this.onStep?.("undo");
   }

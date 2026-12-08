@@ -20,7 +20,8 @@ import {
   readAgentToolsSetting,
   type AgentToolsSetting
 } from "../../core/schema/agent-tools-setting.js";
-import { builderText, type BuilderTextKey, type BuilderTextOptions } from "../logic/builder-texts.js";
+import { builderText, type BuilderTextOptions } from "../logic/builder-texts.js";
+import { escapeHtml } from "../../render/core/escape-html.js";
 
 export const ASSISTANTS_CHOICES = ["unset", "allowed", "off"] as const;
 export type AssistantsChoice = (typeof ASSISTANTS_CHOICES)[number];
@@ -35,11 +36,6 @@ export interface AssistantsSettingsView {
   texts?: BuilderTextOptions | undefined;
 }
 
-/** The catalog's text for a key, else the builder's English. */
-function say(key: string, texts: BuilderTextOptions | undefined): string {
-  return builderText(key as BuilderTextKey, undefined, texts);
-}
-
 /** The stored value as the row shows it: "allowed" / "off", anything else "unset" (readAgentToolsSetting). */
 export function assistantsChoiceOf(value: unknown): AssistantsChoice {
   return readAgentToolsSetting({ agentTools: value }) ?? "unset";
@@ -52,11 +48,7 @@ export function assistantsDraftValue(choice: AssistantsChoice): "" | AgentToolsS
 
 /** The line under the select for a choice: what it means for sites that follow the form. */
 export function assistantsHint(choice: AssistantsChoice, texts?: BuilderTextOptions): string {
-  return say(`settings.agentTools.${choice}.hint`, texts);
-}
-
-function escape(text: string): string {
-  return text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+  return builderText(`settings.agentTools.${choice}.hint`, undefined, texts);
 }
 
 /**
@@ -68,26 +60,26 @@ function escape(text: string): string {
 export function assistantsSettingsSectionHtml(view: AssistantsSettingsView, open: boolean): string {
   const texts = view.texts;
   const head = `<details class="inspector-section" data-inspector-section="assistants"${open ? " open" : ""}>
-      <summary>${escape(say("settings.agentTools.title", texts))}</summary>
+      <summary>${escapeHtml(builderText("settings.agentTools.title", undefined, texts))}</summary>
       <div class="inspector-section-body">`;
   if (view.managed) {
     return `${head}
-        <div class="field-row" data-managed-setting="agentTools"><span class="field-label">${escape(say("settings.agentTools.label", texts))}</span><p class="field-note" data-severity="info">${escape(say("inspector.managedBySite", texts))}</p></div>
+        <div class="field-row" data-managed-setting="agentTools"><span class="field-label">${escapeHtml(builderText("settings.agentTools.label", undefined, texts))}</span><p class="field-note" data-severity="info">${escapeHtml(builderText("inspector.managedBySite", undefined, texts))}</p></div>
       </div>
     </details>`;
   }
   const options = [
-    `<option value=""${view.value === "unset" ? " selected" : ""}>${escape(say("settings.agentTools.unset", texts))}</option>`,
+    `<option value=""${view.value === "unset" ? " selected" : ""}>${escapeHtml(builderText("settings.agentTools.unset", undefined, texts))}</option>`,
     ...AGENT_TOOLS_SETTINGS.map(
       (choice) =>
-        `<option value="${choice}"${choice === view.value ? " selected" : ""}>${escape(say(`settings.agentTools.${choice}`, texts))}</option>`
+        `<option value="${choice}"${choice === view.value ? " selected" : ""}>${escapeHtml(builderText(`settings.agentTools.${choice}`, undefined, texts))}</option>`
     )
   ].join("");
   return `${head}
-        <label class="property-row"><strong>${escape(say("settings.agentTools.label", texts))}</strong>
+        <label class="property-row"><strong>${escapeHtml(builderText("settings.agentTools.label", undefined, texts))}</strong>
           <select data-agent-tools aria-describedby="agent-tools-hint agent-tools-note">${options}</select></label>
-        <p class="options-note" id="agent-tools-hint" data-agent-tools-hint>${escape(assistantsHint(view.value, texts))}</p>
-        <p class="options-note" id="agent-tools-note">${escape(say("settings.agentTools.hint", texts))}</p>
+        <p class="options-note" id="agent-tools-hint" data-agent-tools-hint>${escapeHtml(assistantsHint(view.value, texts))}</p>
+        <p class="options-note" id="agent-tools-note">${escapeHtml(builderText("settings.agentTools.hint", undefined, texts))}</p>
       </div>
     </details>`;
 }

@@ -937,12 +937,6 @@ const LABELLED_INPUT_TYPES: ReadonlySet<string> = new Set([
   "signature"
 ]);
 
-function configurationOf(node: ComponentNode): Record<string, unknown> {
-  return node.configuration && typeof node.configuration === "object" && !Array.isArray(node.configuration)
-    ? (node.configuration as Record<string, unknown>)
-    : {};
-}
-
 /** A bound as the validator reads one: a finite number, or a plain numeral as text. Anything else is no bound. */
 function numericBound(raw: unknown): number | undefined {
   if (typeof raw === "number") {
@@ -964,7 +958,7 @@ function numericBound(raw: unknown): number | undefined {
  * free; a message is worded for the box it names.
  */
 export function applyBlockers(node: ComponentNode, words?: BuilderTextOptions): InspectorNotice[] {
-  const configuration = configurationOf(node);
+  const configuration = asRecord(node.configuration);
   const blockers: InspectorNotice[] = [];
   const pattern = configuration.pattern;
   if (typeof pattern === "string" && pattern !== "" && patternRefusal(pattern) === "tooLong") {
@@ -998,7 +992,7 @@ function labelIsEmpty(raw: unknown): boolean {
  * whose label is still the default "Untitled field". Both sit under the Label box.
  */
 export function inspectorWarnings(node: ComponentNode, words?: BuilderTextOptions): InspectorNotice[] {
-  const label = configurationOf(node).label;
+  const label = asRecord(node.configuration).label;
   if (LABELLED_INPUT_TYPES.has(node.type) && labelIsEmpty(label)) {
     return [{ fieldId: "label", message: builderText("inspector.warn.noLabel", undefined, words) }];
   }
@@ -1071,7 +1065,7 @@ export const PATTERN_PRESETS: readonly PatternPreset[] = [
 ];
 
 function storedPattern(node: ComponentNode): string {
-  const pattern = configurationOf(node).pattern;
+  const pattern = asRecord(node.configuration).pattern;
   return typeof pattern === "string" ? pattern : "";
 }
 
@@ -1092,14 +1086,14 @@ export function suggestedPatternPreset(node: ComponentNode): PatternPreset | und
   if (node.type !== "text" || storedPattern(node) !== "") {
     return undefined;
   }
-  return readControlHints(configurationOf(node)).inputMode === "email"
+  return readControlHints(asRecord(node.configuration)).inputMode === "email"
     ? PATTERN_PRESETS.find((preset) => preset.id === "email")
     : undefined;
 }
 
 /** The property writes that choosing `choice` in the Format box asks for, in the order they are made; none for "custom" or an unknown value. */
 export function patternPresetWrites(node: ComponentNode, choice: string): Array<{ path: string; value: unknown }> {
-  const configuration = configurationOf(node);
+  const configuration = asRecord(node.configuration);
   const preset = PATTERN_PRESETS.find((entry) => entry.id === choice);
   if (preset) {
     // A message the author wrote stays; the preset only supplies one where there is none.

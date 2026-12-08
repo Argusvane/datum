@@ -9,6 +9,7 @@ import type { LocalizationConfiguration } from "../../core/schema/types.js";
 import { normalizeLocaleTag } from "../../core/localization/localized-text.js";
 import { supportedLocaleCodes, supportedLocaleEntries } from "../../core/localization/supported-locales.js";
 import {
+  addressKey,
   isStale,
   makeDefaultLocale as swapDefaultTranslations,
   reconcileTranslation,
@@ -31,7 +32,7 @@ import { CompositeCommand, EditComponentCommand } from "../tree-editor/tree-edit
 import type { BuilderCommand } from "../history/command-history.js";
 import { normalizeLocalizationConfiguration } from "./controller-form-settings.js";
 import type { ControllerInternals } from "./controller-internals.js";
-import { isPlainObject } from "./controller-property-paths.js";
+import { isRecord } from "../../core/util/values.js";
 import { renameLayoutLanguage } from "./controller-renames.js";
 import { defaultsByAddress, allTexts } from "./controller-texts.js";
 import type { DefaultSwapPlan } from "./controller-types.js";
@@ -46,7 +47,7 @@ import {
   withLanguageRemoved,
   withLanguageRenamed
 } from "./language-edits.js";
-import { addressKey, writeTextInConfiguration, type RenamedTextId } from "./translation-rules.js";
+import { writeTextInConfiguration, type RenamedTextId } from "./translation-rules.js";
 
 /**
  * One history command rewriting the outside documents `rewrite` changes, or `undefined` when
@@ -485,7 +486,7 @@ export function defaultSwapPlan(controller: ControllerInternals, from: string, t
     if (!node) {
       continue;
     }
-    const configuration = structuredClone(isPlainObject(node.configuration) ? node.configuration : {});
+    const configuration = structuredClone(isRecord(node.configuration) ? node.configuration : {});
     for (const edit of edits) {
       writeTextInConfiguration(configuration, edit.propertyPath, edit.value);
     }
@@ -529,7 +530,7 @@ export function runLanguageStep(
   controller.editor.execute(commands.length === 1 ? commands[0]! : new CompositeCommand(id, commands));
   for (const { componentId, edits } of swap?.drafts ?? []) {
     const draft = controller.drafts.get(componentId);
-    if (draft && isPlainObject(draft.configuration)) {
+    if (draft && isRecord(draft.configuration)) {
       for (const edit of edits) {
         writeTextInConfiguration(draft.configuration, edit.propertyPath, edit.value);
       }

@@ -25,7 +25,7 @@ import {
 import { buildValuePaths } from "../../core/tree/data-scope.js";
 import { drawnBaseOf, kindOf } from "../../registry/kinds.js";
 import type { ComponentNode } from "../../core/schema/types.js";
-import { isRecord } from "../../core/util/values.js";
+import { asRecord, isRecord } from "../../core/util/values.js";
 
 export type PrintRegion = "header" | "footer";
 export type PrintSlotName = "start" | "end";
@@ -308,7 +308,7 @@ export function componentLabel(
   locale: string,
   sources: TextSources = {}
 ): string {
-  const configuration = isRecord(node.configuration) ? node.configuration : {};
+  const configuration = asRecord(node.configuration);
   for (const key of ["label", "title", "legend", "heading", "text"]) {
     const value = configuration[key];
     if (typeof value !== "string" || value.trim() === "") {

@@ -95,7 +95,7 @@ import { clampAreaRect } from "./template-mode.js";
 import { slotChildren } from "../../core/tree/slots.js";
 import { readPropertyPath } from "../../core/tree/property-path.js";
 import { collectNodes, findNode, walkNodes } from "../../core/tree/walk.js";
-import { isRecord } from "../../core/util/values.js";
+import { asRecord, isRecord } from "../../core/util/values.js";
 
 export interface PdfTemplateDesignerOptions {
   layout: PdfTemplateLayout;
@@ -163,10 +163,6 @@ export interface PdfTemplateDesigner {
 }
 
 type Record_ = Record<string, unknown>;
-
-function readConfig(node: ComponentNode): Record_ {
-  return isRecord(node.configuration) ? node.configuration : {};
-}
 
 function nonEmpty(value: unknown): string | undefined {
   return typeof value === "string" && value.trim() !== "" ? value : undefined;
@@ -481,7 +477,7 @@ function areaFromNode(
   node: ComponentNode,
   pageOf: (index: number) => PageSize | undefined = () => undefined
 ): PdfTemplateArea {
-  const config = readConfig(node);
+  const config = asRecord(node.configuration);
   const page = readPage(config.page);
   const area: PdfTemplateArea = {
     id: node.id,
@@ -574,7 +570,7 @@ export function createPdfTemplateDesigner(options: PdfTemplateDesignerOptions): 
   // Over a tree already open: its widgets' ids, by the field each names.
   const treeIds = new Map<string, string>();
   for (const node of options.tree ? childrenOf(options.tree, PDF_TEMPLATE_WIDGETS_SLOT) : []) {
-    const name = readConfig(node).pdfField;
+    const name = asRecord(node.configuration).pdfField;
     if (typeof name === "string" && !treeIds.has(name)) {
       treeIds.set(name, node.id);
       taken.add(node.id);
@@ -638,7 +634,7 @@ export function createPdfTemplateDesigner(options: PdfTemplateDesignerOptions): 
         stale: StaleValueMapEntries;
       }
     | undefined => {
-    const config = readConfig(widget);
+    const config = asRecord(widget.configuration);
     const info = typeof config.pdfField === "string" ? fieldInfo.get(config.pdfField) : undefined;
     if (
       !info ||
@@ -654,7 +650,7 @@ export function createPdfTemplateDesigner(options: PdfTemplateDesignerOptions): 
     if (!component) {
       return undefined;
     }
-    const componentConfig = readConfig(component);
+    const componentConfig = asRecord(component.configuration);
     let rows: Array<{ value: string; label: LocalizedText }> | undefined;
     if (component.type === "checkbox") {
       rows = [
@@ -723,7 +719,7 @@ export function createPdfTemplateDesigner(options: PdfTemplateDesignerOptions): 
       return [];
     }
     const notes: BuilderNote[] = [];
-    const chosen = readPdfValueMap(readConfig(edited).values);
+    const chosen = readPdfValueMap(asRecord(edited.configuration).values);
     const unmatched = spec.rows.filter(
       (row) => !spec.targets.some((target) => target.value === row.value) && !chosen?.has(row.value)
     );
@@ -759,7 +755,7 @@ export function createPdfTemplateDesigner(options: PdfTemplateDesignerOptions): 
   const staleValueMapsOf = (tree: ComponentNode): StaleValueMapWidget[] => {
     const out: StaleValueMapWidget[] = [];
     for (const widget of childrenOf(tree, PDF_TEMPLATE_WIDGETS_SLOT)) {
-      const config = readConfig(widget);
+      const config = asRecord(widget.configuration);
       // Most widgets have no map: skipped before any lookup, as this runs on every draft keystroke.
       if (!isRecord(config.values) || typeof config.pdfField !== "string") {
         continue;
@@ -804,7 +800,7 @@ export function createPdfTemplateDesigner(options: PdfTemplateDesignerOptions): 
     }
     const out: PdfFieldMapping[] = [];
     for (const node of childrenOf(tree, PDF_TEMPLATE_WIDGETS_SLOT)) {
-      const config = readConfig(node);
+      const config = asRecord(node.configuration);
       const pdfField = nonEmpty(config.pdfField);
       const source = sourceFromConfig(config);
       if (!pdfField || !source) {
@@ -828,7 +824,7 @@ export function createPdfTemplateDesigner(options: PdfTemplateDesignerOptions): 
   };
 
   const layoutFrom = (tree: ComponentNode): PdfTemplateLayout => {
-    const config = readConfig(tree);
+    const config = asRecord(tree.configuration);
     const {
       template: source,
       name,
@@ -960,7 +956,7 @@ export function createPdfTemplateDesigner(options: PdfTemplateDesignerOptions): 
     tree: ComponentNode,
     forProblems: boolean
   ): Array<{ target: string; message: string }> => {
-    const config = readConfig(edited);
+    const config = asRecord(edited.configuration);
     const issues: Array<{ target: string; message: string }> = [];
     const source = sourceFromConfig(config);
     if (!forProblems && source?.kind === "component" && !formIds.has(source.componentId)) {
@@ -1100,7 +1096,7 @@ export function createPdfTemplateDesigner(options: PdfTemplateDesignerOptions): 
   const mismatchedFieldsOf = (tree: ComponentNode): string[] => {
     const out: string[] = [];
     for (const widget of childrenOf(tree, PDF_TEMPLATE_WIDGETS_SLOT)) {
-      const config = readConfig(widget);
+      const config = asRecord(widget.configuration);
       const spec = typeof config.pdfField === "string" ? valueMapFor(widget) : undefined;
       if (!spec || typeof config.pdfField !== "string") {
         continue;
@@ -1131,7 +1127,7 @@ export function createPdfTemplateDesigner(options: PdfTemplateDesignerOptions): 
         address: pdfFillTextAddress(layout.id, "fields", mapping.pdfField)
       })),
       ...childrenOf(tree, PDF_TEMPLATE_AREAS_SLOT).map((node) => ({
-        source: sourceFromConfig(readConfig(node)),
+        source: sourceFromConfig(asRecord(node.configuration)),
         address: pdfFillTextAddress(layout.id, "areas", node.id)
       }))
     ];
@@ -1197,7 +1193,7 @@ export function createPdfTemplateDesigner(options: PdfTemplateDesignerOptions): 
         if (edited.type !== PDF_AREA_COMPONENT_TYPE) {
           return undefined;
         }
-        const config = readConfig(edited);
+        const config = asRecord(edited.configuration);
         const page = pageOf(readPage(config.page));
         if (!page || !isRecord(config.rect)) {
           return undefined;
@@ -1298,7 +1294,7 @@ export function followRenameInTemplateTree(
   let changed = false;
   eachPdfTreeNode(controller.snapshot() as unknown as Record<string, unknown>, [], (record) => {
     const node = record as unknown as ComponentNode;
-    const config = isRecord(node.configuration) ? node.configuration : {};
+    const config = asRecord(node.configuration);
     // The reference index's place for the committed source's kind; a formula is read from the draft whatever the kind.
     const place = pdfSourceSite(isRecord(config.source) ? config.source.kind : undefined);
     const committedSource =

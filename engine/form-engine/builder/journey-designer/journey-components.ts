@@ -57,7 +57,7 @@ import {
 import { journeyTreeOwnIds } from "./journey-references.js";
 import { journeyReviewListing } from "./step-review.js";
 import { emptyJourneyTree, journeyNodeTemplate } from "./journey-tree.js";
-import { isRecord } from "../../core/util/values.js";
+import { asRecord, isRecord, stringOrEmpty } from "../../core/util/values.js";
 
 export { JOURNEY_PALETTE_GROUP };
 
@@ -123,10 +123,6 @@ export interface JourneyFacesContext {
   ownIdRow?(node: ComponentNode): BuilderIdRow | undefined;
 }
 
-function configurationOf(node: ComponentNode): Record<string, unknown> {
-  return isRecord(node.configuration) ? node.configuration : {};
-}
-
 /**
  * A text in the builder's locale: the string given, or its translation at `address`;
  * `undefined` when it is not a string or is blank. No address: the default string as it is.
@@ -142,10 +138,6 @@ function words(
   }
   const text = address !== undefined ? resolveText(value, address, locale, sources ?? {}) : value;
   return text.trim() !== "" ? text : undefined;
-}
-
-function stringOf(value: unknown): string {
-  return typeof value === "string" ? value : "";
 }
 
 /** The builder's words for a face or a picker: its locale and its catalog, read live. */
@@ -170,7 +162,8 @@ export function indexJourneyForm(root: ComponentNode, locale: string, sources?: 
     const container = children(node).length > 0;
     const component: JourneyFormComponent = {
       id: node.id,
-      label: words(configurationOf(node).label, locale, sources, addressOf.component(node.id, "label")) ?? node.id,
+      label:
+        words(asRecord(node.configuration).label, locale, sources, addressOf.component(node.id, "label")) ?? node.id,
       type: node.type,
       container,
       questions: container ? countQuestions(node) : 0,
@@ -232,7 +225,7 @@ function borrowedLabel(
     if (member.type !== JOURNEY_FIELD_TYPE) {
       return true;
     }
-    const id = stringOf(configurationOf(member).componentId);
+    const id = stringOrEmpty(asRecord(member.configuration).componentId);
     if (id === "") {
       return false;
     }
@@ -242,7 +235,7 @@ function borrowedLabel(
   if (first === undefined) {
     return undefined;
   }
-  const configuration = configurationOf(first);
+  const configuration = asRecord(first.configuration);
   const target =
     first.type === JOURNEY_FIELD_TYPE
       ? configuration.componentId
@@ -250,7 +243,7 @@ function borrowedLabel(
         ? configuration.to
         : undefined;
   return target !== undefined
-    ? form.components.get(stringOf(target))?.label
+    ? form.components.get(stringOrEmpty(target))?.label
     : words(configuration.label, locale, sources, addressOf.component(first.id, "label"));
 }
 
@@ -273,7 +266,7 @@ function pageTitle(
   journeyId: string | undefined
 ): string | undefined {
   return words(
-    configurationOf(page.node).title,
+    asRecord(page.node.configuration).title,
     locale,
     sources,
     journeyId !== undefined ? addressOf.journeyPage(journeyId, page.pageId, "title") : undefined
@@ -325,8 +318,8 @@ function routeTarget(
   route: ComponentNode,
   context: JourneyFacesContext
 ): { text: string; kind: "page" | "end" | "missing" | "none" | "ignored" } {
-  const configuration = configurationOf(route);
-  const to = stringOf(configuration.to);
+  const configuration = asRecord(route.configuration);
+  const to = stringOrEmpty(configuration.to);
   const view = context.view();
   if (to === JOURNEY_END) {
     return { text: builderText("journey.designer.route.end", undefined, wordsOf(context)), kind: "end" };
@@ -356,7 +349,7 @@ function routeTarget(
     }
     return { text: reference, kind: "page" };
   }
-  const missing = to !== "" ? (context.pageIds().get(to) ?? to) : stringOf(configuration.missingTo);
+  const missing = to !== "" ? (context.pageIds().get(to) ?? to) : stringOrEmpty(configuration.missingTo);
   if (missing !== "") {
     return {
       text: builderText("journey.designer.route.missing", { page: missing }, wordsOf(context)),
@@ -914,9 +907,9 @@ export function journeyFieldChoices(
     ];
   }
   if (node.type === JOURNEY_ROUTE_TYPE && field.propertyPath === "to") {
-    const configuration = configurationOf(node);
-    const to = stringOf(configuration.to);
-    const missingTo = stringOf(configuration.missingTo);
+    const configuration = asRecord(node.configuration);
+    const to = stringOrEmpty(configuration.to);
+    const missingTo = stringOrEmpty(configuration.missingTo);
     const view = context.view();
     const form = context.form();
     const own = view.index.pageOf.get(node.id);
@@ -994,7 +987,7 @@ export function journeyFieldChoices(
  */
 function reviewListedChoices(context: JourneyFacesContext, node: ComponentNode): InspectorChoice[] {
   const text = wordsOf(context);
-  if (configurationOf(node).kind !== "review") {
+  if (asRecord(node.configuration).kind !== "review") {
     return [];
   }
   const view = context.view();
@@ -1008,8 +1001,8 @@ function reviewListedChoices(context: JourneyFacesContext, node: ComponentNode):
   if (listing.count === 0) {
     return [{ value: "", label: builderText("journey.designer.review.listed.none", undefined, text) }];
   }
-  const labels = isRecord(configurationOf(node).review)
-    ? (configurationOf(node).review as Record<string, unknown>).labels
+  const labels = isRecord(asRecord(node.configuration).review)
+    ? (asRecord(node.configuration).review as Record<string, unknown>).labels
     : undefined;
   const form = context.form();
   const choices: InspectorChoice[] = [
@@ -1049,7 +1042,7 @@ export function journeyPageIdProblems(
   if (edited.type !== JOURNEY_PAGE_TYPE) {
     return [];
   }
-  const pageId = stringOf(configurationOf(edited).pageId);
+  const pageId = stringOrEmpty(asRecord(edited.configuration).pageId);
   if (pageId.trim() === "") {
     return [];
   }
@@ -1059,7 +1052,11 @@ export function journeyPageIdProblems(
   const pages = (tree.children?.[JOURNEY_PAGES_SLOT] ?? []).filter(
     (page) => page.type === JOURNEY_PAGE_TYPE && page.id !== componentId
   );
-  if (pages.some((page) => stringOf(configurationOf(page).pageId).trim() !== "" && writtenPageId(page) === pageId)) {
+  if (
+    pages.some(
+      (page) => stringOrEmpty(asRecord(page.configuration).pageId).trim() !== "" && writtenPageId(page) === pageId
+    )
+  ) {
     return [{ target: "pageId", message: builderText("journey.designer.pageId.taken", { id: pageId }, text) }];
   }
   if (pageId === form.rootId || form.components.has(pageId)) {
@@ -1075,7 +1072,7 @@ export function journeyPageIdProblems(
 /** What the outline calls a designer node (`BuilderControllerOptions.nodeLabel`). */
 export function journeyNodeLabel(context: JourneyFacesContext, node: ComponentNode): string | undefined {
   const form = context.form();
-  const configuration = configurationOf(node);
+  const configuration = asRecord(node.configuration);
   switch (node.type) {
     case JOURNEY_ROOT_TYPE:
       return (
@@ -1100,7 +1097,7 @@ export function journeyNodeLabel(context: JourneyFacesContext, node: ComponentNo
         : undefined;
     }
     case JOURNEY_FIELD_TYPE: {
-      const componentId = stringOf(configuration.componentId);
+      const componentId = stringOrEmpty(configuration.componentId);
       if (componentId === "") {
         return builderText("journey.designer.question.notChosen", undefined, wordsOf(context));
       }
@@ -1207,11 +1204,11 @@ export function journeyMissingQuestions(form: JourneyFormIndex, tree: ComponentN
     const stack = [...(page.children?.[JOURNEY_CONTENT_SLOT] ?? [])].reverse();
     while (stack.length > 0) {
       const node = stack.pop() as ComponentNode;
-      const configuration = configurationOf(node);
+      const configuration = asRecord(node.configuration);
       if (
         node.type === JOURNEY_FIELD_TYPE
-          ? gone(stringOf(configuration.componentId))
-          : node.type === PRESENTATION_VALUE_TYPE && gone(stringOf(configuration.to))
+          ? gone(stringOrEmpty(configuration.componentId))
+          : node.type === PRESENTATION_VALUE_TYPE && gone(stringOrEmpty(configuration.to))
       ) {
         missing.push(node.id);
         continue;

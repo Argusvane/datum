@@ -58,7 +58,7 @@ import {
   writtenPageId
 } from "./journey-mode-model.js";
 import { journeyFromTree, type JourneyFromTreeOptions } from "./journey-tree.js";
-import { isRecord } from "../../core/util/values.js";
+import { asRecord } from "../../core/util/values.js";
 
 /** One finding as the canvas draws it. */
 export interface JourneyFinding {
@@ -176,10 +176,6 @@ export interface CheckJourneyTreeOptions {
 /** The key a page or route of the copy carries its node id under. Not a journey key; stripped before the journey is handed on. */
 const NODE_MARK = "__datumJourneyNode";
 
-function configurationOf(node: ComponentNode): Record<string, unknown> {
-  return isRecord(node.configuration) ? node.configuration : {};
-}
-
 function slotChildren(node: ComponentNode, slotId: string, type: string): ComponentNode[] {
   return (node.children?.[slotId] ?? []).filter((child) => child.type === type);
 }
@@ -236,7 +232,7 @@ export function indexJourneyTree(root: ComponentNode): JourneyTreeIndex {
       pageOf.set(child.id, entry);
     }
     for (const question of questionsOf(node)) {
-      const componentId = configurationOf(question).componentId;
+      const componentId = asRecord(question.configuration).componentId;
       if (typeof componentId === "string" && componentId !== "") {
         const listing = pagesListing.get(componentId) ?? [];
         if (!listing.includes(entry.number)) {
@@ -253,7 +249,7 @@ export function indexJourneyTree(root: ComponentNode): JourneyTreeIndex {
 function markedTree(root: ComponentNode): ComponentNode {
   const mark = (node: ComponentNode): ComponentNode => ({
     ...node,
-    configuration: { ...configurationOf(node), [NODE_MARK]: node.id }
+    configuration: { ...asRecord(node.configuration), [NODE_MARK]: node.id }
   });
   return {
     ...root,
@@ -362,7 +358,7 @@ export function placeJourneyFindings(
     return pages.flatMap((page) =>
       page
         ? questionsOf(page)
-            .filter((question) => configurationOf(question).componentId === componentId)
+            .filter((question) => asRecord(question.configuration).componentId === componentId)
             .map((question) => question.id)
         : []
     );

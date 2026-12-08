@@ -22,6 +22,7 @@
  * In the PDF designer's chunk; nothing here runs at import.
  */
 import type { TranslationCatalog } from "../../core/schema/contracts.js";
+import { asRecord } from "../../core/util/values.js";
 import type { ComponentNode } from "../../core/schema/types.js";
 import { addressOf, resolveText, type FormTranslations } from "../../core/localization/translations.js";
 import {
@@ -98,13 +99,6 @@ export interface PdfCanvasOptions {
   translationCatalog?: TranslationCatalog | undefined;
 }
 
-function readConfig(node: ComponentNode | undefined): Record<string, unknown> {
-  const configuration = node?.configuration;
-  return configuration && typeof configuration === "object" && !Array.isArray(configuration)
-    ? (configuration as Record<string, unknown>)
-    : {};
-}
-
 /** How a face reads one text of a layout node: the authored string, worded for the canvas's locale. */
 type NodeWords = (node: ComponentNode, property: string) => string | undefined;
 
@@ -112,7 +106,7 @@ function nodeWords(options: PdfCanvasOptions): NodeWords {
   const locale = options.locale ?? "en";
   const { layoutId } = options;
   return (node, property) => {
-    const authored = readConfig(node)[property];
+    const authored = asRecord(node.configuration)[property];
     if (typeof authored !== "string") {
       return undefined;
     }
@@ -203,7 +197,7 @@ const styleProperties = directive(StylePropertiesDirective);
 
 function documentFace(t: PdfComponentText): GroupAdapter {
   return group("pdf-document", (state) => {
-    const config = readConfig(groupNode(state));
+    const config = asRecord(groupNode(state).configuration);
     const setup = resolvePdfPageSetup(config.page);
     const { width, height } = pdfPageDimensions(setup);
     const fraction = (points: number): string => (points / width).toFixed(4);
@@ -228,7 +222,7 @@ function sectionFace(words: NodeWords): GroupAdapter {
   return group("pdf-section", (state) => {
     const node = groupNode(state);
     const label = words(node, "label");
-    return html`<section class="datum-pdf-section">${label && readConfig(node).hideLabel !== true ? html`<div class="datum-pdf-section__heading">${label}</div>` : nothing}${slotOf(state, "content")}</section>`;
+    return html`<section class="datum-pdf-section">${label && asRecord(node.configuration).hideLabel !== true ? html`<div class="datum-pdf-section__heading">${label}</div>` : nothing}${slotOf(state, "content")}</section>`;
   });
 }
 
@@ -259,7 +253,7 @@ function tableFace(options: PdfCanvasOptions, t: PdfComponentText): GroupAdapter
 
 function repeatFace(options: PdfCanvasOptions, t: PdfComponentText): GroupAdapter {
   return group("pdf-repeat", (state) => {
-    const config = readConfig(groupNode(state));
+    const config = asRecord(groupNode(state).configuration);
     const path =
       typeof config.collectionPath === "string" && config.collectionPath.trim() !== ""
         ? config.collectionPath
@@ -276,7 +270,7 @@ function repeatFace(options: PdfCanvasOptions, t: PdfComponentText): GroupAdapte
 function boxFace(t: PdfComponentText): GroupAdapter {
   return group("pdf-box", (state) => {
     const node = groupNode(state);
-    const config = readConfig(node);
+    const config = asRecord(node.configuration);
     const anchor = readPdfBoxAnchor(node.configuration);
     // Colours reach the style only as `#rgb`-style hex (readColor), so nothing can break out of the declaration.
     const border =
@@ -309,7 +303,7 @@ function fieldFace(options: PdfCanvasOptions, t: PdfComponentText): FieldAdapter
     return copy;
   };
   return leaf("pdf-field", (state) => {
-    const config = readConfig(state.model.node);
+    const config = asRecord(state.model.node.configuration);
     const componentId = typeof config.componentId === "string" ? config.componentId : "";
     const rendition = typeof config.rendition === "string" && config.rendition !== "" ? config.rendition : "default";
     if (componentId === "") {
@@ -339,7 +333,7 @@ function fieldFace(options: PdfCanvasOptions, t: PdfComponentText): FieldAdapter
 function textFace(t: PdfComponentText, words: NodeWords): FieldAdapter {
   return leaf("pdf-text", (state) => {
     const node = state.model.node;
-    const config = readConfig(node);
+    const config = asRecord(node.configuration);
     const variant = typeof config.variant === "string" ? config.variant : "body";
     const align = config.align === "center" || config.align === "end" ? ` datum-pdf-text--${config.align}` : "";
     const className = `datum-pdf-text datum-pdf-text--${variant}${align}`;
@@ -366,14 +360,14 @@ function textFace(t: PdfComponentText, words: NodeWords): FieldAdapter {
 const ruleFace: FieldAdapter = leaf("pdf-rule", () => html`<hr class="datum-pdf-rule">`);
 
 const spacerFace: FieldAdapter = leaf("pdf-spacer", (state) => {
-  const height = readConfig(state.model.node).height;
+  const height = asRecord(state.model.node.configuration).height;
   return html`<div class="datum-pdf-spacer" ${styleProperties({ height: `${typeof height === "number" && Number.isFinite(height) && height > 0 ? height : 12}px` })}></div>`;
 });
 
 function imageFace(t: PdfComponentText, words: NodeWords): FieldAdapter {
   return leaf("pdf-image", (state) => {
     const node = state.model.node;
-    const config = readConfig(node);
+    const config = asRecord(node.configuration);
     const src = typeof config.src === "string" ? config.src.trim() : "";
     const safe = /^(https?:\/\/|\/|\.\/|data:image\/(png|jpeg);base64,)/i.test(src);
     if (!safe) {
@@ -389,7 +383,7 @@ function imageFace(t: PdfComponentText, words: NodeWords): FieldAdapter {
 function signatureFace(t: PdfComponentText, words: NodeWords): FieldAdapter {
   return leaf("pdf-signature", (state) => {
     const node = state.model.node;
-    const config = readConfig(node);
+    const config = asRecord(node.configuration);
     const caption = words(node, "label") ?? "";
     const captionView = caption
       ? html`<div class="datum-pdf-signature__label">${templateText(caption)}</div>`
@@ -413,7 +407,7 @@ function pageBreakFace(t: PdfComponentText): FieldAdapter {
   return leaf(
     "pdf-page-break",
     (state) =>
-      html`<div class="datum-pdf-break">${t(readConfig(state.model.node).changePage === true ? "pdfComponent.face.pageBreakChange" : "pdfComponent.face.pageBreak")}</div>`
+      html`<div class="datum-pdf-break">${t(asRecord(state.model.node.configuration).changePage === true ? "pdfComponent.face.pageBreakChange" : "pdfComponent.face.pageBreak")}</div>`
   );
 }
 
