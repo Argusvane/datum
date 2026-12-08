@@ -96,7 +96,6 @@ import {
   type FormTranslations,
   type TextAddress,
   type TextSources,
-  type TranslationEntry,
   type TranslationPrefix
 } from "../../core/localization/translations.js";
 import {
@@ -234,6 +233,8 @@ import { JOURNEY_BUILDER_MODE } from "./journey-mode-loader.js";
 import { asRecord, isRecord } from "../../core/util/values.js";
 import { componentName } from "../component-name.js";
 import { hold, holds, whileHeld } from "../held.js";
+import { Listeners } from "../listeners.js";
+import { PRUNED_KEPT, PrunedTranslations, underPrefix } from "../pruned-translations.js";
 
 export { JOURNEY_BUILDER_MODE };
 
@@ -624,19 +625,6 @@ function withHeadingHidden(journey: Journey): Journey {
   };
 }
 
-/** How many pruned subtrees the mode holds against an Undo (see `JourneyBuilderModeImpl.pruned`). */
-const PRUNED_KEPT = 200;
-
-/** Whether `address` is the prefix itself or below it. */
-function underPrefix(address: TextAddress, prefix: TranslationPrefix): boolean {
-  const path = prefix.path ?? [];
-  return (
-    address.kind === prefix.kind &&
-    address.owner === prefix.owner &&
-    path.every((segment, at) => address.path[at] === segment)
-  );
-}
-
 /** The ids of every node of a form's tree. */
 function formIdsOf(root: ComponentNode): Set<string> {
   return new Set(collectNodes(root).map((node) => node.id));
@@ -782,11 +770,11 @@ class JourneyBuilderModeImpl implements JourneyBuilderMode {
    * page back, and its entries with it. Another definition empties it, and a journey made afresh
    * under a held journey's id lets go of that journey's ({@link forgetPruned}).
    */
-  private readonly pruned = new Map<string, Array<{ locale: string; address: TextAddress; entry: TranslationEntry }>>();
+  private readonly pruned = new PrunedTranslations(PRUNED_KEPT);
   /** What the panels point at while the form has no journey: an empty journey, no palette. */
   private readonly idleController = new BuilderController({ componentTypes: [], initialRoot: idleRoot() });
-  private readonly listeners = new Set<() => void>();
-  private readonly settingsListeners = new Set<() => void>();
+  private readonly listeners = new Listeners();
+  private readonly settingsListeners = new Listeners();
   private designer: JourneyDesigner | undefined;
   private context: BuilderModeContext | undefined;
   private active = false;
@@ -816,8 +804,8 @@ class JourneyBuilderModeImpl implements JourneyBuilderMode {
   private readonly formOff: () => void;
   /** The Logic workspace's way to edit this mode's Go to rules (`logic-journey-host.ts`), registered under the form's controller. */
   private readonly logicOff: () => void;
-  private readonly logicListeners = new Set<() => void>();
-  private readonly logicOpenListeners = new Set<(request: LogicOpenRequest) => void>();
+  private readonly logicListeners = new Listeners();
+  private readonly logicOpenListeners = new Listeners<[LogicOpenRequest]>();
   /** What the Logic host last reported to its listeners, and the number it reads as its version. */
   private logicSeen: { configuration: unknown; ready: boolean } | undefined;
   private logicVersion = 0;
@@ -834,12 +822,12 @@ class JourneyBuilderModeImpl implements JourneyBuilderMode {
   private viewValue: JourneyModeView = "map";
   /** The step node the Step view opens on when it next goes up (the map's Open): taken once. */
   private stepAt: string | undefined;
-  private readonly inspectionListeners = new Set<() => void>();
-  private readonly findingsListeners = new Set<() => void>();
+  private readonly inspectionListeners = new Listeners();
+  private readonly findingsListeners = new Listeners();
   private findingsSignature = "";
-  private readonly fieldsListeners = new Set<() => void>();
+  private readonly fieldsListeners = new Listeners();
   private fieldsSignature = "";
-  private readonly historyListeners = new Set<() => void>();
+  private readonly historyListeners = new Listeners();
   /** The form's steps made while a journey is on the page, reached from there ({@link formStepsOnPage}). */
   private readonly formSteps = formStepsOnPage(
     () => this.options.form,
@@ -936,12 +924,7 @@ class JourneyBuilderModeImpl implements JourneyBuilderMode {
       list: () => this.documentList(),
       selectedId: () => this.model.selected()?.id,
       select: (id) => this.selectJourney(id),
-      subscribe: (listener) => {
-        this.listeners.add(listener);
-        return () => {
-          this.listeners.delete(listener);
-        };
-      },
+      subscribe: (listener) => this.listeners.add(listener),
       // A designer that failed to load is reported by openAdd; the shell's + has nothing to add.
       add: (anchor, _kind, options) => this.openAdd(anchor, options).catch(() => undefined),
       // The popover and its styles come with the designer's chunk.
@@ -960,12 +943,7 @@ class JourneyBuilderModeImpl implements JourneyBuilderMode {
     this.formSettings = {
       title: "Journeys",
       rows: () => this.settingsRows(),
-      subscribe: (listener) => {
-        this.settingsListeners.add(listener);
-        return () => {
-          this.settingsListeners.delete(listener);
-        };
-      }
+      subscribe: (listener) => this.settingsListeners.add(listener)
     };
 
     this.formOff = options.form.on("change", (event) => this.onFormChange(event));
@@ -1249,10 +1227,7 @@ class JourneyBuilderModeImpl implements JourneyBuilderMode {
   }
 
   public subscribeInspection(listener: () => void): () => void {
-    this.inspectionListeners.add(listener);
-    return () => {
-      this.inspectionListeners.delete(listener);
-    };
+    return this.inspectionListeners.add(listener);
   }
 
   public inspectorActions(): readonly BuilderInspectorAction[] {
@@ -1293,10 +1268,7 @@ class JourneyBuilderModeImpl implements JourneyBuilderMode {
   }
 
   public subscribeHistory(listener: () => void): () => void {
-    this.historyListeners.add(listener);
-    return () => {
-      this.historyListeners.delete(listener);
-    };
+    return this.historyListeners.add(listener);
   }
 
   // The Journey panel's findings card and the Form fields panel.
@@ -1359,10 +1331,7 @@ class JourneyBuilderModeImpl implements JourneyBuilderMode {
   }
 
   public subscribeFindings(listener: () => void): () => void {
-    this.findingsListeners.add(listener);
-    return () => {
-      this.findingsListeners.delete(listener);
-    };
+    return this.findingsListeners.add(listener);
   }
 
   /** One fix of a finding: the same writes the cards' fix-its made, each one undo step; "fill" only selects. */
@@ -1411,12 +1380,7 @@ class JourneyBuilderModeImpl implements JourneyBuilderMode {
       this.stepNow() !== undefined && componentId !== "" && this.placeRefusal() === undefined
         ? { type: JOURNEY_FIELD_TYPE, configuration: { componentId } }
         : undefined,
-    subscribe: (listener) => {
-      this.fieldsListeners.add(listener);
-      return () => {
-        this.fieldsListeners.delete(listener);
-      };
-    }
+    subscribe: (listener) => this.fieldsListeners.add(listener)
   };
 
   private fieldRows(): readonly BuilderModeFormFieldRow[] {
@@ -1489,9 +1453,7 @@ class JourneyBuilderModeImpl implements JourneyBuilderMode {
       return;
     }
     this.findingsSignature = signature;
-    for (const listener of [...this.findingsListeners]) {
-      listener();
-    }
+    this.findingsListeners.notify();
   }
 
   private notifyFields(): void {
@@ -1508,9 +1470,7 @@ class JourneyBuilderModeImpl implements JourneyBuilderMode {
       return;
     }
     this.fieldsSignature = signature;
-    for (const listener of [...this.fieldsListeners]) {
-      listener();
-    }
+    this.fieldsListeners.notify();
   }
 
   public get opensAs(): JourneyOpensAs {
@@ -1649,11 +1609,7 @@ class JourneyBuilderModeImpl implements JourneyBuilderMode {
    */
   private forgetPruned(id: string): void {
     const whole: TranslationPrefix = { kind: "journeys", owner: id };
-    for (const [key, held] of this.pruned) {
-      if (held.some((item) => underPrefix(item.address, whole))) {
-        this.pruned.delete(key);
-      }
-    }
+    this.pruned.forget((item) => underPrefix(item.address, whole));
   }
 
   public replaceJourney(id: string, journey: Journey): void {
@@ -2609,20 +2565,11 @@ class JourneyBuilderModeImpl implements JourneyBuilderMode {
       for (const prefix of prune) {
         const held = listTranslations(next).filter((item) => underPrefix(item.address, prefix));
         if (held.length > 0) {
-          this.pruned.set(addressKey(prefix), held);
-          // An Undo that never comes must not grow the session without end: the oldest are let go.
-          if (this.pruned.size > PRUNED_KEPT) {
-            this.pruned.delete(this.pruned.keys().next().value as string);
-          }
+          this.pruned.hold(prefix, held);
         }
         next = pruneTranslations(next, prefix);
       }
-      const back = restore.flatMap((prefix) => {
-        const key = addressKey(prefix);
-        const held = this.pruned.get(key) ?? [];
-        this.pruned.delete(key);
-        return held;
-      });
+      const back = restore.flatMap((prefix) => this.pruned.take(prefix));
       if (back.length > 0) {
         // Fingerprinted against the default the text has now: an entry that was source-changed when it went comes back current.
         const defaults = new Map(
@@ -2840,16 +2787,12 @@ class JourneyBuilderModeImpl implements JourneyBuilderMode {
     const documents = this.signatureOfDocuments();
     if (documents !== this.documentsSignature) {
       this.documentsSignature = documents;
-      for (const listener of [...this.listeners]) {
-        listener();
-      }
+      this.listeners.notify();
     }
     const settings = this.signatureOfSettings();
     if (settings !== this.settingsSignature) {
       this.settingsSignature = settings;
-      for (const listener of [...this.settingsListeners]) {
-        listener();
-      }
+      this.settingsListeners.notify();
     }
   }
 
@@ -3847,12 +3790,8 @@ class JourneyBuilderModeImpl implements JourneyBuilderMode {
   /** Tells the shell what the Step view answers (the inspector's routing, the Undo) may have moved. */
   private stepChanged(): void {
     this.syncPanels();
-    for (const listener of [...this.inspectionListeners]) {
-      listener();
-    }
-    for (const listener of [...this.historyListeners]) {
-      listener();
-    }
+    this.inspectionListeners.notify();
+    this.historyListeners.notify();
   }
 
   /** Runs `run` once the form field the inspector edits has no unsaved edit (the shell's guard); at once while the mode is not attached. */
@@ -3890,11 +3829,7 @@ class JourneyBuilderModeImpl implements JourneyBuilderMode {
           changed: () => this.stepChanged()
         });
         // The Undo's own notices (a step made on either controller) reach the shell through the mode's.
-        wanted.step.subscribeHistory(() => {
-          for (const listener of [...this.historyListeners]) {
-            listener();
-          }
-        });
+        wanted.step.subscribeHistory(() => this.historyListeners.notify());
       }
       const at = this.stepAt;
       this.stepAt = undefined;
@@ -3926,9 +3861,7 @@ class JourneyBuilderModeImpl implements JourneyBuilderMode {
     }
     this.logicSeen = { configuration, ready };
     this.logicVersion += 1;
-    for (const listener of [...this.logicListeners]) {
-      listener();
-    }
+    this.logicListeners.notify();
   }
 
   private logicReady(): boolean {
@@ -4016,12 +3949,7 @@ class JourneyBuilderModeImpl implements JourneyBuilderMode {
           },
           () => false
         ),
-      subscribe: (listener) => {
-        this.logicListeners.add(listener);
-        return () => {
-          this.logicListeners.delete(listener);
-        };
-      },
+      subscribe: (listener) => this.logicListeners.add(listener),
       select: (ref) => {
         const entry = this.logicEntry(ref.journeyId);
         const found = entry ? this.locateRoute(entry, ref) : undefined;
@@ -4147,12 +4075,7 @@ class JourneyBuilderModeImpl implements JourneyBuilderMode {
         this.logicPending = undefined;
         return pending !== undefined && Date.now() - pending.at < LOGIC_REQUEST_LIFE_MS ? pending.request : undefined;
       },
-      onOpen: (listener) => {
-        this.logicOpenListeners.add(listener);
-        return () => {
-          this.logicOpenListeners.delete(listener);
-        };
-      }
+      onOpen: (listener) => this.logicOpenListeners.add(listener)
     };
   }
 
@@ -4241,12 +4164,9 @@ class JourneyBuilderModeImpl implements JourneyBuilderMode {
    * event a panel uses; a shell that has no Logic (the feature off) leaves the request to expire.
    */
   private requestLogic(request: LogicOpenRequest): void {
-    const listeners = [...this.logicOpenListeners];
-    if (listeners.length > 0) {
+    if (this.logicOpenListeners.size > 0) {
       this.logicPending = undefined;
-      for (const listener of listeners) {
-        listener(request);
-      }
+      this.logicOpenListeners.notify(request);
     } else {
       this.logicPending = { request, at: Date.now() };
     }
