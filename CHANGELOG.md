@@ -152,6 +152,8 @@ release across npm, Maven Central and PyPI. 0.1.0, 0.2.0 and 0.3.0 are published
 
 - `DatumFormBuilderFileWarning`, the type of each entry in a `datum-builder-file-action` event's `warnings`, is
   exported from the builder bundle, so a page can name the type it is handed.
+- `sameAnswer(a, b)` is exported from the engine's root: the runtime's comparison of two answers by content, with
+  a record's keys in any order, which `<datum-form>` now uses for a journey's worked-out value.
 
 ### Removed
 
