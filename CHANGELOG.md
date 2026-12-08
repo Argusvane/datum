@@ -142,6 +142,29 @@ release across npm, Maven Central and PyPI. 0.1.0, 0.2.0 and 0.3.0 are published
   hidden field's alone) and refuses it as `fold.unsettled` when that comes to another view: where rules run in a
   loop, a hidden answer could pick which way the loop settled. A browser's own post carries no hidden answer and is
   not folded twice.
+- A repeating section is held to the row cap a data grid is held to, 500 rows, on both sides: a submission with
+  more is refused with `rows.max` at the section's path, and its rows past the cap are judged no further. A host
+  sets the cap for grids and sections alike, to any positive whole number: `rowsCap` on the submissions service
+  (anything else throws a `RowsCapError`), `context.rowsCap` to the validation program (a bad value is a blocking
+  `rowsCap.invalid`), and `rowsCap` on the browser runtime or the `rows-cap` attribute of `<datum-form>`, which
+  must carry the same number so the browser stops adding rows where the server refuses them. A `maxRows` an
+  author writes is still at most 500. The sandbox ABI stays 1.0.0: the field is optional and a program that does
+  not know it keeps the default.
+- A calculation cycle that runs through a section's column is found by the column, on both sides and when the
+  form opens: a total over one column that a cell of the same column reads back is a cycle (`calculation.cycle`),
+  and a total that a cell of another column reads (a line's share of the total) is not. The builder's Logic view
+  names such a cycle, and a calculation that reads itself, on the components in it.
+- The Logic view marks a calculation cycle and a visibility cycle as errors; a visibility cycle was a warning.
+- `@argusvane/datum-submissions` requires the day a host gives for `today()` to be a real calendar date
+  (`YYYY-MM-DD`, a day that exists): anything else throws a `HostContextError` instead of a verdict judged under
+  no day. It is not compared with the server's clock.
+- A sandbox host built for another ABI is refused before it judges anything: `<datum-form>` refuses a host
+  assigned to it, and `createFormRuntime` throws for a `wasmValidationHost` whose `abiVersion` is not the
+  runtime's own, a host with no `abiVersion` included (one built by a `datum-wasm.js` older than the getter). A
+  stand-in host in a test states `abiVersion: WASM_ABI_VERSION`.
+- The scaffold generator fills the rows it writes, so a generated example meets a grid's least rows under the
+  filled-row count.
+- ADR 0120 (decision 3) and ADR 0142 (decisions 4, 5 and 12) say what the code now does.
 - `@argusvane/datum-submissions` reads a `hostContext` with the engine's own walk (`readHostContext`, exported beside
   `plainHostContext`, which names what it left out by kind), not a JSON round trip of its own. A function or a symbol
   is still left out; `NaN` or an infinity in a record is now left out too, where it crossed as `null`. A bigint, a
@@ -157,8 +180,9 @@ release across npm, Maven Central and PyPI. 0.1.0, 0.2.0 and 0.3.0 are published
   browser runtime, takes the envelope `submit()` builds and holds three things against the validation program:
   both report the same errors and the server stores what was posted; the server's stored values judged again come
   to the same verdict; a forged answer at a key the browser hid changes nothing. It runs with `npm test` on a fixed
-  seed, nightly on fresh ones (`test:fuzz`), and from `npm run test:parity`. The disagreements it found and does
-  not yet hold are written out in that file as expected failures.
+  seed, nightly on fresh ones (`test:fuzz`), and from `npm run test:parity`. No disagreement it found is left as
+  an expected failure; the two cases it does not hold (a rule loop that feeds itself, and a forged answer in an
+  empty row with a calculated cell) are named in that file.
 - Builder: `setPropertyUnrecorded` writes as an unrecorded one-edit `setProperties` does. A value the component
   already has writes nothing and, with no draft open, is not heard; a write that deletes an option, message, tab or
   header or footer part takes its translations with it, a grid folds a removed column, and a repeated header or
