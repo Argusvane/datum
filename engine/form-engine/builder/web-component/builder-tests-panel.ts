@@ -96,6 +96,7 @@ import { showBuilderModal } from "./modal-place.js";
 import { panelMemoryStore } from "./panel-memory.js";
 import { hold } from "../held.js";
 import { attrSelector } from "./shared/selectors.js";
+import { menuItemsOf, rovingIndex } from "./shared/menu-keys.js";
 
 // The rename seam: the shell loads this chunk and calls it when a component is renamed,
 // and when an edit moves where answers are stored (a data key).
@@ -3315,7 +3316,7 @@ export class DatumBuilderTestsPanelElement extends BuilderPanelElement {
   }
 
   private menuItems(): HTMLElement[] {
-    return Array.from(this.root.querySelectorAll<HTMLElement>("[data-tests-add-menu] [role=menuitem]"));
+    return menuItemsOf(this.root.querySelector("[data-tests-add-menu]"));
   }
 
   private insertStep(text: string): void {
@@ -3367,17 +3368,8 @@ export class DatumBuilderTestsPanelElement extends BuilderPanelElement {
     }
     const items = this.menuItems();
     const at = items.indexOf(target as HTMLElement);
-    let next: number | undefined;
-    if (event.key === "ArrowDown") {
-      next = at < 0 ? 0 : (at + 1) % items.length;
-    } else if (event.key === "ArrowUp") {
-      next = at < 0 ? items.length - 1 : (at - 1 + items.length) % items.length;
-    } else if (event.key === "Home") {
-      next = 0;
-    } else if (event.key === "End") {
-      next = items.length - 1;
-    }
-    if (next === undefined || items.length === 0) {
+    const next = rovingIndex(event.key, at, items.length);
+    if (next === undefined) {
       return;
     }
     event.preventDefault();

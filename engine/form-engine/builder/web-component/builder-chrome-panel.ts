@@ -58,6 +58,7 @@ import {
 import type { BuilderLanguagesGotoDetail } from "../languages/languages-surface.js";
 import { showBuilderModal } from "./modal-place.js";
 import { cssAttrValue } from "./shared/selectors.js";
+import { menuItemsOf, rovingIndex } from "./shared/menu-keys.js";
 
 // Re-exported for the element's load check (`@argusvane/datum-engine` has no other door to the schema layer's reader).
 export { chromePartIdProblems } from "../../core/schema/form-chrome.js";
@@ -743,7 +744,7 @@ export class DatumBuilderChromePanelElement extends BuilderPanelElement {
   // --- the ⋯ menu and the JSON ---------------------------------------------------
 
   private menuItems(): HTMLElement[] {
-    return Array.from(this.root.querySelectorAll<HTMLElement>("[data-chrome-menu] [role=menuitem]"));
+    return menuItemsOf(this.root.querySelector("[data-chrome-menu]"));
   }
 
   /** Opens or closes the ⋯ menu; open, focus goes to its first item, or its last for `"last"`. */
@@ -760,9 +761,10 @@ export class DatumBuilderChromePanelElement extends BuilderPanelElement {
   }
 
   /**
-   * The menu's keys: Escape closes it and returns focus to the ⋯; the arrows, Home and End
-   * walk its items, wrapping at the ends. Down or Up on the ⋯ itself opens it at the first or
-   * last item. True when the key was the menu's.
+   * The menu's keys: Escape closes it and returns focus to the ⋯; Tab closes it and lets focus
+   * move on as the browser moves it; the arrows, Home and End walk its items (not one hidden or
+   * disabled), wrapping at the ends. Down or Up on the ⋯ itself opens it at the first or last
+   * item. True when the key was the menu's.
    */
   private handleMenuKey(event: KeyboardEvent): boolean {
     const target = event.target as Element | null;
@@ -781,19 +783,15 @@ export class DatumBuilderChromePanelElement extends BuilderPanelElement {
       this.setMenuOpen(false, "button");
       return true;
     }
+    if (event.key === "Tab") {
+      // Tabbing out of the menu puts it away, so focus is never left inside a hidden menu.
+      this.setMenuOpen(false);
+      return true;
+    }
     const items = this.menuItems();
     const at = items.indexOf(target as HTMLElement);
-    let next: number | undefined;
-    if (event.key === "ArrowDown") {
-      next = at < 0 ? 0 : (at + 1) % items.length;
-    } else if (event.key === "ArrowUp") {
-      next = at < 0 ? items.length - 1 : (at - 1 + items.length) % items.length;
-    } else if (event.key === "Home") {
-      next = 0;
-    } else if (event.key === "End") {
-      next = items.length - 1;
-    }
-    if (next === undefined || items.length === 0) {
+    const next = rovingIndex(event.key, at, items.length);
+    if (next === undefined) {
       return false;
     }
     event.preventDefault();

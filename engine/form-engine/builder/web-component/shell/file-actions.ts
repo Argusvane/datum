@@ -14,6 +14,7 @@ import type { ShellInternals } from "./shell-internals.js";
 import { schemeToggleOffered, toggleScheme } from "./layout-and-scheme.js";
 import { syncHostSeparator } from "./shell-dom.js";
 import { closeDocumentMenu } from "./modes-and-documents.js";
+import { menuItemsOf, rovingIndex } from "../shared/menu-keys.js";
 
 /** The longest form file Open reads unless the host sets another cap: the 2 MiB the elements hold a definition to. */
 export const MAX_OPEN_FILE_BYTES = 2 * 1024 * 1024;
@@ -129,7 +130,7 @@ export function fileMenuEl(shell: ShellInternals): HTMLElement | null {
 }
 
 export function fileMenuItems(shell: ShellInternals): HTMLElement[] {
-  return [...(fileMenuEl(shell)?.querySelectorAll<HTMLElement>("[role=menuitem]:not([hidden]):not([disabled])") ?? [])];
+  return menuItemsOf(fileMenuEl(shell));
 }
 
 export function openFileMenu(shell: ShellInternals, focus: "first" | "last" | "none" = "first"): void {
@@ -186,15 +187,12 @@ export function onFileMenuKeyDown(shell: ShellInternals, event: KeyboardEvent): 
     closeFileMenu(shell, true);
   } else if (event.key === "Tab") {
     closeFileMenu(shell);
-  } else if (["ArrowDown", "ArrowUp", "Home", "End"].includes(event.key) && items.length > 0) {
-    event.preventDefault();
-    const next =
-      event.key === "Home"
-        ? 0
-        : event.key === "End"
-          ? items.length - 1
-          : (index + (event.key === "ArrowDown" ? 1 : -1) + items.length) % items.length;
-    items[next]?.focus();
+  } else {
+    const next = rovingIndex(event.key, index, items.length);
+    if (next !== undefined) {
+      event.preventDefault();
+      items[next]?.focus();
+    }
   }
 }
 

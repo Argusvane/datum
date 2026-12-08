@@ -118,7 +118,8 @@ import {
 } from "./print-preview.js";
 import { isRecord } from "../../core/util/values.js";
 import { formLoad, hold, holds } from "../held.js";
-import { cssAttrValue } from "../web-component/shared/selectors.js";
+import { attrSelector, cssAttrValue } from "../web-component/shared/selectors.js";
+import { menuItemsOf, rovingIndex } from "../web-component/shared/menu-keys.js";
 
 /** The zoom's minus and plus, the strokes the canvas bar draws its own with. */
 const zoomIcon = (path: string): string =>
@@ -709,9 +710,7 @@ export class DatumBuilderPrintElement extends HTMLElementBase {
 
   /** The Insert menu's items for `id`'s slot, in order (the arrows walk them). */
   private insertItems(id: string): HTMLElement[] {
-    return [
-      ...this.root.querySelectorAll<HTMLElement>(`[data-print-insert-menu="${cssAttrValue(id)}"] [role=menuitem]`)
-    ];
+    return menuItemsOf(this.root.querySelector(attrSelector("data-print-insert-menu", id)));
   }
 
   /** The open menu drawn as it stands, across the card's paints (drawn shut, it is opened by script). */
@@ -797,14 +796,9 @@ export class DatumBuilderPrintElement extends HTMLElementBase {
       this.closeInsertMenu();
       return true;
     }
-    if (["ArrowDown", "ArrowUp", "Home", "End"].includes(event.key) && items.length > 0) {
+    const next = rovingIndex(event.key, index, items.length);
+    if (next !== undefined) {
       event.preventDefault();
-      const next =
-        event.key === "Home"
-          ? 0
-          : event.key === "End"
-            ? items.length - 1
-            : (index + (event.key === "ArrowDown" ? 1 : -1) + items.length) % items.length;
       items[next]?.focus();
       return true;
     }
