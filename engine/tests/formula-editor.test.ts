@@ -8,6 +8,7 @@
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { CompletionContext } from "@codemirror/autocomplete";
 import { EditorState } from "@codemirror/state";
+import { EditorView } from "@codemirror/view";
 
 import { kernelParseFormula } from "../form-engine/core/expressions/formula.js";
 import { formulaFunctionSignatures } from "../form-engine/core/expressions/function-table.js";
@@ -417,6 +418,28 @@ describe("the formula editor", () => {
     editor.contentDom.blur();
     await flush();
     expect(onCommit).toHaveBeenCalledTimes(1);
+  });
+
+  it("takes back each accepted suggestion with its own undo, however quickly the next follows", () => {
+    const editor = mount();
+    editor.focus();
+    const view = EditorView.findFromDOM(editor.dom.querySelector(".cm-editor") as HTMLElement) as EditorView;
+    const accept = (insert: string): void => {
+      const at = view.state.selection.main.head;
+      view.dispatch({
+        changes: { from: at, insert },
+        selection: { anchor: at + insert.length },
+        userEvent: "input.complete"
+      });
+    };
+    accept("abs(");
+    accept("score");
+    expect(editor.getText()).toBe("abs(score");
+    const undo = (): boolean => key(editor.contentDom, "z", { ctrlKey: true });
+    undo();
+    expect(editor.getText()).toBe("abs(");
+    undo();
+    expect(editor.getText()).toBe("");
   });
 
   it("removes a chip whole on Backspace and steps the caret over it", () => {

@@ -21,16 +21,10 @@
 import { keepRootStylesFirst } from "../../render/web-component/root-styles.js";
 import { json } from "@codemirror/lang-json";
 import { HighlightStyle, bracketMatching, foldGutter, indentOnInput, syntaxHighlighting } from "@codemirror/language";
-import {
-  Annotation,
-  type AnnotationType,
-  type EditorSelection,
-  EditorState,
-  type Extension,
-  type Text
-} from "@codemirror/state";
+import { Annotation, type AnnotationType, EditorState, type Extension } from "@codemirror/state";
 import { EditorView, keymap, lineNumbers } from "@codemirror/view";
 import { tags } from "@lezer/highlight";
+import { snapshotHistory } from "./editor-history.js";
 
 /** A mounted viewer; see {@link mountJsonViewer}. */
 export interface JsonViewer {
@@ -180,86 +174,20 @@ function editableExtensions(): Extension {
   return editorExtensions;
 }
 
-/** One state of the text an undo can go back to. */
-interface HistoryEntry {
-  doc: Text;
-  selection: EditorSelection;
-}
-
-/**
- * The editable box's undo: the text before each burst of typing, kept per editor. A burst is
- * the edits of one kind (typing, deleting, a paste) less than half a second apart, as an
- * editor's undo usually groups them. Whole-text snapshots, which the document's shared tree
- * makes cheap, rather than inverted changes: the box holds one component's JSON.
- */
-function snapshotHistory(): { extension: Extension; reset(): void } {
-  const undone: HistoryEntry[] = [];
-  const redone: HistoryEntry[] = [];
-  let last = { kind: "", time: 0 };
-  const mark = marks();
-  const kindOf = (update: { transactions: readonly { isUserEvent(event: string): boolean }[] }): string => {
-    for (const kind of ["input.type", "delete", "input.paste", "input.drop", "move", "input"]) {
-      if (update.transactions.some((tr) => tr.isUserEvent(kind))) {
-        return kind;
-      }
-    }
-    return "other";
-  };
-  const step = (view: EditorView, from: HistoryEntry[], to: HistoryEntry[]): boolean => {
-    const entry = from.pop();
-    if (!entry) {
-      return true;
-    }
-    to.push({ doc: view.state.doc, selection: view.state.selection });
-    last = { kind: "", time: 0 };
-    view.dispatch({
-      changes: { from: 0, to: view.state.doc.length, insert: entry.doc },
-      selection: entry.selection,
-      scrollIntoView: true,
-      annotations: mark.of("undo")
-    });
-    return true;
-  };
-  return {
-    extension: [
-      EditorView.updateListener.of((update) => {
-        if (!update.docChanged || update.transactions.some((tr) => tr.annotation(mark) !== undefined)) {
-          return;
-        }
-        const kind = kindOf(update);
-        const now = Date.now();
-        if (kind !== last.kind || kind === "input.paste" || kind === "other" || now - last.time > 500) {
-          undone.push({ doc: update.startState.doc, selection: update.startState.selection });
-          if (undone.length > 200) {
-            undone.shift();
-          }
-        }
-        last = { kind, time: now };
-        redone.length = 0;
-      }),
-      keymap.of([
-        { key: "Mod-z", run: (view) => step(view, undone, redone), preventDefault: true },
-        { key: "Mod-Shift-z", run: (view) => step(view, redone, undone), preventDefault: true },
-        { key: "Mod-y", run: (view) => step(view, redone, undone), preventDefault: true },
-        { key: "Enter", run: newlineAndIndent }
-      ])
-    ],
-    reset(): void {
-      undone.length = 0;
-      redone.length = 0;
-      last = { kind: "", time: 0 };
-    }
-  };
-}
-
 /**
  * Mounts an editor showing `text` as the last child of `parent`, which must already be in the
  * document (the editor finds the root to style from it). Read-only unless `options.editable`.
  */
 export function mountJsonViewer(parent: HTMLElement, text: string, options: JsonViewerOptions = {}): JsonViewer {
   const editable = options.editable === true;
-  const history = editable ? snapshotHistory() : undefined;
   const mark = marks();
+  // The editable box's undo, kept per editor; a drag within the box (`move`) is a kind of its own.
+  const history = editable
+    ? snapshotHistory(mark, {
+        kinds: ["input.type", "delete", "input.paste", "input.drop", "move", "input"],
+        alone: ["input.paste"]
+      })
+    : undefined;
   const onChange = options.onChange;
   // The edit is handed over once CodeMirror's update is done, not from inside it: a host that
   // repaints around the box in answer (the inspector does) may move it, focus it or set its
@@ -285,6 +213,7 @@ export function mountJsonViewer(parent: HTMLElement, text: string, options: Json
       extensions: [
         editable ? editableExtensions() : readOnlyExtensions(),
         history?.extension ?? [],
+        editable ? keymap.of([{ key: "Enter", run: newlineAndIndent }]) : [],
         editable && onChange
           ? EditorView.updateListener.of((update) => {
               if (update.docChanged && !update.transactions.some((tr) => tr.annotation(mark) === "set")) {

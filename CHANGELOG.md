@@ -39,6 +39,9 @@ release across npm, Maven Central and PyPI. 0.1.0, 0.2.0 and 0.3.0 are published
 
 ### Fixed
 
+- Undo in the builder's formula box takes back one accepted suggestion at a time: two accepted in quick
+  succession (a function, then a field for its argument) went back together, and a suggestion joined the typing
+  beside it. Each is now a step of its own, as it already was in the tests editor.
 - `rowIndex()` and `rowCount()` count the entries holding a submitted answer everywhere, as the rules already did on
   the server: the browser's calculations counted an empty row too, so an honest submission with an empty middle row
   was worked out to other values on the server and refused; and the per-row rules on both sides counted a row whose
