@@ -111,6 +111,8 @@ export type VectorInput =
       formPatch?: DefinitionBuilder;
       /** The journey the answers were given through (`context.journey`). Program only. */
       journey?: Json;
+      /** The host's cap on the rows a collection may hold (`context.rowsCap`); the default, 500, when absent. */
+      rowsCap?: number;
     }
   /** Raw bytes; the program runner hands the text straight to `__datum_run`. */
   | { kind: "raw"; route: "validate" | "submit"; body: string | Gen; contentType?: string; method?: string }

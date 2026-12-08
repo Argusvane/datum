@@ -487,7 +487,9 @@ export const RESOURCE_VECTORS: Vector[] = [
       ]
     },
     fixture: { definition: "base", hostOptions: { maxEvalMs: 60000, memoryLimitBytes: 512 * MIB } },
-    input: run(rowsValues(20000)),
+    // The host raises its row cap for this run: under the default of 500 the rows past it are one
+    // rows.max and are judged no further, which would leave the error list's own cap unreached.
+    input: run(rowsValues(20000), { rowsCap: 100000 }),
     expect: all(
       accepted(false),
       { op: "codes", includes: ["required", "errors.truncated"] },
@@ -500,8 +502,11 @@ export const RESOURCE_VECTORS: Vector[] = [
       program: { heavy: true },
       endpoint: {
         heavy: true,
-        note: "the endpoint runner sends the same rows and allows 10 s",
-        expect: all(accepted(false), { op: "codes", includes: ["required", "errors.truncated"] })
+        note: "the endpoint runner sends the same rows and allows 10 s; a host that keeps the default row cap answers rows.max instead of the cut list",
+        expect: all(
+          accepted(false),
+          any({ op: "codes", includes: ["required", "errors.truncated"] }, { op: "codes", includes: ["rows.max"] })
+        )
       },
       parity: false
     },
@@ -521,7 +526,8 @@ export const RESOURCE_VECTORS: Vector[] = [
       ]
     },
     fixture: { definition: "base", hostOptions: { maxEvalMs: 120000, memoryLimitBytes: 768 * MIB } },
-    input: run(rowsValues(70000)),
+    // The host raises its row cap, as in RES-16, so the error list's cap is what is reached.
+    input: run(rowsValues(70000), { rowsCap: 100000 }),
     expect: any(
       all(
         accepted(false),
@@ -535,10 +541,11 @@ export const RESOURCE_VECTORS: Vector[] = [
       endpoint: {
         heavy: true,
         note: "the endpoint runner sends the same rows",
-        expect: any(all(accepted(false), { op: "codes", includes: ["errors.truncated"] }), {
-          op: "refusal",
-          anyOf: ["budget", "too_large"]
-        })
+        expect: any(
+          all(accepted(false), { op: "codes", includes: ["errors.truncated"] }),
+          all(accepted(false), { op: "codes", includes: ["rows.max"] }),
+          { op: "refusal", anyOf: ["budget", "too_large"] }
+        )
       },
       parity: false
     },
