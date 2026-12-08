@@ -429,17 +429,20 @@ describe("<datum-form features>: signing", () => {
     expect(detail.accepted).toBe(false);
   });
 
-  it("with features absent, previousPage and goToPage reject without a runtime, and throw nothing", async () => {
+  it("with features absent, previousPage, goToPage and submit reject without a runtime, and throw nothing", async () => {
     const element = document.createElement("datum-form") as DatumFormElement;
     let back: Promise<unknown> | undefined;
     let jump: Promise<unknown> | undefined;
+    let sent: Promise<unknown> | undefined;
     expect(() => {
       back = element.previousPage();
       jump = element.goToPage("x");
+      sent = element.submit();
     }).not.toThrow();
     const noForm = "<datum-form> has no form yet: set `definition` (or `src`) first";
     await expect(back).rejects.toThrow(noForm);
     await expect(jump).rejects.toThrow(noForm);
+    await expect(sent).rejects.toThrow(noForm);
     // Left out by the list, they reject with that reason first, as they always did.
     const minimal = document.createElement("datum-form") as DatumFormElement;
     minimal.setAttribute("features", "minimal");

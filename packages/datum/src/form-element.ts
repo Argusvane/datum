@@ -2972,7 +2972,13 @@ export class DatumFormElement extends ElementBase {
   public submit(
     options: Pick<SubmitOptions, "signWith" | "signing" | "trigger"> & { agent?: true } = {}
   ): Promise<DatumFormSubmitDetail> {
-    return this.startSubmit(options);
+    // Not `async`, which would add turns before a built form submits; with no form the call
+    // rejects rather than throws, as `previousPage()` and `goToPage()` do.
+    try {
+      return this.startSubmit(options);
+    } catch (error) {
+      return Promise.reject(error);
+    }
   }
 
   /** `submit()`, and what the element's own routes add to it (the download's skipped end check). */

@@ -114,10 +114,11 @@ release across npm, Maven Central and PyPI. 0.1.0, 0.2.0 and 0.3.0 are published
 
 ### Changed
 
-- `<datum-form>`'s `previousPage()` and `goToPage()` reject when the element has no form yet (no `definition` or
-  `src`), as they already did when `features` leaves journeys out: until now they threw before returning a
-  promise. A page that wrapped either call in `try` without `await` now catches the error with `await` inside the
-  `try`, or with `.catch()`.
+- `<datum-form>`'s `previousPage()`, `goToPage()` and `submit()` reject when the element has no form yet (no
+  `definition` or `src`), as the element's other methods that answer a promise do, and as the two page moves
+  already did when `features` leaves journeys out: until now they threw before returning a promise. A page that
+  wrapped one of these calls in `try` without `await` now catches the error with `await` inside the `try`, or with
+  `.catch()`.
 - `@argusvane/datum-submissions` reads a `hostContext` with the engine's own walk (`readHostContext`, exported beside
   `plainHostContext`, which names what it left out by kind), not a JSON round trip of its own. A function or a symbol
   is still left out; `NaN` or an infinity in a record is now left out too, where it crossed as `null`. A bigint, a
