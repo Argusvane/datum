@@ -78,6 +78,8 @@ release across npm, Maven Central and PyPI. 0.1.0, 0.2.0 and 0.3.0 are published
   run (`kernelSettleWithheld`) now counts an answer as withheld only when the fold read one and left it out.
 - The browser's constraint check reads only the rows up to a grid's maximum when there are more, as the server does:
   the rows past it are refused as a whole (`rows.max`), without an error for each of their cells.
+- Builder: a component whose label is only spaces is named by its id in the outline, the Journeys designer and
+  Try it's answers, as it already was in the rest of the builder.
 
 ### Changed
 
