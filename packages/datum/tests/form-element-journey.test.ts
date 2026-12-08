@@ -19,6 +19,7 @@ import {
   type DatumFormActionDetail,
   type DatumFormHostElement,
   type FormDefinition,
+  type FormPlugin,
   type Journey,
   type JourneyConfiguration,
   type JourneyRenderKit
@@ -1333,6 +1334,70 @@ describe("<datum-form> presentations: what a worked-out value moves, and errors 
     runtime.setValue("@apply.m1", 1000);
     expect(changes).toEqual([]);
     expect(element.values).toMatchObject({ annual_income: 3500, bonus_amount: 500, name: "Ada" });
+  });
+
+  it("reports a worked-out record when what it holds changes, not when only the order of its keys does", async () => {
+    // A plugin function that ticks a box for each word, in the order the words come.
+    const ticks: FormPlugin = {
+      id: "ticks-plugin",
+      version: "1.0.0",
+      formulaFunctions: [
+        {
+          name: "ticks",
+          params: ["words"],
+          summary: "A ticked box for each word.",
+          example: "ticks(words)",
+          evaluate: ([words]) =>
+            Object.fromEntries(
+              String(words ?? "")
+                .split(" ")
+                .filter((word) => word !== "")
+                .map((word) => [word, true])
+            )
+        }
+      ]
+    };
+    const definition = workedOutForm();
+    definition.root.children!.content!.push({
+      id: "pets",
+      type: "checkboxes",
+      configuration: {
+        label: "Pets",
+        options: [
+          { value: "cat", label: "Cat" },
+          { value: "dog", label: "Dog" }
+        ]
+      }
+    });
+    definition.journey!.journeys![0]!.pages[1]!.components!.push(
+      { id: "pet_words", type: "text", configuration: { label: "Pets, in words" } },
+      { id: "pets_ticked", type: "journey-value", configuration: { to: "pets", value: "ticks(pet_words)" } }
+    );
+    const element = mount((el) => {
+      el.changeDebounce = 0;
+      el.plugins = [ticks];
+      el.definition = definition;
+    });
+    await onPage(element, "Your details");
+    const runtime = element.runtime!;
+    runtime.setValue("email", "ada@example.org");
+    expect(await element.nextPage()).toMatchObject({ ok: true, pageId: "income" });
+    await onPage(element, "Your income");
+    const changes: DatumFormChangeDetail[] = [];
+    element.addEventListener("datum-change", (event) => {
+      const detail = (event as CustomEvent<DatumFormChangeDetail>).detail;
+      if (detail.path === "pets") {
+        changes.push(detail);
+      }
+    });
+    runtime.setValue("@apply.pet_words", "cat dog");
+    expect(reported(changes)).toEqual([["pets", { cat: true, dog: true }]]);
+    // The same boxes, ticked in the other order: nothing changed.
+    runtime.setValue("@apply.pet_words", "dog cat");
+    expect(element.values.pets).toEqual({ dog: true, cat: true });
+    expect(changes).toEqual([]);
+    runtime.setValue("@apply.pet_words", "dog");
+    expect(reported(changes)).toEqual([["pets", { dog: true }]]);
   });
 
   it("holds a typed source's worked-out value with it until the field is left, for an own field and an alias alike", async () => {

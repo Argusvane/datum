@@ -47,6 +47,9 @@ release across npm, Maven Central and PyPI. 0.1.0, 0.2.0 and 0.3.0 are published
   a formula expectation, a step that could not run, or what the form does now cannot be written as a value. The
   button was missing with no word of why. A result about an older text of the test gives no reason, as Accept is
   not asked about it.
+- `<datum-form>` no longer reports `datum-change` for a journey's worked-out value when the recompute only rebuilt it
+  with its record's keys in another order (a plugin formula function's record, say): it compares the value before
+  and after as the runtime compares answers, by content, where it compared the JSON text.
 - Undo in the builder's formula box takes back one accepted suggestion at a time: two accepted in quick
   succession (a function, then a field for its argument) went back together, and a suggestion joined the typing
   beside it. Each is now a step of its own, as it already was in the tests editor.
@@ -111,6 +114,11 @@ release across npm, Maven Central and PyPI. 0.1.0, 0.2.0 and 0.3.0 are published
 
 ### Changed
 
+- `<datum-form>`'s `previousPage()`, `goToPage()` and `submit()` reject when the element has no form yet (no
+  `definition` or `src`), as the element's other methods that answer a promise do, and as the two page moves
+  already did when `features` leaves journeys out: until now they threw before returning a promise. A page that
+  wrapped one of these calls in `try` without `await` now catches the error with `await` inside the `try`, or with
+  `.catch()`.
 - `@argusvane/datum-submissions` reads a `hostContext` with the engine's own walk (`readHostContext`, exported beside
   `plainHostContext`, which names what it left out by kind), not a JSON round trip of its own. A function or a symbol
   is still left out; `NaN` or an infinity in a record is now left out too, where it crossed as `null`. A bigint, a
@@ -144,6 +152,8 @@ release across npm, Maven Central and PyPI. 0.1.0, 0.2.0 and 0.3.0 are published
 
 - `DatumFormBuilderFileWarning`, the type of each entry in a `datum-builder-file-action` event's `warnings`, is
   exported from the builder bundle, so a page can name the type it is handed.
+- `sameAnswer(a, b)` is exported from the engine's root: the runtime's comparison of two answers by content, with
+  a record's keys in any order, which `<datum-form>` now uses for a journey's worked-out value.
 
 ### Removed
 

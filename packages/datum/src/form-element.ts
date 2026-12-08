@@ -21,6 +21,7 @@ import {
   resolveJourneySelection,
   resolveFormText,
   resolveText,
+  sameAnswer,
   stringifyComponentPath,
   supportedLocaleCodes,
   type AgentProvenance,
@@ -697,14 +698,6 @@ interface PendingChange {
   timer?: ReturnType<typeof setTimeout> | undefined;
 }
 const DRAFT_STORE_PREFIX = "datum-form:";
-
-/** Whether two answers are the same: the same value, or the same JSON (an object rebuilt by a recompute). */
-function sameAnswer(before: unknown, after: unknown): boolean {
-  return (
-    Object.is(before, after) ||
-    (typeof before === "object" && typeof after === "object" && JSON.stringify(before) === JSON.stringify(after))
-  );
-}
 
 /** The value path a change event is about, as `datum-change` reports it; `""` when the event names none. */
 function changedPathOf(event: { path?: ComponentPath; componentId?: string }): string {
@@ -2979,7 +2972,13 @@ export class DatumFormElement extends ElementBase {
   public submit(
     options: Pick<SubmitOptions, "signWith" | "signing" | "trigger"> & { agent?: true } = {}
   ): Promise<DatumFormSubmitDetail> {
-    return this.startSubmit(options);
+    // Not `async`, which would add turns before a built form submits; with no form the call
+    // rejects rather than throws, as `previousPage()` and `goToPage()` do.
+    try {
+      return this.startSubmit(options);
+    } catch (error) {
+      return Promise.reject(error);
+    }
   }
 
   /** `submit()`, and what the element's own routes add to it (the download's skipped end check). */
@@ -3326,11 +3325,16 @@ export class DatumFormElement extends ElementBase {
 
   /** Back: the page before this one on the path as the answers stand now. Nothing is checked. */
   public previousPage(): Promise<JourneyNavigationResult> {
-    // Not `async`: with no runtime `requireRuntime()` throws synchronously.
     if (!this.allows("journeys")) {
       return Promise.reject(this.leftOut("journeys", "previousPage()"));
     }
-    return this.afterBuild(() => this.previousPage()) ?? this.requireRuntime().previousPage();
+    // Not `async`, which would add turns before a built form moves; with no form the call still
+    // rejects rather than throws, as it does for every other cause.
+    try {
+      return this.afterBuild(() => this.previousPage()) ?? this.requireRuntime().previousPage();
+    } catch (error) {
+      return Promise.reject(error);
+    }
   }
 
   /**
@@ -3341,7 +3345,12 @@ export class DatumFormElement extends ElementBase {
     if (!this.allows("journeys")) {
       return Promise.reject(this.leftOut("journeys", "goToPage()"));
     }
-    return this.afterBuild(() => this.goToPage(pageId)) ?? this.requireRuntime().goToPage(pageId);
+    // As `previousPage()`: no form is a rejection, never a throw.
+    try {
+      return this.afterBuild(() => this.goToPage(pageId)) ?? this.requireRuntime().goToPage(pageId);
+    } catch (error) {
+      return Promise.reject(error);
+    }
   }
 
   /**
