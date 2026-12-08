@@ -93,7 +93,20 @@ function provinces(behaviour: "clear" | "exclude-from-submission" | "retain"): F
         id: "address",
         type: "container",
         configuration: {},
-        children: { content: [field("province", {}, { type: "select" })] }
+        children: {
+          content: [
+            field(
+              "province",
+              {
+                options: [
+                  { value: "QC", label: "Quebec" },
+                  { value: "ON", label: "Ontario" }
+                ]
+              },
+              { type: "select" }
+            )
+          ]
+        }
       },
       field("detail", { hiddenValueBehavior: behaviour }, { rules: { visibleWhen: eq("province", "QC") } })
     ],
@@ -200,7 +213,17 @@ function eligibility(): FormDefinition {
   return definitionOf(
     "eligibility",
     [
-      field("resident", { required: true }, { type: "select" }),
+      field(
+        "resident",
+        {
+          required: true,
+          options: [
+            { value: "yes", label: "Yes" },
+            { value: "no", label: "No" }
+          ]
+        },
+        { type: "select" }
+      ),
       field("employed", {}, { type: "checkbox" }),
       field("business_name", { required: true }),
       field("employer", { required: true }),
