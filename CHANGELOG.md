@@ -59,6 +59,9 @@ release across npm, Maven Central and PyPI. 0.1.0, 0.2.0 and 0.3.0 are published
 - Builder: a Save compares a component's settings by what they hold, not the order of their keys, as the unsaved
   marker already did. Setting the form's Frame to Not set and back, then changing its id or version, no longer saves an
   undo entry that changes nothing.
+- Builder: a key or value that holds a line break (an option value typed with one, say) no longer stops a panel from
+  finding its control again. The builder quoted such values for a selector without escaping the break, so finding
+  the row threw and focus was lost after a Languages Apply or a repaint.
 - The validation program reads a row whose every answer it withheld as an empty row, whichever way the row was
   sent: its required cells are asked for and it counts toward `rows.min` and `rows.max`, as for a row posted as `{}`.
 - In the browser, a text box that shares a choice's data key inside a row is held to its own limits (`maxLength`,

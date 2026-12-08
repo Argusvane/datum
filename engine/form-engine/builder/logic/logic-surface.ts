@@ -36,7 +36,13 @@
 import { rootStyleMarkup } from "../../render/web-component/root-styles.js";
 import type { BuilderController, BuilderChangeReason } from "../controller/builder-controller.js";
 import { BuilderPreviewRuntime, type BuilderPreviewRuntimeOptions } from "../preview/builder-preview-runtime.js";
-import { builderTokens, composingKey, esc, unsavedChangesPromptHtml } from "../web-component/builder-shared.js";
+import {
+  builderTokens,
+  composingKey,
+  esc,
+  unsavedChangesPromptHtml,
+  unsavedAnswerOf
+} from "../web-component/builder-shared.js";
 import { SURFACE_SHEET_STYLES, SurfaceSheet } from "../web-component/surface-sheet.js";
 import { HTMLElementBase, canDefineCustomElements } from "../../render/web-component/custom-element-base.js";
 import { isEmptyValue } from "../../validation/core/field-constraints.js";
@@ -112,6 +118,7 @@ import type {
   TestsPinsOf
 } from "../form-tests/tests-model.js";
 import { showBuilderModal } from "../web-component/modal-place.js";
+import { cssAttrValue } from "../web-component/shared/selectors.js";
 
 export const DATUM_BUILDER_LOGIC_TAG = "datum-builder-logic";
 
@@ -538,7 +545,7 @@ export class DatumBuilderLogicElement extends HTMLElementBase {
     grabLabel: (tall) => this.text(tall ? "shell.sheet.grabTall" : "shell.sheet.grab"),
     opener: () => {
       const byRule = this.sheetRuleId
-        ? this.root.querySelector<HTMLElement>(`[data-logic-rule="${quoteAttr(this.sheetRuleId)}"]`)
+        ? this.root.querySelector<HTMLElement>(`[data-logic-rule="${cssAttrValue(this.sheetRuleId)}"]`)
         : null;
       return byRule ?? this.root.querySelector<HTMLElement>("[data-logic-new]");
     },
@@ -877,8 +884,7 @@ export class DatumBuilderLogicElement extends HTMLElementBase {
     }
     this.sheet.sync(this.working !== undefined);
     const dialog = this.root.querySelector<HTMLDialogElement>("dialog[data-prompt]");
-    if (dialog && !dialog.open && typeof dialog.showModal === "function") {
-      showBuilderModal(dialog);
+    if (dialog && showBuilderModal(dialog)) {
       dialog.querySelector<HTMLElement>("[autofocus]")?.focus();
     }
   }
@@ -2794,16 +2800,9 @@ export class DatumBuilderLogicElement extends HTMLElementBase {
   private onClick(event: Event): void {
     const target = event.target as HTMLElement;
     const hit = (selector: string): HTMLElement | null => target.closest<HTMLElement>(selector);
-    if (hit("[data-unsaved-stay]")) {
-      this.answerPrompt("stay");
-      return;
-    }
-    if (hit("[data-unsaved-discard]")) {
-      this.answerPrompt("discard");
-      return;
-    }
-    if (hit("[data-unsaved-save]")) {
-      this.answerPrompt("save");
+    const answer = unsavedAnswerOf(event.target);
+    if (answer) {
+      this.answerPrompt(answer);
       return;
     }
     const filter = hit("[data-logic-filter]");
@@ -3166,7 +3165,7 @@ export class DatumBuilderLogicElement extends HTMLElementBase {
     for (const attribute of active.getAttributeNames()) {
       if (attribute.startsWith("data-logic") || attribute === "data-unsaved-stay") {
         const value = active.getAttribute(attribute);
-        return `[${attribute}${value ? `="${quoteAttr(value)}"` : ""}]${active instanceof HTMLInputElement && (active.type === "checkbox" || active.type === "radio") ? `[value="${quoteAttr(active.value)}"]` : ""}`;
+        return `[${attribute}${value ? `="${cssAttrValue(value)}"` : ""}]${active instanceof HTMLInputElement && (active.type === "checkbox" || active.type === "radio") ? `[value="${cssAttrValue(active.value)}"]` : ""}`;
       }
     }
     return undefined;
@@ -3206,11 +3205,6 @@ function parseRouteKey(value: string): { journeyId: string; pageId: string } | u
   } catch {
     return undefined;
   }
-}
-
-/** A value inside a quoted attribute selector: its quotes and backslashes escaped. */
-function quoteAttr(value: string): string {
-  return value.replace(/["\\]/g, "\\$&");
 }
 
 /** A worked-out value in Try it's words: a list or flags object as its items, text as is. */

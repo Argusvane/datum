@@ -73,12 +73,8 @@ export class DatumBuilderPaletteElement extends HTMLElementBase {
     this.options = options;
     this.render();
     const dialog = this.dialog();
-    if (dialog && !dialog.open) {
-      if (typeof dialog.showModal === "function") {
-        showBuilderModal(dialog);
-      } else {
-        dialog.setAttribute("open", "");
-      }
+    if (dialog) {
+      showBuilderModal(dialog);
     }
     const input = this.input();
     if (input) {

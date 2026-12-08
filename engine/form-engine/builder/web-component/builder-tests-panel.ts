@@ -91,10 +91,11 @@ import { addStepChoices, addStepFields } from "../form-tests/tests-add-step.js";
 import { TESTS_PANEL_STYLES } from "../form-tests/tests-panel-styles.js";
 import { builderPlural, builderText } from "../form-tests/tests-panel-texts-en.js";
 import { BuilderPanelElement, type FormulaFunctionsSource } from "./builder-panels.js";
-import { builderTokens, composingKey, esc, unsavedChangesPromptHtml } from "./builder-shared.js";
+import { builderTokens, composingKey, esc, unsavedChangesPromptHtml, unsavedAnswerOf } from "./builder-shared.js";
 import { showBuilderModal } from "./modal-place.js";
 import { panelMemoryStore } from "./panel-memory.js";
 import { hold } from "../held.js";
+import { attrSelector } from "./shared/selectors.js";
 
 // The rename seam: the shell loads this chunk and calls it when a component is renamed,
 // and when an edit moves where answers are stored (a data key).
@@ -1423,7 +1424,7 @@ export class DatumBuilderTestsPanelElement extends BuilderPanelElement {
     for (const attribute of active.getAttributeNames()) {
       if (attribute.startsWith("data-tests-") || attribute.startsWith("data-unsaved-")) {
         const value = active.getAttribute(attribute) ?? "";
-        return value === "" ? `[${attribute}]` : `[${attribute}="${value.replace(/["\\]/g, "\\$&")}"]`;
+        return value === "" ? `[${attribute}]` : attrSelector(attribute, value);
       }
     }
     return undefined;
@@ -1933,12 +1934,7 @@ export class DatumBuilderTestsPanelElement extends BuilderPanelElement {
 
   private openPrompt(): void {
     const dialog = this.root.querySelector<HTMLDialogElement>("dialog[data-prompt]");
-    if (dialog && !dialog.open && typeof dialog.showModal === "function") {
-      try {
-        showBuilderModal(dialog);
-      } catch {
-        dialog.setAttribute("open", "");
-      }
+    if (dialog && showBuilderModal(dialog)) {
       dialog.querySelector<HTMLElement>("[autofocus]")?.focus();
     }
   }
@@ -3051,16 +3047,9 @@ export class DatumBuilderTestsPanelElement extends BuilderPanelElement {
   private onClick(event: Event): void {
     const target = event.target as Element | null;
     const hit = (selector: string): HTMLElement | null => target?.closest?.<HTMLElement>(selector) ?? null;
-    if (hit("[data-unsaved-stay]")) {
-      this.answerPrompt("stay");
-      return;
-    }
-    if (hit("[data-unsaved-discard]")) {
-      this.answerPrompt("discard");
-      return;
-    }
-    if (hit("[data-unsaved-save]")) {
-      this.answerPrompt("save");
+    const answer = unsavedAnswerOf(event.target);
+    if (answer) {
+      this.answerPrompt(answer);
       return;
     }
     if (hit("[data-tests-run-all]")) {

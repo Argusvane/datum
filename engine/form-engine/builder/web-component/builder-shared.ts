@@ -44,6 +44,7 @@ export {
   deleteConfirmHtml,
   type UnsavedChangesPromptView,
   unsavedChangesPromptHtml,
+  unsavedAnswerOf,
   type OptionsEditorRow,
   optionsRowHasText,
   type OptionsEditorFrame,

@@ -171,10 +171,27 @@ export function followModalBox(dialog: HTMLElement): void {
 
 /**
  * `dialog.showModal()` for a builder dialog: modal and in the top layer as ever, over the
- * builder's box. Throws what `showModal()` throws; a caller that guards for a DOM without modal
- * dialogs keeps its guard.
+ * builder's box. Returns whether this call opened the dialog; `false` when it was open already,
+ * and then nothing is done.
+ *
+ * Where there is no `showModal` (the test DOM, jsdom, has none) or it throws (a dialog the browser
+ * will not make modal, such as one not in the document), the `open` attribute stands in: the
+ * dialog shows, in its place rather than over the page, and is answered the same way. It never
+ * throws, so a caller keeps only its own focus rule and cancel handling.
  */
-export function showBuilderModal(dialog: HTMLDialogElement): void {
-  dialog.showModal();
-  followModalBox(dialog);
+export function showBuilderModal(dialog: HTMLDialogElement): boolean {
+  if (dialog.open) {
+    return false;
+  }
+  if (typeof dialog.showModal === "function") {
+    try {
+      dialog.showModal();
+      followModalBox(dialog);
+      return true;
+    } catch {
+      // Not made modal: shown in place below.
+    }
+  }
+  dialog.setAttribute("open", "");
+  return true;
 }

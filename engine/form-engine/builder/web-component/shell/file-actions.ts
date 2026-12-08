@@ -675,19 +675,8 @@ export function askFileConfirm(
   }
   shell.fileConfirmRun = run;
   shell.fileConfirmOpener = ask.opener;
-  let modal = false;
-  if (typeof dialog.showModal === "function") {
-    try {
-      showBuilderModal(dialog);
-      modal = true;
-    } catch {
-      modal = false;
-    }
-  }
-  if (!modal) {
-    // No modal dialogs here (a test DOM): open, and answered the same way.
-    dialog.setAttribute("open", "");
-  }
+  // Where there are no modal dialogs (a test DOM) it opens in place, and is answered the same way.
+  showBuilderModal(dialog);
   dialog.querySelector<HTMLElement>("[data-file-confirm-cancel]")?.focus();
 }
 

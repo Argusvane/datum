@@ -90,6 +90,7 @@ import { normalizeJourneyMapLayout, type JourneyMapLayout } from "./journey-map-
 import { journeyMapSvg } from "./journey-map-svg.js";
 import { rovingToolbar } from "../web-component/toolbar-roving.js";
 import { JOURNEY_MAP_ROOT_CLASS, JOURNEY_MAP_STYLES, journeyMapStylesInto } from "./journey-map-styles.js";
+import { attrSelector } from "../web-component/shared/selectors.js";
 
 // What a second root needs to hold a map (its stylesheet), and the ids its state names.
 export { JOURNEY_MAP_ROOT_CLASS, JOURNEY_MAP_STYLES, journeyMapStylesInto } from "./journey-map-styles.js";
@@ -285,11 +286,6 @@ const MARKUP = `
     </div>
   </div>
 `;
-
-/** `[name="value"]` with the value quoted for a selector (no `CSS.escape` under jsdom). */
-function byAttribute(name: string, value: string): string {
-  return `[${name}="${value.replace(/["\\]/g, "\\$&")}"]`;
-}
 
 /** Whether focus is on `element` or inside it, as its own document or shadow root sees it. */
 function holdsFocus(element: Element): boolean {
@@ -492,7 +488,8 @@ export function createJourneyMap(options: JourneyMapOptions): JourneyMap {
   };
 
   const svgEl = (): SVGSVGElement | null => stage.querySelector<SVGSVGElement>("svg.jm-svg");
-  const itemEl = (key: string): SVGElement | null => stage.querySelector<SVGElement>(byAttribute("data-map-item", key));
+  const itemEl = (key: string): SVGElement | null =>
+    stage.querySelector<SVGElement>(attrSelector("data-map-item", key));
   const itemOf = (target: EventTarget | null): string | undefined =>
     (target as Element | null)?.closest?.("[data-map-item]")?.getAttribute("data-map-item") ?? undefined;
   const focusedItem = (): string | undefined => {
@@ -649,7 +646,7 @@ export function createJourneyMap(options: JourneyMapOptions): JourneyMap {
       want.set(selected, "true");
     }
     const step = state?.currentNodeId !== undefined ? itemEl(state.currentNodeId) : null;
-    if (step && stage.querySelector(`.is-current${byAttribute("data-map-node", `page:${state!.currentNodeId}`)}`)) {
+    if (step && stage.querySelector(`.is-current${attrSelector("data-map-node", `page:${state!.currentNodeId}`)}`)) {
       want.set(step, "step");
     }
     for (const each of stage.querySelectorAll("[aria-current]")) {
@@ -675,7 +672,7 @@ export function createJourneyMap(options: JourneyMapOptions): JourneyMap {
     const itemElement = place.item !== undefined ? itemEl(place.item) : null;
     const pageGroup =
       place.page !== undefined
-        ? stage.querySelector(`.jm-page${byAttribute("data-map-node", `page:${place.page}`)}`)
+        ? stage.querySelector(`.jm-page${attrSelector("data-map-node", `page:${place.page}`)}`)
         : null;
     if (mark !== marked) {
       marked = mark;
@@ -746,7 +743,7 @@ export function createJourneyMap(options: JourneyMapOptions): JourneyMap {
   /** The current step's group on the picture, when the state names one it draws. */
   const currentGroup = (): Element | null =>
     state?.currentNodeId !== undefined
-      ? stage.querySelector(`.jm-page${byAttribute("data-map-node", `page:${state.currentNodeId}`)}`)
+      ? stage.querySelector(`.jm-page${attrSelector("data-map-node", `page:${state.currentNodeId}`)}`)
       : null;
 
   /**
@@ -797,7 +794,7 @@ export function createJourneyMap(options: JourneyMapOptions): JourneyMap {
         if (!taken.has(edge.key)) {
           continue;
         }
-        const drawnEdge = stage.querySelectorAll(byAttribute("data-edge", edge.key));
+        const drawnEdge = stage.querySelectorAll(attrSelector("data-edge", edge.key));
         for (const each of drawnEdge) {
           each.classList.add("is-taken");
         }
@@ -807,7 +804,7 @@ export function createJourneyMap(options: JourneyMapOptions): JourneyMap {
       element.classList.toggle("has-path", drawnTaken > 0);
       const currentKey = state?.currentNodeId !== undefined ? `page:${state.currentNodeId}` : undefined;
       for (const key of touched) {
-        const group = stage.querySelector(byAttribute("data-map-node", key));
+        const group = stage.querySelector(attrSelector("data-map-node", key));
         if (group && key !== currentKey) {
           group.classList.add("is-taken");
         }
@@ -880,7 +877,7 @@ export function createJourneyMap(options: JourneyMapOptions): JourneyMap {
     const keys = lit !== undefined && graph ? journeyMapLitEdges(graph, lit) : new Set<string>();
     element.classList.toggle("is-lighting", keys.size > 0);
     for (const key of keys) {
-      stage.querySelector(`.jm-edge${byAttribute("data-edge", key)}`)?.classList.add("is-lit");
+      stage.querySelector(`.jm-edge${attrSelector("data-edge", key)}`)?.classList.add("is-lit");
     }
   };
 

@@ -115,13 +115,7 @@ export function openDialogModally(
   firstInput: string,
   onCancel: () => void
 ): void {
-  if (typeof dialog.showModal === "function") {
-    if (!dialog.open) {
-      showBuilderModal(dialog);
-    }
-  } else {
-    dialog.setAttribute("open", "");
-  }
+  showBuilderModal(dialog);
   dialog.addEventListener("cancel", (event) => {
     event.preventDefault();
     onCancel();

@@ -30,13 +30,7 @@ import { showBuilderModal } from "../web-component/modal-place.js";
 
 /** Shows a dialog modally; where `showModal` is missing (jsdom), the `open` attribute stands in. */
 export function openDialog(dialog: HTMLDialogElement): void {
-  if (typeof dialog.showModal === "function") {
-    if (!dialog.open) {
-      showBuilderModal(dialog);
-    }
-  } else {
-    dialog.setAttribute("open", "");
-  }
+  showBuilderModal(dialog);
 }
 
 export function closeDialog(dialog: HTMLDialogElement): void {

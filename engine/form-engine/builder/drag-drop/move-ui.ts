@@ -172,11 +172,7 @@ export class CanvasMove {
       </dialog>`;
     this.syncPositions();
     const dialog = slot.querySelector<HTMLDialogElement>("dialog")!;
-    if (typeof dialog.showModal === "function") {
-      showBuilderModal(dialog);
-    } else {
-      dialog.setAttribute("open", "");
-    }
+    showBuilderModal(dialog);
     dialog.querySelector<HTMLElement>("[data-move-target]")?.focus();
   }
 

@@ -26,6 +26,7 @@ import {
 import type { InspectorInternals } from "./inspector-shared.js";
 import { jsonProblem } from "./inspector-json.js";
 import { modeActionReplacesDelete } from "./inspector-mode-parts.js";
+import { cssAttrValue } from "../shared/selectors.js";
 
 /**
  * What holds a Save of `nodeId`'s draft back, in the order the panel shows the boxes — the
@@ -167,7 +168,6 @@ function problemLabel(panel: InspectorInternals, target: string, model: Inspecto
 
 /** The box a problem is about, in the markup as it stands. */
 export function problemElement(panel: InspectorInternals, target: string): HTMLElement | null {
-  const quote = (value: string): string => value.replace(/["\\]/g, "\\$&");
   if (target === "id") {
     return panel.root.querySelector<HTMLElement>('input[data-prop="id"]');
   }
@@ -179,7 +179,7 @@ export function problemElement(panel: InspectorInternals, target: string): HTMLE
   }
   if (target.startsWith("rules:")) {
     const rule = target.slice("rules:".length);
-    const key = quote(rule);
+    const key = cssAttrValue(rule);
     // The box first (the editor over it, else the textarea); a rule that is off has only its pills.
     return (
       panel.formulaEditors.get(rule)?.editor.contentDom ??
@@ -187,12 +187,12 @@ export function problemElement(panel: InspectorInternals, target: string): HTMLE
       panel.root.querySelector<HTMLElement>(`details[data-rule-section="${key}"] button[data-rule-mode]`)
     );
   }
-  const path = quote(target);
+  const path = cssAttrValue(target);
   // A formula drawn in the Field tab is addressed by its property: the editor over it, else its textarea.
   const formula =
     panel.formulaEditors.get(`${FIELD_FORMULA_PREFIX}${target}`)?.editor.contentDom ??
     panel.root.querySelector<HTMLElement>(
-      `textarea[data-rule-formula][data-rule="${quote(`${FIELD_FORMULA_PREFIX}${target}`)}"]`
+      `textarea[data-rule-formula][data-rule="${cssAttrValue(`${FIELD_FORMULA_PREFIX}${target}`)}"]`
     );
   if (formula) {
     return formula;

@@ -118,6 +118,7 @@ import {
 } from "./print-preview.js";
 import { isRecord } from "../../core/util/values.js";
 import { formLoad, hold, holds } from "../held.js";
+import { cssAttrValue } from "../web-component/shared/selectors.js";
 
 /** The zoom's minus and plus, the strokes the canvas bar draws its own with. */
 const zoomIcon = (path: string): string =>
@@ -165,9 +166,6 @@ interface FocusMark {
   start: number | null;
   end: number | null;
 }
-
-/** `value` made safe inside a double-quoted attribute selector. */
-const cssString = (value: string): string => value.replace(/["\\]/g, "\\$&");
 
 /** Whether the form holds anything to print beside its root. */
 function hasContent(root: ComponentNode): boolean {
@@ -638,7 +636,7 @@ export class DatumBuilderPrintElement extends HTMLElementBase {
       return undefined;
     }
     const value = active.getAttribute(name) ?? "";
-    const selector = `${active.localName}[${name}="${value.replace(/["\\]/g, "\\$&")}"]`;
+    const selector = `${active.localName}[${name}="${cssAttrValue(value)}"]`;
     const field = active as HTMLInputElement;
     const typed = active instanceof HTMLInputElement && (active.type === "text" || active.type === "number");
     let start: number | null = null;
@@ -711,14 +709,16 @@ export class DatumBuilderPrintElement extends HTMLElementBase {
 
   /** The Insert menu's items for `id`'s slot, in order (the arrows walk them). */
   private insertItems(id: string): HTMLElement[] {
-    return [...this.root.querySelectorAll<HTMLElement>(`[data-print-insert-menu="${cssString(id)}"] [role=menuitem]`)];
+    return [
+      ...this.root.querySelectorAll<HTMLElement>(`[data-print-insert-menu="${cssAttrValue(id)}"] [role=menuitem]`)
+    ];
   }
 
   /** The open menu drawn as it stands, across the card's paints (drawn shut, it is opened by script). */
   private syncInsertMenu(): void {
     if (
       this.insertOpen !== undefined &&
-      !this.root.querySelector(`[data-print-insert-menu="${cssString(this.insertOpen)}"]`)
+      !this.root.querySelector(`[data-print-insert-menu="${cssAttrValue(this.insertOpen)}"]`)
     ) {
       this.closeInsertMenu();
     }
@@ -726,7 +726,7 @@ export class DatumBuilderPrintElement extends HTMLElementBase {
       const open = menu.dataset.printInsertMenu === this.insertOpen;
       menu.hidden = !open;
       this.root
-        .querySelector(`[data-print-insert="${cssString(menu.dataset.printInsertMenu!)}"]`)
+        .querySelector(`[data-print-insert="${cssAttrValue(menu.dataset.printInsertMenu!)}"]`)
         ?.setAttribute("aria-expanded", String(open));
     }
   }
@@ -752,7 +752,7 @@ export class DatumBuilderPrintElement extends HTMLElementBase {
     this.ownerDocument.defaultView?.removeEventListener("click", this.onInsertOutside);
     this.syncInsertMenu();
     if (focusButton) {
-      this.root.querySelector<HTMLElement>(`[data-print-insert="${cssString(id)}"]`)?.focus();
+      this.root.querySelector<HTMLElement>(`[data-print-insert="${cssAttrValue(id)}"]`)?.focus();
     }
   }
 
@@ -760,7 +760,7 @@ export class DatumBuilderPrintElement extends HTMLElementBase {
   private readonly onInsertOutside = (event: Event): void => {
     const wrap =
       this.insertOpen !== undefined
-        ? this.root.querySelector(`[data-print-insert-wrap="${cssString(this.insertOpen)}"]`)
+        ? this.root.querySelector(`[data-print-insert-wrap="${cssAttrValue(this.insertOpen)}"]`)
         : null;
     if (!wrap || !event.composedPath().includes(wrap)) {
       this.closeInsertMenu();
@@ -781,7 +781,7 @@ export class DatumBuilderPrintElement extends HTMLElementBase {
     }
     const id = this.insertOpen;
     const menu =
-      id !== undefined ? this.root.querySelector<HTMLElement>(`[data-print-insert-menu="${cssString(id)}"]`) : null;
+      id !== undefined ? this.root.querySelector<HTMLElement>(`[data-print-insert-menu="${cssAttrValue(id)}"]`) : null;
     if (id === undefined || !menu || !target || !menu.contains(target)) {
       return false;
     }
@@ -823,7 +823,7 @@ export class DatumBuilderPrintElement extends HTMLElementBase {
       if (!name) {
         continue;
       }
-      const selector = `input[${name}="${(fresh.getAttribute(name) ?? "").replace(/["\\]/g, "\\$&")}"]`;
+      const selector = `input[${name}="${cssAttrValue(fresh.getAttribute(name) ?? "")}"]`;
       const live = card.querySelector<HTMLInputElement>(selector);
       if (
         live &&
@@ -1448,7 +1448,7 @@ export class DatumBuilderPrintElement extends HTMLElementBase {
     // Back goes to the component left, as it stands in the list, else to the picker every card has.
     const listed =
       focus === "back" && left !== undefined
-        ? this.root.querySelector<HTMLElement>(`button[data-print-show="${cssString(left)}"]`)
+        ? this.root.querySelector<HTMLElement>(`button[data-print-show="${cssAttrValue(left)}"]`)
         : null;
     (listed ?? this.root.querySelector<HTMLElement>("select[data-print-pick]"))?.focus();
   }
@@ -1512,7 +1512,7 @@ export class DatumBuilderPrintElement extends HTMLElementBase {
       // The change painted the card at once; the list's "none" line takes focus once it is empty.
       const next =
         (neighbour !== undefined
-          ? this.root.querySelector<HTMLElement>(`button[data-print-clear="${cssString(neighbour)}"]`)
+          ? this.root.querySelector<HTMLElement>(`button[data-print-clear="${cssAttrValue(neighbour)}"]`)
           : null) ?? this.root.querySelector<HTMLElement>("[data-print-breaks-none]");
       if (next && !this.root.activeElement) {
         next.focus();
