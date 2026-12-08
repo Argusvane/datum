@@ -649,6 +649,41 @@ describe("<datum-form-builder load-fonts>", () => {
   });
 });
 
+describe("<datum-form-builder debug>", () => {
+  it("is an attribute the builder does not read: setting or clearing it changes nothing and reports nothing", async () => {
+    const DatumFormBuilder = customElements.get("datum-form-builder") as unknown as {
+      observedAttributes: string[];
+    };
+    expect(DatumFormBuilder.observedAttributes).not.toContain("debug");
+    const spies = (["error", "warn", "info", "log", "debug"] as const).map((level) =>
+      vi.spyOn(console, level).mockImplementation(() => undefined)
+    );
+    const events: string[] = [];
+    const element = mount((el) => {
+      for (const type of ["datum-warning", "datum-error"]) {
+        el.addEventListener(type, () => events.push(type));
+      }
+      el.setAttribute("debug", "");
+      el.definition = sampleDefinition();
+    });
+    await ready(element);
+    // Once it stands, a change of the attribute is not an edit either.
+    element.addEventListener("datum-builder-change", () => events.push("datum-builder-change"));
+    const builder = element.builder;
+    const before = JSON.stringify(element.definition);
+    element.removeAttribute("debug");
+    element.setAttribute("debug", "");
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(element.builder).toBe(builder);
+    expect(JSON.stringify(element.definition)).toBe(before);
+    expect(events).toEqual([]);
+    for (const spy of spies) {
+      expect(spy).not.toHaveBeenCalled();
+      spy.mockRestore();
+    }
+  });
+});
+
 describe("the Form settings panel paint contract and heading", () => {
   it("typing the form's title writes a live draft: the panel and the canvas do not repaint, the box and focus stay, the footer updates in place, blur commits plainly", async () => {
     const element = document.createElement("datum-form-builder");

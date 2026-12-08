@@ -70,7 +70,6 @@ The form is drawn by a binding (the binding property, bindings.register). Builde
 | `max-definition-bytes` | `maxDefinitionBytes` | whole number of bytes | 2097152 (2 MiB) | D | The longest definition read from src or the Open file action, in UTF-8 bytes, the cap every other import has; a longer one is refused before it is parsed. Anything but a whole number above 0 is reported and the cap stays. |
 | `theme` | `theme` | builder theme id | default | D | The builder's own look: an id the host registers, default (the built-in light look), or the built-in dark one, datum-dark, which counts as the dark scheme unless the author remembered a choice or the page sets scheme. |
 | `load-fonts` | `loadFonts` | boolean attribute | off | O | Loads the builder's own fonts (Geist and Geist Mono) from beside the bundle. A binding's files come through the assets property. |
-| `debug` | `(attribute only)` | boolean attribute | off | O | Logs journey diagnostics to the console. |
 | `pdf-theme` | `pdfTheme` | PDF theme id | default | D | The theme the PDF preview is drawn with. |
 | `layout` | `layout` | page \| contained | page | D | contained fills its parent's box with % heights. |
 | `locale` | `locale` | BCP 47 tag | the form's default locale | D | The locale the canvas and inspector resolve labels in. |

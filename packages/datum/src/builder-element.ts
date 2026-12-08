@@ -563,7 +563,6 @@ export class DatumFormBuilderElement extends ElementBase {
       "max-definition-bytes",
       "theme",
       "load-fonts",
-      "debug",
       "pdf-theme",
       "layout",
       "locale",
@@ -649,8 +648,6 @@ export class DatumFormBuilderElement extends ElementBase {
   private bindingValue: LiveBinding | string | undefined = undefined;
   private assetsValue: LiveAssets | undefined = undefined;
   private loadFontsValue = false;
-  /** `debug`: log what the journey diagnostics find. */
-  private debugValue = false;
   private unsubscribeBindings: (() => void) | undefined;
   /** The registry the `theme` and `pdf-theme` ids resolve through: the page's shared one unless a host sets its own. */
   private themesValue: DatumThemeRegistry = sharedThemes;
@@ -1174,9 +1171,6 @@ export class DatumFormBuilderElement extends ElementBase {
           break;
         case "load-fonts":
           this.loadFonts = value !== null;
-          break;
-        case "debug":
-          this.debugValue = value !== null;
           break;
         case "pdf-theme":
           this.pdfTheme = value ?? undefined;

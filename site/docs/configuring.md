@@ -18,7 +18,7 @@ A page that hosts a form or the builder decides a good deal about it: what it lo
 
 Almost every attribute has a property of the same meaning, so most of what is written in HTML can be set from script instead. The exceptions are attribute only, and a script-driven host sets them with `setAttribute`:
 
-- **Builder.** `debug`, `leave-guard`, `allow-origins`, `no-full-window` and `no-scheme-toggle`.
+- **Builder.** `leave-guard`, `allow-origins`, `no-full-window` and `no-scheme-toggle`.
 - **Form.** `debug` and `allow-origins`.
 
 The reverse does not hold: a function has no attribute. The full lists are in the reference: [the form element](/form-element) and [the builder element](/builder-element).
