@@ -12,6 +12,7 @@ import {
   kernelHoldsSecretSource,
   kernelRedactSecretProblems,
   kernelFormulaPolicy,
+  kernelIsDateAnswer,
   kernelNormalizePath,
   kernelParseFormula,
   publicDefinition,
@@ -152,6 +153,10 @@ export interface SubmissionServiceDeps {
    * The calendar day formulas read through `today()`, as `YYYY-MM-DD`. Absent, the local
    * calendar date of `clock()`. One value per judgement: the sandbox and the server's own fold
    * read the same day, and a delivery judged across midnight does not disagree with itself.
+   * What it answers must be a real calendar date in exactly that form (a month 01 to 12 and a
+   * day that month has in that year, so `2026-02-30` is none): anything else is the host's
+   * mistake and throws a {@link HostContextError}, never a verdict judged under no day. The day
+   * is not compared with the server's clock.
    */
   today?: () => string;
   ids?: () => string;
@@ -407,9 +412,10 @@ function titleOf(definition: FormDefinition): string | undefined {
 }
 
 /**
- * A host context that is no plain object of JSON values: the host's mistake, never the filler's, so
- * it is a `TypeError` for the programmer. It carries the wire's word for it (`server.unavailable`) so
- * {@link errorResponse} answers it 503 where a host's provider failing is answered the same way.
+ * A host context that is no plain object of JSON values, or a `today` that is no calendar date:
+ * the host's mistake, never the filler's, so it is a `TypeError` for the programmer. It carries
+ * the wire's word for it (`server.unavailable`) so {@link errorResponse} answers it 503 where a
+ * host's provider failing is answered the same way.
  */
 export class HostContextError extends TypeError {
   readonly code = "server.unavailable" as const;
@@ -454,6 +460,27 @@ function plainHostContext(value: unknown): Record<string, unknown> | undefined {
 function localCalendarDate(moment: Date): string {
   const pad = (value: number, width = 2): string => String(value).padStart(width, "0");
   return `${pad(moment.getFullYear(), 4)}-${pad(moment.getMonth() + 1)}-${pad(moment.getDate())}`;
+}
+
+/**
+ * The day a judgement or a render reads: what the host's `today` answers, else the local calendar
+ * date of the clock. The host's day is held to the engine's own reading of a date answer
+ * (`kernelIsDateAnswer`: `YYYY-MM-DD` exactly, a month 01 to 12, a day the month has in that
+ * year), the one the kernel checks `context.today` by. The kernel would warn and judge under no
+ * day, with every clock-reading rule skipped, so a day that is none is refused here instead
+ * (a {@link HostContextError}). Nothing compares it with the clock.
+ */
+function calendarDay(today: (() => string) | undefined, clock: () => Date): string {
+  if (today === undefined) {
+    return localCalendarDate(clock());
+  }
+  const day: unknown = today();
+  if (typeof day !== "string" || !kernelIsDateAnswer(day)) {
+    throw new HostContextError(
+      `today must answer a real calendar date as YYYY-MM-DD; it answered ${typeof day === "string" ? JSON.stringify(day) : typeof day}`
+    );
+  }
+  return day;
 }
 
 /** The policy for a form: the server's setting, else the form's own word, else `"warn"`. */
@@ -1044,7 +1071,7 @@ export function createSubmissionService(deps: SubmissionServiceDeps): Submission
     // is the served definition, and the stored original is never touched.
     const compiled = entry.compiled ?? compileDefinition(definition, settings.validation.riskyPatterns).compiled;
     const policy = policyOf(definition, settings);
-    const today = deps.today ? deps.today() : localCalendarDate(clock());
+    const today = calendarDay(deps.today, clock);
     let journeyId = journeyIdOf(envelope);
     if (journeyId === undefined) {
       // A body that names no journey on a form that has journeys is judged by the form's only
@@ -1321,7 +1348,7 @@ export function createSubmissionService(deps: SubmissionServiceDeps): Submission
       // conditions choose the layout unless the operator named one, which overrides them.
       definition: entry.definition,
       // The day and the policy the verdict was judged under, so a layout's `today()` agrees with it.
-      today: deps.today ? deps.today() : localCalendarDate(clock()),
+      today: calendarDay(deps.today, clock),
       // And the host context it was judged with, so a layout's `host.` reads agree with it too.
       ...(hostContext !== undefined ? { hostContext } : {}),
       formulaErrors: policyOf(entry.definition, entry.settings),

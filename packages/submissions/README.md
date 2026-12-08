@@ -198,7 +198,10 @@ answers (`{ errors: [{ code }] }`; `undefined` for anything that is no refusal t
 gave no verdict is `503` with the run's own code and no `Retry-After` (the same run fails the same way), on a
 delivery and a check alike; so is an unavailable validator (`validator_unavailable`). A host context the
 host got wrong (`hostContext` that is no plain object) is a programming error and throws a `HostContextError`
-(a `TypeError`) from the service, which `errorResponse` answers `503 server.unavailable`, never a 500.
+(a `TypeError`) from the service, which `errorResponse` answers `503 server.unavailable`, never a 500. So is
+a `today` option that answers anything but a real calendar date as `YYYY-MM-DD` (a month 01 to 12 and a day
+that month has in that year: `2026-02-30` is refused); the day is not compared with the server's clock, and
+with no `today` option the day stays the local calendar date of `clock()`.
 
 ## Server hooks
 

@@ -550,8 +550,10 @@ sees a day, and the host decides which day it is.
   once per recompute, so every rule in one pass sees the same day. The renderer always sends the
   day it used to the sandbox at submit.
 - **Server.** The sandbox context's `today` wins; the submissions package supplies its own
-  day (`deps.today`, else the server's local date). A `today` that is not a valid day is warned
-  about and treated as absent. With none, a rule that reads the clock is treated like a rule that
+  day (`deps.today`, else the server's local date), and refuses a `deps.today` that answers
+  anything but a real calendar date as `YYYY-MM-DD` (a `HostContextError`, answered
+  `503 server.unavailable`; it is not compared with the server's clock). A context `today` that is
+  not a valid day is warned about by the sandbox and treated as absent. With none, a rule that reads the clock is treated like a rule that
   reads `host.`: not replayed, `requiredWhen` not enforced, a calculation kept as sent.
 - **PDF.** A layout's `when` and a field's expression read the day the call supplies
   (`PdfDocumentInputs.today`), else the runtime's, else the local date. A server that renders a
