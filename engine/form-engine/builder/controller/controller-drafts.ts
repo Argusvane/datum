@@ -192,7 +192,11 @@ export function setDraftProperty(
     (Object.prototype.hasOwnProperty.call(UNSET_WHEN_DEFAULT, propertyPath) &&
       value === UNSET_WHEN_DEFAULT[propertyPath]!(draft.configuration))
   ) {
-    removePropertyPathAndPrune(draft.configuration as Record<string, unknown>, propertyPath);
+    removePropertyPathAndPrune(
+      draft.configuration as Record<string, unknown>,
+      propertyPath,
+      committedNode?.configuration
+    );
   } else {
     // A copy: the caller editing its object later never changes what Save commits.
     writePropertyPath(draft.configuration as Record<string, unknown>, propertyPath, structuredClone(value));

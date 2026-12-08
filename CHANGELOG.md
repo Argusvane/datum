@@ -90,6 +90,10 @@ release across npm, Maven Central and PyPI. 0.1.0, 0.2.0 and 0.3.0 are published
   the rows past it are refused as a whole (`rows.max`), without an error for each of their cells.
 - Builder: a component whose label is only spaces is named by its id in the outline, the Journeys designer and
   Try it's answers, as it already was in the rest of the builder.
+- Builder: clearing a draft's value under a list entry (`setDraftProperty` of `options.0.hint` back to `""` or
+  `undefined`) removes it. It did nothing: the draft kept the value and stayed unsaved. The list keeps every entry
+  where it is; an entry the draft made at the end of the list goes again, and so does a list the draft made, so a
+  value set and cleared leaves nothing to save.
 
 ### Changed
 
@@ -483,7 +487,7 @@ release across npm, Maven Central and PyPI. 0.1.0, 0.2.0 and 0.3.0 are published
   already had a branch too deep, and `setProperties` with `target: "children"` is held to the same depth.
 - PDF builder: renaming a form field rewrites its `{{id}}` placeholders in a text block, a signature caption and a
   template layout's `template` fill, saved or open. A placeholder naming no field is listed among the layout's
-  problems, removing a field a `template` fill reads warns that it is used, and *Also remove references* takes the
+  problems, removing a field a `template` fill reads warns that it is used, and _Also remove references_ takes the
   placeholder out of the text.
 - Builder: setting `options` on `<datum-builder>` again (a `locale`, new `componentTypes`) keeps the author's edits
   and their undo history. Only the keys the assignment names reach the controller, so the form loaded first is no
@@ -567,7 +571,7 @@ release across npm, Maven Central and PyPI. 0.1.0, 0.2.0 and 0.3.0 are published
   included) is minted with that signature in DER, instead of carrying it as it was and never verifying; the submissions
   server mints its signing identity this way.
 - A journey route whose condition calls a function the server lacks now refuses the submission under `formulaErrors:
-  "warn"` too, as a server-run form rule does, instead of the server walking a path the browser never took.
+"warn"` too, as a server-run form rule does, instead of the server walking a path the browser never took.
 - Builder: a Journeys or PDF designer whose workspace `features` or `hidden-workspaces` leaves out is no longer
   reachable from the command palette, the document label, `setMode`, `selectDocument` or `newDocument`, nor by a switch
   held behind the unsaved-edits prompt; a document's Duplicate or Delete held behind the prompt does nothing once the
@@ -592,7 +596,7 @@ release across npm, Maven Central and PyPI. 0.1.0, 0.2.0 and 0.3.0 are published
 - Builder: a rule in the inspector may read its own field (`email2 = email` on a confirmation); it is no longer flagged
   as an unknown field, and its quick fix no longer renames it to a neighbouring field.
 - Builder: Accept new behaviour keeps the backticks on a field stored at `page`, `layout` or `path`, so ``expect `page`
-  = 5`` is no longer rewritten as a page check.
+= 5`` is no longer rewritten as a page check.
 - Builder: the plain formula box and the words under an inspector rule now warn about a `matches` pattern the form
   refuses as risky, and about a condition that never comes to yes, as the full editor already did.
 - The Tests panel's rule coverage and `datum-form-test --coverage` read each scenario once rather than once per rule, so
@@ -633,26 +637,26 @@ release across npm, Maven Central and PyPI. 0.1.0, 0.2.0 and 0.3.0 are published
   `structure-limit` instead of writing it or answering `internal`; a tool that fails after its change landed says so
   (`details.changed`, the components or paths it touched) and that it must not be retried.
 - Builder: the agent reads no longer return the site's translation catalog wording in component labels.
-- Builder: deleting a field lists a journey page's condition or route that reads it as an expression tree, and *Also
-  remove references* clears it, as it already did for one written as a formula.
+- Builder: deleting a field lists a journey page's condition or route that reads it as an expression tree, and _Also
+  remove references_ clears it, as it already did for one written as a formula.
 - Builder: deleting a field no longer lists or drops a journey's worked-out value whose formula spells the field: that
   formula reads only the journey's own fields on its page. The delete prompt words the value that writes into the field
   as "works out a value into it".
 - Builder: renaming a field no longer rewrites a `row.` or `ancestor.` read in a journey condition written as a formula
   (a journey condition has no row or ancestor in scope, and a tree's was never rewritten), and deleting the field no
   longer counts such a read as using it.
-- PDF builder: deleting a field lists a text block whose computed words (its expression) read the field, and *Also
-  remove references* takes the expression out, so the block prints its own text instead of a blank.
-- Builder: deleting a field lists a journey's Check answers step that words the field's row, and *Also remove
-  references* takes that wording out with its translations, instead of leaving it to word a later field that takes
+- PDF builder: deleting a field lists a text block whose computed words (its expression) read the field, and _Also
+  remove references_ takes the expression out, so the block prints its own text instead of a blank.
+- Builder: deleting a field lists a journey's Check answers step that words the field's row, and _Also remove
+  references_ takes that wording out with its translations, instead of leaving it to word a later field that takes
   the id.
-- Builder: deleting a field lists the printed form's header or footer when a slot writes the field's answer, and *Also
-  remove references* takes the placeholder out of the slot and its translations (a slot left with no placeholder goes,
+- Builder: deleting a field lists the printed form's header or footer when a slot writes the field's answer, and _Also
+  remove references_ takes the placeholder out of the slot and its translations (a slot left with no placeholder goes,
   as it would otherwise print its words where it printed nothing). The Header & footer card names a placeholder that
   reads an answer no field holds.
 - PDF builder: renaming a field, or moving its data, rewrites its `{{id}}` placeholders in the translations of a text
   block, a signature caption and a template fill too, so a translated PDF no longer prints them blank; a translation as
-  fresh as its text stays fresh. *Also remove references* takes the placeholder out of those translations as well.
+  fresh as its text stays fresh. _Also remove references_ takes the placeholder out of those translations as well.
 - Builder: renaming a field follows it into a journey the journeys' reader refuses (two pages sharing an id, a node of
   the wrong shape), as deleting the field already listed and cleared it there, so fixing the journey later finds no
   stale id. Only the field's references change; the rest of the journey is left as written.
@@ -667,7 +671,7 @@ release across npm, Maven Central and PyPI. 0.1.0, 0.2.0 and 0.3.0 are published
 - Builder: deleting a field of a repeating section or data grid takes it out of the section's row fields
   (`collection.itemFields`), so new rows no longer carry a key for a field the form no longer has; Undo puts it back.
 - Builder: deleting a field lists each test scenario that reads it, as "Test “…” reads it and will fail (tests are
-  never changed)". A delete never edits a test: with only tests listed the prompt offers no *Also remove references*
+  never changed)". A delete never edits a test: with only tests listed the prompt offers no _Also remove references_
   box, and a note says tests stay as written even when it is ticked. The assistant's `get_component` lists them among
   the dependents, and `remove_components` reports them under `testsAffected` without refusing for them.
 - Builder: the inspector's Delete prompt goes for good when the host loads another form, another mode's controller takes
