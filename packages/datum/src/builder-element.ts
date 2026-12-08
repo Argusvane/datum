@@ -74,14 +74,13 @@ import {
   type PdfLayoutDocument,
   type PdfPageRasterizer,
   type PdfTemplateResolver,
-  type PdfThemeDefinition,
   type PrintTheme,
   type TranslationCatalog,
   rootStyleMarkup
 } from "@argusvane/datum-engine";
 
-import { ChunkLoadError } from "./chunk-load-error.js";
-import type { DatumFormDataSources } from "./form-element.js";
+import { ChunkLoadError, isChunkLoadError } from "./chunk-load-error.js";
+import { isDataSourceSet, type DatumFormDataSources } from "./form-element.js";
 import type { IntegrityManifest } from "./integrity.js";
 import {
   defaultPdfModuleUrl,
@@ -117,6 +116,7 @@ import {
   fetchJson,
   chromePartProblem,
   definitionTreeProblem,
+  differsOnlyInAgent,
   formDefinitionProblem,
   isDefinitionByteLimit,
   moduleAttributeUrl,
@@ -126,6 +126,7 @@ import {
   parseList,
   codeOf,
   reportError,
+  resolveElementPdfTheme,
   reportUnresolved,
   reportWarning,
   type DatumWarningDetail,
@@ -289,10 +290,6 @@ const SAVE_TIMEOUT_MS = 30_000;
 /** What the builder hands a Save: the languages changed since the last one, and who asked. */
 type SaveContext = Parameters<NonNullable<BuilderFileActions["save"]>>[0];
 
-function isDataSourceSet(value: DatumFormDataSources): value is DataSourceSet {
-  return typeof (value as DataSourceSet).ids === "function" && typeof (value as DataSourceSet).has === "function";
-}
-
 /**
  * Whether a palette type passes the `component-types` filter: no filter offers everything;
  * entries name types to keep, or, led by `-`, types to drop, and a trailing `*` matches a
@@ -371,17 +368,6 @@ export interface DatumFormBuilderSaveDetail {
 type FileActionName = "new" | "open" | "download";
 
 const FILE_ACTION_NAMES: readonly FileActionName[] = ["new", "open", "download"];
-
-/**
- * Whether two `features` lists name the same parts apart from the opt-in `agent` token: an absent list is every part but the opt-in ones, the same as `all`.
- */
-function differsOnlyInAgent(previous: BuilderFeatureSet, next: BuilderFeatureSet): boolean {
-  const words = (set: BuilderFeatureSet): string[] =>
-    [...(set ?? parseBuilderFeatures("all") ?? [])].filter((feature) => feature !== "agent").sort();
-  const before = words(previous);
-  const after = words(next);
-  return before.length === after.length && before.every((feature, index) => feature === after[index]);
-}
 
 /**
  * The file actions the `file-actions` attribute names: `undefined` for the element's own
@@ -1241,7 +1227,7 @@ export class DatumFormBuilderElement extends ElementBase {
           }
           break;
         case "hidden-workspaces":
-          this.hiddenWorkspaces = (value ?? "").split(/[\s,]+/).filter(Boolean) as BuilderWorkspace[];
+          this.hiddenWorkspaces = parseList(value) as BuilderWorkspace[];
           break;
         case "workspaces":
           this.applyWorkspaces(value);
@@ -1250,10 +1236,10 @@ export class DatumFormBuilderElement extends ElementBase {
           this.layoutId = value ?? undefined;
           break;
         case "hidden-panels":
-          this.hiddenPanels = (value ?? "").split(/[\s,]+/).filter(Boolean);
+          this.hiddenPanels = parseList(value);
           break;
         case "managed-settings":
-          this.managedSettings = (value ?? "").split(/[\s,]+/).filter(Boolean);
+          this.managedSettings = parseList(value);
           break;
         case "features": {
           // Left out rather than read as "everything": a typo can only narrow what exists, so say which word it was.
@@ -2373,9 +2359,7 @@ export class DatumFormBuilderElement extends ElementBase {
     const named =
       text === null
         ? undefined
-        : text
-            .split(/[\s,]+/)
-            .filter((id): id is BuilderWorkspace => BUILDER_WORKSPACES.includes(id as BuilderWorkspace));
+        : parseList(text).filter((id): id is BuilderWorkspace => BUILDER_WORKSPACES.includes(id as BuilderWorkspace));
     this.changeShownWorkspaces(() => {
       // A list that names no workspace (empty, or all unknown) is no list: an empty builder helps nobody.
       this.workspacesValue = named && named.length > 0 ? [...new Set(named)] : undefined;
@@ -2535,7 +2519,7 @@ export class DatumFormBuilderElement extends ElementBase {
     // The inner builder still takes the list: its `features` setter only re-syncs its
     // parts, never the tree, so its history, selection and drafts stay, and its own
     // `featureEnabled("agent")` reads what this element's does.
-    if (differsOnlyInAgent(previous, next)) {
+    if (differsOnlyInAgent(previous, next, parseBuilderFeatures("all") ?? [])) {
       const builder = this.builderEl;
       if (builder) {
         builder.features = this.innerFeatures();
@@ -3164,7 +3148,7 @@ export class DatumFormBuilderElement extends ElementBase {
           controller.abort();
           reportError(
             this,
-            error instanceof Error && error.name === "ChunkLoadError" ? "file.unavailable" : "agent.attach-failed",
+            isChunkLoadError(error) ? "file.unavailable" : "agent.attach-failed",
             error instanceof Error ? error.message : String(error),
             error
           );
@@ -4472,7 +4456,7 @@ export class DatumFormBuilderElement extends ElementBase {
     const element = this;
     const dress = (support: PdfBuilderModeSupport): PdfBuilderModeSupport => ({
       ...support,
-      theme: this.resolvedPdfTheme() ?? support.theme,
+      theme: resolveElementPdfTheme(this, this.themesValue, this.pdfThemeValue, this.unresolvedThemes) ?? support.theme,
       themes: support.themes ?? this.themesValue.pdfLookup,
       get binding() {
         return element.canvasPdfSuggestion() ?? support.binding;
@@ -4492,22 +4476,6 @@ export class DatumFormBuilderElement extends ElementBase {
     const id = picked ?? (typeof value === "string" ? value : undefined);
     const binding = own ?? (id === undefined ? undefined : bindingById(id));
     return binding?.pdfTheme === undefined ? undefined : { id: binding.id, pdfTheme: binding.pdfTheme };
-  }
-
-  /** The `pdf-theme` attribute's theme; unset is `undefined`, a typo is reported once and ignored. */
-  private resolvedPdfTheme(): PdfThemeDefinition | undefined {
-    if (this.pdfThemeValue === undefined || this.pdfThemeValue === null) {
-      return undefined;
-    }
-    const key = `pdf:${String(this.pdfThemeValue)}`;
-    try {
-      const theme = this.themesValue.resolvePdf(this.pdfThemeValue);
-      this.unresolvedThemes.delete(key);
-      return theme;
-    } catch (error) {
-      reportUnresolved(this, this.unresolvedThemes, key, error, "pdf-theme.unresolved");
-      return undefined;
-    }
   }
 
   /** What the canvas draws the form with: the binding and its files, and the bindings the picker offers. */

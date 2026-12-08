@@ -84,6 +84,7 @@ import {
   attributeOriginProblem,
   codeOf,
   definitionShapeProblem,
+  differsOnlyInAgent,
   moduleAttributeUrl,
   emit,
   fetchJson,
@@ -91,7 +92,7 @@ import {
   parseJsonAttribute,
   parseList,
   reportError,
-  reportUnresolved,
+  resolveElementPdfTheme,
   reportWarning,
   resolveStorage,
   toDefinitionByteLimit,
@@ -106,7 +107,7 @@ import { reportJourneyDiagnostics } from "./journey-debug.js";
 import type { DatumPdfSupport } from "./pdf.js";
 import { assignedHostAbiProblem, loadWasmValidationHost } from "./wasm-loader.js";
 import { loadWebAuthn } from "./webauthn-loader.js";
-import { ChunkLoadError } from "./chunk-load-error.js";
+import { ChunkLoadError, isChunkLoadError } from "./chunk-load-error.js";
 // The journeys runtime: the engine and the render kit a journey form runs and draws
 // with, in a lazy chunk; a form with no journeys builds with the Noop pair and never asks for it.
 import { loadJourneyEngine, loadedJourneyEngine, type JourneyEngineBundle } from "./journey-engine-loader.js";
@@ -136,7 +137,6 @@ import type {
   PdfTemplateResolver,
   LiveAssets,
   LiveBinding,
-  PdfThemeDefinition,
   PdfUnknownComponentPolicy
 } from "@argusvane/datum-engine";
 
@@ -407,25 +407,6 @@ function mergeChromeShorthand(
       ? { frame: shorthand.frame }
       : {})
   };
-}
-
-/** A lazy file that did not arrive: the packages's `ChunkLoadError`, or the engine's same-named error from its own chunk loader. */
-function isChunkLoadError(error: unknown): error is Error {
-  return error instanceof ChunkLoadError || (error instanceof Error && error.name === "ChunkLoadError");
-}
-
-/**
- * Whether two `features` lists name the same capabilities apart from the opt-in `agent` token: an absent list is every capability but the opt-in ones, the same as `all`.
- */
-function differsOnlyInAgent(
-  previous: ReadonlySet<FormFeature> | undefined,
-  next: ReadonlySet<FormFeature> | undefined
-): boolean {
-  const words = (set: ReadonlySet<FormFeature> | undefined): FormFeature[] =>
-    [...(set ?? FORM_FEATURE_PRESETS.all)].filter((feature) => feature !== "agent").sort();
-  const before = words(previous);
-  const after = words(next);
-  return before.length === after.length && before.every((feature, index) => feature === after[index]);
 }
 
 /** An attribute that names something, trimmed; empty is the same as absent. */
@@ -717,7 +698,8 @@ function changedPathOf(event: { path?: ComponentPath; componentId?: string }): s
   return event.path ? stringifyComponentPath(event.path) : (event.componentId ?? "");
 }
 
-function isDataSourceSet(value: DatumFormDataSources): value is DataSourceSet {
+/** Whether `dataSources` was given a set already built with `defineDataSources`, rather than what it takes. */
+export function isDataSourceSet(value: DatumFormDataSources): value is DataSourceSet {
   return typeof (value as DataSourceSet).ids === "function" && typeof (value as DataSourceSet).has === "function";
 }
 
@@ -1607,7 +1589,7 @@ export class DatumFormElement extends ElementBase {
     this.warnedFeatures.clear();
     // A list that differs only in `agent`: the runtime is built the same either
     // way, so it is kept with its answers and only the agent tools are registered or withdrawn.
-    if (!differsOnlyInAgent(previous, this.featuresValue)) {
+    if (!differsOnlyInAgent(previous, this.featuresValue, FORM_FEATURE_PRESETS.all)) {
       this.request("runtime");
     }
     this.syncAgent(true);
@@ -4319,7 +4301,7 @@ export class DatumFormElement extends ElementBase {
     // in datum-pdf.js maps them (pdf-render.ts), so the element and the function draw one document.
     const drawing = pdf
       ? pdfServiceDependencies(this.pdfSupportValue, {
-          theme: this.resolvedPdfTheme(),
+          theme: resolveElementPdfTheme(this, this.themesValue, this.pdfThemeValue, this.unresolvedThemes),
           themes: this.themesValue.pdfLookup,
           templates: this.pdfTemplatesValue
         })
@@ -4336,22 +4318,6 @@ export class DatumFormElement extends ElementBase {
     const signs = pdf && this.allowsSigning("pdfSigner and pdfSignature");
     renderer.pdfSigner = signs ? this.pdfSignerValue : undefined;
     renderer.pdfSignature = signs ? this.pdfSignatureValue : undefined;
-  }
-
-  /** The `pdf-theme` attribute's theme; unset is `undefined` (the support's, else the engine default), a typo is reported once. */
-  private resolvedPdfTheme(): PdfThemeDefinition | undefined {
-    if (this.pdfThemeValue === undefined || this.pdfThemeValue === null) {
-      return undefined;
-    }
-    const key = `pdf:${String(this.pdfThemeValue)}`;
-    try {
-      const theme = this.themesValue.resolvePdf(this.pdfThemeValue);
-      this.unresolvedThemes.delete(key);
-      return theme;
-    } catch (error) {
-      reportUnresolved(this, this.unresolvedThemes, key, error, "pdf-theme.unresolved");
-      return undefined;
-    }
   }
 
   /** A PDF that failed in the renderer: the PDF service chunk not arriving is told to the page, then the failure goes on to the caller. */

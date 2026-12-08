@@ -13,8 +13,11 @@ import {
   validatePdfLayout,
   type ComponentNode,
   type FormDefinition,
+  type PdfThemeDefinition,
   type StorageLike
 } from "@argusvane/datum-engine";
+
+import type { DatumThemeRegistry, PdfThemeInput } from "./themes.js";
 
 /**
  * DOM-optional base for this package's elements, for the same reason the engine has one:
@@ -131,6 +134,32 @@ export function reportUnresolved(
   }
   reported.add(key);
   reportError(host, code, error instanceof Error ? error.message : String(error), error);
+}
+
+/**
+ * An element's `pdf-theme` theme, looked up in the registry it was given: unset is `undefined`
+ * (the support's theme, else the engine default, applies), and a theme the registry does not
+ * hold is reported once on `host` as `pdf-theme.unresolved` and ignored. `reported` holds what
+ * was already reported; a value that resolves again leaves it, so a later typo is told anew.
+ */
+export function resolveElementPdfTheme(
+  host: HTMLElement,
+  registry: DatumThemeRegistry,
+  input: PdfThemeInput,
+  reported: Set<string>
+): PdfThemeDefinition | undefined {
+  if (input === undefined || input === null) {
+    return undefined;
+  }
+  const key = `pdf:${String(input)}`;
+  try {
+    const theme = registry.resolvePdf(input);
+    reported.delete(key);
+    return theme;
+  } catch (error) {
+    reportUnresolved(host, reported, key, error, "pdf-theme.unresolved");
+    return undefined;
+  }
 }
 
 /** JSON from an attribute value; throws with the attribute named so the report is actionable. */
@@ -538,6 +567,22 @@ function journeyProblem(value: unknown): string | undefined {
     return 'journey.opensAs must be "journey" or "form"';
   }
   return undefined;
+}
+
+/**
+ * Whether two `features` lists name the same features apart from the opt-in `agent` token. An
+ * absent list is `all`: every feature but the opt-in ones, the list each element passes.
+ */
+export function differsOnlyInAgent(
+  previous: ReadonlySet<string> | undefined,
+  next: ReadonlySet<string> | undefined,
+  all: Iterable<string>
+): boolean {
+  const words = (set: ReadonlySet<string> | undefined): string[] =>
+    [...(set ?? all)].filter((feature) => feature !== "agent").sort();
+  const before = words(previous);
+  const after = words(next);
+  return before.length === after.length && before.every((feature, index) => feature === after[index]);
 }
 
 /**

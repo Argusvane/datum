@@ -19,6 +19,15 @@ export class ChunkLoadError extends Error {
 }
 
 /**
+ * Whether an error is a lazy file that did not arrive: this package's `ChunkLoadError`, or the
+ * engine's same-named error from its own chunk loader. The name alone decides, as both set it
+ * as a literal, so it holds for an error from either and survives minifying.
+ */
+export function isChunkLoadError(error: unknown): error is Error {
+  return error instanceof Error && error.name === "ChunkLoadError";
+}
+
+/**
  * A browser keeps a failed `import()` of a URL in the page's module map for the page's life, so
  * asking for the same URL again fetches nothing. For the modules a host names by URL (the PDF and
  * sandbox modules, which no bundler rewrote) the loaders ask for `<url>?retry=<n>` after n failed
