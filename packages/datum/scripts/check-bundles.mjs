@@ -545,7 +545,7 @@ expect(
 }
 expect(
   chunksOf("datum-builder").filter((name) => read(name).includes(JOURNEY_DIAGNOSTICS)).length === 1,
-  "exactly one datum-builder-*.js chunk should carry the journey diagnostics, shared by the designer and `debug`"
+  "exactly one datum-builder-*.js chunk should carry the journey diagnostics, shared by the designer and `<datum-form>`'s `debug`"
 );
 for (const name of journeyDesignerChunks) {
   expect(

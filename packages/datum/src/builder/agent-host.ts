@@ -475,7 +475,7 @@ export function elementBuilderHost(wrapper: DatumFormBuilderElement): BuilderToo
       return pdfLayoutConditionFindings({ formRoot: definition.root, locale }, definition.pdf);
     },
     journeyDiagnostics() {
-      // Only once the Journeys tab's count (or debug) has loaded the diagnostics; never a fetch.
+      // Only once the Journeys tab's count (or a `<datum-form>`'s `debug`) has loaded the diagnostics; never a fetch.
       const diagnose = journeyDiagnosticsLoaded();
       if (diagnose === undefined || !wrapper.featureEnabled("journeys")) {
         return undefined;
