@@ -39,6 +39,10 @@ release across npm, Maven Central and PyPI. 0.1.0, 0.2.0 and 0.3.0 are published
 
 ### Fixed
 
+- A large form draws faster: building the form read the form's whole state once for every component, whether or
+  not it named a data source, so the work grew with the square of the form's size. The state is now read only for a
+  component whose source the host's `dataSources` hold. On a form of 2,000 fields, a run of writes that took 20 s
+  takes under 2 s.
 - The Tests panel's failure card says why it offers no Accept new behaviour, in a muted line under its buttons:
   a formula expectation, a step that could not run, or what the form does now cannot be written as a value. The
   button was missing with no word of why. A result about an older text of the test gives no reason, as Accept is

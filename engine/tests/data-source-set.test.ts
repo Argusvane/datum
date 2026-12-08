@@ -163,6 +163,60 @@ describe("host data sources in the render bridge", () => {
     expect(contexts[0]).toMatchObject({ locale: "en", environment: "client", values: { answer: "y" } });
   });
 
+  it("reads the form's state only for a component whose source the set holds", async () => {
+    const runtime = makeRuntime(root, registered());
+    const state = vi.spyOn(runtime, "state");
+    const set = defineDataSources({ countries: COUNTRIES });
+    const has = vi.spyOn(set, "has");
+    const resolver = createHostDataSourceResolver(runtime, set);
+    // A state read copies every answer: one per component would make a render's cost grow with
+    // the square of the form's size, so a component the set does not answer costs none.
+    await resolver.resolveDataSource({ componentId: "method" });
+    await resolver.resolveDataSource({ componentId: "answer" });
+    expect(state).not.toHaveBeenCalled();
+    await resolver.resolveDataSource({ componentId: "country" });
+    expect(state).toHaveBeenCalled();
+    // The set is asked once per request whether it holds the source, and never for a component naming none.
+    expect(has.mock.calls).toEqual([["contact-methods"], ["countries"]]);
+  });
+
+  it("hands a loader the values as they stand at each request, not as they stood when the resolver was made", async () => {
+    const runtime = makeRuntime(root);
+    const contexts: DataSourceContext[] = [];
+    const resolver = createHostDataSourceResolver(
+      runtime,
+      defineDataSources({
+        countries: (_request, context) => {
+          contexts.push(context);
+          return COUNTRIES;
+        }
+      })
+    );
+    await resolver.resolveDataSource({ componentId: "country" });
+    runtime.setValue("answer", "y");
+    await resolver.resolveDataSource({ componentId: "country" });
+    expect(contexts[0]?.values).not.toHaveProperty("answer", "y");
+    expect(contexts[1]).toMatchObject({ locale: "en", values: { answer: "y" } });
+    // A request that names its own locale is asked in it.
+    await resolver.resolveDataSource({ componentId: "country", locale: "fr" });
+    expect(contexts[2]).toMatchObject({ locale: "fr", values: { answer: "y" } });
+  });
+
+  it("builds a form with no source in the set without a state read per component", async () => {
+    const fields = Array.from({ length: 50 }, (_unused, index) => ({
+      id: `field_${index}`,
+      type: "text",
+      configuration: { label: `Field ${index}` }
+    }));
+    const runtime = makeRuntime({ id: "root", type: "form", configuration: {}, children: { content: fields } });
+    const state = vi.spyOn(runtime, "state");
+    await buildRuntimeRenderOutput(runtime, "interactive", {
+      dataSources: defineDataSources({ countries: COUNTRIES })
+    });
+    // What the build itself reads does not grow with the number of fields.
+    expect(state.mock.calls.length).toBeLessThan(fields.length);
+  });
+
   it("renders a select from a wiring-time set with no data-source runtime on the form at all", async () => {
     const runtime = makeRuntime(root);
     const output = await buildRuntimeRenderOutput(runtime, "interactive", {
