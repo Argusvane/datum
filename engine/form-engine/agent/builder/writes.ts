@@ -1015,7 +1015,7 @@ export function writeTools(shared: BuilderToolsShared): AgentTool<Record<string,
                 type: "string",
                 maxLength: 512,
                 description:
-                  "A configuration path from get_component (label, required, options, placeholder, min, tabs.0.label, messages.required) or rules.<key> for a rule. Not id (use rename_component), not children (use add/move/remove)."
+                  "A configuration path from get_component (label, required, options, placeholder, min, tabs.0.label, messages.required) or rules.<key> for a rule. A list entry's index goes up to the list's length (options.3 on three options adds one); past it is refused, so no list is left with an empty slot. Not id (use rename_component), not children (use add/move/remove)."
               },
               value: {
                 description:
