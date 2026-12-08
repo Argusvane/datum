@@ -24,7 +24,7 @@ import type { FormTestConfiguration } from "../../core/form-tests/form-test-type
 import type { FormulaFunctionSignature } from "../../core/expressions/formula-types.js";
 import { collectTestReferences } from "../references/collect-tests.js";
 import { builderPlural, builderText, type BuilderTextOptions } from "../logic/builder-texts.js";
-import { isRecord } from "../../core/util/values.js";
+import { componentName } from "../component-name.js";
 import { collectFormReferences, formNodeAt } from "../references/collect-form.js";
 import { collectJourneyReferences } from "../references/collect-journeys.js";
 import { collectPdfReferences } from "../references/collect-pdf.js";
@@ -163,8 +163,7 @@ const PDF_ORDER: readonly PdfDependent["where"][] = ["when", "node", "text", "ex
 
 /** What the author reads a node as: its plain-text label, else its id. */
 function nameOfNode(node: ComponentNode): string {
-  const label = isRecord(node.configuration) ? node.configuration.label : undefined;
-  return nameOfText(label) ?? node.id;
+  return componentName(node, { keys: ["label"] }) ?? node.id;
 }
 
 /** A name or title as the confirmation lists it: the string in the form's default language, `undefined` for anything else or blank. */

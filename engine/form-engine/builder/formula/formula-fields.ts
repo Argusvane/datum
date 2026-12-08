@@ -22,6 +22,7 @@ import {
 } from "../../core/localization/translations.js";
 import { holdsData } from "../../core/tree/data-scope.js";
 import { isRecord } from "../../core/util/values.js";
+import { componentName } from "../component-name.js";
 
 export type FormulaFieldKind = "boolean" | "choice" | "flags" | "list" | "number" | "date" | "text" | "other";
 
@@ -75,19 +76,6 @@ export function formulaFieldKind(type: string): FormulaFieldKind {
   return KIND_BY_TYPE[type] ?? "other";
 }
 
-function configurationLabel(node: ComponentNode, locale: string, sources: TextSources): string | undefined {
-  if (!isRecord(node.configuration)) {
-    return undefined;
-  }
-  for (const key of ["label", "title"]) {
-    const raw = node.configuration[key];
-    if (typeof raw === "string" && raw.trim() !== "") {
-      return resolveText(raw, addressOf.component(node.id, key), locale, sources);
-    }
-  }
-  return undefined;
-}
-
 /**
  * Every data-holding component under `root` in document order as a formula field; the root,
  * grouping containers and valueless components (a button, static HTML) are left out.
@@ -117,7 +105,10 @@ export function formulaFieldsOf(root: ComponentNode, options: FormulaFieldsOptio
       continue;
     }
     const given = options.labelOf?.(node.id);
-    const label = given !== undefined && given !== "" ? given : (configurationLabel(node, locale, sources) ?? node.id);
+    const label =
+      given !== undefined && given !== ""
+        ? given
+        : (componentName(node, { keys: ["label", "title"], locale, sources }) ?? node.id);
     const kind: FormulaFieldKind = node.collection !== undefined ? "list" : formulaFieldKind(node.type);
     const optionsList =
       kind === "choice" || kind === "flags" || kind === "list"
