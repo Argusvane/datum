@@ -46,9 +46,7 @@ import {
   readTranslation,
   writeTranslationEntry,
   type FormTranslations,
-  type TextAddress,
   type TextSources,
-  type TranslationEntry,
   type TranslationPrefix
 } from "../../core/localization/translations.js";
 import {
@@ -170,6 +168,7 @@ import type { TemplateFormFieldsPlan } from "./template-mode.js";
 import type { TemplatePageViewer } from "./template-pages.js";
 import { hold, holds, whileHeld } from "../held.js";
 import { Listeners } from "../listeners.js";
+import { PRUNED_KEPT, PrunedTranslations, underPrefix } from "../pruned-translations.js";
 
 export const PDF_BUILDER_MODE = "pdf";
 
@@ -580,9 +579,6 @@ interface LayoutEntry {
   unsubscribe: () => void;
 }
 
-/** How many pruned subtrees the mode holds against an Undo (see `PdfBuilderModeImpl.pruned`). */
-const PRUNED_KEPT = 200;
-
 class PdfBuilderModeImpl implements PdfBuilderMode {
   public readonly id = PDF_BUILDER_MODE;
   public readonly label = "PDF";
@@ -620,7 +616,7 @@ class PdfBuilderModeImpl implements PdfBuilderMode {
    * undo bring the thing back, and its wording with it, because the map is the form's and its
    * history is not the layout's. Another definition empties it.
    */
-  private readonly pruned = new Map<string, Array<{ locale: string; address: TextAddress; entry: TranslationEntry }>>();
+  private readonly pruned = new PrunedTranslations(PRUNED_KEPT);
   /** What the panels point at while the form has no layout: an empty tree, no palette. */
   private readonly idleController = new BuilderController({ componentTypes: [] });
   private readonly historyListeners = new Listeners();
@@ -2149,21 +2145,9 @@ class PdfBuilderModeImpl implements PdfBuilderMode {
 
   /** `map` without what lives under `prefix`, the entries held against the edit being taken back. */
   private pruneHeld(map: FormTranslations, prefix: TranslationPrefix): FormTranslations {
-    const path = prefix.path ?? [];
-    const held = listTranslations(map).filter(
-      (item) =>
-        item.address.kind === prefix.kind &&
-        item.address.owner === prefix.owner &&
-        path.every((segment, at) => item.address.path[at] === segment)
-    );
+    const held = listTranslations(map).filter((item) => underPrefix(item.address, prefix));
     if (held.length > 0) {
-      const key = addressKey(prefix);
-      this.pruned.delete(key);
-      this.pruned.set(key, held);
-      // An Undo that never comes must not grow the session without end: the oldest are let go.
-      if (this.pruned.size > PRUNED_KEPT) {
-        this.pruned.delete(this.pruned.keys().next().value as string);
-      }
+      this.pruned.hold(prefix, held);
     }
     return pruneTranslations(map, prefix);
   }
@@ -2193,21 +2177,9 @@ class PdfBuilderModeImpl implements PdfBuilderMode {
       return map;
     }
     let next = map;
-    for (const [key, items] of [...this.pruned]) {
-      const back = items.filter((item) => returning.has(addressKey(item.address)));
-      if (back.length === 0) {
-        continue;
-      }
-      for (const item of back) {
-        if (readTranslation(next, item.locale, item.address) === undefined) {
-          next = writeTranslationEntry(next, item.locale, item.address, item.entry);
-        }
-      }
-      const rest = items.filter((item) => !back.includes(item));
-      if (rest.length === 0) {
-        this.pruned.delete(key);
-      } else {
-        this.pruned.set(key, rest);
+    for (const item of this.pruned.takeWhere((held) => returning.has(addressKey(held.address)))) {
+      if (readTranslation(next, item.locale, item.address) === undefined) {
+        next = writeTranslationEntry(next, item.locale, item.address, item.entry);
       }
     }
     return next;

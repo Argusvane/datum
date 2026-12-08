@@ -96,7 +96,6 @@ import {
   type FormTranslations,
   type TextAddress,
   type TextSources,
-  type TranslationEntry,
   type TranslationPrefix
 } from "../../core/localization/translations.js";
 import {
@@ -235,6 +234,7 @@ import { asRecord, isRecord } from "../../core/util/values.js";
 import { componentName } from "../component-name.js";
 import { hold, holds, whileHeld } from "../held.js";
 import { Listeners } from "../listeners.js";
+import { PRUNED_KEPT, PrunedTranslations, underPrefix } from "../pruned-translations.js";
 
 export { JOURNEY_BUILDER_MODE };
 
@@ -625,19 +625,6 @@ function withHeadingHidden(journey: Journey): Journey {
   };
 }
 
-/** How many pruned subtrees the mode holds against an Undo (see `JourneyBuilderModeImpl.pruned`). */
-const PRUNED_KEPT = 200;
-
-/** Whether `address` is the prefix itself or below it. */
-function underPrefix(address: TextAddress, prefix: TranslationPrefix): boolean {
-  const path = prefix.path ?? [];
-  return (
-    address.kind === prefix.kind &&
-    address.owner === prefix.owner &&
-    path.every((segment, at) => address.path[at] === segment)
-  );
-}
-
 /** The ids of every node of a form's tree. */
 function formIdsOf(root: ComponentNode): Set<string> {
   return new Set(collectNodes(root).map((node) => node.id));
@@ -783,7 +770,7 @@ class JourneyBuilderModeImpl implements JourneyBuilderMode {
    * page back, and its entries with it. Another definition empties it, and a journey made afresh
    * under a held journey's id lets go of that journey's ({@link forgetPruned}).
    */
-  private readonly pruned = new Map<string, Array<{ locale: string; address: TextAddress; entry: TranslationEntry }>>();
+  private readonly pruned = new PrunedTranslations(PRUNED_KEPT);
   /** What the panels point at while the form has no journey: an empty journey, no palette. */
   private readonly idleController = new BuilderController({ componentTypes: [], initialRoot: idleRoot() });
   private readonly listeners = new Listeners();
@@ -1622,11 +1609,7 @@ class JourneyBuilderModeImpl implements JourneyBuilderMode {
    */
   private forgetPruned(id: string): void {
     const whole: TranslationPrefix = { kind: "journeys", owner: id };
-    for (const [key, held] of this.pruned) {
-      if (held.some((item) => underPrefix(item.address, whole))) {
-        this.pruned.delete(key);
-      }
-    }
+    this.pruned.forget((item) => underPrefix(item.address, whole));
   }
 
   public replaceJourney(id: string, journey: Journey): void {
@@ -2582,20 +2565,11 @@ class JourneyBuilderModeImpl implements JourneyBuilderMode {
       for (const prefix of prune) {
         const held = listTranslations(next).filter((item) => underPrefix(item.address, prefix));
         if (held.length > 0) {
-          this.pruned.set(addressKey(prefix), held);
-          // An Undo that never comes must not grow the session without end: the oldest are let go.
-          if (this.pruned.size > PRUNED_KEPT) {
-            this.pruned.delete(this.pruned.keys().next().value as string);
-          }
+          this.pruned.hold(prefix, held);
         }
         next = pruneTranslations(next, prefix);
       }
-      const back = restore.flatMap((prefix) => {
-        const key = addressKey(prefix);
-        const held = this.pruned.get(key) ?? [];
-        this.pruned.delete(key);
-        return held;
-      });
+      const back = restore.flatMap((prefix) => this.pruned.take(prefix));
       if (back.length > 0) {
         // Fingerprinted against the default the text has now: an entry that was source-changed when it went comes back current.
         const defaults = new Map(
