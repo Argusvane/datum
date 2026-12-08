@@ -1,7 +1,10 @@
 import type { ComponentNode, ComponentRules } from "../schema/types.js";
 import { assertValidComponentId } from "./component-id.js";
-import { assertSafePropertyPath } from "./prototype-names.js";
+import { readPropertyPath, removePropertyPath, writePropertyPath } from "./property-path.js";
 import { ensureSlot, slotChildren } from "./slots.js";
+
+/** How a property path may step into a list; it is checked where the tree is written. */
+export { assertListSegment } from "./property-path.js";
 
 function cloneChildren(children: Record<string, ComponentNode[]>): Record<string, ComponentNode[]> {
   return Object.fromEntries(Object.entries(children).map(([slotId, group]) => [slotId, group.map(cloneNode)]));
@@ -158,116 +161,6 @@ export interface ComponentLocation {
   parentId?: string | undefined;
   slotId?: string | undefined;
   index?: number | undefined;
-}
-
-/**
- * Whether a value can be walked into by a further path segment. Arrays count: a configuration
- * path like `tabs.0.label` addresses an element of an array, and treating an array as a
- * dead end used to *replace* it with an empty object — silently destroying the list on the
- * first edit to anything inside it.
- */
-function isTraversable(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null;
-}
-
-/** How far past a list's end a write may land: the entries between are left as holes (nulls once copied). */
-const LIST_GAP_MAX = 1000;
-
-/**
- * Throws unless `segment` of the dotted `path` can step into `list`: a list index written as
- * one (`0`, `12`; not `01`, `length`), no more than {@link LIST_GAP_MAX} past the list's end. Any
- * other segment would write a property of the array itself (`length` cuts the list short, and
- * an undo of the one value written would not put the entries back), and an index far past the
- * end makes a list of millions of holes that every later copy and comparison walks.
- */
-export function assertListSegment(list: readonly unknown[], segment: string, path: string): void {
-  if (!/^(0|[1-9]\d*)$/.test(segment)) {
-    throw new Error(`Invalid property path "${path}": "${segment}" is not an index of the list it steps into.`);
-  }
-  if (Number(segment) > list.length + LIST_GAP_MAX) {
-    throw new Error(
-      `Invalid property path "${path}": index ${segment} is too far past the end of a list of ${list.length}.`
-    );
-  }
-}
-
-function setNestedValue(target: Record<string, unknown>, path: string, value: unknown): void {
-  assertSafePropertyPath(path);
-  const parts = path.split(".").filter(Boolean);
-  if (parts.length === 0) {
-    return;
-  }
-
-  let cursor: Record<string, unknown> = target;
-  for (let i = 0; i < parts.length - 1; i += 1) {
-    const key = parts[i];
-    if (key === undefined) {
-      return;
-    }
-    if (Array.isArray(cursor)) {
-      assertListSegment(cursor, key, path);
-    }
-    const current = cursor[key];
-    if (!isTraversable(current)) {
-      // A numeric next segment wants an array here, not an object.
-      cursor[key] = /^\d+$/.test(parts[i + 1] ?? "") ? [] : {};
-    }
-    cursor = cursor[key] as Record<string, unknown>;
-  }
-
-  const lastKey = parts[parts.length - 1];
-  if (lastKey === undefined) {
-    return;
-  }
-  if (Array.isArray(cursor)) {
-    assertListSegment(cursor, lastKey, path);
-  }
-  cursor[lastKey] = value;
-}
-
-function getNestedValue(target: Record<string, unknown>, path: string): unknown {
-  const parts = path.split(".").filter(Boolean);
-  let cursor: unknown = target;
-
-  for (const part of parts) {
-    if (!isTraversable(cursor)) {
-      return undefined;
-    }
-    // Own keys only: `constructor` and `__proto__` are inherited, not part of the configuration.
-    // hasOwnProperty, not Object.hasOwn: this module is in the PDF program, which runs on an older QuickJS.
-    cursor = Object.prototype.hasOwnProperty.call(cursor as object, part)
-      ? (cursor as Record<string, unknown>)[part]
-      : undefined;
-  }
-
-  return cursor;
-}
-
-function removeNestedValue(target: Record<string, unknown>, path: string): void {
-  assertSafePropertyPath(path);
-  const parts = path.split(".").filter(Boolean);
-  if (parts.length === 0) {
-    return;
-  }
-
-  let cursor: Record<string, unknown> = target;
-  for (let i = 0; i < parts.length - 1; i += 1) {
-    const key = parts[i];
-    if (key === undefined) {
-      return;
-    }
-    const next = cursor[key];
-    if (!isTraversable(next)) {
-      return;
-    }
-    cursor = next as Record<string, unknown>;
-  }
-
-  const lastKey = parts[parts.length - 1];
-  if (lastKey === undefined) {
-    return;
-  }
-  delete cursor[lastKey];
 }
 
 export class ComponentTree {
@@ -448,7 +341,7 @@ export class ComponentTree {
       return undefined;
     }
 
-    return getNestedValue(node.configuration as Record<string, unknown>, propertyPath);
+    return readPropertyPath(node.configuration, propertyPath);
   }
 
   public getConfiguration(componentId: string): unknown {
@@ -488,7 +381,7 @@ export class ComponentTree {
       node.configuration = {};
     }
 
-    setNestedValue(node.configuration as Record<string, unknown>, propertyPath, value);
+    writePropertyPath(node.configuration as Record<string, unknown>, propertyPath, value);
   }
 
   public removeConfigurationValue(componentId: string, propertyPath: string): void {
@@ -497,7 +390,7 @@ export class ComponentTree {
       return;
     }
 
-    removeNestedValue(node.configuration as Record<string, unknown>, propertyPath);
+    removePropertyPath(node.configuration as Record<string, unknown>, propertyPath);
   }
 
   /** A component's rule attachments, cloned so callers can edit freely. */

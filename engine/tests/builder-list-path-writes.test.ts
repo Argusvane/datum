@@ -58,10 +58,88 @@ describe("a write whose path steps into a list", () => {
     expect(options(ctrl)).toEqual(options(contactRequestController()));
   });
 
+  it("reads a list's entries by index and nothing else of it", () => {
+    const ctrl = contactRequestController();
+    expect(ctrl.getProperty("topic", "options.1.label")).toBe("Support");
+    expect(ctrl.getProperty("topic", "options.length")).toBeUndefined();
+    expect(ctrl.getProperty("topic", "options.01.label")).toBeUndefined();
+    expect(ctrl.getProperty("topic", "label.constructor")).toBeUndefined();
+  });
+
   it("is refused by the tree itself", () => {
     const tree = new ComponentTree(contactRequestRoot());
     expect(() => tree.setConfigurationValue("topic", "options.length", 1)).toThrow(/not an index/);
     expect(() => tree.setConfigurationValue("topic", "options.5000", {})).toThrow(/past the end/);
     expect((tree.getConfigurationValue("topic", "options") as unknown[]).length).toBe(3);
+  });
+});
+
+/**
+ * A path whose list is not there yet makes the list: `items.0.label` on a component with no
+ * `items` writes `items: [{ label }]`, in the tree and in an open draft alike, so the draft
+ * holds what the tree does and its Save writes the list back, not an object keyed "0".
+ */
+describe("a write whose path steps into a list that is not there", () => {
+  const items = (ctrl: ReturnType<typeof contactRequestController>): unknown => ctrl.getProperty("email", "items");
+
+  it("makes the list in the tree", () => {
+    const ctrl = contactRequestController();
+    ctrl.setProperty("email", "items.0.label", "x");
+    expect(items(ctrl)).toEqual([{ label: "x" }]);
+    ctrl.undo();
+    expect(items(ctrl)).toBeUndefined();
+  });
+
+  for (const [name, write] of [
+    [
+      "setProperty",
+      (ctrl: ReturnType<typeof contactRequestController>) => ctrl.setProperty("email", "items.0.label", "x")
+    ],
+    [
+      "setProperties",
+      (ctrl: ReturnType<typeof contactRequestController>) =>
+        ctrl.setProperties([{ componentId: "email", propertyPath: "items.0.label", value: "x" }])
+    ]
+  ] as const) {
+    it(`by ${name} leaves an open draft holding the same list, nothing pending once the draft's own edit is undone, and Save keeps the list`, () => {
+      const ctrl = contactRequestController();
+      ctrl.select("email");
+      ctrl.setDraftProperty("email", "label", "Changed");
+      write(ctrl);
+      expect(ctrl.draftProperty("email", "items")).toEqual([{ label: "x" }]);
+      ctrl.setDraftProperty("email", "label", "Email");
+      expect(ctrl.hasPendingChanges("email")).toBe(false);
+      ctrl.setDraftProperty("email", "label", "Changed");
+      ctrl.commitDraft("email");
+      expect(items(ctrl)).toEqual([{ label: "x" }]);
+      expect(ctrl.getProperty("email", "label")).toBe("Changed");
+    });
+  }
+
+  it("by the agent's set_properties, as the controller makes it", async () => {
+    const builder = agentBuilder();
+    const result = await builder.execute("set_properties", {
+      edits: [{ componentId: "email", propertyPath: "items.0.label", value: "x" }]
+    });
+    expect(result.ok).toBe(true);
+    expect(builder.controller.getProperty("email", "items")).toEqual([{ label: "x" }]);
+  });
+
+  it("is refused, nothing made, for a numeric segment that is not an index of the list it would make", () => {
+    const ctrl = contactRequestController();
+    expect(() => ctrl.setProperty("email", "items.01.label", "x")).toThrow(/not an index/);
+    expect(items(ctrl)).toBeUndefined();
+    const tree = new ComponentTree(contactRequestRoot());
+    expect(() => tree.setConfigurationValue("email", "a.b.items.01", "x")).toThrow(/not an index/);
+    expect(tree.getConfigurationValue("email", "a")).toBeUndefined();
+  });
+
+  it("by a draft makes the list on Save", () => {
+    const ctrl = contactRequestController();
+    ctrl.select("email");
+    ctrl.setDraftProperty("email", "items.0.label", "x");
+    expect(ctrl.draftProperty("email", "items")).toEqual([{ label: "x" }]);
+    ctrl.commitDraft("email");
+    expect(items(ctrl)).toEqual([{ label: "x" }]);
   });
 });

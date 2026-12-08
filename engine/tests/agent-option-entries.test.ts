@@ -33,12 +33,22 @@ describe("set_properties on one option", () => {
     expect(JSON.stringify(options(builder))).toBe(before);
   });
 
-  it("refuses an entry written where the component has no list, which would make an object of options", async () => {
+  it("writes an option where the component has no list as a list of that one option, as the whole list would be", async () => {
+    const builder = agentBuilder();
+    okOf(
+      await builder.execute("set_properties", {
+        edits: [{ componentId: "full_name", propertyPath: "options.0", value: { value: "a", label: "A" } }]
+      })
+    );
+    expect(builder.controller.getProperty("full_name", "options")).toEqual([{ value: "a", label: "A" }]);
+  });
+
+  it("refuses a label written where the component has no list, which would make an option with no value", async () => {
     const builder = agentBuilder();
     expect(
       refusalOf(
         await builder.execute("set_properties", {
-          edits: [{ componentId: "full_name", propertyPath: "options.0", value: { value: "a", label: "A" } }]
+          edits: [{ componentId: "full_name", propertyPath: "options.0.label", value: "A" }]
         })
       ).code
     ).toBe("bad-input");

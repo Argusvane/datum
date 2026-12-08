@@ -4,6 +4,7 @@
  * open. Kept apart from the controller, which holds the drafts and the history.
  */
 import type { ComponentRules, ComponentNode } from "../../core/schema/types.js";
+import { readPropertyPath, writePropertyPath } from "../../core/tree/property-path.js";
 import { assertSafePropertyPath } from "../../core/tree/prototype-names.js";
 import { DATA_KEY_PROPERTY } from "../../core/tree/data-scope.js";
 import { CompositeCommand, EditComponentCommand } from "../tree-editor/tree-editor.js";
@@ -32,9 +33,7 @@ import {
   writeRule,
   UNSET_WHEN_EMPTY,
   UNSET_WHEN_DEFAULT,
-  removeNestedValue,
-  setNestedValue,
-  getNestedValue
+  removePropertyPathAndPrune
 } from "./controller-property-paths.js";
 import { renameWith, executeMovingData } from "./controller-renames.js";
 import { treeShape } from "./controller-tree-shape.js";
@@ -180,23 +179,23 @@ export function setDraftProperty(
   // panel shows for that (the field's declared default, a blank box, an unticked switch) — is
   // no edit at all: ticking a box and unticking it again leaves nothing to apply.
   const committedNode = controller.editor.componentTree().find(componentId);
-  const committed = getNestedValue(committedNode?.configuration, propertyPath);
+  const committed = readPropertyPath(committedNode?.configuration, propertyPath);
   const unchanged =
     committed !== undefined
       ? canonicalJson(value) === canonicalJson(committed)
       : committedNode !== undefined && showsAsUnset(controller, committedNode, propertyPath, value);
   if (unchanged && committed !== undefined) {
-    setNestedValue(draft.configuration as Record<string, unknown>, propertyPath, structuredClone(committed));
+    writePropertyPath(draft.configuration as Record<string, unknown>, propertyPath, structuredClone(committed));
   } else if (
     unchanged ||
     (value === "" && UNSET_WHEN_EMPTY.has(propertyPath)) ||
     (Object.prototype.hasOwnProperty.call(UNSET_WHEN_DEFAULT, propertyPath) &&
       value === UNSET_WHEN_DEFAULT[propertyPath]!(draft.configuration))
   ) {
-    removeNestedValue(draft.configuration as Record<string, unknown>, propertyPath);
+    removePropertyPathAndPrune(draft.configuration as Record<string, unknown>, propertyPath);
   } else {
     // A copy: the caller editing its object later never changes what Save commits.
-    setNestedValue(draft.configuration as Record<string, unknown>, propertyPath, structuredClone(value));
+    writePropertyPath(draft.configuration as Record<string, unknown>, propertyPath, structuredClone(value));
   }
   if (propertyPath === "cssClass") {
     // Checked while typing, like a pending id — the author sees a malformed token or an
@@ -339,11 +338,13 @@ export function commitDraft(
   })();
 
   // An identity-only save must not spend an undo entry on an identical tree edit; the
-  // command runs only when the node itself actually changed.
+  // command runs only when the node itself actually changed. Compared by what it means, as
+  // {@link hasPendingChanges} compares: keys in another order (the Frame set to Not set and
+  // back puts `frame` after `header`) are no change.
   const node = controller.editor.componentTree().find(componentId);
   const treeChanged =
-    JSON.stringify(nextConfiguration ?? {}) !== JSON.stringify(node?.configuration ?? {}) ||
-    JSON.stringify(draft.rules ?? null) !== JSON.stringify(node?.rules ?? null);
+    canonicalJson(nextConfiguration ?? {}) !== canonicalJson(node?.configuration ?? {}) ||
+    canonicalJson(draft.rules ?? null) !== canonicalJson(node?.rules ?? null);
   // What the edit takes from the map: the options, messages, tabs and header/footer parts it
   // deletes (the entries of a retyped option move with it).
   let translations = controller.translationsValue ?? {};
@@ -465,7 +466,7 @@ export function keepDraftsInStep(
         draft.configuration = {};
       }
       // A copy: the caller editing its object later never changes what Save commits.
-      setNestedValue(draft.configuration as Record<string, unknown>, edit.propertyPath, structuredClone(edit.value));
+      writePropertyPath(draft.configuration as Record<string, unknown>, edit.propertyPath, structuredClone(edit.value));
     }
   }
   return kept;

@@ -29,6 +29,7 @@ import { ANSWERS_FREE_PROPERTY_PATH } from "../../core/schema/data-source-capabi
 import { journeyPageFormIds, type JourneyPage } from "../../core/schema/journey.js";
 import type { ComponentNode } from "../../core/schema/types.js";
 import { buildRowKeys, collectionPathOf, isGroupNode } from "../../core/tree/data-scope.js";
+import { readPropertyPath } from "../../core/tree/property-path.js";
 import { collectionEntryCount, type RenderComponentModel } from "../../render/core/component-model.js";
 import type { RenderOutput } from "../../render/core/render-orchestrator.js";
 import { buildRuntimeRenderOutput } from "../../render/core/runtime-render-bridge.js";
@@ -403,14 +404,7 @@ export function columnsOf(model: RenderComponentModel, index: TriedIndex): Field
 
 /** A choice whose `data.answersFree` is true takes an answer outside its options. */
 export function acceptsFreeText(node: ComponentNode): boolean {
-  let cursor: unknown = node.configuration;
-  for (const part of ANSWERS_FREE_PROPERTY_PATH.split(".")) {
-    if (!cursor || typeof cursor !== "object" || Array.isArray(cursor)) {
-      return false;
-    }
-    cursor = (cursor as Record<string, unknown>)[part];
-  }
-  return cursor === true;
+  return readPropertyPath(node.configuration, ANSWERS_FREE_PROPERTY_PATH) === true;
 }
 
 // ---- resolving a path ------------------------------------------------------------------------

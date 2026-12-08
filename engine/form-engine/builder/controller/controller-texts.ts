@@ -21,7 +21,8 @@ import {
 import { FORM_ROOT_COMPONENT_TYPE } from "../property-editor/inspector-model.js";
 import { composePropertyEditor } from "../property-editor/editor-composer.js";
 import type { ControllerInternals } from "./controller-internals.js";
-import { isPlainObject, getNestedValue } from "./controller-property-paths.js";
+import { readPropertyPath } from "../../core/tree/property-path.js";
+import { isPlainObject } from "./controller-property-paths.js";
 import type { TranslatableText } from "./controller-types.js";
 import { addressKey, chromeTextRows, tabLabelAddress } from "./translation-rules.js";
 
@@ -178,7 +179,7 @@ export function textsOf(
         if (field.type !== "localized-text") {
           continue;
         }
-        const stored = getNestedValue(config, field.propertyPath);
+        const stored = readPropertyPath(config, field.propertyPath);
         add(
           field.propertyPath,
           resolveLocalizedText(field.label, controller.locale) ?? field.propertyPath,

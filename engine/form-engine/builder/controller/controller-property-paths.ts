@@ -1,25 +1,17 @@
 /**
- * Reading and writing a component's configuration by property path (`chrome.header.0.text`), and
- * comparing two configurations by what they mean. The drafts and `setProperties` share these;
- * they hold no state, so they sit apart from the controller.
+ * What the drafts and `setProperties` add to reading and writing a component's configuration by
+ * property path (`chrome.header.0.text`, read and written with core's `readPropertyPath` and
+ * `writePropertyPath`, as the tree is): a draft's remove that takes emptied objects with it, the
+ * properties whose empty or default choice means "not set", a rule's write, and comparing two
+ * configurations by what they mean. They hold no state, so they sit apart from the controller.
  */
 import { defaultHiddenValueBehaviorFor } from "../../core/state/effective-state.js";
-import { assertListSegment } from "../../core/tree/component-tree.js";
+import { propertyPathSegments, propertyPathStep } from "../../core/tree/property-path.js";
 import { assertSafePropertyPath, isPrototypeName } from "../../core/tree/prototype-names.js";
 import { isRecord } from "../../core/util/values.js";
 export { canonicalJson } from "../../core/util/values.js";
 export { isRecord as isPlainObject } from "../../core/util/values.js";
 
-/** A path segment that indexes a list: `0` in `chrome.header.0.text`. */
-export function listIndexOf(container: unknown, segment: string): number | undefined {
-  return Array.isArray(container) && /^\d+$/.test(segment) ? Number(segment) : undefined;
-}
-
-/**
- * Writes `value` at `path`, creating objects on the way. A numeric segment steps into an
- * existing list (the header and footer parts are written at `chrome.header.0.text`); a list is never
- * created from a path, so a segment that finds no list still makes an object.
- */
 /** Sets one rule of a rules object, or removes it when `value` is `undefined` ({@link BuilderController.setProperties}'s `target: "rules"`). */
 export function writeRule(rules: Record<string, unknown>, key: string, value: unknown): void {
   if (isPrototypeName(key)) {
@@ -35,7 +27,7 @@ export function writeRule(rules: Record<string, unknown>, key: string, value: un
 /**
  * Properties whose empty choice means "not set" rather than an empty value: the form root's
  * Frame picker's first choice, which leaves the frame to the host. Drafting "" for
- * one removes its key (see {@link removeNestedValue}) rather than writing "".
+ * one removes its key (see {@link removePropertyPathAndPrune}) rather than writing "".
  */
 export const UNSET_WHEN_EMPTY: ReadonlySet<string> = new Set(["chrome.frame", "agentTools"]);
 
@@ -54,16 +46,17 @@ export const UNSET_WHEN_DEFAULT: Readonly<Record<string, (configuration: unknown
  * (no keys, or only `undefined` ones), so a cleared setting leaves no empty block behind: Not
  * set on the Frame of a form with no header or footer takes `chrome` with it.
  */
-export function removeNestedValue(target: Record<string, unknown>, path: string): void {
+export function removePropertyPathAndPrune(target: Record<string, unknown>, path: string): void {
   assertSafePropertyPath(path);
-  const parts = path.split(".").filter(Boolean);
+  const parts = propertyPathSegments(path);
   const last = parts[parts.length - 1];
   if (last === undefined) {
     return;
   }
+  // Objects only: a path through a list removes nothing.
   const chain: Array<Record<string, unknown>> = [target];
   for (const part of parts.slice(0, -1)) {
-    const next = chain[chain.length - 1]![part];
+    const next = propertyPathStep(chain[chain.length - 1], part);
     if (!isRecord(next)) {
       return;
     }
@@ -76,56 +69,4 @@ export function removeNestedValue(target: Record<string, unknown>, path: string)
     }
     delete chain[depth - 1]![parts[depth - 1]!];
   }
-}
-
-export function setNestedValue(target: Record<string, unknown>, path: string, value: unknown): void {
-  assertSafePropertyPath(path);
-  const parts = path.split(".").filter(Boolean);
-  const last = parts.pop();
-  if (last === undefined) {
-    return;
-  }
-  let cursor: Record<string, unknown> | unknown[] = target;
-  for (const part of parts) {
-    if (Array.isArray(cursor)) {
-      assertListSegment(cursor, part, path);
-    }
-    const index = listIndexOf(cursor, part);
-    const current = index !== undefined ? (cursor as unknown[])[index] : (cursor as Record<string, unknown>)[part];
-    if (!isRecord(current) && !Array.isArray(current)) {
-      if (index !== undefined) {
-        (cursor as unknown[])[index] = {};
-      } else {
-        (cursor as Record<string, unknown>)[part] = {};
-      }
-    }
-    cursor = (index !== undefined ? (cursor as unknown[])[index] : (cursor as Record<string, unknown>)[part]) as
-      Record<string, unknown> | unknown[];
-  }
-  if (Array.isArray(cursor)) {
-    assertListSegment(cursor, last, path);
-  }
-  const index = listIndexOf(cursor, last);
-  if (index !== undefined) {
-    (cursor as unknown[])[index] = value;
-  } else {
-    (cursor as Record<string, unknown>)[last] = value;
-  }
-}
-
-export function getNestedValue(target: unknown, path: string): unknown {
-  let cursor: unknown = target;
-  for (const part of path.split(".").filter(Boolean)) {
-    const index = listIndexOf(cursor, part);
-    if (index !== undefined) {
-      cursor = (cursor as unknown[])[index];
-      continue;
-    }
-    if (!isRecord(cursor)) {
-      return undefined;
-    }
-    // Own keys only: `constructor` and `__proto__` are inherited, not part of the configuration.
-    cursor = Object.hasOwn(cursor, part) ? cursor[part] : undefined;
-  }
-  return cursor;
 }

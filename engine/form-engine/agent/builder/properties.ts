@@ -14,7 +14,7 @@
  */
 import { kernelStructureIsTabId } from "../../core/expressions/definition-structure.js";
 import { isInlineOption } from "../../core/schema/inline-options.js";
-import { assertListSegment } from "../../core/tree/component-tree.js";
+import { readPropertyPath, writePropertyPath } from "../../core/tree/property-path.js";
 import { isPrototypeName } from "../../core/tree/prototype-names.js";
 import type { ComponentNode } from "../../core/schema/types.js";
 import type { BuilderController } from "../../builder/controller/builder-controller.js";
@@ -443,66 +443,25 @@ export function kindValue(
   return { value, warnings };
 }
 
-/** The value at `path` in `target` (dot notation, numeric segments into lists), `undefined` when absent. */
+/** The value at `path` in `target` (`readPropertyPath`: dot notation, list entries by index, own keys), `undefined` when absent. */
 export function readPath(target: unknown, path: string): unknown {
-  let cursor: unknown = target;
-  for (const part of path.split(".")) {
-    if (Array.isArray(cursor) && /^\d+$/.test(part)) {
-      cursor = cursor[Number(part)];
-    } else if (isRecord(cursor)) {
-      cursor = Object.prototype.hasOwnProperty.call(cursor, part) ? cursor[part] : undefined;
-    } else {
-      return undefined;
-    }
-  }
-  return cursor;
+  return readPropertyPath(target, path);
 }
 
 /**
- * Writes `value` at `path` the way the controller's `setProperties` does (BC `setNestedValue`):
- * objects are created on the way, a numeric segment steps into an existing list, and a list is
- * never created from a path. A segment that steps into a list must be an index the controller
- * takes (`assertListSegment`: not `length`, `01` or one far past the end); any other is
- * `bad-input` at `key`, the edit's `propertyPath`, rather than the controller's throw at the write.
+ * Writes `value` at `path` the way the controller's `setProperties` does (`writePropertyPath`):
+ * what is missing on the way is made, a list where the next segment is numeric and an object
+ * otherwise. A segment that steps into a list must be an index the controller takes
+ * (`assertListSegment`: not `length`, `01` or one far past the end); any other is `bad-input`
+ * at `key`, the edit's `propertyPath`, rather than the controller's throw at the write.
  */
 export function writePath(target: Record<string, unknown>, path: string, value: unknown, key = "propertyPath"): void {
-  const parts = path.split(".").filter(Boolean);
-  const last = parts.pop();
-  if (last === undefined) {
-    return;
-  }
-  const indexOf = (container: unknown, segment: string): number | undefined => {
-    if (!Array.isArray(container)) {
-      return undefined;
-    }
-    try {
-      assertListSegment(container, segment, path);
-    } catch (error) {
-      throw badInput([
-        { key, expected: error instanceof Error ? error.message : "an index of the list the path steps into" }
-      ]);
-    }
-    return Number(segment);
-  };
-  let cursor: Record<string, unknown> | unknown[] = target;
-  for (const part of parts) {
-    const index = indexOf(cursor, part);
-    const current = index !== undefined ? (cursor as unknown[])[index] : (cursor as Record<string, unknown>)[part];
-    if (!isRecord(current) && !Array.isArray(current)) {
-      if (index !== undefined) {
-        (cursor as unknown[])[index] = {};
-      } else {
-        (cursor as Record<string, unknown>)[part] = {};
-      }
-    }
-    cursor = (index !== undefined ? (cursor as unknown[])[index] : (cursor as Record<string, unknown>)[part]) as
-      Record<string, unknown> | unknown[];
-  }
-  const index = indexOf(cursor, last);
-  if (index !== undefined) {
-    (cursor as unknown[])[index] = value;
-  } else {
-    (cursor as Record<string, unknown>)[last] = value;
+  try {
+    writePropertyPath(target, path, value);
+  } catch (error) {
+    throw badInput([
+      { key, expected: error instanceof Error ? error.message : "an index of the list the path steps into" }
+    ]);
   }
 }
 

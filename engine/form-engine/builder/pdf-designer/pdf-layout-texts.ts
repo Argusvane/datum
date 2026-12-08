@@ -38,6 +38,7 @@ import type { TranslatableText } from "../controller/builder-controller.js";
 import type { RenamedTextId } from "../controller/translation-rules.js";
 import type { BuilderCommand } from "../history/command-history.js";
 import { isRecord } from "../../core/util/values.js";
+import { readPropertyPath } from "../../core/tree/property-path.js";
 
 /** The localized-text property each PDF component type declares in its inspector (render/pdf/pdf-components.ts). */
 const NODE_TEXTS: Readonly<Record<string, ReadonlyArray<{ propertyPath: string; label: BuilderTextKey }>>> = {
@@ -59,17 +60,6 @@ const LAYOUT_TEXTS: ReadonlyArray<{ propertyPath: string; label: BuilderTextKey 
 
 /** The suffix a template mapping's text sits under in the mapping itself. */
 const FILL_SUFFIX = ".source.text";
-
-function readPath(owner: unknown, path: string): unknown {
-  let cursor: unknown = owner;
-  for (const part of path.split(".")) {
-    if (!isRecord(cursor) && !Array.isArray(cursor)) {
-      return undefined;
-    }
-    cursor = (cursor as Record<string, unknown>)[part];
-  }
-  return cursor;
-}
 
 /** A node's configuration, `{}` when it has none. */
 function configurationOf(node: ComponentNode): Record<string, unknown> {
@@ -108,7 +98,7 @@ function layoutTextEntries(configuration: PdfConfiguration | undefined): LayoutT
   for (const layout of configuration?.layouts ?? []) {
     const group = `pdf.${layout.id}`;
     for (const entry of LAYOUT_TEXTS) {
-      const value = readPath(layout, entry.propertyPath);
+      const value = readPropertyPath(layout, entry.propertyPath);
       add({
         group,
         property: entry.propertyPath,

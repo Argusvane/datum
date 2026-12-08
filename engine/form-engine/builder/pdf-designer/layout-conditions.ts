@@ -36,6 +36,7 @@ import {
   type PdfLayoutDocument
 } from "../../core/schema/pdf-layout.js";
 import { collectionPathOf, holdsData, isDataScopeContainer } from "../../core/tree/data-scope.js";
+import { readPropertyPath } from "../../core/tree/property-path.js";
 import { extractDependencies } from "../../rules/dependencies/dependency-extractor.js";
 import type { BuilderController } from "../controller/builder-controller.js";
 import { formulaFieldsOf, type FormulaField } from "../formula/formula-fields.js";
@@ -708,9 +709,7 @@ export function followStringProperty(
   key: string = property
 ): boolean {
   const config = isRecord(node.configuration) ? node.configuration : {};
-  const stored = property.includes(".")
-    ? property.split(".").reduce<unknown>((value, part) => (isRecord(value) ? value[part] : undefined), config)
-    : config[key];
+  const stored = property.includes(".") ? readPropertyPath(config, property) : config[key];
   const committed = typeof stored === "string" ? stored : undefined;
   const draftValue = controller.hasPendingChanges(node.id) ? controller.draftProperty(node.id, property) : committed;
   const drafted = typeof draftValue === "string" ? draftValue : undefined;

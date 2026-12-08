@@ -10,6 +10,7 @@
 import { kernelIsRuleKey } from "../../core/expressions/compile.js";
 import type { ComponentNode, ComponentRules } from "../../core/schema/types.js";
 import { isPrototypeName } from "../../core/tree/prototype-names.js";
+import { readPropertyPath } from "../../core/tree/property-path.js";
 import { componentIdProblem, isReservedComponentId } from "../../core/tree/component-id.js";
 import { isRuleSourceShape } from "./rules-model.js";
 import { isRecord, canonicalJson } from "../../core/util/values.js";
@@ -41,18 +42,6 @@ export interface ComponentJsonReadOptions {
    * configuration. Absent: none.
    */
   managed?: readonly string[] | undefined;
-}
-
-/** The value at the dotted `path` of `target`, own keys only; `undefined` when a step is missing. */
-function valueAt(target: unknown, path: string): unknown {
-  let cursor: unknown = target;
-  for (const part of path.split(".")) {
-    if (!isRecord(cursor) || !Object.prototype.hasOwnProperty.call(cursor, part)) {
-      return undefined;
-    }
-    cursor = cursor[part];
-  }
-  return cursor;
 }
 
 /** What a read means for the draft: the configuration keys to set and to remove, the rules, the id. */
@@ -532,8 +521,12 @@ export function readComponentJson(
   const nextRules = "rules" in parsed ? rules : node.rules;
   for (const path of options.managed ?? []) {
     const underRules = path === "rules" || path.startsWith("rules.");
-    const before = underRules ? valueAt({ rules: node.rules }, path) : valueAt(node.configuration, path);
-    const after = underRules ? valueAt({ rules: nextRules }, path) : valueAt(parsed.configuration, path);
+    const before = underRules
+      ? readPropertyPath({ rules: node.rules }, path)
+      : readPropertyPath(node.configuration, path);
+    const after = underRules
+      ? readPropertyPath({ rules: nextRules }, path)
+      : readPropertyPath(parsed.configuration, path);
     if (!same(before ?? null, after ?? null)) {
       return refuse(`${path} is managed by the site; nothing was written.`, path.split(".").pop());
     }

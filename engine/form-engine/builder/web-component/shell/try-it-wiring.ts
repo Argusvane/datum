@@ -5,6 +5,7 @@
  */
 import type { FormChromeConfiguration } from "../../../core/schema/form-chrome.js";
 import type { PdfConfiguration } from "../../../core/schema/pdf-layout.js";
+import { readPropertyPath } from "../../../core/tree/property-path.js";
 import type { TrySubmissionUpdate } from "../../controller/try-submission.js";
 import { escapeHtml } from "../../../render/core/escape-html.js";
 import { PRIMARY_BUILDER_MODE, type BuilderMode } from "../builder-modes.js";
@@ -121,8 +122,7 @@ export function syncTrySubmission(shell: ShellInternals): void {
     return;
   }
   const settings = shell.ctrl.trySubmission();
-  const read = (path: string): unknown =>
-    path.split(".").reduce<unknown>((value, key) => (value as Record<string, unknown> | undefined)?.[key], settings);
+  const read = (path: string): unknown => readPropertyPath(settings, path);
   for (const control of section.querySelectorAll<HTMLInputElement | HTMLSelectElement>("[data-try-setting]")) {
     const next = String(read(control.dataset.trySetting!) ?? "");
     if (control.value !== next) {

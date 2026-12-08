@@ -39,6 +39,15 @@ release across npm, Maven Central and PyPI. 0.1.0, 0.2.0 and 0.3.0 are published
   every answer the hidden-value policy withheld, so the server's verdict could turn on an answer it then left out
   of the stored values, and an answer shown only on "the second row" was dropped. The browser posts such a row as
   `{}`, so a grid's `rows.min`, which counts every row, agrees on both sides.
+- A builder write through a list that is not there yet (`setProperty`, `setProperties` or `setDraftProperty` of
+  `items.0.label` on a component with no `items`) makes the list in an open draft as it does in the form. The draft
+  made an object keyed `"0"` instead: it stayed unsaved after its own edits were undone, and its Save replaced the
+  list with that object. A property path now reads a list only by an entry's index, so `options.length` reads nothing.
+  The agent's `set_properties` reads such a write as the form does: one whole option written at `options.0` on a
+  component with no options is written as a list of that option, where it was refused.
+- Builder: a Save compares a component's settings by what they hold, not the order of their keys, as the unsaved
+  marker already did. Setting the form's Frame to Not set and back, then changing its id or version, no longer saves an
+  undo entry that changes nothing.
 
 ### Changed
 
@@ -59,6 +68,10 @@ release across npm, Maven Central and PyPI. 0.1.0, 0.2.0 and 0.3.0 are published
   to the same verdict; a forged answer at a key the browser hid changes nothing. It runs with `npm test` on a fixed
   seed, nightly on fresh ones (`test:fuzz`), and from `npm run test:parity`. The disagreements it found and does
   not yet hold are written out in that file as expected failures.
+- Builder: `setPropertyUnrecorded` writes as an unrecorded one-edit `setProperties` does. A value the component
+  already has writes nothing and, with no draft open, is not heard; a write that deletes an option, message, tab or
+  header or footer part takes its translations with it, a grid folds a removed column, and a repeated header or
+  footer part id is refused.
 
 ## [0.3.0] - 2026-12-05
 
