@@ -1,6 +1,7 @@
 """HostOptions (the host's context keys, words refused when unknown) and the ABI gate's memory."""
 
 from datetime import UTC, datetime, timedelta, timezone
+from typing import TYPE_CHECKING
 from zoneinfo import ZoneInfo
 
 import pytest
@@ -19,6 +20,9 @@ from datum_sandbox.protocol import (
     require_probe_answer,
     sandbox_probe_request,
 )
+
+if TYPE_CHECKING:
+    from datum_sandbox.json import JsonValue
 
 
 def test_defaults_are_fail_and_refuse() -> None:
@@ -57,6 +61,34 @@ def test_host_keys_are_set_over_the_context() -> None:
     merged = options.merged(context)
     assert merged == {"formId": "f", "formulaErrors": "fail", "riskyPatterns": "refuse", "today": "2026-05-05"}
     assert context["formulaErrors"] == "warn"
+
+
+def test_the_row_cap_is_written_only_when_the_host_set_one_and_never_taken_from_the_context() -> None:
+    now = lambda: datetime(2026, 5, 5, tzinfo=UTC)  # noqa: E731
+    posted: dict[str, JsonValue] = {"formId": "f", "rowsCap": 100000}
+    # No cap set: the context's own is dropped, so the program's default (500) stands.
+    assert "rowsCap" not in HostOptions(now=now).merged(posted)
+    assert "rowsCap" not in HostOptions(now=now).merged({"formId": "f"})
+    # A cap set: it is written over whatever the context carried.
+    raised = HostOptions(now=now, rows_cap=2000)
+    assert raised.merged(posted)["rowsCap"] == 2000
+    assert raised.merged({"formId": "f"})["rowsCap"] == 2000
+    assert posted["rowsCap"] == 100000
+    # The keys every run carries are unchanged.
+    assert tuple(raised.context_keys()) == HOST_KEYS
+
+
+@pytest.mark.parametrize("bad", [0, -1, 2.5, 500.0, "500", True, 2**53])
+def test_a_row_cap_that_is_no_positive_whole_number_is_refused(bad: object) -> None:
+    with pytest.raises(ValueError, match=r"HostOptions\.rows_cap is .*whole number from 1 to 9007199254740991"):
+        HostOptions(rows_cap=bad)  # type: ignore[arg-type]
+
+
+def test_the_row_cap_from_config() -> None:
+    assert sandbox_settings(DatumConfig()).host.rows_cap is None
+    assert sandbox_settings(DatumConfig.model_validate({"host": {"rows_cap": 2000}})).host.rows_cap == 2000
+    # The environment gives text: a whole number written as text is read as the number.
+    assert sandbox_settings(DatumConfig.model_validate({"host": {"rows_cap": "2000"}})).host.rows_cap == 2000
 
 
 def test_from_config() -> None:

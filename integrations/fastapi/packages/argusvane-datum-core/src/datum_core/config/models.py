@@ -424,6 +424,15 @@ class Host(_Section):
         default=UnknownFields.STRIP, description="An answer with no component: strip, keep or reject."
     )
     log_level: LogLevel = Field(default=LogLevel.WARN, description="How much of a run's log is kept and relayed.")
+    rows_cap: Count | None = Field(
+        default=None,
+        description=(
+            "The most rows a collection (a data grid or a repeating section) may hold; unset is the program's default"
+            " of 500. Give the browser runtime the same number. A whole number from 1 to 9007199254740991."
+        ),
+        ge=1,
+        le=9007199254740991,
+    )
     locked_answers: LockedAnswers = Field(
         default=LockedAnswers.REFUSE,
         description="An answer on a disabled or read-only field that is not its default: refuse or reset.",

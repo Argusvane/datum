@@ -9,6 +9,16 @@ distributions `argusvane-datum-programs`, `argusvane-datum-qjs-wasm`, `argusvane
 `argusvane-datum-assets-pdf`. The guide is [docs/fastapi.md](../../docs/fastapi.md); the sandbox library is described in
 [ADR 0176](../../docs/adr/0176-one-sandbox-library-per-server-language.md).
 
+## The row cap
+
+`datum.host.rows_cap` (`DATUM_HOST__ROWS_CAP`; `SandboxSettings.build(rows_cap=...)` without the configuration) is the most
+rows a collection (a data grid or a repeating section) may hold, for every form. Unset, the program's default of 500
+stands; set, the host sends the number with every validation run as the context's `rowsCap`, and a collection holding
+more is refused with `rows.max`. It is a whole number from 1 to 9007199254740991: any other value (0, a negative number,
+a fraction, a word, `true`) stops the start. A `rowsCap` a caller puts in a context is never used: the host's number
+replaces it, and with none set the key is removed. Give the browser the same number (the `rows-cap` attribute of
+`<datum-form>`), so both sides refuse at the same row. A grid's own `maxRows` still applies below the cap.
+
 ## Working on it
 
 The resource distributions and every package's `datum-build.json` are generated from the repository's built bundles, and

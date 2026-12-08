@@ -109,6 +109,42 @@ class SandboxPropertiesTest {
                 .hasMessageContaining("datum.runtime.shutdown-grace");
     }
 
+    /**
+     * {@code datum.host.rows-cap}: unset is the program's default; a whole number is set on the settings; a number the
+     * program does not read stops the start naming the property, and so does a value that is no whole number, at
+     * Boot's own binding.
+     */
+    @Test
+    void theRowCapIsSetOnTheSettingsAndAValueThatIsNoRowCountStopsTheStart() {
+        assertThat(new DatumSandboxProperties()
+                        .toSettings(new DatumHostProperties())
+                        .host()
+                        .rowsCap())
+                .isNull();
+        DatumHostProperties bound = new Binder(
+                        new MapConfigurationPropertySource(Map.of("datum.host.rows-cap", "2000")))
+                .bind("datum.host", DatumHostProperties.class)
+                .get();
+        assertThat(bound.getRowsCap()).isEqualTo(2000L);
+        assertThat(new DatumSandboxProperties().toSettings(bound).host().rowsCap())
+                .isEqualTo(2000L);
+        for (String bad : new String[] {"0", "-1", "9007199254740992"}) {
+            DatumHostProperties host = new Binder(
+                            new MapConfigurationPropertySource(Map.of("datum.host.rows-cap", bad)))
+                    .bind("datum.host", DatumHostProperties.class)
+                    .get();
+            assertThatThrownBy(() -> new DatumSandboxProperties().toSettings(host))
+                    .as(bad)
+                    .hasMessageContaining("datum.host.rows-cap is " + bad);
+        }
+        for (String bad : new String[] {"many", "1.5", "99999999999999999999"}) {
+            assertThatThrownBy(() -> new Binder(new MapConfigurationPropertySource(Map.of("datum.host.rows-cap", bad)))
+                            .bind("datum.host", DatumHostProperties.class))
+                    .as(bad)
+                    .hasMessageContaining("datum.host.rows-cap");
+        }
+    }
+
     @Test
     void theHostWordsAreSetOnTheSettingsAndAWordTheProgramDoesNotReadStopsTheStart() {
         DatumHostProperties host = new DatumHostProperties();

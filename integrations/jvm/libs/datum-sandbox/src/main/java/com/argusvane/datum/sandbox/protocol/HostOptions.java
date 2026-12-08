@@ -22,6 +22,9 @@ import tools.jackson.databind.node.ObjectNode;
  *       repeats a repeat.</li>
  *   <li>{@code today}: the host's date in its time zone ({@code datum.host.time-zone}), {@code YYYY-MM-DD}, for
  *       the clock functions. A zone id that does not exist is refused, as {@code datum.host.time-zone} is.</li>
+ *   <li>{@code rowsCap}: the most rows a collection (a data grid or a repeating section) may hold
+ *       ({@code datum.host.rows-cap}), a whole number from 1 to {@link #MAX_ROWS_CAP}. Sent only when the host set
+ *       one ({@link #withRowsCap}); without it the program holds a collection to its own default, 500.</li>
  * </ul>
  * The element attributes and features a page is drawn with are the web layer's, not the sandbox's.
  */
@@ -32,6 +35,18 @@ public final class HostOptions {
 
     /** The regular expression policies a program reads. */
     public static final List<String> RISKY_PATTERNS = List.of("refuse", "allow");
+
+    /** The property the row cap is set by. */
+    private static final String ROWS_CAP = "datum.host.rows-cap";
+
+    /** The most rows a collection holds when the host sets no cap: the program's own default. */
+    public static final long DEFAULT_ROWS_CAP = 500;
+
+    /**
+     * The largest row cap the program reads: the largest whole number its numbers hold exactly (2^53 - 1). A larger
+     * one refuses every run with {@code rowsCap.invalid}, so it is refused here, at the start.
+     */
+    public static final long MAX_ROWS_CAP = 9_007_199_254_740_991L;
 
     /**
      * What a formula that cannot be evaluated does: the typed form of the policy words. {@link #wire()} is the
@@ -106,6 +121,8 @@ public final class HostOptions {
     private final String riskyPatterns;
     private final ZoneId zone;
     private final Clock clock;
+    /** The host's row cap, or null when the host set none (the program's default applies). */
+    private final @Nullable Long rowsCap;
 
     /**
      * Options from raw settings: an unset value (null) is the default, and a word the program does not read stops the
@@ -149,6 +166,44 @@ public final class HostOptions {
         this.riskyPatterns = riskyPatterns.wire();
         this.zone = zoneOf(timeZone);
         this.clock = Objects.requireNonNull(clock, "clock");
+        this.rowsCap = null;
+    }
+
+    /** A copy with another row cap. */
+    private HostOptions(HostOptions from, @Nullable Long rowsCap) {
+        this.formulaErrors = from.formulaErrors;
+        this.riskyPatterns = from.riskyPatterns;
+        this.zone = from.zone;
+        this.clock = from.clock;
+        this.rowsCap = rowsCap;
+    }
+
+    /**
+     * These options with the host's row cap: the most rows a collection (a data grid or a repeating section) may
+     * hold, sent to the program as {@code rowsCap}. Null is no cap of the host's: the key is not sent and the program
+     * holds a collection to its default, {@value #DEFAULT_ROWS_CAP}. A grid's own smaller maximum still applies.
+     *
+     * @param rowsCap a whole number from 1 to {@link #MAX_ROWS_CAP}, or null
+     * @throws DatumConfigurationException when the number is outside that range
+     */
+    public HostOptions withRowsCap(@Nullable Long rowsCap) {
+        return new HostOptions(this, checkedRowsCap(rowsCap));
+    }
+
+    /**
+     * A row cap as the program reads it: null (none set), or a whole number from 1 to {@link #MAX_ROWS_CAP}.
+     *
+     * @throws DatumConfigurationException for any other number, naming {@code datum.host.rows-cap}
+     */
+    public static @Nullable Long checkedRowsCap(@Nullable Long rowsCap) {
+        if (rowsCap != null && (rowsCap < 1 || rowsCap > MAX_ROWS_CAP)) {
+            throw new DatumConfigurationException(
+                    ROWS_CAP,
+                    ROWS_CAP + " is " + rowsCap + ", which is not a whole number from 1 to " + MAX_ROWS_CAP + ".",
+                    "Set " + ROWS_CAP + " to the most rows a data grid or a repeating section may hold, or leave it"
+                            + " unset for the default (" + DEFAULT_ROWS_CAP + ").");
+        }
+        return rowsCap;
     }
 
     private static DatumConfigurationException unknown(String property, String word, List<String> allowed) {
@@ -173,6 +228,11 @@ public final class HostOptions {
         return riskyPatterns;
     }
 
+    /** The host's row cap ({@code datum.host.rows-cap}), or null when the host set none and the program's default applies. */
+    public @Nullable Long rowsCap() {
+        return rowsCap;
+    }
+
     /** The time zone {@link #today()} is read in. */
     public ZoneId zone() {
         return zone;
@@ -184,7 +244,8 @@ public final class HostOptions {
     }
 
     /**
-     * The context keys the host decides.
+     * The context keys the host decides for every program. The row cap is not one of them: only a validation context
+     * reads it, and {@link #mergeInto} sets it there.
      *
      * @return {@code today}, {@code formulaErrors}, {@code riskyPatterns}, in that order
      */
@@ -198,10 +259,17 @@ public final class HostOptions {
 
     /**
      * Sets the keys on a validation context, over anything already there: the host decides them, never the
-     * body, so a submitter cannot relax the formula or pattern policy by sending its own keys.
+     * body, so a submitter cannot relax the formula or pattern policy by sending its own keys. The row cap is the
+     * host's too: {@code rowsCap} is set when the host has one and removed when it has none, so a cap a caller put on
+     * the context never raises the host's.
      */
     public void mergeInto(ObjectNode context) {
         contextKeys().forEach(context::put);
+        if (rowsCap != null) {
+            context.put("rowsCap", rowsCap.longValue());
+        } else {
+            context.remove("rowsCap");
+        }
     }
 
     /**

@@ -96,4 +96,56 @@ class HostOptionsTest {
         assertThat(request.get("riskyPatterns").stringValue()).isEqualTo("allow");
         assertThat(request.get("formulaErrors").stringValue()).isEqualTo("warn");
     }
+
+    /**
+     * The row cap is the host's: sent as {@code rowsCap} when the host set one, over a caller's; with none set the key
+     * is not sent and a caller's is removed, so the program's default (500) applies and a body never raises it. It is
+     * a validation context's key only: a PDF request is given none.
+     */
+    @Test
+    void theRowCapIsSetOverTheCallersWhenTheHostHasOneAndTheCallersIsRemovedWhenItHasNone() {
+        HostOptions none = new HostOptions(null, null, "UTC", CLOCK);
+        assertThat(none.rowsCap()).isNull();
+        ObjectNode context = JsonNodeFactory.instance.objectNode();
+        context.put("rowsCap", 1_000_000);
+        none.mergeInto(context);
+        assertThat(context.has("rowsCap")).isFalse();
+
+        HostOptions raised = none.withRowsCap(2000L);
+        assertThat(raised.rowsCap()).isEqualTo(2000L);
+        assertThat(none.rowsCap())
+                .as("the options it was made from are unchanged")
+                .isNull();
+        assertThat(raised.formulaErrors()).isEqualTo("fail");
+        assertThat(raised.today()).isEqualTo(none.today());
+        context.put("rowsCap", 1_000_000);
+        raised.mergeInto(context);
+        assertThat(context.get("rowsCap").isIntegralNumber()).isTrue();
+        assertThat(context.get("rowsCap").longValue()).isEqualTo(2000L);
+        assertThat(raised.withRowsCap(null).rowsCap()).isNull();
+
+        assertThat(raised.contextKeys()).containsOnlyKeys("today", "formulaErrors", "riskyPatterns");
+        ObjectNode request = JsonNodeFactory.instance.objectNode();
+        raised.addMissing(request);
+        assertThat(request.has("rowsCap")).isFalse();
+    }
+
+    @Test
+    void aRowCapTheProgramDoesNotReadIsRefusedNamingTheProperty() {
+        HostOptions options = new HostOptions(null, null, "UTC", CLOCK);
+        assertThat(options.withRowsCap(1L).rowsCap()).isEqualTo(1L);
+        assertThat(options.withRowsCap(HostOptions.MAX_ROWS_CAP).rowsCap()).isEqualTo(9_007_199_254_740_991L);
+        for (long bad : new long[] {0L, -5L, HostOptions.MAX_ROWS_CAP + 1}) {
+            org.assertj.core.api.Assertions.assertThatThrownBy(() -> options.withRowsCap(bad))
+                    .isInstanceOfSatisfying(com.argusvane.datum.core.DatumConfigurationException.class, refusal -> {
+                        assertThat(refusal.property()).isEqualTo("datum.host.rows-cap");
+                        assertThat(refusal.getMessage())
+                                .isEqualTo("datum.host.rows-cap is " + bad
+                                        + ", which is not a whole number from 1 to 9007199254740991.");
+                        assertThat(refusal.action())
+                                .contains("datum.host.rows-cap")
+                                .contains("500");
+                    });
+        }
+    }
 }
