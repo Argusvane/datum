@@ -58,6 +58,7 @@ import {
   type JourneyBuilderMode,
   type JourneyBuilderModeModule,
   FormulaFunctionRegistry,
+  escapeHtml,
   hasSubmitButton,
   isStarterSubmitButton,
   starterSubmitButton,
@@ -3416,9 +3417,7 @@ export class DatumFormBuilderElement extends ElementBase {
    */
   private innerBuilderAttributes(): string {
     const attr = (name: string, value: string | undefined): string =>
-      value === undefined
-        ? ""
-        : ` ${name}="${value.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;")}"`;
+      value === undefined ? "" : ` ${name}="${escapeHtml(value)}"`;
     return (
       attr("persist-panels", this.persistPanelsValue) +
       attr("workspace", this.workspaceValue) +
@@ -3819,7 +3818,7 @@ export class DatumFormBuilderElement extends ElementBase {
       return;
     }
     const cards: string[] = [];
-    const word = (key: string): string => escapeText(this.shellWord(key));
+    const word = (key: string): string => escapeHtml(this.shellWord(key));
     // The failure card; after Retry it stays while the chunk comes (busy: the same button, aria-disabled so it keeps focus).
     const card = (side: "pdf" | "journeys", busy: boolean): string => {
       const name = side === "pdf" ? "layouts" : "journeys";
@@ -4544,11 +4543,6 @@ function sameData(a: unknown, b: unknown): boolean {
     keys.length === Object.keys(right).length &&
     keys.every((key) => Object.prototype.hasOwnProperty.call(right, key) && sameData(left[key], right[key]))
   );
-}
-
-/** Text for the status card's markup. */
-function escapeText(text: string): string {
-  return text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 }
 
 /** `definition` with its `journey` block replaced, in place when it had one; `undefined` drops the key. */
