@@ -13,6 +13,7 @@ import {
   kernelAnswerBounds,
   kernelAnswerIsWrongShape,
   kernelAnswerKindCode,
+  kernelIsBlankText,
   type DatePart,
   type FieldInputState
 } from "../../core/schema/answer-kinds.js";
@@ -607,7 +608,8 @@ export function isEmptyValue(value: unknown, type: string): boolean {
     return true;
   }
   if (typeof value === "string") {
-    return value.trim().length === 0;
+    // White space and characters that draw nothing are no answer, as the kernel reads them.
+    return kernelIsBlankText(value);
   }
   if (Array.isArray(value)) {
     return value.length === 0;

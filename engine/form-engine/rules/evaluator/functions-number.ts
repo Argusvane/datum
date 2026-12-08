@@ -137,8 +137,31 @@ export function kernelNumberCall(name: string, args: unknown[]): unknown {
       if (a === undefined || b === undefined) {
         return undefined;
       }
-      const result = Math.pow(a, b);
-      return Number.isFinite(result) ? result + 0 : undefined;
+      // `Math.pow` is not held to one result by the language: two engines (a browser's and the
+      // sandbox's) may differ in its last digit, and a calculated answer would then be worked
+      // out to another value on the server. A whole exponent is multiplied out, which every
+      // engine rounds the same way; any other goes through `Math.pow`. A result that is not a
+      // whole number is kept to 15 significant digits, the most a double holds for certain.
+      let result: number;
+      if (Number.isInteger(b) && Math.abs(b) <= 1024) {
+        result = 1;
+        let factor = a;
+        for (let left = Math.abs(b); left > 0; left = Math.floor(left / 2)) {
+          if (left % 2 === 1) {
+            result *= factor;
+          }
+          factor *= factor;
+        }
+        if (b < 0) {
+          result = 1 / result;
+        }
+      } else {
+        result = Math.pow(a, b);
+      }
+      if (!Number.isFinite(result)) {
+        return undefined;
+      }
+      return Number.isSafeInteger(result) ? result + 0 : Number(result.toPrecision(15));
     }
     case "sqrt": {
       const a = kernelNumberRead(args[0]);

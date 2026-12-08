@@ -231,6 +231,25 @@ export function kernelAnswerBoundCode(
 }
 
 /**
+ * Whether a text holds nothing a person can see: only white space and characters that draw
+ * nothing (zero-width spaces and joiners, the word joiner and the invisible operators, the soft
+ * hyphen, direction marks and isolates, the combining grapheme joiner, the Mongolian vowel
+ * separator, the Hangul fillers, the blank braille pattern). Such a text is no answer to a
+ * required field, in the browser and on the server alike. A text with a visible character keeps
+ * every character it has: a zero-width joiner inside a word is part of the word.
+ */
+export function kernelIsBlankText(value: string): boolean {
+  return (
+    value
+      .replace(
+        /\u034F|[\u00AD\u061C\u115F\u1160\u180E\u200B-\u200F\u202A-\u202E\u2060-\u2064\u2066-\u2069\u2800\u3164\uFEFF\uFFA0]/g,
+        ""
+      )
+      .trim().length === 0
+  );
+}
+
+/**
  * Mirrors `isEmptyValue` (validation/core/field-constraints.ts), a non-finite number empty as
  * the `null` JSON carries it as — what a value handed in-process, never through JSON, holds.
  * A lone checkbox is answered only by `true` (`false`, `"false"`, `0` or `"yes"` is no answer),
@@ -260,7 +279,7 @@ export function kernelIsEmptyValue(value: unknown, type: string, kinds?: unknown
     return true;
   }
   if (typeof value === "string") {
-    return value.trim().length === 0;
+    return kernelIsBlankText(value);
   }
   if (Array.isArray(value)) {
     return value.length === 0;
@@ -270,6 +289,7 @@ export function kernelIsEmptyValue(value: unknown, type: string, kinds?: unknown
 
 /** This module's functions, for the kernel's `PORTABLE_KERNEL_FUNCTIONS`. */
 export const ANSWER_KIND_FUNCTIONS: readonly ((...args: never[]) => unknown)[] = [
+  kernelIsBlankText,
   kernelIsEmptyValue,
   kernelIsNumberAnswer,
   kernelIsNumeral,
