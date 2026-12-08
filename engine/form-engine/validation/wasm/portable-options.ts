@@ -33,11 +33,12 @@ import type { ComponentNode } from "../../core/schema/types.js";
  * - **What a choice is.** A component that holds an answer of its own (the fold's reading,
  *   {@link kernelOptionHoldsOwnAnswer}), is not one of the standard types whose control offers
  *   no options (`text`, `textarea`, `number`, `date`, `checkbox`, `file`: a stray `options`
- *   there must not refuse free text), and names a data source or carries at least one usable
- *   inline option. A `select`, `radio` or `checkboxes` with neither is not a choice and is not
- *   checked, as a server host had it: the renderer draws it with no options
- *   (`not-applicable`), so there is nothing to hold its answer to. A choice inside a data grid
- *   is a choice inside a repeating section.
+ *   there must not refuse free text), and is a `select`, `radio` or `checkboxes` (by its base
+ *   type) or names a data source or carries at least one usable inline option. A `select`,
+ *   `radio` or `checkboxes` with no source and no usable option is a choice of no options: the
+ *   renderer draws it with nothing to pick (`not-applicable`), so no answer to it can have been
+ *   chosen and any is refused. A plugin type with neither is no choice. A choice inside a data
+ *   grid is a choice inside a repeating section.
  * - **Where its options come from.** A named source wins over the inline list, as the
  *   renderer resolves them. The source id is read as `readSourceId`
  *   (core/schema/data-source-capability.ts) reads it at its default path, `data.sourceId`: a
@@ -323,7 +324,7 @@ export function kernelOptionSourceFree(configuration: unknown): boolean {
 /**
  * Whether a node is a choice question, and how: its kind, its source or inline values. Nothing
  * for a node that holds no answer of its own, for a standard type that offers no options, and
- * for any node naming no source and carrying no usable option. `baseOf`, when given, reads the
+ * for a plugin type naming no source and carrying no usable option. `baseOf`, when given, reads the
  * node's type as an engine type (the definition's `kinds` map): a type with base `radio` is then
  * a choice of one, one with base `date` offers no options.
  */
@@ -342,11 +343,14 @@ export function kernelOptionChoiceOf(
   const sourceId = kernelOptionSourceId(configuration);
   // A named source wins: the inline list is dead data then.
   const options = sourceId !== undefined ? [] : kernelOptionInlineValues(configuration);
-  if (sourceId === undefined && options.length === 0) {
-    return undefined;
-  }
   const kind: KernelOptionKind =
     type === "select" || type === "radio" ? "one" : type === "checkboxes" ? "several" : "plugin";
+  // A plugin type with no source and no usable option is no choice: its answer is its own. A
+  // `select`, `radio` or `checkboxes` with neither offers nothing to pick, so it is a choice
+  // of no options and any answer to it is refused.
+  if (sourceId === undefined && options.length === 0 && kind === "plugin") {
+    return undefined;
+  }
   if (sourceId === undefined) {
     return { kind, options };
   }
