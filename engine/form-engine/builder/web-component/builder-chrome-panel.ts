@@ -58,6 +58,8 @@ import {
 import type { BuilderLanguagesGotoDetail } from "../languages/languages-surface.js";
 import { showBuilderModal } from "./modal-place.js";
 import { cssAttrValue } from "./shared/selectors.js";
+import { menuItemsOf, rovingIndex } from "./shared/menu-keys.js";
+import { findByFocusKey, focusWithCaret, keyedFocusOf, type KeyedFocus } from "./shared/focus-snapshot.js";
 
 // Re-exported for the element's load check (`@argusvane/datum-engine` has no other door to the schema layer's reader).
 export { chromePartIdProblems } from "../../core/schema/form-chrome.js";
@@ -406,12 +408,6 @@ const FOCUS_KEY_ATTRIBUTES = [
   "inspectorCancel"
 ] as const;
 
-interface FocusSnapshot {
-  key: string;
-  start: number | null;
-  end: number | null;
-}
-
 export class DatumBuilderChromePanelElement extends BuilderPanelElement {
   private bound = false;
   /** What the panel drew last, cheap to recompute, so a change elsewhere in the form costs no markup. */
@@ -743,7 +739,7 @@ export class DatumBuilderChromePanelElement extends BuilderPanelElement {
   // --- the ⋯ menu and the JSON ---------------------------------------------------
 
   private menuItems(): HTMLElement[] {
-    return Array.from(this.root.querySelectorAll<HTMLElement>("[data-chrome-menu] [role=menuitem]"));
+    return menuItemsOf(this.root.querySelector("[data-chrome-menu]"));
   }
 
   /** Opens or closes the ⋯ menu; open, focus goes to its first item, or its last for `"last"`. */
@@ -760,9 +756,10 @@ export class DatumBuilderChromePanelElement extends BuilderPanelElement {
   }
 
   /**
-   * The menu's keys: Escape closes it and returns focus to the ⋯; the arrows, Home and End
-   * walk its items, wrapping at the ends. Down or Up on the ⋯ itself opens it at the first or
-   * last item. True when the key was the menu's.
+   * The menu's keys: Escape closes it and returns focus to the ⋯; Tab closes it and lets focus
+   * move on as the browser moves it; the arrows, Home and End walk its items (not one hidden or
+   * disabled), wrapping at the ends. Down or Up on the ⋯ itself opens it at the first or last
+   * item. True when the key was the menu's.
    */
   private handleMenuKey(event: KeyboardEvent): boolean {
     const target = event.target as Element | null;
@@ -781,19 +778,15 @@ export class DatumBuilderChromePanelElement extends BuilderPanelElement {
       this.setMenuOpen(false, "button");
       return true;
     }
+    if (event.key === "Tab") {
+      // Tabbing out of the menu puts it away, so focus is never left inside a hidden menu.
+      this.setMenuOpen(false);
+      return true;
+    }
     const items = this.menuItems();
     const at = items.indexOf(target as HTMLElement);
-    let next: number | undefined;
-    if (event.key === "ArrowDown") {
-      next = at < 0 ? 0 : (at + 1) % items.length;
-    } else if (event.key === "ArrowUp") {
-      next = at < 0 ? items.length - 1 : (at - 1 + items.length) % items.length;
-    } else if (event.key === "Home") {
-      next = 0;
-    } else if (event.key === "End") {
-      next = items.length - 1;
-    }
-    if (next === undefined || items.length === 0) {
+    const next = rovingIndex(event.key, at, items.length);
+    if (next === undefined) {
       return false;
     }
     event.preventDefault();
@@ -972,44 +965,23 @@ export class DatumBuilderChromePanelElement extends BuilderPanelElement {
   }
 
   /** Every keystroke repaints from the draft; the box being typed in, and the caret, come back after it. */
-  private captureFocus(): FocusSnapshot | undefined {
-    const active = this.root.activeElement as HTMLElement | null;
-    if (!active) {
-      return undefined;
-    }
-    const key = this.focusKeyFor(active);
-    if (key === undefined) {
-      return undefined;
-    }
-    const text =
-      active instanceof HTMLTextAreaElement || (active instanceof HTMLInputElement && active.type === "text");
-    return {
-      key,
-      start: text ? (active as HTMLInputElement).selectionStart : null,
-      end: text ? (active as HTMLInputElement).selectionEnd : null
-    };
+  private captureFocus(): KeyedFocus | undefined {
+    // The caret of a textarea or a `type=text` box.
+    return keyedFocusOf(
+      this.root.activeElement as HTMLElement | null,
+      (element) => this.focusKeyFor(element),
+      (element) =>
+        element instanceof HTMLTextAreaElement || (element instanceof HTMLInputElement && element.type === "text")
+    );
   }
 
-  private restoreFocus(snapshot: FocusSnapshot | undefined): void {
+  private restoreFocus(snapshot: KeyedFocus | undefined): void {
     if (!snapshot) {
       return;
     }
-    for (const candidate of this.root.querySelectorAll<HTMLElement>("input, select, textarea, button")) {
-      if (this.focusKeyFor(candidate) !== snapshot.key) {
-        continue;
-      }
-      candidate.focus();
-      if (
-        snapshot.start !== null &&
-        (candidate instanceof HTMLInputElement || candidate instanceof HTMLTextAreaElement)
-      ) {
-        try {
-          candidate.setSelectionRange(snapshot.start, snapshot.end ?? snapshot.start);
-        } catch {
-          // Not every input type supports a selection range.
-        }
-      }
-      return;
+    const candidate = findByFocusKey(this.root, snapshot.key, (element) => this.focusKeyFor(element));
+    if (candidate) {
+      focusWithCaret(candidate, snapshot.start, snapshot.end);
     }
   }
 

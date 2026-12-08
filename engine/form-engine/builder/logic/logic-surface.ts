@@ -119,6 +119,12 @@ import type {
 } from "../form-tests/tests-model.js";
 import { showBuilderModal } from "../web-component/modal-place.js";
 import { cssAttrValue } from "../web-component/shared/selectors.js";
+import {
+  attributesSelector,
+  captureFocusSnapshot,
+  restoreFocusSnapshot,
+  type FocusSnapshot
+} from "../web-component/shared/focus-snapshot.js";
 
 export const DATUM_BUILDER_LOGIC_TAG = "datum-builder-logic";
 
@@ -3157,29 +3163,18 @@ export class DatumBuilderLogicElement extends HTMLElementBase {
 
   // --- focus across repaints --------------------------------------------------------
 
-  private captureFocus(): string | undefined {
-    const active = this.root.activeElement as HTMLElement | null;
-    if (!active) {
-      return undefined;
-    }
-    for (const attribute of active.getAttributeNames()) {
-      if (attribute.startsWith("data-logic") || attribute === "data-unsaved-stay") {
-        const value = active.getAttribute(attribute);
-        return `[${attribute}${value ? `="${cssAttrValue(value)}"` : ""}]${active instanceof HTMLInputElement && (active.type === "checkbox" || active.type === "radio") ? `[value="${cssAttrValue(active.value)}"]` : ""}`;
-      }
-    }
-    return undefined;
+  /** The focused control by its first Logic attribute (a checkbox or radio by its value too); no caret is kept. */
+  private captureFocus(): FocusSnapshot | undefined {
+    return captureFocusSnapshot(this.root, (active) =>
+      attributesSelector(active, (name) => name.startsWith("data-logic") || name === "data-unsaved-stay", {
+        valueFor: ["checkbox", "radio"]
+      })
+    );
   }
 
-  private restoreFocus(selector: string | undefined): void {
-    if (!selector) {
-      return;
-    }
-    try {
-      this.root.querySelector<HTMLElement>(selector)?.focus();
-    } catch {
-      // A selector the repaint no longer matches: focus stays where the browser put it.
-    }
+  /** A selector the repaint no longer matches leaves focus where the browser put it. */
+  private restoreFocus(snapshot: FocusSnapshot | undefined): void {
+    restoreFocusSnapshot(this.root, snapshot);
   }
 }
 

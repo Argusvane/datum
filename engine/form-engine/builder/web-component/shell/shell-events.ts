@@ -21,6 +21,7 @@ import {
   renderDocuments,
   documentMenuEl
 } from "./modes-and-documents.js";
+import { menuItemsOf, rovingIndex } from "../shared/menu-keys.js";
 
 export function onChange(shell: ShellInternals, event: Event): void {
   const target = event.target as HTMLSelectElement;
@@ -169,16 +170,11 @@ export function onKeyDown(shell: ShellInternals, event: KeyboardEvent): void {
     target?.getAttribute?.("role") === "menuitem" &&
     (event.key === "ArrowDown" || event.key === "ArrowUp" || event.key === "Home" || event.key === "End")
   ) {
-    const items = [...documentMenuEl(shell).querySelectorAll<HTMLElement>("[role=menuitem]:not([disabled])")];
+    const items = menuItemsOf(documentMenuEl(shell));
     const index = items.indexOf(target);
-    if (index >= 0) {
+    const next = index >= 0 ? rovingIndex(event.key, index, items.length) : undefined;
+    if (next !== undefined) {
       event.preventDefault();
-      const next =
-        event.key === "Home"
-          ? 0
-          : event.key === "End"
-            ? items.length - 1
-            : (index + (event.key === "ArrowDown" ? 1 : items.length - 1)) % items.length;
       items[next]?.focus();
     }
     return;

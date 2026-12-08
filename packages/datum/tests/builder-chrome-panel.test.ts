@@ -416,6 +416,48 @@ describe("the Header & footer panel", () => {
     expect(menu.hidden).toBe(true);
   });
 
+  it("walks the ⋯ menu past an item that is hidden or disabled", async () => {
+    const element = await mount();
+    stripItem(element, "chrome").click();
+    const root = panelRoot(element);
+    const menu = root.querySelector<HTMLElement>("[data-chrome-menu]")!;
+    // Items the menu may draw shut or switched off, around its one item.
+    menu.insertAdjacentHTML(
+      "beforeend",
+      `<button type="button" class="menu-item" role="menuitem" data-extra="hidden" hidden>Hidden</button>
+       <button type="button" class="menu-item" role="menuitem" data-extra="disabled" disabled>Disabled</button>
+       <button type="button" class="menu-item" role="menuitem" data-extra="last">Last</button>`
+    );
+    root.querySelector<HTMLButtonElement>("[data-chrome-more]")!.click();
+    expect((deepActive() as HTMLElement).dataset.chromeTab).toBe("json");
+    deepActive()!.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true }));
+    expect((deepActive() as HTMLElement).dataset.extra).toBe("last");
+    deepActive()!.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true }));
+    expect((deepActive() as HTMLElement).dataset.chromeTab).toBe("json");
+    deepActive()!.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowUp", bubbles: true }));
+    expect((deepActive() as HTMLElement).dataset.extra).toBe("last");
+    deepActive()!.dispatchEvent(new KeyboardEvent("keydown", { key: "End", bubbles: true }));
+    expect((deepActive() as HTMLElement).dataset.extra).toBe("last");
+  });
+
+  it("closes the ⋯ menu on Tab, leaving focus to move as the browser moves it", async () => {
+    const element = await mount();
+    stripItem(element, "chrome").click();
+    const root = panelRoot(element);
+    const more = root.querySelector<HTMLButtonElement>("[data-chrome-more]")!;
+    const menu = root.querySelector<HTMLElement>("[data-chrome-menu]")!;
+    more.click();
+    const item = deepActive() as HTMLElement;
+    expect(item.getAttribute("role")).toBe("menuitem");
+    const tab = new KeyboardEvent("keydown", { key: "Tab", bubbles: true, cancelable: true });
+    item.dispatchEvent(tab);
+    expect(menu.hidden).toBe(true);
+    expect(more.getAttribute("aria-expanded")).toBe("false");
+    // Neither held back nor moved by script: the browser's Tab goes on from the item.
+    expect(tab.defaultPrevented).toBe(false);
+    expect(deepActive()).toBe(item);
+  });
+
   it("shows the chrome block as drafted from View JSON, read-only, the ⋯ pressed while it is up, following the parts", async () => {
     const element = await mount();
     stripItem(element, "chrome").click();

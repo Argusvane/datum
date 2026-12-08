@@ -50,7 +50,14 @@ import {
   type BuilderDataModelApplyDetail
 } from "./data-model-import.js";
 import { MODAL_BACKDROP_CLIP, MODAL_H, MODAL_INSET, MODAL_W, showBuilderModal } from "../web-component/modal-place.js";
-import { attrSelector, cssAttrValue } from "../web-component/shared/selectors.js";
+import { attrSelector } from "../web-component/shared/selectors.js";
+import {
+  attributesSelector,
+  captureFocusSnapshot,
+  inputOfType,
+  restoreFocusSnapshot,
+  type FocusSnapshot
+} from "../web-component/shared/focus-snapshot.js";
 
 export const DATUM_BUILDER_DATA_TAG = "datum-builder-data";
 
@@ -929,43 +936,24 @@ export class DatumBuilderDataElement extends HTMLElementBase {
 
   // --- focus across repaints --------------------------------------------------------
 
-  private captureFocus(): { selector: string; start: number | null; end: number | null } | undefined {
-    const active = this.root.activeElement as HTMLElement | null;
-    if (!active) {
-      return undefined;
-    }
-    for (const attribute of active.getAttributeNames()) {
-      if (attribute.startsWith("data-data") || attribute.startsWith("data-unsaved")) {
-        const value = active.getAttribute(attribute);
-        const extra =
-          active instanceof HTMLInputElement && active.type === "radio"
-            ? `[value="${cssAttrValue(active.value)}"]`
-            : "";
-        const text = active instanceof HTMLInputElement && active.type === "text";
-        return {
-          selector: `[${attribute}${value ? `="${cssAttrValue(value)}"` : ""}]${extra}`,
-          start: text ? (active as HTMLInputElement).selectionStart : null,
-          end: text ? (active as HTMLInputElement).selectionEnd : null
-        };
-      }
-    }
-    return undefined;
+  /** The focused control by its first Data attribute (a radio by its value too), with a text box's caret. */
+  private captureFocus(): FocusSnapshot | undefined {
+    return captureFocusSnapshot(
+      this.root,
+      (active) =>
+        attributesSelector(active, (name) => name.startsWith("data-data") || name.startsWith("data-unsaved"), {
+          valueFor: ["radio"]
+        }),
+      { caret: inputOfType("text") }
+    );
   }
 
-  private restoreFocus(snapshot: { selector: string; start: number | null; end: number | null } | undefined): void {
-    if (!snapshot) {
-      return;
-    }
-    try {
-      const target = this.root.querySelector<HTMLElement>(snapshot.selector);
-      target?.focus();
-      // The caret where the author left it, in a box the repaint drew afresh.
-      if (target instanceof HTMLInputElement && snapshot.start !== null && snapshot.end !== null) {
-        target.setSelectionRange(snapshot.start, snapshot.end);
-      }
-    } catch {
-      // A selector the repaint no longer matches: focus stays where the browser put it.
-    }
+  /**
+   * The caret where the author left it, in a box the repaint drew afresh. A selector the
+   * repaint no longer matches leaves focus where the browser put it.
+   */
+  private restoreFocus(snapshot: FocusSnapshot | undefined): void {
+    restoreFocusSnapshot(this.root, snapshot);
   }
 }
 

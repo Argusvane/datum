@@ -1,0 +1,53 @@
+/**
+ * The keys of the builder's vertical menus (the chrome panel's ⋯, the file and document menus,
+ * the tests panel's Add step, Print's Insert): where the arrows, Home and End move focus, and
+ * which of a menu's items they can land on. Pure functions: each menu keeps its own listeners,
+ * its own Escape and Tab, and its own open and closed state.
+ */
+
+/**
+ * Where a walking key moves focus in a vertical list of `length` items from index `at`: Down and
+ * Up step and wrap, Home and End jump. From outside the items (`at < 0`) Down goes to the first
+ * and Up to the last. `undefined` for any other key, or when there are no items.
+ */
+export function rovingIndex(key: string, at: number, length: number): number | undefined {
+  if (length <= 0) {
+    return undefined;
+  }
+  switch (key) {
+    case "ArrowDown":
+      return at < 0 ? 0 : (at + 1) % length;
+    case "ArrowUp":
+      return at < 0 ? length - 1 : (at - 1 + length) % length;
+    case "Home":
+      return 0;
+    case "End":
+      return length - 1;
+    default:
+      return undefined;
+  }
+}
+
+/**
+ * A menu's items a key can land on, in order: not `hidden` (itself or an ancestor inside the
+ * menu), not `disabled`. An `aria-disabled` item stays reachable, as in the toolbars
+ * (toolbar-roving.ts): it is announced as unavailable rather than skipped.
+ */
+export function menuItemsOf(menu: ParentNode | null | undefined, selector = "[role=menuitem]"): HTMLElement[] {
+  if (!menu) {
+    return [];
+  }
+  return [...menu.querySelectorAll<HTMLElement>(selector)].filter(
+    (item) => !item.hasAttribute("disabled") && !hiddenWithin(item, menu)
+  );
+}
+
+/** Whether `item`, or an element between it and `menu`, carries `hidden`. */
+function hiddenWithin(item: Element, menu: ParentNode): boolean {
+  for (let at: Element | null = item; at && at !== menu; at = at.parentElement) {
+    if (at.hasAttribute("hidden")) {
+      return true;
+    }
+  }
+  return false;
+}

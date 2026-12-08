@@ -932,7 +932,7 @@
       "count": 1
     },
     "no-nested-ternary": {
-      "count": 5
+      "count": 4
     },
     "no-useless-assignment": {
       "count": 1
@@ -1223,9 +1223,6 @@
   "engine/form-engine/builder/web-component/shell/file-actions.ts": {
     "@typescript-eslint/no-unnecessary-condition": {
       "count": 13
-    },
-    "no-nested-ternary": {
-      "count": 1
     }
   },
   "engine/form-engine/builder/web-component/shell/inspection.ts": {
@@ -1278,9 +1275,6 @@
   "engine/form-engine/builder/web-component/shell/shell-events.ts": {
     "@typescript-eslint/no-unnecessary-condition": {
       "count": 25
-    },
-    "no-nested-ternary": {
-      "count": 1
     }
   },
   "engine/form-engine/builder/web-component/shell/strip-panel-state.ts": {
