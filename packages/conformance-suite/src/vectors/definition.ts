@@ -924,8 +924,12 @@ export const DEFINITION_VECTORS: Vector[] = [
     severity: "S2",
     input: request("check"),
     fixture: textFixture(() => withRuledComponent("deep", { visibleWhen: nestedFormula(11) })),
-    // The 5,000-term chain is read, copied and run in the sandbox: more than the base budget on a loaded runner.
-    limits: { programBudgetMultiple: 4 },
+    // The 5,000-term chain is read, copied and run in the sandbox: more than the base budget on a loaded runner. What the
+    // chain proves is that it fits the servers' stack and is answered, not how fast: on the Node host its rows run under
+    // a budget of their own, since the scaled default (a few hundred ms) is a deadline by the clock that a busy runner
+    // overruns, which interrupts the run where an answer is due. The two chain rows take 1.1 to 2.2 s each on
+    // eight cores at a load average near 145; the qjs-wasi hosts' default budget is 5 s.
+    limits: { programBudgetMultiple: 4, nodeBudgetMs: 20_000 },
     expect: all(refusal("formula.tooDeep", "rules:deep:visibleWhen"), structure({ includes: ["formula.tooDeep"] })),
     variants: [
       variant(
