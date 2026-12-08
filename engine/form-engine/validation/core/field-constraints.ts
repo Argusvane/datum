@@ -13,6 +13,7 @@ import {
   kernelAnswerBounds,
   kernelAnswerIsWrongShape,
   kernelAnswerKindCode,
+  kernelIsBlankText,
   type DatePart,
   type FieldInputState
 } from "../../core/schema/answer-kinds.js";
@@ -26,10 +27,11 @@ import {
   readFileUploadConfiguration
 } from "../../core/schema/file-upload.js";
 import type { ComponentNode } from "../../core/schema/types.js";
-import { DATA_GRID_ROWS_CAP, dataGridSettingsOf, isDataGrid, normalizeDataGrids } from "../../core/schema/data-grid.js";
+import { dataGridSettingsOf, isDataGrid, normalizeDataGrids, rowsCapOf } from "../../core/schema/data-grid.js";
 import type { DataGridSettings } from "../../core/schema/data-grid.js";
 import { kernelEntryKeyParts, kernelFoldHoldsOwnAnswer } from "../../core/state/submittable-fold.js";
 import { buildRowKeys, buildValuePaths, collectionPathOf } from "../../core/tree/data-scope.js";
+import { kernelRowFields } from "../wasm/kernel/field-constraints.js";
 import { kernelOptionChoiceOf, kernelOptionPicked, type KernelOptionKind } from "../wasm/portable-options.js";
 
 /**
@@ -84,7 +86,7 @@ import { kernelOptionChoiceOf, kernelOptionPicked, type KernelOptionKind } from 
  * code write the entries. A data grid is such a section: its fields are checked per
  * entry, and its row count is held to its bounds — `rows.min` (`{ min, count }`) and `rows.max`
  * (`{ max, count }`) against the grid at its collection path, the count read as the kernel reads
- * it. Whether a hidden grid's count is reported is the runtime's hidden-error
+ * it: the rows holding an answer for `rows.min`, every row (an empty one included) for `rows.max`. Whether a hidden grid's count is reported is the runtime's hidden-error
  * filter's decision, as for every other error of this stage. A grid's bounds may be formulas
  * (`rules.minRows` / `rules.maxRows`): the runtime works them out over its settled view and
  * hands the stage the resolved numbers (the context's `dataGridRowBounds`, from
@@ -109,6 +111,13 @@ export type FieldConstraintsContext = ValidationContext & {
    * formulas out itself.
    */
   dataGridRowBounds?: Readonly<Record<string, Pick<DataGridSettings, "minRows" | "maxRows">>> | undefined;
+  /**
+   * The host's cap on the rows a collection may hold, a data grid and a repeating section alike
+   * (`FormRuntimeDependencies.rowsCap`; the kernel's `context.rowsCap`): a positive safe
+   * integer, else 500 (`rowsCapOf`). A collection holding more is refused with `rows.max`; a
+   * grid's own maximum applies below it.
+   */
+  rowsCap?: number | undefined;
   /**
    * The value keys whose answer is held but left out of the submission (hidden and excluded or
    * cleared, in a section that does not submit, off a journey's path) -> `true`. The stage reads
@@ -221,8 +230,9 @@ export interface FieldConstraint {
    * Present for every data grid: its collection path and its fixed bounds as
    * `dataGridSettingsOf` reads them, the fallback when the context's `dataGridRowBounds` does not
    * name the grid; `minRule` / `maxRule` when the grid has the formula. `max` absent is no
-   * maximum of the author's: the rows are then held to `DATA_GRID_ROWS_CAP`. The stage counts
-   * the grid's rows, nothing else.
+   * maximum of the author's: the rows are then held to the row cap (the context's `rowsCap`,
+   * else `DATA_GRID_ROWS_CAP`). Present for a repeating section too, with no bounds of its own
+   * (`min` 0, no `max`): held to the cap alone. The stage counts the rows, nothing else.
    */
   rows?:
     | {
@@ -447,7 +457,17 @@ export function collectFieldConstraints(
     const bracketed = own !== undefined && (own.includes("[") || own.includes("]"));
     // A data grid's row count, after the grid's own constraints and before its
     // fields', as the kernel reports it; not for a path that defines no key. Every grid: one
-    // with no maximum is held to the row cap (`DATA_GRID_ROWS_CAP`) when the rows are counted.
+    // with no maximum is held to the row cap when the rows are counted. A repeating section is
+    // held to the cap alone, as the kernel holds it.
+    if (!isDataGrid(node) && own !== undefined && !bracketed && !blocked) {
+      out.push({
+        componentId: node.id,
+        path: own,
+        required: false,
+        type: node.type,
+        rows: { collection: own, min: 0 }
+      });
+    }
     if (isDataGrid(node) && own !== undefined && !bracketed && !blocked) {
       const settings = dataGridSettingsOf(node);
       // By truthiness, as every rule is read: `minRows: null` is no formula.
@@ -607,7 +627,8 @@ export function isEmptyValue(value: unknown, type: string): boolean {
     return true;
   }
   if (typeof value === "string") {
-    return value.trim().length === 0;
+    // White space and characters that draw nothing are no answer, as the kernel reads them.
+    return kernelIsBlankText(value);
   }
   if (Array.isArray(value)) {
     return value.length === 0;
@@ -743,6 +764,15 @@ export function createFieldConstraintsStage(
    * edited. The stage's own `kinds` option wins; without it the context's map is read, so a
    * stage a host built from the root alone still reads the definition's types through it.
    */
+  /** The row shape (`items[].sku`) of every cell that holds an answer in a section's rows. */
+  let cellShapes: Set<string> | undefined;
+  const definedCells = (): Set<string> => {
+    if (cellShapes === undefined) {
+      const fields = kernelRowFields(normalizeDataGrids(root));
+      cellShapes = new Set(Object.keys(fields).map((id) => fields[id]!.collection + "[]" + fields[id]!.suffix));
+    }
+    return cellShapes;
+  };
   const prepare = (kinds: Readonly<Record<string, string>> | undefined) => {
     const constraints = collectFieldConstraints(root, {
       ...(options.pathOf !== undefined ? { pathOf: options.pathOf } : {}),
@@ -1030,17 +1060,70 @@ export function createFieldConstraintsStage(
           : 0;
       };
 
+      /**
+       * How many of a grid's rows carry an answer in the submission: a value other than `null`
+       * at a key one of the grid's cells defines (`definedCells`). A key the form does not
+       * define and a container holding nothing fill no row, as the kernel counts what is stored.
+       */
+      const filledRowsOf = (collection: string): number => {
+        const held = new Set(rowsOf(collection));
+        const filled = new Set<number>();
+        for (const key of Object.keys(context.values)) {
+          const parts = kernelEntryKeyParts(key);
+          if (
+            parts !== undefined &&
+            parts.collection === collection &&
+            held.has(parts.index) &&
+            definedCells().has(collection + "[]." + parts.rest) &&
+            valueAt(key) !== undefined &&
+            valueAt(key) !== null
+          ) {
+            filled.add(parts.index);
+          }
+        }
+        if (held.size > 0) {
+          return filled.size;
+        }
+        const posted = Object.prototype.hasOwnProperty.call(context.values, collection)
+          ? context.values[collection]
+          : undefined;
+        if (!Array.isArray(posted)) {
+          return 0;
+        }
+        const cells = [...definedCells()]
+          .filter((shape) => shape.startsWith(collection + "[]."))
+          .map((shape) => shape.slice(collection.length + 3).split("."));
+        return posted.filter((row) =>
+          cells.some((path) => {
+            let at: unknown = row;
+            for (const step of path) {
+              at =
+                at !== null &&
+                typeof at === "object" &&
+                !Array.isArray(at) &&
+                Object.prototype.hasOwnProperty.call(at, step)
+                  ? (at as Record<string, unknown>)[step]
+                  : undefined;
+            }
+            return at !== undefined && at !== null;
+          })
+        ).length;
+      };
+
       // The bounds the runtime resolved from the grids' formulas, else the fixed ones.
       const resolvedBounds = (context as FieldConstraintsContext).dataGridRowBounds;
+      // The most rows a collection may hold in this run: the host's cap, else the default.
+      const rowsCap = rowsCapOf((context as FieldConstraintsContext).rowsCap);
       const boundsOf = (constraint: FieldConstraint & { rows: NonNullable<FieldConstraint["rows"]> }) => {
         const resolved =
           resolvedBounds !== undefined && Object.prototype.hasOwnProperty.call(resolvedBounds, constraint.componentId)
             ? resolvedBounds[constraint.componentId]
             : undefined;
+        const own = resolved !== undefined ? resolved.maxRows : constraint.rows.max;
         return {
           min: resolved !== undefined ? resolved.minRows : constraint.rows.min,
-          // No maximum, fixed or resolved: the row cap adding a row is held to, as the kernel holds it.
-          max: (resolved !== undefined ? resolved.maxRows : constraint.rows.max) ?? DATA_GRID_ROWS_CAP
+          // No maximum below the cap, fixed or resolved: the row cap adding a row is held to, as the kernel holds it.
+          max: own !== undefined && own < rowsCap ? own : rowsCap
         };
       };
       // Each grid's most rows, by collection path: rows past it are refused as a whole
@@ -1055,14 +1138,17 @@ export function createFieldConstraintsStage(
         if (constraint.rows) {
           const count = rowCountOf(constraint.rows.collection);
           const { min, max } = boundsOf({ ...constraint, rows: constraint.rows });
-          if (count < min) {
+          // The least rows are counted among the rows that carry an answer, as the kernel counts
+          // them (its entries): an empty row is not stored.
+          const filled = min > 0 ? filledRowsOf(constraint.rows.collection) : 0;
+          if (filled < min) {
             errors.push({
               code: "rows.min",
               componentId: constraint.componentId,
               path: constraint.path,
               stage: stageId,
               source: "client",
-              parameters: { min, count }
+              parameters: { min, count: filled }
             });
           } else if (count > max) {
             errors.push({

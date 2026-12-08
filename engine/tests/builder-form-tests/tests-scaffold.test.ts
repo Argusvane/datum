@@ -506,9 +506,11 @@ describe("solving a condition", () => {
 });
 
 describe("row limits", () => {
-  it("brings the count to the limit from the rows the grid opens with, and checks it", () => {
+  // A row left empty is no row toward a grid's minimum, so the case the grid passes answers a
+  // cell in every row: the first one no rule decides (`kid_name` is shown by a rule).
+  it("brings the count to the limit from the rows the grid opens with, gives each row an answer, and checks it", () => {
     expect(sources(SCAFFOLD_FORM, "form:kids:minRows")).toEqual([
-      'test "Kids is accepted at the minimum of 1"\n  given journey = none\n  expect rows of kids = 1\n  check\n  expect no error on kids',
+      'test "Kids is accepted at the minimum of 1"\n  given journey = none\n  set kids[0].kid_age = 1\n  expect rows of kids = 1\n  check\n  expect no error on kids',
       'test "Kids is refused below the minimum of 1"\n  given journey = none\n  remove row 0 of kids\n  expect rows of kids = 0\n  check\n  expect error on kids: rows.min'
     ]);
   });
@@ -516,7 +518,7 @@ describe("row limits", () => {
   it("writes only the case at a maximum, because the form refuses a row past it", () => {
     const max = scaffold(SCAFFOLD_FORM, "form:kids:maxRows");
     expect(max.entries.map((entry) => entry.source)).toEqual([
-      'test "Kids is accepted at the maximum of 3"\n  given journey = none\n  add row to kids\n  add row to kids\n  expect rows of kids = 3\n  check\n  expect no error on kids'
+      'test "Kids is accepted at the maximum of 3"\n  given journey = none\n  add row to kids\n  add row to kids\n  set kids[0].kid_age = 1\n  set kids[1].kid_age = 1\n  set kids[2].kid_age = 1\n  expect rows of kids = 3\n  check\n  expect no error on kids'
     ]);
     expect(max.note).toBe(
       "The form refuses a row past the maximum, so a test cannot reach the error; only the case at the limit is written."
@@ -525,9 +527,53 @@ describe("row limits", () => {
 
   it("gives a limit that is one number answer a value, and the limit is that value", () => {
     expect(sources(SCAFFOLD_FORM, "form:pets:minRows")).toEqual([
-      'test "Pets is accepted at the minimum of count"\n  given journey = none\n  set count = 1\n  expect rows of pets = 1\n  check\n  expect no error on pets',
+      'test "Pets is accepted at the minimum of count"\n  given journey = none\n  set count = 1\n  set pets[0].pet_name = "x"\n  expect rows of pets = 1\n  check\n  expect no error on pets',
       'test "Pets is refused below the minimum of count"\n  given journey = none\n  set count = 1\n  remove row 0 of pets\n  expect rows of pets = 0\n  check\n  expect error on pets: rows.min'
     ]);
+  });
+});
+
+describe("row limits of a grid whose rows the scaffold cannot answer", () => {
+  it("leaves the rows to the author, with a comment, when no cell takes an answer it can write", () => {
+    const form = {
+      id: "f",
+      version: "1",
+      schemaVersion: "1",
+      root: {
+        id: "form",
+        type: "form",
+        configuration: {},
+        children: {
+          content: [
+            {
+              id: "files",
+              type: "dataGrid",
+              configuration: { label: "Files", minRows: 1 },
+              collection: { collectionPath: "files" },
+              rules: { minRows: "1" },
+              children: {
+                content: [
+                  { id: "tags", type: "checkboxes", configuration: { label: "Tags", options: OPTIONS } },
+                  { id: "sum", type: "number", configuration: { label: "Sum" }, rules: { value: "1 + 1" } },
+                  { id: "locked", type: "text", configuration: { label: "Locked", readOnly: true } }
+                ]
+              }
+            }
+          ]
+        }
+      }
+    } as unknown as FormDefinition;
+    const written = scaffold(form, "form:files:minRows");
+    expect(written.entries.map((entry) => entry.source)).toEqual([
+      'test "Files is accepted at the minimum of 1"\n  # give every row an answer: a row left empty does not count toward the minimum\n  expect rows of files = 1\n  check\n  expect no error on files',
+      'test "Files is refused below the minimum of 1"\n  remove row 0 of files\n  expect rows of files = 0\n  check\n  expect error on files: rows.min'
+    ]);
+    expect(written.note).toBe(
+      "Some values could not be chosen from the rule; fill in the lines marked with a comment."
+    );
+    for (const entry of written.entries) {
+      expect(kernelParseFormTests(entry.source, SIGNATURES).problems).toEqual([]);
+    }
   });
 });
 

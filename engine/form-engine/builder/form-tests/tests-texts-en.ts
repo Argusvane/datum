@@ -270,7 +270,9 @@ export const TESTS_EN = {
   "tests.scaffold.note.rows": "The row limit is too large to write out row by row, so only the other case is here.",
   "tests.scaffold.note.maxRows":
     "The form refuses a row past the maximum, so a test cannot reach the error; only the case at the limit is written.",
-  "tests.scaffold.pick.rows": 'pick answers that make "{formula}" a limit above 0'
+  "tests.scaffold.pick.rows": 'pick answers that make "{formula}" a limit above 0',
+  // The comment where a row-limit case must fill its rows and no cell takes an answer the scaffold can write.
+  "tests.scaffold.pick.fill": "give every row an answer: a row left empty does not count toward the minimum"
 } as const satisfies Record<string, string>;
 
 export const { builderText, builderPlural, builderTemplateParts, formatListText, areaWords } =

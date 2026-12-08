@@ -295,7 +295,12 @@ describe("a run with more than 65,535 errors", () => {
       } as unknown as ComponentNode
     ]);
     const rows = Array.from({ length: 70000 }, () => ({ sku: "" }));
-    const outcome = run(root, { rows });
+    // A section holds 500 rows unless the host raises the cap: past it the rows are refused as a
+    // whole and their cells are not read, so the run that floods the list is one a host allowed.
+    const capped = run(root, { rows });
+    expect(capped.errors).toHaveLength(501);
+    expect(capped.errors[0]).toMatchObject({ code: "rows.max", parameters: { max: 500, count: 70000 } });
+    const outcome = run(root, { rows }, { rowsCap: 70000 });
     expect(outcome.errors).toHaveLength(10001);
     expect(outcome.errors[0]?.code).toBe("required");
     expect(outcome.errors[10000]?.code).toBe("errors.truncated");

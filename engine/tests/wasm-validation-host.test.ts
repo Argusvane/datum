@@ -492,6 +492,23 @@ describe("wasm validation host: inspect, the introspection entry point", () => {
 });
 
 describe("wasm validation host: the instance's ABI and nested external data", () => {
+  it("names the ABI it speaks, so what is handed a host built elsewhere can compare it with its own", () => {
+    const instance = (abiVersion: string): WasmValidatorInstance => ({ abiVersion, run: () => '{"errors":[]}' });
+    // Its ABI's version: the engine's constant unless an ABI was handed in.
+    expect(new WasmValidationHost([], { instance: instance(WASM_ABI_VERSION) }).abiVersion).toBe(WASM_ABI_VERSION);
+    expect(createInProcessWasmValidationHost([]).abiVersion).toBe(WASM_ABI_VERSION);
+    const json = new JsonWasmAbi();
+    const other: WasmAbi = {
+      version: "0.3.0",
+      serializeContext: (context, policy) => json.serializeContext(context, policy),
+      deserializeContext: (payload) => json.deserializeContext(payload),
+      serializeOutcome: (outcome) => json.serializeOutcome(outcome),
+      deserializeOutcome: (payload) => json.deserializeOutcome(payload)
+    };
+    // A host of another ABI is sound by its own lights (its instance matches), and says which.
+    expect(new WasmValidationHost([], { abi: other, instance: instance("0.3.0") }).abiVersion).toBe("0.3.0");
+  });
+
   it("refuses a pre-instantiated sandbox whose ABI is not the host's before it runs anything", async () => {
     let ran = false;
     const stale: WasmValidatorInstance = {

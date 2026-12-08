@@ -139,6 +139,12 @@ export interface FormRuntimeConfig {
   /** The calendar day the rules read (`today()`), `YYYY-MM-DD`, or a function read on every recompute. Absent: the day where the page runs. */
   today?: string | (() => string) | undefined;
   /**
+   * The most rows a data grid or a repeating section may hold: the host's cap, a positive safe
+   * integer; absent, 500 (see `FormRuntimeDependencies.rowsCap`). The same number a server's
+   * sandbox is given as its `rowsCap`.
+   */
+  rowsCap?: number | undefined;
+  /**
    * What the rules' `host.` paths read (`host.role`): the page's own values, plain data. For
    * display only: they travel in no submission, and a server judges with values of its own.
    */
@@ -242,6 +248,7 @@ export function createFormRuntime(definition: FormDefinition, config: FormRuntim
     ...(config.formulaErrors !== undefined ? { formulaErrors: config.formulaErrors } : {}),
     ...(config.riskyPatterns !== undefined ? { riskyPatterns: config.riskyPatterns } : {}),
     ...(config.today !== undefined ? { today: config.today } : {}),
+    ...(config.rowsCap !== undefined ? { rowsCap: config.rowsCap } : {}),
     ...(config.hostContext !== undefined ? { hostContext: config.hostContext } : {})
   });
 }

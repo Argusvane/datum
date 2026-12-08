@@ -225,7 +225,7 @@ export function previewSubmissionAnswers(
 /**
  * The preview's answers as the browser's checks read them, the form's runtime's way:
  * flat keys as kernel JSON, a drawn row's empty keys kept, so the row is counted against the
- * grid's bounds and its cells are checked.
+ * grid's most and its cells are checked (the grid's least counts the rows holding an answer).
  */
 export function previewCheckedAnswers(
   root: ComponentNode,

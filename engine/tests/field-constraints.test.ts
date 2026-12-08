@@ -580,8 +580,15 @@ describe("field constraints — Required when", () => {
     ]);
     const constraints = collectFieldConstraints(gated);
     // Only the ticks are collected, and the row field's rule (read per row); none of the groups'
-    // rules is (the grid is, for its row count alone).
-    expect(constraints.map((constraint) => constraint.componentId)).toEqual(["orders", "sku", "qty", "ticked"]);
+    // rules is (the grid is, for its row count alone, and so is the section, for the row cap).
+    expect(constraints.map((constraint) => constraint.componentId)).toEqual([
+      "orders",
+      "items",
+      "sku",
+      "qty",
+      "ticked"
+    ]);
+    expect(constraints[1]).toMatchObject({ required: false, rows: { collection: "items", min: 0 } });
     expect(constraints[0]?.required).toBe(false);
     expect(constraints.filter((constraint) => "requiredWhen" in constraint).map((c) => c.componentId)).toEqual(["sku"]);
     // So the messages editor is offered no `required` for a code the stage never raises.
@@ -652,33 +659,46 @@ describe("a data grid's row count", () => {
     expect(validationCodesRaisedBy(formOf(grid({ minRows: 0 })))).toEqual(["required"]);
   });
 
-  it("raises rows.min and rows.max against the grid at its collection path, with min or max and the count", () => {
+  it("raises rows.min and rows.max against the grid at its collection path: the least counted among the rows holding an answer, the most among every row", () => {
     const stage = createFieldConstraintsStage(formOf(grid({ minRows: 2, maxRows: 3 })));
     const rows = (values: Record<string, unknown>) =>
       (stage.validate({ formId: "f", locale: "en", values }) as { errors: Array<{ code: string }> }).errors.filter(
         (error) => error.code.startsWith("rows.")
       );
-    expect(rows({ "items[0].sku": "a" })).toEqual([
+    const least = (count: number) => [
       {
         code: "rows.min",
         componentId: "items_grid",
         path: "items",
         stage: "field-constraints",
         source: "client",
-        parameters: { min: 2, count: 1 }
+        parameters: { min: 2, count }
       }
-    ]);
-    expect(rows({ items: [{}, {}, {}, {}] })).toEqual([
+    ];
+    const most = (count: number) => [
       {
         code: "rows.max",
         componentId: "items_grid",
         path: "items",
         stage: "field-constraints",
         source: "client",
-        parameters: { max: 3, count: 4 }
+        parameters: { max: 3, count }
       }
-    ]);
+    ];
+    expect(rows({ "items[0].sku": "a" })).toEqual(least(1));
+    // A row left empty is no row toward the least: two of them hold no answer, and the count
+    // the error gives is the rows that do.
+    expect(rows({ items: [{}, {}] })).toEqual(least(0));
+    expect(rows({ items: [{ sku: "a" }, {}] })).toEqual(least(1));
+    // A key holding no answer (a cleared one) fills no row.
+    expect(rows({ items: [{ sku: "a" }, { sku: null }] })).toEqual(least(1));
+    expect(rows({ "items[0].sku": "a", "items[1].sku": null })).toEqual(least(1));
+    // Toward the most every row counts, an empty one included: two filled and two empty are four.
+    expect(rows({ items: [{ sku: "a" }, { sku: "b" }, {}, {}] })).toEqual(most(4));
+    // Too few filled rows is said before too many rows: four empty ones are no filled row.
+    expect(rows({ items: [{}, {}, {}, {}] })).toEqual(least(0));
     expect(rows({ "items[0].sku": "a", "items[1].sku": "b" })).toEqual([]);
+    expect(rows({ items: [{ sku: "a" }, { sku: "b" }, {}] })).toEqual([]);
   });
 
   it("holds a grid with no maximum to DATA_GRID_ROWS_CAP rows, as the kernel and adding a row do; the cap is not a code the form names", () => {
@@ -756,16 +776,22 @@ describe("a data grid's row count", () => {
       ).errors
         .filter((error) => error.code.startsWith("rows."))
         .map((error) => [error.code, error.parameters]);
-    const values = { items: [{}, {}] };
+    const values = { items: [{ sku: "a" }, { sku: "b" }] };
     expect(rows(values)).toEqual([]);
     expect(rows(values, { items_grid: { minRows: 4, maxRows: 6 } })).toEqual([["rows.min", { min: 4, count: 2 }]]);
     expect(rows(values, { items_grid: { minRows: 0, maxRows: 1 } })).toEqual([["rows.max", { max: 1, count: 2 }]]);
     expect(rows(values, { items_grid: { minRows: 0, maxRows: undefined } })).toEqual([]);
+    // A resolved least is counted among the rows holding an answer, a resolved most among every
+    // row: one filled row and one empty are one toward the least and two toward the most.
+    const half = { items: [{ sku: "a" }, {}] };
+    expect(rows(half)).toEqual([["rows.min", { min: 2, count: 1 }]]);
+    expect(rows(half, { items_grid: { minRows: 1, maxRows: 6 } })).toEqual([]);
+    expect(rows(half, { items_grid: { minRows: 0, maxRows: 1 } })).toEqual([["rows.max", { max: 1, count: 2 }]]);
     // Another grid's entry, or an inherited name, leaves the fixed bounds.
-    expect(rows({ items: [{}] }, { other: { minRows: 0, maxRows: undefined } })).toEqual([
+    expect(rows({ items: [{ sku: "a" }] }, { other: { minRows: 0, maxRows: undefined } })).toEqual([
       ["rows.min", { min: 2, count: 1 }]
     ]);
-    expect(rows({ items: [{}] }, Object.create({ items_grid: { minRows: 0, maxRows: undefined } }))).toEqual([
+    expect(rows({ items: [{ sku: "a" }] }, Object.create({ items_grid: { minRows: 0, maxRows: undefined } }))).toEqual([
       ["rows.min", { min: 2, count: 1 }]
     ]);
   });

@@ -104,7 +104,7 @@ import { plugins as sharedPlugins, withPluginDataSources, type DatumPluginRegist
 // Journey diagnostics come in a lazy chunk, loaded by `debug` alone.
 import { reportJourneyDiagnostics } from "./journey-debug.js";
 import type { DatumPdfSupport } from "./pdf.js";
-import { loadWasmValidationHost } from "./wasm-loader.js";
+import { assignedHostAbiProblem, loadWasmValidationHost } from "./wasm-loader.js";
 import { loadWebAuthn } from "./webauthn-loader.js";
 import { ChunkLoadError } from "./chunk-load-error.js";
 // The journeys runtime: the engine and the render kit a journey form runs and draws
@@ -356,6 +356,19 @@ function toTimeoutMs(name: string, value: string): number {
   const parsed = Number(value.trim());
   if (value.trim() === "" || !Number.isInteger(parsed) || parsed < 0) {
     throw new Error(`${name} must be a whole number of milliseconds (0 for no limit), not "${value}"`);
+  }
+  return parsed;
+}
+
+/** A whole number of rows above 0: `rows-cap`. */
+function isRowsCap(value: unknown): value is number {
+  return typeof value === "number" && Number.isSafeInteger(value) && value > 0;
+}
+
+function toRowsCap(value: string): number {
+  const parsed = Number(value.trim());
+  if (value.trim() === "" || !isRowsCap(parsed)) {
+    throw new Error(`rows-cap must be a whole number of rows above 0, not "${value}"`);
   }
   return parsed;
 }
@@ -918,6 +931,7 @@ export class DatumFormElement extends ElementBase {
       "pdf-unknown-components",
       "formula-errors",
       "risky-patterns",
+      "rows-cap",
       "wasm",
       "wasm-log-level",
       "wasm-timeout",
@@ -947,6 +961,7 @@ export class DatumFormElement extends ElementBase {
   private pdfUnknownComponentsValue: PdfUnknownComponentPolicy | undefined;
   private formulaErrorsValue: FormulaErrorPolicy | undefined;
   private riskyPatternsValue: "refuse" | "allow" | undefined;
+  private rowsCapValue: number | undefined;
   private pdfSignerValue: PdfSigner | undefined;
   private pdfSignatureValue: PdfSignatureOptions | undefined;
 
@@ -1310,6 +1325,9 @@ export class DatumFormElement extends ElementBase {
           break;
         case "risky-patterns":
           this.riskyPatterns = value === null ? undefined : oneOf("risky-patterns", RISKY_PATTERN_POLICIES, value);
+          break;
+        case "rows-cap":
+          this.rowsCap = value === null ? undefined : toRowsCap(value);
           break;
         case "mode":
           if (value !== null && value !== "interactive" && value !== "readonly") {
@@ -1811,6 +1829,29 @@ export class DatumFormElement extends ElementBase {
   }
 
   /**
+   * The most rows a data grid or a repeating section may hold: the host's cap, a whole number
+   * above 0, 500 when unset. Add is disabled at it and a submission holding more is refused
+   * (`rows.max`); a grid's own `maxRows` applies below it. It is the page's and the server's
+   * setting, not the form's: a definition cannot raise it, and a server is given the same number
+   * (`rowsCap` of the sandbox's context) so the two agree. A value that is no such number is
+   * reported (`attribute.invalid`) and the cap keeps the value it had. The runtime reads it when
+   * the form is built, so changing it rebuilds the runtime, and the answers typed so far carry
+   * over. Also the `rows-cap` attribute.
+   */
+  public get rowsCap(): number | undefined {
+    return this.rowsCapValue;
+  }
+
+  public set rowsCap(value: number | undefined) {
+    if (value !== undefined && !isRowsCap(value)) {
+      reportError(this, "attribute.invalid", `rowsCap must be a whole number of rows above 0, not ${String(value)}`);
+      return;
+    }
+    this.rowsCapValue = value;
+    this.request("runtime");
+  }
+
+  /**
    * Who signs the PDFs: a `PdfSigner` — the page's own key through
    * `createWebCryptoPdfSigner`, or the person's hardware token through a local agent with
    * `createAgentPdfSigner`. Set, every `renderPdf` / `downloadPdf` that names no `signature`
@@ -1860,7 +1901,9 @@ export class DatumFormElement extends ElementBase {
    * has arrived. A page that imports `datum-wasm.js` itself assigns what its
    * `createWasmValidationHost` returns — the promise will do, and a submit before it settles
    * waits for it. Such a host carries its own plugins; `wasmPlugins` is for the module the
-   * element loads.
+   * element loads. Its ABI (`host.abiVersion`) must be this element's `WASM_ABI_VERSION`, as a
+   * loaded module's must: a host that speaks another, or names none, is never the sandbox in
+   * use, is reported as `datum-error` `sandbox.unavailable`, and every submit is refused.
    */
   public get wasmValidationHost(): WasmValidationHost | undefined {
     return this.wasmHostReady ?? this.wasmLoad?.ready;
@@ -1873,10 +1916,23 @@ export class DatumFormElement extends ElementBase {
     if (value !== undefined) {
       Promise.resolve(value).then(
         (host) => {
-          if (this.wasmHostValue === value) {
-            this.wasmHostReady = host;
-            emit<DatumFormWasmReadyDetail>(this, "datum-wasm-ready", { host });
+          if (this.wasmHostValue !== value) {
+            return;
           }
+          // Held to this element's ABI as a module the element loads is: a host of another is
+          // never the sandbox in use, and a submit fails closed on it (ensureWasmHost).
+          const stale = assignedHostAbiProblem(host);
+          if (stale !== undefined) {
+            reportError(
+              this,
+              "sandbox.unavailable",
+              "The validation sandbox the page assigned cannot be used",
+              new Error(stale)
+            );
+            return;
+          }
+          this.wasmHostReady = host;
+          emit<DatumFormWasmReadyDetail>(this, "datum-wasm-ready", { host });
         },
         (error: unknown) => {
           if (this.wasmHostValue === value) {
@@ -3887,6 +3943,8 @@ export class DatumFormElement extends ElementBase {
         // The policy for rules the parser rejects (formulas), for the runtime's compile and its sandbox.
         ...(this.formulaErrorsValue !== undefined ? { formulaErrors: this.formulaErrorsValue } : {}),
         ...(this.riskyPatternsValue !== undefined ? { riskyPatterns: this.riskyPatternsValue } : {}),
+        // The host's cap on a grid's or a section's rows, for the runtime and its sandbox.
+        ...(this.rowsCapValue !== undefined ? { rowsCap: this.rowsCapValue } : {}),
         // What the rules' `host.` paths read, from the start: the first paint already follows it.
         ...(this.hostContextValue !== undefined ? { hostContext: this.hostContextValue } : {}),
         // With a way to a sandbox, the runtime gets a stage that defers to it: what the
@@ -4102,7 +4160,16 @@ export class DatumFormElement extends ElementBase {
       return Promise.reject(this.leftOut("wasm", "The validation sandbox"));
     }
     if (this.wasmHostValue !== undefined) {
-      return Promise.resolve(this.wasmHostValue);
+      // The page's host is no module this element loaded, so its ABI is compared here, before
+      // every run: one that speaks another rejects, and the submit is refused, never sent on
+      // unvalidated (the runtime reads a sandbox that could not run as `wasm.execution_error`).
+      return Promise.resolve(this.wasmHostValue).then((host) => {
+        const stale = assignedHostAbiProblem(host);
+        if (stale !== undefined) {
+          throw new Error(stale);
+        }
+        return host;
+      });
     }
     const spec = this.wasmSpec;
     if (spec === undefined) {

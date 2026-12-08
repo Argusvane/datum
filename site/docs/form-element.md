@@ -225,7 +225,7 @@ Some settings are read when the form is built, so changing one builds the form a
 - `plugins` (and a plugin registered on the page later)
 - `componentDefinitions`, `features`, `formulaErrors` and `riskyPatterns`
 - the signing properties
-- `validateTimeout` and `dataSourceTimeout`
+- `validateTimeout`, `dataSourceTimeout` and `rowsCap`
 - `wasm` or `wasmValidationHost`, when the sandbox appears or goes
 
 A rebuild:

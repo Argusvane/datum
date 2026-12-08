@@ -35,6 +35,9 @@ export function contextFor(
   if (input.logLevel !== undefined) {
     context["logLevel"] = input.logLevel;
   }
+  if (input.rowsCap !== undefined) {
+    context["rowsCap"] = input.rowsCap;
+  }
   if (fixture.policy?.formulaErrors !== undefined) {
     context["formulaErrors"] = fixture.policy.formulaErrors;
   }

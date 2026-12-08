@@ -7,11 +7,10 @@
  * box sharing a choice's key behind a `visibleWhen`. A fill is a list of steps through the
  * runtime's public API, answers that break a constraint among them.
  *
- * Kept out on purpose, as questions already open: `power()` (its last digit can differ between
- * engines), a formula reading a key no component owns, a choice with no usable options (it takes
- * any shape), a rule run on one side only (`run: "server"`), and anything reading `host.` or
- * `today()`. What the generated cases themselves found is kept out where a comment says so, each
- * pointing at its case under "known divergences" in the test file.
+ * Kept out on purpose: `power()`, a formula reading a key no component owns, a choice with no
+ * usable options (any answer to it is refused), a rule run on one side only (`run: "server"`),
+ * and anything reading `host.` or `today()`. What the generated cases themselves found is kept
+ * out where a comment says so.
  */
 import type { ComponentNode, ComponentRules, FormDefinition } from "../form-engine/core/schema/types.js";
 import type { Answer, Step } from "./both-sides-harness.js";
@@ -757,8 +756,8 @@ function movers(members: readonly Member[], member: Member): Set<Member> {
  * The members a forged answer for could feed a loop: a field whose showing turns on its own
  * answer (through its rule, a calculation or a row count), and everything such a field reads.
  * A loop can settle more than one way, and the answers a fold is first handed pick the way, on
- * both sides, so a forged answer there is not one the kernel can be held to ignore (see "known
- * divergences" in both-sides-invariants.test.ts for one written out).
+ * both sides, so a forged answer there is not one the kernel can be held to ignore (the row-count loop written out in
+ * both-sides-invariants.test.ts is one, which the kernel refuses).
  */
 export function loopFed(members: readonly Member[]): Set<Member> {
   const fed = new Set<Member>();

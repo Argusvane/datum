@@ -49,7 +49,17 @@ const ELIGIBILITY: FormDefinition = {
     configuration: { title: "Eligibility" },
     children: {
       content: [
-        { id: "resident", type: "select", configuration: { required: true } },
+        {
+          id: "resident",
+          type: "select",
+          configuration: {
+            required: true,
+            options: [
+              { value: "yes", label: "Yes" },
+              { value: "no", label: "No" }
+            ]
+          }
+        },
         { id: "employed", type: "checkbox", configuration: {} },
         { id: "business_name", type: "text", configuration: { required: true } },
         { id: "employer", type: "text", configuration: { required: true } },
@@ -462,7 +472,17 @@ describe("a page check and the browser's Continue agree on Required when", () =>
       configuration: {},
       children: {
         content: [
-          { id: "contact", type: "radio", configuration: {} },
+          {
+            id: "contact",
+            type: "radio",
+            configuration: {
+              options: [
+                { value: "email", label: "Email" },
+                { value: "phone", label: "Phone" },
+                { value: "post", label: "Post" }
+              ]
+            }
+          },
           { id: "phone", type: "text", configuration: {}, rules: { requiredWhen: eq("contact", "phone") } },
           { id: "staff_note", type: "text", configuration: {}, rules: { requiredWhen: eq("host.role", "staff") } },
           {

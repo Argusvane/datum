@@ -288,13 +288,15 @@ describe("the QuickJS program, kernel hardening", async () => {
     const big = await createQuickJsValidationHost([], { maxEvalMs: 60000, memoryLimitBytes: 512 * 1024 * 1024 });
     for (const sku of ["", "ok"]) {
       // Relative: 4x the rows costs about 4x (linear); the old quadratic walk cost about 16x.
+      // The host raises the row cap: a section past it (500 by default) is refused as a whole
+      // and its cells are not read, which is not the work this measures.
       const warm = Array.from({ length: 5000 }, () => ({ sku }));
       const warmStarted = Date.now();
-      await runWith(big, rowsForm, { rows: warm });
+      await runWith(big, rowsForm, { rows: warm }, { rowsCap: 20000 });
       const warmMs = Date.now() - warmStarted;
       const rows = Array.from({ length: 20000 }, () => ({ sku }));
       const started = Date.now();
-      const out = await runWith(big, rowsForm, { rows });
+      const out = await runWith(big, rowsForm, { rows }, { rowsCap: 20000 });
       // The list is cut at 10,000 with an errors.truncated entry.
       expect(out.errors, JSON.stringify(sku)).toHaveLength(sku === "" ? 10001 : 0);
       // About 0.8 s here; it was 3.7 s (quadratic) before.
@@ -306,7 +308,11 @@ describe("the QuickJS program, kernel hardening", async () => {
   it("more than 65,535 errors come back (cut at 10,000), not a RangeError", async () => {
     const big = await createQuickJsValidationHost([], { maxEvalMs: 120000, memoryLimitBytes: 768 * 1024 * 1024 });
     const rows = Array.from({ length: 70000 }, () => ({ sku: "" }));
-    const out = await runWith(big, rowsForm, { rows });
+    // Under the default row cap the rows past 500 are refused as a whole, their cells unread.
+    const capped = await runWith(big, rowsForm, { rows });
+    expect(capped.errors).toHaveLength(501);
+    expect(capped.errors[0]).toMatchObject({ code: "rows.max", parameters: { max: 500, count: 70000 } });
+    const out = await runWith(big, rowsForm, { rows }, { rowsCap: 70000 });
     expect(out.errors).toHaveLength(10001);
     expect(out.errors[10000]?.code).toBe("errors.truncated");
     big.dispose();

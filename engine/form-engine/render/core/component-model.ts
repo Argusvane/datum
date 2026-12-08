@@ -25,7 +25,7 @@ import { readComponentClassNames } from "../../core/schema/component-classes.js"
 import type { ComponentOptionState } from "./component-options.js";
 import { buildRowKeys, collectionPathOf, createValuePathResolver } from "../../core/tree/data-scope.js";
 import { parseComponentPath, stringifyComponentPath } from "../../core/tree/component-path.js";
-import { DATA_GRID_ROWS_CAP } from "../../core/schema/data-grid.js";
+import { rowsCapOf } from "../../core/schema/data-grid.js";
 import { resolveFieldLocking } from "./render-policy.js";
 import { isBlockingError, wordComponentErrors } from "./error-wording.js";
 
@@ -56,9 +56,14 @@ export type {
 /**
  * How many entries a collection holds in the answers: one past the highest entry index any key
  * `collectionPath[n].…` carries. The runtime keeps a key for every field of every row it draws,
- * an empty one included, so a row with nothing typed in yet is still counted.
+ * an empty one included, so a row with nothing typed in yet is still counted. `rowsCap` is the
+ * most rows a collection may hold (`FormRuntime.rowsCap`); absent, 500.
  */
-export function collectionEntryCount(values: Readonly<Record<string, unknown>>, collectionPath: string): number {
+export function collectionEntryCount(
+  values: Readonly<Record<string, unknown>>,
+  collectionPath: string,
+  rowsCap?: number
+): number {
   const prefix = `${collectionPath}[`;
   let count = 0;
   for (const key of Object.keys(values)) {
@@ -70,8 +75,9 @@ export function collectionEntryCount(values: Readonly<Record<string, unknown>>, 
       count = parts.index + 1;
     }
   }
-  // A key naming an entry far past the rest is drawn no further than a grid may hold.
-  return count > DATA_GRID_ROWS_CAP ? DATA_GRID_ROWS_CAP : count;
+  // A key naming an entry far past the rest is drawn no further than a collection may hold.
+  const cap = rowsCapOf(rowsCap);
+  return count > cap ? cap : count;
 }
 
 /** The id of the line under a worked-out value's copy, which describes its control. */
@@ -328,7 +334,7 @@ export function buildComponentModels(
     depth: number,
     containerPath: string[]
   ): RenderCollectionRows => {
-    const count = collectionEntryCount(state.values, collectionPath);
+    const count = collectionEntryCount(state.values, collectionPath, context.rowsCap);
     const entries: RenderComponentModel[][] = [];
     for (let index = 0; index < count; index += 1) {
       const entryKey = context.entryKeys?.get(collectionPath)?.[index];

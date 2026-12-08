@@ -727,28 +727,57 @@ describe("kernelCheckOptions: what a choice is", () => {
     expect(check(root, { panel: "y", go: "y", items: "y", ext: "y" }, undefined)).toEqual([]);
   });
 
-  it("leaves a select, radio or checkboxes with no options and no data.sourceId unchecked: no refusal, whatever the answer", () => {
-    // A host may name its source at a property path the definition does not carry; the kernel
-    // cannot know that source, so it fails open rather than refusing every answer.
+  it("refuses any answer to a select, radio or checkboxes with no options and no data.sourceId: a choice of no options", () => {
+    // The renderer draws such a control with nothing to pick, so no answer to it can have been
+    // chosen. A source a host names at a property path of its own (`lookup.source`) is not one
+    // the definition carries: the kernel reads `data.sourceId` alone, so that question is a
+    // choice of no options too, whatever the snapshot holds.
     for (const type of ["select", "radio", "checkboxes"]) {
       const root = form(leaf("q", type, { lookup: { source: "provinces" } }), leaf("r", type, { options: [] }));
-      expect(kernelOptionQuestions(root).questions, type).toEqual([]);
+      const kind = type === "checkboxes" ? "several" : "one";
+      expect(kernelOptionQuestions(root).questions, type).toEqual([
+        { componentId: "q", path: "q", shape: "q", kind, options: [] },
+        { componentId: "r", path: "r", shape: "r", kind, options: [] }
+      ]);
+      // A value picked, or a shape no choice takes: refused all the same.
       for (const value of ["ZZ", { ZZ: true }, 5, ["ZZ"], true]) {
-        expect(check(root, { q: value, r: value }, { provinces: [] }), type + " " + JSON.stringify(value)).toEqual([]);
+        expect(
+          check(root, { q: value, r: value }, { provinces: [{ value: "ZZ" }] }),
+          type + " " + JSON.stringify(value)
+        ).toEqual([refused("q", "q", ["q"]), refused("r", "r", ["r"])]);
       }
+      // No answer is no pick, and passes: nothing sent, an empty text, and for a checkbox group
+      // a record with no box ticked.
+      for (const value of [undefined, null, "", ...(type === "checkboxes" ? [{}, { ZZ: false }] : [])]) {
+        expect(check(root, { q: value, r: value }, undefined), type + " " + JSON.stringify(value)).toEqual([]);
+      }
+      expect(check(root, {}, undefined), type).toEqual([]);
     }
   });
 
-  it("does not check a standard choice whose inline list is empty or unreadable and that names no source", () => {
+  it("checks a standard choice whose inline list is empty or unreadable and that names no source as a choice of no options", () => {
     const root = form(
       leaf("a", "select", { options: [] }),
       leaf("b", "radio", { options: "x,y" }),
       leaf("c", "checkboxes", {}),
       leaf("e", "select", { options: [{ label: "no value" }, { value: 1 }] })
     );
-    expect(check(root, { a: "x", b: "x", c: { x: true }, e: "1" }, undefined)).toEqual([]);
-    // Not a choice, so its shape is not held either.
-    expect(check(root, { a: { x: true }, c: "x" }, undefined)).toEqual([]);
+    expect(check(root, { a: "x", b: "x", c: { x: true }, e: "1" }, undefined)).toEqual([
+      refused("a", "a", ["a"]),
+      refused("b", "b", ["b"]),
+      refused("c", "c", ["c"]),
+      refused("e", "e", ["e"])
+    ]);
+    // A choice, so its shape is held too: a record for a select, a text for a checkbox group.
+    expect(check(root, { a: { x: true }, c: "x" }, undefined)).toEqual([
+      refused("a", "a", ["a"]),
+      refused("c", "c", ["c"])
+    ]);
+    // Left unanswered, each passes: a form may carry such a question and still be submitted.
+    expect(check(root, { a: "", b: null, c: { x: false } }, undefined)).toEqual([]);
+    // One usable option, and it is an ordinary choice again.
+    const fixed = form(leaf("a", "select", { options: options("x") }));
+    expect(check(fixed, { a: "x" }, undefined)).toEqual([]);
   });
 
   it("reads only the options the renderer draws: an entry whose label is not text is not offered", () => {
@@ -800,8 +829,10 @@ describe("kernelCheckOptions: malformed input never throws", () => {
       }
     } as unknown as ComponentNode;
     expect(() => check(tree, { ok: "b", nocfg: "z" }, undefined)).not.toThrow();
-    // A select whose configuration is not a record carries no options: not a choice.
-    expect(check(tree, { ok: "b", nocfg: "z" }, undefined).map((error) => error.componentId)).toEqual(["ok"]);
+    // A select whose configuration is not a record carries no options: a choice of no options,
+    // so its answer is refused beside the one that is not among `ok`'s.
+    expect(check(tree, { ok: "b", nocfg: "z" }, undefined).map((error) => error.componentId)).toEqual(["ok", "nocfg"]);
+    expect(check(tree, { ok: "a" }, undefined)).toEqual([]);
     const numeric = {
       id: "form",
       type: "form",

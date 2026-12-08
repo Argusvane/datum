@@ -12,6 +12,7 @@ import {
   kernelHoldsSecretSource,
   kernelRedactSecretProblems,
   kernelFormulaPolicy,
+  kernelIsDateAnswer,
   kernelNormalizePath,
   kernelParseFormula,
   publicDefinition,
@@ -152,6 +153,10 @@ export interface SubmissionServiceDeps {
    * The calendar day formulas read through `today()`, as `YYYY-MM-DD`. Absent, the local
    * calendar date of `clock()`. One value per judgement: the sandbox and the server's own fold
    * read the same day, and a delivery judged across midnight does not disagree with itself.
+   * What it answers must be a real calendar date in exactly that form (a month 01 to 12 and a
+   * day that month has in that year, so `2026-02-30` is none): anything else is the host's
+   * mistake and throws a {@link HostContextError}, never a verdict judged under no day. The day
+   * is not compared with the server's clock.
    */
   today?: () => string;
   ids?: () => string;
@@ -163,6 +168,18 @@ export interface SubmissionServiceDeps {
    * takes file uploads inline raises it. `Infinity` turns the check off.
    */
   maxBodyBytes?: number;
+  /**
+   * The most rows a collection may hold in a delivery, a data grid and a repeating section alike:
+   * the host's cap, a positive safe integer, handed to every run as the sandbox context's
+   * `rowsCap`. A collection with more is refused by the sandbox with `rows.max` at its collection
+   * path (`parameters` `{ max, count }`). Absent, the sandbox's default, 500. One number for every
+   * form: it is not a setting of a form and a definition cannot raise it; a grid's own `maxRows`
+   * applies below it, and an authored `minRows` or `maxRows` is read as at most 500 whatever the
+   * cap. A page that draws these forms sets the same number on its runtime (`rowsCap`, the
+   * `rows-cap` attribute of `<datum-form>`), so the browser stops adding rows where the server
+   * refuses them. Any other value throws a {@link RowsCapError} when the service is created.
+   */
+  rowsCap?: number;
 }
 
 /** The default for {@link SubmissionServiceDeps.maxBodyBytes}: 1 MiB. */
@@ -407,15 +424,29 @@ function titleOf(definition: FormDefinition): string | undefined {
 }
 
 /**
- * A host context that is no plain object of JSON values: the host's mistake, never the filler's, so
- * it is a `TypeError` for the programmer. It carries the wire's word for it (`server.unavailable`) so
- * {@link errorResponse} answers it 503 where a host's provider failing is answered the same way.
+ * A host context that is no plain object of JSON values, or a `today` that is no calendar date:
+ * the host's mistake, never the filler's, so it is a `TypeError` for the programmer. It carries
+ * the wire's word for it (`server.unavailable`) so {@link errorResponse} answers it 503 where a
+ * host's provider failing is answered the same way.
  */
 export class HostContextError extends TypeError {
   readonly code = "server.unavailable" as const;
   constructor(message: string) {
     super(message);
     this.name = "HostContextError";
+  }
+}
+
+/**
+ * A row cap ({@link SubmissionServiceDeps.rowsCap}) that is not a positive safe integer: the
+ * host's mistake, made once in its configuration, so it is a `RangeError` for the programmer,
+ * thrown by {@link createSubmissionService} before any delivery is read. A wrong cap is never
+ * read as the default, which may be higher than the host meant.
+ */
+export class RowsCapError extends RangeError {
+  constructor(message: string) {
+    super(message);
+    this.name = "RowsCapError";
   }
 }
 
@@ -454,6 +485,27 @@ function plainHostContext(value: unknown): Record<string, unknown> | undefined {
 function localCalendarDate(moment: Date): string {
   const pad = (value: number, width = 2): string => String(value).padStart(width, "0");
   return `${pad(moment.getFullYear(), 4)}-${pad(moment.getMonth() + 1)}-${pad(moment.getDate())}`;
+}
+
+/**
+ * The day a judgement or a render reads: what the host's `today` answers, else the local calendar
+ * date of the clock. The host's day is held to the engine's own reading of a date answer
+ * (`kernelIsDateAnswer`: `YYYY-MM-DD` exactly, a month 01 to 12, a day the month has in that
+ * year), the one the kernel checks `context.today` by. The kernel would warn and judge under no
+ * day, with every clock-reading rule skipped, so a day that is none is refused here instead
+ * (a {@link HostContextError}). Nothing compares it with the clock.
+ */
+function calendarDay(today: (() => string) | undefined, clock: () => Date): string {
+  if (today === undefined) {
+    return localCalendarDate(clock());
+  }
+  const day: unknown = today();
+  if (typeof day !== "string" || !kernelIsDateAnswer(day)) {
+    throw new HostContextError(
+      `today must answer a real calendar date as YYYY-MM-DD; it answered ${typeof day === "string" ? JSON.stringify(day) : typeof day}`
+    );
+  }
+  return day;
 }
 
 /** The policy for a form: the server's setting, else the form's own word, else `"warn"`. */
@@ -874,6 +926,11 @@ export function createSubmissionService(deps: SubmissionServiceDeps): Submission
       "Bind a QuickJS host instead: createQuickJsValidator from @argusvane/datum-submissions/node."
     );
   }
+  // The host's row cap: a positive safe integer, or none (the sandbox's default).
+  const rowsCap = deps.rowsCap;
+  if (rowsCap !== undefined && !(typeof rowsCap === "number" && Number.isSafeInteger(rowsCap) && rowsCap > 0)) {
+    throw new RowsCapError(`rowsCap must be a positive safe integer, not ${String(rowsCap)}`);
+  }
   const clock = deps.clock ?? (() => new Date());
   const ids = deps.ids ?? (() => globalThis.crypto.randomUUID());
   const { store } = deps;
@@ -1044,7 +1101,7 @@ export function createSubmissionService(deps: SubmissionServiceDeps): Submission
     // is the served definition, and the stored original is never touched.
     const compiled = entry.compiled ?? compileDefinition(definition, settings.validation.riskyPatterns).compiled;
     const policy = policyOf(definition, settings);
-    const today = deps.today ? deps.today() : localCalendarDate(clock());
+    const today = calendarDay(deps.today, clock);
     let journeyId = journeyIdOf(envelope);
     if (journeyId === undefined) {
       // A body that names no journey on a form that has journeys is judged by the form's only
@@ -1165,7 +1222,9 @@ export function createSubmissionService(deps: SubmissionServiceDeps): Submission
       ...(options.hostContext !== undefined ? { hostContext: options.hostContext } : {}),
       reportFold: true,
       formulaErrors: policy,
-      ...(settings.validation.riskyPatterns !== undefined ? { riskyPatterns: settings.validation.riskyPatterns } : {})
+      ...(settings.validation.riskyPatterns !== undefined ? { riskyPatterns: settings.validation.riskyPatterns } : {}),
+      // The host's row cap, the same for every form; absent, the sandbox holds its default.
+      ...(rowsCap !== undefined ? { rowsCap } : {})
     };
     // The answer is read inside the same guard as the call: a sandbox that answers something
     // other than a verdict (a `null`, `{}`, a string, `errors` that is no list) is as
@@ -1321,7 +1380,7 @@ export function createSubmissionService(deps: SubmissionServiceDeps): Submission
       // conditions choose the layout unless the operator named one, which overrides them.
       definition: entry.definition,
       // The day and the policy the verdict was judged under, so a layout's `today()` agrees with it.
-      today: deps.today ? deps.today() : localCalendarDate(clock()),
+      today: calendarDay(deps.today, clock),
       // And the host context it was judged with, so a layout's `host.` reads agree with it too.
       ...(hostContext !== undefined ? { hostContext } : {}),
       formulaErrors: policyOf(entry.definition, entry.settings),

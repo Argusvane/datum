@@ -82,7 +82,7 @@ describe("a data grid in the sandbox: QuickJS and the in-process kernel agree", 
     return fromSandbox;
   };
 
-  it("counts rows alike, an empty row posted as {} included, and refuses below the minimum and above the maximum", async () => {
+  it("counts rows alike, the least among the rows holding an answer and the most among every row, and refuses below the minimum and above the maximum", async () => {
     const seen = new Set<string>();
     for (const values of cases) {
       const outcome = abi.deserializeOutcome(await runBoth(container, values));
@@ -175,13 +175,18 @@ describe("a data grid in the sandbox: QuickJS and the in-process kernel agree", 
   );
 
   it("evaluates a bound formula alike: a whole number wins, anything else leaves the fixed bound, a row read is never evaluated", async () => {
+    // Rows that hold an answer: what a grid's least counts. Its most counts an empty row too.
+    const guest = { name: "Ada" };
+    const room = { room: "12" };
     const formulaCases: Array<Record<string, unknown>> = [
-      { people: 3, guests: [{}, {}], rooms: [{}] },
-      { people: 2, guests: [{}, {}, {}, {}], rooms: [] },
-      { people: 2.5, guests: [], rooms: [{}] },
-      { people: -1, guests: [{}, {}, {}, {}, {}, {}, {}], rooms: [{}] },
-      { guests: [{}], rooms: [{}] },
-      { people: 9000, guests: [{}], rooms: [{}] }
+      { people: 3, guests: [guest, guest], rooms: [room] },
+      { people: 2, guests: [guest, guest, {}, {}], rooms: [] },
+      { people: 2.5, guests: [], rooms: [room] },
+      { people: -1, guests: [guest, {}, {}, {}, {}, {}, {}], rooms: [room] },
+      { guests: [guest], rooms: [room] },
+      { people: 9000, guests: [guest], rooms: [room] },
+      // A row left empty is no row toward the least, a formula's or a fixed one.
+      { people: 2, guests: [guest, {}], rooms: [{}] }
     ];
     const seen: unknown[] = [];
     for (const values of formulaCases) {
@@ -198,9 +203,13 @@ describe("a data grid in the sandbox: QuickJS and the in-process kernel agree", 
       // The maximum's formula comes to 0, a whole number: it wins, and reads as the fixed minimum of 1.
       [["rows.max", "guests", { max: 1, count: 7 }]],
       [],
-      [["rows.min", "guests", { min: 500, count: 1 }]]
+      [["rows.min", "guests", { min: 500, count: 1 }]],
+      [
+        ["rows.min", "guests", { min: 2, count: 1 }],
+        ["rows.min", "rooms", { min: 1, count: 0 }]
+      ]
     ]);
-    const server = abi.deserializeOutcome(await runBoth(formulaBounds, { people: 1, guests: [{}], rooms: [{}] }));
+    const server = abi.deserializeOutcome(await runBoth(formulaBounds, { people: 1, guests: [guest], rooms: [room] }));
     expect(server.serverRules).toEqual(["guests"]);
   });
 
@@ -245,7 +254,9 @@ describe("a data grid in the sandbox: QuickJS and the in-process kernel agree", 
   });
 
   // Further kernel edge cases, each answered alike.
-  it("counts a row whose every key is stripped, or that holds only empty objects, alike", async () => {
+  // Such a row holds no answer once read, so it is no row toward the least; its required cells
+  // are asked all the same.
+  it("counts a row whose every key is stripped, or that holds only empty objects, alike: no row toward the least", async () => {
     const withAddress = formOf({
       id: "lines",
       type: "dataGrid",
@@ -278,9 +289,9 @@ describe("a data grid in the sandbox: QuickJS and the in-process kernel agree", 
       );
     }
     expect(counted).toEqual([
-      ['rows.min@items{"count":2,"min":3}', "required@items[0].sku", "required@items[1].sku"],
-      ["required@items[0].sku", "required@items[1].sku"],
-      ['rows.min@items{"count":1,"min":3}', "required@items[0].sku"]
+      ['rows.min@items{"count":0,"min":3}', "required@items[0].sku", "required@items[1].sku"],
+      ['rows.min@items{"count":1,"min":3}', "required@items[0].sku", "required@items[1].sku"],
+      ['rows.min@items{"count":0,"min":3}', "required@items[0].sku"]
     ]);
   });
 
@@ -328,7 +339,7 @@ describe("a data grid in the sandbox: QuickJS and the in-process kernel agree", 
       },
       children: { content: [{ id: "v", type: "text", configuration: {} }] }
     });
-    const outcome = abi.deserializeOutcome(await runBoth(rowReads, { g: [{}, {}] }));
+    const outcome = abi.deserializeOutcome(await runBoth(rowReads, { g: [{ v: "a" }, { v: "b" }] }));
     expect(outcome.errors).toEqual([]);
     expect(outcome.serverRules ?? []).toEqual([]);
     const request = stableStringify({

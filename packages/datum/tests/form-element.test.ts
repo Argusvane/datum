@@ -17,8 +17,11 @@ import {
   type DraftStore,
   type FormDefinition,
   type FormDraft,
+  JsonWasmAbi,
   RemoteDataSourceProvider,
-  WASM_ABI_VERSION
+  WASM_ABI_VERSION,
+  type WasmAbi,
+  WasmValidationHost
 } from "@argusvane/datum-engine";
 
 import { ACME_PDF_HEADING_COLOR, ACME_PDF_THEME } from "./fixtures/acme-theme.js";
@@ -2441,5 +2444,119 @@ describe("<datum-form> sandbox module: bounded wait and the ABI check", () => {
   it("the real sandbox module exports the engine's ABI, so a current module is accepted", async () => {
     const module = await import("../src/wasm.js");
     expect(module.WASM_ABI_VERSION).toBe(WASM_ABI_VERSION);
+  });
+
+  /** A host as another release's sandbox module would build it: sound by its own ABI, which is not this element's. */
+  function hostSpeaking(version: string, ran: () => void): WasmValidationHost {
+    const current = new JsonWasmAbi();
+    const abi: WasmAbi = {
+      version,
+      serializeContext: (context, policy) => current.serializeContext(context, policy),
+      deserializeContext: (payload) => current.deserializeContext(payload),
+      serializeOutcome: (outcome) => current.serializeOutcome(outcome),
+      deserializeOutcome: (payload) => current.deserializeOutcome(payload)
+    };
+    return new WasmValidationHost([], {
+      abi,
+      instance: {
+        abiVersion: version,
+        run: () => {
+          ran();
+          return '{"errors":[],"values":{}}';
+        }
+      }
+    });
+  }
+
+  async function submitAssigned(host: unknown) {
+    const element = mount((el) => {
+      el.wasmValidationHost = host as WasmValidationHost;
+      el.definition = sampleDefinition();
+    });
+    const errors = listen<DatumErrorDetail>(element, "datum-error");
+    const ready = listen<DatumFormWasmReadyDetail>(element, "datum-wasm-ready");
+    await paintedForm(element);
+    element.runtime!.setValue("fullName", "Ada Lovelace");
+    return { element, errors, ready, detail: await element.submit() };
+  }
+
+  it("a host the page assigned that speaks another ABI is refused before it runs, and the submit fails closed", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const ran = vi.fn();
+    const stale = hostSpeaking("0.8.0", ran);
+    expect(stale.abiVersion).toBe("0.8.0");
+    const { element, errors, ready, detail } = await submitAssigned(stale);
+    // Refused as a sandbox that could not run is, never sent on unvalidated.
+    expect(detail.accepted).toBe(false);
+    expect(detail.submission).toBeUndefined();
+    expect(detail.errors).toMatchObject([{ code: "wasm.execution_error", source: "wasm" }]);
+    expect(ran).not.toHaveBeenCalled();
+    // Told as a stale module is: the same code, the same sentence about the ABI.
+    const told = errors.filter((e) => e.code === "sandbox.unavailable");
+    expect(told).toHaveLength(1);
+    expect((told[0]!.cause as Error).message).toBe(
+      `The sandbox the page assigned speaks ABI 0.8.0, this element needs ABI ${WASM_ABI_VERSION}; rebuild or update datum-wasm.js`
+    );
+    // Never the sandbox in use, and never announced as arrived.
+    expect(element.wasmValidationHost).toBeUndefined();
+    expect(ready).toHaveLength(0);
+    // Every later submit is refused too.
+    expect((await element.submit()).accepted).toBe(false);
+    expect(ran).not.toHaveBeenCalled();
+  });
+
+  it("a promise of a host that speaks another ABI is refused the same way", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const ran = vi.fn();
+    const { element, errors, detail } = await submitAssigned(Promise.resolve(hostSpeaking("2.0.0", ran)));
+    expect(detail.accepted).toBe(false);
+    expect(detail.errors).toMatchObject([{ code: "wasm.execution_error", source: "wasm" }]);
+    expect(ran).not.toHaveBeenCalled();
+    expect(
+      errors.some(
+        (e) =>
+          e.code === "sandbox.unavailable" && e.cause instanceof Error && /speaks ABI 2\.0\.0/.test(e.cause.message)
+      )
+    ).toBe(true);
+    expect(element.wasmValidationHost).toBeUndefined();
+  });
+
+  it("an assigned host that names no ABI at all is as stale as one naming another", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const ran = vi.fn();
+    // What a host built before hosts named their ABI looks like from here: it runs, and says nothing.
+    const silent = {
+      run: async () => {
+        ran();
+        return { errors: [], values: {} };
+      },
+      dispose() {}
+    };
+    const { errors, detail } = await submitAssigned(silent);
+    expect(detail.accepted).toBe(false);
+    expect(ran).not.toHaveBeenCalled();
+    expect(
+      errors.some(
+        (e) =>
+          e.code === "sandbox.unavailable" && e.cause instanceof Error && /speaks no ABI version/.test(e.cause.message)
+      )
+    ).toBe(true);
+  });
+
+  it("an assigned host of this element's ABI runs, and replacing a refused host with one lifts the refusal", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const staleRan = vi.fn();
+    const { element, detail } = await submitAssigned(hostSpeaking("0.8.0", staleRan));
+    expect(detail.accepted).toBe(false);
+
+    const ran = vi.fn();
+    const current = hostSpeaking(WASM_ABI_VERSION, ran);
+    const ready = listen<DatumFormWasmReadyDetail>(element, "datum-wasm-ready");
+    element.wasmValidationHost = current;
+    await until(() => ready.length === 1);
+    expect(element.wasmValidationHost).toBe(current);
+    expect((await element.submit()).accepted).toBe(true);
+    expect(ran).toHaveBeenCalledTimes(1);
+    expect(staleRan).not.toHaveBeenCalled();
   });
 });

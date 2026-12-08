@@ -116,7 +116,8 @@ import {
  * - The answers are flat value-path keys, as the runtime keeps them, and each repeating
  *   section's entries a list of row objects posted at its collection path (`items: [{ qty }]`),
  *   which the kernel reads as `items[0].qty` (`kernelFlattenRows`); a row with no answer is
- *   posted as `{}`, so the kernel counts it, as the runtime's row list does.
+ *   posted as `{}`, so the kernel reads it as a row (toward a grid's most, not its least), as
+ *   the runtime's row list does.
  * - The errors a snapshot carries are the ones on show: what the last `check`, `continue` or
  *   `submit` found, a page's check replacing those on the page's components, as the runtime's
  *   error store keeps them. An answer written in between does not validate (the runtime's

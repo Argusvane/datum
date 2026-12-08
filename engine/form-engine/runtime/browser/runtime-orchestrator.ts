@@ -23,7 +23,6 @@ import {
   kernelFoldStateAt,
   kernelPutBackWithheld,
   kernelRecord,
-  kernelRowReadShape,
   kernelSettleWithheld,
   type KernelFoldJourney,
   type KernelFoldResult,
@@ -50,6 +49,7 @@ import { kernelParseFormula } from "../../core/expressions/formula.js";
 import { formulaFunctionSignatures } from "../../core/expressions/function-table.js";
 import type { FormulaFunctionSignature } from "../../core/expressions/formula-types.js";
 import { DependencyGraph } from "../../rules/dependencies/dependency-graph.js";
+import { registerCalculationInputs } from "../../rules/dependencies/calculation-graph.js";
 import {
   kernelCalculationReadsKey,
   kernelClaimsData,
@@ -561,21 +561,17 @@ export class RuntimeOrchestrator {
       if (section !== undefined) {
         this.dependencyGraph.registerSectionMember(section, id);
       }
-      // A cell's calculation that reads another cell of its own row (`row.qty`) reads that
-      // cell's calculation: a loop among a row's calculations is a cycle, as one among the
-      // form's is, and the kernel names it the same way (`kernelRecomputeCalculations`).
-      const node = kernelOwn(this.foldNodeById, id);
-      const value = node !== undefined ? this.ruleOf(node.rules, "value") : undefined;
-      if (value) {
-        for (const read of kernelExprReadPaths(value)) {
-          const shape = kernelRowReadShape((rowFields[id] as { collection: string }).collection, read);
-          const input = shape !== undefined ? this.rowFieldByShape(shape) : undefined;
-          if (input !== undefined) {
-            this.dependencyGraph.registerCalculationInput(id, input);
-          }
-        }
-      }
     }
+    // What a calculation reads beyond the ids it names: another cell of its own row (`row.qty`),
+    // and the column of a section it totals (`sum(pluck(lines, "n"))`). A loop through either is
+    // a cycle, as one among the form's calculations is, and the kernel names it the same way
+    // (`kernelRecomputeCalculations`).
+    registerCalculationInputs(this.dependencyGraph, {
+      nodes: this.nodesInOrder,
+      ruleOf: (node, key) => this.ruleOf(node.rules, key),
+      rowFields,
+      collectionOwners: this.foldCollectionOwners
+    });
 
     const cycle = this.dependencyGraph.findCalculationCycle();
     if (cycle) {
@@ -1346,12 +1342,6 @@ export class RuntimeOrchestrator {
   public rowFieldOf(key: string): string | undefined {
     this.rowFieldIds ??= kernelFoldRowFieldIds(this.rowFieldsOf());
     return kernelFoldRowFieldOf(this.rowFieldIds, key);
-  }
-
-  /** The field of a section's entries at a row shape (`items[].qty`), else `undefined`. */
-  private rowFieldByShape(shape: string): string | undefined {
-    this.rowFieldIds ??= kernelFoldRowFieldIds(this.rowFieldsOf());
-    return this.rowFieldIds !== undefined ? kernelOwn(this.rowFieldIds, shape) : undefined;
   }
 
   /**

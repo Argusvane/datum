@@ -237,15 +237,14 @@ describe("a formula naming a section reads its entries", () => {
     expect(outcome.values).toMatchObject({ "items[0].share": 0.25, "items[1].share": 0.75 });
   });
 
-  it("a column that reads its own total never settles, and the cycle is named through the section", () => {
+  it("a column that reads its own total is a cycle through the column, refused when the form is opened", () => {
     const root = formOf(section("items", [number("amount", 'sum(pluck(items, "amount")) + 1')]));
     const outcome = judge(root, { "items[0].amount": 1 });
     const refusal = outcome.errors.find((error) => error.code === "calculation.cycle") ?? outcome.errors[0];
     expect(JSON.stringify(refusal)).toContain("amount");
-    const runtime = runtimeOf(
-      formOf(section("items", [number("seed"), number("amount", 'sum(pluck(items, "amount")) + 1')]))
-    );
-    expect(() => runtime.addRow("items", { seed: 1 })).toThrow(/did not converge: cycle amount -> amount/);
+    expect(() =>
+      runtimeOf(formOf(section("items", [number("seed"), number("amount", 'sum(pluck(items, "amount")) + 1')])))
+    ).toThrow(/Calculation rule cycle detected: amount -> amount/);
   });
 
   it("orders a total after the calculations of the entries it reads, in the dependency graph", () => {

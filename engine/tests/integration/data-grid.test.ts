@@ -162,25 +162,32 @@ describe("a data grid's rows in the runtime", () => {
     expect(rt.state().values["items[0].place"]).toBe("1 of 1");
   });
 
-  it("holds the row count to its bounds in the browser, an empty row counted", async () => {
+  it("holds the row count to its bounds in the browser: the least among the rows holding an answer, the most among every row", async () => {
     const rt = runtime(grid({ minRows: 2, maxRows: 3 }, [{ id: "note", type: "text", configuration: {} }]), true);
-    // The starting rows are kept within the bounds: two, empty.
+    const rowErrors = async () =>
+      (await rt.validate()).map((error) => [error.code, error.componentId, error.parameters]);
+    // The starting rows are kept within the bounds: two, empty. A row left empty is no row
+    // toward the least, so the grid does not hold its minimum until they are filled.
     expect(rt.rows("items")).toHaveLength(2);
-    expect(await rt.validate()).toEqual([]);
+    expect(await rowErrors()).toEqual([["rows.min", "items", { min: 2, count: 0 }]]);
+    rt.setValue("items[0].note", "first");
+    expect(await rowErrors()).toEqual([["rows.min", "items", { min: 2, count: 1 }]]);
+    rt.setValue("items[1].note", "second");
+    expect(await rowErrors()).toEqual([]);
     rt.removeRow("items", 1);
-    let errors = await rt.validate();
-    expect(errors.map((error) => [error.code, error.componentId, error.parameters])).toEqual([
-      ["rows.min", "items", { min: 2, count: 1 }]
-    ]);
+    expect(await rowErrors()).toEqual([["rows.min", "items", { min: 2, count: 1 }]]);
+    // Two rows added and left empty: three rows, one of them filled.
     rt.addRow("items");
     rt.addRow("items");
-    expect(await rt.validate()).toEqual([]);
+    expect(await rowErrors()).toEqual([["rows.min", "items", { min: 2, count: 1 }]]);
+    rt.setValue("items[2].note", "third");
+    expect(await rowErrors()).toEqual([]);
     // Add stops at the maximum, as the button does; a prefill may still write past it.
     expect(() => rt.addRow("items")).toThrow(/holds the most rows it may \(3\)/);
     expect(() => rt.addRows("items", [{}])).toThrow(/most rows/);
     rt.setValues({ "items[3].note": "fourth" });
-    errors = await rt.validate();
-    expect(errors.map((error) => [error.code, error.parameters])).toEqual([["rows.max", { max: 3, count: 4 }]]);
+    // Toward the most every row counts, the empty second one included.
+    expect(await rowErrors()).toEqual([["rows.max", "items", { max: 3, count: 4 }]]);
   });
 
   it("stops Add at the most rows any collection holds, a repeating section too", () => {
@@ -199,7 +206,7 @@ describe("a data grid's rows in the runtime", () => {
   });
 
   it("sends every drawn row, an empty one posted whole, so the kernel counts what the browser did", async () => {
-    const node = grid({ minRows: 3 }, [{ id: "note", type: "text", configuration: {} }]);
+    const node = grid({ minRows: 3, maxRows: 3 }, [{ id: "note", type: "text", configuration: {} }]);
     const rt = runtime(node);
     // Three starting rows (the minimum); the person removes one and fills the second.
     rt.removeRow("items", 2);
@@ -209,10 +216,24 @@ describe("a data grid's rows in the runtime", () => {
     const values = result.canonicalSubmission!.submission.values as Record<string, unknown>;
     expect(values.items).toEqual([{}, { note: "second" }]);
     expect(Object.keys(values).filter((key) => key.startsWith("items["))).toEqual([]);
-    // The kernel reads the same two rows, and refuses them against a minimum of three as the browser does.
-    const outcome = runKernel({ formId: "f1", values, locale: "en", form: form(node).root }, []);
-    expect(outcome.errors.filter((error) => error.code === "rows.min").map((error) => error.parameters)).toEqual([
-      { min: 3, count: 2 }
+    // The kernel reads the same two rows, and refuses them against a minimum of three as the
+    // browser does: one of them holds an answer.
+    const rowErrorsOf = (sent: Record<string, unknown>) =>
+      runKernel({ formId: "f1", values: sent, locale: "en", form: form(node).root }, [])
+        .errors.filter((error) => error.code.startsWith("rows."))
+        .map((error) => [error.code, error.parameters]);
+    expect(rowErrorsOf(values)).toEqual([["rows.min", { min: 3, count: 1 }]]);
+    const browser = (
+      createFieldConstraintsStage(normalizeDataGrids(form(node).root)).validate({
+        formId: "f1",
+        locale: "en",
+        values: rt.state().values
+      }) as { errors: Array<{ code: string; parameters?: unknown }> }
+    ).errors.map((error) => [error.code, error.parameters]);
+    expect(browser).toEqual([["rows.min", { min: 3, count: 1 }]]);
+    // The empty row is a row all the same toward the most: posted among four, it is one too many.
+    expect(rowErrorsOf({ items: [{}, { note: "second" }, { note: "third" }, { note: "fourth" }] })).toEqual([
+      ["rows.max", { max: 3, count: 4 }]
     ]);
 
     // Rows that all hold an answer travel as a list too: one shape for every collection.
@@ -417,11 +438,16 @@ describe("a data grid's rows in the runtime", () => {
     expect(rt.dataGridRowBounds()).toEqual({ items: { minRows: 0, maxRows: 5 } });
     rt.setValue("people", 2);
     expect(rt.dataGridRowBounds()).toEqual({ items: { minRows: 2, maxRows: 3 } });
+    // One starting row, empty: no row toward the least until it holds an answer.
     let errors = await rt.validate();
+    expect(errors.map((error) => [error.code, error.parameters])).toEqual([["rows.min", { min: 2, count: 0 }]]);
+    rt.setValue("items[0].note", "first");
+    errors = await rt.validate();
     expect(errors.map((error) => [error.code, error.parameters])).toEqual([["rows.min", { min: 2, count: 1 }]]);
     rt.addRow("items");
     rt.addRow("items");
     expect(() => rt.addRow("items")).toThrow(/most rows it may \(3\)/);
+    rt.setValues({ "items[1].note": "second", "items[2].note": "third" });
     expect(await rt.validate()).toEqual([]);
     // A fraction is no whole number: the fixed bound stands again.
     rt.setValue("people", 1.5);
@@ -430,13 +456,15 @@ describe("a data grid's rows in the runtime", () => {
     rt.setValue("people", 4);
     errors = await rt.validate();
     expect(errors.map((error) => [error.code, error.parameters])).toEqual([["rows.min", { min: 4, count: 3 }]]);
-    const outcome = runKernel(
-      { formId: "f1", values: { people: 4, items: [{}, {}, {}] }, locale: "en", form: definition.root },
-      []
-    );
-    expect(
-      outcome.errors.filter((error) => error.code.startsWith("rows.")).map((error) => [error.code, error.parameters])
-    ).toEqual([["rows.min", { min: 4, count: 3 }]]);
+    const kernelRows = (items: unknown[]) =>
+      runKernel({ formId: "f1", values: { people: 4, items }, locale: "en", form: definition.root }, [])
+        .errors.filter((error) => error.code.startsWith("rows."))
+        .map((error) => [error.code, error.parameters]);
+    expect(kernelRows([{ note: "first" }, { note: "second" }, { note: "third" }])).toEqual([
+      ["rows.min", { min: 4, count: 3 }]
+    ]);
+    // An empty row is no row toward the formula's least, here as in the browser.
+    expect(kernelRows([{ note: "first" }, {}, {}])).toEqual([["rows.min", { min: 4, count: 1 }]]);
   });
 
   it("never works out a bound formula that reads a row: the fixed bound stands", () => {
@@ -460,7 +488,7 @@ describe("a data grid's rows in the runtime", () => {
     expect(Object.keys(rt.state().values).filter((key) => key.startsWith("items["))).toHaveLength(3);
   });
 
-  it("gives Try it the preview's rows as the form posts them, and checks them from their keys, an empty drawn row counted", () => {
+  it("gives Try it the preview's rows as the form posts them, and checks them from their keys, an empty drawn row no row toward the least", () => {
     const root = form(
       grid({ minRows: 2 }, [{ id: "name", type: "text", configuration: { label: "Name", required: true } }])
     ).root;
@@ -477,13 +505,31 @@ describe("a data grid's rows in the runtime", () => {
       required: new Map([["name", true]]),
       hidden: () => false
     });
-    // Two rows drawn: the minimum holds; the empty row's required cell is reported at its key.
-    expect(errors.map((error) => [error.code, error.path])).toEqual([["required", "items[1].name"]]);
-    // The kernel reads the posted list the same way: two rows, the second's cell required.
-    const kernel = runKernel(
-      { formId: "f1", values: previewSubmissionAnswers(root, values, () => true), locale: "en", form: root },
-      []
-    );
-    expect(kernel.errors.map((error) => [error.code, error.path])).toEqual([["required", "items[1].name"]]);
+    // Two rows drawn, one holding an answer: the minimum of two is not met, and the empty row's
+    // required cell is reported at its key.
+    expect(errors.map((error) => [error.code, error.path, error.parameters])).toEqual([
+      ["rows.min", "items", { min: 2, count: 1 }],
+      ["required", "items[1].name", undefined]
+    ]);
+    // The kernel reads the posted list the same way: one row filled of two, the second's cell required.
+    const kernelErrors = (answers: Record<string, unknown>) =>
+      runKernel(
+        { formId: "f1", values: previewSubmissionAnswers(root, answers, () => true), locale: "en", form: root },
+        []
+      ).errors.map((error) => [error.code, error.path, error.parameters]);
+    expect(kernelErrors(values)).toEqual([
+      ["rows.min", "items", { min: 2, count: 1 }],
+      ["required", "items[1].name", undefined]
+    ]);
+    // Both rows filled: nothing to report on either side.
+    const filled = { ...values, "items[1].name": "Bea" };
+    expect(
+      checkAnswerErrors(root, previewCheckedAnswers(root, filled), {
+        locale: "en",
+        required: new Map([["name", true]]),
+        hidden: () => false
+      })
+    ).toEqual([]);
+    expect(kernelErrors(filled)).toEqual([]);
   });
 });

@@ -294,4 +294,6 @@ export interface RenderModelContext {
   workedOutComponents?: ReadonlySet<string> | undefined;
   /** The stable key of each collection's entries by collection path (`FormRuntime.entryKeysByCollection`); a row model carries its entry's as `row.rowKey`. */
   entryKeys?: ReadonlyMap<string, readonly string[]> | undefined;
+  /** The most rows a collection may hold (`FormRuntime.rowsCap`): no more entries are drawn. Absent, 500. */
+  rowsCap?: number | undefined;
 }

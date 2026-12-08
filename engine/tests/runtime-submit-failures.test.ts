@@ -14,6 +14,7 @@ import { createFieldConstraintsStage } from "../form-engine/validation/core/fiel
 import { ValidationPipeline } from "../form-engine/validation/core/validation-pipeline.js";
 import { createInProcessWasmValidationHost } from "../form-engine/validation/wasm/in-process-host.js";
 import type { WasmValidationHost } from "../form-engine/validation/wasm/wasm-validation-host.js";
+import { WASM_ABI_VERSION } from "../form-engine/validation/wasm/wasm-validation-host.js";
 import { SubmissionHandlerRegistry } from "../form-engine/registry/submission/submission-handler-registry.js";
 
 type Hooks = NonNullable<FormRuntimeDependencies["hooks"]>;
@@ -62,7 +63,7 @@ function failures(runtime: FormRuntime): unknown[] {
 }
 
 function hostReturning(outcome: unknown): WasmValidationHost {
-  return { run: async () => outcome, dispose() {} } as unknown as WasmValidationHost;
+  return { run: async () => outcome, dispose() {}, abiVersion: WASM_ABI_VERSION } as unknown as WasmValidationHost;
 }
 
 const boom = (): never => {
@@ -289,5 +290,18 @@ describe("the sandbox's external data", () => {
     expect(result.accepted).toBe(false);
     expect(result.errors.map((error) => error.code)).toEqual(["wasm.execution_error"]);
     expect(runtime.state().submission.status).toBe("rejected");
+  });
+});
+
+describe("a sandbox host of another ABI", () => {
+  it("is refused when the runtime is built, whether it names another version or none", () => {
+    const run = async () => ({ errors: [], values: {} });
+    expect(() => build({ wasmValidationHost: { run, abiVersion: "0.9.0" } as unknown as WasmValidationHost })).toThrow(
+      /speaks ABI 0\.9\.0, this runtime needs ABI/
+    );
+    expect(() => build({ wasmValidationHost: { run } as unknown as WasmValidationHost })).toThrow(
+      /speaks no ABI version/
+    );
+    expect(() => build()).not.toThrow();
   });
 });

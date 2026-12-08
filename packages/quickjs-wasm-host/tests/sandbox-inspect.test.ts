@@ -120,8 +120,7 @@ describe("sandbox inspect: QuickJS and the in-process kernel answer the same byt
       warnings: [],
       policy: "fail",
       structure: [],
-      // The fixture writes `options: ["a", "b", "c"]`: bare strings, which the renderer draws nothing for.
-      structureWarnings: [expect.objectContaining({ code: "option.entry.invalid", where: "root > content > options" })],
+      structureWarnings: [],
       limits: kernelStructureLimits(),
       verdict: "ok"
     });

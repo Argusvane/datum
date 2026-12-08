@@ -1025,7 +1025,18 @@ describe("QuickJS vs in-process kernel parity (two genuinely different JS engine
         configuration: {},
         children: {
           content: [
-            field("contact", {}, { type: "radio" }),
+            field(
+              "contact",
+              {
+                options: [
+                  { value: "email", label: "email" },
+                  { value: "phone", label: "phone" },
+                  { value: "post", label: "post" },
+                  { value: "never", label: "never" }
+                ]
+              },
+              { type: "radio" }
+            ),
             field("phone", {}, { rules: { requiredWhen: eq("contact", "phone") } }),
             field("gate", {}, { type: "checkbox" }),
             field(
@@ -1034,7 +1045,16 @@ describe("QuickJS vs in-process kernel parity (two genuinely different JS engine
               { rules: { visibleWhen: eq("gate", true) } }
             ),
             field("echo", {}, { rules: { requiredWhen: eq("secret", "open") } }),
-            field("branch", {}, { type: "select" }),
+            field(
+              "branch",
+              {
+                options: [
+                  { value: "x", label: "x" },
+                  { value: "y", label: "y" }
+                ]
+              },
+              { type: "select" }
+            ),
             field("detail"),
             field("extra", {}, { rules: { requiredWhen: eq("detail", "yes") } }),
             {
@@ -1242,7 +1262,17 @@ describe("QuickJS vs in-process kernel parity (two genuinely different JS engine
         configuration: {},
         children: {
           content: [
-            field("resident", { required: true }, { type: "select" }),
+            field(
+              "resident",
+              {
+                required: true,
+                options: [
+                  { value: "yes", label: "yes" },
+                  { value: "no", label: "no" }
+                ]
+              },
+              { type: "select" }
+            ),
             field("extra", { required: true }),
             field("ref", { required: true }),
             field(

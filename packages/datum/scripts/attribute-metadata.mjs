@@ -280,6 +280,14 @@ export const FORM_ATTRIBUTES = {
     category: "D",
     notes: "Whether a regular expression that could run away is refused."
   },
+  "rows-cap": {
+    prop: "rowsCap",
+    values: "whole number above 0",
+    default: "500",
+    category: "O",
+    notes:
+      "The most rows a data grid or a repeating section may hold: Add is disabled at it and a submission holding more is refused (rows.max). The host's setting, not the form's: a grid's own maxRows applies below it, and a definition cannot raise it. Give the server the same number (rowsCap)."
+  },
   wasm: {
     prop: "wasm",
     values: "auto | URL of the sandbox module",

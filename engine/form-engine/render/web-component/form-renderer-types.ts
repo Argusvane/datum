@@ -223,6 +223,11 @@ export interface RenderHostRuntime extends LiveRuntime {
    * Add and Remove are disabled at. Optional: without it the configuration's bounds stand.
    */
   dataGridRowBounds?(): Record<string, { minRows: number; maxRows: number | undefined }>;
+  /**
+   * The most rows a collection may hold, a grid and a repeating section alike
+   * (`FormRuntime.rowsCap`, the host's cap): what Add is disabled at. Optional: without it, 500.
+   */
+  rowsCap?(): number;
 }
 
 /** A binding as the element was given it: an object, an id registered with `registerBinding`, or nothing (Datum's). */

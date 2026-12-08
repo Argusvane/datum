@@ -54,7 +54,17 @@ const ELIGIBILITY: FormDefinition = {
     configuration: { title: "Eligibility" },
     children: {
       content: [
-        { id: "resident", type: "select", configuration: { required: true } },
+        {
+          id: "resident",
+          type: "select",
+          configuration: {
+            required: true,
+            options: [
+              { value: "yes", label: "Yes" },
+              { value: "no", label: "No" }
+            ]
+          }
+        },
         { id: "employed", type: "checkbox", configuration: {} },
         { id: "business_name", type: "text", configuration: { required: true } },
         { id: "employer", type: "text", configuration: { required: true } },
@@ -413,7 +423,17 @@ const REACH: FormDefinition = {
     configuration: { title: "Reach" },
     children: {
       content: [
-        reachField("contact", {}, { type: "radio" }),
+        reachField(
+          "contact",
+          {
+            options: [
+              { value: "email", label: "Email" },
+              { value: "phone", label: "Phone" },
+              { value: "post", label: "Post" }
+            ]
+          },
+          { type: "radio" }
+        ),
         reachField("phone", {}, { rules: { requiredWhen: eq("contact", "phone") } }),
         reachField("gate", {}, { type: "checkbox" }),
         reachField(
@@ -422,7 +442,16 @@ const REACH: FormDefinition = {
           { rules: { visibleWhen: eq("gate", true) } }
         ),
         reachField("echo", {}, { rules: { requiredWhen: eq("secret", "open") } }),
-        reachField("branch", {}, { type: "select" }),
+        reachField(
+          "branch",
+          {
+            options: [
+              { value: "x", label: "X" },
+              { value: "y", label: "Y" }
+            ]
+          },
+          { type: "select" }
+        ),
         reachField("detail"),
         reachField("extra", {}, { rules: { requiredWhen: eq("detail", "yes") } }),
         {
@@ -583,7 +612,17 @@ const LEFT_OUT: FormDefinition = {
     configuration: { title: "Short" },
     children: {
       content: [
-        reachField("resident", { required: true }, { type: "select" }),
+        reachField(
+          "resident",
+          {
+            required: true,
+            options: [
+              { value: "yes", label: "Yes" },
+              { value: "no", label: "No" }
+            ]
+          },
+          { type: "select" }
+        ),
         reachField("extra", { required: true }),
         reachField("ref", { required: true }),
         reachField(

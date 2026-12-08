@@ -301,6 +301,11 @@ export interface PresentationFoldOptions {
    */
   dataGridRowBounds?: Readonly<Record<string, { minRows: number; maxRows: number | undefined }>> | undefined;
   /**
+   * The most rows a collection may hold (`FormRuntime.rowsCap`, the host's cap): a grid or a
+   * repeating section holding that many offers no Add. Absent, 500.
+   */
+  rowsCap?: number | undefined;
+  /**
    * A printed journey's path: the whole form folded into one page per entry, in order, each holding
    * the components it lists (with their subtrees), each component once: on the earliest page that
    * lists it or a container holding it. Wins over `meta.journey`.

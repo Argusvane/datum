@@ -198,7 +198,10 @@ answers (`{ errors: [{ code }] }`; `undefined` for anything that is no refusal t
 gave no verdict is `503` with the run's own code and no `Retry-After` (the same run fails the same way), on a
 delivery and a check alike; so is an unavailable validator (`validator_unavailable`). A host context the
 host got wrong (`hostContext` that is no plain object) is a programming error and throws a `HostContextError`
-(a `TypeError`) from the service, which `errorResponse` answers `503 server.unavailable`, never a 500.
+(a `TypeError`) from the service, which `errorResponse` answers `503 server.unavailable`, never a 500. So is
+a `today` option that answers anything but a real calendar date as `YYYY-MM-DD` (a month 01 to 12 and a day
+that month has in that year: `2026-02-30` is refused); the day is not compared with the server's clock, and
+with no `today` option the day stays the local calendar date of `clock()`.
 
 ## Server hooks
 
@@ -256,6 +259,22 @@ const service = createSubmissionService({
   provider's result to treat it as down.
 - A provider that throws or rejects refuses the call: `validator_unavailable` (503), nothing kept.
 - `receive` and `validate` both use it, so a journey's checks and the final delivery agree.
+
+## The row cap
+
+`createSubmissionService({ rowsCap })` sets the most rows a data grid or a repeating section may
+hold in a delivery: one number for every form, 500 when left out. It is handed to the sandbox with
+every run (the context's `rowsCap`), and a collection holding more is refused with `rows.max` at
+its collection path (`parameters: { max, count }`), on `receive` and `validate` alike.
+
+- A grid's own `maxRows` applies below the cap, and a cap below a grid's `maxRows` wins over it.
+- It is the host's setting, not the form's: no key of a definition raises it. An authored `minRows`
+  or `maxRows` is still read as at most 500, so a cap above 500 lifts a repeating section and a
+  grid with no `maxRows`, not a grid that names one.
+- Give the page the same number (`rows-cap` on `<datum-form>`, `rowsCap` on `FormRuntime`), so Add
+  stops where the server refuses.
+- A value that is not a positive safe integer is the host's mistake: `createSubmissionService`
+  throws a `RowsCapError` (a `RangeError`) before any delivery is read.
 
 ## The catalog and secret rules
 

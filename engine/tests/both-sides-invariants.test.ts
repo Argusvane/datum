@@ -7,8 +7,9 @@
 //   neither the verdict nor what is stored.
 // A failure prints the seed, the case's number, the definition and the steps, shrunk where taking
 // a step, a component, a rule or a setting away still fails. What the generated cases found is
-// written out by hand at the end, in two lists: the rules both sides now hold, and under "known
-// divergences" what they still differ over, which the generator and the checks are kept away from.
+// written out by hand at the end, as the rules both sides now hold. A new disagreement goes in a
+// `describe("known divergences")` of `it.fails` cases, with the generator kept away from it,
+// until both sides come to one rule.
 import { describe, expect, it } from "vitest";
 
 import type { ComponentNode, ComponentRules, FormDefinition } from "../form-engine/core/schema/types.js";
@@ -110,9 +111,7 @@ const stableRejudging: Check = async (definition, steps, given) => {
     return undefined;
   }
   const again = server(definition, judged.values);
-  // Stored values have no key for an empty row either, so a grid accepted with one is under its
-  // `rows.min` when judged again (see "known divergences"): that one error is left out here.
-  const againErrors = emptyRows ? again.errors.filter((error) => codeOf(error) !== "rows.min") : again.errors;
+  const againErrors = again.errors;
   if (!same(againErrors, judged.errors)) {
     return `the kernel reports ${JSON.stringify(judged.errors)} over the envelope ${stable(filled.envelope)}, and ${JSON.stringify(againErrors)} over its own values ${stable(judged.values)}`;
   }
@@ -188,8 +187,10 @@ function forgeries(definition: FormDefinition, side: BrowserSide): Forgery[] {
     if (!Array.isArray(rows)) {
       continue;
     }
-    // A withheld answer in a row posted as `{}` still sets the row's calculations running (see
-    // "known divergences"), so such a row is forged into only where no cell of it is calculated.
+    // An answer forged into a row posted as `{}` makes an entry of the row, whose calculations
+    // are then worked out, and a rule reading one may show the very field forged: a loop that
+    // settles either way, like the ones `loopFed` names. Such a row is forged into only where no
+    // cell of it is calculated.
     const calculates = members.some((other) => other.within === within && other.node.rules?.value !== undefined);
     rows.forEach((row: Record<string, unknown>, index) => {
       const key = `${path}[${index}].${cell.key}`;
@@ -220,6 +221,11 @@ const withheldInert: Check = async (definition, steps, given) => {
   const judged = server(definition, filled.envelope);
   for (const forgery of filled.forgeries) {
     const forged = server(definition, forgery.envelope);
+    // A forged answer that would pick which way a loop settles is refused outright: the kernel
+    // holds the answers less the withheld ones to the same view, and says so where they differ.
+    if (forged.errors.includes(UNSETTLED) && !judged.errors.includes(UNSETTLED)) {
+      continue;
+    }
     const where = `a forged ${forgery.key} = ${JSON.stringify(forgery.value)}, which the browser hid and left out of ${stable(filled.envelope)},`;
     if (!same(forged.errors, judged.errors)) {
       return `${where} moves the kernel's errors from ${JSON.stringify(judged.errors)} to ${JSON.stringify(forged.errors)}`;
@@ -330,13 +336,7 @@ describe("the browser and the kernel over generated forms and fills", () => {
     expect(cases.filter(({ filled }) => filled.forgeries.length > 0).length).toBeGreaterThan(CASES / 5);
     for (const { index, definition, steps, held } of refused) {
       const judged = server(definition, held);
-      // Unless the kernel withheld an answer the browser held: a loop between a total and the
-      // rows it totals is found by neither side when the form is opened, the browser's runs away
-      // over hidden rows too, and the kernel's never runs over rows it withholds (see "known
-      // divergences").
-      if (judged.withheld.length === 0) {
-        expect(judged.errors, replay(index, definition, steps)).toContain(":formula.invalid:");
-      }
+      expect(judged.errors, replay(index, definition, steps)).toContain(":formula.invalid:");
     }
   });
 
@@ -459,11 +459,13 @@ describe("what the generated cases found, and both sides now hold", () => {
     expect(server(definition, { lines: [{}] }).errors).toEqual(["name:required:lines[0].name"]);
   });
 
-  // And it counts toward the grid's `minRows`, as a row posted as `{}` does.
-  it("a row whose only answer is withheld counts toward rows.min", () => {
+  // A grid's `minRows` counts the rows that hold an answer: a row left empty, or left with
+  // nothing once its hidden answer is withheld, is not one, and is not stored either.
+  it("a row whose only answer is withheld, like an empty one, does not count toward rows.min", () => {
     const definition = formOf(grid({ minRows: 1 }, [secret, field("name", "text")]));
-    expect(server(definition, { lines: [{ secret: true }] }).errors).toEqual([]);
-    expect(server(definition, { lines: [{}] }).errors).toEqual([]);
+    expect(server(definition, { lines: [{ secret: true }] }).errors).toEqual(["lines:rows.min:lines"]);
+    expect(server(definition, { lines: [{}] }).errors).toEqual(["lines:rows.min:lines"]);
+    expect(server(definition, { lines: [{ name: "a" }] }).errors).toEqual([]);
   });
 
   // `rowIndex()` and `rowCount()` count the entries that hold a submitted answer, in a
@@ -509,6 +511,42 @@ describe("what the generated cases found, and both sides now hold", () => {
     expect(() => runtimeFor(definition)).toThrow(/cycle/);
     expect(server(definition, { items: [{ qty: 7 }] }).errors).toEqual([":formula.invalid:"]);
     expect(server(definition, {}).errors).toEqual([":formula.invalid:"]);
+  });
+
+  // A total and a cell of the column it totals that read each other are a calculation cycle too:
+  // the read of the section is followed to the column it names. The browser will not open the
+  // form, and the kernel refuses whatever it is sent, the grid hidden and its rows withheld or not.
+  it("a calculation loop between a total and its rows is refused by both", () => {
+    const definition = formOf(
+      field("show", "checkbox"),
+      field("total", "number", {}, { value: 'sum(pluck(lines, "n"))' }),
+      grid({}, [field("qty", "number"), field("n", "number", {}, { value: "total + 1" })], { visibleWhen: "show" })
+    );
+    expect(() => runtimeFor(definition)).toThrow(/cycle/);
+    expect(server(definition, { lines: [{ qty: 1 }] }).errors).toEqual([":formula.invalid:"]);
+    expect(server(definition, { show: true, lines: [{ qty: 1, n: 1 }] }).errors).toEqual([":formula.invalid:"]);
+    expect(server(definition, {}).errors).toEqual([":formula.invalid:"]);
+  });
+
+  // Only the column the total names is followed: a cell of another column that reads the total
+  // back (a line's share of it) settles once the total does, so the form opens and is accepted.
+  it("a line's share of a total over another column is no calculation loop", async () => {
+    const definition = formOf(
+      field("total", "number", {}, { value: 'sum(pluck(lines, "amount"))' }),
+      grid({}, [field("amount", "number"), field("share", "number", {}, { value: "row.amount / total" })])
+    );
+    const side = await browser(definition, [
+      { do: "addRow", at: "lines" },
+      { do: "set", path: "lines[0].amount", value: 1 },
+      { do: "addRow", at: "lines" },
+      { do: "set", path: "lines[1].amount", value: 3 }
+    ]);
+    expect(side.errors).toEqual([]);
+    const values = side.runtime.formValues();
+    expect(values).toMatchObject({ total: 4, "lines[0].share": 0.25, "lines[1].share": 0.75 });
+    const judged = server(definition, values);
+    expect(judged.errors).toEqual([]);
+    expect(judged.blocked).toBe(false);
   });
 
   // A section shown while a count of its own rows is nought never settles, over a calculated
@@ -588,34 +626,36 @@ describe("what the generated cases found, and both sides now hold", () => {
       server(definition, { skip: true }).errors
     );
   });
-});
 
-// What the generated cases found and the two sides still differ over, each written out by hand as
-// what should hold and does not yet: `it.fails` passes while they differ and fails once they
-// agree, which is when to move the case up among the ones that hold and delete the narrowing that
-// names it in the generator or in the checks above.
-describe("known divergences", () => {
-  // A grid's `rows.min` counts a row posted as `{}`, but the values the kernel hands back have no
-  // key for such a row: judged again, they are refused for too few rows.
-  it.fails("a grid accepted with empty rows is accepted again from its stored values", async () => {
+  // A grid's `rows.min` counts the rows that hold an answer, which are the rows that are stored:
+  // what is accepted is accepted again from its stored values, an empty row beside it or not.
+  it("a grid accepted with an empty row is accepted again from its stored values", async () => {
     const definition = formOf(grid({ minRows: 1 }, [field("note", "text")]));
-    const side = await browser(definition, []);
+    const side = await browser(definition, [
+      { do: "set", path: "lines[0].note", value: "a" },
+      { do: "addRow", at: "lines" }
+    ]);
     const stored = server(definition, side.envelope);
-    expect([stored.errors, server(definition, stored.values).errors]).toEqual([[], []]);
+    expect([side.errors, stored.errors, server(definition, stored.values).errors]).toEqual([[], [], []]);
+    const none = await browser(definition, []);
+    expect(none.errors).toEqual(["lines:rows.min:lines"]);
+    expect(server(definition, none.envelope).errors).toEqual(["lines:rows.min:lines"]);
   });
 
-  // A hidden answer in an otherwise empty row makes an entry of the row for its calculations, in
-  // the kernel as in a browser holding it: the result is stored, where over `{}` nothing is.
-  it.fails("a withheld answer does not set a row's calculation running", () => {
+  // A row left with no answer once its hidden one is withheld is no entry: nothing is worked out
+  // for it, as over the `{}` a browser posts.
+  it("a withheld answer does not set a row's calculation running", () => {
     const definition = formOf(grid({}, [secret, field("seven", "number", {}, { value: "7" })]));
     expect(server(definition, { lines: [{ secret: true }] }).values).toEqual(
       server(definition, { lines: [{}] }).values
     );
   });
 
-  // A rule inside a loop (`rowCount()` turns on the very answer the rule shows) reads the hidden
-  // answer on the fold's first pass, and the loop then holds the view that pass came to.
-  it.fails("a withheld answer read by a rule in a row-count loop moves nothing", () => {
+  // A rule inside a loop (`rowCount()` turns on the very answer the rule shows) reads a hidden
+  // answer on the fold's first pass, and the loop holds the view that pass came to: the hidden
+  // answer picked it. The kernel folds the answers less the withheld ones too, and refuses a
+  // submission whose withheld answers change what the rest comes to.
+  it("a withheld answer that picks which way a row-count loop settles is refused", () => {
     const definition = formOf(
       section([
         secret,
@@ -627,21 +667,7 @@ describe("known divergences", () => {
         )
       ])
     );
-    expect(server(definition, { items: [{ secret: true, colour: "red" }] }).values).toEqual(
-      server(definition, { items: [{ colour: "red" }] }).values
-    );
-  });
-
-  // A total and a cell of the rows it totals that read each other: neither side finds the loop
-  // when the form is opened. The browser throws from the write that wakes it, the grid hidden or
-  // not; the kernel refuses (`formula.invalid`) only where it reads the rows, not when it withholds them.
-  it.fails("a calculation loop between a total and its rows is refused by both", () => {
-    const definition = formOf(
-      field("show", "checkbox"),
-      field("total", "number", {}, { value: 'sum(pluck(lines, "n"))' }),
-      grid({}, [field("qty", "number"), field("n", "number", {}, { value: "total + 1" })], { visibleWhen: "show" })
-    );
-    expect(() => runtimeFor(definition)).toThrow(/cycle/);
-    expect(server(definition, { lines: [{ qty: 1 }] }).errors).toEqual([":formula.invalid:"]);
+    expect(server(definition, { items: [{ secret: true, colour: "red" }] }).errors).toEqual([UNSETTLED]);
+    expect(server(definition, { items: [{ colour: "red" }] }).errors).toEqual([]);
   });
 });

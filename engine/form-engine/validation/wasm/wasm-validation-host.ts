@@ -148,6 +148,17 @@ export interface WasmSubmissionContext extends Omit<
    */
   riskyPatterns?: "refuse" | "allow";
   /**
+   * The most rows a collection may hold, a data grid and a repeating section alike: the host's
+   * cap, a positive safe integer. A collection with more is refused with `rows.max` at its
+   * collection path (`parameters` `{ max, count }`), as the browser refuses adding a row past it
+   * (`FormRuntimeDependencies.rowsCap`, which a host sets to the same number). A grid's own
+   * `maxRows` applies below it; a form author cannot raise it, and an authored `minRows` or
+   * `maxRows` is read as at most 500 whatever the cap. Absent (or `null`), 500. Any other value
+   * refuses the run with `rowsCap.invalid` (stage `validation`). A program built before the key
+   * ignores it: it holds a grid to 500 and a repeating section to no cap.
+   */
+  rowsCap?: number | undefined;
+  /**
    * Ask for the fold's results in the outcome: `withheld`, `effectiveState`, `submittable` (a
    * blocked run) and `trace`, so the host runs no second partition or fold. Absent or false, the
    * outcome carries none of them.
@@ -687,6 +698,16 @@ export class WasmValidationHost {
     assertAbiMatches(adapter, abi);
     const instance = await adapter.instantiate(normalizePlugins(input), abi);
     return new WasmValidationHost(input, { ...options, abi, adapter, instance });
+  }
+
+  /**
+   * The ABI version this host speaks: its ABI's, which the constructor held its instance to.
+   * What is handed a host built elsewhere (a page's own copy of the sandbox module, assigned to
+   * `<datum-form>`) compares this with its own {@link WASM_ABI_VERSION} before running anything
+   * in it, as it compares a module's export before building a host from one.
+   */
+  public get abiVersion(): string {
+    return this.abi.version;
   }
 
   public async run(request: WasmValidationRequest): Promise<WasmSubmissionOutcome> {

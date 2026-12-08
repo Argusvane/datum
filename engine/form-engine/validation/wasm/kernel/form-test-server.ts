@@ -462,7 +462,7 @@ export function kernelFormTestServerInitialRows(node: ComponentNode): number {
   return initial;
 }
 
-/** Gives every data grid its opening rows, each empty (posted as `{}`, which the kernel counts as a row). */
+/** Gives every data grid its opening rows, each empty (posted as `{}`, which the kernel reads as a row: one toward the grid's most, none toward its least). */
 export function kernelFormTestServerSeedRows(answers: FormTestServerAnswers, index: FormTestServerIndex): void {
   for (const collection of Object.keys(index.collections)) {
     const id = kernelOwn(index.collections, collection);

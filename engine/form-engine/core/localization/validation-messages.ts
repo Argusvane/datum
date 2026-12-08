@@ -122,8 +122,9 @@ export const ENGINE_VALIDATION_CODES: ReadonlyArray<ValidationCodeDescription> =
  *   submission is refused rather than sent unchecked.
  * - `rule`: the field's Validate rule (`rules.validWhen`) does not hold; the author's
  *   own words are the field's `messages.rule`, which outranks this.
- * - `rows.min`, `rows.max`: a data grid holds fewer rows than its minimum or more than its
- *   maximum (`{min}` / `{max}` is the bound, `{count}` the rows it holds).
+ * - `rows.min`, `rows.max`: a data grid holds fewer rows with an answer than its minimum, or
+ *   more rows than its maximum (`{min}` / `{max}` is the bound; `{count}` is the rows holding an
+ *   answer for `rows.min`, every row for `rows.max`).
  */
 export const DEFAULT_VALIDATION_MESSAGES: Readonly<Record<string, string>> = {
   required: "This field is required",
@@ -160,7 +161,7 @@ export const DEFAULT_VALIDATION_MESSAGES: Readonly<Record<string, string>> = {
     "Your answers could not be checked: some questions depend on each other. Change an answer and try again.",
   "validator.failed": "This answer could not be checked. Try again later.",
   rule: "Check this answer",
-  "rows.min": "Too few rows: add at least {min}.",
+  "rows.min": "Too few rows filled in: fill in at least {min}.",
   "rows.max": "Too many rows: at most {max}."
 };
 

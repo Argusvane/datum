@@ -50,6 +50,18 @@ release across npm, Maven Central and PyPI. 0.1.0, 0.2.0 and 0.3.0 are published
 - `<datum-form>` no longer reports `datum-change` for a journey's worked-out value when the recompute only rebuilt it
   with its record's keys in another order (a plugin formula function's record, say): it compares the value before
   and after as the runtime compares answers, by content, where it compared the JSON text.
+- A select, radio or checkbox group that offers nothing to pick (no data source at `data.sourceId` and no usable
+  inline option) is a choice of no options, on both sides: any answer to it is refused as `option.notAllowed`. It was
+  not checked at all, so the validation program stored whatever was sent at its key. A host that fills such a
+  component's options at render time from a path the definition does not carry must name the source at
+  `data.sourceId` (with `answersFree` where its answers are not checked), or its answers are now refused.
+- A text made only of white space and characters that draw nothing (zero-width spaces and joiners, the word joiner,
+  the soft hyphen, direction marks, the Hangul fillers, the blank braille pattern) is no answer to a required
+  field, in the browser and on the server. Only the space characters `trim()` knows were read as blank before. A
+  text with a visible character keeps every character it has.
+- `power()` comes to the same result in the browser and in the validation sandbox. `Math.pow` may differ in its last
+  digit between engines, and a calculated answer was then worked out to another value on the server. A whole
+  exponent is now multiplied out, and a result that is not a whole number is kept to 15 significant digits.
 - Undo in the builder's formula box takes back one accepted suggestion at a time: two accepted in quick
   succession (a function, then a field for its argument) went back together, and a suggestion joined the typing
   beside it. Each is now a step of its own, as it already was in the tests editor.
@@ -58,7 +70,7 @@ release across npm, Maven Central and PyPI. 0.1.0, 0.2.0 and 0.3.0 are published
   was worked out to other values on the server and refused; and the per-row rules on both sides counted a row whose
   every answer the hidden-value policy withheld, so the server's verdict could turn on an answer it then left out
   of the stored values, and an answer shown only on "the second row" was dropped. The browser posts such a row as
-  `{}`, so a grid's `rows.min`, which counts every row, agrees on both sides. A row calculation that reads its place
+  `{}`. A row calculation that reads its place
   (`rowIndex()`, `rowCount()`, or the whole `row`) is worked out again once a row's answers are withheld, on both
   sides: the browser showed and sent a count that included the hidden row, and the server stored another.
 - A builder write through a list that is not there yet (`setProperty`, `setProperties` or `setDraftProperty` of
@@ -77,7 +89,7 @@ release across npm, Maven Central and PyPI. 0.1.0, 0.2.0 and 0.3.0 are published
   disabled as the file menu does, and Tab out of the open menu closes it, where the menu stayed open behind the
   control Tab moved to.
 - The validation program reads a row whose every answer it withheld as an empty row, whichever way the row was
-  sent: its required cells are asked for and it counts toward `rows.min` and `rows.max`, as for a row posted as `{}`.
+  sent: its required cells are asked for and it counts toward `rows.max`, as for a row posted as `{}`.
 - In the browser, a text box that shares a choice's data key inside a row is held to its own limits (`maxLength`,
   `pattern`) in the rows where it shows, as the server holds it: the error was judged by the text box's form-level
   state and dropped.
@@ -119,6 +131,42 @@ release across npm, Maven Central and PyPI. 0.1.0, 0.2.0 and 0.3.0 are published
   already did when `features` leaves journeys out: until now they threw before returning a promise. A page that
   wrapped one of these calls in `try` without `await` now catches the error with `await` inside the `try`, or with
   `.catch()`.
+- A data grid's least rows (`minRows`, `rows.min`) are counted among the rows that hold an answer, on both sides. A
+  row left empty counted before, but an empty row is not stored, so a submission accepted with one was refused for
+  too few rows when its stored values were judged again. A grid that opens with blank starting rows to meet its
+  minimum is under it until they are filled; the error's `count` is the number of filled rows. The most rows
+  (`maxRows`, `rows.max`) and the row cap still count every row.
+  The message now reads "Too few rows filled in: fill in at least {min}." (in English and in the Quebec binding's
+  French), since the rows may be there and blank.
+- The validation program works nothing out for a row left with no answer once its hidden answers are withheld, as
+  for the `{}` a browser posts: a calculated cell of such a row was stored when a host sent the hidden answer.
+- The validation program folds a submission that carries hidden answers again without them (all of them, then each
+  hidden field's alone) and refuses it as `fold.unsettled` when that comes to another view: where rules run in a
+  loop, a hidden answer could pick which way the loop settled. A browser's own post carries no hidden answer and is
+  not folded twice.
+- A repeating section is held to the row cap a data grid is held to, 500 rows, on both sides: a submission with
+  more is refused with `rows.max` at the section's path, and its rows past the cap are judged no further. A host
+  sets the cap for grids and sections alike, to any positive whole number: `rowsCap` on the submissions service
+  (anything else throws a `RowsCapError`), `context.rowsCap` to the validation program (a bad value is a blocking
+  `rowsCap.invalid`), and `rowsCap` on the browser runtime or the `rows-cap` attribute of `<datum-form>`, which
+  must carry the same number so the browser stops adding rows where the server refuses them. A `maxRows` an
+  author writes is still at most 500. The sandbox ABI stays 1.0.0: the field is optional and a program that does
+  not know it keeps the default.
+- A calculation cycle that runs through a section's column is found by the column, on both sides and when the
+  form opens: a total over one column that a cell of the same column reads back is a cycle (`calculation.cycle`),
+  and a total that a cell of another column reads (a line's share of the total) is not. The builder's Logic view
+  names such a cycle, and a calculation that reads itself, on the components in it.
+- The Logic view marks a calculation cycle and a visibility cycle as errors; a visibility cycle was a warning.
+- `@argusvane/datum-submissions` requires the day a host gives for `today()` to be a real calendar date
+  (`YYYY-MM-DD`, a day that exists): anything else throws a `HostContextError` instead of a verdict judged under
+  no day. It is not compared with the server's clock.
+- A sandbox host built for another ABI is refused before it judges anything: `<datum-form>` refuses a host
+  assigned to it, and `createFormRuntime` throws for a `wasmValidationHost` whose `abiVersion` is not the
+  runtime's own, a host with no `abiVersion` included (one built by a `datum-wasm.js` older than the getter). A
+  stand-in host in a test states `abiVersion: WASM_ABI_VERSION`.
+- The scaffold generator fills the rows it writes, so a generated example meets a grid's least rows under the
+  filled-row count.
+- ADR 0120 (decision 3) and ADR 0142 (decisions 4, 5 and 12) say what the code now does.
 - `@argusvane/datum-submissions` reads a `hostContext` with the engine's own walk (`readHostContext`, exported beside
   `plainHostContext`, which names what it left out by kind), not a JSON round trip of its own. A function or a symbol
   is still left out; `NaN` or an infinity in a record is now left out too, where it crossed as `null`. A bigint, a
@@ -134,8 +182,9 @@ release across npm, Maven Central and PyPI. 0.1.0, 0.2.0 and 0.3.0 are published
   browser runtime, takes the envelope `submit()` builds and holds three things against the validation program:
   both report the same errors and the server stores what was posted; the server's stored values judged again come
   to the same verdict; a forged answer at a key the browser hid changes nothing. It runs with `npm test` on a fixed
-  seed, nightly on fresh ones (`test:fuzz`), and from `npm run test:parity`. The disagreements it found and does
-  not yet hold are written out in that file as expected failures.
+  seed, nightly on fresh ones (`test:fuzz`), and from `npm run test:parity`. No disagreement it found is left as
+  an expected failure; the two cases it does not hold (a rule loop that feeds itself, and a forged answer in an
+  empty row with a calculated cell) are named in that file.
 - Builder: `setPropertyUnrecorded` writes as an unrecorded one-edit `setProperties` does. A value the component
   already has writes nothing and, with no draft open, is not heard; a write that deletes an option, message, tab or
   header or footer part takes its translations with it, a grid folds a removed column, and a repeated header or

@@ -92,11 +92,14 @@ describe("submit refusals", () => {
       hint: "Fix the listed problems with set_answers and submit again when check {scope:'form'} passes.",
       details: { refusedBy: "validation" }
     });
+    // The grid opens with one blank row against a minimum of one: a row left empty is no row
+    // toward the least, so the grid is refused beside its row's required cell.
     expect(((result.details as Row).errors as Row[]).map((error) => [error.path, error.code, error.message])).toEqual([
       ["name", "required", "This field is required"],
+      ["grid", "rows.min", "Too few rows filled in: fill in at least 1."],
       ["grid[0].amount", "required", "This field is required"]
     ]);
-    expect(setup.runtime.errors().length).toBe(2);
+    expect(setup.runtime.errors().length).toBe(3);
     expect(setup.runtime.state().submission.status).toBe("rejected");
   });
 

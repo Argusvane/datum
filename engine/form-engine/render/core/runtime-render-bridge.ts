@@ -120,6 +120,8 @@ export interface RenderableRuntime {
   presentationIndex?(): Pick<PresentationIndex, "kindOf" | "aliasOf" | "aliases"> | undefined;
   /** The stable keys of every collection's rows by collection path (`FormRuntime.entryKeysByCollection`); the row models carry their entry's. */
   entryKeysByCollection?(): ReadonlyMap<string, readonly string[]>;
+  /** The most rows a collection may hold (`FormRuntime.rowsCap`, the host's cap); absent, 500. */
+  rowsCap?(): number;
 }
 
 /**
@@ -315,6 +317,7 @@ export function buildRuntimeRenderOutput(
       : {}),
     componentTree: presentation?.tree ?? runtime.componentTree(),
     ...(runtime.entryKeysByCollection ? { entryKeys: runtime.entryKeysByCollection() } : {}),
+    ...(runtime.rowsCap ? { rowsCap: runtime.rowsCap() } : {}),
     ...(presentation
       ? { valuePathOverrides: presentation.valuePathOverrides, workedOutComponents: presentation.workedOutComponents }
       : {}),

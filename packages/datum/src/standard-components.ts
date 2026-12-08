@@ -584,7 +584,7 @@ function dataGridDefinition(): ComponentDefinition {
           propertyPath: "minRows",
           label: "Minimum rows",
           description:
-            "Fewest rows a submission may carry. Blank: none required. A formula on the Rules tab (Minimum rows formula) can work it out from other answers.",
+            "Fewest filled-in rows a submission may carry; an empty row does not count. Blank: none required. A formula on the Rules tab (Minimum rows formula) can work it out from other answers.",
           min: 0,
           max: DATA_GRID_ROWS_CAP,
           step: 1

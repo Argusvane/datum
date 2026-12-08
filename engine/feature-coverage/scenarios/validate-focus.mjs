@@ -1,6 +1,6 @@
-// VAL-01, VAL-02: where focus goes when a check finds errors. The `single` corpus form has two
-// blocking errors on an empty submit: the required `name` and the required `amount` in the grid's
-// first row.
+// VAL-01, VAL-02: where focus goes when a check finds errors. The `single` corpus form has three
+// blocking errors on an empty submit: the required `name`, the grid's least rows (its one row is
+// drawn but holds no answer, and only a filled row counts) and the required `amount` in that row.
 
 export default {
   id: "validate-focus",
@@ -10,7 +10,7 @@ export default {
     // Datum's own setting: the summary takes focus.
     await t.load("single");
     const first = await t.validate();
-    t.equal(first.errors, 2, "VAL-01: the empty form has two blocking errors");
+    t.equal(first.errors, 3, "VAL-01: the empty form has three blocking errors");
     t.check("VAL-01: the renderer reports that it moved focus", first.focused === true, first);
     await t.expectFocus({ region: "summary" }, "VAL-01: focus is in the error summary");
     const active = await t.active();
@@ -38,23 +38,24 @@ export default {
     // The binding's errorFocus "field": the first field in error takes focus.
     await t.load("single", { binding: { controls: { errorFocus: "field" } } });
     const second = await t.validate();
-    t.equal(second.errors, 2, "VAL-02: the same two errors");
+    t.equal(second.errors, 3, "VAL-02: the same three errors");
     await t.expectFocus({ valuePath: "name", tag: "input" }, "VAL-02: focus is on the first field in error");
     await t.shared("validated (field focus)");
 
-    // With the first error fixed, the first field in error is the grid row's amount.
+    // With the first error fixed, the first in error is the grid itself (too few filled rows): its
+    // focus target is the Add button. The row's amount comes after it.
     await t.type({ path: "name" }, "Ada Lovelace");
     await t.key("Tab");
     await t.validate();
     await t.expectFocus(
-      { valuePath: "grid[0].amount", tag: "input" },
-      "VAL-02: with the name answered, focus goes to the grid row's amount"
+      { id: "grid__add", tag: "button" },
+      "VAL-02: with the name answered, focus goes to the grid, the next in error"
     );
     const errors = await t.errors();
     t.equal(
       errors.map((e) => e.path),
-      ["grid[0].amount"],
-      "VAL-02: one blocking error is left, on the row path"
+      ["grid", "grid[0].amount"],
+      "VAL-02: the grid's two blocking errors are left: its row count, then the row path"
     );
   }
 };

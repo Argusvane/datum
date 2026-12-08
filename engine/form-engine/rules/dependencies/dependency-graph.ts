@@ -47,7 +47,9 @@ export class DependencyGraph {
   /**
    * Records that the calculation of `componentId` reads the calculation of `inputId` in a way
    * {@link registerRule} does not see: a cell of a repeating section reading another cell of its
-   * own row through `row.`. Counts for {@link findCalculationCycle} alone.
+   * own row through `row.`, a total reading the column of a section it names
+   * (`registerCalculationInputs`, `calculation-graph.ts`). Counts for {@link findCalculationCycle}
+   * alone.
    */
   public registerCalculationInput(componentId: string, inputId: string): void {
     addTo(this.calcInputs, componentId, inputId);
@@ -85,17 +87,28 @@ export class DependencyGraph {
    * A cycle means calc(A) reads B and calc(B) reads A (directly or transitively).
    *
    * With `throughSections`, a read of a section reads every field of its entries, as the kernel
-   * names a recompute that did not settle. Without it, only what a rule names counts: a field of
-   * an entry that reads its section's column (a line's share of the total) settles once the
-   * total does, so it is no cycle to refuse a form for before it has run.
+   * names a recompute that did not settle. Without it, only what a rule names counts, of a
+   * section the column it names ({@link registerCalculationInput}): a field of an entry that
+   * reads a total over another column (a line's share of the total) settles once the total does,
+   * so it is no cycle to refuse a form for before it has run.
    */
   public findCalculationCycle(throughSections = false): string[] | undefined {
     // The same check the sandbox kernel names a non-settling recompute's cycle with.
+    const { ids, inputs } = this.calculationEdges(throughSections);
+    return kernelFindCalculationCycle(ids, inputs);
+  }
+
+  /**
+   * The calculations, and for each (`inputs[i]` for `ids[i]`) the ids it reads: what
+   * {@link findCalculationCycle} looks for a cycle in, for a caller that names every loop and
+   * not the first (the builder's Logic view).
+   */
+  public calculationEdges(throughSections = false): { ids: string[]; inputs: string[][] } {
     const ids = [...this.calcInputs.keys()];
     const inputs = ids.map((id) =>
       throughSections ? [...this.withMembers(this.calcInputs.get(id))] : [...(this.calcInputs.get(id) ?? [])]
     );
-    return kernelFindCalculationCycle(ids, inputs);
+    return { ids, inputs };
   }
 
   /** `ids`, each section among them followed by the fields of its entries, in that order. */

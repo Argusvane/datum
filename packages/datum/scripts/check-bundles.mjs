@@ -217,7 +217,12 @@ const BASE_BUDGETS_KB = {
   // a row calculation's reads of its place among the rows, a cycle through the cells of one row, and a
   // row whose answers were all withheld read as an empty row (measured 1,024,358 B, 1000.4 KB), plus
   // 3 KB, rounded up.
-  "datum-wasm.js": 1004,
+  // Raised to 1007 for the decisions taken on the two validators: the judgement run again without the
+  // withheld answers (a changed outcome is refused as unsettled), a grid's least rows counted among the
+  // filled ones, a repeating section held to the host's row cap, a choice of no options, text of
+  // invisible characters read as blank and a cycle found by a section's column (measured 1,027,843 B,
+  // 1003.8 KB), plus 3 KB, rounded up.
+  "datum-wasm.js": 1007,
   // The two PDF modules are one file each (vite.config.ts), so pdf-integrity and pdf-pages-integrity
   // can import the bytes they checked from a blob: URL. Measured with the integrity check inlined
   // (src/integrity.ts: the font, worker and data checks against the manifest): datum-pdf.js
@@ -241,7 +246,10 @@ const BASE_BUDGETS_KB = {
   // row requiredness, and the render model drawing each row by its entry's state) and the unlisted choice
   // answer drawn as text rather than as a fillable option: measured locally 1627.3 KB in a checkout that
   // also carried the validation kernel's per-row work of the same branch, plus 3 KB, rounded up.
-  "datum-pdf.js": 1631,
+  // Raised to 1637 for the validation kernel's share of the decisions taken on the two validators (the
+  // filled-row count, the row cap, a choice of no options, blank text, the column cycle), which the PDF
+  // executor carries with the shared fold: measured 1,672,703 B, 1633.5 KB, plus 3 KB, rounded up.
+  "datum-pdf.js": 1637,
   "datum-pdf-pages.js": 503
 };
 const BUDGETS_KB = effectiveBudgets(BASE_BUDGETS_KB, guards, problems);
@@ -299,7 +307,13 @@ for (const [name, budget] of Object.entries(BUDGETS_KB)) {
 // put-back of withheld answers by what was worked out, a grid's cells checked only up to its maximum, and
 // a hidden field judged by what the submission carries (measured with the above 230,168 B;
 // datum-builder.js measured 569,502 B, under its gate).
-const GZIP_GATE = { "datum-form.js": 230_700, "datum-builder.js": 569_900 };
+// Both raised for the decisions taken on the two validators, in the browser: a grid's least rows counted
+// among the rows that hold a defined cell's answer, the host's row cap on grids and repeating sections,
+// a choice of no options refusing any answer, text of invisible characters read as blank, power() worked
+// out one way, a sandbox host of another ABI refused, and, in the builder, a calculation cycle through a
+// section's column shown in the Logic view (measured datum-form.js 231,903 B, datum-builder.js 571,824 B;
+// each gate set about 500 B above).
+const GZIP_GATE = { "datum-form.js": 232_400, "datum-builder.js": 572_300 };
 const pairGzip = (name) =>
   [name, ...coreOf(name.replace(/\.js$/, ""))].reduce(
     (total, part) => total + gzipSync(readFileSync(join(dist, part)), { level: 9, mtime: 0 }).length,

@@ -12,6 +12,7 @@ import { createFieldConstraintsStage } from "../form-engine/validation/core/fiel
 import { ValidationPipeline } from "../form-engine/validation/core/validation-pipeline.js";
 import { createInProcessWasmValidationHost } from "../form-engine/validation/wasm/in-process-host.js";
 import type { WasmValidationHost } from "../form-engine/validation/wasm/wasm-validation-host.js";
+import { WASM_ABI_VERSION } from "../form-engine/validation/wasm/wasm-validation-host.js";
 import { FormulaFunctionRegistry } from "../form-engine/registry/formula-functions/formula-function-registry.js";
 
 // FormRuntime.checkValues: a dry run of the checks a submit of a
@@ -276,7 +277,8 @@ describe("FormRuntime.checkValues: a sandbox that fails and a rule that cannot b
   const failingHost = {
     run: async () => {
       throw new Error("sandbox gone");
-    }
+    },
+    abiVersion: WASM_ABI_VERSION
   } as unknown as WasmValidationHost;
 
   it("refuses by the sandbox when its run throws, whole form and page alike (fail closed)", async () => {

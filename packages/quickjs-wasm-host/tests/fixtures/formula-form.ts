@@ -119,7 +119,13 @@ export function formulaRoot(): ComponentNode {
         field("amount", "number"),
         field("rate", "number"),
         field("dob", "date"),
-        field("options", "checkboxes", undefined, { options: ["a", "b", "c"] }),
+        field("options", "checkboxes", undefined, {
+          options: [
+            { value: "a", label: "A" },
+            { value: "b", label: "B" },
+            { value: "c", label: "C" }
+          ]
+        }),
         // concat, titleCase, trim, upper
         field("full_name", "text", value('concat(titleCase(trim(first_name)), " ", upper(last_name))')),
         // matches, lower, not, empty

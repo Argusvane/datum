@@ -52,7 +52,9 @@ describe("the program packs (RES, OPT, FIL, CTX, CAN, SEC)", () => {
       "OPT-14 PASS enforced"
     ]);
     expect(grid.results[0]?.variants?.map((variant) => `${variant.id} ${variant.status}`)).toEqual([
-      "empty-rows-count PASS",
+      "empty-rows-do-not-meet-the-minimum PASS",
+      "filled-rows-count PASS",
+      "an-empty-row-beside-filled-rows PASS",
       "one-empty-row PASS",
       "too-many PASS",
       "formula-minimum PASS",

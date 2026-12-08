@@ -46,10 +46,11 @@ reference for what each rule does.
    policy: `requiredApplies` is applied afterwards exactly as for the static tick, so a hidden
    field is held to its rule only as its `hiddenRequiredBehavior` says.
 
-3. **Where the rule is not read** (the component keeps its tick alone, or none):
-   - a component that holds no answer of its own (`kernelFoldHoldsOwnAnswer`): the form root, a
-     repeating section or data grid, any group, and a button, static HTML, an image or a
-     signature. Such a node's value is always empty, so a rule on it would refuse every submission
+3. **Where the rule is read, and where it is not** (where it is not, the component keeps its tick
+   alone, or none):
+   - it is not read on a component that holds no answer of its own (`kernelFoldHoldsOwnAnswer`):
+     the form root, a repeating section or data grid, any group, and a button, static HTML, an
+     image or a signature. Such a node's value is always empty, so a rule on it would refuse every submission
      while it held. The kernel's `kernelClaimsData` is built on the same predicate, so the two
      readings cannot drift.
 
@@ -57,11 +58,19 @@ reference for what each rule does.
      kernel has no registry, and an unknown type may well be an answer-holding plugin field), so
      the fold does read a rule there and refuses every submission while it holds. The builder
      closes that gap instead (decision 6);
-   - a component inside a repeating section or data grid: neither side folds row by row, so the
-     rule would hold a form-level answer against every entry at once. The tick is held per entry
-     (ADR 0142). Per-row `requiredWhen` is not supported;
-   - **on the server only**, a rule the server cannot replay: one that reads `host.` when the run
-     carries no host context (ADR 0142 decision 18), one that reads the clock when the run has no
+   - on a field inside a repeating section or data grid it is **read entry by entry**, never as
+     one form-level answer held against every entry at once. For each entry holding a submitted
+     answer in the settled view the fold reads the rule with that entry in scope
+     (`kernelFoldRowRequired`, `KernelFoldResult.rowRequired`): `row.` reads the entry's answers,
+     `rowIndex()` and `rowCount()` its place among those entries, `component` the field's answer
+     there. Both checkers hold the field at that entry's key to the entry's own verdict (the tick,
+     or the rule holding there), and the renderer draws each row's marker from it. A row that
+     holds no submitted answer (left empty, or every answer of it withheld) is no entry: its
+     cells take the reading with no entry in scope (`kernelFoldRequired`), the tick or the rule
+     over the form's answers alone. The bullets below apply in each entry as they do at the form
+     level (ADR 0142 decision 4);
+   - it is not read, **on the server only**, where the server cannot replay it: one that reads
+     `host.` when the run carries no host context (ADR 0142 decision 18), one that reads the clock when the run has no
      `today`, or one scoped `run: "browser"` (ADR 0139). The kernel's `kernelRuleRequired`
      answers `false`. Under OR that makes the server never stricter than the browser, which does
      hold the field to the rule with its host context. The builder says so under the rule, and the
@@ -69,12 +78,14 @@ reference for what each rule does.
      them. The author
      may opt out of "never stricter" for one rule by writing it `run: "server"` or
      `"server-secret"`, which the browser then ignores and the kernel applies. For a field a
-     journey places on no page, the browser also leaves a `host.`-reading rule unread, since it
-     would refuse on a field no page shows what the server accepts (ADR 0178 decision 3);
-   - a field behind a **visibility the server cannot replay**: for a node whose own or inherited
-     `visibleWhen` reads `host.` (and the run carries no host context), runs `browser`, or reads a
-     clock with no day, `kernelFoldRelaxUnreplayable` sets `required` false (the tick and
-     `requiredWhen`), unless the node says `hiddenRequiredBehavior: "required"`. The node stays
+     journey places on no page, the browser also leaves such a rule unread (one that reads
+     `host.`, runs `browser`, or reads the clock with no day), since it would refuse on a field
+     no page shows what the server accepts (ADR 0178 decision 3);
+   - it is set aside, on the server, for a field behind a **visibility the server cannot
+     replay**: for a node whose own or inherited `visibleWhen` reads `host.` (and the run carries
+     no host context), runs `browser`, or reads a clock with no day,
+     `kernelFoldRelaxUnreplayable` sets `required` false (the tick and `requiredWhen`, in each
+     entry too), unless the node says `hiddenRequiredBehavior: "required"`. The node stays
      visible for validation and its hidden-value policy is untouched. The outcome lists the ids
      whose own `visibleWhen` was skipped as `visibilitySkipped`. Otherwise the server would demand
      a field the browser hid.
