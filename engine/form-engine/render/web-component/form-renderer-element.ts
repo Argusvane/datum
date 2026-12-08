@@ -8,7 +8,14 @@ import { FormEventType } from "../../core/events/event-types.js";
 import { LANGUAGE_SWITCHER_PART_TYPE, type FormChromeConfiguration } from "../../core/schema/form-chrome.js";
 import { NoopJourneyRenderKit, type JourneyRenderKit } from "../core/journey-render-kit.js";
 import { defaultJourneyRenderKit } from "../core/journey-render-kit-default.js";
-import { parseFormFeatures, type FormFeature, type FormFeaturesInput } from "./form-features.js";
+import {
+  featureIgnoredMessage,
+  featureLeftOutMessage,
+  parseFormFeatures,
+  unknownFeaturesMessage,
+  type FormFeature,
+  type FormFeaturesInput
+} from "./form-features.js";
 import type { RuntimeRenderOptions } from "../core/runtime-render-bridge.js";
 import { DEFAULT_DATA_SOURCE_TIMEOUT_MS, timedDataSourceSet } from "../core/host-data-sources.js";
 import type { FileStorageResolver } from "../core/file-storage.js";
@@ -94,9 +101,12 @@ export {
   FORM_FEATURES,
   FORM_FEATURE_PRESETS,
   FORM_OPT_IN_FEATURES,
+  featureIgnoredMessage,
+  featureLeftOutMessage,
   formFeatureOn,
   isOptInFormFeature,
   parseFormFeatures,
+  unknownFeaturesMessage,
   type AgentAccess,
   type FormFeature,
   type FormFeaturesInput,
@@ -699,7 +709,7 @@ export class DatumFormRendererElement extends HTMLElementBase {
       const parsed = parseFormFeatures(value);
       next = new Set(parsed.features);
       if (parsed.unknown.length > 0) {
-        const message = `features names no such feature or preset: ${parsed.unknown.map((word) => `"${word}"`).join(", ")}`;
+        const message = unknownFeaturesMessage(parsed.unknown);
         console.error(`[${DATUM_FORM_RENDERER_TAG}] ${message}`);
         this.dispatchEvent(
           new CustomEvent("datum-error", {
@@ -740,14 +750,12 @@ export class DatumFormRendererElement extends HTMLElementBase {
       return;
     }
     this.warnedFeatures.add(feature);
-    console.warn(`[${this.tagName.toLowerCase()}] Ignoring ${asked}: the features list does not include "${feature}".`);
+    console.warn(featureIgnoredMessage(this.tagName.toLowerCase(), feature, asked));
   }
 
   /** The error a method of a left-out feature fails with. */
   private leftOut(feature: FormFeature, what: string): Error {
-    return new Error(
-      `${what} is not available: the features list of this <${this.tagName.toLowerCase()}> does not include "${feature}"`
-    );
+    return new Error(featureLeftOutMessage(this.tagName.toLowerCase(), feature, what));
   }
 
   /**

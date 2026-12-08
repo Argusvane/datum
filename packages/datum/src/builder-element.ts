@@ -17,6 +17,7 @@ import {
   isBuilderHostControlRoot,
   normalizeBuilderFeatures,
   parseBuilderFeatures,
+  unknownFeaturesMessage,
   warnBuilderFeatureOnce,
   loadJourneyBuilderMode,
   definitionSizeProblem,
@@ -59,6 +60,7 @@ import {
   type JourneyBuilderModeModule,
   FormulaFunctionRegistry,
   escapeHtml,
+  featureLeftOutMessage,
   hasSubmitButton,
   isStarterSubmitButton,
   starterSubmitButton,
@@ -1236,11 +1238,7 @@ export class DatumFormBuilderElement extends ElementBase {
           // Left out rather than read as "everything": a typo can only narrow what exists, so say which word it was.
           const unknown = unknownBuilderFeatureTokens(value);
           if (unknown.length > 0) {
-            reportError(
-              this,
-              "features.unknown",
-              `features names no such feature or preset: ${unknown.map((word) => `"${word}"`).join(", ")}`
-            );
+            reportError(this, "features.unknown", unknownFeaturesMessage(unknown));
           }
           this.applyFeatures(value === null ? undefined : parseBuilderFeatures(value));
           break;
@@ -3081,11 +3079,7 @@ export class DatumFormBuilderElement extends ElementBase {
   /** The chunk's attachment for a call: the token must be on and the element on the page. */
   private requireAgent(what: string): Promise<BuilderAgentAttachment> {
     if (this.featuresValue?.has("agent") !== true) {
-      return Promise.reject(
-        new Error(
-          `${what} is not available: the features list of this <${this.tagName.toLowerCase()}> does not include "agent"`
-        )
-      );
+      return Promise.reject(new Error(featureLeftOutMessage(this.tagName.toLowerCase(), "agent", what)));
     }
     if (!this.isConnected) {
       return Promise.reject(new Error(`${what} needs this <${this.tagName.toLowerCase()}> to be on the page`));

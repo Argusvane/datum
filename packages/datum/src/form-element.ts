@@ -119,8 +119,11 @@ import {
   AGENT_ACCESS_VALUES,
   DEFAULT_AGENT_ACCESS,
   FORM_FEATURE_PRESETS,
+  featureIgnoredMessage,
+  featureLeftOutMessage,
   parseFormFeatures,
   plainHostContext,
+  unknownFeaturesMessage,
   type AgentAccess,
   type FormFeature,
   type FormFeaturesInput
@@ -1579,11 +1582,7 @@ export class DatumFormElement extends ElementBase {
       this.featuresValue = new Set(parsed.features);
       if (parsed.unknown.length > 0) {
         // Left out rather than read as "everything": a typo can only narrow what exists.
-        reportError(
-          this,
-          "features.unknown",
-          `features names no such feature or preset: ${parsed.unknown.map((word) => `"${word}"`).join(", ")}`
-        );
+        reportError(this, "features.unknown", unknownFeaturesMessage(parsed.unknown));
       }
     }
     this.warnedFeatures.clear();
@@ -1653,14 +1652,12 @@ export class DatumFormElement extends ElementBase {
       return;
     }
     this.warnedFeatures.add(feature);
-    console.warn(`[${this.tagName.toLowerCase()}] Ignoring ${asked}: the features list does not include "${feature}".`);
+    console.warn(featureIgnoredMessage(this.tagName.toLowerCase(), feature, asked));
   }
 
   /** The error a method of a left-out feature fails with. */
   private leftOut(feature: FormFeature, what: string): Error {
-    return new Error(
-      `${what} is not available: the features list of this <${this.tagName.toLowerCase()}> does not include "${feature}"`
-    );
+    return new Error(featureLeftOutMessage(this.tagName.toLowerCase(), feature, what));
   }
 
   /**
