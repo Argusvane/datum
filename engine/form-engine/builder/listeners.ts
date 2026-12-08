@@ -25,6 +25,15 @@ export class Listeners<A extends unknown[] = []> {
     }
   }
 
+  /**
+   * Takes every listener off. A function `add` returned before stays harmless: it takes off
+   * nothing, or the same function added again since. A telling under way finishes over the copy
+   * it took, so a listener that clears while being told does not stop the others of that telling.
+   */
+  public clear(): void {
+    this.listeners.clear();
+  }
+
   /** How many listeners there are. */
   public get size(): number {
     return this.listeners.size;

@@ -75,6 +75,7 @@ import {
   reviewRowIdPrefix
 } from "./step-review.js";
 import { asRecord, stringOrEmpty } from "../../core/util/values.js";
+import { Listeners } from "../listeners.js";
 
 /** The `type` of a worked-out value (`PRESENTATION_VALUE_TYPE`), spelled here to import nothing of the schema's values. */
 const WORKED_OUT_TYPE = "journey-value";
@@ -668,7 +669,7 @@ export interface StepInspection {
 export const STEP_TAKE_OFF_ACTION = "take-off";
 
 export function createStepInspection(context: StepInspectionContext): StepInspection {
-  const listeners = new Set<() => void>();
+  const listeners = new Listeners();
   const routeNow = (): StepSelectionRoute | undefined => {
     if (context.active && !context.active()) {
       return undefined;
@@ -684,12 +685,7 @@ export function createStepInspection(context: StepInspectionContext): StepInspec
         ? { controller: context.form, componentId: inspect.componentId }
         : undefined;
     },
-    subscribeInspection: (listener) => {
-      listeners.add(listener);
-      return () => {
-        listeners.delete(listener);
-      };
-    },
+    subscribeInspection: (listener) => listeners.add(listener),
     inspectorActions: () => {
       const inspect = routeNow()?.inspect;
       if (inspect?.controller !== "form") {
@@ -707,11 +703,7 @@ export function createStepInspection(context: StepInspectionContext): StepInspec
         }
       ];
     },
-    notify: () => {
-      for (const listener of [...listeners]) {
-        listener();
-      }
-    }
+    notify: () => listeners.notify()
   };
 }
 

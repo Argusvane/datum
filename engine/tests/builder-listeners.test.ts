@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { Listeners } from "../form-engine/builder/listeners.js";
 
 /*
- * A list of callbacks: added, told over a copy, taken off by the function `add` returns.
+ * A list of callbacks: added, told over a copy, taken off by the function `add` returns or all at once by `clear`.
  */
 
 describe("Listeners", () => {
@@ -69,6 +69,36 @@ describe("Listeners", () => {
     expect(heard).toEqual(["a"]);
     list.notify();
     expect(heard).toEqual(["a", "a", "b"]);
+  });
+
+  it("takes every listener off with clear, and an old remover is harmless afterwards", () => {
+    const list = new Listeners();
+    const heard: string[] = [];
+    const offA = list.add(() => heard.push("a"));
+    list.add(() => heard.push("b"));
+    list.clear();
+    list.notify();
+    expect(heard).toEqual([]);
+    expect(list.size).toBe(0);
+    offA();
+    expect(list.size).toBe(0);
+    list.add(() => heard.push("c"));
+    list.notify();
+    expect(heard).toEqual(["c"]);
+  });
+
+  it("finishes a telling over its copy when a listener clears during it", () => {
+    const list = new Listeners();
+    const heard: string[] = [];
+    list.add(() => {
+      heard.push("a");
+      list.clear();
+    });
+    list.add(() => heard.push("b"));
+    list.notify();
+    expect(heard).toEqual(["a", "b"]);
+    list.notify();
+    expect(heard).toEqual(["a", "b"]);
   });
 
   it("counts its listeners", () => {

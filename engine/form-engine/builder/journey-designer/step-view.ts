@@ -48,6 +48,7 @@ import {
   type StepTagWords
 } from "./step-canvas-adapter.js";
 import { CONTROLLER_MARKS, createStepHistory, type StepHistory } from "./step-history.js";
+import { Listeners } from "../listeners.js";
 
 /** The designer's own entries the Step view's palette does not list: a step is filled with fields, and Form fields places the form's own. */
 const HIDDEN_IN_STEP: ReadonlySet<string> = new Set([JOURNEY_PAGE_TYPE, JOURNEY_FIELD_TYPE, JOURNEY_ROUTE_TYPE]);
@@ -143,7 +144,7 @@ export function createJourneyStepView(options: JourneyStepViewOptions): JourneyS
   let unwatch: (() => void) | undefined;
   /** The form's binding and files as last laid on the journey's controller. */
   let drawn: { binding: BuilderControllerOptions["binding"]; assets: BuilderControllerOptions["assets"] } | undefined;
-  const historyListeners = new Set<() => void>();
+  const historyListeners = new Listeners();
 
   const canvas: StepCanvas = createStepCanvas({
     formRoot: () => form.previewSnapshot(),
@@ -384,11 +385,7 @@ export function createJourneyStepView(options: JourneyStepViewOptions): JourneyS
       });
       // The journey's steps of an entry before the form's (step-history.ts): the form's may carry the journeys' block.
       history = createStepHistory([form, journey], CONTROLLER_MARKS, { first: journey });
-      unwatch = history.subscribe(() => {
-        for (const listener of [...historyListeners]) {
-          listener();
-        }
-      });
+      unwatch = history.subscribe(() => historyListeners.notify());
       unfollow = journey.on("selection", followSelection);
       inspection.notify();
       options.changed();
@@ -433,12 +430,7 @@ export function createJourneyStepView(options: JourneyStepViewOptions): JourneyS
     inspectorActions: () => (isUp ? inspection.inspectorActions() : []),
     history: () => history,
     stepping: (controller) => history?.stepping(controller) === true,
-    subscribeHistory: (listener) => {
-      historyListeners.add(listener);
-      return () => {
-        historyListeners.delete(listener);
-      };
-    },
+    subscribeHistory: (listener) => historyListeners.add(listener),
     findings: stepFindings,
     dispose: () => {
       if (isUp) {

@@ -3148,6 +3148,20 @@ describe("the Step view's inspection", () => {
     expect(s.journey.canUndo()).toBe(false);
   });
 
+  it("still tells, in this telling, a listener taken off during it", async () => {
+    const s = await stepped();
+    const heard: string[] = [];
+    let offB: () => void = () => undefined;
+    s.inspection.subscribeInspection(() => {
+      heard.push("a");
+      offB();
+    });
+    offB = s.inspection.subscribeInspection(() => heard.push("b"));
+    s.inspection.notify();
+    s.inspection.notify();
+    expect(heard).toEqual(["a", "b", "a"]);
+  });
+
   it("tells the shell through notify, and stops once unsubscribed", async () => {
     const s = await stepped();
     let heard = 0;
@@ -3338,6 +3352,19 @@ describe("the Step view in the mode", () => {
     expect(
       (s.form.snapshot().children?.content ?? []).find((node) => node.id === "fullName")?.configuration
     ).toMatchObject({ label: "Full name" });
+  });
+
+  it("tells nobody of the one Undo once the mode is disposed", async () => {
+    const s = await stepView();
+    let heard = 0;
+    s.mode.subscribeHistory?.(() => (heard += 1));
+    s.form.setProperty("fullName", "label", "Your full name");
+    expect(heard).toBeGreaterThan(0);
+    s.mode.dispose?.();
+    const before = heard;
+    s.form.setProperty("fullName", "label", "Full name, please");
+    await Promise.resolve();
+    expect(heard).toBe(before);
   });
 
   it("opens the Wording section when the step's buttons are pressed, not its heading, and folds it again on another selection", async () => {
