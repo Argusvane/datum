@@ -104,6 +104,7 @@
   "peerDependencies": {
     "@cantoo/pdf-lib": "^2.11.1",
     "@codemirror/autocomplete": "^6.20.4",
+    "@codemirror/state": "^6.7.6",
     "lit-html": "^3.3.3",
     "quickjs-emscripten-core": "^0.32.0"
   },
@@ -112,6 +113,9 @@
       "optional": true
     },
     "@codemirror/autocomplete": {
+      "optional": true
+    },
+    "@codemirror/state": {
       "optional": true
     },
     "lit-html": {

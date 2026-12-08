@@ -75,7 +75,7 @@ The package exports each module with its types:
 import { createFormRuntime } from "@argusvane/datum/engine";
 ```
 
-The declarations are self-contained. A few of them name types from `lit-html`, `@codemirror/autocomplete`, `@cantoo/pdf-lib` and `quickjs-emscripten-core`; those are optional peer dependencies, needed only by a project that type-checks without `skipLibCheck` and reads such a type.
+The declarations are self-contained. A few of them name types from `lit-html`, `@codemirror/autocomplete`, `@codemirror/state`, `@cantoo/pdf-lib` and `quickjs-emscripten-core`; those are optional peer dependencies, needed only by a project that type-checks without `skipLibCheck` and reads such a type.
 
 ## Documentation
 

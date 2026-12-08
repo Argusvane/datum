@@ -63,6 +63,7 @@
   "peerDependencies": {
     "vitest": ">=2.1.0",
     "@codemirror/autocomplete": "^6.20.4",
+    "@codemirror/state": "^6.7.6",
     "lit-html": "^3.3.3",
     "quickjs-emscripten-core": "^0.32.0"
   },
@@ -71,6 +72,9 @@
       "optional": true
     },
     "@codemirror/autocomplete": {
+      "optional": true
+    },
+    "@codemirror/state": {
       "optional": true
     },
     "lit-html": {
