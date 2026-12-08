@@ -39,6 +39,10 @@ release across npm, Maven Central and PyPI. 0.1.0, 0.2.0 and 0.3.0 are published
 
 ### Fixed
 
+- The Tests panel's failure card says why it offers no Accept new behaviour, in a muted line under its buttons:
+  a formula expectation, a step that could not run, or what the form does now cannot be written as a value. The
+  button was missing with no word of why. A result about an older text of the test gives no reason, as Accept is
+  not asked about it.
 - Undo in the builder's formula box takes back one accepted suggestion at a time: two accepted in quick
   succession (a function, then a field for its argument) went back together, and a suggestion joined the typing
   beside it. Each is now a step of its own, as it already was in the tests editor.

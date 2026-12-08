@@ -592,6 +592,63 @@ describe("a failure", () => {
     await idle(el);
   });
 
+  /** Runs one saved scenario of these lines and opens it, so its failure card is drawn. */
+  async function openFailing(lines: string[], setup?: (el: DatumBuilderTestsPanelElement) => void): Promise<Mounted> {
+    const source = ['test "t"', ...lines.map((line) => `  ${line}`)].join("\n");
+    const mounted = mount({ scenarios: [{ id: "t", source }] }, setup);
+    click(mounted.shadow, "[data-tests-run-all]");
+    await idle(mounted.el);
+    click(mounted.shadow, '[data-tests-entry="t"]');
+    expect(mounted.shadow.querySelector("[data-tests-failure]")).not.toBeNull();
+    return mounted;
+  }
+
+  it.each([
+    [
+      "formula",
+      ["given journey = none", "set age = 30", "expect age_next_year > 100"],
+      "A formula expectation cannot be rewritten for you; change the line yourself."
+    ],
+    [
+      "noActual",
+      ["given journey = none", "expect accepted"],
+      "What the form does now cannot be written as a value here; change the line yourself."
+    ],
+    [
+      "action",
+      ["given journey = none", "remove row 3 of items"],
+      "A step that could not run cannot be accepted; fix the step first."
+    ]
+  ])("says why Accept is not offered for a %s refusal, under the card's buttons", async (reason, lines, sentence) => {
+    const { shadow } = await openFailing(lines);
+    const note = q(shadow, "[data-tests-failure] .tests-row + [data-tests-accept-refused]");
+    expect(note.dataset.testsAcceptRefused).toBe(reason);
+    expect(note.textContent).toBe(sentence);
+    expect(note.tagName).toBe("P");
+    // A reason, not an error: nothing speaks it on each repaint.
+    expect(note.getAttribute("role")).toBeNull();
+    expect(note.closest("[aria-live]")).toBeNull();
+    expect(shadow.querySelector("[data-tests-accept]")).toBeNull();
+  });
+
+  it("offers Accept and says no reason when the failing line can be rewritten", async () => {
+    const { shadow } = await openFailing(["given journey = none", "expect pet_name visible"]);
+    expect(shadow.querySelector("[data-tests-accept]")).not.toBeNull();
+    expect(shadow.querySelector("[data-tests-accept-refused]")).toBeNull();
+  });
+
+  it("words the reason in the host's language and keeps it across a repaint", async () => {
+    const { el, shadow } = await openFailing(["given journey = none", "remove row 3 of items"], (panel) => {
+      panel.textLocale = "fr";
+      panel.textCatalog = { fr: { "tests.accept.refused.action": "Une étape qui n'a pas pu s'exécuter." } };
+    });
+    expect(q(shadow, '[data-tests-accept-refused="action"]').textContent).toBe("Une étape qui n'a pas pu s'exécuter.");
+    el.textCatalog = { fr: { "tests.accept.refused.action": "Corrigez d'abord l'étape." } };
+    expect(q(shadow, '[data-tests-accept-refused="action"]').textContent).toBe("Corrigez d'abord l'étape.");
+    expect(shadow.querySelectorAll("[data-tests-accept-refused]")).toHaveLength(1);
+    expect(shadow.querySelector("[data-tests-accept]")).toBeNull();
+  });
+
   it("offers Open rule when the target has the rule, and Show me walks the steps on the canvas", async () => {
     const { el, ctrl, shadow } = mount({ scenarios: [{ id: "email", source: EMAIL_SOURCE }] });
     const shown: Array<CanvasScenarioShowing | undefined> = [];
@@ -1970,6 +2027,8 @@ describe("results from a run that started before an edit", () => {
     expect(q(shadow, '[data-tests-entry="t7"]').dataset.status).toBe("stale");
     click(shadow, '[data-tests-entry="t7"]');
     expect(shadow.querySelector("[data-tests-accept]")).toBeNull();
+    // Accept was never asked about the older text, so no reason is given for its absence either.
+    expect(shadow.querySelector("[data-tests-accept-refused]")).toBeNull();
     expect(ctrl.tests()!.scenarios[0]!.source).toBe(after);
   });
 

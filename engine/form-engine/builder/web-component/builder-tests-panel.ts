@@ -67,7 +67,7 @@ import { formulaFunctionSignatures } from "../../core/expressions/function-table
 import { canDefineCustomElements } from "../../render/web-component/custom-element-base.js";
 import { createTestsRunner } from "../form-tests/tests-runner.js";
 import { formTestLints, type FormTestLint } from "../../core/form-tests/form-test-lint.js";
-import { createTestsNaming, createTestsWords } from "../form-tests/tests-words.js";
+import { acceptRefusalText, createTestsNaming, createTestsWords } from "../form-tests/tests-words.js";
 import { acceptNewBehaviour, testsLiteral, testsStringLiteral } from "../form-tests/tests-accept.js";
 import { kernelExprReadsClock } from "../../rules/evaluator/evaluator.js";
 import { decidingRuleOf } from "../form-tests/tests-rules.js";
@@ -1806,11 +1806,15 @@ export class DatumBuilderTestsPanelElement extends BuilderPanelElement {
     const sides = words.stepSides(step, scenario);
     const controller = this.ctrl;
     const rule = controller ? decidingRuleOf(controller.snapshot(), step) : undefined;
+    // Accept is asked only about a saved test whose result is about the text the panel holds: an
+    // older text's line numbers may not be this one's. Not asked, the card offers nothing and says
+    // nothing; asked and refused, it says why under its buttons, where the author looks for Accept.
     const accept =
       working.id !== undefined && this.resultSource.get(entry.id) === entry.source
         ? acceptNewBehaviour(entry.source, scenario, step)
-        : { refused: "action" as const };
-    const offerAccept = "source" in accept;
+        : undefined;
+    const offerAccept = accept !== undefined && "source" in accept;
+    const refused = accept !== undefined && "refused" in accept ? accept.refused : undefined;
     return `<section class="note why" data-tone="error" data-tests-failure aria-label="${esc(this.text("tests.panel.failure.label"))}">
         <p class="wt">${WARN_SVG}<span>${esc(this.text("tests.panel.failure.line", { line: step.line }))} · ${esc(words.step(step, scenario))}</span></p>
         ${
@@ -1825,6 +1829,7 @@ export class DatumBuilderTestsPanelElement extends BuilderPanelElement {
           ${rule && this.openRuleAvailableValue ? `<button type="button" class="btn" data-tests-open-rule="${esc(rule.componentId)}" data-tests-rule-kind="${esc(rule.kind)}">${esc(this.text("tests.panel.openRule"))}</button>` : ""}
           ${offerAccept ? `<button type="button" class="btn ghost" data-tests-accept>${esc(this.text("tests.panel.accept"))}</button>` : ""}
         </div>
+        ${refused !== undefined ? `<p class="tests-note" data-tests-accept-refused="${refused}">${esc(acceptRefusalText(refused, this.textOptions()))}</p>` : ""}
       </section>`;
   }
 
