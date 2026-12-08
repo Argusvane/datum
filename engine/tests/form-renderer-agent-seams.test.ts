@@ -127,17 +127,20 @@ describe("painted(): every change so far drawn", () => {
     };
     const answer = (resolvers: Array<(value: unknown) => void>) =>
       resolvers.forEach((resolve) => resolve({ items: [{ value: "a", label: "A" }] }));
-    const tick = () => new Promise((resolve) => setTimeout(resolve, 10));
+    // Each wait is for the event itself (a source call parked, a draw landed), never for a stretch of time: on a
+    // busy machine a build reaches its source call, and its provisional draw lands, as late as the scheduler lets it.
+    const until = { timeout: 20_000, interval: 5 };
 
     defineDatumFormRendererElement();
     const element = document.createElement(DATUM_FORM_RENDERER_TAG) as DatumFormRendererElement;
     element.dataSources = sources;
     element.runtime = runtimeFor(withSelect("Your name"));
     document.body.append(element);
-    await tick();
+    await vi.waitFor(() => expect(pending.length).toBeGreaterThan(0), until);
     answer(pending.splice(0));
     await element.painted();
     const root = element.shadowRoot!;
+    const city = () => root.querySelector<HTMLElement>('[data-component-id="city"]');
     expect(root.textContent).toContain("Your name");
 
     // The agent's write: a rebuild whose source call is parked; the agent takes the promise now.
@@ -148,21 +151,28 @@ describe("painted(): every change so far drawn", () => {
     void awaited.then(() => {
       settled = true;
     });
-    await tick();
+    await vi.waitFor(() => expect(pending.length).toBeGreaterThan(0), until);
     const first = pending.splice(0);
     expect(first).toHaveLength(1);
 
-    // The person's keystroke: a second rebuild supersedes the first, which will paint nothing.
+    // The person's keystroke: a second rebuild supersedes the first, which will paint nothing. The second parks its
+    // own call and, a turn later, draws what is known so far: the person's answer, the choices still loading. That
+    // draw is waited for before the first call is answered, since a provisional draw made after that answer takes
+    // the city's choices from it.
     next.setValue("name", "Ada");
-    await tick();
+    await vi.waitFor(() => {
+      expect(pending.length).toBeGreaterThan(0);
+      expect(control(root, "name")?.value).toBe("Ada");
+      expect(city()?.getAttribute("data-source")).toBe("loading");
+    }, until);
     const second = pending.splice(0);
-    expect(second.length).toBeGreaterThan(0);
     answer(first);
-    await tick();
-    const city = () => root.querySelector<HTMLElement>('[data-component-id="city"]');
+    // A macrotask, so the overtaken build's answer has run its course; it must draw nothing.
+    await new Promise((resolve) => setTimeout(resolve, 0));
     // Only the provisional draw is up (the choices still loading), so the promise must not have settled.
     expect(city()?.getAttribute("data-source")).toBe("loading");
     expect(city()?.getAttribute("aria-busy")).toBe("true");
+    expect(control(root, "name")?.value).toBe("Ada");
     expect(settled).toBe(false);
 
     answer(second);
