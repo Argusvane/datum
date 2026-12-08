@@ -106,7 +106,7 @@ import { reportJourneyDiagnostics } from "./journey-debug.js";
 import type { DatumPdfSupport } from "./pdf.js";
 import { assignedHostAbiProblem, loadWasmValidationHost } from "./wasm-loader.js";
 import { loadWebAuthn } from "./webauthn-loader.js";
-import { ChunkLoadError } from "./chunk-load-error.js";
+import { ChunkLoadError, isChunkLoadError } from "./chunk-load-error.js";
 // The journeys runtime: the engine and the render kit a journey form runs and draws
 // with, in a lazy chunk; a form with no journeys builds with the Noop pair and never asks for it.
 import { loadJourneyEngine, loadedJourneyEngine, type JourneyEngineBundle } from "./journey-engine-loader.js";
@@ -407,11 +407,6 @@ function mergeChromeShorthand(
       ? { frame: shorthand.frame }
       : {})
   };
-}
-
-/** A lazy file that did not arrive: the packages's `ChunkLoadError`, or the engine's same-named error from its own chunk loader. */
-function isChunkLoadError(error: unknown): error is Error {
-  return error instanceof ChunkLoadError || (error instanceof Error && error.name === "ChunkLoadError");
 }
 
 /**

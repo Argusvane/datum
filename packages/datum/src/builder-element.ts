@@ -80,7 +80,7 @@ import {
   rootStyleMarkup
 } from "@argusvane/datum-engine";
 
-import { ChunkLoadError } from "./chunk-load-error.js";
+import { ChunkLoadError, isChunkLoadError } from "./chunk-load-error.js";
 import type { DatumFormDataSources } from "./form-element.js";
 import type { IntegrityManifest } from "./integrity.js";
 import {
@@ -3164,7 +3164,7 @@ export class DatumFormBuilderElement extends ElementBase {
           controller.abort();
           reportError(
             this,
-            error instanceof Error && error.name === "ChunkLoadError" ? "file.unavailable" : "agent.attach-failed",
+            isChunkLoadError(error) ? "file.unavailable" : "agent.attach-failed",
             error instanceof Error ? error.message : String(error),
             error
           );
