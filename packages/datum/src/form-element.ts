@@ -712,7 +712,8 @@ function changedPathOf(event: { path?: ComponentPath; componentId?: string }): s
   return event.path ? stringifyComponentPath(event.path) : (event.componentId ?? "");
 }
 
-function isDataSourceSet(value: DatumFormDataSources): value is DataSourceSet {
+/** Whether `dataSources` was given a set already built with `defineDataSources`, rather than what it takes. */
+export function isDataSourceSet(value: DatumFormDataSources): value is DataSourceSet {
   return typeof (value as DataSourceSet).ids === "function" && typeof (value as DataSourceSet).has === "function";
 }
 

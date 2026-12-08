@@ -81,7 +81,7 @@ import {
 } from "@argusvane/datum-engine";
 
 import { ChunkLoadError, isChunkLoadError } from "./chunk-load-error.js";
-import type { DatumFormDataSources } from "./form-element.js";
+import { isDataSourceSet, type DatumFormDataSources } from "./form-element.js";
 import type { IntegrityManifest } from "./integrity.js";
 import {
   defaultPdfModuleUrl,
@@ -288,10 +288,6 @@ const SAVE_TIMEOUT_MS = 30_000;
 
 /** What the builder hands a Save: the languages changed since the last one, and who asked. */
 type SaveContext = Parameters<NonNullable<BuilderFileActions["save"]>>[0];
-
-function isDataSourceSet(value: DatumFormDataSources): value is DataSourceSet {
-  return typeof (value as DataSourceSet).ids === "function" && typeof (value as DataSourceSet).has === "function";
-}
 
 /**
  * Whether a palette type passes the `component-types` filter: no filter offers everything;
