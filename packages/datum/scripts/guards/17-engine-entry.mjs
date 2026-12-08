@@ -72,7 +72,10 @@ const KERNEL = "PDFAcroForm"; // pdf-lib (check-bundles.mjs KERNEL)
 // (318.7 KB measured), plus 3 KB.
 // Raised to 330 for rules read per row, calculations from judged answers, locked cells held per entry and
 // the wrong-shape check per row cell and choice (326.5 KB measured), plus 3 KB, rounded up.
-export const budgets = { "datum-engine.js": 330 };
+// Raised to 334 for what a differential suite of the browser against the validation program found: row
+// calculations that read their place, a row cycle refused when the form opens, and a hidden field judged
+// by what the submission carries (338,299 B, 330.4 KB measured), plus 3 KB, rounded up.
+export const budgets = { "datum-engine.js": 334 };
 
 export default function guard({ files, read, expect, sourcesOf }) {
   const name = "datum-engine.js";

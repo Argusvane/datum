@@ -19,6 +19,11 @@ export interface PdfDeterminismGate {
 
 export interface ReleaseGateInput {
   deterministicVectorParityPassed: boolean;
+  /**
+   * Whether the browser's runtime and the validation program agreed over the real forms of
+   * `runtimeKernelCases` (`runRuntimeKernelParity`); an input without it has no such gate.
+   */
+  runtimeKernelParityPassed?: boolean;
   performanceBudgets: PerformanceBudgetGate[];
   security: SecurityGateSet;
   pdfRenderDeterminism?: PdfDeterminismGate;
@@ -49,6 +54,16 @@ export function evaluateReleaseGates(input: ReleaseGateInput): ReleaseGateReport
       "Deterministic validation vectors are not in parity across runtimes"
     )
   );
+
+  if (input.runtimeKernelParityPassed !== undefined) {
+    checks.push(
+      gate(
+        "runtime-kernel-parity",
+        input.runtimeKernelParityPassed,
+        "The browser's runtime and the validation program disagree over a form they must judge alike"
+      )
+    );
+  }
 
   for (const budget of input.performanceBudgets) {
     checks.push(

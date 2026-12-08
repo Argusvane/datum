@@ -3574,6 +3574,9 @@ export class FormRuntime {
       formId: this.form.id,
       // Form values only: no stage and no hook is handed a presentation's own answer.
       values: this.orchestrator.formValues(state.values),
+      // What of them the submission leaves out: the stage judges a field by what a server is
+      // sent, so a hidden answer left out is held to no limit and is missing where required.
+      ...this.unsentContext(this.orchestrator.formValues(state.values)),
       locale: state.locale,
       // The definition's translations: the field-constraints stage words a pattern's
       // own message from them, as the kernel does from the run context, and from the host's
@@ -3678,6 +3681,44 @@ export class FormRuntime {
   private gridBoundsContext(): Pick<FieldConstraintsContext, "dataGridRowBounds"> {
     const bounds = this.orchestrator.dataGridRowBounds();
     return Object.keys(bounds).length > 0 ? { dataGridRowBounds: bounds } : {};
+  }
+
+  /**
+   * What the submission leaves out of `values`, as of the last recompute, for the stage's
+   * `unsentPaths` and `rowsPosted`: each held answer the fold does not submit, and for a
+   * collection that does not submit (hidden and excluded, or cleared) how many rows are posted
+   * all the same, as {@link withRowsWhole} posts them. Nothing where every answer is sent.
+   */
+  private unsentContext(
+    values: Readonly<Record<string, unknown>>
+  ): Pick<FieldConstraintsContext, "unsentPaths" | "rowsPosted"> {
+    let unsent: Record<string, true> | undefined;
+    for (const key of Object.keys(values)) {
+      if (values[key] !== undefined && !this.orchestrator.submits(key)) {
+        unsent ??= Object.create(null) as Record<string, true>;
+        unsent[key] = true;
+      }
+    }
+    let posted: Record<string, number> | undefined;
+    for (const [collectionPath, entry] of this.collections) {
+      const state = this.orchestrator.effectiveStates().get(entry.componentId);
+      if (state === undefined || (state.submitValue && !state.clearValue)) {
+        continue;
+      }
+      let count = 0;
+      for (const key of Object.keys(values)) {
+        const at = entryKeyOf(key, collectionPath);
+        if (at !== undefined && at.index + 1 > count && this.orchestrator.submits(key)) {
+          count = at.index + 1;
+        }
+      }
+      posted ??= Object.create(null) as Record<string, number>;
+      posted[collectionPath] = count;
+    }
+    return {
+      ...(unsent !== undefined ? { unsentPaths: unsent } : {}),
+      ...(posted !== undefined ? { rowsPosted: posted } : {})
+    };
   }
 
   /** The recorded input states as a context's `inputStates`, or nothing when there are none. */
@@ -5521,18 +5562,18 @@ export class FormRuntime {
     if (!error.componentId) {
       return true;
     }
-    // An error at one entry's key is judged by the cell's state in that entry, where the fold
-    // read it per entry; else the one lookup: a node the running presentation owns by the
-    // overlay, a form component by the fold.
+    // An error at one entry's key is judged by its own component's state in that entry, where
+    // the fold read it per entry (as the kernel's `kernelErrorPassesFold` judges it: a text box
+    // sharing a choice's key in a row is judged by the text box's state there, not the choice's);
+    // else the one lookup: a node the running presentation owns by the overlay, a form component
+    // by the fold.
     let at: string | undefined;
     if (error.path !== undefined) {
       at = typeof error.path === "string" ? error.path : stringifyComponentPath(error.path);
     }
-    const inRow = at !== undefined ? this.orchestrator.rowStateOf(at) : undefined;
     const effective =
-      inRow !== undefined && this.orchestrator.rowFieldOf(at as string) === error.componentId
-        ? inRow
-        : this.orchestrator.stateOf(error.componentId)?.effective;
+      (at !== undefined ? this.orchestrator.rowStateAt(at, error.componentId) : undefined) ??
+      this.orchestrator.stateOf(error.componentId)?.effective;
     if (!effective) {
       return true;
     }

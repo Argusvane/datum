@@ -11,6 +11,8 @@ describe("release gates (real inputs)", () => {
     const input = await collectReleaseGateInputs({ renderBudgetMs: 250, perfIterations: 5 });
 
     expect(input.deterministicVectorParityPassed).toBe(true);
+    expect(input.runtimeKernelParityPassed).toBe(true);
+    expect(reportNames(evaluateReleaseGates(input))).toContain("runtime-kernel-parity");
     expect(input.security).toEqual({
       wasmSandboxIsolation: true,
       pluginFailureIsolation: true
@@ -29,6 +31,14 @@ describe("release gates (real inputs)", () => {
     const report = evaluateReleaseGates(input);
     expect(report.passed).toBe(false);
     expect(report.checks.find((c) => c.name.startsWith("performance:"))?.passed).toBe(false);
+  });
+
+  it("fails when the browser's runtime and the validation program disagree", async () => {
+    const input = await collectReleaseGateInputs({ perfIterations: 5 });
+    input.runtimeKernelParityPassed = false;
+    const report = evaluateReleaseGates(input);
+    expect(report.passed).toBe(false);
+    expect(report.checks.find((c) => c.name === "runtime-kernel-parity")?.reason).toMatch(/disagree/);
   });
 
   it("fails when a security check is tripped", async () => {

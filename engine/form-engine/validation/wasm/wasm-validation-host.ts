@@ -510,7 +510,8 @@ export class JsonWasmAbi implements WasmAbi {
     // the same bytes.
     // The browser's resolved `dataGridRowBounds` stay out the same way: the kernel
     // resolves a grid's formula bounds from the definition itself. A browser run's abort
-    // `signal` is no data at all.
+    // `signal` is no data at all. Its `unsentPaths` and `rowsPosted` say what the browser leaves
+    // out of the submission, which the kernel works out itself.
     const {
       requiredComponents: _requiredComponents,
       invalidComponents: _invalidComponents,
@@ -527,6 +528,8 @@ export class JsonWasmAbi implements WasmAbi {
     };
     delete (crossing as { requiredRowPaths?: unknown }).requiredRowPaths;
     delete (crossing as { invalidRowPaths?: unknown }).invalidRowPaths;
+    delete (crossing as { unsentPaths?: unknown }).unsentPaths;
+    delete (crossing as { rowsPosted?: unknown }).rowsPosted;
     return stableStringify(crossing);
   }
 

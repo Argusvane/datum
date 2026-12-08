@@ -20,8 +20,14 @@ release across npm, Maven Central and PyPI. 0.1.0, 0.2.0 and 0.3.0 are published
   getters, a `Map`, a `Date`, a function) is refused before the run, as one nested inside already was: it crossed
   as `{}` or a string, and every `host.` rule read no answer, so a field required for admins only was enforced for
   no one. `@argusvane/datum-submissions` refuses such a `hostContext`, at any depth, with `HostContextError`.
-- A data grid cell's per-row `validWhen` is read for every row the validation program checks: rows whose answers
-  were all withheld no longer use up the 500-row cap, so a row past them is no longer accepted unchecked.
+- A data grid cell's per-row `validWhen` is read in every row up to the grid's row cap, and no row past the cap is
+  accepted unchecked: a row whose answers were all withheld is a row all the same (the browser posts it as `{}`), so
+  500 of them and one more are refused as `rows.max`. Until now such rows used up the cap unseen and the row after
+  them was stored without its check.
+- A calculation loop through the cells of one row (`row.n + 1` on `n`, or two cells that read each other through
+  `row.`) is a cycle like one among the form's own calculations: the browser refuses to open such a form, where it
+  threw from a later write, and the validation program answers `formula.invalid` whatever is sent, also when the
+  cell is hidden and its answer withheld.
 - A row calculation that reads a cell hidden in its own entry (`row.qty` with `qty` hidden there) is worked out over
   no answer, in the browser and in the validation program: a forged envelope that carried the hidden answer had it
   read and the result kept, and the browser sent a result worked out from an answer it withheld.
@@ -38,7 +44,9 @@ release across npm, Maven Central and PyPI. 0.1.0, 0.2.0 and 0.3.0 are published
   was worked out to other values on the server and refused; and the per-row rules on both sides counted a row whose
   every answer the hidden-value policy withheld, so the server's verdict could turn on an answer it then left out
   of the stored values, and an answer shown only on "the second row" was dropped. The browser posts such a row as
-  `{}`, so a grid's `rows.min`, which counts every row, agrees on both sides.
+  `{}`, so a grid's `rows.min`, which counts every row, agrees on both sides. A row calculation that reads its place
+  (`rowIndex()`, `rowCount()`, or the whole `row`) is worked out again once a row's answers are withheld, on both
+  sides: the browser showed and sent a count that included the hidden row, and the server stored another.
 - A builder write through a list that is not there yet (`setProperty`, `setProperties` or `setDraftProperty` of
   `items.0.label` on a component with no `items`) makes the list in an open draft as it does in the form. The draft
   made an object keyed `"0"` instead: it stayed unsaved after its own edits were undone, and its Save replaced the
@@ -48,6 +56,25 @@ release across npm, Maven Central and PyPI. 0.1.0, 0.2.0 and 0.3.0 are published
 - Builder: a Save compares a component's settings by what they hold, not the order of their keys, as the unsaved
   marker already did. Setting the form's Frame to Not set and back, then changing its id or version, no longer saves an
   undo entry that changes nothing.
+- The validation program reads a row whose every answer it withheld as an empty row, whichever way the row was
+  sent: its required cells are asked for and it counts toward `rows.min` and `rows.max`, as for a row posted as `{}`.
+- In the browser, a text box that shares a choice's data key inside a row is held to its own limits (`maxLength`,
+  `pattern`) in the rows where it shows, as the server holds it: the error was judged by the text box's form-level
+  state and dropped.
+- The browser reports `fold.unsettled` for a visibility loop that runs through a calculated answer (a section shown
+  while a count of its own rows is nought), as the server does; it posted one of the views it had passed through.
+- The browser's constraint check judges a field by what the submission carries: an answer held but left out
+  (hidden and excluded or cleared, in a section that does not submit, off a journey's path) is read as no answer,
+  and a row a hidden section does not post is not read at all. So a hidden field that asks to be required while
+  hidden and leaves its answer out is reported missing in the browser, as the server reported it once sent; a cell
+  told to keep its answer inside a hidden grid is held to no limit; and no cell is asked for in a hidden grid's rows.
+- The validation program does not count a row of a section that itself does not submit as an empty row: a forged
+  row in a hidden grid is asked for nothing, as when no row is sent.
+- A row whose calculation read a hidden cell settles on both sides: once the cell is withheld the calculation comes
+  to nothing, which is not an answer withheld. The browser reported `fold.unsettled`; the settle loop both sides
+  run (`kernelSettleWithheld`) now counts an answer as withheld only when the fold read one and left it out.
+- The browser's constraint check reads only the rows up to a grid's maximum when there are more, as the server does:
+  the rows past it are refused as a whole (`rows.max`), without an error for each of their cells.
 
 ### Changed
 
@@ -72,6 +99,13 @@ release across npm, Maven Central and PyPI. 0.1.0, 0.2.0 and 0.3.0 are published
   already has writes nothing and, with no draft open, is not heard; a write that deletes an option, message, tab or
   header or footer part takes its translations with it, a grid folds a removed column, and a repeated header or
   footer part id is refused.
+- A new release gate, `runtime-kernel-parity`, runs real forms through the browser runtime and the validation
+  program (`runRuntimeKernelParity` over `runtimeKernelCases`, exported from the engine): each is filled through the
+  runtime, posted through `submit()` and judged by the program, which must report the same errors and store what
+  was posted; a form the browser refuses to open must be refused by the program. `collectReleaseGateInputs` sets
+  `runtimeKernelParityPassed`, and `evaluateReleaseGates` fails a release without it holding. The gate
+  `deterministic-vector-parity` stays as it was: it compares the three adapters over a fixed validator's vectors,
+  which says nothing of the runtime or of the program's reading of a form.
 
 ## [0.3.0] - 2026-12-05
 

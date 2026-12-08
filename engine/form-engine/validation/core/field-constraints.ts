@@ -110,6 +110,20 @@ export type FieldConstraintsContext = ValidationContext & {
    */
   dataGridRowBounds?: Readonly<Record<string, Pick<DataGridSettings, "minRows" | "maxRows">>> | undefined;
   /**
+   * The value keys whose answer is held but left out of the submission (hidden and excluded or
+   * cleared, in a section that does not submit, off a journey's path) -> `true`. The stage reads
+   * such a key as holding no answer, as a server sent the submission does: no limit is held to
+   * it, and an answer still required of the field is missing. Browser-only, never sent to the
+   * sandbox.
+   */
+  unsentPaths?: Readonly<Record<string, true>> | undefined;
+  /**
+   * For a section or grid that does not submit, how many of its rows are posted all the same
+   * (up to the last one that still submits an answer; usually none), by collection path. The
+   * stage reads only those rows. A collection not named posts every row held. Browser-only.
+   */
+  rowsPosted?: Readonly<Record<string, number>> | undefined;
+  /**
    * The definition's own translations, set by `FormRuntime` from `form.translations`:
    * where the stage was given no `textSources`, a pattern's own message is worded from this map
    * for the run's locale, as the kernel words it from the run context's `translations`.
@@ -780,10 +794,25 @@ export function createFieldConstraintsStage(
       // runtime keeps a key for every field of every row it draws, so these are the rows the
       // person has (the kernel's `kernelRowsHeld`), an empty one included.
       let rows: Map<string, number[]> | undefined;
+      const rowsPosted = (context as FieldConstraintsContext).rowsPosted;
       const rowsOf = (collection: string): number[] => {
         rows ??= rowIndexesOf(context.values, collections);
-        return rows.get(collection) ?? [];
+        const held = rows.get(collection) ?? [];
+        if (rowsPosted === undefined || !Object.prototype.hasOwnProperty.call(rowsPosted, collection)) {
+          return held;
+        }
+        const posted = rowsPosted[collection] as number;
+        return held.filter((index) => index < posted);
       };
+      // An answer as the submission carries it: own keys only, as the validation kernel reads
+      // them (a field `constructor` left empty is empty, never `Object.prototype.constructor`),
+      // and none at a key whose answer is left out.
+      const unsent = (context as FieldConstraintsContext).unsentPaths;
+      const valueAt = (path: string): unknown =>
+        Object.prototype.hasOwnProperty.call(context.values, path) &&
+        !(unsent !== undefined && Object.prototype.hasOwnProperty.call(unsent, path))
+          ? context.values[path]
+          : undefined;
 
       const byCheck = (context as FieldConstraintsContext).invalidComponents;
       const byRowCheck = context.invalidRowPaths;
@@ -796,7 +825,7 @@ export function createFieldConstraintsStage(
         // A choice's answer of a shape no choice takes, beside whatever else it raised: the
         // kernel's option check is a stage of its own.
         if (constraint.choice !== undefined) {
-          const value = Object.prototype.hasOwnProperty.call(context.values, path) ? context.values[path] : undefined;
+          const value = valueAt(path);
           if (kernelOptionPicked(constraint.choice, value) === null) {
             errors.push({
               code: "option.notAllowed",
@@ -820,7 +849,7 @@ export function createFieldConstraintsStage(
         if (constraint.validWhen !== true || errors.length !== raised || !failing) {
           return;
         }
-        const value = Object.prototype.hasOwnProperty.call(context.values, path) ? context.values[path] : undefined;
+        const value = valueAt(path);
         const base = constraint.base ?? constraint.type;
         if (isEmptyValue(value, base) && !kernelAnswerIsWrongShape(base, value)) {
           return;
@@ -829,9 +858,7 @@ export function createFieldConstraintsStage(
       };
 
       const checkOwn = (constraint: FieldConstraint, path: string): void => {
-        // Own keys only, as the validation kernel reads them: a field `constructor` left empty
-        // is empty, never `Object.prototype.constructor`.
-        const value = Object.prototype.hasOwnProperty.call(context.values, path) ? context.values[path] : undefined;
+        const value = valueAt(path);
         // The engine type the component is read as (the definition's `kinds` map).
         const base = constraint.base ?? constraint.type;
         // An empty list for a text is no empty answer: it is the wrong shape.
@@ -1005,16 +1032,29 @@ export function createFieldConstraintsStage(
 
       // The bounds the runtime resolved from the grids' formulas, else the fixed ones.
       const resolvedBounds = (context as FieldConstraintsContext).dataGridRowBounds;
+      const boundsOf = (constraint: FieldConstraint & { rows: NonNullable<FieldConstraint["rows"]> }) => {
+        const resolved =
+          resolvedBounds !== undefined && Object.prototype.hasOwnProperty.call(resolvedBounds, constraint.componentId)
+            ? resolvedBounds[constraint.componentId]
+            : undefined;
+        return {
+          min: resolved !== undefined ? resolved.minRows : constraint.rows.min,
+          // No maximum, fixed or resolved: the row cap adding a row is held to, as the kernel holds it.
+          max: (resolved !== undefined ? resolved.maxRows : constraint.rows.max) ?? DATA_GRID_ROWS_CAP
+        };
+      };
+      // Each grid's most rows, by collection path: rows past it are refused as a whole
+      // (`rows.max`) and their cells are not checked one by one, as the kernel reads them.
+      const maxOf = new Map<string, number>();
+      for (const constraint of constraints) {
+        if (constraint.rows) {
+          maxOf.set(constraint.rows.collection, boundsOf({ ...constraint, rows: constraint.rows }).max);
+        }
+      }
       for (const constraint of constraints) {
         if (constraint.rows) {
           const count = rowCountOf(constraint.rows.collection);
-          const resolved =
-            resolvedBounds !== undefined && Object.prototype.hasOwnProperty.call(resolvedBounds, constraint.componentId)
-              ? resolvedBounds[constraint.componentId]
-              : undefined;
-          const min = resolved !== undefined ? resolved.minRows : constraint.rows.min;
-          // No maximum, fixed or resolved: the row cap adding a row is held to, as the kernel holds it.
-          const max = (resolved !== undefined ? resolved.maxRows : constraint.rows.max) ?? DATA_GRID_ROWS_CAP;
+          const { min, max } = boundsOf({ ...constraint, rows: constraint.rows });
           if (count < min) {
             errors.push({
               code: "rows.min",
@@ -1038,8 +1078,11 @@ export function createFieldConstraintsStage(
         }
         if (constraint.row) {
           // Each entry at its own key; a section with no entry has nothing to report.
-          for (const at of rowsOf(constraint.row.collection)) {
-            check(constraint, `${constraint.row.collection}[${at}]${constraint.row.suffix}`);
+          const held = rowsOf(constraint.row.collection);
+          const max = maxOf.get(constraint.row.collection);
+          const checked = max !== undefined && held.length > max ? max : held.length;
+          for (let position = 0; position < checked; position += 1) {
+            check(constraint, `${constraint.row.collection}[${held[position] as number}]${constraint.row.suffix}`);
           }
         } else {
           check(constraint, constraint.path);

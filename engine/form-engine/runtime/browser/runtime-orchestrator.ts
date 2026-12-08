@@ -19,11 +19,11 @@ import {
   kernelJsonValue,
   kernelOwn,
   kernelFoldRowEntryOf,
-  kernelFoldRowShape,
   kernelFoldRowStateOf,
   kernelFoldStateAt,
   kernelPutBackWithheld,
   kernelRecord,
+  kernelRowReadShape,
   kernelSettleWithheld,
   type KernelFoldJourney,
   type KernelFoldResult,
@@ -337,8 +337,6 @@ export class RuntimeOrchestrator {
   private rowFieldIds: Record<string, string> | undefined;
   private fixedDefaults: ReadonlyArray<{ node: ComponentNode; expression: Expression }> | undefined;
   private valueRuleReadNames: Record<string, true> | undefined;
-  /** See {@link valueRuleTargets}. */
-  private valueRuleTargetPaths: ReadonlySet<string> | undefined;
   private readonly nodesInOrder: ComponentNode[];
   /**
    * The last recompute's per-node views: the fold's records, read point by point or as a Map
@@ -562,6 +560,20 @@ export class RuntimeOrchestrator {
       const section = kernelOwn(this.foldCollectionOwners, (rowFields[id] as { collection: string }).collection);
       if (section !== undefined) {
         this.dependencyGraph.registerSectionMember(section, id);
+      }
+      // A cell's calculation that reads another cell of its own row (`row.qty`) reads that
+      // cell's calculation: a loop among a row's calculations is a cycle, as one among the
+      // form's is, and the kernel names it the same way (`kernelRecomputeCalculations`).
+      const node = kernelOwn(this.foldNodeById, id);
+      const value = node !== undefined ? this.ruleOf(node.rules, "value") : undefined;
+      if (value) {
+        for (const read of kernelExprReadPaths(value)) {
+          const shape = kernelRowReadShape((rowFields[id] as { collection: string }).collection, read);
+          const input = shape !== undefined ? this.rowFieldByShape(shape) : undefined;
+          if (input !== undefined) {
+            this.dependencyGraph.registerCalculationInput(id, input);
+          }
+        }
       }
     }
 
@@ -879,7 +891,7 @@ export class RuntimeOrchestrator {
           const rowField = kernelOwn(this.rowFieldsOf(), node.id);
           for (const rule of rules) {
             if (rule) {
-              kernelRecordCalculationReads(reads, kernelExprReadPaths(rule), rowField?.collection);
+              kernelRecordCalculationReads(reads, rule, rowField?.collection);
             }
           }
         }
@@ -887,26 +899,6 @@ export class RuntimeOrchestrator {
       this.valueRuleReadNames = reads;
     }
     return this.valueRuleReadNames;
-  }
-
-  /** The value paths a calculation writes (what a withheld answer must not be put back over). */
-  private valueRuleTargets(): ReadonlySet<string> {
-    if (this.valueRuleTargetPaths === undefined) {
-      const targets = new Set<string>();
-      for (const node of this.nodesInOrder) {
-        if (this.ruleOf(node.rules, "value") && kernelClaimsData(node)) {
-          targets.add(this.pathOf(node.id));
-          // An entry's calculation writes at each entry's key: held by its row shape
-          // (`items[].total`), which `kernelFoldRowShape` gives an entry key.
-          const rowField = kernelOwn(this.rowFieldsOf(), node.id);
-          if (rowField !== undefined) {
-            targets.add(rowField.collection + "[]" + rowField.suffix);
-          }
-        }
-      }
-      this.valueRuleTargetPaths = targets;
-    }
-    return this.valueRuleTargetPaths;
   }
 
   /**
@@ -926,7 +918,8 @@ export class RuntimeOrchestrator {
     if (Object.keys(reads).length === 0) {
       return { fold: first, settled: true };
     }
-    const targets = this.valueRuleTargets();
+    // What the fold last worked out read: the answers as they stood, then each round's.
+    let read: FormValues = working;
     return kernelSettleWithheld(
       working,
       first,
@@ -939,16 +932,16 @@ export class RuntimeOrchestrator {
             view[held] = working[held];
           }
         }
-        note(this.runValueRules(view, withheld));
-        // The fold sees the withheld answers again, bar a calculation's own: it decides afresh.
-        const folded = kernelPutBackWithheld(
-          working,
-          view,
-          withheld,
-          (key) => targets.has(key) || targets.has(kernelFoldRowShape(key) ?? "")
-        );
+        const workedOut = kernelRecord() as Record<string, true>;
+        note(this.runValueRules(view, withheld, workedOut));
+        // The fold sees the withheld answers again, bar the ones a calculation was worked out
+        // for in this round (the kernel's `workedOut`): it decides afresh. A calculation of an
+        // entry that is no entry in this view was not worked out, so its answer goes back.
+        const folded = kernelPutBackWithheld(working, view, withheld, (key) => kernelOwn(workedOut, key) === true);
+        read = folded;
         return this.foldOver({ ...folded }, locale, journey);
-      }
+      },
+      (key) => kernelOwn(read, key)
     );
   }
 
@@ -1308,6 +1301,11 @@ export class RuntimeOrchestrator {
     return { ...this.effectiveValueView };
   }
 
+  /** Whether the submission carries an answer at `key`, as of the last recompute ({@link effectiveValues}). */
+  public submits(key: string): boolean {
+    return kernelOwn(this.effectiveValueView, key) !== undefined;
+  }
+
   /** The submittable view keyed by component id, as the rules read it: each section's entries as one list under its id. */
   public effectiveValuesById(): FormValues {
     return valuesByComponentId(this.effectiveValueView, this.componentIdsByPath, this.foldCollectionOwners);
@@ -1350,6 +1348,12 @@ export class RuntimeOrchestrator {
     return kernelFoldRowFieldOf(this.rowFieldIds, key);
   }
 
+  /** The field of a section's entries at a row shape (`items[].qty`), else `undefined`. */
+  private rowFieldByShape(shape: string): string | undefined {
+    this.rowFieldIds ??= kernelFoldRowFieldIds(this.rowFieldsOf());
+    return this.rowFieldIds !== undefined ? kernelOwn(this.rowFieldIds, shape) : undefined;
+  }
+
   /**
    * A cell's state in the entry its answer key belongs to (`items[0].b` -> the state of `b` in
    * entry `items[0]`), as of the last recompute: the fold's per-entry reading of a node inside a
@@ -1360,6 +1364,15 @@ export class RuntimeOrchestrator {
   public rowStateOf(key: string): EffectiveNodeState | undefined {
     const id = this.rowFieldOf(key);
     return id !== undefined ? kernelFoldRowStateOf(this.lastRows, key, id) : undefined;
+  }
+
+  /**
+   * A component's own state in the entry an answer key belongs to (`kernelFoldRowStateOf`), as of
+   * the last recompute: what an error raised by that component at that key is judged by, whichever
+   * field the key's answer is counted as. `undefined` where its form-level state stands.
+   */
+  public rowStateAt(key: string, componentId: string): EffectiveNodeState | undefined {
+    return kernelFoldRowStateOf(this.lastRows, key, componentId);
   }
 
   /**
@@ -1686,7 +1699,8 @@ export class RuntimeOrchestrator {
    */
   private runValueRules(
     working: FormValues,
-    withheld?: Record<string, true>
+    withheld?: Record<string, true>,
+    workedOut?: Record<string, true>
   ): Array<{ componentId: string; value: unknown }> {
     // The calculations and defaults this side applies (`ruleOf`: a `server` calculation is the
     // kernel's alone), on nodes that hold data.
@@ -1770,6 +1784,9 @@ export class RuntimeOrchestrator {
             evaluation.rowCount = rowCount;
           }
           if (value) {
+            if (workedOut !== undefined) {
+              workedOut[path] = true;
+            }
             this.evaluating = "rules:" + node.id + ":value";
             const next = evaluateExpression(value, evaluation);
             // Compared as the kernel compares (stable JSON), not by identity: a calculation that

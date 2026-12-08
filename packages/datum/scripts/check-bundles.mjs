@@ -213,7 +213,11 @@ const BASE_BUDGETS_KB = {
   // so the next small fix to the sandbox would have tripped it, not an import that crept in.
   // Raised to 1000 for rules read per row, calculations worked out from judged answers only and locked
   // cells held per entry (996.3 KB measured), plus 3 KB, rounded up.
-  "datum-wasm.js": 1000,
+  // Raised to 1004 for what a differential suite of the browser against the validation program found:
+  // a row calculation's reads of its place among the rows, a cycle through the cells of one row, and a
+  // row whose answers were all withheld read as an empty row (measured 1,024,358 B, 1000.4 KB), plus
+  // 3 KB, rounded up.
+  "datum-wasm.js": 1004,
   // The two PDF modules are one file each (vite.config.ts), so pdf-integrity and pdf-pages-integrity
   // can import the bytes they checked from a blob: URL. Measured with the integrity check inlined
   // (src/integrity.ts: the font, worker and data checks against the manifest): datum-pdf.js
@@ -289,7 +293,13 @@ for (const [name, budget] of Object.entries(BUDGETS_KB)) {
 // and the agent tools: a write is checked against every list it steps into or would make before anything
 // is written, and a read steps into a list only by an entry's index (measured 229,733 B; datum-builder.js
 // measured 568,810 B, under its gate).
-const GZIP_GATE = { "datum-form.js": 230_300, "datum-builder.js": 569_900 };
+// Raised again to 230,700 for the browser's side of what a differential suite of the browser against the
+// validation program found: a row calculation worked out again when its place among the rows changes, a
+// row cycle refused when the form opens, a component's state read per row for a hidden-field error, the
+// put-back of withheld answers by what was worked out, a grid's cells checked only up to its maximum, and
+// a hidden field judged by what the submission carries (measured with the above 230,168 B;
+// datum-builder.js measured 569,502 B, under its gate).
+const GZIP_GATE = { "datum-form.js": 230_700, "datum-builder.js": 569_900 };
 const pairGzip = (name) =>
   [name, ...coreOf(name.replace(/\.js$/, ""))].reduce(
     (total, part) => total + gzipSync(readFileSync(join(dist, part)), { level: 9, mtime: 0 }).length,

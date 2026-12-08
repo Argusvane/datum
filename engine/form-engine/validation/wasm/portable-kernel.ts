@@ -43,6 +43,7 @@ import { SEMANTIC_STATE_FUNCTIONS } from "../../core/state/semantic-state.js";
 import {
   SUBMITTABLE_FOLD_FUNCTIONS,
   kernelOwn,
+  kernelEntryKeyParts,
   kernelFoldJudgedAt,
   kernelRecord,
   type KernelFoldResult
@@ -1350,6 +1351,41 @@ export function runKernel(
     }
     if (withheld.length > 0) {
       log.info("hidden values withheld", { fields: withheld });
+    }
+    // A row whose every answer was withheld is still a row the person had: the browser posts it
+    // as `{}`, and it is read as one here too, whichever way it was sent, so its required cells
+    // and a grid's row count are asked the same of both. Not a row of a section that itself does
+    // not submit (hidden and excluded, or cleared): the browser posts no row of it.
+    if (withheld.length > 0) {
+      let filled: Record<string, true> | undefined;
+      const seen = kernelRecord() as Record<string, true>;
+      const owners = kernelPreparedGet(prepared, root, "collectionOwners", () =>
+        kernelCollectionOwners(kernelPreparedGet(prepared, root, "tree", () => kernelTreeIndex(root)))
+      );
+      for (const key of withheld) {
+        const parts = kernelEntryKeyParts(key);
+        if (parts === undefined || kernelOwn(seen, parts.entry) === true) {
+          continue;
+        }
+        seen[parts.entry] = true;
+        const owner = kernelOwn(owners, parts.collection);
+        const section = owner !== undefined ? kernelOwn(fold.effective, owner) : undefined;
+        if (section !== undefined && (!section.submitValue || section.clearValue)) {
+          continue;
+        }
+        if (filled === undefined) {
+          filled = kernelRecord() as Record<string, true>;
+          for (const kept of Object.keys(fold.submittable)) {
+            const row = fold.submittable[kept] !== undefined ? kernelEntryKeyParts(kept) : undefined;
+            if (row !== undefined) {
+              filled[row.entry] = true;
+            }
+          }
+        }
+        if (kernelOwn(filled, parts.entry) !== true) {
+          emptyRows.push(parts.entry);
+        }
+      }
     }
     // An ordinary object again for validators and the outcome (a plugin may call a method on
     // it); spread, not assigned, so an own `__proto__` key is copied as a key.

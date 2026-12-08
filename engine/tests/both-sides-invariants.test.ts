@@ -6,21 +6,13 @@
 // - withheld answers do nothing: a forged answer at a key the browser hid and left out changes
 //   neither the verdict nor what is stored.
 // A failure prints the seed, the case's number, the definition and the steps, shrunk where taking
-// a step, a component, a rule or a setting away still fails. What the generated cases found and
-// are now kept away from is written out by hand under "known divergences" at the end.
+// a step, a component, a rule or a setting away still fails. What the generated cases found is
+// written out by hand at the end, in two lists: the rules both sides now hold, and under "known
+// divergences" what they still differ over, which the generator and the checks are kept away from.
 import { describe, expect, it } from "vitest";
 
 import type { ComponentNode, ComponentRules, FormDefinition } from "../form-engine/core/schema/types.js";
-import {
-  calculationLoops,
-  generateCase,
-  loopFed,
-  membersOf,
-  pathOf,
-  randomFrom,
-  shrink,
-  type Cell
-} from "./both-sides-generator.js";
+import { generateCase, loopFed, membersOf, pathOf, randomFrom, shrink, type Cell } from "./both-sides-generator.js";
 import {
   browser,
   flattened,
@@ -155,11 +147,13 @@ interface Forgery {
  */
 function forgeries(definition: FormDefinition, side: BrowserSide): Forgery[] {
   const out: Forgery[] = [];
-  const answers = flattened(side.envelope);
-  const members = membersOf(definition);
-  if (calculationLoops(members)) {
+  // A fold that did not settle left no one view: what the browser hid in the view it stopped on
+  // is not what the envelope's answers hide, so there is nothing to forge against.
+  if (side.errors.includes(UNSETTLED)) {
     return out;
   }
+  const answers = flattened(side.envelope);
+  const members = membersOf(definition);
   const looping = loopFed(members);
   const leftOut = (state: ReturnType<BrowserSide["runtime"]["effectiveState"]>): boolean =>
     state !== undefined && !state.visible && (!state.submitValue || state.clearValue);
@@ -194,13 +188,13 @@ function forgeries(definition: FormDefinition, side: BrowserSide): Forgery[] {
     if (!Array.isArray(rows)) {
       continue;
     }
+    // A withheld answer in a row posted as `{}` still sets the row's calculations running (see
+    // "known divergences"), so such a row is forged into only where no cell of it is calculated.
+    const calculates = members.some((other) => other.within === within && other.node.rules?.value !== undefined);
     rows.forEach((row: Record<string, unknown>, index) => {
       const key = `${path}[${index}].${cell.key}`;
-      // Only a row that holds a posted answer: a forged answer in a row posted as `{}` makes an
-      // entry of it, which `rowIndex()` and `rowCount()` rightly read, and a withheld one there
-      // moves what the kernel asks of the row (see "known divergences").
       if (
-        !isEmptyRow(row) &&
+        !(calculates && isEmptyRow(row)) &&
         !(key in answers) &&
         sharing.every((other) =>
           leftOut(
@@ -336,9 +330,10 @@ describe("the browser and the kernel over generated forms and fills", () => {
     expect(cases.filter(({ filled }) => filled.forgeries.length > 0).length).toBeGreaterThan(CASES / 5);
     for (const { index, definition, steps, held } of refused) {
       const judged = server(definition, held);
-      // Unless the kernel withheld an answer the browser held: the browser works its calculations
-      // out over hidden answers before its fold hides them, so a loop through one runs away there
-      // and never runs in the kernel (see "known divergences").
+      // Unless the kernel withheld an answer the browser held: a loop between a total and the
+      // rows it totals is found by neither side when the form is opened, the browser's runs away
+      // over hidden rows too, and the kernel's never runs over rows it withholds (see "known
+      // divergences").
       if (judged.withheld.length === 0) {
         expect(judged.errors, replay(index, definition, steps)).toContain(":formula.invalid:");
       }
@@ -358,47 +353,51 @@ describe("the browser and the kernel over generated forms and fills", () => {
   });
 });
 
-// What the generated cases found, each written out by hand as what should hold and does not yet:
-// `it.fails` passes while the two sides differ and fails once they agree, which is when to delete
-// the case and the narrowing that names it in the generator or in the checks above.
-describe("known divergences", () => {
-  const formOf = (...content: ComponentNode[]): FormDefinition => ({
-    id: "f",
-    version: "1",
-    schemaVersion: "1",
-    root: { id: "root", type: "form", configuration: {}, children: { content } }
-  });
-  const field = (
-    id: string,
-    type: string,
-    configuration: Record<string, unknown> = {},
-    rules?: ComponentRules
-  ): ComponentNode => ({ id, type, configuration: { label: id, ...configuration }, ...(rules ? { rules } : {}) });
-  const grid = (
-    configuration: Record<string, unknown>,
-    content: ComponentNode[],
-    rules?: ComponentRules
-  ): ComponentNode => ({
-    id: "lines",
-    type: "dataGrid",
-    configuration: { label: "Lines", ...configuration },
-    ...(rules ? { rules } : {}),
-    collection: { collectionPath: "lines" },
-    children: { content }
-  });
-  const section = (content: ComponentNode[], rules?: ComponentRules): ComponentNode => ({
-    id: "items",
-    type: "repeatingSection",
-    configuration: { label: "Items" },
-    ...(rules ? { rules } : {}),
-    collection: { itemFields: content.map((cell) => cell.id) },
-    children: { content }
-  });
-  const secret = field("secret", "checkbox", { hidden: true });
+const formOf = (...content: ComponentNode[]): FormDefinition => ({
+  id: "f",
+  version: "1",
+  schemaVersion: "1",
+  root: { id: "root", type: "form", configuration: {}, children: { content } }
+});
+const field = (
+  id: string,
+  type: string,
+  configuration: Record<string, unknown> = {},
+  rules?: ComponentRules
+): ComponentNode => ({ id, type, configuration: { label: id, ...configuration }, ...(rules ? { rules } : {}) });
+const grid = (
+  configuration: Record<string, unknown>,
+  content: ComponentNode[],
+  rules?: ComponentRules
+): ComponentNode => ({
+  id: "lines",
+  type: "dataGrid",
+  configuration: { label: "Lines", ...configuration },
+  ...(rules ? { rules } : {}),
+  collection: { collectionPath: "lines" },
+  children: { content }
+});
+const section = (content: ComponentNode[], rules?: ComponentRules): ComponentNode => ({
+  id: "items",
+  type: "repeatingSection",
+  configuration: { label: "Items" },
+  ...(rules ? { rules } : {}),
+  collection: { itemFields: content.map((cell) => cell.id) },
+  children: { content }
+});
+/** A field no rule can show: the browser holds an answer written to it and never sends it. */
+const secret = field("secret", "checkbox", { hidden: true });
+/** Both settings a hidden field needs for an answer to be required of it. */
+const ASKED_WHILE_HIDDEN = { hiddenRequiredBehavior: "required", hiddenValidationBehavior: "validate" };
 
-  // The browser applies the text box's own checks to the shared key only at the top of a form;
-  // the kernel applies them in a row too (`other:maxLength:lines[0].pick`).
-  it.fails("a text box sharing a choice's key in a row is held to its own checks by both", async () => {
+// Each of these the generated cases turned up as a disagreement, and the generator was kept away
+// from it until both sides came to one rule. The form is the smallest that showed it; the comment
+// states the rule.
+describe("what the generated cases found, and both sides now hold", () => {
+  // An error at a row's key is judged by the state, in that row, of the component that raised
+  // it: a text box sharing a choice's key is held to its own checks while it shows, in a row as
+  // at the top of a form.
+  it("a text box sharing a choice's key in a row is held to its own checks while it shows", async () => {
     const definition = formOf(
       grid({}, [
         field("allow", "checkbox"),
@@ -410,12 +409,13 @@ describe("known divergences", () => {
       { do: "set", path: "lines[0].allow", value: true },
       { do: "set", path: "lines[0].pick", value: "something" }
     ]);
-    expect(side.errors).toEqual(server(definition, side.envelope).errors);
+    expect(side.errors).toEqual(["other:maxLength:lines[0].pick"]);
+    expect(server(definition, side.envelope).errors).toEqual(side.errors);
   });
 
-  // The browser checks a hidden answer it is told to validate even where it leaves that answer
-  // out of the envelope; the kernel, sent nothing, has nothing to check and accepts.
-  it.fails("an answer validated while hidden but left out of the submission is judged alike", async () => {
+  // A hidden answer left out of the submission is held to no limit, though its field asks to be
+  // validated while hidden: a server is never sent it, so the browser does not judge it either.
+  it("a hidden answer left out of the submission is held to no limit", async () => {
     const definition = formOf(
       field("more", "checkbox"),
       field(
@@ -426,28 +426,175 @@ describe("known divergences", () => {
       )
     );
     const side = await browser(definition, [{ do: "set", path: "detail", value: "two words" }]);
-    expect(side.errors).toEqual(server(definition, side.envelope).errors);
+    expect(side.envelope).toEqual({});
+    expect([side.errors, server(definition, side.envelope).errors]).toEqual([[], []]);
   });
 
-  // The same in a hidden grid: the browser checks the cell in rows it does not post; the kernel
-  // is sent no row.
-  it.fails("a cell validated while hidden in a grid that is hidden is judged alike", async () => {
+  // The same of a cell in a grid that is hidden: no row of it is posted, and no answer in one is
+  // held to a limit.
+  it("an answer in a row of a hidden grid is held to no limit", async () => {
     const definition = formOf(
       field("show", "checkbox"),
       grid({}, [field("code", "text", { maxLength: 2, hiddenValidationBehavior: "validate" })], { visibleWhen: "show" })
     );
     const side = await browser(definition, [{ do: "set", path: "lines[0].code", value: "long" }]);
-    expect(side.errors).toEqual(server(definition, side.envelope).errors);
+    expect(side.envelope).toEqual({});
+    expect([side.errors, server(definition, side.envelope).errors]).toEqual([[], []]);
   });
 
-  // Past a grid's `maxRows` both refuse (`rows.max`), but the browser also lists the errors of
-  // the rows past the cap and the kernel reads no row past it.
-  it.fails("rows past a grid's maxRows are checked alike", async () => {
+  // A grid over its `maxRows` is refused for that (`rows.max`), and no row past the cap is read:
+  // an answer there raises no error of its own.
+  it("no row past a grid's maxRows is checked", async () => {
     const definition = formOf(grid({ maxRows: 1 }, [field("qty", "number", { max: 10 })]));
     const side = await browser(definition, [{ do: "set", path: "lines[1].qty", value: 100 }]);
+    expect(side.errors).toEqual(["lines:rows.max:lines"]);
+    expect(server(definition, side.envelope).errors).toEqual(side.errors);
+  });
+
+  // A delivered row whose every answer is withheld is an empty row, as the browser posts it
+  // (`{}`): its required cells are asked for.
+  it("a row whose only answer is withheld is asked for its required cells", () => {
+    const definition = formOf(grid({}, [secret, field("name", "text", { required: true })]));
+    expect(server(definition, { lines: [{ secret: true }] }).errors).toEqual(["name:required:lines[0].name"]);
+    expect(server(definition, { lines: [{}] }).errors).toEqual(["name:required:lines[0].name"]);
+  });
+
+  // And it counts toward the grid's `minRows`, as a row posted as `{}` does.
+  it("a row whose only answer is withheld counts toward rows.min", () => {
+    const definition = formOf(grid({ minRows: 1 }, [secret, field("name", "text")]));
+    expect(server(definition, { lines: [{ secret: true }] }).errors).toEqual([]);
+    expect(server(definition, { lines: [{}] }).errors).toEqual([]);
+  });
+
+  // `rowIndex()` and `rowCount()` count the entries that hold a submitted answer, in a
+  // calculation as in a rule: a row whose every answer is hidden is not counted, so the result
+  // the browser posts is the one the kernel works out.
+  it("rowCount() in a calculation leaves out a row whose every answer is hidden", async () => {
+    const definition = formOf(
+      field("brief", "checkbox"),
+      section([
+        field("note", "text", {}, { visibleWhen: "not(brief)" }),
+        field("qty", "number"),
+        field("of", "number", {}, { value: "if row.qty != null then rowCount()" })
+      ])
+    );
+    const side = await browser(definition, [
+      { do: "set", path: "items[0].note", value: "left before brief" },
+      { do: "set", path: "items[1].qty", value: 5 },
+      { do: "set", path: "brief", value: true }
+    ]);
+    expect(side.envelope).toEqual({ brief: true, items: [{}, { qty: 5, of: 1 }] });
+    expect(server(definition, side.envelope).values).toEqual(flattened(side.envelope));
+  });
+
+  // A cell's calculation that reads a calculated cell of its own row, itself included, is a
+  // calculation cycle like one among a form's fields: the browser will not open the form, and the
+  // kernel refuses whatever it is sent (`formula.invalid`), the cell hidden or not.
+  it("a calculation cycle in a row is refused when the form is opened", () => {
+    const definition = formOf(grid({}, [field("n", "number", { hidden: true }, { value: "row.n + 1" })]));
+    expect(() => runtimeFor(definition)).toThrow(/cycle/);
+    expect(server(definition, { lines: [{ n: 1 }] }).errors).toEqual([":formula.invalid:"]);
+    expect(server(definition, {}).errors).toEqual([":formula.invalid:"]);
+  });
+
+  // The cycle is the form's, not a row's: the kernel's answer is the same with no row sent as
+  // with a forged row in a section that is hidden.
+  it("a calculation cycle in a hidden section is refused with or without a row", () => {
+    const definition = formOf(
+      field("show", "checkbox"),
+      section([field("qty", "number"), field("flip", "checkbox", {}, { value: "not(row.flip)" })], {
+        visibleWhen: "show"
+      })
+    );
+    expect(() => runtimeFor(definition)).toThrow(/cycle/);
+    expect(server(definition, { items: [{ qty: 7 }] }).errors).toEqual([":formula.invalid:"]);
+    expect(server(definition, {}).errors).toEqual([":formula.invalid:"]);
+  });
+
+  // A section shown while a count of its own rows is nought never settles, over a calculated
+  // answer in it as over a plain one: both say so (`fold.unsettled`), the kernel of the answers
+  // the browser holds.
+  it("a fold that does not settle through a calculation is reported by both", async () => {
+    const definition = formOf(
+      field("rows", "number", {}, { value: "count(items)" }),
+      section([field("tick", "checkbox", {}, { value: "true" })], { visibleWhen: "rows = 0" })
+    );
+    const side = await browser(definition, [
+      { do: "addRow", at: "items" },
+      { do: "set", path: "items[0].tick", value: true }
+    ]);
+    expect(side.errors).toEqual([UNSETTLED]);
+    expect(server(definition, side.runtime.formValues()).errors).toEqual([UNSETTLED]);
+  });
+
+  // A row whose only sent answer would be a calculation's, worked out over a hidden cell: once
+  // the cell is withheld the calculation comes to nothing, which is no answer withheld, and both
+  // settle on the row as an empty one.
+  it("a row whose calculation read a hidden answer settles in the browser as in the kernel", async () => {
+    const definition = formOf(
+      grid({}, [field("base", "number", { hidden: true }), field("twice", "number", {}, { value: "row.base * 2" })])
+    );
+    const side = await browser(definition, [{ do: "set", path: "lines[0].base", value: 3 }]);
+    expect(side.errors).toEqual(server(definition, side.runtime.formValues()).errors);
+  });
+
+  // A hidden field that asks to be required while hidden and leaves its answer out of the
+  // submission: both read what is sent, so the answer the browser holds does not satisfy it.
+  it("an answer required while hidden but left out of the submission is judged alike", async () => {
+    const definition = formOf(
+      field("skip", "checkbox"),
+      field(
+        "amount",
+        "number",
+        { required: true, hiddenValueBehavior: "exclude-from-submission", ...ASKED_WHILE_HIDDEN },
+        { visibleWhen: "not(skip)" }
+      )
+    );
+    const side = await browser(definition, [
+      { do: "set", path: "amount", value: 1 },
+      { do: "set", path: "skip", value: true }
+    ]);
     expect(side.errors).toEqual(server(definition, side.envelope).errors);
   });
 
+  // A cell told to keep its hidden answer, in a grid that is hidden and posts no row: the answer
+  // is not sent, and neither side holds it to a limit.
+  it("an answer kept by its cell in a row of a hidden grid is held to no limit", async () => {
+    const definition = formOf(
+      field("show", "checkbox"),
+      grid({}, [field("code", "text", { maxLength: 2, hiddenValueBehavior: "retain" })], { visibleWhen: "show" })
+    );
+    const side = await browser(definition, [{ do: "set", path: "lines[0].code", value: "long" }]);
+    expect(side.errors).toEqual(server(definition, side.envelope).errors);
+  });
+
+  // In a grid that is hidden and posts no row, no cell is asked for, by either side.
+  it("a cell required while hidden in a grid that is hidden is judged alike", async () => {
+    const definition = formOf(
+      field("skip", "checkbox"),
+      grid({}, [field("code", "text", { required: true, ...ASKED_WHILE_HIDDEN })], { visibleWhen: "not(skip)" })
+    );
+    const side = await browser(definition, [{ do: "set", path: "skip", value: true }]);
+    expect(side.errors).toEqual(server(definition, side.envelope).errors);
+  });
+
+  // A forged row in a hidden grid is no row: with or without it, nothing is asked of its cells.
+  it("a forged row in a hidden grid is asked for nothing", () => {
+    const definition = formOf(
+      field("skip", "checkbox"),
+      grid({}, [field("code", "text", { required: true, ...ASKED_WHILE_HIDDEN })], { visibleWhen: "not(skip)" })
+    );
+    expect(server(definition, { skip: true, lines: [{ code: "forged" }] }).errors).toEqual(
+      server(definition, { skip: true }).errors
+    );
+  });
+});
+
+// What the generated cases found and the two sides still differ over, each written out by hand as
+// what should hold and does not yet: `it.fails` passes while they differ and fails once they
+// agree, which is when to move the case up among the ones that hold and delete the narrowing that
+// names it in the generator or in the checks above.
+describe("known divergences", () => {
   // A grid's `rows.min` counts a row posted as `{}`, but the values the kernel hands back have no
   // key for such a row: judged again, they are refused for too few rows.
   it.fails("a grid accepted with empty rows is accepted again from its stored values", async () => {
@@ -455,23 +602,6 @@ describe("known divergences", () => {
     const side = await browser(definition, []);
     const stored = server(definition, side.envelope);
     expect([stored.errors, server(definition, stored.values).errors]).toEqual([[], []]);
-  });
-
-  // To the kernel a row posted as `{}` is a row: its required cells are asked for. A row whose
-  // only answer it withholds is none, though the browser posts both as `{}`.
-  it.fails("a row whose only answer is withheld is asked for its required cells like an empty row", () => {
-    const definition = formOf(grid({}, [secret, field("name", "text", { required: true })]));
-    expect(server(definition, { lines: [{ secret: true }] }).errors).toEqual(
-      server(definition, { lines: [{}] }).errors
-    );
-  });
-
-  // Likewise `rows.min` counts a row posted as `{}` and not one whose only answer is withheld.
-  it.fails("a row whose only answer is withheld counts toward rows.min like an empty row", () => {
-    const definition = formOf(grid({ minRows: 1 }, [secret, field("name", "text")]));
-    expect(server(definition, { lines: [{ secret: true }] }).errors).toEqual(
-      server(definition, { lines: [{}] }).errors
-    );
   });
 
   // A hidden answer in an otherwise empty row makes an entry of the row for its calculations, in
@@ -502,64 +632,16 @@ describe("known divergences", () => {
     );
   });
 
-  // In a calculation the browser's `rowIndex()` and `rowCount()` count a row whose every answer
-  // is hidden; the kernel's do not, and it stores its own result without an error.
-  it.fails("rowCount() in a calculation counts the same rows on both sides", async () => {
-    const definition = formOf(
-      field("brief", "checkbox"),
-      section([
-        field("note", "text", {}, { visibleWhen: "not(brief)" }),
-        field("qty", "number"),
-        field("of", "number", {}, { value: "if row.qty != null then rowCount()" })
-      ])
-    );
-    const side = await browser(definition, [
-      { do: "set", path: "items[0].note", value: "left before brief" },
-      { do: "set", path: "items[1].qty", value: 5 },
-      { do: "set", path: "brief", value: true }
-    ]);
-    expect(server(definition, side.envelope).values).toEqual(flattened(side.envelope));
-  });
-
-  // A calculation loop in a row is found by neither side when the form is opened. Shown, the
-  // browser throws from the write that wakes it and the kernel refuses (`formula.invalid`);
-  // hidden, the browser still throws and the kernel, which withholds the cell, accepts.
-  it.fails("a calculation loop through a hidden cell is refused by both", async () => {
-    const definition = formOf(grid({}, [field("n", "number", { hidden: true }, { value: "row.n + 1" })]));
-    const thrown: unknown = await browser(definition, [{ do: "set", path: "lines[0].n", value: 1 }]).then(
-      () => undefined,
-      (error: unknown) => error
-    );
-    expect([isUnsettled(thrown), server(definition, { lines: [{ n: 1 }] }).errors]).toEqual([
-      true,
-      [":formula.invalid:"]
-    ]);
-  });
-
-  // A forged row in a hidden section, which the kernel withholds, still sets the row's
-  // calculations running: a loop among them refuses a submission the browser's envelope passes.
-  it.fails("a forged row in a hidden section wakes no calculation", () => {
+  // A total and a cell of the rows it totals that read each other: neither side finds the loop
+  // when the form is opened. The browser throws from the write that wakes it, the grid hidden or
+  // not; the kernel refuses (`formula.invalid`) only where it reads the rows, not when it withholds them.
+  it.fails("a calculation loop between a total and its rows is refused by both", () => {
     const definition = formOf(
       field("show", "checkbox"),
-      section([field("qty", "number"), field("flip", "checkbox", {}, { value: "not(row.flip)" })], {
-        visibleWhen: "show"
-      })
+      field("total", "number", {}, { value: 'sum(pluck(lines, "n"))' }),
+      grid({}, [field("qty", "number"), field("n", "number", {}, { value: "total + 1" })], { visibleWhen: "show" })
     );
-    expect(server(definition, { items: [{ qty: 7 }] }).errors).toEqual(server(definition, {}).errors);
-  });
-
-  // A section shown while a count of its own rows is nought never settles. Over a plain answer
-  // in it both say so (`fold.unsettled`); over a calculated one only the kernel does, and the
-  // browser posts one of the views it passed through.
-  it.fails("a fold that does not settle through a calculation is refused by both", async () => {
-    const definition = formOf(
-      field("rows", "number", {}, { value: "count(items)" }),
-      section([field("tick", "checkbox", {}, { value: "true" })], { visibleWhen: "rows = 0" })
-    );
-    const side = await browser(definition, [
-      { do: "addRow", at: "items" },
-      { do: "set", path: "items[0].tick", value: true }
-    ]);
-    expect(side.errors).toEqual(server(definition, side.envelope).errors);
+    expect(() => runtimeFor(definition)).toThrow(/cycle/);
+    expect(server(definition, { lines: [{ qty: 1 }] }).errors).toEqual([":formula.invalid:"]);
   });
 });

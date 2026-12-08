@@ -562,6 +562,9 @@ export function kernelFoldSubmission(
         foldValues = round.folded;
         input.values = foldValues;
         return kernelFoldSubmittable(input);
+      },
+      function (key: string): unknown {
+        return kernelOwn(foldValues, key);
       }
     );
     fold = settle.fold;

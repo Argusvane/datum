@@ -44,6 +44,15 @@ export class DependencyGraph {
     }
   }
 
+  /**
+   * Records that the calculation of `componentId` reads the calculation of `inputId` in a way
+   * {@link registerRule} does not see: a cell of a repeating section reading another cell of its
+   * own row through `row.`. Counts for {@link findCalculationCycle} alone.
+   */
+  public registerCalculationInput(componentId: string, inputId: string): void {
+    addTo(this.calcInputs, componentId, inputId);
+  }
+
   /** Component ids whose rules read any of the changed paths (direct + transitive calc). */
   public affectedBy(changedPaths: string[]): string[] {
     const result = new Set<string>();

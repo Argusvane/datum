@@ -550,7 +550,10 @@ export function kernelRowReadShape(collection: string, read: string): string | u
  * ones and the fold over all of them (`again`, handed the withheld keys, returns the new fold),
  * until the withheld answers stop changing. `answers` are the answers a key may be withheld from;
  * `first` the fold worked out before any was; `defines` whether the form defines a key (a key it
- * does not is never counted as withheld).
+ * does not is never counted as withheld); `readAt` what the fold last worked out (`first`, then each
+ * `again`) read at a key. An answer is withheld when that fold read it and left it out: one a
+ * calculation worked out again and came to nothing over is not there to withhold, whatever was
+ * sent at its key.
  *
  * Settled when a round withholds what the last one did, or when no calculation has read a withheld
  * answer in this round or the one before. Not settled when a view comes back to one already tried
@@ -563,7 +566,8 @@ export function kernelSettleWithheld<Fold extends { submittable: Record<string, 
   first: Fold,
   defines: (key: string) => boolean,
   readByCalculation: (key: string) => boolean,
-  again: (withheld: Record<string, true>) => Fold
+  again: (withheld: Record<string, true>) => Fold,
+  readAt?: (key: string) => unknown
 ): { fold: Fold; settled: boolean } {
   let fold = first;
   /** The views tried, in order; the first is the one worked out before any answer was withheld. */
@@ -573,7 +577,11 @@ export function kernelSettleWithheld<Fold extends { submittable: Record<string, 
     const withheld = kernelRecord() as Record<string, true>;
     let read = false;
     for (const key of Object.keys(answers)) {
-      if (answers[key] !== undefined && kernelOwn(fold.submittable, key) === undefined && defines(key)) {
+      if (answers[key] === undefined || kernelOwn(fold.submittable, key) !== undefined || !defines(key)) {
+        continue;
+      }
+      const held = readAt !== undefined ? readAt(key) : answers[key];
+      if (held !== undefined && held !== null) {
         withheld[key] = true;
         if (readByCalculation(key)) {
           read = true;
