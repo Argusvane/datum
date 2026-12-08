@@ -135,6 +135,18 @@ release across npm, Maven Central and PyPI. 0.1.0, 0.2.0 and 0.3.0 are published
   `deterministic-vector-parity` stays as it was: it compares the three adapters over a fixed validator's vectors,
   which says nothing of the runtime or of the program's reading of a form.
 
+### Added
+
+- `DatumFormBuilderFileWarning`, the type of each entry in a `datum-builder-file-action` event's `warnings`, is
+  exported from the builder bundle, so a page can name the type it is handed.
+
+### Removed
+
+- `<datum-form-builder>` no longer lists a `debug` attribute. The builder stored it and never read it, so no
+  behaviour is lost: the Journeys tab counts a definition's journey problems whether it is set or not, and a page
+  that still sets it sees nothing change. `<datum-form>`'s `debug`, which logs what is wrong with a form's
+  journeys, is unchanged.
+
 ## [0.3.0] - 2026-12-05
 
 ### Security

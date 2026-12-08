@@ -199,7 +199,7 @@ A registry can change after you hand it over, when a plugin is registered or rem
 | `pdfMode`, `journeyMode`, `pdfConfiguration`, `journeyConfiguration` | The designer sides and the objects behind `pdf` and `journeys`. |
 | `serverChecks` | The object behind `wasm`. |
 
-These attributes have no property of their own: `debug`, `no-full-window`, `no-scheme-toggle`, `allow-origins` and `leave-guard`.
+These attributes have no property of their own: `no-full-window`, `no-scheme-toggle`, `allow-origins` and `leave-guard`.
 
 ## Hosting the builder
 

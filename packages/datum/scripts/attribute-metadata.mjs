@@ -434,13 +434,6 @@ export const BUILDER_ATTRIBUTES = {
     notes:
       "Loads the builder's own fonts (Geist and Geist Mono) from beside the bundle. A binding's files come through the assets property."
   },
-  debug: {
-    prop: "(attribute only)",
-    values: "boolean attribute",
-    default: "off",
-    category: "O",
-    notes: "Logs journey diagnostics to the console."
-  },
   "pdf-theme": {
     prop: "pdfTheme",
     values: "PDF theme id",

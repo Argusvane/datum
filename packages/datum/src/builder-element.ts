@@ -298,7 +298,7 @@ function isDataSourceSet(value: DatumFormDataSources): value is DataSourceSet {
  * prefix (`-acme-*` drops a plugin's acme types). An exclusion wins; with exclusions
  * alone, everything else is offered.
  */
-export function matchesTypeFilter(type: string, filter: string[] | undefined): boolean {
+function matchesTypeFilter(type: string, filter: string[] | undefined): boolean {
   if (!filter || filter.length === 0) {
     return true;
   }
@@ -563,7 +563,6 @@ export class DatumFormBuilderElement extends ElementBase {
       "max-definition-bytes",
       "theme",
       "load-fonts",
-      "debug",
       "pdf-theme",
       "layout",
       "locale",
@@ -649,8 +648,6 @@ export class DatumFormBuilderElement extends ElementBase {
   private bindingValue: LiveBinding | string | undefined = undefined;
   private assetsValue: LiveAssets | undefined = undefined;
   private loadFontsValue = false;
-  /** `debug`: log what the journey diagnostics find. */
-  private debugValue = false;
   private unsubscribeBindings: (() => void) | undefined;
   /** The registry the `theme` and `pdf-theme` ids resolve through: the page's shared one unless a host sets its own. */
   private themesValue: DatumThemeRegistry = sharedThemes;
@@ -748,12 +745,12 @@ export class DatumFormBuilderElement extends ElementBase {
   /** `hidden-panels`: the strip panels the host leaves off; the inner builder holds the live ones. */
   private hiddenPanelsValue: string[] = [];
   private managedSettingsValue: string[] = [];
+  /** The page's palette commands, handed to each builder this element builds. */
+  private readonly commandSourcesValue = new Set<BuilderCommandSource>();
   /**
    * The saved baseline: the definition as last saved, as JSON. Set from the
    * definition a page loads, then by `markSaved()` or `savedDefinition`; `dirty` compares with it.
    */
-  /** The page's palette commands, handed to each builder this element builds. */
-  private readonly commandSourcesValue = new Set<BuilderCommandSource>();
   private savedSignature: string | undefined;
   /** The saved baseline parsed once per signature, for the getter. */
   private savedParsed: { signature: string; definition: FormDefinition } | undefined;
@@ -1175,9 +1172,6 @@ export class DatumFormBuilderElement extends ElementBase {
         case "load-fonts":
           this.loadFonts = value !== null;
           break;
-        case "debug":
-          this.debugValue = value !== null;
-          break;
         case "pdf-theme":
           this.pdfTheme = value ?? undefined;
           break;
@@ -1270,7 +1264,7 @@ export class DatumFormBuilderElement extends ElementBase {
               `features names no such feature or preset: ${unknown.map((word) => `"${word}"`).join(", ")}`
             );
           }
-          this.applyFeatures(value === null ? undefined : parseBuilderFeatures(value), value);
+          this.applyFeatures(value === null ? undefined : parseBuilderFeatures(value));
           break;
         }
         case "full-window":
@@ -2532,7 +2526,7 @@ export class DatumFormBuilderElement extends ElementBase {
     }
   }
 
-  private applyFeatures(next: BuilderFeatureSet, _text: string | null): void {
+  private applyFeatures(next: BuilderFeatureSet): void {
     const previous = this.featuresValue;
     this.featuresValue = next;
     // A list that differs only in `agent`: nothing the inner builder or the
@@ -4583,12 +4577,12 @@ function sameData(a: unknown, b: unknown): boolean {
   );
 }
 
-/** `definition` with its `journey` block replaced, in place when it had one; `undefined` drops the key. */
 /** Text for the status card's markup. */
 function escapeText(text: string): string {
   return text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 }
 
+/** `definition` with its `journey` block replaced, in place when it had one; `undefined` drops the key. */
 function withJourney(definition: FormDefinition, journey: JourneyConfiguration | undefined): FormDefinition {
   if (journey !== undefined) {
     return { ...definition, journey };
