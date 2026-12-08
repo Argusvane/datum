@@ -642,11 +642,40 @@ function calculateEntries(rule: LogicRule, expression: Expression | undefined, c
 }
 
 /**
+ * The cell a row-limit scenario answers in each row so the row holds an answer: the first field
+ * of the section's rows (not one of a section nested in them) that a sample answer fits and that
+ * no rule or setting keeps from being set. `key` is its path within a row, `literal` the answer
+ * as a test writes it; `undefined` when the rows have no such cell.
+ */
+function rowFillOf(ctx: Context, sectionId: string): { key: string; literal: string } | undefined {
+  const prefix = `${ctx.dataPaths.get(sectionId) ?? sectionId}[].`;
+  for (const [id, path] of ctx.dataPaths) {
+    const node = ctx.nodes.get(id);
+    const key = path.startsWith(prefix) ? path.slice(prefix.length) : "";
+    if (node === undefined || key === "" || key.includes("[]") || node.rules !== undefined) {
+      continue;
+    }
+    const configuration = node.configuration as Record<string, unknown> | undefined;
+    if (configuration?.readOnly === true || configuration?.disabled === true) {
+      continue;
+    }
+    const answer = sampleAnswer(node);
+    const literal = answer !== undefined ? testsLiteral(answer) : undefined;
+    if (literal !== undefined) {
+      return { key, literal };
+    }
+  }
+  return undefined;
+}
+
+/**
  * The row-limit scenarios. A grid opens with its `initialRows`, so each case first brings the row
  * count to the one it is about (adding, or removing the first row) and says so with `expect rows
- * of`, which also fails readably when the form opens with a different number. A form refuses an
- * add past its maximum, so the over-the-limit case of `max-rows` cannot be written (a test has no
- * statement for a refused add): only the case at the limit is, and the note says why.
+ * of`, which also fails readably when the form opens with a different number. A grid's minimum
+ * counts only the rows that hold an answer, so a case the grid passes then answers one cell in
+ * every row ({@link rowFillOf}). A form refuses an add past its maximum, so the over-the-limit
+ * case of `max-rows` cannot be written (a test has no statement for a refused add): only the case
+ * at the limit is, and the note says why.
  */
 function rowEntries(
   rule: LogicRule,
@@ -680,6 +709,7 @@ function rowEntries(
       limit = 1;
     }
   }
+  const fill = rowFillOf(ctx, rule.target.id);
   const make = (count: number, fails: boolean): Entry => {
     const lines: Lines = {
       ...emptyLines(),
@@ -697,6 +727,18 @@ function rowEntries(
     }
     for (let at = count; at < opens; at += 1) {
       lines.steps.push(`remove row 0 of ${placed.path}`);
+    }
+    if (!fails && count > 0) {
+      // A row left empty is no row toward a grid's minimum, so a case the grid passes gives
+      // every row an answer; where no cell takes one the scaffold can write, the author does.
+      if (fill !== undefined) {
+        for (let at = 0; at < count; at += 1) {
+          lines.steps.push(`set ${placed.path}[${at}].${fill.key} = ${fill.literal}`);
+        }
+      } else {
+        lines.steps.push(`# ${builderText("tests.scaffold.pick.fill", undefined, ctx.text)}`);
+        lines.picks = true;
+      }
     }
     lines.steps.push(
       `expect rows of ${placed.path} = ${count}`,
