@@ -1045,8 +1045,7 @@ export class DatumFormElement extends ElementBase {
    * build ends and kept until a new runtime request replaces a settled one. A superseded build
    * settles nothing; a failed one rejects it.
    */
-  private readyState:
-    { promise: Promise<void>; resolve(): void; reject(error: unknown): void; settled: boolean } | undefined;
+  private readyState: (BuildGate & { settled: boolean }) | undefined;
   private bindingValue: LiveBinding | string | undefined = undefined;
   private assetsValue: LiveAssets | undefined = undefined;
   private colorSchemeValue: "light" | "dark" | undefined = undefined;
@@ -2869,16 +2868,7 @@ export class DatumFormElement extends ElementBase {
    * once one is set and built. A promise that rejects unwaited is not an unhandled rejection.
    */
   public get ready(): Promise<void> {
-    if (!this.readyState) {
-      let resolve!: () => void;
-      let reject!: (error: unknown) => void;
-      const promise = new Promise<void>((yes, no) => {
-        resolve = yes;
-        reject = no;
-      });
-      promise.catch(() => {});
-      this.readyState = { promise, resolve, reject, settled: false };
-    }
+    this.readyState ??= { ...openBuildGate(), settled: false };
     return this.readyState.promise;
   }
 
@@ -3214,11 +3204,7 @@ export class DatumFormElement extends ElementBase {
     if (this.rendererEl) {
       this.rendererEl.submitting = value;
     }
-    if (value) {
-      this.setAttribute("submitting", "");
-    } else {
-      this.removeAttribute("submitting");
-    }
+    this.toggleAttribute("submitting", value);
   }
 
   /**
@@ -4370,9 +4356,7 @@ export class DatumFormElement extends ElementBase {
     }
     // The attribute path says what it negotiated to, as the switcher does (the renderer's own
     // event is not re-used: its listener would overwrite the requested value with the result).
-    this.dispatchEvent(
-      new CustomEvent("datum-locale-applied", { detail: { locale: target }, bubbles: true, composed: true })
-    );
+    emit(this, "datum-locale-applied", { locale: target });
   }
 
   /**
