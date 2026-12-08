@@ -429,10 +429,22 @@ describe("<datum-form features>: signing", () => {
     expect(detail.accepted).toBe(false);
   });
 
-  it("with features absent, previousPage and goToPage throw synchronously without a runtime, as before", () => {
+  it("with features absent, previousPage and goToPage reject without a runtime, and throw nothing", async () => {
     const element = document.createElement("datum-form") as DatumFormElement;
-    expect(() => element.previousPage()).toThrow();
-    expect(() => element.goToPage("x")).toThrow();
+    let back: Promise<unknown> | undefined;
+    let jump: Promise<unknown> | undefined;
+    expect(() => {
+      back = element.previousPage();
+      jump = element.goToPage("x");
+    }).not.toThrow();
+    const noForm = "<datum-form> has no form yet: set `definition` (or `src`) first";
+    await expect(back).rejects.toThrow(noForm);
+    await expect(jump).rejects.toThrow(noForm);
+    // Left out by the list, they reject with that reason first, as they always did.
+    const minimal = document.createElement("datum-form") as DatumFormElement;
+    minimal.setAttribute("features", "minimal");
+    await expect(minimal.previousPage()).rejects.toThrow(/previousPage\(\) is not available.*"journeys"/);
+    await expect(minimal.goToPage("x")).rejects.toThrow(/goToPage\(\) is not available.*"journeys"/);
   });
 
   it("listed, the provider signs (here it fails, and the submit is refused rather than delivered unsigned)", async () => {
