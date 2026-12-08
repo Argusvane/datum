@@ -119,10 +119,12 @@ reference for what each rule does.
 
 6. **The builder offers Required when only where it is read.** The Rules tab offers it where the
    fold reads it (`applicableRuleDescriptors` with `offersRequired`, decided by the panel from
-   `kernelFoldHoldsOwnAnswer`, the node's place outside any repeating section, and
-   `BuilderController.typeOffersRequired`: the type's `required` capability, or no capabilities at
-   all). A rule already on another node stays on the tab under a warning note that it is never
-   enforced, and a rule reading `host.` under one saying only the browser checks it. The JSON
+   `kernelFoldHoldsOwnAnswer` and `BuilderController.typeOffersRequired`: the type's `required`
+   capability, or no capabilities at all). A field inside a repeating section or data grid is
+   offered it like any other field: the rule is read for each row, `row.` naming that row
+   (decision 3). A rule already on a node where it is not read stays on the tab under a warning
+   note that it is never enforced, and a rule reading `host.` under one saying only the browser
+   checks it. The Validate rule (decision 7) is offered on the same nodes. The JSON
    Schema export adds its "Required when a rule of the form says so" sentence only to a field the
    rule alone requires; a ticked one is already listed under `required`.
 
@@ -139,9 +141,14 @@ reference for what each rule does.
 8. **One reading, in the shared fold.** The fold works out, after the view has settled and beside
    requiredness, which components' `validWhen` does not hold (`KernelFoldResult.invalid`,
    `kernelFoldInvalid`). It reads the rule where it reads `requiredWhen` (decision 3), with the
-   same rule context (`component` is the field's own answer). The browser's orchestrator and the
-   kernel each hand the fold their own evaluator, so both reach the same verdict over the same
-   answers.
+   same rule context (`component` is the field's own answer). On a field inside a repeating
+   section or data grid it is read entry by entry, as `requiredWhen` is: for each entry holding
+   a submitted answer in the settled view the fold reads the rule with that entry in scope
+   (`kernelFoldRowInvalid`, `KernelFoldResult.rowInvalid`: entry key, then component id), `row.`
+   reading the entry's answers and `component` the field's answer there; such a field is not
+   read at the form level, and a data grid's entries past the row cap are not read (`rows.max`
+   refuses them as a whole). The browser's orchestrator and the kernel each hand the fold their
+   own evaluator, so both reach the same verdict over the same answers.
 
 9. **What it raises.** A field whose rule does not hold and whose answer is not empty gets one
     error, code `rule`, stage `field-constraints`, no parameters, after every other check of the
@@ -193,9 +200,11 @@ reference for what each rule does.
 
 - A form with only the rule makes the field required in the browser, the sandbox and every server
   while the rule holds and `requiredApplies` is true.
-- A `requiredWhen` on a group, an html block, a button, a data grid or a row field is never
-  enforced, and its marker follows the tick alone. A `requiredWhen` on a plugin's display
-  component is enforced as if it were a field, so the Rules tab does not offer it there.
+- A `requiredWhen` on a group, an html block, a button or a data grid is never enforced, and
+  its marker follows the tick alone. On a field of a repeating section or data grid it is
+  enforced row by row, at each entry's key, and each row's marker follows that row's verdict. A
+  `requiredWhen` on a plugin's display component is enforced as if it were a field, so the Rules
+  tab does not offer it there.
 - Rules reading `host.` are enforced by the browser, and by a server only when its run carries a
   host context.
 - A known client-only gap the rule-required fields inherit from the tick: a field hidden by a rule
@@ -206,8 +215,12 @@ reference for what each rule does.
   sandbox the browser agrees with the server. The server is the stricter side.
 - One more rule key everywhere rule keys are listed: the compile (`kernelIsServerRuleKey`), the
   condition warnings, the kernel's clock and server-rule lists, the orchestrator's dependency graph.
-- Limits of `validWhen`, as for `requiredWhen`: a field inside a repeating section (its rule is not
-  read), a journey's own nodes, and several messages for one field are not covered. A form that
-  needs those keeps a plugin validator.
+- A `validWhen` on a field of a repeating section or data grid is checked row by row: `rule` is
+  raised at the entry's key (`items[1].qty`) for each row whose answer is not empty and whose
+  check does not hold there.
+- Limits of `validWhen`, as for `requiredWhen`: a journey's own nodes and several messages for one
+  field are not covered. A form that needs those keeps a plugin validator.
 - The builder's Try it panel hands the preview runtime's `invalidMap()` to the field-constraints
-  stage as `invalidComponents`, so its Check names a failing `validWhen` (ADR 0141, section 6 decision 3).
+  stage as `invalidComponents`, and its rows' verdicts as `invalidRowPaths` and
+  `requiredRowPaths`, so its Check names a failing `validWhen` and a row's missing answer
+  (ADR 0141, section 6 decision 3).

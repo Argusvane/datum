@@ -659,6 +659,40 @@ describe("a data grid's row count", () => {
     expect(validationCodesRaisedBy(formOf(grid({ minRows: 0 })))).toEqual(["required"]);
   });
 
+  it("lists rows.max for a repeating section, which is held to the row cap", () => {
+    const section: ComponentNode = {
+      id: "people",
+      type: "container",
+      configuration: {},
+      collection: { collectionPath: "people" },
+      children: { content: [{ id: "name", type: "text", configuration: {} }] }
+    };
+    expect(validationCodesRaisedBy(formOf(section))).toEqual(["rows.max"]);
+    // The section alone, as the builder reads one component's codes; a cell's own codes beside it.
+    const alone: ComponentNode = { ...section, children: {} };
+    expect(validationCodesRaisedBy(alone)).toEqual(["rows.max"]);
+    const asked: ComponentNode = {
+      ...section,
+      children: { content: [{ id: "name", type: "text", configuration: { required: true } }] }
+    };
+    expect(validationCodesRaisedBy(formOf(asked))).toEqual(["required", "rows.max"]);
+    // A section whose path is written with brackets defines no key: nothing is counted, nothing raised.
+    expect(validationCodesRaisedBy(formOf({ ...section, collection: { collectionPath: "people[0].kids" } }))).toEqual(
+      []
+    );
+    // The stage raises what the list names: a section past the cap is refused with rows.max.
+    const stage = createFieldConstraintsStage(formOf(section));
+    const values = { "people[0].name": "a", "people[1].name": "b", "people[2].name": "c" };
+    const errors = (
+      stage.validate({ formId: "f", locale: "en", values, rowsCap: 2 } as never) as {
+        errors: Array<{ code: string; path?: string; parameters?: unknown }>;
+      }
+    ).errors;
+    expect(errors.map((error) => [error.code, error.path, error.parameters])).toEqual([
+      ["rows.max", "people", { max: 2, count: 3 }]
+    ]);
+  });
+
   it("raises rows.min and rows.max against the grid at its collection path: the least counted among the rows holding an answer, the most among every row", () => {
     const stage = createFieldConstraintsStage(formOf(grid({ minRows: 2, maxRows: 3 })));
     const rows = (values: Record<string, unknown>) =>

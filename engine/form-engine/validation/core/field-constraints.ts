@@ -232,7 +232,8 @@ export interface FieldConstraint {
    * name the grid; `minRule` / `maxRule` when the grid has the formula. `max` absent is no
    * maximum of the author's: the rows are then held to the row cap (the context's `rowsCap`,
    * else `DATA_GRID_ROWS_CAP`). Present for a repeating section too, with no bounds of its own
-   * (`min` 0, no `max`): held to the cap alone. The stage counts the rows, nothing else.
+   * (`min` 0, no `max`, `section` set): held to the cap alone. The stage counts the rows,
+   * nothing else.
    */
   rows?:
     | {
@@ -241,6 +242,8 @@ export interface FieldConstraint {
         max?: number | undefined;
         minRule?: true | undefined;
         maxRule?: true | undefined;
+        /** A repeating section, not a data grid: its rows are held to the row cap (`rows.max`). */
+        section?: true | undefined;
       }
     | undefined;
 }
@@ -465,7 +468,7 @@ export function collectFieldConstraints(
         path: own,
         required: false,
         type: node.type,
-        rows: { collection: own, min: 0 }
+        rows: { collection: own, min: 0, section: true }
       });
     }
     if (isDataGrid(node) && own !== undefined && !bracketed && !blocked) {
@@ -562,12 +565,12 @@ export function validationCodesRaisedBy(root: ComponentNode, kinds?: Readonly<Re
     if (constraint.validWhen === true) {
       codes.add("rule");
     }
-    // A data grid's row count.
+    // A data grid's row count, and a repeating section's, which is held to the row cap.
     if (constraint.rows !== undefined) {
       if (constraint.rows.min > 0 || constraint.rows.minRule === true) {
         codes.add("rows.min");
       }
-      if (constraint.rows.max !== undefined || constraint.rows.maxRule === true) {
+      if (constraint.rows.max !== undefined || constraint.rows.maxRule === true || constraint.rows.section === true) {
         codes.add("rows.max");
       }
     }

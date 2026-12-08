@@ -138,6 +138,17 @@ release across npm, Maven Central and PyPI. 0.1.0, 0.2.0 and 0.3.0 are published
   (`maxRows`, `rows.max`) and the row cap still count every row.
   The message now reads "Too few rows filled in: fill in at least {min}." (in English and in the Quebec binding's
   French), since the rows may be there and blank.
+- A row counts toward a data grid's least rows only when one of its cells holds an answer `required` would accept,
+  each cell read by its type (through the definition's `kinds` map), on both sides. A row holding only blank text
+  (text of invisible characters included), an unticked checkbox, a checkbox group with nothing ticked or an empty
+  list fills no row, and neither does a key the form does not define, kept or not (`unknownFields: "keep"` counted
+  such a row in the validation program). Until now any value that was not `null` filled a row, so a row a person
+  had typed in and cleared, or a row of unticked boxes, met the minimum.
+- A grid's too-few-rows error (`rows.min`) sends the person to the first row still to fill: its summary line links
+  to, and the first-error focus goes to, the first control that can take focus in the first drawn row that is not
+  filled. Only when every drawn row is filled, or none is drawn, does it go to the grid's Add button, where it
+  always went before. The grid's other errors (`rows.max`, a cell error no drawn row owns) go where they did.
+  The summary entry's `targetPath` and `firstErrorFocus.targetPath` name that control's value path.
 - The validation program works nothing out for a row left with no answer once its hidden answers are withheld, as
   for the `{}` a browser posts: a calculated cell of such a row was stored when a host sent the hidden answer.
 - The validation program folds a submission that carries hidden answers again without them (all of them, then each
@@ -164,9 +175,19 @@ release across npm, Maven Central and PyPI. 0.1.0, 0.2.0 and 0.3.0 are published
   assigned to it, and `createFormRuntime` throws for a `wasmValidationHost` whose `abiVersion` is not the
   runtime's own, a host with no `abiVersion` included (one built by a `datum-wasm.js` older than the getter). A
   stand-in host in a test states `abiVersion: WASM_ABI_VERSION`.
+- Whether a sandbox host that states no ABI version may run is the host page's choice: `wasmAbiCheck` on the
+  browser runtime (`createFormRuntime`, `FormRuntime`) and the `wasm-abi-check` attribute (`wasmAbiCheck` property)
+  of `<datum-form>` take `"strict"`, the default and the behaviour above, or `"allow-unstated"`, which runs a host
+  whose `abiVersion` is not stated (one standing for a server that does not expose its ABI). A host that states
+  another version is refused under either word, and the module `<datum-form wasm>` loads is always held to its
+  exported version. Changing the attribute judges the assigned host again without rebuilding the form.
 - The scaffold generator fills the rows it writes, so a generated example meets a grid's least rows under the
   filled-row count.
-- ADR 0120 (decision 3) and ADR 0142 (decisions 4, 5 and 12) say what the code now does.
+- ADR 0120 (decisions 3, 6 and 8, and its consequences) and ADR 0142 (decisions 4, 5 and 12) say what the code now
+  does: `requiredWhen` and `validWhen` on a field of a repeating section or data grid are offered by the builder
+  and read row by row.
+- `validationCodesRaisedBy` lists `rows.max` for a repeating section, which is held to the row cap: the builder's
+  messages editor offers the code among those the section raises.
 - `@argusvane/datum-submissions` reads a `hostContext` with the engine's own walk (`readHostContext`, exported beside
   `plainHostContext`, which names what it left out by kind), not a JSON round trip of its own. A function or a symbol
   is still left out; `NaN` or an infinity in a record is now left out too, where it crossed as `null`. A bigint, a
