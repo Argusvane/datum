@@ -58,7 +58,6 @@ import {
   type RenderMode,
   type SignedSubmissionDocument,
   type SigningProvider,
-  type SubmissionSigningFormat,
   type SubmissionSigningOptions,
   type SubmitOptions,
   type SubmitResult,
@@ -296,37 +295,17 @@ export interface DatumFormJourneyOption {
 
 const WASM_LOG_LEVELS: readonly WasmLogLevel[] = ["off", "error", "warn", "info", "debug"];
 
-function toWasmLogLevel(value: string): WasmLogLevel {
-  if (!(WASM_LOG_LEVELS as readonly string[]).includes(value)) {
-    throw new Error(`wasm-log-level must be one of ${WASM_LOG_LEVELS.join(", ")}, not "${value}"`);
+/** A word from a fixed list, or the attribute's "must be one of" error naming the list. */
+function oneOf<T extends string>(name: string, allowed: readonly T[], value: string): T {
+  if (!(allowed as readonly string[]).includes(value)) {
+    throw new Error(`${name} must be one of ${allowed.join(", ")}, not "${value}"`);
   }
-  return value as WasmLogLevel;
-}
-
-function toSigningScope(value: string): SubmissionSigningFormat["scope"] {
-  if (!(SUBMISSION_SIGNING_SCOPES as readonly string[]).includes(value)) {
-    throw new Error(`signing-scope must be one of ${SUBMISSION_SIGNING_SCOPES.join(", ")}, not "${value}"`);
-  }
-  return value as SubmissionSigningFormat["scope"];
-}
-
-function toSigningPlacement(value: string): SubmissionSigningFormat["placement"] {
-  if (!(SUBMISSION_SIGNING_PLACEMENTS as readonly string[]).includes(value)) {
-    throw new Error(`signing-placement must be one of ${SUBMISSION_SIGNING_PLACEMENTS.join(", ")}, not "${value}"`);
-  }
-  return value as SubmissionSigningFormat["placement"];
+  return value as T;
 }
 
 const PDF_UNKNOWN_COMPONENT_POLICIES: readonly PdfUnknownComponentPolicy[] = ["ignore", "warn", "fail"];
 
 const FORMULA_ERROR_POLICIES: readonly FormulaErrorPolicy[] = ["fail", "warn"];
-
-function toFormulaErrors(value: string): FormulaErrorPolicy {
-  if (!(FORMULA_ERROR_POLICIES as readonly string[]).includes(value)) {
-    throw new Error(`formula-errors must be one of ${FORMULA_ERROR_POLICIES.join(", ")}, not "${value}"`);
-  }
-  return value as FormulaErrorPolicy;
-}
 
 /** The `agent-access` sentence for a word outside the three. */
 function agentAccessError(value: unknown): string {
@@ -342,22 +321,6 @@ function toAgentAccess(value: string): AgentAccess {
 
 const RISKY_PATTERN_POLICIES: readonly ("refuse" | "allow")[] = ["refuse", "allow"];
 
-function toRiskyPatterns(value: string): "refuse" | "allow" {
-  if (!(RISKY_PATTERN_POLICIES as readonly string[]).includes(value)) {
-    throw new Error(`risky-patterns must be one of ${RISKY_PATTERN_POLICIES.join(", ")}, not "${value}"`);
-  }
-  return value as "refuse" | "allow";
-}
-
-function toPdfUnknownComponents(value: string): PdfUnknownComponentPolicy {
-  if (!(PDF_UNKNOWN_COMPONENT_POLICIES as readonly string[]).includes(value)) {
-    throw new Error(
-      `pdf-unknown-components must be one of ${PDF_UNKNOWN_COMPONENT_POLICIES.join(", ")}, not "${value}"`
-    );
-  }
-  return value as PdfUnknownComponentPolicy;
-}
-
 /**
  * When a value typed into a field is reported as `datum-change`: `"input"` once
  * typing pauses for `change-debounce` ms (or the field is left), `"commit"` only when the
@@ -367,13 +330,6 @@ export type DatumFormChangeOn = "input" | "commit";
 
 const CHANGE_ON_VALUES: readonly DatumFormChangeOn[] = ["input", "commit"];
 
-function toChangeOn(value: string): DatumFormChangeOn {
-  if (!(CHANGE_ON_VALUES as readonly string[]).includes(value)) {
-    throw new Error(`change-on must be one of ${CHANGE_ON_VALUES.join(", ")}, not "${value}"`);
-  }
-  return value as DatumFormChangeOn;
-}
-
 function toChangeDebounce(value: string): number {
   const parsed = Number(value.trim());
   if (value.trim() === "" || !Number.isInteger(parsed) || parsed < 0) {
@@ -382,10 +338,10 @@ function toChangeDebounce(value: string): number {
   return parsed;
 }
 
-/** `data-source-wait`: `none` (paint at once) or `all` (paint when every source has answered or timed out). */
 /** Absent `wasm-timeout`: fifteen seconds for the sandbox module to arrive. */
 const DEFAULT_WASM_TIMEOUT_MS = 15000;
 
+/** `data-source-wait`: `none` (paint at once) or `all` (paint when every source has answered or timed out). */
 function toDataSourceWait(value: string): "none" | "all" {
   const wait = value.trim().toLowerCase();
   if (wait !== "none" && wait !== "all") {
@@ -394,19 +350,11 @@ function toDataSourceWait(value: string): "none" | "all" {
   return wait;
 }
 
-/** A whole number of milliseconds, `0` for no limit: `data-source-timeout` and `wasm-timeout`. */
+/** A whole number of milliseconds, `0` for no limit: `data-source-timeout`, `wasm-timeout` and `validate-timeout`. */
 function toTimeoutMs(name: string, value: string): number {
   const parsed = Number(value.trim());
   if (value.trim() === "" || !Number.isInteger(parsed) || parsed < 0) {
     throw new Error(`${name} must be a whole number of milliseconds (0 for no limit), not "${value}"`);
-  }
-  return parsed;
-}
-
-function toValidateTimeout(value: string): number {
-  const parsed = Number(value.trim());
-  if (value.trim() === "" || !Number.isInteger(parsed) || parsed < 0) {
-    throw new Error(`validate-timeout must be a whole number of milliseconds (0 for no limit), not "${value}"`);
   }
   return parsed;
 }
@@ -857,6 +805,30 @@ function openBuildGate(): BuildGate {
   return { promise, resolve, reject };
 }
 
+/** The `submitting-placement` attribute: the ends named, separated by spaces or commas. */
+function parseSubmittingPlacement(raw: string): FormNoticePlacement[] {
+  return parseList(raw).map((token) => {
+    if (token !== "top" && token !== "bottom") {
+      throw new Error(`submitting-placement lists "top" and/or "bottom", not "${token}"`);
+    }
+    return token;
+  });
+}
+
+/** The `error-summary` attribute: the ends named, separated by spaces or commas, or "none". */
+function parseErrorSummaryPlacement(raw: string): FormNoticePlacement[] {
+  const tokens = parseList(raw);
+  if (tokens.length === 0 || (tokens.length === 1 && tokens[0] === "none")) {
+    return [];
+  }
+  return tokens.map((token) => {
+    if (token !== "top" && token !== "bottom") {
+      throw new Error(`error-summary lists "top" and/or "bottom", or "none", not "${token}"`);
+    }
+    return token;
+  });
+}
+
 /**
  * The form renderer as one element a page configures with a form definition and plain data.
  *
@@ -916,30 +888,6 @@ function openBuildGate(): BuildGate {
  * (a function) or `validate-url` (a URL the element posts the check to, as a Datum host's
  * `POST /api/submissions/validate` takes it) is how the element reaches it; `validate-timeout` bounds each check.
  */
-/** The `submitting-placement` attribute: the ends named, separated by spaces or commas. */
-function parseSubmittingPlacement(raw: string): FormNoticePlacement[] {
-  return parseList(raw).map((token) => {
-    if (token !== "top" && token !== "bottom") {
-      throw new Error(`submitting-placement lists "top" and/or "bottom", not "${token}"`);
-    }
-    return token;
-  });
-}
-
-/** The `error-summary` attribute: the ends named, separated by spaces or commas, or "none". */
-function parseErrorSummaryPlacement(raw: string): FormNoticePlacement[] {
-  const tokens = parseList(raw);
-  if (tokens.length === 0 || (tokens.length === 1 && tokens[0] === "none")) {
-    return [];
-  }
-  return tokens.map((token) => {
-    if (token !== "top" && token !== "bottom") {
-      throw new Error(`error-summary lists "top" and/or "bottom", or "none", not "${token}"`);
-    }
-    return token;
-  });
-}
-
 export class DatumFormElement extends ElementBase {
   static get observedAttributes(): string[] {
     return [
@@ -1097,8 +1045,7 @@ export class DatumFormElement extends ElementBase {
    * build ends and kept until a new runtime request replaces a settled one. A superseded build
    * settles nothing; a failed one rejects it.
    */
-  private readyState:
-    { promise: Promise<void>; resolve(): void; reject(error: unknown): void; settled: boolean } | undefined;
+  private readyState: (BuildGate & { settled: boolean }) | undefined;
   private bindingValue: LiveBinding | string | undefined = undefined;
   private assetsValue: LiveAssets | undefined = undefined;
   private colorSchemeValue: "light" | "dark" | undefined = undefined;
@@ -1358,17 +1305,18 @@ export class DatumFormElement extends ElementBase {
           this.pdfTheme = value ?? undefined;
           break;
         case "pdf-unknown-components":
-          this.pdfUnknownComponents = value === null ? undefined : toPdfUnknownComponents(value);
+          this.pdfUnknownComponents =
+            value === null ? undefined : oneOf("pdf-unknown-components", PDF_UNKNOWN_COMPONENT_POLICIES, value);
           break;
         case "formula-errors":
-          this.formulaErrors = value === null ? undefined : toFormulaErrors(value);
+          this.formulaErrors = value === null ? undefined : oneOf("formula-errors", FORMULA_ERROR_POLICIES, value);
           break;
         case "agent-access":
           // A word outside the three throws here and is reported below; the property keeps its value.
           this.agentAccess = value === null ? undefined : toAgentAccess(value);
           break;
         case "risky-patterns":
-          this.riskyPatterns = value === null ? undefined : toRiskyPatterns(value);
+          this.riskyPatterns = value === null ? undefined : oneOf("risky-patterns", RISKY_PATTERN_POLICIES, value);
           break;
         case "mode":
           if (value !== null && value !== "interactive" && value !== "readonly") {
@@ -1475,7 +1423,7 @@ export class DatumFormElement extends ElementBase {
           this.wasm = value ?? undefined;
           break;
         case "wasm-log-level":
-          this.wasmLogLevel = value === null ? undefined : toWasmLogLevel(value);
+          this.wasmLogLevel = value === null ? undefined : oneOf("wasm-log-level", WASM_LOG_LEVELS, value);
           break;
         case "signing-scope": {
           const { scope: _scope, ...rest } = this.signingValue ?? {};
@@ -1484,7 +1432,7 @@ export class DatumFormElement extends ElementBase {
               ? Object.keys(rest).length > 0
                 ? rest
                 : undefined
-              : { ...rest, scope: toSigningScope(value) };
+              : { ...rest, scope: oneOf("signing-scope", SUBMISSION_SIGNING_SCOPES, value) };
           break;
         }
         case "signing-placement": {
@@ -1494,14 +1442,14 @@ export class DatumFormElement extends ElementBase {
               ? Object.keys(rest).length > 0
                 ? rest
                 : undefined
-              : { ...rest, placement: toSigningPlacement(value) };
+              : { ...rest, placement: oneOf("signing-placement", SUBMISSION_SIGNING_PLACEMENTS, value) };
           break;
         }
         case "sign-with":
           this.signWith = value;
           break;
         case "change-on":
-          this.changeOn = value === null ? "input" : toChangeOn(value);
+          this.changeOn = value === null ? "input" : oneOf("change-on", CHANGE_ON_VALUES, value);
           break;
         case "change-debounce":
           this.changeDebounce = value === null ? DEFAULT_CHANGE_DEBOUNCE_MS : toChangeDebounce(value);
@@ -1516,7 +1464,7 @@ export class DatumFormElement extends ElementBase {
           this.validateUrl = namedValue(value);
           break;
         case "validate-timeout":
-          this.validateTimeout = value === null ? undefined : toValidateTimeout(value);
+          this.validateTimeout = value === null ? undefined : toTimeoutMs("validate-timeout", value);
           break;
         default:
           break;
@@ -2920,16 +2868,7 @@ export class DatumFormElement extends ElementBase {
    * once one is set and built. A promise that rejects unwaited is not an unhandled rejection.
    */
   public get ready(): Promise<void> {
-    if (!this.readyState) {
-      let resolve!: () => void;
-      let reject!: (error: unknown) => void;
-      const promise = new Promise<void>((yes, no) => {
-        resolve = yes;
-        reject = no;
-      });
-      promise.catch(() => {});
-      this.readyState = { promise, resolve, reject, settled: false };
-    }
+    this.readyState ??= { ...openBuildGate(), settled: false };
     return this.readyState.promise;
   }
 
@@ -3265,11 +3204,7 @@ export class DatumFormElement extends ElementBase {
     if (this.rendererEl) {
       this.rendererEl.submitting = value;
     }
-    if (value) {
-      this.setAttribute("submitting", "");
-    } else {
-      this.removeAttribute("submitting");
-    }
+    this.toggleAttribute("submitting", value);
   }
 
   /**
@@ -4421,9 +4356,7 @@ export class DatumFormElement extends ElementBase {
     }
     // The attribute path says what it negotiated to, as the switcher does (the renderer's own
     // event is not re-used: its listener would overwrite the requested value with the result).
-    this.dispatchEvent(
-      new CustomEvent("datum-locale-applied", { detail: { locale: target }, bubbles: true, composed: true })
-    );
+    emit(this, "datum-locale-applied", { locale: target });
   }
 
   /**

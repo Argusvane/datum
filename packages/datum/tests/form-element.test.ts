@@ -602,14 +602,18 @@ describe("<datum-form>", () => {
         el.definition = localized();
       });
       await paintedForm(element);
-      const applied: string[] = [];
+      const applied: CustomEvent<{ locale: string }>[] = [];
       element.addEventListener("datum-locale-applied", (event) =>
-        applied.push((event as CustomEvent<{ locale: string }>).detail.locale)
+        applied.push(event as CustomEvent<{ locale: string }>)
       );
       element.locale = "FR";
       await until(() => element.activeLocale === "fr-CA");
       expect(element.locale).toBe("FR");
-      expect(applied).toEqual(["fr-CA"]);
+      expect(applied.map((event) => event.detail)).toEqual([{ locale: "fr-CA" }]);
+      // It leaves the shadow root and bubbles to the page, and nothing can cancel it.
+      expect(applied.map(({ bubbles, composed, cancelable }) => ({ bubbles, composed, cancelable }))).toEqual([
+        { bubbles: true, composed: true, cancelable: false }
+      ]);
     });
 
     it("falls back to the first declared locale when nothing matches and there is no default", async () => {
