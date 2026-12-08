@@ -50,33 +50,34 @@ reportSeedOnFailure(import.meta.url);
 
 describe(seeded("the readers on the reference index read as before"), () => {
   const all = definitions();
-  let operations = 0;
 
   it("finds the repository's fixtures", () => {
     expect(repositoryDefinitions().length).toBeGreaterThan(20);
   });
 
-  it("dependentsOf and withoutDependents, for every component of every fixture", () => {
-    for (const { name, definition } of all) {
-      // The journey conditions a delete now reads as the journeys do, and the text blocks' expressions, the Check
-      // answers labels and the print header and footer it now lists and clears, are out of the comparison (fixed-kinds.ts),
-      // and so is a field binding that is one component's id and another's value path, which a delete now reads as the id alone.
-      const pdf = withoutPdfFieldBindingsIdAndPath(withoutPdfExpressions(definition.pdf), definition.root);
-      const source = {
-        root: withoutPrintSlots(definition.root),
-        journey: withoutJourneyConditionsDeleteReadsNow(definition.journey),
-        pdf
-      };
-      for (const id of idsOf(definition.root)) {
-        operations += 1;
-        expect(dependentsOf(source, id), `${name}: ${id}`).toEqual(legacyDependentsOf(source, id));
-        const next = withoutDependents(source, id);
-        const before = legacyWithoutDependents(source, id);
-        expect(JSON.stringify(next), `${name}: ${id}`).toBe(JSON.stringify(before));
-        expect(Object.keys(next), `${name}: ${id}`).toEqual(Object.keys(before));
-      }
+  it("holds more than a thousand components across the fixtures", () => {
+    expect(all.reduce((count, { definition }) => count + idsOf(definition.root).length, 0)).toBeGreaterThan(1000);
+  });
+
+  // One test per fixture: each compares every component of one definition, so no single test carries the whole
+  // corpus (some five thousand deletes, each read twice) against the test timeout on a busy machine.
+  it.each(all)("dependentsOf and withoutDependents, for every component of $name", ({ name, definition }) => {
+    // The journey conditions a delete now reads as the journeys do, and the text blocks' expressions, the Check
+    // answers labels and the print header and footer it now lists and clears, are out of the comparison (fixed-kinds.ts),
+    // and so is a field binding that is one component's id and another's value path, which a delete now reads as the id alone.
+    const pdf = withoutPdfFieldBindingsIdAndPath(withoutPdfExpressions(definition.pdf), definition.root);
+    const source = {
+      root: withoutPrintSlots(definition.root),
+      journey: withoutJourneyConditionsDeleteReadsNow(definition.journey),
+      pdf
+    };
+    for (const id of idsOf(definition.root)) {
+      expect(dependentsOf(source, id), `${name}: ${id}`).toEqual(legacyDependentsOf(source, id));
+      const next = withoutDependents(source, id);
+      const before = legacyWithoutDependents(source, id);
+      expect(JSON.stringify(next), `${name}: ${id}`).toBe(JSON.stringify(before));
+      expect(Object.keys(next), `${name}: ${id}`).toEqual(Object.keys(before));
     }
-    expect(operations).toBeGreaterThan(1000);
   });
 
   it("missingLayoutBindings, for every fixture as it is and with each component gone", () => {
