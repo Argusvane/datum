@@ -7,8 +7,9 @@
 //   neither the verdict nor what is stored.
 // A failure prints the seed, the case's number, the definition and the steps, shrunk where taking
 // a step, a component, a rule or a setting away still fails. What the generated cases found is
-// written out by hand at the end, in two lists: the rules both sides now hold, and under "known
-// divergences" what they still differ over, which the generator and the checks are kept away from.
+// written out by hand at the end, as the rules both sides now hold. A new disagreement goes in a
+// `describe("known divergences")` of `it.fails` cases, with the generator kept away from it,
+// until both sides come to one rule.
 import { describe, expect, it } from "vitest";
 
 import type { ComponentNode, ComponentRules, FormDefinition } from "../form-engine/core/schema/types.js";
@@ -335,13 +336,7 @@ describe("the browser and the kernel over generated forms and fills", () => {
     expect(cases.filter(({ filled }) => filled.forgeries.length > 0).length).toBeGreaterThan(CASES / 5);
     for (const { index, definition, steps, held } of refused) {
       const judged = server(definition, held);
-      // Unless the kernel withheld an answer the browser held: a loop between a total and the
-      // rows it totals is found by neither side when the form is opened, the browser's runs away
-      // over hidden rows too, and the kernel's never runs over rows it withholds (see "known
-      // divergences").
-      if (judged.withheld.length === 0) {
-        expect(judged.errors, replay(index, definition, steps)).toContain(":formula.invalid:");
-      }
+      expect(judged.errors, replay(index, definition, steps)).toContain(":formula.invalid:");
     }
   });
 
@@ -518,6 +513,42 @@ describe("what the generated cases found, and both sides now hold", () => {
     expect(server(definition, {}).errors).toEqual([":formula.invalid:"]);
   });
 
+  // A total and a cell of the column it totals that read each other are a calculation cycle too:
+  // the read of the section is followed to the column it names. The browser will not open the
+  // form, and the kernel refuses whatever it is sent, the grid hidden and its rows withheld or not.
+  it("a calculation loop between a total and its rows is refused by both", () => {
+    const definition = formOf(
+      field("show", "checkbox"),
+      field("total", "number", {}, { value: 'sum(pluck(lines, "n"))' }),
+      grid({}, [field("qty", "number"), field("n", "number", {}, { value: "total + 1" })], { visibleWhen: "show" })
+    );
+    expect(() => runtimeFor(definition)).toThrow(/cycle/);
+    expect(server(definition, { lines: [{ qty: 1 }] }).errors).toEqual([":formula.invalid:"]);
+    expect(server(definition, { show: true, lines: [{ qty: 1, n: 1 }] }).errors).toEqual([":formula.invalid:"]);
+    expect(server(definition, {}).errors).toEqual([":formula.invalid:"]);
+  });
+
+  // Only the column the total names is followed: a cell of another column that reads the total
+  // back (a line's share of it) settles once the total does, so the form opens and is accepted.
+  it("a line's share of a total over another column is no calculation loop", async () => {
+    const definition = formOf(
+      field("total", "number", {}, { value: 'sum(pluck(lines, "amount"))' }),
+      grid({}, [field("amount", "number"), field("share", "number", {}, { value: "row.amount / total" })])
+    );
+    const side = await browser(definition, [
+      { do: "addRow", at: "lines" },
+      { do: "set", path: "lines[0].amount", value: 1 },
+      { do: "addRow", at: "lines" },
+      { do: "set", path: "lines[1].amount", value: 3 }
+    ]);
+    expect(side.errors).toEqual([]);
+    const values = side.runtime.formValues();
+    expect(values).toMatchObject({ total: 4, "lines[0].share": 0.25, "lines[1].share": 0.75 });
+    const judged = server(definition, values);
+    expect(judged.errors).toEqual([]);
+    expect(judged.blocked).toBe(false);
+  });
+
   // A section shown while a count of its own rows is nought never settles, over a calculated
   // answer in it as over a plain one: both say so (`fold.unsettled`), the kernel of the answers
   // the browser holds.
@@ -638,24 +669,5 @@ describe("what the generated cases found, and both sides now hold", () => {
     );
     expect(server(definition, { items: [{ secret: true, colour: "red" }] }).errors).toEqual([UNSETTLED]);
     expect(server(definition, { items: [{ colour: "red" }] }).errors).toEqual([]);
-  });
-});
-
-// What the generated cases found and the two sides still differ over, each written out by hand as
-// what should hold and does not yet: `it.fails` passes while they differ and fails once they
-// agree, which is when to move the case up among the ones that hold and delete the narrowing that
-// names it in the generator or in the checks above.
-describe("known divergences", () => {
-  // A total and a cell of the rows it totals that read each other: neither side finds the loop
-  // when the form is opened. The browser throws from the write that wakes it, the grid hidden or
-  // not; the kernel refuses (`formula.invalid`) only where it reads the rows, not when it withholds them.
-  it.fails("a calculation loop between a total and its rows is refused by both", () => {
-    const definition = formOf(
-      field("show", "checkbox"),
-      field("total", "number", {}, { value: 'sum(pluck(lines, "n"))' }),
-      grid({}, [field("qty", "number"), field("n", "number", {}, { value: "total + 1" })], { visibleWhen: "show" })
-    );
-    expect(() => runtimeFor(definition)).toThrow(/cycle/);
-    expect(server(definition, { lines: [{ qty: 1 }] }).errors).toEqual([":formula.invalid:"]);
   });
 });

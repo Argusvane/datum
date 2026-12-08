@@ -404,5 +404,13 @@ export const runtimeKernelCases: readonly RuntimeKernelCase[] = [
     name: "a calculation cycle through a row's hidden cell",
     definition: form(grid({}, [field("n", "number", { hidden: true }, { value: "row.n + 1" })])),
     steps: []
+  },
+  {
+    name: "a calculation cycle between a total and the column it totals",
+    definition: form(
+      field("total", "number", {}, { value: 'sum(pluck(lines, "n"))' }),
+      grid({}, [field("qty", "number"), field("n", "number", {}, { value: "total + 1" })])
+    ),
+    steps: []
   }
 ];

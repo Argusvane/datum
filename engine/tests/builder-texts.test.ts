@@ -257,6 +257,8 @@ describe("formula texts", () => {
     // The Logic surface's own words and findings (no English in its markup).
     for (const key of [
       "logic.diag.formulaInvalid",
+      "logic.diag.calculationCycle",
+      "logic.diag.calculationSelf",
       "logic.diag.serverCannotRun.host",
       "logic.diag.serverCannotRun.clock",
       "logic.diag.browserOnlyRequired",

@@ -55,6 +55,8 @@ export const LOGIC_EN = {
   "logic.route.end": "the end",
   "logic.diag.visibilityCycle": "{fields} hide each other, so the form cannot settle.",
   "logic.diag.visibilitySelf": "{field} is hidden by an answer it hides, so the form cannot settle.",
+  "logic.diag.calculationCycle": "{fields} are calculated from each other, so the form cannot open.",
+  "logic.diag.calculationSelf": "{field} is calculated from its own value, so the form cannot open.",
   "logic.diag.readsMissing": "{target}'s rule reads {path}, which no field in the form stores.",
   "logic.diag.readsLaterStep": "{target}'s rule reads {field}, which is on a later step.",
   "logic.diag.formulaInvalid": "{target}'s {rule} has a formula that does not parse, so it is left out: {message}",

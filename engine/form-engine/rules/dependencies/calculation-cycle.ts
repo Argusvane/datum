@@ -10,6 +10,8 @@
  * spreads.
  */
 
+import type { Expression } from "../../core/expressions/expression.js";
+
 /**
  * The component id a read depends on: the path up to its first `[` or `.`. A contextual read
  * (`row.`, `ancestor.`, `host.`, `component`) depends on no calculation by id: the empty text.
@@ -90,8 +92,161 @@ export function kernelFindCalculationCycle(ids: string[], inputs: string[][]): s
   return undefined;
 }
 
+/**
+ * The cells of sections' entries a calculation reads by column, each as its row shape
+ * (`lines[].n`), in reading order, repeats kept; every branch counts, taken or not, as in the
+ * evaluator's `kernelExprReadPaths`. `collections` is section id -> the collection path its
+ * entries live at. What makes a loop between a total and the column it totals a static cycle,
+ * and a total over one column read by a cell of another column none. The reads that name a
+ * column:
+ *
+ * - `pluck(rows, "key")` with the key written as a text, where `rows` is a section named by its
+ *   id, or one reached through the calls that hand the rows on as they are: `reverse`,
+ *   `distinct`, `selected`, the list of `append`, any argument of `coalesce`, any branch of an
+ *   `if`; and an entry appended to such a list (`first`, `last`, `section.0`).
+ * - an entry's answer by its key (`lines[0].n`), and by its place in the section's list
+ *   (`lines.0.n`, and anything read inside that cell).
+ *
+ * A section read any other way names no column and gives nothing here: handed whole to a call
+ * (`count(lines)`, `len`, `empty`, a plugin's function), a `pluck` whose key is worked out, a
+ * whole entry (`first(lines)`, `lines.0`) outside a `pluck`. Explicit stack.
+ */
+export function kernelCalculationColumnShapes(expression: Expression, collections: Record<string, string>): string[] {
+  const shapes: string[] = [];
+  const index = /^(?:0|[1-9][0-9]*)$/;
+  const stack: Expression[] = [expression];
+  while (stack.length > 0) {
+    const node = stack.pop() as Expression;
+    switch (node.kind) {
+      case "path": {
+        const path = node.path;
+        if (kernelCalculationInput(path) === "") {
+          break;
+        }
+        const open = path.indexOf("[");
+        if (open >= 0) {
+          const close = path.indexOf("]", open);
+          if (
+            open > 0 &&
+            close > 0 &&
+            path.charAt(close + 1) === "." &&
+            close + 2 < path.length &&
+            index.test(path.slice(open + 1, close))
+          ) {
+            shapes.push(path.slice(0, open) + "[]." + path.slice(close + 2));
+          }
+          break;
+        }
+        const parts = path.split(".");
+        const section = parts[0] as string;
+        if (
+          parts.length >= 3 &&
+          index.test(parts[1] as string) &&
+          Object.prototype.hasOwnProperty.call(collections, section)
+        ) {
+          shapes.push((collections[section] as string) + "[]." + (parts[2] as string));
+        }
+        break;
+      }
+      case "unary":
+        stack.push(node.operand);
+        break;
+      case "binary":
+      case "logical":
+      case "arithmetic":
+        stack.push(node.right, node.left);
+        break;
+      case "call": {
+        const key = node.args[1];
+        if (node.name === "pluck" && key !== undefined && key.kind === "literal" && typeof key.value === "string") {
+          for (const section of kernelCalculationRowSources(node.args[0] as Expression)) {
+            if (Object.prototype.hasOwnProperty.call(collections, section)) {
+              shapes.push((collections[section] as string) + "[]." + key.value);
+            }
+          }
+        }
+        for (let i = node.args.length - 1; i >= 0; i -= 1) {
+          stack.push(node.args[i] as Expression);
+        }
+        break;
+      }
+      case "if": {
+        if (node.else !== undefined) {
+          stack.push(node.else);
+        }
+        for (let i = node.cases.length - 1; i >= 0; i -= 1) {
+          const entry = node.cases[i] as { when: Expression; then: Expression };
+          stack.push(entry.then, entry.when);
+        }
+        break;
+      }
+      default:
+        break;
+    }
+  }
+  return shapes;
+}
+
+/**
+ * The ids `rows`, the first argument of a `pluck`, may take its rows from: a path that names a
+ * component by id alone, reached directly or through the calls that hand a list's items on as
+ * they are (see {@link kernelCalculationColumnShapes}). Whether an id is a section is the
+ * caller's to say. Explicit stack; each entry is an expression and whether one item (an entry)
+ * is wanted of it, not a list.
+ */
+export function kernelCalculationRowSources(rows: Expression): string[] {
+  const ids: string[] = [];
+  const stack: Array<{ node: Expression; item: boolean }> = [{ node: rows, item: false }];
+  while (stack.length > 0) {
+    const top = stack.pop() as { node: Expression; item: boolean };
+    const node = top.node;
+    const item = top.item;
+    if (node.kind === "path") {
+      const path = node.path;
+      if (kernelCalculationInput(path) === "" || path.indexOf("[") >= 0) {
+        continue;
+      }
+      const parts = path.split(".");
+      if (item ? parts.length === 2 && /^(?:0|[1-9][0-9]*)$/.test(parts[1] as string) : parts.length === 1) {
+        ids.push(parts[0] as string);
+      }
+    } else if (node.kind === "if") {
+      if (node.else !== undefined) {
+        stack.push({ node: node.else, item });
+      }
+      for (let i = node.cases.length - 1; i >= 0; i -= 1) {
+        stack.push({ node: (node.cases[i] as { then: Expression }).then, item });
+      }
+    } else if (node.kind === "call") {
+      const first = node.args[0];
+      if (node.name === "coalesce") {
+        for (let i = node.args.length - 1; i >= 0; i -= 1) {
+          stack.push({ node: node.args[i] as Expression, item });
+        }
+      } else if (first === undefined) {
+        continue;
+      } else if (item) {
+        if (node.name === "first" || node.name === "last") {
+          stack.push({ node: first, item: false });
+        }
+      } else if (node.name === "reverse" || node.name === "distinct" || node.name === "selected") {
+        stack.push({ node: first, item: false });
+      } else if (node.name === "append") {
+        const added = node.args[1];
+        if (added !== undefined) {
+          stack.push({ node: added, item: true });
+        }
+        stack.push({ node: first, item: false });
+      }
+    }
+  }
+  return ids;
+}
+
 /** This module's functions, for the kernel's `PORTABLE_KERNEL_FUNCTIONS`. */
 export const CALCULATION_CYCLE_FUNCTIONS: readonly ((...args: never[]) => unknown)[] = [
   kernelCalculationInput,
-  kernelFindCalculationCycle
+  kernelFindCalculationCycle,
+  kernelCalculationColumnShapes,
+  kernelCalculationRowSources
 ];

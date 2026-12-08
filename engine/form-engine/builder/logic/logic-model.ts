@@ -45,7 +45,7 @@ import {
   type TextSources
 } from "../../core/localization/translations.js";
 import type { HiddenValueBehavior } from "../../core/state/effective-state.js";
-import { buildComponentIdsByPath, buildDataPaths, holdsData } from "../../core/tree/data-scope.js";
+import { buildComponentIdsByPath, buildDataPaths, collectionPathOf, holdsData } from "../../core/tree/data-scope.js";
 import { kernelExprReadsClock, kernelExprReadsHost } from "../../rules/evaluator/evaluator.js";
 import { printFormula, printFormulaTokens } from "../formula/feel-print.js";
 import { ruleExpression, ruleRun, ruleText } from "../property-editor/rule-source.js";
@@ -70,6 +70,10 @@ import type {
 } from "./logic-types.js";
 import { isRecord } from "../../core/util/values.js";
 import { componentName } from "../component-name.js";
+import { collectNodes } from "../../core/tree/walk.js";
+import { kernelRuleRunsOn } from "../../core/expressions/compile.js";
+import { calculationGraph } from "../../rules/dependencies/calculation-graph.js";
+import { kernelRowFields } from "../../validation/wasm/kernel/field-constraints.js";
 
 export interface LogicModelOptions {
   /** Supplies the journeys and PDF layouts, listed read-only. Absent: the form's rules alone. */
@@ -1538,6 +1542,91 @@ function visibilityCycles(rules: LogicRule[], context: WordContext): LogicDiagno
   return diagnostics;
 }
 
+/**
+ * Calculations that feed one another, which the form is refused for when it is opened. Read
+ * through the runtime's own static check: the graph its orchestrator registers
+ * (`calculationGraph`) over the rules the browser runs, so a loop is named here exactly when the
+ * form would not open: among the form's calculations, among the cells of one row (`row.n + 1` on
+ * `n`), and between a total and the column it totals (`sum(pluck(lines, "n"))` and `total + 1`
+ * on `n`). Every loop is named, each once: the fields in it, in document order.
+ */
+function calculationCycles(rules: LogicRule[], context: WordContext): LogicDiagnostic[] {
+  const root = context.index.root;
+  const byId = new Map(rules.map((rule) => [rule.id, rule]));
+  if (!rules.some((rule) => rule.source.mode === "form" && CALCULATION_RULE_KEYS.includes(rule.ruleKey))) {
+    return [];
+  }
+  const nodes = collectNodes(root);
+  const trees = new Map<unknown, Expression | undefined>();
+  const collectionOwners = Object.create(null) as Record<string, string>;
+  for (const node of nodes) {
+    // The root is not a section, and the first to claim a path owns it, as the runtime reads them.
+    const collectionPath = node !== root ? collectionPathOf(node) : undefined;
+    if (collectionPath !== undefined && !Object.prototype.hasOwnProperty.call(collectionOwners, collectionPath)) {
+      collectionOwners[collectionPath] = node.id;
+    }
+  }
+  const graph = calculationGraph({
+    nodes,
+    // The tree the browser holds for the rule, as its orchestrator reads one (`ruleOf`): none for
+    // a rule that does not parse or is the server's alone. Each stored rule is parsed once.
+    ruleOf: (node, key) => {
+      const source: unknown = isRecord(node.rules) ? (node.rules as Record<string, unknown>)[key] : undefined;
+      if (!source) {
+        return undefined;
+      }
+      if (!trees.has(source)) {
+        trees.set(source, ruleExpression(source, context.signatures));
+      }
+      const expression = trees.get(source);
+      return expression !== undefined && kernelRuleRunsOn(source, key, "browser") ? expression : undefined;
+    },
+    rowFields: kernelRowFields(root),
+    collectionOwners
+  });
+  // The runtime's check itself: no loop there, none named here.
+  if (graph.findCalculationCycle() === undefined) {
+    return [];
+  }
+  const { ids, inputs } = graph.calculationEdges();
+  const calculated = new Set(ids);
+  const next = new Map<string, string[]>();
+  ids.forEach((id, at) => {
+    next.set(
+      id,
+      (inputs[at] as string[]).filter((input) => calculated.has(input))
+    );
+  });
+  const position = new Map(context.index.order.map((node, at) => [node.id, at]));
+  const placeOf = (id: string): number => position.get(id) ?? 0;
+  const found: string[][] = [];
+  for (const component of stronglyConnected(ids, next)) {
+    if (component.length === 1 && !(next.get(component[0] as string) as string[]).includes(component[0] as string)) {
+      continue;
+    }
+    found.push([...component].sort((a, b) => placeOf(a) - placeOf(b)));
+  }
+  found.sort((a, b) => placeOf(a[0] as string) - placeOf(b[0] as string));
+  return found.map((members) => {
+    const labels = members.map((id) => context.labelOf(id));
+    const message =
+      labels.length === 1
+        ? builderText("logic.diag.calculationSelf", { field: labels[0] as string }, context.text)
+        : builderText(
+            "logic.diag.calculationCycle",
+            { fields: formatListText(labels, { ...context.text, type: "conjunction" }) },
+            context.text
+          );
+    const ruleIds = members.flatMap((id) =>
+      CALCULATION_RULE_KEYS.map((key) => `form:${id}:${key}`).filter((ruleId) => byId.has(ruleId))
+    );
+    return { code: "calculation-cycle", severity: "error", message, ruleIds };
+  });
+}
+
+/** The rule keys the runtime reads as calculations when it looks for a loop among them. */
+const CALCULATION_RULE_KEYS: readonly string[] = ["value", "defaultValue"];
+
 /** Reads of a form-scoped path no component stores an answer at: it always reads as unanswered. */
 function missingReads(rules: LogicRule[], context: WordContext): LogicDiagnostic[] {
   const diagnostics: LogicDiagnostic[] = [];
@@ -1954,6 +2043,7 @@ function buildLogicModelIn(context: WordContext, root: ComponentNode, options: L
 
   const diagnostics = [
     ...visibilityCycles(rules, context),
+    ...calculationCycles(rules, context),
     ...invalidFormulas(rules, sources, context),
     ...(options.renameNotes ? renameUnparsed(rules, sources, options.renameNotes, context) : []),
     ...missingReads(rules, context),

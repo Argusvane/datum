@@ -124,6 +124,8 @@ export interface LogicRule {
 export interface LogicDiagnostic {
   code:
     | "visibility-cycle"
+    /** Calculations that feed one another: the form is refused when it is opened (`Calculation rule cycle detected`). */
+    | "calculation-cycle"
     | "reads-missing-field"
     | "reads-later-step"
     /** A stored formula the parser refuses; the rule is listed with its text. */

@@ -8,7 +8,7 @@ import { runRuntimeKernelParity, runtimeKernelCases } from "../form-engine/valid
 describe("the browser's runtime and the kernel over the gate's cases", () => {
   it("agree on every case", async () => {
     expect((await runRuntimeKernelParity(runtimeKernelCases)).mismatches).toEqual([]);
-    expect(runtimeKernelCases.length).toBeGreaterThanOrEqual(15);
+    expect(runtimeKernelCases.length).toBeGreaterThanOrEqual(16);
   });
 
   it("names a case whose errors differ, and one the browser refuses that the program accepts", async () => {
@@ -18,6 +18,7 @@ describe("the browser's runtime and the kernel over the gate's cases", () => {
     const names = lenient.mismatches.map((mismatch) => mismatch.name);
     expect(names).toContain("a field's own limits and a required answer");
     expect(names).toContain("a calculation cycle through a row's hidden cell");
+    expect(names).toContain("a calculation cycle between a total and the column it totals");
     expect(lenient.mismatches.find((mismatch) => mismatch.name === "rows past a grid's maximum")?.browser).toEqual([
       "lines:rows.max:lines"
     ]);

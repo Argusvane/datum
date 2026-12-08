@@ -38,7 +38,11 @@ import {
 import type { EffectiveNodeState, SemanticNodeState } from "../../../core/state/effective-state.js";
 import { kernelBaseSemanticState } from "../../../core/state/semantic-state.js";
 import type { Expression } from "../../../core/expressions/expression.js";
-import { kernelCalculationInput, kernelFindCalculationCycle } from "../../../rules/dependencies/calculation-cycle.js";
+import {
+  kernelCalculationColumnShapes,
+  kernelCalculationInput,
+  kernelFindCalculationCycle
+} from "../../../rules/dependencies/calculation-cycle.js";
 import { kernelCollectionPathOf, kernelClaimsData, kernelTreeIndex, kernelValuePaths } from "./data-scope.js";
 import { kernelPreparedGet, type KernelPrepared } from "./prepared.js";
 import { kernelTreeReadsRow } from "../../../core/expressions/compile.js";
@@ -708,10 +712,16 @@ export function kernelRecomputeCalculations(
   // moving on the last pass (a guarded self-reference the static check also names, or a
   // calculation that flips with its own result).
   let cycle: string[] | undefined;
-  // A cycle among the calculations as they name one another (a section's entries not followed):
+  // A cycle among the calculations as they name one another (of a section's entries, only the
+  // column a read names is followed):
   // the browser refuses to open such a form, so no browser sent this. Refused whether or not the
   // recompute settled: one seeded with the sent values settles on whichever result was sent.
   if (converged) {
+    /** Section id -> its collection path: where the column a read names keeps its cells. */
+    const collections = kernelRecord() as Record<string, string>;
+    for (const collection of Object.keys(owners)) {
+      collections[owners[collection] as string] = collection;
+    }
     const ids: string[] = [];
     const inputs: string[][] = [];
     for (const node of documented) {
@@ -725,6 +735,15 @@ export function kernelRecomputeCalculations(
         const inRow = kernelOwn(rowOf, node.id);
         const shape = inRow !== undefined ? kernelRowReadShape(inRow.collection, read) : undefined;
         const cell = shape !== undefined ? kernelOwn(rowCalculations, shape) : undefined;
+        if (cell !== undefined) {
+          reads.push(cell);
+        }
+      }
+      // A read of a section's column (`sum(pluck(lines, "n"))`) reads that column's calculation,
+      // and no other of its entries': a total over one column that a cell of another reads back
+      // (a line's share of the total) is no cycle.
+      for (const shape of kernelCalculationColumnShapes(expressions[node.id] as Expression, collections)) {
+        const cell = kernelOwn(rowCalculations, shape);
         if (cell !== undefined) {
           reads.push(cell);
         }
