@@ -1226,6 +1226,10 @@ describe("focus once Apply or Discard takes the pending bar away", () => {
     document.body.append(outside);
     outside.focus();
     controller.requestLeave(() => undefined);
+    // The prompt took focus as it opened; the answer comes from elsewhere (an agent) while the
+    // author is outside the surface.
+    expect(root.activeElement?.hasAttribute("data-unsaved-save")).toBe(true);
+    outside.focus();
     controller.answerUnsavedChangesPrompt("save");
     expect(root.activeElement).toBeNull();
     expect(document.activeElement).toBe(outside);

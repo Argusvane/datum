@@ -1934,12 +1934,7 @@ export class DatumBuilderTestsPanelElement extends BuilderPanelElement {
 
   private openPrompt(): void {
     const dialog = this.root.querySelector<HTMLDialogElement>("dialog[data-prompt]");
-    if (dialog && !dialog.open && typeof dialog.showModal === "function") {
-      try {
-        showBuilderModal(dialog);
-      } catch {
-        dialog.setAttribute("open", "");
-      }
+    if (dialog && showBuilderModal(dialog)) {
       dialog.querySelector<HTMLElement>("[autofocus]")?.focus();
     }
   }

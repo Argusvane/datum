@@ -366,8 +366,7 @@ export class DatumBuilderDataElement extends HTMLElementBase {
       );
     }
     const dialog = this.root.querySelector<HTMLDialogElement>("dialog[data-prompt]");
-    if (dialog && !dialog.open && typeof dialog.showModal === "function") {
-      showBuilderModal(dialog);
+    if (dialog && showBuilderModal(dialog)) {
       dialog.querySelector<HTMLElement>("[autofocus]:not([disabled])")?.focus();
     }
   }
@@ -846,11 +845,7 @@ export class DatumBuilderDataElement extends HTMLElementBase {
       applyDataModelDepths(body);
       this.importResultsKey = undefined;
     }
-    if (typeof dialog.showModal === "function") {
-      showBuilderModal(dialog);
-    } else {
-      dialog.setAttribute("open", "");
-    }
+    showBuilderModal(dialog);
     this.paintImport();
     dialog.querySelector<HTMLElement>("[data-model-input]")?.focus();
   }

@@ -840,8 +840,7 @@ export class DatumBuilderLanguagesElement extends HTMLElementBase {
     this.paintedKey = this.drawKey(this.texts);
     this.syncGuard();
     const dialog = this.root.querySelector<HTMLDialogElement>("dialog[data-prompt]");
-    if (dialog && !dialog.open && typeof dialog.showModal === "function") {
-      showBuilderModal(dialog);
+    if (dialog && showBuilderModal(dialog)) {
       dialog.querySelector<HTMLElement>("[autofocus]:not([disabled])")?.focus();
     }
   }

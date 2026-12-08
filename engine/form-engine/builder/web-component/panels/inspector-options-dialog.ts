@@ -129,13 +129,7 @@ export function openOptionsEditor(panel: InspectorInternals): void {
   if (!discard) {
     return;
   }
-  if (typeof discard.showModal === "function") {
-    if (!discard.open) {
-      showBuilderModal(discard);
-    }
-  } else {
-    discard.setAttribute("open", "");
-  }
+  showBuilderModal(discard);
   // Escape here is Keep editing: a second Escape never discards.
   discard.addEventListener("cancel", (event) => {
     event.preventDefault();

@@ -878,8 +878,7 @@ export class DatumBuilderLogicElement extends HTMLElementBase {
     }
     this.sheet.sync(this.working !== undefined);
     const dialog = this.root.querySelector<HTMLDialogElement>("dialog[data-prompt]");
-    if (dialog && !dialog.open && typeof dialog.showModal === "function") {
-      showBuilderModal(dialog);
+    if (dialog && showBuilderModal(dialog)) {
       dialog.querySelector<HTMLElement>("[autofocus]")?.focus();
     }
   }

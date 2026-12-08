@@ -1020,11 +1020,7 @@ export class DatumBuilderChromePanelElement extends BuilderPanelElement {
     if (!dialog) {
       return;
     }
-    if (typeof dialog.showModal === "function") {
-      showBuilderModal(dialog);
-    } else {
-      dialog.setAttribute("open", "");
-    }
+    showBuilderModal(dialog);
     dialog.addEventListener("cancel", (event) => {
       event.preventDefault();
       this.dismissPrompt();

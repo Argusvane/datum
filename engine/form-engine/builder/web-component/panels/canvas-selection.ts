@@ -149,11 +149,7 @@ function openDeleteConfirm(canvas: CanvasInternals, componentId: string): void {
   host.innerHTML = deleteConfirmHtml(pending, canvas.wordsFor(undefined));
   canvas.deleteConfirmFor = { controller, componentId, described: JSON.stringify(pending) };
   const dialog = host.querySelector<HTMLDialogElement>("dialog")!;
-  if (typeof dialog.showModal === "function") {
-    showBuilderModal(dialog);
-  } else {
-    dialog.setAttribute("open", "");
-  }
+  showBuilderModal(dialog);
   dialog.querySelector<HTMLElement>("[data-confirm-cancel]")?.focus();
 }
 

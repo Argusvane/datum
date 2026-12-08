@@ -194,15 +194,7 @@ abstract class ExchangeDialog {
     this.host.root.append(this.wrapper);
     this.paint();
     const dialog = this.dialog;
-    if (typeof dialog.showModal === "function") {
-      try {
-        showBuilderModal(dialog);
-      } catch {
-        dialog.setAttribute("open", "");
-      }
-    } else {
-      dialog.setAttribute("open", "");
-    }
+    showBuilderModal(dialog);
     dialog.querySelector<HTMLElement>("[autofocus]")?.focus();
   }
 

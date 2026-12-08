@@ -1666,11 +1666,7 @@ export class DatumBuilderPropertiesElement extends BuilderPanelElement {
     if (!dialog) {
       return;
     }
-    if (typeof dialog.showModal === "function") {
-      showBuilderModal(dialog);
-    } else {
-      dialog.setAttribute("open", "");
-    }
+    showBuilderModal(dialog);
     // Escape — or any other close request the browser makes — is "not now", never an answer.
     dialog.addEventListener("cancel", (event) => {
       event.preventDefault();

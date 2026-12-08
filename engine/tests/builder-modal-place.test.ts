@@ -1,9 +1,15 @@
 // @vitest-environment jsdom
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
 
-import { MODAL_INSET, followModalBox, modalBox, placeModal } from "../form-engine/builder/web-component/modal-place.js";
+import {
+  MODAL_INSET,
+  followModalBox,
+  modalBox,
+  placeModal,
+  showBuilderModal
+} from "../form-engine/builder/web-component/modal-place.js";
 
 /**
  * The builder's modal dialogs sit over the builder's own box, not the window (modal-place.ts):
@@ -197,5 +203,50 @@ describe("builder modal placement", () => {
       expect(windowSized, `${name} sizes a dialog by the window`).toEqual([]);
     }
     expect(MODAL_INSET).toContain("--db-modal-inset");
+  });
+});
+
+describe("showBuilderModal", () => {
+  const dialogOnPage = (): HTMLDialogElement => {
+    const dialog = document.createElement("dialog");
+    document.body.append(dialog);
+    return dialog;
+  };
+
+  it("opens with the open attribute where there is no showModal (jsdom), and says it opened", () => {
+    const dialog = dialogOnPage();
+    expect(typeof dialog.showModal).not.toBe("function");
+    expect(showBuilderModal(dialog)).toBe(true);
+    expect(dialog.open).toBe(true);
+  });
+
+  it("does nothing to a dialog that is open already, and says so", () => {
+    const dialog = dialogOnPage();
+    dialog.setAttribute("open", "");
+    const showModal = vi.fn();
+    Object.assign(dialog, { showModal });
+    expect(showBuilderModal(dialog)).toBe(false);
+    expect(showModal).not.toHaveBeenCalled();
+    expect(dialog.open).toBe(true);
+  });
+
+  it("calls showModal once where there is one", () => {
+    const dialog = dialogOnPage();
+    const showModal = vi.fn(() => dialog.setAttribute("open", ""));
+    Object.assign(dialog, { showModal });
+    expect(showBuilderModal(dialog)).toBe(true);
+    expect(showModal).toHaveBeenCalledTimes(1);
+    expect(dialog.open).toBe(true);
+  });
+
+  it("opens with the open attribute when showModal throws", () => {
+    const dialog = dialogOnPage();
+    Object.assign(dialog, {
+      showModal: () => {
+        throw new DOMException("not connected", "InvalidStateError");
+      }
+    });
+    expect(showBuilderModal(dialog)).toBe(true);
+    expect(dialog.open).toBe(true);
   });
 });
