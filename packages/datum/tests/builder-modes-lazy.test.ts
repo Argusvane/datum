@@ -310,6 +310,39 @@ describe("<datum-form-builder>'s PDF and Journeys modes as chunks", { timeout: 2
     expect(element.modes.map((mode) => mode.id)).toEqual(["form", "journeys"]);
   });
 
+  it("keeps each side's load its own while both are coming: one fails, the other registers, and Retry puts the first ahead of it", async () => {
+    await hold("pdf");
+    await hold("journey");
+    const errors: string[] = [];
+    const element = create();
+    element.addEventListener("datum-error", (event) =>
+      errors.push((event as CustomEvent<{ message: string }>).detail.message)
+    );
+    document.body.append(element);
+    await until(() => element.builder?.shadowRoot?.querySelector("datum-builder-canvas"));
+    expect(element.agentModeState).toEqual({ journeys: "loading", pdf: "loading" });
+
+    control.holdPdf!.reject(new Error("pdf chunk missing"));
+    await until(() => errors.length > 0);
+    expect(errors).toEqual(["The PDF side could not be loaded"]);
+    expect(element.agentModeState).toEqual({ journeys: "loading", pdf: "failed" });
+
+    control.holdJourney!.resolve();
+    await until(() => element.journeyMode !== undefined);
+    expect(element.agentModeState).toEqual({ journeys: "ready", pdf: "failed" });
+    expect(element.shadowRoot!.querySelector('[data-mode-failed="pdf"]')).not.toBeNull();
+    expect(element.shadowRoot!.querySelector('[data-mode-failed="journeys"]')).toBeNull();
+    expect(element.modes.map((mode) => mode.id)).toEqual(["form", "journeys"]);
+
+    control.holdPdf = undefined;
+    element.shadowRoot!.querySelector<HTMLButtonElement>('[data-mode-retry="pdf"]')!.click();
+    await until(() => element.pdfMode !== undefined);
+    // The PDF side takes its place ahead of the journeys that registered first.
+    expect(element.modes.map((mode) => mode.id)).toEqual(["form", "pdf", "journeys"]);
+    expect(element.shadowRoot!.querySelector<HTMLElement>("[data-mode-status]")!.hidden).toBe(true);
+    expect(errors).toHaveLength(1);
+  });
+
   it("tries a failed load again when the element is connected again", async () => {
     await hold("pdf");
     const errors: string[] = [];
