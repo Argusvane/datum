@@ -103,6 +103,11 @@ release across npm, Maven Central and PyPI. 0.1.0, 0.2.0 and 0.3.0 are published
   index, the list's length and where the next entry goes (`options.3`) or the whole list (`options`). It was
   accepted and the saved list held empty entries. An option list written whole with an empty slot is refused at that
   entry too, where the slot was passed over and the entries after it moved up.
+- Builder: `<datum-form-builder>` builds the PDF executor it carries, font pack included, once per page and shares
+  it: each of Try it's Preview PDF, and the PDF side after a PDF setting changes (`pdf-theme`, `pdf-pages`), built it
+  anew. A failed load is not kept, so the next preview or the side's Retry loads it again; a chunk of it that cannot
+  be fetched is reported as `pdf.designer-failed` with a `ChunkLoadError` naming it as the cause, as the builder's
+  other chunks are.
 
 ### Changed
 

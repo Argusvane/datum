@@ -80,6 +80,7 @@ import {
   rootStyleMarkup
 } from "@argusvane/datum-engine";
 
+import { loadBundledPdfSupport } from "./builder-pdf-support.js";
 import type { DatumFormDataSources } from "./form-element.js";
 import type { IntegrityManifest } from "./integrity.js";
 import {
@@ -4355,10 +4356,11 @@ export class DatumFormBuilderElement extends ElementBase {
         : import("./integrity.js").then(({ pinnedModuleOptions }) =>
             pinnedModuleOptions(defaultPdfModuleUrl(), { manifest, manifestIntegrity })
           );
+    // Either way the support is built once and shared: a preview or a PDF setting that assigns the
+    // side its support again reuses it, and a failed load is forgotten, so the next use tries again.
     const support = pdfByUrl
       ? () => loadPdfSupport(spec ?? "auto", { integrity: pdfIntegrity, manifest, manifestIntegrity })
-      : () =>
-          Promise.all([import("./pdf.js"), ownOptions()]).then(([module, options]) => module.createPdfSupport(options));
+      : () => loadBundledPdfSupport({ manifest, manifestIntegrity }, ownOptions);
     const pages = pagesByUrl
       ? () =>
           loadPdfPageRasterizer(resolvePdfPagesModuleUrl(pagesSpec, pdfModuleUrl), {
