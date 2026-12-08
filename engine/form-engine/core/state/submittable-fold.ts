@@ -270,6 +270,13 @@ export interface KernelFoldInput {
    * as one reading `host.` cannot ({@link kernelRuleSkipped}).
    */
   today?: string;
+  /**
+   * The most rows a collection may hold in this run: the host's row cap (the browser's
+   * `rowsCap`, the server's `context.rowsCap`), a positive safe integer. A data grid's entries
+   * are read for their cells' `validWhen` up to it ({@link kernelFoldRowInvalid}). Absent or
+   * anything else: the default, {@link kernelStructureGridRowsCap}.
+   */
+  rowsCap?: unknown;
 }
 
 export interface KernelFoldResult {
@@ -979,8 +986,10 @@ export function kernelFoldRowRequired(
  * a failing one is listed (`true`), nothing else. A field in `ruleUnread` (on no page of a
  * journey, its check one the server cannot replay) is not read, as at the form level. A data
  * grid's entries past the row cap are not read: no grid holds more rows, and the cells of rows
- * past its maximum are never checked (`rows.max` refuses them as a whole). `undefined` when the
- * plan reads no such field or there is no `ruleValid`. Linear in entries × fields read.
+ * past its maximum are never checked (`rows.max` refuses them as a whole). The cap is the run's
+ * (`rowsCap`, the host's number: a positive safe integer), else the default, so a host that
+ * raised it has every row it accepts checked. `undefined` when the plan reads no such field or
+ * there is no `ruleValid`. Linear in entries × fields read.
  */
 export function kernelFoldRowInvalid(
   plan: KernelFoldRowPlan,
@@ -988,11 +997,16 @@ export function kernelFoldRowInvalid(
   idValues: Record<string, unknown>,
   nodeById: Record<string, ComponentNode>,
   ruleValid: KernelFoldInput["ruleValid"],
-  ruleUnread?: Record<string, boolean>
+  ruleUnread?: Record<string, boolean>,
+  rowsCap?: unknown
 ): Record<string, Record<string, boolean>> | undefined {
   if (ruleValid === undefined || Object.keys(plan.validRule).length === 0) {
     return undefined;
   }
+  const gridCap =
+    typeof rowsCap === "number" && Number.isSafeInteger(rowsCap) && rowsCap > 0
+      ? rowsCap
+      : kernelStructureGridRowsCap();
   const out = kernelRecord() as Record<string, Record<string, boolean>>;
   // The entries are those holding a submitted answer (the settled view): a row whose every answer
   // the hidden-value policy withheld, or one left empty, is no entry, so `rowIndex()` and
@@ -1002,7 +1016,7 @@ export function kernelFoldRowInvalid(
     const members = plan.members[collection] as string[];
     const indexes = kernelOwn(read.indexes, collection) ?? [];
     const byEntry = kernelOwn(read.answers, collection);
-    const cap = kernelOwn(plan.gridCollections, collection) === true ? kernelStructureGridRowsCap() : indexes.length;
+    const cap = kernelOwn(plan.gridCollections, collection) === true ? gridCap : indexes.length;
     const count = indexes.length < cap ? indexes.length : cap;
     for (let at = 0; at < count; at += 1) {
       const digits = String(indexes[at]);
@@ -1996,7 +2010,7 @@ export function kernelFoldSubmittable(input: KernelFoldInput): KernelFoldResult 
   // Each entry's check of its cells, over the same settled view.
   const rowInvalid =
     rowPlan !== undefined
-      ? kernelFoldRowInvalid(rowPlan, view, idValues, input.nodeById, input.ruleValid, validUnread)
+      ? kernelFoldRowInvalid(rowPlan, view, idValues, input.nodeById, input.ruleValid, validUnread, input.rowsCap)
       : undefined;
   if (rowInvalid !== undefined) {
     result.rowInvalid = rowInvalid;

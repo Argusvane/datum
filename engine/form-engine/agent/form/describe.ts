@@ -21,7 +21,7 @@ import { createFormTextResolver, type FormTextResolver } from "../../core/locali
 import { supportedLocaleOptions, type LocaleOption } from "../../core/localization/supported-locales.js";
 import { kernelAnswerBounds, kernelIsDateAnswer } from "../../core/schema/answer-kinds.js";
 import { readButtonAction, readButtonSignature } from "../../core/schema/button.js";
-import { DATA_GRID_ROWS_CAP, rowOperationsOf } from "../../core/schema/data-grid.js";
+import { rowOperationsOf } from "../../core/schema/data-grid.js";
 import { ANSWERS_FREE_PROPERTY_PATH } from "../../core/schema/data-source-capability.js";
 import { journeyEndValidation, journeyPageFormIds, journeyPageKind, readJourneys } from "../../core/schema/journey.js";
 import { SIGNATURE_COMPONENT_TYPE } from "../../core/schema/signature.js";
@@ -1121,5 +1121,3 @@ export const isDateAnswer = kernelIsDateAnswer;
 export function isBlocking(error: FormError): boolean {
   return (error.severity ?? "error") === "error";
 }
-
-export const ROWS_CAP = DATA_GRID_ROWS_CAP;

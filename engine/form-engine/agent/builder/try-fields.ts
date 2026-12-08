@@ -24,7 +24,7 @@ import {
   resolveValidationMessage,
   type ValidationMessageCatalog
 } from "../../core/localization/validation-messages.js";
-import { DATA_GRID_ROWS_CAP, dataGridSettingsOf, isDataGrid, rowOperationsOf } from "../../core/schema/data-grid.js";
+import { dataGridSettingsOf, isDataGrid, rowOperationsOf, rowsCapOf } from "../../core/schema/data-grid.js";
 import { ANSWERS_FREE_PROPERTY_PATH } from "../../core/schema/data-source-capability.js";
 import { journeyPageFormIds, type JourneyPage } from "../../core/schema/journey.js";
 import type { ComponentNode } from "../../core/schema/types.js";
@@ -328,9 +328,16 @@ export function collectionOf(model: RenderComponentModel): string {
   return model.rows?.collectionPath ?? collectionPathOf(model.node) ?? model.valuePath;
 }
 
-/** A table's rows as the tried answers hold them: one object per entry, a key per field written. */
-export function rowsOf(values: Readonly<Record<string, unknown>>, collection: string): Record<string, unknown>[] {
-  const count = collectionEntryCount(values, collection);
+/**
+ * A table's rows as the tried answers hold them: one object per entry, a key per field written,
+ * no more than `rowsCap` of them (the tried runtime's `rowsCap()`; absent, 500), as it draws them.
+ */
+export function rowsOf(
+  values: Readonly<Record<string, unknown>>,
+  collection: string,
+  rowsCap?: number
+): Record<string, unknown>[] {
+  const count = collectionEntryCount(values, collection, rowsCap);
   const rows: Record<string, unknown>[] = Array.from({ length: count }, () => ({}));
   const prefix = `${collection}[`;
   for (const [key, value] of Object.entries(values)) {
@@ -350,7 +357,7 @@ export function rowsOf(values: Readonly<Record<string, unknown>>, collection: st
   return rows;
 }
 
-/** A table's row-count bounds: the runtime's (rules laid over), else its settings; the grid cap at most. */
+/** A table's row-count bounds: the runtime's (rules laid over), else its settings. */
 export function rowBoundsOf(model: RenderComponentModel, runtime: TriedRuntime): { min: number; max: number | null } {
   const live = runtime.dataGridRowBounds?.()[model.id];
   if (live !== undefined) {
@@ -363,9 +370,13 @@ export function rowBoundsOf(model: RenderComponentModel, runtime: TriedRuntime):
   return { min: 0, max: null };
 }
 
-/** The most rows a table may hold now. */
-export function rowCapOf(bounds: { max: number | null }): number {
-  return bounds.max ?? DATA_GRID_ROWS_CAP;
+/**
+ * The most rows a table may hold now: its own maximum where that is below the tried runtime's
+ * row cap, else the cap (`rowsCap()`, the builder's `rowsCap` or 500), as the runtime refuses a row.
+ */
+export function rowCapOf(bounds: { max: number | null }, runtime: TriedRuntime): number {
+  const cap = rowsCapOf(runtime.rowsCap?.());
+  return bounds.max !== null && bounds.max < cap ? bounds.max : cap;
 }
 
 export { rowOperationsOf };
@@ -463,7 +474,7 @@ function rowRef(
   ownerId: string
 ): ResolvedPath {
   const path = `${collection}[${row}].${key}`;
-  const count = collectionEntryCount(index.runtime.state().values, collection);
+  const count = collectionEntryCount(index.runtime.state().values, collection, index.runtime.rowsCap?.());
   const cell = index.modelByPath.get(path);
   return {
     model: cell ?? template,
@@ -855,7 +866,7 @@ export function readFields(
     if (visible) {
       if (kind === "collection") {
         const collection = collectionOf(model);
-        const rows = rowsOf(typed.values, collection);
+        const rows = rowsOf(typed.values, collection, index.runtime.rowsCap?.());
         field.value = rows.map((row) =>
           Object.fromEntries(Object.entries(row).map(([key, value]) => [key, echoed(value)]))
         );

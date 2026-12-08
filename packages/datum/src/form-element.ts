@@ -97,6 +97,8 @@ import {
   reportWarning,
   resolveStorage,
   toDefinitionByteLimit,
+  isRowsCap,
+  toRowsCap,
   toFormDefinition
 } from "./support.js";
 import { themes as sharedThemes, type DatumThemeRegistry, type PdfThemeInput } from "./themes.js";
@@ -362,19 +364,6 @@ function toTimeoutMs(name: string, value: string): number {
   const parsed = Number(value.trim());
   if (value.trim() === "" || !Number.isInteger(parsed) || parsed < 0) {
     throw new Error(`${name} must be a whole number of milliseconds (0 for no limit), not "${value}"`);
-  }
-  return parsed;
-}
-
-/** A whole number of rows above 0: `rows-cap`. */
-function isRowsCap(value: unknown): value is number {
-  return typeof value === "number" && Number.isSafeInteger(value) && value > 0;
-}
-
-function toRowsCap(value: string): number {
-  const parsed = Number(value.trim());
-  if (value.trim() === "" || !isRowsCap(parsed)) {
-    throw new Error(`rows-cap must be a whole number of rows above 0, not "${value}"`);
   }
   return parsed;
 }

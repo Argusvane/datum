@@ -1332,7 +1332,7 @@ export class DatumBuilderElement extends HTMLElementBase {
    * the rest of {@link options} and handed to the controller on its own, without repainting the
    * shell's icons as an `options` assignment does.
    */
-  private setPreviewOption<K extends "binding" | "assets" | "dataSourceResolver" | "dataSources">(
+  private setPreviewOption<K extends "binding" | "assets" | "dataSourceResolver" | "dataSources" | "rowsCap">(
     key: K,
     value: DatumBuilderOptions[K]
   ): void {
@@ -1380,6 +1380,25 @@ export class DatumBuilderElement extends HTMLElementBase {
 
   public get dataSources(): DataSourceSet | undefined {
     return this.optionsState.dataSources;
+  }
+
+  /**
+   * The host's cap on the rows a collection (a data grid or a repeating section) may hold: the
+   * number the host gives its form (`rows-cap` on `<datum-form>`) and its server (`rowsCap`).
+   * The canvas, Try it (its checks and the server's) and the form's tests then run under it, so
+   * a form meant for a host that raised the cap can be tried and tested past 500 rows.
+   * `undefined` puts the default (500) back; anything but a whole number above 0 is a RangeError.
+   * A host policy, never written to the definition: an authored `maxRows` above 500 still reads as 500.
+   */
+  public set rowsCap(value: number | undefined) {
+    if (value !== undefined && !(Number.isSafeInteger(value) && value > 0)) {
+      throw new RangeError(`rowsCap must be a whole number of rows above 0, not ${String(value)}`);
+    }
+    this.setPreviewOption("rowsCap", value);
+  }
+
+  public get rowsCap(): number | undefined {
+    return this.optionsState.rowsCap;
   }
 
   public get value(): ComponentNode {

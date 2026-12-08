@@ -80,8 +80,8 @@ function registryOf(
 /**
  * The runtime factory over an environment: the parity test's wiring (a `submit` mode that
  * validates, the field constraints stage, the eager journey engine, the in-process sandbox the
- * runtime checks against at submit), plus the environment's plugin functions when it has some,
- * with the scenario's givens spread last so a given always wins.
+ * runtime checks against at submit), plus the environment's plugin functions when it has some
+ * and its row cap when it names one, with the scenario's givens spread last so a given always wins.
  */
 export function runtimeFactoryOf(environment: SideEnvironment): FormTestRuntimeFactory {
   const functions = environment.functions;
@@ -100,6 +100,7 @@ export function runtimeFactoryOf(environment: SideEnvironment): FormTestRuntimeF
         plugged !== undefined ? [{ id: "form-test-plugins", version: "1", validators: [], functions: plugged }] : []
       ),
       ...(plugged !== undefined ? { formulaFunctions: registryOf(plugged, environment.signatures ?? []) } : {}),
+      ...(environment.rowsCap !== undefined ? { rowsCap: environment.rowsCap } : {}),
       ...givens
     });
   };
@@ -123,6 +124,8 @@ export function makeKernelDriver(
 ): FormTestDriver {
   return createFormTestKernelDriver(definition, {
     host,
+    // The cap the runtime side's factory hands its runtime, so both sides refuse the same row.
+    ...(environment.rowsCap !== undefined ? { rowsCap: environment.rowsCap } : {}),
     ...(environment.functions !== undefined ? { functions: environment.functions } : {}),
     // The kernel driver takes `signatures` as the whole table, while the runtime driver adds the
     // given ones to the built-ins. Given alone they would make `today()` and `age()` unknown on

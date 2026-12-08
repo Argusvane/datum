@@ -135,6 +135,8 @@ import {
   reportWarning,
   type DatumWarningDetail,
   toDefinitionByteLimit,
+  isRowsCap,
+  toRowsCap,
   toFormDefinition,
   unknownBuilderFeatureTokens,
   utf8Length
@@ -541,6 +543,7 @@ export class DatumFormBuilderElement extends ElementBase {
       "definition",
       "src",
       "max-definition-bytes",
+      "rows-cap",
       "theme",
       "load-fonts",
       "pdf-theme",
@@ -623,6 +626,8 @@ export class DatumFormBuilderElement extends ElementBase {
   /** What the page hears about the form just set (entries left out), once the builder has taken it. */
   private heldLoadWarning: DatumWarningDetail | undefined;
   private maxDefinitionBytesValue = MAX_DEFINITION_BYTES;
+  /** The host's row cap the form is tried and tested under ({@link rowsCap}); `undefined`, the default. */
+  private rowsCapValue: number | undefined;
   private themeValue: BuilderThemeInput = undefined;
   /** The binding the canvas draws the form with: a binding, a registered id, or nothing for Datum's. */
   private bindingValue: LiveBinding | string | undefined = undefined;
@@ -1146,6 +1151,9 @@ export class DatumFormBuilderElement extends ElementBase {
         case "max-definition-bytes":
           this.maxDefinitionBytes = value === null ? undefined : toDefinitionByteLimit(value);
           break;
+        case "rows-cap":
+          this.rowsCap = value === null ? undefined : toRowsCap(value);
+          break;
         case "theme":
           this.theme = value ?? undefined;
           break;
@@ -1450,6 +1458,31 @@ export class DatumFormBuilderElement extends ElementBase {
     // The bar's own Open measures the file against the same cap before it reads any of it.
     if (this.builderEl) {
       this.builderEl.maxDefinitionBytes = this.maxDefinitionBytesValue;
+    }
+  }
+
+  /**
+   * The most rows a data grid or a repeating section may hold while the form is tried and tested
+   * here (`rows-cap`): the host's cap, the number its `<datum-form>` takes as `rows-cap` and its
+   * server as `rowsCap`. The canvas, Try it (the browser's checks and the WebAssembly
+   * validator's), a journey's preview and the form's tests run under it, so a form meant for a
+   * host that raised the cap is tried as that host runs it. A whole number above 0; `undefined`
+   * (the default) is 500. A value that is no such number is reported (`datum-error`,
+   * `attribute.invalid`) and the cap stays as it was. Never written to the definition: a grid's
+   * own `maxRows` above 500 is still read as 500.
+   */
+  public get rowsCap(): number | undefined {
+    return this.rowsCapValue;
+  }
+
+  public set rowsCap(value: number | undefined) {
+    if (value !== undefined && !isRowsCap(value)) {
+      reportError(this, "attribute.invalid", `rowsCap must be a whole number of rows above 0, not ${String(value)}`);
+      return;
+    }
+    this.rowsCapValue = value;
+    if (this.builderEl) {
+      this.builderEl.rowsCap = value;
     }
   }
 
@@ -2911,7 +2944,7 @@ export class DatumFormBuilderElement extends ElementBase {
       loadWasmValidationHost(spec, plugins, { integrity }).then(
         (host): TryItServerChecks => ({
           label: "WebAssembly",
-          run: async ({ root, answers, locale, kinds, hostContext }) => {
+          run: async ({ root, answers, locale, kinds, hostContext, rowsCap }) => {
             const outcome = await host.run({
               context: {
                 formId: this.definition.id,
@@ -2923,6 +2956,8 @@ export class DatumFormBuilderElement extends ElementBase {
                 ...(kinds !== undefined ? { kinds } : {}),
                 // The host values Try it's Settings gave, so a `host.` rule is judged here as the preview judges it.
                 ...(hostContext !== undefined ? { hostContext } : {}),
+                // The host's row cap, as the builder tries the form under it: the kernel holds a collection to the same number.
+                ...(rowsCap !== undefined ? { rowsCap } : {}),
                 unknownFields: "strip"
               },
               policy
@@ -3265,6 +3300,7 @@ export class DatumFormBuilderElement extends ElementBase {
     builder.hiddenModeIds = this.effectiveHiddenModeIds();
     builder.persistPanels = this.persistPanelsValue;
     builder.maxDefinitionBytes = this.maxDefinitionBytesValue;
+    builder.rowsCap = this.rowsCapValue;
     builder.fileActions = this.fileActions;
     builder.translationsSource = this.wiredTranslationsSource();
     for (const source of this.commandSourcesValue) {
@@ -4244,8 +4280,9 @@ export class DatumFormBuilderElement extends ElementBase {
       // data sources, translations, components and plugins, and no draft store or sandbox,
       // which a preview has no use for. The journeys are the designer's, so it is a preview:
       // nothing is checked against a server. The mode switches it to the builder's locale.
-      previewRuntime: ({ journeyConfiguration, journeyId }) =>
+      previewRuntime: ({ journeyConfiguration, journeyId, rowsCap }) =>
         createFormRuntime(this.definition, {
+          ...(rowsCap !== undefined ? { rowsCap } : {}),
           dataSources: this.dataSourcesValue,
           translations: this.translationsValue,
           componentDefinitions: this.componentDefinitionsValue,
@@ -4381,6 +4418,7 @@ export class DatumFormBuilderElement extends ElementBase {
   /** A runtime over the form and the sample answers (with `tried` laid over them), for the PDF side's previews and test fills. */
   private sampleRuntime(tried: Record<string, unknown> = {}): ReturnType<typeof createFormRuntime> {
     const runtime = createFormRuntime(this.definition, {
+      ...(this.rowsCapValue !== undefined ? { rowsCap: this.rowsCapValue } : {}),
       dataSources: this.dataSourcesValue,
       translations: this.translationsValue,
       componentDefinitions: this.componentDefinitionsValue,

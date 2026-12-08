@@ -818,7 +818,9 @@ export class DatumBuilderTestsPanelElement extends BuilderPanelElement {
       root: () => controller.snapshot(),
       functions: () => this.functionsSource?.functions?.(),
       signatures: () => this.functionsSource?.signatures(),
-      dataSources: () => this.dataSourcesSource?.()
+      dataSources: () => this.dataSourcesSource?.(),
+      // The host's row cap is the form's controller's: read at every scenario, so a later change applies.
+      rowsCap: () => controller.rowsCap()
     });
     this.reparse();
     // The first run of a form is a run as I edit too: due now, made when the panel is shown.

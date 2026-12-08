@@ -306,6 +306,11 @@ export interface JourneyPreviewRuntimeRequest {
   locale: string;
   /** The form as committed, for a host that builds the runtime's definition from it. */
   root: ComponentNode;
+  /**
+   * The host's row cap as the builder was given it (`BuilderController.rowsCap()`), for the
+   * runtime's `rowsCap`: the journey is tried under the cap the form runs under. Absent: 500.
+   */
+  rowsCap?: number | undefined;
   /** The form's locales as committed. */
   localization: LocalizationConfiguration | undefined;
   /**

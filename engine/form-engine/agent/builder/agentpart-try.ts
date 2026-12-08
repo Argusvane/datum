@@ -79,7 +79,11 @@ type Input = Record<string, unknown>;
 
 /** At most this many paths per `fill`. */
 const ANSWERS_CAP = 200;
-/** A whole table written by `fill` holds at most this many rows (the grid cap). */
+/**
+ * A whole table written by `fill` holds at most this many rows (the default row cap) where the
+ * builder was given no higher `rowsCap`; with one, that many. The table's own bounds and the
+ * tried runtime's cap still refuse the write past what the form holds (`rows-limit`).
+ */
 const TABLE_ROWS_CAP = 500;
 /** `read`'s page: default and largest (the schema caps `limit` at 500). */
 const READ_LIMIT = 100;
@@ -604,7 +608,7 @@ export function tryItBody(shared: BuilderToolsShared): ToolBody<Record<string, u
           noSuchRowRefusal(
             resolved.row.collection,
             resolved.row.index,
-            rowsOf(typed.values, resolved.row.collection).length
+            rowsOf(typed.values, resolved.row.collection, runtime.rowsCap?.()).length
           )
         );
         continue;
@@ -626,15 +630,18 @@ export function tryItBody(shared: BuilderToolsShared): ToolBody<Record<string, u
           refuse(collection, answerRefusal(rows.problem));
           continue;
         }
-        const have = rowsOf(typed.values, collection).length;
+        const have = rowsOf(typed.values, collection, runtime.rowsCap?.()).length;
         const operations = rowOperationsOf(model.node);
         if ((rows.rows.length > have && !operations.add) || (rows.rows.length < have && !operations.remove)) {
           refuse(collection, rowsLockedRefusal(collection, "replace"));
           continue;
         }
         const bounds = rowBoundsOf(model, runtime);
-        if (rows.rows.length > rowCapOf(bounds) || rows.rows.length < bounds.min) {
-          refuse(collection, rowsLimitRefusal(collection, bounds, have, rows.rows.length));
+        const cap = rowCapOf(bounds, runtime);
+        if (rows.rows.length > cap || rows.rows.length < bounds.min) {
+          // Over the most, the limit named is the one that refused: the table's own or the row cap.
+          const named = rows.rows.length > cap ? { min: bounds.min, max: cap } : bounds;
+          refuse(collection, rowsLimitRefusal(collection, named, have, rows.rows.length));
           continue;
         }
         const typedThere = personCells(adapter, collection);
@@ -717,7 +724,7 @@ export function tryItBody(shared: BuilderToolsShared): ToolBody<Record<string, u
       }
       const stored =
         item.table !== undefined
-          ? rowsOf(runtime.state().values, item.table.collection)
+          ? rowsOf(runtime.state().values, item.table.collection, runtime.rowsCap?.())
           : runtime.state().values[item.path];
       const entry: NonNullable<TryItResult["written"]>[number] = {
         path: item.path,
@@ -893,14 +900,16 @@ export function tryItBody(shared: BuilderToolsShared): ToolBody<Record<string, u
     }
     const operations = rowOperationsOf(model.node);
     const bounds = rowBoundsOf(model, runtime);
-    const have = rowsOf(runtime.state().values, collection).length;
+    const have = rowsOf(runtime.state().values, collection, runtime.rowsCap?.()).length;
     const fields: Partial<TryItResult> & { changed: boolean } = { changed: true };
     if (input.rowAction === "add") {
       if (!operations.add || runtime.addRow === undefined) {
         throw asRefusal(rowsLockedRefusal(collection, "add"));
       }
-      if (have + 1 > rowCapOf(bounds)) {
-        throw asRefusal(rowsLimitRefusal(collection, bounds, have, have + 1));
+      // The most a row may be added to: the table's own maximum or the row cap, whichever is lower, named as the limit.
+      const capped = { min: bounds.min, max: rowCapOf(bounds, runtime) };
+      if (have + 1 > capped.max) {
+        throw asRefusal(rowsLimitRefusal(collection, capped, have, have + 1));
       }
       const values = (input.values as Record<string, unknown> | undefined) ?? {};
       const columns = columnsOf(model, index);
@@ -935,7 +944,7 @@ export function tryItBody(shared: BuilderToolsShared): ToolBody<Record<string, u
       } catch (error) {
         const message = error instanceof Error ? error.message : String(error);
         if (message.includes("holds the most rows")) {
-          throw asRefusal(rowsLimitRefusal(collection, bounds, have, have + 1));
+          throw asRefusal(rowsLimitRefusal(collection, capped, have, have + 1));
         }
         throw asRefusal(rowsLockedRefusal(collection, "add"));
       }
@@ -954,7 +963,11 @@ export function tryItBody(shared: BuilderToolsShared): ToolBody<Record<string, u
       if (refused.length > 0) {
         fields.refused = refused;
       }
-      fields.rows = { collection, count: rowsOf(runtime.state().values, collection).length, added: 1 };
+      fields.rows = {
+        collection,
+        count: rowsOf(runtime.state().values, collection, runtime.rowsCap?.()).length,
+        added: 1
+      };
       fields.next = [NEXT.rowAdded];
     } else {
       const row = input.index as number;
@@ -979,7 +992,11 @@ export function tryItBody(shared: BuilderToolsShared): ToolBody<Record<string, u
       }
       // The rows below moved up by one: the agent's own marks follow them.
       shiftTried(collection, row);
-      fields.rows = { collection, count: rowsOf(runtime.state().values, collection).length, removed: 1 };
+      fields.rows = {
+        collection,
+        count: rowsOf(runtime.state().values, collection, runtime.rowsCap?.()).length,
+        removed: 1
+      };
       fields.next = [NEXT.fill[0]];
     }
     showTried(ui, [model.id], scope.words.text("agent.did.tryRows", { label: cutString(model.label, 200) }), model.id);
@@ -1325,6 +1342,9 @@ export function tryItBody(shared: BuilderToolsShared): ToolBody<Record<string, u
 
   // ---- the call ----------------------------------------------------------------------------
 
+  /** The most rows one `fill` may write to a table: the builder's row cap where the host raised it, else {@link TABLE_ROWS_CAP}. */
+  const tableRowsCap = (): number => Math.max(TABLE_ROWS_CAP, shared.host.controller()?.rowsCap() ?? 0);
+
   /** The grammar the schema subset cannot say: every problem at once, before anything else. */
   const grammar = (action: TryItAction, input: Input): string[] => {
     const checked = shared.folded(input, { key: "action", action, needs: NEEDS, reads: READS, always: ["builder"] });
@@ -1350,8 +1370,8 @@ export function tryItBody(shared: BuilderToolsShared): ToolBody<Record<string, u
             expected:
               "a value path: segments of letters, digits, _ and -, joined by dots, with an optional [n] row index"
           });
-        } else if (Array.isArray(value) && value.length > TABLE_ROWS_CAP) {
-          throw tooLarge(`answers.${path}`, TABLE_ROWS_CAP, value.length);
+        } else if (Array.isArray(value) && value.length > tableRowsCap()) {
+          throw tooLarge(`answers.${path}`, tableRowsCap(), value.length);
         }
       }
     }

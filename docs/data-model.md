@@ -141,8 +141,10 @@ constraints alike, so a client cannot post more rows than a person could add, an
 `maxRows` is held to the same cap in the kernel.
 
 A host may set the row cap itself: `rowsCap`, a positive whole number, on `FormRuntime` (the
-`rows-cap` attribute of `<datum-form>`), on the sandbox's run context and on
-`createSubmissionService`. It replaces the 500 a collection is held to when it is counted, for a
+`rows-cap` attribute of `<datum-form>`), on the sandbox's run context, on
+`createSubmissionService`, as `datum.host.rows-cap` (Spring Boot) or `datum.host.rows_cap`
+(FastAPI), and, to try and test a form under it, on the builder (`rows-cap`) and the form tests
+(`rowsCap`, `--rows-cap`). It replaces the 500 a collection is held to when it is counted, for a
 grid and for a repeating section alike (a section has no bounds of its own, and is refused past
 the cap with the same `rows.max`). It does not change what an author may write: `minRows`,
 `maxRows` and `initialRows` are still clamped to 500 whatever the host's cap, so a cap above 500

@@ -723,6 +723,11 @@ export interface KernelEvaluation {
    * context as `warn`.
    */
   warn?: (message: string) => void;
+  /**
+   * The run's row cap (`context.rowsCap`, the host's): handed to the fold, which reads a data
+   * grid's entries for their cells' `validWhen` up to it. Absent, the default.
+   */
+  rowsCap?: number;
 }
 
 /**
@@ -943,6 +948,10 @@ export function runKernel(
   const evaluation: KernelEvaluation = { regexCache: context.riskyPatterns === "allow" ? {} : { refuseRisky: true } };
   if (today !== undefined) {
     evaluation.today = today;
+  }
+  // The host's row cap, where it is one: the fold checks a grid's rows up to it, as the constraints count them.
+  if (typeof context.rowsCap === "number" && kernelRowsCap(context.rowsCap) === context.rowsCap) {
+    evaluation.rowsCap = context.rowsCap;
   }
   // The values `host.` reads: a record the server supplied, read as it is (a key it lacks is no
   // answer). Anything else is warned about and read as absent, so the run judges as one given

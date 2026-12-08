@@ -22,7 +22,7 @@ import type { DataSourceResolver } from "../../render/core/component-options.js"
 import type { DataSourceResult, DataSourceSet } from "../../core/schema/contracts.js";
 import type { FormChromeConfiguration } from "../../core/schema/form-chrome.js";
 import { ComponentTree } from "../../core/tree/component-tree.js";
-import { DATA_GRID_COMPONENT_TYPE } from "../../core/schema/data-grid.js";
+import { DATA_GRID_COMPONENT_TYPE, rowsCapOf } from "../../core/schema/data-grid.js";
 import {
   DATA_KEY_PROPERTY,
   buildDataPaths,
@@ -316,6 +316,8 @@ export class BuilderController {
   private drawingSource: BuilderDrawingSource | undefined;
   private previewDataSources: DataSourceResolver | undefined;
   private previewDataSourceSet: DataSourceSet | undefined;
+  /** {@link BuilderControllerOptions.rowsCap}. */
+  private rowsCapValue: number | undefined;
   /** Lists the author tries the form with in place of a data source's (the Settings panel): the session's, never the definition's. */
   private simulatedSources = new Map<string, DataSourceResult["items"]>();
   /** What Submit does in Try it (the Settings panel): the session's, never the definition's. */
@@ -592,6 +594,10 @@ export class BuilderController {
     if (options.initialRoot) {
       assertOpenable(options.initialRoot);
     }
+    // A row cap that is no cap is refused the same way, before anything is taken (as the form's runtime refuses it).
+    if (options.rowsCap !== undefined && rowsCapOf(options.rowsCap) !== options.rowsCap) {
+      throw new RangeError(`rowsCap must be a positive safe integer, not ${String(options.rowsCap)}`);
+    }
     // A silent rebuild announces nothing, but what was derived from the old tree is stale all the same.
     this.revision += 1;
     if (options.componentTypes) {
@@ -682,6 +688,10 @@ export class BuilderController {
     }
     if ("dataSources" in options && options.dataSources !== this.previewDataSourceSet) {
       this.previewDataSourceSet = options.dataSources;
+      previewChanged = true;
+    }
+    if ("rowsCap" in options && options.rowsCap !== this.rowsCapValue) {
+      this.rowsCapValue = options.rowsCap;
       previewChanged = true;
     }
     if ("previewWidths" in options && (options.previewWidths !== false) !== this.previewWidthsValue) {
@@ -1864,6 +1874,15 @@ export class BuilderController {
     const check = this.selectedId ? this.checkCssClassesFor(this.selectedId) : { error: undefined, warning: undefined };
     this.cssClassError = check.error;
     this.cssClassWarning = check.warning;
+  }
+
+  /**
+   * The host's cap on the rows a collection may hold ({@link BuilderControllerOptions.rowsCap}),
+   * `undefined` where the host named none (500 applies): what the canvas, Try it and the form's
+   * tests hand the runtimes they run the form on.
+   */
+  public rowsCap(): number | undefined {
+    return this.rowsCapValue;
   }
 
   /** Resolver backing `select` options in the canvas preview, if the host supplied one. */

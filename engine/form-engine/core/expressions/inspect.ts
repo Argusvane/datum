@@ -92,6 +92,12 @@ export interface DefinitionInspectRequest {
    * block per entry. At most 256 KiB of UTF-8, else `invalid_request`.
    */
   tests?: string;
+  /**
+   * `test` only: the host's cap on the rows a collection may hold, as a run's `context.rowsCap`:
+   * a positive safe integer, else `invalid_request`. Every run of every scenario is made under
+   * it and no scenario adds a row past it. Absent (or `null`), 500.
+   */
+  rowsCap?: number;
 }
 
 /** One component rule as the inventory lists it. */

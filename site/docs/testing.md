@@ -86,6 +86,7 @@ Each definition is read with its own tests, then its sidecar, then any `--tests`
 | `--tests <file>` | A `.datum-test` file. Repeats. | none | Adds more scenarios for the one definition given. Naming the sidecar again is harmless. |
 | `--runner` | `runtime`, `kernel` or `both` | `both` | Which side plays each scenario. With `both`, a scenario the two sides judge differently is a parity finding. |
 | `--program <file>` | A built sandbox program | the in-process kernel | The sandbox program the kernel side runs on, so the suite checks exactly what your host will run. |
+| `--rows-cap <n>` | A whole number above 0 | 500 | The most rows a data grid or a repeating section may hold, for a form meant for a host that set its own cap (`rows-cap` on the page, `rowsCap` on the server). Both sides run under it: a step that adds a row past it is refused with `rows.max` on each. |
 | `--report` | `json`, `junit` or `md`. Repeats, or comma-separated. | `md` | Which reports to produce. A format named twice is made once. |
 | `--out <dir>` | A folder | none | Writes the reports there and prints a line per scenario instead. The folder is made if it is missing. |
 | `--coverage` | none | off | Lists every rule of the form with the scenarios that exercise it. |
@@ -232,6 +233,7 @@ The options:
 | `sources` | none | Test text to add after the files, for a project that builds scenarios in code. |
 | `runner` | `"both"` | `"runtime"`, `"kernel"` or `"both"`. |
 | `program` | the in-process kernel | A sandbox program file the kernel side runs on. |
+| `rowsCap` | 500 | The host's row cap both sides run under, as `--rows-cap`. A whole number above 0. |
 | `signatures`, `functions` | none | The names, argument counts and code of plugin formula functions the form calls. Without them such a form cannot be tested. |
 | `coverage` | `false` | `"warn"` prints untested rules after the run, `"fail"` adds a failing test named "every rule is tested". |
 
@@ -293,7 +295,7 @@ A host can run a form's tests through the same sandbox it validates with, so a d
 { "abi": "<the program's version>", "op": "test", "definition": { … }, "tests": "test \"…\"\n  …" }
 ```
 
-`tests` is optional test text. Left out, the scenarios stored in the definition run; given, that text runs instead.
+`tests` is optional test text. Left out, the scenarios stored in the definition run; given, that text runs instead. `rowsCap` is optional too: the host's row cap, a whole number above 0, which every run of every scenario is made under and no scenario adds a row past. Left out, 500; anything else is `invalid_request`.
 
 The answer is `{ "ok": true, "op": "test", "report": … }`, where `report` holds:
 

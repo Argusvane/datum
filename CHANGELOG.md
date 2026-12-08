@@ -163,6 +163,17 @@ release across npm, Maven Central and PyPI. 0.1.0, 0.2.0 and 0.3.0 are published
   must carry the same number so the browser stops adding rows where the server refuses them. A `maxRows` an
   author writes is still at most 500. The sandbox ABI stays 1.0.0: the field is optional and a program that does
   not know it keeps the default.
+- The row cap is a setting of the server hosts, the builder, the form tests and the assistant too. The Spring Boot
+  host reads `datum.host.rows-cap` and the FastAPI host `datum.host.rows_cap` (`DATUM_HOST__ROWS_CAP`): unset, the
+  program's 500 stands; set, every validation run carries it as `rowsCap`, over any a caller put in the context; a
+  value that is no whole number from 1 to 2^53 - 1 stops the start naming the setting. `<datum-form-builder>` takes
+  `rows-cap` (and `<datum-builder>` `rowsCap`): the canvas, Try it (its own checks and the WebAssembly validator's),
+  a journey's preview and the form's tests hold a grid and a section to it, and it is never written to the form.
+  `@argusvane/datum-form-test` takes `rowsCap` (`--rows-cap` on the command line), which both sides run under, and
+  the sandbox's `test` op takes it as the request's `rowsCap`. The assistant's row tools, on the form and in Try
+  it, add rows up to the cap the runtime holds, name it as the limit when they refuse, and an undo puts a removed
+  row back up to it. A cell's `validWhen` in a grid is checked in every row the cap lets in, on both sides; past
+  row 500 it went unread under a raised cap.
 - A calculation cycle that runs through a section's column is found by the column, on both sides and when the
   form opens: a total over one column that a cell of the same column reads back is a cycle (`calculation.cycle`),
   and a total that a cell of another column reads (a line's share of the total) is not. The builder's Logic view

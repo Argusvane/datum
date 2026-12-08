@@ -42,6 +42,11 @@ export interface TryItServerChecks {
    * author gave any: put it into the kernel's run context (`context.hostContext`), so a `host.`
    * rule is judged there as it is in the preview. A host that drops it judges those rules with no
    * host values.
+   *
+   * `rowsCap` is the host's row cap as the builder was given it (its `rowsCap`), present when it
+   * was given one: put it into the kernel's run context (`context.rowsCap`), so the server's
+   * checks refuse a collection's rows where the preview does. A host that drops it has them
+   * checked against 500.
    */
   run(request: {
     root: ComponentNode;
@@ -49,6 +54,7 @@ export interface TryItServerChecks {
     locale: string;
     kinds?: Readonly<Record<string, string>>;
     hostContext?: Readonly<Record<string, unknown>>;
+    rowsCap?: number;
   }): Promise<{ errors: ValidationResult["errors"] }>;
 }
 

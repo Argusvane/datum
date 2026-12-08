@@ -102,6 +102,12 @@ export interface DatumBuilderOptions {
    * of `dataSourceResolver`, and listed by the inspector's Data source picker.
    */
   dataSources?: DataSourceSet | undefined;
+  /**
+   * The host's cap on the rows a data grid or a repeating section may hold (see
+   * `BuilderControllerOptions.rowsCap`): what the canvas, Try it and the form's tests run under.
+   * A positive safe integer; absent, 500. Never written to the definition.
+   */
+  rowsCap?: number | undefined;
   /** Further source ids for the picker — ones registered on the runtime, which the builder cannot see. */
   dataSourceIds?: string[];
   /**

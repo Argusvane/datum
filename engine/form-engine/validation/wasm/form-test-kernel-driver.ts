@@ -76,6 +76,7 @@ import {
   kernelNormalizeDataGrids,
   kernelPrepareDefinition,
   kernelRowKeyParts,
+  kernelRowsCap,
   type FormTestServerNavigation,
   type KernelPrepared,
   type KernelSubmissionFold
@@ -176,6 +177,13 @@ export interface FormTestKernelDriverOptions {
   functions?: Record<string, (args: unknown[]) => unknown>;
   /** The parser's signatures for those readings. Absent: the built-in table's, plus one per function in `functions`. */
   signatures?: FormulaFunctionSignature[];
+  /**
+   * The host's cap on the rows a collection (a data grid or a repeating section) may hold: every
+   * run's `context.rowsCap`, and the most rows a scenario's steps add. The number the browser
+   * side's runtime is given (`FormRuntimeDependencies.rowsCap`), so the two sides refuse the same
+   * row. Absent: 500. Anything but a positive safe integer is a `RangeError`.
+   */
+  rowsCap?: number;
 }
 
 // The kernel-shaped half of this driver (the `kernelFormTestServer*` functions) lives in
@@ -196,6 +204,10 @@ export function createFormTestKernelDriver(
   options: FormTestKernelDriverOptions
 ): FormTestDriver {
   const host = options.host;
+  const rowsCap = options.rowsCap;
+  if (rowsCap !== undefined && kernelRowsCap(rowsCap) !== rowsCap) {
+    throw new RangeError(`rowsCap must be a positive safe integer, not ${String(rowsCap)}`);
+  }
   const policy = options.policy ?? WasmValidationHost.STRICT_POLICY;
   const functions = options.functions;
   const signatures: FormulaFunctionSignature[] = options.signatures ?? [
@@ -300,6 +312,9 @@ export function createFormTestKernelDriver(
     if (options.unknownFields !== undefined) {
       context.unknownFields = options.unknownFields;
     }
+    if (rowsCap !== undefined) {
+      context.rowsCap = rowsCap;
+    }
     if (optionSnapshot !== undefined) {
       context.optionSnapshot = optionSnapshot;
     }
@@ -366,7 +381,7 @@ export function createFormTestKernelDriver(
       prepared.root,
       kernelFormTestServerFoldValues(prepared, values, options.unknownFields),
       foldJourney,
-      kernelFormTestServerEvaluation(prepared, today, functions, hostContext),
+      kernelFormTestServerEvaluation(prepared, today, functions, hostContext, rowsCap),
       prepared
     );
   }
@@ -462,7 +477,7 @@ export function createFormTestKernelDriver(
       journey = selected.journey;
       pageOrder = kernelFormTestServerPageOrder(journey);
       // A data grid opens with its starting rows, before the first run reads the answers.
-      kernelFormTestServerSeedRows(answers, index);
+      kernelFormTestServerSeedRows(answers, index, rowsCap);
       if (journey !== undefined) {
         prepared = kernelPrepareDefinition(authored, journey, undefined, formulaPolicy, undefined, signatures);
         foldJourney = kernelIsJourney(prepared.journey) ? prepared.journey : undefined;
@@ -488,7 +503,7 @@ export function createFormTestKernelDriver(
       const rowParts = kernelRowKeyParts(path, index.lists);
       const limit =
         rowParts !== undefined
-          ? kernelFormTestServerRowLimit(index, rowParts.collection, rowBoundsNow(rowParts.collection))
+          ? kernelFormTestServerRowLimit(index, rowParts.collection, rowBoundsNow(rowParts.collection), rowsCap)
           : undefined;
       if (
         !kernelFormTestServerWrite(
@@ -530,7 +545,7 @@ export function createFormTestKernelDriver(
       }
       // The refusals the runtime makes (not a collection, adding not allowed, the most rows
       // held), as the same coded reasons: the runner records them, no sentence crosses.
-      const refusal = kernelFormTestServerRowRefusal(answers, index, path, "add", -1, rowBoundsNow(path));
+      const refusal = kernelFormTestServerRowRefusal(answers, index, path, "add", -1, rowBoundsNow(path), rowsCap);
       if (refusal !== undefined) {
         return { refused: refusal.refused, params: { ...refusal.params } };
       }

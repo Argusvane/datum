@@ -258,6 +258,7 @@ export function createEnginePreviewRuntime(
     journey: request.journeyId,
     // A preview of a journey being edited opens whatever the author has typed.
     formulaErrors: "warn",
+    rowsCap: request.rowsCap,
     ...(options.translations ? { translationCatalog: options.translations } : {}),
     ...(options.hostContext ? { hostContext: options.hostContext } : {})
   });
@@ -658,6 +659,7 @@ export function createJourneyPreviewSession(options: JourneyPreviewSessionOption
       journeyId: shown.journeyId,
       locale,
       root: form.snapshot(),
+      rowsCap: form.rowsCap(),
       localization: form.localization(),
       translations: previewTranslations(shown)
     };

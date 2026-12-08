@@ -1966,7 +1966,8 @@ export class DatumBuilderPrintElement extends BuilderControllerElement {
       locale: controller.currentLocale(),
       ...(controller.translations() !== undefined ? { translations: controller.translations() } : {}),
       ...(controller.translationCatalog() !== undefined ? { translationCatalog: controller.translationCatalog() } : {}),
-      localization: () => controller.localization()
+      localization: () => controller.localization(),
+      rowsCap: controller.rowsCap()
     });
     if (Object.keys(values).length > 0) {
       runtime.replaceValues(values);

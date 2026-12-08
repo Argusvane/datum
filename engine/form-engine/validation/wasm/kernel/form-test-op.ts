@@ -124,7 +124,8 @@ import {
   kernelPartitionValues,
   kernelComponentIdsByPath,
   kernelTreeIndex,
-  kernelNormalizeDataGrids
+  kernelNormalizeDataGrids,
+  kernelRowsCap
 } from "./data-scope.js";
 import { kernelCollectionOwners } from "./rules.js";
 import { kernelStableStringify } from "./serialization.js";
@@ -168,6 +169,11 @@ export interface FormTestOpShared {
   policy: string;
   /** The request's own `formulaErrors` word, handed to every run; absent, the form's own policy. */
   formulaErrors: string | undefined;
+  /**
+   * The request's own `rowsCap`, handed to every run and held to by every row a scenario adds;
+   * absent, the default (`kernelRowsCap`).
+   */
+  rowsCap: number | undefined;
   signatures: FormulaFunctionSignature[];
   functions: Record<string, (args: unknown[]) => unknown> | undefined;
   /** The plugin functions' names, which a layout's `when` may call beside the built-ins. */
@@ -957,7 +963,8 @@ export function kernelFormTestOpShare(
   formulaErrors: unknown,
   signatures: FormulaFunctionSignature[],
   functions: Record<string, (args: unknown[]) => unknown> | undefined,
-  validators: readonly KernelValidator[]
+  validators: readonly KernelValidator[],
+  rowsCap?: unknown
 ): FormTestOpShared {
   const authored = kernelNormalizeDataGrids(definition.root);
   const word = typeof formulaErrors === "string" ? formulaErrors : undefined;
@@ -981,6 +988,7 @@ export function kernelFormTestOpShare(
     wireKinds: kernelFormTestOpWire(kernelOwn(definition as unknown as Record<string, unknown>, "kinds")),
     policy,
     formulaErrors: word,
+    rowsCap: typeof rowsCap === "number" ? rowsCap : undefined,
     signatures,
     functions,
     pluginNames: functions !== undefined ? Object.keys(functions) : [],
@@ -1072,6 +1080,9 @@ export function kernelFormTestOpRun(
   if (shared.formulaErrors !== undefined) {
     context.formulaErrors = shared.formulaErrors;
   }
+  if (shared.rowsCap !== undefined) {
+    context.rowsCap = shared.rowsCap;
+  }
   if (state.optionSnapshot !== undefined) {
     context.optionSnapshot = state.wireOptions;
   }
@@ -1126,7 +1137,13 @@ export function kernelFormTestOpFold(state: FormTestOpState, values: Record<stri
     state.prepared.root,
     kernelFormTestServerFoldValues(state.prepared, values, undefined),
     state.foldJourney,
-    kernelFormTestServerEvaluation(state.prepared, state.today, state.shared.functions, state.hostContext),
+    kernelFormTestServerEvaluation(
+      state.prepared,
+      state.today,
+      state.shared.functions,
+      state.hostContext,
+      state.shared.rowsCap
+    ),
     state.prepared
   );
 }
@@ -1220,7 +1237,7 @@ export function kernelFormTestOpStart(
   state.journey = selected.journey;
   state.wireJourney = selected.journey !== undefined ? kernelFormTestOpWire(selected.journey) : undefined;
   state.pageOrder = kernelFormTestServerPageOrder(state.journey);
-  kernelFormTestServerSeedRows(state.answers, shared.index);
+  kernelFormTestServerSeedRows(state.answers, shared.index, shared.rowsCap);
   if (state.journey !== undefined) {
     state.prepared = kernelPrepareDefinition(
       shared.authored,
@@ -1252,7 +1269,8 @@ export function kernelFormTestOpPerform(state: FormTestOpState, action: FormTest
           ? kernelFormTestServerRowLimit(
               index,
               rowParts.collection,
-              kernelFormTestOpRowBounds(state, rowParts.collection)
+              kernelFormTestOpRowBounds(state, rowParts.collection),
+              shared.rowsCap
             )
           : undefined;
       const id = kernelFormTestServerComponentIdOf(index, action.path);
@@ -1308,7 +1326,8 @@ export function kernelFormTestOpPerform(state: FormTestOpState, action: FormTest
         action.path,
         "add",
         -1,
-        kernelFormTestOpRowBounds(state, action.path)
+        kernelFormTestOpRowBounds(state, action.path),
+        shared.rowsCap
       );
       if (refusal !== undefined) {
         return { refused: refusal.refused, params: Object.assign({}, refusal.params) };
@@ -1684,6 +1703,9 @@ export function kernelFormTestOpScenario(
  * size cap (`where: "definition"`, `limit`: `kernelInspectDefinition` gates first). No clock: a form that reads the day needs `given today`
  * in each scenario (`scenario.clockUnset`). `functions` and `validators` are the host's plugins,
  * as a run gets them; without them a plugin's rule reads as the run would read it unwired.
+ * The request's `rowsCap` is the host's row cap, as a run's `context.rowsCap`: every run of every
+ * scenario is made under it and no scenario adds a row past it. Absent (or `null`), the default;
+ * anything but a positive safe integer is `invalid_request` (`where: "rowsCap"`).
  */
 export function kernelFormTestOp(
   request: Record<string, unknown>,
@@ -1696,6 +1718,10 @@ export function kernelFormTestOp(
   const tests = request.tests;
   if (tests !== undefined && tests !== null && typeof tests !== "string") {
     return kernelInspectError("invalid_request", "The tests are text: one or more test blocks");
+  }
+  const rowsCap = request.rowsCap;
+  if (rowsCap !== undefined && rowsCap !== null && kernelRowsCap(rowsCap) !== rowsCap) {
+    return kernelInspectError("invalid_request", "rowsCap is a whole number of rows above 0", "rowsCap");
   }
   const sidecar = typeof tests === "string";
   const sources: FormTestOpSource[] = sidecar ? [{ text: tests as string }] : kernelFormTestOpEntries(definition);
@@ -1750,7 +1776,8 @@ export function kernelFormTestOp(
       request.formulaErrors,
       signatures,
       functions,
-      Array.isArray(validators) ? validators : []
+      Array.isArray(validators) ? validators : [],
+      rowsCap
     );
     for (let c = 0; c < parsed.scenarios.length; c += 1) {
       const item = parsed.scenarios[c] as { id?: string; scenario: FormTestScenario };

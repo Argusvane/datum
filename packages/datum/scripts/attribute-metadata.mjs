@@ -434,6 +434,14 @@ export const BUILDER_ATTRIBUTES = {
     notes:
       "The longest definition read from src or the Open file action, in UTF-8 bytes, the cap every other import has; a longer one is refused before it is parsed. Anything but a whole number above 0 is reported and the cap stays."
   },
+  "rows-cap": {
+    prop: "rowsCap",
+    values: "whole number above 0",
+    default: "500",
+    category: "O",
+    notes:
+      "The host's row cap the form is tried and tested under: the canvas, Try it (the browser's checks and the WebAssembly validator's), a journey's preview and the form's tests hold a data grid or a repeating section to it, as the host's form (rows-cap) and server (rowsCap) do. Never written to the definition, and a grid's own maxRows above 500 still reads as 500. Anything but a whole number above 0 is reported and the cap stays."
+  },
   theme: {
     prop: "theme",
     values: "builder theme id",

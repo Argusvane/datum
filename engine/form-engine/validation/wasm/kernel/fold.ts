@@ -507,6 +507,9 @@ export function kernelFoldSubmission(
   if (today !== undefined) {
     input.today = today;
   }
+  if (evaluation !== undefined && evaluation.rowsCap !== undefined) {
+    input.rowsCap = evaluation.rowsCap;
+  }
   if (journey !== undefined && ownership !== undefined) {
     input.journey = {
       journey,

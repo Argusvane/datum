@@ -248,6 +248,9 @@ function environmentOf(options: RunFormTestsOptions): SideEnvironment {
   if (options.program !== undefined) {
     environment.program = options.program;
   }
+  if (options.rowsCap !== undefined) {
+    environment.rowsCap = options.rowsCap;
+  }
   return environment;
 }
 
@@ -272,6 +275,10 @@ async function assertValidationProgram(host: WasmValidationHost, program: Progra
 }
 
 export const runFormTests: RunFormTests = async (options) => {
+  // Refused before anything runs: each driver would refuse it too, once per scenario and side.
+  if (options.rowsCap !== undefined && !(Number.isSafeInteger(options.rowsCap) && options.rowsCap > 0)) {
+    throw new InputError(`rowsCap is a whole number of rows above 0, not ${String(options.rowsCap)}`);
+  }
   const now = options.now ?? (() => performance.now());
   const started = now();
   const sides = sidesOf(options.runner);

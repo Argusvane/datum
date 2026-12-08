@@ -6,8 +6,9 @@ import { describe, expect, it } from "vitest";
 
 import { formulaFunctionSignatures } from "../form-engine/core/expressions/function-table.js";
 import { DATA_GRID_ROWS_CAP, rowsCapOf } from "../form-engine/core/schema/data-grid.js";
-import type { ComponentNode, FormDefinition } from "../form-engine/core/schema/types.js";
+import type { ComponentNode, ComponentPath, FormDefinition } from "../form-engine/core/schema/types.js";
 import { SubmissionModeRegistry } from "../form-engine/core/submission/submission-modes.js";
+import { stringifyComponentPath } from "../form-engine/core/tree/component-path.js";
 import { collectionEntryCount } from "../form-engine/render/core/component-model.js";
 import { compileFormDefinition, FormRuntime } from "../form-engine/runtime/browser/form-runtime.js";
 import { createFieldConstraintsStage } from "../form-engine/validation/core/field-constraints.js";
@@ -384,5 +385,46 @@ describe("the browser's runtime under a rowsCap", () => {
     const values = flat("people", 5, "name");
     expect(collectionEntryCount(values, "people")).toBe(5);
     expect(collectionEntryCount(values, "people", 3)).toBe(3);
+  });
+});
+
+describe("a cell's validWhen in the rows a raised rowsCap lets in", () => {
+  // The fold reads a grid's rows for their cells' checks up to the row cap. Read up to the
+  // default alone, a host that raised the cap would accept row 501 on with its rule unread.
+  const checked = (id: string, kind: "grid" | "section"): ComponentNode => {
+    const cell = { ...text("sku"), rules: { validWhen: 'component != "bad"' } } as ComponentNode;
+    return kind === "grid" ? grid(id, {}, [cell]) : section(id, [cell]);
+  };
+  const withBadAt = (count: number, at: number): Array<Record<string, unknown>> =>
+    Array.from({ length: count }, (_unused, index) => ({ sku: index === at ? "bad" : "ok" }));
+  const found = (errors: readonly Reported[]): string[] =>
+    errors.map(
+      (error) =>
+        `${error.code}@${typeof error.path === "string" ? error.path : stringifyComponentPath(error.path as ComponentPath)}`
+    );
+
+  it.each(["grid", "section"] as const)("is read on the server past row 500 (%s)", (kind) => {
+    const definition = formOf(checked("lines", kind));
+    for (const at of [10, 499, 500, 599]) {
+      const outcome = kernel(definition, { lines: withBadAt(600, at) }, { rowsCap: 1000 });
+      expect(found(outcome.errors), String(at)).toEqual([`rule@lines[${at}].sku`]);
+    }
+  });
+
+  it("is read in the browser past row 500, and the two sides agree", async () => {
+    const definition = formOf(checked("lines", "grid"));
+    const runtime = runtimeFor(definition, 1000);
+    for (let index = 0; index < 520; index += 1) {
+      runtime.setValue(`lines[${index}].sku`, index === 510 ? "bad" : "ok");
+    }
+    await runtime.validate();
+    expect(found(runtime.errors())).toEqual(["rule@lines[510].sku"]);
+    expect(found(kernel(definition, runtime.formValues(), { rowsCap: 1000 }).errors)).toEqual(["rule@lines[510].sku"]);
+  });
+
+  it("stays unread past the default cap with no rowsCap: rows.max refuses those rows whole", () => {
+    const definition = formOf(checked("lines", "grid"));
+    const outcome = kernel(definition, { lines: withBadAt(501, 500) });
+    expect(outcome.errors.map((error) => error.code)).toEqual(["rows.max"]);
   });
 });

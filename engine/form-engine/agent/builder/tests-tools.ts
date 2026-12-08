@@ -688,7 +688,8 @@ export function testTools(shared: BuilderToolsShared): Tool[] {
           root: () => root,
           functions: () => functions?.functions?.(),
           signatures: () => functions?.signatures(),
-          dataSources: () => host.dataSources?.()
+          dataSources: () => host.dataSources?.(),
+          rowsCap: () => host.controller()?.rowsCap()
         });
         runner = made;
         const models = made.parse(block);

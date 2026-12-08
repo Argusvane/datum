@@ -665,9 +665,9 @@ export interface FormRuntimeDependencies {
    * it. Not a setting of the form: an author cannot raise it, and an authored `minRows` or
    * `maxRows` is read as at most 500 whatever the cap. What the sandbox is told at submit, and
    * what a server is given as its own `rowsCap`, so both sides hold the same number. Any other
-   * value throws a `RangeError` when the runtime is built.
+   * value throws a `RangeError` when the runtime is built. `undefined` is the same as absent.
    */
-  rowsCap?: number;
+  rowsCap?: number | undefined;
   /**
    * Formula functions beyond the plugin platform's: a host wiring functions without
    * a platform registers them here. The platform's registry (`pluginPlatform.formulaFunctions`)
@@ -1191,6 +1191,7 @@ export class FormRuntime {
       eventBus: this.eventBus,
       formId: form.id,
       riskyPatterns: this.hostRiskyPatterns,
+      ...(this.rowsCapGiven ? { rowsCap: this.rowsCapValue } : {}),
       semanticStateResolver: deps.semanticStateResolver,
       hostContext: deps.hostContext,
       applyComputedValue: (componentId, value) => {

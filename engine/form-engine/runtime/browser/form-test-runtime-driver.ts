@@ -30,7 +30,7 @@ import {
   type ValidationMessageCatalog
 } from "../../core/localization/validation-messages.js";
 import type { DataSourceRuntime } from "../../core/schema/contracts.js";
-import { DATA_GRID_ROWS_CAP, normalizeDataGrids, rowOperationsOf } from "../../core/schema/data-grid.js";
+import { normalizeDataGrids, rowOperationsOf } from "../../core/schema/data-grid.js";
 import { journeyReviewSettings, readJourneys, type JourneyHostChoice } from "../../core/schema/journey.js";
 import type { ComponentNode, FormDefinition } from "../../core/schema/types.js";
 import type { EffectiveNodeState } from "../../core/state/effective-state.js";
@@ -94,7 +94,13 @@ export interface FormTestRuntimeGivens {
   dataSources?: DataSourceRuntime;
 }
 
-/** Builds one runtime for one scenario: the caller's wiring, with the givens spread in. */
+/**
+ * Builds one runtime for one scenario: the caller's wiring, with the givens spread in. A host
+ * policy the form is meant to run under is part of that wiring: a factory that hands the runtime
+ * a `rowsCap` has every scenario's rows held to it, since the driver reads the cap off the
+ * runtime it is given (`FormRuntime.rowsCap`). The kernel side takes the same number as
+ * `FormTestKernelDriverOptions.rowsCap`.
+ */
 export type FormTestRuntimeFactory = (definition: FormDefinition, givens: FormTestRuntimeGivens) => FormRuntime;
 
 export interface FormTestRuntimeDriverOptions {
@@ -563,6 +569,18 @@ export function createFormTestRuntimeDriver(
     }
   }
   /**
+   * The most rows a collection may hold: a data grid's maximum as the runtime last resolved it
+   * where that is below the runtime's row cap, else the cap (`FormRuntime.rowsCap`, the host's
+   * number or 500), as `assertRowRoom` reads it and as the kernel driver's
+   * `kernelFormTestServerRowLimit` does.
+   */
+  const rowLimit = (form: FormRuntime, node: ComponentNode | undefined): number => {
+    const cap = form.rowsCap();
+    const bound = node !== undefined ? own(form.dataGridRowBounds(), node.id)?.maxRows : undefined;
+    return bound !== undefined && bound < cap ? bound : cap;
+  };
+
+  /**
    * Why the form would turn a row action down, as a coded refusal, or `undefined` when it would
    * carry it out. The order is the runtime's: the collection must be one, then the operation
    * allowed, then (adding) the most rows not passed or (removing) the row there. The runtime
@@ -583,7 +601,7 @@ export function createFormTestRuntimeDriver(
       if (operations.add === false) {
         return { refused: "operations.add", params: { path } };
       }
-      const max = own(form.dataGridRowBounds(), node.id)?.maxRows ?? DATA_GRID_ROWS_CAP;
+      const max = rowLimit(form, node);
       if (form.rows(path).length + 1 > max) {
         return { refused: "rows.max", params: { path, max } };
       }
@@ -783,8 +801,7 @@ export function createFormTestRuntimeDriver(
       const row = kernelRowKeyParts(path, collectionLists);
       if (row !== undefined) {
         const node = boundCollections.get(row.collection);
-        const max =
-          (node !== undefined ? own(form.dataGridRowBounds(), node.id)?.maxRows : undefined) ?? DATA_GRID_ROWS_CAP;
+        const max = rowLimit(form, node);
         const at = Number(row.digits);
         if (at >= form.rows(row.collection).length && at >= max) {
           const refusal: FormTestRefusal = { refused: "rows.max", params: { path: row.collection, max } };

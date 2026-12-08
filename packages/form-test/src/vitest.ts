@@ -60,6 +60,11 @@ export interface FormTestsOptions {
   runner?: "runtime" | "kernel" | "both";
   /** A sandbox program file the kernel side runs on; absent, the in-process kernel runs. */
   program?: string;
+  /**
+   * The host's cap on the rows a data grid or a repeating section may hold, for a form meant for
+   * a host that set its own: both sides run under it. A whole number above 0; absent, 500.
+   */
+  rowsCap?: number;
   /** Plugin formula functions the form calls, with their signatures, as the host wires them. */
   signatures?: readonly FormulaSignatureLike[];
   functions?: Record<string, (args: unknown[]) => unknown>;
@@ -179,7 +184,8 @@ export function formTests(definitionOrPath: FormDefinitionLike | string, options
     // leave it without the built-in functions. Given ones are added to them.
     ...(options.signatures !== undefined ? { signatures: options.signatures } : {}),
     ...(options.functions !== undefined ? { functions: options.functions } : {}),
-    ...(options.program !== undefined ? { program: loadProgramFile(options.program) } : {})
+    ...(options.program !== undefined ? { program: loadProgramFile(options.program) } : {}),
+    ...(options.rowsCap !== undefined ? { rowsCap: options.rowsCap } : {})
   };
   let host: WasmValidationHost | undefined;
   // A program that does not start, or starts and is not a validation program, fails at bind. Held

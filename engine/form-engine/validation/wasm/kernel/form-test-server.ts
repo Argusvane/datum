@@ -45,6 +45,7 @@ import {
   kernelValuePaths,
   kernelKeyShape,
   kernelDataGridRowsCap,
+  kernelRowsCap,
   kernelDataGridRowBounds,
   kernelConfigurationOf,
   kernelResolveDataGridRowBounds,
@@ -437,10 +438,11 @@ export function kernelFormTestServerRemoveRow(
 
 /**
  * The rows a data grid opens with, as `dataGridSettingsOf` reads them: `initialRows`
- * (one when absent or unusable) kept within the grid's bounds. Any other component opens with
- * none. The runtime seeds these before the first run, so a scenario's first row count is theirs.
+ * (one when absent or unusable) kept within the grid's bounds and within the run's row cap
+ * (`rowsCap`, read by `kernelRowsCap`: the host's, else the default). Any other component opens
+ * with none. The runtime seeds these before the first run, so a scenario's first row count is theirs.
  */
-export function kernelFormTestServerInitialRows(node: ComponentNode): number {
+export function kernelFormTestServerInitialRows(node: ComponentNode, rowsCap?: unknown): number {
   if (node.type !== "dataGrid") {
     return 0;
   }
@@ -459,18 +461,23 @@ export function kernelFormTestServerInitialRows(node: ComponentNode): number {
   if (bounds.max !== undefined && initial > bounds.max) {
     initial = bounds.max;
   }
-  return initial;
+  const cap = kernelRowsCap(rowsCap);
+  return initial > cap ? cap : initial;
 }
 
 /** Gives every data grid its opening rows, each empty (posted as `{}`, which the kernel reads as a row: one toward the grid's most, none toward its least). */
-export function kernelFormTestServerSeedRows(answers: FormTestServerAnswers, index: FormTestServerIndex): void {
+export function kernelFormTestServerSeedRows(
+  answers: FormTestServerAnswers,
+  index: FormTestServerIndex,
+  rowsCap?: unknown
+): void {
   for (const collection of Object.keys(index.collections)) {
     const id = kernelOwn(index.collections, collection);
     const node = id === undefined ? undefined : kernelOwn(index.nodeById, id);
     if (node === undefined || kernelOwn(answers.rows, collection) !== undefined) {
       continue;
     }
-    const initial = kernelFormTestServerInitialRows(node);
+    const initial = kernelFormTestServerInitialRows(node, rowsCap);
     if (initial > 0) {
       const rows = kernelFormTestServerRowsOf(answers, collection);
       for (let at = 0; at < initial; at += 1) {
@@ -481,26 +488,29 @@ export function kernelFormTestServerSeedRows(answers: FormTestServerAnswers, ind
 }
 
 /**
- * The most rows a collection may hold: a data grid's maximum, else the cap every collection is
- * drawn to (as `assertRowRoom`). A grid's `rules.maxRows` formula, once evaluated over the
- * current answers (`rowBounds`, the fold's), overrules the fixed bound as `checkRows` has it
- * (`kernelResolveDataGridRowBounds`): the browser's add reads the resolved bound too.
+ * The most rows a collection may hold: a data grid's maximum where it is below the run's row cap,
+ * else the cap every collection is held to (as `assertRowRoom`): `rowsCap` as `kernelRowsCap`
+ * reads it, the host's number or the default. A grid's `rules.maxRows` formula, once evaluated
+ * over the current answers (`rowBounds`, the fold's), overrules the fixed bound as `checkRows`
+ * has it (`kernelResolveDataGridRowBounds`): the browser's add reads the resolved bound too.
  */
 export function kernelFormTestServerRowLimit(
   index: FormTestServerIndex,
   collection: string,
-  rowBounds?: Record<string, { min?: unknown; max?: unknown }>
+  rowBounds?: Record<string, { min?: unknown; max?: unknown }>,
+  rowsCap?: unknown
 ): number {
+  const cap = kernelRowsCap(rowsCap);
   const id = kernelOwn(index.collections, collection);
   const node = id === undefined ? undefined : kernelOwn(index.nodeById, id);
   if (node !== undefined && node.type === "dataGrid") {
     const formula = rowBounds !== undefined && id !== undefined ? kernelOwn(rowBounds, id) : undefined;
     const max = kernelResolveDataGridRowBounds(kernelDataGridRowBounds(node), formula).max;
-    if (max !== undefined) {
+    if (max !== undefined && max < cap) {
       return max;
     }
   }
-  return kernelDataGridRowsCap();
+  return cap;
 }
 
 /** Whether one more row fits in `collection`. A path that is no collection has room: the add itself refuses it. */
@@ -508,13 +518,14 @@ export function kernelFormTestServerRowRoom(
   answers: FormTestServerAnswers,
   index: FormTestServerIndex,
   collection: string,
-  rowBounds?: Record<string, { min?: unknown; max?: unknown }>
+  rowBounds?: Record<string, { min?: unknown; max?: unknown }>,
+  rowsCap?: unknown
 ): boolean {
   if (kernelOwn(index.lists, collection) !== true) {
     return true;
   }
   const held = kernelOwn(answers.rows, collection);
-  return (held === undefined ? 0 : held.length) < kernelFormTestServerRowLimit(index, collection, rowBounds);
+  return (held === undefined ? 0 : held.length) < kernelFormTestServerRowLimit(index, collection, rowBounds, rowsCap);
 }
 
 /**
@@ -550,7 +561,8 @@ export function kernelFormTestServerAllows(
  * their order are the runtime's: the path must be a repeating section's collection
  * (`unknownCollection`), then the operation allowed (`operations.add` / `operations.remove`),
  * then, adding, the most rows not passed (`rows.max`), or, removing, the row there
- * (`rowOutOfRange`). `rowIndex` is the row a removal names.
+ * (`rowOutOfRange`). `rowIndex` is the row a removal names; `rowsCap` the run's row cap, as
+ * {@link kernelFormTestServerRowLimit} takes it.
  */
 export function kernelFormTestServerRowRefusal(
   answers: FormTestServerAnswers,
@@ -558,7 +570,8 @@ export function kernelFormTestServerRowRefusal(
   collection: string,
   operation: "add" | "remove",
   rowIndex: number,
-  rowBounds?: Record<string, { min?: unknown; max?: unknown }>
+  rowBounds?: Record<string, { min?: unknown; max?: unknown }>,
+  rowsCap?: unknown
 ): { refused: string; params: Record<string, unknown> } | undefined {
   const params = kernelRecord() as Record<string, unknown>;
   params.path = collection;
@@ -569,8 +582,8 @@ export function kernelFormTestServerRowRefusal(
     return { refused: operation === "add" ? "operations.add" : "operations.remove", params };
   }
   if (operation === "add") {
-    if (!kernelFormTestServerRowRoom(answers, index, collection, rowBounds)) {
-      params.max = kernelFormTestServerRowLimit(index, collection, rowBounds);
+    if (!kernelFormTestServerRowRoom(answers, index, collection, rowBounds, rowsCap)) {
+      params.max = kernelFormTestServerRowLimit(index, collection, rowBounds, rowsCap);
       return { refused: "rows.max", params };
     }
     return undefined;
@@ -1069,9 +1082,13 @@ export function kernelFormTestServerEvaluation(
   prepared: KernelPrepared,
   today: string | undefined,
   functions: Record<string, (args: unknown[]) => unknown> | undefined,
-  hostContext?: Record<string, unknown>
+  hostContext?: Record<string, unknown>,
+  rowsCap?: number
 ): KernelEvaluation {
   const evaluation: KernelEvaluation = { regexCache: { refuseRisky: true } };
+  if (rowsCap !== undefined) {
+    evaluation.rowsCap = rowsCap;
+  }
   if (today !== undefined) {
     evaluation.today = today;
   }
