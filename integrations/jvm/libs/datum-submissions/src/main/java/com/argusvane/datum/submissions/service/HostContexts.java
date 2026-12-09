@@ -3,6 +3,7 @@ package com.argusvane.datum.submissions.service;
 import com.argusvane.datum.core.DatumException;
 import com.argusvane.datum.core.contracts.DatumJson;
 import com.argusvane.datum.sandbox.protocol.DefinitionDepth;
+import com.argusvane.datum.submissions.spi.ChoiceOptionsProvider;
 import com.argusvane.datum.submissions.spi.HostContextProvider;
 import com.argusvane.datum.submissions.spi.HostContextRequest;
 import java.util.ArrayDeque;
@@ -98,6 +99,38 @@ public final class HostContexts {
             }
         }
         return tree;
+    }
+
+    /**
+     * A run's {@code choiceOptions}: the caller's own when it gave any (even an empty map), else the
+     * {@link ChoiceOptionsProvider}'s answer, held alike ({@link #choiceOptions(Map, String)}). The provider is asked
+     * only when the caller gave none.
+     *
+     * @return the options as JSON, or null when neither gave any
+     * @throws DatumException as the provider threw it
+     * @throws Failed when the provider threw anything else or answered null, or the options are not JSON data within
+     *     the bounds, or an entry is not a list
+     */
+    public static @Nullable ObjectNode choiceOptions(
+            @Nullable Map<String, ?> given, @Nullable ChoiceOptionsProvider provider, HostContextRequest request) {
+        if (given != null || provider == null) {
+            return choiceOptions(given, request.formKey());
+        }
+        Optional<? extends Map<String, ?>> answer;
+        try {
+            answer = provider.choiceOptions(request);
+        } catch (DatumException e) {
+            throw e;
+        } catch (Exception e) {
+            throw new Failed("The choice options provider for " + request.formKey() + " threw: " + e.getMessage(), e);
+        }
+        if (answer == null) {
+            throw new Failed(
+                    "The choice options provider for " + request.formKey()
+                            + " answered null; it answers Optional.empty() for no options.",
+                    null);
+        }
+        return answer.isEmpty() ? null : choiceOptions(answer.get(), request.formKey());
     }
 
     private static ObjectNode checked(Map<String, ?> context, String formKey, String what) {

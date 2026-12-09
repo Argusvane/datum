@@ -18,7 +18,8 @@ customizer or a validator is `Unavailable` `validator_unavailable`, and one from
 provider or the option snapshot is `Unavailable` `server.unavailable` (a `HookRefusedError`, a `DatumError` and a
 configuration error are always raised as they are). The host context (`hostContext`) is the host's own answer for
 the call, never read from the body; one the sandbox cannot take as JSON is `server.unavailable` too, before any run.
-So are the caller's `choice_options` (the run's `choiceOptions`, a call's own argument), held at the same step.
+So are the caller's `choice_options` (the run's `choiceOptions`, a call's own argument), held at the same step; a
+call that gave none asks the host's `choice_options_provider` there instead (a route has no argument to give).
 Events are published inside the call, after the step they report, through the guarded dispatcher; a dry run publishes
 none. The idempotency store is asked before the document is judged (a submission
 is its attempt's key: a known key is a retry or a conflict whatever the document holds) and told after the handler
@@ -57,6 +58,7 @@ from datum_core.submissions._events import (
 )
 from datum_core.submissions._hooks import (
     Allow,
+    ChoiceOptionsProvider,
     ContextContributor,
     HostContextProvider,
     HostOptionsCustomizer,
@@ -301,10 +303,13 @@ class SubmissionService:
         awaiter: Awaiter | None = None,
         translation_store: TranslationCatalogStore | None = None,
         host_context: HostContextProvider | None = None,
+        choice_options_provider: ChoiceOptionsProvider | None = None,
     ) -> None:
         """Keep the seams. `sandbox` is read once per call, after the definition (`sandbox_now`).
 
         `host_context` answers the run's `hostContext` per call; `None` supplies none (the lenient reading).
+        `choice_options_provider` answers the run's `choiceOptions` for a delivery, a check or a dry run whose caller
+        gave no `choice_options` (the routes give none); `None` supplies none.
         """
         if signature_check is not None:
             raise DatumConfigurationError(
@@ -332,6 +337,7 @@ class SubmissionService:
         self._awaiter = awaiter
         self._translation_store = translation_store
         self._host_context = host_context
+        self._choice_options_provider = choice_options_provider
         self._in_flight = _InFlight()
 
     def _catalog_of(self, form_key: str) -> Mapping[str, JsonValue] | None:
@@ -362,6 +368,7 @@ class SubmissionService:
     # whose source its renderer names at a property path of its own, by component id. The caller's own, never the
     # body's; None sends none, and a choice the definition gives no options and no source then takes any answer of its
     # shape. One the sandbox cannot take (`_choice_options_of`) is `Unavailable` `server.unavailable`, before any run.
+    # A call that gives None asks the `choice_options_provider` instead, when there is one: the argument wins.
     def submit(
         self,
         form: FormRef,
@@ -516,7 +523,7 @@ class SubmissionService:
             return _unavailable(error)
         host = self._contributed(context)
         host_context = self._host_context_of(delivery.form_key, context)
-        drawn = _choice_options_of(delivery.form_key, choice_options)  # the caller's, held as the host context is
+        drawn = self._drawn_options(mode, delivery.form_key, context, choice_options)
         settings = self._customized(delivery.form_key, stored, context, log_level)
         snapshot = self._snapshot(stored, delivery)
         rules = self._rules(delivery.form_key, stored, context)
@@ -686,6 +693,28 @@ class SubmissionService:
             json.dumps(dict(cast("Mapping[str, JsonValue]", given)), ensure_ascii=False, allow_nan=False)
         )
         return copied
+
+    def _drawn_options(
+        self,
+        mode: SubmissionMode,
+        form_key: str,
+        context: SubmissionContext,
+        given: ChoiceOptions | None,
+    ) -> dict[str, JsonValue] | None:
+        """Answer the run's `choiceOptions`: the caller's own when it gave any, else the provider's, held alike.
+
+        The caller's argument wins, even an empty object. Without one the `choice_options_provider` is asked, for a
+        delivery, a check or a dry run (never the dry run behind a PDF, which takes no options): a raise is
+        `server.unavailable` (`_hook`), and so is an answer the sandbox cannot take, as for the host-context provider.
+        """
+        if given is not None:
+            return _choice_options_of(form_key, given)  # the caller's, held as the host context is
+        if self._choice_options_provider is None or mode is SubmissionMode.PDF:
+            return None
+        answered: object = self._hook(self._choice_options_provider, "server.unavailable", form_key, context)
+        if answered is None:
+            return None
+        return _choice_options_of(form_key, cast("ChoiceOptions", answered), source="the choice options provider")
 
     def _customized(
         self,
@@ -1159,18 +1188,22 @@ def _choice_options_refusal(given: object) -> str | None:
     return None
 
 
-def _choice_options_of(form_key: str, given: ChoiceOptions | None) -> dict[str, JsonValue] | None:
-    """Hold the caller's `choice_options` to what the sandbox takes, and answer a plain copy (None for none).
+def _choice_options_of(
+    form_key: str, given: ChoiceOptions | None, *, source: str = "the choice options given for the call"
+) -> dict[str, JsonValue] | None:
+    """Hold the caller's `choice_options` (or the provider's answer) to what the sandbox takes, as a plain copy.
 
-    One it cannot take is the caller's bug, never a verdict on the answers: logged on `datum.submissions` with the
-    reason and `Unavailable` `server.unavailable` before any run, as a host context the sandbox cannot take is.
+    None for none. One it cannot take is the caller's (or the host's) bug, never a verdict on the answers: logged on
+    `datum.submissions` with the reason and `Unavailable` `server.unavailable` before any run, as a host context the
+    sandbox cannot take is. `source` names who gave them in the log.
     """
     if given is None:
         return None
     refusal = _choice_options_refusal(given)
     if refusal is not None:
         logger.error(
-            "the choice options given for the call are not what the sandbox takes (%s); the answers were not judged",
+            "%s are not what the sandbox takes (%s); the answers were not judged",
+            source,
             refusal,
             extra={"datum_form_key": form_key},
         )

@@ -200,6 +200,36 @@ class DatumSubmissionsAutoConfigurationTest {
                 .run(context -> assertThat(context).hasFailed());
     }
 
+    /**
+     * The application's one ChoiceOptionsProvider reaches every run the routes start (they pass no options of their
+     * own); two are refused at start-up rather than one picked silently, as two host context providers are.
+     */
+    @Test
+    void oneChoiceOptionsProviderIsUsedAndTwoStopTheContext() {
+        com.argusvane.datum.submissions.spi.ChoiceOptionsProvider drawn = request ->
+                java.util.Optional.of(java.util.Map.of("province", List.of(java.util.Map.of("value", "ON"))));
+        runner.withUserConfiguration(WithRuntime.class)
+                .withBean("drawn", com.argusvane.datum.submissions.spi.ChoiceOptionsProvider.class, () -> drawn)
+                .run(context -> {
+                    assertThat(context).hasNotFailed();
+                    byte[] body = Fixtures.delivered(Fixtures.envelope("contact", "1", "{\"name\":\"Ada\"}"));
+                    assertThat(context.getBean(SubmissionReceiver.class)
+                                    .submit(SubmissionRequest.json(), body)
+                                    .body()
+                                    .path("status")
+                                    .stringValue())
+                            .isEqualTo("accepted");
+                    List<tools.jackson.databind.node.ObjectNode> runs =
+                            context.getBean(TestRuntime.class).contexts();
+                    assertThat(runs.get(runs.size() - 1).path("choiceOptions").toString())
+                            .isEqualTo("{\"province\":[{\"value\":\"ON\"}]}");
+                });
+        runner.withUserConfiguration(WithRuntime.class)
+                .withBean("drawn", com.argusvane.datum.submissions.spi.ChoiceOptionsProvider.class, () -> drawn)
+                .withBean("other", com.argusvane.datum.submissions.spi.ChoiceOptionsProvider.class, () -> drawn)
+                .run(context -> assertThat(context).hasFailed());
+    }
+
     @Test
     void aRuntimeThatCannotProveItsProgramsStopsTheContext() {
         runner.withBean(GuestRuntime.class, () -> {

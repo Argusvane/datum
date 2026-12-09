@@ -248,6 +248,7 @@ Everything you plug in is a keyword of `Datum(...)`. A hook is a plain callable,
 | `validators` | Host-side validation after the sandbox, with errors and warnings |
 | `rules_providers`, `context_contributors`, `host_options_customizers` | Add host rules, context entries, or per-form run settings |
 | `host_context` | Works out the values a form's `host.` names read, from the request (see below) |
+| `choice_options_provider` | Works out the options your page drew for its choices, from the request (see below) |
 | `definition_customizers` | Adjust the public copy of a form on its way to a filler |
 | `builder_save_customizers`, `builder_save_validators` | Adjust or judge a definition before it is stored |
 | `pdf_request_customizers`, `pdf_result_validators` | Adjust a PDF request, or judge the PDF before it leaves |
@@ -317,6 +318,24 @@ Where it applies:
 - The handler sees the same values as `AcceptedSubmission.host_context`, and a PDF is drawn with them.
 
 [Values from the host](/formulas#values-from-the-host) shows the formulas.
+
+### Options your page draws
+
+A page can fill a select, radio or checkbox group from a list it loads itself, which the form does not name. The server then holds the answer only to its shape. To hold it to the list, give `Datum` one `choice_options_provider`. It takes the same form key and context as the host context provider and answers the options by component id, or `None`:
+
+```python
+def provinces(form_key: str, context) -> dict[str, list[dict[str, str]]] | None:
+    if form_key != "address":
+        return None
+    return {"province": [{"value": "ON", "label": "Ontario"}, {"value": "QC", "label": "Quebec"}]}
+
+datum = Datum(principal=current_user, choice_options_provider=provinces)
+```
+
+- An answer outside the list is refused with `option.notAllowed`, on the check route, submissions and the dry run.
+- Options in the request body are never read: the browser would then choose which answers count.
+- Code that calls `datum.submission_service` itself and passes `choice_options` wins; the provider is not asked then.
+- A raise, or options that are not lists of JSON data, answers 503 `server.unavailable` and nothing is judged.
 
 ## Builder and drafts
 

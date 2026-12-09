@@ -5,7 +5,8 @@ context as `choiceOptions` (absent when None), a plain copy, and is never read f
 take (not an object, an entry that is not a list, a key that is not text, a value JSON cannot carry, past the host
 context's bounds) is the caller's bug: `Unavailable` `server.unavailable`, logged with the reason, before any run.
 On the real engine a choice it names is held to exactly its list; one the definition gives no options, no source and
-no entry takes any answer of its shape.
+no entry takes any answer of its shape. A call that gives none asks `Datum(choice_options_provider=...)` instead (the
+argument wins); its answer is held alike, and it is never asked for the dry run behind a PDF.
 """
 
 import logging
@@ -15,7 +16,8 @@ from contextlib import contextmanager
 from typing import Any
 
 import pytest
-from submissions_support import bus, envelope, journey_check, started, wrapped
+from submissions_support import FORM as FORM_KEY
+from submissions_support import ThreadLoopAwaiter, bus, envelope, journey_check, started, wrapped
 
 from datum_core import Datum, DatumConfig
 from datum_core.aio import AsyncRunner, AsyncSubmissionService
@@ -228,3 +230,102 @@ def test_the_real_engines_check_and_dry_run_read_them_too(request: pytest.Fixtur
         dry = service.test(FormRef.from_document(), wrapped(document), bus(), choice_options=DRAWN)
         assert isinstance(dry, DryRun)
         assert dry.accepted is False
+
+
+# -- the host's provider (`Datum(choice_options_provider=...)`) ------------------------------------------------------
+class Provider:
+    """A `ChoiceOptionsProvider` that records what it was asked and answers `answer` (or raises `error`)."""
+
+    def __init__(self, answer: Any = DRAWN, error: Exception | None = None) -> None:
+        self.answer = answer
+        self.error = error
+        self.asked: list[tuple[str, Any]] = []
+
+    def __call__(self, form_key: str, context: Any) -> Any:
+        self.asked.append((form_key, context))
+        if self.error is not None:
+            raise self.error
+        return self.answer
+
+
+@pytest.mark.parametrize("mode", MODES)
+def test_without_an_argument_the_providers_options_ride_the_run_context(mode: str) -> None:
+    provider = Provider()
+    with started(choice_options_provider=provider) as rig:
+        call(rig.service, mode)
+        assert run_context(rig)["choiceOptions"] == DRAWN
+    assert [key for key, _ in provider.asked] == [FORM_KEY]
+    assert provider.asked[0][1].channel == "bus"
+
+
+@pytest.mark.parametrize("mode", MODES)
+def test_the_callers_argument_wins_over_the_provider_which_is_not_asked(mode: str) -> None:
+    provider = Provider()
+    with started(choice_options_provider=provider) as rig:
+        call(rig.service, mode, {"province": [{"value": "ZZ"}]})
+        assert run_context(rig)["choiceOptions"] == {"province": [{"value": "ZZ"}]}
+        call(rig.service, mode, {})
+        assert run_context(rig)["choiceOptions"] == {}
+    assert provider.asked == []
+
+
+def test_a_provider_that_answers_none_sends_none() -> None:
+    with started(choice_options_provider=Provider(None)) as rig:
+        call(rig.service, "validate")
+        assert "choiceOptions" not in run_context(rig)
+
+
+def test_the_provider_answers_over_choice_options_forged_in_the_body() -> None:
+    forged = envelope(extra={"choiceOptions": {"province": [{"value": "ZZ"}]}})
+    with started(choice_options_provider=Provider()) as rig:
+        call(rig.service, "validate", document=forged)
+        assert run_context(rig)["choiceOptions"] == DRAWN
+
+
+def test_the_provider_is_not_asked_for_the_dry_run_behind_a_pdf() -> None:
+    provider = Provider()
+    with started(choice_options_provider=provider) as rig:
+        rig.service.pdf_check(FormRef.from_document(), envelope(), bus())
+        assert "choiceOptions" not in run_context(rig)
+    assert provider.asked == []
+
+
+def test_an_async_provider_is_awaited_through_the_awaiter() -> None:
+    async def drawn(form_key: str, context: Any) -> Any:
+        return DRAWN
+
+    awaiter = ThreadLoopAwaiter()
+    try:
+        with started(awaiter=awaiter, choice_options_provider=drawn) as rig:
+            call(rig.service, "validate")
+            assert run_context(rig)["choiceOptions"] == DRAWN
+    finally:
+        awaiter.close()
+
+
+@pytest.mark.parametrize(
+    "provider",
+    [
+        pytest.param(Provider(error=RuntimeError("down")), id="a raise"),
+        pytest.param(Provider([{"value": "ON"}]), id="a list"),
+        pytest.param(Provider({"province": "ON"}), id="an entry that is text"),
+        pytest.param(Provider({"province": [{"value": math.nan}]}), id="NaN"),
+    ],
+)
+@pytest.mark.parametrize("mode", MODES)
+def test_a_provider_that_fails_or_answers_what_the_program_cannot_take_is_server_unavailable(
+    provider: Provider, mode: str, caplog: pytest.LogCaptureFixture
+) -> None:
+    with caplog.at_level(logging.ERROR, SUBMISSIONS), started(choice_options_provider=provider) as rig:
+        outcome = call(rig.service, mode)
+        assert rig.sandbox.validations == []
+    assert isinstance(outcome, Unavailable), outcome
+    assert outcome.code == "server.unavailable"
+    assert not rig.handler.calls
+    if provider.error is None:
+        assert any("choice options provider" in record.getMessage() for record in caplog.records)
+
+
+def test_a_provider_that_is_not_callable_is_a_type_error() -> None:
+    with pytest.raises(TypeError, match="choice_options_provider"):
+        Datum(choice_options_provider=DRAWN)  # type: ignore[arg-type]

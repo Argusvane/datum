@@ -13,6 +13,7 @@ import com.argusvane.datum.submissions.service.FormRef;
 import com.argusvane.datum.submissions.service.JourneyCheck;
 import com.argusvane.datum.submissions.service.SubmissionOutcome;
 import com.argusvane.datum.submissions.service.SubmissionService;
+import com.argusvane.datum.submissions.spi.ChoiceOptionsProvider;
 import com.argusvane.datum.submissions.spi.HostContextProvider;
 import com.argusvane.datum.submissions.spi.HostOptionsCustomizer;
 import com.argusvane.datum.submissions.spi.PreCheckDecision;
@@ -97,7 +98,9 @@ import tools.jackson.databind.node.ObjectNode;
  * <p>Wire bodies: a delivery is posted as {@code {document, submissionKey}} (the security suite's {@code submissions}
  * profile, {@code @argusvane/datum-submissions}' {@code ReceiveInput}, what the {@code datum-host.js} glue posts): the key the
  * browser minted for the submit attempt, the same on a retry. A bare document, or one without a key, is refused. A check
- * is always {@code {document, scope, pageId?}}; a dry run {@code {document, logLevel?}} or the bare document.
+ * is always {@code {document, scope, pageId?}}; a dry run {@code {document, logLevel?}} or the bare document. Nothing
+ * in the body is read as {@code choiceOptions} (the browser would then choose which answers count): a run's options come
+ * from the service's {@link ChoiceOptionsProvider}, when it has one.
  */
 public final class SubmissionReceiver {
 
@@ -578,6 +581,14 @@ public final class SubmissionReceiver {
         /** Where each run's {@code hostContext} comes from, or null (the default) for none. */
         public Builder hostContext(HostContextProvider hostContext) {
             parts.hostContext(hostContext);
+            return part();
+        }
+        /**
+         * Where each run's {@code choiceOptions} come from, or null (the default) for none: the routes never read them
+         * from the body, so this is how a host that serves them supplies the options it drew.
+         */
+        public Builder choiceOptionsProvider(ChoiceOptionsProvider choiceOptionsProvider) {
+            parts.choiceOptionsProvider(choiceOptionsProvider);
             return part();
         }
         /** The signature check, or null for none. */

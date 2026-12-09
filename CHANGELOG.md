@@ -296,6 +296,13 @@ release across npm, Maven Central and PyPI. 0.1.0, 0.2.0 and 0.3.0 are published
   and `test`. On both, options the program cannot take (outside the host context's bounds, or an entry that is not a
   list) are `server.unavailable` with no run, as a host context it cannot take is; neither takes them from a request
   body. The sandbox ABI stays 1.0.0: the key is optional, and a program built before it ignores it.
+- A host that serves only the submission routes can supply its choice options too, through a server-side provider
+  shaped like the host-context one: `Datum(choice_options_provider=...)` on FastAPI, `(form_key, context) ->
+  ChoiceOptions | None`, sync or async, and one `ChoiceOptionsProvider` bean on Spring Boot (or
+  `SubmissionService.Builder.choiceOptionsProvider`), told the same `HostContextRequest`. It is asked for a delivery,
+  a check and a dry run whenever the call passed no options of its own; a direct caller's argument wins. The routes
+  still read no options from the request body. A provider that fails or answers options the program cannot take is
+  503 `server.unavailable` with no run, and two Spring beans stop the application at start.
 - The builder notes a select, radio or checkbox group with no option and no data source under its options box: the
   server can check its answers only when the site passes it the options it draws. The agent's `check_form` says the
   same in its `no-options` finding.

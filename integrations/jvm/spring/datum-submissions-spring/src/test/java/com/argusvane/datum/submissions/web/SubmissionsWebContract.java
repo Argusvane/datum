@@ -564,6 +564,58 @@ public abstract class SubmissionsWebContract {
                 .isEqualTo(runs);
     }
 
+    /**
+     * The choice options are the application's too: its one ChoiceOptionsProvider bean answers them for the request,
+     * the run carries them on a delivery and a check, and options the body or the document carries are never read (the
+     * browser would then choose which answers count). With the provider supplying none the key is left out; a provider
+     * that throws is 503 server.unavailable and nothing runs.
+     */
+    @Test
+    void theChoiceOptionsAreTheApplicationsProvidersNeverTheBodys() {
+        probe().choiceOptions = "drawn";
+        String drawn = "{\"province\":[{\"value\":\"ON\"},{\"value\":\"QC\"}]}";
+        ObjectNode forged = Fixtures.envelope("contact", "1", "{\"name\":\"Ada\"}");
+        forged.set("choiceOptions", Fixtures.json("{\"province\":[{\"value\":\"ZZ\"}]}"));
+        ((ObjectNode) forged.get("submission"))
+                .set("choiceOptions", Fixtures.json("{\"province\":[{\"value\":\"ZZ\"}]}"));
+        ObjectNode body = Fixtures.json("{}");
+        body.set("document", forged);
+        body.put("submissionKey", java.util.UUID.randomUUID().toString());
+        body.set("choiceOptions", Fixtures.json("{\"province\":[{\"value\":\"ZZ\"}]}"));
+        Reply delivered = post("/submissions", Fixtures.bytes(body));
+        assertThat(delivered.status()).as(delivered.text()).isEqualTo(200);
+        assertThat(lastRunContext().get("choiceOptions").toString()).isEqualTo(drawn);
+
+        ObjectNode check = Fixtures.json(new String(
+                tripCheck("2", "{\"name\":\"Ada\"}", "journey", null), java.nio.charset.StandardCharsets.UTF_8));
+        check.set("choiceOptions", Fixtures.json("{\"province\":[{\"value\":\"ZZ\"}]}"));
+        Reply checked = post("/submissions/validate", Fixtures.bytes(check));
+        assertThat(checked.status()).as(checked.text()).isEqualTo(200);
+        assertThat(lastRunContext().get("choiceOptions").toString()).isEqualTo(drawn);
+        assertThat(probe().choiceOptionsAsked)
+                .extracting(request -> request.mode().name())
+                .containsExactly("SUBMIT", "VALIDATE");
+        assertThat(probe().choiceOptionsAsked.get(1).formKey()).isEqualTo("trip");
+        assertThat(probe().choiceOptionsAsked.get(1).formVersion()).isEqualTo("2");
+
+        probe().choiceOptions = "off";
+        post("/submissions/validate", Fixtures.bytes(check));
+        assertThat(lastRunContext().has("choiceOptions")).as("no options").isFalse();
+
+        probe().choiceOptions = "throws";
+        int runs = probe().runtime.validations();
+        for (Reply refused : List.of(
+                post("/submissions", contactDelivery()),
+                post("/submissions/validate", tripCheck("2", "{\"name\":\"Ada\"}", "journey", null)))) {
+            assertThat(refused.status()).as(refused.text()).isEqualTo(503);
+            assertThat(refused.code()).isEqualTo("server.unavailable");
+            assertThat(refused.text()).doesNotContain("province");
+        }
+        assertThat(probe().runtime.validations())
+                .as("no run without the options")
+                .isEqualTo(runs);
+    }
+
     /** The last validation context the program read. */
     private JsonNode lastRunContext() {
         List<ObjectNode> contexts = probe().runtime.contexts();

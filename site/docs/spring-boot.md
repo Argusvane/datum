@@ -281,6 +281,7 @@ Each of these is optional and replaces its default. The routes, bodies and codes
 | `PasskeyRepository`, `PasskeyUseStore`, `PasskeySubjectResolver`, `PasskeyThrottle` | Stored passkeys, the replay guard, who a request is, and the limit on challenges and registrations |
 | `ErrorTranslator` | Turns an exception Datum does not know into an answer; asked in bean order before the built-in mapping |
 | `HostContextProvider` | The values the form's `host.` names read, worked out from the request; see [the host context](#the-host-context) |
+| `ChoiceOptionsProvider` | The options your page drew for its choices, worked out from the request; see [options your page draws](#options-your-page-draws) |
 | `DatumStartupCheck` | A note the host says once at start |
 | `SandboxDecorator`, `PdfKernelDecorator` | Wrap the sandbox or the PDF program the runtime built, for instrumentation |
 
@@ -301,7 +302,7 @@ A submission goes through these in order:
 
 1. `SubmissionPreCheck` (anti-spam, quotas, per-form access).
 2. `HostOptionsCustomizer`, `SandboxRulesProvider` and `SandboxContextContributor`.
-3. Your `HostContextProvider`.
+3. Your `HostContextProvider` and `ChoiceOptionsProvider`.
 4. The sandbox.
 5. `SubmissionSignatureCheck`.
 6. `SubmissionValidator`.
@@ -359,6 +360,26 @@ What the provider returns decides how `host.` rules are judged:
 - **A throw, or something that is not plain JSON data within 64 levels.** The request is refused with 503 `server.unavailable`, nothing runs and the cause is logged.
 
 A retry of a submission already accepted keeps its first answer. Two `HostContextProvider` beans stop the application at start.
+
+## Options your page draws
+
+A page can fill a select, radio or checkbox group from a list it loads itself, which the form does not name. The server then holds the answer only to its shape. To hold it to the list, declare one `ChoiceOptionsProvider` bean. It is told the same request as the `HostContextProvider` and answers the options by component id:
+
+```java
+@Bean
+ChoiceOptionsProvider provinces() {
+    return request -> "address".equals(request.formKey())
+            ? Optional.of(Map.of("province", List.of(Map.of("value", "ON"), Map.of("value", "QC"))))
+            : Optional.empty();
+}
+```
+
+- An answer outside the list is refused with `option.notAllowed`, on the journey check, submissions and the dry run.
+- Options in the request body are never read: the browser would then choose which answers count.
+- Code that calls `SubmissionService` itself and passes `choiceOptions` wins; the provider is not asked then.
+- A throw, a null answer, or options that are not lists of JSON data: 503 `server.unavailable` and nothing runs.
+
+Two `ChoiceOptionsProvider` beans stop the application at start.
 
 ## Securing the routes
 
