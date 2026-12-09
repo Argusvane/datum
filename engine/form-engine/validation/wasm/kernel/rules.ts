@@ -873,7 +873,8 @@ export function kernelRecomputeCalculations(
  * cell of its entries (`cellsOf`, section id -> cell ids), as a recompute that did not settle is
  * named. Without it, of a section only what the rule reads of it counts
  * (`kernelCalculationSectionInputs`, `collections` section id -> collection path): the column it
- * names, or every column where a plugin's function or a worked-out `pluck` key leaves that unknown.
+ * names, or every column where a function handed the rows or an entry, a worked-out `pluck` key or
+ * an answer that is the rows leaves that unknown.
  */
 export function kernelCalculationLoop(
   ids: string[],

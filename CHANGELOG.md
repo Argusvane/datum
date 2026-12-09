@@ -221,6 +221,14 @@ release across npm, Maven Central and PyPI. 0.1.0, 0.2.0 and 0.3.0 are published
   any such form, and the browser missed one through a cell of the default's own row or a section's column. The
   program names it at `rules:<id>:defaultValue`. Conformance vector CTX-09 checks each on the program, under the
   host's `formulaErrors: "warn"` too.
+- The loop check follows a built-in handed a section's rows or one of its entries as it follows a plugin's function:
+  it reads every column of that section. A cell that reads back `count(sort(lines))`, `sum(first(lines))` or
+  `count(lines.0)`, or a calculation whose answer is an entry (`last(lines)`), is a loop when the form opens, on
+  both sides, and the Logic view names the fields in it; until now such a loop was found only when a submit did not
+  settle. `reverse`, `distinct`, `selected`, `append`, `coalesce`, `first`, `last` and an `if`'s branches hand the
+  rows on to the call that reads them. `count`, `len` and `empty` of the rows read how many there are, and a
+  built-in over one column (`first(sort(pluck(lines, "n")))`) reads that column only, so a line's share of such a
+  total is still no loop. CTX-09 gains variants for each.
 - The Logic view marks a calculation cycle and a visibility cycle as errors; a visibility cycle was a warning.
 - `@argusvane/datum-submissions` requires the day a host gives for `today()` to be a real calendar date
   (`YYYY-MM-DD`, a day that exists): anything else throws a `HostContextError` instead of a verdict judged under

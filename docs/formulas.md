@@ -778,11 +778,16 @@ What the check follows:
 - a column of a section read by name (`sum(pluck(items, "amount"))`, `items.0.amount`): that
   column's calculation, and no other cell's, so a line's share of a total over another column is
   no loop;
-- every column of a section where which column is read cannot be known: a plugin's function
-  handed the section's rows (`taxFor(items)`), and a `pluck` whose key is worked out
-  (`pluck(items, column)`). Such a form is refused if any cell of the section reads the result
-  back, even where the rules would have settled. `count(items)`, `len` and `empty` read how many
-  entries there are, not their answers, and are no loop.
+- every column of a section where which column is read cannot be known: a function, built-in or
+  a plugin's, handed the section's rows or one of its entries (`taxFor(items)`, `sort(items)`,
+  `sum(first(items))`, `count(items.0)`), a `pluck` whose key is worked out
+  (`pluck(items, column)`), and a calculation whose answer is the rows or an entry
+  (`last(items)`). The calls that hand the rows on as they are (`reverse`, `distinct`,
+  `selected`, `append`, `coalesce`, `first`, `last`, an `if`'s branches) read what the call they
+  are handed to reads. Such a form is refused if any cell of the section reads the result back,
+  even where the rules would have settled. `count(items)`, `len` and `empty` of the rows read how
+  many entries there are, not their answers, and are no loop; so is a built-in over one column
+  (`first(sort(pluck(items, "amount")))`), which reads that column only.
 
 ## Adding your own functions
 

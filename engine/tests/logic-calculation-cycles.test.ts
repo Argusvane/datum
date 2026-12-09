@@ -2,7 +2,8 @@
 // author before the form is opened. It is read through the runtime's own static check, so a loop
 // is named exactly when `new FormRuntime(...)` would refuse the form: among the form's
 // calculations and defaults, among the cells of one row, between a total and the column it
-// totals, and through every column of a section a plugin's function or a worked-out key reads.
+// totals, and through every column of a section a function handed its rows or an entry (a
+// built-in or a plugin's) or a worked-out key reads.
 import { describe, expect, it } from "vitest";
 
 import { buildLogicModel } from "../form-engine/builder/logic/logic-model.js";
@@ -167,6 +168,46 @@ describe("calculation cycles", () => {
     ).toEqual([]);
   });
 
+  it("finds a loop through a built-in handed a section's rows or an entry, and none through a count of the rows", () => {
+    expect(
+      cycles(
+        form([
+          field("total", "Total", { value: "count(sort(lines))" }),
+          grid([field("qty", "Qty"), field("n", "Line amount", { value: "total + row.qty" })])
+        ])
+      )
+    ).toEqual([
+      {
+        code: "calculation-cycle",
+        severity: "error",
+        message: "Total and Line amount are calculated from each other, so the form cannot open.",
+        ruleIds: ["form:total:value", "form:n:value"]
+      }
+    ]);
+    expect(
+      cycles(
+        form([
+          grid([field("qty", "Qty"), field("n", "Line amount", { value: "if empty(first(lines)) then 0 else 1" })])
+        ])
+      )
+    ).toEqual([
+      {
+        code: "calculation-cycle",
+        severity: "error",
+        message: "Line amount is calculated from its own value, so the form cannot open.",
+        ruleIds: ["form:n:value"]
+      }
+    ]);
+    expect(
+      cycles(
+        form([
+          field("total", "Total", { value: "count(reverse(lines))" }),
+          grid([field("qty", "Qty"), field("n", "Line amount", { value: "total + row.qty" })])
+        ])
+      )
+    ).toEqual([]);
+  });
+
   it("finds a default that feeds itself, naming its defaultValue rule", () => {
     expect(cycles(form([field("a", "Alpha", { defaultValue: "a + 1" })]))).toEqual([
       {
@@ -219,10 +260,15 @@ describe("calculation cycles", () => {
         grid([field("n", "N", { value: "total" })])
       ]),
       form([grid([field("m", "M", { value: "row.n + 1" }), field("n", "N", { defaultValue: "row.m" })])]),
-      // No loop: a share of a total over another column, a count of the rows, a default read by
-      // a calculation it does not feed, a rule the browser does not run, a formula that does not
-      // parse.
+      // A built-in handed the rows or an entry, and an answer that is an entry, read every column.
+      form([field("total", "Total", { value: "sum(lines)" }), grid([field("n", "N", { value: "total" })])]),
+      form([grid([field("n", "N", { value: "count(last(lines))" })])]),
+      form([field("head", "Head", { value: "lines.0" }), grid([field("n", "N", { value: "count(head)" })])]),
+      // No loop: a share of a total over another column (also through built-ins over that
+      // column), a count of the rows, a default read by a calculation it does not feed, a rule the
+      // browser does not run, a formula that does not parse.
       form([field("total", "Total", { value: 'sum(pluck(lines, "amount"))' }), grid(share)]),
+      form([field("total", "Total", { value: 'first(sort(pluck(lines, "amount")))' }), grid(share)]),
       form([field("total", "Total", { value: "count(lines)" }), grid([field("n", "N", { value: "total" })])]),
       form([field("rate", "Rate", { defaultValue: "0.1" }), field("tax", "Tax", { value: "rate * 100" })]),
       form([field("a", "A", { value: { formula: "b", run: "server" } }), field("b", "B", { value: "a" })]),
@@ -244,8 +290,8 @@ describe("calculation cycles", () => {
       refused.push(opened !== true && /Calculation rule cycle detected/.test(opened));
     }
     expect(refused).toEqual([
-      ...[true, true, true, true, true, true, true, true, true, true, true],
-      ...[false, false, false, false, false, false]
+      ...[true, true, true, true, true, true, true, true, true, true, true, true, true, true],
+      ...[false, false, false, false, false, false, false]
     ]);
   });
 });

@@ -443,7 +443,7 @@ export const CONTEXT_VECTORS: Vector[] = [
   vector({
     id: "CTX-09",
     title:
-      "A calculation loop the browser will not open is formula.invalid whatever is sent and under every formula policy, the host's warn included: a default that feeds itself, a pluck whose key is worked out, a plugin's function over a section a cell reads back; the same reads with nothing fed back are accepted",
+      "A calculation loop the browser will not open is formula.invalid whatever is sent and under every formula policy, the host's warn included: a default that feeds itself, a pluck whose key is worked out, a plugin's function or a built-in over a section or one of its entries that a cell reads back; the same reads with nothing fed back, and a count of the rows a cell reads back, are accepted",
     class: "context",
     severity: "S3",
     attacker: "host-config",
@@ -487,6 +487,28 @@ export const CONTEXT_VECTORS: Vector[] = [
       {
         id: "a-pluck-whose-key-is-worked-out-nothing-reads-back",
         fixture: { definition: "base+patch", patch: withTotal({ value: "sum(pluck(rows, name))" }) },
+        expect: all(accepted(true), { op: "codes", exactly: [] })
+      },
+      {
+        id: "a-built-in-over-the-section",
+        fixture: { definition: "base+patch", patch: withTotal({ value: "count(sort(rows))" }, { value: "total + 1" }) }
+      },
+      {
+        id: "a-built-in-over-an-entry-of-the-section",
+        fixture: { definition: "base+patch", patch: withTotal({ value: "sum(first(rows))" }, { value: "total + 1" }) }
+      },
+      {
+        id: "a-built-in-over-the-section-nothing-reads-back",
+        fixture: { definition: "base+patch", patch: withTotal({ value: "count(sort(rows))" }) },
+        expect: all(accepted(true), { op: "codes", exactly: [] })
+      },
+      {
+        id: "a-count-of-the-rows-a-cell-reads-back",
+        fixture: {
+          definition: "base+patch",
+          patch: withTotal({ value: "count(reverse(rows))" }, { value: "total + 1" })
+        },
+        input: run(flatValid({ "rows[0].n": 2 })),
         expect: all(accepted(true), { op: "codes", exactly: [] })
       }
     ],
