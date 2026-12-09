@@ -73,6 +73,17 @@ The diagnostics keys (all under `datum.runtime.diagnostics.`; the guide is [docs
 | `capture.max-bytes` | `64MB` | the most bytes all kept captures take |
 | `capture.queue-bytes` | `64MB` | the most bytes waiting to be written |
 
+The host keys (`datum.host.*`) are what the host tells the program on every validation run; the full table is in
+[docs/spring.md](../../docs/spring.md). One of them is a number:
+
+| Key | Default | |
+|---|---|---|
+| `datum.host.rows-cap` | `500` | the most rows a data grid or a repeating section may hold, a whole number from 1 to 9007199254740991, sent to the program as `rowsCap`; a submission holding more is refused with `rows.max`. Any other value stops the start naming the property. A grid's own smaller `maxRows` still applies, and an authored `maxRows` above 500 is still held to 500. Set the page's `rows-cap` to the same number |
+
+Without Spring it is `SandboxSettings.builder().rowsCap(2000L)`, or `HostOptions.withRowsCap(2000L)` on options of the
+application's own. A `rowsCap` a caller puts on a context is never read: the host's is set over it, and removed when the
+host has none.
+
 ## Build
 
 From this directory, with the Maven wrapper (JDK 17 or newer; the `jdk25` profile turns on the Panama runner's

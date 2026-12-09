@@ -53,6 +53,23 @@ const formulaBoundGrid: Fixture = {
   )
 };
 
+/** OPT-14's grid with a lone checkbox beside its text cell. */
+const tickGrid: Fixture = {
+  definition: "base+patch",
+  patch: addComponents({
+    id: "lines",
+    type: "dataGrid",
+    configuration: { minRows: 2, maxRows: 3 },
+    collection: { collectionPath: "orders" },
+    children: {
+      content: [
+        { id: "item", type: "text", configuration: {} },
+        { id: "sent", type: "checkbox", configuration: {} }
+      ]
+    }
+  })
+};
+
 /** A value posted as `addr.pick` (the fixture's select; options ok and fine). */
 const pick = (value: Json): Record<string, Json> => flatValid({ "addr.pick": value });
 
@@ -539,6 +556,24 @@ export const OPTIONS_VECTORS: Vector[] = [
       {
         id: "an-empty-row-beside-filled-rows",
         input: run(flatValid({ orders: [{ item: "a" }, {}, { item: "c" }] })),
+        expect: fine
+      },
+      // A row counts when a cell holds an answer `required` would accept: blank text is none.
+      {
+        id: "rows-of-blank-text-do-not-meet-the-minimum",
+        input: run(flatValid({ orders: [{ item: "" }, { item: "  " }] })),
+        expect: all(accepted(false), { op: "codes", exactly: ["rows.min@orders"] })
+      },
+      {
+        id: "a-row-of-blank-text-and-an-unticked-box",
+        fixture: tickGrid,
+        input: run(flatValid({ orders: [{ item: "a" }, { item: "", sent: false }] })),
+        expect: all(accepted(false), { op: "codes", exactly: ["rows.min@orders"] })
+      },
+      {
+        id: "a-ticked-box-fills-a-row",
+        fixture: tickGrid,
+        input: run(flatValid({ orders: [{ item: "a" }, { item: "", sent: true }] })),
         expect: fine
       },
       {

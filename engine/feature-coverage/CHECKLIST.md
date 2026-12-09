@@ -25,7 +25,7 @@ Every scenario also runs the shared assertions (`lib/shared.mjs`) at each state 
 |---|---|
 | SUM-01 | The summary lists every blocking error, in form order, under a heading with the count |
 | SUM-02 | Each summary link moves focus to its field's focus target (checked option, else first control; a date's first missing part) |
-| SUM-03 | A data-grid cell error links to that row's field; a cell error no row owns links to the grid's Add button |
+| SUM-03 | A data-grid cell error links to that row's field; a cell error no row owns links to the grid's Add button; a grid's too-few-rows error links to the first field of its first drawn row that is not filled, else the Add button |
 | SUM-04 | Form-level errors are listed without a field link |
 | SUM-05 | The summary updates as errors are corrected and goes once none are left |
 | SUM-06 | Warnings and info never appear in the summary |

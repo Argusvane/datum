@@ -2,6 +2,10 @@
 // the summary, a grid's legend and the first-error focus read these. error-wording.ts
 // re-exports every one of them.
 import type { FormError } from "../../core/errors/form-error.js";
+import { kernelIsEmptyValue } from "../../core/schema/answer-kinds.js";
+import { kernelKindBase } from "../../core/schema/component-kinds.js";
+import type { ComponentNode } from "../../core/schema/types.js";
+import { kernelFoldHoldsOwnAnswer } from "../../core/state/submittable-fold.js";
 import { stringifyComponentPath } from "../../core/tree/component-path.js";
 import type { RenderCollectionRows, RenderComponentModel } from "./component-model.js";
 
@@ -75,6 +79,44 @@ export function gridOfCellError(
       return parent;
     }
     id = parent.parentId;
+  }
+  return undefined;
+}
+
+/**
+ * Where a grid's too-few-rows error (`rows.min`) sends the person: the value path of the first
+ * control that can take focus (shown, not disabled) in the first drawn row that is not filled,
+ * a row none of whose cells holds an answer `required` would accept, as validation counts the
+ * rows (`kernelIsEmptyValue`, each cell by its type through the definition's `kinds` map; a
+ * grid nested in the row keeps its own rows and is no cell of this one). A row with no such
+ * control is passed over for the next. `undefined` when every drawn row is filled, or none is
+ * drawn: the error is then answered by adding a row.
+ */
+export function unfilledRowTargetOf(grid: RenderComponentModel, kinds?: unknown): string | undefined {
+  if (grid.rows === undefined) {
+    return undefined;
+  }
+  const cells = new Set<string>();
+  const collect = (node: ComponentNode): void => {
+    for (const child of Object.values(node.children ?? {}).flat()) {
+      if (child.collection === undefined && kernelKindBase(child.type, kinds) !== "dataGrid") {
+        if (kernelFoldHoldsOwnAnswer(child)) {
+          cells.add(child.id);
+        }
+        collect(child);
+      }
+    }
+  };
+  collect(grid.node);
+  for (const entry of grid.rows.entries) {
+    const row = entry.filter((model) => cells.has(model.id));
+    if (row.some((model) => !kernelIsEmptyValue(model.value, model.type, kinds))) {
+      continue;
+    }
+    const control = row.find((model) => model.visible && !model.disabled);
+    if (control !== undefined) {
+      return control.valuePath;
+    }
   }
   return undefined;
 }

@@ -18,7 +18,7 @@ import {
   journeyRenameEdits as legacyJourneyRenameEdits,
   journeyTreeRenames as legacyJourneyTreeRenames
 } from "./legacy/designer-trees-legacy.js";
-import { isComponentIdThatIsNoId, withoutScopedJourneyConditions } from "./fixed-kinds.js";
+import { isComponentIdThatIsNoId, spellsScopeWordPlaceholder, withoutScopedJourneyConditions } from "./fixed-kinds.js";
 import { nextOp } from "./rewrite-ops.js";
 
 /**
@@ -29,8 +29,10 @@ import { nextOp } from "./rewrite-ops.js";
  * (another id, another source kind, a clearing, a copy of the committed value), and drafts of
  * other properties. Then a seeded sequence of renames and moves of data is followed into each,
  * and after every step what the follower returns, the tree, the drafts and the history are the
- * same, byte for byte, through an Undo and a Redo of every step. Every journey is opened as its
- * designer's tree, and the edits a rename makes in it are the same.
+ * same, byte for byte, through an Undo and a Redo of every step. A layout's sequence ends once a
+ * rename has made a bare placeholder led by a scope word in it (`{{host.x}}`), which the two read
+ * differently by design (fixed-kinds.ts). Every journey is opened as its designer's tree, and the
+ * edits a rename makes in it are the same.
  */
 
 const GENERATED = 300;
@@ -216,6 +218,11 @@ describe(seeded("the open designers' followers on the reference index follow as 
         draft(legacy, rng(seed), idsOf(root));
         expect(state(current)).toBe(state(legacy));
         for (let step = 0; step < STEPS; step += 1) {
+          // A rename can make a placeholder lead with a scope word (a field renamed `host` or `row`), which
+          // the two follow differently by design (fixed-kinds.ts): the sequence ends there, both still alike.
+          if (spellsScopeWordPlaceholder(state(current))) {
+            break;
+          }
           const op = nextOp(root, r);
           if (!op) {
             break;
@@ -253,6 +260,35 @@ describe(seeded("the open designers' followers on the reference index follow as 
     });
     expect(operations).toBeGreaterThan(3000);
     expect(changed).toBeGreaterThan(500);
+  });
+
+  it("a bare placeholder led by a scope word is a field's: followed now, left by the oracle, and out of the comparison", () => {
+    // The smallest case of a nightly failure: a caption reading the field `items` under `sub`, the
+    // field renamed `host`, then its data moved.
+    const tree: ComponentNode = {
+      id: "document",
+      type: "pdf-document",
+      configuration: {},
+      children: { body: [{ id: "n1", type: "pdf-signature", configuration: { label: "Dear {{ items.sub }}" } }] }
+    };
+    const current = new BuilderController({ initialRoot: structuredClone(tree) });
+    const legacy = new BuilderController({ initialRoot: structuredClone(tree) });
+    const caption = (controller: BuilderController): unknown =>
+      (controller.snapshot().children!.body![0]!.configuration as { label: string }).label;
+    // The rename: both follow it, and the sequence ends on what it made.
+    expect(spellsScopeWordPlaceholder(state(current))).toBe(false);
+    const rename = [{ from: "items", to: "host" }];
+    expect(followRenameInLayoutTree(current, "items", "host", rename)).toBe(true);
+    expect(legacyFollowRenameInLayoutTree(legacy, "items", "host", rename)).toBe(true);
+    expect(caption(current)).toBe("Dear {{ host.sub }}");
+    expect(state(current)).toBe(state(legacy));
+    expect(spellsScopeWordPlaceholder(state(current))).toBe(true);
+    // The move the comparison no longer makes: the field's placeholder follows its data, and the oracle leaves it.
+    const move = [{ from: "host", to: "total" }];
+    expect(followRenameInLayoutTree(current, "", "", move)).toBe(true);
+    expect(legacyFollowRenameInLayoutTree(legacy, "", "", move)).toBe(false);
+    expect(caption(current)).toBe("Dear {{ total.sub }}");
+    expect(caption(legacy)).toBe("Dear {{ host.sub }}");
   });
 
   it(`journeyTreeRenames and journeyRenameEdits: every journey's designer tree, ${STEPS} renames`, () => {

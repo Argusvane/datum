@@ -121,6 +121,12 @@ export interface TestsRunnerOptions {
    * data-source-backed choice has options without a `given options for`; a given still wins.
    */
   dataSources?(): DataSourceSet | undefined;
+  /**
+   * The host's cap on the rows a collection may hold (`BuilderController.rowsCap()`), read at the
+   * start of every scenario: the runtime a scenario runs on is built with it, so a `set` or an
+   * `add row` is refused where the host's form would refuse it. Absent, or `undefined`: 500.
+   */
+  rowsCap?(): number | undefined;
 }
 
 export interface TestsRunner {

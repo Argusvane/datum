@@ -266,6 +266,7 @@ export {
   type PluginPlatformResult,
   type TranslationCatalog,
   type ValidationMessageCatalog,
+  type WasmAbiCheck,
   type WasmLogEntry,
   type WasmLogLevel,
   type WasmPluginModule,

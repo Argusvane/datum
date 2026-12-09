@@ -105,7 +105,8 @@ async function run(options: CliOptions, io: CliIo): Promise<ExitCode> {
     coverage: options.coverage,
     failOn: options.failOn,
     startedAt,
-    ...(program !== undefined ? { program } : {})
+    ...(program !== undefined ? { program } : {}),
+    ...(options.rowsCap !== undefined ? { rowsCap: options.rowsCap } : {})
   });
   if (options.out === undefined) {
     for (const format of options.reports) {

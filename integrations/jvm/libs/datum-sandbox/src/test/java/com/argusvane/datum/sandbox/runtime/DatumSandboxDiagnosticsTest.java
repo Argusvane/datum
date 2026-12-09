@@ -564,7 +564,8 @@ class DatumSandboxDiagnosticsTest {
                 settings,
                 builder -> builder.limits(
                                 ProgramLimits.builder().validationSeconds(9L).build())
-                        .hostOptions(new HostOptions("warn", null, "Pacific/Chatham", Clock.systemUTC())));
+                        .hostOptions(new HostOptions("warn", null, "Pacific/Chatham", Clock.systemUTC())
+                                .withRowsCap(2000L)));
         Map<String, Entry> entries = new java.util.LinkedHashMap<>();
         replaced.explain().entries().forEach(entry -> entries.put(entry.key(), entry));
         assertThat(entries.get("datum.runtime.engine")).satisfies(entry -> {
@@ -586,6 +587,9 @@ class DatumSandboxDiagnosticsTest {
                 .satisfies(entry -> assertThat(entry.source()).isEqualTo(Source.REPLACED));
         // A zone other than the JVM's, so it differs from what the settings (no zone: the JVM's) give.
         assertThat(entries.get("datum.host.time-zone").value()).isEqualTo("Pacific/Chatham");
+        assertThat(entries.get("datum.host.rows-cap"))
+                .satisfies(entry -> assertThat(entry.value()).isEqualTo(2000L))
+                .satisfies(entry -> assertThat(entry.source()).isEqualTo(Source.REPLACED));
         assertThat(entries.get("datum.runtime.validation.concurrency")).satisfies(entry -> {
             assertThat(entry.value()).as("the setting stays a number").isEqualTo(0);
             assertThat(entry.resolved())

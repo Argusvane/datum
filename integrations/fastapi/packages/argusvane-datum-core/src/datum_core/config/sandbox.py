@@ -81,6 +81,7 @@ def sandbox_settings(config: DatumConfig) -> SandboxSettings:
                 "time_zone": "time_zone",
                 "unknown_fields": "unknown_fields",
                 "log_level": "log_level",
+                "rows_cap": "rows_cap",
             },
         ),
         (runtime.diagnostics, {"trace": "trace", "report": "report"}),

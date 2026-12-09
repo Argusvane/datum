@@ -26,7 +26,7 @@ import type { RenderComponentModel, RenderNotice } from "./component-model.js";
 import { asRecord } from "../../core/util/values.js";
 
 // Which row or grid an error is shown against is its own module's.
-export { gridOfCellError, rowModelOfError, rowModelsByValuePath } from "./row-errors.js";
+export { gridOfCellError, rowModelOfError, rowModelsByValuePath, unfilledRowTargetOf } from "./row-errors.js";
 
 /**
  * Where a field's error words come from, beyond what the definition itself authors.

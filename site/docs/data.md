@@ -43,7 +43,7 @@ The id is what rules, errors and the builder's selection use, and it is unique a
 - Only a `container` adds a level to the data, and its **Nest data under this id** switch turns that off.
 - Fieldsets, panels, grids, tabs, steps and button groups only arrange the form.
 - A data grid, or any container bound to a collection, stores its rows as one list at its path.
-- A row the person left empty is kept as `{}`, so the server reads the rows the person saw. An empty row counts toward a grid's maximum, and not toward its minimum.
+- A row the person left empty is kept as `{}`, so the server reads the rows the person saw. An empty row counts toward a grid's maximum, and not toward its minimum. Neither does a row holding only blank text, unticked boxes or empty lists: the minimum counts the rows with an answer `required` would accept.
 
 ## Answers of hidden fields
 

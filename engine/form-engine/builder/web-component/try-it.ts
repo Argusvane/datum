@@ -115,6 +115,11 @@ export interface CheckAnswersOptions {
    * against, as the form's runtime counts them. Absent, the grid's fixed bounds stand.
    */
   rowBounds?: Readonly<Record<string, { minRows: number; maxRows: number | undefined }>> | undefined;
+  /**
+   * The most rows a collection may hold, as the tried runtime holds it (`rowsCap()`, the builder's
+   * `rowsCap`): a collection holding more is a `rows.max` problem. Absent, 500.
+   */
+  rowsCap?: number | undefined;
   /** What a label resolves through in {@link checkAnswers} (the form's map, the host's catalog); absent, the authored label. */
   sources?: TextSources;
 }
@@ -135,7 +140,8 @@ export function checkAnswerErrors(
     ...(options.invalidRows !== undefined ? { invalidRowPaths: options.invalidRows } : {}),
     ...(options.requiredRows !== undefined ? { requiredRowPaths: options.requiredRows } : {}),
     ...(options.kinds !== undefined ? { kinds: options.kinds } : {}),
-    ...(options.rowBounds !== undefined ? { dataGridRowBounds: options.rowBounds } : {})
+    ...(options.rowBounds !== undefined ? { dataGridRowBounds: options.rowBounds } : {}),
+    ...(options.rowsCap !== undefined ? { rowsCap: options.rowsCap } : {})
   }) as ValidationResult;
   return result.errors.filter(
     (error) => error.componentId === undefined || !options.hidden(error.componentId, error.path)
@@ -1692,7 +1698,9 @@ export function createTryIt(options: TryItOptions & TryItWordsOptions): TryItCon
       },
       kinds: formKinds(options.controller()),
       // A grid's row rules as the runtime worked them out: the preview's and a mode's FormRuntime both lend them.
-      rowBounds: runtime.dataGridRowBounds?.()
+      rowBounds: runtime.dataGridRowBounds?.(),
+      // The row cap the tried runtime holds its rows to: the preview's and a mode's FormRuntime both say it.
+      rowsCap: runtime.rowsCap?.()
     });
   }
 
@@ -1723,12 +1731,15 @@ export function createTryIt(options: TryItOptions & TryItWordsOptions): TryItCon
       const kinds = formKinds(options.controller());
       // The host values of Try it's Settings, so the server's checks judge a `host.` rule as the preview does.
       const hostContext = options.trySettings()?.tryHostContext();
+      // The host's row cap, so the server's checks hold a collection to the number the preview does.
+      const rowsCap = (options.trySettings() ?? options.controller())?.rowsCap();
       const outcome = await checks.run({
         root,
         answers: tried,
         locale,
         ...(kinds !== undefined ? { kinds } : {}),
-        ...(hostContext !== undefined ? { hostContext } : {})
+        ...(hostContext !== undefined ? { hostContext } : {}),
+        ...(rowsCap !== undefined ? { rowsCap } : {})
       });
       if (!ticket()) {
         // Another form loaded while they ran: their problems are the last form's.

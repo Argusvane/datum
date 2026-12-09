@@ -127,3 +127,27 @@ def test_paths_are_left_out_of_the_management_read_but_not_the_log() -> None:
     keys = [entry["key"] for entry in entries]
     assert "datum.runtime.diagnostics.capture.directory" not in keys
     assert "datum.runtime.diagnostics.capture.enabled" in keys
+
+
+# -- the row cap (`datum.host.rows_cap`) -------------------------------------------------------------------------------
+
+
+def test_the_row_cap_is_unset_by_default_and_kept_as_given() -> None:
+    defaults = SandboxSettings.defaults()
+    assert defaults.host.rows_cap is None
+    entry = defaults.explain().get("datum.host.rows_cap")
+    assert (entry.value, entry.source) == (None, Source.DEFAULT)
+    raised = SandboxSettings.build(rows_cap=2000)
+    assert raised.host.rows_cap == 2000
+    entry = raised.explain().get("datum.host.rows_cap")
+    assert (entry.value, entry.source) == (2000, Source.CONFIGURED)
+    assert SandboxSettings.build(rows_cap=1).host.rows_cap == 1
+    assert SandboxSettings.build(rows_cap=2**53 - 1).host.rows_cap == 2**53 - 1
+
+
+@pytest.mark.parametrize("bad", [0, -1, 2.5, 500.0, "500", True, False, 2**53, float("nan"), [500]])
+def test_a_row_cap_that_is_no_positive_whole_number_refuses_the_build(bad: object) -> None:
+    with pytest.raises(
+        DatumConfigurationError, match=r"datum\.host\.rows_cap is .*whole number from 1 to 9007199254740991"
+    ):
+        SandboxSettings.build(rows_cap=bad)  # type: ignore[arg-type]

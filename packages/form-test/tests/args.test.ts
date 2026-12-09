@@ -22,6 +22,8 @@ describe("argument parsing", () => {
     [["a.json", "--runner=runtime"], { runner: "runtime" }],
     [["a.json", "--program", "p.js"], { program: "p.js" }],
     [["a.json", "--runner", "kernel", "--program", "p.js"], { runner: "kernel", program: "p.js" }],
+    [["a.json", "--rows-cap", "2000"], { rowsCap: 2000 }],
+    [["a.json", "--rows-cap=1"], { rowsCap: 1 }],
     [["a.json", "--report", "json,junit"], { reports: ["json", "junit"] }],
     [["a.json", "--report", "junit", "--report=json", "--report", "junit"], { reports: ["junit", "json"] }],
     [["a.json", "--out", "out"], { out: "out" }],
@@ -52,7 +54,12 @@ describe("argument parsing", () => {
     [["a.json", "--coverage=yes"], /--coverage takes no value/],
     [["--tests", "x.datum-test"], /at least one definition/],
     [["a.json", "b.json", "--tests", "x.datum-test"], /--tests needs exactly one definition, not 2/],
-    [["a.json", "--runner", "runtime", "--program", "p.js"], /--program is the kernel side's program/]
+    [["a.json", "--runner", "runtime", "--program", "p.js"], /--program is the kernel side's program/],
+    [["a.json", "--rows-cap", "0"], /--rows-cap is a whole number of rows above 0, not "0"/],
+    [["a.json", "--rows-cap", "1.5"], /--rows-cap is a whole number of rows above 0/],
+    [["a.json", "--rows-cap", "1e3"], /--rows-cap is a whole number of rows above 0/],
+    [["a.json", "--rows-cap", "-5"], /--rows-cap/],
+    [["a.json", "--rows-cap", "9007199254740992"], /--rows-cap is a whole number of rows above 0/]
   ])("refuses %j", (argv, message) => {
     expect(() => parseArgs(argv)).toThrow(UsageError);
     expect(() => parseArgs(argv)).toThrow(message);
@@ -63,6 +70,7 @@ describe("argument parsing", () => {
       "--tests",
       "--runner",
       "--program",
+      "--rows-cap",
       "--report",
       "--out",
       "--coverage",

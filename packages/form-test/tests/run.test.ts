@@ -277,6 +277,81 @@ describe("runFormTests over the fixture forms", () => {
   });
 });
 
+describe("runFormTests under a host's row cap", () => {
+  // A grid and a section with no maximum of their own: the row cap alone holds them.
+  function rowsForm(tests: string[]): FormDefinition {
+    return {
+      id: "rows",
+      version: "1",
+      schemaVersion: "1",
+      root: {
+        id: "root",
+        type: "form",
+        configuration: { label: "Rows" },
+        children: {
+          content: [
+            {
+              id: "lines",
+              type: "dataGrid",
+              configuration: { label: "Lines", initialRows: 0 },
+              collection: { collectionPath: "lines" },
+              children: { content: [{ id: "sku", type: "text", configuration: { label: "SKU" } }] }
+            },
+            {
+              id: "people",
+              type: "repeatingSection",
+              configuration: { label: "People" },
+              collection: { collectionPath: "people", itemFields: ["person"] },
+              children: { content: [{ id: "person", type: "text", configuration: { label: "Person" } }] }
+            }
+          ]
+        }
+      },
+      tests: { scenarios: tests.map((source, index) => ({ id: `t${index + 1}`, source })) }
+    } as unknown as FormDefinition;
+  }
+  const ROW_501 = [
+    'test "grid row 501"\n  set lines[500].sku = "x"\n  expect rows of lines = 501\n  submit\n  expect accepted',
+    'test "section row 501"\n  set people[500].person = "x"\n  expect rows of people = 501\n  submit\n  expect accepted'
+  ];
+  const input = (tests: string[]): FormTestsInput => ({ definition: rowsForm(tests), path: "rows.json", sources: [] });
+  const sideStatuses = (report: Report): string[][] =>
+    report.forms[0]!.scenarios.map((scenario) => [
+      scenario.status,
+      scenario.sides.runtime?.status ?? "-",
+      scenario.sides.kernel?.status ?? "-"
+    ]);
+
+  it("refuses row 501 on both sides by default, the same on each", async () => {
+    const report = await run([input(ROW_501)]);
+    expect(sideStatuses(report)).toEqual([
+      ["error", "error", "error"],
+      ["error", "error", "error"]
+    ]);
+  });
+
+  it("takes row 501 on both sides under a raised cap, and refuses the row past it", async () => {
+    const report = await run([input(ROW_501)], { rowsCap: 600 });
+    expect(sideStatuses(report)).toEqual([
+      ["passed", "passed", "passed"],
+      ["passed", "passed", "passed"]
+    ]);
+    const past = await run([input(['test "row 601"\n  set lines[600].sku = "x"'])], { rowsCap: 600 });
+    expect(sideStatuses(past)).toEqual([["error", "error", "error"]]);
+  });
+
+  it("holds both sides to a lowered cap", async () => {
+    const report = await run([input(['test "row 3"\n  set lines[2].sku = "x"'])], { rowsCap: 2 });
+    expect(sideStatuses(report)).toEqual([["error", "error", "error"]]);
+  });
+
+  it("refuses a cap that is no whole number above 0 before anything runs", async () => {
+    for (const rowsCap of [0, -1, 1.5, Number.NaN]) {
+      await expect(run([input(ROW_501)], { rowsCap })).rejects.toThrow(InputError);
+    }
+  });
+});
+
 describe("runScenarioOnSides", () => {
   const scenario = kernelParseFormTests('test "one"\n  expect name required', formulaFunctionSignatures())
     .scenarios[0]!;

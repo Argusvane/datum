@@ -19,7 +19,7 @@ import { resolveThroughDataSourceSet } from "../../render/core/host-data-sources
 import type { CollectionOperations } from "../../core/schema/collection.js";
 import { collectionPathOf } from "../../core/tree/data-scope.js";
 import {
-  DATA_GRID_ROWS_CAP,
+  rowsCapOf,
   dataGridSettingsOf,
   isDataGrid,
   normalizeDataGrids,
@@ -120,6 +120,13 @@ export interface BuilderPreviewRuntimeOptions {
    * one, or with none declared, the PDF is the one the engine derives from the form.
    */
   pdfConfiguration?: (() => PdfConfiguration | undefined) | undefined;
+  /**
+   * The host's cap on the rows a collection (a data grid or a repeating section) may hold, as the
+   * form's runtime takes it (`FormRuntimeDependencies.rowsCap`): the preview seeds, adds and
+   * offers Add up to it. A positive safe integer; anything else, or none, 500. Preview state
+   * only, never in the form.
+   */
+  rowsCap?: number | undefined;
 }
 
 /** What {@link BuilderPreviewRuntime.setFormRoot} draws the tree as, besides the tree itself. */
@@ -155,6 +162,8 @@ export class BuilderPreviewRuntime implements RenderHostRuntime {
   private resolver: DataSourceResolver;
   private dataSources: DataSourceSet | undefined;
   private todayValue: string | undefined;
+  /** The host's row cap as given ({@link BuilderPreviewRuntimeOptions.rowsCap}); `undefined`, the default. */
+  private rowsCapGiven: number | undefined;
   /** What the rules' `host.` paths read: Try it's Settings' host values, preview state only (see {@link setHostContext}). */
   private hostContextValue: Record<string, unknown> | undefined;
   private functionsValue: Record<string, (args: unknown[]) => unknown> | undefined;
@@ -184,6 +193,7 @@ export class BuilderPreviewRuntime implements RenderHostRuntime {
     this.localizationSource = options.localization;
     this.pdfSource = options.pdfConfiguration;
     this.todayValue = options.today;
+    this.rowsCapGiven = options.rowsCap;
     this.functionsValue = options.functions;
     this.signaturesValue = options.signatures;
     this.translationsValue = options.translations;
@@ -258,7 +268,9 @@ export class BuilderPreviewRuntime implements RenderHostRuntime {
       if (collection.initialRows === 0 || this.entryCount(collectionPath) > 0) {
         continue;
       }
-      for (let index = 0; index < collection.initialRows; index += 1) {
+      // Within the row cap, as the form's runtime seeds them.
+      const initial = Math.min(collection.initialRows, this.rowsCap());
+      for (let index = 0; index < initial; index += 1) {
         for (const field of collection.itemFields) {
           this.store.setComputedValue(parseComponentPath(`${collectionPath}[${index}].${field}`), undefined);
         }
@@ -312,9 +324,9 @@ export class BuilderPreviewRuntime implements RenderHostRuntime {
   }
 
   /**
-   * Appends an empty row (a data grid's Add), within the grid's maximum as of the last recompute:
-   * its `rules.maxRows` where that came to a number, else its fixed one, as the form's runtime
-   * refuses an Add. Returns its index.
+   * Appends an empty row (a data grid's Add), within the grid's maximum as of the last recompute
+   * (its `rules.maxRows` where that came to a number, else its fixed one) and within the row cap
+   * ({@link rowsCap}), as the form's runtime refuses an Add. Returns its index.
    */
   public addRow(collectionPath: string, row: Record<string, unknown> = {}): number {
     const collection = this.requireCollection(collectionPath);
@@ -322,7 +334,9 @@ export class BuilderPreviewRuntime implements RenderHostRuntime {
       throw new Error(`Collection ${collectionPath} does not allow adding rows`);
     }
     const rows = this.rowsOf(collectionPath, collection);
-    const limit = kernelOwn(this.dataGridRowBounds(), collection.componentId)?.maxRows ?? DATA_GRID_ROWS_CAP;
+    const cap = this.rowsCap();
+    const own = kernelOwn(this.dataGridRowBounds(), collection.componentId)?.maxRows;
+    const limit = own !== undefined && own < cap ? own : cap;
     if (rows.length + 1 > limit) {
       throw new Error(`Collection ${collectionPath} holds the most rows it may (${limit})`);
     }
@@ -366,6 +380,7 @@ export class BuilderPreviewRuntime implements RenderHostRuntime {
       formId: PREVIEW_FORM_ID,
       ...(this.todayValue !== undefined ? { today: () => this.todayValue } : {}),
       ...(this.hostContextValue !== undefined ? { hostContext: this.hostContextValue } : {}),
+      ...(this.rowsCapGiven !== undefined ? { rowsCap: this.rowsCap() } : {}),
       ...(this.functionsValue !== undefined ? { functions: this.functionsValue } : {}),
       ...(this.signaturesValue !== undefined ? { signatures: this.signaturesValue } : {}),
       applyComputedValue: (componentId, value) => {
@@ -471,6 +486,27 @@ export class BuilderPreviewRuntime implements RenderHostRuntime {
       return;
     }
     this.dataSources = dataSources;
+    this.publish(FormEventType.FORM_INITIALIZED);
+  }
+
+  /**
+   * The most rows a collection may hold, a data grid and a repeating section alike
+   * (`FormRuntime.rowsCap`): the host's cap as the builder was given it, else 500. What an added
+   * row is refused at and the renderer disables Add at.
+   */
+  public rowsCap(): number {
+    return rowsCapOf(this.rowsCapGiven);
+  }
+
+  /** The host's row cap changed (the builder's `rowsCap`): the form is drawn again, so Add follows it. Rows already held stay. */
+  public setRowsCap(rowsCap: number | undefined): void {
+    if (rowsCap === this.rowsCapGiven) {
+      return;
+    }
+    this.rowsCapGiven = rowsCap;
+    // The rules are read up to the cap (a grid's rows for their cells' checks): worked out again under the new one.
+    this.orchestrator = this.buildOrchestrator();
+    this.recompute();
     this.publish(FormEventType.FORM_INITIALIZED);
   }
 

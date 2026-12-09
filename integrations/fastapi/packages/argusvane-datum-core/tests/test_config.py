@@ -125,6 +125,12 @@ def test_every_docs_example_size_parses() -> None:
     [
         ({"host": {"formula_errors": "ignore"}}, ("host", "formula_errors")),
         ({"host": {"log_level": "loud"}}, ("host", "log_level")),
+        ({"host": {"rows_cap": 0}}, ("host", "rows_cap")),
+        ({"host": {"rows_cap": -5}}, ("host", "rows_cap")),
+        ({"host": {"rows_cap": 2.5}}, ("host", "rows_cap")),
+        ({"host": {"rows_cap": "many"}}, ("host", "rows_cap")),
+        ({"host": {"rows_cap": True}}, ("host", "rows_cap")),
+        ({"host": {"rows_cap": 9007199254740992}}, ("host", "rows_cap")),
         ({"pdf": {"fonts": "wingdings"}}, ("pdf", "fonts")),
         ({"pdf": {"seal": {"certify": "everything"}}}, ("pdf", "seal", "certify")),
         ({"web": {"throttle": {"by": ["ip", "cookie"]}}}, ("web", "throttle", "by", "1")),

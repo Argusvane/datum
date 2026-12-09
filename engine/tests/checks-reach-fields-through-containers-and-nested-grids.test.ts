@@ -84,10 +84,10 @@ describe("checks reach a grid's fields through any container, and a grid inside 
     ["file", { "g[0].up": [] }, ["required@g[0].up"]],
     ["fileInFieldset", { "g[0].up": [], "g[1].up": null }, ["required@g[0].up", "required@g[1].up"]],
     ["nested", { g: [{}] }, ["rows.min@inner"]],
-    ["nested", { g: [{}], "inner[0].x": "" }, ["required@inner[0].x"]],
+    ["nested", { g: [{}], "inner[0].x": "" }, ["required@inner[0].x", "rows.min@inner"]],
     ["nested", { g: [{}], "inner[0].x": "abc", "inner[1].x": "abc", "inner[2].x": "abc" }, ["rows.max@inner"]],
     ["nested", { g: [{}], "inner[0].x": "abc", "inner[1].x": "ABCD" }, ["pattern@inner[1].x"]],
-    ["nestedInFieldset", { g: [{}], "inner[0].x": "" }, ["required@inner[0].x"]],
+    ["nestedInFieldset", { g: [{}], "inner[0].x": "" }, ["required@inner[0].x", "rows.min@inner"]],
     ["nestedInFieldset", { g: [{}] }, ["rows.min@inner"]]
   ] as const)("%s with %j: %j on both sides", (tree, values, expected) => {
     const root = TREES[tree]!;

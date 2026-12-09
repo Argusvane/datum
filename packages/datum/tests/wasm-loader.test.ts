@@ -34,6 +34,24 @@ describe("wasm loader", () => {
     }
   });
 
+  it("takes an assigned host that names no ABI only when the page allows it, and never one that names another", () => {
+    for (const host of [{}, { run() {} }, { abiVersion: undefined }, { abiVersion: null }]) {
+      expect(assignedHostAbiProblem(host, "strict"), JSON.stringify(host)).toMatch(/speaks no ABI version/);
+      expect(assignedHostAbiProblem(host, "allow-unstated"), JSON.stringify(host)).toBeUndefined();
+    }
+    expect(assignedHostAbiProblem({ abiVersion: WASM_ABI_VERSION }, "allow-unstated")).toBeUndefined();
+    // A version stated and not this one is another ABI under either word, near misses included.
+    for (const version of ["0.0.1", "2.0.0", "1.1.0", "", "1.0", `${WASM_ABI_VERSION} `]) {
+      expect(assignedHostAbiProblem({ abiVersion: version }, "allow-unstated"), JSON.stringify(version)).toMatch(
+        /speaks ABI /
+      );
+    }
+    // A version stated as something that is no text is not this ABI either, and what is no object is no host.
+    for (const host of [{ abiVersion: 1 }, { abiVersion: false }, null, undefined, "1.0.0", 1]) {
+      expect(assignedHostAbiProblem(host, "allow-unstated"), JSON.stringify(host)).toMatch(/speaks no ABI version/);
+    }
+  });
+
   // The retry must ask for a URL the browser's module map has never seen.
   it("marks an ABI-mismatched or export-less URL for a fresh import on the next try", async () => {
     const wrong = mod(`export const WASM_ABI_VERSION="0.0.2";${fnExport}`);

@@ -58,7 +58,7 @@ A draft key that begins `__` is refused by the browser's draft store (`draft.res
 | File size | `maxFileSizeMb` per file. No limit unless set | `maxFileSize` |
 | Files in one field | 1 for a single-file field. For `multiple`, `maxFiles`, and 100 when it is not set | `fileCount` |
 | Data grid rows | 500. The grid's own minimum and maximum are whole numbers from 0 to 500. It opens with one row unless `initialRows` says otherwise | `rows.min`, `rows.max`. A bound outside 0 to 500 reads as unset, with a `component.dataGrid.bounds` warning |
-| Rows a data grid or a repeating section holds | 500, or the host's `rows-cap` (the server's `rowsCap`). A grid's own maximum applies below it; the form cannot raise it | `rows.max` |
+| Rows a data grid or a repeating section holds | 500, or the host's `rows-cap` (the server's `rowsCap`: `datum.host.rows-cap` on Spring Boot, `datum.host.rows_cap` on FastAPI). The builder's `rows-cap` and the form tests' `rowsCap` try and test a form under the same number. A grid's own maximum applies below it; the form cannot raise it | `rows.max` |
 | Options from a data source | 5,000 shown. Longer answers are cut and the field says how many are shown | The field's note, not an error |
 | Uploaded files embedded in a PDF | 4 MiB in all by default, set by the layout's `attachments.budgetMb`. Past it a file is skipped, or the PDF fails under `onExceeded: "fail"` | `attachment.skipped`, or `attachment_budget` |
 

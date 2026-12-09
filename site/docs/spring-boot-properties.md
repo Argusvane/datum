@@ -148,6 +148,7 @@ The output size caps of a run are fixed and have no property.
 | `datum.host.unknown-fields` | `strip` | What an answer the form has no component for does. `strip`: it is dropped. `keep`: it is kept. `reject`: the submission is refused. |
 | `datum.host.log-level` | `warn` | How much of a run's log the program keeps and the host relays: `off`, `error`, `warn`, `info` or `debug`. |
 | `datum.host.locked-answers` | `refuse` | What an answer on a disabled or read-only field that is not its default does. `refuse`: the submission is refused with `field.locked`. `reset`: the default is put back and the rest is judged. Only a default the server can work out is checked: a literal, or one reading `host.`. A default reading the day is not. |
+| `datum.host.rows-cap` | unset (500) | The most rows a data grid or a repeating section may hold, a whole number from 1 to 9007199254740991, sent to the program as `rowsCap`; a submission holding more is refused with `rows.max`. Unset, the program's 500 stands. Any other value (0, a negative number, a fraction, a word) stops the start naming the property. A grid's own `maxRows` still applies below it, and an authored `maxRows` above 500 is still read as 500. Give the page's `rows-cap` the same number. |
 
 ## Submissions
 

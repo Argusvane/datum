@@ -17,6 +17,8 @@ export interface CliOptions {
   runner: RunnerChoice;
   /** A sandbox program file the kernel side runs on; absent, the in-process kernel runs. */
   program?: string;
+  /** The host's row cap both sides run under (`--rows-cap`); absent, 500. */
+  rowsCap?: number;
   /** The reports to write, in the order given, each once. */
   reports: ReportFormat[];
   out?: string;
@@ -31,7 +33,7 @@ export class UsageError extends Error {
   }
 }
 
-const VALUE_FLAGS = new Set(["--tests", "--runner", "--program", "--report", "--out", "--fail-on"]);
+const VALUE_FLAGS = new Set(["--tests", "--runner", "--program", "--rows-cap", "--report", "--out", "--fail-on"]);
 const BOOLEAN_FLAGS = new Set(["--coverage", "--help", "-h", "--version"]);
 const REPORT_FORMATS: readonly ReportFormat[] = ["json", "junit", "md"];
 
@@ -49,6 +51,8 @@ Options
                                   sides judge differently is a parity finding)
   --program <file>                the sandbox program the kernel side runs on (default: the
                                   in-process kernel; not with --runner runtime)
+  --rows-cap <n>                  the most rows a data grid or a repeating section may hold, for a
+                                  form meant for a host that set its own cap (default 500)
   --report json|junit|md          the report formats (repeatable or comma-separated; default md)
   --out <dir>                     write form-tests.json / form-tests.xml / form-tests.md there and
                                   print one line per scenario; without it the reports print
@@ -118,6 +122,15 @@ export function parseArgs(argv: readonly string[]): CliOptions {
       case "--program":
         options.program = value;
         break;
+      case "--rows-cap": {
+        // Digits only: `Number` would also take "1e3", "0x10" and " 7 ".
+        const cap = /^[0-9]+$/.test(value) ? Number(value) : Number.NaN;
+        if (!Number.isSafeInteger(cap) || cap < 1) {
+          throw new UsageError(`--rows-cap is a whole number of rows above 0, not "${value}"`);
+        }
+        options.rowsCap = cap;
+        break;
+      }
       case "--report": {
         const formats = value
           .split(",")

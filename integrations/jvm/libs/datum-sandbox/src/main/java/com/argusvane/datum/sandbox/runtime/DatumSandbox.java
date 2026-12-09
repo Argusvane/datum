@@ -865,6 +865,11 @@ public final class DatumSandbox implements AutoCloseable {
         if (!hostOptions.zone().equals(hostAsSet.zone())) {
             swaps.add(Entry.replaced("datum.host.time-zone", hostOptions.zone().getId()));
         }
+        if (!Objects.equals(hostOptions.rowsCap(), hostAsSet.rowsCap())) {
+            swaps.add(Entry.replaced(
+                    "datum.host.rows-cap",
+                    hostOptions.rowsCap() == null ? HostOptions.DEFAULT_ROWS_CAP : hostOptions.rowsCap()));
+        }
         SettingsReport effective = settings.explain().with(swaps);
         List<Entry> slots = new ArrayList<>();
         Entry validation = effective.get(rt + "validation.concurrency");

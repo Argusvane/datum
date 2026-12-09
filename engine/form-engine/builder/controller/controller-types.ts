@@ -258,6 +258,14 @@ export interface BuilderControllerOptions {
    */
   dataSources?: DataSourceSet | undefined;
   /**
+   * The host's cap on the rows a collection (a data grid or a repeating section) may hold: the
+   * number the host gives its form (`rows-cap`) and its server (`rowsCap`). The canvas, Try it
+   * and the form's tests run under it, so a form meant for a host that raised the cap is tried
+   * as that host runs it. A positive safe integer; absent, 500. A host policy: never written to
+   * the definition, and a grid's own `maxRows` above 500 is still read as 500.
+   */
+  rowsCap?: number | undefined;
+  /**
    * Further data source ids the picker should offer: sources registered on the runtime rather
    * than defined at wiring time, which the builder cannot see on its own.
    */

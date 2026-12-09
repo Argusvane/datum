@@ -633,7 +633,9 @@ class DatumSandbox:
 
     def _host_options(self) -> HostOptions:
         host = self.settings.host
-        return HostOptions(host.formula_errors, host.risky_patterns, ZoneInfo(host.time_zone), self._now)
+        return HostOptions(
+            host.formula_errors, host.risky_patterns, ZoneInfo(host.time_zone), self._now, rows_cap=host.rows_cap
+        )
 
     def _bring_up_pdf(self, *, soft: bool) -> None:
         """Compose the PDF kernel and prove its ABI once, beside the sandbox's (only while `pdf` is on).

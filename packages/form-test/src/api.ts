@@ -44,6 +44,13 @@ export interface SideEnvironment {
   functions?: Record<string, (args: unknown[]) => unknown>;
   program?: ProgramInput;
   /**
+   * The host's cap on the rows a collection (a data grid or a repeating section) may hold, for a
+   * form meant for a host that raised or lowered it: both sides run under it, the runtime as its
+   * `rowsCap` and the kernel as every run's `context.rowsCap`. A positive safe integer; absent,
+   * 500. Never read from the definition.
+   */
+  rowsCap?: number;
+  /**
    * The kernel side's host, already made: a run or a vitest `describe` makes
    * one and shares it across scenarios, since a QuickJS host costs a program evaluation to
    * start. Absent, `runScenarioOnSides` makes its own and disposes it. A host given here is the

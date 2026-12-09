@@ -39,9 +39,10 @@ export default {
       t.check(`SUM-02: link ${i + 1}'s href ${href} names one element`, target.length === 1, target);
       await t.page.locator(LINKS).nth(i).click();
       await t.drawn();
-      // A grid's own line (its row count) goes to the grid's Add button; a field's to its control.
+      // A grid's too-few-rows line goes to the first control of its first drawn row that is not
+      // filled (the one row here, whose first cell is a date: its first part); a field's to its control.
       await t.expectFocus(
-        expected[i] === "grid" ? { id: "grid__add", tag: "button" } : { valuePath: expected[i], id },
+        expected[i] === "grid" ? { valuePath: "grid[0].when", id: `${id}__day` } : { valuePath: expected[i], id },
         `SUM-02: link ${i + 1} focuses ${expected[i]}'s control`
       );
       const active = await t.active();

@@ -56,7 +56,6 @@ import { coerceRows, coerceScalar, type Refusal } from "./coerce.js";
 import {
   ERRORS_CAP,
   GUIDANCE,
-  ROWS_CAP,
   acceptsFreeText,
   columnsOf,
   createMemoStore,
@@ -815,10 +814,21 @@ export function createFormAgentTools(host: FormAgentHost): AgentCatalogue<FormAg
     return wordErrors(touched.slice(0, ERRORS_CAP), fresh, reading.fields.messages, reading.pages);
   };
 
+  /**
+   * The rows a collection may hold now: its own bounds as the runtime resolved them, the most
+   * never above the runtime's row cap (`FormRuntime.rowsCap`, the host's number or 500), which is
+   * what the runtime itself refuses an added row at.
+   */
   const rowsCapOf = (reading: Reading, model: RenderComponentModel): { min: number; max: number } => {
     const bounds = reading.fields.bounds[model.id];
-    return { min: bounds?.minRows ?? 0, max: bounds?.maxRows ?? ROWS_CAP };
+    const cap = reading.runtime.rowsCap();
+    const own = bounds?.maxRows;
+    return { min: bounds?.minRows ?? 0, max: own !== undefined && own < cap ? own : cap };
   };
+
+  /** A collection's own most rows (a data grid's, as resolved), `null` where it names none: what a refusal below the least reports. */
+  const ownMaxOf = (reading: Reading, model: RenderComponentModel): number | null =>
+    reading.fields.bounds[model.id]?.maxRows ?? null;
 
   // ---- access ------------------------------------------------------
 
@@ -1783,7 +1793,7 @@ export function createFormAgentTools(host: FormAgentHost): AgentCatalogue<FormAg
                 rowsLimit(
                   collection,
                   cap.min,
-                  reading.fields.bounds[resolved.model.id]?.maxRows ?? null,
+                  list.length > cap.max ? cap.max : ownMaxOf(reading, resolved.model),
                   have,
                   list.length
                 )
@@ -2147,15 +2157,7 @@ export function createFormAgentTools(host: FormAgentHost): AgentCatalogue<FormAg
           refuse(rowsLocked(collection, "add"));
         }
         if (rows.length + count > cap.max) {
-          refuse(
-            rowsLimit(
-              collection,
-              cap.min,
-              reading.fields.bounds[model.id]?.maxRows ?? null,
-              rows.length,
-              rows.length + count
-            )
-          );
+          refuse(rowsLimit(collection, cap.min, cap.max, rows.length, rows.length + count));
         }
         const first: Record<string, unknown> = {};
         const refusedValues: RefusedWrite[] = [];
@@ -2194,15 +2196,7 @@ export function createFormAgentTools(host: FormAgentHost): AgentCatalogue<FormAg
         } catch (error) {
           const message = error instanceof Error ? error.message : String(error);
           if (message.includes("holds the most rows")) {
-            refuse(
-              rowsLimit(
-                collection,
-                cap.min,
-                reading.fields.bounds[model.id]?.maxRows ?? null,
-                rows.length,
-                rows.length + count
-              )
-            );
+            refuse(rowsLimit(collection, cap.min, cap.max, rows.length, rows.length + count));
           }
           if (message.includes("does not allow adding")) {
             refuse(rowsLocked(collection, "add"));
@@ -2240,15 +2234,7 @@ export function createFormAgentTools(host: FormAgentHost): AgentCatalogue<FormAg
           refuse(rowsLocked(collection, "remove"));
         }
         if (rows.length - 1 < cap.min) {
-          refuse(
-            rowsLimit(
-              collection,
-              cap.min,
-              reading.fields.bounds[model.id]?.maxRows ?? null,
-              rows.length,
-              rows.length - 1
-            )
-          );
+          refuse(rowsLimit(collection, cap.min, ownMaxOf(reading, model), rows.length, rows.length - 1));
         }
         const row = rows[index] as Record<string, unknown>;
         // The person's entries (`person-data`): every non-empty cell the catalogue did not
@@ -3040,7 +3026,13 @@ export function createFormAgentTools(host: FormAgentHost): AgentCatalogue<FormAg
     },
     maxRowsOf: (collection: string) => {
       const owner = collectionModel(memo, collection);
-      return owner !== undefined ? (runtime.dataGridRowBounds()[owner.id]?.maxRows ?? ROWS_CAP) : undefined;
+      if (owner === undefined) {
+        return undefined;
+      }
+      // The runtime's own cap, never a fixed one: a host that raised it lets an undo put a row back past 500.
+      const cap = runtime.rowsCap();
+      const own = runtime.dataGridRowBounds()[owner.id]?.maxRows;
+      return own !== undefined && own < cap ? own : cap;
     }
   });
 

@@ -430,10 +430,13 @@ export function kernelFormatFileSize(bytes: number): string {
  * keeps it at `collection[n]` + `suffix`. Walked as {@link kernelKnownKeyShapes} walks the
  * allowlist: a section nested in another keeps its own collection path and starts its own
  * suffixes, a section whose path is written with brackets defines nothing, and only a node
- * holding an answer of its own is listed ({@link kernelFoldHoldsOwnAnswer}). No prototype.
+ * holding an answer of its own is listed ({@link kernelFoldHoldsOwnAnswer}), with its `type` as
+ * written. No prototype.
  */
-export function kernelRowFields(root: ComponentNode): Record<string, { collection: string; suffix: string }> {
-  const fields = kernelRecord() as Record<string, { collection: string; suffix: string }>;
+export function kernelRowFields(
+  root: ComponentNode
+): Record<string, { collection: string; suffix: string; type: string }> {
+  const fields = kernelRecord() as Record<string, { collection: string; suffix: string; type: string }>;
   function walk(node: ComponentNode, collection: string | undefined, prefix: string): void {
     const own = kernelCollectionPathOf(node);
     let inside = collection;
@@ -447,7 +450,7 @@ export function kernelRowFields(root: ComponentNode): Record<string, { collectio
     } else if (collection !== undefined) {
       const path = prefix.length > 0 ? prefix + "." + kernelDataKeyOf(node) : kernelDataKeyOf(node);
       if (kernelFoldHoldsOwnAnswer(node)) {
-        fields[node.id] = { collection, suffix: "." + path };
+        fields[node.id] = { collection, suffix: "." + path, type: node.type };
       }
       childPrefix = kernelIsDataScopeContainer(node) ? path : prefix;
     }
@@ -463,6 +466,26 @@ export function kernelRowFields(root: ComponentNode): Record<string, { collectio
     }
   }
   return fields;
+}
+
+/**
+ * The engine type of every cell that holds an answer in a section's rows, by row shape
+ * (`items[].sku`), from every section's row fields ({@link kernelRowFields}): the cell's own type,
+ * or its base in the definition's `kinds` map. What says whether a row's value is an answer
+ * (`kernelIsEmptyValue` reads a lone checkbox and a checkbox group by their type), for the
+ * least rows a grid must hold (`rows.min`); the browser's stage reads the same record. Two cells
+ * written at one key are read as the one `fields` lists last (its key order). No prototype.
+ */
+export function kernelRowCellTypes(
+  fields: Record<string, { collection: string; suffix: string; type: string }>,
+  kinds?: unknown
+): Record<string, string> {
+  const types = kernelRecord() as Record<string, string>;
+  for (const id of Object.keys(fields)) {
+    const field = fields[id] as { collection: string; suffix: string; type: string };
+    types[field.collection + "[]" + field.suffix] = kernelKindBase(field.type, kinds);
+  }
+  return types;
 }
 
 /**
@@ -523,8 +546,9 @@ export function kernelRowIndexes(
  *   answers): what `row.`, `rowIndex()` and `rowCount()` read, what a per-entry rule and an
  *   entry's calculation are worked out for, and what a server stores;
  * - its **rows**, this list: what a grid's `rows.max` counts and where a required cell applies,
- *   since a row left empty is still a row the person was shown. A grid's `rows.min` counts its
- *   entries: an empty row is not stored, and the stored values judged again must count the same.
+ *   since a row left empty is still a row the person was shown. A grid's `rows.min` counts the
+ *   entries with an answer `required` would take as one at a cell's key: an empty row, or one
+ *   of blank text and unticked boxes, is none.
  */
 export function kernelRowsHeld(
   values: Record<string, unknown>,
@@ -758,6 +782,8 @@ export function kernelRunFieldConstraints(
    * only to its shape); worked out once, when a row field is met.
    */
   let rowMax: Record<string, number> | undefined;
+  /** Each row cell's engine type by row shape ({@link kernelRowCellTypes}), worked out when a grid's least rows are counted. */
+  let cellTypes: Record<string, string> | undefined;
   function rowMaxOf(collection: string): number | undefined {
     if (rowMax === undefined) {
       rowMax = kernelRecord() as Record<string, number>;
@@ -1112,8 +1138,9 @@ export function kernelRunFieldConstraints(
    * no bounds of its own and is held to the cap alone (`capOnly`), with the same error. The most
    * is counted among the rows as {@link rowsOf} reads them, a row posted as `{}` included, so an
    * empty row the browser drew counts here as there; the least among the rows that hold an
-   * answer. A grid whose path defines no key (written with
-   * brackets, or inside a section that is) has no entries to count and is passed over.
+   * answer `required` would take as one, so a row of blank text or unticked boxes is not one.
+   * A grid whose path defines no key (written with brackets, or inside a section that is) has
+   * no entries to count and is passed over.
    */
   function checkRows(node: ComponentNode, capOnly: boolean): void {
     const collection = kernelCollectionPathOf(node);
@@ -1151,21 +1178,22 @@ export function kernelRunFieldConstraints(
     const count = rowsOf(collection).length;
     // The grid's own maximum applies below the cap; the cap holds a grid with none, or a higher one.
     const most = bounds.max !== undefined && bounds.max < rowsCap ? bounds.max : rowsCap;
-    // The least rows are counted among the rows that hold an answer: what is stored, so the stored
-    // values judged again count the same. A row left empty is a row for the most (and the cap).
+    // The least rows are counted among the rows that hold an answer: a value `required` would
+    // take as one (`kernelIsEmptyValue`, by the cell's type) at a key one of the grid's cells
+    // defines. A row of blank text and unticked boxes is a row for the most (and the cap) only.
     let filled = 0;
     if (bounds.min > 0) {
+      if (cellTypes === undefined) {
+        cellTypes = kernelRowCellTypes(rowFields, kinds);
+      }
       const seen = kernelRecord() as Record<string, true>;
       for (const key of Object.keys(values)) {
         const parts = kernelEntryKeyParts(key);
-        // A key holding no answer (a cleared one) fills no row: JSON does not carry it.
-        if (
-          parts !== undefined &&
-          parts.collection === collection &&
-          values[key] !== undefined &&
-          values[key] !== null &&
-          seen[parts.digits] !== true
-        ) {
+        if (parts === undefined || parts.collection !== collection || seen[parts.digits] === true) {
+          continue;
+        }
+        const type = kernelOwn(cellTypes, collection + "[]." + parts.rest);
+        if (type !== undefined && !kernelIsEmptyValue(values[key], type)) {
           seen[parts.digits] = true;
           filled += 1;
         }
@@ -1237,6 +1265,7 @@ export const KERNEL_FIELD_CONSTRAINT_FUNCTIONS: readonly ((...args: never[]) => 
   kernelErrorCap,
   kernelFormatFileSize,
   kernelRowFields,
+  kernelRowCellTypes,
   kernelRowKeyParts,
   kernelFieldReadPerEntry,
   kernelRowIndexes,

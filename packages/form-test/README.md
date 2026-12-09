@@ -28,7 +28,7 @@ node bin/datum-form-test.mjs form.json --coverage --fail-on untested            
 node bin/datum-form-test.mjs form.json --program datum-sandbox-program.js           # the kernel side on a shipped program
 ```
 
-Flags: `--tests <file>` (repeats; one definition only), `--runner runtime|kernel|both` (default `both`), `--program <file>`, `--report json|junit|md` (repeats; default `md`), `--out <dir>` (writes the named reports as `form-tests.json`, `form-tests.xml`, `form-tests.md`), `--coverage`, `--fail-on failed|untested`, `--help`, `--version`.
+Flags: `--tests <file>` (repeats; one definition only), `--runner runtime|kernel|both` (default `both`), `--program <file>`, `--rows-cap <n>` (the most rows a data grid or a repeating section may hold, for a form meant for a host that set its own cap; default 500, both sides run under it), `--report json|junit|md` (repeats; default `md`), `--out <dir>` (writes the named reports as `form-tests.json`, `form-tests.xml`, `form-tests.md`), `--coverage`, `--fail-on failed|untested`, `--help`, `--version`.
 
 Exit codes: 0 passed, 1 a scenario failed or errored, the sides differed, a source did not parse or (under `--fail-on untested`) a rule has no scenario, 2 usage or input error, 3 inconclusive (no scenario came to a verdict), 4 internal error.
 

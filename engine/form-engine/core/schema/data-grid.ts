@@ -74,7 +74,11 @@ export interface DataGridConfiguration {
   canRemove?: boolean;
   /** Whether each row offers Move up / Move down. Default false. */
   canReorder?: boolean;
-  /** Fewest rows holding an answer a submission may carry (`rows.min`); a row left empty is not counted. Default 0. */
+  /**
+   * Fewest rows holding an answer a submission may carry (`rows.min`). A row counts when one of
+   * its cells holds an answer `required` would accept: a row left empty, or holding only blank
+   * text, unticked boxes or empty lists, is not counted. Default 0.
+   */
   minRows?: number;
   /** Most rows a submission may carry (`rows.max`); absent means no bound. */
   maxRows?: number;

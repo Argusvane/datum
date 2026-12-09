@@ -39,6 +39,7 @@ from datum_sandbox.protocol import (
     ProgramLimits,
     RiskyPatterns,
 )
+from datum_sandbox.protocol._host_options import checked_rows_cap
 from datum_sandbox.protocol._limits import BOUNDS, INTEGERS, cpus
 from datum_sandbox.wasi import EngineSettings, default_stray_bound
 
@@ -124,7 +125,8 @@ class HostSection:
 
     The sandbox itself reads `formula_errors`, `risky_patterns` and `time_zone` (they are set over every validation
     context). `unknown_fields` and `log_level` are checked here and kept for the host, whose submission service reads
-    them; the sandbox does not.
+    them; the sandbox does not. `rows_cap` is the most rows a collection may hold (the context's `rowsCap`): unset, the
+    program's default of 500; the sandbox sets it over every validation context when it is set.
     """
 
     formula_errors: FormulaErrors = FormulaErrors.FAIL
@@ -132,6 +134,7 @@ class HostSection:
     time_zone: str = "UTC"
     unknown_fields: str = "strip"
     log_level: str = "warn"
+    rows_cap: int | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -184,6 +187,7 @@ _KEYS: Final[dict[str, _Key]] = {
     "time_zone": _Key(HOST + "time_zone", "UTC"),
     "unknown_fields": _Key(HOST + "unknown_fields", "strip"),
     "log_level": _Key(HOST + "log_level", "warn"),
+    "rows_cap": _Key(HOST + "rows_cap", None),
     "trace": _Key(RUNTIME + "diagnostics.trace", TraceMode.OFF),
     "report": _Key(RUNTIME + "diagnostics.report", True),
     "capture_enabled": _Key(RUNTIME + "diagnostics.capture.enabled", False),
@@ -328,6 +332,7 @@ class SandboxSettings:
         time_zone: str | None = None,
         unknown_fields: str | None = None,
         log_level: str | None = None,
+        rows_cap: int | None = None,
         trace: str | None = None,
         report: bool | None = None,
         capture_enabled: bool | None = None,
@@ -409,6 +414,7 @@ class SandboxSettings:
             time_zone=str(b.plain("time_zone")),
             unknown_fields=_word(b, "unknown_fields", UnknownFields).value,
             log_level=_word(b, "log_level", LogLevel).value,
+            rows_cap=_rows_cap(b),
         )
 
         trace_word = TraceMode(_word(b, "trace", TraceMode))
@@ -490,6 +496,17 @@ def _count(b: _Builder, name: str) -> int:
             f"{_KEYS[name].key} is {value!r}: a count of 0 or more", hint=f"set {_KEYS[name].key} to 0 or more"
         )
     return value
+
+
+def _rows_cap(b: _Builder) -> int | None:
+    value = b.plain("rows_cap")
+    key = _KEYS["rows_cap"].key
+    try:
+        return checked_rows_cap(value, key)
+    except ValueError as error:
+        raise DatumConfigurationError(
+            str(error), hint=f"set {key} to a whole number of rows from 1 up, or leave it unset for the default of 500"
+        ) from None
 
 
 def _word[E: enum.StrEnum](b: _Builder, name: str, words: type[E]) -> E:

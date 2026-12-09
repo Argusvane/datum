@@ -65,6 +65,7 @@ import {
   SubmitBusyError,
   type TranslationCatalog,
   type ValidationMessageCatalog,
+  type WasmAbiCheck,
   type WasmLogEntry,
   type WasmLogLevel,
   type WasmPluginModule,
@@ -96,6 +97,8 @@ import {
   reportWarning,
   resolveStorage,
   toDefinitionByteLimit,
+  isRowsCap,
+  toRowsCap,
   toFormDefinition
 } from "./support.js";
 import { themes as sharedThemes, type DatumThemeRegistry, type PdfThemeInput } from "./themes.js";
@@ -325,6 +328,8 @@ function toAgentAccess(value: string): AgentAccess {
 
 const RISKY_PATTERN_POLICIES: readonly ("refuse" | "allow")[] = ["refuse", "allow"];
 
+const WASM_ABI_CHECKS: readonly WasmAbiCheck[] = ["strict", "allow-unstated"];
+
 /**
  * When a value typed into a field is reported as `datum-change`: `"input"` once
  * typing pauses for `change-debounce` ms (or the field is left), `"commit"` only when the
@@ -359,19 +364,6 @@ function toTimeoutMs(name: string, value: string): number {
   const parsed = Number(value.trim());
   if (value.trim() === "" || !Number.isInteger(parsed) || parsed < 0) {
     throw new Error(`${name} must be a whole number of milliseconds (0 for no limit), not "${value}"`);
-  }
-  return parsed;
-}
-
-/** A whole number of rows above 0: `rows-cap`. */
-function isRowsCap(value: unknown): value is number {
-  return typeof value === "number" && Number.isSafeInteger(value) && value > 0;
-}
-
-function toRowsCap(value: string): number {
-  const parsed = Number(value.trim());
-  if (value.trim() === "" || !isRowsCap(parsed)) {
-    throw new Error(`rows-cap must be a whole number of rows above 0, not "${value}"`);
   }
   return parsed;
 }
@@ -918,6 +910,7 @@ export class DatumFormElement extends ElementBase {
       "risky-patterns",
       "rows-cap",
       "wasm",
+      "wasm-abi-check",
       "wasm-log-level",
       "wasm-timeout",
       "wasm-integrity",
@@ -947,6 +940,7 @@ export class DatumFormElement extends ElementBase {
   private formulaErrorsValue: FormulaErrorPolicy | undefined;
   private riskyPatternsValue: "refuse" | "allow" | undefined;
   private rowsCapValue: number | undefined;
+  private wasmAbiCheckValue: WasmAbiCheck | undefined;
   private pdfSignerValue: PdfSigner | undefined;
   private pdfSignatureValue: PdfSignatureOptions | undefined;
 
@@ -1304,6 +1298,9 @@ export class DatumFormElement extends ElementBase {
           break;
         case "rows-cap":
           this.rowsCap = value === null ? undefined : toRowsCap(value);
+          break;
+        case "wasm-abi-check":
+          this.wasmAbiCheck = value === null ? undefined : oneOf("wasm-abi-check", WASM_ABI_CHECKS, value);
           break;
         case "mode":
           if (value !== null && value !== "interactive" && value !== "readonly") {
@@ -1842,7 +1839,8 @@ export class DatumFormElement extends ElementBase {
    * waits for it. Such a host carries its own plugins; `wasmPlugins` is for the module the
    * element loads. Its ABI (`host.abiVersion`) must be this element's `WASM_ABI_VERSION`, as a
    * loaded module's must: a host that speaks another, or names none, is never the sandbox in
-   * use, is reported as `datum-error` `sandbox.unavailable`, and every submit is refused.
+   * use, is reported as `datum-error` `sandbox.unavailable`, and every submit is refused. Under
+   * `wasm-abi-check="allow-unstated"` a host that names none is taken ({@link wasmAbiCheck}).
    */
   public get wasmValidationHost(): WasmValidationHost | undefined {
     return this.wasmHostReady ?? this.wasmLoad?.ready;
@@ -1860,7 +1858,7 @@ export class DatumFormElement extends ElementBase {
           }
           // Held to this element's ABI as a module the element loads is: a host of another is
           // never the sandbox in use, and a submit fails closed on it (ensureWasmHost).
-          const stale = assignedHostAbiProblem(host);
+          const stale = assignedHostAbiProblem(host, this.wasmAbiCheckValue);
           if (stale !== undefined) {
             reportError(
               this,
@@ -1886,6 +1884,39 @@ export class DatumFormElement extends ElementBase {
       );
     }
     this.settleSandbox(hadSandbox);
+  }
+
+  /**
+   * How a host the page assigns (`wasmValidationHost`) is held to this element's sandbox ABI:
+   * `"strict"` (the default) refuses a host whose `abiVersion` is another version or is not
+   * stated; `"allow-unstated"` takes a host that states none, for one whose ABI the page cannot
+   * see (a host standing for a server that does not expose it). A host that states another
+   * version is refused under either word, and the module the element loads from `wasm` always
+   * states its own. A word outside the two is reported (`attribute.invalid`) and the check keeps
+   * the value it had. A change judges the assigned host again, with no rebuild of the runtime.
+   * Also the `wasm-abi-check` attribute.
+   */
+  public get wasmAbiCheck(): WasmAbiCheck | undefined {
+    return this.wasmAbiCheckValue;
+  }
+
+  public set wasmAbiCheck(value: WasmAbiCheck | undefined) {
+    if (value !== undefined && !WASM_ABI_CHECKS.includes(value)) {
+      reportError(
+        this,
+        "attribute.invalid",
+        `wasmAbiCheck must be one of ${WASM_ABI_CHECKS.join(", ")}, not ${String(value)}`
+      );
+      return;
+    }
+    if (value === this.wasmAbiCheckValue) {
+      return;
+    }
+    this.wasmAbiCheckValue = value;
+    // The assigned host is judged where it is taken: once more, under the new word.
+    if (this.wasmHostValue !== undefined) {
+      this.wasmValidationHost = this.wasmHostValue;
+    }
   }
 
   /**
@@ -3884,6 +3915,7 @@ export class DatumFormElement extends ElementBase {
         ...(this.riskyPatternsValue !== undefined ? { riskyPatterns: this.riskyPatternsValue } : {}),
         // The host's cap on a grid's or a section's rows, for the runtime and its sandbox.
         ...(this.rowsCapValue !== undefined ? { rowsCap: this.rowsCapValue } : {}),
+        ...(this.wasmAbiCheckValue !== undefined ? { wasmAbiCheck: this.wasmAbiCheckValue } : {}),
         // What the rules' `host.` paths read, from the start: the first paint already follows it.
         ...(this.hostContextValue !== undefined ? { hostContext: this.hostContextValue } : {}),
         // With a way to a sandbox, the runtime gets a stage that defers to it: what the
@@ -4103,7 +4135,7 @@ export class DatumFormElement extends ElementBase {
       // every run: one that speaks another rejects, and the submit is refused, never sent on
       // unvalidated (the runtime reads a sandbox that could not run as `wasm.execution_error`).
       return Promise.resolve(this.wasmHostValue).then((host) => {
-        const stale = assignedHostAbiProblem(host);
+        const stale = assignedHostAbiProblem(host, this.wasmAbiCheckValue);
         if (stale !== undefined) {
           throw new Error(stale);
         }

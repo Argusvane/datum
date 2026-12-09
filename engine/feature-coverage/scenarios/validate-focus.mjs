@@ -43,13 +43,14 @@ export default {
     await t.shared("validated (field focus)");
 
     // With the first error fixed, the first in error is the grid itself (too few filled rows): its
-    // focus target is the Add button. The row's amount comes after it.
+    // focus target is the first control of its drawn row, which is not filled (a date: its first
+    // part). The row's amount comes after it.
     await t.type({ path: "name" }, "Ada Lovelace");
     await t.key("Tab");
     await t.validate();
     await t.expectFocus(
-      { id: "grid__add", tag: "button" },
-      "VAL-02: with the name answered, focus goes to the grid, the next in error"
+      { valuePath: "grid[0].when", tag: "input" },
+      "VAL-02: with the name answered, focus goes to the grid's unfilled row, the next in error"
     );
     const errors = await t.errors();
     t.equal(

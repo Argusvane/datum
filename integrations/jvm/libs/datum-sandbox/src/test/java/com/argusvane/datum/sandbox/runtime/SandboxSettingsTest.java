@@ -8,6 +8,7 @@ import com.argusvane.datum.core.io.ResourceHandle;
 import com.argusvane.datum.sandbox.diagnostics.SettingsReport;
 import com.argusvane.datum.sandbox.diagnostics.SettingsReport.Entry;
 import com.argusvane.datum.sandbox.diagnostics.SettingsReport.Source;
+import com.argusvane.datum.sandbox.protocol.HostOptions;
 import com.argusvane.datum.sandbox.protocol.ProgramLimits;
 import com.argusvane.datum.sandbox.wasi.EngineSettings;
 import java.nio.file.Path;
@@ -106,6 +107,7 @@ class SandboxSettingsTest {
                         "datum.host.unknown-fields",
                         "datum.host.log-level",
                         "datum.host.locked-answers",
+                        "datum.host.rows-cap",
                         RT + "diagnostics.trace",
                         RT + "diagnostics.capture.enabled",
                         RT + "diagnostics.capture.directory",
@@ -165,6 +167,7 @@ class SandboxSettingsTest {
                 .unknownFields("reject")
                 .logLevel("debug")
                 .lockedAnswers("reset")
+                .rowsCap(2000L)
                 .trace("all")
                 .captureEnabled(true)
                 .captureDirectory("/var/tmp/datum-captures")
@@ -192,7 +195,8 @@ class SandboxSettingsTest {
         assertThat(s.programs().sandbox()).isSameAs(sandbox);
         assertThat(s.programs().pdf()).isNull();
         assertThat(s.host())
-                .isEqualTo(new SandboxSettings.Host("warn", "allow", "America/Toronto", "reject", "debug", "reset"));
+                .isEqualTo(new SandboxSettings.Host(
+                        "warn", "allow", "America/Toronto", "reject", "debug", "reset", 2000L));
         assertThat(s.explain().entries()).allSatisfy(entry -> {
             if (entry.key().equals(RT + "programs.pdf")) {
                 assertThat(entry.source()).isEqualTo(Source.DEFAULT);
@@ -497,6 +501,48 @@ class SandboxSettingsTest {
         assertThat(blank.explain().get("datum.host.time-zone").source()).isEqualTo(Source.DEFAULT);
         assertThat(new SandboxSettings.Host("", "", " ", "", ""))
                 .isEqualTo(SandboxSettings.defaults().host());
+    }
+
+    /**
+     * {@code datum.host.rows-cap}: unset is the program's default (500, and no key is sent); a whole number from 1 to
+     * the largest the program reads is used as set; any other number stops the build naming the property.
+     */
+    @Test
+    void theRowCapIsTheProgramsDefaultUnsetAndANumberTheProgramDoesNotReadStopsTheBuild() {
+        SandboxSettings unset = SandboxSettings.defaults();
+        assertThat(unset.host().rowsCap()).isNull();
+        assertThat(unset.host().hostOptions(null).rowsCap()).isNull();
+        assertThat(unset.explain().get("datum.host.rows-cap")).satisfies(entry -> {
+            assertThat(entry.value()).isEqualTo(500L);
+            assertThat(entry.source()).isEqualTo(Source.DEFAULT);
+        });
+
+        SandboxSettings raised = SandboxSettings.builder().rowsCap(2000L).build();
+        assertThat(raised.host().rowsCap()).isEqualTo(2000L);
+        assertThat(raised.host().hostOptions(null).rowsCap()).isEqualTo(2000L);
+        assertThat(raised.explain().get("datum.host.rows-cap")).satisfies(entry -> {
+            assertThat(entry.value()).isEqualTo(2000L);
+            assertThat(entry.source()).isEqualTo(Source.CONFIGURED);
+        });
+        assertThat(SandboxSettings.builder().rowsCap(1L).build().host().rowsCap())
+                .isEqualTo(1L);
+        assertThat(SandboxSettings.builder()
+                        .rowsCap(HostOptions.MAX_ROWS_CAP)
+                        .build()
+                        .host()
+                        .rowsCap())
+                .isEqualTo(9_007_199_254_740_991L);
+
+        for (long bad : new long[] {0L, -1L, Long.MIN_VALUE, HostOptions.MAX_ROWS_CAP + 1, Long.MAX_VALUE}) {
+            assertThatThrownBy(() -> SandboxSettings.builder().rowsCap(bad).build())
+                    .as("rows-cap " + bad)
+                    .isInstanceOfSatisfying(DatumConfigurationException.class, refusal -> {
+                        assertThat(refusal.property()).isEqualTo("datum.host.rows-cap");
+                        assertThat(refusal.getMessage())
+                                .contains("datum.host.rows-cap is " + bad)
+                                .contains("a whole number from 1 to 9007199254740991");
+                    });
+        }
     }
 
     @Test

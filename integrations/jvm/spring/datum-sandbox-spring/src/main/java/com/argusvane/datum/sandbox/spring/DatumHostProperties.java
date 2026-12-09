@@ -77,6 +77,12 @@ public class DatumHostProperties {
     /** An answer on a disabled or read-only component that is not its default: {@code refuse} (the default) or {@code reset}. */
     private LockedAnswers lockedAnswers = LockedAnswers.REFUSE;
 
+    /**
+     * The most rows a data grid or a repeating section may hold: a whole number from 1 to 9007199254740991. Unset is
+     * the program's default, 500. Set the page's {@code rows-cap} to the same number.
+     */
+    private Long rowsCap;
+
     /** These properties set on the settings builder, which names a word it does not read. */
     public SandboxSettings.Builder applyTo(SandboxSettings.Builder settings) {
         return settings.formulaErrors(word(formulaErrors))
@@ -84,7 +90,8 @@ public class DatumHostProperties {
                 .timeZone(timeZone)
                 .unknownFields(word(unknownFields))
                 .logLevel(word(logLevel))
-                .lockedAnswers(word(lockedAnswers));
+                .lockedAnswers(word(lockedAnswers))
+                .rowsCap(rowsCap);
     }
 
     private static String word(Enum<?> value) {
@@ -137,5 +144,13 @@ public class DatumHostProperties {
 
     public void setLockedAnswers(LockedAnswers lockedAnswers) {
         this.lockedAnswers = lockedAnswers;
+    }
+
+    public Long getRowsCap() {
+        return rowsCap;
+    }
+
+    public void setRowsCap(Long rowsCap) {
+        this.rowsCap = rowsCap;
     }
 }

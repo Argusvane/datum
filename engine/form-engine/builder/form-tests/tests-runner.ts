@@ -165,6 +165,7 @@ export function createTestsRunner(options: TestsRunnerOptions): TestsRunner {
     const functions = options.functions?.();
     const signatures = options.signatures?.() ?? [];
     const builderSources = options.dataSources?.();
+    const rowsCap = options.rowsCap?.();
     const plugged = functions !== undefined && Object.keys(functions).length > 0 ? functions : undefined;
     return (definition: FormDefinition, givens: FormTestRuntimeGivens) => {
       try {
@@ -186,6 +187,8 @@ export function createTestsRunner(options: TestsRunnerOptions): TestsRunner {
           ),
           ...(plugged !== undefined ? { formulaFunctions: registryOf(plugged, signatures) } : {}),
           ...(sources !== undefined ? { dataSources: sources } : {}),
+          // The host's row cap: the test driver reads it off the runtime, so rows are held to it.
+          ...(rowsCap !== undefined ? { rowsCap } : {}),
           ...rest
         });
       } catch (error) {

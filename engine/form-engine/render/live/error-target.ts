@@ -9,7 +9,11 @@
 import type { ErrorFocusTarget } from "../core/error-accessibility.js";
 import type { DrawnField } from "./mount.js";
 
-/** The drawn field the first error goes to; `undefined` when none is drawn (a grid's own error, a field the page does not draw). */
+/**
+ * The drawn field the first error goes to: for a grid's too-few-rows error, the first control of
+ * its first drawn row that is not filled (the target's path). `undefined` when none is drawn (any
+ * other error of a grid's own, a field the page does not draw).
+ */
 export function errorFieldOf(
   fields: readonly DrawnField[],
   target: ErrorFocusTarget | undefined

@@ -296,6 +296,14 @@ export const FORM_ATTRIBUTES = {
     notes:
       "auto fetches datum-wasm.js beside the bundle and runs the validation sandbox in the page, for development and testing. In production the server validates. A page that imported the module assigns wasmValidationHost; plugins and external data are properties. Held to the page's origin: a URL on another origin is reported as datum-error and the attribute is treated as absent, unless allow-origins lists that origin; the property may name any."
   },
+  "wasm-abi-check": {
+    prop: "wasmAbiCheck",
+    values: "strict | allow-unstated",
+    default: "strict",
+    category: "O",
+    notes:
+      "How a sandbox host the page assigns (wasmValidationHost) is held to the element's sandbox ABI: strict refuses a host of another version and one that states none; allow-unstated takes a host that states none, for one whose ABI the page cannot see. A host that states another version is always refused."
+  },
   "wasm-log-level": {
     prop: "wasmLogLevel",
     values: "off | error | warn | info | debug",
@@ -425,6 +433,14 @@ export const BUILDER_ATTRIBUTES = {
     category: "D",
     notes:
       "The longest definition read from src or the Open file action, in UTF-8 bytes, the cap every other import has; a longer one is refused before it is parsed. Anything but a whole number above 0 is reported and the cap stays."
+  },
+  "rows-cap": {
+    prop: "rowsCap",
+    values: "whole number above 0",
+    default: "500",
+    category: "O",
+    notes:
+      "The host's row cap the form is tried and tested under: the canvas, Try it (the browser's checks and the WebAssembly validator's), a journey's preview and the form's tests hold a data grid or a repeating section to it, as the host's form (rows-cap) and server (rowsCap) do. Never written to the definition, and a grid's own maxRows above 500 still reads as 500. Anything but a whole number above 0 is reported and the cap stays."
   },
   theme: {
     prop: "theme",

@@ -244,6 +244,12 @@ export interface RuntimeOrchestratorDependencies {
   formId: string;
   /** `"allow"` lets a `matches` pattern of a catastrophic shape run; default `"refuse"` (as the kernel). */
   riskyPatterns?: "refuse" | "allow" | undefined;
+  /**
+   * The most rows a collection may hold (the runtime's `rowsCap`, the host's): the fold reads a
+   * data grid's rows for their cells' `validWhen` up to it, as the kernel does under the same
+   * `context.rowsCap`. Absent: 500.
+   */
+  rowsCap?: number | undefined;
   semanticStateResolver?: SemanticStateResolver | undefined;
   hostContext?: Record<string, unknown> | undefined;
   /** Persists calculation / default-value write-backs (without marking the field dirty). */
@@ -1017,7 +1023,8 @@ export class RuntimeOrchestrator {
           }
         : {}),
       ...(journey !== undefined ? { journey } : {}),
-      ...(this.today !== undefined ? { today: this.today } : {})
+      ...(this.today !== undefined ? { today: this.today } : {}),
+      ...(this.deps.rowsCap !== undefined ? { rowsCap: this.deps.rowsCap } : {})
     });
   }
 

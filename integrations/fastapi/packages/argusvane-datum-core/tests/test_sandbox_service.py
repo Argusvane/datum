@@ -193,6 +193,19 @@ def test_validate_runs_the_protocol() -> None:
     assert "/* the freeze snippet */" in run.script
 
 
+def test_validate_sends_the_hosts_row_cap_and_never_the_contexts_own() -> None:
+    clock = datetime(2026, 1, 1, 3, 0, tzinfo=UTC)
+    posted = {**CONTEXT, "rowsCap": 100000}
+    # No cap set: the key is absent whatever the context carried, so the program's default (500) stands.
+    runtime = FakeRuntime()
+    service(runtime, host_options=HostOptions(now=lambda: clock)).validate(posted, real=True)
+    assert "rowsCap" not in runtime.calls[-1].payload
+    # A cap set: the host's number is sent.
+    runtime = FakeRuntime()
+    service(runtime, host_options=HostOptions(now=lambda: clock, rows_cap=2000)).validate(posted, real=True)
+    assert runtime.calls[-1].payload["rowsCap"] == 2000
+
+
 def test_each_run_has_a_fresh_nonce() -> None:
     runtime = FakeRuntime()
     sandbox = service(runtime)

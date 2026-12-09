@@ -455,6 +455,32 @@ class DatumSubmissionsAutoConfigurationTest {
         assertThat(output).contains("datum.runtime.validation.time-limit = PT2.5S is not whole seconds");
     }
 
+    /**
+     * {@code datum.host.rows-cap} reaches the program as the context's {@code rowsCap}; unset, no key is sent (the
+     * program's default, 500, applies).
+     */
+    @Test
+    void theRowCapPropertyIsSentToTheProgramAndNoKeyIsSentWhenItIsUnset() {
+        byte[] body = Fixtures.delivered(Fixtures.envelope("contact", "1", "{\"name\":\"Ada\"}"));
+        runner.withUserConfiguration(WithRuntime.class)
+                .withPropertyValues("datum.host.rows-cap=2000")
+                .run(context -> {
+                    assertThat(context).hasNotFailed();
+                    assertThat(context.getBean(HostOptions.class).rowsCap()).isEqualTo(2000L);
+                    context.getBean(SubmissionReceiver.class).submit(SubmissionRequest.json(), body);
+                    var sent = context.getBean(TestRuntime.class).contexts().get(0);
+                    assertThat(sent.path("rowsCap").isIntegralNumber()).isTrue();
+                    assertThat(sent.path("rowsCap").longValue()).isEqualTo(2000L);
+                });
+        runner.withUserConfiguration(WithRuntime.class).run(context -> {
+            assertThat(context).hasNotFailed();
+            assertThat(context.getBean(HostOptions.class).rowsCap()).isNull();
+            context.getBean(SubmissionReceiver.class).submit(SubmissionRequest.json(), body);
+            assertThat(context.getBean(TestRuntime.class).contexts().get(0).has("rowsCap"))
+                    .isFalse();
+        });
+    }
+
     @Test
     void aBadValueStopsTheContextNamingTheProperty() {
         // A mistyped switch fails the start as any Spring Boot enum does, rather than being clamped with a WARN.
@@ -464,6 +490,11 @@ class DatumSubmissionsAutoConfigurationTest {
             {"datum.host.unknown-fields=drop", "datum.host.unknown-fields"},
             {"datum.host.log-level=loud", "datum.host.log-level"},
             {"datum.host.time-zone=Mars/Olympus", "datum.host.time-zone"},
+            {"datum.host.rows-cap=0", "datum.host.rows-cap"},
+            {"datum.host.rows-cap=-20", "datum.host.rows-cap"},
+            {"datum.host.rows-cap=many", "datum.host.rows-cap"},
+            {"datum.host.rows-cap=1.5", "datum.host.rows-cap"},
+            {"datum.host.rows-cap=9007199254740992", "datum.host.rows-cap"},
             {"datum.web.throttle.by=ip,ssn", "datum.web.throttle.by"},
             {"datum.web.throttle.limit=0", "datum.web.throttle.limit"},
             {"datum.web.throttle.window=0s", "datum.web.throttle.window"}

@@ -639,6 +639,20 @@ export function utf8Length(text: string): number {
   return bytes;
 }
 
+/** A whole number of rows above 0: `rows-cap`, on the form and on the builder. */
+export function isRowsCap(value: unknown): value is number {
+  return typeof value === "number" && Number.isSafeInteger(value) && value > 0;
+}
+
+/** The `rows-cap` attribute: a whole number of rows above zero. */
+export function toRowsCap(value: string): number {
+  const parsed = Number(value.trim());
+  if (value.trim() === "" || !isRowsCap(parsed)) {
+    throw new Error(`rows-cap must be a whole number of rows above 0, not "${value}"`);
+  }
+  return parsed;
+}
+
 /** The `max-definition-bytes` attribute: a whole number of bytes above zero. */
 export function toDefinitionByteLimit(value: string): number {
   const trimmed = value.trim();

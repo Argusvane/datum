@@ -124,7 +124,8 @@ export const ENGINE_VALIDATION_CODES: ReadonlyArray<ValidationCodeDescription> =
  *   own words are the field's `messages.rule`, which outranks this.
  * - `rows.min`, `rows.max`: a data grid holds fewer rows with an answer than its minimum, or
  *   more rows than its maximum (`{min}` / `{max}` is the bound; `{count}` is the rows holding an
- *   answer for `rows.min`, every row for `rows.max`).
+ *   answer for `rows.min`, every row for `rows.max`). A row holds an answer when one of its
+ *   cells has one `required` would accept: blank text and an unticked box are none.
  */
 export const DEFAULT_VALIDATION_MESSAGES: Readonly<Record<string, string>> = {
   required: "This field is required",

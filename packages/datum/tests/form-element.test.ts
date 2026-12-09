@@ -2543,6 +2543,67 @@ describe("<datum-form> sandbox module: bounded wait and the ABI check", () => {
     ).toBe(true);
   });
 
+  it("under wasm-abi-check=allow-unstated an assigned host that names no ABI runs, and one naming another is still refused", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const ran = vi.fn();
+    const silent = {
+      run: async () => {
+        ran();
+        return { errors: [], values: {} };
+      },
+      dispose() {}
+    };
+    // Strict by default: refused, and said so.
+    const { element, errors, detail } = await submitAssigned(silent);
+    expect(element.wasmAbiCheck).toBeUndefined();
+    expect(detail.accepted).toBe(false);
+    expect(ran).not.toHaveBeenCalled();
+    expect(errors.filter((e) => e.code === "sandbox.unavailable")).toHaveLength(1);
+
+    // The attribute lifts the refusal where the host stands: no new assignment, no rebuild.
+    const runtime = element.runtime;
+    const ready = listen<DatumFormWasmReadyDetail>(element, "datum-wasm-ready");
+    element.setAttribute("wasm-abi-check", "allow-unstated");
+    expect(element.wasmAbiCheck).toBe("allow-unstated");
+    await until(() => ready.length === 1);
+    expect(element.wasmValidationHost).toBe(silent);
+    expect(element.runtime).toBe(runtime);
+    expect((await element.submit()).accepted).toBe(true);
+    expect(ran).toHaveBeenCalledTimes(1);
+
+    // A host that states another version is refused under the lenient word too.
+    const staleRan = vi.fn();
+    element.wasmValidationHost = hostSpeaking("0.8.0", staleRan);
+    await until(() => errors.filter((e) => e.code === "sandbox.unavailable").length === 2);
+    expect(element.wasmValidationHost).toBeUndefined();
+    expect((await element.submit()).accepted).toBe(false);
+    expect(staleRan).not.toHaveBeenCalled();
+
+    // Back to strict (the attribute removed): the silent host is refused again.
+    element.wasmValidationHost = silent as unknown as WasmValidationHost;
+    await until(() => ready.length === 2);
+    element.removeAttribute("wasm-abi-check");
+    expect(element.wasmAbiCheck).toBeUndefined();
+    await until(() => errors.filter((e) => e.code === "sandbox.unavailable").length === 3);
+    expect(element.wasmValidationHost).toBeUndefined();
+    expect((await element.submit()).accepted).toBe(false);
+    expect(ran).toHaveBeenCalledTimes(1);
+  });
+
+  it("a wasm-abi-check word outside the two is reported and the check keeps its value", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const element = mount((el) => {
+      el.definition = sampleDefinition();
+    });
+    const errors = listen<DatumErrorDetail>(element, "datum-error");
+    await paintedForm(element);
+    element.wasmAbiCheck = "allow-unstated";
+    element.setAttribute("wasm-abi-check", "lenient");
+    element.wasmAbiCheck = "off" as never;
+    expect(element.wasmAbiCheck).toBe("allow-unstated");
+    expect(errors.filter((e) => e.code === "attribute.invalid")).toHaveLength(2);
+  });
+
   it("an assigned host of this element's ABI runs, and replacing a refused host with one lifts the refusal", async () => {
     vi.spyOn(console, "error").mockImplementation(() => undefined);
     const staleRan = vi.fn();

@@ -29,9 +29,9 @@ import {
 import type { ComponentNode } from "../../core/schema/types.js";
 import { dataGridSettingsOf, isDataGrid, normalizeDataGrids, rowsCapOf } from "../../core/schema/data-grid.js";
 import type { DataGridSettings } from "../../core/schema/data-grid.js";
-import { kernelEntryKeyParts, kernelFoldHoldsOwnAnswer } from "../../core/state/submittable-fold.js";
+import { kernelEntryKeyParts, kernelFoldHoldsOwnAnswer, kernelOwn } from "../../core/state/submittable-fold.js";
 import { buildRowKeys, buildValuePaths, collectionPathOf } from "../../core/tree/data-scope.js";
-import { kernelRowFields } from "../wasm/kernel/field-constraints.js";
+import { kernelRowCellTypes, kernelRowFields } from "../wasm/kernel/field-constraints.js";
 import { kernelOptionChoiceOf, kernelOptionPicked, type KernelOptionKind } from "../wasm/portable-options.js";
 
 /**
@@ -86,7 +86,7 @@ import { kernelOptionChoiceOf, kernelOptionPicked, type KernelOptionKind } from 
  * code write the entries. A data grid is such a section: its fields are checked per
  * entry, and its row count is held to its bounds — `rows.min` (`{ min, count }`) and `rows.max`
  * (`{ max, count }`) against the grid at its collection path, the count read as the kernel reads
- * it: the rows holding an answer for `rows.min`, every row (an empty one included) for `rows.max`. Whether a hidden grid's count is reported is the runtime's hidden-error
+ * it: the rows holding an answer `required` would take as one for `rows.min`, every row (an empty one included) for `rows.max`. Whether a hidden grid's count is reported is the runtime's hidden-error
  * filter's decision, as for every other error of this stage. A grid's bounds may be formulas
  * (`rules.minRows` / `rules.maxRows`): the runtime works them out over its settled view and
  * hands the stage the resolved numbers (the context's `dataGridRowBounds`, from
@@ -232,7 +232,8 @@ export interface FieldConstraint {
    * name the grid; `minRule` / `maxRule` when the grid has the formula. `max` absent is no
    * maximum of the author's: the rows are then held to the row cap (the context's `rowsCap`,
    * else `DATA_GRID_ROWS_CAP`). Present for a repeating section too, with no bounds of its own
-   * (`min` 0, no `max`): held to the cap alone. The stage counts the rows, nothing else.
+   * (`min` 0, no `max`, `section` set): held to the cap alone. The stage counts the rows,
+   * nothing else.
    */
   rows?:
     | {
@@ -241,6 +242,8 @@ export interface FieldConstraint {
         max?: number | undefined;
         minRule?: true | undefined;
         maxRule?: true | undefined;
+        /** A repeating section, not a data grid: its rows are held to the row cap (`rows.max`). */
+        section?: true | undefined;
       }
     | undefined;
 }
@@ -465,7 +468,7 @@ export function collectFieldConstraints(
         path: own,
         required: false,
         type: node.type,
-        rows: { collection: own, min: 0 }
+        rows: { collection: own, min: 0, section: true }
       });
     }
     if (isDataGrid(node) && own !== undefined && !bracketed && !blocked) {
@@ -562,12 +565,12 @@ export function validationCodesRaisedBy(root: ComponentNode, kinds?: Readonly<Re
     if (constraint.validWhen === true) {
       codes.add("rule");
     }
-    // A data grid's row count.
+    // A data grid's row count, and a repeating section's, which is held to the row cap.
     if (constraint.rows !== undefined) {
       if (constraint.rows.min > 0 || constraint.rows.minRule === true) {
         codes.add("rows.min");
       }
-      if (constraint.rows.max !== undefined || constraint.rows.maxRule === true) {
+      if (constraint.rows.max !== undefined || constraint.rows.maxRule === true || constraint.rows.section === true) {
         codes.add("rows.max");
       }
     }
@@ -764,16 +767,16 @@ export function createFieldConstraintsStage(
    * edited. The stage's own `kinds` option wins; without it the context's map is read, so a
    * stage a host built from the root alone still reads the definition's types through it.
    */
-  /** The row shape (`items[].sku`) of every cell that holds an answer in a section's rows. */
-  let cellShapes: Set<string> | undefined;
-  const definedCells = (): Set<string> => {
-    if (cellShapes === undefined) {
-      const fields = kernelRowFields(normalizeDataGrids(root));
-      cellShapes = new Set(Object.keys(fields).map((id) => fields[id]!.collection + "[]" + fields[id]!.suffix));
-    }
-    return cellShapes;
-  };
   const prepare = (kinds: Readonly<Record<string, string>> | undefined) => {
+    /**
+     * The engine type of every cell that holds an answer in a section's rows, by row shape
+     * (`items[].sku`): the kernel's own reading (`kernelRowCellTypes`), through this `kinds` map.
+     */
+    let cellTypes: Record<string, string> | undefined;
+    const definedCells = (): Record<string, string> => {
+      cellTypes ??= kernelRowCellTypes(kernelRowFields(normalizeDataGrids(root)), kinds);
+      return cellTypes;
+    };
     const constraints = collectFieldConstraints(root, {
       ...(options.pathOf !== undefined ? { pathOf: options.pathOf } : {}),
       ...(kinds !== undefined ? { kinds } : {}),
@@ -804,7 +807,7 @@ export function createFieldConstraintsStage(
         collections.add(constraint.rows.collection);
       }
     }
-    return { kinds, constraints, risky, patterns, collections };
+    return { kinds, constraints, risky, patterns, collections, definedCells };
   };
   let prepared = prepare(options.kinds);
 
@@ -816,7 +819,7 @@ export function createFieldConstraintsStage(
       if (kinds !== prepared.kinds) {
         prepared = prepare(kinds);
       }
-      const { constraints, risky, patterns, collections } = prepared;
+      const { constraints, risky, patterns, collections, definedCells } = prepared;
       const errors: ValidationResult["errors"] = [];
       const byRule = context.requiredComponents;
       const byRow = context.requiredRowPaths;
@@ -1061,23 +1064,23 @@ export function createFieldConstraintsStage(
       };
 
       /**
-       * How many of a grid's rows carry an answer in the submission: a value other than `null`
-       * at a key one of the grid's cells defines (`definedCells`). A key the form does not
-       * define and a container holding nothing fill no row, as the kernel counts what is stored.
+       * How many of a grid's rows carry an answer in the submission: at a key one of the grid's
+       * cells defines (`definedCells`), a value `required` would take as an answer
+       * ({@link isEmptyValue}, by the cell's type). Blank text, an unticked box, a group with
+       * nothing ticked, an empty list, a key the form does not define and a container holding
+       * nothing fill no row, as the kernel counts them.
        */
       const filledRowsOf = (collection: string): number => {
         const held = new Set(rowsOf(collection));
+        const types = definedCells();
         const filled = new Set<number>();
         for (const key of Object.keys(context.values)) {
           const parts = kernelEntryKeyParts(key);
-          if (
-            parts !== undefined &&
-            parts.collection === collection &&
-            held.has(parts.index) &&
-            definedCells().has(collection + "[]." + parts.rest) &&
-            valueAt(key) !== undefined &&
-            valueAt(key) !== null
-          ) {
+          if (parts === undefined || parts.collection !== collection || !held.has(parts.index)) {
+            continue;
+          }
+          const type = kernelOwn(types, collection + "[]." + parts.rest);
+          if (type !== undefined && !isEmptyValue(valueAt(key), type)) {
             filled.add(parts.index);
           }
         }
@@ -1090,11 +1093,11 @@ export function createFieldConstraintsStage(
         if (!Array.isArray(posted)) {
           return 0;
         }
-        const cells = [...definedCells()]
+        const cells = Object.keys(types)
           .filter((shape) => shape.startsWith(collection + "[]."))
-          .map((shape) => shape.slice(collection.length + 3).split("."));
+          .map((shape) => ({ type: types[shape] as string, path: shape.slice(collection.length + 3).split(".") }));
         return posted.filter((row) =>
-          cells.some((path) => {
+          cells.some(({ type, path }) => {
             let at: unknown = row;
             for (const step of path) {
               at =
@@ -1105,7 +1108,7 @@ export function createFieldConstraintsStage(
                   ? (at as Record<string, unknown>)[step]
                   : undefined;
             }
-            return at !== undefined && at !== null;
+            return !isEmptyValue(at, type);
           })
         ).length;
       };
@@ -1138,8 +1141,8 @@ export function createFieldConstraintsStage(
         if (constraint.rows) {
           const count = rowCountOf(constraint.rows.collection);
           const { min, max } = boundsOf({ ...constraint, rows: constraint.rows });
-          // The least rows are counted among the rows that carry an answer, as the kernel counts
-          // them (its entries): an empty row is not stored.
+          // The least rows are counted among the rows that carry an answer `required` would take
+          // as one, as the kernel counts them: an empty row, or one of blank cells, is none.
           const filled = min > 0 ? filledRowsOf(constraint.rows.collection) : 0;
           if (filled < min) {
             errors.push({

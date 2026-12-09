@@ -1271,7 +1271,9 @@ export class DatumBuilderCanvasElement extends BuilderPanelElement implements Te
         // The form's locales, for a switcher the author placed in the form's chrome.
         localization: () => controller.localization(),
         // The PDF designer's layouts, so Try it's Preview PDF prints the one the answers choose.
-        pdfConfiguration: () => this.pdfConfigurationValue?.()
+        pdfConfiguration: () => this.pdfConfigurationValue?.(),
+        // The host's row cap (the form's controller's, whichever tree is drawn): Add stops where the host's form does.
+        rowsCap: (this.trySettingsControllerValue ?? this.ctrl).rowsCap()
       });
       this.rendererEl.runtime = this.preview;
       // Try it's Preview PDF renders through the host's provider.
@@ -1311,6 +1313,7 @@ export class DatumBuilderCanvasElement extends BuilderPanelElement implements Te
       preview.setLocale(this.showingGivens?.locale ?? this.ctrl.currentLocale());
       preview.setDataSourceResolver(controller.dataSourceResolver());
       preview.setDataSources(controller.dataSources());
+      preview.setRowsCap((this.trySettingsControllerValue ?? this.ctrl).rowsCap());
       // A Languages Apply or a wording edit replaces the map: the canvas follows without a tree reset.
       preview.setTranslations(controller.translations());
       preview.setTranslationCatalog(controller.translationCatalog());

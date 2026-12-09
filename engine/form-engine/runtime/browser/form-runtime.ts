@@ -135,6 +135,8 @@ import { ErrorStore } from "../../validation/core/error-store.js";
 import {
   WASM_ABI_VERSION,
   WasmValidationHost,
+  wasmAbiAccepted,
+  type WasmAbiCheck,
   type WasmSandboxPolicy,
   type WasmSubmissionContext,
   type WasmSubmissionOutcome,
@@ -478,6 +480,14 @@ export interface FormRuntimeDependencies {
   submissionModes: SubmissionModeRegistry;
   wasmValidationHost?: WasmValidationHost;
   /**
+   * How {@link wasmValidationHost} is held to this engine's ABI (`WASM_ABI_VERSION`) when the
+   * runtime is built: `"strict"` (the default) throws for a host whose `abiVersion` is another
+   * version or is not stated; `"allow-unstated"` builds over a host that states none (one
+   * standing for a server that does not expose its ABI). A host that states another version
+   * throws under either word.
+   */
+  wasmAbiCheck?: WasmAbiCheck;
+  /**
    * Resolves the deterministic external-data snapshot injected into the wasm validation
    * context: the host gathers whatever data-source results validation needs —
    * the sandbox itself never fetches. Every key must be allowlisted via
@@ -655,9 +665,9 @@ export interface FormRuntimeDependencies {
    * it. Not a setting of the form: an author cannot raise it, and an authored `minRows` or
    * `maxRows` is read as at most 500 whatever the cap. What the sandbox is told at submit, and
    * what a server is given as its own `rowsCap`, so both sides hold the same number. Any other
-   * value throws a `RangeError` when the runtime is built.
+   * value throws a `RangeError` when the runtime is built. `undefined` is the same as absent.
    */
-  rowsCap?: number;
+  rowsCap?: number | undefined;
   /**
    * Formula functions beyond the plugin platform's: a host wiring functions without
    * a platform registers them here. The platform's registry (`pluginPlatform.formulaFunctions`)
@@ -1077,11 +1087,12 @@ export class FormRuntime {
     this.hooks = deps.hooks ?? {};
     this.validationPipeline = deps.validationPipeline;
     this.submissionModes = deps.submissionModes;
-    // A sandbox host that speaks another ABI than this engine, or names none, is not run: its
-    // verdicts would be read wrongly, so the runtime is not built over it.
+    // A sandbox host that speaks another ABI than this engine is not run: its verdicts would be
+    // read wrongly, so the runtime is not built over it. Nor is one that names no ABI, unless
+    // the host of the runtime allows that (`wasmAbiCheck: "allow-unstated"`).
     if (
       deps.wasmValidationHost !== undefined &&
-      (deps.wasmValidationHost as { abiVersion?: unknown }).abiVersion !== WASM_ABI_VERSION
+      !wasmAbiAccepted((deps.wasmValidationHost as { abiVersion?: unknown }).abiVersion, deps.wasmAbiCheck)
     ) {
       const found = (deps.wasmValidationHost as { abiVersion?: unknown }).abiVersion;
       throw new Error(
@@ -1180,6 +1191,7 @@ export class FormRuntime {
       eventBus: this.eventBus,
       formId: form.id,
       riskyPatterns: this.hostRiskyPatterns,
+      ...(this.rowsCapGiven ? { rowsCap: this.rowsCapValue } : {}),
       semanticStateResolver: deps.semanticStateResolver,
       hostContext: deps.hostContext,
       applyComputedValue: (componentId, value) => {
