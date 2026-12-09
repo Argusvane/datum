@@ -132,6 +132,10 @@ const defaultLoop = (): Fixture => ({
   definition: "base+patch",
   patch: withTotal({ defaultValue: 'sum(pluck(rows, "n"))' }, { value: "total + 1" })
 });
+/** A plan locked to `"basic"` by `rule` (a `readonlyWhen`). */
+const lockedPlan = (rule: unknown): DefinitionBuilder =>
+  addComponents(textNode("plan", {}, { defaultValue: '"basic"', readonlyWhen: rule as Json }));
+const lockedAs = (code: string): Expectation => all(accepted(false), { op: "codes", exactly: [`${code}@plan`] });
 
 export const CONTEXT_VECTORS: Vector[] = [
   vector({
@@ -487,5 +491,53 @@ export const CONTEXT_VECTORS: Vector[] = [
       }
     ],
     applies: { program: RUNS, endpoint: false, parity: false }
+  }),
+  vector({
+    id: "CTX-10",
+    title:
+      "A readonlyWhen only the server applies is decided on the server's values: a changed answer on the field it locks is refused as field.lockedByServer, one a rule both sides run locks as field.locked",
+    class: "context",
+    severity: "S3",
+    attacker: "author",
+    provenance: {
+      tests: [
+        { path: "engine/tests/locked-by-server.test.ts" },
+        { path: "packages/submissions/tests/service-locked-answers.test.ts" }
+      ]
+    },
+    fixture: { definition: "base+patch", patch: lockedPlan({ run: "server", formula: 'name = "Ada Lovelace"' }) },
+    // The browser ignores a server-run rule, so it left the plan editable and the person typed one.
+    input: run(flatValid({ plan: "pro" })),
+    expect: lockedAs("field.lockedByServer"),
+    variants: [
+      { id: "the-default-passes", input: run(flatValid({ plan: "basic" })), expect: accepted(true) },
+      {
+        id: "the-rule-false-on-the-server",
+        input: run(flatValid({ name: "Grace Hopper", plan: "pro" })),
+        expect: accepted(true)
+      },
+      {
+        id: "server-secret",
+        fixture: {
+          definition: "base+patch",
+          patch: lockedPlan({ run: "server-secret", formula: 'name = "Ada Lovelace"' })
+        },
+        expect: lockedAs("field.lockedByServer"),
+        programOnly: true
+      },
+      {
+        id: "a-rule-both-sides-run-is-field-locked",
+        fixture: { definition: "base+patch", patch: lockedPlan('name = "Ada Lovelace"') },
+        expect: lockedAs("field.locked"),
+        programOnly: true
+      },
+      {
+        id: "a-host-rule-read-with-the-servers-host-context",
+        fixture: { definition: "base+patch", patch: lockedPlan("host.frozen = true") },
+        input: run(flatValid({ plan: "pro" }), { hostContext: { frozen: true } }),
+        expect: lockedAs("field.lockedByServer"),
+        programOnly: true
+      }
+    ]
   })
 ];

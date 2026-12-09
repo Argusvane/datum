@@ -75,7 +75,8 @@ export interface WasmSubmissionContext extends Omit<
   /**
    * What the sandbox does with an answer on a disabled or read-only component that is not the
    * default the form holds there (one the server can work out): `"refuse"` (default) blocks the
-   * submission with a `field.locked` error on the component, `"reset"` puts the default back
+   * submission with a `field.locked` error on the component (`field.lockedByServer` when the
+   * lock may be the server's alone), `"reset"` puts the default back
    * before the answers are judged. Crosses the ABI inside the serialized context.
    */
   lockedAnswers?: WasmLockedAnswersMode;

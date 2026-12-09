@@ -933,7 +933,10 @@ export function kernelCalculationLoop(
  *
  * Each entry is the component, its value path and the answer the form holds there (`undefined`
  * for none), in document order. Compared as the envelope carries both (`kernelJsonValue`, stable
- * JSON), so `100` and `100.0` agree and `null` is no answer.
+ * JSON), so `100` and `100.0` agree and `null` is no answer. `server` says the lock may be one
+ * the server alone decides ({@link kernelLockDecidedByServer}): the browser may have left the
+ * field editable, so the answer was changed honestly, and the refusal says so
+ * (`field.lockedByServer` rather than `field.locked`).
  */
 export function kernelLockedAnswers(
   root: ComponentNode,
@@ -942,8 +945,8 @@ export function kernelLockedAnswers(
   evaluation?: KernelEvaluation,
   prepared?: KernelPrepared,
   rows?: Record<string, Record<string, EffectiveNodeState>>
-): Array<{ componentId: string; path: string; expected: unknown }> {
-  const found: Array<{ componentId: string; path: string; expected: unknown }> = [];
+): Array<{ componentId: string; path: string; expected: unknown; server: boolean }> {
+  const found: Array<{ componentId: string; path: string; expected: unknown; server: boolean }> = [];
   const index = kernelPreparedGet(prepared, root, "tree", () => kernelTreeIndex(root));
   const pathOf = kernelPreparedGet(prepared, root, "pathOf", () => kernelValuePaths(root));
   const hostKnown = evaluation !== undefined && evaluation.hostContext !== undefined;
@@ -1022,11 +1025,103 @@ export function kernelLockedAnswers(
       const sent = kernelJsonValue(kernelOwn(values, path));
       const given = sent === null ? undefined : sent;
       if (kernelStableStringify(given) !== kernelStableStringify(held)) {
-        found.push({ componentId: id, path, expected: held });
+        found.push({ componentId: id, path, expected: held, server: false });
       }
     }
   }
+  // Whose lock it is, read only for a refused answer: once per component, over a map from each
+  // value path to the first component at it, built the first time it is needed.
+  let byPath: Record<string, string> | undefined;
+  const decided = kernelRecord() as Record<string, boolean>;
+  for (const entry of found) {
+    let server = kernelOwn(decided, entry.componentId);
+    if (server === undefined) {
+      if (byPath === undefined) {
+        byPath = kernelRecord() as Record<string, string>;
+        for (const other of index.order) {
+          const at = kernelOwn(pathOf, other) ?? other;
+          if (kernelOwn(byPath, at) === undefined) {
+            byPath[at] = other;
+          }
+        }
+      }
+      server = kernelLockDecidedByServer(entry.componentId, index.nodeById, index.parentOf, byPath, evaluation);
+      decided[entry.componentId] = server;
+    }
+    entry.server = server;
+  }
   return found;
+}
+
+/**
+ * Whether the lock on component `id` may be one the server alone decides, so the browser may
+ * have left the field editable and a changed answer on it is no forgery. The lock is the
+ * browser's too when the configuration of the component or of an ancestor locks it
+ * (`disabled`, `readOnly`), which both sides read alike: then never. Otherwise, when an
+ * `enabledWhen` or `readonlyWhen` of the component or of an ancestor, one the server applied
+ * (`kernelRuleSkipped` on the server's side), is one the browser does not apply as the server
+ * does:
+ * - it runs on the server alone (`run: "server"` or `"server-secret"`), so the browser ignores it;
+ * - it reads `host.`: the server reads its own host context, which the browser may not have, or
+ *   may hold otherwise;
+ * - it reads the clock (`today()`, `age()`): the server's day may not be the day the person
+ *   answered on;
+ * - it reads the answer of a component whose calculation (`rules.value`) runs on the server
+ *   alone, which the browser never works out (`byPath` maps a value path to its component).
+ * A lock that such a rule and a rule the browser applies could both have made is counted as the
+ * server's: the refusal is the same, and an honest edit is never told it was forged.
+ */
+export function kernelLockDecidedByServer(
+  id: string,
+  nodeById: Record<string, ComponentNode>,
+  parentOf: Record<string, string>,
+  byPath: Record<string, string>,
+  evaluation?: KernelEvaluation
+): boolean {
+  const today = evaluation !== undefined ? evaluation.today : undefined;
+  const hostKnown = evaluation !== undefined && evaluation.hostContext !== undefined;
+  let server = false;
+  let at: string | undefined = id;
+  while (at !== undefined) {
+    const node: ComponentNode | undefined = kernelOwn(nodeById, at);
+    if (node === undefined) {
+      break;
+    }
+    const base = kernelBaseSemanticState(node);
+    if (base.disabled || base.readonly) {
+      return false;
+    }
+    const rules = node.rules as Record<string, unknown> | undefined;
+    for (const key of rules ? ["enabledWhen", "readonlyWhen"] : []) {
+      const source: unknown = kernelOwn(rules as Record<string, unknown>, key);
+      const expression = source ? kernelCompiledRule(source) : undefined;
+      if (
+        server ||
+        expression === undefined ||
+        kernelRuleSkipped(source, expression, key, "server", today, hostKnown)
+      ) {
+        continue;
+      }
+      if (
+        !kernelRuleRunsOn(source, key, "browser") ||
+        kernelExprReadsHost(expression) ||
+        kernelExprReadsClock(expression)
+      ) {
+        server = true;
+        continue;
+      }
+      for (const read of kernelExprReadPaths(expression)) {
+        const reader = kernelOwn(byPath, read);
+        const other = reader !== undefined ? kernelOwn(nodeById, reader) : undefined;
+        const calculation: unknown = other !== undefined && other.rules ? other.rules.value : undefined;
+        if (calculation && !kernelRuleRunsOn(calculation, "value", "browser")) {
+          server = true;
+        }
+      }
+    }
+    at = kernelOwn(parentOf, at);
+  }
+  return server;
 }
 
 /** The rule readers and the calculations, in composition order, for `PORTABLE_KERNEL_FUNCTIONS` (`../portable-kernel.ts`). */
@@ -1042,5 +1137,6 @@ export const KERNEL_RULE_FUNCTIONS: readonly ((...args: never[]) => unknown)[] =
   kernelCalculationReadsKey,
   kernelRecomputeCalculations,
   kernelCalculationLoop,
-  kernelLockedAnswers
+  kernelLockedAnswers,
+  kernelLockDecidedByServer
 ];

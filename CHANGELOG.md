@@ -53,6 +53,13 @@ release across npm, Maven Central and PyPI. 0.1.0, 0.2.0 and 0.3.0 are published
   side and are answered with the receipt the store kept. `@argusvane/datum-submissions` already worked this way. The
   JVM SPI `SubmissionIdempotencyStore` gains a default method, `rememberAndFind` (remember, then find), which a store
   may override to do both in one step.
+- A changed answer on a field locked by a rule only the server applies as it does is refused as
+  `field.lockedByServer`, a code of its own, where it was the forged answer's `field.locked`. The browser ignores a
+  `readonlyWhen` or `enabledWhen` run on the server only (`run: "server"` or `"server-secret"`), and reads a rule over
+  `host.`, the day or a calculation only the server works out with values the server may not share, so it left the
+  field editable and the person changed it honestly. The server decides the rule on its own values, as before, and
+  says so: "This answer can no longer be changed" (French in the Quebec binding). A field its configuration locks, or
+  an ancestor's, is still `field.locked`; under `lockedAnswers: "reset"` both are put back.
 - A large form draws faster: building the form read the form's whole state once for every component, whether or
   not it named a data source, so the work grew with the square of the form's size. The state is now read only for a
   component whose source the host's `dataSources` hold. On a form of 2,000 fields, a run of writes that took 20 s

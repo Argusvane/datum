@@ -62,6 +62,9 @@ export const ENGINE_VALIDATION_CODES: ReadonlyArray<ValidationCodeDescription> =
   { code: "checkbox", label: "The answer is not ticked or unticked", parameters: [] },
   // Raised by the validation kernel alone: an answer on a disabled or read-only component that is not the form's.
   { code: "field.locked", label: "A locked answer was changed", parameters: [] },
+  // Raised by the validation kernel alone: the same, on a component a rule only the server applies
+  // as it does may have locked (the browser may have left it editable).
+  { code: "field.lockedByServer", label: "An answer the server locked was changed", parameters: [] },
   // A number component's answer is a number, a date component's a real date.
   { code: "number", label: "The answer is not a number", parameters: [] },
   // A number or a date within its declared bounds, inclusive.
@@ -102,6 +105,10 @@ export const ENGINE_VALIDATION_CODES: ReadonlyArray<ValidationCodeDescription> =
  * - `checkbox`: a lone checkbox was sent an answer that is neither ticked (`true`) nor unticked (`false`).
  * - `field.locked`: the validation kernel's, for an answer on a disabled or read-only component
  *   that is not the one the form holds there (its default).
+ * - `field.lockedByServer`: the same, where the lock may be the server's alone (a rule run on the
+ *   server only, or reading the host context, the day or a calculation only the server works
+ *   out), so the browser may have let the person change the answer: they are told it can no
+ *   longer be changed rather than that it never could.
  * - `file`: a file field's answer is not an uploaded file (nothing the form could read as one).
  * - `fileCount`: more files than the field takes (`{maxFiles}` is how many it does).
  * - `fileSize`: the validation kernel's, for a file whose declared size no file has.
@@ -145,6 +152,7 @@ export const DEFAULT_VALIDATION_MESSAGES: Readonly<Record<string, string>> = {
   text: "Enter text",
   checkbox: "Tick the box or leave it unticked",
   "field.locked": "This answer cannot be changed",
+  "field.lockedByServer": "This answer can no longer be changed",
   file: "Upload a file",
   fileCount: "Too many files: the most allowed is {maxFiles}",
   fileSize: "This file could not be read. Choose it again",

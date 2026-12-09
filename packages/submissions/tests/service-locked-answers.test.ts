@@ -98,4 +98,46 @@ describe("SubmissionService: answers on locked components", () => {
       expect(received.record.values, label).toEqual({ plan: "basic", price: 100, name: "Ada" });
     }
   });
+
+  it("refuses a change on a field a rule only the server applies locked as field.lockedByServer", async () => {
+    // The browser ignores a `run: "server"` rule and leaves `tier` editable; the server decides
+    // the rule on its own values and finds it locked.
+    const form: FormDefinition = {
+      ...FORM,
+      id: "tiers",
+      root: {
+        id: "form",
+        type: "form",
+        configuration: { title: "Tiers" },
+        children: {
+          content: [
+            { id: "name", type: "text", configuration: { required: true } },
+            {
+              id: "tier",
+              type: "text",
+              configuration: {},
+              rules: { defaultValue: '"basic"', readonlyWhen: { formula: 'name = "Ada"', run: "server" } }
+            }
+          ]
+        }
+      }
+    };
+    const document = (values: Record<string, unknown>): CanonicalSubmission => ({
+      ...envelopeOf(values),
+      versionContext: { ...envelopeOf(values).versionContext, form: { id: form.id, version: form.version } }
+    });
+    for (const [label, validator] of await validators()) {
+      const service = createSubmissionService({ store: new InMemorySubmissionStore(), validator });
+      await service.register(form);
+      const changed = await service.validate({ document: document({ name: "Ada", tier: "pro" }) });
+      expect(
+        changed.errors.map((error) => `${error.componentId}:${error.code}`),
+        label
+      ).toEqual(["tier:field.lockedByServer"]);
+      expect(await service.validate({ document: document({ name: "Grace", tier: "pro" }) }), label).toEqual({
+        accepted: true,
+        errors: []
+      });
+    }
+  });
 });

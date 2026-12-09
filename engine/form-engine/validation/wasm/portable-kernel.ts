@@ -577,7 +577,8 @@ export type KernelUnknownFieldsMode = "strip" | "keep" | "reject";
  * (`kernelLockedAnswers`) — a per-run choice carried in the serialized context
  * (`WasmSubmissionContext.lockedAnswers`):
  * - `"refuse"` (default): each such answer blocks the run with a `field.locked` error on its
- *   component.
+ *   component, or `field.lockedByServer` when the lock may be the server's alone (a rule the
+ *   browser does not apply as the server does, `kernelLockDecidedByServer`).
  * - `"reset"`: each is replaced by the form's answer (dropped when the default comes to none)
  *   before the answers are folded and judged, and the run says so in its log.
  */
@@ -1300,9 +1301,12 @@ export function runKernel(
       fold = kernelFoldSubmission(root, values, journey, evaluation, prepared, keyMemo);
       locked = kernelLockedAnswers(root, values, fold.effective, evaluation, prepared, fold.rows);
     }
+    // A lock the server alone may have decided (a rule the browser does not apply as the server
+    // does) is `field.lockedByServer`: the browser may have left the field editable, so the
+    // answer was changed honestly, and the person is told the server locked it.
     for (const entry of locked) {
       errors.push({
-        code: "field.locked",
+        code: entry.server ? "field.lockedByServer" : "field.locked",
         componentId: entry.componentId,
         path: entry.path,
         stage: "field-constraints",

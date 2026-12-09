@@ -87,7 +87,8 @@ export interface SubmissionSettings {
     /**
      * What the sandbox does with an answer on a disabled or read-only component that is not its
      * default (one the server can work out): `"refuse"` (the default) refuses the submission with
-     * `field.locked`, `"reset"` puts the default back and judges the rest.
+     * `field.locked` (`field.lockedByServer` when the lock may be the server's alone: a rule the
+     * browser does not apply as the server does), `"reset"` puts the default back and judges the rest.
      */
     lockedAnswers?: WasmLockedAnswersMode;
     /** What the run log keeps. */

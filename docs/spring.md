@@ -215,7 +215,7 @@ documented safety clamps (see "Runtime and host options"): they keep their bound
 | `datum.host.time-zone` | the JVM's | the zone `today()` and date rules read in, a zone id such as `America/Toronto` |
 | `datum.host.unknown-fields` | `strip` | an answer with no component: `strip`, `keep` or `reject` |
 | `datum.host.log-level` | `warn` | how much of a run's log the program keeps (`off` to `debug`, ADR 0050) |
-| `datum.host.locked-answers` | `refuse` | an answer on a disabled or read-only field that is not its default: `refuse` (`field.locked`) or `reset` (the default is put back) |
+| `datum.host.locked-answers` | `refuse` | an answer on a disabled or read-only field that is not its default: `refuse` (`field.locked`, or `field.lockedByServer` when the lock may be the server's alone) or `reset` (the default is put back) |
 | `datum.host.rows-cap` | unset (500) | the most rows a data grid or a repeating section may hold, a whole number from 1 to 9007199254740991, sent as the context's `rowsCap` (`rows.max` past it); any other value stops the start naming the property. A `rowsCap` a caller put on a context is replaced, or removed when unset. Give the page's `rows-cap` the same number |
 | `datum.submissions.idempotency.memory-size` | `10000` | the receipts the in-memory idempotency store (no `DataSource`) remembers; 16 to 10,000,000 |
 
