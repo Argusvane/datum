@@ -3,6 +3,7 @@ package com.argusvane.datum.sandbox.endive;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import com.argusvane.datum.sandbox.protocol.DefinitionDepth;
 import com.argusvane.datum.sandbox.protocol.Nonce;
 import com.argusvane.datum.sandbox.protocol.Program;
 import com.argusvane.datum.sandbox.protocol.ProgramRunner;
@@ -32,6 +33,7 @@ class StackGuardIT {
 
     private static final EndiveGuestRuntime RUNTIME = new EndiveGuestRuntime();
     private static final List<String> ARGV = List.of("qjs", "--std", "/app/run.js");
+    private static final Budget VALIDATION_BUDGET = new Budget(60, 32L << 20, Budget.STDOUT_LIMIT, Budget.STDERR_LIMIT);
 
     @AfterAll
     static void stop() {
@@ -128,10 +130,8 @@ class StackGuardIT {
     }
 
     /** A validation of one text field, its value and its visibleWhen rule as given, straight to the program. */
-    private static void assertValidationIsAFailedRun(String value, String visibleWhen) {
+    private static RunOutput validate(String nonce, String value, String visibleWhen) {
         RunScript scripts = RuntimeTckAssets.scripts();
-        String nonce = Nonce.generate();
-        Budget budget = new Budget(60, 32L << 20, Budget.STDOUT_LIMIT, Budget.STDERR_LIMIT);
         String rules = visibleWhen == null ? "" : ",\"rules\":{\"visibleWhen\":\"" + visibleWhen + "\"}";
         String context =
                 "{\"formId\":\"f\",\"locale\":\"en\",\"form\":{\"id\":\"root\",\"type\":\"form\",\"configuration\":{},"
@@ -139,28 +139,61 @@ class StackGuardIT {
                         + "},"
                         + "{\"id\":\"n\",\"type\":\"number\",\"configuration\":{}}]}},\"values\":{\"name\":" + value
                         + ",\"n\":3}}";
-        RunOutput output = RUNTIME.run(ProgramRunner.guestRun(
+        return RUNTIME.run(ProgramRunner.guestRun(
                 RuntimeTckAssets.sandboxProgram(),
                 scripts.sandbox(List.of(), RunScript.Entry.RUN),
                 RunScript.argv(Program.Kind.SANDBOX),
                 Nonce.stdin(nonce, context),
-                budget));
+                VALIDATION_BUDGET));
+    }
+
+    private static void assertValidationIsAFailedRun(String value) {
+        String nonce = Nonce.generate();
+        RunOutput output = validate(nonce, value, null);
         assertOverrun(output);
-        assertThatThrownBy(() -> RunClassifier.sandboxAnswer(output, nonce, budget))
+        assertThatThrownBy(() -> RunClassifier.sandboxAnswer(output, nonce, VALIDATION_BUDGET))
                 .isInstanceOfSatisfying(SandboxException.class, failed -> {
                     assertThat(failed.reason()).isEqualTo(SandboxException.Reason.TRAP);
                     assertThat(failed.reason().httpStatus()).isEqualTo(503);
                 });
     }
 
+    /** The validation's answer, which it must give: the run ended on its own, above the floor. */
+    private static String validationAnswer(String value, String visibleWhen) {
+        String nonce = Nonce.generate();
+        RunOutput output = validate(nonce, value, visibleWhen);
+        assertThat(output.termination()).as(output.trapMessage()).isEqualTo(Termination.EXITED);
+        return new String(RunClassifier.sandboxAnswer(output, nonce, VALIDATION_BUDGET), StandardCharsets.UTF_8);
+    }
+
     /**
-     * Inputs inside the host's stated limits whose walk runs past the 64 KiB: a value nested 253 levels (the request
-     * body's 256) and a rule of 99 nested parentheses (the formula parser's 100). Each is a failed run (503, no verdict).
+     * An answer nested past what the hosts take, sent straight to the program: the hosts refuse a context whose values
+     * nest past {@link DefinitionDepth#MAX_DOCUMENT_DEPTH} levels before any guest starts, so here the guard is the
+     * only stop. A value nested 253 levels (inside a request body's 256) walks past the 64 KiB: a failed run (503, no
+     * verdict).
      */
     @Test
     void aValidationWhoseStackReachesTheFloorIsAFailedRunWithNoVerdict() {
-        assertValidationIsAFailedRun("[".repeat(253) + "]".repeat(253), null);
-        assertValidationIsAFailedRun("\"x\"", "(".repeat(99) + "n = 3" + ")".repeat(99));
+        assertValidationIsAFailedRun("[".repeat(253) + "]".repeat(253));
+    }
+
+    /**
+     * What the limits let in stays above the floor. The deepest answer the hosts take (the values object and the
+     * innermost empty array each count a level) and the deepest rule the formula parser follows (10 nested
+     * parentheses) each run to a verdict. A rule nested deeper is refused by the parse before it descends, as the
+     * definition's own error: 99 levels, which once ran this stack past its floor, are an answer too.
+     */
+    @Test
+    void theDeepestInputsTheLimitsLetInAreAnswered() {
+        int arrays = DefinitionDepth.MAX_DOCUMENT_DEPTH - 2;
+        assertThat(validationAnswer("[".repeat(arrays) + "]".repeat(arrays), null))
+                .contains("\"code\":\"text\",\"componentId\":\"name\"");
+        assertThat(validationAnswer("\"x\"", "(".repeat(10) + "n = 3" + ")".repeat(10)))
+                .contains("\"errors\":[]")
+                .contains("\"name\":\"x\"");
+        assertThat(validationAnswer("\"x\"", "(".repeat(99) + "n = 3" + ")".repeat(99)))
+                .contains("\"code\":\"formula.invalid\"")
+                .contains("The formula nests more than 10 levels deep.");
     }
 
     @Test
