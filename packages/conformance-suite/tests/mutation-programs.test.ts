@@ -29,9 +29,10 @@ describe("a program that never checks choice answers against their options", () 
       "OPT-05",
       "OPT-06",
       "OPT-08",
-      "OPT-10"
+      "OPT-10",
+      "OPT-15"
     ]);
-    for (const id of ["OPT-01", "OPT-02", "OPT-03", "OPT-04", "OPT-05", "OPT-06", "OPT-08", "OPT-10"]) {
+    for (const id of ["OPT-01", "OPT-02", "OPT-03", "OPT-04", "OPT-05", "OPT-06", "OPT-08", "OPT-10", "OPT-15"]) {
       expect(statusOf(report, id), id).toBe("FAIL");
     }
     expect(statusOf(report, "CTL-01")).toBe("PASS");

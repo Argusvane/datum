@@ -60,12 +60,29 @@ describe("the program packs (RES, OPT, FIL, CTX, CAN, SEC)", () => {
       "a-ticked-box-fills-a-row PASS",
       "one-empty-row PASS",
       "too-many PASS",
+      "a-stray-row-past-the-row-cap-fills-no-row PASS",
+      "a-stray-row-below-the-row-cap-counts PASS",
+      "a-stray-row-below-a-higher-host-cap-counts PASS",
       "formula-minimum PASS",
       "formula-not-a-whole-number PASS",
       "no-maximum-held-to-the-row-cap PASS",
       "no-maximum-500-rows-pass PASS",
       "hidden-grid-held-to-the-row-cap PASS",
       "hidden-grid-own-maximum-not-checked PASS"
+    ]);
+    // A choice whose options a host draws at its own source path: any text without the host's
+    // options, the host's options holding the answer once given.
+    const drawn = await runSuite({ program: builtProgram(), only: ["OPT-15"] });
+    expect(drawn.results.map((result) => `${result.id} ${result.status} ${result.gate}`)).toEqual([
+      "OPT-15 PASS enforced"
+    ]);
+    expect(drawn.results[0]?.variants?.map((variant) => `${variant.id} ${variant.status}`)).toEqual([
+      "drawn-value-passes PASS",
+      "no-options-given-takes-any-text PASS",
+      "no-options-given-holds-the-shape PASS",
+      "an-entry-that-is-no-list-allows-nothing PASS",
+      "given-options-win-over-inline-ones PASS",
+      "no-answer-needs-no-options PASS"
     ]);
     // DEF-13 (9,000 duplicate ids, a 1 s bound) is left to definition-vectors.test.ts: a loaded machine interrupts it (a known flake of that bound, not of the gate).
     const definition = VECTORS.filter(

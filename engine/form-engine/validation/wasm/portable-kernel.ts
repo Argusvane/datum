@@ -239,6 +239,7 @@ import {
   kernelRecordCalculationReads,
   kernelCalculationReadsKey,
   kernelLockedAnswers,
+  kernelUnownedRuleReads,
   KERNEL_RULE_FUNCTIONS
 } from "./kernel/rules.js";
 export {
@@ -252,7 +253,8 @@ export {
   kernelRecomputeCalculations,
   kernelRecordCalculationReads,
   kernelCalculationReadsKey,
-  kernelLockedAnswers
+  kernelLockedAnswers,
+  kernelUnownedRuleReads
 };
 import {
   kernelClientDerived,
@@ -577,7 +579,8 @@ export type KernelUnknownFieldsMode = "strip" | "keep" | "reject";
  * (`kernelLockedAnswers`) — a per-run choice carried in the serialized context
  * (`WasmSubmissionContext.lockedAnswers`):
  * - `"refuse"` (default): each such answer blocks the run with a `field.locked` error on its
- *   component.
+ *   component, or `field.lockedByServer` when the lock may be the server's alone (a rule the
+ *   browser does not apply as the server does, `kernelLockDecidedByServer`).
  * - `"reset"`: each is replaced by the form's answer (dropped when the default comes to none)
  *   before the answers are folded and judged, and the run says so in its log.
  */
@@ -802,9 +805,12 @@ export interface KernelEvaluation {
  *
  * **Choice answers.** Once the fold has settled the values that will be stored, every
  * choice answer among them is held to its options (`kernelCheckOptions`,
- * `portable-options.ts`): inline options from the definition, a data source's from
+ * `portable-options.ts`): the options the host drew for a component (`context.choiceOptions`, by
+ * component id) when it gave them, else inline options from the definition, a data source's from
  * `context.optionSnapshot`, a source absent from the snapshot refused (`option.sourceUnavailable`), the answer's shape
- * always. A refusal is an `option.notAllowed` error and stands on a hidden component too.
+ * always. A select, radio or checkbox group the definition gives no options and no source, and the
+ * host gave none for, takes any answer of its shape. A refusal is an `option.notAllowed` error and
+ * stands on a hidden component too.
  *
  * **Rows.** A collection, a data grid or a repeating section, holding more rows than
  * `context.rowsCap` (the host's; 500 when absent) is refused with `rows.max` at its collection
@@ -834,6 +840,11 @@ export function runKernel(
     reportFold?: boolean;
     document?: unknown;
     optionSnapshot?: KernelOptionSnapshot;
+    /**
+     * The options the host drew for its choices, by component id (`KernelChoiceOptions`): each
+     * named component's answer is held to them. Read tolerantly: anything but a record gives none.
+     */
+    choiceOptions?: unknown;
     /** The definition's `translations`: read tolerantly, only to word messages. */
     translations?: unknown;
     /**
@@ -961,6 +972,17 @@ export function runKernel(
       evaluation.hostContext = context.hostContext as Record<string, unknown>;
     } else {
       log.warn("context.hostContext is not an object; treated as absent");
+    }
+  }
+  // The options the host drew for its choices, by component id: a record, read by the option
+  // check. Anything else is warned about and read as absent (the choices the definition gives no
+  // options then take any answer of their shape, as with none given).
+  let choiceOptions: unknown = undefined;
+  if (context.choiceOptions !== undefined && context.choiceOptions !== null) {
+    if (typeof context.choiceOptions === "object" && !Array.isArray(context.choiceOptions)) {
+      choiceOptions = context.choiceOptions;
+    } else {
+      log.warn("context.choiceOptions is not an object; treated as absent");
     }
   }
   // A plugin function that throws answers `undefined` in the evaluator. The run
@@ -1147,6 +1169,34 @@ export function runKernel(
         log.error("the definition is refused: " + refusals + " formula problem(s); nothing else is judged");
       }
     }
+    // A calculation or a default that reads a data key no component owns is a structure problem,
+    // under every formula policy, as the browser refuses to open such a form: its calculations
+    // read every key the answers hold, a host's extra among them, while this side reads only the
+    // keys the schema defines, so the two would work the answer out differently. Named by the
+    // rule; the key it reads is not, as a server-secret rule's text is not.
+    if (!refused) {
+      const compiledRoot = root;
+      const unowned = kernelPreparedGet(prepared, compiledRoot, "unownedReads", function () {
+        return kernelUnownedRuleReads(compiledRoot);
+      });
+      for (const read of unowned) {
+        errors.push({
+          code: "rule.readsUnownedKey",
+          componentId: read.componentId,
+          stage: "definition",
+          source: "wasm",
+          parameters: { where: "rules:" + read.componentId + ":" + read.key }
+        });
+      }
+      if (unowned.length > 0) {
+        refused = true;
+        log.error(
+          "the definition is refused: " +
+            unowned.length +
+            " calculation(s) or default(s) read a key no component owns; nothing else is judged"
+        );
+      }
+    }
   }
 
   let values: Record<string, unknown>;
@@ -1300,9 +1350,12 @@ export function runKernel(
       fold = kernelFoldSubmission(root, values, journey, evaluation, prepared, keyMemo);
       locked = kernelLockedAnswers(root, values, fold.effective, evaluation, prepared, fold.rows);
     }
+    // A lock the server alone may have decided (a rule the browser does not apply as the server
+    // does) is `field.lockedByServer`: the browser may have left the field editable, so the
+    // answer was changed honestly, and the person is told the server locked it.
     for (const entry of locked) {
       errors.push({
-        code: "field.locked",
+        code: entry.server ? "field.lockedByServer" : "field.locked",
         componentId: entry.componentId,
         path: entry.path,
         stage: "field-constraints",
@@ -1335,12 +1388,20 @@ export function runKernel(
       unsettledCalculations = fold.calculationCycle !== undefined ? fold.calculationCycle : [];
       const named = unsettledCalculations.join(" -> ");
       const message = "the calculations do not settle" + (named !== "" ? ": " + named : "");
+      const first = unsettledCalculations[0] !== undefined ? unsettledCalculations[0] : "";
+      // A loop the check names through a default (`a` seeded from `a + 1`) names that rule.
+      const firstNode =
+        first !== ""
+          ? kernelOwn(kernelPreparedGet(prepared, root, "tree", () => kernelTreeIndex(root)).nodeById, first)
+          : undefined;
+      const seededOnly =
+        firstNode !== undefined && !!firstNode.rules && !firstNode.rules.value && !!firstNode.rules.defaultValue;
       errors.push({
         code: "formula.invalid",
         stage: "definition",
         source: "wasm",
         parameters: {
-          where: "rules:" + (unsettledCalculations[0] !== undefined ? unsettledCalculations[0] : "") + ":value",
+          where: "rules:" + first + ":" + (seededOnly ? "defaultValue" : "value"),
           message
         }
       });
@@ -1489,7 +1550,8 @@ export function runKernel(
       baseOf,
       function (componentId: string, key: string): boolean {
         return kernelFoldJudgedAt(effective, fold.rows, key, componentId);
-      }
+      },
+      choiceOptions
     );
     // A loop, not a spread: a call takes at most 65,535 arguments.
     for (const optionError of optionErrors) {
@@ -1796,6 +1858,9 @@ export function kernelRunInspect(
           wired,
           Array.isArray(validators) ? validators : undefined
         );
+      },
+      function (root: FormDefinition["root"]): Array<{ componentId: string; key: string }> {
+        return kernelUnownedRuleReads(root);
       }
     );
   } catch (error) {

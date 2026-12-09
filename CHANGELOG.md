@@ -36,6 +36,18 @@ release across npm, Maven Central and PyPI. 0.1.0, 0.2.0 and 0.3.0 are published
   the sender chose.
 - `clientDerived` follows a value taken on trust into and out of a repeating section: a section total over an entry
   calculation kept as sent, and an entry calculation over a form calculation kept as sent, are listed with it.
+- A data grid's `rows.min` counts a filled row on the server only inside the grid's own row list, as the browser
+  does: an answer posted at a stray row index past the row cap (`lines[600].qty` under the default cap of 500) fills
+  no row. Until now the validation program counted it, so a submission the browser could never hold met the
+  minimum on the server. A stray index below the cap is still a row, as it is in the browser, which fills the rows
+  between.
+- A calculation or default (`rules.value`, `rules.defaultValue`) that reads a data key no component of the form owns
+  is a structure problem, `rule.readsUnownedKey`, named at `rules:<id>:<key>`. The browser read a value a host set
+  under such a key (`setValue("campaign", …)`) and the validation program never read it, so a required field the
+  browser had filled was refused on the server. Now the form element will not open such a form, `check` fails it so
+  a host refuses it at registration, the validation program refuses every submission to it, and the builder's Logic
+  view shows it. Reads under `host.`, `row.`, `ancestor.` and `component`, and reads of a section's or a column's
+  answers, are not affected. A form that reads a value the host supplies should read it as `host.<key>`.
 
 ### Fixed
 
@@ -45,6 +57,21 @@ release across npm, Maven Central and PyPI. 0.1.0, 0.2.0 and 0.3.0 are published
   `ReferenceError: document is not defined`. The looks stop when the builder leaves the page, the workspace is left
   or the mode is disposed, and the mode's other timers (Open this step after Try it, the Try it code loaded ahead
   while the page is idle) are cancelled when it is disposed.
+- Two deliveries of one submit attempt (the same submission key) that carry different documents at the same moment
+  are no longer answered as one: the FastAPI host gave the second the first's receipt, and the JVM host accepted it
+  beside the first. A delivery of the key with another document now waits for the one in flight and is refused as
+  `submission.keyConflict` (409), as a later delivery of it already was; across instances, the one whose receipt the
+  idempotency store did not keep is refused once the store is told. Deliveries of one document still run side by
+  side and are answered with the receipt the store kept. `@argusvane/datum-submissions` already worked this way. The
+  JVM SPI `SubmissionIdempotencyStore` gains a default method, `rememberAndFind` (remember, then find), which a store
+  may override to do both in one step.
+- A changed answer on a field locked by a rule only the server applies as it does is refused as
+  `field.lockedByServer`, a code of its own, where it was the forged answer's `field.locked`. The browser ignores a
+  `readonlyWhen` or `enabledWhen` run on the server only (`run: "server"` or `"server-secret"`), and reads a rule over
+  `host.`, the day or a calculation only the server works out with values the server may not share, so it left the
+  field editable and the person changed it honestly. The server decides the rule on its own values, as before, and
+  says so: "This answer can no longer be changed" (French in the Quebec binding). A field its configuration locks, or
+  an ancestor's, is still `field.locked`; under `lockedAnswers: "reset"` both are put back.
 - A large form draws faster: building the form read the form's whole state once for every component, whether or
   not it named a data source, so the work grew with the square of the form's size. The state is now read only for a
   component whose source the host's `dataSources` hold. On a form of 2,000 fields, a run of writes that took 20 s
@@ -56,11 +83,12 @@ release across npm, Maven Central and PyPI. 0.1.0, 0.2.0 and 0.3.0 are published
 - `<datum-form>` no longer reports `datum-change` for a journey's worked-out value when the recompute only rebuilt it
   with its record's keys in another order (a plugin formula function's record, say): it compares the value before
   and after as the runtime compares answers, by content, where it compared the JSON text.
-- A select, radio or checkbox group that offers nothing to pick (no data source at `data.sourceId` and no usable
-  inline option) is a choice of no options, on both sides: any answer to it is refused as `option.notAllowed`. It was
-  not checked at all, so the validation program stored whatever was sent at its key. A host that fills such a
-  component's options at render time from a path the definition does not carry must name the source at
-  `data.sourceId` (with `answersFree` where its answers are not checked), or its answers are now refused.
+- A select, radio or checkbox group with no data source at `data.sourceId` and no usable inline option is held to
+  the shape of its answer on both sides: a text, or for a checkbox group an object of booleans; any other shape is
+  refused as `option.notAllowed`. It was not checked at all, so the validation program stored whatever was sent at
+  its key. Any answer of the right shape is taken, unless the host passes the options it drew (see Added:
+  `choiceOptions`), since a host may fill such a component's options from a source it names at a property path of
+  its own (`sourcePropertyPath`, `sourcePathByComponentId`), which the definition does not carry.
 - A text made only of white space and characters that draw nothing (zero-width spaces and joiners, the word joiner,
   the soft hyphen, direction marks, the Hangul fillers, the blank braille pattern) is no answer to a required
   field, in the browser and on the server. Only the space characters `trim()` knows were read as blank before. A
@@ -184,6 +212,15 @@ release across npm, Maven Central and PyPI. 0.1.0, 0.2.0 and 0.3.0 are published
   form opens: a total over one column that a cell of the same column reads back is a cycle (`calculation.cycle`),
   and a total that a cell of another column reads (a line's share of the total) is not. The builder's Logic view
   names such a cycle, and a calculation that reads itself, on the components in it.
+- The calculation loop check catches what can be known before a form runs, so three more kinds of loop are refused
+  when the form opens, not only at submit: the browser will not open the form, the validation program answers
+  `formula.invalid` whatever is sent, and the Logic view names the fields in the loop. A plugin's function handed a
+  section's rows, and a `pluck` whose key is worked out, read every column of that section, so a cell that reads
+  the result back is a loop, even where the rules would have settled. A `defaultValue` is followed as a calculation
+  is, so a default that feeds itself, directly or through other rules, is a loop on both sides: the program accepted
+  any such form, and the browser missed one through a cell of the default's own row or a section's column. The
+  program names it at `rules:<id>:defaultValue`. Conformance vector CTX-09 checks each on the program, under the
+  host's `formulaErrors: "warn"` too.
 - The Logic view marks a calculation cycle and a visibility cycle as errors; a visibility cycle was a warning.
 - `@argusvane/datum-submissions` requires the day a host gives for `today()` to be a real calendar date
   (`YYYY-MM-DD`, a day that exists): anything else throws a `HostContextError` instead of a verdict judged under
@@ -237,6 +274,23 @@ release across npm, Maven Central and PyPI. 0.1.0, 0.2.0 and 0.3.0 are published
 
 ### Added
 
+- `choiceOptions` in the validation program's run context: the options a host drew for its choices, by component id
+  (`{ province: [{ value: "ON", label: "Ontario" }] }`). Each named component's answer is held to exactly those
+  values (`option.notAllowed`), over its inline options, its `data.sourceId` and the snapshot; an entry that is not a
+  list allows nothing. It is for a choice whose source the host's renderer names at a property path of its own, which
+  the program cannot read from the definition. `FormRuntime` passes the options it drew from such a source to its
+  in-page sandbox (loading each source again at submit, an empty list for one that fails), and
+  `@argusvane/datum-submissions` takes the server's own list as `receive(input, { choiceOptions })` and
+  `validate(input, { choiceOptions })`, refusing anything but a plain object of lists with `HostContextError`. The
+  FastAPI and JVM sandbox services pass it through as the caller sets it, and both submission services take it per
+  call: `choice_options=` on the FastAPI `SubmissionService.submit`, `validate` and `test` (and their async and
+  observed faces), and a trailing `Map<String, ?> choiceOptions` on the JVM `SubmissionService.submit`, `validate`
+  and `test`. On both, options the program cannot take (outside the host context's bounds, or an entry that is not a
+  list) are `server.unavailable` with no run, as a host context it cannot take is; neither takes them from a request
+  body. The sandbox ABI stays 1.0.0: the key is optional, and a program built before it ignores it.
+- The builder notes a select, radio or checkbox group with no option and no data source under its options box: the
+  server can check its answers only when the site passes it the options it draws. The agent's `check_form` says the
+  same in its `no-options` finding.
 - `DatumFormBuilderFileWarning`, the type of each entry in a `datum-builder-file-action` event's `warnings`, is
   exported from the builder bundle, so a page can name the type it is handed.
 - `sameAnswer(a, b)` is exported from the engine's root: the runtime's comparison of two answers by content, with

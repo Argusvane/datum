@@ -35,10 +35,20 @@ import type { ComponentNode } from "../../core/schema/types.js";
  *   no options (`text`, `textarea`, `number`, `date`, `checkbox`, `file`: a stray `options`
  *   there must not refuse free text), and is a `select`, `radio` or `checkboxes` (by its base
  *   type) or names a data source or carries at least one usable inline option. A `select`,
- *   `radio` or `checkboxes` with no source and no usable option is a choice of no options: the
- *   renderer draws it with nothing to pick (`not-applicable`), so no answer to it can have been
- *   chosen and any is refused. A plugin type with neither is no choice. A choice inside a data
- *   grid is a choice inside a repeating section.
+ *   `radio` or `checkboxes` with no source and no usable option is an **open** choice: the
+ *   definition gives it nothing to pick, but a host may fill its options when it draws the form
+ *   (from a source at a property path of its own, which the definition does not name at
+ *   `data.sourceId`). With no options given for it ({@link kernelCheckOptions}' `given`, the run
+ *   context's `choiceOptions`), any answer of its kind's shape is accepted (a string for a select
+ *   or radio, a record of booleans for checkboxes) and the run log says so; a shape no choice of
+ *   its kind takes is still refused. A plugin type with neither is no choice. A choice inside a
+ *   data grid is a choice inside a repeating section.
+ * - **Options a host gives for a component** (`given`, the context's `choiceOptions`: component id
+ *   -> the items it drew, `{ value, label? }`, the snapshot's item shape) win over everything the
+ *   definition says: the answer to that component is held to exactly those values, whatever
+ *   inline options, `data.sourceId` or `data.answersFree` it carries, and the snapshot is not
+ *   read for it. An entry that is not a list allows nothing; an item's `value` counts as a
+ *   snapshot item's does. A `given` that is not a record gives nothing.
  * - **Where its options come from.** A named source wins over the inline list, as the
  *   renderer resolves them. The source id is read as `readSourceId`
  *   (core/schema/data-source-capability.ts) reads it at its default path, `data.sourceId`: a
@@ -169,6 +179,20 @@ export interface KernelOptionQuestion {
   free?: boolean;
   /** The inline option values, when no source is named. */
   options: string[];
+  /**
+   * The definition gives it nothing to pick (a `select`, `radio` or `checkboxes` with no source and
+   * no usable inline option): its answers are held only to options a host gives for it.
+   */
+  open?: true;
+}
+
+/**
+ * The options a host drew for each choice, by component id: the run context's `choiceOptions`.
+ * A host that fills a choice's options when it draws the form (a source it names at a property
+ * path of its own) hands the same list to the check, which holds that component's answer to it.
+ */
+export interface KernelChoiceOptions {
+  [componentId: string]: KernelOptionItem[];
 }
 
 /** The choice questions of a form and the indexes to find them by. Every record has no prototype. */
@@ -331,7 +355,7 @@ export function kernelOptionSourceFree(configuration: unknown): boolean {
 export function kernelOptionChoiceOf(
   node: ComponentNode,
   baseOf?: (type: string) => string
-): { kind: KernelOptionKind; sourceId?: string; free?: boolean; options: string[] } | undefined {
+): { kind: KernelOptionKind; sourceId?: string; free?: boolean; open?: true; options: string[] } | undefined {
   if (node === null || typeof node !== "object" || typeof node.type !== "string" || !kernelOptionHoldsOwnAnswer(node)) {
     return undefined;
   }
@@ -346,10 +370,11 @@ export function kernelOptionChoiceOf(
   const kind: KernelOptionKind =
     type === "select" || type === "radio" ? "one" : type === "checkboxes" ? "several" : "plugin";
   // A plugin type with no source and no usable option is no choice: its answer is its own. A
-  // `select`, `radio` or `checkboxes` with neither offers nothing to pick, so it is a choice
-  // of no options and any answer to it is refused.
-  if (sourceId === undefined && options.length === 0 && kind === "plugin") {
-    return undefined;
+  // `select`, `radio` or `checkboxes` with neither is an open choice: a host may fill its options
+  // when it draws the form, and its answer is held to options the host gives for it, else only
+  // to its shape.
+  if (sourceId === undefined && options.length === 0) {
+    return kind === "plugin" ? undefined : { kind, open: true, options };
   }
   if (sourceId === undefined) {
     return { kind, options };
@@ -397,7 +422,7 @@ export function kernelOptionQuestions(root: ComponentNode, baseOf?: (type: strin
   function add(
     componentId: string,
     shape: string,
-    choice: { kind: KernelOptionKind; sourceId?: string; free?: boolean; options: string[] }
+    choice: { kind: KernelOptionKind; sourceId?: string; free?: boolean; open?: true; options: string[] }
   ): void {
     const path = shape.replace(/\[\]/g, "");
     const question: KernelOptionQuestion = { componentId, path, shape, kind: choice.kind, options: choice.options };
@@ -406,6 +431,9 @@ export function kernelOptionQuestions(root: ComponentNode, baseOf?: (type: strin
     }
     if (choice.free === true) {
       question.free = true;
+    }
+    if (choice.open === true) {
+      question.open = true;
     }
     const index = questions.length;
     questions.push(question);
@@ -615,7 +643,11 @@ export function kernelOptionSnapshotValues(snapshot: unknown, sourceId: string):
  * a component is judged at a key in this run (validated, or held to its shape): a text input sharing
  * a choice's key lifts the choice's check only while it is judged there, so a hidden "please
  * specify" box does not leave the choice's answer unchecked; and among choices sharing a key only
- * the judged ones are asked (all of them when none is).
+ * the ones judged are asked (all of them when none is). `given`, when it is a record, is the host's
+ * `context.choiceOptions`: the options it drew for a component, by component id, which that
+ * component's answer is held to over anything the definition says; an open choice (no options in
+ * the definition, no source) it names nothing for accepts any answer of its shape, and `log` hears
+ * at `info` which of them took a value unchecked.
  */
 export function kernelCheckOptions(
   root: ComponentNode,
@@ -624,7 +656,8 @@ export function kernelCheckOptions(
   log?: KernelOptionLog,
   questions?: KernelOptionQuestions,
   baseOf?: (type: string) => string,
-  judged?: (componentId: string, key: string) => boolean
+  judged?: (componentId: string, key: string) => boolean,
+  given?: unknown
 ): KernelOptionCheck[] {
   const errors: KernelOptionCheck[] = [];
   if (root === null || typeof root !== "object" || values === null || typeof values !== "object") {
@@ -634,16 +667,30 @@ export function kernelCheckOptions(
   if (found.questions.length === 0) {
     return errors;
   }
+  // The options the host drew, by component id: only a record is read, and only its own keys.
+  const drawn =
+    given !== undefined && given !== null && typeof given === "object" && !Array.isArray(given)
+      ? (given as Record<string, unknown>)
+      : undefined;
   // What each question allows, worked out once per source and per inline list: a record
-  // without a prototype, or `undefined` for a source the snapshot does not have.
+  // without a prototype, or `undefined` for a source the snapshot does not have. `freeOf` marks a
+  // question no list holds: answers declared free, or an open choice the host gave nothing for.
   const bySource = Object.create(null) as Record<string, Record<string, true> | undefined>;
   const allowedOf: Array<Record<string, true> | undefined> = [];
+  const freeOf: boolean[] = [];
   const unchecked: Array<{ componentId: string; path: string; sourceId: string }> = [];
   for (let index = 0; index < found.questions.length; index += 1) {
     const question = found.questions[index] as KernelOptionQuestion;
-    if (question.sourceId !== undefined && question.free === true) {
-      // Answers declared free: the snapshot is no list for this question.
+    freeOf.push(false);
+    if (drawn !== undefined && Object.prototype.hasOwnProperty.call(drawn, question.componentId)) {
+      // The options the host drew for this component: exactly those, an entry that is no list none.
+      const listed = kernelOptionSnapshotValues(drawn, question.componentId);
+      allowedOf.push(listed !== undefined ? listed : (Object.create(null) as Record<string, true>));
+    } else if (question.open === true || (question.sourceId !== undefined && question.free === true)) {
+      // Answers declared free, or a choice the definition gives nothing to pick and the host gave
+      // no options for: no list holds the answer, only its shape.
       allowedOf.push(undefined);
+      freeOf[index] = true;
     } else if (question.sourceId !== undefined) {
       if (!Object.prototype.hasOwnProperty.call(bySource, question.sourceId)) {
         bySource[question.sourceId] = kernelOptionSnapshotValues(snapshot, question.sourceId);
@@ -668,6 +715,8 @@ export function kernelCheckOptions(
   const refused = Object.create(null) as Record<string, string[]>;
   const refusedCode = Object.create(null) as Record<string, string>;
   const seen = Object.create(null) as Record<string, true>;
+  // The open choices that took a value no list held, by component id, in the order met.
+  const unheld: string[] = [];
 
   /** The code an answer is refused with at one question, or `""` when the question accepts it. */
   function refusal(which: number, value: unknown): string {
@@ -676,8 +725,11 @@ export function kernelCheckOptions(
     if (picked === null) {
       return "option.notAllowed";
     }
-    if (question.free === true) {
-      // Free answers: the shape was held above, the snapshot is not consulted.
+    if (freeOf[which] === true) {
+      // Free answers, or an open choice given no options: the shape was held above, no list is.
+      if (question.open === true && picked.length > 0 && unheld.indexOf(question.componentId) < 0) {
+        unheld.push(question.componentId);
+      }
       return "";
     }
     const allowed = allowedOf[which];
@@ -845,6 +897,11 @@ export function kernelCheckOptions(
   }
   if (unavailable.length > 0 && log !== undefined && log !== null && typeof log.warn === "function") {
     log.warn("choice answers refused: the option snapshot lacks their sources", { unavailable });
+  }
+  if (unheld.length > 0 && typeof log?.info === "function") {
+    log.info("choice answers not held to options: the definition gives these choices none and the host gave none", {
+      components: unheld
+    });
   }
   return errors;
 }

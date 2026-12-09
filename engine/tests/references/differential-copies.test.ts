@@ -12,7 +12,7 @@ import type { ComponentNode, FormDefinition } from "../../form-engine/core/schem
 import { ComponentTree } from "../../form-engine/core/tree/component-tree.js";
 import { withRowKeyReadsMasked } from "./fixed-kinds.js";
 import { generatedDefinitions, idsOf, repositoryDefinitions, rng } from "./fixtures.js";
-import { reportSeedOnFailure, seeded, seedFor } from "../fuzz-seed.js";
+import { FRESH_SEED, reportSeedOnFailure, seeded, seedFor } from "../fuzz-seed.js";
 import {
   copyOf as legacyCopyOf,
   followCopy as legacyFollowCopy,
@@ -57,6 +57,13 @@ function find(root: ComponentNode, id: string): ComponentNode | undefined {
 
 reportSeedOnFailure(import.meta.url);
 
+/**
+ * The fewest copies or moves a suite must make, so a fixture set that quietly shrank fails. The
+ * fixed seeds make over 3000; a fresh seed's generated forms vary in size (DATUM_FUZZ_SEED=4242
+ * makes 2612 with one run), so it is held to fewer.
+ */
+const OPERATIONS_FLOOR = FRESH_SEED ? 2000 : 3000;
+
 describe(seeded("the copies and re-seats on the reference index copy as before"), () => {
   const all = definitions();
 
@@ -91,7 +98,7 @@ describe(seeded("the copies and re-seats on the reference index copy as before")
         operations += 1;
       }
     }
-    expect(operations).toBeGreaterThan(3000);
+    expect(operations).toBeGreaterThan(OPERATIONS_FLOOR);
     expect(repointed).toBeGreaterThan(200);
   });
 
@@ -147,7 +154,7 @@ describe(seeded("the copies and re-seats on the reference index copy as before")
         }
       }
     }
-    expect(operations).toBeGreaterThan(3000);
+    expect(operations).toBeGreaterThan(OPERATIONS_FLOOR);
     expect(repointed).toBeGreaterThan(300);
   });
 

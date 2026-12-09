@@ -7,7 +7,7 @@ import {
   kernelRowReadShape
 } from "../../core/state/submittable-fold.js";
 import { kernelExprReadPaths } from "../evaluator/evaluator.js";
-import { kernelCalculationColumnShapes } from "./calculation-cycle.js";
+import { kernelCalculationSectionInputs } from "./calculation-cycle.js";
 import { DependencyGraph } from "./dependency-graph.js";
 
 /**
@@ -28,16 +28,21 @@ export interface CalculationSources {
 
 /**
  * Records in `graph` the calculations a calculation reads in a way `DependencyGraph.registerRule`
- * does not see, for `findCalculationCycle` alone:
+ * does not see, for `findCalculationCycle` alone. A calculation here is a `value` rule and a
+ * `defaultValue` rule alike: a starting answer that feeds itself, directly or through other rules,
+ * is a loop as a worked-out value that does.
  *
  * - a cell of a section's entries that reads another cell of its own row (`row.qty`) reads that
  *   cell's calculation: a loop among a row's calculations is a cycle, as one among the form's is;
  * - a calculation that reads a column of a section (`sum(pluck(lines, "n"))`,
  *   `kernelCalculationColumnShapes`) reads that column's calculation, and no other of the
  *   entries': a total over one column that a cell of another column reads back (a line's share
- *   of the total) settles, and is no cycle.
+ *   of the total) settles, and is no cycle;
+ * - a calculation that reads a section whole in a way that may read any of its columns (a
+ *   plugin's function handed its rows, a `pluck` whose key is worked out,
+ *   `kernelCalculationWholeSections`) reads the calculation of every cell of its entries.
  *
- * The kernel names both the same way (`kernelRecomputeCalculations`).
+ * The kernel names all of them the same way (`kernelCalculationLoop`).
  */
 export function registerCalculationInputs(graph: DependencyGraph, sources: CalculationSources): void {
   const fieldByShape = kernelFoldRowFieldIds(sources.rowFields);
@@ -49,24 +54,33 @@ export function registerCalculationInputs(graph: DependencyGraph, sources: Calcu
   for (const collection of Object.keys(sources.collectionOwners)) {
     collections[sources.collectionOwners[collection] as string] = collection;
   }
-  for (const node of sources.nodes) {
-    const value = sources.ruleOf(node, "value");
-    if (!value) {
-      continue;
+  /** Section id -> the fields of its entries: what a read of the section whole reads. */
+  const cellsOf = kernelRecord() as Record<string, string[]>;
+  for (const id of Object.keys(sources.rowFields)) {
+    const section = kernelOwn(sources.collectionOwners, (sources.rowFields[id] as { collection: string }).collection);
+    if (section !== undefined) {
+      const cells = kernelOwn(cellsOf, section) ?? [];
+      cells.push(id);
+      cellsOf[section] = cells;
     }
+  }
+  for (const node of sources.nodes) {
     const rowField = kernelOwn(sources.rowFields, node.id);
-    if (rowField !== undefined) {
-      for (const read of kernelExprReadPaths(value)) {
-        const shape = kernelRowReadShape(rowField.collection, read);
-        const input = shape !== undefined ? kernelOwn(fieldByShape, shape) : undefined;
-        if (input !== undefined) {
-          graph.registerCalculationInput(node.id, input);
+    for (const key of ["value", "defaultValue"] as const) {
+      const rule = sources.ruleOf(node, key);
+      if (!rule) {
+        continue;
+      }
+      if (rowField !== undefined) {
+        for (const read of kernelExprReadPaths(rule)) {
+          const shape = kernelRowReadShape(rowField.collection, read);
+          const input = shape !== undefined ? kernelOwn(fieldByShape, shape) : undefined;
+          if (input !== undefined) {
+            graph.registerCalculationInput(node.id, input);
+          }
         }
       }
-    }
-    for (const shape of kernelCalculationColumnShapes(value, collections)) {
-      const input = kernelOwn(fieldByShape, shape);
-      if (input !== undefined) {
+      for (const input of kernelCalculationSectionInputs(rule, collections, fieldByShape, cellsOf)) {
         graph.registerCalculationInput(node.id, input);
       }
     }

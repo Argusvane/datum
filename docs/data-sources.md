@@ -378,6 +378,24 @@ binds that choice. Hosts with their own "does not validate answers" setting (for
 sources) write this flag into the definition rather than leaving the source out of the
 snapshot.
 
+**A source the host names at a property path of its own** (a data source capability's
+`sourcePropertyPath`, the React renderer's `sourcePathByComponentId`) is not one the kernel can
+read: it reads a choice's source at `data.sourceId` alone. A `select`, `radio` or `checkboxes`
+with no inline option and no `data.sourceId` is an open choice: without more, any answer of its
+shape is taken (a string; for checkboxes an object of booleans) and the run log says so. The host
+closes it by passing the options it drew, by component id, as `context.choiceOptions`
+(`{ [componentId]: [{ value, label? }] }`): the answer to each component named there is held to
+exactly those values (`option.notAllowed`), over whatever the definition says of its options. In
+the browser `FormRuntime` does it whenever a sandbox is attached: the renderer asks it for such a
+component's options through `resolveDataSource({ componentId, sourcePropertyPath })`, and at submit
+it loads each such source again with no query and passes the lists (an empty one for a source
+that fails, so a picked answer is refused). On a server the host passes its own list per call,
+never the browser's: `receive(input, { choiceOptions })` and `validate(input, { choiceOptions })`
+on `@argusvane/datum-submissions`, `choice_options=` on the FastAPI `SubmissionService`'s
+`submit`, `validate` and `test`, and a trailing `choiceOptions` map on the JVM `SubmissionService`'s
+(see [FastAPI](fastapi.md) and [Spring](spring.md)). The builder notes an open choice under its
+options box.
+
 A server that sends neither refuses every answer to a source-backed choice. A server host that
 is not `@argusvane/datum-submissions` (Java, .NET, Python) puts `optionSnapshot` in the context it
 hands the program, as the samples do.

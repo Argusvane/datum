@@ -73,31 +73,56 @@ public final class HostContexts {
 
     /** A context as JSON, held to the bounds; {@link Failed} otherwise. */
     static ObjectNode checked(Map<String, ?> context, String formKey) {
+        return checked(context, formKey, "The host context");
+    }
+
+    /**
+     * A caller's {@code choiceOptions} for one run (the options it drew for its choices, by component id), as JSON: held
+     * to the host context's bounds and rules, and each component's entry a list, as {@code @argusvane/datum-submissions}
+     * holds it. The items are the program's to read: one that is no option allows nothing.
+     *
+     * @return the options as JSON, or null when the caller gave none
+     * @throws Failed when they are not JSON data within the bounds, or an entry is not a list
+     */
+    public static @Nullable ObjectNode choiceOptions(@Nullable Map<String, ?> given, String formKey) {
+        if (given == null) {
+            return null;
+        }
+        ObjectNode tree = checked(given, formKey, "The choice options");
+        for (Map.Entry<String, JsonNode> entry : tree.properties()) {
+            if (!entry.getValue().isArray()) {
+                throw new Failed(
+                        "The choice options for " + formKey + " give component '" + entry.getKey()
+                                + "' no list of options.",
+                        null);
+            }
+        }
+        return tree;
+    }
+
+    private static ObjectNode checked(Map<String, ?> context, String formKey, String what) {
         JsonNode tree;
         try {
             tree = JSON.valueToTree(context);
         } catch (RuntimeException e) {
-            throw new Failed("The host context for " + formKey + " is not JSON data: " + e.getMessage(), e);
+            throw new Failed(what + " for " + formKey + " is not JSON data: " + e.getMessage(), e);
         }
         if (tree == null || !tree.isObject()) {
-            throw new Failed("The host context for " + formKey + " is not a JSON object.", null);
+            throw new Failed(what + " for " + formKey + " is not a JSON object.", null);
         }
         if (DefinitionDepth.jsonDepth(tree) > MAX_DEPTH) {
-            throw new Failed(
-                    "The host context for " + formKey + " nests more than " + MAX_DEPTH + " levels deep.", null);
+            throw new Failed(what + " for " + formKey + " nests more than " + MAX_DEPTH + " levels deep.", null);
         }
         if (count(tree) > MAX_VALUES) {
-            throw new Failed("The host context for " + formKey + " holds more than " + MAX_VALUES + " values.", null);
+            throw new Failed(what + " for " + formKey + " holds more than " + MAX_VALUES + " values.", null);
         }
         if (SubmissionService.hasNonFiniteNumber(tree)) {
             throw new Failed(
-                    "The host context for " + formKey + " holds a number that is not finite (NaN or an infinity).",
-                    null);
+                    what + " for " + formKey + " holds a number that is not finite (NaN or an infinity).", null);
         }
         if (SubmissionService.holdsUnpairedSurrogate(tree)) {
             throw new Failed(
-                    "The host context for " + formKey
-                            + " holds a string that is not strict JSON (an unpaired surrogate).",
+                    what + " for " + formKey + " holds a string that is not strict JSON (an unpaired surrogate).",
                     null);
         }
         return ((ObjectNode) tree).deepCopy();

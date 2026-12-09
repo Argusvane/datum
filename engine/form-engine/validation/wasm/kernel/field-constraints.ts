@@ -1181,6 +1181,11 @@ export function kernelRunFieldConstraints(
     // The least rows are counted among the rows that hold an answer: a value `required` would
     // take as one (`kernelIsEmptyValue`, by the cell's type) at a key one of the grid's cells
     // defines. A row of blank text and unticked boxes is a row for the most (and the cap) only.
+    // Only a row of the grid's own list counts, as the browser's stage counts the rows its grid
+    // holds: a row the list holds ({@link rowsOf}, every entry a key or a `{}` names) at an index
+    // below the row cap. The browser's grid holds a row for every index up to the highest it was
+    // given (it fills the ones between), and none past the cap (writing one throws), so an answer
+    // posted at a stray index past the cap fills no row here either.
     let filled = 0;
     if (bounds.min > 0) {
       if (cellTypes === undefined) {
@@ -1189,7 +1194,12 @@ export function kernelRunFieldConstraints(
       const seen = kernelRecord() as Record<string, true>;
       for (const key of Object.keys(values)) {
         const parts = kernelEntryKeyParts(key);
-        if (parts === undefined || parts.collection !== collection || seen[parts.digits] === true) {
+        if (
+          parts === undefined ||
+          parts.collection !== collection ||
+          parts.index >= rowsCap ||
+          seen[parts.digits] === true
+        ) {
           continue;
         }
         const type = kernelOwn(cellTypes, collection + "[]." + parts.rest);

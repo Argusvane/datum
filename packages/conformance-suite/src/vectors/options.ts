@@ -96,6 +96,20 @@ const SNAPSHOT = {
 };
 const town = (value: Json): VectorInput => run(flatValid({ town: value }));
 
+// A province select whose source a host names at a property path of its own (`lookup.source`):
+// the definition carries no options and no `data.sourceId`, so the program holds its answer to
+// the options the host gives for it (`choiceOptions`), else to its shape alone.
+const drawnFixture: Fixture = {
+  definition: "base+patch",
+  patch: addComponents({ id: "province", type: "select", configuration: { lookup: { source: "provinces" } } })
+};
+const DRAWN = {
+  province: [
+    { value: "ON", label: "Ontario" },
+    { value: "QC", label: "Quebec" }
+  ]
+};
+
 const hostileTags = (text: string): VectorInput => run(flatValid({ tags: parsed(text) }));
 
 export const OPTIONS_VECTORS: Vector[] = [
@@ -586,6 +600,25 @@ export const OPTIONS_VECTORS: Vector[] = [
         input: run(flatValid({ orders: [{ item: "a" }, {}, {}, { item: "d" }] })),
         expect: all(accepted(false), { op: "codes", exactly: ["rows.max@orders"] })
       },
+      // Only a row of the grid's own list fills the minimum: the browser's grid holds a row for
+      // every index up to the highest it is given, and none past the row cap (500 by default).
+      // An answer posted at a stray index past the cap fills no row; one below it does, and so
+      // does the same index under a host's higher cap.
+      {
+        id: "a-stray-row-past-the-row-cap-fills-no-row",
+        input: run(flatValid({ "orders[0].item": "a", "orders[600].item": "b" })),
+        expect: all(accepted(false), { op: "codes", exactly: ["rows.min@orders"] })
+      },
+      {
+        id: "a-stray-row-below-the-row-cap-counts",
+        input: run(flatValid({ "orders[0].item": "a", "orders[57].item": "b" })),
+        expect: fine
+      },
+      {
+        id: "a-stray-row-below-a-higher-host-cap-counts",
+        input: run(flatValid({ "orders[0].item": "a", "orders[600].item": "b" }), { rowsCap: 1000 }),
+        expect: fine
+      },
       // A bound may be a formula over the form's answers. A whole number wins
       // over the fixed bound; anything else (here a fraction) leaves the fixed bound in force.
       {
@@ -669,6 +702,42 @@ export const OPTIONS_VECTORS: Vector[] = [
       }
     ],
     applies: programOnly
+  }),
+  vector({
+    id: "OPT-15",
+    title:
+      "A choice with no options in the definition and no data.sourceId takes any answer of its shape, unless the host gives the options it drew (choiceOptions), which then hold the answer",
+    class: "options",
+    severity: "S1",
+    attacker: "filler",
+    provenance: {
+      tests: [
+        {
+          path: OPTIONS_TESTS,
+          name: "holds an open choice to the options the host gives for it, by component id (context.choiceOptions)"
+        }
+      ]
+    },
+    fixture: drawnFixture,
+    input: run(flatValid({ province: "ZZ" }), { choiceOptions: DRAWN }),
+    expect: refusedAt("province"),
+    variants: [
+      { id: "drawn-value-passes", input: run(flatValid({ province: "QC" }), { choiceOptions: DRAWN }), expect: fine },
+      { id: "no-options-given-takes-any-text", input: run(flatValid({ province: "ZZ" })), expect: fine },
+      { id: "no-options-given-holds-the-shape", input: run(flatValid({ province: 5 })), expect: refusedAt("province") },
+      {
+        id: "an-entry-that-is-no-list-allows-nothing",
+        input: run(flatValid({ province: "QC" }), { choiceOptions: { province: "QC" } }),
+        expect: refusedAt("province")
+      },
+      {
+        id: "given-options-win-over-inline-ones",
+        input: run(pick("ok"), { choiceOptions: { pick: [{ value: "other" }] } }),
+        expect: refusedAt("addr.pick")
+      },
+      { id: "no-answer-needs-no-options", input: run(flatValid(), { choiceOptions: DRAWN }), expect: fine }
+    ],
+    applies: { program: RUNS, endpoint: false, parity: RUNS }
   })
 ];
 

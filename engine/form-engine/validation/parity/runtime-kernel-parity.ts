@@ -11,8 +11,8 @@ import { kernelStableStringify, runKernel } from "../wasm/portable-kernel.js";
  * The browser's runtime held to the validation program over real forms: each case is filled
  * through the runtime's public API, validated there, posted through `submit()`, and the envelope
  * judged by `runKernel`. Both must report the same errors, and where there are none the program
- * must store what was posted. A form the browser will not open (a calculation cycle) must be
- * refused by the program too.
+ * must store what was posted. A form the browser will not open (a calculation cycle, a
+ * calculation reading a key no component owns) must be refused by the program too.
  *
  * This is what the release gate `runtime-kernel-parity` runs (`verification/gate-inputs.ts`),
  * over {@link runtimeKernelCases}: one case per rule the two sides have been found to read
@@ -128,9 +128,12 @@ export async function runRuntimeKernelParity(
         ])
       });
     } catch (error) {
-      // A form the browser will not open: the program must refuse it too, whatever it is sent.
+      // A form the browser will not open: the program must refuse it too, whatever it is sent, as
+      // a definition problem (`formula.invalid`, or a rule reading a key no component owns).
       const refused = judge(definition, {});
-      if (!refused.errors.includes(":formula.invalid:")) {
+      if (
+        !refused.errors.some((error) => error === ":formula.invalid:" || error.split(":")[1] === "rule.readsUnownedKey")
+      ) {
         mismatches.push({
           name,
           reason: "the browser refuses to open the form and the program does not refuse it",
@@ -412,5 +415,26 @@ export const runtimeKernelCases: readonly RuntimeKernelCase[] = [
       grid({}, [field("qty", "number"), field("n", "number", {}, { value: "total + 1" })])
     ),
     steps: []
+  },
+  {
+    name: "a calculation cycle through a column a worked-out key may name",
+    definition: form(
+      field("key", "text"),
+      field("total", "number", {}, { value: "sum(pluck(lines, key))" }),
+      grid({}, [field("qty", "number"), field("n", "number", {}, { value: "total + row.qty" })])
+    ),
+    steps: []
+  },
+  {
+    name: "a default that feeds itself through a calculation",
+    definition: form(field("a", "number", {}, { defaultValue: "b + 1" }), field("b", "number", {}, { value: "a * 2" })),
+    steps: []
+  },
+  {
+    // The browser's calculations read every key the answers hold, the kernel's only the keys the
+    // schema defines: such a form is refused on both sides.
+    name: "a calculation reading a key no component owns",
+    definition: form(field("code", "text", { required: true }, { value: "concat(campaign)" })),
+    steps: [{ set: "campaign", value: "SPRING" }]
   }
 ];

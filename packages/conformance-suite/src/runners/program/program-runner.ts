@@ -480,6 +480,9 @@ export class ProgramRunner {
     if (input.rowsCap !== undefined) {
       context["rowsCap"] = input.rowsCap;
     }
+    if (input.choiceOptions !== undefined) {
+      context["choiceOptions"] = input.choiceOptions;
+    }
     if (fixture.policy?.formulaErrors !== undefined) {
       context["formulaErrors"] = fixture.policy.formulaErrors;
     }

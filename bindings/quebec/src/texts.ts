@@ -141,6 +141,7 @@ export const QUEBEC_MESSAGES: LanguagePackTable = {
     text: "Saisissez du texte.",
     checkbox: "Cochez la case ou laissez-la décochée.",
     "field.locked": "Cette réponse ne peut pas être modifiée.",
+    "field.lockedByServer": "Cette réponse ne peut plus être modifiée.",
     file: "Joignez un fichier.",
     "file.storage": "Ce fichier n'a pas pu être lu. Choisissez-le de nouveau.",
     fileCount: "Trop de fichiers : le maximum est {maxFiles}.",

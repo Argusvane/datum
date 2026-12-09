@@ -74,6 +74,7 @@ import java.util.ArrayList;
 import java.util.Deque;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Map.Entry;
 import java.util.Objects;
 import java.util.Set;
@@ -121,9 +122,12 @@ import tools.jackson.databind.node.ObjectNode;
  *       with its first receipt, no run and no handler, and {@link SubmissionRedeliveredEvent} when the digest (the host's
  *       canonical digest of the document) is the same, and {@link KeyConflict} when it is not, whatever the other document
  *       holds. The store is asked here and told after the handler, with no lock between: two deliveries of one attempt
- *       in flight at once (a device's sync beside a browser's retry) can both reach the handler, so a handler keeps a
- *       unique key on the form key and {@link AcceptedSubmission#submissionKey()} (the routes have always had this
- *       race);</li>
+ *       and one document in flight at once (a device's sync beside a browser's retry) can both reach the handler, so a
+ *       handler keeps a unique key on the form key and {@link AcceptedSubmission#submissionKey()} (the routes have
+ *       always had this race). A delivery of the attempt with another document waits, in this process, for those in
+ *       flight and then asks the store, so it is {@link KeyConflict} when they were accepted; across instances, the
+ *       one whose receipt the store did not keep is {@link KeyConflict} once the store is told, never answered with
+ *       the other's receipt;</li>
  *   <li>the journey the answers were given through ({@code journey.unknown} / {@code journey.required}: a delivery's
  *       {@link Rejected} at stage {@code journey}; a check answers them in its {@link Checked} verdict);</li>
  *   <li>the option snapshot of the form's data sources (a source that cannot answer is {@code server.unavailable},
@@ -193,6 +197,7 @@ public final class SubmissionService {
     private final HostContextProvider hostContext;
     private final SubmissionSignatureCheck signatureCheck;
     private final SubmissionIdempotencyStore idempotency;
+    private final InFlightAttempts inFlight = new InFlightAttempts();
     private final DatumEventPublisher events;
     private final DatumObservations observations;
     private final long maxDocumentBytes;
@@ -248,7 +253,24 @@ public final class SubmissionService {
      * @return {@link Accepted}, {@link Redelivered}, {@link Rejected}, or a refusal before the verdict
      */
     public SubmissionOutcome submit(FormRef form, JsonNode document, SubmissionContext context) {
-        return run(SubmissionMode.SUBMIT, form, document, null, null, context);
+        return submit(form, document, context, null);
+    }
+
+    /**
+     * A delivery, as {@link #submit(FormRef, JsonNode, SubmissionContext)}, with the options the caller drew for its
+     * choices: the run's {@code choiceOptions}, by component id, each a list of {@code {value, label?}}. For a choice
+     * whose source the caller's renderer names at a property path of its own, which the definition does not carry at
+     * {@code data.sourceId}: its answer is held to exactly those values, over whatever the definition says about its
+     * options. The caller's own, never read from the document. Null sends none, and a choice the definition gives no
+     * options and no source then takes any answer of its shape. Options the run cannot take (not JSON data within the host
+     * context's bounds, or an entry that is not a list) are the caller's fault, answered as a host context the run cannot
+     * take is: {@link Unavailable} {@code server.unavailable}, logged at ERROR, and no run.
+     *
+     * @param choiceOptions the options drawn for each choice, by component id, or null
+     */
+    public SubmissionOutcome submit(
+            FormRef form, JsonNode document, SubmissionContext context, @Nullable Map<String, ?> choiceOptions) {
+        return run(SubmissionMode.SUBMIT, form, document, null, null, context, choiceOptions);
     }
 
     /** {@link #validate(FormRef, JsonNode, JourneyCheck, SubmissionContext)} of the whole journey. */
@@ -262,8 +284,24 @@ public final class SubmissionService {
      * @return {@link Checked}, or a refusal before the verdict
      */
     public SubmissionOutcome validate(FormRef form, JsonNode document, JourneyCheck check, SubmissionContext context) {
+        return validate(form, document, check, context, null);
+    }
+
+    /**
+     * A journey's check with the options the caller drew for its choices (see
+     * {@link #submit(FormRef, JsonNode, SubmissionContext, Map)}).
+     *
+     * @param choiceOptions the options drawn for each choice, by component id, or null
+     * @return {@link Checked}, or a refusal before the verdict
+     */
+    public SubmissionOutcome validate(
+            FormRef form,
+            JsonNode document,
+            JourneyCheck check,
+            SubmissionContext context,
+            @Nullable Map<String, ?> choiceOptions) {
         Objects.requireNonNull(check, "check");
-        return run(SubmissionMode.VALIDATE, form, document, check, null, context);
+        return run(SubmissionMode.VALIDATE, form, document, check, null, context, choiceOptions);
     }
 
     /** {@link #test(FormRef, JsonNode, String, SubmissionContext)} at the form's own log level. */
@@ -279,8 +317,24 @@ public final class SubmissionService {
      * @return {@link DryRun}, or a refusal before the verdict
      */
     public SubmissionOutcome test(FormRef form, JsonNode document, String logLevel, SubmissionContext context) {
+        return test(form, document, logLevel, context, null);
+    }
+
+    /**
+     * A dry run with the options the caller drew for its choices (see
+     * {@link #submit(FormRef, JsonNode, SubmissionContext, Map)}).
+     *
+     * @param choiceOptions the options drawn for each choice, by component id, or null
+     * @return {@link DryRun}, or a refusal before the verdict
+     */
+    public SubmissionOutcome test(
+            FormRef form,
+            JsonNode document,
+            String logLevel,
+            SubmissionContext context,
+            @Nullable Map<String, ?> choiceOptions) {
         String level = logLevel != null && RunSettings.LOG_LEVELS.contains(logLevel) ? logLevel : null;
-        return run(SubmissionMode.TEST, form, document, null, level, context);
+        return run(SubmissionMode.TEST, form, document, null, level, context, choiceOptions);
     }
 
     /**
@@ -290,7 +344,7 @@ public final class SubmissionService {
      * @return {@link DryRun}, or a refusal before the verdict
      */
     public SubmissionOutcome pdfCheck(FormRef form, JsonNode document, SubmissionContext context) {
-        return run(SubmissionMode.PDF, form, document, null, null, context);
+        return run(SubmissionMode.PDF, form, document, null, null, context, null);
     }
 
     /**
@@ -304,7 +358,8 @@ public final class SubmissionService {
             JsonNode document,
             JourneyCheck check,
             String level,
-            SubmissionContext context) {
+            SubmissionContext context,
+            @Nullable Map<String, ?> choiceOptions) {
         Objects.requireNonNull(form, "form");
         Objects.requireNonNull(document, "document");
         Objects.requireNonNull(context, "context");
@@ -317,7 +372,7 @@ public final class SubmissionService {
                 DatumObservationNames.CHANNEL,
                 context.channel());
         try {
-            SubmissionOutcome outcome = judged(mode, form, document, check, level, context, observation);
+            SubmissionOutcome outcome = judged(mode, form, document, check, level, context, choiceOptions, observation);
             observation
                     .lowCardinality(DatumObservationNames.OUTCOME, outcomeWord(outcome))
                     .lowCardinality(DatumObservationNames.STAGE, stageOf(outcome));
@@ -381,6 +436,7 @@ public final class SubmissionService {
             JourneyCheck check,
             String level,
             SubmissionContext context,
+            @Nullable Map<String, ?> choiceOptions,
             DatumObservation observation) {
         try {
             Read read = read(form, document, mode, check, level);
@@ -417,8 +473,8 @@ public final class SubmissionService {
             }
 
             return mode == SubmissionMode.VALIDATE
-                    ? check(read, current, version, context)
-                    : deliver(read, current, context, mode);
+                    ? check(read, current, version, context, choiceOptions)
+                    : deliver(read, current, context, mode, choiceOptions);
         } catch (Stop stop) {
             return stop.outcome;
         }
@@ -730,7 +786,33 @@ public final class SubmissionService {
     }
 
     private SubmissionOutcome deliver(
-            Read read, CurrentDefinition current, SubmissionContext context, SubmissionMode mode) {
+            Read read,
+            CurrentDefinition current,
+            SubmissionContext context,
+            SubmissionMode mode,
+            @Nullable Map<String, ?> choiceOptions) {
+        if (mode != SubmissionMode.SUBMIT || idempotency == null) {
+            return deliver(read, current, context, mode, choiceOptions, null);
+        }
+        // Deliveries of one attempt and one document in flight at once may both reach the handler; one of another
+        // document waits for them here, then asks the store, so it is refused as a later delivery would be.
+        String digest = CanonicalJson.digest(read.document());
+        try (InFlightAttempts.Held held =
+                inFlight.hold(read.formKey(), versionOf(current.definition()), context.submissionKey(), digest)) {
+            return deliver(read, current, context, mode, choiceOptions, digest);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw validatorUnavailable("The delivery was interrupted while another of its submit attempt ran.", e);
+        }
+    }
+
+    private SubmissionOutcome deliver(
+            Read read,
+            CurrentDefinition current,
+            SubmissionContext context,
+            SubmissionMode mode,
+            @Nullable Map<String, ?> choiceOptions,
+            String attemptDigest) {
         boolean real = mode == SubmissionMode.SUBMIT;
         ObjectNode definition = current.definition();
         Judgement judged = new Judgement();
@@ -743,7 +825,7 @@ public final class SubmissionService {
         // whatever that document holds, and never answered with the first receipt, so a guessed key reads nothing and
         // every host answers it alike. Only a real delivery asks: a dry run and a check store nothing.
         if (real && idempotency != null) {
-            String digest = CanonicalJson.digest(read.document());
+            String digest = attemptDigest;
             SubmissionIdempotencyStore.Remembered first;
             try {
                 first = idempotency
@@ -798,7 +880,7 @@ public final class SubmissionService {
 
         // The runtime first: a runtime that is down answers before any data source is asked.
         Sandbox service = sandboxNow();
-        Built built = build(read, definition, journey, null, read.document(), context, mode);
+        Built built = build(read, definition, journey, null, read.document(), context, mode, choiceOptions);
         judged.context = built.context();
         judged.ruleIds = built.rules().stream().map(RuleModule::id).toList();
 
@@ -955,9 +1037,12 @@ public final class SubmissionService {
             }
             throw e;
         }
+        SubmissionReceipt answered = receipt;
         if (idempotency != null) {
+            SubmissionIdempotencyStore.Remembered standing = null;
             try {
-                idempotency.remember(read.formKey(), formVersion, context.submissionKey(), described.digest(), receipt);
+                standing = idempotency.rememberAndFind(
+                        read.formKey(), formVersion, context.submissionKey(), described.digest(), receipt);
             } catch (Exception | LinkageError | AssertionError | StackOverflowError e) {
                 // The record is stored: the answer stands. A later retry of this attempt may be stored again.
                 LOG.error(
@@ -967,12 +1052,33 @@ public final class SubmissionService {
                         e.getMessage(),
                         e);
             }
+            // Another document under the key can only have been remembered first by another instance (this one lets
+            // one document of an attempt in flight at a time): this delivery is refused as a later one would be, and
+            // never answered with the other's receipt, though its handler took it.
+            if (standing != null
+                    && !MessageDigest.isEqual(
+                            standing.digest().getBytes(StandardCharsets.US_ASCII),
+                            described.digest().getBytes(StandardCharsets.US_ASCII))) {
+                LOG.warn(
+                        "The submission key of a delivery of {} was remembered first for another document: refused,"
+                                + " though the handler took it.",
+                        read.formKey());
+                if (used) {
+                    stored(accepted, receipt);
+                }
+                return new KeyConflict(described.digest());
+            }
+            // Two deliveries of one document in flight at once are one submission: each is answered with the receipt
+            // the store kept, the one a later retry is answered with.
+            if (standing != null) {
+                answered = standing.receipt();
+            }
         }
         if (used) {
             stored(accepted, receipt);
         }
-        publish(new SubmissionValidatedEvent(accepted, receipt));
-        return new Accepted(receipt, accepted, all);
+        publish(new SubmissionValidatedEvent(accepted, answered));
+        return new Accepted(answered, accepted, all);
     }
 
     /** A verdict that refuses: {@link Rejected} (with its event) for a delivery, the report for a dry run. */
@@ -1062,7 +1168,12 @@ public final class SubmissionService {
     // ------------------------------------------------------------------------------------------ a journey's check
 
     /** A page or a whole journey judged, nothing kept, answered {@link Checked}. */
-    private SubmissionOutcome check(Read read, CurrentDefinition current, String version, SubmissionContext context) {
+    private SubmissionOutcome check(
+            Read read,
+            CurrentDefinition current,
+            String version,
+            SubmissionContext context,
+            @Nullable Map<String, ?> choiceOptions) {
         ObjectNode definition = current.definition();
         String named = read.journeyId() == null ? null : read.journeyId().stringValue();
 
@@ -1108,7 +1219,7 @@ public final class SubmissionService {
         // A check has no delivered document, and asks for the judged values of a run that blocked elsewhere
         // (reportFold):
         // the server stage is never handed the raw answers.
-        Built built = build(read, definition, journey, pageId, null, context, SubmissionMode.VALIDATE);
+        Built built = build(read, definition, journey, pageId, null, context, SubmissionMode.VALIDATE, choiceOptions);
         ObjectNode outcome;
         try {
             outcome = service.validate(built.context(), built.rules(), false).outcome();
@@ -1247,7 +1358,8 @@ public final class SubmissionService {
             String pageId,
             ObjectNode document,
             SubmissionContext submission,
-            SubmissionMode mode) {
+            SubmissionMode mode,
+            @Nullable Map<String, ?> choiceOptions) {
         ObjectNode context = NODES.objectNode();
         JsonNode id = definition.get("id");
         context.put("formId", id == null || id.isNull() || id.isContainer() ? "" : id.asString());
@@ -1383,6 +1495,21 @@ public final class SubmissionService {
             context.set("hostContext", host);
         } else {
             context.remove("hostContext");
+        }
+        // The options the caller drew for its choices, by component id: the caller's own argument, set after every
+        // contributor as the host context is and never read from the document. Options the run cannot take are the
+        // caller's fault, refused as a host context the run cannot take is.
+        ObjectNode drawn;
+        try {
+            drawn = HostContexts.choiceOptions(choiceOptions, read.formKey());
+        } catch (HostContexts.Failed e) {
+            LOG.error("{}", e.getMessage(), e.getCause());
+            throw unavailable(new ProgramUnavailableException("The choice options given for the call failed.", e));
+        }
+        if (drawn != null) {
+            context.set("choiceOptions", drawn);
+        } else {
+            context.remove("choiceOptions");
         }
         if (document != null) {
             context.set("document", document.deepCopy());

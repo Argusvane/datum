@@ -94,6 +94,9 @@ class SubmissionServiceTest {
     private Throttle throttle;
     private List<Object> events;
     private List<AcceptedSubmission> handled;
+    /** Run inside the handler before it answers, when set: a test holds a delivery there. */
+    private volatile java.util.function.Consumer<AcceptedSubmission> hold;
+
     private List<SubmissionPreCheck> preChecks;
     private List<SubmissionValidator> validators;
     private List<SandboxContextContributor> contributors;
@@ -130,7 +133,8 @@ class SubmissionServiceTest {
         forms = new Fixtures.Repository(Fixtures.contact(), Fixtures.trip(), Fixtures.sourced());
         throttle = new Throttle();
         events = Collections.synchronizedList(new ArrayList<>());
-        handled = new ArrayList<>();
+        handled = Collections.synchronizedList(new ArrayList<>());
+        hold = null;
         preChecks = new ArrayList<>();
         validators = new ArrayList<>();
         contributors = new ArrayList<>();
@@ -165,8 +169,16 @@ class SubmissionServiceTest {
                 .dataSources(new DataSourceOptions(provider, Duration.ofSeconds(2), null))
                 .catalogs(catalogs)
                 .handler(submission -> {
-                    handled.add(submission);
-                    return new SubmissionReceipt("id-" + handled.size(), "CONTACT-" + handled.size(), null);
+                    int number;
+                    synchronized (handled) {
+                        handled.add(submission);
+                        number = handled.size();
+                    }
+                    java.util.function.Consumer<AcceptedSubmission> held = hold;
+                    if (held != null) {
+                        held.accept(submission);
+                    }
+                    return new SubmissionReceipt("id-" + number, "CONTACT-" + number, null);
                 })
                 .throttle(throttle)
                 .preChecks(preChecks)
@@ -530,6 +542,130 @@ class SubmissionServiceTest {
             assertThat(service()
                             .validate(FormRef.fromDocument(), contact(), SubmissionContext.of(SubmissionContext.BUS)))
                     .isInstanceOf(Checked.class);
+        }
+    }
+
+    /**
+     * Two deliveries of one submit attempt at the same moment: one document runs side by side (no lock: both reach the
+     * handler) and both are answered with the receipt the store kept; another document waits and is refused as a later
+     * delivery of it is.
+     */
+    @Nested
+    class TwoDeliveriesAtOnce {
+
+        private final java.util.concurrent.ExecutorService pool = java.util.concurrent.Executors.newFixedThreadPool(2);
+
+        @org.junit.jupiter.api.AfterEach
+        void stop() {
+            pool.shutdownNow();
+        }
+
+        private java.util.concurrent.Future<SubmissionOutcome> submit(SubmissionService service, ObjectNode document) {
+            return pool.submit(
+                    () -> service.submit(FormRef.fromDocument(), document, bus().withSubmissionKey("attempt-1")));
+        }
+
+        private static void await(java.util.concurrent.CountDownLatch latch) {
+            try {
+                assertThat(latch.await(10, java.util.concurrent.TimeUnit.SECONDS))
+                        .isTrue();
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                throw new AssertionError(e);
+            }
+        }
+
+        @Test
+        void oneDocumentReachesTheHandlerTwiceAndBothShareTheReceiptTheStoreKept() throws Exception {
+            java.util.concurrent.CyclicBarrier inside = new java.util.concurrent.CyclicBarrier(2);
+            hold = submission -> {
+                try {
+                    inside.await(10, java.util.concurrent.TimeUnit.SECONDS);
+                } catch (Exception e) {
+                    throw new AssertionError("both deliveries were not inside the handler at once", e);
+                }
+            };
+            SubmissionService service = service();
+            var first = submit(service, contact());
+            var second = submit(service, contact());
+            SubmissionOutcome a = first.get(30, java.util.concurrent.TimeUnit.SECONDS);
+            SubmissionOutcome b = second.get(30, java.util.concurrent.TimeUnit.SECONDS);
+
+            assertThat(handled).hasSize(2);
+            assertThat(a).isInstanceOf(Accepted.class);
+            assertThat(b).isInstanceOf(Accepted.class);
+            assertThat(((Accepted) a).receipt()).isEqualTo(((Accepted) b).receipt());
+            assertThat(((Accepted) a).receipt())
+                    .isEqualTo(idempotency
+                            .find("contact", "1", "attempt-1")
+                            .orElseThrow()
+                            .receipt());
+        }
+
+        @Test
+        void anotherDocumentWaitsForTheOneInFlightAndIsRefusedAsALaterDeliveryIs() throws Exception {
+            java.util.concurrent.CountDownLatch entered = new java.util.concurrent.CountDownLatch(1);
+            java.util.concurrent.CountDownLatch release = new java.util.concurrent.CountDownLatch(1);
+            hold = submission -> {
+                entered.countDown();
+                await(release);
+            };
+            SubmissionService service = service();
+            ObjectNode other = envelope("contact", "1", "{\"name\":\"Grace\"}");
+            var first = submit(service, contact());
+            await(entered);
+            var second = submit(service, other);
+            Thread.sleep(200);
+            assertThat(second).as("it waits for the first").isNotDone();
+            assertThat(handled).hasSize(1);
+            release.countDown();
+
+            assertThat(first.get(30, java.util.concurrent.TimeUnit.SECONDS)).isInstanceOf(Accepted.class);
+            assertThat(second.get(30, java.util.concurrent.TimeUnit.SECONDS))
+                    .isEqualTo(new KeyConflict(CanonicalJson.digest(other)));
+            assertThat(service.submit(FormRef.fromDocument(), other, bus().withSubmissionKey("attempt-1")))
+                    .isEqualTo(new KeyConflict(CanonicalJson.digest(other)));
+            assertThat(handled).hasSize(1);
+        }
+
+        @Test
+        void anotherDocumentThatWaitedIsJudgedAsAFirstDeliveryWhenTheOneInFlightFailed() throws Exception {
+            java.util.concurrent.CountDownLatch entered = new java.util.concurrent.CountDownLatch(1);
+            java.util.concurrent.CountDownLatch release = new java.util.concurrent.CountDownLatch(1);
+            hold = submission -> {
+                if (submission.values().path("name").stringValue().equals("Ada")) {
+                    entered.countDown();
+                    await(release);
+                    throw new IllegalStateException("the first delivery's handler failed");
+                }
+            };
+            SubmissionService service = service();
+            ObjectNode other = envelope("contact", "1", "{\"name\":\"Grace\"}");
+            var first = submit(service, contact());
+            await(entered);
+            var second = submit(service, other);
+            release.countDown();
+
+            assertThatThrownBy(() -> first.get(30, java.util.concurrent.TimeUnit.SECONDS))
+                    .hasCauseInstanceOf(IllegalStateException.class);
+            assertThat(second.get(30, java.util.concurrent.TimeUnit.SECONDS)).isInstanceOf(Accepted.class);
+            assertThat(idempotency
+                            .find("contact", "1", "attempt-1")
+                            .orElseThrow()
+                            .digest())
+                    .isEqualTo(CanonicalJson.digest(other));
+        }
+
+        @Test
+        void aDeliveryWhoseAttemptAnotherInstanceRememberedForAnotherDocumentIsRefusedNeverGivenItsReceipt() {
+            SubmissionReceipt elsewhere = new SubmissionReceipt("elsewhere", "ELSEWHERE", null);
+            // Another instance accepts another document under the key while this one's handler runs.
+            hold = submission -> idempotency.remember("contact", "1", "attempt-1", "0".repeat(64), elsewhere);
+            SubmissionOutcome outcome =
+                    service().submit(FormRef.fromDocument(), contact(), bus().withSubmissionKey("attempt-1"));
+            assertThat(outcome).isEqualTo(new KeyConflict(CanonicalJson.digest(contact())));
+            assertThat(handled).hasSize(1);
+            assertThat(eventsOf(SubmissionValidatedEvent.class)).isEmpty();
         }
     }
 

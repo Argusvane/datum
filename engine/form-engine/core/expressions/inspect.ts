@@ -41,6 +41,7 @@ import {
   kernelProblemRunsOnServer,
   kernelIsSecretRule,
   kernelComponentTooDeep,
+  kernelComponentTreeFault,
   kernelMaxComponentDepth,
   kernelRuleExpression,
   kernelRuleRun,
@@ -709,6 +710,9 @@ export function kernelInspectSizeRefusal(structure: DefinitionProblem[]): Defini
  * request and the definition as the request carries it (the run binds a grid itself), once
  * the shape and depth checks have passed and the definition is within the size caps `check`
  * gates on first ({@link kernelInspectSizeRefusal} otherwise). Without it `test` is `invalid_request`.
+ * `unownedReads` is the kernel's `kernelUnownedRuleReads`, for the same reason: `check` refuses
+ * a calculation or default that reads a data key no component owns (`rule.readsUnownedKey`), as
+ * the run does; without it that rule is not checked.
  */
 export function kernelInspectDefinition(
   request: unknown,
@@ -718,7 +722,8 @@ export function kernelInspectDefinition(
   pathsOf?: (root: FormDefinition["root"]) => InspectedPath[],
   isJourney?: (value: unknown) => boolean,
   normalize?: (root: FormDefinition["root"]) => FormDefinition["root"],
-  test?: (request: Record<string, unknown>, definition: FormDefinition) => DefinitionInspectResponse
+  test?: (request: Record<string, unknown>, definition: FormDefinition) => DefinitionInspectResponse,
+  unownedReads?: (root: FormDefinition["root"]) => Array<{ componentId: string; key: string }>
 ): DefinitionInspectResponse {
   if (!kernelIsPlainRecord(request)) {
     return kernelInspectError(
@@ -823,7 +828,18 @@ export function kernelInspectDefinition(
       function () {
         compiled = kernelCompileDefinition(form.root, form.journey, form.pdf, parse, signatures, request.riskyPatterns);
         return compiled.problems;
-      }
+      },
+      typeof unownedReads === "function"
+        ? function () {
+            // Over the compiled tree, as the run reads it: the compile above has run by now. A tree
+            // no walk survives (a slot that is no list) is the structure pass's to name, and the
+            // run refuses it before it reads a rule, so it is not walked here.
+            const compiledRoot = compiled !== undefined ? compiled.definition.root : undefined;
+            return compiledRoot !== undefined && kernelComponentTreeFault(compiledRoot) === undefined
+              ? unownedReads(compiledRoot as FormDefinition["root"])
+              : [];
+          }
+        : undefined
     );
     if (found.sizeGate) {
       return {

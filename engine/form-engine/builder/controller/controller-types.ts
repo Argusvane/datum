@@ -480,7 +480,8 @@ export interface BuilderNote {
   severity?: "error" | "warning" | undefined;
   /**
    * The definition check's code when the note says what that check says (`component.limits.inverted`),
-   * so a reader that lists the check's findings as well can list it once.
+   * or another check's (`choice.options.open`, the agent check's `no-options`), so a reader that
+   * lists that check's findings as well can list it once.
    */
   code?: string | undefined;
 }

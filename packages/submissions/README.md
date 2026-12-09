@@ -260,6 +260,26 @@ const service = createSubmissionService({
 - A provider that throws or rejects refuses the call: `validator_unavailable` (503), nothing kept.
 - `receive` and `validate` both use it, so a journey's checks and the final delivery agree.
 
+### Options the page draws: `choiceOptions`
+
+A page that fills a choice's options from a source it names at a property path of its own (a
+data source capability's `sourcePropertyPath`, the React renderer's `sourcePathByComponentId`)
+leaves the definition with no options and no `data.sourceId` for that choice, so the kernel has
+no list for it and takes any answer of its shape. Pass the same options per call, by component
+id, and the answer is held to them:
+
+```ts
+const choiceOptions = { province: await provincesFor(locale) }; // [{ value, label }]
+await service.validate({ document }, { choiceOptions });
+await service.receive({ document, submissionKey }, { choiceOptions });
+```
+
+- Each named component's answer must be one of its list's values (`option.notAllowed` otherwise),
+  whatever its definition says of its options; an empty list allows nothing.
+- A localized label is read in the submission's locale, as the snapshot's are.
+- Work the list out on the server: never take it from the browser.
+- Anything but a plain object of lists is the host's mistake and throws a `HostContextError`.
+
 ## The row cap
 
 `createSubmissionService({ rowsCap })` sets the most rows a data grid or a repeating section may

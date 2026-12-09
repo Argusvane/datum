@@ -22,6 +22,7 @@ from datum_core.forms import (
 )
 from datum_core.submissions import (
     AcceptedSubmission,
+    ChoiceOptions,
     FormRef,
     InspectOutcome,
     JourneyCheck,
@@ -148,22 +149,49 @@ class AsyncSubmissionService:
         """The sync service this face calls."""
         return self._service
 
-    async def submit(self, form: FormRef, document: object, context: SubmissionContext) -> SubmissionOutcome:
+    async def submit(
+        self,
+        form: FormRef,
+        document: object,
+        context: SubmissionContext,
+        *,
+        choice_options: ChoiceOptions | None = None,
+    ) -> SubmissionOutcome:
         """Judge a delivery (see `SubmissionService.submit`)."""
-        return await self._runner.run(self._service.submit, form, document, context)
+        return await self._runner.run(
+            functools.partial(self._service.submit, form, document, context, choice_options=choice_options)
+        )
 
     async def validate(
-        self, form: FormRef, document: object, context: SubmissionContext, *, check: JourneyCheck | None = None
+        self,
+        form: FormRef,
+        document: object,
+        context: SubmissionContext,
+        *,
+        check: JourneyCheck | None = None,
+        choice_options: ChoiceOptions | None = None,
     ) -> SubmissionOutcome:
         """Judge a document and keep nothing (see `SubmissionService.validate`)."""
-        return await self._runner.run(functools.partial(self._service.validate, form, document, context, check=check))
+        return await self._runner.run(
+            functools.partial(
+                self._service.validate, form, document, context, check=check, choice_options=choice_options
+            )
+        )
 
     async def test(
-        self, form: FormRef, document: object, context: SubmissionContext, *, log_level: LogLevel | str | None = None
+        self,
+        form: FormRef,
+        document: object,
+        context: SubmissionContext,
+        *,
+        log_level: LogLevel | str | None = None,
+        choice_options: ChoiceOptions | None = None,
     ) -> SubmissionOutcome:
         """Run every check as a delivery would, with no effect (see `SubmissionService.test`)."""
         return await self._runner.run(
-            functools.partial(self._service.test, form, document, context, log_level=log_level)
+            functools.partial(
+                self._service.test, form, document, context, log_level=log_level, choice_options=choice_options
+            )
         )
 
     async def inspect(self, op: str, definition: object, context: SubmissionContext) -> InspectOutcome:

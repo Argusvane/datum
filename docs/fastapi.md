@@ -250,7 +250,7 @@ user-info replaced, and a too-short secret is reported by its length.
 | `datum.host.risky_patterns` | `refuse` | a regular expression that repeats a repeat: `refuse` or `allow` |
 | `datum.host.time_zone` | the process zone | the IANA zone `today()` and date rules read in; the process zone is read once through `tzlocal` (UTC with `datum.W010` when it cannot be) |
 | `datum.host.unknown_fields` | `strip` | an answer with no component: `strip`, `keep` or `reject` |
-| `datum.host.locked_answers` | `refuse` | an answer on a disabled or read-only field that is not its default: `refuse` (`field.locked`) or `reset` (the default is put back) |
+| `datum.host.locked_answers` | `refuse` | an answer on a disabled or read-only field that is not its default: `refuse` (`field.locked`, or `field.lockedByServer` when the lock may be the server's alone) or `reset` (the default is put back) |
 | `datum.host.rows_cap` | unset (500) | the most rows a data grid or a repeating section may hold, a whole number from 1 to 9007199254740991, sent as the context's `rowsCap` (`rows.max` past it); any other value stops the start. A `rowsCap` a caller put on a context is replaced, or removed when unset. Give the page's `rows-cap` the same number |
 | `datum.runtime.diagnostics.trace` | `off` | one line per run on `datum.sandbox.trace`: `off`, `failures` (failed runs only) or `all` (see [Diagnostics](#diagnostics)) |
 | `datum.runtime.diagnostics.report` | `true` | log the effective settings, each with its source, once at start on `datum.sandbox.settings` |
@@ -657,7 +657,7 @@ document too deep or malformed is 400 `bad_document`; a definition posted to ins
 | definition and version | `form_repository`, `snapshot_store` | 404 `form.notFound`, 409 `form.outdated` |
 | submission key (a delivery) | `idempotency_store` | a key accepted before with the same digest: 200 with the first receipt (`handled: true`), no run and no handler; with another digest: 409 `submission.keyConflict`, before the document is judged, whatever it holds |
 | journey (validate's checks) | | 200 `{accepted: false, errors}` (`journey.required`, `journey.unknown`); 400 `bad_document` for a check that names no page of the journey |
-| context customize | `host_options_customizers`, `rules_providers`, `context_contributors`, `host_context` (each takes the `SubmissionContext`) | an ordinary exception: 503 `validator_unavailable` (customizer, contributor), 503 `server.unavailable` (rules provider, host-context provider, option snapshot); a host context that is not a JSON object within the bounds: 503 `server.unavailable`; a `HookRefusedError`, a `DatumError` or a configuration error is raised as it is; a customizer that sets a `RunSettings` word the program does not read fails as a throw does (never a quiet default) |
+| context customize | `host_options_customizers`, `rules_providers`, `context_contributors`, `host_context` (each takes the `SubmissionContext`) | an ordinary exception: 503 `validator_unavailable` (customizer, contributor), 503 `server.unavailable` (rules provider, host-context provider, option snapshot); a host context that is not a JSON object within the bounds, or the caller's `choice_options` that are not a mapping of lists within them: 503 `server.unavailable`; a `HookRefusedError`, a `DatumError` or a configuration error is raised as it is; a customizer that sets a `RunSettings` word the program does not read fails as a throw does (never a quiet default) |
 | sandbox | `sandbox`, `sandbox_middleware` | 422 `submission.rejected` with the kernel's errors (validate: 200 `{accepted: false, errors}`); 503 `server.busy` with `Retry-After`; 503 `server.unavailable`, `wasm.execution_error`, `outcome_too_large`, `definition.tooDeep` with none, on every route |
 | validators | `validators` | errors: 422 `submission.rejected`; a throw: 503 `validator_unavailable` |
 | the effect | `handler` | 200 `{id, reference, status, digest, ...}`; the idempotency store is then told the key, digest and receipt |
@@ -693,8 +693,11 @@ its report holds the findings and `sent` and null or empty for the rest. `Submis
 object.
 
 The idempotency store is asked before the document is judged and told after the handler, with no lock held between (none
-holds across instances): two deliveries in flight may both reach the handler, so a handler is idempotent on its attempt's
-key and never on `digest`, which two people who give the same answers share.
+holds across instances): two deliveries of one document in flight may both reach the handler, and both are answered with
+the receipt the store kept, so a handler is idempotent on its attempt's key and never on `digest`, which two people who
+give the same answers share. A delivery of the key with another document waits, in one process, for those in flight and
+is then `KeyConflict`; across instances, the one whose receipt the store did not keep is `KeyConflict` once the store is
+told, though its handler ran.
 
 ### The host context
 
@@ -729,6 +732,30 @@ levels below a key, more than 1,000,000 values), is the application's bug: 503 `
 logged on `datum.submissions` with the reason and never the values, and no verdict. A `HookRefusedError` answers its kind.
 `datum_core.testing.fixtures` holds the contract form (`datum-host-context`) and a TEST-ONLY provider that reads the role
 from the `X-Datum-Test-Role` header; never wire it into a deployment people use.
+
+### Options the page draws: `choice_options`
+
+A page can fill a select, radio or checkbox group from a source it names at a property path of its own (a data source
+capability's `sourcePropertyPath`, the React renderer's `sourcePathByComponentId`) rather than at `data.sourceId`. The
+definition then gives that choice no options and no source, so the kernel holds its answer to its shape alone (any text
+for a select or radio, any object of booleans for a group) and says so in the run log. To hold it to the list, pass the
+options your code drew, by component id, as `choice_options` (`datum_core.submissions.ChoiceOptions`) on
+`SubmissionService.submit`, `validate` or `test`, or the same keyword on `datum.async_submissions`:
+
+```python
+from datum_core.submissions import FormRef
+
+choice_options = {"province": [{"value": "ON", "label": "Ontario"}, {"value": "QC", "label": "Quebec"}]}
+outcome = datum.submission_service.submit(FormRef.from_document(), document, context, choice_options=choice_options)
+```
+
+They ride the run as `choiceOptions`, a copy, and the answer to each component named is held to exactly those values
+(`option.notAllowed`), over whatever the definition says of its options; an empty list allows nothing. `None` (the
+default) sends none. They are yours, never the body's: nothing of the request or the document is read for them, and the
+routes do not take them. Options the run cannot take (not a mapping, an entry that is not a list, or anything a host
+context could not carry) are the caller's bug, answered as a host context the sandbox cannot take is: `Unavailable`
+`server.unavailable`, logged on `datum.submissions` with the reason and never the values, and no run. The key is
+described in [the sandbox ABI](reference/sandbox-abi.md).
 
 ### PDF: `POST /pdf`, `/pdf/fill`, `/pdf/sign`
 

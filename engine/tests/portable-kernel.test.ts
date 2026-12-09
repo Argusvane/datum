@@ -4308,16 +4308,20 @@ describe("portable kernel: fail closed on the gate", () => {
       expect(kept.clientDerived).toBeUndefined();
     });
 
-    it("works a read that names no component of the form out as the empty input", () => {
+    it("refuses a form whose calculation reads a key no component of the form owns, before any read", () => {
+      // The browser would read a value the host set under that key and this side would not, so the
+      // form is refused on both sides, and nothing is worked out.
       const form = formOfNodes({ id: "a", type: "number", configuration: {} }, {
         id: "total",
         type: "number",
         configuration: {},
         rules: { value: "a * nothing_here" }
       } as ComponentNode);
-      const outcome = run(form, { a: 10, total: 999 });
-      expect(outcome.values).toEqual({ a: 10 });
-      expect(outcome.clientDerived).toBeUndefined();
+      for (const unknownFields of ["strip", "keep"] as const) {
+        const outcome = run(form, { a: 10, total: 999, nothing_here: 2 }, { unknownFields });
+        expect(codesOf(outcome), unknownFields).toEqual(["total:rule.readsUnownedKey"]);
+        expect(outcome.values, unknownFields).toBeUndefined();
+      }
     });
   });
 });

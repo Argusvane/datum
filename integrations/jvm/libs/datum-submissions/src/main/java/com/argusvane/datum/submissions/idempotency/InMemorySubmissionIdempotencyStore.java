@@ -52,6 +52,14 @@ public final class InMemorySubmissionIdempotencyStore implements SubmissionIdemp
         receipts.put(key, remembered);
     }
 
+    /** Remembers and answers what stands in one step, under the store's lock. */
+    @Override
+    public synchronized Remembered rememberAndFind(
+            String formKey, String version, String submissionKey, String digest, SubmissionReceipt receipt) {
+        remember(formKey, version, submissionKey, digest, receipt);
+        return receipts.get(new Key(formKey, version, submissionKey));
+    }
+
     /** How many attempts are remembered (tests, health). */
     public synchronized int size() {
         return receipts.size();

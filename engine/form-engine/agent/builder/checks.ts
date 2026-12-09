@@ -439,7 +439,7 @@ export function committedFindings(shared: BuilderToolsShared, scope: BuilderCall
             componentId: node.id,
             label: labelOf(node.id),
             propertyPath: "options",
-            message: `${quoted(labelOf(node.id))} offers no options and reads no data source.`,
+            message: `${quoted(labelOf(node.id))} offers no options and reads no data source. If the site fills its options when it shows the form, the server checks an answer against them only when the site passes it the same options (choiceOptions); otherwise it takes any answer.`,
             fix: setFix(node.id, "options")
           });
         }
@@ -455,8 +455,9 @@ export function committedFindings(shared: BuilderToolsShared, scope: BuilderCall
         css = undefined;
       }
       for (const note of notes) {
-        // A note that says what the definition's check says (limits that contradict each other)
-        // is the structure area's finding already.
+        // A note that says what another check says is that check's finding already: the
+        // definition's check (limits that contradict each other) in the structure area, a choice
+        // with no options and no source as this area's `no-options`.
         if (note.code !== undefined) {
           continue;
         }

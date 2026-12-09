@@ -222,7 +222,9 @@ const BASE_BUDGETS_KB = {
   // filled ones, a repeating section held to the host's row cap, a choice of no options, text of
   // invisible characters read as blank and a cycle found by a section's column (measured 1,027,843 B,
   // 1003.8 KB), plus 3 KB, rounded up.
-  "datum-wasm.js": 1007,
+  // Raised to 1013 for the third round of decisions on the two validators: the calculation loops caught when a form opens (a plugin or a worked-out pluck key over a section, a default that feeds itself), a calculation that reads a key no component owns refused, a lock only the server decides worded as field.lockedByServer, rows past the row cap left out of the filled-row count, and the options a host draws for a choice (measured
+  // 1,033,666 B, 1009.4 KB), plus 3 KB, rounded up.
+  "datum-wasm.js": 1013,
   // The two PDF modules are one file each (vite.config.ts), so pdf-integrity and pdf-pages-integrity
   // can import the bytes they checked from a blob: URL. Measured with the integrity check inlined
   // (src/integrity.ts: the font, worker and data checks against the manifest): datum-pdf.js
@@ -249,7 +251,10 @@ const BASE_BUDGETS_KB = {
   // Raised to 1637 for the validation kernel's share of the decisions taken on the two validators (the
   // filled-row count, the row cap, a choice of no options, blank text, the column cycle), which the PDF
   // executor carries with the shared fold: measured 1,672,703 B, 1633.5 KB, plus 3 KB, rounded up.
-  "datum-pdf.js": 1637,
+  // Raised to 1642 for the validation kernel's share of the third round of decisions on the two
+  // validators, which the PDF executor carries with the shared fold: measured 1,677,964 B, 1638.6 KB,
+  // plus 3 KB, rounded up.
+  "datum-pdf.js": 1642,
   "datum-pdf-pages.js": 503
 };
 const BUDGETS_KB = effectiveBudgets(BASE_BUDGETS_KB, guards, problems);
@@ -318,7 +323,10 @@ for (const [name, budget] of Object.entries(BUDGETS_KB)) {
 // let a sandbox host that states no ABI version run, and the host's row cap carried into the builder's
 // preview, Try it, the Tests panel, the journey preview and the agent tools (measured datum-form.js
 // 232,331 B, datum-builder.js 572,708 B; each gate set about 500 B above).
-const GZIP_GATE = { "datum-form.js": 232_800, "datum-builder.js": 573_200 };
+// Both raised for the third round of decisions on the two validators: the calculation loops caught when a form opens (a plugin or a worked-out pluck key over a section, a default that feeds itself), a calculation that reads a key no component owns refused, a lock only the server decides worded as field.lockedByServer, rows past the row cap left out of the filled-row count, and the options a host draws for a choice, with the builder's
+// notes for a choice with no options and for a calculation reading an unowned key (measured
+// datum-form.js 233,832 B, datum-builder.js 574,495 B; each gate set about 500 B above).
+const GZIP_GATE = { "datum-form.js": 234_300, "datum-builder.js": 575_000 };
 const pairGzip = (name) =>
   [name, ...coreOf(name.replace(/\.js$/, ""))].reduce(
     (total, part) => total + gzipSync(readFileSync(join(dist, part)), { level: 9, mtime: 0 }).length,

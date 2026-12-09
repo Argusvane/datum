@@ -56,13 +56,28 @@ and [docs/formulas.md](../formulas.md) for how a rule reads an answer.
      - **What a key no component owns can and cannot steer.** A value under such a key (a host's extra,
        `setValue` of an unknown key) is never read by a `visibleWhen`, `enabledWhen` or `readonlyWhen` rule,
        a route's condition or a PDF layout's `when`: the default `unknownFields: "strip"` removes it before
-       the fold, and `"keep"` passes it through to the values without letting any of those read it. A
-       calculation (`rules.value`) is the exception: calculations read every key the answers hold, and
-       `kernelRecomputeCalculations` keeps the submitted result when one of its reads is missing. So
-       `code = concat(campaign)` carries a host's `campaign` into `code`, a key the schema defines, and a
-       rule, route or layout reading `code` is steered by it. Both sides still agree: the browser works
-       `code` out from `campaign`; a server that strips `campaign` cannot reproduce the calculation and keeps
-       the submitted `code`, and one that keeps it works out the same result.
+       the fold, and `"keep"` passes it through to the values without letting any of those read it. Nor
+       does a calculation (`rules.value`) or a default (`rules.defaultValue`), the rules that work out a
+       stored answer: a form where one of them reads a data key no component owns is a structure problem,
+       `rule.readsUnownedKey`. The browser's calculations read every key the answers hold, while the
+       kernel's read only the keys the schema defines, so `code = concat(campaign)` with a host's
+       `setValue("campaign", "SPRING")` and no component at `campaign` sent `code: "SPRING"` from the
+       browser, and the kernel, under `strip` and `keep` alike, worked `code` out over no answer and
+       refused a required `code`. Both sides now refuse the form instead, whatever the formula policy:
+       `new FormRuntime(...)` throws an `UnownedReadError` (the element draws the form's error notice
+       and reports `definition.build-failed`), the kernel's run refuses every submission with one
+       blocking `rule.readsUnownedKey` per rule (stage `definition`, the component's id,
+       `parameters.where` `rules:<id>:<key>`; the key read is not named, as a server-secret rule's
+       text is not) and judges nothing else, `check` lists it under `structure` so a host refuses the
+       definition at registration, and the builder's Logic view names the rule as an error
+       (`calculation-reads-unowned`). One function decides it, `kernelUnownedRuleReads`, over the rules
+       `runValueRules` and `kernelRecomputeCalculations` work out, whatever their `run`. A read is
+       owned when it is scoped (`component`, `row.`, `ancestor.`, or `host.`, which reads the host's
+       context, a namespace no submitted key reaches), when it leads with the id of a component that
+       holds data outside every repeating section or of the section that owns a collection path (its
+       entries as one list, or a column of them), or when it is a key the schema defines (an entry's
+       `items[0].qty`, a field's own data path, which rules re-key by id and so read as no answer).
+       A host that wants a calculation to read its own value passes it as host context (`host.`).
      - **A non-finite number is unanswered.** `FormRuntime.submittableValues()` and the envelope's values
        carry `null` where the state holds a calculation's `NaN`. Every calculation reads the answers as JSON
        carries them, in the browser's `runValueRules` and the kernel's `kernelRecomputeCalculations` alike,

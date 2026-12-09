@@ -2091,8 +2091,8 @@ describe("presentations parity at the kernel: a journey that asks the form throu
       expect(outcome.errors, unknownFields).toEqual([]);
       expect(outcome.values, unknownFields).toEqual(APPLY_ABOVE);
     }
-    // A form calculation that reads one (the kernel half): unanswered here, so it is worked out over
-    // the empty read, as the browser works it out, and not listed as client-derived.
+    // A form calculation that reads one (the kernel half) reads a key no component of the form owns:
+    // the form is refused before any value is read, as the browser refuses to open it.
     const reading = presentationRoot();
     reading.children!.content!.push({
       id: "first_month",
@@ -2110,8 +2110,8 @@ describe("presentations parity at the kernel: a journey that asks the form throu
       },
       []
     );
-    expect(calculated.values).toEqual({ ...APPLY_BELOW, first_month: 0 });
-    expect(calculated.clientDerived).toEqual(["annual_income"]);
+    expect(codes(calculated.errors)).toEqual(["first_month:rule.readsUnownedKey"]);
+    expect(calculated.values).toBeUndefined();
   });
 
   it("a node that breaks a usability rule is ignored: the kernel judges as if it were not there", () => {
@@ -2901,7 +2901,9 @@ describe("presentations parity in the browser: the runtime's verdict is the kern
     expect(keyed.outcome.values).toEqual({ email: "a@b.co", annual_income: 1 });
   });
 
-  it("a form calculation that reads an own answer reads nothing, in the browser as in the kernel, and is worked out on both sides", async () => {
+  it("a form calculation that reads an own answer's key is refused in the browser, as the kernel refuses it", () => {
+    // No component of the form owns an own answer's `@` key, so a calculation over it is a structure
+    // problem: the runtime will not open the form.
     const reading = presentationRoot();
     reading.children!.content!.push({
       id: "first_month",
@@ -2910,11 +2912,7 @@ describe("presentations parity in the browser: the runtime's verdict is the kern
       rules: { value: "sum(`@apply.m1`)" }
     });
     const form = definitionOf(applyJourney(), reading);
-    const result = await parity(form, all(fill("work_email", "ada@example.org"), months(12000)));
-    expect(result.browser.runtime.state().values).toMatchObject({ "@apply.m1": 12000, first_month: 0 });
-    expect(result.browser).toMatchObject({ accepted: true, values: { ...APPLY_BELOW, first_month: 0 } });
-    expect(result.outcome.values).toEqual({ ...APPLY_BELOW, first_month: 0 });
-    expect(result.outcome.clientDerived).toEqual(["annual_income"]);
+    expect(() => clientOnlyFor(form, {})).toThrow(/rules:first_month:value reads "@apply\.m1"/);
   });
 
   it("two aliases on branches that exclude each other fill one field, each showing its errors on its own page", async () => {
@@ -3054,12 +3052,12 @@ describe("a node that holds no data puts no key in the submission: the browser a
 });
 
 /**
- * Under `keep` a key the schema does not define is stored as sent and read by nothing:
- * not by a calculation, not by a rule, not by the path. So a forged own answer's `@` key — or one
- * spelled like an own id, or like a fieldset's id — cannot work a form calculation out, and the
- * verdict is `strip`'s. The browser never sends one; it is judged here beside the kernel.
+ * A form calculation that reads an own answer's `@` key, an own id, or a fieldset's id reads a key no
+ * component of the form owns. The browser reads such a key where a host has set it and the kernel
+ * never does, so the form is refused on both sides before any value is read: the runtime
+ * will not open it, and the kernel refuses every submission, whatever `unknownFields` says.
  */
-describe("keep stores an unknown key unread: a forged key steers no calculation", () => {
+describe("a calculation over a key no component owns: refused on both sides, so no forged key steers it", () => {
   const atLeast = (name: string): string => `not(${path(name)} >= 50)`;
   const reads = (source: string, total: string, proof: string): ComponentNode[] => [
     { ...field(total), type: "number", rules: { value: path(source) } },
@@ -3096,88 +3094,46 @@ describe("keep stores an unknown key unread: a forged key steers no calculation"
       }
     );
   const forged = { "@apply.m1": 99, m1: 99, box: 99 };
-  const required = ["proof_at:required", "proof_box:required", "proof_id:required"];
+  const refused = ["total_at:rule.readsUnownedKey", "total_box:rule.readsUnownedKey", "total_id:rule.readsUnownedKey"];
 
-  it("refuses alike in strip, keep and reject: the browser alone, with its sandbox, and the kernel over what either would send or a forger sends", async () => {
+  it("the browser will not open it, and the kernel refuses what either would send or a forger sends, in every mode", () => {
     const definition = form();
     const journey = findJourney(definition) as Journey;
     for (const unknownFields of ["strip", "keep", "reject"] as const) {
       const modes = new SubmissionModeRegistry();
       modes.register({ id: "submit", validate: true, sign: false, serverValidation: false });
-      const browser = new FormRuntime(definition, {
-        submissionModes: modes,
-        validationPipeline: new ValidationPipeline([createFieldConstraintsStage(definition.root)]),
-        wasmValidationHost: createInProcessWasmValidationHost([{ id: "plugins", version: "1", validators: [] }]),
-        wasmUnknownFields: unknownFields
-      });
-      browser.setValue("email", "a@b.co");
-      browser.setValue("@apply.m1", 99);
-      const sent = await browser.submit("submit", envelope);
-      expect({ accepted: sent.accepted, errors: codes(sent.errors) }, unknownFields).toEqual({
-        accepted: false,
-        errors: required
-      });
-      const alone = await clientOnlyFor(definition, { email: "a@b.co", "@apply.m1": 99 }).submit("submit", envelope);
-      expect(codes(alone.errors), unknownFields).toEqual(required);
+      let thrown: unknown;
+      try {
+        new FormRuntime(definition, {
+          submissionModes: modes,
+          validationPipeline: new ValidationPipeline([createFieldConstraintsStage(definition.root)]),
+          wasmValidationHost: createInProcessWasmValidationHost([{ id: "plugins", version: "1", validators: [] }]),
+          wasmUnknownFields: unknownFields
+        });
+      } catch (error) {
+        thrown = error;
+      }
+      expect((thrown as { problems?: Array<{ where: string; path: string }> }).problems, unknownFields).toEqual([
+        expect.objectContaining({ where: "rules:total_at:value", path: "@apply.m1" }),
+        expect.objectContaining({ where: "rules:total_id:value", path: "m1" }),
+        expect.objectContaining({ where: "rules:total_box:value", path: "box" })
+      ]);
 
       const judge = (values: Record<string, unknown>) =>
         runKernel({ formId: definition.id, values, locale: "en", form: definition.root, journey, unknownFields }, []);
-      // What an honest browser sends: none of the three.
-      expect(codes(judge({ email: "a@b.co" }).errors), unknownFields).toEqual(required);
-      // A forger's keys: refused in `reject`, dropped in `strip`, kept unread in `keep` — never steering a calculation.
-      const verdict = judge({ email: "a@b.co", ...forged });
-      expect(codes(verdict.errors), unknownFields).toEqual(
-        unknownFields === "reject"
-          ? [...required, "-:unknown_field", "-:unknown_field", "-:unknown_field"].sort()
-          : required
-      );
-      expect(verdict.values, unknownFields).toBeUndefined();
+      for (const values of [
+        { email: "a@b.co" },
+        { email: "a@b.co", ...forged },
+        { email: "a@b.co", ...forged, proof_at: "a", proof_id: "b", proof_box: "c", total_at: 7 }
+      ]) {
+        const verdict = judge(values);
+        // `reject` names the forged keys beside the refusal.
+        const strays =
+          unknownFields === "reject" && "m1" in values ? ["-:unknown_field", "-:unknown_field", "-:unknown_field"] : [];
+        expect(codes(verdict.errors), unknownFields).toEqual([...strays, ...refused]);
+        expect(verdict.values, unknownFields).toBeUndefined();
+      }
     }
-    // Answered, `keep` stores the forged keys as sent — and works nothing out of them.
-    const answered = { email: "a@b.co", proof_at: "a", proof_id: "b", proof_box: "c" };
-    const kept = runKernel(
-      {
-        formId: definition.id,
-        values: { ...answered, ...forged },
-        locale: "en",
-        form: definition.root,
-        journey,
-        unknownFields: "keep"
-      },
-      []
-    );
-    expect(kept.errors).toEqual([]);
-    expect(kept.values).toEqual({ ...answered, ...forged });
-    expect(kept.clientDerived).toBeUndefined();
-    expect(
-      runKernel(
-        {
-          formId: definition.id,
-          values: { ...answered, ...forged },
-          locale: "en",
-          form: definition.root,
-          journey,
-          unknownFields: "strip"
-        },
-        []
-      ).values
-    ).toEqual(answered);
-    // The keys it keeps sit where they were sent. The calculation reads the kept key as nothing: it
-    // is worked out over the empty read to no answer, never kept as sent.
-    const withCalc = runKernel(
-      {
-        formId: definition.id,
-        values: { email: "a@b.co", "@apply.m1": 99, proof_at: "a", proof_id: "b", proof_box: "c", total_at: 7 },
-        locale: "en",
-        form: definition.root,
-        journey,
-        unknownFields: "keep"
-      },
-      []
-    );
-    expect(Object.keys(withCalc.values ?? {})).toEqual(["email", "@apply.m1", "proof_at", "proof_id", "proof_box"]);
-    expect(withCalc.values?.total_at).toBeUndefined();
-    expect(withCalc.clientDerived).toBeUndefined();
   });
 });
 

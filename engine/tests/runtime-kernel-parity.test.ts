@@ -19,6 +19,8 @@ describe("the browser's runtime and the kernel over the gate's cases", () => {
     expect(names).toContain("a field's own limits and a required answer");
     expect(names).toContain("a calculation cycle through a row's hidden cell");
     expect(names).toContain("a calculation cycle between a total and the column it totals");
+    expect(names).toContain("a calculation cycle through a column a worked-out key may name");
+    expect(names).toContain("a default that feeds itself through a calculation");
     expect(lenient.mismatches.find((mismatch) => mismatch.name === "rows past a grid's maximum")?.browser).toEqual([
       "lines:rows.max:lines"
     ]);

@@ -322,6 +322,43 @@ describe("sandbox inspect: the structure of a definition", () => {
     expect(answer.verdict).toBe("fail");
   });
 
+  it("refuses a calculation or default that reads a key no component owns, identically, at check and at every run", async () => {
+    const definition = form([
+      text("name"),
+      text("code", { configuration: { required: true }, rules: { value: "concat(campaign)" } }),
+      text("seed", { rules: { defaultValue: "source" } }),
+      text("fine", { rules: { value: "concat(name, host.campaign)" } })
+    ]);
+    const { answer } = await both(pair, request("check", {}, definition));
+    if (!answer.ok || answer.op !== "check") {
+      throw new Error("not a check answer");
+    }
+    expect(tokens(answer.structure)).toEqual([
+      "rule.readsUnownedKey@rules:code:value",
+      "rule.readsUnownedKey@rules:seed:defaultValue"
+    ]);
+    expect(answer.verdict).toBe("fail");
+    const abi = new JsonWasmAbi();
+    for (const unknownFields of ["strip", "keep"] as const) {
+      const payload = abi.serializeContext(
+        {
+          formId: "f",
+          locale: "en",
+          form: definition.root,
+          values: { campaign: "SPRING", code: "SPRING", name: "Ada" },
+          unknownFields
+        } as never,
+        WasmValidationHost.STRICT_POLICY
+      );
+      const fromSandbox = await pair.quickJs.run(payload);
+      expect(fromSandbox).toBe(await pair.inProcess.run(payload));
+      expect(abi.deserializeOutcome(fromSandbox).errors.map((error) => `${error.componentId}:${error.code}`)).toEqual([
+        "code:rule.readsUnownedKey",
+        "seed:rule.readsUnownedKey"
+      ]);
+    }
+  });
+
   it("answers a definition past a size cap with the size problems alone, identically", async () => {
     const flat = form(Array.from({ length: 10001 }, (_, n) => text(`c${n}`)));
     const { answer } = await both(pair, request("check", {}, flat));

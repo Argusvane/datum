@@ -30,6 +30,16 @@ import type {
 export type OptionSnapshot = NonNullable<WasmSubmissionContext["optionSnapshot"]>;
 
 /**
+ * The options a host's pages drew for its choices, by component id:
+ * `{ province: [{ value: "ON", label: "Ontario" }] }`. Given for a judgement
+ * (`receive(input, { choiceOptions })`, `validate(input, { choiceOptions })`), it holds each named
+ * component's answer to exactly those values, whatever its definition says. For a choice whose
+ * source the page names at a property path of its own, which the definition does not carry at
+ * `data.sourceId`.
+ */
+export type ChoiceOptions = NonNullable<WasmSubmissionContext["choiceOptions"]>;
+
+/**
  * Works out the snapshot for one judgement (a function cannot be stored with a catalog entry,
  * so this one is handed to `createSubmissionService` as `optionSnapshot`): the definition as
  * registered, the answers being judged and their locale. A source it leaves out is unavailable
@@ -87,7 +97,8 @@ export interface SubmissionSettings {
     /**
      * What the sandbox does with an answer on a disabled or read-only component that is not its
      * default (one the server can work out): `"refuse"` (the default) refuses the submission with
-     * `field.locked`, `"reset"` puts the default back and judges the rest.
+     * `field.locked` (`field.lockedByServer` when the lock may be the server's alone: a rule the
+     * browser does not apply as the server does), `"reset"` puts the default back and judges the rest.
      */
     lockedAnswers?: WasmLockedAnswersMode;
     /** What the run log keeps. */

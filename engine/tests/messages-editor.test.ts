@@ -75,6 +75,7 @@ describe("inspector model — validation messages row", () => {
       "text",
       "checkbox",
       "field.locked",
+      "field.lockedByServer",
       "number",
       "number.min",
       "number.max",
@@ -144,6 +145,7 @@ describe("inspector model — validation messages row", () => {
       "text",
       "checkbox",
       "field.locked",
+      "field.lockedByServer",
       "number",
       "number.min",
       "number.max",
@@ -165,7 +167,7 @@ describe("inspector model — validation messages row", () => {
     const bareRow = bare.sections.flatMap((section) => section.fields).find((field) => field.control === "messages");
     expect(bareRow?.messagesEditor?.usedCodes).toEqual([]);
     // Every engine code, `rule` included.
-    expect(codesOf(bareRow?.messagesEditor?.engineCodes)).toHaveLength(25);
+    expect(codesOf(bareRow?.messagesEditor?.engineCodes)).toHaveLength(26);
   });
 });
 

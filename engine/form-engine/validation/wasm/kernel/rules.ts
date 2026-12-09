@@ -39,13 +39,20 @@ import type { EffectiveNodeState, SemanticNodeState } from "../../../core/state/
 import { kernelBaseSemanticState } from "../../../core/state/semantic-state.js";
 import type { Expression } from "../../../core/expressions/expression.js";
 import {
-  kernelCalculationColumnShapes,
   kernelCalculationInput,
+  kernelCalculationSectionInputs,
   kernelFindCalculationCycle
 } from "../../../rules/dependencies/calculation-cycle.js";
-import { kernelCollectionPathOf, kernelClaimsData, kernelTreeIndex, kernelValuePaths } from "./data-scope.js";
+import {
+  kernelCollectionPathOf,
+  kernelClaimsData,
+  kernelDefinesKey,
+  kernelKnownKeyShapes,
+  kernelTreeIndex,
+  kernelValuePaths
+} from "./data-scope.js";
 import { kernelPreparedGet, type KernelPrepared } from "./prepared.js";
-import { kernelTreeReadsRow } from "../../../core/expressions/compile.js";
+import { kernelRuleRunsOn, kernelTreeReadsRow } from "../../../core/expressions/compile.js";
 import { kernelRowFields, kernelRowIndexes, kernelRowValues } from "./field-constraints.js";
 import { kernelStableStringify } from "./serialization.js";
 import type { KernelEvaluation } from "../portable-kernel.js";
@@ -418,7 +425,9 @@ export function kernelCalculationReadsKey(
  * worked out at all: such a node defines no key ({@link kernelKnownKeyShapes}), so
  * there is nowhere in the returned values for its result.
  *
- * Defaults (`rules.defaultValue`) are the person's starting answers and are not recomputed. A
+ * Defaults (`rules.defaultValue`) are the person's starting answers and are not recomputed, but
+ * the loop check follows them as the browser's does ({@link kernelCalculationLoop}): a default
+ * that feeds itself, directly or through other rules, is a cycle the run is refused for. A
  * result that serializes as the submitted value does leaves the submitted one in place, so an
  * honest submission comes back exactly as it was sent. Every read is as the envelope carries it
  * (`kernelJsonValue`): a calculation that came to no answer is no key, and reads as `undefined`
@@ -474,29 +483,42 @@ export function kernelRecomputeCalculations(
   const hostKnown = hostContext !== undefined;
   const unparsed = evaluation !== undefined ? evaluation.unparsedCalculations : undefined;
   const calculated: ComponentNode[] = [];
-  /** The ids of `calculated`: a read of one is answered by this side's own working out. */
+  /** The ids the loop check follows outside a section's entries: a read of one by its id reads its rules. */
   const calculatedById = kernelRecord() as Record<string, true>;
   /** Each calculation's tree, by component id: a compiled rule, read once. */
   const expressions = kernelRecord() as Record<string, Expression>;
   /** Every calculation, in document order: `calculated`, and those this side skips. */
   const kept: ComponentNode[] = [];
-  /** The fields of a repeating section among `kept`: where their entries keep them. */
+  /** The fields of a repeating section among `kept` and `looped`: where their entries keep them. */
   const rowOf = kernelRecord() as Record<string, { collection: string; suffix: string }>;
   const rowCollections = kernelRecord() as Record<string, true>;
   const rowFields = kernelPreparedGet(prepared, root, "rowFields", () => kernelRowFields(root));
   // Collection path -> section id: the rules read each section's entries as a list under its id.
   const owners = kernelPreparedGet(prepared, root, "collectionOwners", () => kernelCollectionOwners(index));
-  /** Section id -> the calculations of its entries' fields: what a read of the section reads. */
+  /** Section id -> the fields of its entries the loop check follows: what a read of the section reads. */
   const members = kernelRecord() as Record<string, string[]>;
-  /** Each calculated field of a section's entries, by its row shape (`items[].total`): what a `row.` read of a cell in the same row names. */
+  /** Each field of a section's entries the loop check follows, by its row shape (`items[].total`): what a `row.` read of a cell in the same row names. */
   const rowCalculations = kernelRecord() as Record<string, string>;
+  /**
+   * The components the loop check follows, in document order: each calculation this side works
+   * out (`calculated`), and each `rules.defaultValue` the browser seeds. A default is never
+   * worked out here, but the browser's check follows it when it opens the form (a starting answer
+   * that feeds itself is a loop), so a form it will not open is refused here too.
+   */
+  const looped: string[] = [];
+  /** The rules of each of `looped` the check follows, by component id: its calculation, its default, or both. */
+  const loopRules = kernelRecord() as Record<string, Expression[]>;
   for (const id of index.order) {
     const node = kernelOwn(index.nodeById, id);
     if (node === undefined || id === root.id || !kernelClaimsData(node)) {
       continue;
     }
     const hasRule = !!node.rules && !!node.rules.value;
-    if (!hasRule && (unparsed === undefined || unparsed.indexOf(id) < 0)) {
+    const seedSource: unknown = node.rules ? node.rules.defaultValue : undefined;
+    const seed = seedSource ? kernelCompiledRule(seedSource) : undefined;
+    const seeded = seed !== undefined && kernelRuleRunsOn(seedSource, "defaultValue", "browser");
+    const worked = hasRule || (unparsed !== undefined && unparsed.indexOf(id) >= 0);
+    if (!worked && !seeded) {
       continue;
     }
     const expression = hasRule ? kernelCompiledRule((node.rules as { value: unknown }).value) : undefined;
@@ -508,41 +530,67 @@ export function kernelRecomputeCalculations(
       parent = kernelOwn(index.parentOf, parent);
     }
     const rowField = inCollection ? kernelOwn(rowFields, id) : undefined;
-    if (!inCollection || rowField !== undefined) {
+    if (inCollection && rowField === undefined) {
+      continue;
+    }
+    if (rowField !== undefined) {
+      rowOf[id] = rowField;
+    }
+    const followed: Expression[] = [];
+    if (worked) {
       kept.push(node);
       if (rowField !== undefined) {
-        rowOf[id] = rowField;
         rowCollections[rowField.collection] = true;
       }
       // A rule that does not parse is never worked out: the sent value stays and is
       // listed in `unreproduced`, a value taken on trust.
-      if (expression === undefined) {
-        continue;
-      }
-      expressions[id] = expression;
-      if (
-        !kernelRuleSkipped((node.rules as { value: unknown }).value, expression, "value", "server", today, hostKnown)
-      ) {
-        calculated.push(node);
-        if (rowField !== undefined) {
-          const shape = rowField.collection + "[]" + rowField.suffix;
-          if (kernelOwn(rowCalculations, shape) === undefined) {
-            rowCalculations[shape] = id;
-          }
-          const section = kernelOwn(owners, rowField.collection);
-          if (section !== undefined) {
-            const list = kernelOwn(members, section) ?? [];
-            list.push(id);
-            members[section] = list;
-          }
-        } else {
-          calculatedById[id] = true;
+      if (expression !== undefined) {
+        expressions[id] = expression;
+        if (
+          !kernelRuleSkipped((node.rules as { value: unknown }).value, expression, "value", "server", today, hostKnown)
+        ) {
+          calculated.push(node);
+          followed.push(expression);
         }
       }
     }
+    if (seeded) {
+      followed.push(seed);
+    }
+    if (followed.length === 0) {
+      continue;
+    }
+    looped.push(id);
+    loopRules[id] = followed;
+    if (rowField !== undefined) {
+      const shape = rowField.collection + "[]" + rowField.suffix;
+      if (kernelOwn(rowCalculations, shape) === undefined) {
+        rowCalculations[shape] = id;
+      }
+      const section = kernelOwn(owners, rowField.collection);
+      if (section !== undefined) {
+        const list = kernelOwn(members, section) ?? [];
+        list.push(id);
+        members[section] = list;
+      }
+    } else {
+      calculatedById[id] = true;
+    }
+  }
+  /** Section id -> its collection path: where the column a read names keeps its cells. */
+  const collections = kernelRecord() as Record<string, string>;
+  for (const collection of Object.keys(owners)) {
+    collections[owners[collection] as string] = collection;
   }
   if (kept.length === 0) {
-    return { values, recalculated: [], unreproduced: [], converged: true };
+    // Nothing to work out; a loop among the defaults alone is refused all the same.
+    const loop =
+      looped.length > 0
+        ? kernelCalculationLoop(looped, loopRules, calculatedById, rowOf, rowCalculations, members, collections, false)
+        : undefined;
+    return loop !== undefined
+      ? { values, recalculated: [], unreproduced: [], converged: false, cycle: loop }
+      : { values, recalculated: [], unreproduced: [], converged: true };
   }
   /** Every path a worked-out calculation reads: what {@link kernelFoldSubmission} asks before it settles the view again. */
   const reads = kernelRecord() as Record<string, true>;
@@ -554,8 +602,6 @@ export function kernelRecomputeCalculations(
       rowField !== undefined ? rowField.collection : undefined
     );
   }
-  /** The calculations in document order: how a cycle is named, whatever order they run in. */
-  const documented = calculated.slice();
   // Calculations run sources first, as the browser orders them (post-order over what each reads,
   // document order breaking ties, a cycle keeping the order it was entered), so a chain declared
   // sources-last settles in two passes, not one per link. The walk is iterative: a long chain
@@ -712,77 +758,38 @@ export function kernelRecomputeCalculations(
   // moving on the last pass (a guarded self-reference the static check also names, or a
   // calculation that flips with its own result).
   let cycle: string[] | undefined;
-  // A cycle among the calculations as they name one another (of a section's entries, only the
-  // column a read names is followed):
-  // the browser refuses to open such a form, so no browser sent this. Refused whether or not the
+  // A cycle among the calculations and defaults as they name one another (of a section's
+  // entries, the column a read names, or every column where which one cannot be known): the
+  // browser refuses to open such a form, so no browser sent this. Refused whether or not the
   // recompute settled: one seeded with the sent values settles on whichever result was sent.
   if (converged) {
-    /** Section id -> its collection path: where the column a read names keeps its cells. */
-    const collections = kernelRecord() as Record<string, string>;
-    for (const collection of Object.keys(owners)) {
-      collections[owners[collection] as string] = collection;
-    }
-    const ids: string[] = [];
-    const inputs: string[][] = [];
-    for (const node of documented) {
-      const reads: string[] = [];
-      for (const read of kernelExprReadPaths(expressions[node.id] as Expression)) {
-        const input = kernelCalculationInput(read);
-        if (input !== "" && kernelOwn(calculatedById, input) === true) {
-          reads.push(input);
-        }
-        // A cell that reads another cell of its own row reads that cell's calculation.
-        const inRow = kernelOwn(rowOf, node.id);
-        const shape = inRow !== undefined ? kernelRowReadShape(inRow.collection, read) : undefined;
-        const cell = shape !== undefined ? kernelOwn(rowCalculations, shape) : undefined;
-        if (cell !== undefined) {
-          reads.push(cell);
-        }
-      }
-      // A read of a section's column (`sum(pluck(lines, "n"))`) reads that column's calculation,
-      // and no other of its entries': a total over one column that a cell of another reads back
-      // (a line's share of the total) is no cycle.
-      for (const shape of kernelCalculationColumnShapes(expressions[node.id] as Expression, collections)) {
-        const cell = kernelOwn(rowCalculations, shape);
-        if (cell !== undefined) {
-          reads.push(cell);
-        }
-      }
-      ids.push(node.id);
-      inputs.push(reads);
-    }
-    cycle = kernelFindCalculationCycle(ids, inputs);
+    cycle = kernelCalculationLoop(
+      looped,
+      loopRules,
+      calculatedById,
+      rowOf,
+      rowCalculations,
+      members,
+      collections,
+      false
+    );
     if (cycle !== undefined) {
       converged = false;
     }
   }
   if (!converged && cycle === undefined) {
-    const ids: string[] = [];
-    const inputs: string[][] = [];
-    for (const node of documented) {
-      const reads: string[] = [];
-      for (const read of kernelExprReadPaths(expressions[node.id] as Expression)) {
-        const input = kernelCalculationInput(read);
-        if (input !== "" && kernelOwn(calculatedById, input) === true) {
-          reads.push(input);
-        }
-        // A cell that reads another cell of its own row reads that cell's calculation.
-        const inRow = kernelOwn(rowOf, node.id);
-        const shape = inRow !== undefined ? kernelRowReadShape(inRow.collection, read) : undefined;
-        const cell = shape !== undefined ? kernelOwn(rowCalculations, shape) : undefined;
-        if (cell !== undefined) {
-          reads.push(cell);
-        }
-        // A read of a section reads the calculations of its entries: `total` summing a column
-        // that reads `total` back is a cycle.
-        for (const member of input !== "" ? (kernelOwn(members, input) ?? []) : []) {
-          reads.push(member);
-        }
-      }
-      ids.push(node.id);
-      inputs.push(reads);
-    }
-    cycle = kernelFindCalculationCycle(ids, inputs);
+    // A read of a section reads the calculations of its entries: `total` summing a column that
+    // reads `total` back is a cycle.
+    cycle = kernelCalculationLoop(
+      looped,
+      loopRules,
+      calculatedById,
+      rowOf,
+      rowCalculations,
+      members,
+      collections,
+      true
+    );
     if (cycle === undefined) {
       cycle = lastChanged.filter((id: string, at: number) => lastChanged.indexOf(id) === at);
     }
@@ -856,6 +863,61 @@ export function kernelRecomputeCalculations(
 }
 
 /**
+ * The loop check of {@link kernelRecomputeCalculations}: a cycle among the rules the browser's
+ * check follows when it opens a form (`calculationGraph`), as an ordered id list that ends where
+ * it began (`a`, `b`, `a`), or `undefined`. `ids` are the components followed, in document order,
+ * and `rules` each one's trees by id (its calculation, its `defaultValue`, or both). For each read
+ * of a rule: an id in `named` (a component of `ids` outside a section's entries) is read; on a
+ * cell of a section's entries (`rowOf`), a `row.` read reads the cell of its own row it names
+ * (`cellByShape`, row shape -> cell id); with `throughSections`, a read of a section reads every
+ * cell of its entries (`cellsOf`, section id -> cell ids), as a recompute that did not settle is
+ * named. Without it, of a section only what the rule reads of it counts
+ * (`kernelCalculationSectionInputs`, `collections` section id -> collection path): the column it
+ * names, or every column where a plugin's function or a worked-out `pluck` key leaves that unknown.
+ */
+export function kernelCalculationLoop(
+  ids: string[],
+  rules: Record<string, Expression[]>,
+  named: Record<string, true>,
+  rowOf: Record<string, { collection: string; suffix: string }>,
+  cellByShape: Record<string, string>,
+  cellsOf: Record<string, string[]>,
+  collections: Record<string, string>,
+  throughSections: boolean
+): string[] | undefined {
+  const inputs: string[][] = [];
+  for (const id of ids) {
+    const reads: string[] = [];
+    const inRow = kernelOwn(rowOf, id);
+    for (const expression of kernelOwn(rules, id) ?? []) {
+      for (const read of kernelExprReadPaths(expression)) {
+        const input = kernelCalculationInput(read);
+        if (input !== "" && kernelOwn(named, input) === true) {
+          reads.push(input);
+        }
+        const shape = inRow !== undefined ? kernelRowReadShape(inRow.collection, read) : undefined;
+        const cell = shape !== undefined ? kernelOwn(cellByShape, shape) : undefined;
+        if (cell !== undefined) {
+          reads.push(cell);
+        }
+        if (throughSections && input !== "") {
+          for (const member of kernelOwn(cellsOf, input) ?? []) {
+            reads.push(member);
+          }
+        }
+      }
+      if (!throughSections) {
+        for (const member of kernelCalculationSectionInputs(expression, collections, cellByShape, cellsOf)) {
+          reads.push(member);
+        }
+      }
+    }
+    inputs.push(reads);
+  }
+  return kernelFindCalculationCycle(ids, inputs);
+}
+
+/**
  * The answers sent for locked components that are not the answers the form holds there: a
  * component the settled fold reads as disabled or read-only (`configuration.disabled` /
  * `readonly`, `rules.enabledWhen` / `readonlyWhen`, or an ancestor's) whose answer is submitted
@@ -878,7 +940,10 @@ export function kernelRecomputeCalculations(
  *
  * Each entry is the component, its value path and the answer the form holds there (`undefined`
  * for none), in document order. Compared as the envelope carries both (`kernelJsonValue`, stable
- * JSON), so `100` and `100.0` agree and `null` is no answer.
+ * JSON), so `100` and `100.0` agree and `null` is no answer. `server` says the lock may be one
+ * the server alone decides ({@link kernelLockDecidedByServer}): the browser may have left the
+ * field editable, so the answer was changed honestly, and the refusal says so
+ * (`field.lockedByServer` rather than `field.locked`).
  */
 export function kernelLockedAnswers(
   root: ComponentNode,
@@ -887,8 +952,8 @@ export function kernelLockedAnswers(
   evaluation?: KernelEvaluation,
   prepared?: KernelPrepared,
   rows?: Record<string, Record<string, EffectiveNodeState>>
-): Array<{ componentId: string; path: string; expected: unknown }> {
-  const found: Array<{ componentId: string; path: string; expected: unknown }> = [];
+): Array<{ componentId: string; path: string; expected: unknown; server: boolean }> {
+  const found: Array<{ componentId: string; path: string; expected: unknown; server: boolean }> = [];
   const index = kernelPreparedGet(prepared, root, "tree", () => kernelTreeIndex(root));
   const pathOf = kernelPreparedGet(prepared, root, "pathOf", () => kernelValuePaths(root));
   const hostKnown = evaluation !== undefined && evaluation.hostContext !== undefined;
@@ -967,7 +1032,199 @@ export function kernelLockedAnswers(
       const sent = kernelJsonValue(kernelOwn(values, path));
       const given = sent === null ? undefined : sent;
       if (kernelStableStringify(given) !== kernelStableStringify(held)) {
-        found.push({ componentId: id, path, expected: held });
+        found.push({ componentId: id, path, expected: held, server: false });
+      }
+    }
+  }
+  // Whose lock it is, read only for a refused answer: once per component, over a map from each
+  // value path to the first component at it, built the first time it is needed.
+  let byPath: Record<string, string> | undefined;
+  const decided = kernelRecord() as Record<string, boolean>;
+  for (const entry of found) {
+    let server = kernelOwn(decided, entry.componentId);
+    if (server === undefined) {
+      if (byPath === undefined) {
+        byPath = kernelRecord() as Record<string, string>;
+        for (const other of index.order) {
+          const at = kernelOwn(pathOf, other) ?? other;
+          if (kernelOwn(byPath, at) === undefined) {
+            byPath[at] = other;
+          }
+        }
+      }
+      server = kernelLockDecidedByServer(entry.componentId, index.nodeById, index.parentOf, byPath, evaluation);
+      decided[entry.componentId] = server;
+    }
+    entry.server = server;
+  }
+  return found;
+}
+
+/**
+ * Whether the lock on component `id` may be one the server alone decides, so the browser may
+ * have left the field editable and a changed answer on it is no forgery. The lock is the
+ * browser's too when the configuration of the component or of an ancestor locks it
+ * (`disabled`, `readOnly`), which both sides read alike: then never. Otherwise, when an
+ * `enabledWhen` or `readonlyWhen` of the component or of an ancestor, one the server applied
+ * (`kernelRuleSkipped` on the server's side), is one the browser does not apply as the server
+ * does:
+ * - it runs on the server alone (`run: "server"` or `"server-secret"`), so the browser ignores it;
+ * - it reads `host.`: the server reads its own host context, which the browser may not have, or
+ *   may hold otherwise;
+ * - it reads the clock (`today()`, `age()`): the server's day may not be the day the person
+ *   answered on;
+ * - it reads the answer of a component whose calculation (`rules.value`) runs on the server
+ *   alone, which the browser never works out (`byPath` maps a value path to its component).
+ * A lock that such a rule and a rule the browser applies could both have made is counted as the
+ * server's: the refusal is the same, and an honest edit is never told it was forged.
+ */
+export function kernelLockDecidedByServer(
+  id: string,
+  nodeById: Record<string, ComponentNode>,
+  parentOf: Record<string, string>,
+  byPath: Record<string, string>,
+  evaluation?: KernelEvaluation
+): boolean {
+  const today = evaluation !== undefined ? evaluation.today : undefined;
+  const hostKnown = evaluation !== undefined && evaluation.hostContext !== undefined;
+  let server = false;
+  let at: string | undefined = id;
+  while (at !== undefined) {
+    const node: ComponentNode | undefined = kernelOwn(nodeById, at);
+    if (node === undefined) {
+      break;
+    }
+    const base = kernelBaseSemanticState(node);
+    if (base.disabled || base.readonly) {
+      return false;
+    }
+    const rules = node.rules as Record<string, unknown> | undefined;
+    for (const key of rules ? ["enabledWhen", "readonlyWhen"] : []) {
+      const source: unknown = kernelOwn(rules as Record<string, unknown>, key);
+      const expression = source ? kernelCompiledRule(source) : undefined;
+      if (
+        server ||
+        expression === undefined ||
+        kernelRuleSkipped(source, expression, key, "server", today, hostKnown)
+      ) {
+        continue;
+      }
+      if (
+        !kernelRuleRunsOn(source, key, "browser") ||
+        kernelExprReadsHost(expression) ||
+        kernelExprReadsClock(expression)
+      ) {
+        server = true;
+        continue;
+      }
+      for (const read of kernelExprReadPaths(expression)) {
+        const reader = kernelOwn(byPath, read);
+        const other = reader !== undefined ? kernelOwn(nodeById, reader) : undefined;
+        const calculation: unknown = other !== undefined && other.rules ? other.rules.value : undefined;
+        if (calculation && !kernelRuleRunsOn(calculation, "value", "browser")) {
+          server = true;
+        }
+      }
+    }
+    at = kernelOwn(parentOf, at);
+  }
+  return server;
+}
+
+/**
+ * Whether a form-scoped read of a calculation or a default (`path`, as the parser wrote it) can
+ * only ever reach an answer a component of the form owns. A scoped read (`component`,
+ * `component.`, `row.`, `ancestor.`, `host.`) reads no form key: `host.` reads the host's context,
+ * a namespace of its own that no submitted key reaches. A read that leads with a name in `named`
+ * (a component that holds data outside every repeating section, or the section that owns a
+ * collection path, whose entries the rules read as one list) reads that component's answer or
+ * into it. A read the schema defines as a key (`known`, the sanitization allowlist:
+ * `items[0].qty`, a field's own data path) reads an owned key or, when the key is re-keyed by its
+ * owner's id, nothing. Anything else reads the answers under a key no component owns: a host's
+ * extra, a `setValue` of an unknown key, a row cell named outside its row.
+ */
+export function kernelReadIsOwned(path: string, named: Record<string, true>, known: Record<string, true>): boolean {
+  if (
+    path === "component" ||
+    path.indexOf("component.") === 0 ||
+    path.indexOf("row.") === 0 ||
+    path.indexOf("ancestor.") === 0 ||
+    path.indexOf("host.") === 0
+  ) {
+    return true;
+  }
+  const lead = kernelCalculationInput(path);
+  return (lead !== "" && kernelOwn(named, lead) === true) || kernelDefinesKey(known, path);
+}
+
+/**
+ * The rules that work out a stored answer and read a data key no component owns: a calculation
+ * (`rules.value`) or a default (`rules.defaultValue`) with a form-scoped read
+ * {@link kernelReadIsOwned} does not vouch for. One entry per rule, in document order, with the
+ * first such read: `{ componentId, key, path }`. Such a form is refused on both sides as a
+ * structure problem (`rule.readsUnownedKey`): the browser's calculations read every key the
+ * answers hold, a host's extra among them, while the validation program reads only the keys the
+ * schema defines, so a calculation over a host's `campaign` would carry it into a defined key in
+ * the browser and come to something else on the server.
+ *
+ * The rules read are the ones the browser's `runValueRules` and {@link kernelRecomputeCalculations}
+ * work out: on a component that holds data, outside every repeating section or as a field of a
+ * section's entries; whatever the rule's `run`. `treeOf` reads a stored rule as its tree:
+ * absent, the compiled rule ({@link kernelCompiledRule}), for a compiled definition. A rule that
+ * does not parse reads nothing here.
+ */
+export function kernelUnownedRuleReads(
+  root: ComponentNode,
+  treeOf?: (source: unknown) => Expression | undefined
+): Array<{ componentId: string; key: string; path: string }> {
+  const found: Array<{ componentId: string; key: string; path: string }> = [];
+  const index = kernelTreeIndex(root);
+  const rowFields = kernelRowFields(root);
+  const known = kernelKnownKeyShapes(root);
+  const named = kernelRecord() as Record<string, true>;
+  const owners = kernelCollectionOwners(index);
+  for (const collection of Object.keys(owners)) {
+    named[owners[collection] as string] = true;
+  }
+  /** The ids of the nodes inside a repeating section, the section itself included. */
+  const inCollection = kernelRecord() as Record<string, true>;
+  for (const id of index.order) {
+    const node = kernelOwn(index.nodeById, id);
+    if (node === undefined || id === root.id) {
+      continue;
+    }
+    const parent = kernelOwn(index.parentOf, id);
+    if (node.collection !== undefined || (parent !== undefined && kernelOwn(inCollection, parent) === true)) {
+      inCollection[id] = true;
+    } else if (kernelClaimsData(node)) {
+      named[id] = true;
+    }
+  }
+  const keys = ["value", "defaultValue"];
+  for (const id of index.order) {
+    const node = kernelOwn(index.nodeById, id);
+    if (node === undefined || id === root.id || !kernelClaimsData(node) || !node.rules) {
+      continue;
+    }
+    if (kernelOwn(inCollection, id) === true && kernelOwn(rowFields, id) === undefined) {
+      continue;
+    }
+    const rules = node.rules as Record<string, unknown>;
+    for (const key of keys) {
+      const source = Object.prototype.hasOwnProperty.call(rules, key) ? rules[key] : undefined;
+      let tree: Expression | undefined = undefined;
+      if (source !== undefined && source !== null) {
+        tree = typeof treeOf === "function" ? treeOf(source) : kernelCompiledRule(source);
+      }
+      if (tree === undefined) {
+        continue;
+      }
+      const reads = kernelExprReadPaths(tree);
+      for (const read of reads) {
+        if (!kernelReadIsOwned(read, named, known)) {
+          found.push({ componentId: id, key, path: read });
+          break;
+        }
       }
     }
   }
@@ -986,5 +1243,9 @@ export const KERNEL_RULE_FUNCTIONS: readonly ((...args: never[]) => unknown)[] =
   kernelRecordCalculationReads,
   kernelCalculationReadsKey,
   kernelRecomputeCalculations,
-  kernelLockedAnswers
+  kernelCalculationLoop,
+  kernelLockedAnswers,
+  kernelLockDecidedByServer,
+  kernelReadIsOwned,
+  kernelUnownedRuleReads
 ];

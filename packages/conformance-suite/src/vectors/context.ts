@@ -95,6 +95,48 @@ const notAsked: Expectation = all(
   { op: "rawAt", path: "visibilitySkipped", absent: true }
 );
 
+/** CTX-09: a run refused for a calculation loop, with no other refusal. */
+const refusedForLoop: Expectation = all(accepted(false), { op: "codes", includes: ["formula.invalid"] });
+
+/** CTX-09: a plugin whose `lineTotal` totals the `n` of the rows it is handed. */
+const LINE_TOTAL_PLUGIN = {
+  id: "ctx-09-line-total",
+  version: "1.0.0",
+  source:
+    "({ functions: { lineTotal: function (args) { var rows = args[0]; if (!Array.isArray(rows)) { return undefined; } var t = 0; for (var i = 0; i < rows.length; i++) { if (typeof rows[i].n === 'number') { t += rows[i].n; } } return t; } } })"
+};
+
+type FormNode = { id?: unknown; rules?: unknown; children?: { content?: FormNode[] } };
+
+/**
+ * CTX-09: the base form with a number `total` under the rules `totalRules`, and the `n` cell of its
+ * `rows` section under the rules `cellRules` (none: `n` keeps no rule).
+ */
+const withTotal =
+  (totalRules: Record<string, unknown>, cellRules?: Record<string, unknown>): DefinitionBuilder =>
+  (root) => {
+    const added = addComponents({ id: "total", type: "number", configuration: {}, rules: totalRules })(root);
+    if (cellRules !== undefined) {
+      const rows = (added["children"] as { content: FormNode[] }).content.find((node) => node.id === "rows");
+      const cell = rows?.children?.content?.find((node) => node.id === "n");
+      if (cell === undefined) {
+        throw new Error("the base form has no rows > n cell");
+      }
+      cell.rules = cellRules;
+    }
+    return added;
+  };
+
+/** CTX-09: a loop through a default over the `rows` column that reads it back. */
+const defaultLoop = (): Fixture => ({
+  definition: "base+patch",
+  patch: withTotal({ defaultValue: 'sum(pluck(rows, "n"))' }, { value: "total + 1" })
+});
+/** A plan locked to `"basic"` by `rule` (a `readonlyWhen`). */
+const lockedPlan = (rule: unknown): DefinitionBuilder =>
+  addComponents(textNode("plan", {}, { defaultValue: '"basic"', readonlyWhen: rule as Json }));
+const lockedAs = (code: string): Expectation => all(accepted(false), { op: "codes", exactly: [`${code}@plan`] });
+
 export const CONTEXT_VECTORS: Vector[] = [
   vector({
     id: "CTX-01",
@@ -397,5 +439,105 @@ export const CONTEXT_VECTORS: Vector[] = [
       }
     ],
     applies: { program: RUNS, endpoint: false, parity: RUNS }
+  }),
+  vector({
+    id: "CTX-09",
+    title:
+      "A calculation loop the browser will not open is formula.invalid whatever is sent and under every formula policy, the host's warn included: a default that feeds itself, a pluck whose key is worked out, a plugin's function over a section a cell reads back; the same reads with nothing fed back are accepted",
+    class: "context",
+    severity: "S3",
+    attacker: "host-config",
+    provenance: { tests: [{ path: "engine/tests/calculation-loop-what-can-be-known.test.ts" }] },
+    fixture: defaultLoop(),
+    input: run(flatValid()),
+    expect: refusedForLoop,
+    variants: [
+      { id: "host-warn-does-not-relax-it", fixture: { ...defaultLoop(), policy: { formulaErrors: "warn" } } },
+      {
+        id: "a-default-that-reads-itself",
+        fixture: {
+          definition: "base+patch",
+          patch: addComponents({ id: "seed", type: "number", configuration: {}, rules: { defaultValue: "seed + 1" } })
+        }
+      },
+      {
+        id: "a-pluck-whose-key-is-worked-out",
+        fixture: {
+          definition: "base+patch",
+          patch: withTotal({ value: "sum(pluck(rows, name))" }, { value: "total + 1" })
+        }
+      },
+      {
+        id: "a-plugin-function-over-the-section",
+        fixture: {
+          definition: "base+patch",
+          patch: withTotal({ value: "lineTotal(rows)" }, { value: "total + 1" }),
+          plugins: [LINE_TOTAL_PLUGIN]
+        }
+      },
+      {
+        id: "a-plugin-function-over-the-section-nothing-reads-back",
+        fixture: {
+          definition: "base+patch",
+          patch: withTotal({ value: "lineTotal(rows)" }),
+          plugins: [LINE_TOTAL_PLUGIN]
+        },
+        expect: all(accepted(true), { op: "codes", exactly: [] })
+      },
+      {
+        id: "a-pluck-whose-key-is-worked-out-nothing-reads-back",
+        fixture: { definition: "base+patch", patch: withTotal({ value: "sum(pluck(rows, name))" }) },
+        expect: all(accepted(true), { op: "codes", exactly: [] })
+      }
+    ],
+    applies: { program: RUNS, endpoint: false, parity: false }
+  }),
+  vector({
+    id: "CTX-10",
+    title:
+      "A readonlyWhen only the server applies is decided on the server's values: a changed answer on the field it locks is refused as field.lockedByServer, one a rule both sides run locks as field.locked",
+    class: "context",
+    severity: "S3",
+    attacker: "author",
+    provenance: {
+      tests: [
+        { path: "engine/tests/locked-by-server.test.ts" },
+        { path: "packages/submissions/tests/service-locked-answers.test.ts" }
+      ]
+    },
+    fixture: { definition: "base+patch", patch: lockedPlan({ run: "server", formula: 'name = "Ada Lovelace"' }) },
+    // The browser ignores a server-run rule, so it left the plan editable and the person typed one.
+    input: run(flatValid({ plan: "pro" })),
+    expect: lockedAs("field.lockedByServer"),
+    variants: [
+      { id: "the-default-passes", input: run(flatValid({ plan: "basic" })), expect: accepted(true) },
+      {
+        id: "the-rule-false-on-the-server",
+        input: run(flatValid({ name: "Grace Hopper", plan: "pro" })),
+        expect: accepted(true)
+      },
+      {
+        id: "server-secret",
+        fixture: {
+          definition: "base+patch",
+          patch: lockedPlan({ run: "server-secret", formula: 'name = "Ada Lovelace"' })
+        },
+        expect: lockedAs("field.lockedByServer"),
+        programOnly: true
+      },
+      {
+        id: "a-rule-both-sides-run-is-field-locked",
+        fixture: { definition: "base+patch", patch: lockedPlan('name = "Ada Lovelace"') },
+        expect: lockedAs("field.locked"),
+        programOnly: true
+      },
+      {
+        id: "a-host-rule-read-with-the-servers-host-context",
+        fixture: { definition: "base+patch", patch: lockedPlan("host.frozen = true") },
+        input: run(flatValid({ plan: "pro" }), { hostContext: { frozen: true } }),
+        expect: lockedAs("field.lockedByServer"),
+        programOnly: true
+      }
+    ]
   })
 ];

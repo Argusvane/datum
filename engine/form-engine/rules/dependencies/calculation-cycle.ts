@@ -5,12 +5,14 @@
  *
  * Kernel-shaped like the evaluator: the sandbox program splices these
  * functions' source in beside the portable kernel, so the file holds top-level `function`
- * declarations only, referencing only each other and standard globals; no module constants.
+ * declarations only, referencing only each other, the evaluator's (`kernelExprBuiltIn`) and
+ * standard globals; no module constants.
  * Every function is listed in {@link CALCULATION_CYCLE_FUNCTIONS}, which `PORTABLE_KERNEL_FUNCTIONS`
  * spreads.
  */
 
 import type { Expression } from "../../core/expressions/expression.js";
+import { kernelExprBuiltIn } from "../evaluator/evaluator.js";
 
 /**
  * The component id a read depends on: the path up to its first `[` or `.`. A contextual read
@@ -109,7 +111,9 @@ export function kernelFindCalculationCycle(ids: string[], inputs: string[][]): s
  *
  * A section read any other way names no column and gives nothing here: handed whole to a call
  * (`count(lines)`, `len`, `empty`, a plugin's function), a `pluck` whose key is worked out, a
- * whole entry (`first(lines)`, `lines.0`) outside a `pluck`. Explicit stack.
+ * whole entry (`first(lines)`, `lines.0`) outside a `pluck`. Of those, a plugin's function and a
+ * `pluck` whose key is worked out read every column ({@link kernelCalculationWholeSections}).
+ * Explicit stack.
  */
 export function kernelCalculationColumnShapes(expression: Expression, collections: Record<string, string>): string[] {
   const shapes: string[] = [];
@@ -243,10 +247,115 @@ export function kernelCalculationRowSources(rows: Expression): string[] {
   return ids;
 }
 
+/**
+ * The sections a calculation reads whole, as section ids in reading order, each once: those whose
+ * every column the loop check follows, since which column the rule reads cannot be known before it
+ * runs. `collections` is section id -> the collection path its entries live at (an id not in it
+ * is no section). Every branch counts, taken or not. The reads:
+ *
+ * - a plugin's function (a call the evaluator does not answer itself, `kernelExprBuiltIn`) handed
+ *   a section's rows as any argument (`myTotal(lines)`), reached as a `pluck` reaches them
+ *   ({@link kernelCalculationRowSources});
+ * - a `pluck` whose key is worked out (`pluck(lines, column)`), not written: a key written as
+ *   anything but a text reads no column at all.
+ *
+ * A built-in handed a section whole gives nothing here: `count(lines)`, `len` and `empty` read how
+ * many entries there are, so a count of the rows that a cell reads is no loop. Explicit stack.
+ */
+export function kernelCalculationWholeSections(expression: Expression, collections: Record<string, string>): string[] {
+  const sections: string[] = [];
+  const stack: Expression[] = [expression];
+  while (stack.length > 0) {
+    const node = stack.pop() as Expression;
+    switch (node.kind) {
+      case "unary":
+        stack.push(node.operand);
+        break;
+      case "binary":
+      case "logical":
+      case "arithmetic":
+        stack.push(node.right, node.left);
+        break;
+      case "call": {
+        const lists: Expression[] = [];
+        if (node.name === "pluck") {
+          const rows = node.args[0];
+          const key = node.args[1];
+          if (rows !== undefined && key !== undefined && key.kind !== "literal") {
+            lists.push(rows);
+          }
+        } else if (!kernelExprBuiltIn(node.name)) {
+          for (const arg of node.args) {
+            lists.push(arg);
+          }
+        }
+        for (const list of lists) {
+          for (const section of kernelCalculationRowSources(list)) {
+            if (Object.prototype.hasOwnProperty.call(collections, section) && sections.indexOf(section) < 0) {
+              sections.push(section);
+            }
+          }
+        }
+        for (let i = node.args.length - 1; i >= 0; i -= 1) {
+          stack.push(node.args[i] as Expression);
+        }
+        break;
+      }
+      case "if": {
+        if (node.else !== undefined) {
+          stack.push(node.else);
+        }
+        for (let i = node.cases.length - 1; i >= 0; i -= 1) {
+          const entry = node.cases[i] as { when: Expression; then: Expression };
+          stack.push(entry.then, entry.when);
+        }
+        break;
+      }
+      default:
+        break;
+    }
+  }
+  return sections;
+}
+
+/**
+ * The cells of sections' entries a rule reads through the sections it names, for the loop check,
+ * in reading order, repeats kept: the cell of each column it reads
+ * ({@link kernelCalculationColumnShapes}), then every cell of each section it reads whole
+ * ({@link kernelCalculationWholeSections}). `collections` is section id -> collection path;
+ * `cellByShape` row shape (`lines[].n`) -> the id of the cell there; `cellsOf` section id -> the
+ * ids of its entries' cells. Which of those cells holds a calculation is the caller's to say. The
+ * browser's graph (`registerCalculationInputs`) and the kernel's check
+ * (`kernelCalculationLoop`) read a rule through this one function.
+ */
+export function kernelCalculationSectionInputs(
+  expression: Expression,
+  collections: Record<string, string>,
+  cellByShape: Record<string, string>,
+  cellsOf: Record<string, string[]>
+): string[] {
+  const inputs: string[] = [];
+  for (const shape of kernelCalculationColumnShapes(expression, collections)) {
+    if (Object.prototype.hasOwnProperty.call(cellByShape, shape)) {
+      inputs.push(cellByShape[shape] as string);
+    }
+  }
+  for (const section of kernelCalculationWholeSections(expression, collections)) {
+    if (Object.prototype.hasOwnProperty.call(cellsOf, section)) {
+      for (const cell of cellsOf[section] as string[]) {
+        inputs.push(cell);
+      }
+    }
+  }
+  return inputs;
+}
+
 /** This module's functions, for the kernel's `PORTABLE_KERNEL_FUNCTIONS`. */
 export const CALCULATION_CYCLE_FUNCTIONS: readonly ((...args: never[]) => unknown)[] = [
   kernelCalculationInput,
   kernelFindCalculationCycle,
   kernelCalculationColumnShapes,
-  kernelCalculationRowSources
+  kernelCalculationRowSources,
+  kernelCalculationWholeSections,
+  kernelCalculationSectionInputs
 ];

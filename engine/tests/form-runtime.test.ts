@@ -2578,6 +2578,116 @@ describe("FormRuntime hands the sandbox the option snapshot", () => {
   });
 });
 
+describe("FormRuntime hands the sandbox the options it drew from a source at a path of the host's own", () => {
+  // The source is named at `lookup.source`, where a host's renderer reads it
+  // (`sourcePathByComponentId`, a capability's `sourcePropertyPath`); the definition has no
+  // `data.sourceId`, so the validation program cannot read it there.
+  const hostPathForm = (): FormDefinition => ({
+    id: "drawn",
+    version: "1.0.0",
+    schemaVersion: "1",
+    root: {
+      id: "form",
+      type: "form",
+      configuration: {},
+      children: {
+        content: [
+          { id: "province", type: "select", configuration: { lookup: { source: "provinces" } } },
+          { id: "note", type: "text", configuration: {} }
+        ]
+      }
+    }
+  });
+  const provinces = {
+    load: async () => ({
+      items: [
+        { value: "ON", label: "Ontario" },
+        { value: "QC", label: "Quebec" }
+      ]
+    })
+  };
+  const runWith = async (
+    dataSources: FormRuntimeDependencies["dataSources"],
+    province: string,
+    drawAt: string | undefined
+  ) => {
+    const modes = new SubmissionModeRegistry();
+    modes.register({ id: "normal", validate: true, sign: false, serverValidation: false });
+    const contexts: Array<{ choiceOptions?: unknown }> = [];
+    const host = createInProcessWasmValidationHost({ id: "drawn", version: "1.0.0", validate: () => ({ errors: [] }) });
+    const run = host.run.bind(host);
+    host.run = (request) => {
+      contexts.push(request.context as { choiceOptions?: unknown });
+      return run(request);
+    };
+    const runtime = new FormRuntime(hostPathForm(), {
+      submissionModes: modes,
+      validationPipeline: new ValidationPipeline([createFieldConstraintsStage(hostPathForm().root)]),
+      wasmValidationHost: host,
+      ...(dataSources ? { dataSources } : {}),
+      dataSourceTimeoutMs: 40
+    });
+    if (drawAt !== undefined) {
+      // What the renderer asks when it draws the select with the host's path.
+      await runtime.resolveDataSource({ componentId: "province", sourcePropertyPath: drawAt }).catch(() => undefined);
+    }
+    runtime.setValue("province", province);
+    const result = await runtime.submit("normal", {
+      form: { id: "drawn", version: "1.0.0" },
+      client: { runtimeVersion: "0.1.0", rendererVersion: "0.1.0", schemaVersion: "1" }
+    });
+    return { result, contexts };
+  };
+
+  it("sends the options drawn for the component as choiceOptions, and an answer among them is accepted", async () => {
+    const { result, contexts } = await runWith(provinces, "QC", "lookup.source");
+    expect(contexts[0]!.choiceOptions).toEqual({
+      province: [
+        { value: "ON", label: "Ontario" },
+        { value: "QC", label: "Quebec" }
+      ]
+    });
+    expect(result.accepted).toBe(true);
+  });
+
+  it("refuses an answer outside the options drawn, as the server holding the same options does", async () => {
+    const { result } = await runWith(provinces, "BC", "lookup.source");
+    expect(result.accepted).toBe(false);
+    expect(result.errors).toMatchObject([{ code: "option.notAllowed", componentId: "province" }]);
+  });
+
+  it("gives the component an empty list when its source fails at submit, so a picked answer is refused", async () => {
+    let calls = 0;
+    const flaky = {
+      load: async () => {
+        calls += 1;
+        if (calls > 1) {
+          throw new Error("down");
+        }
+        return provinces.load();
+      }
+    };
+    const { result, contexts } = await runWith(flaky, "ON", "lookup.source");
+    expect(contexts[0]!.choiceOptions).toEqual({ province: [] });
+    expect(result.accepted).toBe(false);
+    expect(result.errors).toMatchObject([{ code: "option.notAllowed", componentId: "province" }]);
+  });
+
+  it("sends no choiceOptions when the select was not drawn at a path of the host's own, and any text is taken", async () => {
+    for (const drawAt of [undefined, "data.sourceId"]) {
+      const { result, contexts } = await runWith(provinces, "Anywhere", drawAt);
+      expect(contexts[0]!.choiceOptions, String(drawAt)).toBeUndefined();
+      expect(result.accepted, String(drawAt)).toBe(true);
+    }
+  });
+
+  it("refuses an answer of a shape no select takes, in the browser's checks and the sandbox alike", async () => {
+    const { result } = await runWith(provinces, 5 as unknown as string, undefined);
+    expect(result.accepted).toBe(false);
+    expect(result.errors.map((error) => error.code)).toContain("option.notAllowed");
+  });
+});
+
 describe("recompute reads the live store without copying", () => {
   it("leaves a deep-frozen store untouched", () => {
     const runtime = new FormRuntime(form(), {

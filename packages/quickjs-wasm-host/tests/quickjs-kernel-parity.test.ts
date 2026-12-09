@@ -1729,7 +1729,7 @@ describe("QuickJS vs in-process kernel parity: presentations", () => {
     quickJs.dispose?.();
   }, 30_000);
 
-  it("keeps an unknown key unread in `keep`: a forged key steers no calculation, in QuickJS as in-process", async () => {
+  it("refuses a calculation over a key no component owns in every mode, so no forged key steers it, in QuickJS as in-process", async () => {
     const abi = new JsonWasmAbi();
     const inProcess = new InProcessWasmHostAdapter().instantiate([plugin], abi);
     const quickJs = await new QuickJsWasmHostAdapter().instantiate([toSourcePlugin(plugin)], abi);
@@ -1787,28 +1787,19 @@ describe("QuickJS vs in-process kernel parity: presentations", () => {
         const inQuickJs = await quickJs.run(payload);
         expect(inQuickJs, `${unknownFields}: ${JSON.stringify(values)}`).toBe(inProcess.run(payload));
         const outcome = abi.deserializeOutcome(inQuickJs as string);
-        if (values !== answered) {
-          // Every proof asked: nothing worked out from a forged key.
-          expect(
-            outcome.errors
-              .filter((error) => error.code === "required")
-              .map((error) => error.componentId)
-              .sort(),
-            unknownFields
-          ).toEqual(["proof_at", "proof_box", "proof_id"]);
-        }
+        // An own answer's `@` key, an own id and a fieldset's id are keys no component of the form
+        // owns: the form is refused before any value is read, answered or not.
+        expect(
+          outcome.errors.filter((error) => error.code !== "unknown_field").map((error) => error.componentId),
+          unknownFields
+        ).toEqual(["total_at", "total_id", "total_box"]);
+        expect(
+          outcome.errors.every((error) => error.code === "rule.readsUnownedKey" || error.code === "unknown_field"),
+          unknownFields
+        ).toBe(true);
+        expect(outcome.values, unknownFields).toBeUndefined();
       }
     }
-    const kept = abi.deserializeOutcome(
-      (await quickJs.run(
-        abi.serializeContext(
-          { formId: "keep", values: answered, locale: "en", form: root, unknownFields: "keep", journey },
-          WasmValidationHost.STRICT_POLICY
-        )
-      )) as string
-    );
-    expect(kept.errors).toEqual([]);
-    expect(kept.values).toEqual(answered);
     quickJs.dispose?.();
   });
 
@@ -2429,7 +2420,8 @@ describe("the browser with QuickJS as its sandbox: presentations", () => {
       clientDerived: ["annual_income"]
     });
 
-    // a form calculation reading an own answer reads nothing on either side, and is worked out on both.
+    // a form calculation reading an own answer reads a key no component of the form owns: the
+    // browser will not open the form, and both engines refuse it alike.
     const reading = rootWith(
       (root) =>
         void root.children!.content!.push({
@@ -2439,13 +2431,21 @@ describe("the browser with QuickJS as its sandbox: presentations", () => {
           rules: { value: "sum(`@apply.m1`)" }
         })
     );
-    expect(
-      await judge(definitionOf(applyJourney(), reading), all(fill("work_email", "ada@example.org"), months(12000)))
-    ).toMatchObject({
-      accepted: true,
-      values: { ...APPLY_BELOW, first_month: 0 },
-      clientDerived: ["annual_income"]
-    });
+    await expect(
+      judge(definitionOf(applyJourney(), reading), all(fill("work_email", "ada@example.org"), months(12000)))
+    ).rejects.toThrow(/rules:first_month:value reads "@apply\.m1"/);
+    const readingAbi = new JsonWasmAbi();
+    const readingPayload = readingAbi.serializeContext(
+      { formId: "presentation", values: APPLY_BELOW, locale: "en", form: reading, journey: applyJourney() },
+      WasmValidationHost.STRICT_POLICY
+    );
+    const readingQuickJs = await new QuickJsWasmHostAdapter().instantiate([toSourcePlugin(plugin)], readingAbi);
+    const refusedRaw = await readingQuickJs.run(readingPayload);
+    readingQuickJs.dispose?.();
+    expect(refusedRaw).toBe(new InProcessWasmHostAdapter().instantiate([plugin], readingAbi).run(readingPayload));
+    expect(codes(readingAbi.deserializeOutcome(refusedRaw as string).errors)).toEqual([
+      "first_month:rule.readsUnownedKey"
+    ]);
 
     // two aliases on branches that exclude each other.
     const branches: Journey = {
