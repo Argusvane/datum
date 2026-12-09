@@ -95,10 +95,7 @@ class CatalogMessageRealProgramTest {
                 .handler(submission -> new SubmissionReceipt("id-1", "CODED-1", null))
                 .events(event -> {})
                 .build();
-        return service.submit(
-                FormRef.fromDocument(),
-                failing(),
-                SubmissionContext.of(SubmissionContext.BUS));
+        return service.submit(FormRef.fromDocument(), failing(), SubmissionContext.of(SubmissionContext.BUS));
     }
 
     @Test

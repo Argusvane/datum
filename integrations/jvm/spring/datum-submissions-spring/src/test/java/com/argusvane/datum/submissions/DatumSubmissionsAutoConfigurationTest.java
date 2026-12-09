@@ -27,8 +27,6 @@ import com.argusvane.datum.submissions.spi.SubmissionRequest;
 import com.argusvane.datum.submissions.spring.DatumSubmissionsAutoConfiguration;
 import com.argusvane.datum.web.monitoring.DatumCapabilities;
 import com.argusvane.datum.web.monitoring.DatumHealthContributors;
-import java.io.InputStream;
-import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
 import org.junit.jupiter.api.Test;
@@ -566,17 +564,16 @@ class DatumSubmissionsAutoConfigurationTest {
     @Test
     void everyDeliveryReachesTheHandlerAndNoStoreIsReported() {
         runner.withUserConfiguration(WithRuntime.class).run(context -> {
-                    assertThat(context).hasNotFailed();
-                    assertThat(context.getBean(DatumCapabilities.class).details())
-                            .doesNotContainKey("idempotency");
-                    byte[] body = Fixtures.delivered(Fixtures.envelope("contact", "1", "{\"name\":\"Ada\"}"));
-                    SubmissionReceiver receiver = context.getBean(SubmissionReceiver.class);
-                    var first = receiver.submit(SubmissionRequest.json(), body);
-                    var second = receiver.submit(SubmissionRequest.json(), body);
-                    assertThat(first.body().has("handled")).isFalse();
-                    assertThat(second.body().path("id").stringValue())
-                            .as("the same document twice is two submissions")
-                            .isNotEqualTo(first.body().path("id").stringValue());
+            assertThat(context).hasNotFailed();
+            assertThat(context.getBean(DatumCapabilities.class).details()).doesNotContainKey("idempotency");
+            byte[] body = Fixtures.delivered(Fixtures.envelope("contact", "1", "{\"name\":\"Ada\"}"));
+            SubmissionReceiver receiver = context.getBean(SubmissionReceiver.class);
+            var first = receiver.submit(SubmissionRequest.json(), body);
+            var second = receiver.submit(SubmissionRequest.json(), body);
+            assertThat(first.body().has("handled")).isFalse();
+            assertThat(second.body().path("id").stringValue())
+                    .as("the same document twice is two submissions")
+                    .isNotEqualTo(first.body().path("id").stringValue());
         });
     }
 

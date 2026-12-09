@@ -414,9 +414,7 @@ class SubmissionServiceTest {
             assertThat(runtime.validations()).as("judged again").isEqualTo(runs + 1);
             ReceiverAnswer third = over(service).submit(http(), delivered(contact()));
             assertThat(third.body().path("id").stringValue()).isEqualTo("id-3");
-            assertThat(handled)
-                    .as("the handler is handed every delivery")
-                    .hasSize(3);
+            assertThat(handled).as("the handler is handed every delivery").hasSize(3);
             assertThat(handled.get(0).digest()).isEqualTo(handled.get(1).digest());
             assertThat(eventsOf(SubmissionValidatedEvent.class))
                     .extracting(SubmissionValidatedEvent::channel)

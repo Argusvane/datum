@@ -83,10 +83,7 @@ class RowsCapRealProgramTest {
                 .handler(submission -> new SubmissionReceipt("id-1", "ROWS-1", null))
                 .events(event -> {})
                 .build();
-        return service.submit(
-                FormRef.fromDocument(),
-                rows(count),
-                SubmissionContext.of(SubmissionContext.BUS));
+        return service.submit(FormRef.fromDocument(), rows(count), SubmissionContext.of(SubmissionContext.BUS));
     }
 
     private static void refusedWithRowsMax(SubmissionOutcome outcome) {

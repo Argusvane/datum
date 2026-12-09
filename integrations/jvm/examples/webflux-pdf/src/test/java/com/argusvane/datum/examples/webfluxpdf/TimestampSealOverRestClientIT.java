@@ -179,8 +179,7 @@ class TimestampSealOverRestClientIT {
         HttpResponse<byte[]> accepted = http.send(
                 HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/api/submissions"))
                         .header("Content-Type", "application/json")
-                        .POST(HttpRequest.BodyPublishers.ofString(
-                                "{\"document\":" + envelope + "}"))
+                        .POST(HttpRequest.BodyPublishers.ofString("{\"document\":" + envelope + "}"))
                         .build(),
                 HttpResponse.BodyHandlers.ofByteArray());
         assertThat(accepted.statusCode())

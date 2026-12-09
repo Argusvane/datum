@@ -77,8 +77,7 @@ public final class DatumSubmissionsAutoConfiguration {
      * application's runtime or throttle is reported as it is.
      */
     @Bean
-    DatumCapability datumSubmissionsCapability(
-            DatumSandbox runtime, ObjectProvider<SubmissionThrottle> throttle) {
+    DatumCapability datumSubmissionsCapability(DatumSandbox runtime, ObjectProvider<SubmissionThrottle> throttle) {
         DatumCapability capability = DatumCapability.of("submissions")
                 .withDetail("engine", runtime::engine)
                 .withDetail("engineRelease", () -> runtime.engineInfo().version())

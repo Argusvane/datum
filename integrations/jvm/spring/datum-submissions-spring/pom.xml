@@ -128,6 +128,12 @@
       <artifactId>spring-jdbc</artifactId>
       <scope>test</scope>
     </dependency>
+    <!-- DatabaseInitializationMode, which datum.jdbc.initialize-schema binds to in those tests. -->
+    <dependency>
+      <groupId>org.springframework.boot</groupId>
+      <artifactId>spring-boot-sql</artifactId>
+      <scope>test</scope>
+    </dependency>
     <dependency>
       <groupId>com.h2database</groupId>
       <artifactId>h2</artifactId>

@@ -99,11 +99,11 @@ public abstract class SubmissionsWebContract {
      */
     @Test
     void aSubmissionKeyFromACachedPageIsIgnoredAndTheBareDocumentIsADelivery() {
-        String envelope = Fixtures.envelope("contact", "1", "{\"name\":\"Ada\"}").toString();
+        String envelope =
+                Fixtures.envelope("contact", "1", "{\"name\":\"Ada\"}").toString();
         for (String key : List.of("\"attempt-1\"", "\"attempt-1\"", "7", "\"has space\"")) {
             Reply reply = post(
-                    "/submissions",
-                    Fixtures.bytes("{\"document\":" + envelope + ",\"submissionKey\":" + key + "}"));
+                    "/submissions", Fixtures.bytes("{\"document\":" + envelope + ",\"submissionKey\":" + key + "}"));
             assertThat(reply.status()).as(reply.text()).isEqualTo(200);
             assertThat(reply.json().path("status").asString()).isEqualTo("accepted");
         }

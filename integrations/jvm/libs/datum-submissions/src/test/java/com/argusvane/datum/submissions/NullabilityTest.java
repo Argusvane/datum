@@ -33,12 +33,7 @@ class NullabilityTest {
     @Test
     void theOptionalFactsOfARequestAreMarked() {
         assertThat(nullableComponents(SubmissionContext.class))
-                .containsExactlyInAnyOrder(
-                        "principal",
-                        "remoteAddress",
-                        "userAgent",
-                        "throttleKey",
-                        "bodyDigest");
+                .containsExactlyInAnyOrder("principal", "remoteAddress", "userAgent", "throttleKey", "bodyDigest");
         assertThat(nullableComponents(AcceptedSubmission.class))
                 .containsExactlyInAnyOrder("remoteAddress", "userAgent", "signature", "journeyId", "principal");
         assertThat(nullableComponents(SubmissionReceipt.class)).containsExactlyInAnyOrder("reference", "receipt");

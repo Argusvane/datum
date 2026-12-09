@@ -67,8 +67,7 @@ public class SubmitMvcController {
                                         schema = @Schema(ref = "#/components/schemas/ErrorsBody"))),
                 @ApiResponse(
                         responseCode = "409",
-                        description =
-                                "The page was built from an older version of the form (form.outdated).",
+                        description = "The page was built from an older version of the form (form.outdated).",
                         content =
                                 @Content(
                                         mediaType = "application/json",

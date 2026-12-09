@@ -76,10 +76,8 @@ class SubmissionServiceBeanTest {
             assertThat(context.getBean(SubmissionReceiver.class).service()).isSameAs(service);
 
             var document = Fixtures.envelope("contact", "1", "{\"name\":\"Ada\"}");
-            SubmissionOutcome first = service.submit(
-                    FormRef.fromDocument(),
-                    document,
-                    SubmissionContext.of(SubmissionContext.BUS));
+            SubmissionOutcome first =
+                    service.submit(FormRef.fromDocument(), document, SubmissionContext.of(SubmissionContext.BUS));
             assertThat(first).isInstanceOf(SubmissionOutcome.Accepted.class);
 
             // The same document on the route is another submission, with its own receipt.
@@ -120,9 +118,7 @@ class SubmissionServiceBeanTest {
                                     document.path("submission").path("values"))
                             .put("note", "x".repeat(65 * 1024));
                     assertThat(service.submit(
-                                    FormRef.fromDocument(),
-                                    document,
-                                    SubmissionContext.of(SubmissionContext.SYNC)))
+                                    FormRef.fromDocument(), document, SubmissionContext.of(SubmissionContext.SYNC)))
                             .isEqualTo(new SubmissionOutcome.TooLarge(64 * 1024));
                     assertThat(context.getBean(Application.class).preChecked).isEmpty();
                 });

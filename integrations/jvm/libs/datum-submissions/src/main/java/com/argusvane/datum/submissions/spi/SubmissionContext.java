@@ -99,8 +99,7 @@ public record SubmissionContext(
             Map<String, List<String>> headers,
             @Nullable Principal principal,
             @Nullable String bodyDigest) {
-        SubmissionContext bare =
-                new SubmissionContext(HTTP, principal, remoteAddress, null, headers, null, bodyDigest);
+        SubmissionContext bare = new SubmissionContext(HTTP, principal, remoteAddress, null, headers, null, bodyDigest);
         return new SubmissionContext(
                 HTTP,
                 principal,
@@ -113,32 +112,27 @@ public record SubmissionContext(
 
     /** The same context for this principal. */
     public SubmissionContext withPrincipal(@Nullable Principal principal) {
-        return new SubmissionContext(
-                channel, principal, remoteAddress, userAgent, headers, throttleKey, bodyDigest);
+        return new SubmissionContext(channel, principal, remoteAddress, userAgent, headers, throttleKey, bodyDigest);
     }
 
     /** The same context with these client facts (either may be null). */
     public SubmissionContext withClient(@Nullable String remoteAddress, @Nullable String userAgent) {
-        return new SubmissionContext(
-                channel, principal, remoteAddress, userAgent, headers, throttleKey, bodyDigest);
+        return new SubmissionContext(channel, principal, remoteAddress, userAgent, headers, throttleKey, bodyDigest);
     }
 
     /** The same context with these headers (plain data, for a pre-check or a signature check that reads one). */
     public SubmissionContext withHeaders(Map<String, List<String>> headers) {
-        return new SubmissionContext(
-                channel, principal, remoteAddress, userAgent, headers, throttleKey, bodyDigest);
+        return new SubmissionContext(channel, principal, remoteAddress, userAgent, headers, throttleKey, bodyDigest);
     }
 
     /** The same context, counted by the throttle under this key (null: not counted). */
     public SubmissionContext withThrottleKey(@Nullable Caller throttleKey) {
-        return new SubmissionContext(
-                channel, principal, remoteAddress, userAgent, headers, throttleKey, bodyDigest);
+        return new SubmissionContext(channel, principal, remoteAddress, userAgent, headers, throttleKey, bodyDigest);
     }
 
     /** The same context with the digest of the bytes the caller received. */
     public SubmissionContext withBodyDigest(@Nullable String bodyDigest) {
-        return new SubmissionContext(
-                channel, principal, remoteAddress, userAgent, headers, throttleKey, bodyDigest);
+        return new SubmissionContext(channel, principal, remoteAddress, userAgent, headers, throttleKey, bodyDigest);
     }
 
     /** The first value of a header, or null. */
