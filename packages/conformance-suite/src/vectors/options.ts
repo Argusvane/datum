@@ -586,6 +586,25 @@ export const OPTIONS_VECTORS: Vector[] = [
         input: run(flatValid({ orders: [{ item: "a" }, {}, {}, { item: "d" }] })),
         expect: all(accepted(false), { op: "codes", exactly: ["rows.max@orders"] })
       },
+      // Only a row of the grid's own list fills the minimum: the browser's grid holds a row for
+      // every index up to the highest it is given, and none past the row cap (500 by default).
+      // An answer posted at a stray index past the cap fills no row; one below it does, and so
+      // does the same index under a host's higher cap.
+      {
+        id: "a-stray-row-past-the-row-cap-fills-no-row",
+        input: run(flatValid({ "orders[0].item": "a", "orders[600].item": "b" })),
+        expect: all(accepted(false), { op: "codes", exactly: ["rows.min@orders"] })
+      },
+      {
+        id: "a-stray-row-below-the-row-cap-counts",
+        input: run(flatValid({ "orders[0].item": "a", "orders[57].item": "b" })),
+        expect: fine
+      },
+      {
+        id: "a-stray-row-below-a-higher-host-cap-counts",
+        input: run(flatValid({ "orders[0].item": "a", "orders[600].item": "b" }), { rowsCap: 1000 }),
+        expect: fine
+      },
       // A bound may be a formula over the form's answers. A whole number wins
       // over the fixed bound; anything else (here a fraction) leaves the fixed bound in force.
       {

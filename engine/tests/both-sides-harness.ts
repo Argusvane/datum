@@ -62,6 +62,8 @@ export interface ServerExtras {
   lockedAnswers?: "refuse" | "reset";
   formulaErrors?: FormulaErrorPolicy;
   hostContext?: unknown;
+  /** The host's cap on a collection's rows; 500 when absent. */
+  rowsCap?: number;
 }
 
 interface ReportedError {

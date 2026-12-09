@@ -36,6 +36,11 @@ release across npm, Maven Central and PyPI. 0.1.0, 0.2.0 and 0.3.0 are published
   the sender chose.
 - `clientDerived` follows a value taken on trust into and out of a repeating section: a section total over an entry
   calculation kept as sent, and an entry calculation over a form calculation kept as sent, are listed with it.
+- A data grid's `rows.min` counts a filled row on the server only inside the grid's own row list, as the browser
+  does: an answer posted at a stray row index past the row cap (`lines[600].qty` under the default cap of 500) fills
+  no row. Until now the validation program counted it, so a submission the browser could never hold met the
+  minimum on the server. A stray index below the cap is still a row, as it is in the browser, which fills the rows
+  between.
 
 ### Fixed
 

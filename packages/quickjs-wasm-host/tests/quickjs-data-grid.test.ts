@@ -104,6 +104,23 @@ describe("a data grid in the sandbox: QuickJS and the in-process kernel agree", 
     expect(hidden.errors).toEqual([]);
   });
 
+  it("counts a filled row toward the least only inside the grid's own row list, alike: not at a stray index past the row cap", async () => {
+    const counts = async (values: Record<string, unknown>) =>
+      abi
+        .deserializeOutcome(await runBoth(container, values))
+        .errors.filter((error) => error.code === "rows.min")
+        .map((error) => error.parameters);
+    // Below the cap a stray index is a row of the list, as the browser fills the rows between.
+    expect(await counts({ kind: "order", "items[0].sku": "A1", "items[57].sku": "B2" })).toEqual([]);
+    // Past the default cap of 500 it is no row the browser could hold, and fills none.
+    expect(await counts({ kind: "order", "items[0].sku": "A1", "items[600].sku": "B2" })).toEqual([
+      { min: 2, count: 1 }
+    ]);
+    expect(await counts({ kind: "order", "items[500].sku": "A1", "items[501].sku": "B2" })).toEqual([
+      { min: 2, count: 0 }
+    ]);
+  });
+
   it("answers check and inspect alike: the grid listed as a collection, an unusable bound warned about", async () => {
     for (const op of ["check", "inspect"]) {
       const request = stableStringify({
