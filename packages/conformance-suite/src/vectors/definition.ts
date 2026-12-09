@@ -1005,6 +1005,67 @@ export const DEFINITION_VECTORS: Vector[] = [
       )
     ],
     applies: ON_BUILDER("a formula nested 11 levels: 422 with formula.tooDeep")
+  }),
+  def({
+    id: "DEF-18",
+    title:
+      "A calculation or default that reads a data key no component owns is a structure problem (rule.readsUnownedKey) under every formula policy, and the run refuses every submission to the form; reads of the form's own answers, a section's entries and the host context are not",
+    severity: "S2",
+    tests: [
+      INSPECT,
+      { path: "engine/tests/unowned-calculation-reads.test.ts" },
+      { path: "packages/quickjs-wasm-host/tests/sandbox-inspect.test.ts" }
+    ],
+    input: request("check"),
+    fixture: textFixture(() => withRuledComponent("derived", { value: "concat(campaign)" })),
+    expect: refusal("rule.readsUnownedKey", "rules:derived:value"),
+    variants: [
+      variant(
+        "a-default-reading-a-key-no-component-owns",
+        () => withRuledComponent("derived", { defaultValue: "campaign" }),
+        refusal("rule.readsUnownedKey", "rules:derived:defaultValue")
+      ),
+      variant(
+        "a-row-cell-named-outside-its-row",
+        () => withRuledComponent("derived", { value: "concat(sku)" }),
+        refusal("rule.readsUnownedKey", "rules:derived:value")
+      ),
+      variant(
+        "under-warn",
+        () =>
+          withRuledComponent(
+            "derived",
+            { value: "concat(campaign)" },
+            {},
+            (def) =>
+              void (def["root"]["configuration"] = { ...(def["root"]["configuration"] ?? {}), formulaErrors: "warn" })
+          ),
+        refusal("rule.readsUnownedKey", "rules:derived:value")
+      ),
+      variant(
+        "reads-of-owned-answers-and-the-host-are-fine",
+        () =>
+          withRuledComponent("derived", {
+            value: 'concat(name, addr, city, host.campaign, count(rows), sum(pluck(rows, "n")))'
+          }),
+        all(ok, verdictIs("ok"), structure({ excludes: ["rule.readsUnownedKey"] }))
+      ),
+      variant(
+        "run-refuses-every-submission",
+        undefined,
+        all({ op: "accepted", value: false }, { op: "codes", exactly: ["rule.readsUnownedKey"] }),
+        {
+          input: {
+            kind: "values",
+            values: { ...(validValues() as Record<string, Json>), campaign: "SPRING", derived: "SPRING" }
+          },
+          fixture: {
+            definition: "base+patch",
+            patch: withRootComponent(ruledComponent("derived", { value: "concat(campaign)" }))
+          }
+        }
+      )
+    ]
   })
 ];
 

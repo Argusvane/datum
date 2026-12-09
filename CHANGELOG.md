@@ -41,6 +41,13 @@ release across npm, Maven Central and PyPI. 0.1.0, 0.2.0 and 0.3.0 are published
   no row. Until now the validation program counted it, so a submission the browser could never hold met the
   minimum on the server. A stray index below the cap is still a row, as it is in the browser, which fills the rows
   between.
+- A calculation or default (`rules.value`, `rules.defaultValue`) that reads a data key no component of the form owns
+  is a structure problem, `rule.readsUnownedKey`, named at `rules:<id>:<key>`. The browser read a value a host set
+  under such a key (`setValue("campaign", …)`) and the validation program never read it, so a required field the
+  browser had filled was refused on the server. Now the form element will not open such a form, `check` fails it so
+  a host refuses it at registration, the validation program refuses every submission to it, and the builder's Logic
+  view shows it. Reads under `host.`, `row.`, `ancestor.` and `component`, and reads of a section's or a column's
+  answers, are not affected. A form that reads a value the host supplies should read it as `host.<key>`.
 
 ### Fixed
 

@@ -58,6 +58,8 @@ export const LOGIC_EN = {
   "logic.diag.calculationCycle": "{fields} are calculated from each other, so the form cannot open.",
   "logic.diag.calculationSelf": "{field} is calculated from its own value, so the form cannot open.",
   "logic.diag.readsMissing": "{target}'s rule reads {path}, which no field in the form stores.",
+  "logic.diag.readsUnowned":
+    "{target}'s {rule} reads {path}, which no field in the form stores, so the form cannot open. Read it from the host (host.) or add a field for it.",
   "logic.diag.readsLaterStep": "{target}'s rule reads {field}, which is on a later step.",
   "logic.diag.formulaInvalid": "{target}'s {rule} has a formula that does not parse, so it is left out: {message}",
   "logic.diag.renameUnparsed":

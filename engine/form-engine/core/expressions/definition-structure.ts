@@ -358,6 +358,11 @@ export function kernelStructureMessage(code: string, limit: number | undefined, 
       return "A pattern's groups may nest at most " + cap + " levels deep.";
     case "formula.tooDeep":
       return "A formula or rule may nest at most " + cap + " levels deep.";
+    case "rule.readsUnownedKey":
+      return (
+        "A calculation or default reads a value no component of the form stores; " +
+        "read it from the host context (host.) or give it a component."
+      );
     case "component.dataGrid.bounds":
       return (
         "A data grid's minimum rows, maximum rows and rows to start with are whole numbers from 0 to " +
@@ -1964,19 +1969,44 @@ export function kernelStructureFormulaDepth(
 }
 
 /**
+ * Every calculation or default that reads a data key no component owns, refused as
+ * `rule.readsUnownedKey` at the rule (`rules:<componentId>:<key>`), under every formula policy:
+ * the browser refuses to open such a form and the run refuses every submission to it, since the
+ * browser's calculations read a key the run never holds (ADR 0178). `reads` is the run's own
+ * finding over the compiled definition (`kernelUnownedRuleReads`); the key read is not named.
+ */
+export function kernelStructureUnownedReads(
+  reads: Array<{ componentId: string; key: string }>,
+  log: { structure: DefinitionProblem[]; warnings: DefinitionProblem[]; leftOut: number; leftOutWarnings: number }
+): void {
+  if (!Array.isArray(reads)) {
+    return;
+  }
+  for (let r = 0; r < reads.length; r += 1) {
+    const read = reads[r];
+    if (kernelIsPlainRecord(read) && typeof read.componentId === "string" && typeof read.key === "string") {
+      kernelStructureAdd(log, "R", "rule.readsUnownedKey", "rules:" + read.componentId + ":" + read.key);
+    }
+  }
+}
+
+/**
  * The structure pass over a definition whose `root` is a record (the entry point checked that and
  * the depth). Collects the form tree up to the component cap, runs the size gate, and when no cap
  * is passed reads every rule in document order. `types` is the host's list of component types,
  * `undefined` when it sent none (rule 18 is then off); `isJourney` is the shape the run applies.
  * `formulaProblems`, when given, compiles the definition's formulas and answers their problems;
  * it is called only once the size gate has passed, and every `tooDeep` among them is refused as
- * `formula.tooDeep` ({@link kernelStructureFormulaDepth}).
+ * `formula.tooDeep` ({@link kernelStructureFormulaDepth}). `unownedReads`, when given, is called
+ * after it and answers the calculations and defaults that read a data key no component owns, each
+ * refused as `rule.readsUnownedKey` ({@link kernelStructureUnownedReads}).
  */
 export function kernelStructureCheck(
   definition: Record<string, unknown>,
   types: string[] | undefined,
   isJourney?: (value: unknown) => boolean,
-  formulaProblems?: () => Array<{ code: string; where: string; params?: Record<string, unknown> }>
+  formulaProblems?: () => Array<{ code: string; where: string; params?: Record<string, unknown> }>,
+  unownedReads?: () => Array<{ componentId: string; key: string }>
 ): StructureCheck {
   const log = kernelStructureNewLog();
   const limits = kernelStructureLimits();
@@ -2010,6 +2040,9 @@ export function kernelStructureCheck(
   kernelStructurePdf(definition, log);
   if (typeof formulaProblems === "function") {
     kernelStructureFormulaDepth(formulaProblems(), log);
+  }
+  if (typeof unownedReads === "function") {
+    kernelStructureUnownedReads(unownedReads(), log);
   }
   if (gate.total > kernelStructureLargeComponents()) {
     kernelStructureAdd(log, "W", "definition.components.large", "definition", kernelStructureLargeComponents());
@@ -2075,5 +2108,6 @@ export const STRUCTURE_FUNCTIONS: readonly ((...args: never[]) => unknown)[] = [
   kernelStructureJourneys,
   kernelStructurePdf,
   kernelStructureFormulaDepth,
+  kernelStructureUnownedReads,
   kernelStructureCheck
 ];

@@ -43,7 +43,14 @@ import {
   kernelCalculationSectionInputs,
   kernelFindCalculationCycle
 } from "../../../rules/dependencies/calculation-cycle.js";
-import { kernelCollectionPathOf, kernelClaimsData, kernelTreeIndex, kernelValuePaths } from "./data-scope.js";
+import {
+  kernelCollectionPathOf,
+  kernelClaimsData,
+  kernelDefinesKey,
+  kernelKnownKeyShapes,
+  kernelTreeIndex,
+  kernelValuePaths
+} from "./data-scope.js";
 import { kernelPreparedGet, type KernelPrepared } from "./prepared.js";
 import { kernelRuleRunsOn, kernelTreeReadsRow } from "../../../core/expressions/compile.js";
 import { kernelRowFields, kernelRowIndexes, kernelRowValues } from "./field-constraints.js";
@@ -1124,6 +1131,106 @@ export function kernelLockDecidedByServer(
   return server;
 }
 
+/**
+ * Whether a form-scoped read of a calculation or a default (`path`, as the parser wrote it) can
+ * only ever reach an answer a component of the form owns. A scoped read (`component`,
+ * `component.`, `row.`, `ancestor.`, `host.`) reads no form key: `host.` reads the host's context,
+ * a namespace of its own that no submitted key reaches. A read that leads with a name in `named`
+ * (a component that holds data outside every repeating section, or the section that owns a
+ * collection path, whose entries the rules read as one list) reads that component's answer or
+ * into it. A read the schema defines as a key (`known`, the sanitization allowlist:
+ * `items[0].qty`, a field's own data path) reads an owned key or, when the key is re-keyed by its
+ * owner's id, nothing. Anything else reads the answers under a key no component owns: a host's
+ * extra, a `setValue` of an unknown key, a row cell named outside its row.
+ */
+export function kernelReadIsOwned(path: string, named: Record<string, true>, known: Record<string, true>): boolean {
+  if (
+    path === "component" ||
+    path.indexOf("component.") === 0 ||
+    path.indexOf("row.") === 0 ||
+    path.indexOf("ancestor.") === 0 ||
+    path.indexOf("host.") === 0
+  ) {
+    return true;
+  }
+  const lead = kernelCalculationInput(path);
+  return (lead !== "" && kernelOwn(named, lead) === true) || kernelDefinesKey(known, path);
+}
+
+/**
+ * The rules that work out a stored answer and read a data key no component owns: a calculation
+ * (`rules.value`) or a default (`rules.defaultValue`) with a form-scoped read
+ * {@link kernelReadIsOwned} does not vouch for. One entry per rule, in document order, with the
+ * first such read: `{ componentId, key, path }`. Such a form is refused on both sides as a
+ * structure problem (`rule.readsUnownedKey`): the browser's calculations read every key the
+ * answers hold, a host's extra among them, while the validation program reads only the keys the
+ * schema defines, so a calculation over a host's `campaign` would carry it into a defined key in
+ * the browser and come to something else on the server.
+ *
+ * The rules read are the ones the browser's `runValueRules` and {@link kernelRecomputeCalculations}
+ * work out: on a component that holds data, outside every repeating section or as a field of a
+ * section's entries; whatever the rule's `run`. `treeOf` reads a stored rule as its tree:
+ * absent, the compiled rule ({@link kernelCompiledRule}), for a compiled definition. A rule that
+ * does not parse reads nothing here.
+ */
+export function kernelUnownedRuleReads(
+  root: ComponentNode,
+  treeOf?: (source: unknown) => Expression | undefined
+): Array<{ componentId: string; key: string; path: string }> {
+  const found: Array<{ componentId: string; key: string; path: string }> = [];
+  const index = kernelTreeIndex(root);
+  const rowFields = kernelRowFields(root);
+  const known = kernelKnownKeyShapes(root);
+  const named = kernelRecord() as Record<string, true>;
+  const owners = kernelCollectionOwners(index);
+  for (const collection of Object.keys(owners)) {
+    named[owners[collection] as string] = true;
+  }
+  /** The ids of the nodes inside a repeating section, the section itself included. */
+  const inCollection = kernelRecord() as Record<string, true>;
+  for (const id of index.order) {
+    const node = kernelOwn(index.nodeById, id);
+    if (node === undefined || id === root.id) {
+      continue;
+    }
+    const parent = kernelOwn(index.parentOf, id);
+    if (node.collection !== undefined || (parent !== undefined && kernelOwn(inCollection, parent) === true)) {
+      inCollection[id] = true;
+    } else if (kernelClaimsData(node)) {
+      named[id] = true;
+    }
+  }
+  const keys = ["value", "defaultValue"];
+  for (const id of index.order) {
+    const node = kernelOwn(index.nodeById, id);
+    if (node === undefined || id === root.id || !kernelClaimsData(node) || !node.rules) {
+      continue;
+    }
+    if (kernelOwn(inCollection, id) === true && kernelOwn(rowFields, id) === undefined) {
+      continue;
+    }
+    const rules = node.rules as Record<string, unknown>;
+    for (const key of keys) {
+      const source = Object.prototype.hasOwnProperty.call(rules, key) ? rules[key] : undefined;
+      let tree: Expression | undefined = undefined;
+      if (source !== undefined && source !== null) {
+        tree = typeof treeOf === "function" ? treeOf(source) : kernelCompiledRule(source);
+      }
+      if (tree === undefined) {
+        continue;
+      }
+      const reads = kernelExprReadPaths(tree);
+      for (const read of reads) {
+        if (!kernelReadIsOwned(read, named, known)) {
+          found.push({ componentId: id, key, path: read });
+          break;
+        }
+      }
+    }
+  }
+  return found;
+}
+
 /** The rule readers and the calculations, in composition order, for `PORTABLE_KERNEL_FUNCTIONS` (`../portable-kernel.ts`). */
 export const KERNEL_RULE_FUNCTIONS: readonly ((...args: never[]) => unknown)[] = [
   kernelRuleContext,
@@ -1138,5 +1245,7 @@ export const KERNEL_RULE_FUNCTIONS: readonly ((...args: never[]) => unknown)[] =
   kernelRecomputeCalculations,
   kernelCalculationLoop,
   kernelLockedAnswers,
-  kernelLockDecidedByServer
+  kernelLockDecidedByServer,
+  kernelReadIsOwned,
+  kernelUnownedRuleReads
 ];

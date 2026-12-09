@@ -70,7 +70,7 @@ import {
   normalizeDataGrids,
   rowOperationsOf
 } from "../../core/schema/data-grid.js";
-import { kernelRowFields } from "../../validation/wasm/portable-kernel.js";
+import { kernelRowFields, kernelUnownedRuleReads } from "../../validation/wasm/portable-kernel.js";
 import { RuntimeOrchestrator, type SemanticStateResolver } from "./runtime-orchestrator.js";
 import { DraftError, type DraftStore, type FormDraftSummary } from "../../persistence/core/draft-store.js";
 import { assertDraftCompatible, type DraftCompatibilityPolicy } from "../../persistence/core/draft-compatibility.js";
@@ -183,6 +183,37 @@ export class FormulaError extends Error {
         problems.map((problem) => `${problem.where}: ${problem.message}`).join("; ")
     );
     this.name = "FormulaError";
+    this.formId = formId;
+    this.problems = problems;
+  }
+}
+
+/**
+ * The definition the runtime refuses, under every formula policy, because a calculation
+ * (`rules.value`) or a default (`rules.defaultValue`) reads a data key no component owns
+ * (`kernelUnownedRuleReads`): a host's extra or a `setValue` of an unknown key would be carried
+ * into a stored answer here, while the validation program, which reads only the keys the schema
+ * defines, refuses every submission to the form (`rule.readsUnownedKey`). `problems` lists each
+ * rule, in document order, as `{ code, where, path, message }`, `where` being `rules:<id>:<key>`
+ * and `path` the first read no component owns.
+ */
+export class UnownedReadError extends Error {
+  public readonly code = "rule.readsUnownedKey";
+  public readonly formId: string;
+  public readonly problems: Array<{ code: string; where: string; path: string; message: string }>;
+
+  constructor(formId: string, reads: ReadonlyArray<{ componentId: string; key: string; path: string }>) {
+    const problems = reads.map((read) => ({
+      code: "rule.readsUnownedKey",
+      where: `rules:${read.componentId}:${read.key}`,
+      path: read.path,
+      message: `reads "${read.path}", a value no component of the form stores; read it from the host context (host.) or give it a component.`
+    }));
+    super(
+      `Form "${formId}" has ${problems.length} calculation${problems.length === 1 ? "" : "s"} reading a value no component stores: ` +
+        problems.map((problem) => `${problem.where} ${problem.message}`).join("; ")
+    );
+    this.name = "UnownedReadError";
     this.formId = formId;
     this.problems = problems;
   }
@@ -1179,6 +1210,12 @@ export class FormRuntime {
         throw new FormulaError(definition.id, this.problems);
       }
       this.reportFormulaProblems(this.problems, "definition");
+    }
+    // A calculation or a default that reads a key no component owns: a structure problem the
+    // validation program refuses every submission for, whatever the formula policy.
+    const unowned = kernelUnownedRuleReads(this.form.root);
+    if (unowned.length > 0) {
+      throw new UnownedReadError(definition.id, unowned);
     }
     const form = this.form;
 

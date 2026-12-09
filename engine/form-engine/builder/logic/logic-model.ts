@@ -71,9 +71,11 @@ import type {
 import { isRecord } from "../../core/util/values.js";
 import { componentName } from "../component-name.js";
 import { collectNodes } from "../../core/tree/walk.js";
-import { kernelRuleRunsOn } from "../../core/expressions/compile.js";
+import { kernelComponentTreeFault, kernelRuleRunsOn } from "../../core/expressions/compile.js";
 import { calculationGraph } from "../../rules/dependencies/calculation-graph.js";
 import { kernelRowFields } from "../../validation/wasm/kernel/field-constraints.js";
+import { kernelUnownedRuleReads } from "../../validation/wasm/kernel/rules.js";
+import { normalizeDataGrids } from "../../core/schema/data-grid.js";
 
 export interface LogicModelOptions {
   /** Supplies the journeys and PDF layouts, listed read-only. Absent: the form's rules alone. */
@@ -1628,10 +1630,60 @@ function calculationCycles(rules: LogicRule[], context: WordContext): LogicDiagn
 /** The rule keys the runtime reads as calculations when it looks for a loop among them. */
 const CALCULATION_RULE_KEYS: readonly string[] = ["value", "defaultValue"];
 
-/** Reads of a form-scoped path no component stores an answer at: it always reads as unanswered. */
-function missingReads(rules: LogicRule[], context: WordContext): LogicDiagnostic[] {
+/**
+ * Calculations and defaults that read a value no component stores, which the form is refused
+ * for when it is opened (and the server refuses as `rule.readsUnownedKey`). Read through the
+ * runtime's own check (`kernelUnownedRuleReads`), over the rules as this model parses them, so
+ * a rule is named here exactly when the form would not open. One finding per rule, naming the
+ * first such read; {@link missingReads} leaves these rules to it.
+ */
+function unownedCalculationReads(rules: LogicRule[], context: WordContext): LogicDiagnostic[] {
+  const byId = new Map(rules.map((rule) => [rule.id, rule]));
+  // A tree no walk survives is refused for that when the form is opened, before this check.
+  if (
+    !rules.some((rule) => rule.source.mode === "form" && CALCULATION_RULE_KEYS.includes(rule.ruleKey)) ||
+    kernelComponentTreeFault(context.index.root) !== undefined
+  ) {
+    return [];
+  }
+  const trees = new Map<unknown, Expression | undefined>();
+  // The tree as the runtime reads it: a data grid with no binding bound at its id.
+  const found = kernelUnownedRuleReads(normalizeDataGrids(context.index.root), (source) => {
+    if (!trees.has(source)) {
+      trees.set(source, ruleExpression(source, context.signatures));
+    }
+    return trees.get(source);
+  });
+  return found.flatMap((read) => {
+    const rule = byId.get(`form:${read.componentId}:${read.key}`);
+    if (rule === undefined) {
+      return [];
+    }
+    return [
+      {
+        code: "calculation-reads-unowned" as const,
+        severity: "error" as const,
+        message: builderText(
+          "logic.diag.readsUnowned",
+          { target: rule.target.label, rule: ruleName(read.key, context), path: read.path },
+          context.text
+        ),
+        ruleIds: [rule.id]
+      }
+    ];
+  });
+}
+
+/**
+ * Reads of a form-scoped path no component stores an answer at: it always reads as unanswered.
+ * The rules in `refused` (named by {@link unownedCalculationReads}) are left out.
+ */
+function missingReads(rules: LogicRule[], context: WordContext, refused: ReadonlySet<string>): LogicDiagnostic[] {
   const diagnostics: LogicDiagnostic[] = [];
   for (const rule of rules) {
+    if (refused.has(rule.id)) {
+      continue;
+    }
     for (const path of rule.reads) {
       const resolved = componentOfPath(context.index, path);
       const node = resolved ? context.index.nodeById.get(resolved.id) : undefined;
@@ -2042,12 +2094,14 @@ function buildLogicModelIn(context: WordContext, root: ComponentNode, options: L
       }))
     : [];
 
+  const unowned = unownedCalculationReads(rules, context);
   const diagnostics = [
     ...visibilityCycles(rules, context),
     ...calculationCycles(rules, context),
+    ...unowned,
     ...invalidFormulas(rules, sources, context),
     ...(options.renameNotes ? renameUnparsed(rules, sources, options.renameNotes, context) : []),
-    ...missingReads(rules, context),
+    ...missingReads(rules, context, new Set(unowned.flatMap((diagnostic) => diagnostic.ruleIds))),
     ...laterStepReads(rules, context),
     ...choiceComparedWithNonText(rules, context),
     ...scopeFindings(rules, context)

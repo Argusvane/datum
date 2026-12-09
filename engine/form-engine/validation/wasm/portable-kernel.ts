@@ -239,6 +239,7 @@ import {
   kernelRecordCalculationReads,
   kernelCalculationReadsKey,
   kernelLockedAnswers,
+  kernelUnownedRuleReads,
   KERNEL_RULE_FUNCTIONS
 } from "./kernel/rules.js";
 export {
@@ -252,7 +253,8 @@ export {
   kernelRecomputeCalculations,
   kernelRecordCalculationReads,
   kernelCalculationReadsKey,
-  kernelLockedAnswers
+  kernelLockedAnswers,
+  kernelUnownedRuleReads
 };
 import {
   kernelClientDerived,
@@ -1148,6 +1150,34 @@ export function runKernel(
         log.error("the definition is refused: " + refusals + " formula problem(s); nothing else is judged");
       }
     }
+    // A calculation or a default that reads a data key no component owns is a structure problem,
+    // under every formula policy, as the browser refuses to open such a form: its calculations
+    // read every key the answers hold, a host's extra among them, while this side reads only the
+    // keys the schema defines, so the two would work the answer out differently. Named by the
+    // rule; the key it reads is not, as a server-secret rule's text is not.
+    if (!refused) {
+      const compiledRoot = root;
+      const unowned = kernelPreparedGet(prepared, compiledRoot, "unownedReads", function () {
+        return kernelUnownedRuleReads(compiledRoot);
+      });
+      for (const read of unowned) {
+        errors.push({
+          code: "rule.readsUnownedKey",
+          componentId: read.componentId,
+          stage: "definition",
+          source: "wasm",
+          parameters: { where: "rules:" + read.componentId + ":" + read.key }
+        });
+      }
+      if (unowned.length > 0) {
+        refused = true;
+        log.error(
+          "the definition is refused: " +
+            unowned.length +
+            " calculation(s) or default(s) read a key no component owns; nothing else is judged"
+        );
+      }
+    }
   }
 
   let values: Record<string, unknown>;
@@ -1808,6 +1838,9 @@ export function kernelRunInspect(
           wired,
           Array.isArray(validators) ? validators : undefined
         );
+      },
+      function (root: FormDefinition["root"]): Array<{ componentId: string; key: string }> {
+        return kernelUnownedRuleReads(root);
       }
     );
   } catch (error) {
