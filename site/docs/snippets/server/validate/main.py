@@ -140,7 +140,8 @@ app = FastAPI()
 
 @app.post("/api/submissions")
 def submit(body: dict):
-    submission = body["document"]["submission"]  # the delivery is { document }; an older page's submissionKey is ignored
+    # The delivery is { document }; an older page's submissionKey is ignored.
+    submission = body["document"]["submission"]
     context = {
         "formId": FORM["id"],
         "form": FORM["root"],  # the schema: field constraints and sanitization come from it
