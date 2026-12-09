@@ -107,15 +107,13 @@ describe("SubmissionService: the host's row cap", () => {
       ["people", "rows.max", { max: 3, count: 4 }],
       ["lines", "rows.max", { max: 3, count: 4 }]
     ]);
-    const received = await service.receive({ submissionKey: crypto.randomUUID(), document: over });
+    const received = await service.receive({ document: over });
     expect(received.record.status).toBe("rejected");
     expect(received.errors.map((error) => error.code)).toEqual(["rows.max", "rows.max"]);
 
     const at = envelope({ people: rows(3, "name"), lines: rows(3, "sku") });
     expect((await service.validate({ document: at })).accepted).toBe(true);
-    expect((await service.receive({ submissionKey: crypto.randomUUID(), document: at })).record.status).toBe(
-      "accepted"
-    );
+    expect((await service.receive({ document: at })).record.status).toBe("accepted");
   });
 
   it("leaves a grid's own maxRows in force below the cap", async () => {

@@ -80,13 +80,12 @@ describe("the filler's bounds at the submissions service", () => {
       await service.register(FORM);
       for (const depth of [400, 200_000]) {
         const outcome = await service
-          .receive({ submissionKey: crypto.randomUUID(), document: env({ name: "a", deep: nested(depth) }) as never })
+          .receive({ document: env({ name: "a", deep: nested(depth) }) as never })
           .then(() => "judged", refusal);
         seen.push(`${label} ${depth} ${outcome}`);
       }
       const bare = await service
         .receive({
-          submissionKey: crypto.randomUUID(),
           formId: "f",
           formVersion: "1",
           values: { name: "a", deep: nested(200_000) }
@@ -95,7 +94,6 @@ describe("the filler's bounds at the submissions service", () => {
       seen.push(`${label} bare ${bare}`);
       // The envelope's own levels (the body, submission, values) and the answer's stay inside the bound.
       const inside = await service.receive({
-        submissionKey: crypto.randomUUID(),
         document: env({ name: "a", deep: nested(MAX_BODY_DEPTH - 4) }) as never
       });
       seen.push(`${label} inside ${inside.record.status}`);
@@ -103,13 +101,11 @@ describe("the filler's bounds at the submissions service", () => {
       // MAX_BODY_DEPTH levels is judged and one level more is the filler's 400.
       const atBound = await service
         .receive({
-          submissionKey: crypto.randomUUID(),
           document: env({ name: "a", deep: nested(MAX_BODY_DEPTH - 3) }) as never
         })
         .then((result) => result.record.status, refusal);
       const pastBound = await service
         .receive({
-          submissionKey: crypto.randomUUID(),
           document: env({ name: "a", deep: nested(MAX_BODY_DEPTH - 2) }) as never
         })
         .then((result) => result.record.status, refusal);
@@ -141,11 +137,9 @@ describe("the filler's bounds at the submissions service", () => {
     };
     const service = createSubmissionService({ store: new InMemorySubmissionStore(), validator: refusing });
     await service.register(FORM);
-    expect(
-      await service
-        .receive({ submissionKey: crypto.randomUUID(), document: env({ name: "a" }) as never })
-        .then(() => "judged", refusal)
-    ).toBe("bad_document:400");
+    expect(await service.receive({ document: env({ name: "a" }) as never }).then(() => "judged", refusal)).toBe(
+      "bad_document:400"
+    );
   });
 
   it("judges a body of about 900 KB (an attachment inline) under the default QuickJS budget, on a worker and on the calling thread", async () => {
@@ -163,7 +157,6 @@ describe("the filler's bounds at the submissions service", () => {
           data
         };
         const received = await service.receive({
-          submissionKey: crypto.randomUUID(),
           document: env({ name: "Ada", upload }) as never
         });
         expect(received.record.status, `worker ${String(worker)}`).toBe("accepted");

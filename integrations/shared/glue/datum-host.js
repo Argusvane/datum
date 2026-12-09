@@ -183,9 +183,8 @@ async function deliver(element, delivery, { headers }) {
 }
 
 /**
- * Posts the element's accepted submissions to POST {apiBase}/submissions as {document, submissionKey} (the key of
- * the submit attempt the form gives in datum-submit's detail) with the CSRF header, shows the receipt
- * with setNotice and the refusals with setErrors. Fires datum-host-accepted (detail: the receipt body) and
+ * Posts the element's accepted submissions to POST {apiBase}/submissions as {document} with the CSRF header (each
+ * delivery is stored as a new record), shows the receipt with setNotice and the refusals with setErrors. Fires datum-host-accepted (detail: the receipt body) and
  * datum-host-outdated (409 form.outdated) on the element.
  *
  * @param {HTMLElement} element    the <datum-form>.
@@ -199,18 +198,8 @@ function submit(element, options = {}) {
     if (event.target !== element || !event.detail.accepted) {
       return;
     }
-    // Under the wrapper placement the signed document is what is delivered; the envelope is inside it. The
-    // submission key is the submit attempt's: the same on a retry, so the host answers a retry with the first receipt.
-    event.detail.waitUntil(
-      deliver(
-        element,
-        {
-          document: event.detail.signed || event.detail.submission,
-          submissionKey: event.detail.submissionKey
-        },
-        options
-      )
-    );
+    // Under the wrapper placement the signed document is what is delivered; the envelope is inside it.
+    event.detail.waitUntil(deliver(element, { document: event.detail.signed || event.detail.submission }, options));
   };
   element.addEventListener("datum-submit", listener);
   return () => element.removeEventListener("datum-submit", listener);

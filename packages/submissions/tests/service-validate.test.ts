@@ -241,7 +241,7 @@ describe("SubmissionService.validate", () => {
     expect(calls[1]?.scope).toEqual({ kind: "journey", journeyId: "apply" });
     await service.validate(bare(SELF_EMPLOYED));
     expect(calls[2]?.scope).toEqual({ kind: "submission", journeyId: "apply" });
-    await service.receive({ submissionKey: crypto.randomUUID(), document: envelopeOf(SELF_EMPLOYED) });
+    await service.receive({ document: envelopeOf(SELF_EMPLOYED) });
     expect(calls[3]?.scope).toEqual({ kind: "submission", journeyId: "apply" });
     expect(calls[3]?.values).toEqual(SELF_EMPLOYED);
   });
@@ -252,7 +252,7 @@ describe("SubmissionService.validate", () => {
     expect(blocked.accepted).toBe(false);
     const page = await service.validate({ ...bare({ resident: "yes" }), scope: "page", pageId: "self" });
     expect(page.accepted).toBe(false);
-    const received = await service.receive({ ...bare({ resident: "yes" }), submissionKey: crypto.randomUUID() });
+    const received = await service.receive({ ...bare({ resident: "yes" }) });
     expect(received.record.status).toBe("rejected");
     expect(calls).toHaveLength(0);
     // A later page's error is out of a page check's scope, so the page's own hooks run.
@@ -314,7 +314,7 @@ describe("SubmissionService.validate", () => {
     for (const call of [
       () => service.validate({ ...bare(SELF_EMPLOYED), scope: "journey" }),
       () => service.validate({ ...bare({ resident: "yes", business_name: "Shop" }), scope: "page", pageId: "self" }),
-      () => service.receive({ submissionKey: crypto.randomUUID(), document: envelopeOf(SELF_EMPLOYED) })
+      () => service.receive({ document: envelopeOf(SELF_EMPLOYED) })
     ]) {
       const error = await call().then(
         () => undefined,
@@ -334,9 +334,7 @@ describe("SubmissionService.validate", () => {
     };
     const { service, store } = await make({ validator: broken });
     await expect(service.validate(bare(SELF_EMPLOYED))).rejects.toMatchObject({ code: "validator_unavailable" });
-    await expect(service.receive({ ...bare(SELF_EMPLOYED), submissionKey: crypto.randomUUID() })).rejects.toMatchObject(
-      { code: "validator_unavailable" }
-    );
+    await expect(service.receive({ ...bare(SELF_EMPLOYED) })).rejects.toMatchObject({ code: "validator_unavailable" });
     expect((await store.listRecords()).total).toBe(0);
   });
 });
@@ -359,7 +357,6 @@ describe("SubmissionService.receive with the server's hooks", () => {
           : [{ code: "custom.checkLater", componentId: "email", stage: "hook", source: "server", severity: "warning" }]
     });
     const refused = await service.receive({
-      submissionKey: crypto.randomUUID(),
       document: envelopeOf({ ...SELF_EMPLOYED, business_name: "Taken Ltd" })
     });
     expect(refused.record.status).toBe("rejected");
@@ -375,7 +372,7 @@ describe("SubmissionService.receive with the server's hooks", () => {
     ]);
     expect(codes(refused.record.errors)).toEqual(["business_name:custom.nameTaken"]);
 
-    const accepted = await service.receive({ submissionKey: crypto.randomUUID(), document: envelopeOf(SELF_EMPLOYED) });
+    const accepted = await service.receive({ document: envelopeOf(SELF_EMPLOYED) });
     expect(accepted.record.status).toBe("accepted");
     expect(accepted.receipt?.kind).toBe("success");
     expect(accepted.errors).toEqual([]);
@@ -389,17 +386,15 @@ describe("SubmissionService.receive with the server's hooks", () => {
       service.receive({
         ...bare(SELF_EMPLOYED),
         scope: "page",
-        pageId: "self",
-        submissionKey: crypto.randomUUID()
+        pageId: "self"
       } as never)
     ).rejects.toMatchObject({ code: "bad_document" });
-    await expect(
-      service.receive({ ...bare(SELF_EMPLOYED), scope: "journey", submissionKey: crypto.randomUUID() } as never)
-    ).rejects.toMatchObject({ code: "bad_document" });
+    await expect(service.receive({ ...bare(SELF_EMPLOYED), scope: "journey" } as never)).rejects.toMatchObject({
+      code: "bad_document"
+    });
     await expect(
       service.receive({
-        document: { ...envelopeOf(SELF_EMPLOYED), pageId: "self" },
-        submissionKey: crypto.randomUUID()
+        document: { ...envelopeOf(SELF_EMPLOYED), pageId: "self" }
       } as never)
     ).rejects.toMatchObject({ code: "bad_document" });
     expect((await store.listRecords()).total).toBe(0);
@@ -440,7 +435,7 @@ describe("warnings do not refuse", () => {
     expect(page.accepted).toBe(true);
     expect(codes(page.errors)).toEqual(["business_name:custom.shortName(warning)"]);
 
-    const received = await service.receive({ ...bare(SELF_EMPLOYED), submissionKey: crypto.randomUUID() });
+    const received = await service.receive({ ...bare(SELF_EMPLOYED) });
     expect(received.record.status).toBe("accepted");
     expect(codes(received.record.errors)).toEqual(["business_name:custom.shortName(warning)"]);
   });
@@ -453,8 +448,7 @@ describe("warnings do not refuse", () => {
     expect(
       (
         await service.receive({
-          ...bare({ resident: "yes", business_name: "Shop" }),
-          submissionKey: crypto.randomUUID()
+          ...bare({ resident: "yes", business_name: "Shop" })
         })
       ).record.status
     ).toBe("rejected");
@@ -673,7 +667,7 @@ describe("the validate route", () => {
       const { service, store } = await make({ validator: failing });
       for (const call of [
         () => service.validate({ ...bare(SELF_EMPLOYED), scope: "journey" }),
-        () => service.receive({ ...bare(SELF_EMPLOYED), submissionKey: crypto.randomUUID() })
+        () => service.receive({ ...bare(SELF_EMPLOYED) })
       ]) {
         const error = await call().then(
           () => undefined,
@@ -704,11 +698,10 @@ describe("the validate route", () => {
   it("answers a delivery as 200 with the receipt, or 422 with the record's errors", async () => {
     const { service } = await make({});
     const accepted = await service.receive({
-      ...bare({ resident: "yes", business_name: "Shop", email: "a@b.ca" }),
-      submissionKey: crypto.randomUUID()
+      ...bare({ resident: "yes", business_name: "Shop", email: "a@b.ca" })
     });
     expect(receiveResponse(accepted)).toMatchObject({ status: 200, body: { status: "accepted" } });
-    const rejected = await service.receive({ ...bare({}), submissionKey: crypto.randomUUID() });
+    const rejected = await service.receive({ ...bare({}) });
     expect(receiveResponse(rejected).status).toBe(422);
     expect(errorsBody([{ code: "form.custom" }, { code: "required", componentId: "name" }])).toEqual({
       errors: [{ code: "form.custom" }, { field: "name", code: "required" }]
@@ -734,7 +727,7 @@ describe("a sandbox that cannot give a verdict is unavailable (503), whatever fo
       const { service, store, calls } = await make({ validator: answering(answer) });
       for (const call of [
         () => service.validate(bare(SELF_EMPLOYED)),
-        () => service.receive({ ...bare(SELF_EMPLOYED), submissionKey: crypto.randomUUID() })
+        () => service.receive({ ...bare(SELF_EMPLOYED) })
       ]) {
         const error = await call().then(
           () => undefined,
@@ -758,9 +751,7 @@ describe("a sandbox that cannot give a verdict is unavailable (503), whatever fo
     const broken: SubmissionValidator = { id: "broken", validate: () => Promise.reject(failure()) };
     const { service, store } = await make({ validator: broken });
     await expect(service.validate(bare(SELF_EMPLOYED))).rejects.toMatchObject({ code: "validator_unavailable" });
-    await expect(service.receive({ ...bare(SELF_EMPLOYED), submissionKey: crypto.randomUUID() })).rejects.toMatchObject(
-      { code: "validator_unavailable" }
-    );
+    await expect(service.receive({ ...bare(SELF_EMPLOYED) })).rejects.toMatchObject({ code: "validator_unavailable" });
     expect((await store.listRecords()).total).toBe(0);
   });
 
@@ -780,9 +771,9 @@ describe("a sandbox that cannot give a verdict is unavailable (503), whatever fo
       const { service, store } = await make({
         validator: createProgramHostValidator(host, "quickjs", { checkProgramAbi: false })
       });
-      await expect(
-        service.receive({ ...bare(SELF_EMPLOYED), submissionKey: crypto.randomUUID() })
-      ).rejects.toMatchObject({ code: "validator_unavailable" });
+      await expect(service.receive({ ...bare(SELF_EMPLOYED) })).rejects.toMatchObject({
+        code: "validator_unavailable"
+      });
       expect((await store.listRecords()).total).toBe(0);
     }
     const sound = createProgramHostValidator(currentProgram('{"errors":[],"values":{"email":"a@b.co"}}'));
@@ -805,9 +796,7 @@ describe("a sandbox that cannot give a verdict is unavailable (503), whatever fo
       }
     };
     const { service, store } = await make({ validator: createProgramHostValidator(stale) });
-    await expect(service.receive({ ...bare(SELF_EMPLOYED), submissionKey: crypto.randomUUID() })).rejects.toMatchObject(
-      { code: "validator_unavailable" }
-    );
+    await expect(service.receive({ ...bare(SELF_EMPLOYED) })).rejects.toMatchObject({ code: "validator_unavailable" });
     expect(runs).toEqual(["__datum_inspect"]);
     expect((await store.listRecords()).total).toBe(0);
     // A program with no inspect entry point at all (from before the probe existed) is refused alike.
@@ -912,10 +901,7 @@ describe("SubmissionService: fail closed on the gate", () => {
     "answers 503 and keeps nothing when a plugin validator returns %s, from validate and receive alike",
     async (_label, validator) => {
       const { service, store } = await gate({ validator: createKernelValidator([validator]) });
-      for (const call of [
-        () => service.validate(input({ a: "x" })),
-        () => service.receive({ ...input({ a: "x" }), submissionKey: crypto.randomUUID() })
-      ]) {
+      for (const call of [() => service.validate(input({ a: "x" })), () => service.receive({ ...input({ a: "x" }) })]) {
         const error = await call().then(
           () => undefined,
           (reason: unknown) => reason as { code?: string; message?: string }
@@ -934,26 +920,20 @@ describe("SubmissionService: fail closed on the gate", () => {
         () => ({ errors: [{ code: "x.bad", stage: "validation", source: "wasm", severity: severity as never }] })
       ]);
       const { service } = await gate({ validator: flagged });
-      const result = await service.receive({ ...input({ a: "x" }), submissionKey: crypto.randomUUID() });
+      const result = await service.receive({ ...input({ a: "x" }) });
       expect(result.record.status, String(severity)).toBe("rejected");
     }
     for (const severity of ["Error", "fatal"] as const) {
       const { service } = await gate({
         respond: () => [{ code: "hook.bad", stage: "hook", source: "server", severity: severity as never }]
       });
-      expect(
-        (await service.receive({ ...input({ a: "x" }), submissionKey: crypto.randomUUID() })).record.status,
-        String(severity)
-      ).toBe("rejected");
+      expect((await service.receive({ ...input({ a: "x" }) })).record.status, String(severity)).toBe("rejected");
     }
     for (const severity of ["warning", "info"] as const) {
       const { service } = await gate({
         respond: () => [{ code: "hook.note", stage: "hook", source: "server", severity }]
       });
-      expect(
-        (await service.receive({ ...input({ a: "x" }), submissionKey: crypto.randomUUID() })).record.status,
-        severity
-      ).toBe("accepted");
+      expect((await service.receive({ ...input({ a: "x" }) })).record.status, severity).toBe("accepted");
     }
   });
 
@@ -961,7 +941,7 @@ describe("SubmissionService: fail closed on the gate", () => {
     const { service } = await gate();
     const verdict = await service.validate(input({ a: "x" }));
     expect(verdict.accepted).toBe(true);
-    const result = await service.receive({ ...input({ a: "x" }), submissionKey: crypto.randomUUID() });
+    const result = await service.receive({ ...input({ a: "x" }) });
     expect(result.record.status).toBe("accepted");
     expect(result.record.visibilitySkipped).toEqual(["staff_ref"]);
     // Nothing skipped, nothing listed.
@@ -972,10 +952,7 @@ describe("SubmissionService: fail closed on the gate", () => {
         root: { ...GATE.root, children: { content: [{ id: "a", type: "text", configuration: {} }] } }
       }
     });
-    expect(
-      (await plain.service.receive({ ...input({ a: "x" }), submissionKey: crypto.randomUUID() })).record
-        .visibilitySkipped
-    ).toBeUndefined();
+    expect((await plain.service.receive({ ...input({ a: "x" }) })).record.visibilitySkipped).toBeUndefined();
   });
 
   it("refuses a record whose server rule calls a function the server lacks, naming it, under the warn opt-in; the default and fail never register the form", async () => {
@@ -997,7 +974,7 @@ describe("SubmissionService: fail closed on the gate", () => {
       definition: lacking,
       settings: { validation: { unknownFields: "strip", formulaErrors: "warn" } }
     });
-    const result = await service.receive({ ...input({ a: "bc" }), submissionKey: crypto.randomUUID() });
+    const result = await service.receive({ ...input({ a: "bc" }) });
     expect(result.record.status).toBe("rejected");
     expect(result.record.errors.map((error) => error.code)).toEqual(["formula.invalid"]);
     expect(result.record.errors[0]?.parameters).toMatchObject({ where: "rules:b:requiredWhen", function: "regionOk" });

@@ -149,7 +149,7 @@ The form is drawn by a binding (the binding property, bindings.register). Builde
 
 | Event | When |
 |---|---|
-| `datum-submit` | An accepted submission; detail carries the answers, and detail.submissionKey the attempt's key, which the page sends beside the document ({ document, submissionKey }) and again unchanged when it retries the delivery. detail.trigger is "agent" when a browser assistant's submit tool started it, and detail.agent (an AgentProvenance) says which answers the assistant's tools wrote last; both are absent where the element's tools were never live: a form that has only ever been sealed adds none. |
+| `datum-submit` | An accepted submission; detail carries the answers, which the page delivers as { document: detail.signed ?? detail.submission }. detail.trigger is "agent" when a browser assistant's submit tool started it, and detail.agent (an AgentProvenance) says which answers the assistant's tools wrote last; both are absent where the element's tools were never live: a form that has only ever been sealed adds none. |
 | `datum-change` | A settled value change. |
 | `datum-validated` | Validation finished. |
 | `datum-error` | A problem the page should know of: { code, message, cause? }. The code names the cause (definition.load, definition.too-large, sandbox.unavailable); the message is words to show. An unreadable definition, a sandbox that never loaded. |

@@ -102,9 +102,7 @@ describe("SubmissionService: the host's today is a real calendar date", () => {
     expect((checked as HostContextError).message).toContain("YYYY-MM-DD");
     expect(errorResponse(checked)).toEqual({ status: 503, body: { errors: [{ code: "server.unavailable" }] } });
 
-    const delivered = await service
-      .receive({ submissionKey: crypto.randomUUID(), document: envelope() })
-      .catch((error: unknown) => error);
+    const delivered = await service.receive({ document: envelope() }).catch((error: unknown) => error);
     expect(delivered).toBeInstanceOf(HostContextError);
 
     // Nothing was judged under the bad day, and nothing was kept.

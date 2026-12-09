@@ -55,7 +55,6 @@ import {
   isScalarAnswer,
   sameAnswer
 } from "../../core/state/answer-shape.js";
-import { mintSubmissionKey } from "./submission-key.js";
 import { parseComponentPath, stringifyComponentPath } from "../../core/tree/component-path.js";
 import { ComponentTree, assertAcyclicComponentTree } from "../../core/tree/component-tree.js";
 import { buildRowKeys, collectionPathOf } from "../../core/tree/data-scope.js";
@@ -769,13 +768,6 @@ export interface SubmitResult {
    * threw; the submission is still `accepted: true` (delivery failure does not un-accept).
    */
   handlerErrors?: Array<{ id: string; message: string }>;
-  /**
-   * The attempt's key, on an accepted submission: a version 4 UUID minted when the
-   * attempt started, the same for a second call that joined it. What the page sends beside the
-   * document in the receiving service's body, and sends again unchanged when it retries the
-   * delivery, so the service keeps one record per attempt rather than one per set of answers.
-   */
-  submissionKey?: string;
 }
 
 /** What {@link FormRuntime.checkValues} is asked: a page to keep to, and the sandbox overrides `submit` takes. */
@@ -5067,9 +5059,6 @@ export class FormRuntime {
     // it. Copied before the submission begins, so a provenance that cannot be copied rejects the
     // call with the form's state untouched rather than left `submitting`.
     const agent = options.agent !== undefined ? frozenProvenance(options.agent) : undefined;
-    // One key per attempt, minted before it begins: a call that joins this attempt is handed
-    // this attempt's result, key included, and the next attempt mints its own.
-    const submissionKey = mintSubmissionKey();
     let state = this.stateStore.snapshot();
     this.stateStore.beginSubmission();
 
@@ -5477,7 +5466,6 @@ export class FormRuntime {
       data: {
         modeId,
         submissionId,
-        submissionKey,
         sign: mode.sign,
         signatureCount: signatures?.length ?? 0,
         ...(signatures ? { signWith: signWith ?? this.signingProvider?.id, signing: format } : {}),
@@ -5489,7 +5477,7 @@ export class FormRuntime {
 
     // Post-acceptance delivery. A handler that throws is isolated and reported via
     // SUBMISSION_HANDLER_FAILED + `handlerErrors`; the submission stays accepted.
-    const handlerErrors = await this.runSubmissionHandlers(canonicalSubmission, modeId, signed, submissionKey);
+    const handlerErrors = await this.runSubmissionHandlers(canonicalSubmission, modeId, signed);
 
     await this.hostCallback(true, this.hooks.afterSubmit, () =>
       runHookSeries(
@@ -5509,7 +5497,6 @@ export class FormRuntime {
       accepted: true,
       errors: [],
       canonicalSubmission,
-      submissionKey,
       ...(signatures ? { signatures } : {}),
       ...(signed ? { signed } : {}),
       ...(handlerErrors.length > 0 ? { handlerErrors } : {})
@@ -5552,8 +5539,7 @@ export class FormRuntime {
   private async runSubmissionHandlers(
     submission: CanonicalSubmission,
     modeId: string,
-    signed: SignedSubmissionDocument | undefined,
-    submissionKey: string
+    signed: SignedSubmissionDocument | undefined
   ): Promise<Array<{ id: string; message: string }>> {
     const handlerErrors: Array<{ id: string; message: string }> = [];
     for (const handler of this.submissionHandlers) {
@@ -5561,7 +5547,6 @@ export class FormRuntime {
         await handler.handle(submission, {
           modeId,
           formId: this.form.id,
-          submissionKey,
           ...(signed ? { signed } : {})
         });
       } catch (error) {

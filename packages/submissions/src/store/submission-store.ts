@@ -61,9 +61,6 @@ export function recordMatches(record: SubmissionRecord, filter: RecordFilter | u
   if (filter.digest !== undefined && record.digest !== filter.digest) {
     return false;
   }
-  if (filter.submissionKey !== undefined && record.submissionKey !== filter.submissionKey) {
-    return false;
-  }
   if (filter.from !== undefined && record.receivedAt < filter.from) {
     return false;
   }

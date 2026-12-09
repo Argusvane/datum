@@ -122,7 +122,7 @@ describe("SubmissionService: the values a record stands for", () => {
   it("keeps a withheld off-path answer in the delivered document only: not in the values, the PDF, the exports or the statistics", async () => {
     const { service, rendered } = await make(JOURNEY_FORM);
     const document = envelopeOf(JOURNEY_FORM, { employed: true, employer: "ACME", business_name: FORGED }, "apply");
-    const { record } = await service.receive({ submissionKey: crypto.randomUUID(), document });
+    const { record } = await service.receive({ document });
 
     expect(record.status).toBe("accepted");
     // The delivered document, byte for byte: its digest and any signature cover it.
@@ -146,7 +146,6 @@ describe("SubmissionService: the values a record stands for", () => {
   it("keeps the server's own calculations, not the submitted ones", async () => {
     const { service } = await make(JOURNEY_FORM);
     const { record } = await service.receive({
-      submissionKey: crypto.randomUUID(),
       document: envelopeOf(JOURNEY_FORM, { employed: true, employer: "ACME", born: 1990, age: 7 }, "apply")
     });
     expect(record.status).toBe("accepted");
@@ -164,7 +163,6 @@ describe("SubmissionService: the values a record stands for", () => {
     );
     const { service } = await make(excluded);
     const { record } = await service.receive({
-      submissionKey: crypto.randomUUID(),
       document: envelopeOf(excluded, { employed: true, business_name: FORGED })
     });
     expect(record.status).toBe("accepted");
@@ -184,7 +182,6 @@ describe("SubmissionService: the values a record stands for", () => {
     );
     const strict = await make(retained);
     const refused = await strict.service.receive({
-      submissionKey: crypto.randomUUID(),
       document: envelopeOf(retained, { employed: true, business_name: FORGED })
     });
     expect(refused.record.status).toBe("rejected");
@@ -202,7 +199,6 @@ describe("SubmissionService: the values a record stands for", () => {
     const byDefault = formWith([{ id: "employed", type: "checkbox", configuration: {} }, hiddenField({})], false);
     const left = await make(byDefault);
     const dropped = await left.service.receive({
-      submissionKey: crypto.randomUUID(),
       document: envelopeOf(byDefault, { employed: true, nickname: "ace" })
     });
     expect(dropped.record.status).toBe("accepted");
@@ -216,7 +212,6 @@ describe("SubmissionService: the values a record stands for", () => {
     );
     const kept = await make(retained);
     const sent = await kept.service.receive({
-      submissionKey: crypto.randomUUID(),
       document: envelopeOf(retained, { employed: true, nickname: "ace" })
     });
     expect(sent.record.status).toBe("accepted");
@@ -234,7 +229,6 @@ describe("SubmissionService: the values a record stands for", () => {
       status: "rejected",
       document: envelopeOf(JOURNEY_FORM, { employed: true, employer: "ACME" }),
       digest: "d",
-      submissionKey: "k-unjudged",
       locale: "en",
       source: "api",
       errors: [{ code: "journey.unknown", stage: "journey", source: "server", parameters: { journey: "elsewhere" } }]

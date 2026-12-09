@@ -36,7 +36,6 @@ function record(id: string, receivedAt: string, extra: Partial<SubmissionRecord>
       submission: { locale: "en", values: { name: id } }
     },
     digest: `digest-${id}`,
-    submissionKey: `key-${id}`,
     locale: "en",
     source: "renderer",
     errors: [],
@@ -110,7 +109,7 @@ function storeContract(name: string, make: () => SubmissionStore | Promise<Submi
         "r1"
       ]);
       expect((await store.listRecords({ filter: { formKey: "intake@1.0.0", locale: "fr" } })).total).toBe(2);
-      expect((await store.listRecords({ filter: { submissionKey: "key-r2" } })).items.map((item) => item.id)).toEqual([
+      expect((await store.listRecords({ filter: { digest: "digest-r2" } })).items.map((item) => item.id)).toEqual([
         "r2"
       ]);
       expect(

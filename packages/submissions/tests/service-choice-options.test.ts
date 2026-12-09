@@ -90,9 +90,9 @@ describe("the submissions service's choiceOptions", () => {
       "province:option.notAllowed",
       "pets:option.notAllowed"
     ]);
-    const kept = await service.receive({ document: off, submissionKey: "k-1" }, { choiceOptions: DRAWN });
+    const kept = await service.receive({ document: off }, { choiceOptions: DRAWN });
     expect(kept.record.status).toBe("rejected");
-    const taken = await service.receive({ document: fine, submissionKey: "k-2" }, { choiceOptions: DRAWN });
+    const taken = await service.receive({ document: fine }, { choiceOptions: DRAWN });
     expect(taken.record.status).toBe("accepted");
     // A choice with inline options given a list of the host's is held to that list.
     expect(
@@ -135,7 +135,7 @@ describe("the submissions service's choiceOptions", () => {
         JSON.stringify(bad)
       ).rejects.toBeInstanceOf(HostContextError);
       await expect(
-        service.receive({ document, submissionKey: "bad" }, { choiceOptions: bad as unknown as ChoiceOptions })
+        service.receive({ document }, { choiceOptions: bad as unknown as ChoiceOptions })
       ).rejects.toBeInstanceOf(HostContextError);
     }
     // A record with no prototype is a plain object.

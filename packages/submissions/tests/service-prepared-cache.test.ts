@@ -100,8 +100,8 @@ describe("SubmissionService over a sandbox that remembers prepared definitions",
     for (let pass = 0; pass < 3; pass += 1) {
       expect(await service.validate({ document }), `pass ${String(pass)}`).toEqual(first);
     }
-    const received = await service.receive({ submissionKey: crypto.randomUUID(), document });
-    const receivedAgain = await service.receive({ submissionKey: crypto.randomUUID(), document });
+    const received = await service.receive({ document });
+    const receivedAgain = await service.receive({ document });
     expect(receivedAgain.record.status).toBe(received.record.status);
     expect(receivedAgain.record.values).toEqual(received.record.values);
     expect(receivedAgain.errors).toEqual(received.errors);

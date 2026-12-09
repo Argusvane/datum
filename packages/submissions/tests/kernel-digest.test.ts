@@ -68,7 +68,7 @@ describe("inspectDocument finds a stored record by its digest", () => {
     const service = createSubmissionService({ store, validator: createKernelValidator(), ids: () => `rec-${++n}` });
     await service.register(INTAKE);
     const document = envelopeOf({ fullName: "Ada", B: 1, a: 2 });
-    const { record } = await service.receive({ submissionKey: crypto.randomUUID(), document });
+    const { record } = await service.receive({ document });
     expect(record.digest).toBe(submissionDigest(document));
     const same = await service.inspectDocument({ kind: "json", text: JSON.stringify(document) });
     expect(same).toMatchObject({ recordId: record.id, digest: submissionDigest(document) });

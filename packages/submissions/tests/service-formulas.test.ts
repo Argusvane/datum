@@ -91,7 +91,6 @@ describe("SubmissionService: formulas at register, serve and judge", () => {
     // The stored original still holds the secret rule, and the verdict applies it.
     expect((await service.getEntry("apply-form@1"))?.definition).toEqual(JSON.parse(before));
     const { record } = await service.receive({
-      submissionKey: crypto.randomUUID(),
       document: envelopeOf(definition, { employed: true })
     });
     expect(record.status).toBe("rejected");
@@ -99,12 +98,10 @@ describe("SubmissionService: formulas at register, serve and judge", () => {
     expect(record.serverRules).toContain("reason");
 
     const answered = await service.receive({
-      submissionKey: crypto.randomUUID(),
       document: envelopeOf(definition, { employed: true, reason: "yes" })
     });
     expect(answered.record.status).toBe("accepted");
     const idle = await service.receive({
-      submissionKey: crypto.randomUUID(),
       document: envelopeOf(definition, { employed: false })
     });
     expect(idle.record.status).toBe("accepted");
@@ -150,13 +147,11 @@ describe("SubmissionService: formulas at register, serve and judge", () => {
     // And the record's judged values follow that path: an answer on the page the path skips is withheld.
     const earlyRecord = (
       await early.service.receive({
-        submissionKey: crypto.randomUUID(),
         document: withJourney({ employed: true, reason: "x" })
       })
     ).record;
     const lateRecord = (
       await late.service.receive({
-        submissionKey: crypto.randomUUID(),
         document: withJourney({ employed: true, reason: "x" })
       })
     ).record;
@@ -204,12 +199,12 @@ describe("SubmissionService: formulas at register, serve and judge", () => {
     const definition = formWith(rule({ requiredWhen: { formula: 'today() >= "2026-01-01"', run: "server" } }));
     const early = make({ today: () => "2025-06-01", clock: () => new Date(2030, 0, 1) });
     await early.service.register(definition);
-    const a = await early.service.receive({ submissionKey: crypto.randomUUID(), document: envelopeOf(definition, {}) });
+    const a = await early.service.receive({ document: envelopeOf(definition, {}) });
     expect(a.record.status).toBe("accepted");
 
     const late = make({ today: () => "2026-06-01", clock: () => new Date(2020, 0, 1) });
     await late.service.register(definition);
-    const b = await late.service.receive({ submissionKey: crypto.randomUUID(), document: envelopeOf(definition, {}) });
+    const b = await late.service.receive({ document: envelopeOf(definition, {}) });
     expect(b.record.status).toBe("rejected");
     expect(reasonRequired(b.record)).toBe(true);
     expect(b.record.clockDependent).toContain("reason");
@@ -217,16 +212,10 @@ describe("SubmissionService: formulas at register, serve and judge", () => {
     // No dependency: the clock's own local date is the day.
     const byClock = make({ clock: () => new Date(2026, 5, 1, 23, 59) });
     await byClock.service.register(definition);
-    expect(
-      (await byClock.service.receive({ submissionKey: crypto.randomUUID(), document: envelopeOf(definition, {}) }))
-        .record.status
-    ).toBe("rejected");
+    expect((await byClock.service.receive({ document: envelopeOf(definition, {}) })).record.status).toBe("rejected");
     const before = make({ clock: () => new Date(2025, 11, 31, 23, 59) });
     await before.service.register(definition);
-    expect(
-      (await before.service.receive({ submissionKey: crypto.randomUUID(), document: envelopeOf(definition, {}) }))
-        .record.status
-    ).toBe("accepted");
+    expect((await before.service.receive({ document: envelopeOf(definition, {}) })).record.status).toBe("accepted");
   });
 
   it("refuses to register a form with a bad formula by default and under fail, and registers it with the problems under the warn opt-in", async () => {
@@ -274,7 +263,6 @@ describe("SubmissionService: formulas at register, serve and judge", () => {
     expect(registered.formulaProblems?.[0]?.where).toContain("reason");
     // The rule that does not parse is absent when judging: nothing requires the field.
     const { record } = await warning.service.receive({
-      submissionKey: crypto.randomUUID(),
       document: envelopeOf(bad, { employed: true })
     });
     expect(record.status).toBe("accepted");
@@ -287,7 +275,6 @@ describe("SubmissionService: formulas at register, serve and judge", () => {
       const { service } = make();
       await service.register(definition);
       const { record } = await service.receive({
-        submissionKey: crypto.randomUUID(),
         document: envelopeOf(definition, { employed: true })
       });
       return reasonRequired(record);
@@ -312,7 +299,7 @@ describe("SubmissionService: formulas at register, serve and judge", () => {
     expect(JSON.stringify(entry.compiled)).not.toBe(before);
 
     await service.publicDefinition("apply-form@1");
-    await service.receive({ submissionKey: crypto.randomUUID(), document: envelopeOf(definition, { employed: true }) });
+    await service.receive({ document: envelopeOf(definition, { employed: true }) });
     await service.validate({ formId: "apply-form", formVersion: "1", values: { employed: true } });
     expect(JSON.stringify(definition)).toBe(before);
     expect(JSON.stringify((await service.getEntry("apply-form@1"))?.definition)).toBe(before);
@@ -340,7 +327,6 @@ describe("SubmissionService: formulas at register, serve and judge", () => {
     expect(allowedEntry.formulaProblems).toBeUndefined();
     expect(allowedEntry.settings.validation.riskyPatterns).toBe("allow");
     const { record } = await allowed.service.receive({
-      submissionKey: crypto.randomUUID(),
       document: envelopeOf(risky, { reason: "aaa" })
     });
     expect(record.status).toBe("accepted");
@@ -362,7 +348,6 @@ describe("SubmissionService: formulas at register, serve and judge", () => {
     await service.register(definition);
     const started = Date.now();
     const { record } = await service.receive({
-      submissionKey: crypto.randomUUID(),
       document: envelopeOf(definition, { code: "a".repeat(40) + "!" })
     });
     expect(Date.now() - started).toBeLessThan(2000);

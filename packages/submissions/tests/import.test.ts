@@ -47,10 +47,7 @@ describe("a PDF back into a record", () => {
       ids: () => `rec-${++n}`
     });
     await service.register(INTAKE, { pdf: { enabled: true, sign: true, attachSubmission: true } });
-    const original = await service.receive(
-      { submissionKey: crypto.randomUUID(), document: envelopeOf(GOOD_VALUES, "fr") },
-      { source: "renderer" }
-    );
+    const original = await service.receive({ document: envelopeOf(GOOD_VALUES, "fr") }, { source: "renderer" });
     const pdf = (await service.getPdf(original.record.id))!;
 
     // The kernel hands the file back with its bytes when asked.
@@ -110,7 +107,7 @@ describe("a PDF back into a record", () => {
     const store = new InMemorySubmissionStore();
     const service = createSubmissionService({ store, validator: createKernelValidator(), pdf: await renderer() });
     await service.register(INTAKE, { pdf: { enabled: true, sign: false, attachSubmission: false } });
-    const plain = await service.receive({ submissionKey: crypto.randomUUID(), document: envelopeOf(GOOD_VALUES) });
+    const plain = await service.receive({ document: envelopeOf(GOOD_VALUES) });
     const pdf = (await service.getPdf(plain.record.id))!;
     await expect(service.importPdf(pdf.bytes)).rejects.toMatchObject({
       code: "not_extractable",
@@ -120,7 +117,6 @@ describe("a PDF back into a record", () => {
     // The attachment names a form the server does not know.
     await service.updateSettings("intake@1.0.0", { pdf: { attachSubmission: true } });
     const carrying = await service.receive({
-      submissionKey: crypto.randomUUID(),
       document: envelopeOf({ ...GOOD_VALUES, notes: "carrying the document" })
     });
     const bytes = (await service.getPdf(carrying.record.id))!.bytes;

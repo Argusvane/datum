@@ -92,10 +92,9 @@ describe("the submissions service's option snapshot seam", () => {
     expect(codes((await service.validate({ document: envelope({ city: "Atlantis" }) })).errors)).toEqual([
       "city:option.notAllowed"
     ]);
-    const kept = await service.receive({ submissionKey: crypto.randomUUID(), document: envelope({ city: "ott" }) });
+    const kept = await service.receive({ document: envelope({ city: "ott" }) });
     expect(kept.record.status).toBe("accepted");
     const refused = await service.receive({
-      submissionKey: crypto.randomUUID(),
       document: envelope({ city: "Atlantis" })
     });
     expect(refused.record.status).toBe("rejected");
@@ -155,12 +154,12 @@ describe("the submissions service's option snapshot seam", () => {
       }
     ] as OptionSnapshotProvider[]) {
       const service = await serviceWith({ provider });
-      await expect(
-        service.receive({ submissionKey: crypto.randomUUID(), document: envelope({ city: "ott" }) })
-      ).rejects.toMatchObject({ code: "validator_unavailable" });
-      await expect(
-        service.receive({ submissionKey: crypto.randomUUID(), document: envelope({ city: "ott" }) })
-      ).rejects.toBeInstanceOf(SubmissionServiceError);
+      await expect(service.receive({ document: envelope({ city: "ott" }) })).rejects.toMatchObject({
+        code: "validator_unavailable"
+      });
+      await expect(service.receive({ document: envelope({ city: "ott" }) })).rejects.toBeInstanceOf(
+        SubmissionServiceError
+      );
       expect((await service.listRecords()).items).toEqual([]);
     }
   });

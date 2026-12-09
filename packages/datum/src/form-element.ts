@@ -182,13 +182,6 @@ export interface DatumFormSubmitDetail {
    */
   trigger?: "agent";
   /**
-   * The attempt's key, on an accepted submit: minted when the attempt started, the
-   * same for a call that joined it, a new one for the next submit. The page sends it beside the
-   * document (`{ document, submissionKey }`) and sends it unchanged when it retries the delivery,
-   * so the receiving service keeps one record per attempt, not one per set of answers.
-   */
-  submissionKey?: string;
-  /**
    * The page's account of the answers the agent tools wrote:
    * which submitted answers they wrote last, whether they were ever involved, who started this
    * submit. Absent when the agent tools were never live for this form since it loaded (never
@@ -835,9 +828,8 @@ function parseErrorSummaryPlacement(raw: string): FormNoticePlacement[] {
  * listens for `datum-submit` and delivers the envelope wherever it goes — through
  * `detail.waitUntil(fetch(...))`, which keeps the form locked and its status line up until
  * the reply is in. The body a receiving service reads is
- * the document and the attempt's key, `{ document: detail.signed ?? detail.submission,
- * submissionKey: detail.submissionKey }`: a retried delivery sends the same key and is kept
- * once, another submit has a key of its own. What the reply says goes back in
+ * `{ document: detail.signed ?? detail.submission }`, and each delivery is kept as a new
+ * record. What the reply says goes back in
  * through `setErrors` (a verdict) or `setNotice` (a receipt). One with `action: "download"`
  * goes through `submitAndDownload()`: the same submit, and when accepted the envelope is
  * saved as a JSON file (cancel `datum-download` to take the file over). Other actions are
@@ -3059,7 +3051,6 @@ export class DatumFormElement extends ElementBase {
       errors: result.errors,
       result,
       ...(result.signed ? { signed: result.signed } : {}),
-      ...(result.submissionKey !== undefined ? { submissionKey: result.submissionKey } : {}),
       ...(agent ? { trigger: "agent" as const } : {}),
       ...(provenance !== undefined ? { agent: provenance } : {}),
       waitUntil: (promise) => {

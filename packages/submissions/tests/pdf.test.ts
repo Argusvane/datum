@@ -188,7 +188,7 @@ describe("the record's PDF: rendered, signed, carrying its submission", () => {
     });
     await service.register(INTAKE, { pdf: { enabled: true, sign: true, attachSubmission: true } });
     const document = envelopeOf(GOOD_VALUES);
-    const result = await service.receive({ submissionKey: crypto.randomUUID(), document });
+    const result = await service.receive({ document });
     expect(result.record.status).toBe("accepted");
     expect(result.record.pdf).toMatchObject({ fileName: "intake-rec-1.pdf", signed: true, attached: true });
     expect(result.record.pdf?.pageCount).toBeGreaterThan(0);
@@ -287,21 +287,21 @@ describe("the record's PDF: rendered, signed, carrying its submission", () => {
       ids: () => "r1"
     });
     await service.register(INTAKE, { pdf: { enabled: true, sign: false, attachSubmission: false } });
-    const plain = await service.receive({ submissionKey: crypto.randomUUID(), document: envelopeOf(GOOD_VALUES) });
+    const plain = await service.receive({ document: envelopeOf(GOOD_VALUES) });
     expect(plain.record.pdf).toMatchObject({ signed: false, attached: false });
     expect(plain.record.signatures?.pdf).toEqual({ count: 0, status: "none" });
     expect((await service.inspectRecord("r1")).pdf?.signatures).toEqual([]);
 
     await store.clear();
     await service.register(INTAKE, { pdf: { enabled: true, sign: true, attachSubmission: true } });
-    const unsigned = await service.receive({ submissionKey: crypto.randomUUID(), document: envelopeOf(GOOD_VALUES) });
+    const unsigned = await service.receive({ document: envelopeOf(GOOD_VALUES) });
     expect(unsigned.record.pdf?.signed).toBe(false);
     expect(unsigned.record.pdf?.warnings.some((warning) => warning.startsWith("pdf.unsigned"))).toBe(true);
     expect(unsigned.record.pdf?.attached).toBe(true);
 
     const bare = createSubmissionService({ store: new InMemorySubmissionStore(), validator: createKernelValidator() });
     await bare.register(INTAKE, { pdf: { enabled: true, sign: true, attachSubmission: true } });
-    const none = await bare.receive({ submissionKey: crypto.randomUUID(), document: envelopeOf(GOOD_VALUES) });
+    const none = await bare.receive({ document: envelopeOf(GOOD_VALUES) });
     expect(none.record.pdf).toBeUndefined();
     expect(none.record.logs?.some((entry) => entry.message.startsWith("pdf.unavailable"))).toBe(true);
     expect(none.record.status).toBe("accepted");
@@ -383,17 +383,15 @@ describe("the record's PDF: a layout chosen by the answers", () => {
 
   it("prints the layout whose condition holds on the judged answers when the settings name none, else the default; an operator's layout wins", async () => {
     const service = await serviceFor(CONDITIONAL);
-    const ada = await service.receive({ submissionKey: crypto.randomUUID(), document: envelopeOf(GOOD_VALUES) });
+    const ada = await service.receive({ document: envelopeOf(GOOD_VALUES) });
     expect(ada.record.pdf).toMatchObject({ layoutId: "ada-copy", layoutChoice: "condition" });
     const grace = await service.receive({
-      submissionKey: crypto.randomUUID(),
       document: envelopeOf({ ...GOOD_VALUES, "applicant.firstName": "Grace" })
     });
     expect(grace.record.pdf).toMatchObject({ layoutId: "standard", layoutChoice: "default" });
 
     const operator = await serviceFor(CONDITIONAL, "standard");
     const overridden = await operator.receive({
-      submissionKey: crypto.randomUUID(),
       document: envelopeOf(GOOD_VALUES)
     });
     expect(overridden.record.pdf).toMatchObject({ layoutId: "standard", layoutChoice: "asked" });
@@ -402,9 +400,10 @@ describe("the record's PDF: a layout chosen by the answers", () => {
       ...INTAKE,
       pdf: { layouts: [generated("standard"), generated("other")], defaultLayoutId: "other" }
     });
-    expect(
-      (await plain.receive({ submissionKey: crypto.randomUUID(), document: envelopeOf(GOOD_VALUES) })).record.pdf
-    ).toMatchObject({ layoutId: "other", layoutChoice: "default" });
+    expect((await plain.receive({ document: envelopeOf(GOOD_VALUES) })).record.pdf).toMatchObject({
+      layoutId: "other",
+      layoutChoice: "default"
+    });
   });
 
   it("accepts the record when the template its answers chose cannot be resolved, and the log names that layout", async () => {
@@ -421,7 +420,7 @@ describe("the record's PDF: a layout chosen by the answers", () => {
       ...INTAKE,
       pdf: { layouts: [generated("standard"), paper], defaultLayoutId: "standard" }
     });
-    const ada = await service.receive({ submissionKey: crypto.randomUUID(), document: envelopeOf(GOOD_VALUES) });
+    const ada = await service.receive({ document: envelopeOf(GOOD_VALUES) });
     expect(ada.record.status).toBe("accepted");
     expect(ada.record.pdf).toBeUndefined();
     const failed = ada.record.logs?.find((entry) => entry.message.startsWith("pdf.failed"));
@@ -431,7 +430,6 @@ describe("the record's PDF: a layout chosen by the answers", () => {
     );
     expect(failed?.message).toContain('No resolver for template storage "url"');
     const grace = await service.receive({
-      submissionKey: crypto.randomUUID(),
       document: envelopeOf({ ...GOOD_VALUES, "applicant.firstName": "Grace" })
     });
     expect(grace.record.pdf).toMatchObject({ layoutId: "standard", layoutChoice: "default" });

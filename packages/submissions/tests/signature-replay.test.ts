@@ -80,11 +80,11 @@ async function setup(options: { signCount?: number; uses?: SignatureUseStore; st
 }
 
 describe("the submission service's replay guard", () => {
-  it("stores a signed envelope sent again under another key with its signature invalid (replay)", async () => {
+  it("stores a signed envelope sent again as a new record with its signature invalid (replay)", async () => {
     const { service, sign } = await setup();
     const signed = await sign("Ada");
-    const first = await service.receive({ submissionKey: "k1", document: signed as never });
-    const replayed = await service.receive({ submissionKey: "k2", document: structuredClone(signed) as never });
+    const first = await service.receive({ document: signed as never });
+    const replayed = await service.receive({ document: structuredClone(signed) as never });
 
     expect(first.record.signatures?.envelope.status).toBe("valid");
     expect(replayed.record.signatures?.envelope).toMatchObject({ count: 1, status: "invalid" });
@@ -97,36 +97,24 @@ describe("the submission service's replay guard", () => {
     expect(copy.envelope.summary.status).toBe("invalid");
   });
 
-  it("a retry under the same submission key is the same record, not a replay", async () => {
-    const { service, sign } = await setup();
-    const signed = await sign("Ada");
-    const first = await service.receive({ submissionKey: "k1", document: signed as never });
-    const again = await service.receive({ submissionKey: "k1", document: structuredClone(signed) as never });
-    expect(again.record.id).toBe(first.record.id);
-    expect(again.record.signatures?.envelope.status).toBe("valid");
-  });
-
   it("refuses a counter that went back (a copied passkey), and accepts counters that keep going up", async () => {
     const { authenticator, service, sign } = await setup({ signCount: 5 });
-    const one = await service.receive({ submissionKey: "k1", document: (await sign("one")) as never });
-    const two = await service.receive({ submissionKey: "k2", document: (await sign("two")) as never });
+    const one = await service.receive({ document: (await sign("one")) as never });
+    const two = await service.receive({ document: (await sign("two")) as never });
     expect(one.record.signatures?.envelope.status).toBe("valid");
     expect(two.record.signatures?.envelope.status).toBe("valid");
     // The copy's counter is behind the original's.
     authenticator.signCount = 3;
-    const copied = await service.receive({ submissionKey: "k3", document: (await sign("three")) as never });
+    const copied = await service.receive({ document: (await sign("three")) as never });
     expect(copied.record.signatures?.envelope).toMatchObject({ status: "invalid" });
   });
 
   it("lets an authenticator that keeps no counter (always 0) sign different documents", async () => {
     const uses = new InMemorySignatureUseStore();
     const { authenticator, service, sign } = await setup({ uses });
-    for (const [key, name] of [
-      ["k1", "a"],
-      ["k2", "b"]
-    ] as const) {
+    for (const name of ["a", "b"]) {
       authenticator.signCount = -1; // assert() adds one: 0 on the wire
-      const result = await service.receive({ submissionKey: key, document: (await sign(name)) as never });
+      const result = await service.receive({ document: (await sign(name)) as never });
       expect(result.record.signatures?.envelope.status).toBe("valid");
     }
     expect(uses.counter(keySha256Of(authenticator.publicKey))).toBe(0);
@@ -145,7 +133,7 @@ describe("the submission service's replay guard", () => {
       release: (use) => inner.release(use)
     };
     const { authenticator, service, sign } = await setup({ uses });
-    const result = await service.receive({ submissionKey: "k1", document: (await sign("Ada")) as never });
+    const result = await service.receive({ document: (await sign("Ada")) as never });
     expect(seen).toHaveLength(1);
     expect(seen[0]).toMatchObject({
       keySha256: keySha256Of(authenticator.publicKey),
@@ -163,9 +151,9 @@ describe("the submission service's replay guard", () => {
     const signed = await sign("Ada");
     const put = store.putRecord.bind(store);
     store.putRecord = () => Promise.reject(new Error("disk full"));
-    await expect(service.receive({ submissionKey: "k1", document: signed as never })).rejects.toThrow("disk full");
+    await expect(service.receive({ document: signed as never })).rejects.toThrow("disk full");
     store.putRecord = put;
-    const stored = await service.receive({ submissionKey: "k2", document: structuredClone(signed) as never });
+    const stored = await service.receive({ document: structuredClone(signed) as never });
     expect(stored.record.signatures?.envelope.status).toBe("valid");
   });
 

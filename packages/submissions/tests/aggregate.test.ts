@@ -72,7 +72,6 @@ function record(
       submission: { locale: "en", values }
     },
     digest: `d-${id}`,
-    submissionKey: `k-${id}`,
     locale: "en",
     source: "renderer",
     errors: [],

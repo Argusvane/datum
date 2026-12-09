@@ -124,7 +124,7 @@ describe("SubmissionService: journeys", () => {
       { resident: "yes", employed: true, employer: "ACME", email: "a@b.co" },
       { id: "apply" }
     );
-    const result = await service.receive({ submissionKey: crypto.randomUUID(), document });
+    const result = await service.receive({ document });
     // business_name is required, but on a page the employed path skips.
     expect(result.errors).toEqual([]);
     expect(result.record.status).toBe("accepted");
@@ -134,7 +134,6 @@ describe("SubmissionService: journeys", () => {
   it("refuses a journey the form does not have, before judging anything, and keeps the rejected record", async () => {
     const { service, store } = await make();
     const result = await service.receive({
-      submissionKey: crypto.randomUUID(),
       document: envelopeOf(EMPLOYED, { id: "renew" })
     });
     expect(result.record.status).toBe("rejected");
@@ -144,15 +143,11 @@ describe("SubmissionService: journeys", () => {
     expect((await store.listRecords({ filter: { status: "rejected" } })).total).toBe(1);
     // A journey id that is not a string is unknown too, not ignored.
     expect(
-      (
-        await service.receive({ submissionKey: crypto.randomUUID(), document: envelopeOf(EMPLOYED, { id: 7 }) })
-      ).errors.map((error) => error.code)
+      (await service.receive({ document: envelopeOf(EMPLOYED, { id: 7 }) })).errors.map((error) => error.code)
     ).toEqual(["journey.unknown"]);
     // An array is no journey object: unknown here as on every host.
     expect(
-      (
-        await service.receive({ submissionKey: crypto.randomUUID(), document: envelopeOf(EMPLOYED, [] as never) })
-      ).errors.map((error) => error.code)
+      (await service.receive({ document: envelopeOf(EMPLOYED, [] as never) })).errors.map((error) => error.code)
     ).toEqual(["journey.unknown"]);
   });
 
@@ -172,7 +167,6 @@ describe("SubmissionService: journeys", () => {
     const { compiled: _compiled, ...bare } = entry;
     await store.putCatalogEntry({ ...bare, definition: broken });
     const result = await service.receive({
-      submissionKey: crypto.randomUUID(),
       document: envelopeOf(EMPLOYED, { id: "apply" })
     });
     expect(result.record.status).toBe("rejected");
@@ -186,7 +180,6 @@ describe("SubmissionService: journeys", () => {
     for (const [index, journey] of [undefined, {}, null, { id: null }].entries()) {
       // business_name is required, but on a page the employed path skips: the journey's path decides.
       const result = await service.receive({
-        submissionKey: crypto.randomUUID(),
         document: envelopeOf({ ...values, employer: `ACME ${index}` }, journey)
       });
       expect(result.errors, JSON.stringify(journey)).toEqual([]);
@@ -194,7 +187,6 @@ describe("SubmissionService: journeys", () => {
     }
     // The exit page holds for a body that leaves the journey out, as for one that names it.
     const exit = await service.receive({
-      submissionKey: crypto.randomUUID(),
       document: envelopeOf({ resident: "no" })
     });
     expect(exit.errors.map((error) => error.code)).toEqual(["journey.exit"]);
@@ -212,7 +204,6 @@ describe("SubmissionService: journeys", () => {
 
     const noDefault = await make(createKernelValidator(), several({}));
     const refused = await noDefault.service.receive({
-      submissionKey: crypto.randomUUID(),
       document: envelopeOf(values)
     });
     expect(refused.record.status).toBe("rejected");
@@ -224,7 +215,6 @@ describe("SubmissionService: journeys", () => {
     expect(
       (
         await noDefault.service.receive({
-          submissionKey: crypto.randomUUID(),
           document: envelopeOf(values, { id: "short" })
         })
       ).record.status
@@ -245,7 +235,6 @@ describe("SubmissionService: journeys", () => {
     const { service } = await make(createKernelValidator(), wholeOf(ELIGIBILITY));
     for (const journey of [undefined, {}, null]) {
       const result = await service.receive({
-        submissionKey: crypto.randomUUID(),
         document: envelopeOf({ resident: "yes", employed: true, employer: "ACME", email: "a@b.co" }, journey)
       });
       expect(result.errors.map((error) => `${error.componentId}:${error.code}`)).toEqual(["business_name:required"]);
@@ -255,7 +244,6 @@ describe("SubmissionService: journeys", () => {
   it("refuses a path that ends at an exit page", async () => {
     const { service } = await make();
     const result = await service.receive({
-      submissionKey: crypto.randomUUID(),
       document: envelopeOf({ resident: "no" }, { id: "apply" })
     });
     expect(result.record.status).toBe("rejected");
@@ -272,7 +260,6 @@ describe("SubmissionService: journeys", () => {
   it("takes bare values with a journey id, and keeps the id in the envelope it records", async () => {
     const { service } = await make();
     const result = await service.receive({
-      submissionKey: crypto.randomUUID(),
       formId: "eligibility",
       formVersion: "1.0.0",
       values: { resident: "yes", business_name: "Shop", email: "a@b.co" },
@@ -317,7 +304,6 @@ describe("SubmissionService: a PDF layout chosen by a journey's answers", () => 
     // The employed path skips the page that asks for a business: the answer left over from it
     // is delivered, withheld from the judged values, and so chooses nothing.
     const onJourney = await service.receive({
-      submissionKey: crypto.randomUUID(),
       document: envelopeOf(EMPLOYED, { id: "apply" })
     });
     expect(onJourney.record.status).toBe("accepted");
@@ -326,7 +312,7 @@ describe("SubmissionService: a PDF layout chosen by a journey's answers", () => 
 
     // The same answers judged as the whole form keep the business, and its layout comes first.
     await service.register(wholeOf(definition), { pdf: { enabled: true, sign: false, attachSubmission: false } });
-    const wholeForm = await service.receive({ submissionKey: crypto.randomUUID(), document: envelopeOf(EMPLOYED) });
+    const wholeForm = await service.receive({ document: envelopeOf(EMPLOYED) });
     expect(wholeForm.record.status).toBe("accepted");
     expect(wholeForm.record.pdf).toMatchObject({ layoutId: "self-employed", layoutChoice: "condition" });
   });
@@ -358,7 +344,6 @@ describe("SubmissionService: validate", () => {
     ]);
     // The same errors receive gives for the same answers.
     const received = await service.receive({
-      submissionKey: crypto.randomUUID(),
       formId: "eligibility",
       formVersion: "1.0.0",
       values: { resident: "yes" },
@@ -544,7 +529,7 @@ describe("SubmissionService: Required when", () => {
       const verdict = await service.validate({ document });
       expect(codesOf(verdict.errors), label).toEqual(expected);
       expect(verdict.accepted, label).toBe(expected.length === 0);
-      const received = await service.receive({ submissionKey: crypto.randomUUID(), document });
+      const received = await service.receive({ document });
       expect(received.record.status, label).toBe(expected.length === 0 ? "accepted" : "rejected");
       expect(codesOf(received.errors), label).toEqual(expected);
     }
@@ -555,7 +540,6 @@ describe("SubmissionService: Required when", () => {
     const { service } = await makeReach();
     // The server has no host context: `staff_note`'s rule is false here, so nothing is asked (the browser asks).
     const hosted = await service.receive({
-      submissionKey: crypto.randomUUID(),
       document: reachEnvelope(REACHABLE, { id: "reach" })
     });
     expect(hosted.record.status).toBe("accepted");
@@ -564,7 +548,6 @@ describe("SubmissionService: Required when", () => {
     expect(recordValuesOf(hosted.record)).toStrictEqual({ contact: "email", both: "yes" });
     // `secret` is hidden and excluded: not in the record, and read by no rule.
     const excluded = await service.receive({
-      submissionKey: crypto.randomUUID(),
       document: reachEnvelope({ ...REACHABLE, gate: false, secret: "open" }, { id: "reach" })
     });
     expect(recordValuesOf(excluded.record)).not.toHaveProperty("secret");
@@ -584,7 +567,7 @@ describe("SubmissionService: Required when", () => {
         const verdict = await service.validate({ document });
         expect(verdict, JSON.stringify(values)).toEqual(await inProcess.validate({ document }));
         expect(codesOf(verdict.errors), JSON.stringify(values)).toEqual(expected);
-        const received = await service.receive({ submissionKey: crypto.randomUUID(), document });
+        const received = await service.receive({ document });
         expect(received.record.status, JSON.stringify(values)).toBe(expected.length === 0 ? "accepted" : "rejected");
       }
     } finally {
@@ -704,7 +687,7 @@ describe("SubmissionService: form rules always hold", () => {
       const verdict = await service.validate({ document });
       expect(codesOf(verdict.errors), label).toEqual(expected);
       expect(verdict.accepted, label).toBe(expected.length === 0);
-      const received = await service.receive({ submissionKey: crypto.randomUUID(), document });
+      const received = await service.receive({ document });
       expect(received.record.status, label).toBe(expected.length === 0 ? "accepted" : "rejected");
       expect(codesOf(received.errors), label).toEqual(expected);
     }
@@ -714,7 +697,6 @@ describe("SubmissionService: form rules always hold", () => {
   it("keeps what the form keeps: the self-hidden answer out, the skipped page's withheld, the host-bound ones and the calculation in", async () => {
     const { service } = await makeLeftOut();
     const everything = await service.receive({
-      submissionKey: crypto.randomUUID(),
       document: leftOutEnvelope(
         { ...LEFT_OUT_FILLED, secret: "x", cost: 5, code: "ABC", extra: "stale" },
         { id: "short" }
@@ -745,7 +727,7 @@ describe("SubmissionService: form rules always hold", () => {
         const verdict = await service.validate({ document });
         expect(verdict, JSON.stringify(values)).toEqual(await inProcess.validate({ document }));
         expect(codesOf(verdict.errors), JSON.stringify(values)).toEqual(expected);
-        const received = await service.receive({ submissionKey: crypto.randomUUID(), document });
+        const received = await service.receive({ document });
         expect(received.record.status, JSON.stringify(values)).toBe(expected.length === 0 ? "accepted" : "rejected");
       }
       const whole = await service.validate({ document: leftOutEnvelope(LEFT_OUT_FILLED) });
@@ -823,7 +805,7 @@ describe("SubmissionService: presentations", () => {
       const verdict = await service.validate({ document });
       expect(codesOf(verdict.errors), label).toEqual(expected);
       expect(verdict.accepted, label).toBe(expected.length === 0);
-      const received = await service.receive({ submissionKey: crypto.randomUUID(), document });
+      const received = await service.receive({ document });
       expect(received.record.status, label).toBe(expected.length === 0 ? "accepted" : "rejected");
       expect(codesOf(received.errors), label).toEqual(expected);
     }
@@ -840,7 +822,6 @@ describe("SubmissionService: presentations", () => {
     });
     // The record keeps the judged values: an answer left on the page the path skips is withheld, an own answer's key stripped.
     const stale = await service.receive({
-      submissionKey: crypto.randomUUID(),
       document: presentationEnvelope({ ...APPLY_BELOW, approved_amount: 500, "@apply.m1": 12000 }, "apply")
     });
     expect(recordValuesOf(stale.record)).toStrictEqual(APPLY_BELOW);
@@ -858,7 +839,6 @@ describe("SubmissionService: presentations", () => {
     expect(codesOf(through.errors)).toEqual(["annual_income:required"]);
     expect(through.journey).toEqual({ pages: ["all"], end: "end" });
     const prefilled = await service.receive({
-      submissionKey: crypto.randomUUID(),
       document: presentationEnvelope({ email: "ada@example.org", annual_income: 5 }, "public")
     });
     expect(prefilled.record.status).toBe("accepted");
@@ -872,7 +852,6 @@ describe("SubmissionService: presentations", () => {
   it("records which answers were worked out in the browser: clientDerived on the record, and one line in its log", async () => {
     const { service } = await makePresentation();
     const accepted = await service.receive({
-      submissionKey: crypto.randomUUID(),
       document: presentationEnvelope(APPLY_ABOVE, "apply")
     });
     expect(accepted.record.status).toBe("accepted");
@@ -891,7 +870,6 @@ describe("SubmissionService: presentations", () => {
     }
     // A refused record says so too: the figure was judged, against the form's own ceiling.
     const refused = await service.receive({
-      submissionKey: crypto.randomUUID(),
       document: presentationEnvelope({ email: "ada@example.org", annual_income: 1000001 }, "apply")
     });
     expect(refused.record.status).toBe("rejected");
@@ -900,7 +878,6 @@ describe("SubmissionService: presentations", () => {
     // Judged as the whole form, the same answers are the person's own: no list, no line.
     await service.register(wholeOf(PRESENTATION));
     const whole = await service.receive({
-      submissionKey: crypto.randomUUID(),
       document: presentationEnvelope(APPLY_ABOVE)
     });
     expect(whole.record.status).toBe("accepted");
@@ -1034,14 +1011,12 @@ describe("SubmissionService: presentations", () => {
               label
             ).toEqual({ accepted: expected.accepted, errors: codesOf(expected.errors), journey: expected.journey });
             const received = await service.receive({
-              submissionKey: crypto.randomUUID(),
               document: presentationEnvelope(values, broken)
             });
             expect(recordValuesOf(received.record), label).toStrictEqual(
               recordValuesOf(
                 (
                   await service.receive({
-                    submissionKey: crypto.randomUUID(),
                     document: presentationEnvelope(values, without)
                   })
                 ).record
@@ -1089,8 +1064,8 @@ describe("SubmissionService: presentations", () => {
           const document = presentationEnvelope(values, journeyId);
           const verdict = await service.validate({ document });
           expect(verdict, `${journeyId}: ${label}`).toEqual(await inProcess.validate({ document }));
-          const received = await service.receive({ submissionKey: crypto.randomUUID(), document });
-          const reference = await inProcess.receive({ submissionKey: crypto.randomUUID(), document });
+          const received = await service.receive({ document });
+          const reference = await inProcess.receive({ document });
           expect(received.record.status, `${journeyId}: ${label}`).toBe(reference.record.status);
           expect(received.record.values, `${journeyId}: ${label}`).toEqual(reference.record.values);
           expect(received.record.clientDerived, `${journeyId}: ${label}`).toEqual(reference.record.clientDerived);

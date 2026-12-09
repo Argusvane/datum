@@ -49,9 +49,9 @@ describe("submission service hardening", () => {
     };
     const service = make(liar);
     await service.register(form("f", "1"));
-    expect(
-      await refusal(service.receive({ submissionKey: crypto.randomUUID(), document: env() as never }))
-    ).toMatchObject({ code: "validator_unavailable" });
+    expect(await refusal(service.receive({ document: env() as never }))).toMatchObject({
+      code: "validator_unavailable"
+    });
     expect((seen[0] as { document?: unknown }).document).toEqual(env());
   });
 
@@ -59,20 +59,12 @@ describe("submission service hardening", () => {
     const service = make();
     await service.register(form("f", "1"));
     await service.register(form("f", "2", true));
-    const error = await refusal(
-      service.receive({ submissionKey: crypto.randomUUID(), document: env("f", "1", {}) as never })
-    );
+    const error = await refusal(service.receive({ document: env("f", "1", {}) as never }));
     expect(error).toMatchObject({ code: "version_superseded" });
     expect(statusOf(error as never)).toBe(409);
-    expect(
-      (await service.receive({ submissionKey: crypto.randomUUID(), document: env("f", "2", {}) as never })).record
-        .status
-    ).toBe("rejected");
+    expect((await service.receive({ document: env("f", "2", {}) as never })).record.status).toBe("rejected");
     await service.register(form("f", "1"), undefined, { open: true });
-    expect(
-      (await service.receive({ submissionKey: crypto.randomUUID(), document: env("f", "1", {}) as never })).record
-        .status
-    ).toBe("accepted");
+    expect((await service.receive({ document: env("f", "1", {}) as never })).record.status).toBe("accepted");
   });
 
   it("refuses unknown siblings of a signed wrapper's payload, and a wrapper without signatures or format", async () => {
@@ -80,19 +72,14 @@ describe("submission service hardening", () => {
     await service.register(form("f", "1", false, { maxLength: 5 }));
     const format = { scope: "envelope", placement: "wrapper", digest: "sha-256", canonicalization: "jcs" };
     const smuggled = { ...env("f", "1", { name: "WAY TOO LONG A NAME" }), payload: env(), signatures: [], format };
-    expect(
-      await refusal(service.receive({ submissionKey: crypto.randomUUID(), document: smuggled as never }))
-    ).toMatchObject({ code: "bad_document" });
-    expect(
-      await refusal(service.receive({ submissionKey: crypto.randomUUID(), document: { payload: env() } as never }))
-    ).toMatchObject({ code: "bad_document" });
-    expect(
-      await refusal(
-        service.receive({ submissionKey: crypto.randomUUID(), document: { payload: env(), signatures: [] } as never })
-      )
-    ).toMatchObject({ code: "bad_document" });
+    expect(await refusal(service.receive({ document: smuggled as never }))).toMatchObject({ code: "bad_document" });
+    expect(await refusal(service.receive({ document: { payload: env() } as never }))).toMatchObject({
+      code: "bad_document"
+    });
+    expect(await refusal(service.receive({ document: { payload: env(), signatures: [] } as never }))).toMatchObject({
+      code: "bad_document"
+    });
     const ok = await service.receive({
-      submissionKey: crypto.randomUUID(),
       document: { payload: env(), signatures: [], format } as never
     });
     expect(recordValuesOf(ok.record)).toEqual({ name: "x" });
@@ -105,7 +92,6 @@ describe("submission service hardening", () => {
       expect(
         await refusal(
           service.receive({
-            submissionKey: crypto.randomUUID(),
             document: env("f", "1", { name: "a" }, locale) as never
           })
         )
@@ -114,7 +100,6 @@ describe("submission service hardening", () => {
     expect(
       (
         await service.receive({
-          submissionKey: crypto.randomUUID(),
           document: env("f", "1", { name: "a" }, "fr-CA") as never
         })
       ).record.status
@@ -126,10 +111,7 @@ describe("submission service hardening", () => {
     const victim = await service.register(form("x@1", "0", true));
     const shadow = await service.register(form("x", "1@0", false));
     expect(shadow.key).not.toBe(victim.key);
-    expect(
-      (await service.receive({ submissionKey: crypto.randomUUID(), document: env("x@1", "0", {}) as never })).record
-        .status
-    ).toBe("rejected");
+    expect((await service.receive({ document: env("x@1", "0", {}) as never })).record.status).toBe("rejected");
   });
 
   it("says in the stored summary what a signature covers", async () => {
@@ -164,7 +146,6 @@ describe("submission service hardening", () => {
       format
     });
     const r = await service.receive({
-      submissionKey: crypto.randomUUID(),
       document: { format, payload: env("f", "2"), signatures: [signature!] } as never
     });
     expect(r.record.signatures?.envelope).toEqual({ count: 1, status: "valid", scope: "values" });
@@ -174,40 +155,28 @@ describe("submission service hardening", () => {
     const service = make();
     await service.register(form("f", "2.0.0"));
     await service.register(form("f", "1.0.0")); // listed after the newer one, still the older
-    expect(
-      await refusal(service.receive({ submissionKey: crypto.randomUUID(), document: env("f", "1.0.0") as never }))
-    ).toMatchObject({ code: "version_superseded" });
-    expect(
-      (await service.receive({ submissionKey: crypto.randomUUID(), document: env("f", "2.0.0") as never })).record
-        .status
-    ).toBe("accepted");
+    expect(await refusal(service.receive({ document: env("f", "1.0.0") as never }))).toMatchObject({
+      code: "version_superseded"
+    });
+    expect((await service.receive({ document: env("f", "2.0.0") as never })).record.status).toBe("accepted");
     await service.register(form("f", "10.0.0"));
-    expect(
-      await refusal(service.receive({ submissionKey: crypto.randomUUID(), document: env("f", "2.0.0") as never }))
-    ).toMatchObject({ code: "version_superseded" });
+    expect(await refusal(service.receive({ document: env("f", "2.0.0") as never }))).toMatchObject({
+      code: "version_superseded"
+    });
     await service.deleteEntry(catalogKeyOf("f", "10.0.0"));
-    expect(
-      (await service.receive({ submissionKey: crypto.randomUUID(), document: env("f", "2.0.0") as never })).record
-        .status
-    ).toBe("accepted");
+    expect((await service.receive({ document: env("f", "2.0.0") as never })).record.status).toBe("accepted");
     await service.deleteEntry(catalogKeyOf("f", "2.0.0"));
-    expect(
-      (await service.receive({ submissionKey: crypto.randomUUID(), document: env("f", "1.0.0") as never })).record
-        .status
-    ).toBe("accepted");
+    expect((await service.receive({ document: env("f", "1.0.0") as never })).record.status).toBe("accepted");
   });
 
   it("falls back to registration order when versions do not parse", async () => {
     const service = make();
     await service.register(form("f", "spring"));
     await service.register(form("f", "summer"));
-    expect(
-      await refusal(service.receive({ submissionKey: crypto.randomUUID(), document: env("f", "spring") as never }))
-    ).toMatchObject({ code: "version_superseded" });
-    expect(
-      (await service.receive({ submissionKey: crypto.randomUUID(), document: env("f", "summer") as never })).record
-        .status
-    ).toBe("accepted");
+    expect(await refusal(service.receive({ document: env("f", "spring") as never }))).toMatchObject({
+      code: "version_superseded"
+    });
+    expect((await service.receive({ document: env("f", "summer") as never })).record.status).toBe("accepted");
   });
 
   it("answers bad_document, never a TypeError, to a document without its envelope parts", async () => {
@@ -227,41 +196,10 @@ describe("submission service hardening", () => {
       nothing: null
     };
     for (const [name, document] of Object.entries(bad)) {
-      const error = await refusal(service.receive({ submissionKey: crypto.randomUUID(), document: document as never }));
+      const error = await refusal(service.receive({ document: document as never }));
       expect(error, name).toMatchObject({ code: "bad_document" });
       expect(statusOf(error as never), name).toBe(400);
     }
-  });
-
-  it("keeps one record for an attempt delivered again, even at once, and answers the retry with it", async () => {
-    const store = new InMemorySubmissionStore();
-    let n = 0;
-    const service = createSubmissionService({ store, validator: createKernelValidator(), ids: () => `r${++n}` });
-    await service.register(form("f", "1"));
-    const a = await service.receive({ submissionKey: "attempt-a", document: env() as never });
-    const b = await service.receive({ submissionKey: "attempt-a", document: env() as never });
-    expect(b.record.id).toBe(a.record.id);
-    expect(b.record.digest).toBe(a.record.digest);
-    expect(b.errors).toEqual([]);
-    // Two of a kind in flight together share one run.
-    const [c, d] = await Promise.all([
-      service.receive({ submissionKey: "attempt-c", document: env("f", "1", { name: "y" }) as never }),
-      service.receive({ submissionKey: "attempt-c", document: env("f", "1", { name: "y" }) as never })
-    ]);
-    expect(d.record.id).toBe(c.record.id);
-    expect(await store.countRecords()).toBe(2);
-    // Another attempt with the same answers is another record; a rejected delivery is kept each time it is sent.
-    expect((await service.receive({ submissionKey: "attempt-e", document: env() as never })).record.id).not.toBe(
-      a.record.id
-    );
-    await service.register(form("g", "1", true));
-    const first = await service.receive({ submissionKey: "attempt-g", document: env("g", "1", { name: "" }) as never });
-    const second = await service.receive({
-      submissionKey: "attempt-g",
-      document: env("g", "1", { name: "" }) as never
-    });
-    expect([first.record.status, second.record.status]).toEqual(["rejected", "rejected"]);
-    expect(second.record.id).not.toBe(first.record.id);
   });
 
   it("refuses a body past maxBodyBytes (default 1 MiB) with payload_too_large, a 413, and keeps nothing", async () => {
@@ -270,11 +208,10 @@ describe("submission service hardening", () => {
     await service.register(form("f", "1"));
     const big = env("f", "1", { name: "x".repeat(1024 * 1024) });
     for (const call of [
-      () => service.receive({ submissionKey: crypto.randomUUID(), document: big as never }),
+      () => service.receive({ document: big as never }),
       () => service.validate({ document: big as never }),
       () =>
         service.receive({
-          submissionKey: crypto.randomUUID(),
           formId: "f",
           formVersion: "1",
           values: big.submission.values
@@ -295,7 +232,6 @@ describe("submission service hardening", () => {
     expect(
       await refusal(
         small.receive({
-          submissionKey: crypto.randomUUID(),
           document: env("f", "1", { name: "€".repeat(400) }) as never
         })
       )
@@ -303,7 +239,6 @@ describe("submission service hardening", () => {
     expect(
       (
         await small.receive({
-          submissionKey: crypto.randomUUID(),
           document: env("f", "1", { name: "€".repeat(100) }) as never
         })
       ).record.status
@@ -315,9 +250,7 @@ describe("submission service hardening", () => {
       maxBodyBytes: Infinity
     });
     await wide.register(form("f", "1"));
-    expect((await wide.receive({ submissionKey: crypto.randomUUID(), document: big as never })).record.status).toBe(
-      "accepted"
-    );
+    expect((await wide.receive({ document: big as never })).record.status).toBe("accepted");
   });
 
   it("measures a bare delivery whole and holds its locale to a language tag", async () => {
@@ -328,7 +261,6 @@ describe("submission service hardening", () => {
     for (const extra of [{ locale: huge }, { journeyId: huge }]) {
       const error = await refusal(
         service.receive({
-          submissionKey: crypto.randomUUID(),
           formId: "f",
           formVersion: "1",
           values: { name: "a" },
@@ -341,7 +273,6 @@ describe("submission service hardening", () => {
     expect(
       await refusal(
         service.receive({
-          submissionKey: crypto.randomUUID(),
           formId: "f",
           formVersion: "1",
           values: { name: "a" },
@@ -353,7 +284,6 @@ describe("submission service hardening", () => {
     expect(
       (
         await service.receive({
-          submissionKey: crypto.randomUUID(),
           formId: "f",
           formVersion: "1",
           values: { name: "a" },
@@ -361,28 +291,6 @@ describe("submission service hardening", () => {
         })
       ).record.locale
     ).toBe("fr-CA");
-  });
-
-  it("checks the record the store returns before treating it as the replay", async () => {
-    const inner = new InMemorySubmissionStore();
-    const naive = Object.create(inner) as SubmissionStore;
-    // A host store that ignores the key filter answers the newest accepted record of the form.
-    (naive as unknown as { listRecords: SubmissionStore["listRecords"] }).listRecords = (options) => {
-      const { submissionKey: _ignored, ...filter } = (options?.filter ?? {}) as Record<string, unknown>;
-      return inner.listRecords({ ...options, filter } as never);
-    };
-    const service = createSubmissionService({ store: naive, validator: createKernelValidator() });
-    await service.register(form("f", "1"));
-    const first = await service.receive({
-      submissionKey: crypto.randomUUID(),
-      document: env("f", "1", { name: "first" }) as never
-    });
-    const second = await service.receive({
-      submissionKey: crypto.randomUUID(),
-      document: env("f", "1", { name: "second" }) as never
-    });
-    expect(second.record.id).not.toBe(first.record.id);
-    expect(await inner.countRecords()).toBe(2);
   });
 
   it("answers a verdict past the sandbox's cap under its own code, a 503 with the other failed runs, never a 422", async () => {
@@ -401,7 +309,7 @@ describe("submission service hardening", () => {
     const service = createSubmissionService({ store, validator: tooBig });
     await service.register(form("f", "1"));
     for (const call of [
-      () => service.receive({ submissionKey: crypto.randomUUID(), document: env() as never }),
+      () => service.receive({ document: env() as never }),
       () => service.validate({ document: env() as never })
     ]) {
       const error = await refusal(call());
@@ -420,9 +328,9 @@ describe("submission service hardening", () => {
       }
     });
     await broken.register(form("f", "1"));
-    expect(
-      await refusal(broken.receive({ submissionKey: crypto.randomUUID(), document: env() as never }))
-    ).toMatchObject({ code: "validator_unavailable" });
+    expect(await refusal(broken.receive({ document: env() as never }))).toMatchObject({
+      code: "validator_unavailable"
+    });
   });
 
   it("keeps the delivered document raw and the judged values folded: record.document is the signed input, record.values the fold", async () => {
@@ -465,7 +373,7 @@ describe("submission service hardening", () => {
         values: { employed: false, employer: "X".repeat(5000), email: "a@b.c" }
       }
     };
-    const { record } = await service.receive({ submissionKey: crypto.randomUUID(), document: document as never });
+    const { record } = await service.receive({ document: document as never });
     expect(record.status).toBe("accepted");
     // The fold drops the answer of the page the path skipped from what the record judged...
     expect(Object.keys(recordValuesOf(record))).toEqual(["employed", "email"]);

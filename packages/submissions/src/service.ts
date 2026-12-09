@@ -226,20 +226,11 @@ export type DeliveryInput =
   | { formId: string; formVersion: string; values: Record<string, unknown>; locale?: string; journeyId?: string };
 
 /**
- * What a submission key looks like: what the browser mints once per submit attempt (a UUID), or a
- * key another channel makes the same way (an import keys on the file it read): 1 to 128 letters,
- * digits, `.`, `_`, `:` and `-`, starting with a letter or digit.
+ * A delivery. Each one is judged and kept as a new record: a double click or a proxy's repeat
+ * makes two, and a host that wants one keeps its own key and checks it before it calls `receive`.
+ * A `submissionKey` an older page still sends beside the document is ignored.
  */
-export const SUBMISSION_KEY_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/;
-
-/**
- * A delivery and the key of the submit attempt it belongs to. The key, not the answers,
- * says whether two deliveries are one submission: a retry of the same attempt (a double click, a
- * proxy's repeat) carries the same key and document and is answered with the first record; two
- * people who give the same answers send two keys and are two records; a known key with another
- * document is refused (`submission.keyConflict`).
- */
-export type ReceiveInput = DeliveryInput & { submissionKey: string };
+export type ReceiveInput = DeliveryInput;
 
 /**
  * What the server knows of a request beside its body, for one `receive` or `validate`: the values
@@ -280,7 +271,7 @@ export interface ReceiveResult {
  * page's components and those on the form as a whole. The values are every submittable answer
  * either way, so the server works the path out from all of them, as the browser did.
  */
-export type ValidateInput = DeliveryInput & { scope?: "page" | "journey"; pageId?: string; submissionKey?: string };
+export type ValidateInput = DeliveryInput & { scope?: "page" | "journey"; pageId?: string };
 
 /** What {@link SubmissionService.validate} answers: `receive`'s verdict, with nothing stored. */
 export interface ValidationVerdict {
@@ -703,24 +694,6 @@ function hostErrorsOf(errors: readonly WasmValidationError[]): HostError[] {
  */
 function blocks(errors: readonly WasmValidationError[]): boolean {
   return errors.some((error) => error.severity !== "warning" && error.severity !== "info");
-}
-
-/**
- * The submission key a delivery carries, checked: a body without one, or with one that is not a
- * key, is refused before anything is judged, so no delivery is ever kept without the key that
- * tells a retry from another person's identical answers.
- */
-function submissionKeyOf(input: ReceiveInput): string {
-  const key: unknown = (input as { submissionKey?: unknown }).submissionKey;
-  if (typeof key !== "string" || !SUBMISSION_KEY_PATTERN.test(key)) {
-    throw new SubmissionServiceError(
-      "bad_document",
-      key === undefined
-        ? "A delivery carries the submission key of its submit attempt (submissionKey): one key per attempt, the same on a retry."
-        : "The submission key is 1 to 128 letters, digits, '.', '_', ':' or '-', starting with a letter or digit."
-    );
-  }
-  return key;
 }
 
 /**
@@ -1544,18 +1517,11 @@ export function createSubmissionService(deps: SubmissionServiceDeps): Submission
     };
   }
 
-  /**
-   * Deliveries being judged now, by form and submission key: a second with the same document shares
-   * the first's run; one with another document waits for it, and is then judged against what it kept.
-   */
-  const receiving = new Map<string, { digest: string; work: Promise<ReceiveResult> }>();
-
-  /** Judges a delivery that is not already kept, and keeps it. */
+  /** Judges a delivery and keeps it as a new record. */
   async function deliver(
     entry: FormCatalogEntry,
     document: DeliveredDocument,
     digest: string,
-    submissionKey: string,
     source: SubmissionSource,
     hostContext: Record<string, unknown> | undefined,
     choiceOptions?: ChoiceOptions
@@ -1600,7 +1566,6 @@ export function createSubmissionService(deps: SubmissionServiceDeps): Submission
       ...(verdict.serverRules ? { serverRules: verdict.serverRules } : {}),
       ...(verdict.visibilitySkipped ? { visibilitySkipped: verdict.visibilitySkipped } : {}),
       digest,
-      submissionKey,
       locale: envelope.submission.locale,
       source,
       errors: verdict.errors,
@@ -1866,56 +1831,13 @@ export function createSubmissionService(deps: SubmissionServiceDeps): Submission
     async receive(input, options = {}) {
       measureBody(input);
       refuseCheckRequest(input);
-      const submissionKey = submissionKeyOf(input);
       const source = options.source ?? "api";
       const hostContext = plainHostContext(options.hostContext);
       const choiceOptions = plainChoiceOptions(options.choiceOptions);
       const { entry, document } = await documentOf(input);
-      // A submission is its attempt's key, not its answers: a retry of the same attempt (a double
-      // click, a proxy's repeat) is answered with the record its first delivery kept, while two
-      // people who give the same answers are two records. A known key with another document is
-      // refused and never answered with the stored record, so a guessed key reads nothing.
-      const digest = submissionDigest(document);
-      const formKey = catalogKeyOf(entry.formId, entry.formVersion);
-      const flightKey = `${formKey}|${submissionKey}`;
-      const running = receiving.get(flightKey);
-      if (running !== undefined && running.digest === digest) {
-        return running.work;
-      }
-      const work = (async (): Promise<ReceiveResult> => {
-        if (running !== undefined) {
-          await running.work.catch(() => undefined);
-        }
-        // The store's answer is checked, not trusted: a store that ignores the filter would
-        // otherwise hand back some other delivery's record and this one would be lost.
-        const kept = (
-          await store.listRecords({ filter: { formKey, status: "accepted", submissionKey }, limit: 1 })
-        ).items.find(
-          (record) =>
-            record.submissionKey === submissionKey &&
-            record.status === "accepted" &&
-            record.formId === entry.formId &&
-            record.formVersion === entry.formVersion
-        );
-        if (kept !== undefined) {
-          if (kept.digest !== digest) {
-            throw new SubmissionServiceError(
-              "submission.keyConflict",
-              "This submission key was already used for a different submission: a new submit attempt carries a new key."
-            );
-          }
-          return { record: kept, receipt: receiptOf(kept, entry.settings), errors: [] };
-        }
-        return deliver(entry, document, digest, submissionKey, source, hostContext, choiceOptions);
-      })();
-      const settled = (): void => {
-        if (receiving.get(flightKey)?.work === work) {
-          receiving.delete(flightKey);
-        }
-      };
-      work.then(settled, settled);
-      receiving.set(flightKey, { digest, work });
-      return work;
+      // Every delivery is a new record, a repeat of the same document too: the digest says what was
+      // delivered, not whether it was delivered before.
+      return deliver(entry, document, submissionDigest(document), source, hostContext, choiceOptions);
     },
 
     async validate(input, options = {}) {
@@ -2048,17 +1970,14 @@ export function createSubmissionService(deps: SubmissionServiceDeps): Submission
         signatureStatus = undefined;
       }
       const source = options.source ?? "pdf-import";
-      // The file is the submission: importing the same PDF again is a retry of the same import.
-      const submissionKey = `pdf:${bytesDigest(bytes)}`;
       const received = extracted.document
-        ? await service.receive({ document: extracted.document, submissionKey }, { source })
+        ? await service.receive({ document: extracted.document }, { source })
         : await service.receive(
             {
               formId: extracted.formId,
               formVersion: extracted.formVersion,
               values: extracted.values ?? {},
-              ...(extracted.locale ? { locale: extracted.locale } : {}),
-              submissionKey
+              ...(extracted.locale ? { locale: extracted.locale } : {})
             },
             { source }
           );
