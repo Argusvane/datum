@@ -84,7 +84,7 @@ export const HOST_CONTEXT: CapabilityModule = {
       capability: "host-context",
       order: 1951,
       oracle: "HostContextContract#hcx01AnAdminContextMakesTheAdminNoteRequired",
-      expects: `with ${TEST_ROLE_HEADER}: admin, POST <api>/submissions/validate {document: {name} (journey main), scope: journey | page (pageId p1)} -> 200 accepted false with {field: "admin_note", code: "required"} among the errors; POST <api>/submissions {document, submissionKey} -> 422 with the same error`,
+      expects: `with ${TEST_ROLE_HEADER}: admin, POST <api>/submissions/validate {document: {name} (journey main), scope: journey | page (pageId p1)} -> 200 accepted false with {field: "admin_note", code: "required"} among the errors; POST <api>/submissions {document} -> 422 with the same error`,
       async run(context) {
         for (const scope of ["journey", "page"] as const) {
           const refused = verdict(await checkOf(context, hostContextEnvelope(nameOnly()), scope, "admin"), scope);
@@ -110,7 +110,7 @@ export const HOST_CONTEXT: CapabilityModule = {
       capability: "host-context",
       order: 1952,
       oracle: "HostContextContract#hcx02AUserContextLeavesTheAdminNoteOut",
-      expects: `with ${TEST_ROLE_HEADER}: user, POST <api>/submissions/validate {document: {name}, scope: journey} -> 200 accepted true; POST <api>/submissions {document, submissionKey} -> 200`,
+      expects: `with ${TEST_ROLE_HEADER}: user, POST <api>/submissions/validate {document: {name}, scope: journey} -> 200 accepted true; POST <api>/submissions {document} -> 200`,
       async run(context) {
         const accepted = verdict(
           await checkOf(context, hostContextEnvelope(nameOnly()), "journey", "user"),

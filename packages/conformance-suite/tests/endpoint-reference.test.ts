@@ -92,11 +92,10 @@ describe("the reference @argusvane/datum-submissions server (the real service be
     expect(readOnly.endpoint.requestsSent).toBe(server.seen.length);
   });
 
-  it("skips the submit-only rows and says why, and skips REC-12 (a replay stores records) without --allow-writes", () => {
+  it("skips the submit-only rows and says why without --allow-writes", () => {
     const rec08 = readOnly.results.find((entry) => entry.id === "REC-08");
     expect(rec08?.status).toBe("SKIP");
     expect(rec08?.notes).toMatch(/--allow-writes/);
-    expect(statusOf(readOnly.results, "REC-12")).toBe("SKIP");
     expect(statusOf(readOnly.results, "CAN-06")).toBe("SKIP");
     expect(readOnly.results.find((entry) => entry.id === "REC-14")?.notes).toMatch(/no 429/);
     expect(statusOf(readOnly.results, "RES-16")).toBe("SKIP");
@@ -109,11 +108,6 @@ describe("the reference @argusvane/datum-submissions server (the real service be
     expect(enforcedProblems(run.results)).toEqual([]);
     expect(statusOf(run.results, "REC-08")).toBe("PASS");
     expect(statusOf(run.results, "CAN-06")).toBe("PASS");
-    expect(statusOf(run.results, "REC-12")).toBe("PASS");
-    expect(run.results.find((entry) => entry.id === "REC-12")?.variants?.[0]?.observed).toMatchObject({
-      kind: "answer",
-      json: { outcome: "same-record", handled: true }
-    });
     expect(statusOf(run.results, "JRN-07")).toBe("PASS");
     // heavy vectors run under the full gate (pending ones as XPASS/XFAIL, enforced ones as PASS)
     expect(["PASS", "XPASS", "XFAIL"]).toContain(statusOf(run.results, "RES-16"));

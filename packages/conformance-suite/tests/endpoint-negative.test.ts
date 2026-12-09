@@ -177,8 +177,7 @@ describe("negative servers: each is the reference server with one thing wrong, a
           document: {
             versionContext: { form: { id: "datum-security-suite", version: "1" } },
             submission: { locale: "en", values: { name: `n${(seq += 1)}`, addr: { city: "x" } } }
-          } as never,
-          submissionKey: `check-${seq}`
+          } as never
         });
         return verdict;
       };

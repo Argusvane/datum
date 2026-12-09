@@ -278,41 +278,18 @@ describe("datum-host-check against a broken host: one fault at a time fails the 
       message: /the body is not JSON/
     },
     {
-      name: "a redelivery that runs the handler again",
+      name: "a redelivery answered with the first receipt",
       caseId: "SUB-06",
       capabilities: "submissions",
       fault: (request, response) => {
-        if (request.body.toString().includes("Grace Hopper")) {
+        if (request.method === "POST" && request.body.toString().includes("Grace Hopper")) {
           response.writeHead(200, { "Content-Type": "application/json" });
-          response.end(
-            JSON.stringify({
-              status: "accepted",
-              id: `r${Math.random()}`,
-              reference: "x",
-              digest: "d".repeat(64),
-              handled: false
-            })
-          );
+          response.end(JSON.stringify({ status: "accepted", id: "r1", reference: "x", digest: "d".repeat(64) }));
           return true;
         }
         return false;
       },
-      message: /handled/
-    },
-    {
-      name: "a known key whose new document is judged before the key is looked up",
-      caseId: "SUB-06",
-      capabilities: "submissions",
-      fault: (request, response) => {
-        const body = request.body.toString();
-        if (request.method === "POST" && body.includes("Grace Hopper") && body.includes('"code":"abc"')) {
-          response.writeHead(422, { "Content-Type": "application/json" });
-          response.end('{"errors":[{"field":"code","code":"pattern"}]}');
-          return true;
-        }
-        return false;
-      },
-      message: /fails a rule: expected HTTP 409/
+      message: /answered with the first record/
     },
     {
       name: "a definition without an ETag",
@@ -637,7 +614,9 @@ describe("the exit codes", () => {
     expect((JSON.parse(list.out) as { cases: unknown[] }).cases).toHaveLength(50);
     const explain = await check(["explain", "sub-06"]);
     expect(explain.code).toBe(0);
-    expect(explain.out).toContain("SubmissionsContract#aSubmitAttemptIsOneRecordByItsKey");
+    expect(explain.out).toContain(
+      "SubmissionsContract#everyDeliveryIsANewSubmissionAndASubmissionKeyFromACachedPageIsIgnored"
+    );
     expect((await check(["explain", "NOPE-1"])).code).toBe(2);
     expect((await check(["--help"])).out).toContain("--csrf cookie:");
     expect((await check(["--version"])).out).toMatch(/^datum-host-check \d+\.\d+\.\d+/);

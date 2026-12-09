@@ -1,5 +1,3 @@
-import { randomUUID } from "node:crypto";
-
 import { hostCase, type CapabilityModule, type CaseContext } from "../case.js";
 import { check, expectCode, expectEqual, expectMatches, expectSet, expectStatus, textAt } from "../expect.js";
 import {
@@ -15,7 +13,7 @@ import {
   wrapped,
   type Control
 } from "../fixtures.js";
-import { asBoolean, asString, has, isRecord, path } from "../json.js";
+import { asBoolean, asString, has, isRecord, path, type JsonValue } from "../json.js";
 import { CSRF_TOKEN, FIXTURE_FORM, REACHABLE, SUBMIT_ROUTE, VALIDATE_ROUTE } from "../preflight.js";
 import type { Reply } from "../http.js";
 
@@ -23,10 +21,9 @@ import type { Reply } from "../http.js";
  * SUB: story one, the receiving routes, over the kit's fixture form with the host's real kernel
  * (the Java kit's SubmissionsContract, @Order 1101-1107). The golden control documents (CTL-01
  * accepted, CTL-02 to CTL-04 refused with the kernel's errors), the journey check, the refusals that
- * come before the kernel is asked (409 stale version, 415, 413, 400, 404), and the submission key: a
- * retry of one attempt answered with the first receipt, another attempt with the same answers a
- * second record, a known key with another document 409 (before the document is judged, so an invalid
- * one is 409 too). A journey check has the one verdict shape (errors blocking only, notes for the
+ * come before the kernel is asked (409 stale version, 415, 413, 400, 404), and every delivery a new
+ * record: the same document twice is two receipts, and a `submissionKey` an older page still sends
+ * beside the document is ignored. A journey check has the one verdict shape (errors blocking only, notes for the
  * rest, no null field) and a strict request (400 for a bare document, a missing scope, a page beside
  * a journey scope, a page check with no page). The host serves the fixture form at version 1 and
  * allows at least 20 submissions a minute from one address.
@@ -103,7 +100,7 @@ export const SUBMISSIONS: CapabilityModule = {
       order: 1101,
       oracle: "SubmissionsContract#theGoldenValidDocumentIsAcceptedWithADigestAndAReceipt",
       expects:
-        "POST <api>/submissions {document: CTL-01, submissionKey} -> 200 JSON, status accepted, a 64-hex digest and an id; the bare CTL-01 document, or {document} with no key -> 400 bad_document",
+        "POST <api>/submissions {document: CTL-01} -> 200 JSON, status accepted, a 64-hex digest and an id, and no handled member",
       async run(context) {
         const reply = await submit(context, delivered(envelope("CTL-01")));
         expectStatus(reply, 200);
@@ -117,13 +114,7 @@ export const SUBMISSIONS: CapabilityModule = {
         expectEqual(digest.length, 64, "the digest's length");
         expectMatches(digest, /[0-9a-f]{64}/, "digest");
         check(textAt(body, "id").trim() !== "", "the receipt's id is blank");
-        // A delivery carries its submit attempt's key; without one it is never received.
-        const bare = await submit(context, JSON.stringify(envelope("CTL-01")));
-        expectStatus(bare, 400, "the bare document");
-        expectCode(bare, "bad_document", "the bare document");
-        const keyless = await submit(context, JSON.stringify({ document: envelope("CTL-01") }));
-        expectStatus(keyless, 400, "a delivery without a key");
-        expectCode(keyless, "bad_document", "a delivery without a key");
+        check(!has(body, "handled"), () => `the receipt holds handled: ${JSON.stringify(body)}`);
       }
     }),
     hostCase({
@@ -219,49 +210,41 @@ export const SUBMISSIONS: CapabilityModule = {
       id: "SUB-06",
       capability: "submissions",
       order: 1106,
-      oracle: "SubmissionsContract#aSubmitAttemptIsOneRecordByItsKey",
+      oracle: "SubmissionsContract#everyDeliveryIsANewSubmissionAndASubmissionKeyFromACachedPageIsIgnored",
       expects:
-        "one document no other case sends, posted twice with one key -> 200 both, handled false then true, the second answer repeats the first receipt's id, reference and digest; the same answers under another key -> 200 handled false with another id; the first key with another document -> 409 submission.keyConflict; the first key with another document that fails a rule -> 409 submission.keyConflict too, never 422 (a known key is answered before the document is judged)",
+        "one document no other case sends, posted twice -> 200 both, another id each time and the same digest; {document, submissionKey} as a page cached before keys were removed sends it, twice with one key -> 200 both with another id each time; a submissionKey that is a number -> 200",
       async run(context) {
         // A document no other case sends: the name differs from every golden control and from earlier runs
         // (Long.toString(System.nanoTime() % 100000, 36), as the Java kit makes it).
         const values = controlValues("CTL-01");
         values["name"] = `Grace Hopper ${Number(process.hrtime.bigint() % 100000n).toString(36)}`;
-        const attempt = randomUUID();
-        const body = delivered(envelopeOf(VERSION, values), attempt);
+        const body = delivered(envelopeOf(VERSION, values));
         const first = await submit(context, body);
         expectStatus(first, 200, "the first delivery");
         const again = await submit(context, body);
         expectStatus(again, 200, "the second delivery");
         const firstBody = first.json();
         const againBody = again.json();
-        expectEqual(asBoolean(path(firstBody, "handled"), true), false, "the first answer's handled");
-        expectEqual(asBoolean(path(againBody, "handled"), false), true, "the second answer's handled");
-        // The first receipt again: the handler did not run.
-        expectEqual(textAt(againBody, "id"), textAt(firstBody, "id"), "id");
-        expectEqual(textAt(againBody, "reference"), textAt(firstBody, "reference"), "reference");
+        // Judged and handed on again: another record, with the same digest.
+        check(
+          textAt(againBody, "id") !== textAt(firstBody, "id"),
+          "the second delivery was answered with the first record"
+        );
         expectEqual(textAt(againBody, "digest"), textAt(firstBody, "digest"), "digest");
 
-        // Another person with the same answers: another attempt, another record.
-        const other = await submit(context, delivered(envelopeOf(VERSION, values)));
-        expectStatus(other, 200, "the same answers under another key");
-        expectEqual(asBoolean(path(other.json(), "handled"), true), false, "the other attempt's handled");
+        // A page cached before the submission key was removed still sends one beside the document: it is
+        // ignored, so the same key twice is two records, and a key that was never a valid one is no refusal.
+        const legacy = (submissionKey: JsonValue): string =>
+          JSON.stringify({ document: envelopeOf(VERSION, values), submissionKey });
+        const keyed = await submit(context, legacy("attempt-1"));
+        const keyedAgain = await submit(context, legacy("attempt-1"));
+        expectStatus(keyed, 200, "a delivery with an older page's key");
+        expectStatus(keyedAgain, 200, "the same key again");
         check(
-          textAt(other.json(), "id") !== textAt(firstBody, "id"),
-          "the other attempt was answered with the first record"
+          textAt(keyedAgain.json(), "id") !== textAt(keyed.json(), "id"),
+          "the same key again was answered with the first record"
         );
-
-        // The first key with another document: refused, never answered with the first receipt.
-        const changed = { ...values, name: `${String(values["name"])} again` };
-        const conflict = await submit(context, delivered(envelopeOf(VERSION, changed), attempt));
-        expectStatus(conflict, 409, "a known key with another document");
-        expectCode(conflict, "submission.keyConflict", "a known key with another document");
-
-        // The first key with a document the form refuses: still the conflict, not the errors. A known
-        // key is answered before the document is judged, so every host gives the same answer here.
-        const refused = await submit(context, delivered(envelopeOf(VERSION, { ...values, code: "abc" }), attempt));
-        expectStatus(refused, 409, "a known key with another document that fails a rule");
-        expectCode(refused, "submission.keyConflict", "a known key with another document that fails a rule");
+        expectStatus(await submit(context, legacy(7)), 200, "a key that is a number");
       }
     }),
     hostCase({

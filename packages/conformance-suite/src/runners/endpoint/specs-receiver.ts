@@ -1,5 +1,3 @@
-import { randomUUID } from "node:crypto";
-
 import { validValues } from "../../fixtures/base-form.js";
 import { CONTROL_VALUES, POLLUTION_MARKER, TOSTRING_MARKER } from "../../fixtures/controls.js";
 import type { Json } from "../../observation.js";
@@ -50,9 +48,6 @@ const valid = (): Record<string, Json> => validValues() as Record<string, Json>;
 function withValues(more: Record<string, Json>): Json {
   return { ...valid(), ...more };
 }
-
-/** One run's submission keys: fresh per run, so a host that remembers keys across runs never meets one twice. */
-const RUN_KEY = randomUUID();
 
 const SIGNING_FORMAT = { scope: "envelope", placement: "wrapper", digest: "sha-256", canonicalization: "jcs" };
 
@@ -241,44 +236,6 @@ export const RECEIVER_ENDPOINT_SPECS: Record<string, EndpointSpec> = {
         "submit-hostile",
         [submit({ values: CONTROL_VALUES["CTL-06"]() })],
         all(any(accepted(true), accepted(false)), without("polluted", POLLUTION_MARKER, TOSTRING_MARKER))
-      )
-    ]
-  },
-  "REC-12": {
-    note: "A delivery is one submission by its submissionKey (one per submit attempt, the same on a retry). The same key and document again is answered with the first record, never refused; the same key with another document is refused 409 submission.keyConflict; a delivery without a key is refused 400 bad_document; two keys with the same answers are two records",
-    rows: [
-      row(
-        "same-attempt-twice",
-        [submit({ submissionKey: `${RUN_KEY}-again` }), submit({ submissionKey: `${RUN_KEY}-again` })],
-        { op: "answerPath", path: "outcome", equals: "same-record" },
-        {
-          procedure: "replay-same-record",
-          profiles: ["submissions"],
-          skipNote: "the retry rule is the submissions service's"
-        }
-      ),
-      row(
-        "key-reused-for-another-document",
-        [
-          submit({ submissionKey: `${RUN_KEY}-reused` }),
-          submit({ submissionKey: `${RUN_KEY}-reused`, values: withValues({ name: "Someone Else" }) })
-        ],
-        { op: "refusal", anyOf: ["outdated"], codes: ["submission.keyConflict"] },
-        { profiles: ["submissions"], skipNote: "the key rule is the submissions service's" }
-      ),
-      row("no-key", [submit({ submissionKey: null })], badDocument, {
-        profiles: ["submissions"],
-        skipNote: "the key rule is the submissions service's"
-      }),
-      row(
-        "two-attempts-same-answers",
-        [submit(), submit()],
-        { op: "answerPath", path: "outcome", equals: "new-record" },
-        {
-          procedure: "replay-same-record",
-          profiles: ["submissions"],
-          skipNote: "the key rule is the submissions service's"
-        }
       )
     ]
   },

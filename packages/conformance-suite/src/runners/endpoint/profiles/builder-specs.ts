@@ -309,7 +309,6 @@ export const BUILDER_FORM_OF: Readonly<Record<string, readonly string[]>> = {
   "REC-03": ["BLD-05"],
   "REC-04": ["BLD-06", "DEF-06"],
   "REC-11": ["DEF-07"],
-  "REC-12": ["BLD-07"],
   "REC-13": ["BLD-04"],
   "RES-05": ["BLD-05"],
   "RES-06": ["BLD-06"],

@@ -138,7 +138,7 @@ export function dryRunReport(
 
 export async function startMockHost(options: MockHostOptions = {}): Promise<MockHost> {
   const seen: SeenRequest[] = [];
-  const receipts = new Map<string, { id: string; reference: string; digest: string }>();
+  let receipts = 0;
   const limit = options.floodLimit ?? 30;
   let submits = 0;
   let addressed = 0;
@@ -199,10 +199,6 @@ export async function startMockHost(options: MockHostOptions = {}): Promise<Mock
       );
       return;
     }
-    if (typeof parsed["submissionKey"] !== "string") {
-      error(response, 400, "bad_document");
-      return;
-    }
     if (errors.length > 0) {
       json(response, 422, { errors });
       return;
@@ -211,8 +207,7 @@ export async function startMockHost(options: MockHostOptions = {}): Promise<Mock
       status: "accepted",
       id: randomUUID(),
       reference: "HC-1",
-      digest: createHash("sha256").update(JSON.stringify(parsed)).digest("hex"),
-      handled: false
+      digest: createHash("sha256").update(JSON.stringify(parsed)).digest("hex")
     });
   }
 
@@ -330,13 +325,7 @@ export async function startMockHost(options: MockHostOptions = {}): Promise<Mock
         error(response, 409, "form.outdated");
         return;
       }
-      const submissionKey = parsed["submissionKey"];
-      if (
-        path === "/api/submissions" &&
-        (parsed["document"] === undefined ||
-          typeof submissionKey !== "string" ||
-          !/^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/.test(submissionKey))
-      ) {
+      if (path === "/api/submissions" && parsed["document"] === undefined) {
         error(response, 400, "bad_document");
         return;
       }
@@ -353,24 +342,14 @@ export async function startMockHost(options: MockHostOptions = {}): Promise<Mock
         );
         return;
       }
-      // A known key is answered before the document is judged: the conflict even for a document the form refuses.
-      const digest = createHash("sha256").update(JSON.stringify(document)).digest("hex");
-      const known = receipts.get(String(submissionKey));
-      if (known !== undefined) {
-        if (known.digest !== digest) {
-          error(response, 409, "submission.keyConflict");
-          return;
-        }
-        json(response, 200, { status: "accepted", ...known, handled: true });
-        return;
-      }
+      // Every delivery is a new record: a submissionKey an older page sends beside the document is ignored.
       if (errors.length > 0) {
         json(response, 422, { errors });
         return;
       }
-      const receipt = { id: randomUUID(), reference: `SUB-${receipts.size + 1}`, digest };
-      receipts.set(String(submissionKey), receipt);
-      json(response, 200, { status: "accepted", ...receipt, handled: false });
+      const digest = createHash("sha256").update(JSON.stringify(document)).digest("hex");
+      receipts += 1;
+      json(response, 200, { status: "accepted", id: randomUUID(), reference: `SUB-${receipts}`, digest });
       return;
     }
     if (method === "GET" && path === "/datum/assets/host.json") {

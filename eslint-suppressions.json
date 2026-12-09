@@ -3164,7 +3164,7 @@
       "count": 1
     },
     "no-nested-ternary": {
-      "count": 4
+      "count": 2
     }
   },
   "packages/conformance-suite/src/runners/endpoint/http.ts": {

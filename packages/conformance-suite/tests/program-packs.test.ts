@@ -33,7 +33,7 @@ describe("the program packs (RES, OPT, FIL, CTX, CAN, SEC)", () => {
   });
 
   it("holds the decided vectors as enforced; only PAR-06 stays pending", () => {
-    for (const id of ["ISO-04", "RES-02", "RES-19", "RES-20", "OPT-11", "OPT-12", "OPT-13", "REC-12", "JRN-07"]) {
+    for (const id of ["ISO-04", "RES-02", "RES-19", "RES-20", "OPT-11", "OPT-12", "OPT-13", "JRN-07"]) {
       expect(VECTORS.find((vector) => vector.id === id)?.gate.status, id).toBe("enforced");
     }
     const blocked = Object.fromEntries(

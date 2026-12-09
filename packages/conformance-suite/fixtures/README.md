@@ -56,7 +56,7 @@ await service.register(fixtureDefinition());
 The routes the run uses are `POST /api/submissions/validate`, `POST /api/submissions` (writes
 only), `GET /api/forms/:key/definition` and `GET /api/forms/:key/submissions` (the record count
 around a check, REC-13), with `:key` the catalog key `datum-security-suite@1`. The body is
-`{document, submissionKey}` for a delivery and `{document, scope, pageId?}` for a check. A host answers as
+`{document}` for a delivery and `{document, scope, pageId?}` for a check. A host answers as
 `packages/submissions/src/http-mapping.ts` does: `parseValidateRequest` for a check's strict request,
 `validationBody` (`{accepted, errors, notes?}`) for its verdict, `receiveResponse` for a delivery and
 `errorResponse` / `statusOf` for refusals (a run that gave no verdict is a `503` with its code). What the
