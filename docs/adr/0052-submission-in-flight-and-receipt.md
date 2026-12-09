@@ -1,7 +1,8 @@
 # ADR 0052: Submission: in flight, the receipt, host-supplied errors and the download action
 
 ## Status
-Accepted.
+Accepted. Decision 8 (the submission key) is superseded by
+[ADR 0184](0184-every-delivery-is-a-new-record.md): every delivery is a new record.
 
 ## Context
 
