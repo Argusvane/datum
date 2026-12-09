@@ -66,5 +66,14 @@ public final class SubmissionIdempotencyStoreContract {
         String longest = "k".repeat(128);
         store.remember("contact", "1", longest, D2, receipt("longest"));
         assertThat(store.find("contact", "1", longest).orElseThrow().digest()).isEqualTo(D2);
+        // Remembering answers what stands: the first receipt and digest when the attempt was known, this one when not,
+        // so the receiver can tell a delivery of another document under the key from a retry.
+        SubmissionIdempotencyStore.Remembered standing = store.rememberAndFind("contact", "1", K1, D2, receipt("late"));
+        assertThat(standing.digest()).isEqualTo(D1);
+        assertThat(standing.receipt().id()).isEqualTo("first");
+        SubmissionIdempotencyStore.Remembered fresh = store.rememberAndFind("contact", "3", K1, D2, receipt("fresh"));
+        assertThat(fresh.digest()).isEqualTo(D2);
+        assertThat(fresh.receipt().id()).isEqualTo("fresh");
+        assertThat(store.find("contact", "3", K1).orElseThrow().receipt().id()).isEqualTo("fresh");
     }
 }

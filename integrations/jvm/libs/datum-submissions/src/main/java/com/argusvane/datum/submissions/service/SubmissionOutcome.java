@@ -44,7 +44,8 @@ public sealed interface SubmissionOutcome
      * Every check passed and the handler stored it: {@link com.argusvane.datum.submissions.events.SubmissionValidatedEvent}
      * was published.
      *
-     * @param receipt the handler's receipt
+     * @param receipt the handler's receipt, or, when another delivery of the same attempt and document in flight at
+     *     once was remembered first, the receipt the idempotency store kept for it
      * @param submission what the handler was given (its digest is the document's)
      * @param warnings the findings that did not block, the sandbox's then the validators'
      */
@@ -165,7 +166,8 @@ public sealed interface SubmissionOutcome
     /**
      * The delivery's submission key was accepted before with another document: refused (409 {@code submission.keyConflict}),
      * never answered with the first receipt, so a guessed key reads nothing. The key is asked before the document is judged,
-     * so this is the answer whatever the other document holds. A new submit attempt carries a new key.
+     * so this is the answer whatever the other document holds; a delivery of the key in flight beside one with another
+     * document waits for it and is refused when it was accepted. A new submit attempt carries a new key.
      *
      * @param digest the digest of the document this delivery carried
      */

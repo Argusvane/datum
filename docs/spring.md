@@ -985,10 +985,13 @@ SubmissionOutcome test(FormRef form, JsonNode document, String logLevel, Submiss
   `submission.keyConflict`), answered before that document is judged and never with the first receipt. Two people who
   give the same answers send two keys and are two records; a rejected delivery leaves its key free. Give each message a
   key that stays the same when it is delivered again (a broker's message id, say). The store is asked before the
-  document is judged and told after the handler, with no lock between, so two deliveries of one attempt in flight at once
-  (a device's sync beside a browser's retry) may both reach the handler, on any channel pair, the routes included: make
-  the handler idempotent on `AcceptedSubmission.submissionKey()` (a unique key on the form key and the submission key,
-  say), never on `digest()`, which two people with the same answers share.
+  document is judged and told after the handler, with no lock between, so two deliveries of one attempt and one document
+  in flight at once (a device's sync beside a browser's retry) may both reach the handler, on any channel pair, the
+  routes included, and both are answered with the receipt the store kept: make the handler idempotent on
+  `AcceptedSubmission.submissionKey()` (a unique key on the form key and the submission key, say), never on `digest()`,
+  which two people with the same answers share. A delivery of the attempt with another document waits, in one
+  instance, for those in flight and is then `KeyConflict`; across instances, the one whose receipt the store did not
+  keep is `KeyConflict` once the store is told (`SubmissionIdempotencyStore.rememberAndFind`), though its handler ran.
 - Re-validation judges against the current definition only: a record stored under an earlier version is `Outdated`
   (`FormRef` names a form, not a snapshot), so a nightly job re-validates the records of the current version.
 - One size cap for every channel: `datum.web.api.max-body-size` (the routes' body cap) is the service's

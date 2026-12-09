@@ -45,6 +45,14 @@ release across npm, Maven Central and PyPI. 0.1.0, 0.2.0 and 0.3.0 are published
   `ReferenceError: document is not defined`. The looks stop when the builder leaves the page, the workspace is left
   or the mode is disposed, and the mode's other timers (Open this step after Try it, the Try it code loaded ahead
   while the page is idle) are cancelled when it is disposed.
+- Two deliveries of one submit attempt (the same submission key) that carry different documents at the same moment
+  are no longer answered as one: the FastAPI host gave the second the first's receipt, and the JVM host accepted it
+  beside the first. A delivery of the key with another document now waits for the one in flight and is refused as
+  `submission.keyConflict` (409), as a later delivery of it already was; across instances, the one whose receipt the
+  idempotency store did not keep is refused once the store is told. Deliveries of one document still run side by
+  side and are answered with the receipt the store kept. `@argusvane/datum-submissions` already worked this way. The
+  JVM SPI `SubmissionIdempotencyStore` gains a default method, `rememberAndFind` (remember, then find), which a store
+  may override to do both in one step.
 - A large form draws faster: building the form read the form's whole state once for every component, whether or
   not it named a data source, so the work grew with the square of the form's size. The state is now read only for a
   component whose source the host's `dataSources` hold. On a form of 2,000 fields, a run of writes that took 20 s

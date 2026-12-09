@@ -693,8 +693,11 @@ its report holds the findings and `sent` and null or empty for the rest. `Submis
 object.
 
 The idempotency store is asked before the document is judged and told after the handler, with no lock held between (none
-holds across instances): two deliveries in flight may both reach the handler, so a handler is idempotent on its attempt's
-key and never on `digest`, which two people who give the same answers share.
+holds across instances): two deliveries of one document in flight may both reach the handler, and both are answered with
+the receipt the store kept, so a handler is idempotent on its attempt's key and never on `digest`, which two people who
+give the same answers share. A delivery of the key with another document waits, in one process, for those in flight and
+is then `KeyConflict`; across instances, the one whose receipt the store did not keep is `KeyConflict` once the store is
+told, though its handler ran.
 
 ### The host context
 

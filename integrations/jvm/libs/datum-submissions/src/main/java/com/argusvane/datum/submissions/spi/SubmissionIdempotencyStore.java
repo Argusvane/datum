@@ -16,13 +16,16 @@ import java.util.Optional;
  * key with the same digest answers the first receipt with {@code handled: true}, runs no sandbox and no handler and
  * publishes {@code SubmissionRedeliveredEvent} instead of {@code SubmissionValidatedEvent}; a known key with another
  * digest is refused, whatever that document holds, and never answered with the first receipt. A first delivery is passed to
- * {@link #remember} after the handler returned. Dry runs and checks never touch the store.
+ * {@link #rememberAndFind} (by default {@link #remember}, then {@link #find}) after the handler returned. Dry runs and
+ * checks never touch the store.
  *
  * <p>Implementations are called from many request threads at once. {@code find} that throws refuses the
  * delivery with 503 (a store that cannot answer must not let a duplicate through unseen); {@code remember}
  * that throws is logged and the delivery is still answered (the record is stored already). Two deliveries of
- * one attempt that overlap in time can both reach the handler; a handler that must be exactly-once keeps its
- * own unique constraint on the form key and {@link AcceptedSubmission#submissionKey()}.
+ * one attempt and one document that overlap in time can both reach the handler; a handler that must be exactly-once
+ * keeps its own unique constraint on the form key and {@link AcceptedSubmission#submissionKey()}. A delivery of the
+ * attempt with another document waits, in one process, for those in flight and is then refused; across instances, the
+ * one whose receipt the store did not keep is refused once {@link #rememberAndFind} answers the other digest.
  *
  * <p>The default is bounded and in memory (one process). The SQL store is the host binding's (on Spring Boot,
  * datum-submissions-spring's {@code JdbcSubmissionIdempotencyStore} on Spring's JDBC, chosen by one
@@ -61,4 +64,19 @@ public interface SubmissionIdempotencyStore {
      * remembering a key that is already known changes nothing.
      */
     void remember(String formKey, String version, String submissionKey, String digest, SubmissionReceipt receipt);
+
+    /**
+     * Keeps the receipt as {@link #remember} does and answers what stands for the attempt afterwards: this receipt and
+     * digest, or the ones another delivery (or another instance) remembered first. The receiver calls this one: when
+     * the digest that stands is not its own, the attempt was accepted first with another document, and this delivery is
+     * refused ({@code submission.keyConflict}), never answered with the other's receipt.
+     *
+     * <p>The default calls {@link #remember}, then {@link #find}, and answers this receipt when the store holds nothing
+     * for the key by then; a store that can do both in one step may override it.
+     */
+    default Remembered rememberAndFind(
+            String formKey, String version, String submissionKey, String digest, SubmissionReceipt receipt) {
+        remember(formKey, version, submissionKey, digest, receipt);
+        return find(formKey, version, submissionKey).orElseGet(() -> new Remembered(digest, receipt));
+    }
 }

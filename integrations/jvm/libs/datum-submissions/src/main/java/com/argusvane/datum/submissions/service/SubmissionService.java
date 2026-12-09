@@ -121,9 +121,12 @@ import tools.jackson.databind.node.ObjectNode;
  *       with its first receipt, no run and no handler, and {@link SubmissionRedeliveredEvent} when the digest (the host's
  *       canonical digest of the document) is the same, and {@link KeyConflict} when it is not, whatever the other document
  *       holds. The store is asked here and told after the handler, with no lock between: two deliveries of one attempt
- *       in flight at once (a device's sync beside a browser's retry) can both reach the handler, so a handler keeps a
- *       unique key on the form key and {@link AcceptedSubmission#submissionKey()} (the routes have always had this
- *       race);</li>
+ *       and one document in flight at once (a device's sync beside a browser's retry) can both reach the handler, so a
+ *       handler keeps a unique key on the form key and {@link AcceptedSubmission#submissionKey()} (the routes have
+ *       always had this race). A delivery of the attempt with another document waits, in this process, for those in
+ *       flight and then asks the store, so it is {@link KeyConflict} when they were accepted; across instances, the
+ *       one whose receipt the store did not keep is {@link KeyConflict} once the store is told, never answered with
+ *       the other's receipt;</li>
  *   <li>the journey the answers were given through ({@code journey.unknown} / {@code journey.required}: a delivery's
  *       {@link Rejected} at stage {@code journey}; a check answers them in its {@link Checked} verdict);</li>
  *   <li>the option snapshot of the form's data sources (a source that cannot answer is {@code server.unavailable},
@@ -193,6 +196,7 @@ public final class SubmissionService {
     private final HostContextProvider hostContext;
     private final SubmissionSignatureCheck signatureCheck;
     private final SubmissionIdempotencyStore idempotency;
+    private final InFlightAttempts inFlight = new InFlightAttempts();
     private final DatumEventPublisher events;
     private final DatumObservations observations;
     private final long maxDocumentBytes;
@@ -731,6 +735,27 @@ public final class SubmissionService {
 
     private SubmissionOutcome deliver(
             Read read, CurrentDefinition current, SubmissionContext context, SubmissionMode mode) {
+        if (mode != SubmissionMode.SUBMIT || idempotency == null) {
+            return deliver(read, current, context, mode, null);
+        }
+        // Deliveries of one attempt and one document in flight at once may both reach the handler; one of another
+        // document waits for them here, then asks the store, so it is refused as a later delivery would be.
+        String digest = CanonicalJson.digest(read.document());
+        try (InFlightAttempts.Held held =
+                inFlight.hold(read.formKey(), versionOf(current.definition()), context.submissionKey(), digest)) {
+            return deliver(read, current, context, mode, digest);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw validatorUnavailable("The delivery was interrupted while another of its submit attempt ran.", e);
+        }
+    }
+
+    private SubmissionOutcome deliver(
+            Read read,
+            CurrentDefinition current,
+            SubmissionContext context,
+            SubmissionMode mode,
+            String attemptDigest) {
         boolean real = mode == SubmissionMode.SUBMIT;
         ObjectNode definition = current.definition();
         Judgement judged = new Judgement();
@@ -743,7 +768,7 @@ public final class SubmissionService {
         // whatever that document holds, and never answered with the first receipt, so a guessed key reads nothing and
         // every host answers it alike. Only a real delivery asks: a dry run and a check store nothing.
         if (real && idempotency != null) {
-            String digest = CanonicalJson.digest(read.document());
+            String digest = attemptDigest;
             SubmissionIdempotencyStore.Remembered first;
             try {
                 first = idempotency
@@ -955,9 +980,12 @@ public final class SubmissionService {
             }
             throw e;
         }
+        SubmissionReceipt answered = receipt;
         if (idempotency != null) {
+            SubmissionIdempotencyStore.Remembered standing = null;
             try {
-                idempotency.remember(read.formKey(), formVersion, context.submissionKey(), described.digest(), receipt);
+                standing = idempotency.rememberAndFind(
+                        read.formKey(), formVersion, context.submissionKey(), described.digest(), receipt);
             } catch (Exception | LinkageError | AssertionError | StackOverflowError e) {
                 // The record is stored: the answer stands. A later retry of this attempt may be stored again.
                 LOG.error(
@@ -967,12 +995,33 @@ public final class SubmissionService {
                         e.getMessage(),
                         e);
             }
+            // Another document under the key can only have been remembered first by another instance (this one lets
+            // one document of an attempt in flight at a time): this delivery is refused as a later one would be, and
+            // never answered with the other's receipt, though its handler took it.
+            if (standing != null
+                    && !MessageDigest.isEqual(
+                            standing.digest().getBytes(StandardCharsets.US_ASCII),
+                            described.digest().getBytes(StandardCharsets.US_ASCII))) {
+                LOG.warn(
+                        "The submission key of a delivery of {} was remembered first for another document: refused,"
+                                + " though the handler took it.",
+                        read.formKey());
+                if (used) {
+                    stored(accepted, receipt);
+                }
+                return new KeyConflict(described.digest());
+            }
+            // Two deliveries of one document in flight at once are one submission: each is answered with the receipt
+            // the store kept, the one a later retry is answered with.
+            if (standing != null) {
+                answered = standing.receipt();
+            }
         }
         if (used) {
             stored(accepted, receipt);
         }
-        publish(new SubmissionValidatedEvent(accepted, receipt));
-        return new Accepted(receipt, accepted, all);
+        publish(new SubmissionValidatedEvent(accepted, answered));
+        return new Accepted(answered, accepted, all);
     }
 
     /** A verdict that refuses: {@link Rejected} (with its event) for a delivery, the report for a dry run. */
