@@ -221,6 +221,9 @@ docs/conformance-suite.md ("Fresh deployments").
   `SubmissionValidatedEvent` and `SubmissionRejectedEvent` carry the outcome to listeners);
 - the proof runs at startup: `datum.runtime.startup-budget` (default 30s, 1s to 5m) is the time each ABI probe, smoke and warm-up run gets, so a loaded host
   does not refuse to start; requests keep the per-run budgets (`datum.runtime.validation.time-limit`, `datum.runtime.pdf.time-limit`);
+- what the server knows of the visit: one `HostContextProvider` bean for the values `host.` rules read, and one
+  `ChoiceOptionsProvider` bean for the options a page drew for its choices, both worked out from the request and never
+  read from the body (the example wires neither);
 - the limits of a gateway or a shared store: a `SubmissionThrottle` bean replaces the in-memory throttle (its `checkAddress` and
   `recordAddress` keep the address limit; left out, the replacement keeps none);
 - the CSRF token when Spring Security is on the class path: `POST /api/submissions` is an ordinary POST to it.

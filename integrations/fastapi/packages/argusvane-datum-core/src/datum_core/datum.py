@@ -113,6 +113,7 @@ from datum_core.stores.memory import (
 )
 from datum_core.stores.tsa import SettingsTsaClientStore, TsaClientStore, TsaLog, TsaSerialAllocator
 from datum_core.submissions import (
+    ChoiceOptionsProvider,
     ContextContributor,
     HostContextProvider,
     HostOptionsCustomizer,
@@ -260,6 +261,7 @@ class DatumOptions(TypedDict, total=False):
     rules_providers: Sequence[RulesProvider]
     context_contributors: Sequence[ContextContributor]
     host_context: HostContextProvider | None
+    choice_options_provider: ChoiceOptionsProvider | None
     validators: Sequence[SubmissionValidator]
     throttle: SubmissionThrottle | AsyncSubmissionThrottle | None
     idempotency_store: SubmissionIdempotencyStore | None
@@ -350,6 +352,7 @@ class Datum:
         rules_providers: Sequence[RulesProvider] = (),
         context_contributors: Sequence[ContextContributor] = (),
         host_context: HostContextProvider | None = None,
+        choice_options_provider: ChoiceOptionsProvider | None = None,
         validators: Sequence[SubmissionValidator] = (),
         throttle: SubmissionThrottle | AsyncSubmissionThrottle | None = None,
         idempotency_store: SubmissionIdempotencyStore | None = None,
@@ -381,6 +384,10 @@ class Datum:
         `host_context` (`HostContextProvider`, one callable or `None`) works out the values a form's `host.` paths read
         for each judged call from the form key and the call's context; `None` supplies none (every rule reading `host.`
         is left unjudged), which is also the default. A provider that is not callable is a `TypeError` here.
+        `choice_options_provider` (`ChoiceOptionsProvider`, one callable or `None`) works out, from the same form key
+        and context, the options the host drew for its choices (the run's `choiceOptions`) for a delivery, a check or
+        a dry run that was given none: what the routes need, since they never read options from the body. A call's own
+        `choice_options` wins over it. `None` (the default) supplies none; one that is not callable is a `TypeError`.
         The builder hooks (`builder_save_customizers`, `builder_save_validators`) are sequences of callables kept in
         list order; anything else is a `TypeError` here, not at the first save.
         The timestamp seams matter only while `datum.tsa.enabled`: `timestamp_request_customizers` is a
@@ -423,6 +430,9 @@ class Datum:
         if host_context is not None and not callable(host_context):
             raise TypeError("host_context is a callable (form_key, context) -> mapping or None, or None")
         self.host_context: HostContextProvider | None = host_context
+        if choice_options_provider is not None and not callable(choice_options_provider):
+            raise TypeError("choice_options_provider is a callable (form_key, context) -> mapping or None, or None")
+        self.choice_options_provider: ChoiceOptionsProvider | None = choice_options_provider
         self.validators: tuple[SubmissionValidator, ...] = tuple(validators)
         self.throttle: SubmissionThrottle | AsyncSubmissionThrottle = (
             LimitsThrottle(self.config.web.throttle) if throttle is None else throttle
@@ -892,6 +902,7 @@ class Datum:
             awaiter=awaiter,
             translation_store=self.translation_store,
             host_context=self.host_context,
+            choice_options_provider=self.choice_options_provider,
         )
         builder: BuilderService | DatumConfigurationError
         try:

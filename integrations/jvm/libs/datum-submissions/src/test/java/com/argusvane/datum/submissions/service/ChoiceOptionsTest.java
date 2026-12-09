@@ -4,6 +4,7 @@ import static com.argusvane.datum.submissions.Fixtures.envelope;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import com.argusvane.datum.core.DatumException;
 import com.argusvane.datum.forms.DefinitionService;
 import com.argusvane.datum.forms.datasource.DataSourceOptions;
 import com.argusvane.datum.forms.snapshot.InMemoryDefinitionSnapshotStore;
@@ -15,7 +16,10 @@ import com.argusvane.datum.submissions.service.SubmissionOutcome.Accepted;
 import com.argusvane.datum.submissions.service.SubmissionOutcome.Checked;
 import com.argusvane.datum.submissions.service.SubmissionOutcome.DryRun;
 import com.argusvane.datum.submissions.service.SubmissionOutcome.Unavailable;
+import com.argusvane.datum.submissions.spi.ChoiceOptionsProvider;
+import com.argusvane.datum.submissions.spi.HostContextRequest;
 import com.argusvane.datum.submissions.spi.SubmissionContext;
+import com.argusvane.datum.submissions.spi.SubmissionMode;
 import com.argusvane.datum.submissions.spi.SubmissionReceipt;
 import java.time.Duration;
 import java.util.ArrayList;
@@ -24,6 +28,7 @@ import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -36,7 +41,9 @@ import tools.jackson.databind.node.ObjectNode;
  * ({@code service-choice-options.test.ts}): a per-call argument of {@code submit}, {@code validate} and {@code test}
  * that rides in the run's context as {@code choiceOptions}, a copy, left out when null, never read from the document;
  * and options the run cannot take (not JSON data within the host context's bounds, or an entry that is not a list)
- * refuse the call as a host context the run cannot take does (503 {@code server.unavailable}), with no run.
+ * refuse the call as a host context the run cannot take does (503 {@code server.unavailable}), with no run. A call
+ * that passes none asks the {@link ChoiceOptionsProvider} instead (what the routes rely on); a call that passes any
+ * wins and the provider is not asked.
  */
 class ChoiceOptionsTest {
 
@@ -53,6 +60,10 @@ class ChoiceOptionsTest {
     }
 
     private SubmissionService service() {
+        return service(null);
+    }
+
+    private SubmissionService service(ChoiceOptionsProvider provider) {
         return SubmissionService.builder()
                 .sandbox(() -> sandbox)
                 .definitions(DefinitionService.builder()
@@ -65,6 +76,7 @@ class ChoiceOptionsTest {
                 .dataSources(new DataSourceOptions(null, Duration.ofSeconds(2), null))
                 .handler(submission -> new SubmissionReceipt("id-" + UUID.randomUUID(), "REF", null))
                 .idempotency(new InMemorySubmissionIdempotencyStore(100))
+                .choiceOptionsProvider(provider)
                 .events(event -> {})
                 .build();
     }
@@ -183,5 +195,117 @@ class ChoiceOptionsTest {
                 .hasMessageContaining("province")
                 .hasMessageContaining("no list");
         assertThat(HostContexts.choiceOptions(null, "f")).isNull();
+    }
+
+    // ------------------------------------------------------------------------------------------ the provider
+
+    /** A provider that records what it was asked and answers DRAWN. */
+    private static final class Recording implements ChoiceOptionsProvider {
+        final List<HostContextRequest> asked = new ArrayList<>();
+
+        @Override
+        public Optional<? extends Map<String, ? extends List<?>>> choiceOptions(HostContextRequest request) {
+            asked.add(request);
+            return Optional.of(DRAWN);
+        }
+    }
+
+    @Test
+    void withNoArgumentTheProvidersOptionsRideInEveryRunAndItIsToldTheRequest() {
+        Recording provider = new Recording();
+        SubmissionService service = service(provider);
+        assertThat(service.submit(FormRef.fromDocument(), contact(), caller())).isInstanceOf(Accepted.class);
+        assertThat(lastChoiceOptions().path("province").size()).isEqualTo(2);
+        assertThat(service.validate(FormRef.fromDocument(), tripDocument(), caller()))
+                .isInstanceOf(Checked.class);
+        assertThat(lastChoiceOptions().path("province").size()).isEqualTo(2);
+        assertThat(service.test(FormRef.fromDocument(), contact(), caller())).isInstanceOf(DryRun.class);
+        assertThat(lastChoiceOptions().path("province").get(1).path("value").asString())
+                .isEqualTo("QC");
+        assertThat(provider.asked)
+                .extracting(HostContextRequest::mode)
+                .containsExactly(SubmissionMode.SUBMIT, SubmissionMode.VALIDATE, SubmissionMode.TEST);
+        assertThat(provider.asked.get(0).formKey()).isEqualTo("contact");
+        assertThat(provider.asked.get(0).formVersion()).isEqualTo("1");
+        assertThat(provider.asked.get(1).formKey()).isEqualTo("trip");
+        assertThat(provider.asked.get(0).submission().channel()).isEqualTo(SubmissionContext.BUS);
+    }
+
+    @Test
+    void theCallersArgumentWinsAndTheProviderIsNotAsked() {
+        Recording provider = new Recording();
+        SubmissionService service = service(provider);
+        Map<String, List<Map<String, String>>> own = Map.of("province", List.of(Map.of("value", "ZZ")));
+        assertThat(service.submit(FormRef.fromDocument(), contact(), caller(), own))
+                .isInstanceOf(Accepted.class);
+        assertThat(lastChoiceOptions().path("province").get(0).path("value").asString())
+                .isEqualTo("ZZ");
+        assertThat(service.validate(FormRef.fromDocument(), tripDocument(), JourneyCheck.journey(), caller(), own))
+                .isInstanceOf(Checked.class);
+        assertThat(lastChoiceOptions().path("province").size()).isEqualTo(1);
+        assertThat(service.test(FormRef.fromDocument(), contact(), null, caller(), Map.of()))
+                .isInstanceOf(DryRun.class);
+        assertThat(lastChoiceOptions().isEmpty()).isTrue();
+        assertThat(provider.asked).isEmpty();
+    }
+
+    @Test
+    void aProviderThatAnswersEmptySendsNoneAndTheDryRunBehindAPdfNeverAsksIt() {
+        assertThat(service(request -> Optional.empty()).submit(FormRef.fromDocument(), contact(), caller()))
+                .isInstanceOf(Accepted.class);
+        assertThat(lastChoiceOptions()).isNull();
+
+        Recording provider = new Recording();
+        assertThat(service(provider).pdfCheck(FormRef.fromDocument(), contact(), caller()))
+                .isInstanceOf(DryRun.class);
+        assertThat(lastChoiceOptions()).isNull();
+        assertThat(provider.asked).isEmpty();
+    }
+
+    @Test
+    void optionsForgedInTheDocumentNeverReplaceTheProviders() {
+        ObjectNode forged = contact();
+        ((ObjectNode) forged.get("submission"))
+                .set("choiceOptions", Fixtures.json("{\"province\":[{\"value\":\"ZZ\"}]}"));
+        assertThat(service(new Recording()).submit(FormRef.fromDocument(), forged, caller()))
+                .isInstanceOf(Accepted.class);
+        assertThat(lastChoiceOptions().path("province").get(0).path("value").asString())
+                .isEqualTo("ON");
+    }
+
+    @Test
+    void aProviderThatFailsOrAnswersWhatTheRunCannotTakeIsTheHostsFaultAndRunsNothing() {
+        List<ChoiceOptionsProvider> broken = new ArrayList<>();
+        broken.add(request -> {
+            throw new IllegalStateException("down");
+        });
+        broken.add(request -> null);
+        broken.add(request -> Optional.of(Map.of("province", List.of(Map.of("value", Double.NaN)))));
+        for (ChoiceOptionsProvider each : broken) {
+            SubmissionService service = service(each);
+            int runs = runtime.validations();
+            for (SubmissionOutcome outcome : List.of(
+                    service.submit(FormRef.fromDocument(), contact(), caller()),
+                    service.validate(FormRef.fromDocument(), tripDocument(), caller()),
+                    service.test(FormRef.fromDocument(), contact(), caller()))) {
+                assertThat(outcome).isInstanceOf(Unavailable.class);
+                assertThat(((Unavailable) outcome).code()).isEqualTo("server.unavailable");
+            }
+            assertThat(runtime.validations()).as("no run").isEqualTo(runs);
+        }
+    }
+
+    @Test
+    void aDatumExceptionTheProviderThrowsAnswersAsItself() {
+        DatumException own = new DatumException("access.denied", 403, "No.");
+        ChoiceOptionsProvider refusing = request -> {
+            throw own;
+        };
+        HostContextRequest request = new HostContextRequest(
+                "contact", "1", SubmissionMode.SUBMIT, SubmissionContext.of(SubmissionContext.BUS));
+        assertThatThrownBy(() -> HostContexts.choiceOptions(null, refusing, request))
+                .isSameAs(own);
+        assertThat(HostContexts.choiceOptions(Map.of(), refusing, request)).isEmpty();
+        assertThat(HostContexts.choiceOptions(null, null, request)).isNull();
     }
 }

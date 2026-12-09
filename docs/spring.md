@@ -446,6 +446,7 @@ every bean.
 | `SandboxContextContributor` (ordered) | `submissions.spi` | none | add to the run's context: `contribute(ContextBuilder, SubmissionContext)` |
 | `HostOptionsCustomizer` (ordered) | `submissions.spi` | none | adjust the run settings per form: `customize(formKey, definition, RunSettings, SubmissionContext)` |
 | `HostContextProvider` (one bean) | `submissions.spi` | none: no run carries a `hostContext`, and a rule reading `host.` is left unjudged (ADR 0142) | the values the form's `host.` names read, worked out from the request, never from the body: `hostContext(HostContextRequest{formKey, formVersion, mode, submission}) -> Optional<Map>`; see "The host context" |
+| `ChoiceOptionsProvider` (one bean) | `submissions.spi` | none: a run carries only the `choiceOptions` a direct caller passes | the options the application drew for its choices, worked out from the request, never from the body, for the routes and any call that passes none: `choiceOptions(HostContextRequest) -> Optional<Map<String, List>>`; see "Options the page draws" |
 | `DefinitionCustomizer` (ordered) | `forms` | none | adjust or refuse the public copy on its way to a filler (per-tenant defaults, hidden components); see "Lifecycle and hooks" |
 | `BuilderSaveCustomizer`, `BuilderSaveValidator` (ordered) | `ui.builder` | none | adjust or refuse a definition before the kernel's check; judge it after the verdict, before the store |
 | `PdfResultValidator` (ordered) | `pdf` | none | judge a PDF after the program made it, before its bytes leave (page-count, size policy) |
@@ -720,7 +721,7 @@ translations write (`PUT /forms/{key}/translations`) has none.
 
 ```
 admission (415) -> address limit (429) -> body (413, 400) -> throttle -> pre-check -> definition and version -> submission key (a delivery) -> journey
-  -> option snapshot -> context (HostOptionsCustomizer*, SandboxRulesProvider*, SandboxContextContributor*, HostContextProvider) -> sandbox
+  -> option snapshot -> context (HostOptionsCustomizer*, SandboxRulesProvider*, SandboxContextContributor*, HostContextProvider, ChoiceOptionsProvider) -> sandbox
   -> signature -> validators -> handler -> idempotency told -> events
 ```
 
@@ -744,7 +745,7 @@ and ignores the key; its 200 report holds four lists of component ids from the r
 | journey (validate's checks) | | 200 `{accepted: false, errors}` (`journey.required`, `journey.unknown`); 400 `bad_document` for a check that names no page of the journey. The verdict's `errors` hold only what blocks, `{field?, code, message?}`; warnings and info ride in `notes`, `{field?, code, severity, message?}`, left out when empty |
 | option snapshot | `DataSourceProvider` | 503 `server.unavailable` |
 | context customize | `HostOptionsCustomizer`, `SandboxRulesProvider`, `SandboxContextContributor` (each takes the `SubmissionContext`) | a throw: 503 `validator_unavailable` (customizer, contributor), 503 `server.unavailable` (rules provider); a `DatumException` they throw answers as itself; a customizer that sets a `RunSettings` word the program does not read fails as a throw does (503 `validator_unavailable`, never a quiet default) |
-| host context (after the contributors, which cannot replace it) | `HostContextProvider`; the caller's `choiceOptions` (an argument of `submit`, `validate` and `test`) | a throw, a null answer, or a value outside the ABI's bounds (64 levels, 1,000,000 values, finite numbers, strict strings): 503 `server.unavailable` (no `Retry-After`), no run, the cause in the log at ERROR and never the values; a `DatumException` it throws answers as itself. `choiceOptions` outside the same bounds, or with an entry that is not a list: the same 503 |
+| host context (after the contributors, which cannot replace it) | `HostContextProvider`; the caller's `choiceOptions` (an argument of `submit`, `validate` and `test`), else the `ChoiceOptionsProvider`'s | a throw, a null answer, or a value outside the ABI's bounds (64 levels, 1,000,000 values, finite numbers, strict strings): 503 `server.unavailable` (no `Retry-After`), no run, the cause in the log at ERROR and never the values; a `DatumException` it throws answers as itself. `choiceOptions` outside the same bounds, or with an entry that is not a list, and a `ChoiceOptionsProvider` that throws or answers null: the same 503 |
 | sandbox | `Sandbox` (`SandboxDecorator`) | 422 `submission.rejected` with the kernel's errors; 503 `server.busy` (with `Retry-After`) / `server.unavailable`; a run that gave no answer, 503 `wasm.execution_error`, `outcome_too_large`, or `definition.tooDeep` for a registered form too deep (no `Retry-After`): never a 422, which a browser shows as "your answers are wrong"; the same on a journey check, which never answers a failed run as a 200 verdict |
 | signature | `SubmissionSignatureCheck` (`-webauthn`; its `SignatureCheckCustomizer`s, see "Passkey signatures") | 422 `submission.rejected` (stage `signature`); a customizer's refusal: its kind |
 | validators | `SubmissionValidator` | errors: 422 `submission.rejected`; a throw: 503 `validator_unavailable` |
@@ -813,10 +814,34 @@ SubmissionOutcome checked =
 They go into the run context as `choiceOptions` after every `SandboxContextContributor`, as the host context does, and
 the answer to each component named is held to exactly those values (`option.notAllowed`), over whatever the definition
 says of its options; an empty list allows nothing. Null (the overloads without the argument) sends none. They are yours,
-never the body's: nothing of the request or the document is read for them, and the HTTP routes do not take them. Options
-the run cannot take (not JSON data within the host context's bounds, or an entry that is not a list) are the caller's
-fault, answered as a host context the run cannot take is: 503 `server.unavailable`, the reason in the log at ERROR, and no
-run. The key is described in [the sandbox ABI](reference/sandbox-abi.md).
+never the body's: nothing of the request or the document is read for them (the browser would then choose which
+answers count). Options the run cannot take (not JSON data within the host context's bounds, or an entry that is not a
+list) are the caller's fault, answered as a host context the run cannot take is: 503 `server.unavailable`, the reason
+in the log at ERROR, and no run. The key is described in [the sandbox ABI](reference/sandbox-abi.md).
+
+The HTTP routes pass no options of their own, so an application that serves them declares one `ChoiceOptionsProvider`
+bean, shaped like the `HostContextProvider` and told the same `HostContextRequest` (form key and version, mode, the
+`SubmissionContext` with the Spring Security principal):
+
+```java
+@Bean
+ChoiceOptionsProvider provinces(RegionDirectory regions) {
+    return request -> {
+        if (!"address".equals(request.formKey())) {
+            return Optional.empty();
+        }
+        return Optional.of(Map.of("province", regions.drawnFor(request.submission().principal())));
+    };
+}
+```
+
+It is asked once per delivery, check and dry run, after the host context, whenever the call passed no `choiceOptions`;
+a direct caller's own argument wins, even an empty map, and the provider is then not asked. It is not asked for the dry
+run behind a PDF, nor for a retry the idempotency store answers. Empty sends none. A provider that throws, answers
+null, or answers options the run cannot take is the application's fault: 503 `server.unavailable` (no `Retry-After`),
+the cause in the log at ERROR and never the values, and no run; a `DatumException` it throws answers as itself. Two
+beans stop the application at start. Without Spring, give it to `SubmissionService.Builder.choiceOptionsProvider` (or
+the receiver builder's).
 
 ### PDF: `POST /pdf`, `/pdf/fill`, `/pdf/sign`
 

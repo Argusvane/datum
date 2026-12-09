@@ -26,6 +26,7 @@ import com.argusvane.datum.submissions.receiver.LoggingSubmissionHandler;
 import com.argusvane.datum.submissions.receiver.PreCheckStatuses;
 import com.argusvane.datum.submissions.receiver.SubmissionReceiver;
 import com.argusvane.datum.submissions.service.SubmissionService;
+import com.argusvane.datum.submissions.spi.ChoiceOptionsProvider;
 import com.argusvane.datum.submissions.spi.HostContextProvider;
 import com.argusvane.datum.submissions.spi.HostOptionsCustomizer;
 import com.argusvane.datum.submissions.spi.SandboxContextContributor;
@@ -160,7 +161,8 @@ public final class DatumSubmissionsAutoConfiguration {
             ApplicationEventPublisher events,
             ProgramLimits limits,
             ObjectProvider<DatumObservations> observations,
-            ObjectProvider<HostContextProvider> hostContext) {
+            ObjectProvider<HostContextProvider> hostContext,
+            ObjectProvider<ChoiceOptionsProvider> choiceOptions) {
         SubmissionIdempotencyStore store = idempotency.getIfAvailable();
         return SubmissionService.builder()
                 // The shared sandbox bean, asked per submission before anything else: a runtime that is down answers
@@ -187,6 +189,9 @@ public final class DatumSubmissionsAutoConfiguration {
                 // throws for more than one), never one picked silently, since the context decides which rules are
                 // judged.
                 .hostContext(hostContext.getIfAvailable())
+                // The application's one ChoiceOptionsProvider, or none, refused at start-up for two as the host
+                // context's is: the routes never read options from the body, so this is where theirs come from.
+                .choiceOptionsProvider(choiceOptions.getIfAvailable())
                 .idempotency(store)
                 .events(SpringEventPublisher.of(publisher, events))
                 // datum.submission per call, under the HTTP request's observation; none without a registry.

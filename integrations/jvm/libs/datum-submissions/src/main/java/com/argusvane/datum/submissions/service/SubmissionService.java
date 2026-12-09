@@ -44,6 +44,7 @@ import com.argusvane.datum.submissions.service.SubmissionOutcome.TooLarge;
 import com.argusvane.datum.submissions.service.SubmissionOutcome.Unavailable;
 import com.argusvane.datum.submissions.spi.AcceptedSubmission;
 import com.argusvane.datum.submissions.spi.CandidateSubmission;
+import com.argusvane.datum.submissions.spi.ChoiceOptionsProvider;
 import com.argusvane.datum.submissions.spi.ContextBuilder;
 import com.argusvane.datum.submissions.spi.HostContextProvider;
 import com.argusvane.datum.submissions.spi.HostContextRequest;
@@ -134,7 +135,8 @@ import tools.jackson.databind.node.ObjectNode;
  *       whatever it threw);</li>
  *   <li>the sandbox over the server's own definition, with the rule modules, the host options customizers, the
  *       contributors, the {@link HostContextProvider}'s {@code hostContext} (asked once, after the contributors, never read
- *       from the document; a provider that fails is {@code server.unavailable}) and the delivered document; a run that
+ *       from the document; a provider that fails is {@code server.unavailable}), the {@code choiceOptions} (the
+ *       caller's own, else the {@link ChoiceOptionsProvider}'s, held and refused alike) and the delivered document; a run that
  *       gives no verdict is {@link Unavailable} with its own code; an
  *       outcome without the canonical document, digest and index, or whose digest is not the host's, is
  *       {@code validator_unavailable}; a blocking error is a refusal at stage {@code sandbox};</li>
@@ -195,6 +197,8 @@ public final class SubmissionService {
     private final List<HostOptionsCustomizer> customizers;
     // Null: no provider, so no run carries a host context (the lenient reading).
     private final HostContextProvider hostContext;
+    // Null: no provider, so a run carries only the options a direct caller passes.
+    private final ChoiceOptionsProvider choiceOptionsProvider;
     private final SubmissionSignatureCheck signatureCheck;
     private final SubmissionIdempotencyStore idempotency;
     private final InFlightAttempts inFlight = new InFlightAttempts();
@@ -225,6 +229,7 @@ public final class SubmissionService {
         this.contributors = List.copyOf(b.contributors);
         this.customizers = List.copyOf(b.customizers);
         this.hostContext = b.hostContext;
+        this.choiceOptionsProvider = b.choiceOptionsProvider;
         this.signatureCheck = b.signatureCheck;
         this.idempotency = b.idempotency;
         // As given: the host's default publisher is the guarded one (a listener's failure is logged and never the
@@ -264,9 +269,10 @@ public final class SubmissionService {
      * options. The caller's own, never read from the document. Null sends none, and a choice the definition gives no
      * options and no source then takes any answer of its shape. Options the run cannot take (not JSON data within the host
      * context's bounds, or an entry that is not a list) are the caller's fault, answered as a host context the run cannot
-     * take is: {@link Unavailable} {@code server.unavailable}, logged at ERROR, and no run.
+     * take is: {@link Unavailable} {@code server.unavailable}, logged at ERROR, and no run. Given, they win over the
+     * {@link ChoiceOptionsProvider}, which is then not asked; null asks it, when there is one (the routes pass null).
      *
-     * @param choiceOptions the options drawn for each choice, by component id, or null
+     * @param choiceOptions the options drawn for each choice, by component id, or null for the provider's (or none)
      */
     public SubmissionOutcome submit(
             FormRef form, JsonNode document, SubmissionContext context, @Nullable Map<String, ?> choiceOptions) {
@@ -1496,15 +1502,20 @@ public final class SubmissionService {
         } else {
             context.remove("hostContext");
         }
-        // The options the caller drew for its choices, by component id: the caller's own argument, set after every
-        // contributor as the host context is and never read from the document. Options the run cannot take are the
-        // caller's fault, refused as a host context the run cannot take is.
+        // The options the caller drew for its choices, by component id: the caller's own argument, else (for a
+        // delivery, a check or a dry run, never the PDF's) the ChoiceOptionsProvider's answer for the request. Set
+        // after every contributor as the host context is and never read from the document or the body. Options the
+        // run cannot take, or a provider that fails, are the host's fault, refused as a host context the run cannot
+        // take is.
         ObjectNode drawn;
         try {
-            drawn = HostContexts.choiceOptions(choiceOptions, read.formKey());
+            drawn = HostContexts.choiceOptions(
+                    choiceOptions,
+                    mode == SubmissionMode.PDF ? null : choiceOptionsProvider,
+                    new HostContextRequest(read.formKey(), versionOf(definition), mode, submission));
         } catch (HostContexts.Failed e) {
             LOG.error("{}", e.getMessage(), e.getCause());
-            throw unavailable(new ProgramUnavailableException("The choice options given for the call failed.", e));
+            throw unavailable(new ProgramUnavailableException("The choice options for the call failed.", e));
         }
         if (drawn != null) {
             context.set("choiceOptions", drawn);
@@ -1802,6 +1813,7 @@ public final class SubmissionService {
         private List<SandboxContextContributor> contributors = List.of();
         private List<HostOptionsCustomizer> customizers = List.of();
         private HostContextProvider hostContext;
+        private ChoiceOptionsProvider choiceOptionsProvider;
         private SubmissionSignatureCheck signatureCheck;
         private SubmissionIdempotencyStore idempotency;
         private DatumEventPublisher events;
@@ -1892,6 +1904,15 @@ public final class SubmissionService {
          */
         public Builder hostContext(HostContextProvider hostContext) {
             this.hostContext = hostContext;
+            return this;
+        }
+        /**
+         * Where a run's {@code choiceOptions} come from when its caller passed none ({@link ChoiceOptionsProvider}), or
+         * null (the default) for none: a run then carries only the options a direct caller passes. The routes pass
+         * none, so this is how a host that serves them supplies its options.
+         */
+        public Builder choiceOptionsProvider(ChoiceOptionsProvider choiceOptionsProvider) {
+            this.choiceOptionsProvider = choiceOptionsProvider;
             return this;
         }
         /** The signature check, or null for none. */

@@ -30,6 +30,8 @@ KEYWORDS = [
     "host_options_customizers",
     "rules_providers",
     "context_contributors",
+    "host_context",
+    "choice_options_provider",
     "validators",
     "throttle",
     "idempotency_store",

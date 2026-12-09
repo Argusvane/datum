@@ -330,6 +330,7 @@ or async, decided per call (see "Hooks and the event loop").
 | `rules_providers` | sequence of `RulesProvider`, `(form_key, definition, context) -> Sequence[RuleModule]` | none | host rule modules for a form; `RuleModule(id, version, source)` is an ES2020 program whose completion value is `{validators, functions}` |
 | `context_contributors` | sequence of `ContextContributor`, `(SubmissionContext) -> Mapping \| None` | none | entries added to the run's context, merged in order (a later key replaces an earlier one) |
 | `host_context` | one `HostContextProvider`, `(form_key, SubmissionContext) -> Mapping \| None` | none: every rule that reads `host.` is left unjudged | the values a form's `host.` names read, worked out from the request (see "The host context") |
+| `choice_options_provider` | one `ChoiceOptionsProvider`, `(form_key, SubmissionContext) -> ChoiceOptions \| None` | none: a run carries only the `choice_options` a direct caller passes | the options the host drew for its choices, worked out from the request, for the routes and any call that passes none (see "Options the page draws") |
 | `host_options_customizers` | sequence of `HostOptionsCustomizer`, `(form_key, definition, RunSettings, context) -> None` | none | adjust the run's `unknown_fields` and `log_level` per form, or refuse |
 | `definition_customizers` | sequence of `DefinitionCustomizer` (`__call__(DefinitionDraft)`, `cache_key(DefinitionRequest)`) | none | adjust or refuse the public copy on its way to a filler (per-tenant defaults, hidden components); see "Lifecycle and hooks" |
 | `builder_save_customizers`, `builder_save_validators` | sequences of `(BuilderSaveDraft) -> None`, `(BuilderSaveCandidate) -> HookFindings \| None` | none | adjust or refuse a definition before the kernel's check; judge it after the verdict, before the store |
@@ -624,7 +625,7 @@ kernel's check, the store, the saved event), so a client that leaves after the b
 
 ```
 admission (415) -> address limit (429) -> body (413, 400) -> size and shape of the document -> throttle -> pre-check -> definition and version -> idempotency
-  -> journey -> context (ContextContributor*, HostContextProvider, HostOptionsCustomizer*, RulesProvider*)
+  -> journey -> context (ContextContributor*, HostContextProvider, ChoiceOptionsProvider, HostOptionsCustomizer*, RulesProvider*)
   -> option snapshot -> sandbox
   -> signature slot -> validators -> handler -> idempotency told -> events
 ```
@@ -657,7 +658,7 @@ document too deep or malformed is 400 `bad_document`; a definition posted to ins
 | definition and version | `form_repository`, `snapshot_store` | 404 `form.notFound`, 409 `form.outdated` |
 | submission key (a delivery) | `idempotency_store` | a key accepted before with the same digest: 200 with the first receipt (`handled: true`), no run and no handler; with another digest: 409 `submission.keyConflict`, before the document is judged, whatever it holds |
 | journey (validate's checks) | | 200 `{accepted: false, errors}` (`journey.required`, `journey.unknown`); 400 `bad_document` for a check that names no page of the journey |
-| context customize | `host_options_customizers`, `rules_providers`, `context_contributors`, `host_context` (each takes the `SubmissionContext`) | an ordinary exception: 503 `validator_unavailable` (customizer, contributor), 503 `server.unavailable` (rules provider, host-context provider, option snapshot); a host context that is not a JSON object within the bounds, or the caller's `choice_options` that are not a mapping of lists within them: 503 `server.unavailable`; a `HookRefusedError`, a `DatumError` or a configuration error is raised as it is; a customizer that sets a `RunSettings` word the program does not read fails as a throw does (never a quiet default) |
+| context customize | `host_options_customizers`, `rules_providers`, `context_contributors`, `host_context`, `choice_options_provider` (each takes the `SubmissionContext`) | an ordinary exception: 503 `validator_unavailable` (customizer, contributor), 503 `server.unavailable` (rules provider, host-context provider, choice options provider, option snapshot); a host context that is not a JSON object within the bounds, or `choice_options` (the caller's or the provider's) that are not a mapping of lists within them: 503 `server.unavailable`; a `HookRefusedError`, a `DatumError` or a configuration error is raised as it is; a customizer that sets a `RunSettings` word the program does not read fails as a throw does (never a quiet default) |
 | sandbox | `sandbox`, `sandbox_middleware` | 422 `submission.rejected` with the kernel's errors (validate: 200 `{accepted: false, errors}`); 503 `server.busy` with `Retry-After`; 503 `server.unavailable`, `wasm.execution_error`, `outcome_too_large`, `definition.tooDeep` with none, on every route |
 | validators | `validators` | errors: 422 `submission.rejected`; a throw: 503 `validator_unavailable` |
 | the effect | `handler` | 200 `{id, reference, status, digest, ...}`; the idempotency store is then told the key, digest and receipt |
@@ -751,11 +752,33 @@ outcome = datum.submission_service.submit(FormRef.from_document(), document, con
 
 They ride the run as `choiceOptions`, a copy, and the answer to each component named is held to exactly those values
 (`option.notAllowed`), over whatever the definition says of its options; an empty list allows nothing. `None` (the
-default) sends none. They are yours, never the body's: nothing of the request or the document is read for them, and the
-routes do not take them. Options the run cannot take (not a mapping, an entry that is not a list, or anything a host
-context could not carry) are the caller's bug, answered as a host context the sandbox cannot take is: `Unavailable`
-`server.unavailable`, logged on `datum.submissions` with the reason and never the values, and no run. The key is
-described in [the sandbox ABI](reference/sandbox-abi.md).
+default) sends none. They are yours, never the body's: nothing of the request or the document is read for them (the
+browser would then choose which answers count), and a `choiceOptions` member beside the document is 400 `bad_document`.
+Options the run cannot take (not a mapping, an entry that is not a list, or anything a host context could not carry)
+are the caller's bug, answered as a host context the sandbox cannot take is: `Unavailable` `server.unavailable`, logged
+on `datum.submissions` with the reason and never the values, and no run. The key is described in
+[the sandbox ABI](reference/sandbox-abi.md).
+
+The routes pass no `choice_options` of their own, so a host that serves them gives `Datum` one
+`choice_options_provider`, `(form_key, SubmissionContext) -> ChoiceOptions | None`, sync or async, shaped like the host
+context provider and handed the same facts. It is asked once per delivery, check and dry run (submit, validate, test),
+after the host context and after the idempotency step, whenever the call gave no `choice_options`; a direct caller's
+own argument wins, even `{}`, and the provider is then not asked. It is not asked for the PDF routes' check.
+
+```python
+from datum_core.submissions import ChoiceOptions
+
+def provinces(form_key: str, context) -> ChoiceOptions | None:
+    if form_key != "address":
+        return None
+    return {"province": [{"value": p.code, "label": p.name} for p in regions_for(context.principal)]}
+
+datum = Datum(principal=current_user, host_context=host_context, choice_options_provider=provinces)
+```
+
+`None` sends none. A provider that raises, or answers options the run cannot take, is the application's bug: 503
+`server.unavailable` (no `Retry-After`), logged with the reason and never the values, and no run. A `HookRefusedError`
+answers its kind.
 
 ### PDF: `POST /pdf`, `/pdf/fill`, `/pdf/sign`
 

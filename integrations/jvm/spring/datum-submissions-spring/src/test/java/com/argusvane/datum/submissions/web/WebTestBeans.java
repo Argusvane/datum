@@ -82,10 +82,17 @@ public class WebTestBeans {
         /** The requests the host context provider was asked about. */
         public final List<com.argusvane.datum.submissions.spi.HostContextRequest> hostContextAsked =
                 new CopyOnWriteArrayList<>();
+        /** What the choice options provider does: nothing (no options), the drawn provinces, or throw. */
+        public volatile String choiceOptions = "off";
+        /** The requests the choice options provider was asked about. */
+        public final List<com.argusvane.datum.submissions.spi.HostContextRequest> choiceOptionsAsked =
+                new CopyOnWriteArrayList<>();
 
         public void reset() {
             hostContext = "off";
             hostContextAsked.clear();
+            choiceOptions = "off";
+            choiceOptionsAsked.clear();
             runtime.outcome = TestRuntime::accepting;
             runtime.terminate = null;
             handled.clear();
@@ -234,6 +241,27 @@ public class WebTestBeans {
                     return java.util.Optional.empty();
                 }
                 case "throws" -> throw new IllegalStateException("the directory is down");
+                default -> {
+                    return java.util.Optional.empty();
+                }
+            }
+        };
+    }
+
+    /**
+     * The application's choice options, worked out on the server for the request, never read from the body: the
+     * provinces it drew while a test turns it on.
+     */
+    @Bean
+    com.argusvane.datum.submissions.spi.ChoiceOptionsProvider drawnProvinces(Probe probe) {
+        return request -> {
+            probe.choiceOptionsAsked.add(request);
+            switch (probe.choiceOptions) {
+                case "drawn" -> {
+                    return java.util.Optional.of(java.util.Map.of(
+                            "province", List.of(java.util.Map.of("value", "ON"), java.util.Map.of("value", "QC"))));
+                }
+                case "throws" -> throw new IllegalStateException("the province list is down");
                 default -> {
                     return java.util.Optional.empty();
                 }

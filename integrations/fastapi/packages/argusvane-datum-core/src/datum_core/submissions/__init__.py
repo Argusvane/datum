@@ -14,6 +14,7 @@ from datum_core.submissions._events import (
 )
 from datum_core.submissions._hooks import (
     Allow,
+    ChoiceOptionsProvider,
     ContextContributor,
     HostContextProvider,
     HostOptionsCustomizer,
@@ -73,6 +74,7 @@ __all__ = [
     "Allow",
     "Checked",
     "ChoiceOptions",
+    "ChoiceOptionsProvider",
     "ContextContributor",
     "DryRun",
     "FormRef",

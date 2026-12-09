@@ -2,6 +2,7 @@ package com.argusvane.datum.submissions.service;
 
 import static com.argusvane.datum.submissions.Fixtures.envelope;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 import com.argusvane.datum.forms.DefinitionService;
@@ -14,16 +15,24 @@ import com.argusvane.datum.sandbox.protocol.SandboxService;
 import com.argusvane.datum.sandbox.runtime.ProgramStore;
 import com.argusvane.datum.sandbox.runtime.SandboxSettings;
 import com.argusvane.datum.submissions.Fixtures;
+import com.argusvane.datum.submissions.receiver.ReceiverAnswer;
+import com.argusvane.datum.submissions.receiver.SubmissionReceiver;
+import com.argusvane.datum.submissions.receiver.SubmissionRejectedException;
 import com.argusvane.datum.submissions.service.SubmissionOutcome.Accepted;
 import com.argusvane.datum.submissions.service.SubmissionOutcome.Checked;
 import com.argusvane.datum.submissions.service.SubmissionOutcome.DryRun;
 import com.argusvane.datum.submissions.service.SubmissionOutcome.Rejected;
+import com.argusvane.datum.submissions.spi.ChoiceOptionsProvider;
 import com.argusvane.datum.submissions.spi.SubmissionContext;
 import com.argusvane.datum.submissions.spi.SubmissionReceipt;
+import com.argusvane.datum.submissions.spi.SubmissionRequest;
+import com.argusvane.datum.web.json.DatumJsonMapper;
 import java.time.Duration;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import tools.jackson.databind.node.ObjectNode;
@@ -34,7 +43,9 @@ import tools.jackson.databind.node.ObjectNode;
  * from a source at a path of its own (here {@code lookup.source}, which the definition does not carry at
  * {@code data.sourceId}) is held to exactly the options the caller gives; given none, it takes any text and still
  * refuses a shape no select takes. {@link ChoiceOptionsTest} proves the key rides in the context; this proves the
- * program reads it. Skipped when no {@code node} 18+ is on the PATH.
+ * program reads it. Over the routes' receiver, the options come from the {@link ChoiceOptionsProvider} alone: an answer
+ * outside them is refused, one inside accepted, options the body or the document carries change nothing, and a direct
+ * caller's own options win over the provider's. Skipped when no {@code node} 18+ is on the PATH.
  */
 class ChoiceOptionsRealProgramTest {
 
@@ -48,15 +59,21 @@ class ChoiceOptionsRealProgramTest {
                 "No node 18+ on the PATH: the real-program choice options test is skipped.");
     }
 
-    /** A form with one select, "province", whose options come from a source the definition does not name. */
+    /** A form with one select, "province", whose options come from a source the definition does not name, on one journey. */
     private static ObjectNode form() {
         return Fixtures.json(
                 "{\"id\":\"drawn\",\"version\":\"1\",\"schemaVersion\":\"1\",\"root\":{\"id\":\"root\",\"type\":\"form\","
                         + "\"configuration\":{},\"children\":{\"content\":[{\"id\":\"province\",\"type\":\"select\","
-                        + "\"configuration\":{\"lookup\":{\"source\":\"provinces\"}}}]}}}");
+                        + "\"configuration\":{\"lookup\":{\"source\":\"provinces\"}}}]}},"
+                        + "\"journey\":{\"journeys\":[{\"id\":\"main\",\"pages\":[{\"id\":\"p1\","
+                        + "\"components\":[\"province\"]}]}]}}");
     }
 
     private static SubmissionService service() {
+        return service(null);
+    }
+
+    private static SubmissionService service(ChoiceOptionsProvider provider) {
         ProgramStore.Programs programs =
                 new ProgramStore(Thread.currentThread().getContextClassLoader(), null, null).load();
         SandboxService sandbox = SandboxService.create(
@@ -76,12 +93,15 @@ class ChoiceOptionsRealProgramTest {
                         .build())
                 .dataSources(new DataSourceOptions(null, Duration.ofSeconds(2), null))
                 .handler(submission -> new SubmissionReceipt("id-1", "DRAWN-1", null))
+                .choiceOptionsProvider(provider)
                 .events(event -> {})
                 .build();
     }
 
     private static ObjectNode answer(String province) {
-        return envelope("drawn", "1", "{\"province\":" + province + "}");
+        ObjectNode document = envelope("drawn", "1", "{\"province\":" + province + "}");
+        ((ObjectNode) document.get("submission")).putObject("journey").put("id", "main");
+        return document;
     }
 
     private static SubmissionContext caller() {
@@ -125,5 +145,115 @@ class ChoiceOptionsRealProgramTest {
         SubmissionOutcome dry = service.test(FormRef.fromDocument(), document, null, caller(), DRAWN);
         assertThat(dry).isInstanceOf(DryRun.class);
         assertThat(((DryRun) dry).accepted()).isFalse();
+    }
+
+    // ------------------------------------------------------------------------------------------ over the routes
+
+    private static final long CAP = 64 * 1024;
+
+    private static SubmissionReceiver receiver(SubmissionService service) {
+        return SubmissionReceiver.builder()
+                .service(service)
+                .json(DatumJsonMapper.create(CAP))
+                .maxBodyBytes(CAP)
+                .build();
+    }
+
+    private static SubmissionRequest request() {
+        return new SubmissionRequest("application/json", Map.of(), "203.0.113.9", null);
+    }
+
+    /** A delivery's body, with {@code choiceOptions} forged in the document and beside it. */
+    private static byte[] delivery(String province) {
+        ObjectNode document = forged(answer(province));
+        ObjectNode body = Fixtures.json("{}");
+        body.set("document", document);
+        body.put("submissionKey", "drawn-" + UUID.randomUUID());
+        body.set("choiceOptions", Fixtures.json("{\"province\":[{\"value\":\"ZZ\"}]}"));
+        return Fixtures.bytes(body);
+    }
+
+    /** A whole-journey check's body, with {@code choiceOptions} forged in the document and beside it. */
+    private static byte[] check(String province) {
+        ObjectNode body = Fixtures.json("{\"scope\":\"journey\"}");
+        body.set("document", forged(answer(province)));
+        body.set("choiceOptions", Fixtures.json("{\"province\":[{\"value\":\"ZZ\"}]}"));
+        return Fixtures.bytes(body);
+    }
+
+    private static ObjectNode forged(ObjectNode document) {
+        document.set("choiceOptions", Fixtures.json("{\"province\":[{\"value\":\"ZZ\"}]}"));
+        ((ObjectNode) document.get("submission"))
+                .set("choiceOptions", Fixtures.json("{\"province\":[{\"value\":\"ZZ\"}]}"));
+        return document;
+    }
+
+    @Test
+    void overTheRoutesTheProvidersOptionsHoldTheAnswerAndTheBodysChangeNothing() {
+        AtomicInteger asked = new AtomicInteger();
+        SubmissionReceiver receiver = receiver(service(request -> {
+            asked.incrementAndGet();
+            return Optional.of(DRAWN);
+        }));
+
+        ReceiverAnswer accepted = receiver.submit(request(), delivery("\"QC\""));
+        assertThat(accepted.body().path("status").asString()).isEqualTo("accepted");
+        assertThatThrownBy(() -> receiver.submit(request(), delivery("\"ZZ\"")))
+                .isInstanceOfSatisfying(
+                        SubmissionRejectedException.class,
+                        refused -> assertThat(refused.errors()).singleElement().satisfies(error -> {
+                            assertThat(error.field()).isEqualTo("province");
+                            assertThat(error.code()).isEqualTo("option.notAllowed");
+                        }));
+
+        ReceiverAnswer inside = receiver.validate(request(), check("\"QC\""));
+        assertThat(inside.body().path("accepted").asBoolean())
+                .as("%s", inside.body())
+                .isTrue();
+        ReceiverAnswer outside = receiver.validate(request(), check("\"ZZ\""));
+        assertThat(outside.body().path("accepted").asBoolean()).isFalse();
+        assertThat(outside.body().path("errors").get(0).path("code").asString()).isEqualTo("option.notAllowed");
+
+        assertThat(receiver.test(request(), delivery("\"ZZ\""))
+                        .body()
+                        .path("outcome")
+                        .asString())
+                .isEqualTo("rejected");
+        assertThat(receiver.test(request(), delivery("\"QC\""))
+                        .body()
+                        .path("outcome")
+                        .asString())
+                .isEqualTo("accepted");
+        assertThat(asked.get()).isEqualTo(6);
+    }
+
+    @Test
+    void withoutAProviderTheRoutesTakeAnyTextWhateverTheBodyCarries() {
+        SubmissionReceiver receiver = receiver(service());
+        assertThat(receiver.submit(request(), delivery("\"QC\""))
+                        .body()
+                        .path("status")
+                        .asString())
+                .isEqualTo("accepted");
+        ReceiverAnswer inside = receiver.validate(request(), check("\"QC\""));
+        assertThat(inside.body().path("accepted").asBoolean())
+                .as("%s", inside.body())
+                .isTrue();
+    }
+
+    @Test
+    void aDirectCallersOptionsWinOverTheProviders() {
+        AtomicInteger asked = new AtomicInteger();
+        SubmissionService service = service(request -> {
+            asked.incrementAndGet();
+            return Optional.of(DRAWN);
+        });
+        Map<String, List<Map<String, String>>> own = Map.of("province", List.of(Map.of("value", "ZZ")));
+        assertThat(service.submit(FormRef.fromDocument(), answer("\"ZZ\""), caller(), own))
+                .isInstanceOf(Accepted.class);
+        refusedAtProvince(service.submit(FormRef.fromDocument(), answer("\"QC\""), caller(), own));
+        assertThat(asked.get()).isZero();
+        refusedAtProvince(service.submit(FormRef.fromDocument(), answer("\"ZZ\""), caller()));
+        assertThat(asked.get()).isEqualTo(1);
     }
 }
