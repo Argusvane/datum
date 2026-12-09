@@ -86,6 +86,7 @@ from datum_core.pdf.trust import PdfTrustPolicy
 from datum_core.pdf.verify import assemble_report
 from datum_core.submissions import (
     AcceptedSubmission,
+    ChoiceOptions,
     FormRef,
     Malformed,
     NotFound,
@@ -271,21 +272,43 @@ class PdfService:
         return self._seal.certificate_chain()
 
     # -- the operations ----------------------------------------------------------------------------------------------
+    # `choice_options` (render, fill, sign) is the dry run's `choiceOptions`, as `SubmissionService.pdf_check` takes
+    # it: the caller's own wins, and None asks the `choice_options_provider` (the routes give none).
     def render(
-        self, form: FormRef, document: object, context: SubmissionContext, *, layout_id: str | None = None
+        self,
+        form: FormRef,
+        document: object,
+        context: SubmissionContext,
+        *,
+        layout_id: str | None = None,
+        choice_options: ChoiceOptions | None = None,
     ) -> PdfOutcome:
         """Print posted answers (`layout_id`, or the layout the program chooses); sealed as the preset says."""
-        return self._posted("render", form, document, context, layout_id)
+        return self._posted("render", form, document, context, layout_id, choice_options=choice_options)
 
-    def fill(self, form: FormRef, document: object, context: SubmissionContext, *, layout_id: str) -> PdfOutcome:
+    def fill(
+        self,
+        form: FormRef,
+        document: object,
+        context: SubmissionContext,
+        *,
+        layout_id: str,
+        choice_options: ChoiceOptions | None = None,
+    ) -> PdfOutcome:
         """Fill the template layout `layout_id` with posted answers; sealed as the preset says."""
-        return self._posted("fill", form, document, context, layout_id)
+        return self._posted("fill", form, document, context, layout_id, choice_options=choice_options)
 
     def sign(
-        self, form: FormRef, document: object, context: SubmissionContext, *, layout_id: str | None = None
+        self,
+        form: FormRef,
+        document: object,
+        context: SubmissionContext,
+        *,
+        layout_id: str | None = None,
+        choice_options: ChoiceOptions | None = None,
     ) -> PdfOutcome:
         """Print posted answers and sign them with the server's key, whatever the preset's switches say."""
-        return self._posted("sign", form, document, context, layout_id)
+        return self._posted("sign", form, document, context, layout_id, choice_options=choice_options)
 
     def render_submission(self, accepted: AcceptedSubmission, *, layout_id: str | None = None) -> PdfOutcome:
         """Print an accepted submission (the handler's input) with the server's seal; its digest is the document id.
@@ -363,7 +386,14 @@ class PdfService:
 
     # -- the steps ---------------------------------------------------------------------------------------------------
     def _posted(  # noqa: PLR0911 - one answer per step
-        self, op: PdfOperation, form: FormRef, document: object, context: SubmissionContext, layout_id: str | None
+        self,
+        op: PdfOperation,
+        form: FormRef,
+        document: object,
+        context: SubmissionContext,
+        layout_id: str | None,
+        *,
+        choice_options: ChoiceOptions | None,
     ) -> PdfOutcome:
         try:
             if self._events.closed:
@@ -379,7 +409,7 @@ class PdfService:
             if throttled is not None:
                 return throttled
             kernel = self._available()
-            checked = self._submissions.pdf_check(form, document, context)
+            checked = self._submissions.pdf_check(form, document, context, choice_options=choice_options)
             if not isinstance(checked, PdfChecked):
                 return checked
             job = _Job(

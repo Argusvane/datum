@@ -331,9 +331,9 @@ def provinces(form_key: str, context) -> dict[str, list[dict[str, str]]] | None:
 datum = Datum(principal=current_user, choice_options_provider=provinces)
 ```
 
-- An answer outside the list is refused with `option.notAllowed`, on the check route, submissions and the dry run.
+- An answer outside the list is refused with `option.notAllowed`, on the check route, submissions, the dry run and the PDF routes (422, and no PDF).
 - Options in the request body are never read: the browser would then choose which answers count.
-- Code that calls `datum.submission_service` itself and passes `choice_options` wins; the provider is not asked then.
+- Code that calls `datum.submission_service` or `datum.pdf_service` itself and passes `choice_options` wins; the provider is not asked then.
 - A raise, or options that are not lists of JSON data, answers 503 `server.unavailable` and nothing is judged.
 
 ## Builder and drafts

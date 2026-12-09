@@ -253,8 +253,8 @@ class SubmissionService:
         """Keep the seams. `sandbox` is read once per call, after the definition (`sandbox_now`).
 
         `host_context` answers the run's `hostContext` per call; `None` supplies none (the lenient reading).
-        `choice_options_provider` answers the run's `choiceOptions` for a delivery, a check or a dry run whose caller
-        gave no `choice_options` (the routes give none); `None` supplies none.
+        `choice_options_provider` answers the run's `choiceOptions` for a delivery, a check, a dry run or the dry run
+        behind a PDF whose caller gave no `choice_options` (the routes give none); `None` supplies none.
         """
         if signature_check is not None:
             raise DatumConfigurationError(
@@ -307,11 +307,11 @@ class SubmissionService:
         return self._max_bytes
 
     # -- the calls -------------------------------------------------------------------------------------------------
-    # `choice_options` (submit, validate, test) is the run's `choiceOptions`: the options the caller drew for a choice
-    # whose source its renderer names at a property path of its own, by component id. The caller's own, never the
-    # body's; None sends none, and a choice the definition gives no options and no source then takes any answer of its
-    # shape. One the sandbox cannot take (`_choice_options_of`) is `Unavailable` `server.unavailable`, before any run.
-    # A call that gives None asks the `choice_options_provider` instead, when there is one: the argument wins.
+    # `choice_options` (submit, validate, test, pdf_check) is the run's `choiceOptions`: the options the caller drew for
+    # a choice whose source its renderer names at a property path of its own, by component id. The caller's own, never
+    # the body's; None sends none, and a choice the definition gives no options and no source then takes any answer of
+    # its shape. One the sandbox cannot take (`_choice_options_of`) is `Unavailable` `server.unavailable`, before any
+    # run. A call that gives None asks the `choice_options_provider` instead, when there is one: the argument wins.
     def submit(
         self,
         form: FormRef,
@@ -357,12 +357,23 @@ class SubmissionService:
             self._call(SubmissionMode.TEST, form, document, context, log_level=level, choice_options=choice_options),
         )
 
-    def pdf_check(self, form: FormRef, document: object, context: SubmissionContext) -> PdfCheckOutcome:
+    def pdf_check(
+        self,
+        form: FormRef,
+        document: object,
+        context: SubmissionContext,
+        *,
+        choice_options: ChoiceOptions | None = None,
+    ) -> PdfCheckOutcome:
         """Judge the answers a PDF is made from (`PdfChecked`): the receiver's order, kept nothing, announced nowhere.
 
-        It takes no throttle step (the PDF service has its own), no handler and no event.
+        It takes no throttle step (the PDF service has its own), no handler and no event. Its answers are held to the
+        drawn options as a dry run's are: `choice_options`, else the `choice_options_provider`'s.
         """
-        return cast("PdfCheckOutcome", self._call(SubmissionMode.PDF, form, document, context))
+        return cast(
+            "PdfCheckOutcome",
+            self._call(SubmissionMode.PDF, form, document, context, choice_options=choice_options),
+        )
 
     def inspect(self, op: str, definition: object, context: SubmissionContext) -> InspectOutcome:  # noqa: PLR0911 - one return per refusal
         """Ask the program about a definition (`Sandbox.inspect`), counted as the `test` kind; nothing is kept."""
@@ -455,7 +466,7 @@ class SubmissionService:
             return _unavailable(error)
         host = self._contributed(context)
         host_context = self._host_context_of(delivery.form_key, context)
-        drawn = self._drawn_options(mode, delivery.form_key, context, choice_options)
+        drawn = self._drawn_options(delivery.form_key, context, choice_options)
         settings = self._customized(delivery.form_key, stored, context, log_level)
         snapshot = self._snapshot(stored, delivery)
         rules = self._rules(delivery.form_key, stored, context)
@@ -624,7 +635,6 @@ class SubmissionService:
 
     def _drawn_options(
         self,
-        mode: SubmissionMode,
         form_key: str,
         context: SubmissionContext,
         given: ChoiceOptions | None,
@@ -632,12 +642,12 @@ class SubmissionService:
         """Answer the run's `choiceOptions`: the caller's own when it gave any, else the provider's, held alike.
 
         The caller's argument wins, even an empty object. Without one the `choice_options_provider` is asked, for a
-        delivery, a check or a dry run (never the dry run behind a PDF, which takes no options): a raise is
-        `server.unavailable` (`_hook`), and so is an answer the sandbox cannot take, as for the host-context provider.
+        delivery, a check, a dry run and the dry run behind a PDF alike: a raise is `server.unavailable` (`_hook`), and
+        so is an answer the sandbox cannot take, as for the host-context provider.
         """
         if given is not None:
             return _choice_options_of(form_key, given)  # the caller's, held as the host context is
-        if self._choice_options_provider is None or mode is SubmissionMode.PDF:
+        if self._choice_options_provider is None:
             return None
         answered: object = self._hook(self._choice_options_provider, "server.unavailable", form_key, context)
         if answered is None:

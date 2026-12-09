@@ -746,7 +746,7 @@ same body; its 200 report holds four lists of component ids from the run's outco
 | journey (validate's checks) | | 200 `{accepted: false, errors}` (`journey.required`, `journey.unknown`); 400 `bad_document` for a check that names no page of the journey. The verdict's `errors` hold only what blocks, `{field?, code, message?}`; warnings and info ride in `notes`, `{field?, code, severity, message?}`, left out when empty |
 | option snapshot | `DataSourceProvider` | 503 `server.unavailable` |
 | context customize | `HostOptionsCustomizer`, `SandboxRulesProvider`, `SandboxContextContributor` (each takes the `SubmissionContext`) | a throw: 503 `validator_unavailable` (customizer, contributor), 503 `server.unavailable` (rules provider); a `DatumException` they throw answers as itself; a customizer that sets a `RunSettings` word the program does not read fails as a throw does (503 `validator_unavailable`, never a quiet default) |
-| host context (after the contributors, which cannot replace it) | `HostContextProvider`; the caller's `choiceOptions` (an argument of `submit`, `validate` and `test`), else the `ChoiceOptionsProvider`'s | a throw, a null answer, or a value outside the ABI's bounds (64 levels, 1,000,000 values, finite numbers, strict strings): 503 `server.unavailable` (no `Retry-After`), no run, the cause in the log at ERROR and never the values; a `DatumException` it throws answers as itself. `choiceOptions` outside the same bounds, or with an entry that is not a list, and a `ChoiceOptionsProvider` that throws or answers null: the same 503 |
+| host context (after the contributors, which cannot replace it) | `HostContextProvider`; the caller's `choiceOptions` (an argument of `submit`, `validate`, `test` and `pdfCheck`), else the `ChoiceOptionsProvider`'s | a throw, a null answer, or a value outside the ABI's bounds (64 levels, 1,000,000 values, finite numbers, strict strings): 503 `server.unavailable` (no `Retry-After`), no run, the cause in the log at ERROR and never the values; a `DatumException` it throws answers as itself. `choiceOptions` outside the same bounds, or with an entry that is not a list, and a `ChoiceOptionsProvider` that throws or answers null: the same 503 |
 | sandbox | `Sandbox` (`SandboxDecorator`) | 422 `submission.rejected` with the kernel's errors; 503 `server.busy` (with `Retry-After`) / `server.unavailable`; a run that gave no answer, 503 `wasm.execution_error`, `outcome_too_large`, or `definition.tooDeep` for a registered form too deep (no `Retry-After`): never a 422, which a browser shows as "your answers are wrong"; the same on a journey check, which never answers a failed run as a 200 verdict |
 | signature | `SubmissionSignatureCheck` (`-webauthn`; its `SignatureCheckCustomizer`s, see "Passkey signatures") | 422 `submission.rejected` (stage `signature`); a customizer's refusal: its kind |
 | validators | `SubmissionValidator` | errors: 422 `submission.rejected`; a throw: 503 `validator_unavailable` |
@@ -801,7 +801,8 @@ A page can fill a select, radio or checkbox group from a source it names at a pr
 capability's `sourcePropertyPath`, the React renderer's `sourcePathByComponentId`) rather than at `data.sourceId`. The
 definition then gives that choice no options and no source, so the kernel holds its answer to its shape alone (any text
 for a select or radio, any object of booleans for a group) and says so in the run log. To hold it to the list, pass the
-options your code drew, by component id, as the last argument of `SubmissionService.submit`, `validate` or `test`:
+options your code drew, by component id, as the last argument of `SubmissionService.submit`, `validate`, `test` or
+`pdfCheck`:
 
 ```java
 Map<String, List<Map<String, String>>> choiceOptions = Map.of(
@@ -835,9 +836,11 @@ ChoiceOptionsProvider provinces(RegionDirectory regions) {
 }
 ```
 
-It is asked once per delivery, check and dry run, after the host context, whenever the call passed no `choiceOptions`;
-a direct caller's own argument wins, even an empty map, and the provider is then not asked. It is not asked for the dry
-run behind a PDF. Empty sends none. A provider that throws, answers
+It is asked once per delivery, check and dry run, and once per dry run behind a PDF (`/pdf`, `/pdf/fill`, `/pdf/sign`,
+mode `PDF`), after the host context, whenever the call passed no `choiceOptions`; a direct caller's own argument wins,
+even an empty map, and the provider is then not asked. So a PDF is never made for an answer `/test` would refuse: the
+PDF routes answer one outside the options 422 `submission.rejected` with its `option.notAllowed`, as they answer any
+other answer the server refuses. Empty sends none. A provider that throws, answers
 null, or answers options the run cannot take is the application's fault: 503 `server.unavailable` (no `Retry-After`),
 the cause in the log at ERROR and never the values, and no run; a `DatumException` it throws answers as itself. Two
 beans stop the application at start. Without Spring, give it to `SubmissionService.Builder.choiceOptionsProvider` (or

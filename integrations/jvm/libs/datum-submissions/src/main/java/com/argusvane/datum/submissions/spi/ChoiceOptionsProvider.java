@@ -14,10 +14,11 @@ import java.util.Optional;
  * bean); with none, a run carries no options but those a direct caller passes.
  *
  * <p>Asked only when the call gave no {@code choiceOptions} of its own: a direct caller's argument to
- * {@code SubmissionService.submit}, {@code validate} or {@code test} wins, and the provider is then not asked. Asked once
- * per run of a delivery ({@code POST /submissions}), a journey's page or whole-journey check
- * ({@code /submissions/validate}) and a dry run ({@code /submissions/test}), after the host context; never for the dry
- * run behind a PDF ({@link SubmissionMode#PDF}), which takes no options, nor for a delivery refused before any run.
+ * {@code SubmissionService.submit}, {@code validate}, {@code test} or {@code pdfCheck} wins, and the provider is then not
+ * asked. Asked once per run of a delivery ({@code POST /submissions}), a journey's page or whole-journey check
+ * ({@code /submissions/validate}), a dry run ({@code /submissions/test}) and the dry run behind a PDF
+ * ({@link SubmissionMode#PDF}: {@code /pdf}, {@code /pdf/fill}, {@code /pdf/sign}), after the host context; never for a
+ * call refused before any run.
  *
  * <p>Empty is "no options": a choice the definition gives no options and no source then takes any answer of its shape.
  * A map, even an empty one, is sent. The value is JSON data held to the host context's bounds, every entry a list; a

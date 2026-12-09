@@ -1,12 +1,13 @@
 """The caller's `choice_options`: the options it drew for a choice, by component id, as the run's `choiceOptions`.
 
-`SubmissionService.submit`, `validate` and `test` (and the observed and async faces) take it per call. It rides the run
-context as `choiceOptions` (absent when None), a plain copy, and is never read from the body. One the sandbox cannot
-take (not an object, an entry that is not a list, a key that is not text, a value JSON cannot carry, past the host
-context's bounds) is the caller's bug: `Unavailable` `server.unavailable`, logged with the reason, before any run.
-On the real engine a choice it names is held to exactly its list; one the definition gives no options, no source and
-no entry takes any answer of its shape. A call that gives none asks `Datum(choice_options_provider=...)` instead (the
-argument wins); its answer is held alike, and it is never asked for the dry run behind a PDF.
+`SubmissionService.submit`, `validate`, `test` and `pdf_check` (and the observed and async faces, and the PDF service's
+`render`, `fill` and `sign`) take it per call. It rides the run context as `choiceOptions` (absent when None), a plain
+copy, and is never read from the body. One the sandbox cannot take (not an object, an entry that is not a list, a key
+that is not text, a value JSON cannot carry, past the host context's bounds) is the caller's bug: `Unavailable`
+`server.unavailable`, logged with the reason, before any run. On the real engine a choice it names is held to exactly
+its list; one the definition gives no options, no source and no entry takes any answer of its shape. A call that gives
+none asks `Datum(choice_options_provider=...)` instead (the argument wins); its answer is held alike, for the dry run
+behind a PDF as for the others.
 """
 
 import logging
@@ -16,20 +17,23 @@ from contextlib import contextmanager
 from typing import Any
 
 import pytest
+from pdf_support import started_pdf
 from submissions_support import FORM as FORM_KEY
 from submissions_support import ThreadLoopAwaiter, bus, envelope, journey_check, started, wrapped
 
 from datum_core import Datum, DatumConfig
-from datum_core.aio import AsyncRunner, AsyncSubmissionService
+from datum_core.aio import AsyncPdfService, AsyncRunner, AsyncSubmissionService
 from datum_core.canonical import canonical_digest
 from datum_core.forms import StoredDefinition
 from datum_core.loggers import SUBMISSIONS
+from datum_core.pdf.outcomes import Printed
 from datum_core.submissions import (
     Accepted,
     AcceptedSubmission,
     Checked,
     DryRun,
     FormRef,
+    PdfChecked,
     Rejected,
     SubmissionReceipt,
     SubmissionService,
@@ -37,7 +41,7 @@ from datum_core.submissions import (
 )
 
 DRAWN: dict[str, Any] = {"province": [{"value": "ON", "label": "Ontario"}, {"value": "QC", "label": "Quebec"}]}
-MODES = ["submit", "validate", "test"]
+MODES = ["submit", "validate", "test", "pdf"]
 
 
 def call(service: SubmissionService, mode: str, choice_options: Any = None, document: Any = None) -> Any:
@@ -46,6 +50,8 @@ def call(service: SubmissionService, mode: str, choice_options: Any = None, docu
         return service.submit(FormRef.from_document(), given, bus(), choice_options=choice_options)
     if mode == "validate":
         return service.validate(FormRef.from_document(), journey_check(given), bus(), choice_options=choice_options)
+    if mode == "pdf":
+        return service.pdf_check(FormRef.from_document(), given, bus(), choice_options=choice_options)
     return service.test(FormRef.from_document(), wrapped(given), bus(), choice_options=choice_options)
 
 
@@ -220,7 +226,7 @@ def test_the_real_engine_takes_any_text_for_it_without_options_and_still_holds_t
 
 
 @pytest.mark.runtime
-def test_the_real_engines_check_and_dry_run_read_them_too(request: pytest.FixtureRequest) -> None:
+def test_the_real_engines_check_dry_run_and_pdf_check_read_them_too(request: pytest.FixtureRequest) -> None:
     with real_datum(request) as datum:
         document = envelope(form=FORM_ID, values={"province": "ZZ"})
         service = datum.submission_service
@@ -230,6 +236,12 @@ def test_the_real_engines_check_and_dry_run_read_them_too(request: pytest.Fixtur
         dry = service.test(FormRef.from_document(), wrapped(document), bus(), choice_options=DRAWN)
         assert isinstance(dry, DryRun)
         assert dry.accepted is False
+        assert refusals(service.pdf_check(FormRef.from_document(), document, bus(), choice_options=DRAWN)) == [
+            ("option.notAllowed", "province")
+        ]
+        inside = envelope(form=FORM_ID, values={"province": "QC"})
+        printable = service.pdf_check(FormRef.from_document(), inside, bus(), choice_options=DRAWN)
+        assert isinstance(printable, PdfChecked), printable
 
 
 # -- the host's provider (`Datum(choice_options_provider=...)`) ------------------------------------------------------
@@ -282,12 +294,13 @@ def test_the_provider_answers_over_choice_options_forged_in_the_body() -> None:
         assert run_context(rig)["choiceOptions"] == DRAWN
 
 
-def test_the_provider_is_not_asked_for_the_dry_run_behind_a_pdf() -> None:
+def test_the_provider_is_asked_once_for_the_dry_run_behind_a_pdf() -> None:
     provider = Provider()
     with started(choice_options_provider=provider) as rig:
-        rig.service.pdf_check(FormRef.from_document(), envelope(), bus())
-        assert "choiceOptions" not in run_context(rig)
-    assert provider.asked == []
+        outcome = rig.service.pdf_check(FormRef.from_document(), envelope(), bus())
+        assert run_context(rig)["choiceOptions"] == DRAWN
+    assert isinstance(outcome, PdfChecked), outcome
+    assert [key for key, _ in provider.asked] == [FORM_KEY]
 
 
 def test_an_async_provider_is_awaited_through_the_awaiter() -> None:
@@ -329,3 +342,42 @@ def test_a_provider_that_fails_or_answers_what_the_program_cannot_take_is_server
 def test_a_provider_that_is_not_callable_is_a_type_error() -> None:
     with pytest.raises(TypeError, match="choice_options_provider"):
         Datum(choice_options_provider=DRAWN)  # type: ignore[arg-type]
+
+
+# -- the PDF service's dry run (`render`, `fill`, `sign`, and their async twins) -------------------------------------
+UNSEALED: dict[str, Any] = {"pdf": {"seal": {"enabled": False}}}
+
+
+def test_a_pdf_render_without_an_argument_holds_the_answers_to_the_providers_options() -> None:
+    provider = Provider()
+    with started_pdf(UNSEALED, choice_options_provider=provider) as rig:
+        assert isinstance(rig.render(), Printed)
+        assert run_context(rig)["choiceOptions"] == DRAWN
+    assert [key for key, _ in provider.asked] == [FORM_KEY]
+
+
+def test_a_pdf_renders_own_choice_options_win_over_the_provider() -> None:
+    provider = Provider()
+    with started_pdf(UNSEALED, choice_options_provider=provider) as rig:
+        assert isinstance(rig.render(choice_options={"province": []}), Printed)
+        assert run_context(rig)["choiceOptions"] == {"province": []}
+    assert provider.asked == []
+
+
+@pytest.mark.anyio
+async def test_the_async_pdf_face_hands_them_on() -> None:
+    with started_pdf(UNSEALED) as rig:
+        facade = AsyncPdfService(rig.service, AsyncRunner(worker_threads=2, wait=1.0, shutdown_grace=2.0))
+        answer = await facade.render(FormRef.from_document(), envelope(), bus(), choice_options=DRAWN)
+        assert isinstance(answer, Printed), answer
+        assert run_context(rig)["choiceOptions"] == DRAWN
+
+
+def test_a_provider_that_raises_refuses_the_pdf_before_any_run_or_print() -> None:
+    provider = Provider(error=RuntimeError("down"))
+    with started_pdf(UNSEALED, choice_options_provider=provider) as rig:
+        outcome = rig.render()
+        assert rig.sandbox.validations == []
+        assert rig.runtime.ops() == []
+    assert isinstance(outcome, Unavailable), outcome
+    assert outcome.code == "server.unavailable"

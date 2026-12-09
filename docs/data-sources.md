@@ -392,7 +392,7 @@ it loads each such source again with no query and passes the lists (an empty one
 that fails, so a picked answer is refused). On a server the host passes its own list per call,
 never the browser's: `receive(input, { choiceOptions })` and `validate(input, { choiceOptions })`
 on `@argusvane/datum-submissions`, `choice_options=` on the FastAPI `SubmissionService`'s
-`submit`, `validate` and `test`, and a trailing `choiceOptions` map on the JVM `SubmissionService`'s
+`submit`, `validate`, `test` and `pdf_check`, and a trailing `choiceOptions` map on the JVM `SubmissionService`'s
 (see [FastAPI](fastapi.md) and [Spring](spring.md)). The builder notes an open choice under its
 options box.
 

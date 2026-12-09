@@ -379,9 +379,10 @@ class Datum:
         for each judged call from the form key and the call's context; `None` supplies none (every rule reading `host.`
         is left unjudged), which is also the default. A provider that is not callable is a `TypeError` here.
         `choice_options_provider` (`ChoiceOptionsProvider`, one callable or `None`) works out, from the same form key
-        and context, the options the host drew for its choices (the run's `choiceOptions`) for a delivery, a check or
-        a dry run that was given none: what the routes need, since they never read options from the body. A call's own
-        `choice_options` wins over it. `None` (the default) supplies none; one that is not callable is a `TypeError`.
+        and context, the options the host drew for its choices (the run's `choiceOptions`) for a delivery, a check, a
+        dry run or a PDF's dry run that was given none: what the routes need, since they never read options from the
+        body. A call's own `choice_options` wins over it. `None` (the default) supplies none; one that is not callable
+        is a `TypeError`.
         The builder hooks (`builder_save_customizers`, `builder_save_validators`) are sequences of callables kept in
         list order; anything else is a `TypeError` here, not at the first save.
         The timestamp seams matter only while `datum.tsa.enabled`: `timestamp_request_customizers` is a

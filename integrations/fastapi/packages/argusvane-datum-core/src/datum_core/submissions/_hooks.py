@@ -98,9 +98,9 @@ type ChoiceOptionsProvider = Callable[[str, SubmissionContext], MaybeAwaitable[C
 For a host that serves the routes and so cannot pass `choice_options` itself: handed the form key and the call's
 context, as the host-context provider is, it answers an object of option lists by component id, each `{value, ...}`,
 or None for none. A choice it names is held to exactly its list. It is never read from the request body, which the
-browser writes: options sent there would let the browser choose which answers count. Asked for a delivery, a check
-and a dry run, after the host-context provider, and only when the call gave no `choice_options` of its own (the
-caller's argument wins); never for the dry run behind a PDF, nor for a retry of a known submit attempt. An answer the
+browser writes: options sent there would let the browser choose which answers count. Asked for a delivery, a check,
+a dry run and the dry run behind a PDF, after the host-context provider, and only when the call gave no
+`choice_options` of its own (the caller's argument wins); never for a call refused before any run. An answer the
 sandbox cannot take (not an object, an entry that is not a list, past the host context's bounds) is the host's own
 bug and answers `Unavailable` `server.unavailable`, as a raise does; a `HookRefusedError` is raised as it is. One
 provider per `Datum`."""

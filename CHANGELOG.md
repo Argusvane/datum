@@ -51,6 +51,13 @@ release across npm, Maven Central and PyPI. 0.1.0, 0.2.0 and 0.3.0 are published
 
 ### Fixed
 
+- The PDF routes (`/pdf`, `/pdf/fill`, `/pdf/sign`) hold the answers to the host's choice options as the dry run does,
+  on FastAPI and on the JVM. Their dry run took no options, neither a caller's nor the choice options provider's, so a
+  PDF could be made for an answer `/test` refused with `option.notAllowed`; such an answer is now refused with the
+  route's 422 and no PDF. The provider is asked whenever the call passed no options of its own, and one that fails or
+  answers options the program cannot take is 503 `server.unavailable` before any run. A direct caller passes its own
+  as `choice_options=` on the FastAPI `SubmissionService.pdf_check` and `PdfService.render`, `fill` and `sign`
+  (and their async and observed faces), or as a trailing `choiceOptions` map on the JVM `SubmissionService.pdfCheck`.
 - `<datum-form-builder>` taken off the page, or its Journeys mode removed, just after the Journeys workspace moved
   focus (a journey made, a step removed) no longer keeps looking for the element to focus for up to 2 s after. Each
   look read the page's `document`, so a page or test environment torn down meanwhile met an uncaught
