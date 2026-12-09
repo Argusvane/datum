@@ -80,6 +80,7 @@ import {
   type DeliveredDocument,
   type FormCatalogEntry,
   type FormCatalogSummary,
+  type ChoiceOptions,
   type OptionSnapshot,
   type OptionSnapshotProvider,
   type Page,
@@ -251,6 +252,18 @@ export type ReceiveInput = DeliveryInput & { submissionKey: string };
  */
 export interface JudgeOptions {
   hostContext?: Record<string, unknown>;
+  /**
+   * The options the host's pages drew for its choices, by component id: the sandbox context's
+   * `choiceOptions`. A page that fills a select's, radio's or checkbox group's options when it
+   * draws the form, from a source it names at a property path of its own (a data source
+   * capability's `sourcePropertyPath`, the React renderer's `sourcePathByComponentId`) rather than
+   * at `data.sourceId`, gives the server the same list here, worked out by the host (never taken
+   * from the browser), and that component's answer is held to exactly those values
+   * (`option.notAllowed`). A labels' localized text is read in the submission's locale, as the
+   * snapshot's are. Left out, such a choice with no options in the definition takes any answer of
+   * its shape. Anything but a plain object of lists throws a {@link HostContextError}.
+   */
+  choiceOptions?: ChoiceOptions;
 }
 
 export interface ReceiveResult {
@@ -479,6 +492,37 @@ function plainHostContext(value: unknown): Record<string, unknown> | undefined {
     throw new HostContextError("hostContext must be a plain object of JSON values");
   }
   return context;
+}
+
+/**
+ * The options a host drew for its choices ({@link JudgeOptions.choiceOptions}), copied: a plain
+ * object of lists, by component id. Anything else is the host's mistake and refused as one (a
+ * {@link HostContextError}), never read as "no options given", which would leave the choices it
+ * meant to hold taking any answer.
+ */
+function plainChoiceOptions(value: unknown): ChoiceOptions | undefined {
+  if (value === undefined) {
+    return undefined;
+  }
+  const prototype = value !== null && typeof value === "object" ? (Object.getPrototypeOf(value) as unknown) : undefined;
+  if (prototype !== Object.prototype && prototype !== null) {
+    throw new HostContextError(
+      "choiceOptions must be a plain object: each component id to the list of options drawn for it"
+    );
+  }
+  const copy: ChoiceOptions = {};
+  for (const [componentId, items] of Object.entries(value as Record<string, unknown>)) {
+    if (!Array.isArray(items)) {
+      throw new HostContextError(`choiceOptions["${componentId}"] must be a list of options ({ value, label? })`);
+    }
+    Object.defineProperty(copy, componentId, {
+      value: [...(items as ChoiceOptions[string])],
+      enumerable: true,
+      writable: true,
+      configurable: true
+    });
+  }
+  return copy;
 }
 
 /** The local calendar date of a moment, `YYYY-MM-DD`: the day a person at the server's clock would write. */
@@ -1077,7 +1121,12 @@ export function createSubmissionService(deps: SubmissionServiceDeps): Submission
     entry: FormCatalogEntry,
     envelope: CanonicalSubmission,
     scope: { kind: ServerValidationScope["kind"]; pageId?: string },
-    options: { trace?: boolean; document?: DeliveredDocument; hostContext?: Record<string, unknown> } = {}
+    options: {
+      trace?: boolean;
+      document?: DeliveredDocument;
+      hostContext?: Record<string, unknown>;
+      choiceOptions?: ChoiceOptions;
+    } = {}
   ): Promise<{
     errors: WasmValidationError[];
     logs?: WasmLogEntry[];
@@ -1216,6 +1265,8 @@ export function createSubmissionService(deps: SubmissionServiceDeps): Submission
       ...(settings.validation.lockedAnswers === "reset" ? { lockedAnswers: "reset" as const } : {}),
       ...(settings.validation.logLevel ? { logLevel: settings.validation.logLevel } : {}),
       ...(optionSnapshot !== undefined ? { optionSnapshot } : {}),
+      // The options the host's pages drew for its choices, by component id (never the browser's).
+      ...(options.choiceOptions !== undefined ? { choiceOptions: plainSnapshot(options.choiceOptions) } : {}),
       ...(journey ? { journey } : {}),
       today,
       // The server's own host context for this request (never one the browser sent).
@@ -1506,7 +1557,8 @@ export function createSubmissionService(deps: SubmissionServiceDeps): Submission
     digest: string,
     submissionKey: string,
     source: SubmissionSource,
-    hostContext: Record<string, unknown> | undefined
+    hostContext: Record<string, unknown> | undefined,
+    choiceOptions?: ChoiceOptions
   ): Promise<ReceiveResult> {
     const envelope = submissionEnvelopeOf(document);
     const { settings } = entry;
@@ -1516,7 +1568,11 @@ export function createSubmissionService(deps: SubmissionServiceDeps): Submission
       entry,
       envelope,
       { kind: "submission" },
-      { document, ...(hostContext !== undefined ? { hostContext } : {}) }
+      {
+        document,
+        ...(hostContext !== undefined ? { hostContext } : {}),
+        ...(choiceOptions !== undefined ? { choiceOptions } : {})
+      }
     );
     // Warnings do not refuse a submission; only a blocking error does.
     const accepted = !blocks(verdict.errors);
@@ -1813,6 +1869,7 @@ export function createSubmissionService(deps: SubmissionServiceDeps): Submission
       const submissionKey = submissionKeyOf(input);
       const source = options.source ?? "api";
       const hostContext = plainHostContext(options.hostContext);
+      const choiceOptions = plainChoiceOptions(options.choiceOptions);
       const { entry, document } = await documentOf(input);
       // A submission is its attempt's key, not its answers: a retry of the same attempt (a double
       // click, a proxy's repeat) is answered with the record its first delivery kept, while two
@@ -1849,7 +1906,7 @@ export function createSubmissionService(deps: SubmissionServiceDeps): Submission
           }
           return { record: kept, receipt: receiptOf(kept, entry.settings), errors: [] };
         }
-        return deliver(entry, document, digest, submissionKey, source, hostContext);
+        return deliver(entry, document, digest, submissionKey, source, hostContext, choiceOptions);
       })();
       const settled = (): void => {
         if (receiving.get(flightKey)?.work === work) {
@@ -1865,11 +1922,13 @@ export function createSubmissionService(deps: SubmissionServiceDeps): Submission
       const scope = checkScopeOf(input);
       measureBody(input);
       const hostContext = plainHostContext(options.hostContext);
+      const choiceOptions = plainChoiceOptions(options.choiceOptions);
       const { entry, document } = await documentOf(input);
       const verdict = await judge(entry, submissionEnvelopeOf(document), scope, {
         trace: true,
         document,
-        ...(hostContext !== undefined ? { hostContext } : {})
+        ...(hostContext !== undefined ? { hostContext } : {}),
+        ...(choiceOptions !== undefined ? { choiceOptions } : {})
       });
       return {
         accepted: !blocks(verdict.errors),
