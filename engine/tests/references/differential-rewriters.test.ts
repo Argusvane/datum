@@ -19,7 +19,7 @@ import { buildRowCollections } from "../../form-engine/core/tree/data-scope.js";
 import type { Journey } from "../../form-engine/core/schema/journey.js";
 import type { FormDefinition } from "../../form-engine/core/schema/types.js";
 import { generatedDefinitions, withoutRendererPlaceholders, idsOf, repositoryDefinitions, rng } from "./fixtures.js";
-import { reportSeedOnFailure, seeded, seedFor } from "../fuzz-seed.js";
+import { FRESH_SEED, reportSeedOnFailure, seeded, seedFor } from "../fuzz-seed.js";
 import {
   renameEntry as legacyRenameEntry,
   renameJourneyReferences as legacyRenameJourneyReferences,
@@ -55,6 +55,13 @@ function definitions(): Array<{ name: string; definition: FormDefinition }> {
 }
 
 reportSeedOnFailure(import.meta.url);
+
+/**
+ * The fewest copies or moves a suite must make, so a fixture set that quietly shrank fails. The
+ * fixed seeds make over 3000; a fresh seed's generated forms vary in size (DATUM_FUZZ_SEED=4242
+ * makes 2612 with one run), so it is held to fewer.
+ */
+const OPERATIONS_FLOOR = FRESH_SEED ? 2000 : 3000;
 
 describe(seeded("the rewriters on the reference index rewrite as before"), () => {
   const all = definitions();
@@ -210,7 +217,7 @@ describe(seeded("the rewriters on the reference index rewrite as before"), () =>
         operations += 1;
       }
     });
-    expect(operations).toBeGreaterThan(3000);
+    expect(operations).toBeGreaterThan(OPERATIONS_FLOOR);
   });
 
   it(`renameInTests, moveValuePathsInTests and the locale's: ${STEPS} edits per definition with scenarios`, () => {
@@ -277,6 +284,6 @@ describe(seeded("the rewriters on the reference index rewrite as before"), () =>
         );
       }
     });
-    expect(operations).toBeGreaterThan(3000);
+    expect(operations).toBeGreaterThan(OPERATIONS_FLOOR);
   });
 });
