@@ -60,7 +60,13 @@ class ContractsRoundTripTest {
                 .extracting(OptionItem::value)
                 .containsExactly("a", "b");
         // A key the record does not name (the options a host drew, by component id) is kept and written back.
-        assertThat(read.context().extra().get("choiceOptions").get("province").get(0).get("value").asString())
+        assertThat(read.context()
+                        .extra()
+                        .get("choiceOptions")
+                        .get("province")
+                        .get(0)
+                        .get("value")
+                        .asString())
                 .isEqualTo("ON");
         assertThat(read.policy().allowNetwork()).isFalse();
     }
