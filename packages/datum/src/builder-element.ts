@@ -111,9 +111,9 @@ import {
   DEFAULT_FORM_IDENTITY,
   ElementBase,
   MAX_DEFINITION_BYTES,
-  allowOriginsProblem,
   absoluteModuleAttribute,
   attributeOriginProblem,
+  AttributeOriginGate,
   canDefineCustomElements,
   emit,
   emptyFormRoot,
@@ -696,14 +696,10 @@ export class DatumFormBuilderElement extends ElementBase {
   private modeStatusMarkup = "";
   /** Sides whose chunk failed: asked for again on a reconnect or Retry, never by an unrelated flush. */
   private readonly failedSides = new Set<"pdf" | "journeys">();
-  /** The module attributes whose value was refused (another origin): what a change to `allow-origins` looks at again. */
-  private readonly refusedUrlAttributes = new Set<string>();
-  /**
-   * The module attributes whose own callback has run: an element upgraded from markup has every
-   * attribute before the first callback, and `allow-origins` must not apply (and report) one
-   * whose callback is still to come.
-   */
-  private readonly seenUrlAttributes = new Set<string>();
+  /** The module attributes refused for their origin, and what a change to `allow-origins` applies again. */
+  private readonly origins = new AttributeOriginGate(this, ORIGIN_BOUND_ATTRIBUTES, (name, value) =>
+    this.originProblem(name, value)
+  );
   /** Sides the author pressed Retry on and whose chunk is still coming: the card stays, busy, so focus has somewhere to stay. */
   private readonly retryingSides = new Set<"pdf" | "journeys">();
   private modeValue: string | undefined;
@@ -1117,10 +1113,6 @@ export class DatumFormBuilderElement extends ElementBase {
 
   public attributeChangedCallback(name: string, _previous: string | null, value: string | null): void {
     try {
-      // A module attribute naming another origin is as good as absent (see attributeOriginProblem).
-      if (name in ORIGIN_BOUND_ATTRIBUTES) {
-        this.seenUrlAttributes.add(name);
-      }
       // A module URL, and Save's address, is resolved once, here: the origin check judges the
       // absolute URL, and the element stores and later loads (or sends to) that same URL, whatever
       // the page's base becomes. A bare `save` names no address and stays as it is.
@@ -1130,12 +1122,11 @@ export class DatumFormBuilderElement extends ElementBase {
       ) {
         value = absoluteModuleAttribute(value);
       }
-      if (value !== null && name in ORIGIN_BOUND_ATTRIBUTES && !this.originAllows(name, value)) {
-        value = null;
-      }
+      // A module attribute naming another origin is as good as absent (see attributeOriginProblem).
+      value = this.origins.admit(name, value);
       switch (name) {
         case "allow-origins":
-          this.allowOriginsChanged(value);
+          this.origins.changed(value);
           break;
         case "definition":
           this.definition = value === null ? undefined : toFormDefinition(parseJsonAttribute("definition", value));
@@ -1487,20 +1478,9 @@ export class DatumFormBuilderElement extends ElementBase {
   }
 
   /**
-   * Whether a module attribute may use `value`; a refusal is reported and remembered, so a later
-   * `allow-origins` that lists the origin takes the attribute after all.
+   * Why a module attribute may not use `value` (see attributeOriginProblem); `undefined` when it
+   * may. A value that does not parse as a URL is refused too, as an origin refusal.
    */
-  private originAllows(name: string, value: string): boolean {
-    const problem = this.originProblem(name, value);
-    if (problem === undefined) {
-      this.refusedUrlAttributes.delete(name);
-      return true;
-    }
-    this.refusedUrlAttributes.add(name);
-    reportError(this, "attribute.origin-refused", problem);
-    return false;
-  }
-
   private originProblem(name: string, value: string): string | undefined {
     let url: string | undefined;
     try {
@@ -1509,25 +1489,6 @@ export class DatumFormBuilderElement extends ElementBase {
       return `The ${name} attribute was not used: ${error instanceof Error ? error.message : String(error)}`;
     }
     return url === undefined ? undefined : attributeOriginProblem(this, name, ORIGIN_BOUND_ATTRIBUTES[name]!, url);
-  }
-
-  /** A new `allow-origins`: each module attribute whose verdict it changes is applied again (or dropped). */
-  private allowOriginsChanged(value: string | null): void {
-    const problem = allowOriginsProblem(value);
-    if (problem) {
-      reportError(this, "allow-origins.invalid", problem);
-    }
-    for (const name of Object.keys(ORIGIN_BOUND_ATTRIBUTES)) {
-      const current = this.getAttribute(name);
-      if (
-        current === null ||
-        !this.seenUrlAttributes.has(name) ||
-        this.refusedUrlAttributes.has(name) === (this.originProblem(name, current) !== undefined)
-      ) {
-        continue;
-      }
-      this.attributeChangedCallback(name, current, current);
-    }
   }
 
   /**

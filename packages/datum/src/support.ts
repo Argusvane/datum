@@ -826,6 +826,78 @@ export function attributeOriginProblem(
 }
 
 /**
+ * What an element remembers of its origin-bound attributes (the ones {@link attributeOriginProblem}
+ * holds to the page's origin): which have had their own callback, which were refused, and so
+ * which a change to `allow-origins` must apply again. Why a value is refused is the element's own
+ * rule, `problemOf(name, value)` (`undefined` when the value may be used); this keeps only the
+ * verdicts.
+ */
+export class AttributeOriginGate {
+  /**
+   * The origin-bound attributes whose own callback has run: an element upgraded from markup has
+   * every attribute before the first callback, and `allow-origins` must not apply (and report)
+   * one whose callback is still to come.
+   */
+  private readonly seen = new Set<string>();
+  /** The origin-bound attributes whose value was refused: what a change to `allow-origins` looks at again. */
+  private readonly refused = new Set<string>();
+
+  /**
+   * `host` is the element (its attributes are read, and applied again, through it), `bound` its
+   * origin-bound attributes by name, in the order a change to `allow-origins` applies them again.
+   */
+  public constructor(
+    private readonly host: HTMLElement & {
+      attributeChangedCallback(name: string, previous: string | null, value: string | null): void;
+    },
+    private readonly bound: Readonly<Record<string, string>>,
+    private readonly problemOf: (name: string, value: string) => string | undefined
+  ) {}
+
+  /**
+   * The value attribute `name`'s callback goes on with: `value` itself, or `null` (as good as
+   * absent) for an origin-bound attribute whose value is refused. A refusal is reported and
+   * remembered, so a later `allow-origins` that lists the origin takes the attribute after all.
+   */
+  public admit(name: string, value: string | null): string | null {
+    if (!(name in this.bound)) {
+      return value;
+    }
+    this.seen.add(name);
+    if (value === null) {
+      return value;
+    }
+    const problem = this.problemOf(name, value);
+    if (problem === undefined) {
+      this.refused.delete(name);
+      return value;
+    }
+    this.refused.add(name);
+    reportError(this.host, "attribute.origin-refused", problem);
+    return null;
+  }
+
+  /** A new `allow-origins`: each origin-bound attribute whose verdict it changes is applied again (or dropped). */
+  public changed(value: string | null): void {
+    const problem = allowOriginsProblem(value);
+    if (problem) {
+      reportError(this.host, "allow-origins.invalid", problem);
+    }
+    for (const name of Object.keys(this.bound)) {
+      const current = this.host.getAttribute(name);
+      if (
+        current === null ||
+        !this.seen.has(name) ||
+        this.refused.has(name) === (this.problemOf(name, current) !== undefined)
+      ) {
+        continue;
+      }
+      this.host.attributeChangedCallback(name, current, current);
+    }
+  }
+}
+
+/**
  * Why the module at `url` may not be imported by its URL: the server answers it with a redirect.
  * A module imported by URL follows redirects, so the origin check an attribute passed
  * ({@link attributeOriginProblem}) would judge the URL named and not the one the code comes from:

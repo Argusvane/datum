@@ -243,3 +243,155 @@ describe("<datum-form-builder> URL attributes and allow-origins", () => {
     expect(errors).toHaveLength(3);
   });
 });
+
+/** The origin-bound attributes `allow-origins` applied again, in order: the element's own callback called by name. */
+function reapplied(el: DatumFormElement | DatumFormBuilderElement): string[][] {
+  const calls: string[][] = [];
+  const own = el.attributeChangedCallback.bind(el);
+  vi.spyOn(el, "attributeChangedCallback").mockImplementation(
+    (name: string, previous: string | null, value: string | null) => {
+      calls.push([name, String(previous), String(value)]);
+      own(name, previous, value);
+    }
+  );
+  return calls;
+}
+
+interface ErrorDetail {
+  code: string;
+  message: string;
+}
+
+function heardErrors(el: HTMLElement): ErrorDetail[] {
+  const heard: ErrorDetail[] = [];
+  el.addEventListener("datum-error", (event) => {
+    const { code, message } = (event as CustomEvent<ErrorDetail>).detail;
+    heard.push({ code, message });
+  });
+  return heard;
+}
+
+describe("allow-origins applies each origin-bound attribute again only when its verdict changes", () => {
+  it("<datum-form>: widening applies each refused attribute once, in its order; narrowing refuses each once more", () => {
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const el = document.createElement("datum-form") as DatumFormElement;
+    const errors = heardErrors(el);
+    // Set in the reverse of the element's own order, so the order below is the element's and not the page's.
+    el.setAttribute("validate-url", `${OTHER}/check`);
+    el.setAttribute("draft-store", `server:${OTHER}/api/drafts`);
+    el.setAttribute("pdf", `${OTHER}/datum-pdf.js`);
+    el.setAttribute("wasm", `${OTHER}/datum-wasm.js`);
+    expect(errors.map((error) => error.code)).toEqual(Array(4).fill("attribute.origin-refused"));
+    const calls = reapplied(el);
+
+    el.setAttribute("allow-origins", OTHER);
+    expect(calls).toEqual([
+      ["wasm", `${OTHER}/datum-wasm.js`, `${OTHER}/datum-wasm.js`],
+      ["pdf", `${OTHER}/datum-pdf.js`, `${OTHER}/datum-pdf.js`],
+      ["draft-store", `server:${OTHER}/api/drafts`, `server:${OTHER}/api/drafts`],
+      ["validate-url", `${OTHER}/check`, `${OTHER}/check`]
+    ]);
+    expect(errors).toHaveLength(4);
+    expect(el.wasm).toBe(`${OTHER}/datum-wasm.js`);
+    expect(el.validateUrl).toBe(`${OTHER}/check`);
+
+    // A list that still names the origin changes no verdict: nothing is applied again.
+    calls.length = 0;
+    el.setAttribute("allow-origins", `https://cdn.example ${OTHER}`);
+    expect(calls).toEqual([]);
+
+    el.setAttribute("allow-origins", "https://cdn.example");
+    expect(calls.map(([name]) => name)).toEqual(["wasm", "pdf", "draft-store", "validate-url"]);
+    expect(errors.slice(4).map((error) => error.message.slice(0, 30))).toEqual([
+      "The wasm attribute was not use",
+      "The pdf attribute was not used",
+      "The draft-store attribute was ",
+      "The validate-url attribute was"
+    ]);
+    expect(el.wasm).toBeUndefined();
+    expect(el.validateUrl).toBeUndefined();
+
+    // Already refused, so taking the list away says nothing more.
+    calls.length = 0;
+    el.removeAttribute("allow-origins");
+    expect(calls).toEqual([]);
+    expect(errors).toHaveLength(8);
+  });
+
+  it("<datum-form-builder>: leaves a same-origin attribute alone and applies the refused ones again in its order", () => {
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const el = document.createElement("datum-form-builder") as DatumFormBuilderElement;
+    const errors = heardErrors(el);
+    el.setAttribute("save", "/api/forms/intake");
+    el.setAttribute("pdf-pages", `${OTHER}/datum-pdf-pages.js`);
+    el.setAttribute("pdf", `${OTHER}/datum-pdf.js`);
+    el.setAttribute("wasm", `${OTHER}/datum-wasm.js`);
+    expect(errors.map((error) => error.code)).toEqual(Array(3).fill("attribute.origin-refused"));
+    const calls = reapplied(el);
+
+    el.setAttribute("allow-origins", OTHER);
+    expect(calls.map(([name]) => name)).toEqual(["wasm", "pdf", "pdf-pages"]);
+    expect(errors).toHaveLength(3);
+    expect(el.pdfPages).toBe(`${OTHER}/datum-pdf-pages.js`);
+    expect(el.save).toBe(new URL("/api/forms/intake", document.baseURI).href);
+
+    calls.length = 0;
+    el.setAttribute("allow-origins", "https://cdn.example");
+    expect(calls.map(([name]) => name)).toEqual(["wasm", "pdf", "pdf-pages"]);
+    expect(errors.slice(3).map((error) => error.message.slice(0, 26))).toEqual([
+      "The wasm attribute was not",
+      "The pdf attribute was not ",
+      "The pdf-pages attribute wa"
+    ]);
+    expect(el.wasm).toBeUndefined();
+    expect(el.save).toBe(new URL("/api/forms/intake", document.baseURI).href);
+  });
+
+  it("<datum-form-builder>: takes an attribute set after allow-origins names its origin, saying nothing", () => {
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const el = document.createElement("datum-form-builder") as DatumFormBuilderElement;
+    const errors = heardErrors(el);
+    el.setAttribute("allow-origins", OTHER);
+    el.setAttribute("wasm", `${OTHER}/datum-wasm.js`);
+    el.setAttribute("save", `${OTHER}/forms/intake`);
+    expect(errors).toEqual([]);
+    expect(el.wasm).toBe(`${OTHER}/datum-wasm.js`);
+    expect(el.save).toBe(`${OTHER}/forms/intake`);
+  });
+});
+
+describe("an origin-bound value that does not parse", () => {
+  const UNPARSABLE = "http://[";
+
+  it("<datum-form-builder> refuses it as an origin refusal and drops the attribute; allow-origins does not take it", () => {
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const el = document.createElement("datum-form-builder") as DatumFormBuilderElement;
+    const errors = heardErrors(el);
+    el.setAttribute("wasm", UNPARSABLE);
+    expect(errors).toHaveLength(1);
+    expect(errors[0]!.code).toBe("attribute.origin-refused");
+    expect(errors[0]!.message).toMatch(/^The wasm attribute was not used: ./);
+    expect(el.wasm).toBeUndefined();
+    const calls = reapplied(el);
+    el.setAttribute("allow-origins", OTHER);
+    expect(calls).toEqual([]);
+    expect(errors).toHaveLength(1);
+  });
+
+  it("<datum-form> leaves it to the attribute's own case: no origin refusal, and allow-origins does not apply it again", () => {
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const el = document.createElement("datum-form") as DatumFormElement;
+    const errors = heardErrors(el);
+    el.setAttribute("draft-store", "nonsense");
+    expect(errors).toHaveLength(1);
+    expect(errors[0]!.code).toBe("attribute.invalid");
+    expect(errors[0]!.message).toContain("draft-store must be");
+    el.setAttribute("wasm", UNPARSABLE);
+    expect(errors).toHaveLength(1);
+    expect(el.wasm).toBe(UNPARSABLE);
+    const calls = reapplied(el);
+    el.setAttribute("allow-origins", OTHER);
+    expect(calls).toEqual([]);
+    expect(errors).toHaveLength(1);
+  });
+});

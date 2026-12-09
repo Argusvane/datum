@@ -106,8 +106,8 @@ describe("an origin-bound attribute's URL is resolved once", () => {
     expect(errors).toEqual([]);
     // allow-origins is gone without the attribute being judged again (as it would be): the load itself refuses.
     vi.spyOn(
-      el as unknown as { allowOriginsChanged(value: string | null): void },
-      "allowOriginsChanged"
+      (el as unknown as { origins: { changed(value: string | null): void } }).origins,
+      "changed"
     ).mockImplementation(() => undefined);
     el.removeAttribute("allow-origins");
     expect(el.wasm).toBe(`${OTHER}/datum-wasm.js`);
