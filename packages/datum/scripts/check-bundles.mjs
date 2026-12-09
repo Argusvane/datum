@@ -313,7 +313,12 @@ for (const [name, budget] of Object.entries(BUDGETS_KB)) {
 // out one way, a sandbox host of another ABI refused, and, in the builder, a calculation cycle through a
 // section's column shown in the Logic view (measured datum-form.js 231,903 B, datum-builder.js 571,824 B;
 // each gate set about 500 B above).
-const GZIP_GATE = { "datum-form.js": 232_400, "datum-builder.js": 572_300 };
+// Both raised for the second round of those decisions: a row counted as filled only by an answer
+// `required` would accept, the too-few-rows error sent to the first row not filled, the host's choice to
+// let a sandbox host that states no ABI version run, and the host's row cap carried into the builder's
+// preview, Try it, the Tests panel, the journey preview and the agent tools (measured datum-form.js
+// 232,331 B, datum-builder.js 572,708 B; each gate set about 500 B above).
+const GZIP_GATE = { "datum-form.js": 232_800, "datum-builder.js": 573_200 };
 const pairGzip = (name) =>
   [name, ...coreOf(name.replace(/\.js$/, ""))].reduce(
     (total, part) => total + gzipSync(readFileSync(join(dist, part)), { level: 9, mtime: 0 }).length,
@@ -357,7 +362,9 @@ const PDF_DESIGNER_CHUNK_BUDGET_KB = 117;
 // that keeps the runtime current, its Submit and checks, the Journey card's markup; the runtime it
 // builds comes from datum-builder.js, the page names and the tree's placement from the designer's
 // chunk, already on the page. The canvas draws the form it runs. Measured about 9.8 KB, budgeted at 12.
-const JOURNEY_PREVIEW_CHUNK_BUDGET_KB = 12;
+// Raised to 13 when the session took the host's row cap into the runtime it builds: main had grown to
+// 12,253 B, and the cap brings it to 12,291 B, over 12 KB.
+const JOURNEY_PREVIEW_CHUNK_BUDGET_KB = 13;
 // The page-only fields' chunk, which the designer's chunk loads before it builds a journey's
 // controller (whose types are fixed when it is built): the palette's page-only groups and the
 // worked-out value, the form's definitions derived for a presentation, the own "Fills form field"
