@@ -4,19 +4,22 @@ The routes never read options from the body (the browser would then choose which
 serves only the routes supplies them through the provider, worked out from the form key and the request's context.
 The first rows run on the binding's fakes and show the provider's answer reaching the run and the body's never doing
 so; the last run on the real engine (marker `runtime`, serial) and show an answer outside the options refused and one
-inside accepted, and a direct caller's own `choice_options` winning over the provider.
+inside accepted, and a direct caller's own `choice_options` winning over the provider. The PDF routes' dry run reads
+them as the dry run does: an answer outside them is refused (422, never a PDF), one inside prints.
 """
 
 import json
 from collections.abc import Callable, Iterator, Mapping
 from typing import Any
 
+import pdf_fakes
 import pytest
 from datum_fakes import StubRepository
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from submissions_fakes import FORM, Handler, Parts, build_app, config, envelope, make_datum
 
+from datum_core.pdf.outcomes import Printed
 from datum_core.submissions import Accepted, FormRef, Rejected, SubmissionContext
 from datum_fastapi import Datum, routers
 from datum_sandbox.wasi import GuestRuntimes
@@ -45,12 +48,15 @@ def forged(document: dict[str, Any]) -> dict[str, Any]:
 class Provider:
     """A `ChoiceOptionsProvider` that records what it was asked and answers `answer`."""
 
-    def __init__(self, answer: Any = DRAWN) -> None:
+    def __init__(self, answer: Any = DRAWN, error: Exception | None = None) -> None:
         self.answer = answer
+        self.error = error
         self.asked: list[tuple[str, SubmissionContext]] = []
 
     def __call__(self, form_key: str, context: SubmissionContext) -> Any:
         self.asked.append((form_key, context))
+        if self.error is not None:
+            raise self.error
         return self.answer
 
 
@@ -152,6 +158,24 @@ def test_a_direct_callers_argument_wins_over_the_provider() -> None:
     assert provider.asked == []
 
 
+@pytest.mark.parametrize(
+    "provider",
+    [
+        pytest.param(Provider(error=RuntimeError("down")), id="a raise"),
+        pytest.param(Provider({"province": "ON"}), id="an entry that is not a list"),
+    ],
+)
+def test_a_provider_that_fails_answers_the_pdf_route_503_before_any_run_or_print(provider: Provider) -> None:
+    datum, parts = pdf_fakes.make_datum(choice_options_provider=provider)
+    with TestClient(pdf_fakes.build_app(datum)) as client:
+        reply = client.post("/api/pdf", content=delivery(pdf_fakes.envelope()), headers=JSON)
+    assert reply.status_code == 503, reply.text
+    assert reply.json()["errors"][0]["code"] == "server.unavailable"
+    assert len(provider.asked) == 1
+    assert parts.sandbox.validations == 0
+    assert parts.program.ops() == []
+
+
 # -- on the real engine ------------------------------------------------------------------------------------------------
 FORM_ID = "drawn-form"
 DRAWN_FORM: dict[str, Any] = {
@@ -194,6 +218,9 @@ class Rig:
     def test(self, document: Mapping[str, Any], **more: Any) -> Any:
         return self.client.post("/api/submissions/test", content=delivery(document, **more), headers=JSON)
 
+    def pdf(self, document: Mapping[str, Any], **more: Any) -> Any:
+        return self.client.post("/api/pdf", content=delivery(document, **more), headers=JSON)
+
 
 @pytest.fixture(scope="module")
 def real(tmp_path_factory: pytest.TempPathFactory) -> Iterator[Rig]:
@@ -202,7 +229,7 @@ def real(tmp_path_factory: pytest.TempPathFactory) -> Iterator[Rig]:
     provider = Provider()
     work = tmp_path_factory.mktemp("drawn")
     datum = Datum(
-        config=config(runtime={"work_dir": str(work), "warm_up_runs": 0}),
+        config=config(runtime={"work_dir": str(work), "warm_up_runs": 0}, web={"api": {"endpoints": {"pdf": True}}}),
         form_repository=StubRepository(DRAWN_FORM),
         choice_options_provider=provider,
         handler=Handler(),
@@ -210,6 +237,7 @@ def real(tmp_path_factory: pytest.TempPathFactory) -> Iterator[Rig]:
     app = FastAPI()
     app.include_router(routers.submissions(datum))
     app.include_router(routers.authoring(datum, dependencies=[]))
+    app.include_router(routers.pdf(datum, dependencies=[]))
     with TestClient(app) as client:
         yield Rig(client, datum, provider)
 
@@ -225,6 +253,9 @@ def test_an_answer_outside_the_providers_options_is_refused_on_every_route(real:
     dry = real.test(drawn("ZZ"))
     assert dry.status_code == 200, dry.text
     assert dry.json()["outcome"] == "rejected", dry.text
+    printed = real.pdf(drawn("ZZ"))
+    assert printed.status_code == 422, printed.text
+    assert {"field": "province", "code": "option.notAllowed"} in printed.json()["errors"]
 
 
 @pytest.mark.runtime
@@ -234,6 +265,10 @@ def test_an_answer_inside_the_providers_options_is_accepted_on_every_route(real:
     assert real.submit(drawn("QC")).status_code == 200
     dry = real.test(drawn("QC"))
     assert (dry.status_code, dry.json()["outcome"]) == (200, "accepted"), dry.text
+    printed = real.pdf(drawn("QC"))
+    assert printed.status_code == 200, printed.text
+    assert printed.headers["content-type"] == "application/pdf"
+    assert printed.content.startswith(b"%PDF-")
 
 
 @pytest.mark.runtime
@@ -253,4 +288,12 @@ def test_a_direct_callers_options_win_over_the_providers_on_the_real_engine(real
     context = SubmissionContext(channel="bus")
     refused = service.submit(FormRef.from_document(), drawn("QC"), context, choice_options=FORGED)
     assert isinstance(refused, Rejected), refused
+    pdf = real.datum.pdf_service
+    assert pdf is not None
+    printed = pdf.render(FormRef.from_document(), drawn("ZZ"), SubmissionContext(channel="bus"), choice_options=FORGED)
+    assert isinstance(printed, Printed), printed
+    unprinted = pdf.render(
+        FormRef.from_document(), drawn("QC"), SubmissionContext(channel="bus"), choice_options=FORGED
+    )
+    assert isinstance(unprinted, Rejected), unprinted
     assert len(real.provider.asked) == before

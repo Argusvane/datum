@@ -37,12 +37,12 @@ import tools.jackson.databind.node.ObjectNode;
 /**
  * The caller's {@code choiceOptions} (the options it drew for its choices, by component id), as
  * {@code @argusvane/datum-submissions} takes them on {@code receive} and {@code validate}
- * ({@code service-choice-options.test.ts}): a per-call argument of {@code submit}, {@code validate} and {@code test}
- * that rides in the run's context as {@code choiceOptions}, a copy, left out when null, never read from the document;
+ * ({@code service-choice-options.test.ts}): a per-call argument of {@code submit}, {@code validate}, {@code test} and
+ * {@code pdfCheck} that rides in the run's context as {@code choiceOptions}, a copy, left out when null, never read from the document;
  * and options the run cannot take (not JSON data within the host context's bounds, or an entry that is not a list)
  * refuse the call as a host context the run cannot take does (503 {@code server.unavailable}), with no run. A call
  * that passes none asks the {@link ChoiceOptionsProvider} instead (what the routes rely on); a call that passes any
- * wins and the provider is not asked.
+ * wins and the provider is not asked. The dry run behind a PDF reads them exactly as a dry run does.
  */
 class ChoiceOptionsTest {
 
@@ -111,6 +111,12 @@ class ChoiceOptionsTest {
         assertThat(lastChoiceOptions()).isNull();
         assertThat(service.test(FormRef.fromDocument(), contact(), caller())).isInstanceOf(DryRun.class);
         assertThat(lastChoiceOptions()).isNull();
+        assertThat(service.pdfCheck(FormRef.fromDocument(), contact(), caller()))
+                .isInstanceOf(DryRun.class);
+        assertThat(lastChoiceOptions()).isNull();
+        assertThat(service.pdfCheck(FormRef.fromDocument(), contact(), caller(), null))
+                .isInstanceOf(DryRun.class);
+        assertThat(lastChoiceOptions()).isNull();
     }
 
     @Test
@@ -137,6 +143,10 @@ class ChoiceOptionsTest {
                 .isInstanceOf(Accepted.class);
         assertThat(lastChoiceOptions().isObject()).isTrue();
         assertThat(lastChoiceOptions().isEmpty()).isTrue();
+
+        assertThat(service.pdfCheck(FormRef.fromDocument(), contact(), caller(), DRAWN))
+                .isInstanceOf(DryRun.class);
+        assertThat(lastChoiceOptions().path("province").size()).isEqualTo(2);
     }
 
     @Test
@@ -177,7 +187,8 @@ class ChoiceOptionsTest {
             for (SubmissionOutcome outcome : List.of(
                     service.submit(FormRef.fromDocument(), contact(), caller(), each),
                     service.validate(FormRef.fromDocument(), tripDocument(), JourneyCheck.journey(), caller(), each),
-                    service.test(FormRef.fromDocument(), contact(), null, caller(), each))) {
+                    service.test(FormRef.fromDocument(), contact(), null, caller(), each),
+                    service.pdfCheck(FormRef.fromDocument(), contact(), caller(), each))) {
                 assertThat(outcome).as("%s", each.keySet()).isInstanceOf(Unavailable.class);
                 assertThat(((Unavailable) outcome).code()).isEqualTo("server.unavailable");
             }
@@ -219,9 +230,13 @@ class ChoiceOptionsTest {
         assertThat(service.test(FormRef.fromDocument(), contact(), caller())).isInstanceOf(DryRun.class);
         assertThat(lastChoiceOptions().path("province").get(1).path("value").asString())
                 .isEqualTo("QC");
+        assertThat(service.pdfCheck(FormRef.fromDocument(), contact(), caller()))
+                .isInstanceOf(DryRun.class);
+        assertThat(lastChoiceOptions().path("province").size()).isEqualTo(2);
         assertThat(provider.asked)
                 .extracting(HostContextRequest::mode)
-                .containsExactly(SubmissionMode.SUBMIT, SubmissionMode.VALIDATE, SubmissionMode.TEST);
+                .containsExactly(
+                        SubmissionMode.SUBMIT, SubmissionMode.VALIDATE, SubmissionMode.TEST, SubmissionMode.PDF);
         assertThat(provider.asked.get(0).formKey()).isEqualTo("contact");
         assertThat(provider.asked.get(0).formVersion()).isEqualTo("1");
         assertThat(provider.asked.get(1).formKey()).isEqualTo("trip");
@@ -243,20 +258,21 @@ class ChoiceOptionsTest {
         assertThat(service.test(FormRef.fromDocument(), contact(), null, caller(), Map.of()))
                 .isInstanceOf(DryRun.class);
         assertThat(lastChoiceOptions().isEmpty()).isTrue();
+        assertThat(service.pdfCheck(FormRef.fromDocument(), contact(), caller(), own))
+                .isInstanceOf(DryRun.class);
+        assertThat(lastChoiceOptions().path("province").get(0).path("value").asString())
+                .isEqualTo("ZZ");
         assertThat(provider.asked).isEmpty();
     }
 
     @Test
-    void aProviderThatAnswersEmptySendsNoneAndTheDryRunBehindAPdfNeverAsksIt() {
-        assertThat(service(request -> Optional.empty()).submit(FormRef.fromDocument(), contact(), caller()))
-                .isInstanceOf(Accepted.class);
+    void aProviderThatAnswersEmptySendsNoneOnEveryRunTheDryRunBehindAPdfIncluded() {
+        SubmissionService service = service(request -> Optional.empty());
+        assertThat(service.submit(FormRef.fromDocument(), contact(), caller())).isInstanceOf(Accepted.class);
         assertThat(lastChoiceOptions()).isNull();
-
-        Recording provider = new Recording();
-        assertThat(service(provider).pdfCheck(FormRef.fromDocument(), contact(), caller()))
+        assertThat(service.pdfCheck(FormRef.fromDocument(), contact(), caller()))
                 .isInstanceOf(DryRun.class);
         assertThat(lastChoiceOptions()).isNull();
-        assertThat(provider.asked).isEmpty();
     }
 
     @Test
@@ -284,7 +300,8 @@ class ChoiceOptionsTest {
             for (SubmissionOutcome outcome : List.of(
                     service.submit(FormRef.fromDocument(), contact(), caller()),
                     service.validate(FormRef.fromDocument(), tripDocument(), caller()),
-                    service.test(FormRef.fromDocument(), contact(), caller()))) {
+                    service.test(FormRef.fromDocument(), contact(), caller()),
+                    service.pdfCheck(FormRef.fromDocument(), contact(), caller()))) {
                 assertThat(outcome).isInstanceOf(Unavailable.class);
                 assertThat(((Unavailable) outcome).code()).isEqualTo("server.unavailable");
             }

@@ -373,7 +373,7 @@ ChoiceOptionsProvider provinces() {
 }
 ```
 
-- An answer outside the list is refused with `option.notAllowed`, on the journey check, submissions and the dry run.
+- An answer outside the list is refused with `option.notAllowed`, on the journey check, submissions, the dry run and the PDF routes (422, and no PDF).
 - Options in the request body are never read: the browser would then choose which answers count.
 - Code that calls `SubmissionService` itself and passes `choiceOptions` wins; the provider is not asked then.
 - A throw, a null answer, or options that are not lists of JSON data: 503 `server.unavailable` and nothing runs.

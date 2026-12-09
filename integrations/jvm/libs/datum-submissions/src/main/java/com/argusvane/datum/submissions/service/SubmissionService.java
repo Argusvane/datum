@@ -335,7 +335,21 @@ public final class SubmissionService {
      * @return {@link DryRun}, or a refusal before the verdict
      */
     public SubmissionOutcome pdfCheck(FormRef form, JsonNode document, SubmissionContext context) {
-        return run(SubmissionMode.PDF, form, document, null, null, context, null);
+        return pdfCheck(form, document, context, null);
+    }
+
+    /**
+     * The answers behind a PDF request with the options the caller drew for its choices (see
+     * {@link #submit(FormRef, JsonNode, SubmissionContext, Map)}): held to them exactly as a dry run is, so a PDF is
+     * never made for answers {@link #test} would refuse. Null asks the {@link ChoiceOptionsProvider}, when there is one
+     * (the PDF routes pass null).
+     *
+     * @param choiceOptions the options drawn for each choice, by component id, or null
+     * @return {@link DryRun}, or a refusal before the verdict
+     */
+    public SubmissionOutcome pdfCheck(
+            FormRef form, JsonNode document, SubmissionContext context, @Nullable Map<String, ?> choiceOptions) {
+        return run(SubmissionMode.PDF, form, document, null, null, context, choiceOptions);
     }
 
     /**
@@ -1390,16 +1404,16 @@ public final class SubmissionService {
         } else {
             context.remove("hostContext");
         }
-        // The options the caller drew for its choices, by component id: the caller's own argument, else (for a
-        // delivery, a check or a dry run, never the PDF's) the ChoiceOptionsProvider's answer for the request. Set
-        // after every contributor as the host context is and never read from the document or the body. Options the
-        // run cannot take, or a provider that fails, are the host's fault, refused as a host context the run cannot
-        // take is.
+        // The options the caller drew for its choices, by component id: the caller's own argument, else the
+        // ChoiceOptionsProvider's answer for the request (for every mode, the dry run behind a PDF included, so a PDF
+        // is never made for answers the dry run would refuse). Set after every contributor as the host context is and
+        // never read from the document or the body. Options the run cannot take, or a provider that fails, are the
+        // host's fault, refused as a host context the run cannot take is.
         ObjectNode drawn;
         try {
             drawn = HostContexts.choiceOptions(
                     choiceOptions,
-                    mode == SubmissionMode.PDF ? null : choiceOptionsProvider,
+                    choiceOptionsProvider,
                     new HostContextRequest(read.formKey(), versionOf(definition), mode, submission));
         } catch (HostContexts.Failed e) {
             LOG.error("{}", e.getMessage(), e.getCause());

@@ -18,7 +18,9 @@ import tools.jackson.databind.node.ObjectNode;
 /**
  * A {@link HostContextProvider}'s answer as the run context's {@code hostContext}: asked
  * once, written as JSON, held to the bounds the ABI gives the key, and copied so nothing the provider keeps can change the
- * run. The submission service asks it for every run; the PDF facade asks it for the print of the same answers.
+ * run. The submission service asks it for every run; the PDF facade asks it for the print of the same answers. A run's
+ * {@code choiceOptions} ({@link #choiceOptions(Map, ChoiceOptionsProvider, HostContextRequest)}) are held to the same
+ * bounds, for every run, the dry run behind a PDF included.
  *
  * <p>The bounds are the ABI's for {@code hostContext} (those of {@code externalData}): at most {@value #MAX_DEPTH} levels,
  * counted as the document's nesting is ({@link DefinitionDepth#jsonDepth}, so an object of plain values is 2), at most

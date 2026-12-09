@@ -33,6 +33,7 @@ from datum_core.pdf.outcomes import (
 from datum_core.pdf.service import PdfService
 from datum_core.submissions import (
     AcceptedSubmission,
+    ChoiceOptions,
     FormRef,
     Malformed,
     NotFound,
@@ -73,20 +74,55 @@ class ObservedPdfService(PdfService):
     __slots__ = ()
 
     def render(
-        self, form: FormRef, document: object, context: SubmissionContext, *, layout_id: str | None = None
+        self,
+        form: FormRef,
+        document: object,
+        context: SubmissionContext,
+        *,
+        layout_id: str | None = None,
+        choice_options: ChoiceOptions | None = None,
     ) -> PdfOutcome:
         """See `PdfService.render`."""
-        return self._observed("render", functools.partial(super().render, form, document, context, layout_id=layout_id))
+        return self._observed(
+            "render",
+            functools.partial(
+                super().render, form, document, context, layout_id=layout_id, choice_options=choice_options
+            ),
+        )
 
-    def fill(self, form: FormRef, document: object, context: SubmissionContext, *, layout_id: str) -> PdfOutcome:
+    def fill(
+        self,
+        form: FormRef,
+        document: object,
+        context: SubmissionContext,
+        *,
+        layout_id: str,
+        choice_options: ChoiceOptions | None = None,
+    ) -> PdfOutcome:
         """See `PdfService.fill`."""
-        return self._observed("fill", functools.partial(super().fill, form, document, context, layout_id=layout_id))
+        return self._observed(
+            "fill",
+            functools.partial(
+                super().fill, form, document, context, layout_id=layout_id, choice_options=choice_options
+            ),
+        )
 
     def sign(
-        self, form: FormRef, document: object, context: SubmissionContext, *, layout_id: str | None = None
+        self,
+        form: FormRef,
+        document: object,
+        context: SubmissionContext,
+        *,
+        layout_id: str | None = None,
+        choice_options: ChoiceOptions | None = None,
     ) -> PdfOutcome:
         """See `PdfService.sign`."""
-        return self._observed("sign", functools.partial(super().sign, form, document, context, layout_id=layout_id))
+        return self._observed(
+            "sign",
+            functools.partial(
+                super().sign, form, document, context, layout_id=layout_id, choice_options=choice_options
+            ),
+        )
 
     def render_submission(self, accepted: AcceptedSubmission, *, layout_id: str | None = None) -> PdfOutcome:
         """See `PdfService.render_submission`."""

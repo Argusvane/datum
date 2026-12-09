@@ -741,7 +741,8 @@ capability's `sourcePropertyPath`, the React renderer's `sourcePathByComponentId
 definition then gives that choice no options and no source, so the kernel holds its answer to its shape alone (any text
 for a select or radio, any object of booleans for a group) and says so in the run log. To hold it to the list, pass the
 options your code drew, by component id, as `choice_options` (`datum_core.submissions.ChoiceOptions`) on
-`SubmissionService.submit`, `validate` or `test`, or the same keyword on `datum.async_submissions`:
+`SubmissionService.submit`, `validate`, `test` or `pdf_check`, on `PdfService.render`, `fill` or `sign`, or the same
+keyword on `datum.async_submissions` and `datum.async_pdf`:
 
 ```python
 from datum_core.submissions import FormRef
@@ -761,9 +762,11 @@ on `datum.submissions` with the reason and never the values, and no run. The key
 
 The routes pass no `choice_options` of their own, so a host that serves them gives `Datum` one
 `choice_options_provider`, `(form_key, SubmissionContext) -> ChoiceOptions | None`, sync or async, shaped like the host
-context provider and handed the same facts. It is asked once per delivery, check and dry run (submit, validate, test),
-after the host context, whenever the call gave no `choice_options`; a direct caller's
-own argument wins, even `{}`, and the provider is then not asked. It is not asked for the PDF routes' check.
+context provider and handed the same facts. It is asked once per delivery, check and dry run (submit, validate, test)
+and once per PDF route's dry run (`/pdf`, `/pdf/fill`, `/pdf/sign`), after the host context, whenever the call gave no
+`choice_options`; a direct caller's own argument wins, even `{}`, and the provider is then not asked. So a PDF is never
+made for an answer `/test` would refuse: the PDF routes answer one outside the options 422 with its `option.notAllowed`,
+as they answer any other answer the server refuses.
 
 ```python
 from datum_core.submissions import ChoiceOptions

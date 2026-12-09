@@ -341,27 +341,51 @@ class AsyncPdfService:
         return self._service
 
     async def render(
-        self, form: FormRef, document: object, context: SubmissionContext, *, layout_id: str | None = None
+        self,
+        form: FormRef,
+        document: object,
+        context: SubmissionContext,
+        *,
+        layout_id: str | None = None,
+        choice_options: ChoiceOptions | None = None,
     ) -> "PdfOutcome":
         """Print posted answers (see `PdfService.render`)."""
         return await self._runner.run(
-            functools.partial(self._service.render, form, document, context, layout_id=layout_id)
+            functools.partial(
+                self._service.render, form, document, context, layout_id=layout_id, choice_options=choice_options
+            )
         )
 
     async def fill(
-        self, form: FormRef, document: object, context: SubmissionContext, *, layout_id: str
+        self,
+        form: FormRef,
+        document: object,
+        context: SubmissionContext,
+        *,
+        layout_id: str,
+        choice_options: ChoiceOptions | None = None,
     ) -> "PdfOutcome":
         """Fill a template layout with posted answers (see `PdfService.fill`)."""
         return await self._runner.run(
-            functools.partial(self._service.fill, form, document, context, layout_id=layout_id)
+            functools.partial(
+                self._service.fill, form, document, context, layout_id=layout_id, choice_options=choice_options
+            )
         )
 
     async def sign(
-        self, form: FormRef, document: object, context: SubmissionContext, *, layout_id: str | None = None
+        self,
+        form: FormRef,
+        document: object,
+        context: SubmissionContext,
+        *,
+        layout_id: str | None = None,
+        choice_options: ChoiceOptions | None = None,
     ) -> "PdfOutcome":
         """Print posted answers and sign them with the server's key (see `PdfService.sign`)."""
         return await self._runner.run(
-            functools.partial(self._service.sign, form, document, context, layout_id=layout_id)
+            functools.partial(
+                self._service.sign, form, document, context, layout_id=layout_id, choice_options=choice_options
+            )
         )
 
     async def verify(self, data: bytes, context: SubmissionContext) -> "VerifyOutcome":

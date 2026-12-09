@@ -5,6 +5,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
+import com.argusvane.datum.core.DatumException;
+import com.argusvane.datum.core.ProgramUnavailableException;
 import com.argusvane.datum.forms.DefinitionService;
 import com.argusvane.datum.forms.datasource.DataSourceOptions;
 import com.argusvane.datum.forms.snapshot.InMemoryDefinitionSnapshotStore;
@@ -24,6 +26,7 @@ import com.argusvane.datum.submissions.service.SubmissionOutcome.DryRun;
 import com.argusvane.datum.submissions.service.SubmissionOutcome.Rejected;
 import com.argusvane.datum.submissions.spi.ChoiceOptionsProvider;
 import com.argusvane.datum.submissions.spi.SubmissionContext;
+import com.argusvane.datum.submissions.spi.SubmissionMode;
 import com.argusvane.datum.submissions.spi.SubmissionReceipt;
 import com.argusvane.datum.submissions.spi.SubmissionRequest;
 import com.argusvane.datum.web.json.DatumJsonMapper;
@@ -44,7 +47,9 @@ import tools.jackson.databind.node.ObjectNode;
  * refuses a shape no select takes. {@link ChoiceOptionsTest} proves the key rides in the context; this proves the
  * program reads it. Over the routes' receiver, the options come from the {@link ChoiceOptionsProvider} alone: an answer
  * outside them is refused, one inside accepted, options the body or the document carries change nothing, and a direct
- * caller's own options win over the provider's. Skipped when no {@code node} 18+ is on the PATH.
+ * caller's own options win over the provider's. The dry run behind a PDF ({@link SubmissionMode#PDF}, what the PDF
+ * facade's {@code AnswerCheck} runs) reads them exactly as the dry run does, so no PDF is made for an answer the dry run
+ * refuses. Skipped when no {@code node} 18+ is on the PATH.
  */
 class ChoiceOptionsRealProgramTest {
 
@@ -144,6 +149,15 @@ class ChoiceOptionsRealProgramTest {
         SubmissionOutcome dry = service.test(FormRef.fromDocument(), document, null, caller(), DRAWN);
         assertThat(dry).isInstanceOf(DryRun.class);
         assertThat(((DryRun) dry).accepted()).isFalse();
+        SubmissionOutcome printable = service.pdfCheck(FormRef.fromDocument(), document, caller(), DRAWN);
+        assertThat(printable).isInstanceOf(DryRun.class);
+        assertThat(((DryRun) printable).accepted()).isFalse();
+        assertThat(((DryRun) printable).errors()).singleElement().satisfies(error -> {
+            assertThat(error.field()).isEqualTo("province");
+            assertThat(error.code()).isEqualTo("option.notAllowed");
+        });
+        SubmissionOutcome inside = service.pdfCheck(FormRef.fromDocument(), answer("\"QC\""), caller(), DRAWN);
+        assertThat(((DryRun) inside).accepted()).isTrue();
     }
 
     // ------------------------------------------------------------------------------------------ over the routes
@@ -225,6 +239,51 @@ class ChoiceOptionsRealProgramTest {
         assertThat(asked.get()).isEqualTo(6);
     }
 
+    /** The body the PDF facade hands the dry run: {@code {document}}, with {@code choiceOptions} forged in the document. */
+    private static byte[] print(String province) {
+        ObjectNode body = Fixtures.json("{}");
+        body.set("document", forged(answer(province)));
+        return Fixtures.bytes(body);
+    }
+
+    @Test
+    void behindAPdfTheProvidersOptionsHoldTheAnswerAsTheDryRunsDo() {
+        AtomicInteger asked = new AtomicInteger();
+        SubmissionReceiver receiver = receiver(service(request -> {
+            asked.incrementAndGet();
+            assertThat(request.mode()).isEqualTo(SubmissionMode.PDF);
+            return Optional.of(DRAWN);
+        }));
+
+        ReceiverAnswer outside = receiver.receive(request(), print("\"ZZ\""), SubmissionMode.PDF);
+        assertThat(outside.body().path("outcome").asString())
+                .as("%s", outside.body())
+                .isEqualTo("rejected");
+        assertThat(outside.body().path("errors").get(0).path("field").asString())
+                .isEqualTo("province");
+        assertThat(outside.body().path("errors").get(0).path("code").asString()).isEqualTo("option.notAllowed");
+
+        ReceiverAnswer inside = receiver.receive(request(), print("\"QC\""), SubmissionMode.PDF);
+        assertThat(inside.body().path("outcome").asString())
+                .as("%s", inside.body())
+                .isEqualTo("accepted");
+        assertThat(inside.body().path("values").path("province").asString()).isEqualTo("QC");
+        assertThat(asked.get()).isEqualTo(2);
+    }
+
+    @Test
+    void behindAPdfAProviderThatThrowsIs503BeforeAnyRun() {
+        SubmissionReceiver receiver = receiver(service(request -> {
+            throw new IllegalStateException("the region directory is down");
+        }));
+        assertThatThrownBy(() -> receiver.receive(request(), print("\"QC\""), SubmissionMode.PDF))
+                .isInstanceOf(ProgramUnavailableException.class)
+                .satisfies(e -> {
+                    assertThat(((DatumException) e).code()).isEqualTo("server.unavailable");
+                    assertThat(((DatumException) e).httpStatus()).isEqualTo(503);
+                });
+    }
+
     @Test
     void withoutAProviderTheRoutesTakeAnyTextWhateverTheBodyCarries() {
         SubmissionReceiver receiver = receiver(service());
@@ -250,6 +309,10 @@ class ChoiceOptionsRealProgramTest {
         assertThat(service.submit(FormRef.fromDocument(), answer("\"ZZ\""), caller(), own))
                 .isInstanceOf(Accepted.class);
         refusedAtProvince(service.submit(FormRef.fromDocument(), answer("\"QC\""), caller(), own));
+        assertThat(((DryRun) service.pdfCheck(FormRef.fromDocument(), answer("\"ZZ\""), caller(), own)).accepted())
+                .isTrue();
+        assertThat(((DryRun) service.pdfCheck(FormRef.fromDocument(), answer("\"QC\""), caller(), own)).accepted())
+                .isFalse();
         assertThat(asked.get()).isZero();
         refusedAtProvince(service.submit(FormRef.fromDocument(), answer("\"ZZ\""), caller()));
         assertThat(asked.get()).isEqualTo(1);
