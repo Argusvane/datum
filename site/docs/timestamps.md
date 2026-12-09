@@ -207,7 +207,7 @@ The timestamper is any of the three sources a seal can use:
 
 A refusal reaches your handler as it was raised, and the handler decides whether the submission is then answered without a token or not at all.
 
-- A retried submission is answered with the first receipt, so it carries the same token and the timestamper is not asked again.
+- Every delivery is a new record, so a submission delivered twice reaches the handler twice and is stamped twice. A handler that keeps one record per submission finds the earlier one on its own key before it asks the timestamper.
 - The host's own server records these requests under the `receipt` channel, apart from PDF seals and requests over HTTP.
 
 ## Verifying a timestamp

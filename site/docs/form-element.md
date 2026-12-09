@@ -37,7 +37,7 @@ Every event is `bubbles` and `composed`. Only `datum-download`, `datum-pdf` and 
 
 #### `datum-submit`
 
-See [Submissions and replies](/submissions#what-datum-submit-carries): `accepted`, `submission`, `errors`, `result`, `signed`, `submissionKey`, `trigger`, `agent` and `waitUntil`.
+See [Submissions and replies](/submissions#what-datum-submit-carries): `accepted`, `submission`, `errors`, `result`, `signed`, `trigger`, `agent` and `waitUntil`.
 
 #### `datum-change`
 

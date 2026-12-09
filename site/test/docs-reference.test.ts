@@ -100,16 +100,16 @@ describe("the docs site's pages", () => {
 });
 
 describe("what a reader copies from the docs", () => {
-  // deliver() posts the document and the attempt's key as { document, submissionKey }, the body the
-  // receiving service keeps one record for.
-  it("posts { document, submissionKey } from the getting-started walkthrough", () => {
+  // deliver() posts the document alone, { document }, which the receiving service stores as a new
+  // record on every delivery; the submission key is gone.
+  it("posts { document } from the getting-started walkthrough", () => {
     const page = read("docs/getting-started.md");
     expect(page).toContain("detail.waitUntil(deliver(detail));");
     const start = page.indexOf("async function deliver(detail)");
     expect(start).toBeGreaterThan(-1);
     const body = page.slice(page.indexOf("body: JSON.stringify(", start), page.indexOf("});", start));
-    expect(body).toContain("document: detail.signed ?? detail.submission");
-    expect(body).toContain("submissionKey: detail.submissionKey");
+    expect(body).toContain("JSON.stringify({ document: detail.signed ?? detail.submission })");
+    expect(page).not.toContain("submissionKey");
   });
 
   it("names the interface versions the programs speak today", () => {

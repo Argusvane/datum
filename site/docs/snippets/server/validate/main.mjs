@@ -10,6 +10,7 @@
 // same rules, so the same verdict — codes and fields, never text — and the same sanitized
 // values. Nothing is re-implemented here; nothing the page did is trusted either.
 import { spawn } from "node:child_process";
+import { randomUUID } from "node:crypto";
 import { copyFileSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -115,14 +116,9 @@ const app = express();
 app.use(express.json());
 
 app.post("/api/submissions", async (req, res) => {
-  const { submissionKey } = req.body; // the delivery is { document, submissionKey }: one key per attempt, the same key again is the same submission
-  if (typeof submissionKey !== "string" || !submissionKey) {
-    // without one a retry could not be told from a new submission
-    return res.status(400).json({ errors: [{ code: "bad_document" }] });
-  }
   const {
     document: { submission }
-  } = req.body;
+  } = req.body; // the delivery is { document }; a submissionKey an older page still sends beside it is ignored
   const context = {
     formId: FORM.id,
     form: FORM.root, // the schema: field constraints and sanitization come from it
@@ -150,12 +146,12 @@ app.post("/api/submissions", async (req, res) => {
     const errors = outcome.errors.map((e) => ({ field: e.componentId ?? null, code: e.code }));
     return res.status(422).json({ errors });
   }
-  store(submissionKey, outcome.values); // the sanitized values: what the form defines, nothing else
+  store(randomUUID(), outcome.values); // a new record for every delivery, of the sanitized values: what the form defines, nothing else
   res.json({ ok: true });
 });
 
 app.listen(8000);
 
-function store(key, values) {
-  // wherever submissions go: one record per key: the same key with the same values is that record again; the same key with other values is refused (409 submission.keyConflict)
+function store(id, values) {
+  // wherever submissions go: every delivery is a new record under its own id; a server that must keep one record per submission de-duplicates on a key of its own
 }

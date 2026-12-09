@@ -39,19 +39,19 @@ runtime.setValue("fullName", "Ada Lovelace");
 console.log((await runtime.validate()).length);                               // 0
 
 const result = await runtime.submit(EMBED_SUBMISSION_MODE, versionContextFor(definition));
-console.log(result.accepted, result.canonicalSubmission.submission, result.submissionKey);
+console.log(result.accepted, result.canonicalSubmission.submission);
 ```
 
 ```
 [ 'fullName: required' ]
 0
-true { locale: 'en', values: { fullName: 'Ada Lovelace' } } 7eff686c-d7cb-43aa-9c85-500e025e8a77
+true { locale: 'en', values: { fullName: 'Ada Lovelace' } }
 ```
 
 `submit` takes a submission mode and a version context. The element's own pair is `EMBED_SUBMISSION_MODE`, which validates and does not sign, and `versionContextFor(definition)`.
 
-- An accepted result carries `canonicalSubmission`, the [envelope](/submissions#the-envelope), and `submissionKey`, the attempt's key. Deliver them as `{ document, submissionKey }`, as [Submissions and replies](/submissions) shows.
-- A refused one has `accepted: false` and the errors, and neither of those two.
+- An accepted result carries `canonicalSubmission`, the [envelope](/submissions#the-envelope). Deliver it as `{ document }`, as [Submissions and replies](/submissions) shows. The server stores every delivery as a new record.
+- A refused one has `accepted: false` and the errors, and no `canonicalSubmission`.
 
 ## Values from the host, the language and events
 
@@ -209,7 +209,7 @@ The engine has a renderer of its own that draws a runtime through a [binding](/b
 
 ## Validating a submission on a server
 
-The server checks again what the page checked. The `@argusvane/datum-submissions` package is a service for that: register a definition, hand it the envelope and the key, and it answers with a verdict and keeps the record. It judges in the sandbox, the same program the page can run, so the verdicts match.
+The server checks again what the page checked. The `@argusvane/datum-submissions` package is a service for that: register a definition, hand it the envelope, and it answers with a verdict and keeps the record, a new one for every delivery. It judges in the sandbox, the same program the page can run, so the verdicts match.
 
 - The two functions the HTTP routes need are `receive` and `validate`.
 - `parseValidateRequest` and the response helpers turn a body into a call and a result into a status and body.

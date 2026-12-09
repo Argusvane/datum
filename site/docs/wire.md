@@ -92,25 +92,23 @@ The options of a data source a form names. Query parameters: `locale` (defaults 
 
 ### The delivery
 
-A submission is the form's envelope in a wrapper that also carries the key of the submit attempt.
+A submission is the form's envelope in a wrapper. Every delivery is judged and stored as a new record.
 
 ```json
 {
   "document": {
     "versionContext": { "form": { "id": "intake", "version": "1" } },
     "submission": { "locale": "en", "values": { "fullName": "Ada Lovelace" } }
-  },
-  "submissionKey": "k-7f3a9c"
+  }
 }
 ```
 
 | Member | Meaning |
 |---|---|
 | `document` | The envelope the form emits. It must name its form in `versionContext.form.id` and `version`, and hold the answers as `submission.values`. `submission.locale` is a language tag of up to 32 letters, digits and hyphens (`en` when absent). `submission.journey` names the journey the answers came through. |
-| `submissionKey` | The key of this submit attempt: 1 to 128 letters, digits and `. _ : -`, starting with a letter or digit. The form mints one per attempt and sends the same one on a retry. Required on `POST /api/submissions`; a delivery without a usable one is 400 `bad_document`. |
 | `scope`, `pageId` | Only on `POST /api/submissions/validate`: a check of the whole journey or of one page. `scope` is required and is `journey` or `page`; `pageId` is required with `page` and refused (400) with `journey`. |
 
-The wrapper holds no other member. `POST /api/submissions`, `POST /api/submissions/validate` and `POST /api/submissions/test` always want the wrapper: a bare envelope is 400 `bad_document`. The document is at most 64 levels deep.
+The wrapper holds no other member, except a `submissionKey` that a page cached by an older release still sends beside the document: it is accepted and ignored, whatever it holds. `POST /api/submissions`, `POST /api/submissions/validate` and `POST /api/submissions/test` always want the wrapper: a bare envelope is 400 `bad_document`. The document is at most 64 levels deep.
 
 A signed delivery (`{ format, payload, signatures }`, or an envelope whose own `signatures` list is not empty) is answered 503 `signing.not_set_up` by a host that has no passkey verification: FastAPI always does today. See [Signing](/signing).
 
@@ -120,11 +118,11 @@ Validates the submission with the sandbox program, hands it to the application's
 
 | Status | Body and meaning |
 |---|---|
-| 200 | `{ "id", "reference", "status": "accepted", "digest", "handled", "receipt"?, "warnings"? }`. `id` and `reference` come from the handler's receipt. `digest` is the SHA-256 of the canonical document. `handled` is `false` for a new submission and `true` when the same submit attempt was delivered before and this is its first receipt again. `receipt` is any data the handler returned for the page. `warnings` lists `{ field, code, message? }` entries from validators that did not block. |
-| 400 | `bad_document`: not an object, a missing form name or answers, an unusable key or locale. |
+| 200 | `{ "id", "reference", "status": "accepted", "digest", "receipt"?, "warnings"? }`. `id` and `reference` come from the handler's receipt. `digest` is the SHA-256 of the canonical document. The same document delivered twice is two records, with two ids and one digest. `receipt` is any data the handler returned for the page. `warnings` lists `{ field, code, message? }` entries from validators that did not block. |
+| 400 | `bad_document`: not an object, a missing form name or answers, an unusable locale. |
 | 403 | `access.denied`, or a pre-check or hook refusal with the code it chose. |
 | 404 | `form.notFound`. |
-| 409 | `form.outdated` (the form's version is no longer served) or `submission.keyConflict` (the key was used with a different document). |
+| 409 | `form.outdated`: the form's version is no longer served. |
 | 413, 415, 429 | As above. |
 | 422 | The sandbox refused the answers: one error per entry, with the codes of the [validation reference](/validation). A 422 always means the answers were judged. |
 | 503 | `server.busy` (with `Retry-After`), `server.unavailable` (a host context provider that fails is one), `validator_unavailable`, `data_source.unavailable` or `signing.not_set_up`, none of the others with `Retry-After`. A run that gave no verdict is a 503 too, with the run's own code and no `Retry-After`: `wasm.execution_error` (the run was stopped or failed), `outcome_too_large`, or `definition.tooDeep` when the form itself is nested too deep. It says nothing about the answers. A submitted document nested too deep is the caller's: 400 `bad_document`. |

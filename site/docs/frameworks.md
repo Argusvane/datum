@@ -63,7 +63,7 @@ async function deliver(form, detail) {
   const response = await fetch("/api/submissions", {
     method: "POST",
     headers: { "content-type": "application/json" },
-    body: JSON.stringify({ document: detail.submission, submissionKey: detail.submissionKey })
+    body: JSON.stringify({ document: detail.submission })
   });
   if (!response.ok) {
     const { errors } = await response.json();
@@ -97,7 +97,7 @@ async function deliver(detail) {
   const response = await fetch("/api/submissions", {
     method: "POST",
     headers: { "content-type": "application/json" },
-    body: JSON.stringify({ document: detail.submission, submissionKey: detail.submissionKey })
+    body: JSON.stringify({ document: detail.submission })
   });
   if (!response.ok) {
     const { errors } = await response.json();
@@ -162,7 +162,7 @@ export class IntakeFormComponent {
     const response = await fetch("/api/submissions", {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ document: detail.submission, submissionKey: detail.submissionKey })
+      body: JSON.stringify({ document: detail.submission })
     });
     if (!response.ok) {
       const { errors } = await response.json();

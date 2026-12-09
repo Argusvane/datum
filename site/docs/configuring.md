@@ -54,7 +54,7 @@ In the builder, `managed-settings` takes a setting out of the author's hands alt
 | To | Use | Covered in |
 |---|---|---|
 | Put a form on a page and take its submission | `src`, `datum-submit`, `setErrors`, `setNotice` | [The form on your page](/form-on-your-page) |
-| Deliver to a slow server, time out and retry | `waitUntil`, `texts`, `submissionKey` | [Submissions and replies](/submissions) |
+| Deliver to a slow server, time out and retry | `waitUntil`, `texts` | [Submissions and replies](/submissions) |
 | Set the language, or let the person switch | `locale`, `language-switcher` | [Languages](/languages) |
 | Fill a select from your own data | `dataSources` | [Data model and data sources](/data) |
 | Word the validation messages and the form's own text | `messages`, `texts`, `translations` | [Languages](/languages) |

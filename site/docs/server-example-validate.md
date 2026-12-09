@@ -73,7 +73,7 @@ Each file is complete. Its first lines say what to install and how to fetch the 
 - **One program, one verdict.** The endpoint does not port the rules. It hands the program the form's root, the submitted values, the locale and what only the server knows, and reads back the outcome. The same input gives the same codes in the browser and on every host.
 - **The server's copies decide.** The form, the rules, the list of countries behind the select and the countries phone contact is offered in are the server's own. The page sends its copy of the phone countries to its own sandbox, but the server has the say.
 - **Codes, not text.** A 422 carries `{ errors: [{ field, code }] }`. The page's `messages` word each code per language, so the server never sends wording.
-- **One record per attempt.** The page posts `{ document, submissionKey }`. The endpoint refuses a delivery without a key with 400 `bad_document`, and stores one record per key, so a retry of the same attempt is the same record.
+- **A new record per delivery.** The page posts `{ document }`. The endpoint stores every accepted delivery as a new record, so a proxy's retry may make two. A `submissionKey` an older page still sends beside the document is ignored.
 - **The sanitised values.** On success the endpoint stores `values` from the outcome, not what was posted: keys the form does not define are gone.
 - **Only the release it names.** The endpoint checks the engine file's SHA-256 before compiling it, and refuses any other file. The Java build makes the same check in `pom.xml`.
 - **A run reaches one folder.** At start the endpoint copies the program into a folder of its own and mounts that, so a run cannot read the form, the rules or anything else beside the server.
@@ -89,7 +89,7 @@ What they skip, so that you know it is there:
 - They answer 422 for any entry in the outcome. A warning alone need not block a submission.
 - They take the program's whole output as the answer. A production host frames the answer.
 - When a run fails they answer 503 with the code `wasm.execution_error` and log the reason. The message never goes to the client, and a production host keeps it in its log the same way.
-- They keep nothing: no store, no record of a submission key already seen, no limit on runs in flight.
+- They keep nothing: no store, no de-duplication of a submission sent twice, no limit on runs in flight.
 
 The [Spring Boot](/spring-boot) and [FastAPI](/fastapi) hosts are packages that do all of that for you. For a host of your own, [Running the programs on your own server](/server-programs) has the full protocol, [Hardening on a server](/wasm-hardening) lists what a production host does around every run, and the [conformance suite](/conformance) checks it.
 

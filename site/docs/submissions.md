@@ -11,8 +11,7 @@ The event fires after the form has validated and locked itself. It fires for a r
 | `accepted` | Whether the answers passed validation. A listener returns early when it is `false`: the form shows its own errors. |
 | `submission` | The envelope, present when accepted. See [The envelope](#the-envelope). |
 | `errors` | The errors that refused the submit, as the form holds them (see the shape under [`datum-validated`](/form-element#event-details)). An accepted submit has none. |
-| `result` | The runtime's whole answer: `accepted`, `errors`, `canonicalSubmission` (the same object as `submission`), `signatures`, `signed`, `submissionKey`, and `handlerErrors` when a submission handler registered by a plugin threw. A page that wants the signatures reads them here. |
-| `submissionKey` | On an accepted submit, a key minted when the attempt started: a version 4 UUID. It is the same for every retry of that attempt, and new for the next one. |
+| `result` | The runtime's whole answer: `accepted`, `errors`, `canonicalSubmission` (the same object as `submission`), `signatures`, `signed`, and `handlerErrors` when a submission handler registered by a plugin threw. A page that wants the signatures reads them here. |
 | `waitUntil(promise)` | Keeps the form locked until the promise settles. |
 | `signed` | Only when the form is signed with `signing-placement="wrapper"`: the document to deliver, the envelope as its `payload` with the signatures beside it. See [Signing](/signing). |
 | `trigger` | `"agent"` when an assistant started the submit; absent otherwise. See [Assistants](/assistants). |
@@ -84,16 +83,16 @@ A signature covers a different text:
 
 ### Signed submissions sent twice
 
-A passkey signs the hash of the document with no server nonce, so a captured signed document could be posted again under a fresh `submissionKey`. `createSubmissionService` from `@argusvane/datum-submissions` keeps a replay guard, as the Spring Boot host does:
+A passkey signs the hash of the document with no server nonce, so a captured signed document could be posted again. `createSubmissionService` from `@argusvane/datum-submissions` keeps a replay guard, as the Spring Boot host does:
 
 - Each valid signature's use is recorded with the record that keeps it: the SHA-256 of the signed text under the SHA-256 of the registered key (its SPKI), never under the credential id, which a copy repeats.
 - The same signed text from the same key again is stored with that signature `invalid`, reason `replay`, and stays so when the record is inspected later.
 - A counter at or below the key's last recorded one is `invalid`, reason `counter` (the passkey may have been copied). An authenticator that keeps no counter, always 0, is not refused.
-- A retry under the same `submissionKey` is the same record, not a replay. A record that is not stored after all gives its uses back.
+- Every delivery is a new record, so the page's own retry of a signed document it already delivered is a replay too: the service stores it with that signature `invalid`, and the Spring Boot host refuses it with 422 `signature.invalid`. A record that is not stored after all gives its uses back.
 
 The default store is `InMemorySignatureUseStore`: one process, forgotten on restart. A service that runs on more than one process, or keeps records past a restart, passes `signatureUses`, its own `SignatureUseStore` over its database: `find(keySha256, digest)`, `counter(keySha256)`, `record(use)` (claim the digest and move the counter as one atomic step, answering `"recorded"`, `"replay"` or `"counter"`) and `release(use)`. Uses are kept for ever: a replay guard must outlive the key it guards.
 
-Nothing in the signed text is per submission, so an honest second submission with identical answers and the same passkey is also refused as a replay; a form where that is expected carries something per attempt in its answers, such as a reference or the date.
+Nothing in the signed text is per submission, so an honest second submission with identical answers and the same passkey is also refused as a replay; a form where that is expected carries something per submission in its answers, such as a reference or the date.
 
 ## Holding the form while the server answers
 
@@ -120,7 +119,7 @@ Calling `form.submit()` while a submit is in flight joins it and resolves with t
 
 The form has no timeout of its own. The page sets one on the request, and a signal does it in one line: `AbortSignal.timeout(5000)` makes the `fetch` throw when the server has not answered in five seconds. The `catch` then calls `setErrors` with an error of the form's own, and the form unlocks so the person can press Submit again.
 
-That second press starts a new attempt, with a new `submissionKey`. When the page retries the same delivery itself, it sends the key it already has, unchanged. A server that keeps one record per key then keeps one record however many times the request arrived, which matters when the first request did reach it and only the reply was lost.
+That second press is a new delivery, and the server stores it as a new record, as it does a delivery the page retries itself. When the first request did reach the server and only the reply was lost, the server then holds two records. A press while a submit is still in flight joins it, so one press is one delivery. A server for which two records matter de-duplicates on a key of its own: a unique constraint in its own table, say, or an idempotency header it defines and the page sends.
 
 ## The reply, back into the form
 
@@ -156,7 +155,7 @@ form.addEventListener("datum-submit", (event) => {
   const delivery = fetch("/api/submissions", {
     method: "POST",
     headers: { "content-type": "application/json" },
-    body: JSON.stringify({ document: event.detail.signed ?? event.detail.submission, submissionKey: event.detail.submissionKey })
+    body: JSON.stringify({ document: event.detail.signed ?? event.detail.submission })
   }).then((response) => response.json()); // { "reference": "GC-48213" }
   event.detail.waitUntil(delivery);
 });
@@ -167,7 +166,7 @@ The confirmation also keeps the reply's data for print. When the reply is a plai
 The confirmation appears only when the submit was accepted and the delivery did not fail (no promise rejected, no reply with `ok: false`). It does not appear when the page has set a notice of its own, when an error is standing, or for a download.
 
 - **Wording.** The title, message and the label of the reference line are the `texts` keys `confirmationTitle`, `confirmationMessage` and `confirmationReference`, listed on [The form's own words](/form-texts).
-- **Server replies.** Datum's server hosts answer an accepted submission with `{ id, reference, status, digest, handled }` and a rejected one with a 422 and `{ errors: [{ field, code, message }] }`, which the page maps into `setErrors` as `componentId`.
+- **Server replies.** Datum's server hosts answer an accepted submission with `{ id, reference, status, digest }` and a rejected one with a 422 and `{ errors: [{ field, code, message }] }`, which the page maps into `setErrors` as `componentId`.
 - **Your own receipt.** A page that wants its own receipt calls `setNotice` instead, and the built-in confirmation never replaces it.
 
 ## A live example

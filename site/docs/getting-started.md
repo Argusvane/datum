@@ -127,8 +127,7 @@ Until now nothing has left the browser. To keep the answers, the page delivers t
       const response = await fetch("/api/submissions", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ document: detail.signed ?? detail.submission,
-                               submissionKey: detail.submissionKey })
+        body: JSON.stringify({ document: detail.signed ?? detail.submission })
       });
       const reply = await response.json();
       if (response.status === 422) {     // { errors: [{ field, code, message }] }
@@ -150,7 +149,7 @@ Until now nothing has left the browser. To keep the answers, the page delivers t
 What the script does:
 
 - **`waitUntil`** keeps the form locked, with a "Submitting…" line, until the delivery settles.
-- **The body** is the envelope as `document` and `submissionKey`, a key that stays the same for every retry of one attempt, so the server can keep one record for it.
+- **The body** is the envelope as `document`. The server stores every delivery as a new record; a server that must keep one record per submission de-duplicates on a key of its own.
 - **A 422** carries the server's own errors, which `setErrors` puts on the fields.
 - **An accepted reply** with a `reference` is shown by the form's own confirmation, because of the `confirmation` attribute.
 

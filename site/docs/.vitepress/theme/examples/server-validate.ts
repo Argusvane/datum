@@ -16,6 +16,8 @@ import type { ExampleSpec } from "./types";
 const RULES_PATH = "/rules/intake-rules.js";
 // What the rules read beside the values, as the endpoint sets it: the page's copy is the page's, the server's has the say.
 const PHONE_COUNTRIES = ["CA", "US"];
+// The stand-in's store: every delivery is a new record, numbered as it arrives.
+let records = 0;
 
 /** Words for the codes the server answers with, and for the one a run that could not finish gives. */
 const MESSAGES = {
@@ -71,7 +73,7 @@ export const serverValidateExample: ExampleSpec = {
       `    const response = await fetch("/api/submissions", {`,
       `      method: "POST",`,
       `      headers: { "content-type": "application/json" },`,
-      `      body: JSON.stringify({ document: detail.submission, submissionKey: detail.submissionKey })`,
+      `      body: JSON.stringify({ document: detail.submission })`,
       `    });`,
       `    if (response.ok) {`,
       `      form.setNotice({ kind: "success", title: "Received" });`,
@@ -101,8 +103,8 @@ export const serverValidateExample: ExampleSpec = {
   // main.py's POST /api/submissions, step for step.
   async serve(request) {
     if (request.method !== "POST" || request.path !== "/api/submissions") return undefined;
-    const body = json<{ document?: Envelope; submissionKey?: unknown }>(request.body);
-    if (!body?.document?.submission || typeof body.submissionKey !== "string" || body.submissionKey === "") {
+    const body = json<{ document?: Envelope }>(request.body);
+    if (!body?.document?.submission) {
       return { status: 400, body: { errors: [{ field: null, code: "bad_document" }] } };
     }
     const form = await serverForm(SAMPLE_DEFINITION_URL);
@@ -114,10 +116,11 @@ export const serverValidateExample: ExampleSpec = {
     // The run log comes back inside the outcome; the endpoint forwards it to its own logger.
     const log = (outcome.logs ?? []).map(logLine);
     if (outcome.errors.length > 0) return rejected(outcome, log);
+    records += 1;
     return {
       status: 200,
       body: { ok: true },
-      log: [...log, `stored the sanitised values under ${body.submissionKey}: ${JSON.stringify(outcome.values ?? {})}`]
+      log: [...log, `stored the sanitised values as record ${records}: ${JSON.stringify(outcome.values ?? {})}`]
     };
   }
 };

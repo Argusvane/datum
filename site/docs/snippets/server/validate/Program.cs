@@ -52,12 +52,7 @@ var log = app.Services.GetRequiredService<ILoggerFactory>().CreateLogger("datum.
 
 app.MapPost("/api/submissions", (JsonNode body) =>
 {
-    var key = body["submissionKey"] is JsonValue keyValue && keyValue.TryGetValue<string>(out var text) ? text : null;  // one per attempt: the same key again is the same submission
-    if (string.IsNullOrWhiteSpace(key))  // without it a retry could not be told from a new submission
-    {
-        return Results.Json(new { errors = new[] { new { code = "bad_document" } } }, statusCode: 400);
-    }
-    var submission = body["document"]!["submission"]!;
+    var submission = body["document"]!["submission"]!;  // the delivery is { document }; an older page's submissionKey is ignored
     var context = JsonSerializer.Serialize(new
     {
         formId = form["id"],
@@ -89,15 +84,15 @@ app.MapPost("/api/submissions", (JsonNode body) =>
         var errors = outcome["errors"]!.AsArray().Select(e => new { field = (string?)e!["componentId"], code = (string?)e["code"] });
         return Results.Json(new { errors }, statusCode: 422);
     }
-    Store(key, outcome["values"]!);  // the sanitized values: what the form defines, nothing else
+    Store(Guid.NewGuid().ToString(), outcome["values"]!);  // a new record for every delivery, of the sanitized values: what the form defines, nothing else
     return Results.Ok(new { ok = true });
 });
 
 app.Run();
 
-static void Store(string key, JsonNode values)
+static void Store(string id, JsonNode values)
 {
-    // wherever submissions go: one record per key: the same key with the same values is that record again; the same key with other values is refused (409 submission.keyConflict)
+    // wherever submissions go: every delivery is a new record under its own id; a server that must keep one record per submission de-duplicates on a key of its own
 }
 
 /// <summary>A run that ended without an outcome: a limit cut it off, or a program or rule module would not load.</summary>

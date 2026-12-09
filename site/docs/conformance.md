@@ -115,7 +115,7 @@ It runs one group of cases per capability, always in the order of the table belo
 
 | Group | What it holds the host to | What the host needs |
 |---|---|---|
-| `submissions` | The control documents, the journey check and its one verdict shape (`{accepted, errors, notes?}`, blocking errors only), a strict check request (`{document, scope, pageId?}`, else 400 `bad_document`), the refusals before the program (409, 415, 413, 400, 404), the submission key: a retry answered with the first receipt, another attempt another record, a known key with another document 409 | The fixture form installed; at least 20 submissions a minute from one address |
+| `submissions` | The control documents, the journey check and its one verdict shape (`{accepted, errors, notes?}`, blocking errors only), a strict check request (`{document, scope, pageId?}`, else 400 `bad_document`), the refusals before the program (409, 415, 413, 400, 404), every delivery a new record (the same document posted twice is two receipts), and a `submissionKey` an older page still sends beside the document ignored | The fixture form installed; at least 20 submissions a minute from one address |
 | `submissions-test` | `POST /submissions/test` reports the control values, and the report is one flat object of exactly 14 members, whether the document is accepted or refused | The dry-run route on |
 | `forms` | The public copy under its key and `id@version`, its `ETag`, the 304, 404 `form.notFound` | The fixture form installed |
 | `assets` | `host.json`, the immutable bundles, the glue, the builder's files, no path out of the assets | `--builder-enabled` when the host serves the builder |

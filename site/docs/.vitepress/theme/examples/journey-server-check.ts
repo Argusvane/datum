@@ -96,15 +96,15 @@ export const journeyServerCheckExample: ExampleSpec = {
       `// The envelope names the journey; the service works the path out again from the answers.`,
       `form.addEventListener("datum-submit", ({ detail }) => {`,
       `  if (!detail.accepted) return;`,
-      `  detail.waitUntil(deliver(detail.submission, detail.submissionKey));`,
+      `  detail.waitUntil(deliver(detail.submission));`,
       `});`,
       ``,
-      `async function deliver(submission, submissionKey) {`,
+      `async function deliver(submission) {`,
       `  try {`,
       `    const response = await fetch("/api/submissions", {`,
       `      method: "POST",`,
       `      headers: { "content-type": "application/json" },`,
-      `      body: JSON.stringify({ document: submission, submissionKey })`,
+      `      body: JSON.stringify({ document: submission })`,
       `    });`,
       `    if (response.ok) {`,
       `      const { reference } = await response.json();`,
@@ -131,7 +131,7 @@ export const journeyServerCheckExample: ExampleSpec = {
     if (request.path !== CHECK_URL && request.path !== "/api/submissions") return undefined;
     if (options.reply === "unreachable") return { fail: true };
     const refuseEmail = options.reply === "taken";
-    // Both routes take the delivery: { document, submissionKey } on submit, { document, scope, pageId? } on validate.
+    // Both routes take the delivery: { document } on submit, { document, scope, pageId? } on validate.
     const delivery = JSON.parse(request.body) as {
       document: { submission: { values: Record<string, unknown>; locale?: string; journey?: { id: string } } };
       scope?: string;
@@ -150,7 +150,7 @@ export const journeyServerCheckExample: ExampleSpec = {
     return errors.length === 0
       ? {
           status: 200,
-          body: { id: "sub_7f3a", reference: "HS-20417", status: "accepted", digest: "sha256:9c1e4b", handled: false },
+          body: { id: "sub_7f3a", reference: "HS-20417", status: "accepted", digest: "sha256:9c1e4b" },
           log
         }
       : { status: 422, body: { errors }, log };
