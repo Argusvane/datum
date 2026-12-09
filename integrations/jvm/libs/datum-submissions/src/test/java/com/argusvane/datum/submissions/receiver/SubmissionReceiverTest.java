@@ -91,7 +91,6 @@ class SubmissionReceiverTest {
     }
 
     private SubmissionHandlerDouble handlerDouble;
-    private com.argusvane.datum.submissions.spi.SubmissionIdempotencyStore idempotency;
 
     /** A data source that owns every source id and answers each with what {@code items} gives. */
     private static DataSourceProvider source(java.util.function.Supplier<List<OptionItem>> items) {
@@ -128,7 +127,6 @@ class SubmissionReceiverTest {
         snapshots = new InMemoryDefinitionSnapshotStore(100);
         listenerThrowsOn = null;
         handlerDouble = null;
-        idempotency = new com.argusvane.datum.submissions.idempotency.InMemorySubmissionIdempotencyStore(100);
         failingSandbox = null;
     }
 
@@ -170,7 +168,6 @@ class SubmissionReceiverTest {
                 .contributors(contributors)
                 .rulesProviders(rules)
                 .signatureCheck(signatureCheck)
-                .idempotency(idempotency)
                 .events(published(event -> {
                     calls.add("event:" + event.getClass().getSimpleName());
                     events.add(event);
@@ -327,21 +324,20 @@ class SubmissionReceiverTest {
         }
 
         @Test
-        void aDeliveryWithoutItsSubmissionKeyIsABadDocument() {
-            // The bare document, and the wrapper without a key or with one that is not a key: never received.
+        void aDeliveryIsTheWrapperOrTheBareDocumentAndASubmissionKeyBesideItIsIgnored() {
+            // A page cached before the key was removed still posts {document, submissionKey}: received as any
+            // delivery, whatever the key holds, and never refused for it.
             for (byte[] body : List.of(
                     Fixtures.bytes(contactEnvelope()),
                     wrapped(contactEnvelope()),
+                    bytes("{\"document\":" + contactEnvelope() + ",\"submissionKey\":\"attempt-1\"}"),
                     bytes("{\"document\":" + contactEnvelope() + ",\"submissionKey\":7}"),
-                    delivered(contactEnvelope(), "has space"),
-                    delivered(contactEnvelope(), "x".repeat(129)))) {
-                assertThatThrownBy(() -> receiver().submit(request(), body))
-                        .isInstanceOf(BadRequestException.class)
-                        .satisfies(e -> assertThat(((DatumException) e).code()).isEqualTo("bad_document"));
+                    bytes("{\"document\":" + contactEnvelope() + ",\"submissionKey\":\"has space\"}"))) {
+                ReceiverAnswer answer = receiver().submit(request(), body);
+                assertThat(answer.body().path("status").stringValue()).isEqualTo("accepted");
+                assertThat(answer.body().has("handled")).isFalse();
             }
-            assertThat(handled).isEmpty();
-            ReceiverAnswer answer = receiver().submit(request(), delivered(contactEnvelope(), "x".repeat(128)));
-            assertThat(answer.body().path("status").stringValue()).isEqualTo("accepted");
+            assertThat(handled).hasSize(5);
         }
 
         /** FormKeys is the one key rule: 128 characters reach the repository, 129 do not. */
@@ -1184,64 +1180,13 @@ class SubmissionReceiverTest {
 
     // ------------------------------------------------------------------------------------------ journeys
 
-    // ------------------------------------------------------------------------------------------ a retried submit
-    // attempt
+    // ------------------------------------------------------------------------------------------ the same document again
 
     @Nested
-    class Redelivery {
+    class EveryDeliveryIsNew {
 
         @Test
-        void aFirstDeliveryIsNotHandledAndIsRemembered() {
-            ReceiverAnswer first = receiver().submit(request(), delivered(contactEnvelope(), "attempt-1"));
-            assertThat(first.body().path("handled").booleanValue()).isFalse();
-            assertThat(idempotency.find("contact", "1", "attempt-1"))
-                    .isPresent()
-                    .get()
-                    .satisfies(remembered -> {
-                        assertThat(remembered.receipt().id()).isEqualTo("id-1");
-                        assertThat(remembered.digest())
-                                .isEqualTo(first.body().path("digest").stringValue());
-                    });
-        }
-
-        @Test
-        void theSameAttemptAgainIsAnsweredWithTheFirstReceiptAndRunsNoHandler() {
-            SubmissionReceiver receiver = receiver();
-            ReceiverAnswer first = receiver.submit(request(), delivered(contactEnvelope(), "attempt-1"));
-            handlerDouble = submission -> new SubmissionReceipt("id-2", "CONTACT-2", null);
-            validators.add(candidate -> {
-                throw new AssertionError("the validators judged it the first time");
-            });
-            events.clear();
-            calls.clear();
-
-            ReceiverAnswer second = receiver.submit(request(), delivered(contactEnvelope(), "attempt-1"));
-
-            assertThat(second.status()).isEqualTo(200);
-            assertThat(second.body().path("handled").booleanValue()).isTrue();
-            assertThat(second.body().path("id").stringValue()).isEqualTo("id-1");
-            assertThat(second.body().path("reference").stringValue()).isEqualTo("CONTACT-1");
-            assertThat(second.body().path("digest").stringValue())
-                    .isEqualTo(first.body().path("digest").stringValue());
-            assertThat(second.body().path("receipt").path("title").stringValue())
-                    .isEqualTo("Thanks");
-            assertThat(calls).doesNotContain("handler", "event:SubmissionValidatedEvent");
-            assertThat(handled).hasSize(1);
-            assertThat(eventsOf(SubmissionValidatedEvent.class)).isEmpty();
-            assertThat(eventsOf(com.argusvane.datum.submissions.events.SubmissionRedeliveredEvent.class))
-                    .singleElement()
-                    .satisfies(event -> {
-                        assertThat(event.formKey()).isEqualTo("contact");
-                        assertThat(event.digest())
-                                .isEqualTo(first.body().path("digest").stringValue());
-                        assertThat(event.receipt().id()).isEqualTo("id-1");
-                    });
-        }
-
-        @Test
-        void aRedeliveryRunsNoSecondSignatureCheckRecordUseOrValidator() {
-            // The lookup sits above the signature and validator stages: a repeated signed document must not be
-            // refused as a replay, nor spend a second use or run the server validators again.
+        void theSameBodyTwiceReachesTheHandlerTwiceWithEveryStageRunAgain() {
             List<String> stages = new ArrayList<>();
             signatureCheck = new SubmissionSignatureCheck() {
                 @Override
@@ -1260,113 +1205,33 @@ class SubmissionReceiverTest {
                 return ValidatorResult.OK;
             });
             SubmissionReceiver receiver = receiver();
-            receiver.submit(request(), delivered(contactEnvelope(), "attempt-1"));
-            assertThat(stages).containsExactly("check", "validate", "recordUse");
-            stages.clear();
+            byte[] body = bytes("{\"document\":" + contactEnvelope() + ",\"submissionKey\":\"attempt-1\"}");
+            ReceiverAnswer first = receiver.submit(request(), body);
+            int runs = runtime.validations();
+            ReceiverAnswer second = receiver.submit(request(), body);
 
-            ReceiverAnswer second = receiver.submit(request(), delivered(contactEnvelope(), "attempt-1"));
-
-            assertThat(second.body().path("handled").booleanValue()).isTrue();
-            assertThat(stages).isEmpty();
-        }
-
-        @Test
-        void anotherAttemptIsAFirstDeliveryAgainEvenWithTheSameAnswers() {
-            SubmissionReceiver receiver = receiver();
-            receiver.submit(request(), delivered(contactEnvelope()));
-            ReceiverAnswer same = receiver.submit(request(), delivered(contactEnvelope()));
-            assertThat(same.body().path("handled").booleanValue()).isFalse();
+            assertThat(second.status()).isEqualTo(200);
+            assertThat(second.body().path("digest").stringValue())
+                    .isEqualTo(first.body().path("digest").stringValue());
+            assertThat(second.body().has("handled")).isFalse();
+            assertThat(runtime.validations()).as("judged again").isEqualTo(runs + 1);
+            assertThat(stages).containsExactly("check", "validate", "recordUse", "check", "validate", "recordUse");
             assertThat(handled).hasSize(2);
-            handled.remove(1);
-            ReceiverAnswer other =
-                    receiver.submit(request(), delivered(envelope("contact", "1", "{\"name\":\"Grace\"}")));
-            assertThat(other.body().path("handled").booleanValue()).isFalse();
-            assertThat(handled).hasSize(2);
+            assertThat(handled.get(0).digest()).isEqualTo(handled.get(1).digest());
+            assertThat(eventsOf(SubmissionValidatedEvent.class)).hasSize(2);
         }
 
         @Test
-        void aRejectedDocumentIsNeverRememberedAndLearnsNothingOfEarlierOnes() {
-            SubmissionReceiver receiver = receiver();
-            runtime.outcome = context -> {
-                ObjectNode outcome = TestRuntime.accepting(context);
-                outcome.putArray("errors")
-                        .addObject()
-                        .put("componentId", "name")
-                        .put("code", "required");
-                return outcome;
-            };
-            assertThatThrownBy(() -> receiver.submit(request(), delivered(contactEnvelope())))
-                    .isInstanceOf(SubmissionRejectedException.class);
-            assertThat(((com.argusvane.datum.submissions.idempotency.InMemorySubmissionIdempotencyStore) idempotency)
-                            .size())
-                    .isZero();
-        }
-
-        @Test
-        void aHandlerThatFailsRemembersNothingSoTheRetryIsHandled() {
+        void aHandlerThatFailsLeavesNothingBehindSoTheNextDeliveryIsHandled() {
             SubmissionReceiver receiver = receiver();
             handlerDouble = submission -> {
                 throw new IllegalStateException("database down");
             };
-            assertThatThrownBy(() -> receiver.submit(request(), delivered(contactEnvelope(), "attempt-1")))
+            assertThatThrownBy(() -> receiver.submit(request(), delivered(contactEnvelope())))
                     .isInstanceOf(IllegalStateException.class);
             handlerDouble = null;
-            ReceiverAnswer retry = receiver.submit(request(), delivered(contactEnvelope(), "attempt-1"));
-            assertThat(retry.body().path("handled").booleanValue()).isFalse();
-            assertThat(handled).hasSize(1);
-        }
-
-        @Test
-        void aDryRunAndACheckNeitherReadNorWriteTheStore() {
-            SubmissionReceiver receiver = receiver();
-            receiver.test(request(), wrapped(contactEnvelope()));
-            assertThat(((com.argusvane.datum.submissions.idempotency.InMemorySubmissionIdempotencyStore) idempotency)
-                            .size())
-                    .isZero();
-            receiver.submit(request(), delivered(contactEnvelope()));
-            ReceiverAnswer dry = receiver.test(request(), wrapped(contactEnvelope()));
-            assertThat(dry.body().path("outcome").stringValue()).isEqualTo("accepted");
-            assertThat(dry.body().has("handled")).isFalse();
-        }
-
-        @Test
-        void aStoreThatCannotAnswerRefusesTheDeliveryWith503AndOneThatCannotRememberStillAnswers() {
-            idempotency = new com.argusvane.datum.submissions.spi.SubmissionIdempotencyStore() {
-                @Override
-                public java.util.Optional<Remembered> find(String formKey, String version, String submissionKey) {
-                    throw new IllegalStateException("db down");
-                }
-
-                @Override
-                public void remember(
-                        String formKey,
-                        String version,
-                        String submissionKey,
-                        String digest,
-                        SubmissionReceipt receipt) {}
-            };
-            assertThatThrownBy(() -> receiver().submit(request(), delivered(contactEnvelope())))
-                    .isInstanceOf(ValidatorUnavailableException.class);
-            assertThat(handled).isEmpty();
-
-            idempotency = new com.argusvane.datum.submissions.spi.SubmissionIdempotencyStore() {
-                @Override
-                public java.util.Optional<Remembered> find(String formKey, String version, String submissionKey) {
-                    return java.util.Optional.empty();
-                }
-
-                @Override
-                public void remember(
-                        String formKey,
-                        String version,
-                        String submissionKey,
-                        String digest,
-                        SubmissionReceipt receipt) {
-                    throw new IllegalStateException("db down");
-                }
-            };
-            ReceiverAnswer answer = receiver().submit(request(), delivered(contactEnvelope()));
-            assertThat(answer.body().path("id").stringValue()).isEqualTo("id-1");
+            ReceiverAnswer retry = receiver.submit(request(), delivered(contactEnvelope()));
+            assertThat(retry.body().path("status").stringValue()).isEqualTo("accepted");
             assertThat(handled).hasSize(1);
         }
     }
@@ -1876,8 +1741,6 @@ class SubmissionReceiverTest {
                     steps(null, new AssertionError("an invariant")))) {
                 calls.clear();
                 events.clear();
-                // A fresh store, or the second document would be answered as a redelivery with no handler.
-                idempotency = new com.argusvane.datum.submissions.idempotency.InMemorySubmissionIdempotencyStore(100);
                 signatureCheck = failing;
                 ReceiverAnswer answer = receiver().submit(request(), delivered(contactEnvelope()));
                 assertThat(answer.status()).isEqualTo(200);

@@ -117,8 +117,7 @@ class PublishingSignatureCheckTest {
                 null,
                 JsonNodeFactory.instance.arrayNode(),
                 null,
-                "http",
-                "attempt-1");
+                "http");
     }
 
     /** Valid at stored, invalid when judged, stale 409, and the race loser at recordUse: each answer is the check's own. */

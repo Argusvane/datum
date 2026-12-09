@@ -23,7 +23,6 @@ class VerdictMapperTest {
         TABLE.put("bad_document", 400);
         TABLE.put("payload_too_large", 413);
         TABLE.put("version_superseded", 409);
-        TABLE.put("submission.keyConflict", 409);
         TABLE.put("not_extractable", 422);
         TABLE.put("invalid_definition", 422);
         TABLE.put("pdf_unavailable", 503);

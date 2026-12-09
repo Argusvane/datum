@@ -67,8 +67,6 @@ public class WebTestBeans {
     public static final class Probe {
 
         public final TestRuntime runtime = new TestRuntime();
-        public final com.argusvane.datum.submissions.idempotency.InMemorySubmissionIdempotencyStore remembered =
-                new com.argusvane.datum.submissions.idempotency.InMemorySubmissionIdempotencyStore(100);
         public final List<AcceptedSubmission> handled = new CopyOnWriteArrayList<>();
         public volatile Duration throttled;
         /** The address limit closed for this long, or null while it is open. */
@@ -96,7 +94,6 @@ public class WebTestBeans {
             runtime.outcome = TestRuntime::accepting;
             runtime.terminate = null;
             handled.clear();
-            remembered.clear();
             throttled = null;
             addressThrottled = null;
             addressesCounted.clear();
@@ -175,12 +172,6 @@ public class WebTestBeans {
                     "CONTACT-" + probe.handled.size(),
                     JsonNodeFactory.instance.objectNode().put("title", "Thanks"));
         };
-    }
-
-    /** The same documents across tests must be first deliveries again: the probe forgets them on reset. */
-    @Bean
-    com.argusvane.datum.submissions.spi.SubmissionIdempotencyStore resettableIdempotency(Probe probe) {
-        return probe.remembered;
     }
 
     @Bean

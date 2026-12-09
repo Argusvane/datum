@@ -18,10 +18,10 @@ spring:
 
 datum:
   jdbc:
-    # The modules' own table scripts (the form definition snapshots, the accepted-submission digests and the timestamp
-    # authority's serial numbers) run when the in-memory database starts: embedded is the default, so no spring.sql.init
-    # lists them. A real application sets never and runs META-INF/datum/db/migration/<dialect>/V100, V200 and V300 with
-    # Flyway or Liquibase.
+    # The modules' own table scripts (the form definition snapshots and the timestamp authority's serial numbers) run
+    # when the in-memory database starts: embedded is the default, so no spring.sql.init lists them. A real application
+    # sets never and runs META-INF/datum/db/migration/<dialect>/V100, V200, V201 and V300 with Flyway or Liquibase
+    # (V201 drops the table V200 made, which the submissions module no longer uses).
     initialize-schema: embedded
   # The builder is on; SecurityConfiguration lets only ROLE_FORM_ADMIN build (HTTP Basic author / author).
   builder:

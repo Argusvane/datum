@@ -564,145 +564,20 @@ class DatumSubmissionsAutoConfigurationTest {
     }
 
     @Test
-    void configurationMetadataIsGenerated() throws Exception {
-        try (InputStream in =
-                getClass().getClassLoader().getResourceAsStream("META-INF/spring-configuration-metadata.json")) {
-            assertThat(in).isNotNull();
-            String metadata = new String(in.readAllBytes(), StandardCharsets.UTF_8);
-            // datum.runtime.* and datum.host.* are datum-sandbox-spring's metadata; this binding's own is
-            // datum.submissions.*.
-            assertThat(metadata).contains("datum.submissions.idempotency").doesNotContain("datum.runtime.fail-fast");
-        }
-    }
-
-    @Test
-    @ExtendWith(OutputCaptureExtension.class)
-    void withoutJdbcTheIdempotencyStoreIsTheBoundedInMemoryOneAndTheDetailSaysSo(CapturedOutput output) {
+    void everyDeliveryReachesTheHandlerAndNoStoreIsReported() {
         runner.withUserConfiguration(WithRuntime.class).run(context -> {
-            assertThat(context).hasNotFailed();
-            assertThat(context.getBean(com.argusvane.datum.submissions.spi.SubmissionIdempotencyStore.class))
-                    .isInstanceOf(com.argusvane.datum.submissions.idempotency.InMemorySubmissionIdempotencyStore.class);
-            assertThat(context.getBean(DatumCapabilities.class).details()).containsEntry("idempotency", "memory");
-            byte[] body = Fixtures.delivered(Fixtures.envelope("contact", "1", "{\"name\":\"Ada\"}"));
-            SubmissionReceiver receiver = context.getBean(SubmissionReceiver.class);
-            var first = receiver.submit(SubmissionRequest.json(), body);
-            var second = receiver.submit(SubmissionRequest.json(), body);
-            assertThat(first.body().path("handled").booleanValue()).isFalse();
-            assertThat(second.body().path("handled").booleanValue()).isTrue();
-            assertThat(second.body().path("id").stringValue())
-                    .isEqualTo(first.body().path("id").stringValue());
+                    assertThat(context).hasNotFailed();
+                    assertThat(context.getBean(DatumCapabilities.class).details())
+                            .doesNotContainKey("idempotency");
+                    byte[] body = Fixtures.delivered(Fixtures.envelope("contact", "1", "{\"name\":\"Ada\"}"));
+                    SubmissionReceiver receiver = context.getBean(SubmissionReceiver.class);
+                    var first = receiver.submit(SubmissionRequest.json(), body);
+                    var second = receiver.submit(SubmissionRequest.json(), body);
+                    assertThat(first.body().has("handled")).isFalse();
+                    assertThat(second.body().path("id").stringValue())
+                            .as("the same document twice is two submissions")
+                            .isNotEqualTo(first.body().path("id").stringValue());
         });
-        assertThat(output).contains("remembered in memory").contains("datum_submission_digest");
-    }
-
-    @Test
-    void aDataSourceBeanSelectsTheJdbcStoreAndAnApplicationStoreReplacesBoth() {
-        org.springframework.jdbc.core.JdbcTemplate jdbc = new org.springframework.jdbc.core.JdbcTemplate(
-                new org.springframework.jdbc.datasource.DriverManagerDataSource(
-                        "jdbc:h2:mem:idem-auto;DB_CLOSE_DELAY=-1", "sa", ""));
-        jdbc.execute(
-                "CREATE TABLE IF NOT EXISTS datum_submission_digest (form_key VARCHAR(128) NOT NULL, version VARCHAR(255) NOT NULL, "
-                        + "digest CHAR(64) NOT NULL, receipt_id VARCHAR(255) NOT NULL, reference VARCHAR(255), receipt CLOB, created BIGINT NOT NULL, "
-                        + "PRIMARY KEY (form_key, version, digest))");
-        runner.withUserConfiguration(WithRuntime.class)
-                .withBean(javax.sql.DataSource.class, jdbc::getDataSource)
-                .run(context -> {
-                    assertThat(context).hasNotFailed();
-                    assertThat(context.getBean(com.argusvane.datum.submissions.spi.SubmissionIdempotencyStore.class))
-                            .isInstanceOf(com.argusvane.datum.submissions.spring.JdbcSubmissionIdempotencyStore.class);
-                    assertThat(context.getBean(DatumCapabilities.class).details())
-                            .containsEntry("idempotency", "jdbc");
-                    // Made after Flyway, Liquibase or spring.sql.init, so the start-up probe sees the migrated table.
-                    assertThat(context.getBeanFactory()
-                                    .findAnnotationOnBean(
-                                            "datumJdbcSubmissionIdempotencyStore",
-                                            org.springframework.boot.sql.init.dependency.DependsOnDatabaseInitialization
-                                                    .class))
-                            .isNotNull();
-                });
-        runner.withUserConfiguration(WithRuntime.class)
-                .withBean(javax.sql.DataSource.class, jdbc::getDataSource)
-                .withBean(
-                        com.argusvane.datum.submissions.spi.SubmissionIdempotencyStore.class,
-                        () -> new com.argusvane.datum.submissions.spi.SubmissionIdempotencyStore() {
-                            public java.util.Optional<Remembered> find(
-                                    String formKey, String version, String submissionKey) {
-                                return java.util.Optional.empty();
-                            }
-
-                            public void remember(
-                                    String formKey,
-                                    String version,
-                                    String submissionKey,
-                                    String digest,
-                                    SubmissionReceipt receipt) {}
-                        })
-                .run(context -> {
-                    assertThat(context).hasNotFailed();
-                    assertThat(context.getBean(DatumCapabilities.class).details())
-                            .containsEntry("idempotency", "custom");
-                });
-    }
-
-    /** The application's transaction manager over the one DataSource is the one the store's calls run under; another database's is not. */
-    @Test
-    void theStoreRunsUnderTheApplicationsTransactionManagerOnlyForItsDataSource() {
-        org.springframework.jdbc.core.JdbcTemplate jdbc = new org.springframework.jdbc.core.JdbcTemplate(
-                new org.springframework.jdbc.datasource.DriverManagerDataSource(
-                        "jdbc:h2:mem:idem-tm;DB_CLOSE_DELAY=-1", "sa", ""));
-        jdbc.execute(
-                "CREATE TABLE IF NOT EXISTS datum_submission_digest (form_key VARCHAR(128) NOT NULL, version VARCHAR(255) NOT NULL, "
-                        + "digest CHAR(64) NOT NULL, receipt_id VARCHAR(255) NOT NULL, reference VARCHAR(255), receipt CLOB, created BIGINT NOT NULL, "
-                        + "PRIMARY KEY (form_key, version, digest))");
-        javax.sql.DataSource source = jdbc.getDataSource();
-        org.springframework.transaction.PlatformTransactionManager mine =
-                new org.springframework.jdbc.datasource.DataSourceTransactionManager(source);
-        org.springframework.transaction.PlatformTransactionManager other =
-                new org.springframework.jdbc.datasource.DataSourceTransactionManager(
-                        new org.springframework.jdbc.datasource.DriverManagerDataSource(
-                                "jdbc:h2:mem:idem-other;DB_CLOSE_DELAY=-1", "sa", ""));
-        for (org.springframework.transaction.PlatformTransactionManager application : java.util.List.of(mine, other)) {
-            runner.withUserConfiguration(WithRuntime.class)
-                    .withBean(javax.sql.DataSource.class, () -> source)
-                    .withBean(org.springframework.transaction.PlatformTransactionManager.class, () -> application)
-                    .run(context -> {
-                        assertThat(context).hasNotFailed();
-                        com.argusvane.datum.springweb.spring.DatumStoreJdbc store =
-                                (com.argusvane.datum.springweb.spring.DatumStoreJdbc)
-                                        org.springframework.test.util.ReflectionTestUtils.getField(
-                                                context.getBean(
-                                                        com.argusvane.datum.submissions.spring
-                                                                .JdbcSubmissionIdempotencyStore.class),
-                                                "jdbc");
-                        assertThat(store.dataSource()).isSameAs(source);
-                        if (application == mine) {
-                            assertThat(store.transactionManager()).isSameAs(mine);
-                        } else {
-                            assertThat(store.transactionManager()).isNotSameAs(other);
-                            assertThat(store.ownTransactions()).isTrue();
-                        }
-                    });
-        }
-    }
-
-    @Test
-    @ExtendWith(OutputCaptureExtension.class)
-    void aDataSourceBeanWithoutTheTableFallsBackToMemoryWithAWarning(CapturedOutput output) {
-        org.springframework.jdbc.core.JdbcTemplate jdbc = new org.springframework.jdbc.core.JdbcTemplate(
-                new org.springframework.jdbc.datasource.DriverManagerDataSource(
-                        "jdbc:h2:mem:idem-missing;DB_CLOSE_DELAY=-1", "sa", ""));
-        runner.withUserConfiguration(WithRuntime.class)
-                .withBean(javax.sql.DataSource.class, jdbc::getDataSource)
-                .run(context -> {
-                    assertThat(context).hasNotFailed();
-                    assertThat(context.getBean(com.argusvane.datum.submissions.spi.SubmissionIdempotencyStore.class))
-                            .isInstanceOf(
-                                    com.argusvane.datum.submissions.idempotency.InMemorySubmissionIdempotencyStore
-                                            .class);
-                    assertThat(context.getBean(DatumCapabilities.class).details())
-                            .containsEntry("idempotency", "memory");
-                });
-        assertThat(output).contains("cannot be read").contains("V200__datum_submissions.sql");
     }
 
     @Test
@@ -865,28 +740,6 @@ class DatumSubmissionsAutoConfigurationTest {
                         context.getBean(SubmissionReceiver.class)
                                 .admit(from, com.argusvane.datum.submissions.spi.SubmissionMode.SUBMIT);
                     }
-                });
-    }
-
-    /** The in-memory idempotency store's size is {@code datum.submissions.idempotency.memory-size}. */
-    @Test
-    void theInMemoryIdempotencyStoreTakesItsSizeFromAProperty() {
-        runner.withUserConfiguration(WithRuntime.class)
-                .withPropertyValues("datum.submissions.idempotency.memory-size=64")
-                .run(context -> {
-                    assertThat(context).hasNotFailed();
-                    assertThat(org.springframework.test.util.ReflectionTestUtils.getField(
-                                    context.getBean(
-                                            com.argusvane.datum.submissions.spi.SubmissionIdempotencyStore.class),
-                                    "maxEntries"))
-                            .isEqualTo(64);
-                });
-        runner.withUserConfiguration(WithRuntime.class)
-                .withPropertyValues("datum.submissions.idempotency.memory-size=2")
-                .run(context -> {
-                    assertThat(context).hasFailed();
-                    assertThat(context.getStartupFailure())
-                            .hasStackTraceContaining("datum.submissions.idempotency.memory-size");
                 });
     }
 }

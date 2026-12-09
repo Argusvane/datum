@@ -108,7 +108,7 @@ You need:
    }
    ```
 
-   The handler is the one thing the starter leaves to you: it stores the accepted submission and answers its receipt, and the `reference` is what the form's confirmation shows. Here it prints the answers. A real handler stores them once under a unique key on `accepted.formKey()` and `accepted.submissionKey()`, because a retried attempt may reach it twice. Without a handler bean the default logs the form and a digest, stores nothing and warns at start.
+   The handler is the one thing the starter leaves to you: it stores the accepted submission and answers its receipt, and the `reference` is what the form's confirmation shows. Here it prints the answers. Every delivery reaches the handler as a new submission, so a double click or a proxy's retry may call it twice; a real handler that must store a submission only once keeps a unique key of its own in its table. Without a handler bean the default logs the form and a digest, stores nothing and warns at start.
 
 6. **Switch the route on,** in `src/main/resources/application.yml`. Every route is off until its switch is on, and the submissions switch is all this story needs. The port is 8081 because the static server of Getting started holds 8080:
 
@@ -142,7 +142,7 @@ You need:
 
    With the switch off the log says `no Datum route is enabled`, and a post to the route answers the framework's 404.
 
-8. **Send a submission.** In a second terminal, post the body a page sends: the envelope as `document`, and the key of the submit attempt.
+8. **Send a submission.** In a second terminal, post the body a page sends: the envelope as `document`.
 
    ```sh
    curl -s -X POST localhost:8081/api/submissions -H 'content-type: application/json' -d '{
@@ -150,20 +150,19 @@ You need:
        "versionContext": { "form": { "id": "contact", "version": "1.0.0" } },
        "submission": { "locale": "en", "values": {
          "fullName": "Ada Lovelace", "email": "ada@example.com", "topic": "question", "message": "Hello" } }
-     },
-     "submissionKey": "first-run-1"
+     }
    }'
    ```
 
    The reply is 200, and the server prints `received contact {...}`:
 
    ```json
-   {"id":"1bbf7a18-7cec-416d-ab24-4f97ccb4a4fc","reference":"81396661","status":"accepted","digest":"813966615705ced43fc2ab4c6d752fd703fbf171f7af0157651bab2a321f56b6","handled":false}
+   {"id":"1bbf7a18-7cec-416d-ab24-4f97ccb4a4fc","reference":"81396661","status":"accepted","digest":"813966615705ced43fc2ab4c6d752fd703fbf171f7af0157651bab2a321f56b6"}
    ```
 
-   Send the same command again and `handled` is `true`: the same key gets the first receipt, and the handler is not called again. A body with no `submissionKey` is a 400 `bad_document`.
+   Send the same command again and the handler is called again: each delivery is a new submission, with its own `id` and the same `digest`.
 
-9. **Send answers the form refuses.** Change `fullName` to `""` and the key to `first-run-2`. The sandbox judges the answers against the form's own copy and the reply is 422, which a page puts on the field with `setErrors`:
+9. **Send answers the form refuses.** Change `fullName` to `""`. The sandbox judges the answers against the form's own copy and the reply is 422, which a page puts on the field with `setErrors`:
 
    ```json
    {"errors":[{"field":"fullName","code":"required"}]}
@@ -274,7 +273,7 @@ Each of these is optional and replaces its default. The routes, bodies and codes
 | `SubmissionHandler` | Stores the accepted submission and returns the receipt |
 | `FormDefinitionRepository` | Where forms live; the default is read-only over `datum.forms.locations` |
 | `DefinitionSnapshotStore`, `TranslationCatalogStore`, `DataSourceProvider` | The versions a submission is judged against, by hash; the host's translation catalogue for a form; option lists a form loads |
-| `SubmissionThrottle`, `SubmissionIdempotencyStore` | One limit across instances; answering a retried attempt with its first receipt |
+| `SubmissionThrottle` | One limit across instances |
 | `PdfSigner`, `PdfFonts`, `PdfTemplateSource` | The PDF seal key, fonts and template bytes |
 | `Timestamper`, `PdfTrustPolicy` | Where the PDF seal gets its timestamps; which anchors, revocation checking and validation time decide that a signer is `trusted` |
 | `TsaKeyMaterial`, `TsaSerialAllocator`, `TsaClientStore` | The timestamp server's signing key, its serial numbers and the clients allowed to ask |
@@ -327,7 +326,7 @@ A pre-check refuses by returning `PreCheckDecision.Reject` with a code and a mes
 
 Listen to an event with `@EventListener`; a failing listener is logged and never changes the answer. The events are:
 
-- `SubmissionValidatedEvent`, `SubmissionRejectedEvent`, `SubmissionThrottledEvent`, `SubmissionRedeliveredEvent`, `JourneyCheckedEvent`, `SubmissionSignatureVerifiedEvent`
+- `SubmissionValidatedEvent`, `SubmissionRejectedEvent`, `SubmissionThrottledEvent`, `JourneyCheckedEvent`, `SubmissionSignatureVerifiedEvent`
 - `FormDefinitionSavedEvent`
 - `PdfRenderedEvent`, `PdfVerifiedEvent`
 - `TimestampIssuedEvent`, `TimestampRefusedEvent`
@@ -359,7 +358,7 @@ What the provider returns decides how `host.` rules are judged:
 - **A map, even an empty one.** It is a context: every such rule is judged, and a name it does not hold has no value.
 - **A throw, or something that is not plain JSON data within 64 levels.** The request is refused with 503 `server.unavailable`, nothing runs and the cause is logged.
 
-A retry of a submission already accepted keeps its first answer. Two `HostContextProvider` beans stop the application at start.
+Each delivery is judged anew, so the provider is asked again for the same document sent twice. Two `HostContextProvider` beans stop the application at start.
 
 ## Options your page draws
 

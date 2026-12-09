@@ -11,12 +11,10 @@ import com.argusvane.datum.forms.snapshot.InMemoryDefinitionSnapshotStore;
 import com.argusvane.datum.sandbox.protocol.SandboxService;
 import com.argusvane.datum.sandbox.runtime.TestRuntime;
 import com.argusvane.datum.submissions.Fixtures;
-import com.argusvane.datum.submissions.idempotency.InMemorySubmissionIdempotencyStore;
 import com.argusvane.datum.submissions.receiver.SubmissionReceiver;
 import com.argusvane.datum.submissions.service.SubmissionOutcome.Accepted;
 import com.argusvane.datum.submissions.service.SubmissionOutcome.Checked;
 import com.argusvane.datum.submissions.service.SubmissionOutcome.DryRun;
-import com.argusvane.datum.submissions.service.SubmissionOutcome.Redelivered;
 import com.argusvane.datum.submissions.service.SubmissionOutcome.Unavailable;
 import com.argusvane.datum.submissions.spi.HostContextProvider;
 import com.argusvane.datum.submissions.spi.HostContextRequest;
@@ -86,15 +84,13 @@ class HostContextTest {
                 .handler(submission -> new SubmissionReceipt("id-" + UUID.randomUUID(), "REF", null))
                 .contributors(contributors)
                 .hostContext(recorded)
-                .idempotency(new InMemorySubmissionIdempotencyStore(100))
                 .events(event -> {})
                 .build();
     }
 
     private static SubmissionContext caller() {
         Principal ada = () -> "ada";
-        return SubmissionContext.http("203.0.113.9", Map.of("X-Role", List.of("admin")), ada, null)
-                .withSubmissionKey(UUID.randomUUID().toString());
+        return SubmissionContext.http("203.0.113.9", Map.of("X-Role", List.of("admin")), ada, null);
     }
 
     private static ObjectNode tripDocument(String values) {
@@ -197,7 +193,6 @@ class HostContextTest {
         document.putObject("hostContext").put("role", "admin");
         ObjectNode body = Fixtures.json("{}");
         body.set("document", document);
-        body.put("submissionKey", UUID.randomUUID().toString());
         body.putObject("hostContext").put("role", "admin");
         receiver.submit(SubmissionRequest.json(), Fixtures.bytes(body));
         assertThat(lastHostContext().toString()).isEqualTo("{\"role\":\"user\"}");
@@ -209,16 +204,15 @@ class HostContextTest {
                 .json(DatumJsonMapper.create(1 << 20))
                 .maxBodyBytes(1 << 20)
                 .build();
-        body.put("submissionKey", UUID.randomUUID().toString());
         receiver.submit(SubmissionRequest.json(), Fixtures.bytes(body));
         assertThat(lastHostContext())
                 .as("no provider: no context, whatever the body says")
                 .isNull();
     }
 
-    /** A retry of an accepted attempt is answered with its first receipt before any run: the context is not asked again. */
+    /** The same document delivered twice is two submissions: each is judged, with the context asked each time. */
     @Test
-    void aRetryOfTheSameAttemptKeepsTheFirstVerdict() {
+    void theSameDocumentDeliveredTwiceIsJudgedTwice() {
         Map<String, Object> role = new HashMap<>(Map.of("role", "user"));
         provider = request -> Optional.of(Map.copyOf(role));
         SubmissionService service = service();
@@ -230,11 +224,12 @@ class HostContextTest {
 
         role.put("role", "admin");
         SubmissionOutcome again = service.submit(FormRef.fromDocument(), document.deepCopy(), attempt);
-        assertThat(again).isInstanceOf(Redelivered.class);
-        assertThat(((Redelivered) again).receipt().id())
-                .isEqualTo(((Accepted) first).receipt().id());
-        assertThat(runtime.validations()).as("no second run").isEqualTo(runs);
-        assertThat(asked).hasSize(1);
+        assertThat(again).isInstanceOf(Accepted.class);
+        assertThat(((Accepted) again).receipt().id())
+                .isNotEqualTo(((Accepted) first).receipt().id());
+        assertThat(runtime.validations()).as("a second run").isEqualTo(runs + 1);
+        assertThat(asked).hasSize(2);
+        assertThat(lastHostContext().toString()).isEqualTo("{\"role\":\"admin\"}");
     }
 
     @Test

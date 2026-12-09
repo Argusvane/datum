@@ -67,6 +67,7 @@ class SubmissionsExampleIT implements SubmissionsContract, SubmissionsDryRunCont
         Reply health = http().get("/actuator/health");
         assertThat(health.status()).as(health.toString()).isEqualTo(200);
         JsonNode info = http().get("/actuator/info").json();
-        assertThat(info.path("datum").path("idempotency").asString()).isEqualTo("memory");
+        assertThat(info.path("datum").path("throttle").asString()).isEqualTo("memory");
+        assertThat(info.path("datum").has("idempotency")).isFalse();
     }
 }

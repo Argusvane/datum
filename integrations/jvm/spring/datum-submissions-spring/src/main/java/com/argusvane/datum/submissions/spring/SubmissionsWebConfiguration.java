@@ -175,7 +175,7 @@ final class SubmissionsWebConfiguration {
                                     summary = "Deliver a submission",
                                     tags = "datum-submissions",
                                     description =
-                                            "{document, submissionKey}: the envelope is validated by the form's own rules in the sandbox, then handed to the application's SubmissionHandler; submissionKey is minted once per submit attempt and sent again on a retry. 409 form.outdated: the page was built from an older version; 409 submission.keyConflict: the key was accepted with another document. A run that failed (wasm.execution_error, outcome_too_large, definition.tooDeep) is 503, never 422: it is no judgement of the answers.",
+                                            "{document}: the envelope is validated by the form's own rules in the sandbox, then handed to the application's SubmissionHandler as a new submission (the same document sent twice is two). 409 form.outdated: the page was built from an older version. A run that failed (wasm.execution_error, outcome_too_large, definition.tooDeep) is 503, never 422: it is no judgement of the answers.",
                                     requestBody =
                                             @RequestBody(
                                                     required = true,
@@ -210,7 +210,7 @@ final class SubmissionsWebConfiguration {
                                         @ApiResponse(
                                                 responseCode = "409",
                                                 description =
-                                                        "The page was built from an older version of the form (form.outdated), or the submission key was accepted with another document (submission.keyConflict).",
+                                                        "The page was built from an older version of the form (form.outdated).",
                                                 content =
                                                         @Content(
                                                                 mediaType = "application/json",

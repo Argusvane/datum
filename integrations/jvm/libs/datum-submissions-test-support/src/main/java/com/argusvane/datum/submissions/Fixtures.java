@@ -85,17 +85,9 @@ public final class Fixtures {
         return bytes(body);
     }
 
-    /** {@code {"document": document, "submissionKey": <fresh UUID>}} as bytes: a delivery, one submit attempt. */
+    /** {@code {"document": document}} as bytes: a delivery, what the page glue posts. */
     public static byte[] delivered(ObjectNode document) {
-        return delivered(document, java.util.UUID.randomUUID().toString());
-    }
-
-    /** {@code {"document": document, "submissionKey": key}} as bytes: a retry of one attempt sends the same key. */
-    public static byte[] delivered(ObjectNode document, String submissionKey) {
-        ObjectNode body = NODES.objectNode();
-        body.set("document", document);
-        body.put("submissionKey", submissionKey);
-        return bytes(body);
+        return wrapped(document);
     }
 
     /** A check body {@code {document, scope, pageId?}}. */

@@ -41,16 +41,10 @@ public final class DatumMockMvc {
         return get(api + "/data-sources/" + id);
     }
 
-    /** Posts a submission envelope as one submit attempt: {document, submissionKey} with a fresh key. */
+    /** Posts a submission envelope as {document}: each call is a new submission. */
     public ResultActions submit(ObjectNode envelope) throws Exception {
-        return submit(envelope, java.util.UUID.randomUUID().toString());
-    }
-
-    /** Posts a submission envelope under this submission key: a retry of one attempt sends the same key. */
-    public ResultActions submit(ObjectNode envelope, String submissionKey) throws Exception {
         ObjectNode body = DatumTestForms.json("{}");
         body.set("document", envelope);
-        body.put("submissionKey", submissionKey);
         return post(api + "/submissions", body);
     }
 

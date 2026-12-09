@@ -8,7 +8,7 @@ a binding is judged by its answers, never by code it shares with the kit.
 
 | Interface | Capability | What it holds the host to |
 |---|---|---|
-| `SubmissionsContract` | `submissions` | story one over the kit's fixture form: the golden control documents (CTL-01 accepted with a digest, CTL-02 to CTL-04 refused with the kernel's errors), the journey check, 409 `form.outdated`, 415 `unsupported_media_type`, 413 and 400 `bad_document`, 404 `form.notFound`, the submission key: a retry of one attempt answered with the first receipt (`handled: true`), another attempt with the same answers a second record, a known key with another document 409 `submission.keyConflict` (an invalid one too: the key is answered before the document is judged), a delivery without a key 400 `bad_document` |
+| `SubmissionsContract` | `submissions` | story one over the kit's fixture form: the golden control documents (CTL-01 accepted with a digest, CTL-02 to CTL-04 refused with the kernel's errors), the journey check, 409 `form.outdated`, 415 `unsupported_media_type`, 413 and 400 `bad_document`, 404 `form.notFound`, every delivery a new submission: the same body twice is two records with one digest, and a `submissionKey` beside the document (what a page cached by an older release sends) is ignored, never refused |
 | `SubmissionsDryRunContract` | `submissions-test` | `POST /submissions/test` reports the golden values, as one flat report of exactly 14 members, accepted or refused |
 | `FormsContract` | `forms` | the public copy (never the server-secret rule) under the key and the catalog key `id@version`, its `ETag` and the 304, 404 `form.notFound`; with the builder off (`HostTarget.builderEnabled()` false), the author's copy `?public=false` is a 404 with no `ETag` and never the server-secret rule, for a form that exists and one that does not (FRM-04 in the Node suite) |
 | `AssetsContract` | `assets` | `host.json`, the immutable bundles under the build id, the glue, the builder's files following `datum.builder.enabled`, no path out of the assets |
@@ -106,7 +106,7 @@ kit's `--csrf` recipe: the token cookie any earlier reply set (else the cookie o
 write and as the cookie on every request, one token per person (visitor, person, other person), so a host that guards its writes can be
 judged by the kit; a host that hands out no token fails the first write by name, and a value that is not `cookie:<name>:<header>`
 is a usage error (exit 2).
-The submissions, builder and passkeys contracts write (a redelivered document, a saved version, a refused passkey);
+The submissions, builder and passkeys contracts write (accepted documents, a saved version, a refused passkey);
 run them against a test deployment.
 
 ## And the security suite

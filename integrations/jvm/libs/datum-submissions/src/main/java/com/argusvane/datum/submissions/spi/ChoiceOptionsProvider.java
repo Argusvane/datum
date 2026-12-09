@@ -17,8 +17,7 @@ import java.util.Optional;
  * {@code SubmissionService.submit}, {@code validate} or {@code test} wins, and the provider is then not asked. Asked once
  * per run of a delivery ({@code POST /submissions}), a journey's page or whole-journey check
  * ({@code /submissions/validate}) and a dry run ({@code /submissions/test}), after the host context; never for the dry
- * run behind a PDF ({@link SubmissionMode#PDF}), which takes no options, nor for a delivery answered before any run (a
- * retry the idempotency store knows) or refused before it.
+ * run behind a PDF ({@link SubmissionMode#PDF}), which takes no options, nor for a delivery refused before any run.
  *
  * <p>Empty is "no options": a choice the definition gives no options and no source then takes any answer of its shape.
  * A map, even an empty one, is sent. The value is JSON data held to the host context's bounds, every entry a list; a

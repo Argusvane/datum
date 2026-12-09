@@ -17,7 +17,6 @@ import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.UUID;
 import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.MethodOrderer;
 import org.junit.jupiter.api.Order;
@@ -127,9 +126,8 @@ class PdfExampleIT implements PdfContract, AssetsContract, FormsContract, TsaCon
     @Test
     @Order(3)
     void aStoredSubmissionIsIssuedWithTheServersTimestampedSealAndVerifies() throws Exception {
-        // The receive body: the document and the key of its submit attempt.
-        HttpResponse<byte[]> accepted = postJson(
-                "/api/submissions", "{\"document\":" + ENVELOPE + ",\"submissionKey\":\"" + UUID.randomUUID() + "\"}");
+        // The receive body: {document}.
+        HttpResponse<byte[]> accepted = postJson("/api/submissions", "{\"document\":" + ENVELOPE + "}");
         assertThat(accepted.statusCode()).as(text(accepted)).isEqualTo(200);
         String id = JSON.readTree(accepted.body()).path("id").asString();
         assertThat(id).isNotBlank();
@@ -229,13 +227,8 @@ class PdfExampleIT implements PdfContract, AssetsContract, FormsContract, TsaCon
                 .isEqualTo("UP");
         assertThat(JSON.readTree(get("/actuator/info").body()).path("datum").toString())
                 .contains("pdf");
-        // The accepted-submission digests are in the database, as the README says: the store is made after
-        // spring.sql.init
-        // created V200 (@DependsOnDatabaseInitialization), so its start-up probe finds the table.
-        assertThat(JSON.readTree(get("/actuator/info").body())
-                        .path("datum")
-                        .path("idempotency")
-                        .asString())
-                .isEqualTo("jdbc");
+        // The submissions module keeps no store of its own: nothing to report.
+        assertThat(JSON.readTree(get("/actuator/info").body()).path("datum").has("idempotency"))
+                .isFalse();
     }
 }

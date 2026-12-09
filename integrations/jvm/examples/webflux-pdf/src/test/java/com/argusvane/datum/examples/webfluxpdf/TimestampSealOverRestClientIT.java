@@ -25,7 +25,6 @@ import java.nio.file.Path;
 import java.time.Clock;
 import java.util.List;
 import java.util.Map;
-import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.TimeUnit;
@@ -181,7 +180,7 @@ class TimestampSealOverRestClientIT {
                 HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/api/submissions"))
                         .header("Content-Type", "application/json")
                         .POST(HttpRequest.BodyPublishers.ofString(
-                                "{\"document\":" + envelope + ",\"submissionKey\":\"" + UUID.randomUUID() + "\"}"))
+                                "{\"document\":" + envelope + "}"))
                         .build(),
                 HttpResponse.BodyHandlers.ofByteArray());
         assertThat(accepted.statusCode())

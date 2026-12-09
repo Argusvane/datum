@@ -19,7 +19,6 @@ import com.argusvane.datum.submissions.spi.SubmissionContext;
 import com.argusvane.datum.submissions.spi.SubmissionReceipt;
 import java.time.Duration;
 import java.util.List;
-import java.util.UUID;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import tools.jackson.databind.JsonNode;
@@ -99,7 +98,7 @@ class CatalogMessageRealProgramTest {
         return service.submit(
                 FormRef.fromDocument(),
                 failing(),
-                SubmissionContext.of(SubmissionContext.BUS).withSubmissionKey("catalog-" + UUID.randomUUID()));
+                SubmissionContext.of(SubmissionContext.BUS));
     }
 
     @Test

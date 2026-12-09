@@ -166,7 +166,7 @@ class DatumEndpointCatalogTest {
 
     private static final String SUBMIT_RESPONSES =
             "\"200\":{\"description\":\"ok\"},\"403\":{\"description\":\"(access.denied)\"},"
-                    + "\"404\":{\"description\":\"(form.notFound)\"},\"409\":{\"description\":\"(form.outdated) (submission.keyConflict)\"},\"400\":{\"$ref\":\"x\"},"
+                    + "\"404\":{\"description\":\"(form.notFound)\"},\"409\":{\"description\":\"(form.outdated)\"},\"400\":{\"$ref\":\"x\"},"
                     + "\"413\":{\"$ref\":\"x\"},\"415\":{\"$ref\":\"x\"},\"422\":{\"$ref\":\"x\"},\"429\":{\"$ref\":\"x\"},\"500\":{\"$ref\":\"x\"},"
                     + "\"503\":{\"$ref\":\"x\"}";
 

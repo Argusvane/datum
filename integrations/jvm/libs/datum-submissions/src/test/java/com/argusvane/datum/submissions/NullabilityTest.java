@@ -38,8 +38,7 @@ class NullabilityTest {
                         "remoteAddress",
                         "userAgent",
                         "throttleKey",
-                        "bodyDigest",
-                        "submissionKey"); // a check or a dry run carries none
+                        "bodyDigest");
         assertThat(nullableComponents(AcceptedSubmission.class))
                 .containsExactlyInAnyOrder("remoteAddress", "userAgent", "signature", "journeyId", "principal");
         assertThat(nullableComponents(SubmissionReceipt.class)).containsExactlyInAnyOrder("reference", "receipt");

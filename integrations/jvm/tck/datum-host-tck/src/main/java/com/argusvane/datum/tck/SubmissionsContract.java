@@ -15,9 +15,9 @@ import tools.jackson.databind.node.ObjectNode;
 /**
  * Story one, the receiving routes, over the kit's fixture form with the REAL kernel: the golden control documents
  * (CTL-01 accepted, CTL-02 to CTL-04 refused with the kernel's errors), the journey check, the refusals that come
- * before the kernel is asked (409 stale version, 415, 413, 400, 404), and the submission key: a retry of one attempt
- * answered with the first receipt, another attempt with the same answers a second record, a known key with another
- * document 409 (before the document is judged, so an invalid one is 409 too). A journey check has the one verdict shape
+ * before the kernel is asked (409 stale version, 415, 413, 400, 404), and every delivery a new submission: the same
+ * document twice is two receipts, and a {@code submissionKey} an older page still sends beside the document is ignored.
+ * A journey check has the one verdict shape
  * ({@code errors} blocking only, {@code notes} for the rest, no null {@code field}) and a strict request (400 for a bare
  * document, a missing scope, a page beside a journey scope, a page check with no page). The host serves {@link TckFixtures#FORM} at version {@link TckFixtures#VERSION} and allows at least 20
  * submissions a minute from one address (the default is 60). Moved here from the Spring submissions example's IT.
@@ -38,13 +38,7 @@ public interface SubmissionsContract extends HostContract {
         assertThat(body.path("status").asString()).isEqualTo("accepted");
         assertThat(body.path("digest").asString()).hasSize(64).matches("[0-9a-f]{64}");
         assertThat(body.path("id").asString()).isNotBlank();
-        // A delivery carries its submit attempt's key; without one it is never received.
-        Reply bare = submit(envelope("CTL-01").toString());
-        assertThat(bare.status()).as(bare.toString()).isEqualTo(400);
-        assertThat(bare.code()).isEqualTo("bad_document");
-        Reply keyless = submit(TckFixtures.wrapped(envelope("CTL-01")));
-        assertThat(keyless.status()).as(keyless.toString()).isEqualTo(400);
-        assertThat(keyless.code()).isEqualTo("bad_document");
+        assertThat(body.has("handled")).as(body.toString()).isFalse();
     }
 
     @Test
@@ -195,46 +189,36 @@ public interface SubmissionsContract extends HostContract {
 
     @Test
     @Order(1106)
-    default void aSubmitAttemptIsOneRecordByItsKey() {
+    default void everyDeliveryIsANewSubmissionAndASubmissionKeyFromACachedPageIsIgnored() {
         // A document no other test sends: the name differs from every golden control and from earlier runs.
         ObjectNode values = TckFixtures.controlValues("CTL-01");
         values.put("name", "Grace Hopper " + Long.toString(System.nanoTime() % 100000, 36));
-        String attempt = java.util.UUID.randomUUID().toString();
-        String body = delivered(TckFixtures.envelope(TckFixtures.VERSION, values), attempt);
+        String body = delivered(TckFixtures.envelope(TckFixtures.VERSION, values));
         Reply first = submit(body);
         assertThat(first.status()).as(first.toString()).isEqualTo(200);
+        assertThat(first.json().has("handled")).isFalse();
+
+        // The same body again: judged and handed on again, another record with the same digest.
         Reply again = submit(body);
         assertThat(again.status()).as(again.toString()).isEqualTo(200);
-        assertThat(first.json().path("handled").asBoolean(true)).isFalse();
-        assertThat(again.json().path("handled").asBoolean(false)).isTrue();
-        // The first receipt again: the handler did not run.
         assertThat(again.json().path("id").asString())
-                .isEqualTo(first.json().path("id").asString());
-        assertThat(again.json().path("reference").asString())
-                .isEqualTo(first.json().path("reference").asString());
+                .isNotEqualTo(first.json().path("id").asString());
         assertThat(again.json().path("digest").asString())
                 .isEqualTo(first.json().path("digest").asString());
 
-        // Another person with the same answers: another attempt, another record.
-        Reply other = submit(delivered(TckFixtures.envelope(TckFixtures.VERSION, values)));
-        assertThat(other.status()).as(other.toString()).isEqualTo(200);
-        assertThat(other.json().path("handled").asBoolean(true)).isFalse();
-        assertThat(other.json().path("id").asString())
-                .isNotEqualTo(first.json().path("id").asString());
-
-        // The first key with another document: refused, never answered with the first receipt.
-        ObjectNode changed = values.deepCopy();
-        changed.put("name", values.path("name").asString() + " again");
-        Reply conflict = submit(delivered(TckFixtures.envelope(TckFixtures.VERSION, changed), attempt));
-        assertThat(conflict.status()).as(conflict.toString()).isEqualTo(409);
-        assertThat(conflict.code()).isEqualTo("submission.keyConflict");
-
-        // The first key with a document the form refuses: still the conflict, not the errors. A known key is answered
-        // before the document is judged, so every host gives the same answer here.
-        ObjectNode failing = values.deepCopy();
-        failing.put("code", "abc");
-        Reply refused = submit(delivered(TckFixtures.envelope(TckFixtures.VERSION, failing), attempt));
-        assertThat(refused.status()).as(refused.toString()).isEqualTo(409);
-        assertThat(refused.code()).isEqualTo("submission.keyConflict");
+        // A page cached before the submission key was removed still sends one beside the document: it is ignored, so
+        // the same key twice is two records, and a key that was never a valid one is no refusal.
+        ObjectNode legacy = tools.jackson.databind.node.JsonNodeFactory.instance.objectNode();
+        legacy.set("document", TckFixtures.envelope(TckFixtures.VERSION, values));
+        legacy.put("submissionKey", "attempt-1");
+        Reply keyed = submit(legacy.toString());
+        Reply keyedAgain = submit(legacy.toString());
+        assertThat(keyed.status()).as(keyed.toString()).isEqualTo(200);
+        assertThat(keyedAgain.status()).as(keyedAgain.toString()).isEqualTo(200);
+        assertThat(keyedAgain.json().path("id").asString())
+                .isNotEqualTo(keyed.json().path("id").asString());
+        legacy.put("submissionKey", 7);
+        Reply odd = submit(legacy.toString());
+        assertThat(odd.status()).as(odd.toString()).isEqualTo(200);
     }
 }

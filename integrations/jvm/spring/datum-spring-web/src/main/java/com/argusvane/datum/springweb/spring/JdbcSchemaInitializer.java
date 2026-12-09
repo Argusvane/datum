@@ -34,7 +34,6 @@ public final class JdbcSchemaInitializer {
     /** A module's script and the table whose presence means the module's tables exist. */
     public enum Schema {
         FORMS("V100__datum_forms.sql", "datum_definition_snapshot", "forms"),
-        SUBMISSIONS("V200__datum_submissions.sql", "datum_submission_digest", "submissions"),
         TIMESTAMP("V300__datum_timestamp.sql", "datum_tsa_log", "timestamp"),
         WEBAUTHN("V400__datum_webauthn.sql", "datum_passkey", "webauthn");
 

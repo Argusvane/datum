@@ -217,7 +217,6 @@ documented safety clamps (see "Runtime and host options"): they keep their bound
 | `datum.host.log-level` | `warn` | how much of a run's log the program keeps (`off` to `debug`, ADR 0050) |
 | `datum.host.locked-answers` | `refuse` | an answer on a disabled or read-only field that is not its default: `refuse` (`field.locked`, or `field.lockedByServer` when the lock may be the server's alone) or `reset` (the default is put back) |
 | `datum.host.rows-cap` | unset (500) | the most rows a data grid or a repeating section may hold, a whole number from 1 to 9007199254740991, sent as the context's `rowsCap` (`rows.max` past it); any other value stops the start naming the property. A `rowsCap` a caller put on a context is replaced, or removed when unset. Give the page's `rows-cap` the same number |
-| `datum.submissions.idempotency.memory-size` | `10000` | the receipts the in-memory idempotency store (no `DataSource`) remembers; 16 to 10,000,000 |
 
 The `datum.host.*` words are enums, bound the relaxed way (`Reject`, `REJECT` and `reject` are one word); a word outside
 the set stops the start. The zone is read as a zone id by the library: a bad id stops the start, and an empty value is the
@@ -283,7 +282,7 @@ Where Spring already does a job, Datum takes its tool and does not build a priva
 
 | You define | Datum uses it for |
 |---|---|
-| a `Clock` bean | every time the binding reads: the definition service's too-costly memory, the JDBC snapshot, idempotency, serial and client stores, the builder's saves, the timestamp server's default time source, the passkey ceremony, the PDF service and the ABI gate's memory of a failed PDF program. Without one, the system clock |
+| a `Clock` bean | every time the binding reads: the definition service's too-costly memory, the JDBC snapshot, serial and client stores, the builder's saves, the timestamp server's default time source, the passkey ceremony, the PDF service and the ABI gate's memory of a failed PDF program. Without one, the system clock |
 | a bean named `datumDataSourceExecutor` (any `Executor`, such as a `TaskExecutor`) | the data-source calls. Datum's own pool is kept in a holder that is not an `Executor` bean, so adding the forms starter leaves Boot's `applicationTaskExecutor` and your `@Async` default alone. The default is built from Boot's `ThreadPoolTaskExecutorBuilder`, so your `spring.task.execution.*` settings, `TaskDecorator` and `ThreadPoolTaskExecutorCustomizer` beans apply; Datum's shaping runs after them and holds whatever they set: a pool of at most `datum.forms.data-sources.max-threads` daemon platform threads, no queue, that refuses past it (a hung provider can hold that many and no more). Boot's virtual-thread switch does not reach it. A pool you name is yours to size and to stop, and `max-threads` is then not read |
 | exactly one `reactor.core.scheduler.Scheduler` bean (WebFlux) | where the blocking calls of every Datum handler run (the public copy's kernel run, a data source, a submission, a PDF render, the builder's saves, the timestamp server, passkeys, the asset class path lookup). Without one, `Schedulers.boundedElastic()`. With two and none primary, the elastic scheduler |
 | a `PdfFonts` bean | the font faces a PDF request carries; `datum.pdf.fonts` still picks the pack (`default`, `standard`, `all`). The default is DejaVu from `datum-programs` |
@@ -375,8 +374,10 @@ redirects is refused), passed to `new TimestampClient(url, timeout, credentials,
 
 Plain-SQL scripts for the JDBC stores ship under `META-INF/datum/db/migration/{h2,postgresql,mysql}/` and are Flyway and
 Liquibase compatible; their versions are unique across modules so one location can hold them all: `V100__datum_forms.sql`
-(definition snapshots), `V200__datum_submissions.sql` (accepted-submission digests), `V300__datum_timestamp.sql` (the TSA
-log and clients), `V400__datum_webauthn.sql` (passkeys, uses, challenge claims). With Flyway:
+(definition snapshots), `V200__datum_submissions.sql` and `V201__datum_submissions.sql` (the submissions module keeps no
+table: V200 made one for an earlier release, V201 drops it; run both, and never edit a script that shipped),
+`V300__datum_timestamp.sql` (the TSA log and clients), `V400__datum_webauthn.sql` (passkeys, uses, challenge claims).
+With Flyway:
 
 ```yaml
 spring:
@@ -422,7 +423,7 @@ the entity manager open-in-view bound to the request, and its commit would flush
 JDBC manager over the same key would take the connection JPA bound for your transaction and commit your flushed work
 with the store's. Nothing is lost: each store call is a transaction of its own either way. To use another manager, or a
 store of your own over a database, define the store bean yourself (the classes are public: `JdbcDefinitionSnapshotStore`,
-`JdbcSubmissionIdempotencyStore`, `JdbcTsaSerialAllocator`, `JdbcTsaLog`, `JdbcTsaClientStore`,
+`JdbcTsaSerialAllocator`, `JdbcTsaLog`, `JdbcTsaClientStore`,
 `JdbcPasskeyRepository`, `JdbcPasskeyUseStore`, `JdbcChallengeClaims`, each built from `DatumStoreJdbc.of(dataSource,
 transactionManager)`).
 
@@ -455,7 +456,6 @@ every bean.
 | `SignatureCheckCustomizer` (ordered) | `webauthn` | none | the signing ceremony's per-form policy, before a submission's assertion is verified: refuse by signer or passkey, require user verification, shorten the signing window |
 | `PreCheckStatuses` | `submissions.receiver` | 403 for every code (`standard()`); `bySuffix()` to opt into 422 `.invalid` and 503 `.unavailable` | the HTTP status of a pre-check's refusal (the refusal itself names a code and words only); a mapping may answer 429, but with no `Retry-After` (a rate limit belongs in `SubmissionThrottle`) |
 | `SubmissionThrottle` | `submissions.spi` | in memory, one per instance (the binding's development default) | `check` and `record` by a `ThrottleKey{ip, formKey, principal, kind, channel}`; see "Rate limiting" |
-| `SubmissionIdempotencyStore` | `submissions.spi` | in memory; JDBC with a `DataSource` | keyed by form, version and submission key: a retried attempt is answered with the first receipt, a known key with another digest is 409 `submission.keyConflict` |
 | `SubmissionSignatureCheck` | `submissions.spi` | none; provided by `-webauthn` | the signature seam of the receiver |
 | `TsaTimeSource` | `timestamp` | the application's `Clock` (the system clock), always available | where the timestamp server gets "now" and whether it may trust it; see "Time source" |
 | `PdfRequestCustomizer` (ordered), `PdfSigner`, `PdfTemplateSource`, `PdfDocumentSources` | `pdf`, `pdf.api` | the key store signer | PDF requests, the signer, template bytes, translations and option snapshots |
@@ -475,8 +475,9 @@ A minimal handler:
 @Bean
 SubmissionHandler handler(Submissions submissions) {
     return accepted -> {
-        // A unique key on the form and the submission key stores one submit attempt once, retries included.
-        String id = submissions.save(accepted.formKey(), accepted.submissionKey(), accepted.canonicalDocument(), accepted.digest());
+        // Every delivery reaches the handler: a double click or a proxy's retry is a second call. Keep a unique
+        // key of your own here when one submission must be stored only once.
+        String id = submissions.save(accepted.formKey(), accepted.canonicalDocument(), accepted.digest());
         return new SubmissionReceipt(id, "REF-" + id, null);
     };
 }
@@ -720,16 +721,17 @@ translations write (`PUT /forms/{key}/translations`) has none.
 ### Submissions: `POST /submissions`, `/submissions/validate`, `/submissions/test`
 
 ```
-admission (415) -> address limit (429) -> body (413, 400) -> throttle -> pre-check -> definition and version -> submission key (a delivery) -> journey
+admission (415) -> address limit (429) -> body (413, 400) -> throttle -> pre-check -> definition and version -> journey
   -> option snapshot -> context (HostOptionsCustomizer*, SandboxRulesProvider*, SandboxContextContributor*, HostContextProvider, ChoiceOptionsProvider) -> sandbox
-  -> signature -> validators -> handler -> idempotency told -> events
+  -> signature -> validators -> handler -> events
 ```
 
-A delivery's body is `{document, submissionKey}`: the document (or its signed wrapper) and the key the page mints once
-per submit attempt and sends again on a retry (`datum-submit`'s `detail.submissionKey`; the shared glue posts it). The key
-matches `^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$` (`SubmissionContext.SUBMISSION_KEY`; a version 4 UUID fits). A body without
-one, and the bare document, are 400 `bad_document`; the size cap is measured first (413). The test route takes the same body
-and ignores the key; its 200 report holds four lists of component ids from the run's outcome (`visibilitySkipped`,
+A delivery's body is `{document}`, the document or its signed wrapper (what the shared glue posts), or the bare
+document; the size cap is measured first (413). Every delivery is judged and handed to the `SubmissionHandler` as a new
+submission: the same document posted twice (a double click, a proxy's retry) is two submissions. An application that
+must store one only once does it in its handler, with a unique key of its own in its table. A page cached by an earlier
+release may still send a `submissionKey` beside the document; it is ignored, never refused. The test route takes the
+same body; its 200 report holds four lists of component ids from the run's outcome (`visibilitySkipped`,
 `clientDerived`, `clockDependent`, `serverRules`), each always present as an array and empty when none apply. A journey check (`/submissions/validate`) is `{document, scope, pageId?}`: the wrapper and `scope`
 (`journey` or `page`) are required, `pageId` is required with `page` and refused with `journey`, each a 400 `bad_document`.
 
@@ -737,11 +739,10 @@ and ignores the key; its 200 report holds four lists of component ids from the r
 |---|---|---|
 | admission | | 415 `unsupported_media_type` |
 | address limit (before the body is read) | `SubmissionThrottle` (`checkAddress`, `recordAddress`) | 429 `flood` with `Retry-After`; a replacement bean that does not implement them counts no address |
-| body | | 413 `bad_document`, 400 `bad_document` (also a delivery with no usable `submissionKey`) |
+| body | | 413 `bad_document`, 400 `bad_document` |
 | throttle (not the PDF dry run) | `SubmissionThrottle` | 429 `flood` with `Retry-After` |
 | pre-check (every mode) | `SubmissionPreCheck`, `PreCheckStatuses` | the `Reject`'s own code, with the status the mapping names (403 for every code by default, `access.denied` included; with `PreCheckStatuses.bySuffix()` 422 for `.invalid`, 503 for `.unavailable`); a mapping that throws or answers no refusal: 500 |
 | definition and version | `FormDefinitionRepository`, `DefinitionSnapshotStore` | 404 `form.notFound`, 409 `form.outdated` |
-| submission key (a delivery) | `SubmissionIdempotencyStore` | a key accepted before with the same digest: 200 with the first receipt (`handled: true`), no run and no handler; with another digest: 409 `submission.keyConflict`, before the document is judged, whatever it holds |
 | journey (validate's checks) | | 200 `{accepted: false, errors}` (`journey.required`, `journey.unknown`); 400 `bad_document` for a check that names no page of the journey. The verdict's `errors` hold only what blocks, `{field?, code, message?}`; warnings and info ride in `notes`, `{field?, code, severity, message?}`, left out when empty |
 | option snapshot | `DataSourceProvider` | 503 `server.unavailable` |
 | context customize | `HostOptionsCustomizer`, `SandboxRulesProvider`, `SandboxContextContributor` (each takes the `SubmissionContext`) | a throw: 503 `validator_unavailable` (customizer, contributor), 503 `server.unavailable` (rules provider); a `DatumException` they throw answers as itself; a customizer that sets a `RunSettings` word the program does not read fails as a throw does (503 `validator_unavailable`, never a quiet default) |
@@ -749,8 +750,8 @@ and ignores the key; its 200 report holds four lists of component ids from the r
 | sandbox | `Sandbox` (`SandboxDecorator`) | 422 `submission.rejected` with the kernel's errors; 503 `server.busy` (with `Retry-After`) / `server.unavailable`; a run that gave no answer, 503 `wasm.execution_error`, `outcome_too_large`, or `definition.tooDeep` for a registered form too deep (no `Retry-After`): never a 422, which a browser shows as "your answers are wrong"; the same on a journey check, which never answers a failed run as a 200 verdict |
 | signature | `SubmissionSignatureCheck` (`-webauthn`; its `SignatureCheckCustomizer`s, see "Passkey signatures") | 422 `submission.rejected` (stage `signature`); a customizer's refusal: its kind |
 | validators | `SubmissionValidator` | errors: 422 `submission.rejected`; a throw: 503 `validator_unavailable` |
-| the effect | `SubmissionHandler` | 200 `{id, reference, status, digest, ...}`; the idempotency store is then told the key, digest and receipt |
-| events | `SubmissionValidatedEvent`, `SubmissionRejectedEvent`, `SubmissionRedeliveredEvent`, `SubmissionThrottledEvent`, `JourneyCheckedEvent` | |
+| the effect | `SubmissionHandler` | 200 `{id, reference, status, digest, ...}` |
+| events | `SubmissionValidatedEvent`, `SubmissionRejectedEvent`, `SubmissionThrottledEvent`, `JourneyCheckedEvent` | |
 
 `HostOptionsCustomizer` and `SandboxRulesProvider` take the same `SubmissionContext` as the other hooks (channel,
 principal, client facts), whatever the channel.
@@ -786,9 +787,8 @@ host shows is not required and is listed in `visibilitySkipped`, a calculation k
 one, is a context: every rule reading `host.` is judged against it, and a key it lacks reads as no answer. The value is
 written as JSON and held to the bounds the sandbox ABI gives the key (64 levels, 1,000,000 values, finite numbers, strings
 without an unpaired surrogate). A provider that throws, answers null or answers a value outside those bounds is the
-host's own fault, never a verdict: 503 `server.unavailable` (no `Retry-After`; the code of a data source that cannot answer), the cause in the log at ERROR (never the values), and no run. The PDF routes ask again for the print and answer the same way. A retry of an accepted
-attempt (the same submission key and document) is answered with its first receipt before any run, so it keeps the first
-verdict whatever the provider would answer now. A non-HTTP caller of `SubmissionService` gets the same provider over its
+host's own fault, never a verdict: 503 `server.unavailable` (no `Retry-After`; the code of a data source that cannot answer), the cause in the log at ERROR (never the values), and no run. The PDF routes ask again for the print and answer the same way. The same document delivered
+again is judged again, so it is judged under what the provider answers then. A non-HTTP caller of `SubmissionService` gets the same provider over its
 own `SubmissionContext`.
 
 The submissions example's Spring profile `host-check` wires a TEST-ONLY provider that believes the header
@@ -837,7 +837,7 @@ ChoiceOptionsProvider provinces(RegionDirectory regions) {
 
 It is asked once per delivery, check and dry run, after the host context, whenever the call passed no `choiceOptions`;
 a direct caller's own argument wins, even an empty map, and the provider is then not asked. It is not asked for the dry
-run behind a PDF, nor for a retry the idempotency store answers. Empty sends none. A provider that throws, answers
+run behind a PDF. Empty sends none. A provider that throws, answers
 null, or answers options the run cannot take is the application's fault: 503 `server.unavailable` (no `Retry-After`),
 the cause in the log at ERROR and never the values, and no run; a `DatumException` it throws answers as itself. Two
 beans stop the application at start. Without Spring, give it to `SubmissionService.Builder.choiceOptionsProvider` (or
@@ -1018,8 +1018,7 @@ SubmissionOutcome test(FormRef form, JsonNode document, String logLevel, Submiss
 - `SubmissionContext` is who sent it and through what: a `channel` (`http`, `jdbc`, `bus`, `sync`, `other`, or a word of
   your own, 1 to 64 letters, digits, `.`, `_`, `:`, `/`, `-`), and optionally the `principal`, client facts
   (`remoteAddress`, `userAgent`, `headers` as plain data), the `throttleKey` (`ThrottleKey.Caller{ip, principal}`; none
-  means the throttle does not count this caller), a `bodyDigest` and, for a delivery, the `submissionKey` of its submit
-  attempt (`withSubmissionKey`; `submit` without one is `Malformed`, before any run). `SubmissionContext.of("bus")` is a
+  means the throttle does not count this caller) and a `bodyDigest`. `SubmissionContext.of("bus")` is a
   bare one; the `with...` methods add the rest. The routes build theirs from the request (`SubmissionContext.http(...)`: channel `http`,
   the address and User-Agent, the throttle key from the address and the principal's name, the SHA-256 of the raw body). The
   service counts the key's address as `CountedAddress` gives it: an IPv6 client by its /64.
@@ -1028,19 +1027,10 @@ SubmissionOutcome test(FormRef form, JsonNode document, String logLevel, Submiss
   too, and one that must tell them apart reads `channel()`.
 - `AcceptedSubmission.channel()` and every submission event carry the channel; `remoteAddress` and `userAgent` are there
   for the routes and absent (null) for a caller that gave none.
-- The idempotency store is shared and keyed by the submission key, not the answers: a submit attempt accepted before on
-  one channel, sent again with the same key and the same document, is answered `Redelivered` with its first receipt on
-  any other, with no run and no handler. The same key with another document is `KeyConflict` (409
-  `submission.keyConflict`), answered before that document is judged and never with the first receipt. Two people who
-  give the same answers send two keys and are two records; a rejected delivery leaves its key free. Give each message a
-  key that stays the same when it is delivered again (a broker's message id, say). The store is asked before the
-  document is judged and told after the handler, with no lock between, so two deliveries of one attempt and one document
-  in flight at once (a device's sync beside a browser's retry) may both reach the handler, on any channel pair, the
-  routes included, and both are answered with the receipt the store kept: make the handler idempotent on
-  `AcceptedSubmission.submissionKey()` (a unique key on the form key and the submission key, say), never on `digest()`,
-  which two people with the same answers share. A delivery of the attempt with another document waits, in one
-  instance, for those in flight and is then `KeyConflict`; across instances, the one whose receipt the store did not
-  keep is `KeyConflict` once the store is told (`SubmissionIdempotencyStore.rememberAndFind`), though its handler ran.
+- Every delivery is a new submission, on every channel: the same document sent twice, on one channel or two, is judged
+  twice and handed to the handler twice. Nothing is shared or held between two deliveries in flight at once. A handler
+  that must store a document once keeps a unique key of its own (a broker's message id, a device's attempt id, a column
+  of its own table); `digest()` is no such key, since two people who give the same answers share it.
 - Re-validation judges against the current definition only: a record stored under an earlier version is `Outdated`
   (`FormRef` names a form, not a snapshot), so a nightly job re-validates the records of the current version.
 - One size cap for every channel: `datum.web.api.max-body-size` (the routes' body cap) is the service's
@@ -1056,15 +1046,13 @@ its status with `PreCheckStatuses`. What each record is on the routes:
 
 | Outcome | Route answer |
 |---|---|
-| `Accepted(receipt, submission, warnings)` | 200 `{id, reference, status, digest, handled: false, receipt?, warnings?}` |
-| `Redelivered(receipt, digest)` | 200, the first receipt with `handled: true` |
-| `KeyConflict(digest)` | 409 `submission.keyConflict` (the key was accepted with another document) |
+| `Accepted(receipt, submission, warnings)` | 200 `{id, reference, status, digest, receipt?, warnings?}` |
 | `Rejected(errors, stage)` | 422 `{errors}` |
 | `Checked(accepted, errors, notes, journeyId, pageId)` | 200 `{accepted, errors, notes?}` (`validate`): `errors` the blocking findings, `notes` the warnings and info, left out when empty |
 | `DryRun(accepted, stage, errors, values, report)` | 200 with `report` (`test`) |
 | `Outdated(currentVersion, currentSha256)` | 409 `form.outdated` (no hash on the wire) |
 | `NotFound(formKey)` | 404 `form.notFound` (the key never echoed) |
-| `Malformed(reason)` | 400 `bad_document` (also a delivery whose context carries no submission key) |
+| `Malformed(reason)` | 400 `bad_document` |
 | `TooLarge(maxBytes)` | 413 `bad_document` (the routes refuse the bytes first, so they never reach it) |
 | `Refused(decision)` | the pre-check's own code, with the status `PreCheckStatuses` names for it (403 by default; `bySuffix()` 422 `.invalid`, 503 `.unavailable`) |
 | `Throttled(retryAfter, key)` | 429 `flood` with `Retry-After` |
@@ -1097,26 +1085,23 @@ class ImportedSubmissions {
         }
         JsonNode document = json.mapper().readTree(message); // a JacksonException: not JSON, dead-letter it
         SubmissionOutcome outcome = submissions.submit(FormRef.fromDocument(), document,
-            SubmissionContext.of(SubmissionContext.BUS)    // the message's place: the same key when it is delivered again
-                .withSubmissionKey(record.topic() + ":" + record.partition() + ":" + record.offset()));
+            SubmissionContext.of(SubmissionContext.BUS));
         if (!(outcome instanceof SubmissionOutcome.Unavailable)) {
-            ack.acknowledge();                               // stored, a repeat, a reused key, or refused for good
+            ack.acknowledge();                               // stored, or refused for good
         }
     }
 }
 ```
 
-The key must match `SubmissionContext.SUBMISSION_KEY` (`^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$`), or
-`withSubmissionKey` throws before the message is acknowledged. Kafka allows topic names that start with `_` or `.` and
-run to 249 characters; on such a topic, key the message on a hash of its place instead, for example
-`"kafka-" + HexFormat.of().formatHex(sha256(topic + ":" + partition + ":" + offset))`, which always fits.
+A broker that delivers a message again (after a consumer crashed before its acknowledgement) has it judged and handed
+to the handler again. When that must not store it twice, the handler keeps the message's place
+(`topic:partition:offset`) or the broker's message id under a unique key of its own.
 
 `examples/submissions` has a runnable one without a broker: `QueuedSubmissions`, an in-memory queue of messages (bytes,
 read under the cap with the capped mapper, or parsed trees) consumed by one worker on channel `bus`, and
 `SubmissionChannelsIT`, which sends the security suite's golden documents through the route and through the queue and
-gets the same verdicts, one submit attempt (its key) stored once whichever channel brings it first, the same answers
-under another key stored again, the attempt's key with another document refused, and a document past the cap refused on
-both.
+gets the same verdicts, every delivery stored as a new submission whichever channel brings it, and a document past the
+cap refused on both.
 
 **Builder writes.** `BuilderService` (`ui.builder`, a bean wherever `datum.builder.enabled=true`, web application or not):
 
@@ -1173,7 +1158,6 @@ revoked meanwhile), before the handler.
 |---|---|
 | `SubmissionValidatedEvent{submission, receipt}` (and `channel()`, the submission's) | a submission was accepted and handled |
 | `SubmissionRejectedEvent{formKey, errors, stage, remoteAddress, channel}` | a submission was refused |
-| `SubmissionRedeliveredEvent{formKey, digest, receipt, channel}` | a retried submit attempt (a known key with the same digest) was answered with the first receipt |
 | `SubmissionThrottledEvent{key, kind, retryAfter, channel}` | the throttle said no |
 | `JourneyCheckedEvent{formKey, journeyId, pageId, accepted, channel}` | a page check ran |
 | `SandboxRunInterruptedEvent{program, reason, elapsed}` | a run ended by a host fault |
@@ -1200,7 +1184,7 @@ Expose what you need (`management.endpoints.web.exposure.include=health,info,dat
   outages, and a readiness probe would restart the instance for ever where nothing can fix it.
 - **Info**: `info.datum` holds the engine version (`engineVersion`, the form engine the bundles were built from), the
   ABIs, the build id, the capabilities present and what each added (for example `engine`, `engineRelease` and
-  `engineMode` for the WebAssembly engine, the throttle, `idempotency: memory | jdbc | custom`).
+  `engineMode` for the WebAssembly engine, and `throttle: memory` for the in-memory throttle).
 - **Endpoint** `/actuator/datum`: the runtime's state on a read (no free-text reasons or engine notes) with the effective settings report under `settings` ([Diagnostics](#diagnostics)), and on `POST` a recheck that
   reloads program overrides and warms up again, so an operator who fixed a program file brings a DOWN runtime back
   without a restart.
@@ -1692,12 +1676,10 @@ above the number of CPUs buys nothing. A request that cannot get a slot within `
   (`datum.tsa.allow-memory-stores=true`; a second instance could issue the same serial twice). With the flag the
   start logs a WARN and the health detail says `memory (acknowledged)`. State that is only *less effective* when it
   is per instance **starts with a WARN and a health or info detail**: the submission throttle and the timestamp server's
-  request counter (the bindings' development defaults, see "Rate limiting"), the definition snapshot
-  store, and the idempotency store (a retried submit attempt is answered with the first receipt, and a reused key
-  refused, only on the instance that took it). Supply a `SubmissionThrottle` bean for one limit across instances, or one `DataSource` and the V100/V200
-  scripts. The development default takes `datum.web.throttle.limits.<kind>` (a limit for `submit`, `validate`, `test`, `pdf` or
-`register` of its own) and `datum.web.throttle.max-keys` (the windows it holds); the in-memory idempotency store takes
-`datum.submissions.idempotency.memory-size`. They shape the defaults the binding supplies and are not read once you supply
+  request counter (the bindings' development defaults, see "Rate limiting") and the definition snapshot
+  store. Supply a `SubmissionThrottle` bean for one limit across instances, or one `DataSource` and the V100
+  script. The development default takes `datum.web.throttle.limits.<kind>` (a limit for `submit`, `validate`, `test`, `pdf` or
+`register` of its own) and `datum.web.throttle.max-keys` (the windows it holds). They shape the defaults the binding supplies and are not read once you supply
 your own bean.
 
 The throttle sees the address Spring's `ForwardedHeaderFilter` left on the request, so behind a proxy turn
@@ -1849,7 +1831,7 @@ never reaches 429.
 
 The stores' tests run on H2 in its PostgreSQL and MySQL modes in every build. H2 does not reproduce PostgreSQL's generated-key
 behaviour, `SELECT ... FOR UPDATE` locking, duplicate-key races or SQLState codes, so the same contracts also run on a real
-PostgreSQL 17 and a real MySQL 8.4 in Testcontainers: the snapshot and idempotency stores (their contracts and eight threads
+PostgreSQL 17 and a real MySQL 8.4 in Testcontainers: the snapshot store (its contract and eight threads
 racing one key), the timestamp serials (concurrent allocations each get their own), the client store, and the passkey stores
 (`JdbcStoresContract`, including the row-locked counter move). The tests are tagged `containers` and left out of a default
 build, so a machine without Docker stays green. The `containers` profile lets them in:

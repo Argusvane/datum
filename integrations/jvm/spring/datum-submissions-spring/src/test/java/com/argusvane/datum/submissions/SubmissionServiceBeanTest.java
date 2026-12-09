@@ -6,7 +6,6 @@ import com.argusvane.datum.forms.spring.DatumFormsAutoConfiguration;
 import com.argusvane.datum.sandbox.runtime.TestRuntime;
 import com.argusvane.datum.sandbox.spring.DatumSandboxAutoConfiguration;
 import com.argusvane.datum.springweb.autoconfigure.DatumWebAutoConfiguration;
-import com.argusvane.datum.submissions.events.SubmissionRedeliveredEvent;
 import com.argusvane.datum.submissions.events.SubmissionValidatedEvent;
 import com.argusvane.datum.submissions.receiver.SubmissionReceiver;
 import com.argusvane.datum.submissions.service.FormRef;
@@ -31,7 +30,7 @@ import org.springframework.context.event.EventListener;
 /**
  * The binding's {@link SubmissionService} bean: it exists without any web stack, the HTTP receiver hands every
  * request to it, an application's own bean replaces it under the receiver too, and a caller with no HTTP request gets the
- * same hooks (an ordered pre-check bean), the same idempotency store and Spring events carrying its channel.
+ * same hooks (an ordered pre-check bean) and Spring events carrying its channel.
  */
 class SubmissionServiceBeanTest {
 
@@ -67,15 +66,10 @@ class SubmissionServiceBeanTest {
         void on(SubmissionValidatedEvent event) {
             events.add(event);
         }
-
-        @EventListener
-        void on(SubmissionRedeliveredEvent event) {
-            events.add(event);
-        }
     }
 
     @Test
-    void theReceiverAndAQueueShareOneServiceItsHooksItsStoreAndItsEvents() {
+    void theReceiverAndAQueueShareOneServiceItsHooksAndItsEvents() {
         runner.withUserConfiguration(Application.class).run(context -> {
             assertThat(context).hasNotFailed();
             SubmissionService service = context.getBean(SubmissionService.class);
@@ -85,14 +79,14 @@ class SubmissionServiceBeanTest {
             SubmissionOutcome first = service.submit(
                     FormRef.fromDocument(),
                     document,
-                    SubmissionContext.of(SubmissionContext.BUS).withSubmissionKey("attempt-1"));
+                    SubmissionContext.of(SubmissionContext.BUS));
             assertThat(first).isInstanceOf(SubmissionOutcome.Accepted.class);
 
+            // The same document on the route is another submission, with its own receipt.
             var again = context.getBean(SubmissionReceiver.class)
-                    .submit(SubmissionRequest.json(), Fixtures.delivered(document, "attempt-1"));
-            assertThat(again.body().path("handled").booleanValue()).isTrue();
+                    .submit(SubmissionRequest.json(), Fixtures.delivered(document));
             assertThat(again.body().path("id").stringValue())
-                    .isEqualTo(((SubmissionOutcome.Accepted) first).receipt().id());
+                    .isNotEqualTo(((SubmissionOutcome.Accepted) first).receipt().id());
 
             Application application = context.getBean(Application.class);
             assertThat(application.preChecked).containsExactly("bus", "http");
@@ -103,7 +97,7 @@ class SubmissionServiceBeanTest {
                             event -> assertThat(event.channel()).isEqualTo("bus"));
             assertThat(application.events.get(1))
                     .isInstanceOfSatisfying(
-                            SubmissionRedeliveredEvent.class,
+                            SubmissionValidatedEvent.class,
                             event -> assertThat(event.channel()).isEqualTo("http"));
         });
     }
@@ -128,7 +122,7 @@ class SubmissionServiceBeanTest {
                     assertThat(service.submit(
                                     FormRef.fromDocument(),
                                     document,
-                                    SubmissionContext.of(SubmissionContext.SYNC).withSubmissionKey("attempt-2")))
+                                    SubmissionContext.of(SubmissionContext.SYNC)))
                             .isEqualTo(new SubmissionOutcome.TooLarge(64 * 1024));
                     assertThat(context.getBean(Application.class).preChecked).isEmpty();
                 });

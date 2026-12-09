@@ -36,10 +36,6 @@ import tools.jackson.databind.node.ObjectNode;
  * @param principal who submitted, or null when anonymous
  * @param channel how the document came in ({@link SubmissionContext#channel()}: {@code http} for the routes, the
  *     caller's word for a queue, a batch or a sync)
- * @param submissionKey the key of the submit attempt ({@link SubmissionContext#submissionKey()}): the same on every
- *     retry of one attempt and different for two attempts with the same answers, so a handler that must store an
- *     attempt once keeps a unique key on the form key and this key (the digest is no such key: two people
- *     who give the same answers share it)
  */
 public record AcceptedSubmission(
         String formKey,
@@ -60,8 +56,7 @@ public record AcceptedSubmission(
         @Nullable String journeyId,
         ArrayNode index,
         @Nullable Principal principal,
-        String channel,
-        String submissionKey) {
+        String channel) {
 
     public AcceptedSubmission {
         Objects.requireNonNull(formKey, "formKey");
@@ -70,7 +65,6 @@ public record AcceptedSubmission(
         Objects.requireNonNull(canonicalDocument, "canonicalDocument");
         Objects.requireNonNull(values, "values");
         Objects.requireNonNull(channel, "channel");
-        Objects.requireNonNull(submissionKey, "submissionKey");
         warnings = warnings == null ? List.of() : List.copyOf(warnings);
         clockDependent = clockDependent == null ? List.of() : List.copyOf(clockDependent);
         serverRules = serverRules == null ? List.of() : List.copyOf(serverRules);

@@ -295,7 +295,7 @@ public final class DatumEndpointCatalog {
                     s(200),
                     s(403, "access.denied"),
                     s(404, "form.notFound"),
-                    s(409, "form.outdated", "submission.keyConflict"),
+                    s(409, "form.outdated"),
                     unavailable(
                             "validator_unavailable",
                             "data_source.unavailable",

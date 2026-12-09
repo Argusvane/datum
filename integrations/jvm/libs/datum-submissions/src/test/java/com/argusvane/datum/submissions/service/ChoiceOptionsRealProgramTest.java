@@ -31,7 +31,6 @@ import java.time.Duration;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import java.util.UUID;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
@@ -105,7 +104,7 @@ class ChoiceOptionsRealProgramTest {
     }
 
     private static SubmissionContext caller() {
-        return SubmissionContext.of(SubmissionContext.BUS).withSubmissionKey("drawn-" + UUID.randomUUID());
+        return SubmissionContext.of(SubmissionContext.BUS);
     }
 
     private static void refusedAtProvince(SubmissionOutcome outcome) {
@@ -168,7 +167,6 @@ class ChoiceOptionsRealProgramTest {
         ObjectNode document = forged(answer(province));
         ObjectNode body = Fixtures.json("{}");
         body.set("document", document);
-        body.put("submissionKey", "drawn-" + UUID.randomUUID());
         body.set("choiceOptions", Fixtures.json("{\"province\":[{\"value\":\"ZZ\"}]}"));
         return Fixtures.bytes(body);
     }

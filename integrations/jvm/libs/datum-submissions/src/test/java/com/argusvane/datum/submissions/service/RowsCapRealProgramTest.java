@@ -20,7 +20,6 @@ import com.argusvane.datum.submissions.service.SubmissionOutcome.Rejected;
 import com.argusvane.datum.submissions.spi.SubmissionContext;
 import com.argusvane.datum.submissions.spi.SubmissionReceipt;
 import java.time.Duration;
-import java.util.UUID;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import tools.jackson.databind.node.ObjectNode;
@@ -87,7 +86,7 @@ class RowsCapRealProgramTest {
         return service.submit(
                 FormRef.fromDocument(),
                 rows(count),
-                SubmissionContext.of(SubmissionContext.BUS).withSubmissionKey("rows-" + UUID.randomUUID()));
+                SubmissionContext.of(SubmissionContext.BUS));
     }
 
     private static void refusedWithRowsMax(SubmissionOutcome outcome) {

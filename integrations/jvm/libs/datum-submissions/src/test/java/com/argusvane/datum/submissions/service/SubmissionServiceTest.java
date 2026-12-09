@@ -22,21 +22,17 @@ import com.argusvane.datum.sandbox.protocol.SandboxService;
 import com.argusvane.datum.sandbox.runtime.TestRuntime;
 import com.argusvane.datum.submissions.Fixtures;
 import com.argusvane.datum.submissions.events.JourneyCheckedEvent;
-import com.argusvane.datum.submissions.events.SubmissionRedeliveredEvent;
 import com.argusvane.datum.submissions.events.SubmissionRejectedEvent;
 import com.argusvane.datum.submissions.events.SubmissionThrottledEvent;
 import com.argusvane.datum.submissions.events.SubmissionValidatedEvent;
-import com.argusvane.datum.submissions.idempotency.InMemorySubmissionIdempotencyStore;
 import com.argusvane.datum.submissions.receiver.ReceiverAnswer;
 import com.argusvane.datum.submissions.receiver.SubmissionReceiver;
 import com.argusvane.datum.submissions.service.SubmissionOutcome.Accepted;
 import com.argusvane.datum.submissions.service.SubmissionOutcome.Checked;
 import com.argusvane.datum.submissions.service.SubmissionOutcome.DryRun;
-import com.argusvane.datum.submissions.service.SubmissionOutcome.KeyConflict;
 import com.argusvane.datum.submissions.service.SubmissionOutcome.Malformed;
 import com.argusvane.datum.submissions.service.SubmissionOutcome.NotFound;
 import com.argusvane.datum.submissions.service.SubmissionOutcome.Outdated;
-import com.argusvane.datum.submissions.service.SubmissionOutcome.Redelivered;
 import com.argusvane.datum.submissions.service.SubmissionOutcome.Refused;
 import com.argusvane.datum.submissions.service.SubmissionOutcome.Rejected;
 import com.argusvane.datum.submissions.service.SubmissionOutcome.Throttled;
@@ -81,8 +77,8 @@ import tools.jackson.databind.node.ObjectNode;
 /**
  * The transport-neutral pipeline: a caller with no HTTP request (a queue, a batch, a sync) gets the verdict
  * the routes give for the same document, meets every check the routes run (the version, the option snapshot, the
- * signature check, the validators; the throttle and the pre-checks under its own context), shares the idempotency rule
- * with the routes across channels, and every event and the accepted submission carry its channel.
+ * signature check, the validators; the throttle and the pre-checks under its own context), and every event and the
+ * accepted submission carry its channel. Every delivery is a new submission, on any channel.
  */
 class SubmissionServiceTest {
 
@@ -105,7 +101,6 @@ class SubmissionServiceTest {
     private SubmissionSignatureCheck signatureCheck;
     private DataSourceProvider provider;
     private TranslationCatalogStore catalogs;
-    private InMemorySubmissionIdempotencyStore idempotency;
     private AtomicInteger sandboxAsked;
     private RuntimeException sandboxDown;
     private long cap;
@@ -143,7 +138,6 @@ class SubmissionServiceTest {
         signatureCheck = null;
         provider = null;
         catalogs = null;
-        idempotency = new InMemorySubmissionIdempotencyStore(100);
         sandboxAsked = new AtomicInteger();
         sandboxDown = null;
         cap = 1 << 20;
@@ -187,7 +181,6 @@ class SubmissionServiceTest {
                 .rulesProviders(rulesProviders)
                 .customizers(hostCustomizers)
                 .signatureCheck(signatureCheck)
-                .idempotency(idempotency)
                 .events(events::add)
                 .observations(observations)
                 .maxDocumentBytes(cap)
@@ -208,8 +201,7 @@ class SubmissionServiceTest {
     }
 
     private static SubmissionContext bus() {
-        return SubmissionContext.of(SubmissionContext.BUS)
-                .withSubmissionKey(java.util.UUID.randomUUID().toString());
+        return SubmissionContext.of(SubmissionContext.BUS);
     }
 
     private static ObjectNode contact() {
@@ -409,146 +401,32 @@ class SubmissionServiceTest {
         }
 
         @Test
-        void anAttemptAcceptedOnOneChannelIsAnsweredWithItsFirstReceiptOnAnyOther() {
+        void theSameDocumentDeliveredTwiceIsTwoSubmissionsOnAnyChannel() {
             SubmissionService service = service();
-            ReceiverAnswer first = over(service).submit(http(), delivered(contact(), "attempt-1"));
-            assertThat(first.body().path("handled").booleanValue()).isFalse();
-
-            SubmissionOutcome again =
-                    service.submit(FormRef.fromDocument(), contact(), bus().withSubmissionKey("attempt-1"));
-            assertThat(again)
-                    .isEqualTo(new Redelivered(
-                            new SubmissionReceipt("id-1", "CONTACT-1", null), CanonicalJson.digest(contact())));
-            assertThat(handled).as("the handler ran once for both channels").hasSize(1);
-            assertThat(eventsOf(SubmissionRedeliveredEvent.class))
-                    .singleElement()
-                    .satisfies(event -> assertThat(event.channel()).isEqualTo("bus"));
-
-            // And the other way round, on a fresh host.
-            setUp();
-            service = service();
-            assertThat(service.submit(
-                            FormRef.of("contact"),
-                            contact(),
-                            SubmissionContext.of(SubmissionContext.SYNC).withSubmissionKey("attempt-2")))
-                    .isInstanceOf(Accepted.class);
-            ReceiverAnswer repeated = over(service).submit(http(), delivered(contact(), "attempt-2"));
-            assertThat(repeated.body().path("handled").booleanValue()).isTrue();
-            assertThat(repeated.body().path("id").stringValue()).isEqualTo("id-1");
-            assertThat(handled).hasSize(1);
-            assertThat(eventsOf(SubmissionRedeliveredEvent.class))
-                    .singleElement()
-                    .satisfies(event -> assertThat(event.channel()).isEqualTo("http"));
-        }
-
-        @Test
-        void theHandlerIsGivenTheSubmissionKeySoItCanStoreAnAttemptOnce() {
-            SubmissionOutcome outcome =
-                    service().submit(FormRef.fromDocument(), contact(), bus().withSubmissionKey("attempt-1"));
-            assertThat(((Accepted) outcome).submission().submissionKey()).isEqualTo("attempt-1");
-            assertThat(handled.get(0).submissionKey()).isEqualTo("attempt-1");
-
-            // The route passes the key of the body, and two people with the same answers are told apart by it.
-            setUp();
-            SubmissionService service = service();
-            over(service).submit(http(), delivered(contact(), "attempt-2"));
-            over(service).submit(http(), delivered(contact(), "attempt-3"));
-            assertThat(handled).extracting(AcceptedSubmission::submissionKey).containsExactly("attempt-2", "attempt-3");
-            assertThat(handled.get(0).digest()).isEqualTo(handled.get(1).digest());
-        }
-
-        @Test
-        void twoAttemptsWithTheSameAnswersAreTwoSubmissions() {
-            SubmissionService service = service();
-            assertThat(service.submit(FormRef.fromDocument(), contact(), bus())).isInstanceOf(Accepted.class);
-            assertThat(service.submit(FormRef.fromDocument(), contact(), bus())).isInstanceOf(Accepted.class);
-            assertThat(handled)
-                    .as("two people who give the same answers are two records")
-                    .hasSize(2);
-            assertThat(eventsOf(SubmissionRedeliveredEvent.class)).isEmpty();
-        }
-
-        @Test
-        void aKnownKeyWithAnotherDocumentIsAConflictAndNeverTheFirstReceipt() {
-            SubmissionService service = service();
-            assertThat(service.submit(FormRef.fromDocument(), contact(), bus().withSubmissionKey("attempt-1")))
-                    .isInstanceOf(Accepted.class);
-            ObjectNode other = envelope("contact", "1", "{\"name\":\"Grace\"}");
-            SubmissionOutcome conflict =
-                    service.submit(FormRef.fromDocument(), other, bus().withSubmissionKey("attempt-1"));
-            assertThat(conflict).isEqualTo(new KeyConflict(CanonicalJson.digest(other)));
-            assertThat(handled).hasSize(1);
-            assertThatThrownBy(() -> over(service).submit(http(), delivered(other, "attempt-1")))
-                    .isInstanceOf(DatumException.class)
-                    .satisfies(e -> {
-                        assertThat(((DatumException) e).code()).isEqualTo("submission.keyConflict");
-                        assertThat(((DatumException) e).httpStatus()).isEqualTo(409);
-                    });
-        }
-
-        @Test
-        void aKnownKeyIsLookedUpBeforeTheSandboxSoAnotherDocumentIsAConflictEvenWhenItFailsARule() {
-            SubmissionService service = service();
-            assertThat(service.submit(FormRef.fromDocument(), contact(), bus().withSubmissionKey("attempt-1")))
-                    .isInstanceOf(Accepted.class);
+            ReceiverAnswer first = over(service).submit(http(), delivered(contact()));
+            assertThat(first.body().path("id").stringValue()).isEqualTo("id-1");
+            assertThat(first.body().has("handled")).as("no redelivery flag").isFalse();
             int runs = runtime.validations();
 
-            // The same attempt again: the first receipt, and no run.
-            assertThat(service.submit(FormRef.fromDocument(), contact(), bus().withSubmissionKey("attempt-1")))
-                    .isEqualTo(new Redelivered(
-                            new SubmissionReceipt("id-1", "CONTACT-1", null), CanonicalJson.digest(contact())));
-            assertThat(runtime.validations())
-                    .as("a retry is answered before the sandbox")
-                    .isEqualTo(runs);
-
-            // The same key with another document that the kernel would refuse: a conflict, never the rule's errors.
-            runtime.outcome = context -> {
-                ObjectNode outcome = TestRuntime.described(NODES.objectNode(), context);
-                outcome.putArray("errors")
-                        .addObject()
-                        .put("componentId", "name")
-                        .put("code", "required");
-                return outcome;
-            };
-            ObjectNode other = envelope("contact", "1", "{\"name\":\"\"}");
-            assertThat(service.submit(FormRef.fromDocument(), other, bus().withSubmissionKey("attempt-1")))
-                    .isEqualTo(new KeyConflict(CanonicalJson.digest(other)));
-            assertThat(runtime.validations())
-                    .as("the key is answered before the document is judged")
-                    .isEqualTo(runs);
-            assertThatThrownBy(() -> over(service).submit(http(), delivered(other, "attempt-1")))
-                    .isInstanceOf(DatumException.class)
-                    .satisfies(
-                            e -> assertThat(((DatumException) e).httpStatus()).isEqualTo(409));
-            assertThat(eventsOf(SubmissionRejectedEvent.class)).isEmpty();
-            assertThat(handled).hasSize(1);
-
-            // A key no delivery was accepted under is still judged: the same document under a fresh key is refused 422.
-            assertThat(service.submit(FormRef.fromDocument(), other, bus().withSubmissionKey("attempt-2")))
-                    .isInstanceOf(Rejected.class);
-        }
-
-        @Test
-        void aDeliveryWithoutAKeyIsMalformedBeforeAnyRun() {
-            SubmissionOutcome outcome =
-                    service().submit(FormRef.fromDocument(), contact(), SubmissionContext.of(SubmissionContext.BUS));
-            assertThat(outcome).isInstanceOf(Malformed.class);
-            assertThat(sandboxAsked).hasValue(0);
-            assertThat(handled).isEmpty();
-            assertThatThrownBy(() -> bus().withSubmissionKey("has space")).isInstanceOf(IllegalArgumentException.class);
-            assertThatThrownBy(() -> bus().withSubmissionKey("x".repeat(129)))
-                    .isInstanceOf(IllegalArgumentException.class);
-            // A check and a dry run carry none.
-            assertThat(service()
-                            .validate(FormRef.fromDocument(), contact(), SubmissionContext.of(SubmissionContext.BUS)))
-                    .isInstanceOf(Checked.class);
+            SubmissionOutcome again = service.submit(FormRef.fromDocument(), contact(), bus());
+            assertThat(again).isInstanceOf(Accepted.class);
+            assertThat(((Accepted) again).receipt().id()).isEqualTo("id-2");
+            assertThat(runtime.validations()).as("judged again").isEqualTo(runs + 1);
+            ReceiverAnswer third = over(service).submit(http(), delivered(contact()));
+            assertThat(third.body().path("id").stringValue()).isEqualTo("id-3");
+            assertThat(handled)
+                    .as("the handler is handed every delivery")
+                    .hasSize(3);
+            assertThat(handled.get(0).digest()).isEqualTo(handled.get(1).digest());
+            assertThat(eventsOf(SubmissionValidatedEvent.class))
+                    .extracting(SubmissionValidatedEvent::channel)
+                    .containsExactly("http", "bus", "http");
         }
     }
 
     /**
-     * Two deliveries of one submit attempt at the same moment: one document runs side by side (no lock: both reach the
-     * handler) and both are answered with the receipt the store kept; another document waits and is refused as a later
-     * delivery of it is.
+     * Two deliveries of one document at the same moment: nothing is shared or held between them, so both are judged,
+     * both reach the handler and each is answered with its own receipt.
      */
     @Nested
     class TwoDeliveriesAtOnce {
@@ -560,23 +438,8 @@ class SubmissionServiceTest {
             pool.shutdownNow();
         }
 
-        private java.util.concurrent.Future<SubmissionOutcome> submit(SubmissionService service, ObjectNode document) {
-            return pool.submit(
-                    () -> service.submit(FormRef.fromDocument(), document, bus().withSubmissionKey("attempt-1")));
-        }
-
-        private static void await(java.util.concurrent.CountDownLatch latch) {
-            try {
-                assertThat(latch.await(10, java.util.concurrent.TimeUnit.SECONDS))
-                        .isTrue();
-            } catch (InterruptedException e) {
-                Thread.currentThread().interrupt();
-                throw new AssertionError(e);
-            }
-        }
-
         @Test
-        void oneDocumentReachesTheHandlerTwiceAndBothShareTheReceiptTheStoreKept() throws Exception {
+        void oneDocumentReachesTheHandlerTwiceAndEachHasItsOwnReceipt() throws Exception {
             java.util.concurrent.CyclicBarrier inside = new java.util.concurrent.CyclicBarrier(2);
             hold = submission -> {
                 try {
@@ -586,86 +449,15 @@ class SubmissionServiceTest {
                 }
             };
             SubmissionService service = service();
-            var first = submit(service, contact());
-            var second = submit(service, contact());
+            var first = pool.submit(() -> service.submit(FormRef.fromDocument(), contact(), bus()));
+            var second = pool.submit(() -> service.submit(FormRef.fromDocument(), contact(), bus()));
             SubmissionOutcome a = first.get(30, java.util.concurrent.TimeUnit.SECONDS);
             SubmissionOutcome b = second.get(30, java.util.concurrent.TimeUnit.SECONDS);
 
             assertThat(handled).hasSize(2);
             assertThat(a).isInstanceOf(Accepted.class);
             assertThat(b).isInstanceOf(Accepted.class);
-            assertThat(((Accepted) a).receipt()).isEqualTo(((Accepted) b).receipt());
-            assertThat(((Accepted) a).receipt())
-                    .isEqualTo(idempotency
-                            .find("contact", "1", "attempt-1")
-                            .orElseThrow()
-                            .receipt());
-        }
-
-        @Test
-        void anotherDocumentWaitsForTheOneInFlightAndIsRefusedAsALaterDeliveryIs() throws Exception {
-            java.util.concurrent.CountDownLatch entered = new java.util.concurrent.CountDownLatch(1);
-            java.util.concurrent.CountDownLatch release = new java.util.concurrent.CountDownLatch(1);
-            hold = submission -> {
-                entered.countDown();
-                await(release);
-            };
-            SubmissionService service = service();
-            ObjectNode other = envelope("contact", "1", "{\"name\":\"Grace\"}");
-            var first = submit(service, contact());
-            await(entered);
-            var second = submit(service, other);
-            Thread.sleep(200);
-            assertThat(second).as("it waits for the first").isNotDone();
-            assertThat(handled).hasSize(1);
-            release.countDown();
-
-            assertThat(first.get(30, java.util.concurrent.TimeUnit.SECONDS)).isInstanceOf(Accepted.class);
-            assertThat(second.get(30, java.util.concurrent.TimeUnit.SECONDS))
-                    .isEqualTo(new KeyConflict(CanonicalJson.digest(other)));
-            assertThat(service.submit(FormRef.fromDocument(), other, bus().withSubmissionKey("attempt-1")))
-                    .isEqualTo(new KeyConflict(CanonicalJson.digest(other)));
-            assertThat(handled).hasSize(1);
-        }
-
-        @Test
-        void anotherDocumentThatWaitedIsJudgedAsAFirstDeliveryWhenTheOneInFlightFailed() throws Exception {
-            java.util.concurrent.CountDownLatch entered = new java.util.concurrent.CountDownLatch(1);
-            java.util.concurrent.CountDownLatch release = new java.util.concurrent.CountDownLatch(1);
-            hold = submission -> {
-                if (submission.values().path("name").stringValue().equals("Ada")) {
-                    entered.countDown();
-                    await(release);
-                    throw new IllegalStateException("the first delivery's handler failed");
-                }
-            };
-            SubmissionService service = service();
-            ObjectNode other = envelope("contact", "1", "{\"name\":\"Grace\"}");
-            var first = submit(service, contact());
-            await(entered);
-            var second = submit(service, other);
-            release.countDown();
-
-            assertThatThrownBy(() -> first.get(30, java.util.concurrent.TimeUnit.SECONDS))
-                    .hasCauseInstanceOf(IllegalStateException.class);
-            assertThat(second.get(30, java.util.concurrent.TimeUnit.SECONDS)).isInstanceOf(Accepted.class);
-            assertThat(idempotency
-                            .find("contact", "1", "attempt-1")
-                            .orElseThrow()
-                            .digest())
-                    .isEqualTo(CanonicalJson.digest(other));
-        }
-
-        @Test
-        void aDeliveryWhoseAttemptAnotherInstanceRememberedForAnotherDocumentIsRefusedNeverGivenItsReceipt() {
-            SubmissionReceipt elsewhere = new SubmissionReceipt("elsewhere", "ELSEWHERE", null);
-            // Another instance accepts another document under the key while this one's handler runs.
-            hold = submission -> idempotency.remember("contact", "1", "attempt-1", "0".repeat(64), elsewhere);
-            SubmissionOutcome outcome =
-                    service().submit(FormRef.fromDocument(), contact(), bus().withSubmissionKey("attempt-1"));
-            assertThat(outcome).isEqualTo(new KeyConflict(CanonicalJson.digest(contact())));
-            assertThat(handled).hasSize(1);
-            assertThat(eventsOf(SubmissionValidatedEvent.class)).isEmpty();
+            assertThat(((Accepted) a).receipt()).isNotEqualTo(((Accepted) b).receipt());
         }
     }
 

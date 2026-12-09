@@ -90,5 +90,5 @@ address limit (`datum.web.throttle.address-limit`), which counts a request befor
   answer that labels a visitor's passkey.
 
 `PasskeysExampleIT` runs the story on the real sandbox runtime with a software authenticator: challenge, register,
-unsigned refused, signed accepted, the same document answered with its first receipt, a changed document refused,
+unsigned refused, signed accepted, the same signed document sent again refused as a replay, a changed document refused,
 and a removed passkey refused.

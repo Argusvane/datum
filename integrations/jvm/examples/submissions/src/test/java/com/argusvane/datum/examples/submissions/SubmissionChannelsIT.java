@@ -3,7 +3,6 @@ package com.argusvane.datum.examples.submissions;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.argusvane.datum.starter.test.DatumTck;
-import com.argusvane.datum.submissions.events.SubmissionRedeliveredEvent;
 import com.argusvane.datum.submissions.events.SubmissionRejectedEvent;
 import com.argusvane.datum.submissions.events.SubmissionValidatedEvent;
 import com.argusvane.datum.submissions.service.FormRef;
@@ -20,7 +19,6 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Set;
 import java.util.TreeSet;
-import java.util.UUID;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -40,8 +38,8 @@ import tools.jackson.databind.node.ObjectNode;
 /**
  * With the REAL runtime: the security suite's golden documents get the same verdict through
  * {@code POST /api/submissions} (and the dry-run route) and through the example's queue, which hands them to the
- * {@link SubmissionService} bean on channel {@code bus}; the handler stores a valid document once whichever way it came
- * first, and every event carries the channel it came in on, with the client facts only for HTTP.
+ * {@link SubmissionService} bean on channel {@code bus}; the handler stores a valid document every time it comes, on
+ * either channel, and every event carries the channel it came in on, with the client facts only for HTTP.
  */
 @Tag("real-runtime")
 @SpringBootTest(
@@ -81,11 +79,6 @@ class SubmissionChannelsIT implements HostContract {
         void rejected(SubmissionRejectedEvent event) {
             EVENTS.add(event);
         }
-
-        @EventListener
-        void redelivered(SubmissionRedeliveredEvent event) {
-            EVENTS.add(event);
-        }
     }
 
     @LocalServerPort
@@ -108,13 +101,13 @@ class SubmissionChannelsIT implements HostContract {
         HANDLED.set(0);
     }
 
-    /** A document queued as a submit attempt of its own: a fresh key, as a new broker message would have. */
+    /** A document queued as a broker message of its own. */
     private SubmissionOutcome queued(JsonNode document) throws Exception {
-        return queue.offer(document, UUID.randomUUID().toString()).get(60, TimeUnit.SECONDS);
+        return queue.offer(document).get(60, TimeUnit.SECONDS);
     }
 
     private SubmissionOutcome queued(byte[] message) throws Exception {
-        return queue.offer(message, UUID.randomUUID().toString()).get(60, TimeUnit.SECONDS);
+        return queue.offer(message).get(60, TimeUnit.SECONDS);
     }
 
     private <T> List<T> eventsOf(Class<T> type) {
@@ -122,53 +115,34 @@ class SubmissionChannelsIT implements HostContract {
     }
 
     @Test
-    void aSubmitAttemptIsStoredOnceWhicheverChannelBringsItFirst() throws Exception {
+    void everyDeliveryIsANewSubmissionWhicheverChannelBringsIt() throws Exception {
         // A document of its own, so no other test of this class has delivered it before.
         ObjectNode values = TckFixtures.validValues();
         values.put("name", "Grace Hopper");
         ObjectNode document = TckFixtures.envelope(TckFixtures.VERSION, values);
-        String attempt = UUID.randomUUID().toString();
 
-        SubmissionOutcome first = queue.offer(document, attempt).get(60, TimeUnit.SECONDS);
+        SubmissionOutcome first = queued(document);
         assertThat(first).as(String.valueOf(first)).isInstanceOf(SubmissionOutcome.Accepted.class);
         SubmissionOutcome.Accepted accepted = (SubmissionOutcome.Accepted) first;
         assertThat(accepted.submission().channel()).isEqualTo("bus");
         assertThat(accepted.submission().remoteAddress()).isNull();
         assertThat(accepted.submission().userAgent()).isNull();
 
-        // The same attempt (its key) over HTTP: the first receipt, handled.
-        Reply again = http().postJson(target().api("/submissions"), TckFixtures.delivered(document, attempt));
+        // The same document over HTTP: judged again and stored again, with the same digest.
+        Reply again = http().postJson(target().api("/submissions"), TckFixtures.delivered(document));
         assertThat(again.status()).as(again.toString()).isEqualTo(200);
-        assertThat(again.json().path("handled").booleanValue()).isTrue();
         assertThat(again.json().path("id").asString())
-                .isEqualTo(accepted.receipt().id());
-        assertThat(again.json().path("reference").asString())
-                .isEqualTo(accepted.receipt().reference());
+                .isNotEqualTo(accepted.receipt().id());
         assertThat(again.json().path("digest").asString())
                 .isEqualTo(accepted.submission().digest());
 
-        assertThat(HANDLED).as("the handler ran once for both channels").hasValue(1);
+        // And off the queue once more.
+        assertThat(queued(document)).isInstanceOf(SubmissionOutcome.Accepted.class);
+
+        assertThat(HANDLED).as("the handler is handed every delivery").hasValue(3);
         assertThat(eventsOf(SubmissionValidatedEvent.class))
-                .singleElement()
-                .satisfies(event -> assertThat(event.channel()).isEqualTo("bus"));
-        assertThat(eventsOf(SubmissionRedeliveredEvent.class))
-                .singleElement()
-                .satisfies(event -> assertThat(event.channel()).isEqualTo("http"));
-
-        // The same answers under another key are another attempt: another record.
-        Reply other = http().postJson(target().api("/submissions"), TckFixtures.delivered(document));
-        assertThat(other.status()).as(other.toString()).isEqualTo(200);
-        assertThat(other.json().path("handled").booleanValue()).isFalse();
-        assertThat(other.json().path("id").asString())
-                .isNotEqualTo(accepted.receipt().id());
-        assertThat(HANDLED).hasValue(2);
-
-        // The first key with another document, off the queue: a conflict, never the first receipt.
-        ObjectNode changed =
-                TckFixtures.envelope(TckFixtures.VERSION, values.deepCopy().put("name", "Grace Brewster Hopper"));
-        assertThat(queue.offer(changed, attempt).get(60, TimeUnit.SECONDS))
-                .isInstanceOf(SubmissionOutcome.KeyConflict.class);
-        assertThat(HANDLED).hasValue(2);
+                .extracting(SubmissionValidatedEvent::channel)
+                .containsExactly("bus", "http", "bus");
     }
 
     @Test

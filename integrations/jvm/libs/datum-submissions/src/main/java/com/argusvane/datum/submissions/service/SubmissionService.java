@@ -25,18 +25,15 @@ import com.argusvane.datum.sandbox.protocol.Sandbox;
 import com.argusvane.datum.sandbox.protocol.SandboxException;
 import com.argusvane.datum.sandbox.protocol.SandboxResult;
 import com.argusvane.datum.submissions.events.JourneyCheckedEvent;
-import com.argusvane.datum.submissions.events.SubmissionRedeliveredEvent;
 import com.argusvane.datum.submissions.events.SubmissionRejectedEvent;
 import com.argusvane.datum.submissions.events.SubmissionThrottledEvent;
 import com.argusvane.datum.submissions.events.SubmissionValidatedEvent;
 import com.argusvane.datum.submissions.service.SubmissionOutcome.Accepted;
 import com.argusvane.datum.submissions.service.SubmissionOutcome.Checked;
 import com.argusvane.datum.submissions.service.SubmissionOutcome.DryRun;
-import com.argusvane.datum.submissions.service.SubmissionOutcome.KeyConflict;
 import com.argusvane.datum.submissions.service.SubmissionOutcome.Malformed;
 import com.argusvane.datum.submissions.service.SubmissionOutcome.NotFound;
 import com.argusvane.datum.submissions.service.SubmissionOutcome.Outdated;
-import com.argusvane.datum.submissions.service.SubmissionOutcome.Redelivered;
 import com.argusvane.datum.submissions.service.SubmissionOutcome.Refused;
 import com.argusvane.datum.submissions.service.SubmissionOutcome.Rejected;
 import com.argusvane.datum.submissions.service.SubmissionOutcome.Throttled;
@@ -57,7 +54,6 @@ import com.argusvane.datum.submissions.spi.SignatureVerdict;
 import com.argusvane.datum.submissions.spi.SubmissionContext;
 import com.argusvane.datum.submissions.spi.SubmissionError;
 import com.argusvane.datum.submissions.spi.SubmissionHandler;
-import com.argusvane.datum.submissions.spi.SubmissionIdempotencyStore;
 import com.argusvane.datum.submissions.spi.SubmissionMode;
 import com.argusvane.datum.submissions.spi.SubmissionPreCheck;
 import com.argusvane.datum.submissions.spi.SubmissionReceipt;
@@ -107,8 +103,7 @@ import tools.jackson.databind.node.ObjectNode;
  *       ({@value #DOCUMENT_DEPTH}), a number outside the range of a double, an object, no check members on a delivery, a
  *       signed wrapper of exactly format, payload and signatures, the form it names (a key no form can have is not found,
  *       never echoed; a {@link FormRef} that names another form is malformed), the values object, a check's journey id,
- *       the locale ({@link Malformed}, {@link NotFound}); a delivery's submission key, which its context must carry
- *       ({@link SubmissionContext#withSubmissionKey}; {@link Malformed} without one);</li>
+ *       the locale ({@link Malformed}, {@link NotFound});</li>
  *   <li>the per-form throttle, kind by mode, under the context's throttle key ({@link Throttled}; the attempt is recorded
  *       once allowed; a context with no key, and the check behind a PDF, is not counted here). The address limit is not a
  *       step here: a route asks {@link #admitAddress} before it reads the body, so it has counted the request before any
@@ -118,17 +113,6 @@ import tools.jackson.databind.node.ObjectNode;
  *       seen, so an accepted record's {@code definitionSha256} always resolves later): the form must exist
  *       ({@link NotFound}) and the document's {@code versionContext.form.version} must be the current definition's
  *       {@code version} ({@link Outdated});</li>
- *   <li>for a delivery, a submit attempt the {@link SubmissionIdempotencyStore} already knows (same form, version and
- *       submission key, whichever channel brought it first) is answered before the document is judged: {@link Redelivered}
- *       with its first receipt, no run and no handler, and {@link SubmissionRedeliveredEvent} when the digest (the host's
- *       canonical digest of the document) is the same, and {@link KeyConflict} when it is not, whatever the other document
- *       holds. The store is asked here and told after the handler, with no lock between: two deliveries of one attempt
- *       and one document in flight at once (a device's sync beside a browser's retry) can both reach the handler, so a
- *       handler keeps a unique key on the form key and {@link AcceptedSubmission#submissionKey()} (the routes have
- *       always had this race). A delivery of the attempt with another document waits, in this process, for those in
- *       flight and then asks the store, so it is {@link KeyConflict} when they were accepted; across instances, the
- *       one whose receipt the store did not keep is {@link KeyConflict} once the store is told, never answered with
- *       the other's receipt;</li>
  *   <li>the journey the answers were given through ({@code journey.unknown} / {@code journey.required}: a delivery's
  *       {@link Rejected} at stage {@code journey}; a check answers them in its {@link Checked} verdict);</li>
  *   <li>the option snapshot of the form's data sources (a source that cannot answer is {@code server.unavailable},
@@ -144,7 +128,7 @@ import tools.jackson.databind.node.ObjectNode;
  *   <li>the validators, in order (stage {@code server}; a validator that throws is {@code validator_unavailable};
  *       warnings never block);</li>
  *   <li>for a delivery: the signature's {@code recordUse}, the {@link SubmissionHandler} (a handler that fails after the
- *       use was recorded has it released, {@code releaseUse}), the idempotency store told, the signature's {@code stored}
+ *       use was recorded has it released, {@code releaseUse}), the signature's {@code stored}
  *       with the receipt, then {@link SubmissionValidatedEvent} ({@link Accepted}).</li>
  * </ol>
  * A delivery refused at the journey, sandbox, signature or server stage publishes {@link SubmissionRejectedEvent}; a
@@ -158,6 +142,10 @@ import tools.jackson.databind.node.ObjectNode;
  *
  * <p>Who may submit is never asked here: on the routes it is the application's security in front of them,
  * for another caller the code that calls the service. A rule that depends on the form is a {@link SubmissionPreCheck}.
+ *
+ * <p>Every delivery is a new submission: nothing is remembered between calls, so the same document delivered twice (a
+ * double click, a proxy's retry, a broker's redelivery) is judged twice and reaches the handler twice. A handler that
+ * must store a document once keeps a unique key of its own.
  */
 public final class SubmissionService {
 
@@ -200,8 +188,6 @@ public final class SubmissionService {
     // Null: no provider, so a run carries only the options a direct caller passes.
     private final ChoiceOptionsProvider choiceOptionsProvider;
     private final SubmissionSignatureCheck signatureCheck;
-    private final SubmissionIdempotencyStore idempotency;
-    private final InFlightAttempts inFlight = new InFlightAttempts();
     private final DatumEventPublisher events;
     private final DatumObservations observations;
     private final long maxDocumentBytes;
@@ -231,7 +217,6 @@ public final class SubmissionService {
         this.hostContext = b.hostContext;
         this.choiceOptionsProvider = b.choiceOptionsProvider;
         this.signatureCheck = b.signatureCheck;
-        this.idempotency = b.idempotency;
         // As given: the host's default publisher is the guarded one (a listener's failure is logged and never the
         // outcome); an application's own publisher owns its failures, and one that throws reaches the caller.
         this.events = Objects.requireNonNull(b.events, "events");
@@ -255,7 +240,7 @@ public final class SubmissionService {
      * @param form the form ({@link FormRef#fromDocument()} for the one the document names)
      * @param document the delivered document: the envelope, or a signed wrapper of it
      * @param context who sent it and through what
-     * @return {@link Accepted}, {@link Redelivered}, {@link Rejected}, or a refusal before the verdict
+     * @return {@link Accepted}, {@link Rejected}, or a refusal before the verdict
      */
     public SubmissionOutcome submit(FormRef form, JsonNode document, SubmissionContext context) {
         return submit(form, document, context, null);
@@ -398,8 +383,6 @@ public final class SubmissionService {
     static String outcomeWord(SubmissionOutcome outcome) {
         if (outcome instanceof Accepted) {
             return "accepted";
-        } else if (outcome instanceof Redelivered) {
-            return "redelivered";
         } else if (outcome instanceof Rejected) {
             return "rejected";
         } else if (outcome instanceof Checked) {
@@ -412,8 +395,6 @@ public final class SubmissionService {
             return "not_found";
         } else if (outcome instanceof Malformed) {
             return "malformed";
-        } else if (outcome instanceof KeyConflict) {
-            return "key_conflict";
         } else if (outcome instanceof TooLarge) {
             return "too_large";
         } else if (outcome instanceof Refused) {
@@ -446,11 +427,6 @@ public final class SubmissionService {
             DatumObservation observation) {
         try {
             Read read = read(form, document, mode, check, level);
-            // A delivery belongs to a submit attempt: without its key a retry could not be told from another person's
-            // identical answers, so it is never received.
-            if (mode == SubmissionMode.SUBMIT && context.submissionKey() == null) {
-                return new Malformed("A delivery carries the submission key of its submit attempt (submissionKey).");
-            }
 
             // The throttle: a refused request costs no run. A PDF request was counted once, under kind pdf, by the
             // facade.
@@ -797,60 +773,10 @@ public final class SubmissionService {
             SubmissionContext context,
             SubmissionMode mode,
             @Nullable Map<String, ?> choiceOptions) {
-        if (mode != SubmissionMode.SUBMIT || idempotency == null) {
-            return deliver(read, current, context, mode, choiceOptions, null);
-        }
-        // Deliveries of one attempt and one document in flight at once may both reach the handler; one of another
-        // document waits for them here, then asks the store, so it is refused as a later delivery would be.
-        String digest = CanonicalJson.digest(read.document());
-        try (InFlightAttempts.Held held =
-                inFlight.hold(read.formKey(), versionOf(current.definition()), context.submissionKey(), digest)) {
-            return deliver(read, current, context, mode, choiceOptions, digest);
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-            throw validatorUnavailable("The delivery was interrupted while another of its submit attempt ran.", e);
-        }
-    }
-
-    private SubmissionOutcome deliver(
-            Read read,
-            CurrentDefinition current,
-            SubmissionContext context,
-            SubmissionMode mode,
-            @Nullable Map<String, ?> choiceOptions,
-            String attemptDigest) {
         boolean real = mode == SubmissionMode.SUBMIT;
         ObjectNode definition = current.definition();
         Judgement judged = new Judgement();
         String formVersion = versionOf(definition);
-
-        // A submission is its attempt's key, not its answers, so the key is asked first, before the document is judged:
-        // the key this form accepted before, on any channel, with the same digest is a retry, answered with the first
-        // receipt and handled: true, with no run, signature check, validator or handler (they judged it the first time
-        // and the digest covers every byte, version context included). The same key with another document is refused,
-        // whatever that document holds, and never answered with the first receipt, so a guessed key reads nothing and
-        // every host answers it alike. Only a real delivery asks: a dry run and a check store nothing.
-        if (real && idempotency != null) {
-            String digest = attemptDigest;
-            SubmissionIdempotencyStore.Remembered first;
-            try {
-                first = idempotency
-                        .find(read.formKey(), formVersion, context.submissionKey())
-                        .orElse(null);
-            } catch (Exception e) {
-                LOG.error("The idempotency store for {} failed: {}", read.formKey(), e.getMessage(), e);
-                throw validatorUnavailable("The idempotency store could not answer.", e);
-            }
-            if (first != null) {
-                if (!MessageDigest.isEqual(
-                        first.digest().getBytes(StandardCharsets.US_ASCII),
-                        digest.getBytes(StandardCharsets.US_ASCII))) {
-                    return new KeyConflict(digest);
-                }
-                publish(new SubmissionRedeliveredEvent(read.formKey(), digest, first.receipt(), context.channel()));
-                return new Redelivered(first.receipt(), digest);
-            }
-        }
 
         // The journey the answers were given through, taken from the server's definition. One that names none
         // is judged by the form's default journey, or refused when a form with journeys has none: leaving the journey
@@ -1017,8 +943,7 @@ public final class SubmissionService {
                 journeyId,
                 described.index(),
                 context.principal(),
-                context.channel(),
-                Objects.requireNonNull(context.submissionKey(), "submissionKey"));
+                context.channel());
         // The store is the application's handler, not a transaction of Datum's: a use recorded for a record that was
         // then
         // not stored is released, or the person could never send the same signed document again (a replay refusal for a
@@ -1043,48 +968,11 @@ public final class SubmissionService {
             }
             throw e;
         }
-        SubmissionReceipt answered = receipt;
-        if (idempotency != null) {
-            SubmissionIdempotencyStore.Remembered standing = null;
-            try {
-                standing = idempotency.rememberAndFind(
-                        read.formKey(), formVersion, context.submissionKey(), described.digest(), receipt);
-            } catch (Exception | LinkageError | AssertionError | StackOverflowError e) {
-                // The record is stored: the answer stands. A later retry of this attempt may be stored again.
-                LOG.error(
-                        "The idempotency store for {} could not remember {}: {}",
-                        read.formKey(),
-                        described.digest(),
-                        e.getMessage(),
-                        e);
-            }
-            // Another document under the key can only have been remembered first by another instance (this one lets
-            // one document of an attempt in flight at a time): this delivery is refused as a later one would be, and
-            // never answered with the other's receipt, though its handler took it.
-            if (standing != null
-                    && !MessageDigest.isEqual(
-                            standing.digest().getBytes(StandardCharsets.US_ASCII),
-                            described.digest().getBytes(StandardCharsets.US_ASCII))) {
-                LOG.warn(
-                        "The submission key of a delivery of {} was remembered first for another document: refused,"
-                                + " though the handler took it.",
-                        read.formKey());
-                if (used) {
-                    stored(accepted, receipt);
-                }
-                return new KeyConflict(described.digest());
-            }
-            // Two deliveries of one document in flight at once are one submission: each is answered with the receipt
-            // the store kept, the one a later retry is answered with.
-            if (standing != null) {
-                answered = standing.receipt();
-            }
-        }
         if (used) {
             stored(accepted, receipt);
         }
-        publish(new SubmissionValidatedEvent(accepted, answered));
-        return new Accepted(answered, accepted, all);
+        publish(new SubmissionValidatedEvent(accepted, receipt));
+        return new Accepted(receipt, accepted, all);
     }
 
     /** A verdict that refuses: {@link Rejected} (with its event) for a delivery, the report for a dry run. */
@@ -1745,7 +1633,7 @@ public final class SubmissionService {
 
     /**
      * Tells the signature check that the handler stored the document. The record is stored by now: a
-     * failure is logged like the idempotency store's, and the answer, the record and the claimed use all stand.
+     * failure is logged, and the answer, the record and the claimed use all stand.
      */
     private void stored(AcceptedSubmission accepted, SubmissionReceipt receipt) {
         try {
@@ -1815,7 +1703,6 @@ public final class SubmissionService {
         private HostContextProvider hostContext;
         private ChoiceOptionsProvider choiceOptionsProvider;
         private SubmissionSignatureCheck signatureCheck;
-        private SubmissionIdempotencyStore idempotency;
         private DatumEventPublisher events;
         private DatumObservations observations = DatumObservations.none();
         private long maxDocumentBytes = ProgramLimits.BODY_BYTES.defaultValue();
@@ -1918,11 +1805,6 @@ public final class SubmissionService {
         /** The signature check, or null for none. */
         public Builder signatureCheck(SubmissionSignatureCheck signatureCheck) {
             this.signatureCheck = signatureCheck;
-            return this;
-        }
-        /** The store of accepted documents; null (the default here) answers every delivery as a first one. */
-        public Builder idempotency(SubmissionIdempotencyStore idempotency) {
-            this.idempotency = idempotency;
             return this;
         }
         /** Where the events go, used as given: the host's default publisher is the guarded one ({@link DatumEventPublisher#guarded}). */
