@@ -266,6 +266,9 @@ export interface DatumJourneySelectDetail {
 
 type Update = "options" | "theme" | "preview" | "locale" | "layout" | "pdf" | "journeys" | "mode";
 
+/** A designer side: the PDF layouts or the journeys, each a mode of its own chunk. */
+type DesignerSide = "pdf" | "journeys";
+
 /** The order a flush applies the updates in; a throw leaves the ones after it still pending. */
 const FLUSH_ORDER: readonly Update[] = ["layout", "theme", "options", "preview", "locale", "pdf", "journeys", "mode"];
 
@@ -672,26 +675,22 @@ export class DatumFormBuilderElement extends ElementBase {
   private journeyModeValue: JourneyBuilderMode | undefined;
   /**
    * The PDF and Journeys modes are chunks, fetched only for a side that is on and a
-   * workspace that is shown. Each apply bumps its token, so a load that resolves after
-   * the `features` list drops the side, a hidden workspace or a later apply registers nothing; the
-   * flag says a load is in flight, for a switch to that side asked for meanwhile.
+   * workspace that is shown. Each apply bumps the side's `token`, so a load that resolves after
+   * the `features` list drops the side, a hidden workspace or a later apply registers nothing;
+   * `loading` says a load is in flight, for a switch to that side asked for meanwhile. `failed`
+   * says the side's chunk failed to load (absent-code resilience): an inline card with Retry says
+   * so, and the next flush (a reconnect, any change, Retry) tries the chunk again.
    */
-  private pdfModeToken = 0;
-  private pdfModeLoading = false;
-  private journeyModeToken = 0;
-  private journeyModeLoading = false;
+  private readonly sideLoads: Record<DesignerSide, { token: number; loading: boolean; failed: boolean }> = {
+    pdf: { token: 0, loading: false, failed: false },
+    journeys: { token: 0, loading: false, failed: false }
+  };
   /** A designer workspace (`"pdf"`, `"journeys"`) asked for while its mode's chunk was coming: entered once it registers. */
   private pendingDesignerWorkspace: BuilderWorkspace | undefined;
   /** A side (`mode`, `setMode`) asked for while its mode's chunk was coming: put on the page once it registers, unless the author moved on meanwhile. */
   private pendingDesignerMode: string | undefined;
   /** While a late mode registers and catches up: the builder's own workspace and mode events then are not the author moving on. */
   private registeringLateMode = false;
-  /**
-   * A side whose mode's chunk failed to load (absent-code resilience): an inline card
-   * with Retry says so, and the next flush (a reconnect, any change, Retry) tries the chunk again.
-   */
-  private pdfModeFailed = false;
-  private journeyModeFailed = false;
   /** The status card's markup as last written, so it is written only when it changes. */
   private modeStatusMarkup = "";
   /** Sides whose chunk failed: asked for again on a reconnect or Retry, never by an unrelated flush. */
@@ -3605,7 +3604,7 @@ export class DatumFormBuilderElement extends ElementBase {
       ? undefined
       : () => (this.pdfSupportValue ? Promise.resolve(this.pdfSupportValue) : this.executorLoader()());
     if (this.pdfOff()) {
-      this.cancelPdfModeLoad();
+      this.cancelSideLoad("pdf");
       if (this.pdfModeValue) {
         // The layouts as edited stay in the definition, as the journeys do when they go off.
         const edited = this.pdfModeValue.pdfConfiguration;
@@ -3621,58 +3620,84 @@ export class DatumFormBuilderElement extends ElementBase {
       this.pdfModeValue.support = this.themedSupport(this.pdfSupportValue ?? this.executorLoader());
       return;
     }
-    // The mode is a chunk: none is fetched for a hidden PDF workspace. Once a builder
-    // on the page has it, it registers at once, as it did when it was part of the bundle.
-    if (!this.workspaceShown("pdf")) {
-      this.cancelPdfModeLoad();
+    this.loadSide(builder, "pdf", loadedPdfBuilderMode, loadPdfBuilderMode, (module) =>
+      this.registerPdfMode(builder, module)
+    );
+  }
+
+  /**
+   * Registers a side that is on and has no mode yet, from its chunk. None is fetched for a hidden
+   * workspace. Once a builder on the page has the module (`loaded`), it registers at once, as it
+   * did when it was part of the bundle. Otherwise `load` fetches it, under a new token: a load that
+   * resolves after a later apply or cancel registers nothing; one that resolves while the element
+   * is off the page is registered by the next connect's flush, from the module then in; one that
+   * resolves after the side went off, its workspace was hidden or its mode came another way only
+   * brings the status cards up to date.
+   */
+  private loadSide<M>(
+    builder: DatumBuilderElement,
+    side: DesignerSide,
+    loaded: () => M | undefined,
+    load: () => Promise<M>,
+    register: (module: M) => void
+  ): void {
+    if (!this.workspaceShown(side)) {
+      this.cancelSideLoad(side);
       return;
     }
-    const loaded = loadedPdfBuilderMode();
-    if (loaded) {
-      this.cancelPdfModeLoad();
+    const ready = loaded();
+    if (ready) {
+      this.cancelSideLoad(side);
       // Also the module that came while the element was off the page: what was asked meanwhile follows.
-      this.registerLateMode(builder, "pdf", () => this.registerPdfMode(builder, loaded));
+      this.registerLateMode(builder, side, () => register(ready));
       return;
     }
-    const token = (this.pdfModeToken += 1);
-    this.pdfModeLoading = true;
-    this.pdfModeFailed = false;
-    loadPdfBuilderMode().then(
+    const state = this.sideLoads[side];
+    const token = (state.token += 1);
+    state.loading = true;
+    state.failed = false;
+    load().then(
       (module) => {
-        if (token !== this.pdfModeToken) {
+        if (token !== state.token) {
           return;
         }
-        this.pdfModeLoading = false;
+        state.loading = false;
         if (!this.isConnected) {
           // Registered by the next connect's flush, from the module now in.
-          this.pending.add("pdf");
+          this.pending.add(side);
           return;
         }
-        if (this.builderEl !== builder || this.pdfModeValue || this.pdfOff() || !this.workspaceShown("pdf")) {
+        if (
+          this.builderEl !== builder ||
+          this.modeOf(side) ||
+          !this.featureEnabled(side) ||
+          !this.workspaceShown(side)
+        ) {
           this.syncModeStatus();
           return;
         }
-        this.registerLateMode(builder, "pdf", () => this.registerPdfMode(builder, module));
+        this.registerLateMode(builder, side, () => register(module));
       },
       (error: unknown) => {
-        if (token !== this.pdfModeToken) {
+        if (token !== state.token) {
           return;
         }
-        this.modeLoadFailed("pdf", error);
+        this.modeLoadFailed(side, error);
       }
     );
   }
 
-  private cancelPdfModeLoad(): void {
-    this.pdfModeToken += 1;
-    this.pdfModeLoading = false;
-    this.pdfModeFailed = false;
+  /** Drops a side's load in flight, if any (its late result registers nothing), and its failure. */
+  private cancelSideLoad(side: DesignerSide): void {
+    const state = this.sideLoads[side];
+    state.token += 1;
+    state.loading = false;
+    state.failed = false;
   }
 
-  private cancelJourneyModeLoad(): void {
-    this.journeyModeToken += 1;
-    this.journeyModeLoading = false;
-    this.journeyModeFailed = false;
+  /** A side's registered mode, if any. */
+  private modeOf(side: DesignerSide): PdfBuilderMode | JourneyBuilderMode | undefined {
+    return side === "pdf" ? this.pdfModeValue : this.journeyModeValue;
   }
 
   /**
@@ -3680,14 +3705,10 @@ export class DatumFormBuilderElement extends ElementBase {
    * with Retry, and the side back in `pending`, so the next flush — a reconnect, any change, Retry
    * — asks for the chunk again (the loaders forget a failed load). The rest of the builder works on.
    */
-  private modeLoadFailed(side: "pdf" | "journeys", error: unknown): void {
-    if (side === "pdf") {
-      this.pdfModeLoading = false;
-      this.pdfModeFailed = true;
-    } else {
-      this.journeyModeLoading = false;
-      this.journeyModeFailed = true;
-    }
+  private modeLoadFailed(side: DesignerSide, error: unknown): void {
+    const state = this.sideLoads[side];
+    state.loading = false;
+    state.failed = true;
     if (this.pendingDesignerWorkspace === side) {
       this.pendingDesignerWorkspace = undefined;
     }
@@ -3706,14 +3727,10 @@ export class DatumFormBuilderElement extends ElementBase {
   }
 
   /** Retry on a failed side's card: the chunk is asked for again now. */
-  private retryModeLoad(side: "pdf" | "journeys"): void {
+  private retryModeLoad(side: DesignerSide): void {
     this.failedSides.delete(side);
     this.retryingSides.add(side);
-    if (side === "pdf") {
-      this.pdfModeFailed = false;
-    } else {
-      this.journeyModeFailed = false;
-    }
+    this.sideLoads[side].failed = false;
     this.request(side);
   }
 
@@ -3722,27 +3739,21 @@ export class DatumFormBuilderElement extends ElementBase {
    * ({@link afterLateMode}). A registration that throws is reported as `datum-error` and shown as
    * the side's failure card, never an unhandled rejection; the side is tried again on the next flush.
    */
-  private registerLateMode(builder: DatumBuilderElement, side: "pdf" | "journeys", register: () => void): void {
+  private registerLateMode(builder: DatumBuilderElement, side: DesignerSide, register: () => void): void {
     this.registeringLateMode = true;
     try {
       register();
-      if (side === "pdf") {
-        this.pdfModeFailed = false;
-      } else {
-        this.journeyModeFailed = false;
-      }
+      this.sideLoads[side].failed = false;
       this.afterLateMode(builder, side);
     } catch (error) {
       // A mode made but never put on the bar is no mode: the seed keeps the side's block.
-      if (side === "pdf" && this.pdfModeValue && !builder.modes.some((mode) => mode.id === this.pdfModeValue!.id)) {
-        this.pdfModeValue = undefined;
-      }
-      if (
-        side === "journeys" &&
-        this.journeyModeValue &&
-        !builder.modes.some((mode) => mode.id === this.journeyModeValue!.id)
-      ) {
-        this.journeyModeValue = undefined;
+      const made = this.modeOf(side);
+      if (made && !builder.modes.some((mode) => mode.id === made.id)) {
+        if (side === "pdf") {
+          this.pdfModeValue = undefined;
+        } else {
+          this.journeyModeValue = undefined;
+        }
       }
       this.modeLoadFailed(side, error);
       return;
@@ -3753,12 +3764,9 @@ export class DatumFormBuilderElement extends ElementBase {
   }
 
   /** Whether a side's mode is loading, failed or registered . */
-  private modeLoadState(side: "pdf" | "journeys"): "loading" | "failed" | "ready" | "none" {
-    const [mode, loading, failed] =
-      side === "pdf"
-        ? [this.pdfModeValue, this.pdfModeLoading, this.pdfModeFailed]
-        : [this.journeyModeValue, this.journeyModeLoading, this.journeyModeFailed];
-    return mode ? "ready" : failed ? "failed" : loading ? "loading" : "none";
+  private modeLoadState(side: DesignerSide): "loading" | "failed" | "ready" | "none" {
+    const { loading, failed } = this.sideLoads[side];
+    return this.modeOf(side) ? "ready" : failed ? "failed" : loading ? "loading" : "none";
   }
 
   /**
@@ -3774,38 +3782,27 @@ export class DatumFormBuilderElement extends ElementBase {
     }
     const cards: string[] = [];
     const word = (key: string): string => escapeHtml(this.shellWord(key));
-    // The failure card; after Retry it stays while the chunk comes (busy: the same button, aria-disabled so it keeps focus).
-    const card = (side: "pdf" | "journeys", busy: boolean): string => {
-      const name = side === "pdf" ? "layouts" : "journeys";
-      const retry = `<button type="button" data-mode-retry="${side}"${busy ? ' aria-disabled="true" aria-busy="true"' : ""}>${word("shell.load.retry")}</button>`;
-      return busy
-        ? `<div role="status" data-mode-loading="${side}"><p>${word(`shell.load.${name}`)}</p>${retry}</div>`
-        : `<div role="alert" data-mode-failed="${side}"><p><strong>${word(`shell.load.failed.${name}`)}</strong></p><p>${word("shell.load.check")}</p>${retry}</div>`;
-    };
-    const pdf = this.modeLoadState("pdf");
-    const journeys = this.modeLoadState("journeys");
     const alone = this.designerAlone();
-    for (const [side, state] of [
-      ["pdf", pdf],
-      ["journeys", journeys]
-    ] as const) {
+    for (const side of ["pdf", "journeys"] as const) {
+      const state = this.modeLoadState(side);
+      const name = side === "pdf" ? "layouts" : "journeys";
       if (state !== "loading") {
         this.retryingSides.delete(side);
       }
-    }
-    if (pdf === "failed") {
-      cards.push(card("pdf", false));
-    } else if (pdf === "loading" && this.retryingSides.has("pdf")) {
-      cards.push(card("pdf", true));
-    } else if (pdf === "loading" && alone === "pdf") {
-      cards.push(`<div role="status" data-mode-loading="pdf"><p>${word("shell.load.layouts")}</p></div>`);
-    }
-    if (journeys === "failed") {
-      cards.push(card("journeys", false));
-    } else if (journeys === "loading" && this.retryingSides.has("journeys")) {
-      cards.push(card("journeys", true));
-    } else if (journeys === "loading" && alone === "journeys") {
-      cards.push(`<div role="status" data-mode-loading="journeys"><p>${word("shell.load.journeys")}</p></div>`);
+      // The failure card; after Retry it stays while the chunk comes (busy: the same button, aria-disabled so it keeps focus).
+      const busy = state === "loading" && this.retryingSides.has(side);
+      const retry =
+        state === "failed" || busy
+          ? `<button type="button" data-mode-retry="${side}"${busy ? ' aria-disabled="true" aria-busy="true"' : ""}>${word("shell.load.retry")}</button>`
+          : "";
+      if (state === "failed") {
+        cards.push(
+          `<div role="alert" data-mode-failed="${side}"><p><strong>${word(`shell.load.failed.${name}`)}</strong></p><p>${word("shell.load.check")}</p>${retry}</div>`
+        );
+      } else if (busy || (state === "loading" && alone === side)) {
+        // Busy after Retry, with its button; for a designer alone, the loading card in the builder's place, with none.
+        cards.push(`<div role="status" data-mode-loading="${side}"><p>${word(`shell.load.${name}`)}</p>${retry}</div>`);
+      }
     }
     const markup = cards.join("");
     if (markup !== this.modeStatusMarkup) {
@@ -3819,7 +3816,7 @@ export class DatumFormBuilderElement extends ElementBase {
       }
     }
     // A designer alone shows no form editor while its mode is coming or failed.
-    const awaited = alone === "pdf" ? pdf : alone === "journeys" ? journeys : "none";
+    const awaited = alone ? this.modeLoadState(alone) : "none";
     const hideBuilder = awaited === "loading" || awaited === "failed";
     if (builder.hidden !== hideBuilder) {
       builder.hidden = hideBuilder;
@@ -3903,7 +3900,7 @@ export class DatumFormBuilderElement extends ElementBase {
     historyStep: "undo" | "redo" | undefined
   ): "seed" | "mode" | undefined {
     const remembered = this.seededSteps[side];
-    const mode = side === "pdf" ? this.pdfModeValue : this.journeyModeValue;
+    const mode = this.modeOf(side);
     if (mode === undefined) {
       if (side === "pdf" ? this.seed.pdf : this.seed.journey) {
         for (const key of keys) {
@@ -4009,10 +4006,8 @@ export class DatumFormBuilderElement extends ElementBase {
 
   /** Whether `id` names the PDF or Journeys side while its mode's chunk is still coming. */
   private designerLoading(id: string): boolean {
-    return (
-      (id === "pdf" && this.pdfModeLoading && !this.pdfModeValue) ||
-      (id === JOURNEY_BUILDER_MODE && this.journeyModeLoading && !this.journeyModeValue)
-    );
+    const side = id === "pdf" ? "pdf" : id === JOURNEY_BUILDER_MODE ? "journeys" : undefined;
+    return side !== undefined && this.sideLoads[side].loading && !this.modeOf(side);
   }
 
   /**
@@ -4136,7 +4131,7 @@ export class DatumFormBuilderElement extends ElementBase {
     }
     this.reportIgnoredSides();
     if (this.journeysOff()) {
-      this.cancelJourneyModeLoad();
+      this.cancelSideLoad("journeys");
       const mode = this.journeyModeValue;
       if (mode) {
         this.seed = withJourney(this.seed, mode.journeyConfiguration);
@@ -4148,47 +4143,8 @@ export class DatumFormBuilderElement extends ElementBase {
     if (this.journeyModeValue) {
       return;
     }
-    if (!this.workspaceShown("journeys")) {
-      this.cancelJourneyModeLoad();
-      return;
-    }
-    const loaded = loadedJourneyBuilderMode();
-    if (loaded) {
-      this.cancelJourneyModeLoad();
-      // Also the module that came while the element was off the page: what was asked meanwhile follows.
-      this.registerLateMode(builder, "journeys", () => this.registerJourneyMode(builder, loaded));
-      return;
-    }
-    const token = (this.journeyModeToken += 1);
-    this.journeyModeLoading = true;
-    this.journeyModeFailed = false;
-    loadJourneyBuilderMode().then(
-      (module) => {
-        if (token !== this.journeyModeToken) {
-          return;
-        }
-        this.journeyModeLoading = false;
-        if (!this.isConnected) {
-          this.pending.add("journeys");
-          return;
-        }
-        if (
-          this.builderEl !== builder ||
-          this.journeyModeValue ||
-          this.journeysOff() ||
-          !this.workspaceShown("journeys")
-        ) {
-          this.syncModeStatus();
-          return;
-        }
-        this.registerLateMode(builder, "journeys", () => this.registerJourneyMode(builder, module));
-      },
-      (error: unknown) => {
-        if (token !== this.journeyModeToken) {
-          return;
-        }
-        this.modeLoadFailed("journeys", error);
-      }
+    this.loadSide(builder, "journeys", loadedJourneyBuilderMode, loadJourneyBuilderMode, (module) =>
+      this.registerJourneyMode(builder, module)
     );
   }
 
