@@ -78,6 +78,19 @@ def test_the_row_cap_is_written_only_when_the_host_set_one_and_never_taken_from_
     assert tuple(raised.context_keys()) == HOST_KEYS
 
 
+def test_the_callers_choice_options_pass_through_unchanged() -> None:
+    # `choiceOptions` (the options a host drew for a choice, by component id) is the caller's key,
+    # not the host's: the merge copies it as it is, with or without a row cap of the host's.
+    now = lambda: datetime(2026, 5, 5, tzinfo=UTC)  # noqa: E731
+    drawn: JsonValue = {"province": [{"value": "ON", "label": "Ontario"}], "pets": []}
+    posted: dict[str, JsonValue] = {"formId": "f", "choiceOptions": drawn}
+    for options in (HostOptions(now=now), HostOptions(now=now, rows_cap=2000)):
+        merged = options.merged(posted)
+        assert merged["choiceOptions"] == {"province": [{"value": "ON", "label": "Ontario"}], "pets": []}
+        assert merged["choiceOptions"] is drawn
+    assert "choiceOptions" not in HostOptions(now=now).merged({"formId": "f"})
+
+
 @pytest.mark.parametrize("bad", [0, -1, 2.5, 500.0, "500", True, 2**53])
 def test_a_row_cap_that_is_no_positive_whole_number_is_refused(bad: object) -> None:
     with pytest.raises(ValueError, match=r"HostOptions\.rows_cap is .*whole number from 1 to 9007199254740991"):

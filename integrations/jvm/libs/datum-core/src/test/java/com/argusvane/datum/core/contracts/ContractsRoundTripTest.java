@@ -47,7 +47,8 @@ class ContractsRoundTripTest {
                "externalData": {"k": [1, 2]}, "unknownFields": "strip", "logLevel": "warn", "page": "p1", "today": "2026-10-15",
                "formulaErrors": "fail", "riskyPatterns": "refuse", "reportFold": true,
                "document": {"versionContext": {}, "submission": {"locale": "en", "values": {}}},
-               "optionSnapshot": {"src": [{"value": "a", "label": "A"}, {"value": "b"}]}},
+               "optionSnapshot": {"src": [{"value": "a", "label": "A"}, {"value": "b"}]},
+               "choiceOptions": {"province": [{"value": "ON", "label": "Ontario"}], "pets": []}},
              "policy": {"allowNetwork": false, "allowFilesystem": false, "allowProcess": false, "allowEnvironment": false,
                "allowedExternalDataKeys": ["k"]}}
             """);
@@ -58,6 +59,9 @@ class ContractsRoundTripTest {
         assertThat(read.context().optionSnapshot().get("src"))
                 .extracting(OptionItem::value)
                 .containsExactly("a", "b");
+        // A key the record does not name (the options a host drew, by component id) is kept and written back.
+        assertThat(read.context().extra().get("choiceOptions").get("province").get(0).get("value").asString())
+                .isEqualTo("ON");
         assertThat(read.policy().allowNetwork()).isFalse();
     }
 

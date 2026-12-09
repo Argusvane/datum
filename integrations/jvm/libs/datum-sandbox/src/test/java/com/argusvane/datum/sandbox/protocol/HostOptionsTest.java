@@ -130,6 +130,27 @@ class HostOptionsTest {
         assertThat(request.has("rowsCap")).isFalse();
     }
 
+    /**
+     * {@code choiceOptions} (the options a host drew for a choice, by component id) is the caller's key, not the
+     * host's: the merge leaves it as the caller set it, with or without a row cap of the host's.
+     */
+    @Test
+    void theCallersChoiceOptionsPassThroughUnchanged() {
+        HostOptions none = new HostOptions(null, null, "UTC", CLOCK);
+        for (HostOptions options : new HostOptions[] {none, none.withRowsCap(2000L)}) {
+            ObjectNode context = JsonNodeFactory.instance.objectNode();
+            ObjectNode drawn = context.putObject("choiceOptions");
+            drawn.putArray("province").addObject().put("value", "ON").put("label", "Ontario");
+            drawn.putArray("pets");
+            ObjectNode before = context.deepCopy();
+            options.mergeInto(context);
+            assertThat(context.get("choiceOptions")).isEqualTo(before.get("choiceOptions"));
+        }
+        ObjectNode bare = JsonNodeFactory.instance.objectNode();
+        none.mergeInto(bare);
+        assertThat(bare.has("choiceOptions")).isFalse();
+    }
+
     @Test
     void aRowCapTheProgramDoesNotReadIsRefusedNamingTheProperty() {
         HostOptions options = new HostOptions(null, null, "UTC", CLOCK);
