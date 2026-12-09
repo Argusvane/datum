@@ -56,7 +56,7 @@ import {
   type OutsideDocument
 } from "../../core/localization/locale-documents.js";
 import type { BuilderCommand } from "../history/command-history.js";
-import type { RenamedTextId } from "../controller/translation-rules.js";
+import { deepActiveElement } from "../deep-active-element.js";
 import type { ValuePathMove, ValuePathMoves } from "../formula/rename.js";
 import {
   builderPlural,
@@ -3423,15 +3423,6 @@ function previewReportOf(result: RenderFormPdfResult): PdfPreviewReport {
     report.fields = { filled, empty: result.fields.length - filled };
   }
   return report;
-}
-
-/** The element that has focus, looked for through open shadow roots (the builder's controls sit in several). */
-function deepActiveElement(): Element | null {
-  let active: Element | null = document.activeElement;
-  while (active?.shadowRoot?.activeElement) {
-    active = active.shadowRoot.activeElement;
-  }
-  return active;
 }
 
 /**

@@ -150,16 +150,14 @@ function resolvePointer(root: Record<string, unknown>, ref: string): unknown {
 }
 
 /**
- * `pattern` split at each `|` outside any group or class: its top-level branches. An anchor
- * binds to its own branch only (`^a|b$` is "starts with a, or ends with b").
+ * Walks the syntax characters of `pattern`, skipping escapes and what a class holds: `visit` gets
+ * each with its index and the group depth once it is read. Returns the depth at the end.
  */
-function topLevelBranches(pattern: string): string[] {
-  const branches: string[] = [];
-  let start = 0;
+function scanPattern(pattern: string, visit: (char: string, index: number, depth: number) => void): number {
   let depth = 0;
   let inClass = false;
   for (let index = 0; index < pattern.length; index += 1) {
-    const char = pattern[index];
+    const char = pattern.charAt(index);
     if (char === "\\") {
       index += 1;
       continue;
@@ -176,11 +174,25 @@ function topLevelBranches(pattern: string): string[] {
       depth += 1;
     } else if (char === ")") {
       depth -= 1;
-    } else if (char === "|" && depth === 0) {
+    }
+    visit(char, index, depth);
+  }
+  return depth;
+}
+
+/**
+ * `pattern` split at each `|` outside any group or class: its top-level branches. An anchor
+ * binds to its own branch only (`^a|b$` is "starts with a, or ends with b").
+ */
+function topLevelBranches(pattern: string): string[] {
+  const branches: string[] = [];
+  let start = 0;
+  scanPattern(pattern, (char, index, depth) => {
+    if (char === "|" && depth === 0) {
       branches.push(pattern.slice(start, index));
       start = index + 1;
     }
-  }
+  });
   branches.push(pattern.slice(start));
   return branches;
 }
@@ -190,32 +202,13 @@ function isWrapped(pattern: string): boolean {
   if (!pattern.startsWith("(?:") || !pattern.endsWith(")")) {
     return false;
   }
-  let depth = 0;
-  let inClass = false;
-  for (let index = 0; index < pattern.length; index += 1) {
-    const char = pattern[index];
-    if (char === "\\") {
-      index += 1;
-      continue;
+  let closedEarly = false as boolean;
+  const depth = scanPattern(pattern, (char, index, at) => {
+    if (char === ")" && at === 0 && index < pattern.length - 1) {
+      closedEarly = true;
     }
-    if (inClass) {
-      if (char === "]") {
-        inClass = false;
-      }
-      continue;
-    }
-    if (char === "[") {
-      inClass = true;
-    } else if (char === "(") {
-      depth += 1;
-    } else if (char === ")") {
-      depth -= 1;
-      if (depth === 0 && index < pattern.length - 1) {
-        return false;
-      }
-    }
-  }
-  return depth === 0;
+  });
+  return !closedEarly && depth === 0;
 }
 
 /**

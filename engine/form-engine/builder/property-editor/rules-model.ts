@@ -246,11 +246,6 @@ export function parseConditionValue(raw: string): string | number | boolean | nu
   return raw;
 }
 
-/** The inverse of {@link parseConditionValue}, for populating a value box. */
-export function formatConditionValue(value: string | number | boolean | null): string {
-  return value === null ? "null" : String(value);
-}
-
 // --- raw expression JSON ---------------------------------------------------
 
 const EXPRESSION_KINDS = new Set(["literal", "path", "unary", "binary", "logical", "arithmetic", "call", "if"]);

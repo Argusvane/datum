@@ -40,7 +40,6 @@ import {
   TRY_PATH_PATTERN,
   acceptsFreeText,
   answerRefusal,
-  badInput,
   canonicalJson,
   checkProblems,
   collectionOf,
@@ -52,7 +51,6 @@ import {
   indexTried,
   listedModels,
   noSuchRowRefusal,
-  nonEmpty,
   notWritableRefusal,
   pageTitle,
   personDataRefusal,
@@ -66,13 +64,14 @@ import {
   rowsLockedRefusal,
   rowsOf,
   shownNow,
-  tooLarge,
   typedCounts,
   unknownFieldRefusal,
   writabilityOfPath,
   type TypedAnswers
 } from "./try-fields.js";
 import { planSettings, previewSubmission, reverseOf, sourcesState, submissionChanges } from "./try-settings.js";
+import { badInput, featureOff, tooLarge } from "./refusals.js";
+import { nonEmptyAnswer } from "./tried-split.js";
 import type { ItemRefusal, TryItAction, TryItResult, TryProblem } from "./types.js";
 
 type Input = Record<string, unknown>;
@@ -159,15 +158,6 @@ function noUi(): ToolRefusal {
     "This builder has no page to try the form on.",
     "This builder runs without its page; nothing can be shown.",
     {}
-  );
-}
-
-function featureOff(): ToolRefusal {
-  return new ToolRefusal(
-    "feature-off",
-    "The try-it feature is off in this host.",
-    "This page does not allow that; tell the person instead of retrying.",
-    { feature: "try-it" }
   );
 }
 
@@ -443,7 +433,7 @@ export function tryItBody(shared: BuilderToolsShared): ToolBody<Record<string, u
       case "loading":
         return chunkUnavailable("try-it", "loading");
       case "off":
-        return featureOff();
+        return featureOff("try-it");
       default:
         return notTryable(
           ui,
@@ -506,7 +496,7 @@ export function tryItBody(shared: BuilderToolsShared): ToolBody<Record<string, u
     const values = runtime.state().values;
     for (const key of keys) {
       const value = values[key];
-      if (nonEmpty(value)) {
+      if (nonEmptyAnswer(value)) {
         memory.tried.set(key, canonicalJson(value));
       } else {
         memory.tried.delete(key);
@@ -788,7 +778,7 @@ export function tryItBody(shared: BuilderToolsShared): ToolBody<Record<string, u
       if (
         requiredAfter.get(item.id) === true &&
         visibleAfter(item.id, model.visible) &&
-        !nonEmpty(values[item.path]) &&
+        !nonEmptyAnswer(values[item.path]) &&
         !problems.some((problem) => problem.componentId === item.id)
       ) {
         problems.push(requiredProblem(model, item.path));
@@ -1421,7 +1411,7 @@ export function tryItBody(shared: BuilderToolsShared): ToolBody<Record<string, u
         action !== "read" &&
         !(action === "settings" && input.trySubmission === undefined)
       ) {
-        throw featureOff();
+        throw featureOff("try-it");
       }
       if (adapter === undefined && action !== "settings") {
         throw noUi();

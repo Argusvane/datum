@@ -412,29 +412,23 @@ export function ruleProblemsFor(controller: ControllerInternals, componentId: st
   }
   const committed = (node.rules ?? {}) as Record<string, unknown>;
   const problems: BuilderProblem[] = [];
+  const rules: Array<{ key: string; drafted: unknown; stored: unknown }> = [];
   // A tree owner's own rule properties (see ruleTargets): the draft's value against the stored one.
   for (const path of controller.ruleTargetsOption) {
-    const rule = readPropertyPath(draft.configuration, path);
-    if (canonicalJson(rule ?? null) === canonicalJson(readPropertyPath(node.configuration, path) ?? null)) {
-      continue;
-    }
-    const text = ruleText(rule);
-    if (text === undefined || text.trim() === "") {
-      continue;
-    }
-    const parsed = kernelParseFormula(text, formulaFunctionSignatures());
-    if (!parsed.ok && parsed.code !== "unknownFunction") {
-      problems.push({
-        target: `rules:${path}`,
-        message: formulaErrorText(parsed.code, parsed.params, controller.builderWords().options())
-      });
-    }
+    rules.push({
+      key: path,
+      drafted: readPropertyPath(draft.configuration, path),
+      stored: readPropertyPath(node.configuration, path)
+    });
   }
   for (const [key, rule] of Object.entries((draft.rules ?? {}) as Record<string, unknown>)) {
-    if (canonicalJson(rule ?? null) === canonicalJson(committed[key] ?? null)) {
+    rules.push({ key, drafted: rule, stored: committed[key] });
+  }
+  for (const { key, drafted, stored } of rules) {
+    if (canonicalJson(drafted ?? null) === canonicalJson(stored ?? null)) {
       continue;
     }
-    const text = ruleText(rule);
+    const text = ruleText(drafted);
     if (text === undefined || text.trim() === "") {
       continue;
     }

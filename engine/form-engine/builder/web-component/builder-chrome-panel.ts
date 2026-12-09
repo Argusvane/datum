@@ -41,7 +41,6 @@ import type { JsonViewer } from "./json-viewer.js";
 import { mountJsonViewerAfter } from "./json-viewer-loader.js";
 import {
   CHROME_PART_TYPE_LABELS,
-  CONFIRM_STYLES,
   builderTokens,
   chromeListAt,
   chromePartAt,
@@ -683,10 +682,6 @@ export class DatumBuilderChromePanelElement extends BuilderPanelElement {
           ${CHROME_PANEL_REGIONS.map((region) =>
             chromeRegionEditorHtml(region, readFormChromeParts(this.adoptedRegions()[region]), this.words, pointer)
           ).join("")}`;
-    const dirty = controller.hasPendingChanges(rootId);
-    // The root's draft is the Form panel's too, and so are the boxes its problems sit under:
-    // Save and the count beside Unsaved open the Form panel at the first one (see saveDraft).
-    const problems = controller.problemsOf(rootId);
     // The controller holds a click-away while the root's edits are unsaved; the panel on
     // screen is where the author answers it (the Form panel draws the same prompt when it is
     // the one open). One overlay at a time: a prompt yields nothing to a Save's confirmation.

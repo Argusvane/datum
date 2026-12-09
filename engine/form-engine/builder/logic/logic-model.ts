@@ -2000,7 +2000,7 @@ const FILTER_IDS: readonly LogicFilterId[] = ["all", "show", "require", "calcula
  * the groups in display order, the steps strip and the cross-rule diagnostics.
  */
 export function buildLogicModel(root: ComponentNode, options: LogicModelOptions = {}): LogicModel {
-  return buildLogicModelIn(createWordContext(root, options), root, options);
+  return buildLogicModelIn(createWordContext(root, options), options);
 }
 
 /**
@@ -2036,10 +2036,10 @@ export function buildLogicModelAndWords(
   options: LogicModelOptions = {}
 ): { model: LogicModel; words: LogicWords } {
   const context = createWordContext(root, options);
-  return { model: buildLogicModelIn(context, root, options), words: logicWordsIn(context) };
+  return { model: buildLogicModelIn(context, options), words: logicWordsIn(context) };
 }
 
-function buildLogicModelIn(context: WordContext, root: ComponentNode, options: LogicModelOptions): LogicModel {
+function buildLogicModelIn(context: WordContext, options: LogicModelOptions): LogicModel {
   const rules: LogicRule[] = [];
   /** Each form rule's stored value, for the findings that read the text. */
   const sources = new Map<string, unknown>();

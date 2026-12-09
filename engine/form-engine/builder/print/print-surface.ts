@@ -77,7 +77,6 @@ import {
   pageOf
 } from "../web-component/remote-images.js";
 import {
-  PRINT_SLOTS,
   clearComponentPrintEdits,
   componentLabel,
   componentPrintEntries,

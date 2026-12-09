@@ -32,8 +32,6 @@
  */
 import { escapeHtml } from "../../render/core/escape-html.js";
 import type { FlowLayout } from "./journey-map-layout.js";
-import type { BuilderTextOptions } from "../logic/builder-texts.js";
-import { builderText } from "./journey-map-texts-en.js";
 import {
   JOURNEY_MAP_METRICS,
   type JourneyMapEdge,

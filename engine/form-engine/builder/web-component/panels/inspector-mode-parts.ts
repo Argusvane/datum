@@ -5,6 +5,7 @@
  * inspector, which the shell sets; the inspector calls these to draw them, handing itself over
  * as an {@link InspectorInternals}.
  */
+import { deepActiveElement } from "../../deep-active-element.js";
 import { esc } from "../builder-shared.js";
 import type { InspectorInternals } from "./inspector-shared.js";
 
@@ -87,10 +88,7 @@ export function placeFindingFocus(panel: InspectorInternals): void {
     return;
   }
   if (typeof document !== "undefined") {
-    let active: Element | null = document.activeElement;
-    while (active?.shadowRoot?.activeElement) {
-      active = active.shadowRoot.activeElement;
-    }
+    const active = deepActiveElement();
     // Focus is somewhere else on the page (a canvas the fix selected on, a box it opened): left there.
     if (active && active !== document.body && active.isConnected) {
       panel.findingFixFocus = undefined;

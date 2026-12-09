@@ -63,7 +63,6 @@ import type { BuilderToolHost } from "./host.js";
 import { dataPathsOf, labelsOf } from "./outline.js";
 import {
   TAB_LIST_EXPECTED,
-  badInput,
   isRecord,
   isUsableTabList,
   kindValue,
@@ -76,9 +75,9 @@ import {
   prototypeRefusal,
   readPath,
   sameValue,
-  tooLarge,
   writePath
 } from "./properties.js";
+import { badInput, tooLarge } from "./refusals.js";
 import { builderHandleProperty } from "./reads.js";
 import type {
   AddComponentsResult,

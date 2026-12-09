@@ -29,7 +29,6 @@ import { builderText, type BuilderTextKey, type BuilderTextOptions } from "../lo
 import { EMAIL_PRESET_MESSAGE, EMAIL_PRESET_PATTERN, readControlHints } from "../../core/schema/control-hints.js";
 import { ruleText } from "./rule-source.js";
 import type { DrawingCapabilityId, DrawingSupport } from "../../registry/capabilities/drawing-capabilities.js";
-import { drawnBaseOf, kindOf } from "../../registry/kinds.js";
 import { keepTogetherApplies, paperOnlyApplies } from "../../render/core/print-options.js";
 
 export type InspectorControl =
@@ -344,7 +343,7 @@ function fieldShown(node: ComponentNode, field: PropertyEditorField): boolean {
 }
 
 /** A component's authored `messages` map as the editor lists it: only the entries whose text is a string. */
-function storedMessages(value: unknown): Record<string, string> {
+export function storedMessages(value: unknown): Record<string, string> {
   const messages: Record<string, string> = {};
   if (value && typeof value === "object" && !Array.isArray(value)) {
     for (const [code, text] of Object.entries(value)) {

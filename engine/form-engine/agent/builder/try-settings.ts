@@ -26,7 +26,7 @@ import type { ComponentNode } from "../../core/schema/types.js";
 import { ToolRefusal } from "../tool-types.js";
 import { SENTINEL_TOOLS, type BuilderCallScope } from "./context.js";
 import type { SimulatedItems } from "./outside-journal.js";
-import { badInput, tooLarge } from "./try-fields.js";
+import { badInput, tooLarge } from "./refusals.js";
 import type { ReverseCall, TryItResult } from "./types.js";
 import { isRecord } from "../../core/util/values.js";
 

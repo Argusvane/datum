@@ -83,6 +83,7 @@
  */
 import type { JourneyNavigationResult, JourneyTrace, JourneyView } from "../../core/journey/journey-types.js";
 import type { ComponentDefinition, TranslationCatalog } from "../../core/schema/contracts.js";
+import { deepActiveElement } from "../deep-active-element.js";
 import {
   addressKey,
   addressOf,
@@ -2124,10 +2125,7 @@ class JourneyBuilderModeImpl implements JourneyBuilderMode {
     this.stopFollowingFocus();
     let tick = 0;
     const deepActive = (): Element | null => {
-      let active: Element | null = document.activeElement;
-      while (active?.shadowRoot?.activeElement) {
-        active = active.shadowRoot.activeElement;
-      }
+      const active = deepActiveElement();
       return active === document.body ? null : active;
     };
     const step = (): void => {
