@@ -1,5 +1,3 @@
-import { randomUUID } from "node:crypto";
-
 import fixtureFormText from "../../fixtures/endpoint-fixture.definition.json?raw";
 import goldenText from "../../golden/abi-1.0.json?raw";
 import pdfThemeText from "./fixtures/fixture-pdf-theme.json?raw";
@@ -228,12 +226,9 @@ export function checked(document: Record<string, JsonValue>, scope: "journey" | 
   return JSON.stringify({ document, scope, ...(pageId !== undefined ? { pageId } : {}) });
 }
 
-/**
- * `{document: envelope, submissionKey}`, a delivery's body, as compact JSON text: a fresh key per
- * call (one submit attempt), or the key given (a retry of that attempt sends the same).
- */
-export function delivered(envelopeValue: Record<string, JsonValue>, submissionKey: string = randomUUID()): string {
-  return JSON.stringify({ document: envelopeValue, submissionKey });
+/** `{document: envelope}`, a delivery's body, as compact JSON text. */
+export function delivered(envelopeValue: Record<string, JsonValue>): string {
+  return JSON.stringify({ document: envelopeValue });
 }
 
 /** The golden `code@field` set of a control, sorted (the Java kit's TreeSet). */

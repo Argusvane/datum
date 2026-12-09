@@ -84,8 +84,7 @@ class PasskeySignatureCheckTest {
                 null,
                 JsonNodeFactory.instance.arrayNode(),
                 null,
-                "http",
-                "attempt-1");
+                "http");
     }
 
     private static String code(SignatureVerdict verdict) {

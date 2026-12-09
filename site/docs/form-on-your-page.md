@@ -35,7 +35,7 @@ The definition it loads is a file of this site's: [customer-intake.json](/forms/
 
 A button with the action `submit` validates the form. If the answers pass, the form locks and raises `datum-submit` with `detail.accepted` set and the envelope, which holds the answers, in `detail.submission`. If they fail, the form shows its own errors and the event carries `accepted: false`, so a listener returns early.
 
-The page delivers `detail.signed ?? detail.submission` wherever it likes. `detail.submissionKey` is the same for every retry of one attempt, so the server can keep one record for it. The shape of the envelope and everything else the event carries is on [Submissions and replies](/submissions#what-datum-submit-carries).
+The page delivers `detail.signed ?? detail.submission` wherever it likes. Datum's server hosts store every delivery as a new record; a host that must keep one record per submission de-duplicates on a key of its own. The shape of the envelope and everything else the event carries is on [Submissions and replies](/submissions#what-datum-submit-carries).
 
 ## Answering it
 

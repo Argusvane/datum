@@ -73,39 +73,43 @@ public abstract class SubmissionsWebContract {
         assertThat(body.path("id").asString()).isEqualTo("id-1");
         assertThat(body.path("reference").asString()).isEqualTo("CONTACT-1");
         assertThat(body.path("receipt").path("title").asString()).isEqualTo("Thanks");
-        assertThat(body.path("handled").asBoolean(true)).isFalse();
+        assertThat(body.has("handled")).isFalse();
         assertThat(probe().handled)
                 .singleElement()
                 .satisfies(s -> assertThat(s.formKey()).isEqualTo("contact"));
     }
 
     @Test
-    void theSameAttemptTwiceAnswersTheFirstReceiptHandledAndRunsTheHandlerOnce() {
-        byte[] attempt = Fixtures.delivered(Fixtures.envelope("contact", "1", "{\"name\":\"Ada\"}"), "attempt-1");
-        Reply first = post("/submissions", attempt);
-        Reply second = post("/submissions", attempt);
+    void theSameDeliveryTwiceIsTwoSubmissionsEachWithItsOwnReceipt() {
+        byte[] delivery = contactDelivery();
+        Reply first = post("/submissions", delivery);
+        Reply second = post("/submissions", delivery);
         assertThat(second.status()).as(second.text()).isEqualTo(200);
-        assertThat(second.json().path("handled").asBoolean(false)).isTrue();
-        assertThat(second.json().path("id").asString())
-                .isEqualTo(first.json().path("id").asString());
+        assertThat(first.json().path("id").asString()).isEqualTo("id-1");
+        assertThat(second.json().path("id").asString()).isEqualTo("id-2");
         assertThat(second.json().path("digest").asString())
                 .isEqualTo(first.json().path("digest").asString());
-        assertThat(second.json().path("receipt").path("title").asString()).isEqualTo("Thanks");
-        assertThat(probe().handled).hasSize(1);
+        assertThat(second.json().has("handled")).isFalse();
+        assertThat(probe().handled).hasSize(2);
     }
 
+    /**
+     * A page cached before the submission key was removed still posts {@code {document, submissionKey}}: the key is
+     * ignored, whatever it holds, and each such delivery is a new submission. The bare document is a delivery too.
+     */
     @Test
-    void aKnownKeyWithAnotherDocumentIs409AndADeliveryWithoutAKeyIs400() {
-        post("/submissions", Fixtures.delivered(Fixtures.envelope("contact", "1", "{\"name\":\"Ada\"}"), "attempt-1"));
-        Reply conflict = post(
-                "/submissions",
-                Fixtures.delivered(Fixtures.envelope("contact", "1", "{\"name\":\"Grace\"}"), "attempt-1"));
-        assertThat(conflict.status()).as(conflict.text()).isEqualTo(409);
-        assertThat(conflict.code()).isEqualTo("submission.keyConflict");
+    void aSubmissionKeyFromACachedPageIsIgnoredAndTheBareDocumentIsADelivery() {
+        String envelope =
+                Fixtures.envelope("contact", "1", "{\"name\":\"Ada\"}").toString();
+        for (String key : List.of("\"attempt-1\"", "\"attempt-1\"", "7", "\"has space\"")) {
+            Reply reply = post(
+                    "/submissions", Fixtures.bytes("{\"document\":" + envelope + ",\"submissionKey\":" + key + "}"));
+            assertThat(reply.status()).as(reply.text()).isEqualTo(200);
+            assertThat(reply.json().path("status").asString()).isEqualTo("accepted");
+        }
         Reply bare = post("/submissions", Fixtures.bytes(Fixtures.envelope("contact", "1", "{\"name\":\"Ada\"}")));
-        assertThat(bare.status()).as(bare.text()).isEqualTo(400);
-        assertThat(bare.code()).isEqualTo("bad_document");
-        assertThat(probe().handled).hasSize(1);
+        assertThat(bare.status()).as(bare.text()).isEqualTo(200);
+        assertThat(probe().handled).hasSize(5);
     }
 
     @Test
@@ -525,7 +529,6 @@ public abstract class SubmissionsWebContract {
         forged.putObject("hostContext").put("role", "admin");
         ObjectNode body = Fixtures.json("{}");
         body.set("document", forged);
-        body.put("submissionKey", java.util.UUID.randomUUID().toString());
         body.putObject("hostContext").put("role", "admin");
         Reply delivered = post("/submissions", Fixtures.bytes(body), "X-User", "editor");
         assertThat(delivered.status()).as(delivered.text()).isEqualTo(200);
@@ -580,7 +583,6 @@ public abstract class SubmissionsWebContract {
                 .set("choiceOptions", Fixtures.json("{\"province\":[{\"value\":\"ZZ\"}]}"));
         ObjectNode body = Fixtures.json("{}");
         body.set("document", forged);
-        body.put("submissionKey", java.util.UUID.randomUUID().toString());
         body.set("choiceOptions", Fixtures.json("{\"province\":[{\"value\":\"ZZ\"}]}"));
         Reply delivered = post("/submissions", Fixtures.bytes(body));
         assertThat(delivered.status()).as(delivered.text()).isEqualTo(200);

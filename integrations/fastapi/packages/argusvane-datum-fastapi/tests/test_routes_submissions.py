@@ -135,45 +135,60 @@ def test_a_valid_document_is_200_with_status_accepted_a_64_hex_digest_and_an_id(
     assert reply.headers["content-type"].split(";")[0].endswith("json")
     document = reply.json()
     assert document["status"] == "accepted"
-    assert document["handled"] is False
+    assert "handled" not in document
     assert len(document["digest"]) == 64
     assert document["id"]
 
 
-def test_a_delivery_without_its_submission_key_is_400_and_reaches_no_handler(client: TestClient, parts: Parts) -> None:
-    keyless = json.dumps({"document": envelope()}).encode()
-    not_a_key = json.dumps({"document": envelope(), "submissionKey": "has space"}).encode()
-    for raw in (body_of(wrapped=False), keyless, not_a_key):
-        reply = client.post("/api/submissions", content=raw, headers=JSON)
-        assert (reply.status_code, code(reply)) == (400, "bad_document")
-    assert parts.handler.calls == []
-
-
-def test_two_attempts_with_the_same_answers_are_two_records(client: TestClient, parts: Parts) -> None:
-    first = client.post("/api/submissions", content=body_of(), headers=JSON).json()
-    other = client.post("/api/submissions", content=body_of(), headers=JSON).json()
-    assert (first["handled"], other["handled"]) == (False, False)
-    assert first["id"] != other["id"]
+def test_a_bare_envelope_and_the_wrapper_are_both_a_delivery(client: TestClient, parts: Parts) -> None:
+    bare = client.post("/api/submissions", content=body_of(wrapped=False), headers=JSON)
+    wrapper = client.post("/api/submissions", content=body_of(), headers=JSON)
+    assert (bare.status_code, wrapper.status_code) == (200, 200)
+    assert bare.json()["digest"] == wrapper.json()["digest"]
     assert len(parts.handler.calls) == 2
 
 
-def test_a_known_key_with_another_document_is_409_and_never_the_first_receipt(client: TestClient, parts: Parts) -> None:
-    first = client.post("/api/submissions", content=body_of(key="attempt-1"), headers=JSON).json()
-    other = envelope(values={"name": "Grace Hopper"})
-    reply = client.post("/api/submissions", content=body_of(other, key="attempt-1"), headers=JSON)
-    assert (reply.status_code, code(reply)) == (409, "submission.keyConflict")
-    assert first["id"] not in reply.text
-    assert len(parts.handler.calls) == 1
+def test_two_identical_deliveries_are_two_records(client: TestClient, parts: Parts) -> None:
+    first = client.post("/api/submissions", content=body_of(), headers=JSON)
+    again = client.post("/api/submissions", content=body_of(), headers=JSON)
+    assert (first.status_code, again.status_code) == (200, 200)
+    assert first.json()["id"] != again.json()["id"]
+    assert first.json()["digest"] == again.json()["digest"]
+    assert len(parts.handler.calls) == 2
 
 
-def test_the_same_attempt_twice_is_one_record_and_the_second_answer_is_handled(
-    client: TestClient, parts: Parts
+@pytest.mark.parametrize(
+    "key",
+    [
+        pytest.param("4f1c2a9e-old-page", id="a key an older page minted"),
+        pytest.param("has space", id="text no key rule ever allowed"),
+        pytest.param(7, id="a number"),
+        pytest.param(None, id="null"),
+    ],
+)
+def test_a_body_from_an_older_page_with_a_submission_key_is_accepted_and_the_key_kept_nowhere(
+    client: TestClient, parts: Parts, key: Any
 ) -> None:
-    first = client.post("/api/submissions", content=body_of(key="attempt-1"), headers=JSON).json()
-    again = client.post("/api/submissions", content=body_of(key="attempt-1"), headers=JSON).json()
-    assert (first["handled"], again["handled"]) == (False, True)
-    assert (again["id"], again["reference"], again["digest"]) == (first["id"], first["reference"], first["digest"])
-    assert len(parts.handler.calls) == 1
+    raw = json.dumps({"document": envelope(), "submissionKey": key}).encode()
+    first = client.post("/api/submissions", content=raw, headers=JSON)
+    again = client.post("/api/submissions", content=raw, headers=JSON)
+    assert (first.status_code, again.status_code) == (200, 200)
+    assert first.json()["id"] != again.json()["id"]  # a retry of the old page is a second record
+    assert first.json()["digest"] == client.post("/api/submissions", content=body_of(), headers=JSON).json()["digest"]
+    assert len(parts.handler.calls) == 3
+    for accepted in parts.handler.calls:
+        assert not hasattr(accepted, "submission_key")
+        assert not hasattr(accepted, "submissionKey")
+    seen = repr(parts.handler.calls) + first.text + again.text
+    assert "submissionKey" not in seen
+    assert "4f1c2a9e-old-page" not in seen
+
+
+def test_any_other_member_beside_the_document_is_still_400(client: TestClient, parts: Parts) -> None:
+    raw = json.dumps({"document": envelope(), "idempotencyKey": "k-1"}).encode()
+    reply = client.post("/api/submissions", content=raw, headers=JSON)
+    assert (reply.status_code, code(reply)) == (400, "bad_document")
+    assert parts.handler.calls == []
 
 
 def test_a_refused_document_is_422_with_the_kernels_errors(client: TestClient, parts: Parts) -> None:

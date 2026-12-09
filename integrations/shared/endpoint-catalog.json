@@ -345,8 +345,7 @@
         {
           "status": 409,
           "codes": [
-            "form.outdated",
-            "submission.keyConflict"
+            "form.outdated"
           ],
           "headers": []
         },

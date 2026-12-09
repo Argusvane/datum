@@ -16,6 +16,7 @@ import shutil
 import tempfile
 import threading
 import time
+import uuid
 from pathlib import Path
 
 from fastapi import FastAPI
@@ -139,10 +140,8 @@ app = FastAPI()
 
 @app.post("/api/submissions")
 def submit(body: dict):
-    key = body.get("submissionKey")  # one per attempt: the same key again is the same submission
-    if not isinstance(key, str) or not key:  # without one a retry could not be told from a new submission
-        return JSONResponse(status_code=400, content={"errors": [{"code": "bad_document"}]})
-    submission = body["document"]["submission"]  # the delivery is { document, submissionKey }
+    # The delivery is { document }; an older page's submissionKey is ignored.
+    submission = body["document"]["submission"]
     context = {
         "formId": FORM["id"],
         "form": FORM["root"],  # the schema: field constraints and sanitization come from it
@@ -164,10 +163,10 @@ def submit(body: dict):
         # 422 with the error contract, as the browser would have seen it; the page's messages word it.
         errors = [{"field": e.get("componentId"), "code": e["code"]} for e in outcome["errors"]]
         return JSONResponse(status_code=422, content={"errors": errors})
-    store(key, outcome["values"])  # the sanitized values: what the form defines, nothing else
+    store(str(uuid.uuid4()), outcome["values"])  # a new record for every delivery, of the sanitized values
     return {"ok": True}
 
 
 def store(
-    key: str, values: dict
-) -> None: ...  # wherever submissions go: one record per key: the same key with the same values is that record again; the same key with other values is refused (409 submission.keyConflict)
+    record_id: str, values: dict
+) -> None: ...  # wherever submissions go: every delivery is a new record under its own id; a server that must keep one record per submission de-duplicates on a key of its own

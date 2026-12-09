@@ -1,5 +1,5 @@
 """`datum.W002` (memory against the container), `datum.W003` (the default handler) and `datum.W004` (per-process
-stores, throttle and idempotency too)."""
+stores, the throttle too)."""
 
 import logging
 import subprocess
@@ -211,7 +211,7 @@ def test_the_default_handler_answers_a_receipt_and_logs_the_form_and_never_the_a
     try:
         with caplog.at_level(logging.DEBUG, logger=SUBMISSIONS):
             outcome = running.submission_service.submit(
-                FormRef.from_document(), envelope(), SubmissionContext(channel="bus", submission_key="bus-1")
+                FormRef.from_document(), envelope(), SubmissionContext(channel="bus")
             )
     finally:
         running.stop()
@@ -224,14 +224,14 @@ def test_the_default_handler_answers_a_receipt_and_logs_the_form_and_never_the_a
 
 
 # -- W004: per-process stores ------------------------------------------------------------------------------------------
-def test_throttle_and_idempotency_are_each_one_w004_naming_their_health_component(
+def test_the_throttle_is_one_w004_naming_its_health_component_and_no_receipt_store_is_named(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
 ) -> None:
     with caplog.at_level(logging.WARNING, logger=CHECKS):
         start(SUBMISSIONS_ON, monkeypatch, tmp_path)
     found = messages(caplog, W004)
     assert len([m for m in found if "stores.throttle" in m]) == 1
-    assert len([m for m in found if "stores.idempotency" in m]) == 1
+    assert [m for m in found if "stores.idempotency" in m] == []
 
 
 def test_a_silenced_w004_hides_both(

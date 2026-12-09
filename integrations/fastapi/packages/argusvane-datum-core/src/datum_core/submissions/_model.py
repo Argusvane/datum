@@ -32,8 +32,6 @@ __all__ = [
 ]
 
 _CHANNEL: Final = re.compile(r"[A-Za-z0-9][A-Za-z0-9._:/\-]{0,63}")
-SUBMISSION_KEY: Final = re.compile(r"[A-Za-z0-9][A-Za-z0-9._:\-]{0,127}")
-"""What a submission key may be (`fullmatch`): 1 to 128 letters, digits and `. _ : -`, led by a letter or a digit."""
 
 type SubmissionError = tuple[str | None, str, str | None]
 """One error of a verdict: (component id or None, code, message or None).
@@ -93,10 +91,8 @@ class SubmissionContext:
     `channel` is `http`, `bus`, `sync`, `other`, or any word of 1 to 64 letters, digits and `. _ : / -` that starts
     with a letter or a digit (a `ValueError` otherwise). The rest is optional and `None` when the caller has none:
     `principal` (the application's), `remote_address`, `user_agent`, `headers` (read-only), `throttle_key` (a
-    caller with none is not counted; the service completes the form and the kind), `body_digest` (the SHA-256
-    of the raw bytes a route read) and `submission_key`: the key of the submit attempt a delivery belongs to, which
-    the browser mints once per attempt and sends again on a retry (a queue message's id on a bus). A delivery
-    without one is refused; a check or a dry run ignores it. A key outside `SUBMISSION_KEY` is a `ValueError`.
+    caller with none is not counted; the service completes the form and the kind) and `body_digest` (the SHA-256
+    of the raw bytes a route read).
     """
 
     channel: str
@@ -106,20 +102,12 @@ class SubmissionContext:
     headers: Mapping[str, str] | None = None
     throttle_key: ThrottleKey | None = None
     body_digest: str | None = None
-    submission_key: str | None = None
 
     def __post_init__(self) -> None:
-        """Hold the channel to its word rule and the submission key to its own, and freeze the headers."""
+        """Hold the channel to its word rule and freeze the headers."""
         if _CHANNEL.fullmatch(self.channel) is None:
             raise ValueError(
                 "a submission channel is 1 to 64 letters, digits and . _ : / -, starting with a letter or a digit"
-            )
-        if self.submission_key is not None and (
-            not isinstance(self.submission_key, str)  # type: ignore[redundant-expr]  # pyright: ignore[reportUnnecessaryIsInstance]
-            or SUBMISSION_KEY.fullmatch(self.submission_key) is None
-        ):
-            raise ValueError(
-                "a submission key is 1 to 128 letters, digits and . _ : -, starting with a letter or a digit"
             )
         if self.headers is not None and not isinstance(self.headers, MappingProxyType):
             object.__setattr__(self, "headers", MappingProxyType(dict(self.headers)))
@@ -160,7 +148,7 @@ class IncomingSubmission:
 class ValidatedSubmission:
     """What a validator is handed: the answers the sandbox kept, after a verdict with nothing blocking.
 
-    `digest` is the canonical SHA-256 of the delivered document (the idempotency key's last part).
+    `digest` is the canonical SHA-256 of the delivered document.
     """
 
     form_key: str
@@ -174,12 +162,12 @@ class ValidatedSubmission:
 class AcceptedSubmission:
     """What the handler is handed: the answers the sandbox kept, the validators' warnings and who sent them.
 
-    `submission_key` is the submit attempt's key: two deliveries of one attempt may both reach the handler (no lock
-    holds across instances), so a handler is idempotent on (`form_key`, `version`, `submission_key`), never on
-    `digest`, which two people who give the same answers share. `remote_address` and `user_agent` are `None` for a
-    caller that gave none. `host_context` is the copy of what `Datum(host_context=...)` answered for this call (the
-    values the form's `host.` paths were judged with), `None` when it supplied none; `PdfService.render_submission`
-    draws the record's PDF with it.
+    Every accepted delivery reaches the handler, a repeated one too: a double click or a proxy's retry may hand it the
+    same answers twice, and a handler that must keep one record de-duplicates itself (on a key of its own, never on
+    `digest` alone, which two people who give the same answers share). `remote_address` and `user_agent` are `None`
+    for a caller that gave none. `host_context` is the copy of what `Datum(host_context=...)` answered for this call
+    (the values the form's `host.` paths were judged with), `None` when it supplied none;
+    `PdfService.render_submission` draws the record's PDF with it.
     """
 
     form_key: str
@@ -192,13 +180,12 @@ class AcceptedSubmission:
     version: str | None = None
     locale: str | None = None
     principal: object | None = None
-    submission_key: str | None = None
     host_context: Mapping[str, JsonValue] | None = None
 
 
 @dataclass(frozen=True, slots=True)
 class SubmissionReceipt:
-    """What the handler answers and the idempotency store keeps: an id, a reference for a person, optional data.
+    """What the handler answers: an id, a reference for a person, optional data.
 
     `receipt` (the handler's own JSON) takes no part in the hash, so receipts can be kept in a set.
     """
@@ -206,18 +193,6 @@ class SubmissionReceipt:
     id: str
     reference: str
     receipt: Mapping[str, JsonValue] | None = field(default=None, hash=False)
-
-
-@dataclass(frozen=True, slots=True)
-class RememberedReceipt:
-    """What the idempotency store keeps for an accepted submit attempt: the digest it was accepted with and its receipt.
-
-    A retry of the attempt (the same key and digest) is answered with `receipt`; the same key with another digest is
-    refused, never answered with it.
-    """
-
-    digest: str
-    receipt: SubmissionReceipt
 
 
 @dataclass(slots=True)

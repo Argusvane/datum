@@ -188,12 +188,6 @@ Options the form program reads on every run.
 | `datum.host.locked_answers` | `DATUM_HOST__LOCKED_ANSWERS` | `refuse` | Word: `refuse` or `reset`. What an answer on a disabled or read-only field that is not its default does: refused with `field.locked` (`field.lockedByServer` when the lock may be the server's alone), or the default put back. Only a default the server can work out is checked. |
 | `datum.host.rows_cap` | `DATUM_HOST__ROWS_CAP` | unset (500) | Whole number from 1 to 9007199254740991. The most rows a data grid or a repeating section may hold, sent to the program as `rowsCap`; a submission holding more is refused with `rows.max`. Unset, the program's 500 stands. Any other value (0, a negative number, a fraction, a word, `true`) stops the start. A grid's own `maxRows` still applies below it, and an authored `maxRows` above 500 is still read as 500. Give the page's `rows-cap` the same number. |
 
-## datum.submissions.idempotency
-
-| Setting | Environment variable | Default | Meaning |
-|---|---|---|---|
-| `datum.submissions.idempotency.memory_size` | `DATUM_SUBMISSIONS__IDEMPOTENCY__MEMORY_SIZE` | `10000` | Whole number, 16 to 10,000,000. Receipts the in-memory receipt store keeps. |
-
 ## datum.forms
 
 | Setting | Environment variable | Default | Meaning |
@@ -445,7 +439,7 @@ The host runs its checks when the lifespan starts and logs each one under `datum
 | `datum.W001` | WARNING | A router was included and every switch it reads is off (or `datum.enabled` is false), so it serves no route. | Set one of the named switches, or do not include the router. |
 | `datum.W002` | WARNING | The runtime's slots times their memory, for the validation and PDF pools and every worker, exceed the container's memory limit (cgroup, else the host's memory) less what the process uses at start. | Lower `datum.runtime.validation.concurrency`, `datum.runtime.pdf.concurrency` or the memory budgets, raise the container memory, or state `datum.workers_expected`. |
 | `datum.W003` | WARNING | A submission route is on and the default logging handler is in use, which keeps nothing. | Pass your own `Datum(handler=...)`. |
-| `datum.W004` | WARNING | A store is kept in this process's memory: the throttle counters, the receipt store, the snapshot or translation store, or the builder's form repository. Each worker has its own, and a restart forgets them. | Use a shared throttle storage (`async+redis://...`), give Datum SQL stores or your own, or run one worker. |
+| `datum.W004` | WARNING | A store is kept in this process's memory: the throttle counters, the snapshot or translation store, or the builder's form repository. Each worker has its own, and a restart forgets them. | Use a shared throttle storage (`async+redis://...`), give Datum SQL stores or your own, or run one worker. |
 | `datum.W005` | WARNING | Declared for an engine over in-memory SQLite. Nothing raises it. | None. |
 | `datum.W007` | WARNING | A `DATUM_` environment variable matches no setting. The hint offers the closest name. | Fix the name, or remove the variable. Set `datum.strict_env` to stop the start on one. `DATUM_CONFIG_FILE` is the only name outside the settings that is allowed. |
 | `datum.W008` | WARNING | A `datum.runtime` budget was outside its bounds and was moved to the nearest bound. The message gives the value asked, the value used and the bounds. | Set a value inside the bounds listed above. |

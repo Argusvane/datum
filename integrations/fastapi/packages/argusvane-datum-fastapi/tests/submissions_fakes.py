@@ -4,7 +4,6 @@ builder."""
 import hashlib
 import json
 import threading
-import uuid
 from collections.abc import Mapping, Sequence
 from typing import Any, cast
 
@@ -42,12 +41,12 @@ def envelope(*, form: str = FORM, version: str = "1", values: Mapping[str, Any] 
     }
 
 
-def body_of(document: Mapping[str, Any] | None = None, *, wrapped: bool = True, key: str | None = None) -> bytes:
-    """The body of a delivery: `{document, submissionKey}` with `key`, else a fresh key (one submit attempt)."""
+def body_of(document: Mapping[str, Any] | None = None, *, wrapped: bool = True) -> bytes:
+    """The body of a delivery: `{document}`, or the bare envelope when not `wrapped`."""
     document = envelope() if document is None else document
     if not wrapped:
         return json.dumps(document).encode()
-    return json.dumps({"document": document, "submissionKey": key or str(uuid.uuid4())}).encode()
+    return json.dumps({"document": document}).encode()
 
 
 def check_body_of(document: Mapping[str, Any] | None = None, scope: str = "journey", **more: Any) -> bytes:

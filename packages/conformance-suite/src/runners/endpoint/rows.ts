@@ -48,7 +48,7 @@ export interface EndpointRow {
   /** A row no run can send (it needs a session or a load the suite will not create): always skipped, with this reason. It documents the check. */
   manual?: string;
   /** A run of requests that is not plain send-and-observe (REC-13 counts records around a check). */
-  procedure?: "validate-stores-nothing" | "replay-same-record";
+  procedure?: "validate-stores-nothing";
 }
 
 export interface EndpointSpec {

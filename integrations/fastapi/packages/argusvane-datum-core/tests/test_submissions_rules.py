@@ -15,7 +15,6 @@ from submissions_support import (
     FORM,
     SOURCE,
     Handler,
-    RecordingIdempotency,
     RecordingSandbox,
     RecordingThrottle,
     Repository,
@@ -33,7 +32,6 @@ from datum_core.config.models import LogLevel, ThrottleKind, UnknownFields
 from datum_core.events import DatumEvent, EventDispatcher
 from datum_core.forms import DataSourceService
 from datum_core.submissions import (
-    Accepted,
     Checked,
     DryRun,
     FormRef,
@@ -41,7 +39,6 @@ from datum_core.submissions import (
     JourneyCheck,
     Malformed,
     Rejected,
-    RememberedReceipt,
     RunSettings,
     SubmissionContext,
     SubmissionService,
@@ -64,7 +61,6 @@ class Parts:
     def __post_init__(self) -> None:
         self.sandbox = RecordingSandbox(self.trail)
         self.repository = Repository(self.trail, definition())
-        self.idempotency = RecordingIdempotency(self.trail)
         self.throttle = RecordingThrottle(self.trail)
         self.handler = Handler(self.trail)
 
@@ -72,7 +68,6 @@ class Parts:
         options: dict[str, Any] = {
             "repository": self.repository,
             "sandbox": lambda: self.sandbox,
-            "idempotency_store": self.idempotency,
             "events": EventDispatcher([(DatumEvent, self.events.append)]),
             "max_document_bytes": 1024 * 1024,
             "handler": self.handler,
@@ -514,68 +509,4 @@ def test_a_handler_that_answers_no_receipt_reaches_the_caller_as_a_type_error(pa
 
     with pytest.raises(TypeError, match="SubmissionReceipt"):
         parts.service(handler=handler).submit(FormRef.from_document(), envelope(), bus())
-    assert parts.idempotency.records == []
-
-
-class ForgetfulStore(RecordingIdempotency):
-    """Answers finds; fails every record."""
-
-    def record(
-        self, form_key: str, version: str, submission_key: str, remembered: RememberedReceipt
-    ) -> RememberedReceipt:
-        raise OSError("disk full")
-
-
-class BlindStore(RecordingIdempotency):
-    """Fails every find."""
-
-    def find(self, form_key: str, version: str, submission_key: str) -> RememberedReceipt | None:
-        raise OSError("disk gone")
-
-
-class CoroutineFind(RecordingIdempotency):
-    """A store whose `find` is a coroutine function: with no awaiter the service cannot resolve it."""
-
-    async def find(  # type: ignore[override]
-        self, form_key: str, version: str, submission_key: str
-    ) -> RememberedReceipt | None:
-        return None
-
-
-class CoroutineRecord(RecordingIdempotency):
-    """A store whose `record` is a coroutine function."""
-
-    async def record(  # type: ignore[override]
-        self, form_key: str, version: str, submission_key: str, remembered: RememberedReceipt
-    ) -> RememberedReceipt:
-        return remembered
-
-
-def test_a_store_find_that_needs_an_awaiter_that_is_missing_reaches_the_caller_as_raised(parts: Parts) -> None:
-    service = parts.service(idempotency_store=CoroutineFind(parts.trail), awaiter=None)
-    with pytest.raises(DatumConfigurationError, match=r"awaiter|bridge"):
-        service.submit(FormRef.from_document(), envelope(), bus())
-    assert parts.handler.calls == []
-
-
-def test_a_store_record_that_needs_an_awaiter_that_is_missing_raises_after_the_effect_happened(parts: Parts) -> None:
-    # The handler ran (the effect happened) and the caller still sees the configuration error.
-    service = parts.service(idempotency_store=CoroutineRecord(parts.trail), awaiter=None)
-    with pytest.raises(DatumConfigurationError):
-        service.submit(FormRef.from_document(), envelope(), bus())
-    assert len(parts.handler.calls) == 1
-
-
-def test_a_store_that_fails_to_keep_the_receipt_leaves_the_answer_standing(parts: Parts) -> None:
-    store = ForgetfulStore(parts.trail)
-    outcome = parts.service(idempotency_store=store).submit(FormRef.from_document(), envelope(), bus())
-    assert isinstance(outcome, Accepted)
-    assert outcome.receipt.id == "id-1"
-
-
-def test_a_store_that_fails_to_answer_is_unavailable_before_the_handler(parts: Parts) -> None:
-    store = BlindStore(parts.trail)
-    outcome = parts.service(idempotency_store=store).submit(FormRef.from_document(), envelope(), bus())
-    assert isinstance(outcome, Unavailable)
-    assert outcome.code == "server.unavailable"
-    assert parts.handler.calls == []
+    assert parts.events == []

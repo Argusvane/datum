@@ -25,7 +25,6 @@ from datum_core.submissions import (
     FormRef,
     IncomingSubmission,
     Malformed,
-    Redelivered,
     Rejected,
     SubmissionContext,
     TooLarge,
@@ -117,26 +116,17 @@ def _errors(outcome: Any) -> list[tuple[str | None, str]]:
     return sorted((field, code) for field, code, _ in getattr(outcome, "errors", ()))
 
 
-def test_a_document_accepted_over_http_is_redelivered_with_the_first_receipt_on_the_bus() -> None:
+def test_a_document_accepted_over_http_and_again_on_the_bus_is_two_records() -> None:
     with started() as rig:
-        first = rig.submit(envelope(), http_context(submission_key="attempt-1"))
-        again = rig.submit(envelope(), bus(submission_key="attempt-1"))
+        first = rig.submit(envelope(), http_context())
+        again = rig.submit(envelope(), bus())
     assert isinstance(first, Accepted)
-    assert isinstance(again, Redelivered)
-    assert again.receipt == first.receipt
-    assert len(rig.handler.calls) == 1
+    assert isinstance(again, Accepted)
+    assert again.receipt != first.receipt
+    assert [accepted.channel for accepted in rig.handler.calls] == ["http", "bus"]
 
 
-def test_a_document_accepted_on_the_bus_is_redelivered_over_http() -> None:
-    with started() as rig:
-        first = rig.submit(envelope(), bus(submission_key="attempt-1"))
-        again = rig.submit(envelope(), http_context(submission_key="attempt-1"))
-    assert isinstance(first, Accepted)
-    assert isinstance(again, Redelivered)
-    assert len(rig.handler.calls) == 1
-
-
-def test_the_same_values_in_another_form_are_not_a_redelivery() -> None:
+def test_the_same_values_in_another_form_are_another_record() -> None:
     with started() as rig:
         rig.repository.forms["claims"] = definition("claims")
         first = rig.submit(envelope(form="contact"))
@@ -160,9 +150,7 @@ def test_a_pre_check_and_a_validator_written_for_the_routes_see_the_channel() ->
 
     with started(pre_checks=[pre_check], validators=[validator]) as rig:
         rig.submit(envelope(), bus())
-        rig.submit(
-            envelope(values={"name": "Grace"}), SubmissionContext(channel="queue.orders", submission_key="order-1")
-        )
+        rig.submit(envelope(values={"name": "Grace"}), SubmissionContext(channel="queue.orders"))
     assert seen == [
         ("pre_check", "bus", "submit"),
         ("validator", "bus", FORM),
@@ -184,7 +172,7 @@ def test_every_hook_kind_is_handed_the_context_last() -> None:
         contexts["rules"] = (form_key, context)
         return ()
 
-    given = SubmissionContext(channel="sync", user_agent="batch/1", submission_key="sync-1")
+    given = SubmissionContext(channel="sync", user_agent="batch/1")
     with started(
         context_contributors=[contributor], host_options_customizers=[customizer], rules_providers=[rules]
     ) as rig:

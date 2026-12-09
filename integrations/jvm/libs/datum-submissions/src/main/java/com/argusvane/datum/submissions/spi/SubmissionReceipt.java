@@ -9,7 +9,7 @@ import tools.jackson.databind.JsonNode;
  * {@code reference} and {@code receipt} (endpoint catalog {@code submitSubmission}; the body also carries
  * {@code status: "accepted"}, the digest and any warnings).
  *
- * @param id the record's id (a UUID is a good choice; REC-12 holds a redelivery to the same id); never null
+ * @param id the record's id (a UUID is a good choice); never null
  * @param reference a reference a person can quote ({@code CONTACT-0042}), or null
  * @param receipt the notice the form shows ({@code setNotice}: {@code {title?, message?, ...}}), or null for
  *     the form's own

@@ -17,7 +17,7 @@ from datum_core.submissions import FormRef, SubmissionMode
 from datum_fastapi.body import bounded_body
 from datum_fastapi.openapi import add_group_document, operation_options
 from datum_fastapi.routers._factory import Dependencies, capability_router
-from datum_fastapi.routers._intake import address_limit, context_of, parsed_document, respond, submission_key_of
+from datum_fastapi.routers._intake import address_limit, context_of, parsed_document, respond
 
 if TYPE_CHECKING:
     from datum_fastapi.datum import Datum
@@ -58,7 +58,7 @@ def submissions(datum: "Datum", *, prefix: str = "/api", dependencies: Dependenc
             body: Annotated[bytes, submit_body],
         ) -> Response:
             document = await parsed_document(datum, body, problem_details=api.problem_details)
-            context = context_of(request, principal, body, submission_key=submission_key_of(document))
+            context = context_of(request, principal, body)
             outcome = await datum.async_submissions.submit(FormRef.from_document(), document, context)
             return respond(datum, request, outcome)
 

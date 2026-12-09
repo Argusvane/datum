@@ -57,14 +57,6 @@ release across npm, Maven Central and PyPI. 0.1.0, 0.2.0 and 0.3.0 are published
   `ReferenceError: document is not defined`. The looks stop when the builder leaves the page, the workspace is left
   or the mode is disposed, and the mode's other timers (Open this step after Try it, the Try it code loaded ahead
   while the page is idle) are cancelled when it is disposed.
-- Two deliveries of one submit attempt (the same submission key) that carry different documents at the same moment
-  are no longer answered as one: the FastAPI host gave the second the first's receipt, and the JVM host accepted it
-  beside the first. A delivery of the key with another document now waits for the one in flight and is refused as
-  `submission.keyConflict` (409), as a later delivery of it already was; across instances, the one whose receipt the
-  idempotency store did not keep is refused once the store is told. Deliveries of one document still run side by
-  side and are answered with the receipt the store kept. `@argusvane/datum-submissions` already worked this way. The
-  JVM SPI `SubmissionIdempotencyStore` gains a default method, `rememberAndFind` (remember, then find), which a store
-  may override to do both in one step.
 - A changed answer on a field locked by a rule only the server applies as it does is refused as
   `field.lockedByServer`, a code of its own, where it was the forged answer's `field.locked`. The browser ignores a
   `readonlyWhen` or `enabledWhen` run on the server only (`run: "server"` or `"server-secret"`), and reads a rule over
@@ -317,6 +309,36 @@ release across npm, Maven Central and PyPI. 0.1.0, 0.2.0 and 0.3.0 are published
 
 ### Removed
 
+- The submission key is gone, and every delivery is judged and stored as a new record (ADR 0184). This is a breaking
+  change on every host. The page posts `{ document }`; `datum-submit`'s `detail.submissionKey`, the runtime's
+  `result.submissionKey`, the `submissionKey` of `SUBMISSION_COMPLETED` and of a submission handler's context are
+  removed. The services no longer refuse a body without a key, answer a repeated delivery with the first record or
+  receipt, refuse a known key with another document (`submission.keyConflict`, 409, is gone; the 409 of
+  `POST /submissions` is `form.outdated` only) or share work between deliveries in flight. A double click the form
+  has not joined, or a proxy's retry, may store two records: a host that needs one de-duplicates on a key of its own,
+  in its handler or its own table. A `submissionKey` that a page cached before this change still sends beside the
+  document is accepted and ignored on every host, never refused; FastAPI, which reads delivery bodies strictly, lets
+  that one member through. The same signed document sent again now meets the passkey replay guard, which is
+  unchanged: `@argusvane/datum-submissions` stores it with its signature invalid, the JVM host refuses it with 422
+  `signature.invalid`.
+  - `@argusvane/datum-submissions`: `SUBMISSION_KEY_PATTERN`, `SubmissionRecord.submissionKey` and the record
+    filter's `submissionKey` are removed; `ReceiveInput` is `DeliveryInput`. `importPdf` still answers with an
+    accepted record whose digest the file carries.
+  - JVM: `SubmissionIdempotencyStore`, `InMemorySubmissionIdempotencyStore`, `JdbcSubmissionIdempotencyStore`,
+    `SubmissionRedeliveredEvent`, `SubmissionOutcome.Redelivered` and `KeyConflict`, `SubmissionContext`'s key and
+    `withSubmissionKey`, `AcceptedSubmission.submissionKey`, the builders' `idempotency(...)`, the
+    `datum.submissions.idempotency.memory-size` property, the `idempotency` health and info detail, and the
+    `handled` member of the 200 body are removed. A new migration, `V201__datum_submissions.sql`, drops the
+    `datum_submission_digest` table that `V200` made (Flyway runs it; a host that ran `V200` by hand runs `V201`),
+    and `datum.jdbc.initialize-schema` no longer makes a submissions table.
+  - FastAPI: `SubmissionIdempotencyStore`, `MemorySubmissionIdempotencyStore`, the `IdempotencyStoreContract` kit,
+    `Datum(idempotency_store=)`, the `Redelivered` and `KeyConflict` outcomes, `SubmissionRedeliveredEvent`, the
+    `submission_key` of the context and of `AcceptedSubmission`, the `stores.idempotency` health component, the
+    `idempotency` info entry and the `handled` member of the 200 body are removed. The
+    `datum.submissions.idempotency.memory_size` setting is gone with the whole `submissions` section, so a
+    configuration that still sets it is refused at startup.
+  - The conformance suite retires REC-12 (its id is not reused), and the host check's SUB-06 now holds a host to a
+    new record per delivery and to ignoring an older page's key.
 - `<datum-form-builder>` no longer lists a `debug` attribute. The builder stored it and never read it, so no
   behaviour is lost: the Journeys tab counts a definition's journey problems whether it is set or not, and a page
   that still sets it sees nothing change. `<datum-form>`'s `debug`, which logs what is wrong with a form's

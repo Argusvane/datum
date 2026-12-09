@@ -328,7 +328,7 @@ async function bothSides(
   const document = options.wire
     ? (JSON.parse(JSON.stringify(submitted.canonicalSubmission)) as typeof submitted.canonicalSubmission)
     : submitted.canonicalSubmission;
-  const { record } = await service.receive({ submissionKey: crypto.randomUUID(), document: document! });
+  const { record } = await service.receive({ document: document! });
   expect(record.status, JSON.stringify(record.errors)).toBe("accepted");
   expect(record.pdf, JSON.stringify(record.logs)).toBeDefined();
   // What the server printed is what its judged values choose.
@@ -526,7 +526,6 @@ describe("the browser's verdict and the server's agree on a required calculation
         });
         await service.register(definition);
         const { record, errors } = await service.receive({
-          submissionKey: crypto.randomUUID(),
           document: JSON.parse(JSON.stringify(sent.canonicalSubmission)) as NonNullable<typeof sent.canonicalSubmission>
         });
         expect(

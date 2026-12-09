@@ -4,13 +4,6 @@ import type { SignedSubmissionDocument } from "./signing.js";
 export interface SubmissionHandlerContext {
   modeId: string;
   formId: string;
-  /**
-   * The attempt's key: a version 4 UUID minted when the submit began, the same one
-   * the accepted result carries. A handler that delivers to a receiving service sends it beside
-   * the document, and sends it again unchanged when it retries, so the service keeps one record
-   * per attempt.
-   */
-  submissionKey: string;
   /** Under the `"wrapper"` signing placement: the document to deliver, the envelope untouched inside it. */
   signed?: SignedSubmissionDocument;
 }

@@ -31,9 +31,6 @@ import org.jspecify.annotations.Nullable;
  * @param throttleKey who the throttle counts this request under, or null for a channel the throttle does not count
  *     (a trusted batch whose own queue is its backpressure); the form and the route kind are added by the service
  * @param bodyDigest SHA-256, lowercase hex, of the bytes the caller received, or null when there were none
- * @param submissionKey the key of the submit attempt a delivery belongs to ({@link #SUBMISSION_KEY}): what the browser
- *     mints once per attempt and sends again on a retry, or what another channel makes the same way (a queue message's
- *     id, a device's own attempt id). A delivery without one is refused; a check or a dry run ignores it
  */
 public record SubmissionContext(
         String channel,
@@ -42,8 +39,7 @@ public record SubmissionContext(
         @Nullable String userAgent,
         Map<String, List<String>> headers,
         @Nullable Caller throttleKey,
-        @Nullable String bodyDigest,
-        @Nullable String submissionKey) {
+        @Nullable String bodyDigest) {
 
     /** A request on the HTTP routes. */
     public static final String HTTP = "http";
@@ -64,12 +60,6 @@ public record SubmissionContext(
 
     private static final Pattern SHA256 = Pattern.compile("^[0-9a-f]{64}$");
 
-    /**
-     * What a submission key may be: 1 to 128 letters, digits, {@code .}, {@code _}, {@code :} or {@code -}, starting with
-     * a letter or digit (a UUID is one), the same rule as {@code @argusvane/datum-submissions}' {@code SUBMISSION_KEY_PATTERN}.
-     */
-    public static final Pattern SUBMISSION_KEY = Pattern.compile("^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$");
-
     public SubmissionContext {
         Objects.requireNonNull(channel, "channel");
         if (!CHANNEL.matcher(channel).matches()) {
@@ -88,15 +78,11 @@ public record SubmissionContext(
         if (bodyDigest != null && !SHA256.matcher(bodyDigest).matches()) {
             throw new IllegalArgumentException("A body digest is a SHA-256 in lowercase hex.");
         }
-        if (submissionKey != null && !SUBMISSION_KEY.matcher(submissionKey).matches()) {
-            throw new IllegalArgumentException(
-                    "A submission key is 1 to 128 letters, digits, '.', '_', ':' or '-', starting with a letter or digit.");
-        }
     }
 
     /** A caller on this channel with nothing else known: no principal, no client facts, not throttled, no body digest. */
     public static SubmissionContext of(String channel) {
-        return new SubmissionContext(channel, null, null, null, Map.of(), null, null, null);
+        return new SubmissionContext(channel, null, null, null, Map.of(), null, null);
     }
 
     /**
@@ -113,8 +99,7 @@ public record SubmissionContext(
             Map<String, List<String>> headers,
             @Nullable Principal principal,
             @Nullable String bodyDigest) {
-        SubmissionContext bare =
-                new SubmissionContext(HTTP, principal, remoteAddress, null, headers, null, bodyDigest, null);
+        SubmissionContext bare = new SubmissionContext(HTTP, principal, remoteAddress, null, headers, null, bodyDigest);
         return new SubmissionContext(
                 HTTP,
                 principal,
@@ -122,44 +107,32 @@ public record SubmissionContext(
                 bare.header("User-Agent"),
                 bare.headers(),
                 new ThrottleKey.Caller(remoteAddress, principal == null ? null : principal.getName()),
-                bodyDigest,
-                null);
+                bodyDigest);
     }
 
     /** The same context for this principal. */
     public SubmissionContext withPrincipal(@Nullable Principal principal) {
-        return new SubmissionContext(
-                channel, principal, remoteAddress, userAgent, headers, throttleKey, bodyDigest, submissionKey);
+        return new SubmissionContext(channel, principal, remoteAddress, userAgent, headers, throttleKey, bodyDigest);
     }
 
     /** The same context with these client facts (either may be null). */
     public SubmissionContext withClient(@Nullable String remoteAddress, @Nullable String userAgent) {
-        return new SubmissionContext(
-                channel, principal, remoteAddress, userAgent, headers, throttleKey, bodyDigest, submissionKey);
+        return new SubmissionContext(channel, principal, remoteAddress, userAgent, headers, throttleKey, bodyDigest);
     }
 
     /** The same context with these headers (plain data, for a pre-check or a signature check that reads one). */
     public SubmissionContext withHeaders(Map<String, List<String>> headers) {
-        return new SubmissionContext(
-                channel, principal, remoteAddress, userAgent, headers, throttleKey, bodyDigest, submissionKey);
+        return new SubmissionContext(channel, principal, remoteAddress, userAgent, headers, throttleKey, bodyDigest);
     }
 
     /** The same context, counted by the throttle under this key (null: not counted). */
     public SubmissionContext withThrottleKey(@Nullable Caller throttleKey) {
-        return new SubmissionContext(
-                channel, principal, remoteAddress, userAgent, headers, throttleKey, bodyDigest, submissionKey);
+        return new SubmissionContext(channel, principal, remoteAddress, userAgent, headers, throttleKey, bodyDigest);
     }
 
     /** The same context with the digest of the bytes the caller received. */
     public SubmissionContext withBodyDigest(@Nullable String bodyDigest) {
-        return new SubmissionContext(
-                channel, principal, remoteAddress, userAgent, headers, throttleKey, bodyDigest, submissionKey);
-    }
-
-    /** The same context for this submit attempt (null: none, which a delivery is refused for). */
-    public SubmissionContext withSubmissionKey(@Nullable String submissionKey) {
-        return new SubmissionContext(
-                channel, principal, remoteAddress, userAgent, headers, throttleKey, bodyDigest, submissionKey);
+        return new SubmissionContext(channel, principal, remoteAddress, userAgent, headers, throttleKey, bodyDigest);
     }
 
     /** The first value of a header, or null. */

@@ -35,7 +35,6 @@ __all__ = [
     "InMemoryTsaFlood",
     "MemoryDefinitionSnapshotStore",
     "MemoryFormDefinitionRepository",
-    "MemorySubmissionIdempotencyStore",
     "MemoryTranslationCatalogStore",
     "MemoryTsaLog",
     "MemoryTsaSerialAllocator",
@@ -229,50 +228,6 @@ class MemoryTranslationCatalogStore:
         with self._lock:
             held = len(self._catalogs)
         return {"store": "memory", "entries": held, "maxEntries": self.max_entries}
-
-
-class MemorySubmissionIdempotencyStore[R]:
-    """Receipts by (form key, version, submission key), at most `memory_size`; the least recently used are dropped.
-
-    Built on: `BoundedMap` (above) gives the bound and the order, and `threading.Lock` makes the insert whole.
-    Eviction can only lose a retry's receipt (the delivery runs again); the key is the whole triple, so an evicted
-    key never lets another form's or attempt's receipt answer. A receipt is copied in and out: a caller holds a value.
-    """
-
-    health_name = "stores.idempotency"
-
-    def __init__(self, memory_size: int = 10_000) -> None:
-        """Keep at most `memory_size` (`datum.submissions.idempotency.memory_size`, at least 1) receipts."""
-        self._receipts: BoundedMap[tuple[str, str, str], R] = BoundedMap(memory_size)
-        self._insert = threading.Lock()  # held for the insert only, never across a handler
-
-    @property
-    def memory_size(self) -> int:
-        """The bound."""
-        return self._receipts.capacity
-
-    def find(self, form_key: str, version: str, submission_key: str) -> R | None:
-        """Return a copy of the receipt recorded for the key, or None."""
-        found = self._receipts.get((form_key, version, submission_key))
-        return None if found is None else copy.deepcopy(found)
-
-    def record(self, form_key: str, version: str, submission_key: str, remembered: R) -> R:
-        """Record `remembered` unless the key has one; return a copy of what stands (the first writer's)."""
-        key = (form_key, version, submission_key)
-        with self._insert:
-            standing = self._receipts.get(key)
-            if standing is None:
-                standing = copy.deepcopy(remembered)
-                self._receipts.put(key, standing)
-        return copy.deepcopy(standing)
-
-    def check(self) -> DatumCheck:
-        """Return the `datum.W004` warning for this store."""
-        return memory_store_check(self.health_name, "submission receipts")
-
-    def details(self) -> dict[str, object]:
-        """Health details: the kind, the receipts held and the bound."""
-        return {"store": "memory", "entries": len(self._receipts), "maxEntries": self.memory_size}
 
 
 # -- the timestamp server's stores ------------------------------------------------------------

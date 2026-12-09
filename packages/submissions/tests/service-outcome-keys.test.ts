@@ -111,15 +111,14 @@ describe("the outcome keys are the service's fold", () => {
     vi.mocked(kernelPartitionValues).mockClear();
     vi.mocked(kernelFoldSubmission).mockClear();
     const result = await service.receive({
-      ...input({ a: "hide", hid: "secret", must: "x", stray: 1 }),
-      submissionKey: crypto.randomUUID()
+      ...input({ a: "hide", hid: "secret", must: "x", stray: 1 })
     });
     // The hook's errors on the hidden component are dropped by the outcome's effectiveState; the one on `a` stands.
     expect(result.record.errors.map((error) => error.code)).toEqual(["hook.a"]);
     expect(result.record.values).toEqual({ a: "hide", must: "x" });
     await service.validate({ ...input({ a: "hide", hid: "secret", must: "x" }), scope: "journey" });
     // The blocked run too: its judged values come in the outcome.
-    await service.receive({ ...input({ a: "hide", hid: "secret" }), submissionKey: crypto.randomUUID() });
+    await service.receive({ ...input({ a: "hide", hid: "secret" }) });
     expect(kernelPartitionValues).not.toHaveBeenCalled();
     expect(kernelFoldSubmission).not.toHaveBeenCalled();
   });
@@ -140,8 +139,7 @@ describe("the outcome keys are the service's fold", () => {
     };
     const { service, handed } = await make(refusing, hookErrors);
     const result = await service.receive({
-      ...input({ a: "hide", hid: "secret", must: "x" }),
-      submissionKey: crypto.randomUUID()
+      ...input({ a: "hide", hid: "secret", must: "x" })
     });
     expect(result.record.status).toBe("rejected");
     expect(result.record.errors.map((error) => error.code)).toEqual(["definition.refused"]);

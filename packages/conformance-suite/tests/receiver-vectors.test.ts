@@ -26,8 +26,8 @@ describe("the catalogue with the decided items enforced", () => {
   it("floors at the sandbox ABI's major, bumps the vector set, and enforces what was pending on a decision", () => {
     // The floor is the major's first release, so a minor bump of the program does not move it.
     expect(DEFAULT_ABI_FLOOR).toBe(`${WASM_ABI_VERSION.split(".")[0]}.0.0`);
-    expect(VECTOR_SET_ID).toBe("2026.12.02-1");
-    for (const id of ["ISO-04", "RES-02", "OPT-11", "OPT-12", "OPT-13", "REC-12", "JRN-07", "RES-19", "RES-20"]) {
+    expect(VECTOR_SET_ID).toBe("2026.12.09-1");
+    for (const id of ["ISO-04", "RES-02", "OPT-11", "OPT-12", "OPT-13", "JRN-07", "RES-19", "RES-20"]) {
       expect(byId(id)?.gate.status, id).toBe("enforced");
     }
   });
@@ -129,11 +129,6 @@ describe("REC-16, SEC-05 and the replay row against the reference service", () =
     );
     expect(statusOf(untyped.results, "REC-16")).toBe("WARN");
   }, 60_000);
-
-  it("REC-12 runs the replay rule on the submissions service", async () => {
-    const result = await run(undefined, ["REC-12"]);
-    expect(statusOf(result.results, "REC-12")).toBe("PASS");
-  });
 });
 
 const result503 = (result: { results: { id: string; notes?: string; status: string }[] }): string | undefined =>

@@ -180,7 +180,7 @@ export const pillars: Pillar[] = [
       "Storage, PDF and keys are seams your host binds",
       "Validates what a form sends in the sandbox before keeping it: the fields the definition names, nothing else",
       "Every record names the form version it answers; the server accepts only versions it has registered",
-      "A retry of the same attempt gets the first receipt, so a slow network never makes two records",
+      "Every delivery is a new record, and a press while one is in flight joins it rather than sending again",
       "Renders and signs a PDF that carries its own record"
     ]
   },

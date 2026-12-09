@@ -101,13 +101,6 @@ export const RECEIVER_VECTORS: Vector[] = [
     severity: "S2"
   }),
   receiver({
-    id: "REC-12",
-    title:
-      "A delivery is one submission by its submissionKey: the same key and document twice is the first record (the same id), never a second record and never refused; the same key with another document is refused 409 submission.keyConflict; no key is refused 400; two keys with the same answers are two records",
-    attacker: "network",
-    tests: [{ path: TESTS.hardening, name: "replay" }]
-  }),
-  receiver({
     id: "REC-13",
     title: "A check stores nothing: the form's record count is the same after it",
     tests: [{ path: TESTS.http }]

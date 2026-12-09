@@ -261,12 +261,6 @@ export interface SubmissionRecord {
   visibilitySkipped?: string[];
   /** SHA-256 hex over the canonical serialization of the envelope — the record's identity across copies. */
   digest: string;
-  /**
-   * The key of the submit attempt that delivered it: a retry of the attempt carries the
-   * same key and document and is answered with this record; another person's identical answers
-   * carry another key and are another record.
-   */
-  submissionKey: string;
   locale: string;
   source: SubmissionSource;
   /**
@@ -298,8 +292,6 @@ export interface RecordFilter {
   source?: SubmissionSource;
   /** The document digest a record stores. */
   digest?: string;
-  /** The submission key a record stores (`receive` finds the record a retry repeats by it). */
-  submissionKey?: string;
 }
 
 export interface RecordListOptions {
@@ -366,8 +358,6 @@ export class SubmissionServiceError extends Error {
       | "validator_unavailable"
       | "invalid_definition"
       | "version_superseded"
-      /** The submission key was already used for an accepted delivery of a different document: a 409. */
-      | "submission.keyConflict"
       /** The body is larger than the service's `maxBodyBytes`: a 413. */
       | "payload_too_large"
       /** A sandbox run that gave no verdict ({@link RunFailedCode}): no verdict and nothing kept, a 503 with the run's own code. */

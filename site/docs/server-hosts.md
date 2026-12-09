@@ -28,7 +28,7 @@ Three things hold for every host:
 
 ## Where to start
 
-Each route below ends with a server that takes the submission the page from [Getting started](/getting-started#send-it-to-a-server) delivers: `POST /api/submissions` with `{ document, submissionKey }`.
+Each route below ends with a server that takes the submission the page from [Getting started](/getting-started#send-it-to-a-server) delivers: `POST /api/submissions` with `{ document }`.
 
 | You have | Start with | What it takes |
 |---|---|---|
@@ -94,7 +94,7 @@ A form delivering through the host takes four lines:
 </script>
 ```
 
-`DatumHost.submit` listens for the form's accepted submissions and posts each to `POST /api/submissions` as `{ document, submissionKey }`, with `Content-Type: application/json`. The reply's receipt is shown with `setNotice`, and a refusal's `errors` go to `setErrors`.
+`DatumHost.submit` listens for the form's accepted submissions and posts each to `POST /api/submissions` as `{ document }`, with `Content-Type: application/json`. The reply's receipt is shown with `setNotice`, and a refusal's `errors` go to `setErrors`.
 
 ### The methods
 
@@ -138,7 +138,6 @@ A second instance, or a second worker, shares nothing with the first unless you 
 | What | Spring Boot | FastAPI |
 |---|---|---|
 | Rate limit | Bind a `SubmissionThrottle` bean over shared storage. The built-in throttle counts in memory per instance. | Set `datum.web.throttle.storage` to a shared address such as `async+redis://...` and `datum.web.throttle.key_salt` to the same secret of at least 32 bytes on every worker (`datum.E005`, `datum.E006`), or pass `throttle=`. |
-| Retried submissions | Bind a `SubmissionIdempotencyStore`, or give the host a `DataSource` for the SQL one. Without it a retry that lands on another instance is treated as new. | Pass `idempotency_store=`. |
 | Forms, versions and translations | Bind `FormDefinitionRepository`, `DefinitionSnapshotStore` and `TranslationCatalogStore`, or use the SQL stores. A builder save on one instance must be seen by the others. | Pass `form_repository=`, `snapshot_store=` and `translation_store=`. The start refuses (`datum.E002`) a builder on in-memory stores with more than one worker; set `datum.workers_expected`. |
 | Timestamp serials, issue log, client keys | Give the host a `DataSource` and `datum.tsa.client-store=jdbc`, or bind `TsaSerialAllocator` and `TsaClientStore`. Otherwise the start is refused unless `datum.tsa.allow-memory-stores` says one instance. | Pass `tsa_serial_allocator=`, `tsa_log=` and `tsa_client_store=`. Otherwise the start is refused (`datum.E001`) unless `datum.tsa.allow_memory_stores` says one instance. |
 | Passkeys | Bind SQL stores for `PasskeyRepository`, `PasskeyUseStore` and the challenges, and set `datum.webauthn.secret` to the same value of at least 32 bytes everywhere. Empty makes one at start, which one instance only can use. | Not served. |

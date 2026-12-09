@@ -64,7 +64,6 @@ ANSWER_ROWS: Final[tuple[AnswerRow, ...]] = (
     AnswerRow(404, "Not Found", ("form.notFound", "data_source.notFound", "layout.notFound", "certificate.notFound")),
     AnswerRow(409, "Conflict", ("form.outdated",), headers=("ETag",)),
     AnswerRow(409, "Conflict", ("form.exists",)),
-    AnswerRow(409, "Conflict", ("submission.keyConflict",)),
     AnswerRow(409, "Conflict", open_codes=True),
     AnswerRow(413, "Content Too Large", ("bad_document",)),
     AnswerRow(415, "Unsupported Media Type", ("unsupported_media_type",)),

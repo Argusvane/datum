@@ -1,5 +1,3 @@
-import { randomUUID } from "node:crypto";
-
 import { resolveGenerators } from "../../../fixtures/builders.js";
 import { validValues } from "../../../fixtures/base-form.js";
 import type { Json } from "../../../observation.js";
@@ -40,8 +38,7 @@ function envelope(target: { formId: string; formVersion: string }, parts: CheckP
 
 /**
  * The `@argusvane/datum-submissions` wire (`ReceiveInput` / `ValidateInput`, service.ts): both routes take
- * `{document}`; a check adds `scope` (and `pageId`), a delivery its `submissionKey`. The delivered
- * document is the envelope.
+ * `{document}`; a check adds `scope` (and `pageId`). The delivered document is the envelope.
  */
 export const submissionsProfile: Profile = {
   name: "submissions",
@@ -57,11 +54,6 @@ export const submissionsProfile: Profile = {
   },
   submitBody(target, parts, deliver) {
     const built = envelope(target, parts);
-    const submissionKey = parts.submissionKey === undefined ? randomUUID() : parts.submissionKey;
-    return stringify({
-      document: deliver !== undefined ? deliver(built) : built,
-      ...(submissionKey !== null ? { submissionKey } : {}),
-      ...(parts.extra ?? {})
-    });
+    return stringify({ document: deliver !== undefined ? deliver(built) : built, ...(parts.extra ?? {}) });
   }
 };

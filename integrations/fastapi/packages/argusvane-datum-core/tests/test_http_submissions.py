@@ -16,12 +16,10 @@ from datum_core.submissions import (
     AcceptedSubmission,
     Checked,
     DryRun,
-    KeyConflict,
     Malformed,
     NotFound,
     Outdated,
     PreCheckStatuses,
-    Redelivered,
     Refused,
     Reject,
     Rejected,
@@ -72,7 +70,7 @@ def codes(reply: HttpAnswer) -> list[str]:
 
 
 # -- success rows ------------------------------------------------------------------------------------------------------
-def test_accepted_is_200_with_the_receipt_the_digest_and_handled_false() -> None:
+def test_accepted_is_200_with_the_receipt_and_the_digest() -> None:
     reply = answer(Accepted(RECEIPT, accepted_submission(), ()))
     assert reply.status == 200
     assert reply.headers["Content-Type"].startswith("application/json")
@@ -81,7 +79,6 @@ def test_accepted_is_200_with_the_receipt_the_digest_and_handled_false() -> None
         "reference": "REF-1",
         "status": "accepted",
         "digest": DIGEST,
-        "handled": False,
     }
 
 
@@ -92,12 +89,6 @@ def test_accepted_adds_the_handlers_receipt_data_and_the_warnings_only_when_ther
     document = body(reply)
     assert document["receipt"] == {"queue": "q1"}
     assert document["warnings"] == [{"field": "name", "code": "name.short", "message": "Short"}]
-
-
-def test_redelivered_is_200_with_the_first_receipt_and_handled_true() -> None:
-    document = body(answer(Redelivered(RECEIPT, DIGEST)))
-    assert document["handled"] is True
-    assert (document["id"], document["reference"], document["digest"]) == ("id-1", "REF-1", DIGEST)
 
 
 def test_checked_is_200_with_accepted_and_the_errors() -> None:
@@ -142,12 +133,6 @@ def test_outdated_is_409_form_outdated_with_no_hash_and_no_etag() -> None:
     assert (reply.status, codes(reply)) == (409, ["form.outdated"])
     assert "a" * 64 not in reply.body.decode()
     assert "ETag" not in reply.headers
-
-
-def test_a_key_conflict_is_409_submission_key_conflict_and_never_the_first_receipt() -> None:
-    reply = answer(KeyConflict("a" * 64))
-    assert (reply.status, codes(reply)) == (409, ["submission.keyConflict"])
-    assert "a" * 64 not in reply.body.decode()
 
 
 def test_not_found_is_404_form_not_found_and_never_echoes_the_key() -> None:
@@ -350,10 +335,8 @@ def test_problem_details_mode_answers_application_problem_json_with_the_same_sta
 def samples() -> list[SubmissionOutcome]:
     return [
         Accepted(RECEIPT, accepted_submission(), ()),
-        Redelivered(RECEIPT, DIGEST),
         Checked(accepted=True, errors=(), journey_id=None, page_id=None),
         DryRun(accepted=True, stage=None, errors=(), values={}, report={}),
-        KeyConflict(DIGEST),
         Rejected(errors=ERRORS, stage="sandbox"),
         Outdated("2", "a" * 64),
         NotFound("x"),
@@ -427,7 +410,7 @@ def test_the_retry_after_header_appears_exactly_on_the_429_and_on_server_busy() 
 
 
 def test_a_success_never_carries_retry_after_or_an_etag() -> None:
-    for outcome in samples()[:4]:
+    for outcome in samples()[:3]:  # Accepted, Checked, DryRun
         reply = answer(outcome)
         assert reply.status == 200
         assert not {"Retry-After", "ETag"} & set(reply.headers)

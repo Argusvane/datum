@@ -49,9 +49,7 @@ class UiExampleIT implements AssetsContract {
         String envelope = "{\"versionContext\":{\"form\":{\"id\":\"contact\",\"version\":\"1\"},"
                 + "\"client\":{\"runtimeVersion\":\"x\",\"rendererVersion\":\"x\",\"schemaVersion\":\"1\"}},"
                 + "\"submission\":{\"locale\":\"en\",\"values\":{\"name\":\"Ada\",\"email\":\"ada@example.org\",\"message\":\"Hello\"}}}";
-        Reply reply = http().postJson(
-                        target().api("/submissions"),
-                        "{\"document\":" + envelope + ",\"submissionKey\":\"" + java.util.UUID.randomUUID() + "\"}");
+        Reply reply = http().postJson(target().api("/submissions"), "{\"document\":" + envelope + "}");
         assertThat(reply.status()).as(reply.toString()).isEqualTo(200);
         assertThat(reply.json().get("reference").asString()).isEqualTo("CONTACT-0001");
     }

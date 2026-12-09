@@ -22,7 +22,6 @@ import com.argusvane.datum.submissions.spi.SandboxRulesProvider;
 import com.argusvane.datum.submissions.spi.SubmissionContext;
 import com.argusvane.datum.submissions.spi.SubmissionError;
 import com.argusvane.datum.submissions.spi.SubmissionHandler;
-import com.argusvane.datum.submissions.spi.SubmissionIdempotencyStore;
 import com.argusvane.datum.submissions.spi.SubmissionMode;
 import com.argusvane.datum.submissions.spi.SubmissionPreCheck;
 import com.argusvane.datum.submissions.spi.SubmissionReceipt;
@@ -59,19 +58,16 @@ import tools.jackson.databind.node.ObjectNode;
  *   <li>the body around the document: an object; a check is {@code {document, scope, pageId?}} with scope
  *       {@code page} or {@code journey}; the document nested at most {@value #DOCUMENT_DEPTH} deep; no number
  *       outside the range of a double anywhere in the body; the document an object; no check members ({@code scope},
- *       {@code pageId}) on a delivery or a dry run, in the document or beside it; a dry run's {@code logLevel}; a
- *       delivery's {@code submissionKey} beside the document ({@link SubmissionContext#SUBMISSION_KEY}): 400
+ *       {@code pageId}) on a delivery or a dry run, in the document or beside it; a dry run's {@code logLevel}: 400
  *       {@code bad_document};</li>
  *   <li>the client facts ({@link SubmissionRequest#toContext}: channel {@code http}, the address, the User-Agent, the
  *       headers, the throttle key from the address and the principal's name, the SHA-256 of the raw body).</li>
  * </ol>
  * Then the service's own steps (the document's rules, the per-form throttle, the pre-checks, the version, the journey, the option
- * snapshot, the sandbox, the signature, the validators, the idempotency store, the handler, the events: see
+ * snapshot, the sandbox, the signature, the validators, the handler, the events: see
  * {@link SubmissionService}), so the throttle and the pre-checks still refuse before any run, and the outcome's answer:
  * <ul>
- *   <li>{@code Accepted}: 200 {@code {id, reference, status: "accepted", digest, handled: false, receipt?, warnings?}};</li>
- *   <li>{@code Redelivered}: 200, the first receipt with {@code handled: true} (a retry of the same submit attempt);</li>
- *   <li>{@code KeyConflict}: 409 {@code submission.keyConflict} (the attempt's key was accepted with another document);</li>
+ *   <li>{@code Accepted}: 200 {@code {id, reference, status: "accepted", digest, receipt?, warnings?}};</li>
  *   <li>{@code Rejected}: 422 {@code {errors: [{field, code, message?}]}} ({@link SubmissionRejectedException});</li>
  *   <li>{@code Checked}: 200 {@code {accepted, errors: [{field?, code, message?}], notes?: [{field?, code, severity, message?}]}}:
  *       {@code errors} holds only what blocks, {@code notes} (left out when empty) the warnings and info that ride along,
@@ -95,20 +91,19 @@ import tools.jackson.databind.node.ObjectNode;
  * with its code, any other exception, an {@link Error}) reaches the error mapper unchanged: a 500 for anything that is
  * not a {@code DatumException}, which still fails closed.
  *
- * <p>Wire bodies: a delivery is posted as {@code {document, submissionKey}} (the security suite's {@code submissions}
- * profile, {@code @argusvane/datum-submissions}' {@code ReceiveInput}, what the {@code datum-host.js} glue posts): the key the
- * browser minted for the submit attempt, the same on a retry. A bare document, or one without a key, is refused. A check
- * is always {@code {document, scope, pageId?}}; a dry run {@code {document, logLevel?}} or the bare document. Nothing
- * in the body is read as {@code choiceOptions} (the browser would then choose which answers count): a run's options come
- * from the service's {@link ChoiceOptionsProvider}, when it has one.
+ * <p>Wire bodies: a delivery is posted as {@code {document}} (what the {@code datum-host.js} glue posts) or as the bare
+ * document. Every delivery is judged and handed to the handler as a new submission: the same document posted twice is
+ * two submissions, and an application that must store one only once keeps its own unique key in its handler. A
+ * {@code submissionKey} beside the document (what a page cached before the key was removed still posts) is ignored,
+ * as any other member beside it is. A check is always {@code {document, scope, pageId?}}; a dry run
+ * {@code {document, logLevel?}} or the bare document. Nothing in the body is read as {@code choiceOptions} (the browser
+ * would then choose which answers count): a run's options come from the service's {@link ChoiceOptionsProvider}, when it
+ * has one.
  */
 public final class SubmissionReceiver {
 
     /** The deepest document accepted: {@link SubmissionService#DOCUMENT_DEPTH}. */
     public static final int DOCUMENT_DEPTH = SubmissionService.DOCUMENT_DEPTH;
-
-    /** The code a delivery is refused with when its submission key was accepted before with another document (409). */
-    public static final String KEY_CONFLICT = "submission.keyConflict";
 
     private static final JsonNodeFactory NODES = JsonNodeFactory.instance;
 
@@ -217,7 +212,7 @@ public final class SubmissionReceiver {
         // 4. The body around the document.
         Body read = body(parsed, mode);
         // 5. The client facts, then the service.
-        var context = request.toContext(sha256(body)).withSubmissionKey(read.submissionKey());
+        var context = request.toContext(sha256(body));
         FormRef form = FormRef.fromDocument();
         SubmissionOutcome outcome = switch (mode) {
             case SUBMIT -> service.submit(form, read.document(), context);
@@ -232,7 +227,7 @@ public final class SubmissionReceiver {
     // ------------------------------------------------------------------------------------------ the body
 
     /** The body read around the document: the document, a check's scope and page, a dry run's log level. */
-    private record Body(JsonNode document, String scope, String pageId, String logLevel, String submissionKey) {}
+    private record Body(JsonNode document, String scope, String pageId, String logLevel) {}
 
     private static Body body(JsonNode parsed, SubmissionMode mode) {
         if (!parsed.isObject()) {
@@ -245,23 +240,6 @@ public final class SubmissionReceiver {
         boolean wrapped = body.has("document");
         if (mode == SubmissionMode.VALIDATE && !wrapped) {
             throw new BadRequestException("A check carries the document it checks: {document, scope, pageId?}.");
-        }
-        // A delivery belongs to a submit attempt: the key the browser minted for it, the same on a retry. Without one a
-        // retry could not be told from another person's identical answers.
-        String submissionKey = null;
-        if (mode == SubmissionMode.SUBMIT) {
-            JsonNode key = wrapped ? body.get("submissionKey") : null;
-            if (key == null
-                    || !key.isString()
-                    || !SubmissionContext.SUBMISSION_KEY
-                            .matcher(key.stringValue())
-                            .matches()) {
-                throw new BadRequestException(
-                        key == null
-                                ? "A delivery carries the submission key of its submit attempt: {document, submissionKey}."
-                                : "The submission key is 1 to 128 letters, digits, '.', '_', ':' or '-', starting with a letter or digit.");
-            }
-            submissionKey = key.stringValue();
         }
         JsonNode document = wrapped ? body.get("document") : body;
         // The nesting is the delivered document's; the number rule covers the whole body.
@@ -312,7 +290,7 @@ public final class SubmissionReceiver {
                         : null;
             }
         }
-        return new Body(document, scope, pageId, level, submissionKey);
+        return new Body(document, scope, pageId, level);
     }
 
     /** Present and not null. */
@@ -336,10 +314,7 @@ public final class SubmissionReceiver {
         // Java 17: no pattern switch, so one instanceof per record of the sealed interface.
         if (outcome instanceof SubmissionOutcome.Accepted accepted) {
             return ReceiverAnswer.ok(
-                    receiptBody(accepted.receipt(), accepted.submission().digest(), accepted.warnings(), false));
-        }
-        if (outcome instanceof SubmissionOutcome.Redelivered again) {
-            return ReceiverAnswer.ok(receiptBody(again.receipt(), again.digest(), List.of(), true));
+                    receiptBody(accepted.receipt(), accepted.submission().digest(), accepted.warnings()));
         }
         if (outcome instanceof SubmissionOutcome.Checked checked) {
             ObjectNode body = NODES.objectNode();
@@ -371,12 +346,6 @@ public final class SubmissionReceiver {
         if (outcome instanceof SubmissionOutcome.Malformed malformed) {
             return new BadRequestException(malformed.reason());
         }
-        if (outcome instanceof SubmissionOutcome.KeyConflict) {
-            return new DatumException(
-                    KEY_CONFLICT,
-                    409,
-                    "This submission key was already used for a different submission: a new submit attempt carries a new key.");
-        }
         if (outcome instanceof SubmissionOutcome.TooLarge tooLarge) {
             // Only when the service's cap is below this receiver's (an application's own service bean): the binding
             // gives
@@ -405,18 +374,13 @@ public final class SubmissionReceiver {
                 "An outcome the receiver does not answer: " + outcome.getClass().getName());
     }
 
-    /**
-     * The 200 body of a delivery: the receipt body plus {@code handled} as packages/submissions {@code http-mapping.ts}
-     * shapes it (false on a first delivery, true when the first receipt is answered again).
-     */
-    private static ObjectNode receiptBody(
-            SubmissionReceipt receipt, String digest, List<SubmissionError> warnings, boolean handled) {
+    /** The 200 body of a delivery: the receipt body as packages/submissions {@code http-mapping.ts} shapes it. */
+    private static ObjectNode receiptBody(SubmissionReceipt receipt, String digest, List<SubmissionError> warnings) {
         ObjectNode answer = NODES.objectNode();
         answer.put("id", receipt.id());
         answer.put("reference", receipt.reference());
         answer.put("status", "accepted");
         answer.put("digest", digest);
-        answer.put("handled", handled);
         if (receipt.receipt() != null && !receipt.receipt().isNull()) {
             answer.set("receipt", receipt.receipt().deepCopy());
         }
@@ -594,11 +558,6 @@ public final class SubmissionReceiver {
         /** The signature check, or null for none. */
         public Builder signatureCheck(SubmissionSignatureCheck signatureCheck) {
             parts.signatureCheck(signatureCheck);
-            return part();
-        }
-        /** The store of accepted documents; null (the default here) answers every delivery as a first one. */
-        public Builder idempotency(SubmissionIdempotencyStore idempotency) {
-            parts.idempotency(idempotency);
             return part();
         }
 

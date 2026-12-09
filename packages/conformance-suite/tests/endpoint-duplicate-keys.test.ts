@@ -33,7 +33,7 @@ describe("a body with a repeated key", () => {
       expect(
         await post(path, '{"document":{"submission":{"locale":"en","values":{}}},"scope":"journey","scope":"page"}')
       ).toEqual(malformed);
-      expect(await post(path, '{"submissionKey":"k-1","submissionKey":"k-2","document":{}}')).toEqual(malformed);
+      expect(await post(path, '{"document":{},"document":{}}')).toEqual(malformed);
     }
   );
 });

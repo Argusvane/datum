@@ -439,18 +439,6 @@ class Host(_Section):
     )
 
 
-class Idempotency(_Section):
-    """The in-memory receipt store."""
-
-    memory_size: Count = count(10000, "Receipts kept in memory.", ge=16, le=10_000_000)
-
-
-class Submissions(_Section):
-    """Submission handling."""
-
-    idempotency: Idempotency = Field(default_factory=Idempotency, description="Idempotency receipts.")
-
-
 class Snapshots(_Section):
     """Snapshot store sizes."""
 
@@ -762,7 +750,6 @@ class DatumConfig(_Section):
     )
     runtime: Runtime = Field(default_factory=Runtime, description="The program runtime.")
     host: Host = Field(default_factory=Host, description="Options the program reads.")
-    submissions: Submissions = Field(default_factory=Submissions, description="Submission handling.")
     forms: Forms = Field(default_factory=Forms, description="Form definitions.")
     web: Web = Field(default_factory=Web, description="The web surface.")
     builder: Builder = Field(default_factory=Builder, description="The form builder.")

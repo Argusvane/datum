@@ -29,7 +29,7 @@ function framedPage(): string {
         `  const response = await fetch("/api/submissions", {`,
         `    method: "POST",`,
         `    headers: { "content-type": "application/json" },`,
-        `    body: JSON.stringify({ document: detail.submission, submissionKey: detail.submissionKey })`,
+        `    body: JSON.stringify({ document: detail.submission })`,
         `  });`,
         `  if (!response.ok) {`,
         `    form.setErrors([{ code: "delivery.failed", message: "The form could not be sent. Try again." }]);`,
@@ -92,7 +92,7 @@ export const iframeExample: ExampleSpec = {
       ? { status: 500, body: { errors: [{ code: "internal" }] } }
       : {
           status: 200,
-          body: { id: "sub_7f3a", reference: "GC-48213", status: "accepted", digest: "sha256:9c1e4b", handled: false }
+          body: { id: "sub_7f3a", reference: "GC-48213", status: "accepted", digest: "sha256:9c1e4b" }
         };
   }
 };

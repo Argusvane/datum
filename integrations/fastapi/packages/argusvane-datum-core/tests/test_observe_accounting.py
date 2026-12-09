@@ -1,6 +1,6 @@
 """Every call the service starts ends as exactly one outcome, and the observation says the same.
 
-started = answered + interrupted + refused + failed. A mixed load (accepted, redelivered, rejected, busy, down,
+started = answered + interrupted + refused + failed. A mixed load (accepted, repeated, rejected, busy, down,
 interrupted, throttled, refused by a pre-check) goes through the service from eight threads; the counters, the spans
 and the events are then held against the outcomes the callers received. A census of threads shows the start and the
 stop leave none behind.
@@ -20,12 +20,10 @@ from datum_core.submissions import (
     Allow,
     FormRef,
     IncomingSubmission,
-    Redelivered,
     Refused,
     Reject,
     Rejected,
     SubmissionOutcome,
-    SubmissionRedeliveredEvent,
     SubmissionRejectedEvent,
     SubmissionService,
     SubmissionThrottledEvent,
@@ -83,18 +81,17 @@ def jobs() -> list[tuple[str, int]]:
 
 def call(service: SubmissionService, kind: str, number: int) -> SubmissionOutcome:
     document = envelope(values={"name": f"{kind}-{number}"})
-    # One attempt per job: running a job again is a retry of that attempt (its key).
-    attempt = f"attempt-{kind}-{number}"
-    context = http_context(ip=FLOODER, submission_key=attempt) if kind == "flood" else bus(submission_key=attempt)
+    # Running a job again delivers the same document again: judged and handled again, as a first one is.
+    context = http_context(ip=FLOODER) if kind == "flood" else bus()
     if kind == "closed":
-        context = bus(headers={"x-case": "closed"}, submission_key=attempt)
+        context = bus(headers={"x-case": "closed"})
     return service.submit(FormRef.from_document(), document, context)
 
 
 def classify(outcome: SubmissionOutcome) -> str:
-    """The four ends of the invariant (answered covers accepted, redelivered and rejected)."""
+    """The four ends of the invariant (answered covers accepted and rejected)."""
     match outcome:
-        case Accepted() | Redelivered() | Rejected():
+        case Accepted() | Rejected():
             return "answered"
         case Throttled() | Refused():
             return "refused"
@@ -132,8 +129,7 @@ def test_every_started_call_ends_as_one_outcome_and_the_observation_agrees() -> 
     }
 
     kinds = Counter(type(outcome).__name__ for outcome in outcomes)
-    assert kinds["Accepted"] == PER_KIND
-    assert kinds["Redelivered"] == PER_KIND
+    assert kinds["Accepted"] == 2 * PER_KIND  # ok, and its repeats: each a record of its own
     assert kinds["Rejected"] == PER_KIND
     assert kinds["Throttled"] == PER_KIND
     assert kinds["Refused"] == PER_KIND
@@ -149,7 +145,6 @@ def test_every_started_call_ends_as_one_outcome_and_the_observation_agrees() -> 
     # the events say it too: one per outcome that earns one, none for a refusal before the run
     by_type = Counter(type(event) for event in events)
     assert by_type[SubmissionValidatedEvent] == kinds["Accepted"] == handler_calls
-    assert by_type[SubmissionRedeliveredEvent] == kinds["Redelivered"]
     assert by_type[SubmissionRejectedEvent] == kinds["Rejected"]
     assert by_type[SubmissionThrottledEvent] == kinds["Throttled"]
 

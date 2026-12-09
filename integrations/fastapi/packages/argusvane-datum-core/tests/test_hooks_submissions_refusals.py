@@ -92,7 +92,7 @@ def test_a_hooks_refusal_reaches_the_caller_as_raised_with_its_kind_and_codes(
     assert raised.value is refusal
     assert raised.value.kind is kind
     assert [p.code for p in raised.value.problems] == ["tenant.closed"]
-    assert rig.idempotency.records == []
+    assert rig.handler.calls == []
     assert not [n for n in rig.trail if n.startswith("event:SubmissionValidated")]
 
 
@@ -113,12 +113,11 @@ def test_an_ordinary_exception_from_a_pre_check_or_the_handler_reaches_the_calle
     assert raised.value is error
 
 
-def test_the_first_refusal_of_a_pre_check_chain_costs_no_run_no_definition_read_and_no_store() -> None:
+def test_the_first_refusal_of_a_pre_check_chain_costs_no_run_and_no_definition_read() -> None:
     with started(pre_checks=[lambda incoming: Reject("closed", "Closed")]) as rig:  # pyright: ignore[reportUnknownLambdaType, reportUnknownMemberType, reportUnknownArgumentType]
         rig.submit(envelope(), http_context())
     assert rig.trail == ["throttle"]
     assert rig.sandbox.validations == []
-    assert rig.idempotency.finds == []
 
 
 @pytest.mark.parametrize("name", ["contributor", "customizer", "rules provider"])
@@ -140,4 +139,3 @@ def test_a_validator_refusal_costs_no_handler_call_no_receipt_and_no_validated_e
     with started(**build("validator", refusal)) as rig, pytest.raises(HookRefusedError):
         rig.submit()
     assert rig.handler.calls == []
-    assert rig.idempotency.records == []

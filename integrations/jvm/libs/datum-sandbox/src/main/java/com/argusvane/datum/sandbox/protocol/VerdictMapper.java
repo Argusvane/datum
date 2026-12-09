@@ -26,7 +26,7 @@ public final class VerdictMapper {
             case "unknown_form", "unknown_record" -> 404;
             case "bad_document" -> 400;
             case "payload_too_large" -> 413;
-            case "version_superseded", "submission.keyConflict" -> 409;
+            case "version_superseded" -> 409;
             case "not_extractable", "invalid_definition" -> 422;
             // A run that gave no verdict (RUN_FAILED_CODES in types.ts) is the server's failure, never a 422 about the
             // answers.

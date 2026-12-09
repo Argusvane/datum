@@ -114,7 +114,7 @@ export const formExample: ExampleSpec = {
       `    const response = await fetch("/api/submissions", {`,
       `      method: "POST",`,
       `      headers: { "content-type": "application/json" },`,
-      `      body: JSON.stringify({ document: detail.submission, submissionKey: detail.submissionKey })`,
+      `      body: JSON.stringify({ document: detail.submission })`,
       `    });`,
       `    if (response.ok) {`,
       `      // The server's receipt, shown at the ends of the form that placement lists.`,
@@ -157,7 +157,7 @@ export const formExample: ExampleSpec = {
     }
     return {
       status: 200,
-      body: { id: "sub_7f3a", reference: CONFIRMATION, status: "accepted", digest: "sha256:9c1e4b", handled: false }
+      body: { id: "sub_7f3a", reference: CONFIRMATION, status: "accepted", digest: "sha256:9c1e4b" }
     };
   }
 };

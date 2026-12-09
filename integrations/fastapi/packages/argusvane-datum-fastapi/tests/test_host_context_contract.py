@@ -9,7 +9,6 @@ binding's fakes and show the header reaching the run's `hostContext` and nothing
 """
 
 import json
-import uuid
 from collections.abc import Callable, Iterator
 from typing import Any
 
@@ -52,8 +51,8 @@ def check(document: dict[str, Any]) -> bytes:
     return json.dumps({"document": document, "scope": "journey"}).encode()
 
 
-def delivery(document: dict[str, Any], key: str | None = None) -> bytes:
-    return json.dumps({"document": document, "submissionKey": key or str(uuid.uuid4())}).encode()
+def delivery(document: dict[str, Any]) -> bytes:
+    return json.dumps({"document": document}).encode()
 
 
 def role(value: str | None) -> dict[str, str]:
@@ -118,8 +117,8 @@ class Rig:
     def validate(self, document: dict[str, Any], header: str | None) -> Any:
         return self.client.post("/api/submissions/validate", content=check(document), headers=role(header))
 
-    def submit(self, document: dict[str, Any], header: str | None, key: str | None = None) -> Any:
-        return self.client.post("/api/submissions", content=delivery(document, key), headers=role(header))
+    def submit(self, document: dict[str, Any], header: str | None) -> Any:
+        return self.client.post("/api/submissions", content=delivery(document), headers=role(header))
 
 
 @pytest.fixture(scope="module")
@@ -192,10 +191,7 @@ def test_hcx_04_a_forged_context_and_answer_change_nothing_and_the_note_is_not_k
 
 
 @pytest.mark.runtime
-def test_a_retry_of_an_accepted_attempt_keeps_its_first_verdict_whatever_the_role_says_now(real: Rig) -> None:
-    key = str(uuid.uuid4())
-    first = real.submit(envelope(ONLY_NAME), "user", key)
-    again = real.submit(envelope(ONLY_NAME), "admin", key)
-    assert (first.status_code, again.status_code) == (200, 200)
-    assert again.json()["handled"] is True
-    assert again.json()["id"] == first.json()["id"]
+def test_a_repeated_delivery_is_judged_again_with_the_role_it_carries_now(real: Rig) -> None:
+    first = real.submit(envelope(ONLY_NAME), "user")
+    again = real.submit(envelope(ONLY_NAME), "admin")
+    assert (first.status_code, again.status_code) == (200, 422), again.text

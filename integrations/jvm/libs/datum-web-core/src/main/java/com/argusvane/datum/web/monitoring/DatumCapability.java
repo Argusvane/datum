@@ -10,7 +10,7 @@ import java.util.function.Supplier;
  * {@code info.datum}, and where its endpoints live for {@code host.json}. A binding declares it as a bean of its own (in
  * Spring, collected with {@code orderedStream()}), so a facade or a runtime the application replaces carries no
  * registration and the start-up notice, {@code info} and {@code host.json} stay true. Two contributions may name one
- * capability (the submissions module's runtime details and its idempotency store's); a detail key or an endpoint name is
+ * capability (the submissions module's runtime details and its throttle's); a detail key or an endpoint name is
  * contributed once.
  *
  * @param name the capability's catalog name ({@code forms}, {@code submissions}, {@code ui}, {@code pdf}, {@code timestamp},

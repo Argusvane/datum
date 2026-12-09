@@ -7,8 +7,8 @@ for about a second) and owns the reference counting of its lifespan. The start, 
 1. the build-id agreement of the installed resource distributions and of argusvane-datum-core itself (assets on or off);
 2. the checks: the budget clamp (`datum.W008`, `datum.E003`), the builder's shared-store rule
    (`datum.E002`), per-process memory stores (`datum.W004`), routers whose every switch is off (`datum.W001`), the
-   memory the slots may take against the container's (`datum.W002`), the default logging handler, the per-process
-   throttle and idempotency store of a deployment that serves submissions (`datum.W003`, `datum.W004`), the timestamp
+   memory the slots may take against the container's (`datum.W002`), the default logging handler and the per-process
+   throttle of a deployment that serves submissions (`datum.W003`, `datum.W004`), the timestamp
    server's serial allocator and log kept in memory (`datum.E001`, or `datum.W009` once
    `datum.tsa.allow_memory_stores` acknowledges them), the process zone (`datum.W010`), the PDF seal's key and
    timestamp sources (`datum.W013`, `datum.W011`, `datum.W012`, `datum.I002`) and one INFO line naming the routes that
@@ -106,7 +106,6 @@ from datum_core.stores.memory import (
     InMemoryTsaFlood,
     MemoryDefinitionSnapshotStore,
     MemoryFormDefinitionRepository,
-    MemorySubmissionIdempotencyStore,
     MemoryTranslationCatalogStore,
     MemoryTsaLog,
     MemoryTsaSerialAllocator,
@@ -119,10 +118,8 @@ from datum_core.submissions import (
     HostOptionsCustomizer,
     PreCheckStatuses,
     Reject,
-    RememberedReceipt,
     RulesProvider,
     SubmissionHandler,
-    SubmissionIdempotencyStore,
     SubmissionPreCheck,
     SubmissionService,
     SubmissionSignatureCheck,
@@ -200,11 +197,9 @@ FORMS_HEALTH: Final = MemoryFormDefinitionRepository.health_name
 """The health component of the form repository, `stores.forms`, flat like its siblings.
 
 Unlike its siblings it is registered only when `datum.enabled` and `datum.builder.enabled` are both on: the snapshot,
-translation, throttle and idempotency stores are always Datum's to run, but the form repository is a read-only source
+translation and throttle stores are always Datum's to run, but the form repository is a read-only source
 while the builder is off (nothing writes to it, nothing can diverge between workers), so it has nothing to report.
 """
-IDEMPOTENCY_HEALTH: Final = MemorySubmissionIdempotencyStore.health_name
-"""The health component of the idempotency store, `stores.idempotency`, flat like its siblings."""
 PDF_HEALTH: Final = "pdf"
 """The health component of the PDF capability, registered only while `datum.pdf.enabled`; it never fails `readyz`."""
 TSA_HEALTH: Final = "tsa"
@@ -264,7 +259,6 @@ class DatumOptions(TypedDict, total=False):
     choice_options_provider: ChoiceOptionsProvider | None
     validators: Sequence[SubmissionValidator]
     throttle: SubmissionThrottle | AsyncSubmissionThrottle | None
-    idempotency_store: SubmissionIdempotencyStore | None
     signature_check: SubmissionSignatureCheck | None
     builder_save_customizers: Sequence[BuilderSaveCustomizer]
     builder_save_validators: Sequence[BuilderSaveValidator]
@@ -355,7 +349,6 @@ class Datum:
         choice_options_provider: ChoiceOptionsProvider | None = None,
         validators: Sequence[SubmissionValidator] = (),
         throttle: SubmissionThrottle | AsyncSubmissionThrottle | None = None,
-        idempotency_store: SubmissionIdempotencyStore | None = None,
         signature_check: SubmissionSignatureCheck | None = None,
         builder_save_customizers: Sequence[BuilderSaveCustomizer] = (),
         builder_save_validators: Sequence[BuilderSaveValidator] = (),
@@ -378,8 +371,9 @@ class Datum:
         """Keep the seams; nothing starts here (`start()` does).
 
         The submission seams are sequences kept in list order, or single seams; `None` means Datum's
-        default: the logging handler (which `datum.W003` reports), `PreCheckStatuses.standard()`, `LimitsThrottle` on
-        `datum.web.throttle` and an in-memory idempotency store of `datum.submissions.idempotency.memory_size` receipts.
+        default: the logging handler (which `datum.W003` reports), `PreCheckStatuses.standard()` and `LimitsThrottle` on
+        `datum.web.throttle`. Datum remembers no delivery: every accepted one reaches the handler, which de-duplicates
+        when the application needs one record per submission.
         `signature_check` is reserved: the service refuses anything but `None` until the passkey capability.
         `host_context` (`HostContextProvider`, one callable or `None`) works out the values a form's `host.` paths read
         for each judged call from the form key and the call's context; `None` supplies none (every rule reading `host.`
@@ -436,11 +430,6 @@ class Datum:
         self.validators: tuple[SubmissionValidator, ...] = tuple(validators)
         self.throttle: SubmissionThrottle | AsyncSubmissionThrottle = (
             LimitsThrottle(self.config.web.throttle) if throttle is None else throttle
-        )
-        self.idempotency_store: SubmissionIdempotencyStore = (
-            MemorySubmissionIdempotencyStore[RememberedReceipt](self.config.submissions.idempotency.memory_size)
-            if idempotency_store is None
-            else idempotency_store
         )
         self.signature_check: SubmissionSignatureCheck | None = signature_check
         self.builder_save_customizers: tuple[BuilderSaveCustomizer, ...] = _hook_sequence(
@@ -502,7 +491,6 @@ class Datum:
         self.health_registry.register("stores.snapshots", lambda: _store_health(self.snapshot_store))
         self.health_registry.register("stores.translations", lambda: _store_health(self.translation_store))
         self.health_registry.register(THROTTLE_HEALTH, lambda: _throttle_health(self.throttle))
-        self.health_registry.register(IDEMPOTENCY_HEALTH, lambda: _idempotency_health(self.idempotency_store))
         if self._tsa_on():
             self.health_registry.register(TSA_HEALTH, self._tsa_health)
         if self._pdf_on() and self._pdf_extra_installed():
@@ -883,7 +871,6 @@ class Datum:
         submissions = ObservedSubmissionService(
             repository=observed_repository(repository),
             sandbox=lambda: self.sandbox,  # read once per call: the runtime may be down
-            idempotency_store=self.idempotency_store,
             events=events,
             max_document_bytes=int(self.config.web.api.max_body_size),
             handler=self.handler,
@@ -1253,9 +1240,6 @@ class Datum:
                 for check in (self.throttle.storage_check(), self.throttle.check_key_salt(), self.throttle.check_w004())
                 if check is not None
             )
-        store = self.idempotency_store
-        if isinstance(store, MemorySubmissionIdempotencyStore):
-            found.append(cast("MemorySubmissionIdempotencyStore[RememberedReceipt]", store).check())
         return found
 
     def _tsa_memory_stores(self) -> list[tuple[str, str, str]]:
@@ -1507,7 +1491,6 @@ class Datum:
                 "assets": {"enabled": self.config.enabled and self.config.web.assets.enabled},
                 "throttle": _throttle_kind(self.throttle),
                 "throttleDegraded": _throttle_degraded(self.throttle),
-                "idempotency": _store_kind_of(self.idempotency_store),
                 "tsa": self._tsa_info(),
                 "timestamp": self._pdf_timestamp_word(),
             },
@@ -1642,19 +1625,9 @@ def _throttle_degraded(throttle: object) -> bool:
     return isinstance(throttle, LimitsThrottleBase) and throttle.details().get("degraded") is True
 
 
-def _store_kind_of(store: object) -> str:
-    return "memory" if isinstance(store, MemorySubmissionIdempotencyStore) else "custom"
-
-
 def _throttle_health(throttle: object) -> ComponentHealth:
     if isinstance(throttle, LimitsThrottleBase):
         return ComponentHealth.up(**throttle.details())
-    return ComponentHealth.up(store="custom")
-
-
-def _idempotency_health(store: object) -> ComponentHealth:
-    if isinstance(store, MemorySubmissionIdempotencyStore):
-        return ComponentHealth.up(**cast("MemorySubmissionIdempotencyStore[RememberedReceipt]", store).details())
     return ComponentHealth.up(store="custom")
 
 

@@ -33,11 +33,11 @@ it("keeps a submission only when the sandbox accepts it", async () => {
   const service = createSubmissionService({ store: new InMemorySubmissionStore(), validator });
   await service.register(definition, { pdf: { enabled: true, sign: true, attachSubmission: true } });
 
-  // One key per submit attempt: the same key again is a retry, not a second record.
-  const refused = await service.receive({ document: envelope({}), submissionKey: crypto.randomUUID() }, { source: "api" });
+  // Every delivery is judged and kept as a new record.
+  const refused = await service.receive({ document: envelope({}) }, { source: "api" });
   expect([refused.record.status, ...refused.errors.map((error) => error.code)]).toEqual(["rejected", "required"]);
 
-  const { record, receipt } = await service.receive({ document: envelope({ fullName: "Ada" }), submissionKey: crypto.randomUUID() }, { source: "api" });
+  const { record, receipt } = await service.receive({ document: envelope({ fullName: "Ada" }) }, { source: "api" });
   expect([record.status, receipt.title]).toEqual(["accepted", "Submission received"]);
   await validator.dispose();
 });
@@ -64,19 +64,14 @@ it("keeps a submission only when the sandbox accepts it", async () => {
 - `receive(input, { source })` — finds the form, judges the answers in the sandbox and by the
   server's hooks, digests the document, renders and signs the PDF if asked, writes the record,
   words the receipt (ADR 0052) or the host errors. Only an error of severity `"error"` refuses a
-  record; warnings stay on an accepted one (ADR 0001). Every delivery carries the
-  `submissionKey` the browser mints once per submit attempt (1 to 128 letters, digits, `.`, `_`,
-  `:`, `-`; `SUBMISSION_KEY_PATTERN`); a body without one is refused, `bad_document` (400). The key,
-  not the answers, says what one submission is: a retry of the attempt (the same key and the same
-  digest as an accepted record of the form and version) is answered with that record and not kept
-  again, so a double click or a proxy's repeat stores one; two people who give the same answers send
-  two keys and are two records; a known key with another document is refused with
-  `submission.keyConflict` (409), before that document is judged (an invalid one too), and never
-  answered with the stored record. A rejected delivery is
-  kept each time and leaves its key free. `importPdf` keys an import on the file (`pdf:<sha-256>`).
-  A body over `maxBodyBytes`
+  record; warnings stay on an accepted one (ADR 0001). Every delivery is judged and kept as a new
+  record, the same document delivered again too: a double click or a proxy's repeat stores two, and
+  a host that wants one keeps its own key (a unique constraint in its own table) and checks it
+  before it calls `receive`. The digest says what was delivered, not whether it was delivered
+  before. A `submissionKey` an older page still sends beside the document is ignored, never
+  refused (ADR 0184). A body over `maxBodyBytes`
   (default 1 MiB, in UTF-8 bytes of its JSON; a bare delivery is measured whole, locale and journey
-  id included) is refused first with `payload_too_large` (413), before its key is read. A run that gives no verdict (it was
+  id included) is refused first with `payload_too_large` (413). A run that gives no verdict (it was
   cut off or threw: `wasm.execution_error`; its verdict passed the sandbox's 8 MiB cap: `outcome_too_large`; the
   registered form nests past what the sandbox reads: `definition.tooDeep`) is refused whole under its own code, a 503
   (see "On HTTP"), and nothing is kept. A
@@ -271,7 +266,7 @@ id, and the answer is held to them:
 ```ts
 const choiceOptions = { province: await provincesFor(locale) }; // [{ value, label }]
 await service.validate({ document }, { choiceOptions });
-await service.receive({ document, submissionKey }, { choiceOptions });
+await service.receive({ document }, { choiceOptions });
 ```
 
 - Each named component's answer must be one of its list's values (`option.notAllowed` otherwise),

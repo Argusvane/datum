@@ -8,19 +8,17 @@ that needs the openssl binary and skips it, with a reason, when there is none (`
 in-memory OpenTelemetry SDK for observation tests (not exported either: the SDK is the testing extra's, and the product
 imports only the API).
 
-`IdempotencyStoreContract` binds a `SubmissionIdempotencyStore` the same way (an overridden `store` fixture); so do
-`FormRepositoryContract`, `SnapshotStoreContract` and `TranslationStoreContract` for the forms stores. The runtime
+`FormRepositoryContract`, `SnapshotStoreContract` and `TranslationStoreContract` bind the forms stores the same way (an
+overridden `store` fixture). The runtime
 contracts an engine binds are argusvane-datum-sandbox's (`datum_sandbox.testing`).
 """
 
 from datum_core.testing.forms_contract import FormRepositoryContract, SnapshotStoreContract, TranslationStoreContract
-from datum_core.testing.idempotency_contract import IdempotencyStoreContract
 from datum_core.testing.openssl import openssl_binary, requires_openssl, skip_openssl_under_xdist
 from datum_core.testing.tsa_contract import TsaClientStoreContract, TsaLogContract, TsaSerialAllocatorContract
 
 __all__ = [
     "FormRepositoryContract",
-    "IdempotencyStoreContract",
     "SnapshotStoreContract",
     "TranslationStoreContract",
     "TsaClientStoreContract",

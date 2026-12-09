@@ -107,8 +107,8 @@ plugins.register({
 
 A handler is `{ id, version, handle(submission, context) }`.
 
-- It runs after the submission is accepted and receives the canonical submission and `{ modeId, formId, submissionKey, signed? }`.
-- `submissionKey` identifies the attempt: send it with the delivery, and send the same one again on a retry.
+- It runs after the submission is accepted and receives the canonical submission and `{ modeId, formId, signed? }`.
+- It is given no key for the submission. A receiver that must keep one record per submission de-duplicates on a key it defines itself.
 - A handler that throws is isolated: the others still run, the submission stays accepted, and the failure is listed in the submission result's `handlerErrors`.
 
 ```js
@@ -118,8 +118,8 @@ plugins.register({
   submissionHandlers: [{
     id: "store-receipt",
     version: "1.0.0",
-    handle: async (submission, { submissionKey }) => {
-      await fetch("/api/receipts", { method: "POST", headers: { "Idempotency-Key": submissionKey }, body: JSON.stringify(submission) });
+    handle: async (submission, { formId }) => {
+      await fetch("/api/receipts", { method: "POST", body: JSON.stringify({ formId, submission }) });
     }
   }]
 });

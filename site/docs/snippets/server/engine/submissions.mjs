@@ -49,7 +49,7 @@ const envelope = (values) => ({
 });
 
 console.log(JSON.stringify(await check({ document: envelope({}), scope: "journey" })));
-console.log(JSON.stringify(await deliver({ document: envelope({}), submissionKey: crypto.randomUUID() })));
-const ok = await deliver({ document: envelope({ fullName: "Ada" }), submissionKey: crypto.randomUUID() });
+console.log(JSON.stringify(await deliver({ document: envelope({}) })));
+const ok = await deliver({ document: envelope({ fullName: "Ada" }) }); // every delivery is a new record
 console.log(ok.status, Object.keys(ok.body));
 await validator.dispose();

@@ -49,7 +49,6 @@ test("the parse check accepts a schema that lists every top-level settings area"
   for (const area of [
     "runtime",
     "host",
-    "submissions",
     "forms",
     "web",
     "builder",

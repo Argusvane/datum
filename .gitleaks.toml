@@ -40,8 +40,6 @@ paths = [
   # recorded WebAuthn authenticator data and a forged token
   '''integrations/shared/fixtures/webauthn-engine\.json''',
   '''integrations/jvm/spring/datum-webauthn-spring/src/test/java/com/argusvane/datum/webauthn/web/PasskeysContract\.java''',
-  # per-submit UUIDs used as submission keys
-  '''packages/submissions/tests/service-submission-key\.test\.ts''',
   # identifiers: a `key` record component, and a COSE algorithm constant
   '''integrations/jvm/libs/datum-timestamp/src/test/java/com/argusvane/datum/timestamp/TestCertificates\.java''',
   '''integrations/jvm/libs/datum-webauthn/src/test/java/com/argusvane/datum/webauthn/WebAuthnVerifierTest\.java''',

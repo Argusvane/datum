@@ -5,12 +5,12 @@ import sys
 from pathlib import Path
 
 from datum_core import throttle
-from datum_core.testing import idempotency_contract
+from datum_core.testing import forms_contract
 
 FASTAPI_ROOT = Path(__file__).resolve().parents[3]
 
 
-def test_the_idempotency_contract_kit_passes_mypy_strict() -> None:
+def test_the_forms_contract_kit_passes_mypy_strict() -> None:
     result = subprocess.run(  # noqa: S603
         [
             sys.executable,
@@ -19,7 +19,7 @@ def test_the_idempotency_contract_kit_passes_mypy_strict() -> None:
             "--config-file",
             str(FASTAPI_ROOT / "pyproject.toml"),
             "--no-incremental",
-            str(Path(idempotency_contract.__file__)),
+            str(Path(forms_contract.__file__)),
         ],
         capture_output=True,
         text=True,

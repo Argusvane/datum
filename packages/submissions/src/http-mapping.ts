@@ -28,9 +28,9 @@ export const SUBMISSION_ROUTES: readonly RouteSpec[] = [
     path: "/api/submissions",
     operation: "receive",
     summary:
-      "A form delivers its envelope with its submit attempt's key (`{ document, submissionKey }`); validated in the sandbox, stored, answered with a receipt or the errors. A retry with the same key and document is answered with the first record; a body without a key is refused (400).",
+      "A form delivers its envelope (`{ document }`); validated in the sandbox, stored as a new record, answered with a receipt or the errors. Every delivery is a new record, a repeat of the same document too; a `submissionKey` an older page sends beside the document is ignored.",
     responds:
-      '200 { id, status, digest, receipt } | 400 | 404 | 409 { code: "version_superseded" } or { code: "submission.keyConflict" } | 413 | 422 { errors: [{ field, code }] } | 503'
+      '200 { id, status, digest, receipt } | 400 | 404 | 409 { code: "version_superseded" } | 413 | 422 { errors: [{ field, code }] } | 503'
   },
   {
     method: "POST",
@@ -178,7 +178,6 @@ export function statusOf(error: { code: string }): number {
     case "payload_too_large":
       return 413;
     case "version_superseded":
-    case "submission.keyConflict":
       return 409;
     case "not_extractable":
     case "invalid_definition":

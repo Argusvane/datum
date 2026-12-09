@@ -17,7 +17,7 @@ import tools.jackson.databind.node.ObjectNode;
  * status). The HTTP receiver maps each record to the wire (the endpoint catalog's status and code); another caller reads
  * the record.
  *
- * <p>Which answers which call: {@link Accepted} and {@link Redelivered} only a delivery; {@link Checked} only a journey's
+ * <p>Which answers which call: {@link Accepted} only a delivery; {@link Checked} only a journey's
  * check; {@link DryRun} only a dry run (and the check behind a PDF); {@link Rejected} only a delivery (a dry run reports
  * its rejection inside {@link DryRun}, a check inside {@link Checked}); the rest any call, before a verdict.
  *
@@ -27,14 +27,12 @@ import tools.jackson.databind.node.ObjectNode;
  */
 public sealed interface SubmissionOutcome
         permits SubmissionOutcome.Accepted,
-                SubmissionOutcome.Redelivered,
                 SubmissionOutcome.Rejected,
                 SubmissionOutcome.Checked,
                 SubmissionOutcome.DryRun,
                 SubmissionOutcome.Outdated,
                 SubmissionOutcome.NotFound,
                 SubmissionOutcome.Malformed,
-                SubmissionOutcome.KeyConflict,
                 SubmissionOutcome.TooLarge,
                 SubmissionOutcome.Refused,
                 SubmissionOutcome.Throttled,
@@ -44,8 +42,7 @@ public sealed interface SubmissionOutcome
      * Every check passed and the handler stored it: {@link com.argusvane.datum.submissions.events.SubmissionValidatedEvent}
      * was published.
      *
-     * @param receipt the handler's receipt, or, when another delivery of the same attempt and document in flight at
-     *     once was remembered first, the receipt the idempotency store kept for it
+     * @param receipt the handler's receipt
      * @param submission what the handler was given (its digest is the document's)
      * @param warnings the findings that did not block, the sandbox's then the validators'
      */
@@ -56,21 +53,6 @@ public sealed interface SubmissionOutcome
             Objects.requireNonNull(receipt, "receipt");
             Objects.requireNonNull(submission, "submission");
             warnings = List.copyOf(warnings);
-        }
-    }
-
-    /**
-     * The form accepted this submit attempt before (same form, version and submission key, with the same digest, on any
-     * channel): the first receipt, and no sandbox run, signature check, validator or handler.
-     *
-     * @param receipt the first delivery's receipt
-     * @param digest the document's digest
-     */
-    record Redelivered(SubmissionReceipt receipt, String digest) implements SubmissionOutcome {
-
-        public Redelivered {
-            Objects.requireNonNull(receipt, "receipt");
-            Objects.requireNonNull(digest, "digest");
         }
     }
 
@@ -164,21 +146,6 @@ public sealed interface SubmissionOutcome
     }
 
     /**
-     * The delivery's submission key was accepted before with another document: refused (409 {@code submission.keyConflict}),
-     * never answered with the first receipt, so a guessed key reads nothing. The key is asked before the document is judged,
-     * so this is the answer whatever the other document holds; a delivery of the key in flight beside one with another
-     * document waits for it and is refused when it was accepted. A new submit attempt carries a new key.
-     *
-     * @param digest the digest of the document this delivery carried
-     */
-    record KeyConflict(String digest) implements SubmissionOutcome {
-
-        public KeyConflict {
-            Objects.requireNonNull(digest, "digest");
-        }
-    }
-
-    /**
      * The document takes more than the service's size cap as JSON text, measured before anything else walks it; nothing
      * was judged or counted.
      *
@@ -224,7 +191,7 @@ public sealed interface SubmissionOutcome
 
     /**
      * No verdict could be reached, for a reason that is not the answers': the runtime is down or busy, a data source, a
-     * rule module, a hook or the idempotency store failed, the program's outcome lacks what a record is stored under, or the
+     * rule module or a hook failed, the program's outcome lacks what a record is stored under, or the
      * run itself gave no answer ({@code wasm.execution_error}, {@code outcome_too_large}, {@code definition.tooDeep}), on a
      * delivery and on a journey's check alike: a run that failed is no verdict, so a check never answers it as {@link Checked}.
      * Nothing was accepted.

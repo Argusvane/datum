@@ -31,8 +31,8 @@ public class SubmissionsExampleApplication {
     }
 
     /**
-     * The storage step. This one keeps nothing (a real application writes the row here, in a transaction, under a
-     * unique key on the form and {@code submission.submissionKey()}, and returns its id) and answers {@code SUB-0001},
+     * The storage step. This one keeps nothing (a real application writes the row here, in a transaction, and returns
+     * its id; every delivery reaches it, so one that must store a document once keeps its own unique key) and answers {@code SUB-0001},
      * {@code SUB-0002}, ... as the reference.
      */
     @Bean

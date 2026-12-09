@@ -4,9 +4,9 @@ Run it from this directory (see README.md). It puts three sample messages on an 
 broker's second delivery of it and one that is not JSON, consumes them inside `async with datum:` and stops when the
 queue is drained.
 
-Each message is submitted under its broker message id as the submission key: a submission is its submit attempt, and
-a message the broker delivers again is the same attempt, answered with the first receipt (`Redelivered`) instead of
-being kept twice. Two messages with the same answers and different ids are two submissions.
+Datum remembers no delivery: every accepted one reaches the handler. The consumer de-duplicates itself, by the broker's
+message id: a message the broker delivers again after it was handled is acknowledged without being submitted, so it is
+not kept twice. Two messages with the same answers and different ids are two submissions.
 """
 
 import asyncio
@@ -47,14 +47,22 @@ SAMPLE_MESSAGES: tuple[tuple[str, bytes], ...] = (
 type Delivery = tuple[str, bytes, int]
 """What the queue holds: the broker's message id, the message's bytes and which delivery of it this is."""
 
+HANDLED: set[str] = set()
+"""The broker message ids whose submission reached an answer (the consumer's own de-duplication; a real one keeps
+them where every consumer sees them, beside the records)."""
+
 
 async def handle(message_id: str, message: bytes, queue: asyncio.Queue[Delivery], attempt: int) -> None:
     """Judge one message through `datum.async_submissions`: dead-letter what cannot be read, retry on Unavailable.
 
-    The message id is the submission key, so every delivery of one message is one submit attempt (an id outside
-    `SUBMISSION_KEY` is dead-lettered). An Unavailable message goes back on the queue under the same id, after a short
-    back-off (`BACKOFF` times the attempt), until `MAX_ATTEMPTS` deliveries have failed, then it is dead-lettered.
+    A message id already in `HANDLED` is the broker's second delivery of a message that reached an answer: it is
+    acknowledged and not submitted again. An Unavailable message goes back on the queue under the same id, after a
+    short back-off (`BACKOFF` times the attempt), until `MAX_ATTEMPTS` deliveries have failed, then it is
+    dead-lettered.
     """
+    if message_id in HANDLED:
+        log.info("acknowledged message %s again without submitting it: it was handled", message_id)
+        return
     if len(message) > datum.config.web.api.max_body_size:
         log.warning("dead-lettered a message of %d bytes: too large", len(message))
         return
@@ -63,11 +71,7 @@ async def handle(message_id: str, message: bytes, queue: asyncio.Queue[Delivery]
     except BadDocumentError as error:
         log.warning("dead-lettered a message that is not a JSON submission (%s)", error.reason)
         return
-    try:
-        context = SubmissionContext(channel="bus", submission_key=message_id)
-    except ValueError:
-        log.warning("dead-lettered a message whose id is not a submission key")
-        return
+    context = SubmissionContext(channel="bus")
     outcome = await datum.async_submissions.submit(FormRef.from_document(), document, context)
     if isinstance(outcome, Unavailable):
         if attempt >= MAX_ATTEMPTS:
@@ -77,6 +81,7 @@ async def handle(message_id: str, message: bytes, queue: asyncio.Queue[Delivery]
         await asyncio.sleep(BACKOFF * attempt)
         await queue.put((message_id, message, attempt + 1))
         return
+    HANDLED.add(message_id)
     log.info("consumed a message: %s", type(outcome).__name__)
 
 

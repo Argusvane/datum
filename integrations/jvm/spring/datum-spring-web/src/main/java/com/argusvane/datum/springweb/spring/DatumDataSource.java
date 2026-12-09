@@ -17,8 +17,8 @@ import org.springframework.beans.factory.annotation.Qualifier;
  * DataSource datumDataSource() { ... }
  * }</pre>
  *
- * and every JDBC store of every Datum module (the definition snapshots, the idempotency digests, the timestamp serials, log
- * and clients, the passkeys) uses it, where before each of up to eight store beans had to be defined by hand. A bean named
+ * and every JDBC store of every Datum module (the definition snapshots, the timestamp serials, log
+ * and clients, the passkeys) uses it, where before each store bean had to be defined by hand. A bean named
  * {@code datumDataSource} is taken the same way. Without one the stores use the application's single or {@code @Primary}
  * {@code DataSource}.
  *

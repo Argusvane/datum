@@ -26,7 +26,6 @@ from datum_core.submissions import (
     Accepted,
     Allow,
     FormRef,
-    Redelivered,
     Rejected,
     SubmissionContext,
     SubmissionValidatedEvent,
@@ -47,14 +46,15 @@ def runner(threads: int = 4) -> AsyncRunner:
     return AsyncRunner(worker_threads=threads, wait=1.0, shutdown_grace=2.0)
 
 
-async def test_an_async_submit_answers_what_the_sync_service_answers_with_the_handler_called_once() -> None:
+async def test_an_async_submit_answers_what_the_sync_service_answers_with_the_handler_called_each_time() -> None:
     with started() as rig:
         facade = AsyncSubmissionService(rig.service, runner())
-        first = await facade.submit(FormRef.from_document(), envelope(), bus(submission_key="attempt-1"))
-        again = await facade.submit(FormRef.from_document(), envelope(), http_context(submission_key="attempt-1"))
+        first = await facade.submit(FormRef.from_document(), envelope(), bus())
+        again = await facade.submit(FormRef.from_document(), envelope(), http_context())
     assert isinstance(first, Accepted)
-    assert isinstance(again, Redelivered)
-    assert len(rig.handler.calls) == 1
+    assert isinstance(again, Accepted)
+    assert first.receipt != again.receipt
+    assert len(rig.handler.calls) == 2
 
 
 async def test_validate_test_and_inspect_each_run_on_a_worker_thread_not_the_loop() -> None:
@@ -125,30 +125,27 @@ async def test_the_call_completes_its_effect_and_events_when_its_caller_is_cance
                 break
             await anyio.sleep(0.01)
     assert "event:SubmissionValidatedEvent" in rig.trail
-    assert [r for *_, r in rig.idempotency.records]
+    assert len(rig.handler.calls) == 1
 
 
-async def test_a_concurrent_load_accounts_for_every_call_and_stores_one_receipt_per_document() -> None:
-    """Every started call ends as exactly one outcome; repeats of a document end Accepted or Redelivered."""
+async def test_a_concurrent_load_accounts_for_every_call_and_hands_every_one_to_the_handler() -> None:
+    """Every started call ends as exactly one outcome; a repeat of a document is a record of its own."""
     with started() as rig:
         facade = AsyncSubmissionService(rig.service, runner(8))
         results: list[Any] = []
 
         async def one(number: int) -> None:
-            # Six attempts, each retried five times: a retry carries its attempt's key.
+            # Six documents, each delivered five times: every delivery is judged and handled.
             document = envelope(values={"name": f"person-{number % 6}"})
-            results.append(
-                await facade.submit(FormRef.from_document(), document, bus(submission_key=f"attempt-{number % 6}"))
-            )
+            results.append(await facade.submit(FormRef.from_document(), document, bus()))
 
         async with anyio.create_task_group() as group:
             for number in range(30):
                 group.start_soon(one, number)
     assert len(results) == 30
-    assert {type(item) for item in results} <= {Accepted, Redelivered}
-    assert 6 <= len(rig.handler.calls) <= 30
-    assert len({key for _, _, key, _ in rig.idempotency.records}) == 6
-    assert all(rig.idempotency.find("contact", "1", key) is not None for _, _, key, _ in rig.idempotency.records)
+    assert {type(item) for item in results} == {Accepted}
+    assert len(rig.handler.calls) == 30
+    assert len({accepted.digest for accepted in rig.handler.calls}) == 6
 
 
 async def test_refusals_and_failures_are_counted_in_the_same_load() -> None:

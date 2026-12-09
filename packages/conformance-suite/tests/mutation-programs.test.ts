@@ -259,7 +259,7 @@ describe("a host with no worker clock (RES-19)", () => {
   }, 180_000);
 });
 
-// JRN-07 and REC-12: a service that judges a journey-less request as the whole form; a receiver that stores a second record.
+// JRN-07: a service that judges a journey-less request as the whole form.
 describe("the submissions service with its journey rule removed (JRN-07)", () => {
   it("FAILs JRN-07 on every omission row for a validator that judges the whole form, and PASSes it for the real one", async () => {
     const { runEndpoint } = await import("../src/runners/endpoint/endpoint-runner.js");
@@ -290,94 +290,6 @@ describe("the submissions service with its journey rule removed (JRN-07)", () =>
       }
     }
     expect(statuses).toEqual({ real: "PASS", whole: "FAIL" });
-  }, 120_000);
-});
-
-describe("a receiver that stores a second record for a replayed delivery (REC-12)", () => {
-  it("FAILs REC-12 when the second delivery gets another id, and PASSes the real service", async () => {
-    const { runEndpoint } = await import("../src/runners/endpoint/endpoint-runner.js");
-    const { startReferenceServer } = await import("./helpers/reference-submissions-server.js");
-    const { configFor } = await import("./helpers/endpoint.js");
-    const { VECTORS } = await import("../src/vectors/index.js");
-    const rec = VECTORS.filter((vector) => vector.id === "REC-12");
-    const statuses: Record<string, string | undefined> = {};
-    let minted = 0;
-    for (const label of ["real", "duplicating"] as const) {
-      const server = await startReferenceServer(
-        label === "duplicating"
-          ? {
-              fault: (request) =>
-                request.method === "POST" && request.path === "/api/submissions"
-                  ? {
-                      status: 200,
-                      contentType: "application/json",
-                      body: JSON.stringify({ id: `r${(minted += 1)}`, status: "accepted", digest: "d", receipt: null })
-                    }
-                  : undefined
-            }
-          : {}
-      );
-      try {
-        const result = await runEndpoint(
-          configFor(server.url, { vectors: rec, allowWrites: true, fixtureAcknowledged: true })
-        );
-        statuses[label] = result.results.find((entry) => entry.id === "REC-12")?.status;
-      } finally {
-        await server.close();
-      }
-    }
-    expect(statuses).toEqual({ real: "PASS", duplicating: "FAIL" });
-  }, 120_000);
-});
-
-describe("a receiver that refuses every retry of a known key as a conflict (REC-12)", () => {
-  it("FAILs REC-12 when a retry with the same document is answered 409, and PASSes the real service", async () => {
-    const { runEndpoint } = await import("../src/runners/endpoint/endpoint-runner.js");
-    const { startReferenceServer } = await import("./helpers/reference-submissions-server.js");
-    const { configFor } = await import("./helpers/endpoint.js");
-    const { VECTORS } = await import("../src/vectors/index.js");
-    const rec = VECTORS.filter((vector) => vector.id === "REC-12");
-    const statuses: Record<string, string | undefined> = {};
-    const observed: Record<string, unknown> = {};
-    for (const label of ["real", "always-conflict"] as const) {
-      const seen = new Set<string>();
-      const server = await startReferenceServer(
-        label === "always-conflict"
-          ? {
-              fault: (request) => {
-                const key = (request.json as { submissionKey?: unknown } | undefined)?.submissionKey;
-                if (request.method !== "POST" || request.path !== "/api/submissions" || typeof key !== "string") {
-                  return undefined;
-                }
-                if (!seen.has(key)) {
-                  seen.add(key);
-                  return undefined;
-                }
-                return {
-                  status: 409,
-                  contentType: "application/json",
-                  body: JSON.stringify({ errors: [{ field: null, code: "submission.keyConflict" }] })
-                };
-              }
-            }
-          : {}
-      );
-      try {
-        const result = await runEndpoint(
-          configFor(server.url, { vectors: rec, allowWrites: true, fixtureAcknowledged: true })
-        );
-        const entry = result.results.find((candidate) => candidate.id === "REC-12");
-        statuses[label] = entry?.status;
-        observed[label] = entry?.variants?.find((variant) => variant.id === "same-attempt-twice")?.observed;
-      } finally {
-        await server.close();
-      }
-    }
-    expect(statuses).toEqual({ real: "PASS", "always-conflict": "FAIL" });
-    expect(observed["always-conflict"]).toMatchObject({
-      kind: "answer",
-      json: { outcome: "conflict", handled: false }
-    });
   }, 120_000);
 });
 

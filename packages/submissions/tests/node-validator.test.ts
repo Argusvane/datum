@@ -36,9 +36,8 @@ describe("createQuickJsValidator (@argusvane/datum-submissions/node)", () => {
       for (const validator of [worker, inline, createKernelValidator()]) {
         const service = createSubmissionService({ store: new InMemorySubmissionStore(), validator });
         await service.register(FORM);
-        const bad = await service.receive({ submissionKey: crypto.randomUUID(), document: env({ name: "" }) as never });
+        const bad = await service.receive({ document: env({ name: "" }) as never });
         const good = await service.receive({
-          submissionKey: crypto.randomUUID(),
           document: env({ name: "Ada" }) as never
         });
         verdicts.push([bad.record.status, ...bad.errors.map((error) => error.code), good.record.status]);
@@ -78,7 +77,6 @@ describe("createQuickJsValidator (@argusvane/datum-submissions/node)", () => {
         const statuses: string[] = [];
         for (const name of ["Ada", "Grace", "Edsger"]) {
           const received = await service.receive({
-            submissionKey: crypto.randomUUID(),
             document: env({ name }) as never
           });
           statuses.push([received.record.status, ...received.errors.map((error) => error.code)].join(" "));
@@ -105,14 +103,11 @@ describe("createQuickJsValidator (@argusvane/datum-submissions/node)", () => {
     try {
       const service = createSubmissionService({ store: new InMemorySubmissionStore(), validator });
       await service.register(FORM);
-      await expect(
-        service.receive({ submissionKey: crypto.randomUUID(), document: env({ name: "spin" }) as never })
-      ).rejects.toMatchObject({ code: "validator_unavailable" });
+      await expect(service.receive({ document: env({ name: "spin" }) as never })).rejects.toMatchObject({
+        code: "validator_unavailable"
+      });
       expect(validator.worker?.kills).toBe(1);
-      expect(
-        (await service.receive({ submissionKey: crypto.randomUUID(), document: env({ name: "Ada" }) as never })).record
-          .status
-      ).toBe("accepted");
+      expect((await service.receive({ document: env({ name: "Ada" }) as never })).record.status).toBe("accepted");
     } finally {
       await validator.dispose();
     }

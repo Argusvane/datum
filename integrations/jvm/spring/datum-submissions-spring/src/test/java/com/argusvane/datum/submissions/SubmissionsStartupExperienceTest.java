@@ -12,11 +12,7 @@ import com.argusvane.datum.sandbox.wasi.EngineSelectionException;
 import com.argusvane.datum.sandbox.wasi.EngineSettings;
 import com.argusvane.datum.springweb.autoconfigure.DatumJdbcAutoConfiguration;
 import com.argusvane.datum.springweb.autoconfigure.DatumWebAutoConfiguration;
-import com.argusvane.datum.springweb.spring.DatumDataSource;
-import com.argusvane.datum.submissions.idempotency.InMemorySubmissionIdempotencyStore;
-import com.argusvane.datum.submissions.spi.SubmissionIdempotencyStore;
 import com.argusvane.datum.submissions.spring.DatumSubmissionsAutoConfiguration;
-import com.argusvane.datum.submissions.spring.JdbcSubmissionIdempotencyStore;
 import java.time.Duration;
 import java.util.List;
 import java.util.UUID;
@@ -37,7 +33,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
 
 /**
- * The submissions binding's share of the persistence settings (the data source qualifier and the schema), the start-up experience
+ * The submissions binding's share of the persistence settings (it makes no table), the start-up experience
  * (a misnamed engine reads as one Description and Action) and the engine settings bean.
  */
 class SubmissionsStartupExperienceTest {
@@ -68,66 +64,23 @@ class SubmissionsStartupExperienceTest {
     private static int tables(DataSource dataSource) {
         return new JdbcTemplate(dataSource)
                 .queryForObject(
-                        "SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLES WHERE TABLE_NAME = 'DATUM_SUBMISSION_DIGEST'",
+                        "SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLES WHERE TABLE_NAME LIKE 'DATUM_SUBMISSION%'",
                         Integer.class);
     }
 
-    // ------------------------------------------------------------------------------------------- the digest table
+    // ------------------------------------------------------------------------------------------- no table
 
+    /** The module keeps nothing of its own: a database, even with the schema made, gets no submissions table. */
     @Test
-    void anEmbeddedDatabaseGetsTheDigestTableFromTheModulesScriptAndTheJdbcStoreIsUsed() {
+    void anEmbeddedDatabaseGetsNoSubmissionsTable() {
         DriverManagerDataSource source = memory("embedded");
         runner.withUserConfiguration(WithRuntime.class)
                 .withBean("only", DataSource.class, () -> source)
+                .withPropertyValues("datum.jdbc.initialize-schema=always")
                 .run(context -> {
                     assertThat(context).hasNotFailed();
-                    assertThat(context.getBean(SubmissionIdempotencyStore.class))
-                            .isInstanceOf(JdbcSubmissionIdempotencyStore.class);
-                    assertThat(tables(source)).isEqualTo(1);
-                });
-    }
-
-    @Test
-    void neverLeavesTheTableToTheApplicationAndTheStoreFallsBackToMemory() {
-        DriverManagerDataSource source = memory("never");
-        runner.withUserConfiguration(WithRuntime.class)
-                .withBean("only", DataSource.class, () -> source)
-                .withPropertyValues("datum.jdbc.initialize-schema=never")
-                .run(context -> {
-                    assertThat(context).hasNotFailed();
-                    assertThat(context.getBean(SubmissionIdempotencyStore.class))
-                            .isInstanceOf(InMemorySubmissionIdempotencyStore.class);
                     assertThat(tables(source)).isZero();
                 });
-    }
-
-    @Configuration(proxyBeanMethods = false)
-    static class TwoWithAMarked {
-        static final DriverManagerDataSource APPLICATION = memory("application");
-        static final DriverManagerDataSource DATUM = memory("datum");
-
-        @Bean
-        @org.springframework.context.annotation.Primary
-        DataSource application() {
-            return APPLICATION;
-        }
-
-        @Bean
-        @DatumDataSource
-        DataSource forDatum() {
-            return DATUM;
-        }
-    }
-
-    @Test
-    void theMarkedDataSourceIsTheOneTheIdempotencyStoreUses() {
-        runner.withUserConfiguration(WithRuntime.class, TwoWithAMarked.class).run(context -> {
-            assertThat(context).hasNotFailed();
-            assertThat(context.getBean(SubmissionIdempotencyStore.class))
-                    .isInstanceOf(JdbcSubmissionIdempotencyStore.class);
-            assertThat(tables(TwoWithAMarked.DATUM)).isEqualTo(1);
-            assertThat(tables(TwoWithAMarked.APPLICATION)).isZero();
-        });
     }
 
     // ------------------------------------------------------------------------------------------- failure analyzers

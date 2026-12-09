@@ -169,11 +169,11 @@ def test_no_attribute_carries_an_answer_the_bytes_a_digest_or_a_secret(otel: Tel
 
 def test_a_repeat_of_the_same_document_is_one_more_span_with_no_new_form_data(otel: Telemetry) -> None:
     with started() as rig:
-        rig.submit(envelope(), bus(submission_key="attempt-1"))
-        rig.submit(envelope(), bus(submission_key="attempt-1"))
+        rig.submit(envelope(), bus())
+        rig.submit(envelope(), bus())
     assert len(otel.spans("datum.submission")) == 2
     outcomes = [attrs(s)["datum.outcome"] for s in otel.spans("datum.submission")]
-    assert outcomes == ["accepted", "redelivered"]
+    assert outcomes == ["accepted", "accepted"]
 
 
 def test_a_submission_opens_exactly_the_two_datum_spans_and_none_for_its_store_or_hook_calls(otel: Telemetry) -> None:

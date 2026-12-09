@@ -20,6 +20,7 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
@@ -196,11 +197,7 @@ public class Application {
 
     @PostMapping("/api/submissions")
     public ResponseEntity<?> submit(@RequestBody JsonNode body) {
-        var key = body.path("submissionKey").asString(null);  // one per attempt: the same key again is the same submission
-        if (key == null || key.isBlank()) {  // without it a retry could not be told from a new submission
-            return ResponseEntity.status(400).body(Map.of("errors", List.of(new FieldError(null, "bad_document"))));
-        }
-        var submission = body.path("document").path("submission");
+        var submission = body.path("document").path("submission");  // the delivery is { document }; an older page's submissionKey is ignored
         var context = JSON.createObjectNode()
                 .put("formId", FORM.path("id").asString())
                 .set("form", FORM.path("root"))  // the schema: field constraints and sanitization come from it
@@ -228,11 +225,11 @@ public class Application {
             }
             return ResponseEntity.status(422).body(Map.of("errors", errors));
         }
-        store(key, outcome.path("values"));  // the sanitized values: what the form defines, nothing else
+        store(UUID.randomUUID().toString(), outcome.path("values"));  // a new record for every delivery, of the sanitized values: what the form defines, nothing else
         return ResponseEntity.ok(Map.of("ok", true));
     }
 
-    static void store(String key, JsonNode values) {
-        // wherever submissions go: one record per key: the same key with the same values is that record again; the same key with other values is refused (409 submission.keyConflict)
+    static void store(String id, JsonNode values) {
+        // wherever submissions go: every delivery is a new record under its own id; a server that must keep one record per submission de-duplicates on a key of its own
     }
 }

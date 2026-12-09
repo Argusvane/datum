@@ -86,7 +86,7 @@ describe("SubmissionService: number and date answers", () => {
       const verdict = await service.validate({ document });
       expect(verdict.accepted, label).toBe(false);
       expect(codes(verdict.errors), label).toEqual(["members:number", "moved_in:date"]);
-      const received = await service.receive({ submissionKey: crypto.randomUUID(), document });
+      const received = await service.receive({ document });
       expect(received.record.status, label).toBe("rejected");
       expect(codes(received.errors), label).toEqual(["members:number", "moved_in:date"]);
     }
@@ -112,7 +112,7 @@ describe("SubmissionService: number and date answers", () => {
           accepted: true,
           errors: []
         });
-        const received = await service.receive({ submissionKey: crypto.randomUUID(), document });
+        const received = await service.receive({ document });
         expect(received.record.status, label).toBe("accepted");
         expect(received.record.values, label).toEqual({ members, moved_in: "2024-02-29" });
       }
@@ -139,7 +139,6 @@ describe("SubmissionService: number and date answers", () => {
       expect(forged.accepted, label).toBe(false);
       expect(codes(forged.errors), label).toEqual(["annual_income:number"]);
       const received = await service.receive({
-        submissionKey: crypto.randomUUID(),
         document: envelopeOf(form, { ...APPLY_BELOW, annual_income: "lots" }, { id: "apply" })
       });
       expect(received.record.status, label).toBe("rejected");
@@ -213,7 +212,7 @@ describe("SubmissionService: the gate gaps", () => {
         const verdict = await service.validate({ document });
         expect(codes(verdict.errors), `${label} ${JSON.stringify(values)}`).toEqual(expected);
         expect(verdict.accepted, label).toBe(expected.length === 0);
-        const received = await service.receive({ submissionKey: crypto.randomUUID(), document });
+        const received = await service.receive({ document });
         expect(received.record.status, label).toBe(expected.length === 0 ? "accepted" : "rejected");
       }
     }
@@ -223,7 +222,6 @@ describe("SubmissionService: the gate gaps", () => {
     for (const [label, validator] of await validators()) {
       const service = await serviceFor(GATE, validator);
       const received = await service.receive({
-        submissionKey: crypto.randomUUID(),
         document: envelopeOf(GATE, { "lines[0].sku": "A", "lines[0].qty": 2, "lines[0].total": 999 })
       });
       expect(received.record.status, label).toBe("accepted");

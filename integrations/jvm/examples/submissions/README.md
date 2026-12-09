@@ -63,45 +63,39 @@ java.lang.foreign.Linker has been called` and the runtime logs one WARN naming t
 
 ## The calls
 
-A valid delivery (the suite's control CTL-01). The body of a delivery is `{"document": <the envelope>, "submissionKey": "<key>"}`: the key
-names one submit attempt (1 to 128 letters, digits and `. _ : -`, starting with a letter or a digit), and a body without a usable one is
-400 `bad_document`. A page mints a new key for each attempt and sends the same one on a retry; here `uuidgen` does:
+A valid delivery (the suite's control CTL-01). The body of a delivery is `{"document": <the envelope>}`:
 
 ```
 DOC='{"versionContext":{"form":{"id":"datum-security-suite","version":"1"},"client":{"runtimeVersion":"x","rendererVersion":"x","schemaVersion":"1"}},"submission":{"locale":"en","values":{"name":"Ada Lovelace","code":"AB1234","addr":{"city":"Ottawa","pick":"ok"},"tags":{"x":true,"y":false},"rows":[{"sku":"s1","n":1}]}}}'
-KEY=$(uuidgen)
 ```
 
-200, accepted (the body is `{id, reference, status, digest, handled, receipt?, warnings?}`; `handled` is `false` here):
+200, accepted (the body is `{id, reference, status, digest, receipt?, warnings?}`):
 
 ```
-curl -i -X POST localhost:8080/api/submissions -H 'Content-Type: application/json' -d "{\"document\":$DOC,\"submissionKey\":\"$KEY\"}"
+curl -i -X POST localhost:8080/api/submissions -H 'Content-Type: application/json' -d "{\"document\":$DOC}"
 ```
 
-Send the same body again, with the same key: 200 with the **first** receipt (the same `id` and `reference`) and `"handled": true`. The handler did not
-run a second time and a `SubmissionRedeliveredEvent` fired instead of `SubmissionValidatedEvent`. A repeat is recognised by the form, its
-version and the submission key (with the document's digest, which must match), in a `SubmissionIdempotencyStore`: bounded and in memory here (the startup WARN says so; `info.datum.idempotency`
-is `memory`), JDBC when the application has one `DataSource` bean, or a `@Primary` one among several (table `datum_submission_digest`, script
-`META-INF/datum/db/migration/<database>/V200__datum_submissions.sql` from the datum-submissions jar). The same document under a new key is a
-second submission, the same key with a different document is 409 `submission.keyConflict`, and a rejected delivery leaves
-its key free.
+Send the same body again: 200, a second submission with its own `id` and `reference` and the same `digest`. Every
+delivery is judged and handed to the handler as a new submission, so a double click or a proxy's retry is two; an
+application that must store a document once keeps a unique key of its own in its handler's table. A `submissionKey`
+beside the document, which a page cached by an earlier release may still send, is ignored.
 
 ```
-curl -s -X POST localhost:8080/api/submissions -H 'Content-Type: application/json' -d "{\"document\":$DOC,\"submissionKey\":\"$KEY\"}"
+curl -s -X POST localhost:8080/api/submissions -H 'Content-Type: application/json' -d "{\"document\":$DOC}"
 ```
 
 422, the kernel's refusal (`required` on `name`; a body is `{errors: [{field, code, message?}]}`):
 
 ```
 curl -i -X POST localhost:8080/api/submissions -H 'Content-Type: application/json' \
-  -d "{\"document\":$(echo "$DOC" | sed 's/"name":"Ada Lovelace"/"name":""/'),\"submissionKey\":\"$(uuidgen)\"}"
+  -d "{\"document\":$(echo "$DOC" | sed 's/"name":"Ada Lovelace"/"name":""/')}"
 ```
 
 409 `form.outdated`, a page built from an older version of the form (the stale page reloads the form):
 
 ```
 curl -i -X POST localhost:8080/api/submissions -H 'Content-Type: application/json' \
-  -d "{\"document\":$(echo "$DOC" | sed 's/"version":"1"/"version":"0"/'),\"submissionKey\":\"$(uuidgen)\"}"
+  -d "{\"document\":$(echo "$DOC" | sed 's/"version":"1"/"version":"0"/')}"
 ```
 
 413 `bad_document`, past `datum.web.api.max-body-size` (1 MB; the cap is counted on the stream, before anything is parsed):
@@ -120,7 +114,7 @@ curl -i -X POST localhost:8080/api/submissions -H 'Content-Type: text/plain' -d 
 
 ```
 java -jar examples/submissions/target/datum-example-submissions-0.1.0-SNAPSHOT-exec.jar --datum.web.throttle.limit=3
-for i in 1 2 3 4; do curl -s -o /dev/null -w '%{http_code}\n' -X POST localhost:8080/api/submissions -H 'Content-Type: application/json' -d "{\"document\":$DOC,\"submissionKey\":\"$(uuidgen)\"}"; done
+for i in 1 2 3 4; do curl -s -o /dev/null -w '%{http_code}\n' -X POST localhost:8080/api/submissions -H 'Content-Type: application/json' -d "{\"document\":$DOC}"; done
 ```
 
 The same 429, past `datum.web.throttle.address-limit` (600 a minute per address over every throttled route; 0 turns it
@@ -140,7 +134,7 @@ A busy runtime is 503 `server.busy` with `Retry-After`; set `--datum.runtime.val
 ```
 java -jar examples/submissions/target/datum-example-submissions-0.1.0-SNAPSHOT-exec.jar \
   --datum.runtime.fail-fast=false --datum.runtime.programs.sandbox=file:/nonexistent.js
-curl -i -X POST localhost:8080/api/submissions -H 'Content-Type: application/json' -d "{\"document\":$DOC,\"submissionKey\":\"$(uuidgen)\"}"
+curl -i -X POST localhost:8080/api/submissions -H 'Content-Type: application/json' -d "{\"document\":$DOC}"
 ```
 
 A journey check answers 200 `{accepted, errors, notes?}` whatever the verdict: `errors` holds only what blocks, warnings and info ride in `notes`. A run that failed is no verdict, so it is answered as a delivery is: 503 with the run's code (`wasm.execution_error`, `outcome_too_large`, no `Retry-After`) or 503 `server.unavailable`, never a 422. The request is `{document, scope, pageId?}` with `scope` required, and `pageId` only with `scope: page` (the fixture's journey is `main`):
@@ -155,17 +149,15 @@ curl -s -X POST localhost:8080/api/submissions/validate -H 'Content-Type: applic
 `QueuedSubmissions` is the same pipeline with no request: documents put on an in-memory queue (where a message listener,
 a JDBC batch or a sync endpoint would put them) are taken by one worker and handed to the `SubmissionService` bean on
 channel `bus` (docs/spring.md, "Using the engine without HTTP"). The route and the queue share the service, so a document
-gets the same verdict either way, the handler stores it once whichever way it came first (the second answer is the first
-receipt), and every event carries the channel it came in on (`SubmissionValidatedEvent.channel()`,
+gets the same verdict either way, the handler stores it every time it comes, on either channel, and every event carries the channel it came in on (`SubmissionValidatedEvent.channel()`,
 `SubmissionRejectedEvent.channel()`, ...). The queue names no throttle key, so the throttle does not count it; its own
 bound (1,000 documents) is the backpressure. The handler's log line says the channel (`Accepted SUB-0001 for ... on bus`).
 A message comes as bytes, as a broker hands it, or as a parsed tree: bytes past `datum.web.api.max-body-size` are refused
 before they are read, the rest are read with Datum's capped mapper, and a tree meets the service's own cap, the same
-number (the route answers 413 for the same document). Every message is queued with its submission key
-(`offer(document, key)`, `offer(bytes, key)`; there is no keyless one): a broker's message id, say, the same when the
-message is delivered again. "Stored once" holds one delivery at a time: two deliveries of one submit attempt in flight
-at once can both reach the handler, on the route as on the queue, so a real handler keeps a unique key on the form key
-and `AcceptedSubmission.submissionKey()`, never on the digest, which two people with the same answers share.
+number (the route answers 413 for the same document). Every message is a new submission (`offer(document)`,
+`offer(bytes)`): a broker that delivers one message twice has it stored twice, so a real consumer that must store it once
+keeps the broker's message id under a unique key in its handler's table, never the digest, which two people with the
+same answers share.
 
 ## Test-only switches for the external host kit
 

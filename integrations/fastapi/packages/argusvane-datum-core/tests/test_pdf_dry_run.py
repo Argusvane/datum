@@ -2,7 +2,7 @@
 
 The PDF routes judge posted answers with the receiver's own pipeline in a mode of their own: the order of `submit` with
 no throttle step (the PDF service has its own `pdf` throttle, and "throttle (not the PDF dry run)" says the dry run is
-never counted), no idempotency, no handler, no event of any kind and no `record_use`; pre-checks (which see the mode
+never counted), no handler, no event of any kind and no `record_use`; pre-checks (which see the mode
 `pdf`), contributors, customizers, the option snapshot, rules, the sandbox and the validators all run. It answers the
 checked values for the print (`PdfChecked`) or the same refusals as `submit` (`Rejected` with the errors, `Refused`,
 `NotFound`, `Outdated`, `Malformed`, `TooLarge`, `Unavailable`). A signed wrapper is `signing.not_set_up`, the PDF mode
@@ -43,7 +43,7 @@ from datum_core.submissions import (
 
 SIGNING = {"scope": "envelope", "placement": "wrapper", "digest": "sha-256", "canonicalization": "jcs"}
 PDF_PATH = ["pre_check", "definition", "contributor", "customizer", "option_snapshot", "rules", "sandbox", "validator"]
-"""`FULL_PATH` without the throttle, the idempotency store, the handler and the event: the dry run's own steps."""
+"""`FULL_PATH` without the throttle, the handler and the event: the dry run's own steps."""
 
 
 def check(rig: Any, document: Any = None, context: Any = None) -> Any:
@@ -78,15 +78,13 @@ def test_the_digest_is_the_submissions_canonical_digest() -> None:
     assert dry.digest == accepted.digest
 
 
-def test_the_dry_run_takes_every_step_of_the_receiver_except_the_throttle_idempotency_handler_and_events() -> None:
+def test_the_dry_run_takes_every_step_of_the_receiver_except_the_throttle_the_handler_and_events() -> None:
     with started(full=True) as rig:
         outcome = check(rig, context=http_context())
         assert isinstance(outcome, PdfChecked)
         assert rig.trail == PDF_PATH
         assert rig.events == []
         assert rig.handler.calls == []
-        assert rig.idempotency.finds == []
-        assert rig.idempotency.records == []
 
 
 def test_the_dry_run_is_not_counted() -> None:

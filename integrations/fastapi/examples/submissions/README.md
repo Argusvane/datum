@@ -20,18 +20,18 @@ export DATUM_WEB__API__ENDPOINTS__DEFINITION=true
 uv run --frozen --package datum-example-submissions uvicorn app:app --port 8000
 ```
 
-Post a submission (the body is the document and its submit attempt's key; the handler logs one line and answers a
-receipt). Post it again with the same key and the first receipt comes back; the same key with other answers is refused
-with 409 `submission.keyConflict`, and a body without a key with 400:
+Post a submission (the body is the document; the handler logs one line and answers a receipt). Every delivery is
+judged and handed to the handler, so posting it again keeps a second record with a new receipt: an application that
+must keep one record per submission de-duplicates in its own handler.
 
 ```sh
 curl -s -X POST localhost:8000/api/submissions -H 'content-type: application/json' \
-  -d '{"document":{"versionContext":{"form":{"id":"datum-security-suite","version":"1"},"client":{"runtimeVersion":"example"}},"submission":{"locale":"en","values":{"name":"Ada Lovelace","addr":{"city":"London"}}}},"submissionKey":"'"$(uuidgen)"'"}'
+  -d '{"document":{"versionContext":{"form":{"id":"datum-security-suite","version":"1"},"client":{"runtimeVersion":"example"}},"submission":{"locale":"en","values":{"name":"Ada Lovelace","addr":{"city":"London"}}}}}'
 ```
 
-Run the queue consumer (it needs the same environment; it stops when its three sample messages are consumed). Each
-message is submitted under its broker message id, so the broker's second delivery of a message is answered with the
-first receipt:
+Run the queue consumer (it needs the same environment; it stops when its three sample messages are consumed). The
+consumer remembers the broker message ids it has handled, so the broker's second delivery of a message is acknowledged
+without being submitted again:
 
 ```sh
 uv run --frozen --package datum-example-submissions python consumer.py

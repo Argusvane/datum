@@ -149,17 +149,13 @@ class DatumMetricsTest {
                         java.util.concurrent.Future<?> held = first.submit(() -> service.submit(
                                 FormRef.fromDocument(),
                                 Fixtures.envelope("contact", "1", "{\"name\":\"Ada\"}"),
-                                SubmissionContext.of(SubmissionContext.BUS)
-                                        .withSubmissionKey(
-                                                java.util.UUID.randomUUID().toString())));
+                                SubmissionContext.of(SubmissionContext.BUS)));
                         assertThat(engine.holding.await(5, java.util.concurrent.TimeUnit.SECONDS))
                                 .isTrue();
                         SubmissionOutcome busy = service.submit(
                                 FormRef.fromDocument(),
                                 Fixtures.envelope("contact", "1", "{\"name\":\"Bo\"}"),
-                                SubmissionContext.of(SubmissionContext.BUS)
-                                        .withSubmissionKey(
-                                                java.util.UUID.randomUUID().toString()));
+                                SubmissionContext.of(SubmissionContext.BUS));
                         assertThat(busy)
                                 .isInstanceOfSatisfying(
                                         SubmissionOutcome.Unavailable.class,

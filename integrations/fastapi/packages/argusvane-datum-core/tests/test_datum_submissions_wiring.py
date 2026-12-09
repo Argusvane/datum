@@ -34,7 +34,6 @@ KEYWORDS = [
     "choice_options_provider",
     "validators",
     "throttle",
-    "idempotency_store",
     "signature_check",
 ]
 

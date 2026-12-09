@@ -53,11 +53,11 @@ Render a form:
   form.messages = { required: { default: "This field is required.", locales: { "fr-CA": "Ce champ est requis." } } };
   form.addEventListener("datum-submit", ({ detail }) => {
     if (!detail.accepted) return; // the form shows its own validation errors
-    detail.waitUntil(deliver(detail.submission, detail.submissionKey)); // the form stays locked until this settles
+    detail.waitUntil(deliver(detail.submission)); // the form stays locked until this settles
   });
-  async function deliver(submission, submissionKey) {
+  async function deliver(submission) {
     try {
-      const response = await fetch("/api/submissions", { method: "POST", body: JSON.stringify({ document: submission, submissionKey }), signal: AbortSignal.timeout(8000) });
+      const response = await fetch("/api/submissions", { method: "POST", body: JSON.stringify({ document: submission }), signal: AbortSignal.timeout(8000) });
       if (response.ok) {
         const { confirmationNumber } = await response.json();
         form.setNotice({ title: "Application received", details: [{ label: "Confirmation number", value: confirmationNumber }] });

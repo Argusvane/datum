@@ -7,7 +7,6 @@ from typing import Any
 
 import pytest
 from submissions_support import (
-    RecordingIdempotency,
     Repository,
     Rig,
     SourceProvider,
@@ -19,7 +18,6 @@ from submissions_support import (
 
 from datum_core.canonical import canonical_digest
 from datum_core.forms import DataSourceRequest, StoredDefinition
-from datum_core.submissions import RememberedReceipt
 from datum_sandbox.json import JsonValue
 from datum_sandbox.protocol import SandboxResult
 
@@ -31,18 +29,6 @@ class BrokenRepository:
     """A repository whose lookup fails with the secret in its words."""
 
     def current(self, key: str) -> StoredDefinition | None:
-        raise OSError(SECRET)
-
-
-class BlindStore(RecordingIdempotency):
-    def find(self, form_key: str, version: str, submission_key: str) -> RememberedReceipt | None:
-        raise OSError(SECRET)
-
-
-class ForgetfulStore(RecordingIdempotency):
-    def record(
-        self, form_key: str, version: str, submission_key: str, remembered: RememberedReceipt
-    ) -> RememberedReceipt:
         raise OSError(SECRET)
 
 
@@ -67,8 +53,6 @@ def nothing(rig: Rig) -> None:
 PATHS: list[tuple[str, Callable[[], dict[str, Any]], Callable[[Rig], None], dict[str, Any] | None]] = [
     ("a contributor", lambda: {"context_contributors": [contributor_raising]}, nothing, None),
     ("the repository", lambda: {"form_repository": BrokenRepository()}, nothing, None),
-    ("the store's find", lambda: {"idempotency_store": BlindStore([])}, nothing, None),
-    ("the store's record", lambda: {"idempotency_store": ForgetfulStore([])}, nothing, None),
     ("a foreign digest", dict, digest_mismatch, None),
     ("the default handler", lambda: {"handler": None}, nothing, {"name": SECRET}),
     (

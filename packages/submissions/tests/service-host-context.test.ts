@@ -113,7 +113,7 @@ describe("SubmissionService: a host context per call", () => {
   it("receive keeps the server's own calculation over the context, and prints with the same context", async () => {
     const { service, rendered } = await make();
     const { record } = await service.receive(
-      { submissionKey: crypto.randomUUID(), document: envelope({ name: "N", region: "forged" }) },
+      { document: envelope({ name: "N", region: "forged" }) },
       { hostContext: { role: "user", region: "QC" } }
     );
     expect(record.status).toBe("accepted");
@@ -121,16 +121,12 @@ describe("SubmissionService: a host context per call", () => {
     expect(record.clientDerived).toBeUndefined();
     expect(rendered.at(-1)?.hostContext).toEqual({ role: "user", region: "QC" });
 
-    const refused = await service.receive(
-      { submissionKey: crypto.randomUUID(), document: envelope({ name: "N" }) },
-      { hostContext: { role: "admin" } }
-    );
+    const refused = await service.receive({ document: envelope({ name: "N" }) }, { hostContext: { role: "admin" } });
     expect(refused.record.status).toBe("rejected");
     expect(codes(refused.record.errors)).toEqual(["admin_note:required"]);
 
     // Without one: the calculation is kept as sent and listed, as before.
     const kept = await service.receive({
-      submissionKey: crypto.randomUUID(),
       document: envelope({ name: "N", region: "forged" })
     });
     expect(kept.record.values).toEqual({ name: "N", region: "forged" });
@@ -174,9 +170,9 @@ describe("SubmissionService: a host context per call", () => {
       await expect(service.validate({ document }, { hostContext: hostContext as never })).rejects.toThrow(
         HostContextError
       );
-      await expect(
-        service.receive({ submissionKey: crypto.randomUUID(), document }, { hostContext: hostContext as never })
-      ).rejects.toThrow(HostContextError);
+      await expect(service.receive({ document }, { hostContext: hostContext as never })).rejects.toThrow(
+        HostContextError
+      );
     }
     expect(contexts.length).toBe(before);
   });

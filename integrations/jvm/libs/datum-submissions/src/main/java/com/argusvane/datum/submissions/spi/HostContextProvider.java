@@ -18,8 +18,7 @@ import java.util.Optional;
  * <p>Asked once per call that runs the sandbox: a delivery ({@code POST /submissions}), a journey's page or whole-journey
  * check ({@code /submissions/validate}), a dry run ({@code /submissions/test}) and the dry run behind a PDF
  * ({@link SubmissionMode#PDF}; the PDF routes ask again for the print, with the same facts, so the PDF is drawn under the
- * values its answers were judged under). Not asked for a delivery answered before any run (a retry of an attempt the
- * idempotency store knows keeps the first verdict), nor for a refusal before the run (a stale version, a throttle, a
+ * values its answers were judged under). Not asked for a refusal before the run (a stale version, a throttle, a
  * pre-check).
  *
  * <p>The value is JSON data: maps with string keys, lists, strings, finite numbers, booleans and null, whatever Jackson

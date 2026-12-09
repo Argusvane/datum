@@ -22,7 +22,7 @@ protocol (`allocate`; `append` and `recent`; `find` and `record_use`) and never 
 store-neutral. The races run 8 threads at once; the contract fixes 8.
 
 Libraries: `threading` and `concurrent.futures` (standard library) run the race;
-`datum_core.testing.idempotency_contract` is the pattern for a store contract; nothing else has a TSA store vocabulary.
+`datum_core.testing.forms_contract` is the pattern for a store contract; nothing else has a TSA store vocabulary.
 """
 
 # ruff: noqa: S101, D102 - a contract is assertions, and each test name is its sentence

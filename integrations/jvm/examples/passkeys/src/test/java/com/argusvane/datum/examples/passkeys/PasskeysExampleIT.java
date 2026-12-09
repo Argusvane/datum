@@ -12,7 +12,6 @@ import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.util.Base64;
 import java.util.Map;
-import java.util.UUID;
 import org.junit.jupiter.api.MethodOrderer;
 import org.junit.jupiter.api.Order;
 import org.junit.jupiter.api.Tag;
@@ -91,8 +90,6 @@ class PasskeysExampleIT implements PasskeysContract {
             HttpClient.newBuilder().followRedirects(HttpClient.Redirect.NEVER).build();
     private static final SoftwareAuthenticator AUTHENTICATOR = new SoftwareAuthenticator();
     private static ObjectNode signedOnce;
-    /** The submit attempt {@link #signedOnce} was delivered under. */
-    private static final String SIGNED_ONCE_KEY = UUID.randomUUID().toString();
 
     record Reply(int status, String body) {
         JsonNode json() {
@@ -174,13 +171,9 @@ class PasskeysExampleIT implements PasskeysContract {
         return new Reply(response.statusCode(), response.body());
     }
 
-    /** The receive body: the document and the key of its submit attempt (a retry of the attempt sends the same key). */
-    private static Map<String, Object> delivery(ObjectNode document, String submissionKey) {
-        return Map.of("document", document, "submissionKey", submissionKey);
-    }
-
+    /** The receive body: {@code {document}}. */
     private static Map<String, Object> delivery(ObjectNode document) {
-        return delivery(document, UUID.randomUUID().toString());
+        return Map.of("document", document);
     }
 
     private static ObjectNode envelope(String name) {
@@ -286,7 +279,7 @@ class PasskeysExampleIT implements PasskeysContract {
 
         signedOnce = AUTHENTICATOR.signSubmission(envelope("Ada Lovelace"), Map.of("statement", STATEMENT));
         VERIFIED.clear();
-        Reply accepted = send("POST", "/api/submissions", delivery(signedOnce, SIGNED_ONCE_KEY), "ada");
+        Reply accepted = send("POST", "/api/submissions", delivery(signedOnce), "ada");
 
         assertThat(accepted.status()).as(accepted.body()).isEqualTo(200);
         assertThat(VERIFIED).as("one valid event, for the stored document").containsExactly("valid");
@@ -311,8 +304,7 @@ class PasskeysExampleIT implements PasskeysContract {
 
         VERIFIED.clear();
         FAIL_NEXT.set(true);
-        String attempt = UUID.randomUUID().toString();
-        Reply failed = send("POST", "/api/submissions", delivery(document, attempt), "ada");
+        Reply failed = send("POST", "/api/submissions", delivery(document), "ada");
 
         assertThat(failed.status()).as(failed.body()).isGreaterThanOrEqualTo(500);
         assertThat(VERIFIED)
@@ -325,13 +317,10 @@ class PasskeysExampleIT implements PasskeysContract {
                 .as("and so was the counter")
                 .isEqualTo(counterBefore);
 
-        // The same attempt again: a delivery the handler did not store left its key free.
-        Reply again = send("POST", "/api/submissions", delivery(document, attempt), "ada");
+        // The same document again: the claim given back, it is accepted.
+        Reply again = send("POST", "/api/submissions", delivery(document), "ada");
 
         assertThat(again.status()).as(again.body()).isEqualTo(200);
-        assertThat(again.json().path("handled").asBoolean(false))
-                .as("the failed delivery was not remembered as handled")
-                .isFalse();
         assertThat(VERIFIED).as("the stored retry is the one valid event").containsExactly("valid");
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM datum_passkey_use", Long.class))
                 .isEqualTo(claimsBefore + 1);
@@ -341,16 +330,13 @@ class PasskeysExampleIT implements PasskeysContract {
 
     @Test
     @Order(5)
-    void theSameSignedDocumentIsAnsweredOnceAndAChangedOneIsRefused() throws Exception {
-        // The same attempt again (its key and its document) is a redelivery: the receiver answers the FIRST receipt
-        // (handled: true) and neither calls the handler nor claims anything more. (The replay guard itself, for a
-        // document this instance has not
-        // seen, is the signature check's: see datum-webauthn's SignedSubmissionSeamTest.)
+    void theSameSignedDocumentIsRefusedAsAReplayAndAChangedOneIsRefused() throws Exception {
+        // The same signed document again is a new delivery, and the signature check's replay guard refuses it: this
+        // passkey signed this digest before, and nothing more is claimed.
         long claims = jdbc.queryForObject("SELECT COUNT(*) FROM datum_passkey_use", Long.class);
-        Reply replay = send("POST", "/api/submissions", delivery(signedOnce, SIGNED_ONCE_KEY), "ada");
-        assertThat(replay.status()).as(replay.body()).isEqualTo(200);
-        assertThat(replay.json().get("handled").asBoolean()).isTrue();
-        assertThat(replay.json().get("reference").asString()).isEqualTo("PETITION-0001");
+        Reply replay = send("POST", "/api/submissions", delivery(signedOnce), "ada");
+        assertThat(replay.status()).as(replay.body()).isEqualTo(422);
+        assertThat(replay.code()).isEqualTo("signature.invalid");
 
         // The signature was made over other answers: the signed text no longer matches what arrives.
         ObjectNode changed = signedOnce.deepCopy();
@@ -358,11 +344,6 @@ class PasskeysExampleIT implements PasskeysContract {
         Reply forged = send("POST", "/api/submissions", delivery(changed), "ada");
         assertThat(forged.status()).as(forged.body()).isEqualTo(422);
         assertThat(forged.code()).isEqualTo("signature.invalid");
-        // Under the first attempt's key the changed document is refused before it is judged: the key was accepted with
-        // another document.
-        Reply reused = send("POST", "/api/submissions", delivery(changed, SIGNED_ONCE_KEY), "ada");
-        assertThat(reused.status()).as(reused.body()).isEqualTo(409);
-        assertThat(reused.code()).isEqualTo("submission.keyConflict");
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM datum_passkey_use", Long.class))
                 .as("nothing more was claimed")
                 .isEqualTo(claims);

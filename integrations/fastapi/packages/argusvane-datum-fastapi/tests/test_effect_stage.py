@@ -96,11 +96,9 @@ class Scenario:
         self.order.append(f"event {type(event).__name__}")
         self.parts.record(event)
 
-    def post(
-        self, http: httpx2.AsyncClient, *, key: str | None = None, **values: Any
-    ) -> "asyncio.Task[httpx2.Response]":
+    def post(self, http: httpx2.AsyncClient, **values: Any) -> "asyncio.Task[httpx2.Response]":
         document = envelope(values=values) if values else envelope()
-        return asyncio.create_task(http.post("/api/submissions", content=body_of(document, key=key), headers=JSON))
+        return asyncio.create_task(http.post("/api/submissions", content=body_of(document), headers=JSON))
 
 
 # -- the native cancel -------------------------------------------------------------------------------------------------
@@ -118,21 +116,21 @@ async def test_a_native_task_cancel_of_the_request_still_completes_the_effect_an
     assert len(run.parts.handler.calls) == 1
 
 
-async def test_after_the_cancelled_call_ended_a_repeat_is_a_redelivery_because_the_record_was_made() -> None:
+async def test_after_the_cancelled_call_ended_a_repeat_is_a_record_of_its_own_beside_the_one_made() -> None:
     run = Scenario()
     async with run.datum, client(run.app) as http:
         runner = run.datum.runner
         assert runner is not None
-        request = run.post(http, key="attempt-1")
+        request = run.post(http)
         await until(lambda: runner.in_flight == 1)
         request.cancel()
         with pytest.raises(asyncio.CancelledError):
             await request
         run.gate.set()
         await until(lambda: runner.in_flight == 0)
-        again = await run.post(http, key="attempt-1")
-    assert again.json()["handled"] is True
-    assert len(run.parts.handler.calls) == 1
+        again = await run.post(http)
+    assert again.status_code == 200
+    assert len(run.parts.handler.calls) == 2
 
 
 async def test_the_slot_stays_taken_while_the_cancelled_call_drains_and_is_free_after() -> None:

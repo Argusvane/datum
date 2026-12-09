@@ -33,11 +33,9 @@ from datum_core.submissions import (
     Checked,
     DryRun,
     FormRef,
-    KeyConflict,
     Malformed,
     NotFound,
     Outdated,
-    Redelivered,
     Refused,
     Reject,
     Rejected,
@@ -52,8 +50,6 @@ from datum_sandbox.wasi import EngineBusyError
 
 VARIANTS = (
     Accepted,
-    Redelivered,
-    KeyConflict,
     Rejected,
     Checked,
     DryRun,
@@ -111,14 +107,14 @@ def test_accepted_carries_a_validators_warnings() -> None:
     assert warning in outcome.submission.warnings
 
 
-def test_redelivered_answers_the_first_receipt_and_never_calls_the_handler_again(rig: Rig) -> None:
-    first = rig.submit(envelope(), bus(submission_key="attempt-1"))
-    again = rig.submit(envelope(), bus(submission_key="attempt-1"))
+def test_a_repeated_delivery_is_accepted_again_with_a_receipt_of_its_own(rig: Rig) -> None:
+    first = rig.submit(envelope(), bus())
+    again = rig.submit(envelope(), bus())
     assert isinstance(first, Accepted)
-    assert isinstance(again, Redelivered)
-    assert again.receipt == first.receipt
-    assert again.digest == first.submission.digest
-    assert len(rig.handler.calls) == 1
+    assert isinstance(again, Accepted)
+    assert again.receipt != first.receipt
+    assert again.submission.digest == first.submission.digest
+    assert len(rig.handler.calls) == 2
 
 
 def test_rejected_carries_the_kernels_errors_and_the_stage_that_refused(rig: Rig) -> None:
@@ -128,7 +124,6 @@ def test_rejected_carries_the_kernels_errors_and_the_stage_that_refused(rig: Rig
     assert {(field, code) for field, code, _ in outcome.errors} == {("name", "required")}
     assert outcome.stage == "sandbox"
     assert rig.handler.calls == []
-    assert rig.idempotency.records == []
 
 
 def test_a_validators_error_is_rejected_at_the_server_stage() -> None:
@@ -149,7 +144,6 @@ def test_checked_is_the_validate_verdict_and_stores_nothing(rig: Rig) -> None:
     assert outcome.accepted is True
     assert outcome.errors == ()
     assert rig.handler.calls == []
-    assert rig.idempotency.records == []
     assert [type(event).__name__ for event in rig.events] == ["JourneyCheckedEvent"]
 
 
@@ -168,7 +162,6 @@ def test_dry_run_reports_every_check_without_the_handler_or_a_receipt(rig: Rig) 
     assert outcome.errors == ()
     assert outcome.report is not None
     assert rig.handler.calls == []
-    assert rig.idempotency.records == []
     assert rig.events == []
 
 
@@ -299,30 +292,21 @@ def test_unavailable_reason_is_never_the_causes_text(rig: Rig) -> None:
 
 def test_a_wrapped_and_a_bare_document_are_the_same_submission_with_one_digest(rig: Rig) -> None:
     document = envelope()
-    first = rig.submit(wrapped(document), bus(submission_key="attempt-1"))
-    second = rig.submit(document, bus(submission_key="attempt-1"))
+    first = rig.submit(wrapped(document), bus())
+    second = rig.submit(document, bus())
     assert isinstance(first, Accepted)
-    assert isinstance(second, Redelivered)
-    assert second.digest == first.submission.digest == canonical_digest(document)
+    assert isinstance(second, Accepted)
+    assert second.submission.digest == first.submission.digest == canonical_digest(document)
 
 
 def test_the_closing_match_over_the_union_is_exhaustive() -> None:
     def label(outcome: SubmissionOutcome) -> str:
         match outcome:
-            case Accepted() | Redelivered():
+            case Accepted():
                 return "receipt"
             case Rejected() | Checked() | DryRun():
                 return "verdict"
-            case (
-                Outdated()
-                | NotFound()
-                | Malformed()
-                | TooLarge()
-                | Refused()
-                | Throttled()
-                | Unavailable()
-                | KeyConflict()
-            ):
+            case Outdated() | NotFound() | Malformed() | TooLarge() | Refused() | Throttled() | Unavailable():
                 return "refusal"
             case _ as unreachable:
                 typing.assert_never(unreachable)

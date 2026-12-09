@@ -11,7 +11,6 @@ import com.argusvane.datum.forms.snapshot.InMemoryDefinitionSnapshotStore;
 import com.argusvane.datum.sandbox.protocol.SandboxService;
 import com.argusvane.datum.sandbox.runtime.TestRuntime;
 import com.argusvane.datum.submissions.Fixtures;
-import com.argusvane.datum.submissions.idempotency.InMemorySubmissionIdempotencyStore;
 import com.argusvane.datum.submissions.service.SubmissionOutcome.Accepted;
 import com.argusvane.datum.submissions.service.SubmissionOutcome.Checked;
 import com.argusvane.datum.submissions.service.SubmissionOutcome.DryRun;
@@ -75,15 +74,13 @@ class ChoiceOptionsTest {
                         .build())
                 .dataSources(new DataSourceOptions(null, Duration.ofSeconds(2), null))
                 .handler(submission -> new SubmissionReceipt("id-" + UUID.randomUUID(), "REF", null))
-                .idempotency(new InMemorySubmissionIdempotencyStore(100))
                 .choiceOptionsProvider(provider)
                 .events(event -> {})
                 .build();
     }
 
     private static SubmissionContext caller() {
-        return SubmissionContext.of(SubmissionContext.BUS)
-                .withSubmissionKey(UUID.randomUUID().toString());
+        return SubmissionContext.of(SubmissionContext.BUS);
     }
 
     private static ObjectNode contact() {

@@ -55,7 +55,7 @@ describe("the TST catalogue", () => {
         vector.id
       ).toContain("engine/tests/form-tests/kernel-test-op.test.ts");
     }
-    expect(VECTOR_SET_ID).toBe("2026.12.02-1");
+    expect(VECTOR_SET_ID).toBe("2026.12.09-1");
   });
 
   it("builds its big inputs when a run needs them: no request in the catalogue is over a few KiB", () => {

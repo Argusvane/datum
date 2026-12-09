@@ -37,7 +37,6 @@ function record(values: Record<string, unknown>, extra: Partial<SubmissionRecord
       submission: { locale: "en", values }
     },
     digest: "d-r1",
-    submissionKey: "k-r1",
     locale: "en",
     source: "renderer",
     errors: [],

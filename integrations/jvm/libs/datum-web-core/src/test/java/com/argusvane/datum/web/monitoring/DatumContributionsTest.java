@@ -24,13 +24,13 @@ class DatumContributionsTest {
                         .withDetail("engine", () -> "endive")
                         .withDetail("nativeProvider", () -> null),
                 DatumCapability.of("forms"),
-                DatumCapability.of("submissions").withDetail("idempotency", () -> "memory"),
+                DatumCapability.of("submissions").withDetail("throttle", () -> "memory"),
                 DatumCapability.of("webauthn").withEndpoint("webauthn", "/api/webauthn"));
 
         assertThat(capabilities.present()).containsExactly("forms", "submissions", "webauthn");
         assertThat(capabilities.details())
                 .as("a null detail is left out")
-                .containsExactly(Map.entry("engine", "endive"), Map.entry("idempotency", "memory"));
+                .containsExactly(Map.entry("engine", "endive"), Map.entry("throttle", "memory"));
         assertThat(capabilities.endpoints()).containsExactly(Map.entry("webauthn", "/api/webauthn"));
     }
 

@@ -8,7 +8,6 @@ from typing import Any
 
 from submissions_support import (
     Handler,
-    RecordingIdempotency,
     RecordingSandbox,
     RecordingThrottle,
     Repository,
@@ -30,7 +29,6 @@ class Parts:
     def __post_init__(self) -> None:
         self.sandbox = RecordingSandbox(self.trail)
         self.repository = Repository(self.trail, definition())
-        self.idempotency = RecordingIdempotency(self.trail)
         self.throttle = RecordingThrottle(self.trail)
         self.handler = Handler(self.trail)
 
@@ -38,7 +36,6 @@ class Parts:
         options: dict[str, Any] = {
             "repository": self.repository,
             "sandbox": lambda: self.sandbox,
-            "idempotency_store": self.idempotency,
             "events": EventDispatcher([(DatumEvent, self.events.append)]),
             "max_document_bytes": 1024 * 1024,
             "handler": self.handler,

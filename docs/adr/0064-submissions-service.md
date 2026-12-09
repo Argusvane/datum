@@ -1,7 +1,8 @@
 # ADR 0064: A Submissions Service: `@argusvane/datum-submissions`
 
 ## Status
-Accepted.
+Accepted. Decision 5 (a submission is identified by its key) is superseded by
+[ADR 0184](0184-every-delivery-is-a-new-record.md): every delivery is a new record.
 
 ## Context
 

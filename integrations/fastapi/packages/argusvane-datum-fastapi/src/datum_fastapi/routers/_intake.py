@@ -25,7 +25,7 @@ from fastapi import Request, Response
 from datum_core.aio import count_address
 from datum_core.config.models import ThrottleKind
 from datum_core.http import Refused, inspect_answer, parse_json_body, resolve_correlation_id, submission_answer
-from datum_core.submissions import SUBMISSION_KEY, InspectOutcome, SubmissionContext, SubmissionOutcome, Throttled
+from datum_core.submissions import InspectOutcome, SubmissionContext, SubmissionOutcome, Throttled
 from datum_core.throttle import ThrottleKey, address_key
 from datum_fastapi.body import Admit
 from datum_fastapi.routing import AnswerError, write
@@ -123,18 +123,6 @@ def address_limit(datum: "Datum", mode: str) -> Admit:
     return admit
 
 
-def submission_key_of(document: JsonValue) -> str | None:
-    """Return the submission key a delivery carries beside its document (`{document, submissionKey}`), or None.
-
-    The browser mints one per submit attempt and sends it again on a retry. None for a body without a usable key,
-    which the service refuses as a 400 `bad_document`, like any delivery without one.
-    """
-    if not isinstance(document, dict) or "document" not in document or "versionContext" in document:
-        return None
-    key = document.get("submissionKey")
-    return key if isinstance(key, str) and SUBMISSION_KEY.fullmatch(key) is not None else None
-
-
 def principal_name(principal: object | None) -> str | None:
     """Return the name a throttle counts a principal under: a string itself, else `username` or `name`, else none."""
     if principal is None:
@@ -148,12 +136,8 @@ def principal_name(principal: object | None) -> str | None:
     return None
 
 
-def context_of(
-    request: Request, principal: object | None, body: bytes, *, submission_key: str | None = None
-) -> SubmissionContext:
+def context_of(request: Request, principal: object | None, body: bytes) -> SubmissionContext:
     """Build the context of an HTTP delivery: channel, client address, agent, safe headers, throttle key, body digest.
-
-    `submission_key` is the delivery's own (`submission_key_of`); a check or a dry run has none.
 
     The address is `request.client` only (a spoofable `X-Forwarded-For` never reaches the key; the ASGI server's
     proxy-header handling decides what `request.client` is). A caller with no address is counted by principal alone.
@@ -169,7 +153,6 @@ def context_of(
         headers=headers,
         throttle_key=ThrottleKey(ip=address, principal=principal_name(principal), channel=HTTP_CHANNEL),
         body_digest=hashlib.sha256(body).hexdigest(),
-        submission_key=submission_key,
     )
 
 

@@ -114,7 +114,7 @@ describe("SubmissionService: catalog and receive", () => {
     const { service, store } = make();
     await service.register(INTAKE);
     const document = envelopeOf({ ...GOOD_VALUES, rogue: "stripped" });
-    const result = await service.receive({ submissionKey: crypto.randomUUID(), document }, { source: "renderer" });
+    const result = await service.receive({ document }, { source: "renderer" });
     expect(result.errors).toEqual([]);
     expect(result.record).toMatchObject({
       id: "rec-1",
@@ -149,7 +149,6 @@ describe("SubmissionService: catalog and receive", () => {
     const { service } = make();
     await service.register(INTAKE);
     const result = await service.receive({
-      submissionKey: crypto.randomUUID(),
       document: envelopeOf({ email: "not-an-email", notes: "x" })
     });
     expect(result.record.status).toBe("rejected");
@@ -167,7 +166,6 @@ describe("SubmissionService: catalog and receive", () => {
     const { service } = make();
     const entry = await service.register(INTAKE, { validation: { unknownFields: "reject" } });
     const rejected = await service.receive({
-      submissionKey: crypto.randomUUID(),
       formId: "intake",
       formVersion: "1.0.0",
       values: { ...GOOD_VALUES, rogue: 1 },
@@ -189,7 +187,6 @@ describe("SubmissionService: catalog and receive", () => {
     expect(
       (
         await service.receive({
-          submissionKey: crypto.randomUUID(),
           formId: "intake",
           formVersion: "1.0.0",
           values: { ...GOOD_VALUES, rogue: 1 }
@@ -199,16 +196,16 @@ describe("SubmissionService: catalog and receive", () => {
 
     await expect(
       service.receive({
-        submissionKey: crypto.randomUUID(),
         document: {
           ...envelopeOf(GOOD_VALUES),
           versionContext: { ...envelopeOf(GOOD_VALUES).versionContext, form: { id: "intake", version: "9.0.0" } }
         }
       })
     ).rejects.toBeInstanceOf(SubmissionServiceError);
-    await expect(
-      service.receive({ submissionKey: crypto.randomUUID(), formId: "other", formVersion: "1", values: {} })
-    ).rejects.toMatchObject({ code: "unknown_form", message: expect.stringContaining('"other"') });
+    await expect(service.receive({ formId: "other", formVersion: "1", values: {} })).rejects.toMatchObject({
+      code: "unknown_form",
+      message: expect.stringContaining('"other"')
+    });
   });
 
   it("judges through a program host the same way: __datum_run with the context as JSON", async () => {
@@ -238,7 +235,7 @@ describe("SubmissionService: catalog and receive", () => {
       validator: createProgramHostValidator(host)
     });
     await service.register(INTAKE);
-    const result = await service.receive({ submissionKey: crypto.randomUUID(), document: envelopeOf(GOOD_VALUES) });
+    const result = await service.receive({ document: envelopeOf(GOOD_VALUES) });
     expect(result.record.status).toBe("accepted");
     // The program proves its ABI once, then judges.
     expect(calls).toEqual(["__datum_inspect", "__datum_run"]);
@@ -247,9 +244,8 @@ describe("SubmissionService: catalog and receive", () => {
   it("deletes records and entries, cascading when asked", async () => {
     const { service } = make();
     await service.register(INTAKE);
-    await service.receive({ submissionKey: crypto.randomUUID(), document: envelopeOf(GOOD_VALUES) });
+    await service.receive({ document: envelopeOf(GOOD_VALUES) });
     await service.receive({
-      submissionKey: crypto.randomUUID(),
       document: envelopeOf({ ...GOOD_VALUES, notes: "another delivery" })
     });
     await service.deleteRecord("rec-1");
@@ -266,7 +262,7 @@ describe("SubmissionService: inspecting documents", () => {
     const service = createSubmissionService({ store, validator: createKernelValidator(), ids: () => "rec-x" });
     await service.register(INTAKE);
     const document = envelopeOf(GOOD_VALUES);
-    await service.receive({ submissionKey: crypto.randomUUID(), document });
+    await service.receive({ document });
     const inspection = await service.inspectDocument({ kind: "json", text: JSON.stringify(document) });
     expect(inspection).toMatchObject({
       kind: "envelope",
@@ -309,7 +305,7 @@ describe("SubmissionService: inspecting documents", () => {
         }
       ]
     } as CanonicalSubmission;
-    const received = await service.receive({ submissionKey: crypto.randomUUID(), document: signed });
+    const received = await service.receive({ document: signed });
     expect(received.record.signatures?.envelope).toEqual({ count: 1, status: "unverifiable", scope: "envelope" });
     const record = await service.inspectRecord(received.record.id);
     expect(record.envelope.signatures[0]).toMatchObject({ provider: "demo", status: "unverifiable" });
@@ -335,17 +331,18 @@ describe("SubmissionService: signature entries of the wrong shape", () => {
       const embedded = { ...document, signatures: [entry] };
       const wrapper = { format, payload: document, signatures: [entry] };
       for (const body of [embedded, wrapper]) {
-        await expect(
-          service.receive({ submissionKey: crypto.randomUUID(), document: body as never })
-        ).rejects.toMatchObject({ code: "bad_document", message: expect.stringContaining("Signature 1") });
+        await expect(service.receive({ document: body as never })).rejects.toMatchObject({
+          code: "bad_document",
+          message: expect.stringContaining("Signature 1")
+        });
         await expect(service.inspectDocument({ kind: "json", text: JSON.stringify(body) })).rejects.toMatchObject({
           code: "bad_document",
           message: expect.stringContaining("signature 1")
         });
       }
     }
-    await expect(
-      service.receive({ submissionKey: crypto.randomUUID(), document: { ...document, signatures: {} } as never })
-    ).rejects.toMatchObject({ code: "bad_document" });
+    await expect(service.receive({ document: { ...document, signatures: {} } as never })).rejects.toMatchObject({
+      code: "bad_document"
+    });
   });
 });

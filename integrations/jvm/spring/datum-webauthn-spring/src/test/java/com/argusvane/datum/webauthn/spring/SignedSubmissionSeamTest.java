@@ -139,8 +139,7 @@ class SignedSubmissionSeamTest {
                 null,
                 JsonNodeFactory.instance.arrayNode(),
                 null,
-                "http",
-                "attempt-1");
+                "http");
     }
 
     private static final SubmissionReceipt RECEIPT = new SubmissionReceipt("id-1", "PETITION-1", null);

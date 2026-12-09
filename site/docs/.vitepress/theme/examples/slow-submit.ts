@@ -91,15 +91,15 @@ export const slowSubmitExample: ExampleSpec = {
       `// waitUntil settles. It has no timeout of its own: the signal on the fetch is the timeout.`,
       `form.addEventListener("datum-submit", ({ detail }) => {`,
       `  if (!detail.accepted) return;`,
-      `  detail.waitUntil(deliver(detail.submission, detail.submissionKey));`,
+      `  detail.waitUntil(deliver(detail.submission));`,
       `});`,
       ``,
-      `async function deliver(submission, submissionKey) {`,
+      `async function deliver(submission) {`,
       `  try {`,
       `    const response = await fetch("/api/submissions", {`,
       `      method: "POST",`,
       `      headers: { "content-type": "application/json" },`,
-      `      body: JSON.stringify({ document: submission, submissionKey }),`,
+      `      body: JSON.stringify({ document: submission }),`,
       `      signal: AbortSignal.timeout(${TIMEOUT_MS})`,
       `    });`,
       `    if (response.ok) {`,
@@ -142,7 +142,7 @@ export const slowSubmitExample: ExampleSpec = {
     return {
       delay,
       status: 200,
-      body: { id: "sub_7f3a", reference: CONFIRMATION, status: "accepted", digest: "sha256:9c1e4b", handled: false }
+      body: { id: "sub_7f3a", reference: CONFIRMATION, status: "accepted", digest: "sha256:9c1e4b" }
     };
   }
 };

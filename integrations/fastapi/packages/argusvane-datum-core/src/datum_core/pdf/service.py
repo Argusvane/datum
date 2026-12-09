@@ -9,8 +9,8 @@ For the operations that answer PDF bytes the order is contract, one step at a ti
 so a refused PDF costs no signature, no timestamp, no serial and no event: every validator sees the bytes `complete`
 embeds into, before any key is used. `render_submission` prints an accepted submission (no throttle, no dry run: the
 answers were judged when they were accepted) with the submission's digest as the document's identity and the server's
-key as the seal. A redelivered accepted submission is never sealed twice: the idempotency layer answers the stored
-receipt and the handler, where an application calls `render_submission`, does not run again.
+key as the seal. Every accepted delivery reaches the handler, a repeated one too: a handler that calls
+`render_submission` and must seal one PDF per submission de-duplicates before it does.
 
 `verify` reads a file: the size cap and the `%PDF-` check first (a file that is not a PDF costs no throttle check and no
 run), the throttle, the program's report, then the host's checks (`datum_core.pdf.verify`) and `PdfVerifiedEvent`.

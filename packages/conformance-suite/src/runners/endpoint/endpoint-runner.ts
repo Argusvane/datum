@@ -404,9 +404,6 @@ async function runRow(runtime: Runtime, vector: Vector, row: EndpointRow): Promi
   if (row.procedure === "validate-stores-nothing") {
     return storesNothing(runtime, vector, row);
   }
-  if (row.procedure === "replay-same-record") {
-    return replaySameRecord(runtime, vector, row);
-  }
   let last: Sent | undefined;
   let elapsedMs = 0;
   let firstByteMs = 0;
@@ -476,75 +473,6 @@ async function storesNothing(runtime: Runtime, vector: Vector, row: EndpointRow)
     connectMs: check.connectMs ?? 0,
     requests: check.sent ? 1 : 0,
     last: check
-  };
-}
-
-/** The record id a receipt carries (`id`, or a record's `record.id`), as text; undefined when the answer holds none. */
-function recordIdOf(sent: Sent): string | undefined {
-  const body = sent.response?.json;
-  if (body === null || typeof body !== "object" || Array.isArray(body)) {
-    return undefined;
-  }
-  const record = body as { id?: unknown; record?: { id?: unknown } };
-  const id = record.id ?? record.record?.id;
-  return typeof id === "string" || typeof id === "number" ? String(id) : undefined;
-}
-
-/**
- * REC-12: the same delivery twice. Handled is the first record again (the same id): a retry of one
- * attempt is never refused, so a 409 is a defect as much as a second accepted record under another id.
- * The answer is the evidence: both ids, the second status and the outcome the rows assert.
- */
-async function replaySameRecord(runtime: Runtime, vector: Vector, row: EndpointRow): Promise<RowRun> {
-  let first: Sent | undefined;
-  let second: Sent | undefined;
-  for (const [at, request] of row.requests.entries()) {
-    const sent = await sendSpec(runtime, request, `${vector.id}/${row.id}#${at + 1}`);
-    if (at === 0) {
-      first = sent;
-    } else {
-      second = sent;
-    }
-  }
-  if (first === undefined || second === undefined) {
-    return {
-      observation: { kind: "refusal", refusal: "other", detail: "a replay row needs two requests" },
-      elapsedMs: 0,
-      last: first
-    };
-  }
-  const firstId = recordIdOf(first);
-  const secondId = recordIdOf(second);
-  const accepted = first.observation.kind === "verdict" && first.observation.accepted;
-  const sameRecord = secondId !== undefined && secondId === firstId;
-  const conflict = second.observation.kind === "refusal" && second.observation.refusal === "outdated";
-  const broke = [first, second].find((sent) => violatesNever500(sent.observation));
-  if (broke !== undefined) {
-    return { observation: broke.observation, ...pairTimes(first, second), last: second };
-  }
-  return {
-    observation: {
-      kind: "answer",
-      json: {
-        firstAccepted: accepted,
-        firstId: firstId ?? null,
-        secondId: secondId ?? null,
-        secondStatus: second.response?.status ?? null,
-        outcome: !accepted ? "first-not-accepted" : sameRecord ? "same-record" : conflict ? "conflict" : "new-record",
-        handled: accepted && sameRecord
-      }
-    },
-    ...pairTimes(first, second),
-    last: second
-  };
-}
-
-function pairTimes(first: Sent, second: Sent): Pick<RowRun, "elapsedMs" | "firstByteMs" | "connectMs" | "requests"> {
-  return {
-    elapsedMs: first.elapsedMs + second.elapsedMs,
-    firstByteMs: first.firstByteMs + second.firstByteMs,
-    connectMs: (first.connectMs ?? 0) + (second.connectMs ?? 0),
-    requests: (first.sent ? 1 : 0) + (second.sent ? 1 : 0)
   };
 }
 

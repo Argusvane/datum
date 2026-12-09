@@ -150,14 +150,6 @@ The output size caps of a run are fixed and have no property.
 | `datum.host.locked-answers` | `refuse` | What an answer on a disabled or read-only field that is not its default does. `refuse`: the submission is refused with `field.locked`, or `field.lockedByServer` when the lock may be the server's alone (a rule the browser does not apply as the server does). `reset`: the default is put back and the rest is judged. Only a default the server can work out is checked: a literal, or one reading `host.`. A default reading the day is not. |
 | `datum.host.rows-cap` | unset (500) | The most rows a data grid or a repeating section may hold, a whole number from 1 to 9007199254740991, sent to the program as `rowsCap`; a submission holding more is refused with `rows.max`. Unset, the program's 500 stands. Any other value (0, a negative number, a fraction, a word) stops the start naming the property. A grid's own `maxRows` still applies below it, and an authored `maxRows` above 500 is still read as 500. Give the page's `rows-cap` the same number. |
 
-## Submissions
-
-`datum.submissions.*`: settings of the development defaults the submissions module supplies. An application that supplies its own store ignores them.
-
-| Property | Default | Meaning |
-|---|---|---|
-| `datum.submissions.idempotency.memory-size` | `10000` | How many accepted documents the in-memory idempotency store remembers (used when there is no `DataSource` and no store bean); past it the oldest is forgotten. From `16` to `10000000`, otherwise the start stops. |
-
 ## Forms
 
 `datum.forms.*`: where definitions are read and how they are cached. Values below their minimum stop the start.

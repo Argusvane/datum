@@ -903,7 +903,7 @@ export const EVENTS = {
   "datum-form": [
     [
       "datum-submit",
-      "An accepted submission; detail carries the answers, and detail.submissionKey the attempt's key, which the page sends beside the document ({ document, submissionKey }) and again unchanged when it retries the delivery. detail.trigger is \"agent\" when a browser assistant's submit tool started it, and detail.agent (an AgentProvenance) says which answers the assistant's tools wrote last; both are absent where the element's tools were never live: a form that has only ever been sealed adds none."
+      "An accepted submission; detail carries the answers, which the page delivers as { document: detail.signed ?? detail.submission }. detail.trigger is \"agent\" when a browser assistant's submit tool started it, and detail.agent (an AgentProvenance) says which answers the assistant's tools wrote last; both are absent where the element's tools were never live: a form that has only ever been sealed adds none."
     ],
     ["datum-change", "A settled value change."],
     ["datum-validated", "Validation finished."],

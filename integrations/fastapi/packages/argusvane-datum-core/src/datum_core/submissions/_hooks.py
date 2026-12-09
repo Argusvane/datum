@@ -1,8 +1,8 @@
-"""The submission hooks: callable types, the pre-check's two answers and their mapping, the stores.
+"""The submission hooks: callable types, the pre-check's two answers and their mapping, the signature slot.
 
 A one-method hook is a callable type answering `T | Awaitable[T]`; an awaitable goes through the service's awaiter.
-The stores are small Protocols, never `runtime_checkable`. Hooks are sequences on the `Datum` constructor, run in
-list order.
+The signature slot is a small Protocol, never `runtime_checkable`. Hooks are sequences on the `Datum` constructor, run
+in list order.
 """
 
 import re
@@ -15,7 +15,6 @@ from datum_core.submissions._model import (
     AcceptedSubmission,
     ChoiceOptions,
     IncomingSubmission,
-    RememberedReceipt,
     RunSettings,
     SubmissionContext,
     SubmissionReceipt,
@@ -35,7 +34,6 @@ __all__ = [
     "Reject",
     "RulesProvider",
     "SubmissionHandler",
-    "SubmissionIdempotencyStore",
     "SubmissionPreCheck",
     "SubmissionSignatureCheck",
     "SubmissionValidator",
@@ -73,7 +71,10 @@ type SubmissionPreCheck = Callable[[IncomingSubmission], MaybeAwaitable[PreCheck
 """Runs after the throttle and before the definition is read, in every mode; the first `Reject` stops the rest."""
 
 type SubmissionHandler = Callable[[AcceptedSubmission], MaybeAwaitable[SubmissionReceipt]]
-"""The effect: store, deliver or issue an accepted submission and answer its receipt; idempotent on `submission_key`."""
+"""The effect: store, deliver or issue an accepted submission and answer its receipt.
+
+It runs for every accepted delivery, a repeated one too (a double click, a proxy's retry): a host that must keep one
+record per submission de-duplicates in the handler, on a key of its own (a unique constraint in its table, say)."""
 
 type SubmissionValidator = Callable[[ValidatedSubmission, SubmissionContext], MaybeAwaitable[HookFindings | None]]
 """Runs after the sandbox and before the effect: errors refuse, warnings ride along. All run, in list order."""
@@ -89,7 +90,7 @@ may see), it answers a JSON object, or None for no context (every rule reading `
 before the key existed). It is never read from the request body. An object the sandbox cannot take as JSON (a key
 that is not text, a number JSON cannot carry, a value with no JSON form, deeper than 64 levels below a key, more than
 1,000,000 values) is the host's own bug and answers `Unavailable` `server.unavailable`, as a raise does; a
-`HookRefusedError` is raised as it is. One provider per `Datum`; a retry of a known submit attempt asks none."""
+`HookRefusedError` is raised as it is. One provider per `Datum`."""
 
 type ChoiceOptionsProvider = Callable[[str, SubmissionContext], MaybeAwaitable[ChoiceOptions | None]]
 """The options the host drew for its choices (the run's `choiceOptions`), worked out by the host for one call.
@@ -145,30 +146,8 @@ class PreCheckStatuses:
         return by_suffix
 
 
-class SubmissionIdempotencyStore(Protocol):
-    """Accepted submit attempts by (form key, version, submission key): asked before the run, told after the handler.
-
-    Each entry keeps the digest the attempt was accepted with beside its receipt (`RememberedReceipt`): the same key
-    and digest is a retry, answered with the receipt; the same key with another digest is refused. `record` is an
-    idempotent insert: the first writer of a key wins and every later writer gets the winner's entry back, with no
-    lock held between `find` and `record`. Synchronous, as the service runs on a worker thread (a store that answers
-    an awaitable anyway is resolved through the service's awaiter); the contract kit
-    `datum_core.testing.IdempotencyStoreContract` holds a store to the protocol.
-    """
-
-    def find(self, form_key: str, version: str, submission_key: str) -> RememberedReceipt | None:
-        """Return the entry kept for the key, or None."""
-        ...
-
-    def record(
-        self, form_key: str, version: str, submission_key: str, remembered: RememberedReceipt
-    ) -> RememberedReceipt:
-        """Keep `remembered` unless the key has an entry; return the entry that stands."""
-        ...
-
-
 class SubmissionSignatureCheck(Protocol):
-    """The signature slot of the receiver order (after idempotency, before the validators).
+    """The signature slot of the receiver order (after the verdict, before the validators).
 
     Reserved: the check, its `record_use` and `stored` steps arrive with the passkey capability; until then the slot
     is a documented no-op and `Datum(signature_check=None)` is the only value the service takes.

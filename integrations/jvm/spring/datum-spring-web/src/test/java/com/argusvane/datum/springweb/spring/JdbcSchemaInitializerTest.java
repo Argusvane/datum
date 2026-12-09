@@ -88,13 +88,13 @@ class JdbcSchemaInitializerTest {
 
     @Test
     void aDatabaseWithoutAScriptIsRefusedNamingTheSettingAndTheWayOut() {
-        // The stand-in scripts exist for H2 only; the SUBMISSIONS script is not among them, as an unsupported
+        // The stand-in scripts exist for H2 only; the TIMESTAMP script is not among them, as an unsupported
         // database's would not be.
         assertThatThrownBy(() -> new JdbcSchemaInitializer(DatabaseInitializationMode.ALWAYS)
-                        .initialize(memory(), JdbcSchemaInitializer.Schema.SUBMISSIONS))
+                        .initialize(memory(), JdbcSchemaInitializer.Schema.TIMESTAMP))
                 .isInstanceOfSatisfying(DatumConfigurationException.class, refusal -> {
                     assertThat(refusal.property()).isEqualTo("datum.jdbc.initialize-schema");
-                    assertThat(refusal.getMessage()).contains("V200__datum_submissions.sql");
+                    assertThat(refusal.getMessage()).contains("V300__datum_timestamp.sql");
                     assertThat(refusal.action()).contains("never");
                 });
     }

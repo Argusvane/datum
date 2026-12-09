@@ -2,7 +2,8 @@
 
 ## Status
 
-Accepted.
+Accepted. The idempotency bullet of decision 7 (and the idempotency store of decisions 5 and 8) is superseded by
+[ADR 0184](0184-every-delivery-is-a-new-record.md): every delivery is a new record.
 
 ## Context
 

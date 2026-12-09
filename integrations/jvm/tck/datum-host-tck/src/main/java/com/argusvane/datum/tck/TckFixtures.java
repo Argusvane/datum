@@ -214,16 +214,10 @@ public final class TckFixtures {
         return body.toString();
     }
 
-    /** {@code {document: envelope, submissionKey}}, a delivery's body with a fresh key: one submit attempt. */
+    /** {@code {document: envelope}}, a delivery's body: each one posted is a new submission. */
     public static String delivered(ObjectNode envelope) {
-        return delivered(envelope, java.util.UUID.randomUUID().toString());
-    }
-
-    /** {@code {document: envelope, submissionKey}} with the key given: a retry of one attempt sends the same. */
-    public static String delivered(ObjectNode envelope, String submissionKey) {
         ObjectNode body = JSON.createObjectNode();
         body.set("document", envelope);
-        body.put("submissionKey", submissionKey);
         return body.toString();
     }
 

@@ -19,7 +19,7 @@ One file per decision. Each explains how the thing works and, where there was a 
 | 0048 | [Pluggable icon sets; Font Awesome as a package](0048-pluggable-icon-sets.md) | Accepted |
 | 0049 | [Authored validation messages on the component tree](0049-authored-validation-messages.md) | Accepted |
 | 0050 | [The sandbox run log](0050-sandbox-run-log.md) | Accepted |
-| 0052 | [Submission: in flight, the receipt, host-supplied errors and the download action](0052-submission-in-flight-and-receipt.md) | Accepted |
+| 0052 | [Submission: in flight, the receipt, host-supplied errors and the download action](0052-submission-in-flight-and-receipt.md) | Accepted; decision 8 superseded by 0184 |
 | 0055 | [Settled change events and answer writes](0055-settled-change-notification.md) | Accepted |
 | 0057 | [Template layouts: areas, page imagery, encrypted templates and export values](0057-template-areas-and-page-imagery.md) | Accepted |
 | 0059 | [PDF/A Conformance — Archival Documents From the Same Kernel](0059-pdf-a-conformance.md) | Accepted |
@@ -27,7 +27,7 @@ One file per decision. Each explains how the thing works and, where there was a 
 | 0061 | [PDF Digital Signatures — The Server's Seal on Its Own Record](0061-pdf-digital-signatures.md) | Accepted |
 | 0062 | [The local signing agent: hardware tokens and certificate files](0062-pdf-signing-with-a-hardware-token-from-the-browser.md) | Accepted |
 | 0063 | [WebAuthn-Signed Submissions: Passkeys and Security Keys as Signers, and What a Signer Says](0063-webauthn-signed-submissions.md) | Accepted |
-| 0064 | [A Submissions Service: `@argusvane/datum-submissions`](0064-submissions-service.md) | Accepted |
+| 0064 | [A Submissions Service: `@argusvane/datum-submissions`](0064-submissions-service.md) | Accepted; decision 5 superseded by 0184 |
 | 0066 | [Form Chrome Parts and Form-Authored Header and Footer](0066-form-chrome-parts-and-form-authored-regions.md) | Accepted |
 | 0067 | [The Marketing Site in site/](0067-static-marketing-site.md) | Accepted |
 | 0068 | [Form Frames — `chrome.frame` with Binding-Defined Presets](0068-form-frames-and-binding-defined-presets.md) | Accepted |
@@ -62,7 +62,7 @@ One file per decision. Each explains how the thing works and, where there was a 
 | 0143 | [The `features` model and the lazy splits](0143-the-features-model-and-lazy-splits.md) | Accepted |
 | 0144 | [A journey engine seam, with the journeys runtime loaded on demand](0144-a-journey-engine-seam-with-the-journeys-runtime-loaded-on-demand.md) | Accepted |
 | 0151 | [A security suite for the validation gate](0151-a-security-suite-for-the-validation-gate.md) | Accepted |
-| 0152 | [A Spring Boot host as capability modules on shared JVM libraries](0152-a-spring-boot-host-as-capability-modules-on-shared-jvm-libraries.md) | Accepted |
+| 0152 | [A Spring Boot host as capability modules on shared JVM libraries](0152-a-spring-boot-host-as-capability-modules-on-shared-jvm-libraries.md) | Accepted; the idempotency store superseded by 0184 |
 | 0153 | [A data grid container](0153-a-data-grid-container.md) | Accepted |
 | 0154 | [Form tests: scenarios over rules, journeys and verdicts](0154-form-tests-scenarios-over-rules-journeys-and-verdicts.md) | Accepted |
 | 0155 | [Agent tools over the form and the builder](0155-agent-tools-over-the-form-and-the-builder.md) | Accepted |
@@ -84,3 +84,4 @@ One file per decision. Each explains how the thing works and, where there was a 
 | 0181 | [A fresh sandbox for every server call](0181-a-fresh-sandbox-for-every-server-call.md) | Accepted |
 | 0182 | [Integrity for the PDF modules and their files](0182-integrity-for-the-pdf-modules-and-their-files.md) | Accepted |
 | 0183 | [Definition caps sized to the servers' stack](0183-definition-caps-sized-to-the-servers-stack.md) | Accepted |
+| 0184 | [Every delivery is a new record](0184-every-delivery-is-a-new-record.md) | Accepted |

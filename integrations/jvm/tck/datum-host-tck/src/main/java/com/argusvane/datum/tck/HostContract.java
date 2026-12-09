@@ -7,7 +7,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 /**
  * What every contract needs: the host under test. A test class implements one or more contract interfaces and
  * answers {@link #target()}. The methods run by {@code @Order}: the contracts number their tests, the stateful ones
- * (a redelivery, a builder save) build on earlier answers, and the flood contract, which spends the request budget,
+ * (a builder save) build on earlier answers, and the flood contract, which spends the request budget,
  * runs last. JUnit reads the {@code @TestMethodOrder} declared here for every implementing class, so a class needs
  * no annotation of its own; one that names a different orderer is refused before its first test
  * ({@link ContractOrderCheck}), because a random or alphabetical order would let the flood contract throttle the rest.

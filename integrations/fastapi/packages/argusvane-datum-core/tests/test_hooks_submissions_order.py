@@ -59,7 +59,7 @@ def test_a_pre_check_is_handed_the_form_key_the_mode_and_the_context() -> None:
         seen.append(incoming)
         return Allow()
 
-    given = SubmissionContext(channel="sync", user_agent="batch", submission_key="sync-1")
+    given = SubmissionContext(channel="sync", user_agent="batch")
     with started(pre_checks=[check]) as rig:
         rig.submit(envelope(), given)
     (incoming,) = seen

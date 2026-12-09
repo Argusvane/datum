@@ -91,7 +91,6 @@ describe("SubmissionService: answers on locked components", () => {
         receipt: { showRecordId: true }
       });
       const received = await service.receive({
-        submissionKey: crypto.randomUUID(),
         document: envelopeOf({ plan: "pro", price: 1, name: "Ada" })
       });
       expect(received.record.status, label).toBe("accepted");

@@ -43,13 +43,13 @@ Trusted Types a page needs, and says why `file://` pages cannot draw a design-sy
 <script type="module">
   document.getElementById("f").addEventListener("datum-submit", (e) => {
     if (!e.detail.accepted) return;
-    e.detail.waitUntil(fetch("/api/submissions", { method: "POST", body: JSON.stringify({ document: e.detail.submission, submissionKey: e.detail.submissionKey }) }));
+    e.detail.waitUntil(fetch("/api/submissions", { method: "POST", body: JSON.stringify({ document: e.detail.submission }) }));
   });
 </script>
 ```
 
-The body is `{ document, submissionKey }`: the key is minted once per submit attempt and is the same on a retry, so
-the server keeps one record for it (ADR 0064, 0052). A body without a key is refused with a 400.
+The body is `{ document }`. The server judges every delivery and stores it as a new record, so a double click or a
+proxy's retry may make two; a host that needs one record per submission de-duplicates on its own key (ADR 0184).
 
 Nothing heavy loads unless an attribute asks for it: no PDF kernel, no validation sandbox, no data
 sources. To fix the form at a single page with render, validate and submit only, add

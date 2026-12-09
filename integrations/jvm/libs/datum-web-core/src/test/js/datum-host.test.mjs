@@ -116,10 +116,10 @@ function fakeElement(extra = {}) {
 }
 
 /** Fires the engine's datum-submit and waits for the delivery the glue hangs on waitUntil. */
-async function accept(element, submission, submissionKey = "attempt-1") {
+async function accept(element, submission) {
   const waits = [];
   const event = new CustomEvent("datum-submit", {
-    detail: { accepted: true, submission, submissionKey, waitUntil: (promise) => waits.push(promise) }
+    detail: { accepted: true, submission, waitUntil: (promise) => waits.push(promise) }
   });
   Object.defineProperty(event, "target", { value: element });
   element.dispatchEvent(event);
@@ -130,7 +130,7 @@ async function accept(element, submission, submissionKey = "attempt-1") {
 
 test("submit() posts the accepted document with the CSRF header, and shows the receipt", async () => {
   const { DatumHost, seen } = await boot({
-    routes: { "POST api/submissions": json(200, { receipt: "SUB-0001", handled: false }) }
+    routes: { "POST api/submissions": json(200, { receipt: "SUB-0001" }) }
   });
   const element = fakeElement();
   DatumHost.submit(element);
@@ -140,7 +140,7 @@ test("submit() posts the accepted document with the CSRF header, and shows the r
   assert.equal(post.path, "api/submissions");
   assert.equal(post.headers["X-XSRF-TOKEN"], "tok1");
   assert.equal(post.headers["X-Datum-Form"], undefined);
-  assert.deepEqual(post.body, { document: { form: { id: "intake" }, values: { a: 1 } }, submissionKey: "attempt-1" });
+  assert.deepEqual(post.body, { document: { form: { id: "intake" }, values: { a: 1 } } });
   assert.equal(element.notice, "SUB-0001");
   assert.equal(element.events.at(-1).name, "datum-host-accepted");
   assert.deepEqual(element.errors, []);

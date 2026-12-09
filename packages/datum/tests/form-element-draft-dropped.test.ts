@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import "../src/form.js";
-import type { DatumFormElement, DatumFormSubmitDetail } from "../src/form.js";
+import type { DatumFormElement } from "../src/form.js";
 import type { DraftStore, FormDefinition, FormDraft } from "@argusvane/datum-engine";
 import type { DatumWarningDetail } from "../src/support.js";
 import { until } from "./helpers.js";
@@ -9,8 +9,7 @@ import { until } from "./helpers.js";
 /*
  * A draft that carries an answer a field cannot hold (an object or a list in a single-valued
  * field) restores the rest and tells the page once, as `datum-warning`, which answers were left
- * out. An accepted submit's `datum-submit` carries the attempt's `submissionKey`, the key the
- * page sends beside the document to the receiving service.
+ * out.
  */
 
 afterEach(() => {
@@ -104,21 +103,5 @@ describe("restoreDraft with an answer the form cannot hold", () => {
     const restored = await el.restoreDraft();
     expect(restored.dropped).toBeUndefined();
     expect(warnings).toEqual([]);
-  });
-});
-
-describe("datum-submit's submissionKey", () => {
-  it("carries the attempt's key on an accepted submit, a new one per attempt", async () => {
-    const { el } = await mounted();
-    const heard: DatumFormSubmitDetail[] = [];
-    el.addEventListener("datum-submit", (event) => heard.push((event as CustomEvent<DatumFormSubmitDetail>).detail));
-    el.values = { name: "Ada", city: "Ottawa" };
-    const first = await el.submit();
-    const second = await el.submit();
-    expect(first.accepted).toBe(true);
-    expect(first.submissionKey).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
-    expect(first.submissionKey).toBe(first.result.submissionKey);
-    expect(second.submissionKey).not.toBe(first.submissionKey);
-    expect(heard.map((detail) => detail.submissionKey)).toEqual([first.submissionKey, second.submissionKey]);
   });
 });

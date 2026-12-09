@@ -9,12 +9,10 @@ from datum_core.submissions import (
     Checked,
     DryRun,
     IncomingSubmission,
-    KeyConflict,
     Malformed,
     NotFound,
     Outdated,
     PreCheckDecision,
-    Redelivered,
     Refused,
     Reject,
     Rejected,
@@ -23,7 +21,6 @@ from datum_core.submissions import (
     SubmissionOutcome,
     SubmissionPreCheck,
     SubmissionReceipt,
-    SubmissionRedeliveredEvent,
     SubmissionRejectedEvent,
     SubmissionThrottledEvent,
     SubmissionValidatedEvent,
@@ -44,16 +41,12 @@ async def on_throttled(event: SubmissionThrottledEvent) -> None: ...
 def on_rejected(event: SubmissionRejectedEvent) -> None: ...
 
 
-def on_redelivered(event: SubmissionRedeliveredEvent) -> None: ...
-
-
 def on_anything(event: DatumEvent) -> None: ...
 
 
 listener(SubmissionValidatedEvent, on_validated)
 listener(SubmissionThrottledEvent, on_throttled)
 listener(SubmissionRejectedEvent, on_rejected)
-listener(SubmissionRedeliveredEvent, on_redelivered)
 listener(SubmissionValidatedEvent, on_anything)  # a listener typed for the base accepts a subclass event
 listener(DatumEvent, on_anything)
 listener(SubmissionValidatedEvent, lambda event: None)
@@ -107,13 +100,11 @@ def decide(decision: PreCheckDecision) -> str:
 
 def label(outcome: SubmissionOutcome) -> str:
     match outcome:
-        case Accepted() | Redelivered():
+        case Accepted():
             return "receipt"
         case Rejected() | Checked() | DryRun():
             return "verdict"
         case Outdated() | NotFound() | Malformed() | TooLarge() | Refused() | Throttled() | Unavailable():
             return "refusal"
-        case KeyConflict():
-            return "conflict"
         case _ as unreachable:
             assert_never(unreachable)

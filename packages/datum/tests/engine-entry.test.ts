@@ -100,7 +100,6 @@ describe("datum-engine.js", () => {
         badgeHidden, before, after, changed, strings,
         accepted: result.accepted,
         submission: result.canonicalSubmission.submission,
-        key: typeof result.submissionKey,
         draft: draft.values
       }));
     `);
@@ -115,7 +114,6 @@ describe("datum-engine.js", () => {
       strings: ["Ada Lovelace"],
       accepted: true,
       submission: { locale: "en", values: { fullName: "Ada Lovelace" } },
-      key: "string",
       draft: { fullName: "Ada Lovelace" }
     });
   });

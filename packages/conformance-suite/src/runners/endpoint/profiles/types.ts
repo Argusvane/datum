@@ -24,11 +24,6 @@ export interface CheckParts {
   scope?: unknown;
   omitScope?: boolean;
   pageId?: unknown;
-  /**
-   * The submission's key (the receive route only): absent, a fresh one per body, as a browser mints
-   * one per submit attempt; a string, that key (a retry of one attempt sends the same); `null`, no key.
-   */
-  submissionKey?: string | null;
   /** Members added to the body's top level (the receive route refuses a `scope` or `pageId` there). */
   extra?: Record<string, Json>;
 }
