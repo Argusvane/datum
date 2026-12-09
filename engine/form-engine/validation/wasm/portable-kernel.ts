@@ -805,9 +805,12 @@ export interface KernelEvaluation {
  *
  * **Choice answers.** Once the fold has settled the values that will be stored, every
  * choice answer among them is held to its options (`kernelCheckOptions`,
- * `portable-options.ts`): inline options from the definition, a data source's from
+ * `portable-options.ts`): the options the host drew for a component (`context.choiceOptions`, by
+ * component id) when it gave them, else inline options from the definition, a data source's from
  * `context.optionSnapshot`, a source absent from the snapshot refused (`option.sourceUnavailable`), the answer's shape
- * always. A refusal is an `option.notAllowed` error and stands on a hidden component too.
+ * always. A select, radio or checkbox group the definition gives no options and no source, and the
+ * host gave none for, takes any answer of its shape. A refusal is an `option.notAllowed` error and
+ * stands on a hidden component too.
  *
  * **Rows.** A collection, a data grid or a repeating section, holding more rows than
  * `context.rowsCap` (the host's; 500 when absent) is refused with `rows.max` at its collection
@@ -837,6 +840,11 @@ export function runKernel(
     reportFold?: boolean;
     document?: unknown;
     optionSnapshot?: KernelOptionSnapshot;
+    /**
+     * The options the host drew for its choices, by component id (`KernelChoiceOptions`): each
+     * named component's answer is held to them. Read tolerantly: anything but a record gives none.
+     */
+    choiceOptions?: unknown;
     /** The definition's `translations`: read tolerantly, only to word messages. */
     translations?: unknown;
     /**
@@ -964,6 +972,17 @@ export function runKernel(
       evaluation.hostContext = context.hostContext as Record<string, unknown>;
     } else {
       log.warn("context.hostContext is not an object; treated as absent");
+    }
+  }
+  // The options the host drew for its choices, by component id: a record, read by the option
+  // check. Anything else is warned about and read as absent (the choices the definition gives no
+  // options then take any answer of their shape, as with none given).
+  let choiceOptions: unknown = undefined;
+  if (context.choiceOptions !== undefined && context.choiceOptions !== null) {
+    if (typeof context.choiceOptions === "object" && !Array.isArray(context.choiceOptions)) {
+      choiceOptions = context.choiceOptions;
+    } else {
+      log.warn("context.choiceOptions is not an object; treated as absent");
     }
   }
   // A plugin function that throws answers `undefined` in the evaluator. The run
@@ -1531,7 +1550,8 @@ export function runKernel(
       baseOf,
       function (componentId: string, key: string): boolean {
         return kernelFoldJudgedAt(effective, fold.rows, key, componentId);
-      }
+      },
+      choiceOptions
     );
     // A loop, not a spread: a call takes at most 65,535 arguments.
     for (const optionError of optionErrors) {

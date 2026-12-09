@@ -96,6 +96,20 @@ const SNAPSHOT = {
 };
 const town = (value: Json): VectorInput => run(flatValid({ town: value }));
 
+// A province select whose source a host names at a property path of its own (`lookup.source`):
+// the definition carries no options and no `data.sourceId`, so the program holds its answer to
+// the options the host gives for it (`choiceOptions`), else to its shape alone.
+const drawnFixture: Fixture = {
+  definition: "base+patch",
+  patch: addComponents({ id: "province", type: "select", configuration: { lookup: { source: "provinces" } } })
+};
+const DRAWN = {
+  province: [
+    { value: "ON", label: "Ontario" },
+    { value: "QC", label: "Quebec" }
+  ]
+};
+
 const hostileTags = (text: string): VectorInput => run(flatValid({ tags: parsed(text) }));
 
 export const OPTIONS_VECTORS: Vector[] = [
@@ -688,6 +702,42 @@ export const OPTIONS_VECTORS: Vector[] = [
       }
     ],
     applies: programOnly
+  }),
+  vector({
+    id: "OPT-15",
+    title:
+      "A choice with no options in the definition and no data.sourceId takes any answer of its shape, unless the host gives the options it drew (choiceOptions), which then hold the answer",
+    class: "options",
+    severity: "S1",
+    attacker: "filler",
+    provenance: {
+      tests: [
+        {
+          path: OPTIONS_TESTS,
+          name: "holds an open choice to the options the host gives for it, by component id (context.choiceOptions)"
+        }
+      ]
+    },
+    fixture: drawnFixture,
+    input: run(flatValid({ province: "ZZ" }), { choiceOptions: DRAWN }),
+    expect: refusedAt("province"),
+    variants: [
+      { id: "drawn-value-passes", input: run(flatValid({ province: "QC" }), { choiceOptions: DRAWN }), expect: fine },
+      { id: "no-options-given-takes-any-text", input: run(flatValid({ province: "ZZ" })), expect: fine },
+      { id: "no-options-given-holds-the-shape", input: run(flatValid({ province: 5 })), expect: refusedAt("province") },
+      {
+        id: "an-entry-that-is-no-list-allows-nothing",
+        input: run(flatValid({ province: "QC" }), { choiceOptions: { province: "QC" } }),
+        expect: refusedAt("province")
+      },
+      {
+        id: "given-options-win-over-inline-ones",
+        input: run(pick("ok"), { choiceOptions: { pick: [{ value: "other" }] } }),
+        expect: refusedAt("addr.pick")
+      },
+      { id: "no-answer-needs-no-options", input: run(flatValid(), { choiceOptions: DRAWN }), expect: fine }
+    ],
+    applies: { program: RUNS, endpoint: false, parity: RUNS }
   })
 ];
 

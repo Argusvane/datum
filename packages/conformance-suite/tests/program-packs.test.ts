@@ -70,6 +70,20 @@ describe("the program packs (RES, OPT, FIL, CTX, CAN, SEC)", () => {
       "hidden-grid-held-to-the-row-cap PASS",
       "hidden-grid-own-maximum-not-checked PASS"
     ]);
+    // A choice whose options a host draws at its own source path: any text without the host's
+    // options, the host's options holding the answer once given.
+    const drawn = await runSuite({ program: builtProgram(), only: ["OPT-15"] });
+    expect(drawn.results.map((result) => `${result.id} ${result.status} ${result.gate}`)).toEqual([
+      "OPT-15 PASS enforced"
+    ]);
+    expect(drawn.results[0]?.variants?.map((variant) => `${variant.id} ${variant.status}`)).toEqual([
+      "drawn-value-passes PASS",
+      "no-options-given-takes-any-text PASS",
+      "no-options-given-holds-the-shape PASS",
+      "an-entry-that-is-no-list-allows-nothing PASS",
+      "given-options-win-over-inline-ones PASS",
+      "no-answer-needs-no-options PASS"
+    ]);
     // DEF-13 (9,000 duplicate ids, a 1 s bound) is left to definition-vectors.test.ts: a loaded machine interrupts it (a known flake of that bound, not of the gate).
     const definition = VECTORS.filter(
       (vector) => vector.class === "definition" && vector.applies.program !== false && vector.id !== "DEF-13"

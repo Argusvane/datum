@@ -88,6 +88,23 @@ a list for a lone checkbox is refused (`NonScalarAnswerError`, `value.notScalar`
 field that holds one value. A list holding anything but text and numbers is kept as written on a
 checkboxes group, and picks nothing.
 
+### A choice whose options the host draws
+
+A `select`, `radio` or `checkboxes` with no inline option and no data source at `data.sourceId`
+stores its answer in its kind's shape like any other choice: a text, or for a group the record
+above. Such a choice is how a site fills a list from a source it names at a property path of its
+own (a data source capability's `sourcePropertyPath`, the React renderer's
+`sourcePathByComponentId`), which the definition does not carry where validation reads it. The
+definition then says nothing of the options, so validation holds the answer to its shape alone
+(any text for a select or a radio, any record of booleans for a group) unless the host passes the
+options it drew: `choiceOptions`, `{ [componentId]: [{ value, label? }] }`, beside the answers in
+the validation program's run context. Given, the answer is held to exactly those values
+(`option.notAllowed`), on both sides: `FormRuntime` hands its in-page sandbox the options it drew
+from such a source, and a server passes the same list itself, never the browser's
+(`receive(input, { choiceOptions })` and `validate(input, { choiceOptions })` on
+`@argusvane/datum-submissions`). The builder notes such a choice under its options box. The run
+context's key is described in [the sandbox ABI](reference/sandbox-abi.md).
+
 ### Repeating sections
 
 A **repeating section** is not a component. It is the name for any container that carries a

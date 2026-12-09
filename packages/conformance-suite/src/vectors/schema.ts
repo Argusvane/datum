@@ -113,6 +113,11 @@ export type VectorInput =
       journey?: Json;
       /** The host's cap on the rows a collection may hold (`context.rowsCap`); the default, 500, when absent. */
       rowsCap?: number;
+      /**
+       * The options the host drew for its choices, by component id (`context.choiceOptions`).
+       * Program and parity only: a live host works out its own.
+       */
+      choiceOptions?: Json;
     }
   /** Raw bytes; the program runner hands the text straight to `__datum_run`. */
   | { kind: "raw"; route: "validate" | "submit"; body: string | Gen; contentType?: string; method?: string }

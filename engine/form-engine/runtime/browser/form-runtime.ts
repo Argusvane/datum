@@ -147,7 +147,8 @@ import {
   kernelOptionChoiceOf,
   kernelOptionPicked,
   kernelOptionQuestions,
-  type KernelOptionSnapshot
+  type KernelOptionSnapshot,
+  type KernelChoiceOptions
 } from "../../validation/wasm/portable-options.js";
 import { ServerValidationRunner } from "../../validation/server/server-validation.js";
 import type { PluginRegistry } from "../../registry/plugins/plugin-registry.js";
@@ -986,6 +987,12 @@ export class FormRuntime {
   private readonly wasmLogLevel: WasmLogLevel | undefined;
   private readonly serverValidationRunner: ServerValidationRunner | undefined;
   private readonly dataSources: DataSourceRuntime | undefined;
+  /**
+   * The source each component's options were drawn from when the renderer named it at a property
+   * path of its own (`DataSourceResolutionRequest.sourcePropertyPath`, not `data.sourceId`), by
+   * component id: what a submit loads and hands the in-page sandbox as `choiceOptions`.
+   */
+  private readonly hostPathSources = new Map<string, string>();
   private readonly draftStore: DraftStore | undefined;
   private readonly versionContext: RuntimeVersionContext | undefined;
   private readonly submissionVersionContext: SubmissionVersionContext | undefined;
@@ -2421,6 +2428,14 @@ export class FormRuntime {
 
     const sourcePath = request.sourcePropertyPath ?? "data.sourceId";
     const sourceId = this.readConfigurationPath(component.configuration, sourcePath);
+    // A source the renderer names at a path of its own is one the validation program cannot
+    // read from the definition: it is kept by component, so a submit hands the sandbox the
+    // options drawn from it (`choiceOptions`). A render at the default path forgets it.
+    if (sourcePath !== "data.sourceId" && typeof sourceId === "string" && sourceId.length > 0) {
+      this.hostPathSources.set(component.id, sourceId);
+    } else {
+      this.hostPathSources.delete(component.id);
+    }
     if (typeof sourceId !== "string" || sourceId.length === 0) {
       return undefined;
     }
@@ -2467,7 +2482,9 @@ export class FormRuntime {
    * as "unavailable" and refuses the answers that pick from it. `undefined` when the form names
    * no source.
    */
-  private async resolveOptionSnapshot(locale: string): Promise<KernelOptionSnapshot | undefined> {
+  private async resolveOptionSnapshot(
+    load: (sourceId: string) => Promise<KernelOptionSnapshot[string] | undefined>
+  ): Promise<KernelOptionSnapshot | undefined> {
     const sourceIds: string[] = [];
     // Over the normalized tree, the one the kernel asks over.
     for (const question of kernelOptionQuestions(normalizeDataGrids(this.authored.root)).questions) {
@@ -2477,38 +2494,80 @@ export class FormRuntime {
         sourceIds.push(question.sourceId);
       }
     }
-    if (sourceIds.length === 0) {
+    if (sourceIds.length === 0 || !this.dataSources) {
       return undefined;
     }
-    const sources = this.dataSources;
-    if (!sources) {
-      return undefined;
-    }
-    const context = { locale, values: this.orchestrator.formValues(this.stateStore.snapshot().values) };
-    const answers = await Promise.all(
-      sourceIds.map(async (sourceId): Promise<readonly [string, KernelOptionSnapshot[string]] | undefined> => {
-        try {
-          const result = await this.withinDataSourceTimeout(
-            Promise.resolve(sources.load(sourceId, undefined, context)),
-            sourceId
-          );
-          // Plain strings only cross the sandbox: a localized label is read in the
-          // submit locale here; the kernel compares values, never labels.
-          return result && Array.isArray(result.items)
-            ? [sourceId, result.items.map((item) => this.snapshotItem(item, locale))]
-            : undefined;
-        } catch {
-          return undefined;
-        }
-      })
-    );
+    const answers = await Promise.all(sourceIds.map(async (sourceId) => [sourceId, await load(sourceId)] as const));
     const snapshot = Object.create(null) as KernelOptionSnapshot;
-    for (const answer of answers) {
-      if (answer !== undefined) {
-        snapshot[answer[0]] = answer[1];
+    for (const [sourceId, items] of answers) {
+      if (items !== undefined) {
+        snapshot[sourceId] = items;
       }
     }
     return snapshot;
+  }
+
+  /**
+   * The options the form drew for each choice whose source the renderer named at a property path
+   * of its own ({@link hostPathSources}), by component id: the sandbox's `choiceOptions`. The
+   * validation program reads a source at `data.sourceId` alone, so it holds such a choice's answer
+   * to these. Each source is loaded as the snapshot's are, with no query; one that fails, times
+   * out or answers no list gives its components an empty list, so an answer that picks something
+   * is refused rather than taken unchecked. `undefined` when the renderer named no such source.
+   */
+  private async resolveChoiceOptions(
+    load: (sourceId: string) => Promise<KernelOptionSnapshot[string] | undefined>
+  ): Promise<KernelChoiceOptions | undefined> {
+    const drawn = [...this.hostPathSources].filter(
+      ([componentId]) => this.findComponentById(componentId) !== undefined
+    );
+    if (drawn.length === 0) {
+      return undefined;
+    }
+    const answers = await Promise.all(
+      drawn.map(async ([componentId, sourceId]) => [componentId, (await load(sourceId)) ?? []] as const)
+    );
+    const options = Object.create(null) as KernelChoiceOptions;
+    for (const [componentId, items] of answers) {
+      options[componentId] = items;
+    }
+    return options;
+  }
+
+  /**
+   * Loads a data source's whole list (no query) for the sandbox, once per source for one submit:
+   * the items with their texts read in `locale`, or `undefined` for a source that is not wired,
+   * throws, times out or answers no list.
+   */
+  private optionLoader(locale: string): (sourceId: string) => Promise<KernelOptionSnapshot[string] | undefined> {
+    const sources = this.dataSources;
+    const context = { locale, values: this.orchestrator.formValues(this.stateStore.snapshot().values) };
+    const loads = new Map<string, Promise<KernelOptionSnapshot[string] | undefined>>();
+    return (sourceId) => {
+      let pending = loads.get(sourceId);
+      if (pending === undefined) {
+        pending = (async (): Promise<KernelOptionSnapshot[string] | undefined> => {
+          if (!sources) {
+            return undefined;
+          }
+          try {
+            const result = await this.withinDataSourceTimeout(
+              Promise.resolve(sources.load(sourceId, undefined, context)),
+              sourceId
+            );
+            // Plain strings only cross the sandbox: a localized label is read in the
+            // submit locale here; the kernel compares values, never labels.
+            return result && Array.isArray(result.items)
+              ? result.items.map((item) => this.snapshotItem(item, locale))
+              : undefined;
+          } catch {
+            return undefined;
+          }
+        })();
+        loads.set(sourceId, pending);
+      }
+      return pending;
+    };
   }
 
   /** One source item for the sandbox's snapshot: texts resolved for `locale`, anything else as given. */
@@ -4803,7 +4862,11 @@ export class FormRuntime {
       // The options the form's data sources hold right now: the kernel refuses an
       // answer to a source-backed choice it has no list for, so a source that failed or timed
       // out is left out on purpose and its answers are refused.
-      const wasmOptionSnapshot = await this.resolveOptionSnapshot(locale);
+      const loadOptions = this.optionLoader(locale);
+      const wasmOptionSnapshot = await this.resolveOptionSnapshot(loadOptions);
+      // And the options drawn for a choice whose source the renderer named at a path of its own,
+      // which the kernel cannot read from the definition: held to them by component.
+      const wasmChoiceOptions = await this.resolveChoiceOptions(loadOptions);
       // The definition as the host holds it (the kernel compiles its own copy, as every
       // server does), and the day the browser judged by, so a server given no day of
       // its own reads the same `today()`.
@@ -4831,6 +4894,7 @@ export class FormRuntime {
         ...(this.rowsCapGiven ? { rowsCap: this.rowsCapValue } : {}),
         ...(wasmExternalData !== undefined ? { externalData: wasmExternalData } : {}),
         ...(wasmOptionSnapshot !== undefined ? { optionSnapshot: wasmOptionSnapshot } : {}),
+        ...(wasmChoiceOptions !== undefined ? { choiceOptions: wasmChoiceOptions } : {}),
         ...(wasmJourney !== undefined ? { journey: wasmJourney } : {})
       };
       const returned: unknown = await host.run({

@@ -17,7 +17,7 @@ import {
   type KernelLockedAnswersMode,
   type KernelUnknownFieldsMode
 } from "./portable-kernel.js";
-import type { KernelOptionSnapshot } from "./portable-options.js";
+import type { KernelChoiceOptions, KernelOptionSnapshot } from "./portable-options.js";
 
 /** Per-run unknown-submitted-fields policy; see {@link KernelUnknownFieldsMode}. */
 export type WasmUnknownFieldsMode = KernelUnknownFieldsMode;
@@ -188,6 +188,21 @@ export interface WasmSubmissionContext extends Omit<
    * (`parameters.keys` names the submitted keys) or that one, on a hidden component too.
    */
   optionSnapshot?: KernelOptionSnapshot;
+  /**
+   * The options the host drew for its choices, by component id: `Record<componentId, { value,
+   * label? }[]>`, the items of the snapshot's shape. A host that fills a choice's options when it
+   * draws the form, from a source it names at a property path of its own (a data source
+   * capability's `sourcePropertyPath`, the React renderer's `sourcePathByComponentId`) rather than
+   * at `data.sourceId`, passes the same list here, and the kernel holds that component's answer to
+   * exactly those values (`option.notAllowed`), over its inline options, its `data.sourceId` and
+   * the snapshot. An entry that is not a list allows nothing. A select, radio or checkbox group the
+   * definition gives no usable option and no `data.sourceId`, and that this names nothing for, takes
+   * any answer of its shape (a string; for checkboxes an object of booleans), and the run log says
+   * so at `info`. A value that is not an object is warned about and read as absent. The browser
+   * runtime passes what it drew to its in-page sandbox; a server passes its own, never the
+   * browser's. A program built before the key ignores it.
+   */
+  choiceOptions?: KernelChoiceOptions;
   /**
    * The definition's `translations`: the form's texts in its other languages, by
    * locale, kind, owner id and property. A definition's texts are strings in its default

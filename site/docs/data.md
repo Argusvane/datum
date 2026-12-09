@@ -220,7 +220,7 @@ How an answer is read:
 - A `checkboxes` answer is an object of booleans. Only the keys set to `true` are picked, and each must be an item's `value`. A key set to `false` picks nothing, so a list that changed since leaves no refusal behind.
 - An answer that picks nothing (an empty string, nothing ticked) passes the check. It still meets `required`.
 - Any other shape of answer is refused as `option.notAllowed`.
-- A `select`, `radio` or `checkboxes` with no data source and no inline option offers nothing to pick, so any answer to it is refused as `option.notAllowed`.
+- A `select`, `radio` or `checkboxes` with no data source at `data.sourceId` and no inline option takes any answer of its shape (a text; for `checkboxes` an object of booleans), unless the host passes the options it drew for it. See [Options the host draws](#options-the-host-draws).
 - A choice whose component sets **Answers may be free text** (`data.answersFree`) is not held to the list at all: no `option.notAllowed`, and no `option.sourceUnavailable` for a missing source. Its own limits still apply.
 - Every row of a data grid is checked, with the path reported as `items.sku` without the row number.
 - When several components store at one path, an answer is refused only when no choice stored there accepts it, and it is not checked at all when a plain text field stores there too.
@@ -230,5 +230,15 @@ In the page, a form with a sandbox wired (`wasm`, or a `wasmValidationHost`) bui
 - It asks each source named by a choice once more, with no query, under `data-source-timeout`, and puts the answers in the snapshot with their labels read in the submit language.
 - A source that fails or times out is left out of the snapshot, which is how an unreachable source ends in `option.sourceUnavailable` instead of a pass.
 - Without a sandbox the page does not compare an answer to the list; the server does.
+
+### Options the host draws
+
+A page may fill a choice's list from a source it names somewhere other than `data.sourceId`: a data source capability's `sourcePropertyPath`, or the React renderer's `sourcePathByComponentId`. The definition then carries no options and no `data.sourceId` for that choice, so the server cannot know its list.
+
+- The host passes the options it drew as `choiceOptions` in the run context: an object from component id to a list of `{ value, label }` items. The answer to each component named there is held to exactly those values, and refused as `option.notAllowed` otherwise. An entry that is not a list allows nothing.
+- In the page, a form with a sandbox wired passes the options itself: at submit it loads each such source once more, with no query, and hands the lists to the sandbox by component. A source that fails gives an empty list, so a picked answer is refused.
+- On a server, the host passes its own list for each judgement: `receive(input, { choiceOptions })` and `validate(input, { choiceOptions })` with `@argusvane/datum-submissions`. It never takes the list from the browser.
+- Without `choiceOptions`, such a choice takes any answer of its shape, and the run log says so.
+- The builder warns about a `select`, `radio` or `checkboxes` that has no option and no data source, under its options box.
 
 For a server host, [Your own server](/server-programs) lists the run's keys, and [Validation and the sandbox](/validation#what-is-checked) says where this check sits among the others.
