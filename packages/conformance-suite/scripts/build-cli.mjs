@@ -32,7 +32,11 @@ const dist = join(root, "dist");
 // grows the number is code, such as a dependency pulled in by accident. Measured 2,245,334 bytes; the
 // budget is that plus about 32 KB of headroom, rounded up to the next 10,000. Raise it on purpose,
 // with the measurement and the reason.
-const SIZE_BUDGET_BYTES = 2_280_000;
+// Raised to 2,290,000 for the validation program's third round of decisions (calculation loops caught at
+// open, a calculation reading a key no component owns refused, the server's own lock code, rows past the
+// row cap left uncounted, the options a host draws) and their vectors CTX-09, CTX-10, DEF-18 and OPT-15:
+// measured 2,284,474 bytes.
+const SIZE_BUDGET_BYTES = 2_290_000;
 
 // Built beside the final files and renamed over them (a rename replaces atomically), so a test or a
 // pack running at the same moment never finds dist/index.mjs missing.

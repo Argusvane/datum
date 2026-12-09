@@ -2903,7 +2903,7 @@ describe("presentations parity in the browser: the runtime's verdict is the kern
 
   it("a form calculation that reads an own answer's key is refused in the browser, as the kernel refuses it", () => {
     // No component of the form owns an own answer's `@` key, so a calculation over it is a structure
-    // problem (ADR 0178): the runtime will not open the form.
+    // problem: the runtime will not open the form.
     const reading = presentationRoot();
     reading.children!.content!.push({
       id: "first_month",
@@ -3054,7 +3054,7 @@ describe("a node that holds no data puts no key in the submission: the browser a
 /**
  * A form calculation that reads an own answer's `@` key, an own id, or a fieldset's id reads a key no
  * component of the form owns. The browser reads such a key where a host has set it and the kernel
- * never does, so the form is refused on both sides before any value is read (ADR 0178): the runtime
+ * never does, so the form is refused on both sides before any value is read: the runtime
  * will not open it, and the kernel refuses every submission, whatever `unknownFields` says.
  */
 describe("a calculation over a key no component owns: refused on both sides, so no forged key steers it", () => {

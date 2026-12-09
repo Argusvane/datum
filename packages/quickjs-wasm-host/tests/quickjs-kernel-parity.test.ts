@@ -1788,7 +1788,7 @@ describe("QuickJS vs in-process kernel parity: presentations", () => {
         expect(inQuickJs, `${unknownFields}: ${JSON.stringify(values)}`).toBe(inProcess.run(payload));
         const outcome = abi.deserializeOutcome(inQuickJs as string);
         // An own answer's `@` key, an own id and a fieldset's id are keys no component of the form
-        // owns: the form is refused before any value is read (ADR 0178), answered or not.
+        // owns: the form is refused before any value is read, answered or not.
         expect(
           outcome.errors.filter((error) => error.code !== "unknown_field").map((error) => error.componentId),
           unknownFields
@@ -2421,7 +2421,7 @@ describe("the browser with QuickJS as its sandbox: presentations", () => {
     });
 
     // a form calculation reading an own answer reads a key no component of the form owns: the
-    // browser will not open the form, and both engines refuse it alike (ADR 0178).
+    // browser will not open the form, and both engines refuse it alike.
     const reading = rootWith(
       (root) =>
         void root.children!.content!.push({

@@ -1,5 +1,5 @@
 // A calculation (`rules.value`) or a default (`rules.defaultValue`) that reads a data key no
-// component owns is a structure problem on both sides (ADR 0178): the browser's calculations read
+// component owns is a structure problem on both sides: the browser's calculations read
 // every key the answers hold, a host's extra among them, while the validation program reads only
 // the keys the schema defines, so `code = concat(campaign)` over a host's `setValue("campaign")`
 // sent `code` from the browser and was refused as an unanswered `code` on the server. The browser

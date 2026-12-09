@@ -432,7 +432,7 @@ export const runtimeKernelCases: readonly RuntimeKernelCase[] = [
   },
   {
     // The browser's calculations read every key the answers hold, the kernel's only the keys the
-    // schema defines: such a form is refused on both sides (ADR 0178).
+    // schema defines: such a form is refused on both sides.
     name: "a calculation reading a key no component owns",
     definition: form(field("code", "text", { required: true }, { value: "concat(campaign)" })),
     steps: [{ set: "campaign", value: "SPRING" }]

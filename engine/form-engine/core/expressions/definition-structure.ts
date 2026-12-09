@@ -1972,7 +1972,7 @@ export function kernelStructureFormulaDepth(
  * Every calculation or default that reads a data key no component owns, refused as
  * `rule.readsUnownedKey` at the rule (`rules:<componentId>:<key>`), under every formula policy:
  * the browser refuses to open such a form and the run refuses every submission to it, since the
- * browser's calculations read a key the run never holds (ADR 0178). `reads` is the run's own
+ * browser's calculations read a key the run never holds. `reads` is the run's own
  * finding over the compiled definition (`kernelUnownedRuleReads`); the key read is not named.
  */
 export function kernelStructureUnownedReads(

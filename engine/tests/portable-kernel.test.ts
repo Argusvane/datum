@@ -4310,7 +4310,7 @@ describe("portable kernel: fail closed on the gate", () => {
 
     it("refuses a form whose calculation reads a key no component of the form owns, before any read", () => {
       // The browser would read a value the host set under that key and this side would not, so the
-      // form is refused on both sides (ADR 0178), and nothing is worked out.
+      // form is refused on both sides, and nothing is worked out.
       const form = formOfNodes({ id: "a", type: "number", configuration: {} }, {
         id: "total",
         type: "number",
