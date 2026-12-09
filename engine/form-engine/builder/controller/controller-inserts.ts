@@ -45,7 +45,8 @@ import { validateId } from "./controller-problems.js";
 import { isRecord } from "../../core/util/values.js";
 import { textsOf } from "./controller-texts.js";
 import { moveRowKeysInRules, repointCopiedReferences } from "../references/rewrite-rules.js";
-import { FORM_TOO_DEEP, reusedNodes, collectIds, isSeededSubmit } from "./controller-tree-shape.js";
+import { FORM_TOO_DEEP, reusedNodes, collectIds } from "./controller-tree-shape.js";
+import { isStarterSubmitButton } from "../web-component/starter-submit.js";
 import { collectNodes } from "../../core/tree/walk.js";
 import type {
   AddComponentInit,
@@ -83,7 +84,7 @@ export function addNode(
   const id = node.id;
   const target = addTarget(controller, parentId, slotId, type);
   // No position named: the end of the slot, except that a `content` slot closed by the Submit
-  // button File > New seeded, untouched (`isSeededSubmit`), takes the newcomer before it, so
+  // button File > New seeded, untouched (`isStarterSubmitButton`), takes the newcomer before it, so
   // that Submit stays last as fields are added. A named index, a
   // drop, a move, or a Submit the author changed or moved off the end places it where asked, or at the end.
   const position = index ?? beforeSeededSubmit(controller, target);
@@ -130,7 +131,7 @@ export function beforeSeededSubmit(
   }
   const group = slotChildren(controller.editor.componentTree().find(target.parentId), target.slotId) ?? [];
   const last = group[group.length - 1];
-  return last && isSeededSubmit(last) ? group.length - 1 : undefined;
+  return last && isStarterSubmitButton(last) ? group.length - 1 : undefined;
 }
 
 /**

@@ -4,10 +4,10 @@
  * shows for them. Functions over the builder element, apart from it because they are one concern
  * the rest of the shell only starts.
  */
-import type { ComponentNode } from "../../../core/schema/types.js";
 import { definitionSizeProblem } from "../definition-size.js";
 import { hold, newest, whileHeld } from "../../held.js";
 import { showBuilderModal } from "../modal-place.js";
+import { isStarterSubmitButton } from "../starter-submit.js";
 import type { BuilderFileActionDetail, BuilderSaveOutcome } from "./element-types.js";
 import { isApplePlatform } from "./glyphs-and-keys.js";
 import type { ShellInternals } from "./shell-internals.js";
@@ -35,27 +35,6 @@ export function errorMessage(error: unknown): string {
   }
   const message = (error as { message?: unknown } | null | undefined)?.message;
   return typeof message === "string" ? message : String(error);
-}
-
-/** Whether the keyboard's command key is ⌘ (the menu names Save's key as the platform does). */
-/**
- * The Submit button File > New seeds, as it was placed: id "submit", a button whose
- * configuration is exactly its label and its Submit action, nothing else set on it. The
- * controller's own check of the same shape is private to it.
- */
-export function isUntouchedSeededSubmit(node: ComponentNode): boolean {
-  const { id, type, configuration, children, ...rest } = node;
-  const set = Object.entries(configuration ?? {}).filter(([, value]) => value !== undefined);
-  const { label, action } = (configuration ?? {}) as { label?: unknown; action?: unknown };
-  return (
-    id === "submit" &&
-    type === "button" &&
-    set.length === 2 &&
-    label === "Submit" &&
-    action === "submit" &&
-    Object.values(children ?? {}).every((group) => (group?.length ?? 0) === 0) &&
-    Object.values(rest).every((value) => value === undefined)
-  );
 }
 
 /** Which of the file actions the host supplied: each has a button on the bar, the rest none. */
@@ -465,7 +444,7 @@ export function fileNew(shell: ShellInternals, opener: HTMLElement): void {
 export function formIsEmpty(shell: ShellInternals): boolean {
   const root = shell.ctrl.snapshot();
   return (
-    Object.values(root.children ?? {}).every((group) => (group ?? []).every(isUntouchedSeededSubmit)) &&
+    Object.values(root.children ?? {}).every((group) => (group ?? []).every(isStarterSubmitButton)) &&
     Object.values(root.configuration ?? {}).every((value) => value === undefined) &&
     shell.ctrl.localization() === undefined
   );

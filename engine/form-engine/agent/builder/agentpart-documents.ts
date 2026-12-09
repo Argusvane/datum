@@ -55,18 +55,10 @@ import type {
   ToolFields,
   UndoInfo
 } from "./types.js";
-import {
-  canonicalJson,
-  clampIndex,
-  copyOf,
-  declaredDefaults,
-  defaultAfterRemoving,
-  localizationWithout,
-  nonEmptyAnswer,
-  within,
-  withDefaults,
-  type DocumentSide
-} from "./documents-support.js";
+import { clampIndex, copyOf, declaredDefaults, withDefaults, type DocumentSide } from "./catalog-defaults.js";
+import { canonicalJson, defaultAfterRemoving, localizationWithout, within } from "./documents-support.js";
+import { badInput, featureOff } from "./refusals.js";
+import { triedSplit } from "./tried-split.js";
 
 type Input = Record<string, unknown>;
 type Ctx = ToolContext<BuilderToolHost>;
@@ -142,33 +134,12 @@ type Designer =
 
 // ---- refusals (hints exact) ------
 
-/** One argument problem, as the registrar's schema check and the folded check word it. */
-type ArgumentProblem = { key: string; expected: string };
-
-function badInput(problems: readonly ArgumentProblem[], message: string): ToolRefusal {
-  return new ToolRefusal(
-    "bad-input",
-    message,
-    "Fix the arguments listed in details.problems; the tool's inputSchema says what each takes.",
-    { problems: problems.map((problem) => ({ ...problem })) }
-  );
-}
-
 function cancelled(): ToolRefusal {
   return new ToolRefusal(
     "cancelled",
     "The call was cancelled before anything changed.",
     "The call was cancelled; call documents { action: 'list' } before retrying.",
     {}
-  );
-}
-
-function featureOff(feature: string, hidden?: true): ToolRefusal {
-  return new ToolRefusal(
-    "feature-off",
-    hidden === true ? `The host hides the ${feature} workspace.` : `The ${feature} feature is off in this host.`,
-    "This page does not allow that; tell the person instead of retrying.",
-    hidden === true ? { feature, hidden: true } : { feature }
   );
 }
 
@@ -423,47 +394,6 @@ function catalogYield(designer: Designer, id: string): { controller?: BuilderCon
 
 function nameOf(designer: Designer, id: string): string {
   return designer.actions.list().find((doc) => doc.id === id)?.label ?? id;
-}
-
-/**
- * Try it's typed answers now, split by who typed them, as the try
- * body counts them (`try-fields.ts` `typedCounts`): a key the agent wrote that still holds its
- * value (`memory.tried`, canonical JSON) is the agent's; any other non-empty key the person
- * typed (dirty, or a cell of a table whose rows they changed) is the person's. Read from the Try
- * it adapter's tried runtime; a page without one counts the shell's tried answers. Nothing while
- * Try it is off.
- */
-function triedSplit(shared: BuilderToolsShared): { byPerson: number; byAssistant: number; total: number } {
-  const ui = shared.host.ui;
-  if (ui === undefined || !ui.trying()) {
-    return { byPerson: 0, byAssistant: 0, total: 0 };
-  }
-  const tried = shared.memory.tried;
-  const adapter = ui.tryIt?.();
-  const typed = adapter !== undefined ? adapter.typed() : undefined;
-  const values = typed?.values ?? ui.triedAnswers();
-  const dirty = (key: string): boolean => {
-    if (typed === undefined) {
-      // The shell's tried answers are the typed keys only.
-      return true;
-    }
-    const bracket = key.indexOf("[");
-    return typed.dirty.has(key) || (bracket > 0 && typed.dirty.has(key.slice(0, bracket)));
-  };
-  let byPerson = 0;
-  let byAssistant = 0;
-  for (const [key, value] of Object.entries(values)) {
-    if (!nonEmptyAnswer(value)) {
-      continue;
-    }
-    const wrote = tried.get(key);
-    if (wrote !== undefined && wrote === canonicalJson(value)) {
-      byAssistant += 1;
-    } else if (dirty(key)) {
-      byPerson += 1;
-    }
-  }
-  return { byPerson, byAssistant, total: byPerson + byAssistant };
 }
 
 /** The undo state of a call whose change is in the outside journal. */

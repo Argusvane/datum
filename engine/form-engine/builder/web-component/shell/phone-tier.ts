@@ -3,6 +3,7 @@
  * for the drawers (one at a time, with their handle and gestures) and Try it's results sheet.
  * Functions over the builder element, which keeps which sheet is up.
  */
+import { deepActiveElement as deepActiveIn } from "../../deep-active-element.js";
 import { escapeHtml } from "../../../render/core/escape-html.js";
 import { PRIMARY_BUILDER_MODE } from "../builder-modes.js";
 import { PHONE_BOTTOM_BAR_MAX, PHONE_BOTTOM_ORDER, RESULTS_SHEET_STYLES } from "../phone-styles.js";
@@ -740,15 +741,12 @@ export function sheetLabel(shell: ShellInternals): string {
 
 /** The element with focus, through every shadow root on the way down; the host's own light DOM too. */
 export function deepActiveElement(shell: ShellInternals): HTMLElement | undefined {
-  let element: Element | null = shell.rootNode.activeElement;
+  const element = deepActiveIn(shell.rootNode);
   if (!element) {
     const outside = document.activeElement;
     return outside && outside !== shell && shell.contains(outside) ? (outside as HTMLElement) : undefined;
   }
-  while (element?.shadowRoot?.activeElement) {
-    element = element.shadowRoot.activeElement;
-  }
-  return (element as HTMLElement | null) ?? undefined;
+  return element as HTMLElement;
 }
 
 /** Puts away the sheet that is up, as its close button would: a panel or the inspector asks about unapplied edits first. */

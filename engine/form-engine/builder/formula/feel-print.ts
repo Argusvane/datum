@@ -515,8 +515,6 @@ class Printer {
       return;
     }
     const additive = node.operator === "add" || node.operator === "subtract";
-    const symbol =
-      node.operator === "add" ? "+" : node.operator === "subtract" ? "-" : node.operator === "multiply" ? "*" : "/";
     this.printChain(
       node,
       (entry) =>

@@ -24,6 +24,7 @@
  * go through a repaint. Runs never start while the panel is hidden; one missed is made up when
  * it is shown again.
  */
+import { nextTestId } from "../form-tests/next-test-id.js";
 import { rootStyleMarkup } from "../../render/web-component/root-styles.js";
 import type { DataSourceSet } from "../../core/schema/contracts.js";
 import type { ComponentNode, FormDefinition } from "../../core/schema/types.js";
@@ -289,16 +290,6 @@ function joinStatus(first: string, second: string, separator: string): string {
 function headerLineOf(text: string): number | undefined {
   const at = text.split(/\r\n|\n|\r/).findIndex((line) => /^\s*test\s/i.test(line));
   return at < 0 ? undefined : at + 1;
-}
-
-/** The smallest `test-<n>` not among `ids` (no randomness, no clock). */
-function nextIdOf(ids: readonly string[]): string {
-  const taken = new Set(ids);
-  let n = 1;
-  while (taken.has(`test-${n}`)) {
-    n += 1;
-  }
-  return `test-${n}`;
 }
 
 /** The scenario's `test "<from>"` header renamed to `to`; a header written otherwise is left as it is. */
@@ -715,7 +706,7 @@ export class DatumBuilderTestsPanelElement extends BuilderPanelElement {
       const name = this.freeName(entry.name, taken);
       taken.add(name);
       const source = name === entry.name ? entry.source : renameHeader(entry.source, entry.name, name);
-      const id = nextIdOf(scenarios.map((scenario) => scenario.id));
+      const id = nextTestId(scenarios.map((scenario) => scenario.id));
       scenarios.push({ id, source });
       ids.push(id);
     }
@@ -2062,7 +2053,7 @@ export class DatumBuilderTestsPanelElement extends BuilderPanelElement {
 
   /** The smallest `test-<n>` not taken (no randomness, no clock). */
   private nextId(): string {
-    return nextIdOf(this.entries.map((entry) => entry.id));
+    return nextTestId(this.entries.map((entry) => entry.id));
   }
 
   /** `name`, or "name (2)", "name (3)", … when a test already has it: two tests of one name are a problem in the block. */

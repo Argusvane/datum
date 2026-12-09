@@ -408,6 +408,33 @@ export function followRenameInTests(
 }
 
 /**
+ * One rewrite of the scenarios, queued behind the one before it: the Tests chunk loads if it has
+ * not, a form opened meanwhile drops the rewrite, and a failure is reported.
+ */
+function queueTestsRewrite(
+  shell: ShellInternals,
+  rewrite: (module: Awaited<ReturnType<typeof loadTestsPanel>>, signatures: readonly FormulaFunctionSignature[]) => void
+): void {
+  const ticket = hold(testsTurn(shell));
+  shell.testsRenameChain = shell.testsRenameChain.then(async () => {
+    try {
+      const module = await loadTestsPanel();
+      // Another form opened while the chunk came: the rewrite was the last form's.
+      if (!ticket()) {
+        return;
+      }
+      rewrite(module, shell.formulaFunctionsValue?.signatures() ?? []);
+    } catch (cause) {
+      reportFailure(
+        shell,
+        `${shell.words.text("shell.load.failed.tests")} ${shell.words.text("shell.load.check")}`,
+        cause
+      );
+    }
+  });
+}
+
+/**
  * The scenarios' value paths follow a move of the data as a rename's ids do: queued
  * behind any rename before it, every move of the edit applied as one map, and the rewrite joined
  * to the edit's step of the history while nothing else was done since, or held for its Redo
@@ -429,28 +456,14 @@ export function followDataMovedInTests(
   }
   // The row keys among the moves, with the sections that hold them as the form stands now.
   const pluckKeys = pluckKeyMovesOf(shell.ctrl.snapshot(), moves);
-  const ticket = hold(testsTurn(shell));
-  shell.testsRenameChain = shell.testsRenameChain.then(async () => {
-    try {
-      const module = await loadTestsPanel();
-      if (!ticket()) {
-        return;
-      }
-      const signatures: readonly FormulaFunctionSignature[] = shell.formulaFunctionsValue?.signatures() ?? [];
-      const next = module.moveValuePathsInTests(shell.ctrl.tests(), moves, signatures, pluckKeys);
-      if (next !== undefined) {
-        followInStep(
-          shell,
-          key,
-          () => shell.ctrl.setTests(next),
-          () => followDataMovedInTests(shell, moves, renamed)
-        );
-      }
-    } catch (cause) {
-      reportFailure(
+  queueTestsRewrite(shell, (module, signatures) => {
+    const next = module.moveValuePathsInTests(shell.ctrl.tests(), moves, signatures, pluckKeys);
+    if (next !== undefined) {
+      followInStep(
         shell,
-        `${shell.words.text("shell.load.failed.tests")} ${shell.words.text("shell.load.check")}`,
-        cause
+        key,
+        () => shell.ctrl.setTests(next),
+        () => followDataMovedInTests(shell, moves, renamed)
       );
     }
   });
@@ -483,27 +496,13 @@ export function followLocaleRenames(shell: ShellInternals): void {
 
 /** The same queue the component renames wait in, so a language rename and a component rename land in order. */
 export function queueLocaleRename(shell: ShellInternals, moves: ReadonlyArray<{ from: string; to: string }>): void {
-  const ticket = hold(testsTurn(shell));
-  shell.testsRenameChain = shell.testsRenameChain.then(async () => {
-    try {
-      const module = await loadTestsPanel();
-      if (!ticket()) {
-        return;
+  queueTestsRewrite(shell, (module, signatures) => {
+    for (const move of moves) {
+      const current = shell.ctrl.tests();
+      const next = current ? module.renameLocaleInTests(current, move.from, move.to, signatures) : undefined;
+      if (next !== undefined) {
+        shell.ctrl.setTests(next);
       }
-      const signatures: readonly FormulaFunctionSignature[] = shell.formulaFunctionsValue?.signatures() ?? [];
-      for (const move of moves) {
-        const current = shell.ctrl.tests();
-        const next = current ? module.renameLocaleInTests(current, move.from, move.to, signatures) : undefined;
-        if (next !== undefined) {
-          shell.ctrl.setTests(next);
-        }
-      }
-    } catch (cause) {
-      reportFailure(
-        shell,
-        `${shell.words.text("shell.load.failed.tests")} ${shell.words.text("shell.load.check")}`,
-        cause
-      );
     }
   });
 }
@@ -543,58 +542,43 @@ export function queueTestsRename(
   formulaReadsOnly = false,
   pluckKeys: readonly PluckKeyMove[] = []
 ): void {
-  const ticket = hold(testsTurn(shell));
-  shell.testsRenameChain = shell.testsRenameChain.then(async () => {
-    try {
-      const module = await loadTestsPanel();
-      // Another form opened while the chunk came: the rename was the last form's.
-      if (!ticket()) {
-        return;
-      }
-      const current = shell.ctrl.tests();
-      if (!current?.scenarios.length) {
-        return;
-      }
-      const signatures: readonly FormulaFunctionSignature[] = shell.formulaFunctionsValue?.signatures() ?? [];
-      // The journey a scenario with no `given journey` runs, as coverage and the kernel pick it.
-      const whole = journeyId !== undefined ? shell.logicDefinitionSource?.() : undefined;
-      const defaultJourneyId = whole !== undefined ? (findJourney(whole) ?? readJourneys(whole)[0])?.id : undefined;
-      const next =
-        kind === undefined
-          ? formulaReadsOnly
-            ? module.renameInTests(current, renamed.from, renamed.to, signatures, { formulaReadsOnly })
-            : module.renameInTests(
-                current,
-                renamed.from,
-                renamed.to,
-                signatures,
-                pluckKeys.length > 0 ? { pluckKeys } : {}
-              )
-          : module.renameInTests(current, renamed.from, renamed.to, signatures, {
-              kind,
-              ...(journeyId !== undefined ? { journeyId } : {}),
-              ...(defaultJourneyId !== undefined ? { defaultJourneyId } : {})
-            });
-      if (next === undefined) {
-        return;
-      }
-      if (kind === undefined) {
-        // A component's rename: the scenarios join its entry of the history while it is still the last thing done.
-        followInStep(
-          shell,
-          renamed,
-          () => shell.ctrl.setTests(next),
-          () => queueTestsRename(shell, renamed, undefined, undefined, formulaReadsOnly, pluckKeys)
-        );
-      } else {
-        shell.ctrl.setTests(next);
-      }
-    } catch (cause) {
-      reportFailure(
+  queueTestsRewrite(shell, (module, signatures) => {
+    const current = shell.ctrl.tests();
+    if (!current?.scenarios.length) {
+      return;
+    }
+    // The journey a scenario with no `given journey` runs, as coverage and the kernel pick it.
+    const whole = journeyId !== undefined ? shell.logicDefinitionSource?.() : undefined;
+    const defaultJourneyId = whole !== undefined ? (findJourney(whole) ?? readJourneys(whole)[0])?.id : undefined;
+    const next =
+      kind === undefined
+        ? formulaReadsOnly
+          ? module.renameInTests(current, renamed.from, renamed.to, signatures, { formulaReadsOnly })
+          : module.renameInTests(
+              current,
+              renamed.from,
+              renamed.to,
+              signatures,
+              pluckKeys.length > 0 ? { pluckKeys } : {}
+            )
+        : module.renameInTests(current, renamed.from, renamed.to, signatures, {
+            kind,
+            ...(journeyId !== undefined ? { journeyId } : {}),
+            ...(defaultJourneyId !== undefined ? { defaultJourneyId } : {})
+          });
+    if (next === undefined) {
+      return;
+    }
+    if (kind === undefined) {
+      // A component's rename: the scenarios join its entry of the history while it is still the last thing done.
+      followInStep(
         shell,
-        `${shell.words.text("shell.load.failed.tests")} ${shell.words.text("shell.load.check")}`,
-        cause
+        renamed,
+        () => shell.ctrl.setTests(next),
+        () => queueTestsRename(shell, renamed, undefined, undefined, formulaReadsOnly, pluckKeys)
       );
+    } else {
+      shell.ctrl.setTests(next);
     }
   });
 }

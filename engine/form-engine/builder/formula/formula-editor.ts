@@ -72,7 +72,6 @@ import {
 import { tags } from "@lezer/highlight";
 
 import { kernelConditionKind, kernelRegexRisky } from "../../core/expressions/compile.js";
-import type { Expression } from "../../core/expressions/expression.js";
 import { kernelFormulaStringValue } from "../../core/expressions/formula.js";
 import type { BuilderTextOptions } from "../logic/builder-texts.js";
 import { builderText } from "./formula-texts-en.js";

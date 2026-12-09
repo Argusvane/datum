@@ -39,7 +39,6 @@ import { committedView } from "./outline.js";
 import { structureProblemOf } from "./structure.js";
 import {
   TAB_LIST_EXPECTED,
-  badInput,
   derivedWarning,
   isPrototypeName,
   isRecord,
@@ -48,11 +47,10 @@ import {
   kindValue,
   normaliseOptions,
   prototypeKeyIn,
-  prototypeRefusal,
-  tooLarge,
-  type InputProblem
+  prototypeRefusal
 } from "./properties.js";
-import { isSeededSubmit } from "./reads.js";
+import { badInput, tooLarge, type InputProblem } from "./refusals.js";
+import { isStarterSubmitButton } from "../../builder/web-component/starter-submit.js";
 import type { FormulaProblem, MoveTargetRef } from "./types.js";
 import { NESTING_MAX, nestsPast } from "../../core/tree/nesting.js";
 import { ensureSlot, slotChildren } from "../../core/tree/slots.js";
@@ -900,7 +898,8 @@ export function planComponents(
         const last = group[group.length - 1];
         state = {
           count: group.length,
-          submitAt: slotId === "content" && isSeededSubmit(last) ? group.length - 1 : undefined
+          submitAt:
+            slotId === "content" && last !== undefined && isStarterSubmitButton(last) ? group.length - 1 : undefined
         };
         slotCounts.set(key, state);
       }

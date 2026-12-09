@@ -49,8 +49,8 @@ import {
   type WritabilityPlace
 } from "../answers/index.js";
 import { cutString } from "../result-caps.js";
-import { ToolRefusal } from "../tool-types.js";
 import type { TriedRuntime } from "./host.js";
+import { nonEmptyAnswer } from "./tried-split.js";
 import type { ItemRefusal, TriedField, TryProblem } from "./types.js";
 import { stableJsonOrEmpty } from "../../core/util/values.js";
 export { stableJsonOrEmpty as canonicalJson } from "../../core/util/values.js";
@@ -211,58 +211,7 @@ export function shownNow(index: TriedIndex, model: RenderComponentModel, visible
   return visible && (index.onPage === undefined || index.onPage.has(model.id));
 }
 
-// ---- the registrar's input refusals, for what the schema subset cannot say -----------------------
-
-/** `bad-input` with every problem at once (the registrar's shape and hint). */
-export function badInput(
-  problems: ReadonlyArray<{ key: string; expected: string }>,
-  message = "The arguments do not fit try_it's schema."
-): ToolRefusal {
-  return new ToolRefusal(
-    "bad-input",
-    message,
-    "Fix the arguments listed in details.problems; the tool's inputSchema says what each takes.",
-    {
-      problems: problems.map((problem) => ({ ...problem }))
-    }
-  );
-}
-
-/** `too-large { what: "input" }` for a list over its cap. */
-export function tooLarge(key: string, limit: number, got: number): ToolRefusal {
-  return new ToolRefusal(
-    "too-large",
-    `${key} carries ${got} entries, over the ${limit} entry limit.`,
-    `Send fewer items per call (at most ${limit} for ${key}) and call again for the rest.`,
-    {
-      what: "input",
-      limit,
-      got,
-      key
-    }
-  );
-}
-
 // ---- values ---------------------------------------------------------------------------------
-
-/** An answer the person or the agent gave: not empty, not a record of unticked choices. */
-export function nonEmpty(value: unknown): boolean {
-  if (value === undefined || value === null || value === "") {
-    return false;
-  }
-  if (Array.isArray(value)) {
-    return value.length > 0;
-  }
-  if (typeof value === "number") {
-    return !Number.isNaN(value);
-  }
-  if (typeof value === "object") {
-    return Object.values(value as Record<string, unknown>).some(
-      (inner) => inner === true || (inner !== false && nonEmpty(inner))
-    );
-  }
-  return true;
-}
 
 /** The tried answers: what the tried runtime holds and which keys were typed. */
 export interface TypedAnswers {
@@ -282,7 +231,7 @@ export function typedCounts(
   let byAssistant = 0;
   const personKeys: string[] = [];
   for (const [key, value] of Object.entries(typed.values)) {
-    if (!nonEmpty(value)) {
+    if (!nonEmptyAnswer(value)) {
       continue;
     }
     if (tried.get(key) === stableJsonOrEmpty(value)) {
@@ -312,7 +261,7 @@ export function typedByOf(
   typed: TypedAnswers,
   tried: ReadonlyMap<string, string>
 ): "person" | "assistant" | undefined {
-  if (!nonEmpty(value)) {
+  if (!nonEmptyAnswer(value)) {
     return undefined;
   }
   if (tried.get(key) === stableJsonOrEmpty(value)) {

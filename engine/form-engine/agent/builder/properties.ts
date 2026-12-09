@@ -27,6 +27,7 @@ import type { BuilderController } from "../../builder/controller/builder-control
 import type { InspectorControl } from "../../builder/property-editor/inspector-model.js";
 import { ToolRefusal } from "../tool-types.js";
 import { RULE_KEYS } from "./formulas.js";
+import { badInput, type InputProblem } from "./refusals.js";
 import type { RuleKey } from "./types.js";
 import { isRecord } from "../../core/util/values.js";
 export { isRecord } from "../../core/util/values.js";
@@ -34,42 +35,6 @@ export { isRecord } from "../../core/util/values.js";
 /** A property path's caps. */
 export const PROPERTY_PATH_CHARS = 512;
 export const PROPERTY_PATH_SEGMENTS = 32;
-
-/** What a bad-input refusal lists. */
-export interface InputProblem {
-  key: string;
-  expected: string;
-}
-
-/** The registrar's `bad-input` shape, raised by the catalogue for what the schema subset cannot say. */
-export function badInput(
-  problems: readonly InputProblem[],
-  message = "The arguments do not fit the tool's schema."
-): ToolRefusal {
-  return new ToolRefusal(
-    "bad-input",
-    message,
-    "Fix the arguments listed in details.problems; the tool's inputSchema says what each takes.",
-    {
-      problems: problems.map((problem) => ({ ...problem }))
-    }
-  );
-}
-
-/** The `too-large { what: "input" }` refusal for a list over its cap. */
-export function tooLarge(key: string, limit: number, got: number): ToolRefusal {
-  return new ToolRefusal(
-    "too-large",
-    `${key} carries ${got} entries, over the ${limit} entry limit.`,
-    `Send fewer items per call (at most ${limit} for ${key}) and call again for the rest.`,
-    {
-      what: "input",
-      limit,
-      got,
-      key
-    }
-  );
-}
 
 export { isPrototypeName };
 

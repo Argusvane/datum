@@ -37,13 +37,15 @@
  * only the text that still holds the agent's, so a translation written or pruned since stays.
  *
  * Pure over the host seam: no DOM, nothing at import time, no state outside the memory it is
- * handed. Imports only types from the rest of `agent/builder/` (context.ts imports this module).
+ * handed. From the rest of `agent/builder/` it imports types and the pure `catalog-defaults.ts` alone
+ * (context.ts imports this module).
  */
 import type { BuilderController, FormIdentity } from "../../builder/controller/builder-controller.js";
 import type { TrySubmissionSettings } from "../../builder/controller/try-submission.js";
 import type { DataSourceResult } from "../../core/schema/contracts.js";
 import type { Journey, JourneyConfiguration } from "../../core/schema/journey.js";
 import type { PdfConfiguration, PdfLayoutDocument } from "../../core/schema/pdf-layout.js";
+import { CATALOG_DEFAULT_KEYS, clampIndex, copyOf, declaredDefaults, withDefaults } from "./catalog-defaults.js";
 import type { BuilderCallScope, BuilderMemory } from "./context.js";
 import type { BuilderToolHost, JourneyActions, PdfActions } from "./host.js";
 import type { DocumentKind } from "./types.js";
@@ -252,11 +254,6 @@ export interface LayoutFollower {
 /** An undo the controller could not take, as `dropError` words it (session.ts `stepFailed`'s pattern). */
 const FAILED_STEP = /could not be (undone|redone)/;
 
-const DEFAULT_KEYS: Readonly<Record<CatalogSide, ReadonlyArray<keyof CatalogDefaults>>> = {
-  journeys: ["defaultJourneyId", "opensAs"],
-  pdf: ["defaultLayoutId"]
-};
-
 /** The tool that records each kind. */
 const TOOL_OF: Readonly<Record<OutsideEntry["kind"], string>> = {
   catalog: "documents",
@@ -269,40 +266,6 @@ const TOOL_OF: Readonly<Record<OutsideEntry["kind"], string>> = {
 
 function sideOfKind(kind: DocumentKind): CatalogSide {
   return kind === "journey" ? "journeys" : "pdf";
-}
-
-function copy<T>(value: T): T {
-  return value === undefined ? value : (JSON.parse(JSON.stringify(value)) as T);
-}
-
-/** The declared default keys of a configuration, as written. */
-function declaredDefaults(side: CatalogSide, configuration: CatalogDefaults | undefined): CatalogDefaults {
-  const out: Record<string, unknown> = {};
-  for (const key of DEFAULT_KEYS[side]) {
-    if (
-      configuration !== undefined &&
-      Object.prototype.hasOwnProperty.call(configuration, key) &&
-      configuration[key] !== undefined
-    ) {
-      out[key] = configuration[key];
-    }
-  }
-  return out as CatalogDefaults;
-}
-
-/** `next` with the declared default put back exactly as `defaults` holds it (a key absent there is deleted). */
-function putDefaults(side: CatalogSide, next: Record<string, unknown>, defaults: CatalogDefaults): void {
-  for (const key of DEFAULT_KEYS[side]) {
-    if (Object.prototype.hasOwnProperty.call(defaults, key) && defaults[key] !== undefined) {
-      next[key] = defaults[key];
-    } else {
-      delete next[key];
-    }
-  }
-}
-
-function clampIndex(index: number, length: number): number {
-  return Math.max(0, Math.min(Number.isFinite(index) ? Math.trunc(index) : length, length));
 }
 
 /** The journal over `memory`, reaching the designers through `host.ui` and the form through `host.controller()`. */
@@ -326,14 +289,14 @@ export function createOutsideJournal(host: BuilderToolHost, memory: BuilderMemor
       if (actions === undefined) {
         return undefined;
       }
-      const configuration = copy(actions.configuration() ?? {}) as Record<string, unknown>;
+      const configuration = copyOf(actions.configuration() ?? {}) as Record<string, unknown>;
       return { docs: (configuration.journeys as Journey[] | undefined) ?? [], configuration };
     }
     const actions = pdfActions();
     if (actions === undefined) {
       return undefined;
     }
-    const configuration = copy(actions.configuration() ?? {}) as Record<string, unknown>;
+    const configuration = copyOf(actions.configuration() ?? {}) as Record<string, unknown>;
     return { docs: (configuration.layouts as PdfLayoutDocument[] | undefined) ?? [], configuration };
   };
 
@@ -353,7 +316,7 @@ export function createOutsideJournal(host: BuilderToolHost, memory: BuilderMemor
       };
     }
     const doc = catalog.docs.find((entry) => entry.id === id);
-    return doc === undefined ? null : copy(doc);
+    return doc === undefined ? null : copyOf(doc);
   };
 
   /** What the person reads of an entry in a kept warning. */
@@ -495,14 +458,14 @@ export function createOutsideJournal(host: BuilderToolHost, memory: BuilderMemor
             }
             controller.setSimulatedDataSource(
               source.sourceId,
-              source.before === undefined ? undefined : copy(source.before)
+              source.before === undefined ? undefined : copyOf(source.before)
             );
           }
           if (entry.trySubmission !== undefined) {
             if (stableJsonOrEmpty(controller.trySubmission()) !== stableJsonOrEmpty(entry.trySubmission.after)) {
               kept = true;
             } else {
-              controller.setTrySubmission(copy(entry.trySubmission.before));
+              controller.setTrySubmission(copyOf(entry.trySubmission.before));
             }
           }
         });
@@ -545,7 +508,7 @@ export function createOutsideJournal(host: BuilderToolHost, memory: BuilderMemor
           return "id-taken";
         }
         const docs = [...catalog.docs];
-        docs.splice(clampIndex(entry.index, docs.length), 0, copy(entry.json));
+        docs.splice(clampIndex(entry.index, docs.length), 0, copyOf(entry.json));
         const next: Record<string, unknown> = {
           ...catalog.configuration,
           [entry.side === "journeys" ? "journeys" : "layouts"]: docs
@@ -556,7 +519,7 @@ export function createOutsideJournal(host: BuilderToolHost, memory: BuilderMemor
         const declared = stableJsonOrEmpty(declaredDefaults(entry.side, catalog.configuration as CatalogDefaults));
         const untouched = entry.leftDefaults === undefined || declared === stableJsonOrEmpty(entry.leftDefaults);
         if (untouched) {
-          putDefaults(entry.side, next, entry.defaults);
+          withDefaults(entry.side, next, entry.defaults);
         }
         apply(entry.side, next, entry.id);
         return untouched || stableJsonOrEmpty(entry.defaults) === stableJsonOrEmpty(entry.leftDefaults)
@@ -587,8 +550,8 @@ export function createOutsideJournal(host: BuilderToolHost, memory: BuilderMemor
               ...catalog.configuration,
               [key]: catalog.docs.filter((doc) => doc.id !== entry.id)
             };
-            if (DEFAULT_KEYS[entry.side].some((name) => catalog.configuration[name] === entry.id)) {
-              putDefaults(entry.side, next, entry.before.defaults);
+            if (CATALOG_DEFAULT_KEYS[entry.side].some((name) => catalog.configuration[name] === entry.id)) {
+              withDefaults(entry.side, next, entry.before.defaults);
             }
             apply(entry.side, next, entry.id);
             if (entry.side === "pdf") {
@@ -602,14 +565,14 @@ export function createOutsideJournal(host: BuilderToolHost, memory: BuilderMemor
             if (previous === undefined) {
               return "unavailable";
             }
-            const target = { name: copy(previous.name) };
+            const target = { name: copyOf(previous.name) };
             // Through the catalog seam, the name alone; the rest of the document as it stands now.
             const key = entry.side === "journeys" ? "journeys" : "layouts";
             const docs = catalog.docs.map((doc) => {
               if (doc.id !== entry.id) {
                 return doc;
               }
-              const renamed = { ...copy(doc) } as Record<string, unknown>;
+              const renamed = { ...copyOf(doc) } as Record<string, unknown>;
               if (target.name === undefined) {
                 delete renamed.name;
               } else {
@@ -622,7 +585,7 @@ export function createOutsideJournal(host: BuilderToolHost, memory: BuilderMemor
           }
           case "set_default": {
             const next: Record<string, unknown> = { ...catalog.configuration };
-            putDefaults(entry.side, next, entry.before.defaults);
+            withDefaults(entry.side, next, entry.before.defaults);
             apply(entry.side, next, entry.id);
             return undefined;
           }
@@ -637,7 +600,7 @@ export function createOutsideJournal(host: BuilderToolHost, memory: BuilderMemor
             const next: Record<string, unknown> = { ...catalog.configuration, [key]: docs };
             // A move writes the default down when none was declared (layout-catalog.ts): put the
             // declared state back as it was, the key deleted when it was absent.
-            putDefaults(entry.side, next, entry.before.defaults);
+            withDefaults(entry.side, next, entry.before.defaults);
             apply(entry.side, next, entry.id);
             return undefined;
           }
@@ -685,7 +648,7 @@ export function createOutsideJournal(host: BuilderToolHost, memory: BuilderMemor
             side: input.side,
             action: input.action,
             id: input.id,
-            before: copy(input.before),
+            before: copyOf(input.before),
             left: probe(input.side, input.action, input.id)
           };
           break;
@@ -697,9 +660,9 @@ export function createOutsideJournal(host: BuilderToolHost, memory: BuilderMemor
             kind: "removed",
             side: input.side,
             id: input.id,
-            json: copy(input.json),
+            json: copyOf(input.json),
             index: input.index,
-            defaults: copy(input.defaults),
+            defaults: copyOf(input.defaults),
             ...(after !== undefined
               ? { leftDefaults: declaredDefaults(input.side, after.configuration as CatalogDefaults) }
               : {})
@@ -717,22 +680,27 @@ export function createOutsideJournal(host: BuilderToolHost, memory: BuilderMemor
           const settings: SettingsEntry = { ...stamps, kind: "settings" };
           if (input.trySubmission !== undefined) {
             settings.trySubmission = {
-              before: copy(input.trySubmission.before),
-              after: copy(controller.trySubmission())
+              before: copyOf(input.trySubmission.before),
+              after: copyOf(controller.trySubmission())
             };
           }
           if (input.sources !== undefined) {
             settings.sources = input.sources.map((source) => ({
               sourceId: source.sourceId,
-              before: copy(source.before),
-              after: copy(controller.simulatedDataSources().get(source.sourceId))
+              before: copyOf(source.before),
+              after: copyOf(controller.simulatedDataSources().get(source.sourceId))
             }));
           }
           entry = settings;
           break;
         }
         case "identity":
-          entry = { ...stamps, kind: "identity", before: copy(input.before), after: copy(scope.controller.identity()) };
+          entry = {
+            ...stamps,
+            kind: "identity",
+            before: copyOf(input.before),
+            after: copyOf(scope.controller.identity())
+          };
           break;
         default:
           entry = { ...stamps, kind: "save", revision: input.revision };
@@ -823,7 +791,7 @@ export function createOutsideJournal(host: BuilderToolHost, memory: BuilderMemor
       const index = catalog.docs.findIndex((doc) => doc.id === id);
       if (index >= 0) {
         capture.index = index;
-        capture.document = copy(catalog.docs[index] as Journey | PdfLayoutDocument);
+        capture.document = copyOf(catalog.docs[index] as Journey | PdfLayoutDocument);
       }
       return capture;
     },
@@ -840,7 +808,7 @@ export function createOutsideJournal(host: BuilderToolHost, memory: BuilderMemor
       return {
         side,
         id,
-        json: copy(catalog.docs[index] as Journey | PdfLayoutDocument),
+        json: copyOf(catalog.docs[index] as Journey | PdfLayoutDocument),
         index,
         defaults: declaredDefaults(side, catalog.configuration as CatalogDefaults)
       };

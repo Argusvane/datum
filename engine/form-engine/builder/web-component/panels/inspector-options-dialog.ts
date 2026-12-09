@@ -14,7 +14,7 @@ import {
   parseInlineOptions,
   type InlineOption
 } from "../../../core/schema/inline-options.js";
-import type { InspectorField } from "../../property-editor/inspector-model.js";
+import { storedMessages, type InspectorField } from "../../property-editor/inspector-model.js";
 import {
   optionsRowHasText,
   type OptionsEditorFrame,
@@ -33,20 +33,6 @@ import { formLoad, hold } from "../../held.js";
 /** A component's label as the panel names it: the string it stores, "" when it is not text. */
 function labelText(value: unknown): string {
   return typeof value === "string" ? value : "";
-}
-
-/** A `messages` map as the panel reads it: only the entries whose text is a string, by code. */
-function authoredMessages(value: unknown): Record<string, string> {
-  const messages: Record<string, string> = {};
-  if (value && typeof value === "object" && !Array.isArray(value)) {
-    for (const [code, text] of Object.entries(value)) {
-      if (code.trim().length > 0 && typeof text === "string") {
-        // Defined, not assigned: a code named `__proto__` is an entry, not a prototype.
-        Object.defineProperty(messages, code, { value: text, enumerable: true, writable: true, configurable: true });
-      }
-    }
-  }
-  return messages;
 }
 
 /** Whether two configuration values are equal, whatever order their keys were written in (see `canonicalJson`). */
@@ -268,7 +254,7 @@ export function startMessagesEditor(panel: InspectorInternals, path: string): vo
     .inspectorModel(nodeId)
     ?.sections.flatMap((section) => section.fields)
     .find((candidate) => candidate.propertyPath === path);
-  const catalog = authoredMessages(controller.draftProperty(nodeId, path));
+  const catalog = storedMessages(controller.draftProperty(nodeId, path));
   const isRoot = nodeId === controller.rootId();
   const label = isRoot ? undefined : labelText(controller.draftProperty(nodeId, "label"));
   // Every code the component's checks raise is a row (the whole form's on the root), in
@@ -743,7 +729,7 @@ export function importOptions(panel: InspectorInternals, files: FileList | null)
     }
     if (current.kind === "messages") {
       // The schema's own shape: a map from code to text. An empty map clears the list.
-      const catalog = authoredMessages(parsed);
+      const catalog = storedMessages(parsed);
       const isMap = !!parsed && typeof parsed === "object" && !Array.isArray(parsed);
       if (!isMap || (Object.keys(parsed as object).length > 0 && Object.keys(catalog).length === 0)) {
         current.error = panel.words.text("optionsEditor.err.notMessages", { file: file.name });

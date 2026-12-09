@@ -36,11 +36,9 @@ import { supportedLocaleCodes, supportedLocaleOptions } from "../../core/localiz
 import {
   listTranslations,
   readFormTranslationsReport,
-  writeTranslation,
   type DroppedTranslations,
   type FormTranslations,
-  type TextAddress,
-  type TranslationPrefix
+  type TextAddress
 } from "../../core/localization/translations.js";
 import { sameData, type OutsideDocument } from "../../core/localization/locale-documents.js";
 import { type RenamedTextId } from "./translation-rules.js";
@@ -54,7 +52,7 @@ import {
 } from "../tree-editor/tree-editor.js";
 import type { BuilderCommand } from "../history/command-history.js";
 import { RenameStep } from "../history/rename-step.js";
-import { mapRuleSourcePaths, type ValuePathMove } from "../formula/rename.js";
+import type { ValuePathMove } from "../formula/rename.js";
 import { canAcceptInSlot, type ParentConstraintsResolver } from "../tree-editor/slot-constraints.js";
 import {
   buildNestedTreeView,

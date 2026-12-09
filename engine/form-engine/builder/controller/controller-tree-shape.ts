@@ -8,7 +8,6 @@ import { kernelComponentTooDeep, kernelMaxComponentDepth } from "../../core/expr
 import { NESTING_MAX, nestsPast } from "../../core/tree/nesting.js";
 import { collectNodes } from "../../core/tree/walk.js";
 import { normalizeDataGrids } from "../../core/schema/data-grid.js";
-import { canonicalJson } from "./controller-property-paths.js";
 
 export function defaultRoot(): ComponentNode {
   return { id: "root", type: "form", configuration: { label: "Form" }, children: { content: [] } };
@@ -140,22 +139,6 @@ export function treeShape(node: ComponentNode): string {
     .filter((slotId) => (node.children?.[slotId]?.length ?? 0) > 0)
     .map((slotId) => `${slotId}[${(node.children?.[slotId] ?? []).map(treeShape).join(",")}]`);
   return `${node.id}:${node.type}(${slots.join(";")})`;
-}
-
-/**
- * The Submit button File > New seeds (and Try it's "Add a Submit button" adds), as it was
- * placed: nothing about it changed since. An add that names no position goes before it when
- * it closes its slot (see {@link BuilderController.add}).
- */
-export function isSeededSubmit(node: ComponentNode): boolean {
-  const { id, type, configuration, children, ...rest } = node;
-  return (
-    id === "submit" &&
-    type === "button" &&
-    canonicalJson(configuration) === canonicalJson({ label: "Submit", action: "submit" }) &&
-    Object.values(children ?? {}).every((group) => group.length === 0) &&
-    Object.values(rest).every((value) => value === undefined)
-  );
 }
 
 /** The components above `componentId` in `tree`, nearest first (the form's root last); none when it is not there. */

@@ -32,7 +32,8 @@ import {
 } from "./components.js";
 import type { BuilderCallScope, BuilderToolsShared } from "./context.js";
 import type { DataModelKit } from "./host.js";
-import { badInput, isRecord, tooLarge } from "./properties.js";
+import { isRecord } from "./properties.js";
+import { badInput, tooLarge } from "./refusals.js";
 import type { DataModelReport } from "./types.js";
 import { slotChildren } from "../../core/tree/slots.js";
 import { collectNodes, findNode } from "../../core/tree/walk.js";

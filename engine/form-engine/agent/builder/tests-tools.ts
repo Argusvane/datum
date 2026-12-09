@@ -17,6 +17,7 @@
  * The live run's cancel sits in the catalogue's memory (`cancelRun`): a rebuild or an
  * unregister stops it, and the call answers `partial: true` with the rest pending.
  */
+import { nextTestId } from "../../builder/form-tests/next-test-id.js";
 import { kernelFormTestMessage, kernelParseFormTests } from "../../core/form-tests/form-test-parse.js";
 import type {
   FormTestConfiguration,
@@ -37,6 +38,7 @@ import { STATE_KEYS, type BuilderCallScope, type BuilderToolsShared } from "./co
 import type { BuilderToolHost, TestsChunk } from "./host.js";
 import { dataPathsOf } from "./outline.js";
 import { builderHandleProperty } from "./reads.js";
+import { featureOff } from "./refusals.js";
 import type {
   ListTestsResult,
   RemoveTestResult,
@@ -107,15 +109,6 @@ function chunkUnavailable(): ToolRefusal {
     "The tests runner could not be loaded.",
     "Try once more; if it fails again the host removed that file: tell the person.",
     { what: "tests" }
-  );
-}
-
-function featureOff(): ToolRefusal {
-  return new ToolRefusal(
-    "feature-off",
-    "The tests feature is off in this host.",
-    "This page does not allow that; tell the person instead of retrying.",
-    { feature: "tests" }
   );
 }
 
@@ -198,16 +191,6 @@ function checkedIds(input: Input, entries: readonly FormTestScenarioEntry[]): st
     }
   }
   return ids;
-}
-
-/** The smallest `test-<n>` not among `ids`: the Tests panel's own `nextIdOf`, mirrored (an eight-line copy: the panel is in the tests chunk). */
-function nextIdOf(ids: readonly string[]): string {
-  const taken = new Set(ids);
-  let n = 1;
-  while (taken.has(`test-${n}`)) {
-    n += 1;
-  }
-  return `test-${n}`;
 }
 
 /** The refs a test names that no component id or value path answers (`items[0].qty` read as `items[].qty`). */
@@ -385,7 +368,7 @@ export function testTools(shared: BuilderToolsShared): Tool[] {
     execute(input, ctx: Ctx) {
       const scope = shared.scope(ctx);
       if (!host.featureOn("tests")) {
-        throw featureOff();
+        throw featureOff("tests");
       }
       const controller = scope.controller;
       const source = typeof input.source === "string" ? input.source : "";
@@ -425,7 +408,7 @@ export function testTools(shared: BuilderToolsShared): Tool[] {
           `duplicate-name: the test ${entry.id} is also named ${quoted(scenario.name)}; results are told apart by name, so change one.`
         );
       }
-      const id = given ?? nextIdOf(entries.map((entry) => entry.id));
+      const id = given ?? nextTestId(entries.map((entry) => entry.id));
       const refs = shared.refs.scenarioRefs(scenario);
       const unknownRefs = unknownRefsOf(scope, shared, refs);
       for (const ref of unknownRefs) {
@@ -508,7 +491,7 @@ export function testTools(shared: BuilderToolsShared): Tool[] {
     execute(input, ctx: Ctx) {
       const scope = shared.scope(ctx);
       if (!host.featureOn("tests")) {
-        throw featureOff();
+        throw featureOff("tests");
       }
       const controller = scope.controller;
       const id = typeof input.id === "string" ? input.id : "";
@@ -576,7 +559,7 @@ export function testTools(shared: BuilderToolsShared): Tool[] {
     async execute(input, ctx: Ctx) {
       const scope = shared.scope(ctx);
       if (!host.featureOn("tests")) {
-        throw featureOff();
+        throw featureOff("tests");
       }
       const controller = scope.controller;
       const source = typeof input.source === "string" ? input.source : undefined;

@@ -48,6 +48,7 @@ import type { ToolBody } from "../lazy-tool.js";
 import type { BuilderController } from "../../builder/controller/builder-controller.js";
 import { jsonByteLength } from "../result-caps.js";
 import { closestId } from "./outline.js";
+import { badInput, featureOff, type InputProblem } from "./refusals.js";
 import type { BuilderCallScope, BuilderToolsShared } from "./context.js";
 import type { BuilderToolHost } from "./host.js";
 import type {
@@ -98,26 +99,6 @@ const READS: Record<string, readonly string[]> = {
 };
 
 // ---- refusals (hints exact) ----
-
-type ArgumentProblem = { key: string; expected: string };
-
-function badInput(problems: readonly ArgumentProblem[], message: string): ToolRefusal {
-  return new ToolRefusal(
-    "bad-input",
-    message,
-    "Fix the arguments listed in details.problems; the tool's inputSchema says what each takes.",
-    { problems: problems.slice(0, PROBLEM_CAP).map((problem) => ({ ...problem })) }
-  );
-}
-
-function featureOff(feature: string, hidden?: true): ToolRefusal {
-  return new ToolRefusal(
-    "feature-off",
-    hidden === true ? `The host hides the ${feature} workspace.` : `The ${feature} feature is off in this host.`,
-    "This page does not allow that; tell the person instead of retrying.",
-    hidden === true ? { feature, hidden: true } : { feature }
-  );
-}
 
 function refused(message: string): ToolRefusal {
   const text = message.length > 300 ? `${message.slice(0, 299)}…` : message;
@@ -253,7 +234,10 @@ export function languagesBody(shared: BuilderToolsShared): ToolBody<Input, Build
       always: ["builder", "expectedRevision"]
     });
     if (check.problems.length > 0) {
-      throw badInput(check.problems, `The arguments do not fit languages for action '${action}'.`);
+      throw badInput(
+        check.problems.slice(0, PROBLEM_CAP),
+        `The arguments do not fit languages for action '${action}'.`
+      );
     }
     return check.warnings;
   };
@@ -739,7 +723,7 @@ export function languagesBody(shared: BuilderToolsShared): ToolBody<Input, Build
 
   const translate = (scope: BuilderCallScope, input: Input): Fields => {
     const entries = Array.isArray(input.translations) ? (input.translations as unknown[]) : [];
-    const problems: ArgumentProblem[] = [];
+    const problems: InputProblem[] = [];
     if (entries.length > TRANSLATE_CAP) {
       problems.push({ key: "translations", expected: `at most ${TRANSLATE_CAP} entries per call` });
     }
@@ -752,7 +736,7 @@ export function languagesBody(shared: BuilderToolsShared): ToolBody<Input, Build
       }
     });
     if (problems.length > 0) {
-      throw badInput(problems, "The arguments do not fit languages for action 'translate'.");
+      throw badInput(problems.slice(0, PROBLEM_CAP), "The arguments do not fit languages for action 'translate'.");
     }
     guardWrite(scope, ["languages", "translations"]);
     const controller = scope.controller;

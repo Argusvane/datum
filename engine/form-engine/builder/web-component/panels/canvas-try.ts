@@ -17,16 +17,10 @@ import { FormEventType } from "../../../core/events/event-types.js";
 import type { TryItController } from "../try-it-types.js";
 import { esc } from "../builder-shared.js";
 import { kernelJsonAnswers } from "../../../core/state/submittable-fold.js";
+import { authorCalendarDay } from "../../author-day.js";
 import { buildValuePaths } from "../../../core/tree/data-scope.js";
 import type { CanvasTryForm, DatumBuilderCanvasElement } from "./canvas-element.js";
 import type { CanvasInternals } from "./canvas-shared.js";
-
-/** The calendar day of `date` where the author sits, as `YYYY-MM-DD` (the day Try it lends a preview that has none). */
-function authorCalendarDay(date: Date): string {
-  const month = String(date.getMonth() + 1).padStart(2, "0");
-  const day = String(date.getDate()).padStart(2, "0");
-  return `${date.getFullYear()}-${month}-${day}`;
-}
 
 /**
  * Value path -> the data source id its component's options come from (`configuration.data.sourceId`),

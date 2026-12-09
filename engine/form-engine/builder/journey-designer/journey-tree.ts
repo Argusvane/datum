@@ -399,13 +399,8 @@ function isBlankText(value: unknown): boolean {
   return typeof value === "string" ? value.trim() === "" : false;
 }
 
-/** A select's value: blank (`""`, `null`, absent) is no value. */
+/** A select's or a condition's value: blank (`""`, `null`, absent) is no value. */
 function selected(value: unknown): unknown {
-  return value === "" || value === null ? undefined : value;
-}
-
-/** A condition: absent when blank. */
-function condition(value: unknown): unknown {
   return value === "" || value === null ? undefined : value;
 }
 
@@ -432,7 +427,7 @@ function normalizedValidation(value: unknown): unknown {
   return Object.keys(out).length > 0 ? out : undefined;
 }
 
-/** `texts` with blank entries gone; a theme's own keys as they are. Absent when empty. */
+/** A map of wording (`texts`, `review.labels`) with blank entries gone; other keys as they are, and anything that is not a map as it was. Absent when empty. */
 function normalizedTexts(value: unknown): unknown {
   if (value === undefined || value === null || value === "") {
     return undefined;
@@ -471,27 +466,10 @@ function normalizedReview(value: unknown): unknown {
     } else if (key === "change") {
       item = raw === "true" ? true : raw === "false" ? false : selected(raw);
     } else if (key === "labels") {
-      item = normalizedReviewLabels(raw);
+      item = normalizedTexts(raw);
     }
     if (item !== undefined) {
       define(out, key, clone(item));
-    }
-  }
-  return Object.keys(out).length > 0 ? out : undefined;
-}
-
-/** `review.labels` with blank wording gone (no wording is the field's own label); anything that is not a map as it was. */
-function normalizedReviewLabels(value: unknown): unknown {
-  if (value === undefined || value === null || value === "") {
-    return undefined;
-  }
-  if (!isRecord(value)) {
-    return value;
-  }
-  const out: Record<string, unknown> = {};
-  for (const [key, text] of Object.entries(value)) {
-    if (!isBlankText(text)) {
-      define(out, key, clone(text));
     }
   }
   return Object.keys(out).length > 0 ? out : undefined;
@@ -814,7 +792,7 @@ export function journeyFromTree(
         return [];
       }
       const route: Record<string, unknown> = {};
-      put(route, "when", clone(condition(routeConfiguration.when)));
+      put(route, "when", clone(selected(routeConfiguration.when)));
       route.to = to;
       putUnknown(route, routeConfiguration, ROUTE_KEYS);
       return [route];

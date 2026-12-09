@@ -192,7 +192,6 @@ function lastSegmentOf(path: string): string {
  * two components would share a place, or a key cannot be used, the nodes say so.
  */
 export function dataModelFromForm(root: ComponentNode, options: DataModelFromFormOptions = {}): DataModel {
-  const locale = options.locale ?? "en";
   const classify = (node: ComponentNode): DataModelClassification =>
     options.classify?.(node) ??
     classifyComponentForDataModel(node) ??

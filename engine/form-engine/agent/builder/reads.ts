@@ -21,13 +21,16 @@ import type { BuilderController } from "../../builder/controller/builder-control
 import { dependentLines } from "../../builder/controller/dependents.js";
 import type { InspectorField, InspectorModel } from "../../builder/property-editor/inspector-model.js";
 import { ruleRun, ruleText } from "../../builder/property-editor/rule-source.js";
+import { isStarterSubmitButton } from "../../builder/web-component/starter-submit.js";
 import { BUILDER_FEATURES, type BuilderFeature } from "../../builder/web-component/builder-features.js";
 import { AGENT_TOOLSET_VERSION, ToolRefusal, type AgentTool, type ToolContext } from "../tool-types.js";
 import { RESULT_BYTE_LIMIT, cutString, jsonByteLength, pageOf } from "../result-caps.js";
 import type { BuilderCallScope, BuilderToolsShared } from "./context.js";
 import type { BuilderToolHost, DataModelKit } from "./host.js";
 import { INLINE_OPTIONS_CAP, LABEL_CAP, committedView, fullRow, findView, labelsOf, outlineRow } from "./outline.js";
+import { featureOff } from "./refusals.js";
 import { saveBusy } from "./save-tool.js";
+import { triedSplit } from "./tried-split.js";
 import type {
   ComponentTypeInfo,
   DataModelSection,
@@ -41,7 +44,7 @@ import type {
   PropertyInfo,
   ToolFields
 } from "./types.js";
-import { isRecord, stableJsonOrEmpty } from "../../core/util/values.js";
+import { isRecord } from "../../core/util/values.js";
 
 type Input = Record<string, unknown>;
 type Tool = AgentTool<Input, BuilderToolHost>;
@@ -198,26 +201,6 @@ function propertyInfo(field: InspectorField, section: string, committed?: (path:
   return info;
 }
 
-/** Whether `node` is the Submit button a new form starts with, untouched (BC's private `isSeededSubmit`, mirrored). */
-export function isSeededSubmit(node: ComponentNode | undefined): boolean {
-  if (
-    node === undefined ||
-    node.id !== "submit" ||
-    node.type !== "button" ||
-    node.rules !== undefined ||
-    node.children !== undefined
-  ) {
-    return false;
-  }
-  const configuration = node.configuration;
-  return (
-    isRecord(configuration) &&
-    Object.keys(configuration).length === 2 &&
-    configuration.label === "Submit" &&
-    configuration.action === "submit"
-  );
-}
-
 /** The rule keys a component takes: the seven, the data grid's bounds, the steps' gate, a filter where there are options or rows. */
 function ruleKeysFor(node: ComponentNode): string[] {
   const keys = [...BASE_RULE_KEYS];
@@ -249,77 +232,6 @@ function languagesOf(controller: BuilderController): NonNullable<DescribeBuilder
     preview: controller.currentLocale(),
     count: entries.length
   };
-}
-
-function featureOff(feature: string): ToolRefusal {
-  return new ToolRefusal(
-    "feature-off",
-    `The ${feature} feature is off in this host.`,
-    "This page does not allow that; tell the person instead of retrying.",
-    { feature }
-  );
-}
-
-// ---- who typed the tried answers ---------------------------------------------------------------
-
-/** An answer someone gave: not empty, not a record of unticked choices (the try body's rule, `try-fields.ts` `nonEmpty`). */
-function answered(value: unknown): boolean {
-  if (value === undefined || value === null || value === "") {
-    return false;
-  }
-  if (Array.isArray(value)) {
-    return value.length > 0;
-  }
-  if (typeof value === "number") {
-    return !Number.isNaN(value);
-  }
-  if (typeof value === "object") {
-    return Object.values(value as Record<string, unknown>).some(
-      (inner) => inner === true || (inner !== false && answered(inner))
-    );
-  }
-  return true;
-}
-
-/**
- * Try it's typed answers now, split by who typed them,
- * the way the try body counts them: a key the assistant wrote that still holds its value
- * (`memory.tried`, canonical JSON) is the assistant's; any other non-empty key the person typed
- * (dirty, or a cell of a table whose rows they changed) is the person's. Read from the Try it
- * adapter's tried runtime, which during a journey's Try it is the session's, not the canvas
- * preview; a page without an adapter counts the shell's tried answers, all typed. Nothing while
- * Try it is off. `open` leaves Try it on this count, and `describe_builder` reports it.
- */
-export function triedSplit(shared: BuilderToolsShared): { byPerson: number; byAssistant: number; total: number } {
-  const ui = shared.host.ui;
-  if (ui === undefined || !ui.trying()) {
-    return { byPerson: 0, byAssistant: 0, total: 0 };
-  }
-  const tried = shared.memory.tried;
-  const adapter = ui.tryIt?.();
-  const typed = adapter !== undefined ? adapter.typed() : undefined;
-  const values = typed?.values ?? ui.triedAnswers();
-  const dirty = (key: string): boolean => {
-    if (typed === undefined) {
-      return true;
-    }
-    const bracket = key.indexOf("[");
-    return typed.dirty.has(key) || (bracket > 0 && typed.dirty.has(key.slice(0, bracket)));
-  };
-  let byPerson = 0;
-  let byAssistant = 0;
-  for (const [key, value] of Object.entries(values)) {
-    if (!answered(value)) {
-      continue;
-    }
-    const wrote = tried.get(key);
-    if (wrote !== undefined && wrote === stableJsonOrEmpty(value)) {
-      byAssistant += 1;
-    } else if (dirty(key)) {
-      byPerson += 1;
-    }
-  }
-  return { byPerson, byAssistant, total: byPerson + byAssistant };
 }
 
 // ---- guidance --------------------------------------
@@ -461,7 +373,7 @@ export function readTools(shared: BuilderToolsShared): Tool[] {
         }
       });
       const top = Object.values(root.children ?? {}).flat();
-      const empty = top.length === 0 || (top.length === 1 && isSeededSubmit(top[0]));
+      const empty = top.length === 0 || (top.length === 1 && top[0] !== undefined && isStarterSubmitButton(top[0]));
       const definition = host.definition();
       const blockers = shared.blockers(scope);
       const on: BuilderFeature[] = [];

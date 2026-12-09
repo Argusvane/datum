@@ -12,8 +12,9 @@ export function starterSubmitButton(): ComponentNode {
 
 /**
  * Whether `node` is still the button {@link starterSubmitButton} makes: nothing about it set
- * beyond its label and action, and nothing inside. The empty form's prompt and File > New's
- * "nothing to lose" read it, so a form holding only this button counts as not started.
+ * beyond its label and action, and nothing inside. The empty form's prompt, File > New's
+ * "nothing to lose" and the agent read it, so a form holding only this button counts as not
+ * started; an add that names no position goes before it when it closes its slot.
  */
 export function isStarterSubmitButton(node: ComponentNode): boolean {
   const { id, type, configuration, children, ...rest } = node;

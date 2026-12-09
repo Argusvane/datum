@@ -33,6 +33,7 @@
  * While the copy differs from the tree the surface is the controller's leave guard, so a
  * workspace switch or the host's Save asks first, with the same prompt as the inspector's.
  */
+import { authorCalendarDay } from "../author-day.js";
 import { rootStyleMarkup } from "../../render/web-component/root-styles.js";
 import type { BuilderController, BuilderChangeReason } from "../controller/builder-controller.js";
 import { BuilderPreviewRuntime, type BuilderPreviewRuntimeOptions } from "../preview/builder-preview-runtime.js";
@@ -376,7 +377,7 @@ export class DatumBuilderLogicElement extends BuilderControllerElement {
   /** The answers typed into Try it, by component id; `$today` is the day the clock reads. */
   private tryValues = new Map<string, unknown>();
   /** The day Try it's clock reads, fixed when the rule opens, shown in a date box when the formula reads today(). */
-  private tryToday = calendarDate(new Date());
+  private tryToday = authorCalendarDay(new Date());
   /** The Try it boxes as last drawn: the fields read, so a keystroke that changes none keeps the boxes. */
   private trySignature = "";
   private newMenuOpen = false;
@@ -2141,7 +2142,7 @@ export class DatumBuilderLogicElement extends BuilderControllerElement {
     this.dropEditor();
     this.runMenuOpen = false;
     this.tryValues.clear();
-    this.tryToday = calendarDate(new Date());
+    this.tryToday = authorCalendarDay(new Date());
     // The selection follows the rule: Form opens on the same field; a Go to rule
     // selects its route on the journey, so the map marks the rule being edited.
     if (route && route.routeIndex !== undefined) {
@@ -2208,7 +2209,7 @@ export class DatumBuilderLogicElement extends BuilderControllerElement {
     this.dropEditor();
     this.runMenuOpen = false;
     this.tryValues.clear();
-    this.tryToday = calendarDate(new Date());
+    this.tryToday = authorCalendarDay(new Date());
     this.newMenuOpen = false;
     this.paint();
     this.root.querySelector<HTMLElement>("[data-logic-target], [data-logic-from]")?.focus();
@@ -3205,13 +3206,6 @@ function tryValueText(value: unknown, separator: string): string {
       .join(separator);
   }
   return String(value);
-}
-
-/** The calendar day of `date` where the author sits, as `YYYY-MM-DD`. */
-function calendarDate(date: Date): string {
-  const month = String(date.getMonth() + 1).padStart(2, "0");
-  const day = String(date.getDate()).padStart(2, "0");
-  return `${date.getFullYear()}-${month}-${day}`;
 }
 
 /** The text the box opens for a rule: its formula, or for a hide rule the condition inside its `not(…)`. */
