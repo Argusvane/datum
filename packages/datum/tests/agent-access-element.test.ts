@@ -169,9 +169,10 @@ function refused(result: AgentToolResult): Row {
   return result as unknown as Row;
 }
 
-const agentAbortOf = (element: HTMLElement): unknown => (element as unknown as { agentAbort?: unknown }).agentAbort;
+const agentAbortOf = (element: HTMLElement): unknown =>
+  (element as unknown as { agent: { abort?: unknown } }).agent.abort;
 const attachmentOf = (element: DatumFormElement): FormAgentAttachment | undefined =>
-  (element as unknown as { agentLive?: FormAgentAttachment }).agentLive;
+  (element as unknown as { agent: { live?: FormAgentAttachment } }).agent.live;
 const json = (body: unknown): Response =>
   new Response(JSON.stringify(body), { status: 200, headers: { "content-type": "application/json" } });
 

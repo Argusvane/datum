@@ -134,7 +134,8 @@ async function mountBuilder(attributes: Record<string, string>): Promise<{
   return { element, toolsEvents, errors };
 }
 
-const agentAbortOf = (element: HTMLElement): unknown => (element as unknown as { agentAbort?: unknown }).agentAbort;
+const agentAbortOf = (element: HTMLElement): unknown =>
+  (element as unknown as { agent: { abort?: unknown } }).agent.abort;
 
 function ok(result: AgentToolResult): Row {
   if (!result.ok) {
@@ -513,5 +514,78 @@ describe("the agent token on <datum-form-builder>", () => {
     expect(form.element.renderer?.hasAttribute("inert")).toBe(true);
     ok(await form.element.executeAgentTool("end_session", { summary: "Done.", target: "form" }));
     expect(form.element.renderer?.hasAttribute("inert")).toBe(false);
+  });
+});
+
+describe("the attachment while the agent chunk is on its way", () => {
+  it("<datum-form> asks for the chunk one microtask after connecting; two calls before it lands share one load", async () => {
+    const { element, errors } = mountForm({ features: "all agent" });
+    expect(loads.agent).toBe(0);
+    await Promise.resolve();
+    expect(loads.agent).toBe(1);
+    const first = element.agentTools();
+    const second = element.executeAgentTool("describe_form", {});
+    const [tools, described] = await Promise.all([first, second]);
+    expect(tools.map((tool) => tool.name)).toContain("describe_form");
+    expect(described.ok).toBe(true);
+    expect(loads.agent).toBe(1);
+    expect(errors).toEqual([]);
+  });
+
+  it("<datum-form> leaving the page before the chunk is asked for loads nothing and rejects the waiting call; back on the page it attaches", async () => {
+    const { element, errors, toolsEvents } = mountForm({ features: "all agent" });
+    const waiting = element.agentTools();
+    element.remove();
+    await expect(waiting).rejects.toThrow(
+      "agentTools(): the <datum-form> left the page while the agent tools were loading"
+    );
+    expect(loads.agent).toBe(0);
+    expect(agentAbortOf(element)).toBeUndefined();
+    await settle();
+    expect(toolsEvents).toEqual([]);
+    expect(errors).toEqual([]);
+
+    document.body.append(element);
+    expect((await element.agentTools()).map((tool) => tool.name)).toContain("describe_form");
+    expect(loads.agent).toBe(1);
+  });
+
+  it("<datum-form-builder> asks for the chunk on connecting; two calls before it lands share one load", async () => {
+    const element = document.createElement("datum-form-builder") as DatumFormBuilderElement;
+    element.setAttribute("features", "all agent -pdf -journeys");
+    element.definition = sampleDefinition();
+    document.body.append(element);
+    expect(loads.agent).toBe(1);
+    const [first, second] = await Promise.all([element.agentTools(), element.agentTools()]);
+    expect(second).toEqual(first);
+    expect(first.map((tool) => tool.name)).toContain("begin_session");
+    expect(loads.agent).toBe(1);
+  });
+
+  it("<datum-form-builder> leaving the page while the chunk loads attaches nothing and rejects the waiting call; back on the page it attaches", async () => {
+    const element = document.createElement("datum-form-builder") as DatumFormBuilderElement;
+    const toolsEvents: DatumAgentToolsDetail[] = [];
+    const errors: unknown[] = [];
+    element.addEventListener("datum-error", (event) => errors.push((event as CustomEvent).detail));
+    element.addEventListener("datum-agent-tools", (event) =>
+      toolsEvents.push((event as CustomEvent<DatumAgentToolsDetail>).detail)
+    );
+    element.setAttribute("features", "all agent -pdf -journeys");
+    element.definition = sampleDefinition();
+    document.body.append(element);
+    const waiting = element.agentTools();
+    element.remove();
+    await expect(waiting).rejects.toThrow(
+      "agentTools(): the <datum-form-builder> left the page while the agent tools were loading"
+    );
+    expect(loads.agent).toBe(1);
+    expect(agentAbortOf(element)).toBeUndefined();
+    await settle();
+    expect(toolsEvents).toEqual([]);
+    expect(errors).toEqual([]);
+
+    document.body.append(element);
+    expect((await element.agentTools()).map((tool) => tool.name)).toContain("begin_session");
+    expect(loads.agent).toBe(2);
   });
 });
