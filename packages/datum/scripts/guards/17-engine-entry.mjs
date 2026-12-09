@@ -79,7 +79,11 @@ const KERNEL = "PDFAcroForm"; // pdf-lib (check-bundles.mjs KERNEL)
 // rows that hold an answer, a choice of no options refusing any answer, text of invisible characters
 // read as blank, power() worked out one way, a cycle through a section's column found by the column,
 // and the host's row cap (343,015 B, 335.0 KB measured), plus 3 KB.
-export const budgets = { "datum-engine.js": 338 };
+// Raised to 343 for the third round of decisions: calculation loops caught when a form opens, a
+// calculation reading a key no component owns refused, a lock only the server decides worded on its
+// own, rows past the row cap left uncounted and the options a host draws for a choice (347,734 B,
+// 339.6 KB measured), plus 3 KB, rounded up.
+export const budgets = { "datum-engine.js": 343 };
 
 export default function guard({ files, read, expect, sourcesOf }) {
   const name = "datum-engine.js";
