@@ -166,7 +166,8 @@ const notice = (element: DatumFormBuilderElement): HTMLElement | null =>
   root(element).querySelector<HTMLElement>("[data-agent-notice]");
 const live = (element: DatumFormBuilderElement): HTMLElement | null =>
   root(element).querySelector<HTMLElement>("[data-agent-live]");
-const agentAbortOf = (element: HTMLElement): unknown => (element as unknown as { agentAbort?: unknown }).agentAbort;
+const agentAbortOf = (element: HTMLElement): unknown =>
+  (element as unknown as { agent: { abort?: unknown } }).agent.abort;
 
 interface Canvas extends HTMLElement {
   previewing: boolean;

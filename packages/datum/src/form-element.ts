@@ -133,6 +133,7 @@ import {
 } from "@argusvane/datum-engine";
 // The agent tools: a lazy chunk the opt-in `agent` token asks for; the entry holds only the loader and types.
 import { loadAgent } from "./agent-loader.js";
+import { AgentSlot } from "./agent-slot.js";
 import type { AgentMarks, FormAgentAttachment } from "./agent.js";
 import type { AgentTool, AgentToolResult } from "@argusvane/datum-engine/agent";
 import type {
@@ -1094,14 +1095,23 @@ export class DatumFormElement extends ElementBase {
 
   private runtimeValue: FormRuntime | undefined;
   /**
-   * The agent tools, while the `agent` token is on and the element is on the page: the
-   * per-connection controller whose signal unregisters the form, the chunk's attachment once it
-   * has landed (undefined when the element left before it did), and the runtime the registrar
-   * last saw, so a rebuild is reported as `runtimeReplaced()` and a first build is not.
+   * The agent tools, while the `agent` token is on and the element is on the page ({@link AgentSlot}).
+   * The chunk is asked for one microtask later, not at once: an upgrade (markup parsed before the
+   * script ran, or properties adopted from before it) applies every attribute in source order
+   * while the element is already connected, so `features` written before `agent-access="never"`
+   * would request it before the never is read. Whatever withdraws in between aborts the signal,
+   * and nothing is loaded.
    */
-  private agentAbort: AbortController | undefined;
-  private agentAttachment: Promise<FormAgentAttachment | undefined> | undefined;
-  private agentLive: FormAgentAttachment | undefined;
+  private readonly agent = new AgentSlot(
+    this,
+    (signal) => Promise.resolve().then(() => (signal.aborted ? undefined : loadAgent())),
+    (module, signal) => {
+      const live = module.attachFormAgent(this, signal, this.agentMarks);
+      this.agentRuntime = this.runtimeValue;
+      return live;
+    }
+  );
+  /** The runtime the registrar last saw, so a rebuild is reported as `runtimeReplaced()` and a first build is not. */
   private agentRuntime: FormRuntime | undefined;
   /**
    * What the element keeps for provenance beyond any one
@@ -1583,7 +1593,7 @@ export class DatumFormElement extends ElementBase {
     }
     // Between always and definition: the same registration re-reads its access,
     // never a rebuild. The attachment does not see this call, so the live mark is set here (3.10).
-    const live = this.agentLive;
+    const live = this.agent.live;
     if (live !== undefined) {
       live.registration.accessChanged();
       this.agentMarks.live ||= live.registration.access().state === "live";
@@ -2741,7 +2751,7 @@ export class DatumFormElement extends ElementBase {
     }
     // After a failed load the attachment was forgotten: asked for again here (absent-code resilience).
     this.syncAgent();
-    return this.agentAttachment!.then((attachment) => {
+    return this.agent.attachment!.then((attachment) => {
       if (attachment === undefined) {
         // Withdrawn while the chunk was on its way: by the page's never, or by leaving the page.
         if (this.agentAccessPolicy === "never") {
@@ -2756,77 +2766,17 @@ export class DatumFormElement extends ElementBase {
   }
 
   /**
-   * Registers or withdraws the agent tools as the `agent` token and the connection come and go: on, a per-connection AbortController is created and the chunk loaded once, which
-   * registers the form with the page registrar under that signal; off (the token gone, or the
-   * element off the page), the registration is withdrawn with the reason and the signal aborted,
-   * so the browser's tool list follows synchronously. A chunk that does not arrive is reported
-   * once as `datum-error` and forgotten, so the next call or toggle asks again. Never called for
-   * a form without the token: such a form creates no controller and loads nothing.
+   * Registers or withdraws the agent tools as the `agent` token and the connection come and go
+   * ({@link AgentSlot.sync}). Never called for a form without the token: such a form creates no
+   * controller and loads nothing.
    */
   private syncAgent(reannounce = false): void {
     // `agent-access="never"` is the token's absence for this element alone.
     const wanted = this.isConnected && this.featuresValue?.has("agent") === true && this.agentAccessPolicy !== "never";
-    if (wanted) {
-      if (this.agentAbort !== undefined) {
-        // A `features` change that kept the token says the page's tools again.
-        if (reannounce) {
-          this.agentLive?.announce();
-        }
-        return;
-      }
-      const controller = new AbortController();
-      this.agentAbort = controller;
-      // One handler after the attach, not beside it: a chunk that does not arrive and an attach
-      // that throws (the host, registerForm, the catalogue) both end in one datum-error and a
-      // forgotten attachment, so the next call asks again.
-      // The chunk is asked for one microtask later, not here: an upgrade (markup parsed before the
-      // script ran, or properties adopted from before it) applies every attribute in source order
-      // while the element is already connected, so `features` written before `agent-access="never"`
-      // would request it before the never is read. Whatever withdraws in
-      // between aborts the controller, and nothing is loaded.
-      const attachment = Promise.resolve()
-        .then(() => (controller.signal.aborted ? undefined : loadAgent()))
-        .then((module) => {
-          if (module === undefined || controller.signal.aborted) {
-            return undefined;
-          }
-          const live = module.attachFormAgent(this, controller.signal, this.agentMarks);
-          this.agentLive = live;
-          this.agentRuntime = this.runtimeValue;
-          return live;
-        })
-        .catch((error: unknown) => {
-          if (this.agentAbort === controller) {
-            this.agentAbort = undefined;
-            this.agentAttachment = undefined;
-          }
-          // Whatever an attach that threw half-way registered goes with its signal.
-          controller.abort();
-          reportError(
-            this,
-            isChunkLoadError(error) ? "file.unavailable" : "agent.attach-failed",
-            error instanceof Error ? error.message : String(error),
-            error
-          );
-          throw error;
-        });
-      // Reported above; whoever asked through agentTools() / executeAgentTool() gets the rejection too.
-      attachment.catch(() => {});
-      this.agentAttachment = attachment;
-      return;
+    if (!wanted) {
+      this.agentRuntime = undefined;
     }
-    const controller = this.agentAbort;
-    if (controller === undefined) {
-      return;
-    }
-    this.agentAbort = undefined;
-    this.agentAttachment = undefined;
-    this.agentRuntime = undefined;
-    const live = this.agentLive;
-    this.agentLive = undefined;
-    // The detach folds the going registration's account into `agentMarks` first.
-    live?.detach(this.isConnected ? "features-changed" : "disconnected");
-    controller.abort();
+    this.agent.sync(wanted, reannounce);
   }
 
   /**
@@ -2837,13 +2787,13 @@ export class DatumFormElement extends ElementBase {
    * paths, complete only when the agent never wrote.
    */
   private agentProvenance(by: "agent" | "page"): AgentProvenance | undefined {
-    this.agentMarks.live ||= this.agentLive?.registration.access().state === "live";
+    this.agentMarks.live ||= this.agent.live?.registration.access().state === "live";
     if (!this.agentMarks.live) {
       return undefined;
     }
     const { involved, sessions, lastWriteAt } = this.agentMarks;
     return (
-      this.agentLive?.provenance(by) ?? {
+      this.agent.live?.provenance(by) ?? {
         version: 1,
         involved,
         paths: [],
@@ -2864,7 +2814,7 @@ export class DatumFormElement extends ElementBase {
    * (`src`) or a swap that changed `agentTools` seals or opens the tools.
    */
   private agentRuntimeLanded(runtime: FormRuntime): void {
-    const live = this.agentLive;
+    const live = this.agent.live;
     if (live === undefined) {
       return;
     }

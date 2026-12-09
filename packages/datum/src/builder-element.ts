@@ -83,7 +83,7 @@ import {
   rootStyleMarkup
 } from "@argusvane/datum-engine";
 
-import { ChunkLoadError, isChunkLoadError } from "./chunk-load-error.js";
+import { ChunkLoadError } from "./chunk-load-error.js";
 import { isDataSourceSet, type DatumFormDataSources } from "./form-element.js";
 import type { IntegrityManifest } from "./integrity.js";
 import {
@@ -105,6 +105,7 @@ import { mergeComponentDefinitions, standardComponentTypes } from "./standard-co
 import { adoptPreUpgradeProperties } from "./pre-upgrade.js";
 // The agent tools: a lazy chunk the opt-in `agent` token asks for; the entry holds only the loader and types.
 import { loadBuilderAgent as loadAgent } from "./agent-loader.js";
+import { AgentSlot } from "./agent-slot.js";
 import type { BuilderAgentAttachment } from "./agent.js";
 import type { AgentTool, AgentToolResult, DesignerState } from "@argusvane/datum-engine/agent";
 import {
@@ -879,15 +880,11 @@ export class DatumFormBuilderElement extends ElementBase {
   private schemeLookApplied = false;
   private heldInit: DatumBuilderChangeDetail | undefined;
   /**
-   * The agent tools, while the `agent` token is on and the element is on the page: the
-   * per-connection controller whose signal unregisters the builder, and the chunk's attachment
-   * once it has landed (undefined when the element left before it did). The attachment registers
-   * the builder's own catalogue (its twenty-four tools, beside the page's session pair) over this
-   * element's host (`builder/agent-host.ts`).
+   * The agent tools, while the `agent` token is on and the element is on the page ({@link AgentSlot}):
+   * the chunk asked for at once. The attachment registers the builder's own catalogue (its
+   * twenty-four tools, beside the page's session pair) over this element's host (`builder/agent-host.ts`).
    */
-  private agentAbort: AbortController | undefined;
-  private agentAttachment: Promise<BuilderAgentAttachment | undefined> | undefined;
-  private agentLive: BuilderAgentAttachment | undefined;
+  private readonly agent = new AgentSlot(this, loadAgent, (module, signal) => module.attachBuilderAgent(this, signal));
 
   constructor() {
     super();
@@ -3080,7 +3077,7 @@ export class DatumFormBuilderElement extends ElementBase {
       return Promise.reject(new Error(`${what} needs this <${this.tagName.toLowerCase()}> to be on the page`));
     }
     this.syncAgent();
-    return this.agentAttachment!.then((attachment) => {
+    return this.agent.attachment!.then((attachment) => {
       if (attachment === undefined) {
         throw new Error(
           `${what}: the <${this.tagName.toLowerCase()}> left the page while the agent tools were loading`
@@ -3091,63 +3088,12 @@ export class DatumFormBuilderElement extends ElementBase {
   }
 
   /**
-   * Registers or withdraws the agent tools as the `agent` token and the connection come and go, the way `<datum-form>` does: a per-connection AbortController and one chunk load
-   * when on; the registration withdrawn with its reason and the signal aborted when off. A chunk
-   * that does not arrive is reported once as `datum-error` and forgotten, so the next call or
-   * toggle asks again. A builder without the token creates no controller and loads nothing.
+   * Registers or withdraws the agent tools as the `agent` token and the connection come and go, the
+   * way `<datum-form>` does ({@link AgentSlot.sync}). A builder without the token creates no
+   * controller and loads nothing.
    */
   private syncAgent(reannounce = false): void {
-    const wanted = this.isConnected && this.featuresValue?.has("agent") === true;
-    if (wanted) {
-      if (this.agentAbort !== undefined) {
-        // A `features` change that kept the token says the page's tools again.
-        if (reannounce) {
-          this.agentLive?.announce();
-        }
-        return;
-      }
-      const controller = new AbortController();
-      this.agentAbort = controller;
-      // One handler after the attach, as on <datum-form>: a chunk that does not arrive and an
-      // attach that throws both end in one datum-error and a forgotten attachment.
-      const attachment = loadAgent()
-        .then((module) => {
-          if (controller.signal.aborted) {
-            return undefined;
-          }
-          const live = module.attachBuilderAgent(this, controller.signal);
-          this.agentLive = live;
-          return live;
-        })
-        .catch((error: unknown) => {
-          if (this.agentAbort === controller) {
-            this.agentAbort = undefined;
-            this.agentAttachment = undefined;
-          }
-          // Whatever an attach that threw half-way registered goes with its signal.
-          controller.abort();
-          reportError(
-            this,
-            isChunkLoadError(error) ? "file.unavailable" : "agent.attach-failed",
-            error instanceof Error ? error.message : String(error),
-            error
-          );
-          throw error;
-        });
-      attachment.catch(() => {});
-      this.agentAttachment = attachment;
-      return;
-    }
-    const controller = this.agentAbort;
-    if (controller === undefined) {
-      return;
-    }
-    this.agentAbort = undefined;
-    this.agentAttachment = undefined;
-    const live = this.agentLive;
-    this.agentLive = undefined;
-    live?.detach(this.isConnected ? "features-changed" : "disconnected");
-    controller.abort();
+    this.agent.sync(this.isConnected && this.featuresValue?.has("agent") === true, reannounce);
   }
 
   /** The engine's `BuilderController` behind the form's panels. */
