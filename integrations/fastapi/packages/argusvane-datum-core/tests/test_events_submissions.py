@@ -30,7 +30,6 @@ from datum_core.submissions import (
     FormRef,
     JourneyCheckedEvent,
     Reject,
-    SubmissionRedeliveredEvent,
     SubmissionRejectedEvent,
     SubmissionThrottledEvent,
     SubmissionValidatedEvent,
@@ -43,7 +42,6 @@ FIELDS: dict[type[DatumEvent], list[str]] = {
     SubmissionRejectedEvent: ["form_key", "errors", "stage", "remote_address", "channel"],
     JourneyCheckedEvent: ["form_key", "journey_id", "page_id", "accepted", "channel"],
     SubmissionThrottledEvent: ["key", "kind", "retry_after", "channel"],
-    SubmissionRedeliveredEvent: ["form_key", "digest", "receipt", "channel"],
 }
 
 
@@ -71,20 +69,18 @@ def test_an_accepted_submission_publishes_one_validated_event_with_the_receipt_a
     assert event.channel == "http"
 
 
-def test_a_redelivery_publishes_the_redelivered_event_with_the_first_receipt() -> None:
+def test_a_repeated_delivery_publishes_a_validated_event_of_its_own_with_its_own_receipt() -> None:
     with started() as rig:
-        first = rig.submit(envelope(), http_context(submission_key="attempt-1"))
+        first = rig.submit(envelope(), http_context())
         rig.events.clear()
-        rig.submit(envelope(), bus(submission_key="attempt-1"))
+        again = rig.submit(envelope(), bus())
     (event,) = rig.events
-    assert isinstance(event, SubmissionRedeliveredEvent)
+    assert isinstance(event, SubmissionValidatedEvent)
     assert isinstance(first, Accepted)
-    assert (event.form_key, event.digest, event.receipt, event.channel) == (
-        FORM,
-        first.submission.digest,
-        first.receipt,
-        "bus",
-    )
+    assert isinstance(again, Accepted)
+    assert (event.receipt, event.channel) == (again.receipt, "bus")
+    assert event.receipt != first.receipt
+    assert event.submission.digest == first.submission.digest
 
 
 def test_a_kernel_refusal_publishes_the_rejected_event_with_stage_and_address() -> None:
@@ -205,7 +201,7 @@ def test_memory_errors_cancellation_and_exits_in_a_listener_propagate_to_the_cal
         rig.submit()
 
 
-def test_a_raising_listener_on_a_redelivery_or_a_rejection_changes_no_answer() -> None:
+def test_a_raising_listener_on_a_repeated_delivery_or_a_rejection_changes_no_answer() -> None:
     def explode(event: DatumEvent) -> None:
         raise RuntimeError("listener broke")
 
@@ -213,11 +209,11 @@ def test_a_raising_listener_on_a_redelivery_or_a_rejection_changes_no_answer() -
         rig.sandbox.verdict = refused_by_kernel()
         rejected = rig.submit(envelope(values={"name": ""}))
         rig.sandbox.verdict = None
-        first = rig.submit(envelope(), bus(submission_key="attempt-1"))
-        again = rig.submit(envelope(), bus(submission_key="attempt-1"))
+        first = rig.submit(envelope(), bus())
+        again = rig.submit(envelope(), bus())
     assert type(rejected).__name__ == "Rejected"
     assert type(first).__name__ == "Accepted"
-    assert type(again).__name__ == "Redelivered"
+    assert type(again).__name__ == "Accepted"
 
 
 # -- order and subclasses ----------------------------------------------------------------------------------------------
@@ -242,17 +238,17 @@ def test_delivery_is_in_list_order_and_finished_before_the_service_returns() -> 
 def test_a_listener_on_the_base_class_sees_every_submission_event_of_a_mixed_run() -> None:
     with started() as rig:
         rig.throttle.deny = 5
-        rig.submit(envelope(), http_context(submission_key="attempt-1"))
+        rig.submit(envelope(), http_context())
         rig.throttle.deny = None
-        rig.submit(envelope(), bus(submission_key="attempt-1"))
-        rig.submit(envelope(), bus(submission_key="attempt-1"))
+        rig.submit(envelope(), bus())
+        rig.submit(envelope(), bus())
         rig.sandbox.verdict = refused_by_kernel()
         rig.submit(envelope(values={"name": ""}))
         rig.service.validate(FormRef.from_document(), journey_check(envelope()), bus())
     assert kinds(rig) == [
         "SubmissionThrottledEvent",
         "SubmissionValidatedEvent",
-        "SubmissionRedeliveredEvent",
+        "SubmissionValidatedEvent",
         "SubmissionRejectedEvent",
         "JourneyCheckedEvent",
     ]

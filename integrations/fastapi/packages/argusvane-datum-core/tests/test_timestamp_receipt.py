@@ -1,9 +1,9 @@
-"""`ReceiptStatement`: a submission's receipt that carries a timestamp token, and what a redelivery answers.
+"""`ReceiptStatement`: a submission's receipt that carries a timestamp token, and what a repeated delivery asks.
 
 The imprint is the submission's digest as bytes (the canonical SHA-256 of the answers); `stamp(timestamper)` asks any
 `Timestamper` (the authority, the client, the application's own) for a token over it and returns the JSON member the
-handler puts in `SubmissionReceipt.receipt`. That receipt is what the idempotency store keeps, so a redelivery answers
-the SAME token with no second call (the idempotency store's `record()` returns the receipt that stands).
+handler puts in `SubmissionReceipt.receipt`. Nothing remembers a delivery, so a repeated one reaches the handler again
+and asks for a token of its own over the same imprint.
 """
 
 import base64
@@ -18,7 +18,7 @@ from tsa_der import token_parts
 from tsa_support import make_authority, sha256
 
 from datum_core.config.models import TsaClientOptions
-from datum_core.submissions import Accepted, AcceptedSubmission, Redelivered, SubmissionReceipt
+from datum_core.submissions import Accepted, AcceptedSubmission, SubmissionReceipt
 from datum_core.testing.tsa_pki import INSTANT, TsaPki
 from datum_core.timestamp import (
     ReceiptStatement,
@@ -141,8 +141,8 @@ def test_the_protocol_is_the_one_phase_7_seals_with(tsa_pki: TsaPki) -> None:
     assert timestamper.request(sha256(b"x"), "sha256").serial >= 1
 
 
-# -- redelivery: no second call ----------------------------------------------------------------------------------------
-def test_a_redelivery_answers_the_same_token_and_never_asks_the_timestamper_again(tsa_pki: TsaPki) -> None:
+# -- a repeated delivery: a second call --------------------------------------------------------------------------------
+def test_a_repeated_delivery_is_handled_again_and_asks_for_a_token_of_its_own(tsa_pki: TsaPki) -> None:
     timestamper = Counting(tsa_pki)
 
     def handler(accepted_submission: AcceptedSubmission) -> SubmissionReceipt:
@@ -150,14 +150,14 @@ def test_a_redelivery_answers_the_same_token_and_never_asks_the_timestamper_agai
         return SubmissionReceipt(id="id-1", reference="REF-1", receipt=member)
 
     with started(handler=handler) as rig:
-        first = rig.submit(envelope(), bus(submission_key="attempt-1"))
-        again = rig.submit(envelope(), bus(submission_key="attempt-1"))
+        first = rig.submit(envelope(), bus())
+        again = rig.submit(envelope(), bus())
     assert isinstance(first, Accepted)
-    assert isinstance(again, Redelivered)
-    assert len(timestamper.calls) == 1
-    assert again.receipt == first.receipt
+    assert isinstance(again, Accepted)
+    assert len(timestamper.calls) == 2
+    assert [imprint for imprint, _ in timestamper.calls] == [bytes.fromhex(first.submission.digest)] * 2
     assert first.receipt.receipt is not None
-    assert again.receipt.receipt == first.receipt.receipt
+    assert again.receipt.receipt is not None
 
 
 def test_the_digest_of_a_real_delivery_is_the_imprint_the_token_covers(tsa_pki: TsaPki) -> None:
@@ -190,10 +190,8 @@ class CountingTransport:
         return TransportReply(200, "application/timestamp-reply", grant.response)
 
 
-def test_a_redelivery_through_a_real_client_makes_one_transport_call_and_answers_the_same_token(
-    tsa_pki: TsaPki,
-) -> None:
-    """Two deliveries, one POST to the authority, one token: the real client is the `Timestamper`."""
+def test_two_deliveries_through_a_real_client_make_one_transport_call_each(tsa_pki: TsaPki) -> None:
+    """Two deliveries, two POSTs to the authority, each token over the digest: the real client is the `Timestamper`."""
     transport = CountingTransport(tsa_pki)
     client = TimestampClient(
         TsaClientOptions.model_validate({"url": "https://tsa.example.test/tsa", "timeout": 5}), transport=transport
@@ -204,13 +202,14 @@ def test_a_redelivery_through_a_real_client_makes_one_transport_call_and_answers
         return SubmissionReceipt(id="id-1", reference="REF-1", receipt=member)
 
     with started(handler=handler) as rig:
-        first = rig.submit(envelope(), bus(submission_key="attempt-1"))
-        again = rig.submit(envelope(), bus(submission_key="attempt-1"))
+        first = rig.submit(envelope(), bus())
+        again = rig.submit(envelope(), bus())
     assert isinstance(first, Accepted)
-    assert isinstance(again, Redelivered)
-    assert transport.posts == 1
-    assert first.receipt.receipt is not None
-    assert again.receipt.receipt == first.receipt.receipt
-    stamp = first.receipt.receipt["timestamp"]
-    assert isinstance(stamp, dict)
-    assert token_parts(base64.b64decode(str(stamp["token"]))).tst.imprint == bytes.fromhex(first.submission.digest)
+    assert isinstance(again, Accepted)
+    assert transport.posts == 2
+    for outcome in (first, again):
+        assert outcome.receipt.receipt is not None
+        stamp = outcome.receipt.receipt["timestamp"]
+        assert isinstance(stamp, dict)
+        token = token_parts(base64.b64decode(str(stamp["token"])))
+        assert token.tst.imprint == bytes.fromhex(first.submission.digest)

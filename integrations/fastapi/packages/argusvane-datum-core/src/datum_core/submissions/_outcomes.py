@@ -21,13 +21,11 @@ __all__ = [
     "DryRun",
     "InspectOutcome",
     "Inspected",
-    "KeyConflict",
     "Malformed",
     "NotFound",
     "Outdated",
     "PdfCheckOutcome",
     "PdfChecked",
-    "Redelivered",
     "Refused",
     "Rejected",
     "SubmissionOutcome",
@@ -39,32 +37,11 @@ __all__ = [
 
 @dataclass(frozen=True, slots=True)
 class Accepted:
-    """The handler took the submission; `receipt` is the one the idempotency store kept (the first writer's)."""
+    """The handler took the submission and answered `receipt`."""
 
     receipt: SubmissionReceipt
     submission: AcceptedSubmission
     warnings: tuple[HookProblem, ...]
-
-
-@dataclass(frozen=True, slots=True)
-class Redelivered:
-    """The same submit attempt (form, version, submission key) was accepted before with the same digest.
-
-    Its first receipt, and no handler call.
-    """
-
-    receipt: SubmissionReceipt
-    digest: str
-
-
-@dataclass(frozen=True, slots=True)
-class KeyConflict:
-    """The submission key was accepted before with another document: refused, never answered with the first receipt.
-
-    `digest` is the digest of the document this delivery carried. A new submit attempt carries a new key.
-    """
-
-    digest: str
 
 
 @dataclass(frozen=True, slots=True)
@@ -191,8 +168,6 @@ class Unavailable:
 
 type SubmissionOutcome = (
     Accepted
-    | Redelivered
-    | KeyConflict
     | Rejected
     | Checked
     | DryRun

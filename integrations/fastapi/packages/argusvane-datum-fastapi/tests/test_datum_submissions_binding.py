@@ -2,7 +2,6 @@
 
 import asyncio
 import threading
-import uuid
 
 import pytest
 from blockbuster import blockbuster_ctx
@@ -22,7 +21,7 @@ def anyio_backend() -> str:
 
 
 def bus() -> SubmissionContext:
-    return SubmissionContext(channel="bus", submission_key=str(uuid.uuid4()))
+    return SubmissionContext(channel="bus")
 
 
 async def test_async_submissions_exists_only_inside_the_lifespan() -> None:
@@ -58,9 +57,7 @@ async def test_the_throttle_the_service_counts_with_is_the_one_datum_holds() -> 
     datum, parts = make_datum()
     parts.throttle.deny = 7
     async with datum:
-        context = SubmissionContext(
-            channel="http", throttle_key=ThrottleKey(ip="203.0.113.7"), submission_key=str(uuid.uuid4())
-        )
+        context = SubmissionContext(channel="http", throttle_key=ThrottleKey(ip="203.0.113.7"))
         outcome = await datum.async_submissions.submit(FormRef.from_document(), envelope(), context)
     assert isinstance(outcome, Throttled)
     assert outcome.retry_after == 7

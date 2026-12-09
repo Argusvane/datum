@@ -5,9 +5,9 @@ read fetches the host's translation catalog, beside the definition's own transla
 definition; both go to the run:
 
     document rules > wrapper > form id > form key > values > journey id > locale > throttle > pre-check > definition >
-    version > idempotency > journey > sandbox_now > contributors > host context > customizers > option snapshot >
-    rules > catalog read > run > digest > verdict > signature > validators > dry-run report | record_use > handler >
-    remember > stored > event
+    version > journey > sandbox_now > contributors > host context > customizers > option snapshot > rules >
+    catalog read > run > digest > verdict > signature > validators > dry-run report | record_use > handler > stored >
+    event
 
 The one size cap comes first (`TooLarge` before the throttle or anything else walks the tree); the receiver's 415,
 address limit, body cap and strict parse are the route's (`datum_core.http`, `datum_core.aio.count_address`), so the
@@ -21,21 +21,16 @@ the call, never read from the body; one the sandbox cannot take as JSON is `serv
 So are the caller's `choice_options` (the run's `choiceOptions`, a call's own argument), held at the same step; a
 call that gave none asks the host's `choice_options_provider` there instead (a route has no argument to give).
 Events are published inside the call, after the step they report, through the guarded dispatcher; a dry run publishes
-none. The idempotency store is asked before the document is judged (a submission
-is its attempt's key: a known key is a retry or a conflict whatever the document holds) and told after the handler
-with NO lock between (none holds across instances): two deliveries of one document in flight may both reach the
-handler. A delivery of the same key with another document waits, in this process, until those in flight are done and
-then asks the store, so it is refused (`KeyConflict`) when they were accepted; across instances, the one whose receipt
-the store did not keep is refused when the store is told, and is never answered with the other's receipt.
+none. Every delivery is judged and, accepted, handed to the handler: nothing is remembered between calls, so a repeated
+delivery (a double click, a proxy's retry) is judged and handled again, and a host that must keep one record
+de-duplicates in its handler.
 """
 
 import copy
 import json
 import logging
-import threading
 import uuid
-from collections.abc import Callable, Generator, Mapping, Sequence
-from contextlib import contextmanager
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from typing import Final, cast
 
@@ -51,7 +46,6 @@ from datum_core.submissions import _report
 from datum_core.submissions._document import Delivery, read_delivery
 from datum_core.submissions._events import (
     JourneyCheckedEvent,
-    SubmissionRedeliveredEvent,
     SubmissionRejectedEvent,
     SubmissionThrottledEvent,
     SubmissionValidatedEvent,
@@ -65,7 +59,6 @@ from datum_core.submissions._hooks import (
     Reject,
     RulesProvider,
     SubmissionHandler,
-    SubmissionIdempotencyStore,
     SubmissionPreCheck,
     SubmissionSignatureCheck,
     SubmissionValidator,
@@ -77,7 +70,6 @@ from datum_core.submissions._model import (
     FormRef,
     IncomingSubmission,
     JourneyCheck,
-    RememberedReceipt,
     RunSettings,
     SubmissionContext,
     SubmissionError,
@@ -92,13 +84,11 @@ from datum_core.submissions._outcomes import (
     DryRun,
     Inspected,
     InspectOutcome,
-    KeyConflict,
     Malformed,
     NotFound,
     Outdated,
     PdfChecked,
     PdfCheckOutcome,
-    Redelivered,
     Refused,
     Rejected,
     SubmissionOutcome,
@@ -177,48 +167,6 @@ class _Stop(Exception):  # noqa: N818 - control flow inside this module only
         self.outcome = outcome
 
 
-@dataclass(slots=True)
-class _Flight:
-    """The deliveries of one submit attempt this process is judging: the digest they carry and how many there are."""
-
-    digest: str
-    count: int
-
-
-class _InFlight:
-    """The submit attempts in flight in this process, by (form key, version, submission key).
-
-    Deliveries of one key and one digest run side by side, with no lock: they are one submission and the handler is
-    handed the digest it can be idempotent on. A delivery of the key with another digest waits until those are done,
-    so it asks the store after them: refused when one was accepted, judged as a first delivery when none was. Built
-    on: `threading.Condition`, held only to count, never across a run or a handler.
-    """
-
-    def __init__(self) -> None:
-        self._changed = threading.Condition()
-        self._flights: dict[tuple[str, str, str], _Flight] = {}
-
-    @contextmanager
-    def held(self, key: tuple[str, str, str], digest: str) -> Generator[None]:
-        """Count this delivery in flight for its key, after any of the key's other documents are done."""
-        with self._changed:
-            flight = self._flights.get(key)
-            while flight is not None and flight.digest != digest:
-                self._changed.wait()
-                flight = self._flights.get(key)
-            if flight is None:
-                flight = self._flights[key] = _Flight(digest, 0)
-            flight.count += 1
-        try:
-            yield
-        finally:
-            with self._changed:
-                flight.count -= 1
-                if flight.count == 0:
-                    del self._flights[key]
-                    self._changed.notify_all()
-
-
 @dataclass(frozen=True, slots=True)
 class _Judged:
     """A verdict with nothing blocking: the sandbox's values, its run report and the canonical digest."""
@@ -257,7 +205,6 @@ class SubmissionService:
         "pre_check",
         "definition",
         "version",
-        "idempotency",
         "journey",
         "sandbox_now",
         "contributors",
@@ -273,7 +220,6 @@ class SubmissionService:
         "dry_run_report",
         "record_use",
         "handler",
-        "remember",
         "stored",
         "event",
     )
@@ -285,7 +231,6 @@ class SubmissionService:
         *,
         repository: FormDefinitionRepository,
         sandbox: Callable[[], Sandbox],
-        idempotency_store: SubmissionIdempotencyStore,
         events: EventDispatcher,
         max_document_bytes: int,
         handler: SubmissionHandler = log_submission,
@@ -320,7 +265,6 @@ class SubmissionService:
             raise ValueError("max_document_bytes is at least 1")
         self._repository = repository
         self._sandbox = sandbox
-        self._store = idempotency_store
         self._events = events
         self._max_bytes = max_document_bytes
         self._handler = handler
@@ -338,7 +282,6 @@ class SubmissionService:
         self._translation_store = translation_store
         self._host_context = host_context
         self._choice_options_provider = choice_options_provider
-        self._in_flight = _InFlight()
 
     def _catalog_of(self, form_key: str) -> Mapping[str, JsonValue] | None:
         """Return the form's stored host catalog when it holds anything, else None.
@@ -377,7 +320,7 @@ class SubmissionService:
         *,
         choice_options: ChoiceOptions | None = None,
     ) -> SubmissionOutcome:
-        """Judge a delivery and, accepted, hand it to the handler once per (form, version, submission key)."""
+        """Judge a delivery and, accepted, hand it to the handler: every delivery, a repeated one too."""
         return cast(
             "SubmissionOutcome",
             self._call(SubmissionMode.SUBMIT, form, document, context, choice_options=choice_options),
@@ -417,7 +360,7 @@ class SubmissionService:
     def pdf_check(self, form: FormRef, document: object, context: SubmissionContext) -> PdfCheckOutcome:
         """Judge the answers a PDF is made from (`PdfChecked`): the receiver's order, kept nothing, announced nowhere.
 
-        It takes no throttle step (the PDF service has its own), no idempotency, no handler and no event.
+        It takes no throttle step (the PDF service has its own), no handler and no event.
         """
         return cast("PdfCheckOutcome", self._call(SubmissionMode.PDF, form, document, context))
 
@@ -474,9 +417,6 @@ class SubmissionService:
         read = read_delivery(document, mode=mode, form=form, max_bytes=self._max_bytes, check=check)
         if isinstance(read, Malformed | TooLarge | NotFound | Unavailable):
             return read
-        if mode is SubmissionMode.SUBMIT and context.submission_key is None:
-            # Without its attempt's key a retry could not be told from another person's identical answers.
-            return Malformed("a delivery carries the submission key of its submit attempt (submissionKey)")
         try:
             return self._judge(mode, read, context, log_level, choice_options)
         except _Stop as stop:
@@ -496,15 +436,7 @@ class SubmissionService:
                 return key
         self._pre_check(mode, delivery, context)
         stored = self._definition(delivery)
-        if mode is not SubmissionMode.SUBMIT:
-            return self._run(mode, delivery, stored, context, log_level, choice_options=choice_options)
-        submission_key = cast("str", context.submission_key)
-        digest = canonical_digest(delivery.envelope)
-        with self._in_flight.held((delivery.form_key, delivery.version, submission_key), digest):
-            known = self._known_attempt(delivery, submission_key, digest, context)
-            if known is not None:
-                return known
-            return self._run(mode, delivery, stored, context, log_level, choice_options=choice_options)
+        return self._run(mode, delivery, stored, context, log_level, choice_options=choice_options)
 
     def _run(
         self,
@@ -585,18 +517,14 @@ class SubmissionService:
             version=delivery.version,
             locale=delivery.locale,
             principal=context.principal,
-            submission_key=context.submission_key,
             host_context=host_context,
         )
         receipt = call_hook(self._handler, self._awaiter, accepted)
         if not isinstance(receipt, SubmissionReceipt):  # pyright: ignore[reportUnnecessaryIsInstance]
             raise TypeError(f"the submission handler answered {type(receipt).__name__}, not a SubmissionReceipt")
-        standing = self._remember(delivery, cast("str", context.submission_key), judged.digest, receipt)
-        if isinstance(standing, KeyConflict):
-            return standing
         # the stored slot: no-op until the passkey capability
-        self._publish(SubmissionValidatedEvent(accepted, standing, context.channel))
-        return Accepted(standing, accepted, warnings)
+        self._publish(SubmissionValidatedEvent(accepted, receipt, context.channel))
+        return Accepted(receipt, accepted, warnings)
 
     # -- throttle, pre-check, definition, version, journey ---------------------------------------------------------
     def _throttled(
@@ -841,33 +769,7 @@ class SubmissionService:
             )
         return _Judged(values, digest, report, notes)
 
-    # -- idempotency, validators, remember -------------------------------------------------------------------------
-    def _known_attempt(
-        self, delivery: Delivery, submission_key: str, digest: str, context: SubmissionContext
-    ) -> Redelivered | KeyConflict | None:
-        # A submission is its attempt's key, so the key is asked before the document is judged: a retry (the same
-        # key and digest) is answered with its first receipt and costs no run, and the key with another document is
-        # refused whatever that document holds, never answered with the receipt, so a guessed key reads nothing and
-        # an invalid document under a known key gets the same answer from every host.
-        first = self._find(delivery, submission_key)
-        if first is None:
-            return None
-        if first.digest != digest:
-            return KeyConflict(digest)
-        self._publish(SubmissionRedeliveredEvent(delivery.form_key, digest, first.receipt, context.channel))
-        return Redelivered(first.receipt, digest)
-
-    def _find(self, delivery: Delivery, submission_key: str) -> RememberedReceipt | None:
-        try:
-            return resolve(
-                self._store.find(delivery.form_key, delivery.version, submission_key), self._awaiter, what="the store"
-            )
-        except (DatumError, DatumConfigurationError, MemoryError):
-            raise
-        except Exception as error:
-            logger.warning("the idempotency store failed to answer (%s)", type(error).__name__)
-            raise _Stop(_unavailable_code("server.unavailable", error)) from None
-
+    # -- validators ------------------------------------------------------------------------------------------------
     def _validated(
         self,
         mode: SubmissionMode,
@@ -919,39 +821,6 @@ class SubmissionService:
                 )
             )
         return _Validated(findings.warnings, notes)
-
-    def _remember(
-        self, delivery: Delivery, submission_key: str, digest: str, receipt: SubmissionReceipt
-    ) -> SubmissionReceipt | KeyConflict:
-        """Tell the store and answer the receipt that stands, or `KeyConflict` when it stands for another document.
-
-        Another document under the key can only have been kept first by another instance (this process lets one
-        document of a key in flight at a time): this delivery is refused as a later one would be, never answered with
-        the other's receipt, though its handler ran.
-        """
-        try:
-            standing = resolve(
-                self._store.record(
-                    delivery.form_key, delivery.version, submission_key, RememberedReceipt(digest, receipt)
-                ),
-                self._awaiter,
-                what="the store",
-            )
-        except (DatumConfigurationError, MemoryError):
-            raise
-        except Exception as error:
-            # The effect happened: the answer stands, and a retry of the attempt reaches the (idempotent) handler again.
-            logger.error("the idempotency store failed to keep a receipt (%s)", type(error).__name__)  # noqa: TRY400 - the class only: no traceback carries a store's words
-            return receipt
-        if standing.digest != digest:
-            logger.warning(
-                "the submission key of a delivery of %s was kept first for another document: refused, though the "
-                "handler took it",
-                delivery.form_key,
-                extra={"datum_form_key": delivery.form_key},
-            )
-            return KeyConflict(digest)
-        return standing.receipt
 
     # -- answers ---------------------------------------------------------------------------------------------------
     def _refused(

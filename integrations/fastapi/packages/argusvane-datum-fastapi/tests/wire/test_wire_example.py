@@ -123,7 +123,7 @@ def test_the_example_application_passes_the_kits_submissions_and_flood_cases(tmp
 
 @pytest.mark.runtime
 @pytest.mark.skipif(engine_reason() is not None, reason=engine_reason() or "")
-def test_the_consumer_keeps_one_submission_answers_its_redelivery_and_dead_letters_the_non_json_message() -> None:
+def test_the_consumer_keeps_one_submission_skips_its_redelivery_and_dead_letters_the_non_json_message() -> None:
     done = subprocess.run(
         [sys.executable, "consumer.py"],
         cwd=EXAMPLE,
@@ -136,8 +136,9 @@ def test_the_consumer_keeps_one_submission_answers_its_redelivery_and_dead_lette
     log = done.stdout + done.stderr
     assert done.returncode == 0, log
     assert "consumed a message: Accepted" in log, log
-    # The broker delivers the first message again under its id: the same submit attempt, the first receipt.
-    assert "consumed a message: Redelivered" in log, log
+    # The broker delivers the first message again under its id: the consumer's own de-duplication skips it.
+    assert "acknowledged message msg-0001 again without submitting it: it was handled" in log, log
+    assert log.count("consumed a message: Accepted") == 1, log
     assert "dead-lettered a message that is not a JSON submission" in log, log
     assert "done: 1 submission(s) kept" in log, log
 
@@ -170,11 +171,9 @@ from datum_core.submissions import Unavailable
 import time
 
 calls = []
-keys = []
 
 async def submit(form, document, context):
     calls.append(time.monotonic())
-    keys.append(context.submission_key)
     return Unavailable(code="unavailable", reason="the runtime is down")
 
 real = consumer.datum
@@ -191,7 +190,7 @@ async def run():
     worker.cancel()
     gaps = [round(later - earlier, 3) for earlier, later in zip(calls, calls[1:])]
     print("CALLS=%d MAX=%d BACKOFF=%s GAPS=%s" % (len(calls), consumer.MAX_ATTEMPTS, consumer.BACKOFF, gaps))
-    print("KEYS=%s ID=%s" % (sorted(set(keys)), message_id))
+    print("HANDLED=%s" % sorted(consumer.HANDLED))
 
 asyncio.run(run())
 """
@@ -216,6 +215,5 @@ def test_the_consumers_unavailable_requeue_is_bounded() -> None:
     assert gaps[0] >= 0.1 - 0.02, gaps  # a back-off of BACKOFF * attempt: 0.1 s before the second delivery
     assert gaps[1] >= 0.2 - 0.02, gaps  # and 0.2 s before the third: the requeue is never a hot loop
     assert gaps[1] > gaps[0] - 0.02, gaps
-    # Every delivery of one message is one submit attempt: the message's id is the key each time.
-    message_id = log.split(" ID=")[1].splitlines()[0]
-    assert f"KEYS=['{message_id}']" in log, log
+    # A message that never reached an answer is not remembered as handled, so a later delivery is submitted.
+    assert "HANDLED=[]" in log, log

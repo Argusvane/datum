@@ -1,12 +1,12 @@
 """The host context (`hostContext`): the values a form's `host.` paths read, worked out by the host, never sent.
 
-`Datum(host_context=...)` is asked once per judged call, after the definition, the idempotency step and the journey,
+`Datum(host_context=...)` is asked once per judged call, after the definition and the journey,
 with the form key and the call's `SubmissionContext`. Its answer rides the run context as `hostContext` beside `today`
 (absent when it answers None, or when no provider is given: the lenient reading). Whatever the delivery holds never
 reaches that key. An answer the program cannot take as JSON (not an object, a key that is not text, a number JSON cannot
 carry, a value with no JSON form, deeper than 64 levels below a key, more than 1,000,000 values) is the host's own bug
 and refused as `Unavailable` `server.unavailable` before any run, as a provider that raises is; a `HookRefusedError` is
-raised as it is. A retry of a known submit attempt is answered from the idempotency store and asks nothing.
+raised as it is. A repeated delivery is judged again and asks again.
 """
 
 import logging
@@ -28,7 +28,6 @@ from datum_core.submissions import (
     FormRef,
     Malformed,
     NotFound,
-    Redelivered,
     SubmissionContext,
     SubmissionService,
     Unavailable,
@@ -171,19 +170,19 @@ def test_a_host_context_member_beside_the_document_is_a_malformed_delivery() -> 
         assert rig.sandbox.validations == []
 
 
-# -- when it is not asked ----------------------------------------------------------------------------------------------
-def test_a_retry_of_a_known_attempt_is_answered_with_its_first_receipt_and_asks_no_provider() -> None:
+# -- when it is asked again, and when it is not ------------------------------------------------------------------------
+def test_a_repeated_delivery_is_judged_again_and_asks_the_provider_again() -> None:
     calls: list[tuple[str, SubmissionContext]] = []
     first = bus()
     with started(host_context=provider_of(ROLE, calls)) as rig:
         accepted = rig.submit(context=first)
-        retried = rig.submit(context=first)
+        repeated = rig.submit(context=first)
     assert isinstance(accepted, Accepted)
-    assert isinstance(retried, Redelivered)
-    assert retried.receipt == accepted.receipt
-    assert len(calls) == 1
-    assert len(rig.sandbox.validations) == 1
-    assert len(rig.handler.calls) == 1
+    assert isinstance(repeated, Accepted)
+    assert repeated.receipt != accepted.receipt
+    assert len(calls) == 2
+    assert len(rig.sandbox.validations) == 2
+    assert len(rig.handler.calls) == 2
 
 
 def test_an_unknown_form_asks_no_provider() -> None:

@@ -32,7 +32,6 @@ FORBIDDEN_NAMES = {
     "SubmissionValidatedEvent",
     "SubmissionRejectedEvent",
     "SubmissionThrottledEvent",
-    "SubmissionRedeliveredEvent",
     "DefinitionCustomizer",
 }
 

@@ -16,7 +16,6 @@ export const SETTINGS_SCHEMA_DIR = join("packages", "argusvane-datum-core", "src
 export const SETTINGS_AREAS = [
   "runtime",
   "host",
-  "submissions",
   "forms",
   "web",
   "builder",

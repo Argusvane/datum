@@ -1,4 +1,4 @@
-"""The five submission events. Every one carries `channel`; none crosses the wire.
+"""The four submission events. Every one carries `channel`; none crosses the wire.
 
 Each is published by `SubmissionService` on the thread that runs the call, inside the call (so a binding's drain waits
 for it), after the step it reports. Datum opens no transaction: inside an application's, an event precedes its
@@ -15,7 +15,6 @@ from datum_core.throttle import ThrottleKey
 
 __all__ = [
     "JourneyCheckedEvent",
-    "SubmissionRedeliveredEvent",
     "SubmissionRejectedEvent",
     "SubmissionThrottledEvent",
     "SubmissionValidatedEvent",
@@ -24,9 +23,9 @@ __all__ = [
 
 @dataclass(frozen=True, slots=True)
 class SubmissionValidatedEvent(DatumEvent):
-    """Published after the handler answered and the idempotency store was told (the last step of a delivery).
+    """Published after the handler answered (the last step of a delivery).
 
-    A handler that raised publishes none. `receipt` is the one the store kept.
+    A handler that raised publishes none. `receipt` is the one the handler answered.
     """
 
     submission: AcceptedSubmission
@@ -66,14 +65,4 @@ class SubmissionThrottledEvent(DatumEvent):
     key: ThrottleKey
     kind: ThrottleKind
     retry_after: int
-    channel: str
-
-
-@dataclass(frozen=True, slots=True)
-class SubmissionRedeliveredEvent(DatumEvent):
-    """Published when a delivery is answered with the first receipt of the same (form, version, digest)."""
-
-    form_key: str
-    digest: str
-    receipt: SubmissionReceipt
     channel: str

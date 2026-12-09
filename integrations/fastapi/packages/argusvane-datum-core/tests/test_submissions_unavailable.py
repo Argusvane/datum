@@ -40,7 +40,6 @@ def test_a_run_that_gave_no_verdict_is_unavailable_under_its_own_code(error: Exc
     assert outcome.code == code
     assert outcome.cause is error
     assert rig.handler.calls == []
-    assert rig.idempotency.records == []
 
 
 def test_a_full_stray_bound_says_runs_would_not_stop_never_try_again_shortly() -> None:

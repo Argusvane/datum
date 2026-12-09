@@ -47,11 +47,9 @@ from datum_core.submissions import (
     Inspected,
     InspectOutcome,
     JourneyCheck,
-    KeyConflict,
     Malformed,
     NotFound,
     Outdated,
-    Redelivered,
     Refused,
     Rejected,
     SubmissionContext,
@@ -430,8 +428,6 @@ _CALL: contextvars.ContextVar[_Call | None] = contextvars.ContextVar("datum_subm
 
 _NAMES: Final[dict[type, str]] = {
     Accepted: "accepted",
-    Redelivered: "redelivered",
-    KeyConflict: "key_conflict",
     Rejected: "rejected",
     Checked: "checked",
     DryRun: "dry_run",

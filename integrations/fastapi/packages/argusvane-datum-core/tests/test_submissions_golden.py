@@ -9,7 +9,7 @@ from collections.abc import Iterator
 from typing import Any
 
 import pytest
-from submissions_support import Repository, attr_of, bus, definition, envelope, http_context, started
+from submissions_support import Repository, bus, definition, envelope, http_context, started
 
 from datum_core import Datum, DatumConfig
 from datum_core.canonical import canonical_digest
@@ -107,13 +107,14 @@ def test_the_real_engine_gives_the_golden_verdict_through_the_service(real_datum
 
 
 @pytest.mark.runtime
-def test_the_real_engine_redelivers_a_golden_document_with_the_first_receipt(real_datum: Datum) -> None:
+def test_the_real_engine_judges_a_repeated_golden_document_again_as_a_new_record(real_datum: Datum) -> None:
     service = real_datum.submission_service
-    first = service.submit(FormRef.from_document(), document("CTL-01"), bus(submission_key="attempt-1"))
-    again = service.submit(FormRef.from_document(), document("CTL-01"), http_context(submission_key="attempt-1"))
+    first = service.submit(FormRef.from_document(), document("CTL-01"), bus())
+    again = service.submit(FormRef.from_document(), document("CTL-01"), http_context())
     assert isinstance(first, Accepted)
-    assert type(again).__name__ == "Redelivered"
-    assert attr_of(again, "receipt") == first.receipt
+    assert isinstance(again, Accepted)
+    assert (first.submission.channel, again.submission.channel) == ("bus", "http")  # each judged and handled
+    assert again.submission.values == first.submission.values
 
 
 @pytest.mark.runtime

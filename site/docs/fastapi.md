@@ -83,7 +83,7 @@ You need:
    app.include_router(routers.submissions(datum))
    ```
 
-   The handler stores the accepted submission and answers its receipt: the `reference` is what the form's confirmation shows. Here it prints the answers. A real handler stores them once per `(form_key, version, submission_key)`, because a retried attempt may reach it twice. Including a router also starts Datum, through the application's lifespan: with lifespans off, every Datum route but `/livez` answers 503 `server.unavailable`. Add `routers.forms(datum)` to serve the form's definition (its setting is `datum.web.api.endpoints.definition`), and `openapi_tags=DATUM_OPENAPI_TAGS` to `FastAPI(...)` to group the routes in the OpenAPI document. Without a handler the host logs the form and the receipt id, stores nothing and warns once (`datum.W003`).
+   The handler stores the accepted submission and answers its receipt: the `reference` is what the form's confirmation shows. Here it prints the answers. Every delivery reaches the handler as a new record, so a double click or a proxy's retry may reach it twice with the same answers; a real handler that must keep one record per submission de-duplicates itself, with a unique constraint in its own table, say. Including a router also starts Datum, through the application's lifespan: with lifespans off, every Datum route but `/livez` answers 503 `server.unavailable`. Add `routers.forms(datum)` to serve the form's definition (its setting is `datum.web.api.endpoints.definition`), and `openapi_tags=DATUM_OPENAPI_TAGS` to `FastAPI(...)` to group the routes in the OpenAPI document. Without a handler the host logs the form and the receipt id, stores nothing and warns once (`datum.W003`).
 
 6. **Switch the route on and run.** Every route is off until its setting is on. The submissions switch is all this story needs: it also loads the form files.
 
@@ -92,9 +92,9 @@ You need:
    uv run uvicorn app:app
    ```
 
-   The start takes a few seconds while the sandbox compiles. It ends with `Application startup complete.` and two `datum.W004` notices, which say that the throttle and the receipts are kept in this process's memory. To see the routes that are on, add `logging.basicConfig(level=logging.INFO)` to `app.py`: the log then holds `Datum routes on: submissions`.
+   The start takes a few seconds while the sandbox compiles. It ends with `Application startup complete.` and a `datum.W004` notice, which says that the throttle's counters are kept in this process's memory. To see the routes that are on, add `logging.basicConfig(level=logging.INFO)` to `app.py`: the log then holds `Datum routes on: submissions`.
 
-7. **Send a submission.** In a second terminal, post the body a page sends: the envelope as `document`, and the key of the submit attempt.
+7. **Send a submission.** In a second terminal, post the body a page sends: the envelope as `document`.
 
    ```sh
    curl -s -X POST localhost:8000/api/submissions -H 'content-type: application/json' -d '{
@@ -102,20 +102,19 @@ You need:
        "versionContext": { "form": { "id": "contact", "version": "1.0.0" } },
        "submission": { "locale": "en", "values": {
          "fullName": "Ada Lovelace", "email": "ada@example.com", "topic": "question", "message": "Hello" } }
-     },
-     "submissionKey": "first-run-1"
+     }
    }'
    ```
 
    The reply is 200, and the server prints `received contact {...}`:
 
    ```json
-   {"id":"9a60a8d1-967f-4680-afcf-f2fc63e81980","reference":"81396661","status":"accepted","digest":"813966615705ced43fc2ab4c6d752fd703fbf171f7af0157651bab2a321f56b6","handled":false}
+   {"id":"9a60a8d1-967f-4680-afcf-f2fc63e81980","reference":"81396661","status":"accepted","digest":"813966615705ced43fc2ab4c6d752fd703fbf171f7af0157651bab2a321f56b6"}
    ```
 
-   Send the same command again and `handled` is `true`: the same key gets the first receipt, and the handler is not called again.
+   Send the same command again and the reply is a new receipt: every delivery is judged and handed to the handler, and the server prints `received` a second time.
 
-8. **Send answers the form refuses.** Change `fullName` to `""` and the key to `first-run-2`. The sandbox judges the answers against the form's own copy and the reply is 422, which a page puts on the field with `setErrors`:
+8. **Send answers the form refuses.** Change `fullName` to `""`. The sandbox judges the answers against the form's own copy and the reply is 422, which a page puts on the field with `setErrors`:
 
    ```json
    {"errors":[{"field":"fullName","code":"required"}]}
@@ -252,7 +251,7 @@ Everything you plug in is a keyword of `Datum(...)`. A hook is a plain callable,
 | `definition_customizers` | Adjust the public copy of a form on its way to a filler |
 | `builder_save_customizers`, `builder_save_validators` | Adjust or judge a definition before it is stored |
 | `pdf_request_customizers`, `pdf_result_validators` | Adjust a PDF request, or judge the PDF before it leaves |
-| `form_repository`, `snapshot_store`, `translation_store`, `idempotency_store` | Where forms, versions, translations and receipts live |
+| `form_repository`, `snapshot_store`, `translation_store` | Where forms, versions and translations live |
 | `data_sources` | Providers for option lists |
 | `throttle` | Your own rate limiter, in place of the one built from `datum.web.throttle` |
 | `pdf_signer`, `timestamper` | The seal key and where seals get their timestamps |
@@ -271,7 +270,7 @@ Everything you plug in is a keyword of `Datum(...)`. A hook is a plain callable,
 
 Events follow the effect and never veto it:
 
-- `SubmissionValidatedEvent`, `SubmissionRejectedEvent`, `SubmissionThrottledEvent`, `SubmissionRedeliveredEvent`, `JourneyCheckedEvent`
+- `SubmissionValidatedEvent`, `SubmissionRejectedEvent`, `SubmissionThrottledEvent`, `JourneyCheckedEvent`
 - `FormDefinitionSavedEvent`
 - `PdfRenderedEvent`, `PdfVerifiedEvent`
 - `TimestampIssuedEvent`, `TimestampRefusedEvent`

@@ -1,7 +1,7 @@
 """The receiver order, one test per step's place; every step is held by a refusal that stops the rest.
 
 The trail lists, in call order, the seams a request reached. A step that moved (a throttle after the pre-check, a
-pre-check after the definition, the idempotency lookup after the run) changes the trail of the refusal that
+pre-check after the definition, the contributors after the run) changes the trail of the refusal that
 stops there, so each row below fails against an implementation that swaps two steps.
 """
 
@@ -14,7 +14,6 @@ from submissions_support import (
     FULL_PATH,
     Rig,
     attr_of,
-    bus,
     envelope,
     http_context,
     journey_check,
@@ -32,7 +31,6 @@ from datum_core.submissions import (
     Malformed,
     NotFound,
     Outdated,
-    Redelivered,
     Refused,
     Reject,
     Rejected,
@@ -55,7 +53,6 @@ PLAN_4_2 = (
     "pre_check",
     "definition",
     "version",
-    "idempotency",
     "journey",
     "sandbox_now",
     "contributors",
@@ -71,7 +68,6 @@ PLAN_4_2 = (
     "dry_run_report",
     "record_use",
     "handler",
-    "remember",
     "stored",
     "event",
 )
@@ -79,8 +75,8 @@ PLAN_4_2 = (
 
 def test_the_stage_table_is_the_plan_4_2_chain_with_the_signature_slot_named() -> None:
     assert tuple(SubmissionService.STAGES) == PLAN_4_2
-    assert PLAN_4_2.index("version") < PLAN_4_2.index("idempotency") < PLAN_4_2.index("journey")
-    assert PLAN_4_2.index("idempotency") < PLAN_4_2.index("run") < PLAN_4_2.index("signature")
+    assert PLAN_4_2.index("version") < PLAN_4_2.index("journey") < PLAN_4_2.index("run")
+    assert PLAN_4_2.index("run") < PLAN_4_2.index("signature")
     assert PLAN_4_2.index("signature") < PLAN_4_2.index("validators") < PLAN_4_2.index("handler")
 
 
@@ -112,16 +108,14 @@ HELD_BY: dict[str, Holder] = {
     "run": ("stop", "run"),
     "digest": ("test", "test_the_digest_is_taken_before_the_verdict_and_is_the_documents_canonical_digest"),
     "verdict": ("stop", "verdict"),
-    "idempotency": ("trail", "idempotency.find"),
     "signature": ("exempt", "the signature check is not built yet; the slot is named and its keyword defaults to None"),
     "validators": ("stop", "validators"),
     "dry_run_report": (
         "test",
-        "test_a_dry_run_runs_every_check_but_neither_the_idempotency_store_nor_the_handler_nor_an_event",
+        "test_a_dry_run_runs_every_check_but_neither_the_handler_nor_an_event",
     ),
     "record_use": ("exempt", "the record_use slot is not built; a dry run and a real delivery have no seam for it yet"),
     "handler": ("trail", "handler"),
-    "remember": ("trail", "idempotency.record"),
     "stored": ("exempt", "the stored slot is not built yet; the validated event is the last step today"),
     "event": ("trail", "event:SubmissionValidatedEvent"),
 }
@@ -173,15 +167,6 @@ def test_an_accepted_submission_reaches_every_seam_in_the_plan_order() -> None:
     assert rig.trail == FULL_PATH
 
 
-def test_the_idempotency_store_is_asked_with_form_version_and_the_submission_key_and_keeps_the_digest() -> None:
-    document = envelope()
-    with started() as rig:
-        rig.submit(document, bus(submission_key="attempt-1"))
-    assert rig.idempotency.finds == [("contact", "1", "attempt-1")]
-    assert [(form, version, key) for form, version, key, _ in rig.idempotency.records] == rig.idempotency.finds
-    assert rig.idempotency.records[0][3].digest == canonical_digest(document)
-
-
 def raise_unavailable(*args: Any) -> Any:
     raise ProgramUnavailableError("down")
 
@@ -228,7 +213,7 @@ STOPS: list[tuple[str, dict[str, Any], dict[str, Any], Mapping[str, Any], Arrang
         {},
         envelope(),
         noop,
-        ["throttle", "definition", "idempotency.find"],
+        ["throttle", "definition"],
         Unavailable,
     ),
     (
@@ -237,7 +222,7 @@ STOPS: list[tuple[str, dict[str, Any], dict[str, Any], Mapping[str, Any], Arrang
         {},
         envelope(),
         noop,
-        ["throttle", "definition", "idempotency.find"],
+        ["throttle", "definition"],
         Unavailable,
     ),
     (
@@ -246,7 +231,7 @@ STOPS: list[tuple[str, dict[str, Any], dict[str, Any], Mapping[str, Any], Arrang
         {},
         envelope(),
         noop,
-        ["throttle", "definition", "idempotency.find"],
+        ["throttle", "definition"],
         Unavailable,
     ),
     (
@@ -255,7 +240,7 @@ STOPS: list[tuple[str, dict[str, Any], dict[str, Any], Mapping[str, Any], Arrang
         {},
         envelope(),
         lambda rig: setattr(rig.sandbox, "error", ProgramUnavailableError("down")),
-        ["throttle", "definition", "idempotency.find", "sandbox"],
+        ["throttle", "definition", "sandbox"],
         Unavailable,
     ),
     (
@@ -264,7 +249,7 @@ STOPS: list[tuple[str, dict[str, Any], dict[str, Any], Mapping[str, Any], Arrang
         {},
         envelope(),
         sandbox_refuses,
-        ["throttle", "definition", "idempotency.find", "sandbox", "event:SubmissionRejectedEvent"],
+        ["throttle", "definition", "sandbox", "event:SubmissionRejectedEvent"],
         Rejected,
     ),
     (
@@ -273,7 +258,7 @@ STOPS: list[tuple[str, dict[str, Any], dict[str, Any], Mapping[str, Any], Arrang
         {},
         envelope(),
         noop,
-        ["throttle", "definition", "idempotency.find", "sandbox", "event:SubmissionRejectedEvent"],
+        ["throttle", "definition", "sandbox", "event:SubmissionRejectedEvent"],
         Rejected,
     ),
 ]
@@ -299,7 +284,6 @@ def test_each_refusal_stops_the_chain_at_its_place(
     assert isinstance(outcome, outcome_type)
     assert rig.trail == trail
     assert rig.handler.calls == []
-    assert rig.idempotency.records == []
 
 
 def test_a_pre_check_runs_after_the_throttle_and_before_the_definition_is_read() -> None:
@@ -315,24 +299,23 @@ def test_contributors_then_customizers_then_the_rules_provider_all_before_the_ru
     assert order == sorted(order)
 
 
-def test_a_redelivery_is_answered_before_the_run_the_validators_and_the_handler() -> None:
+def test_a_repeated_delivery_takes_the_whole_chain_again_and_reaches_the_handler_again() -> None:
     with started(full=True) as rig:
-        first = rig.submit(envelope(), http_context(submission_key="attempt-1"))
+        first = rig.submit(envelope(), http_context())
         rig.trail.clear()
-        again = rig.submit(envelope(), http_context(submission_key="attempt-1"))
+        again = rig.submit(envelope(), http_context())
     assert isinstance(first, Accepted)
-    assert isinstance(again, Redelivered)
-    assert rig.trail == ["throttle", "pre_check", "definition", "idempotency.find", "event:SubmissionRedeliveredEvent"]
-    assert len(rig.handler.calls) == 1
+    assert isinstance(again, Accepted)
+    assert rig.trail == FULL_PATH
+    assert len(rig.handler.calls) == 2
 
 
-def test_a_handler_that_raises_reaches_the_caller_and_nothing_is_remembered_or_published() -> None:
+def test_a_handler_that_raises_reaches_the_caller_and_nothing_is_published() -> None:
     with started(full=True) as rig:
         rig.handler.fail = RuntimeError("the queue is full")
         with pytest.raises(RuntimeError, match="the queue is full"):
             rig.submit(envelope(), http_context())
         assert rig.trail[-1] == "handler"
-        assert rig.idempotency.records == []
         assert not [name for name in rig.trail if name.startswith("event:")]
         rig.handler.fail = None
         rig.trail.clear()
@@ -341,13 +324,13 @@ def test_a_handler_that_raises_reaches_the_caller_and_nothing_is_remembered_or_p
     assert rig.trail == FULL_PATH
 
 
-def test_the_validated_event_comes_last_after_the_handler_and_the_remember() -> None:
+def test_the_validated_event_comes_last_right_after_the_handler() -> None:
     with started() as rig:
         rig.submit()
-    assert rig.trail[-3:] == ["handler", "idempotency.record", "event:SubmissionValidatedEvent"]
+    assert rig.trail[-2:] == ["handler", "event:SubmissionValidatedEvent"]
 
 
-def test_a_dry_run_runs_every_check_but_neither_the_idempotency_store_nor_the_handler_nor_an_event() -> None:
+def test_a_dry_run_runs_every_check_but_neither_the_handler_nor_an_event() -> None:
     with started(full=True) as rig:
         rig.service.test(FormRef.from_document(), wrapped(envelope()), http_context())
     assert rig.trail == [
@@ -362,10 +345,10 @@ def test_a_dry_run_runs_every_check_but_neither_the_idempotency_store_nor_the_ha
         "validator",
     ]
     assert rig.handler.calls == []
-    assert rig.idempotency.finds == []
+    assert not [name for name in rig.trail if name.startswith("event:")]
 
 
-def test_validate_runs_the_checks_and_the_validators_but_not_idempotency_or_the_handler() -> None:
+def test_validate_runs_the_checks_and_the_validators_but_not_the_handler() -> None:
     with started(full=True) as rig:
         rig.service.validate(FormRef.from_document(), journey_check(envelope()), http_context())
     assert rig.trail == [
@@ -426,7 +409,7 @@ def test_a_sandbox_that_is_down_refuses_before_any_contributor_or_customizer_run
         monkeypatch.setattr(Datum, "sandbox", property(down))
         outcome = rig.submit(envelope(), http_context())
     assert isinstance(outcome, Unavailable)
-    assert rig.trail == ["throttle", "pre_check", "definition", "idempotency.find"]
+    assert rig.trail == ["throttle", "pre_check", "definition"]
 
 
 def test_the_digest_is_taken_before_the_verdict_and_is_the_documents_canonical_digest() -> None:

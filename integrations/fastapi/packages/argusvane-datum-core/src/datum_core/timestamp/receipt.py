@@ -15,12 +15,10 @@ a handler puts in `SubmissionReceipt.receipt`::
         }
     }
 
-The idempotency store keeps the receipt the handler returned, so a redelivery answers the SAME token and the
-timestamper is not asked again (the idempotency store's `record()` returns the receipt that stands). Two deliveries that
-race, before
-either is recorded, may both ask: a handler is idempotent on the submission key, and the receipt that stands is the
-first recorded. A refusal of the timestamper reaches the caller as it was raised; the handler decides whether the
-submission is then answered without a token or not at all. The member holds no credential and no key.
+Every accepted delivery reaches the handler, a repeated one too, so each asks the timestamper for its own token; a
+handler that must answer one token per submission de-duplicates before it stamps. A refusal of the timestamper reaches
+the caller as it was raised; the handler decides whether the submission is then answered without a token or not at
+all. The member holds no credential and no key.
 
 Libraries: the standard library (`bytes.fromhex`, `base64`, `dataclasses`) covers it; nothing carries a receipt
 vocabulary.

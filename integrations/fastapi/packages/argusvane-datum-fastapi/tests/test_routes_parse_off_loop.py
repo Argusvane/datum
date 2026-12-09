@@ -73,7 +73,7 @@ JSON = {"Content-Type": "application/json"}
 
 
 BODIES: dict[str, Callable[[dict[str, Any]], dict[str, Any]]] = {
-    "/api/submissions": lambda document: {"document": document, "submissionKey": "k" * 32},
+    "/api/submissions": lambda document: {"document": document},
     "/api/submissions/validate": lambda document: {"document": document, "scope": "journey"},
     "/api/submissions/test": lambda document: {"document": document},
     "/api/inspect": lambda document: {"op": "describe", "definition": document},

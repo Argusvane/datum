@@ -290,7 +290,7 @@ _ITEMS_BODY: Final = {
 
 _DOCUMENT_REQUEST: Final = {
     "type": "object",
-    "description": 'The delivery: `{"document": envelope}`, with `submissionKey` on a submit.',
+    "description": 'The delivery: `{"document": envelope}`. A `submissionKey` beside it is accepted and ignored.',
     "additionalProperties": True,
 }
 _VALIDATE_REQUEST: Final = {
@@ -326,11 +326,10 @@ _RECEIPT_BODY: Final = {
                 "reference": {"type": "string"},
                 "status": {"type": "string", "enum": ["accepted"]},
                 "digest": {"type": "string"},
-                "handled": {"type": "boolean"},
                 "receipt": {"type": "object", "additionalProperties": True},
                 "warnings": _ERROR_ITEMS,
             },
-            "required": ["id", "reference", "status", "digest", "handled"],
+            "required": ["id", "reference", "status", "digest"],
         }
     }
 }
@@ -654,17 +653,16 @@ OPERATIONS: Final[Mapping[str, OperationDoc]] = {
     "submitSubmission": OperationDoc(
         summary="Submit a form's answers",
         description=(
-            "Judges a submission document, sent as `{document, submissionKey}` (the key the browser mints once per "
-            "submit attempt, the same on a retry), as the form's rules say, and hands an accepted one to the "
-            "application's handler once. Answers the receipt; the same key and document again answers the first "
-            "receipt with `handled: true`. A body without a key is 400 `bad_document`. A run that fails is no verdict: "
-            "503 with the run's code."
+            "Judges a submission document, sent as `{document}`, as the form's rules say, and hands an accepted one "
+            "to the application's handler. Answers the handler's receipt. Every delivery is judged and handled, a "
+            "repeated one too: an application that keeps one record per submission de-duplicates in its handler. A "
+            "run that fails is no verdict: 503 with the run's code."
         ),
         rows=(
             (200, (), ()),
             (403, ("access.denied",), ()),
             (404, _NOT_FOUND, ()),
-            (409, ("form.outdated", "submission.keyConflict"), ()),
+            (409, ("form.outdated",), ()),
             (503, _JUDGING_UNAVAILABLE, ("Retry-After",)),
         ),
         replies=_JUDGING_503,

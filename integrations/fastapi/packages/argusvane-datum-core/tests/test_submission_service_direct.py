@@ -280,16 +280,6 @@ def _repository(parts: Parts, error: BaseException) -> SubmissionService:
     return parts.service()
 
 
-def _find(parts: Parts, error: BaseException) -> SubmissionService:
-    parts.idempotency.find = fail_with(error)  # type: ignore[method-assign]
-    return parts.service()
-
-
-def _record(parts: Parts, error: BaseException) -> SubmissionService:
-    parts.idempotency.record = fail_with(error)  # type: ignore[method-assign]
-    return parts.service()
-
-
 WRAPPERS: list[Callable[[Parts, BaseException], SubmissionService]] = [
     _contributor,
     _customizer,
@@ -298,14 +288,12 @@ WRAPPERS: list[Callable[[Parts, BaseException], SubmissionService]] = [
     _pre_check,
     _handler,
     _repository,
-    _find,
-    _record,
 ]
 
 
 @pytest.mark.parametrize("make_error", PROPAGATING, ids=lambda make: make.__name__)
 @pytest.mark.parametrize("wrap", WRAPPERS, ids=lambda wrap: wrap.__name__.removeprefix("_"))
-def test_what_must_not_be_swallowed_propagates_out_of_every_hook_repository_and_store(
+def test_what_must_not_be_swallowed_propagates_out_of_every_hook_and_the_repository(
     wrap: Callable[[Parts, BaseException], SubmissionService], make_error: Callable[[], BaseException]
 ) -> None:
     error = make_error()
@@ -316,7 +304,7 @@ def test_what_must_not_be_swallowed_propagates_out_of_every_hook_repository_and_
     assert caught.value is error
 
 
-@pytest.mark.parametrize("wrap", [_contributor, _customizer, _rules, _validator, _repository, _find, _record])
+@pytest.mark.parametrize("wrap", [_contributor, _customizer, _rules, _validator, _repository])
 def test_an_ordinary_failure_is_still_unavailable_or_survived(
     wrap: Callable[[Parts, BaseException], SubmissionService],
 ) -> None:

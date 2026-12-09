@@ -20,24 +20,20 @@ log = logging.getLogger("datum_example.submissions")
 SUBMISSIONS: list[AcceptedSubmission] = []
 """Every accepted submission, in arrival order (the example's whole store)."""
 
-_receipts: dict[tuple[str, str | None, str | None], SubmissionReceipt] = {}
 _lock = threading.Lock()
 
 
 def keep(accepted: AcceptedSubmission) -> SubmissionReceipt:
-    """Keep each accepted submission once and answer its receipt (the handler).
+    """Keep an accepted submission as a new record and answer its receipt (the handler).
 
-    Datum calls it on a worker thread, so the list is guarded. Two deliveries of one submit attempt may both reach it
-    (no lock holds across instances), so it is idempotent on the attempt's key: the second one reads the first
-    receipt. Two people who give the same answers send two keys and are kept twice, so the digest is no key here.
+    Datum calls it on a worker thread, so the list is guarded. Every accepted delivery reaches it, a repeated one too
+    (a double click, a proxy's retry), and each is kept as its own record. An application that must keep one record
+    per submission de-duplicates here, on a key of its own (a unique constraint in its table, say); the digest is no
+    such key, as two people who give the same answers share it.
     """
-    attempt = (accepted.form_key, accepted.version, accepted.submission_key)
+    receipt = SubmissionReceipt(id=str(uuid.uuid4()), reference=uuid.uuid4().hex[:12].upper())
     with _lock:
-        receipt = _receipts.get(attempt)
-        if receipt is None:
-            receipt = SubmissionReceipt(id=str(uuid.uuid4()), reference=uuid.uuid4().hex[:12].upper())
-            _receipts[attempt] = receipt
-            SUBMISSIONS.append(accepted)
+        SUBMISSIONS.append(accepted)
     log.info("kept a submission of %s over %s (receipt %s)", accepted.form_key, accepted.channel, receipt.id)
     return receipt
 

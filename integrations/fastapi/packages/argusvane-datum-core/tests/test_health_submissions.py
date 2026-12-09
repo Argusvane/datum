@@ -14,7 +14,7 @@ from datum_sandbox.wasi import EngineInfo, HarnessStats
 # The PDF capability is on by default and has a `pdf` component of its own (test_datum_pdf_wiring); these tests are
 # about the engine and the stores, over runtimes that are not PDF capable or cannot run a program at all.
 SUBMISSIONS_ON = {"web": {"api": {"endpoints": {"submissions": True}}}, "pdf": {"enabled": False}}
-FLAT_NAMES = {"runtime", "stores.snapshots", "stores.translations", "stores.throttle", "stores.idempotency"}
+FLAT_NAMES = {"runtime", "stores.snapshots", "stores.translations", "stores.throttle"}
 
 
 class CountingRuntime(StubRuntime):
@@ -115,38 +115,20 @@ def test_the_stores_say_memory_or_custom_never_sql_without_an_engine() -> None:
     assert kinds == dict.fromkeys(kinds, "memory")
 
 
-def test_an_application_store_reads_custom_in_its_own_component_only() -> None:
-    class Own:
-        def find(self, form_key: str, version: str, submission_key: str) -> None:
-            return None
-
-        def record(self, form_key: str, version: str, submission_key: str, remembered: Any) -> Any:
-            return remembered
-
-    datum = started_datum(idempotency_store=Own())
-    try:
-        components = datum.health().components
-    finally:
-        datum.stop()
-    assert components["stores.idempotency"].details["store"] == "custom"
-    assert components["stores.throttle"].details["store"] == "memory"
-
-
-def test_the_throttle_and_idempotency_details_show_entries_and_bounds() -> None:
+def test_the_throttle_details_show_entries_and_bounds_and_no_receipt_store_is_reported() -> None:
     datum = started_datum()
     try:
         datum.submission_service.submit(FormRef.from_document(), envelope(), bus())
         components = datum.health().components
     finally:
         datum.stop()
-    assert components["stores.idempotency"].details["entries"] == 1
-    assert components["stores.idempotency"].details["maxEntries"] == 10_000
+    assert "stores.idempotency" not in components
     assert components["stores.throttle"].details["maxKeys"] == 10_000
     assert components["stores.throttle"].details["evictions"] == 0
     assert components["stores.throttle"].details["perProcess"] is True
 
 
-@pytest.mark.parametrize("name", ["stores.throttle", "stores.idempotency"])
+@pytest.mark.parametrize("name", ["stores.throttle"])
 def test_a_component_name_registered_twice_is_a_value_error(name: str) -> None:
     datum = started_datum()
     try:
@@ -156,14 +138,14 @@ def test_a_component_name_registered_twice_is_a_value_error(name: str) -> None:
         datum.stop()
 
 
-def test_the_info_capabilities_name_the_throttle_and_the_idempotency_kinds() -> None:
+def test_the_info_capabilities_name_the_throttle_kind_and_no_receipt_store() -> None:
     datum = started_datum()
     try:
         capabilities = capabilities_of(datum)
     finally:
         datum.stop()
     assert capabilities["throttle"] == "memory"
-    assert capabilities["idempotency"] == "memory"
+    assert "idempotency" not in capabilities
     assert capabilities["forms"]["snapshots"] == "memory"
 
 

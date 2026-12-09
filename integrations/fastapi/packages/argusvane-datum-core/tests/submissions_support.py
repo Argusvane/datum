@@ -1,13 +1,11 @@
 """Fakes and builders for the service tests: a stage trail shared by every seam, a rig that starts a `Datum`.
 
-Every seam (throttle, pre-check, repository, contributor, customizer, rules provider, sandbox, idempotency store,
-validator, handler, listener) appends its own name to one `trail`, so a test reads the order the service called them in.
+Every seam (throttle, pre-check, repository, contributor, customizer, rules provider, sandbox, validator, handler,
+listener) appends its own name to one `trail`, so a test reads the order the service called them in.
 The rig starts a real `datum_core.Datum` over a stub runtime and a recording sandbox (no engine), then clears the trail,
 so what is left is the request's own path.
 """
 
-import threading
-import uuid
 from collections.abc import Awaitable, Callable, Iterator, Mapping, Sequence
 from contextlib import ExitStack, contextmanager
 from dataclasses import dataclass, field
@@ -25,7 +23,6 @@ from datum_core.submissions import (
     FormRef,
     IncomingSubmission,
     PreCheckDecision,
-    RememberedReceipt,
     SubmissionContext,
     SubmissionReceipt,
     SubmissionService,
@@ -104,17 +101,12 @@ def journey_check(document: Mapping[str, Any], scope: str = "journey", **more: A
 
 
 def bus(**fields: Any) -> SubmissionContext:
-    """A queue consumer's context: channel `bus`, no request, no throttle key, a submit attempt of its own."""
-    fields.setdefault("submission_key", str(uuid.uuid4()))
+    """A queue consumer's context: channel `bus`, no request, no throttle key."""
     return SubmissionContext(channel="bus", **fields)
 
 
 def http_context(*, ip: str = "203.0.113.7", principal: str | None = None, **fields: Any) -> SubmissionContext:
-    """A route's context: channel `http`, an address, a user agent, a throttle key made of address and principal.
-
-    Each context is a submit attempt of its own (a fresh `submission_key`) unless the caller names one.
-    """
-    fields.setdefault("submission_key", str(uuid.uuid4()))
+    """A route's context: channel `http`, an address, a user agent, a throttle key made of address and principal."""
     return SubmissionContext(
         channel="http",
         remote_address=ip,
@@ -242,31 +234,6 @@ class RecordingThrottle:
         return None
 
 
-class RecordingIdempotency:
-    """An idempotency store over a dict, with the protocol's two calls on the trail."""
-
-    def __init__(self, trail: list[str]) -> None:
-        self.trail = trail
-        self.finds: list[tuple[str, str, str]] = []
-        self.records: list[tuple[str, str, str, RememberedReceipt]] = []
-        self._receipts: dict[tuple[str, str, str], RememberedReceipt] = {}
-        self._lock = threading.Lock()
-
-    def find(self, form_key: str, version: str, submission_key: str) -> RememberedReceipt | None:
-        self.trail.append("idempotency.find")
-        self.finds.append((form_key, version, submission_key))
-        with self._lock:
-            return self._receipts.get((form_key, version, submission_key))
-
-    def record(
-        self, form_key: str, version: str, submission_key: str, remembered: RememberedReceipt
-    ) -> RememberedReceipt:
-        self.trail.append("idempotency.record")
-        self.records.append((form_key, version, submission_key, remembered))
-        with self._lock:
-            return self._receipts.setdefault((form_key, version, submission_key), remembered)
-
-
 class Handler:
     """The effect: records what it was handed and answers a numbered receipt; `fail` makes it raise."""
 
@@ -313,7 +280,6 @@ class Rig:
     handler: Handler
     sandbox: RecordingSandbox
     throttle: RecordingThrottle
-    idempotency: RecordingIdempotency
     repository: Repository
     events: list[DatumEvent] = field(default_factory=lambda: cast("list[DatumEvent]", []))
 
@@ -380,7 +346,6 @@ def started(
     repository = seams.pop("form_repository", None) or Repository(trail, definition(sourced=full))
     sandbox = RecordingSandbox(trail)
     throttle = RecordingThrottle(trail)
-    idempotency = RecordingIdempotency(trail)
     handler = Handler(trail)
 
     def record_event(event: DatumEvent) -> None:
@@ -390,7 +355,6 @@ def started(
     options: dict[str, Any] = {
         "handler": handler,
         "throttle": throttle,
-        "idempotency_store": idempotency,
         "form_repository": repository,
         "listeners": [(DatumEvent, record_event)],
     }
@@ -408,7 +372,7 @@ def started(
     trail.clear()
     events.clear()  # the start published its own ready event
     try:
-        yield Rig(datum, trail, handler, sandbox, throttle, idempotency, cast("Repository", repository), events)
+        yield Rig(datum, trail, handler, sandbox, throttle, cast("Repository", repository), events)
     finally:
         datum.stop()
 
@@ -417,7 +381,6 @@ FULL_PATH = [
     "throttle",
     "pre_check",
     "definition",
-    "idempotency.find",
     "contributor",
     "customizer",
     "option_snapshot",
@@ -425,7 +388,6 @@ FULL_PATH = [
     "sandbox",
     "validator",
     "handler",
-    "idempotency.record",
     "event:SubmissionValidatedEvent",
 ]
 """The trail of an accepted submission through every hook kind, in the receiver order."""

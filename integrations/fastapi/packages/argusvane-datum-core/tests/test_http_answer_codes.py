@@ -15,12 +15,10 @@ from datum_core.submissions import (
     AcceptedSubmission,
     Checked,
     DryRun,
-    KeyConflict,
     Malformed,
     NotFound,
     Outdated,
     PreCheckStatuses,
-    Redelivered,
     Refused,
     Reject,
     SubmissionOutcome,
@@ -164,11 +162,7 @@ def outcomes_of(operation: str) -> list[SubmissionOutcome]:
         ),
     ]
     own: dict[str, list[SubmissionOutcome]] = {
-        "submitSubmission": [
-            Accepted(RECEIPT, accepted_submission(), ()),
-            Redelivered(RECEIPT, DIGEST),
-            KeyConflict(DIGEST),
-        ],
+        "submitSubmission": [Accepted(RECEIPT, accepted_submission(), ())],
         "validateSubmission": [Checked(accepted=True, errors=(), journey_id=None, page_id=None)],
         "testSubmission": [DryRun(accepted=True, stage=None, errors=(), values={}, report={})],
     }

@@ -8,7 +8,6 @@ inside accepted, and a direct caller's own `choice_options` winning over the pro
 """
 
 import json
-import uuid
 from collections.abc import Callable, Iterator, Mapping
 from typing import Any
 
@@ -33,7 +32,7 @@ def check(document: Mapping[str, Any], **more: Any) -> bytes:
 
 
 def delivery(document: Mapping[str, Any], **more: Any) -> bytes:
-    return json.dumps({"document": document, "submissionKey": str(uuid.uuid4()), **more}).encode()
+    return json.dumps({"document": document, **more}).encode()
 
 
 def forged(document: dict[str, Any]) -> dict[str, Any]:
@@ -146,7 +145,7 @@ def test_a_direct_callers_argument_wins_over_the_provider() -> None:
     provider = Provider()
     datum, parts = make_datum(config(), choice_options_provider=provider)
     with TestClient(build_app(datum)):
-        context = SubmissionContext(channel="bus", submission_key=str(uuid.uuid4()))
+        context = SubmissionContext(channel="bus")
         outcome = datum.submission_service.submit(FormRef.from_document(), envelope(), context, choice_options=FORGED)
     assert isinstance(outcome, Accepted), outcome
     assert parts.sandbox.contexts[-1]["choiceOptions"] == FORGED
@@ -247,11 +246,11 @@ def test_options_forged_in_the_document_do_not_let_an_answer_outside_the_provide
 @pytest.mark.runtime
 def test_a_direct_callers_options_win_over_the_providers_on_the_real_engine(real: Rig) -> None:
     before = len(real.provider.asked)
-    context = SubmissionContext(channel="bus", submission_key=str(uuid.uuid4()))
+    context = SubmissionContext(channel="bus")
     service = real.datum.submission_service
     allowed = service.submit(FormRef.from_document(), drawn("ZZ"), context, choice_options=FORGED)
     assert isinstance(allowed, Accepted), allowed
-    context = SubmissionContext(channel="bus", submission_key=str(uuid.uuid4()))
+    context = SubmissionContext(channel="bus")
     refused = service.submit(FormRef.from_document(), drawn("QC"), context, choice_options=FORGED)
     assert isinstance(refused, Rejected), refused
     assert len(real.provider.asked) == before

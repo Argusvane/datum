@@ -24,8 +24,11 @@ _CHECK_MEMBERS: Final = frozenset({"scope", "pageId"})
 _WRAPPER: Final = "document"
 _WRAPPED: Final = frozenset({SubmissionMode.VALIDATE, SubmissionMode.TEST})
 """The modes whose body is always the `{document, ...}` wrapper: a bare envelope is malformed there."""
-_KEY: Final = "submissionKey"
-"""Beside the document: the key of the submit attempt (`SubmissionContext.submission_key` carries it to the service)."""
+_IGNORED: Final = frozenset({"submissionKey"})
+"""Members a wrapper may carry beside its document that are read by nothing: an older page sent a `submissionKey`.
+
+Tolerated in every mode, whatever it holds, so a page cached from before keeps working; it is never kept or passed on.
+"""
 _SIGNED: Final = frozenset({"format", "payload", "signatures"})
 _DEFAULT_LOCALE: Final = "en"
 _SIGNING_REASON: Final = "Signed submissions are not set up on this server yet."
@@ -75,7 +78,7 @@ def read_delivery(  # noqa: PLR0911 - one return per rule, in the contract's ord
     if strict and _WRAPPER not in given:
         return Malformed("a delivery is the wrapper: the envelope under document")
     if _WRAPPER in given and ("versionContext" not in given or strict):
-        allowed = {_WRAPPER, _KEY} | (_CHECK_MEMBERS if mode is SubmissionMode.VALIDATE else frozenset[str]())
+        allowed = {_WRAPPER, *_IGNORED} | (_CHECK_MEMBERS if mode is SubmissionMode.VALIDATE else frozenset[str]())
         if not set(given) <= allowed:
             return Malformed("the delivery holds members besides the document and the check")
         inner = _record(given[_WRAPPER])

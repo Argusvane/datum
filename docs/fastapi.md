@@ -89,7 +89,7 @@ from datum_fastapi import DATUM_OPENAPI_TAGS, Datum, DatumSettings, routers
 
 
 def keep(accepted: AcceptedSubmission) -> SubmissionReceipt:
-    # idempotent on (form_key, version, submission_key): a retried attempt may reach the handler twice
+    # every accepted delivery reaches the handler, a repeated one too: de-duplicate here if you keep one per submission
     return SubmissionReceipt(id="...", reference="...")
 
 
@@ -258,7 +258,6 @@ user-info replaced, and a too-short secret is reported by its length.
 | `datum.runtime.diagnostics.capture.directory` | unset | the owner-only directory the captures go to (0700, this process's user, no ACL); required when the capture is on |
 | `datum.runtime.diagnostics.capture.max_runs` / `max_bytes` / `queue_bytes` | `20` / `64MiB` / `64MiB` | captures kept, bytes kept, bytes waiting to be written; each at least 1 |
 | `datum.host.log_level` | `warn` | how much of a run's log the program keeps, `off`, `error`, `warn`, `info`, `debug` |
-| `datum.submissions.idempotency.memory_size` | `10000` | the receipts the in-memory idempotency store remembers; 16 to 10,000,000 |
 
 The budgets, slots and the wait are the one place a value is clamped instead of refused. They are held to
 `ProgramLimits`' bounds, and a value moved is warned once (`datum.W008`) naming the setting:
@@ -319,7 +318,7 @@ or async, decided per call (see "Hooks and the event loop").
 
 | Keyword | Type | Default | |
 |---|---|---|---|
-| `handler` | `SubmissionHandler`, `(AcceptedSubmission) -> SubmissionReceipt` | logs the form and digest (never the answers), stores nothing, answers a fresh UUID, with start-up warning `datum.W003` | where accepted submissions are stored; idempotent on `(form_key, version, submission_key)` |
+| `handler` | `SubmissionHandler`, `(AcceptedSubmission) -> SubmissionReceipt` | logs the form and digest (never the answers), stores nothing, answers a fresh UUID, with start-up warning `datum.W003` | where accepted submissions are stored; it runs for every accepted delivery, a repeated one too, so it de-duplicates when the application keeps one record per submission |
 | `form_repository` | `FormDefinitionRepository` (`current`); `WritableFormDefinitionRepository` adds `create`, `replace` | read-only `FileFormDefinitionRepository` over `datum.forms.locations` | implement it to store forms in a database; the builder needs the writable form |
 | `snapshot_store` | `DefinitionSnapshotStore` (`record`, `find`) | bounded in memory | the versions a submission is judged against, by hash |
 | `translation_store` | `TranslationCatalogStore` (`read`, `write` against an ETag) | bounded in memory | the builder's translation grid |
@@ -338,7 +337,6 @@ or async, decided per call (see "Hooks and the event loop").
 | `pdf_result_validators` | sequence of `(PdfResultCandidate) -> HookFindings \| None` | none | judge a PDF after the program made it, before any seal and before its bytes leave (page count, size policy) |
 | `timestamp_request_customizers` | sequence of `(TimestampRequestDraft) -> TimestampRequestDraft \| None` | none | refuse a client, choose the policy among the accepted ones, state another accuracy, before a token is signed. A bare callable runs for `POST /tsa` only; `every_channel(fn)` also runs it for seals and receipts |
 | `throttle` | `SubmissionThrottle` or `AsyncSubmissionThrottle` (`check(ThrottleKey) -> Allow \| Deny`) | `LimitsThrottle` over `datum.web.throttle`; its `limits.aio` face over a network storage | see "Rate limiting" |
-| `idempotency_store` | `SubmissionIdempotencyStore` (`find`, `record`) | in memory, `datum.submissions.idempotency.memory_size` receipts | keyed by form, version and submission key: a retried attempt is answered with the first receipt, a known key with another digest is 409 `submission.keyConflict` |
 | `signature_check` | `SubmissionSignatureCheck` | none | the receiver has the slot and takes only `None`; anything else is refused when the service is built |
 | `tsa_time_source` | `TsaTimeSource` (`read() -> Reading`) | the `now` clock, always available | where the timestamp server gets "now" and whether it may trust it; see "Time source" |
 | `tsa_key_material`, `tsa_serial_allocator`, `tsa_log`, `tsa_client_store`, `tsa_transport` | the timestamp server's key, stores and outbound POST | the key `datum.tsa.signer` names; memory stores (see the policy below); `datum.tsa.clients`; the standard-library transport | |
@@ -359,10 +357,15 @@ A minimal handler:
 
 ```python
 def keep(accepted: AcceptedSubmission) -> SubmissionReceipt:
-    # a unique key on (form_key, submission_key) stores one submit attempt once, retries included
-    row_id = db.insert(accepted.form_key, accepted.submission_key, accepted.values, accepted.digest)
+    # every accepted delivery is a new row: a double click or a proxy's retry may store two
+    row_id = db.insert(accepted.form_key, accepted.version, accepted.values, accepted.digest)
     return SubmissionReceipt(id=row_id, reference=f"REF-{row_id}", receipt=None)
 ```
+
+Datum remembers no delivery: each one is judged and, accepted, handed to the handler, so a double click or a proxy's
+retry may reach it twice with the same answers. An application that must keep one record per submission de-duplicates
+in its own handler and table, on a key of its own (a unique constraint, say). The digest is no such key on its own: two
+people who give the same answers share it.
 
 **Hooks and the event loop.** Services run on worker threads (never the event loop), and a sync hook runs inline on that
 thread, so blocking calls in a hook are fine; they count toward `datum.runtime.worker_threads`. An `async` hook, listener
@@ -381,7 +384,7 @@ locale, else `en`) reaches the definition customizers and the data-source provid
 
 ### Stores and the memory-store policy
 
-The development stores are in memory: the snapshot, translation and idempotency stores, the form repository you may seed
+The development stores are in memory: the snapshot and translation stores, the form repository you may seed
 (`datum_core.stores.memory.MemoryFormDefinitionRepository`), the throttle's counters, and the timestamp server's serial
 allocator, issue log and flood counters. No SQL store ships; the store protocols are the seam, and the contract kits in
 `datum_core.testing` (see "Testing your application") hold a store of your own to them. The start says what is in memory
@@ -389,7 +392,7 @@ and what that costs:
 
 | Check | When |
 |---|---|
-| `datum.W004` (warning) | the snapshot, translation or idempotency store, or the throttle's counters, are per-process memory in a deployment that serves them: a second worker or a restart does not see them |
+| `datum.W004` (warning) | the snapshot or translation store, or the throttle's counters, are per-process memory in a deployment that serves them: a second worker or a restart does not see them |
 | `datum.E002` (error) | the builder is on with in-memory stores and `datum.workers_expected` (or `WEB_CONCURRENCY`) is above 1: a save on one worker is invisible on the others |
 | `datum.E001` (error) | the timestamp server would keep its serial allocator or issue log in memory: serials could repeat across instances or after a restart. The three ways out: your own `tsa_serial_allocator` and `tsa_log`, or `datum.tsa.allow_memory_stores=true` to acknowledge a single instance |
 | `datum.W009` (warning) | the memory trust-state stores that `allow_memory_stores` acknowledged |
@@ -624,17 +627,16 @@ kernel's check, the store, the saved event), so a client that leaves after the b
 ### Submissions: `POST /submissions`, `/submissions/validate`, `/submissions/test`
 
 ```
-admission (415) -> address limit (429) -> body (413, 400) -> size and shape of the document -> throttle -> pre-check -> definition and version -> idempotency
+admission (415) -> address limit (429) -> body (413, 400) -> size and shape of the document -> throttle -> pre-check -> definition and version
   -> journey -> context (ContextContributor*, HostContextProvider, ChoiceOptionsProvider, HostOptionsCustomizer*, RulesProvider*)
   -> option snapshot -> sandbox
-  -> signature slot -> validators -> handler -> idempotency told -> events
+  -> signature slot -> validators -> handler -> events
 ```
 
-A delivery's body is `{document, submissionKey}`: the document and the key the page mints once per submit attempt and
-sends again on a retry (`datum-submit`'s `detail.submissionKey`; the shared glue posts it). The key matches
-`^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$` (a version 4 UUID fits). A body without one, and the bare document, are 400
-`bad_document`; the size cap is measured first (413). The test route takes the same wrapper and ignores the key; a bare
-envelope is 400 `bad_document` there too. The validate route takes `{document, scope}` and, for a page check, `pageId`:
+A delivery's body is `{document}` (the shared glue posts it; the bare envelope is the same delivery). A page cached from
+before may still send `{document, submissionKey}`: that one member is accepted and ignored on every route, whatever it
+holds, and kept nowhere; any other member beside the document is 400 `bad_document`. The size cap is measured first
+(413). The test route takes the same wrapper; a bare envelope is 400 `bad_document` there. The validate route takes `{document, scope}` and, for a page check, `pageId`:
 `scope` (`journey` or `page`) is required, `pageId` is required with `page` and refused with `journey`, and a body with
 no `scope`, or the bare envelope, is 400 `bad_document`. Its 200 is `{accepted, errors}`, `errors` holding the blocking
 entries only (`{field?, code, message?}`), plus `notes` (`{field?, code, severity, message?}`, `warning` or `info`,
@@ -652,17 +654,16 @@ document too deep or malformed is 400 `bad_document`; a definition posted to ins
 |---|---|---|
 | admission | | 415 `unsupported_media_type` (only `application/json`) |
 | address limit (before the body is read) | `throttle` (Datum's own only) | 429 `flood` with `Retry-After` |
-| body | | 413 `bad_document`, 400 `bad_document` (also a delivery with no usable `submissionKey`) |
+| body | | 413 `bad_document`, 400 `bad_document` |
 | throttle (not the PDF dry run) | `throttle` | 429 `flood` with `Retry-After` |
 | pre-check (every mode) | `pre_checks`, `pre_check_statuses` | the `Reject`'s own code, with the status the mapping names (403 for every code by default, `access.denied` included); a mapping that throws or answers no refusal: 500 |
 | definition and version | `form_repository`, `snapshot_store` | 404 `form.notFound`, 409 `form.outdated` |
-| submission key (a delivery) | `idempotency_store` | a key accepted before with the same digest: 200 with the first receipt (`handled: true`), no run and no handler; with another digest: 409 `submission.keyConflict`, before the document is judged, whatever it holds |
 | journey (validate's checks) | | 200 `{accepted: false, errors}` (`journey.required`, `journey.unknown`); 400 `bad_document` for a check that names no page of the journey |
 | context customize | `host_options_customizers`, `rules_providers`, `context_contributors`, `host_context`, `choice_options_provider` (each takes the `SubmissionContext`) | an ordinary exception: 503 `validator_unavailable` (customizer, contributor), 503 `server.unavailable` (rules provider, host-context provider, choice options provider, option snapshot); a host context that is not a JSON object within the bounds, or `choice_options` (the caller's or the provider's) that are not a mapping of lists within them: 503 `server.unavailable`; a `HookRefusedError`, a `DatumError` or a configuration error is raised as it is; a customizer that sets a `RunSettings` word the program does not read fails as a throw does (never a quiet default) |
 | sandbox | `sandbox`, `sandbox_middleware` | 422 `submission.rejected` with the kernel's errors (validate: 200 `{accepted: false, errors}`); 503 `server.busy` with `Retry-After`; 503 `server.unavailable`, `wasm.execution_error`, `outcome_too_large`, `definition.tooDeep` with none, on every route |
 | validators | `validators` | errors: 422 `submission.rejected`; a throw: 503 `validator_unavailable` |
-| the effect | `handler` | 200 `{id, reference, status, digest, ...}`; the idempotency store is then told the key, digest and receipt |
-| events | `SubmissionValidatedEvent`, `SubmissionRejectedEvent`, `SubmissionRedeliveredEvent`, `SubmissionThrottledEvent`, `JourneyCheckedEvent` | |
+| the effect | `handler` | 200 `{id, reference, status, digest, receipt?, warnings?}`, the handler's receipt |
+| events | `SubmissionValidatedEvent`, `SubmissionRejectedEvent`, `SubmissionThrottledEvent`, `JourneyCheckedEvent` | |
 
 `HostOptionsCustomizer` and `RulesProvider` take the same `SubmissionContext` as the other hooks (channel, principal,
 client address, user agent, the request's headers without `Authorization`, `Proxy-Authorization` and `Cookie`, the body's
@@ -693,12 +694,11 @@ its report holds the findings and `sent` and null or empty for the rest. `Submis
 `DryRun(accepted, stage, errors, values, report)`: `errors` there are the blocking findings only, and `report` is this
 object.
 
-The idempotency store is asked before the document is judged and told after the handler, with no lock held between (none
-holds across instances): two deliveries of one document in flight may both reach the handler, and both are answered with
-the receipt the store kept, so a handler is idempotent on its attempt's key and never on `digest`, which two people who
-give the same answers share. A delivery of the key with another document waits, in one process, for those in flight and
-is then `KeyConflict`; across instances, the one whose receipt the store did not keep is `KeyConflict` once the store is
-told, though its handler ran.
+Every delivery is judged and, accepted, handed to the handler as a new record: Datum remembers nothing between calls,
+so two identical deliveries (a double click, a proxy's retry, a broker's second delivery) are two handler calls with two
+receipts. An application that keeps one record per submission de-duplicates in its handler, on a key of its own (a
+unique constraint in its table, a broker's message id), never on `digest` alone, which two people who give the same
+answers share.
 
 ### The host context
 
@@ -706,8 +706,8 @@ A rule can read a fact about the visit instead of an answer: `host.role`, `host.
 only with values it works out itself, never with anything in the body (the envelope does not carry the page's
 `hostContext`, and a `hostContext` member beside the document is 400 `bad_document`). `Datum(host_context=...)` takes one
 provider, `(form_key, SubmissionContext) -> Mapping | None`, sync or async. It is asked once per judged call (submit,
-validate, test and the PDF routes' check), after the idempotency step, so a retried attempt keeps its first verdict and
-asks nothing. Its answer goes to the run as `hostContext`, to the handler as
+validate, test and the PDF routes' check), after the definition and the journey; a repeated delivery is judged again and
+asks again. Its answer goes to the run as `hostContext`, to the handler as
 `AcceptedSubmission.host_context`, and to the PDF the call prints (`render_submission` uses the submission's own).
 
 Read the person from the context's `principal`, which your `principal` dependency answers from the request:
@@ -762,7 +762,7 @@ on `datum.submissions` with the reason and never the values, and no run. The key
 The routes pass no `choice_options` of their own, so a host that serves them gives `Datum` one
 `choice_options_provider`, `(form_key, SubmissionContext) -> ChoiceOptions | None`, sync or async, shaped like the host
 context provider and handed the same facts. It is asked once per delivery, check and dry run (submit, validate, test),
-after the host context and after the idempotency step, whenever the call gave no `choice_options`; a direct caller's
+after the host context, whenever the call gave no `choice_options`; a direct caller's
 own argument wins, even `{}`, and the provider is then not asked. It is not asked for the PDF routes' check.
 
 ```python
@@ -847,14 +847,16 @@ cancelled caller does not cancel the effect:
 from datum_core.submissions import Accepted, FormRef, SubmissionContext, Unavailable
 
 async with datum:
-    context = SubmissionContext(channel="bus", submission_key=message_id)   # the broker's message id is the attempt's key
+    context = SubmissionContext(channel="bus")
     outcome = await datum.async_submissions.submit(FormRef.from_document(), document, context)
     if isinstance(outcome, Unavailable):
         ...   # retry later
 ```
 
 The consumer in [the submissions example](../integrations/fastapi/examples/submissions/consumer.py) reads a message with
-`datum_sandbox.json.read` (the strict reader), dead-letters what is not JSON, and retries `Unavailable`.
+`datum_sandbox.json.read` (the strict reader), dead-letters what is not JSON, and retries `Unavailable`. Datum does not
+know a broker's second delivery of a message from a new one, so the consumer remembers the message ids it has handled
+and acknowledges a second delivery without submitting it.
 
 | Face | Methods |
 |---|---|
@@ -868,8 +870,8 @@ The consumer in [the submissions example](../integrations/fastapi/examples/submi
 
 A call outside the lifespan raises `AnswerError` carrying the 503 `server.unavailable` answer. The outcomes are frozen
 dataclasses with no status and no header; a caller closes the union with `match` and `assert_never`. For submissions they
-are `Accepted(receipt, submission, warnings)`, `Redelivered(receipt, digest)`, `KeyConflict`, `Rejected(errors, stage)`,
-`Checked`, `DryRun`, `Outdated`, `NotFound`, `Malformed`, `TooLarge`, `Throttled(retry_after)`, `Refused`, `Unavailable`.
+are `Accepted(receipt, submission, warnings)`, `Rejected(errors, stage)`, `Checked`, `DryRun`, `Outdated`, `NotFound`,
+`Malformed`, `TooLarge`, `Throttled(retry_after)`, `Refused`, `Unavailable`.
 `datum_core.http` turns an outcome into the answer a route writes (`submission_answer`, `builder_answer`, `pdf_answer`,
 ...), for a transport of your own.
 
@@ -884,7 +886,7 @@ from datum_core.submissions import FormRef, SubmissionContext
 datum = Datum(config=config, handler=keep)
 datum.start()                       # async hooks need start(awaiter=...)
 try:
-    outcome = datum.submission_service.submit(FormRef.from_document(), document, SubmissionContext(channel="batch", submission_key=key))
+    outcome = datum.submission_service.submit(FormRef.from_document(), document, SubmissionContext(channel="batch"))
 finally:
     datum.stop()
 ```
@@ -930,9 +932,8 @@ datum = Datum(config=config, listeners=[listener(SubmissionValidatedEvent, audit
 |---|---|
 | `DatumRuntimeReadyEvent` (`engine`, `sandbox_abi`, `pdf_abi`, `warm_up_millis`) | once per start, after the ABI proof and the warm-ups, from the thread that ran the start |
 | `SandboxRunInterruptedEvent` (`program`, `reason`, `elapsed`) | when the runtime stops a run (`budget`, `memory`, `trap`, `output-cap`, `interrupted`); the caller still gets the refusal |
-| `SubmissionValidatedEvent` (`submission`, `receipt`, `channel`) | after the handler answered and the idempotency store was told; none when the handler raised |
+| `SubmissionValidatedEvent` (`submission`, `receipt`, `channel`) | after the handler answered, for every accepted delivery; none when the handler raised |
 | `SubmissionRejectedEvent` (`form_key`, `errors`, `stage`, `remote_address`, `channel`) | when a delivery is refused at `journey`, `sandbox` or `server` |
-| `SubmissionRedeliveredEvent` (`form_key`, `digest`, `receipt`, `channel`) | when a delivery is answered with the first receipt of its attempt |
 | `SubmissionThrottledEvent` (`key`, `kind`, `retry_after`, `channel`) | when the throttle refuses a call |
 | `JourneyCheckedEvent` (`form_key`, `journey_id`, `page_id`, `accepted`, `channel`) | after every validate check that reached a verdict |
 | `FormDefinitionSavedEvent` (`key`, `sha256`, `previous_sha256`) | by the builder once a definition is stored, after the form's lock is released (two saves may publish out of order; `previous_sha256` orders them) |
@@ -1016,13 +1017,13 @@ warnings and info lines can be silenced by id in `datum.silenced_checks`; an ERR
 | `GET /livez` | 200 with no body while the process answers. Public |
 | `GET /readyz` | 200 with no body when the `runtime` component is up, else 503; 503 before the lifespan and after its exit. It reads that component alone, so another component's problem never fails it. Public |
 | `GET /health` | the flat report `{status, components: {name: {status, details}}}`: 200 when every component is up, else 503 with the report. Behind your `dependencies` |
-| `GET /info` | the flat info body: Datum's version, the two ABIs, the build id, the engine, and the capabilities (store kinds, builder, assets, throttle, idempotency, timestamp server). Behind your `dependencies` |
+| `GET /info` | the flat info body: Datum's version, the two ABIs, the build id, the engine, and the capabilities (store kinds, builder, assets, throttle, timestamp server). Behind your `dependencies` |
 | `POST /recheck` | on `datum.web.management.recheck`: re-proves the sandbox (the ABI and a smoke run) or, when the runtime is down, builds it again; answers the report. Behind your `dependencies` |
 
 The probes answer while a runtime that failed to start is down. Components are `runtime` (engine, release, mode,
 `pdfCapable`, the two ABIs, and `slots`, `slotsInUse`, `runsInFlight`, `stuckRuns`, `strayRuns`; `pdfUnavailable` says why
-PDFs are off), `stores.snapshots`, `stores.translations`, `stores.throttle` (kind, `perProcess`, `degraded`),
-`stores.idempotency`, and, when they apply, `stores.forms` (the builder on), `tsa` and `pdf`. A contributor of your own is
+PDFs are off), `stores.snapshots`, `stores.translations`, `stores.throttle` (kind, `perProcess`, `degraded`), and, when
+they apply, `stores.forms` (the builder on), `tsa` and `pdf`. A contributor of your own is
 one function registered on the object:
 
 ```python
@@ -1539,7 +1540,7 @@ the binding's own tests do both. Install the `testing` extra for the helpers bel
 
 | In `datum_core.testing` | For |
 |---|---|
-| `IdempotencyStoreContract`, `FormRepositoryContract`, `SnapshotStoreContract`, `TranslationStoreContract`, `TsaSerialAllocatorContract`, `TsaLogContract`, `TsaClientStoreContract` | holding a store of your own to its protocol: subclass the contract in your test module and override the one fixture (`store`, `allocator`, `log`, `store_factory`); the cases use only the protocol, including the races of eight threads and the compare-and-set rules |
+| `FormRepositoryContract`, `SnapshotStoreContract`, `TranslationStoreContract`, `TsaSerialAllocatorContract`, `TsaLogContract`, `TsaClientStoreContract` | holding a store of your own to its protocol: subclass the contract in your test module and override the one fixture (`store`, `allocator`, `log`, `store_factory`); the cases use only the protocol, including the races of eight threads and the compare-and-set rules |
 | `RuntimeContract`, `SandboxHardeningContract`, `GoldenVerdictsContract`, `PdfRenderContract`, `RuntimeCapabilities` | holding an engine to the runtime contract (see [Engines](#engines)) |
 | `skip_runtime_under_xdist`, `skip_openssl_under_xdist`, `requires_openssl`, `openssl_binary` | the markers: a `runtime` test never runs under pytest-xdist, an `openssl` test skips with a reason when there is no binary (`DATUM_OPENSSL` names another) |
 | `datum_core.testing.otel.in_memory_sdk()` | the process's one in-memory OpenTelemetry SDK (span exporter and metric reader) for observation tests; it needs the SDK of the `testing` extra |

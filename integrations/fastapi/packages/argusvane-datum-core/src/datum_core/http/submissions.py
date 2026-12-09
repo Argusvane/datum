@@ -37,12 +37,10 @@ from datum_core.submissions import (
     DryRun,
     Inspected,
     InspectOutcome,
-    KeyConflict,
     Malformed,
     NotFound,
     Outdated,
     PreCheckStatuses,
-    Redelivered,
     Refused,
     Reject,
     Rejected,
@@ -94,9 +92,7 @@ def submission_answer(  # noqa: PLR0911, PLR0912 - one arm per outcome variant
     modes: dict[str, Any] = {"problem_details": problem_details, "correlation_id": correlation_id}
     match outcome:
         case Accepted(receipt, submission, warnings):
-            return _ok(_receipt_body(receipt, submission.digest, handled=False, warnings=warnings))
-        case Redelivered(receipt, digest):
-            return _ok(_receipt_body(receipt, digest, handled=True, warnings=()))
+            return _ok(_receipt_body(receipt, submission.digest, warnings=warnings))
         case Checked(accepted, errors, notes=notes):
             body: dict[str, JsonValue] = {"accepted": accepted, "errors": _items(errors)}
             if notes:
@@ -108,8 +104,6 @@ def submission_answer(  # noqa: PLR0911, PLR0912 - one arm per outcome variant
             return errors_answer(422, list(errors), **modes)
         case Outdated():
             return error_answer(409, "form.outdated", **modes)
-        case KeyConflict():
-            return error_answer(409, "submission.keyConflict", **modes)
         case NotFound():
             return error_answer(404, "form.notFound", **modes)
         case Malformed():
@@ -156,15 +150,12 @@ def _ok(document: Mapping[str, JsonValue]) -> HttpAnswer:
     return HttpAnswer(200, {"Content-Type": JSON}, text.encode("utf-8"))
 
 
-def _receipt_body(
-    receipt: SubmissionReceipt, digest: str, *, handled: bool, warnings: Sequence[HookProblem]
-) -> dict[str, JsonValue]:
+def _receipt_body(receipt: SubmissionReceipt, digest: str, *, warnings: Sequence[HookProblem]) -> dict[str, JsonValue]:
     body: dict[str, JsonValue] = {
         "id": receipt.id,
         "reference": receipt.reference,
         "status": "accepted",
         "digest": digest,
-        "handled": handled,
     }
     if receipt.receipt is not None:
         body["receipt"] = dict(receipt.receipt)

@@ -51,7 +51,7 @@ def test_every_documented_setting_is_present() -> None:
         "DATUM_ENABLED", "DATUM_STRICT_ENV", "DATUM_SILENCED_CHECKS", "DATUM_WORKERS_EXPECTED",
         "DATUM_RUNTIME__ENGINE", "DATUM_RUNTIME__QJS_SHA256", "DATUM_RUNTIME__VALIDATION__TIME_LIMIT",
         "DATUM_RUNTIME__PDF__WAIT", "DATUM_RUNTIME__VERIFY_MAX_BYTES", "DATUM_RUNTIME__PROGRAMS__PDF",
-        "DATUM_HOST__TIME_ZONE", "DATUM_SUBMISSIONS__IDEMPOTENCY__MEMORY_SIZE", "DATUM_FORMS__LOCATIONS",
+        "DATUM_HOST__TIME_ZONE", "DATUM_FORMS__LOCATIONS",
         "DATUM_FORMS__SNAPSHOTS__PUBLIC_COPY_CACHE_SIZE", "DATUM_FORMS__DATA_SOURCES__MAX_THREADS",
         "DATUM_WEB__API__MAX_BODY_SIZE",
         "DATUM_WEB__API__ENDPOINTS__VALIDATE", "DATUM_WEB__API__ENDPOINTS__CERTIFICATE",
@@ -152,7 +152,7 @@ def test_every_docs_example_size_parses() -> None:
         ({"runtime": {"validation": {"concurrency": 2.5}}}, ("runtime", "validation", "concurrency")),
         ({"runtime": {"pdf": {"time_limit": 0}}}, ("runtime", "pdf", "time_limit")),
         ({"web": {"api": {"busy_retry_after": 0}}}, ("web", "api", "busy_retry_after")),
-        ({"submissions": {"idempotency": {"memory_size": 15}}}, ("submissions", "idempotency", "memory_size")),
+        ({"submissions": {"idempotency": {"memory_size": 10000}}}, ("submissions",)),  # removed: no receipt store
         ({"workers_expected": 0}, ("workers_expected",)),
         ({"tsa": {"policy": "not-an-oid"}}, ("tsa", "policy")),
         ({"pdf": {"signing": {"tsa": {"policy": "1.2.x"}}}}, ("pdf", "signing", "tsa", "policy")),
