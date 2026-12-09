@@ -15,11 +15,14 @@ import com.argusvane.datum.sandbox.protocol.Program;
 import com.argusvane.datum.sandbox.protocol.ProgramLimits;
 import com.argusvane.datum.sandbox.protocol.ProgramRunner;
 import com.argusvane.datum.sandbox.protocol.RunSlots;
+import com.argusvane.datum.sandbox.runtime.ProgramStore;
 import com.argusvane.datum.sandbox.wasi.GuestRuntime;
 import com.argusvane.datum.timestamp.InMemoryTsaLog;
 import com.argusvane.datum.timestamp.TimestampAuthority;
 import com.argusvane.datum.timestamp.Timestamper;
 import com.argusvane.datum.timestamp.TsaKeyMaterial;
+import java.io.IOException;
+import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.security.cert.X509Certificate;
 import java.time.Clock;
@@ -103,9 +106,19 @@ abstract class KernelScenarios {
     }
 
     @Test
-    void theProgramProvesItsAbiAndCanSign() {
+    void theProgramProvesItsAbiAndCanSign() throws IOException {
         PdfService pdf = PdfService.builder().runtime(runtime).build();
-        assertThat(pdf.capabilities().abi()).isEqualTo(PdfAbi.MIN);
+        // The shipped program may be a later minor than the host's floor: it reports the ABI its build declared,
+        // and the host speaks it.
+        String abi = pdf.capabilities().abi();
+        assertThat(PdfAbi.speaks(abi))
+                .as("the host speaks the program's ABI %s", abi)
+                .isTrue();
+        try (InputStream in = getClass().getClassLoader().getResourceAsStream(ProgramStore.MANIFEST)) {
+            assertThat(in).as("datum-programs ships %s", ProgramStore.MANIFEST).isNotNull();
+            assertThat(abi)
+                    .isEqualTo(TestAssets.JSON.readTree(in).path("pdfAbi").asString());
+        }
         assertThat(pdf.capabilities().kernelVersion()).isNotEmpty();
     }
 

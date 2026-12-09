@@ -4,8 +4,8 @@ package com.argusvane.datum.sandbox.protocol;
  * The PDF program ABI this host needs.
  *
  * <p>A program of the same major version answers ({@code pdfAbiCompatible} in
- * {@code engine/form-engine/render/pdf/pdf-abi.ts}); the host also needs at least {@link #MIN}, the ABI of the
- * program it ships.
+ * {@code engine/form-engine/render/pdf/pdf-abi.ts}); the host also needs at least {@link #MIN}. The program it
+ * ships may report a later minor ({@code PDF_ABI_VERSION}), which the host's requests need not name.
  */
 public final class PdfAbi {
 
