@@ -38,6 +38,8 @@ import { canonicalJson } from "./controller-property-paths.js";
 import { ancestorsOf } from "./controller-tree-shape.js";
 import type { FormIdentity, BuilderNote, BuilderProblem } from "./controller-types.js";
 import { newlyRepeatedChromeId } from "./translation-rules.js";
+import { kernelKindBase } from "../../core/schema/component-kinds.js";
+import { kernelOptionChoiceOf } from "../../validation/wasm/portable-options.js";
 
 /**
  * What is wrong with an identity's id and version against the kernel's limits, in words, by field
@@ -499,9 +501,33 @@ export function notesOf(controller: ControllerInternals, componentId: string | u
     ...unwordedErrorNotes(controller, edited, tree, componentId),
     ...tabLabelNotes(controller, edited),
     ...invertedLimitNotes(edited),
+    ...openChoiceNotes(controller, edited),
     ...(controller.drawingSource !== undefined
       ? controller.drawingNotes(controller.composeInspectorModel(edited), componentId)
       : [])
+  ];
+}
+
+/**
+ * A select, radio or checkbox group (by its base type) that has no option of its own and names no
+ * data source (`data.sourceId`): the validation program then has no list to hold its answer to.
+ * A site that fills its options when it draws the form must hand the server the same options
+ * (the run context's `choiceOptions`), or the server takes any answer of its shape. Under the
+ * options box, advisory: the form saves and runs as it is.
+ */
+export function openChoiceNotes(controller: ControllerInternals, edited: ComponentNode): BuilderNote[] {
+  const kinds = controller.kindsOffered();
+  const choice = kernelOptionChoiceOf(edited, (type) => kernelKindBase(type, kinds));
+  if (choice === undefined || choice.open !== true) {
+    return [];
+  }
+  return [
+    {
+      target: "options",
+      message: controller.builderWords().text("options.open.noServerCheck"),
+      severity: "warning",
+      code: "choice.options.open"
+    }
   ];
 }
 

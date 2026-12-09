@@ -409,6 +409,9 @@ const EN = {
   "variables.journey.own.field": "Field of its own, {type}",
   "variables.journey.own.alias": "Stands for the form field {target}",
   "variables.journey.own.worked": "Worked-out value: a condition reads the form field by this id",
+  // A select, radio or checkbox group with no options of its own and no data source.
+  "options.open.noServerCheck":
+    "This choice has no options of its own and names no data source. If your site fills in its options when it shows the form, the server can check an answer against them only when your site passes it the same options; otherwise it accepts any answer.",
   // Translation editing in the builder.
   "i18n.tab.noLabel": "Tab {n} has no label, so the form shows it as “Tab {n}”. Give it one in its tab label.",
   // The component pointer line under its texts, in the Form panel: "Translated in fr" or the missing count.
