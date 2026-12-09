@@ -142,6 +142,15 @@ export function createJourneyAddPopover(host: HTMLElement, context: JourneyAddPo
   let anchorEl: HTMLElement | undefined;
   let error: string | undefined;
   let dismissed: (() => void) | undefined;
+  /** The wait before the outside click is heard (`open`): dropped when the popover closes first. */
+  let arming: ReturnType<typeof setTimeout> | undefined;
+
+  const disarm = (): void => {
+    if (arming !== undefined) {
+      clearTimeout(arming);
+      arming = undefined;
+    }
+  };
 
   const isOpen = (): boolean => !host.hidden;
 
@@ -173,7 +182,9 @@ export function createJourneyAddPopover(host: HTMLElement, context: JourneyAddPo
     host.hidden = false;
     host.querySelector<HTMLInputElement>("[data-journey-add-name]")?.focus();
     // On the next turn: the click that opened the popover must not close it.
-    setTimeout(() => {
+    disarm();
+    arming = setTimeout(() => {
+      arming = undefined;
       if (isOpen()) {
         window.addEventListener("click", onWindowClick);
       }
@@ -186,6 +197,7 @@ export function createJourneyAddPopover(host: HTMLElement, context: JourneyAddPo
       return;
     }
     host.hidden = true;
+    disarm();
     window.removeEventListener("click", onWindowClick);
     const onDismiss = dismissed;
     dismissed = undefined;

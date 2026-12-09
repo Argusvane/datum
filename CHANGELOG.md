@@ -39,6 +39,12 @@ release across npm, Maven Central and PyPI. 0.1.0, 0.2.0 and 0.3.0 are published
 
 ### Fixed
 
+- `<datum-form-builder>` taken off the page, or its Journeys mode removed, just after the Journeys workspace moved
+  focus (a journey made, a step removed) no longer keeps looking for the element to focus for up to 2 s after. Each
+  look read the page's `document`, so a page or test environment torn down meanwhile met an uncaught
+  `ReferenceError: document is not defined`. The looks stop when the builder leaves the page, the workspace is left
+  or the mode is disposed, and the mode's other timers (Open this step after Try it, the Try it code loaded ahead
+  while the page is idle) are cancelled when it is disposed.
 - A large form draws faster: building the form read the form's whole state once for every component, whether or
   not it named a data source, so the work grew with the square of the form's size. The state is now read only for a
   component whose source the host's `dataSources` hold. On a form of 2,000 fields, a run of writes that took 20 s

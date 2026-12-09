@@ -851,6 +851,8 @@ class JourneyBuilderModeImpl implements JourneyBuilderMode {
   private tryLoad: Promise<JourneyTrySessionMaker> | undefined;
   /** The journey the chunk was last loaded ahead for: once per journey put on the page. */
   private tryWarmed: string | undefined;
+  /** Cancels the wait for an idle moment before the chunk loads ahead (`warmTry`), while one is set. */
+  private warmCancel: (() => void) | undefined;
   /** Try it's run while it is on in the Journeys workspace: the canvas holds it as its session. */
   private trying: JourneyTryRun | undefined;
   /** The flow map, once its chunk is in; `mapLoad` while it is coming. */
@@ -864,8 +866,13 @@ class JourneyBuilderModeImpl implements JourneyBuilderMode {
   private mapPersistKey: string | undefined;
   /** The shell's root the link clicks are heard on (`onLinkClick`), while the mode is active. */
   private clickRoot: ShadowRoot | undefined;
-  /** The move of focus being followed (`followFocus`): a later one takes over. */
-  private focusToken: object | undefined;
+  /**
+   * The next look of the move of focus being followed (`followFocus`): a later one takes over,
+   * and leaving the workspace or disposing of the mode stops it.
+   */
+  private focusTimer: ReturnType<typeof setTimeout> | undefined;
+  /** The step Try it's Open this step opens once the exit repaint has landed (`onTryClick`). */
+  private openStepTimer: ReturnType<typeof setTimeout> | undefined;
   /** Whether the page-only fields' chunk is in: the journeys built after it offer and draw them. */
   private authoringReady = false;
   /** The try at the page-only fields' chunk under way, if any. */
@@ -1025,6 +1032,9 @@ class JourneyBuilderModeImpl implements JourneyBuilderMode {
     this.addPopover?.close();
     this.map?.hide();
     this.unlistenClicks();
+    // What was waiting to place focus or open a step was for the workspace just left.
+    this.stopFollowingFocus();
+    this.cancelOpenStep();
     // The Step view goes down with the workspace: its one history stops hearing
     // the form, so an edit made in the Form or Logic workspace is the form's own step, never one
     // the Step view's Undo takes back. The step shown is kept; activating brings it up again.
@@ -1035,6 +1045,11 @@ class JourneyBuilderModeImpl implements JourneyBuilderMode {
 
   public dispose(): void {
     this.disposed = true;
+    // No timer of the mode's outlives it: each would reach for a page that may be gone.
+    this.stopFollowingFocus();
+    this.cancelOpenStep();
+    this.warmCancel?.();
+    this.warmCancel = undefined;
     this.unlistenClicks();
     this.formOff();
     this.formMutationOff();
@@ -2106,7 +2121,7 @@ class JourneyBuilderModeImpl implements JourneyBuilderMode {
     if (typeof document === "undefined") {
       return;
     }
-    const token = (this.focusToken = {});
+    this.stopFollowingFocus();
     let tick = 0;
     const deepActive = (): Element | null => {
       let active: Element | null = document.activeElement;
@@ -2116,7 +2131,11 @@ class JourneyBuilderModeImpl implements JourneyBuilderMode {
       return active === document.body ? null : active;
     };
     const step = (): void => {
-      if (this.focusToken !== token) {
+      this.focusTimer = undefined;
+      // Nothing is placed for a mode disposed of, nor once the builder is off the page, whose
+      // document may be gone with it.
+      const root: ShadowRoot | undefined = this.context?.root;
+      if (this.disposed || typeof document === "undefined" || root?.isConnected === false) {
         return;
       }
       const found = fallen(deepActive()) ? target() : undefined;
@@ -2127,10 +2146,26 @@ class JourneyBuilderModeImpl implements JourneyBuilderMode {
         found.focus();
       }
       if ((tick += 1) < ticks) {
-        setTimeout(step, 25);
+        this.focusTimer = setTimeout(step, 25);
       }
     };
-    setTimeout(step, 0);
+    this.focusTimer = setTimeout(step, 0);
+  }
+
+  /** Stops the move of focus being followed, if any (`followFocus`). */
+  private stopFollowingFocus(): void {
+    if (this.focusTimer !== undefined) {
+      clearTimeout(this.focusTimer);
+      this.focusTimer = undefined;
+    }
+  }
+
+  /** Drops the step Try it's Open this step was about to open, if any (`onTryClick`). */
+  private cancelOpenStep(): void {
+    if (this.openStepTimer !== undefined) {
+      clearTimeout(this.openStepTimer);
+      this.openStepTimer = undefined;
+    }
   }
 
   public async addUnassigned(): Promise<boolean> {
@@ -3410,16 +3445,24 @@ class JourneyBuilderModeImpl implements JourneyBuilderMode {
       return;
     }
     this.tryWarmed = journeyId;
+    // One wait at a time: the chunk is the same whichever journey asked for it.
+    this.warmCancel?.();
     const run = (): void => {
+      this.warmCancel = undefined;
       if (!this.disposed) {
         this.prepareTry().catch(() => undefined);
       }
     };
-    const idle = (globalThis as { requestIdleCallback?: (callback: () => void) => unknown }).requestIdleCallback;
-    if (typeof idle === "function") {
-      idle(run);
+    const page = globalThis as {
+      requestIdleCallback?: (callback: () => void) => number;
+      cancelIdleCallback?: (handle: number) => void;
+    };
+    if (typeof page.requestIdleCallback === "function") {
+      const handle = page.requestIdleCallback(run);
+      this.warmCancel = () => page.cancelIdleCallback?.(handle);
     } else {
-      setTimeout(run, 0);
+      const timer = setTimeout(run, 0);
+      this.warmCancel = () => clearTimeout(timer);
     }
   }
 
@@ -3759,7 +3802,13 @@ class JourneyBuilderModeImpl implements JourneyBuilderMode {
         // Focus to the bar's pressed Map | Step button at once (the button pressed went with the
         // Try panel); the step opens once the exit repaint has landed.
         this.focusViews();
-        setTimeout(() => this.openStep(nodeId, false), 0);
+        this.cancelOpenStep();
+        this.openStepTimer = setTimeout(() => {
+          this.openStepTimer = undefined;
+          if (!this.disposed) {
+            this.openStep(nodeId, false);
+          }
+        }, 0);
       }
     }
   }
