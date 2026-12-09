@@ -391,7 +391,10 @@ component's options through `resolveDataSource({ componentId, sourcePropertyPath
 it loads each such source again with no query and passes the lists (an empty one for a source
 that fails, so a picked answer is refused). On a server the host passes its own list per call,
 never the browser's: `receive(input, { choiceOptions })` and `validate(input, { choiceOptions })`
-on `@argusvane/datum-submissions`. The builder notes an open choice under its options box.
+on `@argusvane/datum-submissions`, `choice_options=` on the FastAPI `SubmissionService`'s
+`submit`, `validate` and `test`, and a trailing `choiceOptions` map on the JVM `SubmissionService`'s
+(see [FastAPI](fastapi.md) and [Spring](spring.md)). The builder notes an open choice under its
+options box.
 
 A server that sends neither refuses every answer to a source-backed choice. A server host that
 is not `@argusvane/datum-submissions` (Java, .NET, Python) puts `optionSnapshot` in the context it

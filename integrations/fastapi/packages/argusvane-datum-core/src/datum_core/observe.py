@@ -41,6 +41,7 @@ from datum_core.forms import FormDefinitionRepository, StoredDefinition
 from datum_core.submissions import (
     Accepted,
     Checked,
+    ChoiceOptions,
     DryRun,
     FormRef,
     Inspected,
@@ -472,30 +473,53 @@ def _unavailable_type(outcome: Unavailable) -> str:
 class ObservedSubmissionService(SubmissionService):
     """`SubmissionService` with a `datum.submission` span around each call and the received and throttled counters."""
 
-    def submit(self, form: FormRef, document: object, context: SubmissionContext) -> SubmissionOutcome:
+    def submit(
+        self,
+        form: FormRef,
+        document: object,
+        context: SubmissionContext,
+        *,
+        choice_options: ChoiceOptions | None = None,
+    ) -> SubmissionOutcome:
         """See `SubmissionService.submit`."""
         return self._observed(
-            SubmissionMode.SUBMIT.value, context.channel, functools.partial(super().submit, form, document, context)
+            SubmissionMode.SUBMIT.value,
+            context.channel,
+            functools.partial(super().submit, form, document, context, choice_options=choice_options),
         )
 
     def validate(
-        self, form: FormRef, document: object, context: SubmissionContext, *, check: JourneyCheck | None = None
+        self,
+        form: FormRef,
+        document: object,
+        context: SubmissionContext,
+        *,
+        check: JourneyCheck | None = None,
+        choice_options: ChoiceOptions | None = None,
     ) -> SubmissionOutcome:
         """See `SubmissionService.validate`."""
         return self._observed(
             SubmissionMode.VALIDATE.value,
             context.channel,
-            functools.partial(super().validate, form, document, context, check=check),
+            functools.partial(super().validate, form, document, context, check=check, choice_options=choice_options),
         )
 
     def test(
-        self, form: FormRef, document: object, context: SubmissionContext, *, log_level: LogLevel | str | None = None
+        self,
+        form: FormRef,
+        document: object,
+        context: SubmissionContext,
+        *,
+        log_level: LogLevel | str | None = None,
+        choice_options: ChoiceOptions | None = None,
     ) -> SubmissionOutcome:
         """See `SubmissionService.test`."""
         return self._observed(
             SubmissionMode.TEST.value,
             context.channel,
-            functools.partial(super().test, form, document, context, log_level=log_level),
+            functools.partial(
+                super().test, form, document, context, log_level=log_level, choice_options=choice_options
+            ),
         )
 
     def inspect(self, op: str, definition: object, context: SubmissionContext) -> InspectOutcome:

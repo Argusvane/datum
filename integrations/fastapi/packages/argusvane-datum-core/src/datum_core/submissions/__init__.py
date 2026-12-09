@@ -30,6 +30,7 @@ from datum_core.submissions._hooks import (
 from datum_core.submissions._model import (
     SUBMISSION_KEY,
     AcceptedSubmission,
+    ChoiceOptions,
     FormRef,
     IncomingSubmission,
     JourneyCheck,
@@ -71,6 +72,7 @@ __all__ = [
     "AcceptedSubmission",
     "Allow",
     "Checked",
+    "ChoiceOptions",
     "ContextContributor",
     "DryRun",
     "FormRef",

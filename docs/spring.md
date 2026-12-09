@@ -744,7 +744,7 @@ and ignores the key; its 200 report holds four lists of component ids from the r
 | journey (validate's checks) | | 200 `{accepted: false, errors}` (`journey.required`, `journey.unknown`); 400 `bad_document` for a check that names no page of the journey. The verdict's `errors` hold only what blocks, `{field?, code, message?}`; warnings and info ride in `notes`, `{field?, code, severity, message?}`, left out when empty |
 | option snapshot | `DataSourceProvider` | 503 `server.unavailable` |
 | context customize | `HostOptionsCustomizer`, `SandboxRulesProvider`, `SandboxContextContributor` (each takes the `SubmissionContext`) | a throw: 503 `validator_unavailable` (customizer, contributor), 503 `server.unavailable` (rules provider); a `DatumException` they throw answers as itself; a customizer that sets a `RunSettings` word the program does not read fails as a throw does (503 `validator_unavailable`, never a quiet default) |
-| host context (after the contributors, which cannot replace it) | `HostContextProvider` | a throw, a null answer, or a value outside the ABI's bounds (64 levels, 1,000,000 values, finite numbers, strict strings): 503 `server.unavailable` (no `Retry-After`), no run, the cause in the log at ERROR and never the values; a `DatumException` it throws answers as itself |
+| host context (after the contributors, which cannot replace it) | `HostContextProvider`; the caller's `choiceOptions` (an argument of `submit`, `validate` and `test`) | a throw, a null answer, or a value outside the ABI's bounds (64 levels, 1,000,000 values, finite numbers, strict strings): 503 `server.unavailable` (no `Retry-After`), no run, the cause in the log at ERROR and never the values; a `DatumException` it throws answers as itself. `choiceOptions` outside the same bounds, or with an entry that is not a list: the same 503 |
 | sandbox | `Sandbox` (`SandboxDecorator`) | 422 `submission.rejected` with the kernel's errors; 503 `server.busy` (with `Retry-After`) / `server.unavailable`; a run that gave no answer, 503 `wasm.execution_error`, `outcome_too_large`, or `definition.tooDeep` for a registered form too deep (no `Retry-After`): never a 422, which a browser shows as "your answers are wrong"; the same on a journey check, which never answers a failed run as a 200 verdict |
 | signature | `SubmissionSignatureCheck` (`-webauthn`; its `SignatureCheckCustomizer`s, see "Passkey signatures") | 422 `submission.rejected` (stage `signature`); a customizer's refusal: its kind |
 | validators | `SubmissionValidator` | errors: 422 `submission.rejected`; a throw: 503 `validator_unavailable` |
@@ -793,6 +793,30 @@ own `SubmissionContext`.
 The submissions example's Spring profile `host-check` wires a TEST-ONLY provider that believes the header
 `X-Datum-Test-Role`, for the Node host check's `host-context` capability; never enable it where real submissions are
 taken (the example's README, "Running the host check against the example").
+
+#### Options the page draws: `choiceOptions`
+
+A page can fill a select, radio or checkbox group from a source it names at a property path of its own (a data source
+capability's `sourcePropertyPath`, the React renderer's `sourcePathByComponentId`) rather than at `data.sourceId`. The
+definition then gives that choice no options and no source, so the kernel holds its answer to its shape alone (any text
+for a select or radio, any object of booleans for a group) and says so in the run log. To hold it to the list, pass the
+options your code drew, by component id, as the last argument of `SubmissionService.submit`, `validate` or `test`:
+
+```java
+Map<String, List<Map<String, String>>> choiceOptions = Map.of(
+        "province", List.of(Map.of("value", "ON", "label", "Ontario"), Map.of("value", "QC", "label", "Quebec")));
+SubmissionOutcome outcome = submissions.submit(FormRef.fromDocument(), document, context, choiceOptions);
+SubmissionOutcome checked =
+        submissions.validate(FormRef.fromDocument(), document, JourneyCheck.journey(), context, choiceOptions);
+```
+
+They go into the run context as `choiceOptions` after every `SandboxContextContributor`, as the host context does, and
+the answer to each component named is held to exactly those values (`option.notAllowed`), over whatever the definition
+says of its options; an empty list allows nothing. Null (the overloads without the argument) sends none. They are yours,
+never the body's: nothing of the request or the document is read for them, and the HTTP routes do not take them. Options
+the run cannot take (not JSON data within the host context's bounds, or an entry that is not a list) are the caller's
+fault, answered as a host context the run cannot take is: 503 `server.unavailable`, the reason in the log at ERROR, and no
+run. The key is described in [the sandbox ABI](reference/sandbox-abi.md).
 
 ### PDF: `POST /pdf`, `/pdf/fill`, `/pdf/sign`
 

@@ -6,7 +6,7 @@ route build the same `SubmissionContext`, and only its `channel` word tells them
 
 import enum
 import re
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from types import MappingProxyType
 from typing import Final, Literal
@@ -18,6 +18,7 @@ from datum_sandbox.json import JsonValue
 
 __all__ = [
     "AcceptedSubmission",
+    "ChoiceOptions",
     "FormRef",
     "IncomingSubmission",
     "JourneyCheck",
@@ -45,6 +46,14 @@ type SubmissionNote = tuple[str | None, str, str, str | None]
 
 The message is the one the sandbox or a validator gave (text for a person; None when it gave none or gave an empty
 one). Carried on the authoring surfaces (`Checked`, the dry-run report), never on an accepted submission."""
+
+type ChoiceOptions = Mapping[str, Sequence[Mapping[str, JsonValue]]]
+"""The options the host drew for its choices, by component id: each a list of `{"value": ..., "label": ...}`.
+
+The run context's `choiceOptions`: for a choice whose source the host's renderer names at a property path of its own,
+which the definition does not carry at `data.sourceId`. The run holds that component's answer to exactly these values,
+over whatever the definition says about its options; an empty list allows nothing. Passed per call
+(`SubmissionService.submit`, `validate`, `test`), never read from the body."""
 
 
 class SubmissionMode(enum.StrEnum):

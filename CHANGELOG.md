@@ -282,8 +282,12 @@ release across npm, Maven Central and PyPI. 0.1.0, 0.2.0 and 0.3.0 are published
   in-page sandbox (loading each source again at submit, an empty list for one that fails), and
   `@argusvane/datum-submissions` takes the server's own list as `receive(input, { choiceOptions })` and
   `validate(input, { choiceOptions })`, refusing anything but a plain object of lists with `HostContextError`. The
-  FastAPI and JVM sandbox services pass it through as the caller sets it. The sandbox ABI stays 1.0.0: the key is
-  optional, and a program built before it ignores it.
+  FastAPI and JVM sandbox services pass it through as the caller sets it, and both submission services take it per
+  call: `choice_options=` on the FastAPI `SubmissionService.submit`, `validate` and `test` (and their async and
+  observed faces), and a trailing `Map<String, ?> choiceOptions` on the JVM `SubmissionService.submit`, `validate`
+  and `test`. On both, options the program cannot take (outside the host context's bounds, or an entry that is not a
+  list) are `server.unavailable` with no run, as a host context it cannot take is; neither takes them from a request
+  body. The sandbox ABI stays 1.0.0: the key is optional, and a program built before it ignores it.
 - The builder notes a select, radio or checkbox group with no option and no data source under its options box: the
   server can check its answers only when the site passes it the options it draws. The agent's `check_form` says the
   same in its `no-options` finding.

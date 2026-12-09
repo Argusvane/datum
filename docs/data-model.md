@@ -102,7 +102,8 @@ the validation program's run context. Given, the answer is held to exactly those
 (`option.notAllowed`), on both sides: `FormRuntime` hands its in-page sandbox the options it drew
 from such a source, and a server passes the same list itself, never the browser's
 (`receive(input, { choiceOptions })` and `validate(input, { choiceOptions })` on
-`@argusvane/datum-submissions`). The builder notes such a choice under its options box. The run
+`@argusvane/datum-submissions`; `choice_options=` and a trailing `choiceOptions` argument on the
+FastAPI and JVM `SubmissionService`'s `submit`, `validate` and `test`). The builder notes such a choice under its options box. The run
 context's key is described in [the sandbox ABI](reference/sandbox-abi.md).
 
 ### Repeating sections

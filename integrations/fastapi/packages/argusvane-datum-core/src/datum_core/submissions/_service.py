@@ -18,6 +18,7 @@ customizer or a validator is `Unavailable` `validator_unavailable`, and one from
 provider or the option snapshot is `Unavailable` `server.unavailable` (a `HookRefusedError`, a `DatumError` and a
 configuration error are always raised as they are). The host context (`hostContext`) is the host's own answer for
 the call, never read from the body; one the sandbox cannot take as JSON is `server.unavailable` too, before any run.
+So are the caller's `choice_options` (the run's `choiceOptions`, a call's own argument), held at the same step.
 Events are published inside the call, after the step they report, through the guarded dispatcher; a dry run publishes
 none. The idempotency store is asked before the document is judged (a submission
 is its attempt's key: a known key is a retry or a conflict whatever the document holds) and told after the handler
@@ -70,6 +71,7 @@ from datum_core.submissions._hooks import (
 from datum_core.submissions._journeys import JourneyScope, choose_journey, in_scope
 from datum_core.submissions._model import (
     AcceptedSubmission,
+    ChoiceOptions,
     FormRef,
     IncomingSubmission,
     JourneyCheck,
@@ -356,15 +358,38 @@ class SubmissionService:
         return self._max_bytes
 
     # -- the calls -------------------------------------------------------------------------------------------------
-    def submit(self, form: FormRef, document: object, context: SubmissionContext) -> SubmissionOutcome:
+    # `choice_options` (submit, validate, test) is the run's `choiceOptions`: the options the caller drew for a choice
+    # whose source its renderer names at a property path of its own, by component id. The caller's own, never the
+    # body's; None sends none, and a choice the definition gives no options and no source then takes any answer of its
+    # shape. One the sandbox cannot take (`_choice_options_of`) is `Unavailable` `server.unavailable`, before any run.
+    def submit(
+        self,
+        form: FormRef,
+        document: object,
+        context: SubmissionContext,
+        *,
+        choice_options: ChoiceOptions | None = None,
+    ) -> SubmissionOutcome:
         """Judge a delivery and, accepted, hand it to the handler once per (form, version, submission key)."""
-        return cast("SubmissionOutcome", self._call(SubmissionMode.SUBMIT, form, document, context))
+        return cast(
+            "SubmissionOutcome",
+            self._call(SubmissionMode.SUBMIT, form, document, context, choice_options=choice_options),
+        )
 
     def validate(
-        self, form: FormRef, document: object, context: SubmissionContext, *, check: JourneyCheck | None = None
+        self,
+        form: FormRef,
+        document: object,
+        context: SubmissionContext,
+        *,
+        check: JourneyCheck | None = None,
+        choice_options: ChoiceOptions | None = None,
     ) -> SubmissionOutcome:
         """Judge a document and keep nothing (`Checked`); `check` (or the body's `scope`/`pageId`) names a page."""
-        return cast("SubmissionOutcome", self._call(SubmissionMode.VALIDATE, form, document, context, check=check))
+        return cast(
+            "SubmissionOutcome",
+            self._call(SubmissionMode.VALIDATE, form, document, context, check=check, choice_options=choice_options),
+        )
 
     def test(
         self,
@@ -373,10 +398,14 @@ class SubmissionService:
         context: SubmissionContext,
         *,
         log_level: LogLevel | str | None = None,
+        choice_options: ChoiceOptions | None = None,
     ) -> SubmissionOutcome:
         """Run every check as a delivery would, with no handler, nothing kept and no event (`DryRun`)."""
         level = None if log_level is None else LogLevel(log_level)
-        return cast("SubmissionOutcome", self._call(SubmissionMode.TEST, form, document, context, log_level=level))
+        return cast(
+            "SubmissionOutcome",
+            self._call(SubmissionMode.TEST, form, document, context, log_level=level, choice_options=choice_options),
+        )
 
     def pdf_check(self, form: FormRef, document: object, context: SubmissionContext) -> PdfCheckOutcome:
         """Judge the answers a PDF is made from (`PdfChecked`): the receiver's order, kept nothing, announced nowhere.
@@ -433,6 +462,7 @@ class SubmissionService:
         *,
         check: JourneyCheck | None = None,
         log_level: LogLevel | None = None,
+        choice_options: ChoiceOptions | None = None,
     ) -> _Answer:
         read = read_delivery(document, mode=mode, form=form, max_bytes=self._max_bytes, check=check)
         if isinstance(read, Malformed | TooLarge | NotFound | Unavailable):
@@ -441,12 +471,17 @@ class SubmissionService:
             # Without its attempt's key a retry could not be told from another person's identical answers.
             return Malformed("a delivery carries the submission key of its submit attempt (submissionKey)")
         try:
-            return self._judge(mode, read, context, log_level)
+            return self._judge(mode, read, context, log_level, choice_options)
         except _Stop as stop:
             return stop.outcome
 
     def _judge(
-        self, mode: SubmissionMode, delivery: Delivery, context: SubmissionContext, log_level: LogLevel | None
+        self,
+        mode: SubmissionMode,
+        delivery: Delivery,
+        context: SubmissionContext,
+        log_level: LogLevel | None,
+        choice_options: ChoiceOptions | None = None,
     ) -> _Answer:
         if mode is not SubmissionMode.PDF:  # the PDF dry run is never counted: the PDF service has its own throttle
             key = self._throttled(context, delivery.form_key, _KINDS[mode], publish=mode is not SubmissionMode.TEST)
@@ -455,14 +490,14 @@ class SubmissionService:
         self._pre_check(mode, delivery, context)
         stored = self._definition(delivery)
         if mode is not SubmissionMode.SUBMIT:
-            return self._run(mode, delivery, stored, context, log_level)
+            return self._run(mode, delivery, stored, context, log_level, choice_options=choice_options)
         submission_key = cast("str", context.submission_key)
         digest = canonical_digest(delivery.envelope)
         with self._in_flight.held((delivery.form_key, delivery.version, submission_key), digest):
             known = self._known_attempt(delivery, submission_key, digest, context)
             if known is not None:
                 return known
-            return self._run(mode, delivery, stored, context, log_level)
+            return self._run(mode, delivery, stored, context, log_level, choice_options=choice_options)
 
     def _run(
         self,
@@ -471,6 +506,8 @@ class SubmissionService:
         stored: StoredDefinition,
         context: SubmissionContext,
         log_level: LogLevel | None,
+        *,
+        choice_options: ChoiceOptions | None,
     ) -> _Answer:
         scope = self._journey(mode, delivery, stored, context)
         try:
@@ -479,6 +516,7 @@ class SubmissionService:
             return _unavailable(error)
         host = self._contributed(context)
         host_context = self._host_context_of(delivery.form_key, context)
+        drawn = _choice_options_of(delivery.form_key, choice_options)  # the caller's, held as the host context is
         settings = self._customized(delivery.form_key, stored, context, log_level)
         snapshot = self._snapshot(stored, delivery)
         rules = self._rules(delivery.form_key, stored, context)
@@ -495,6 +533,7 @@ class SubmissionService:
             catalog=self._catalog_of(delivery.form_key),
             host_context=host_context,
             locked_answers=self._locked_answers,
+            choice_options=drawn,
         )
         judged = self._verdict(mode, delivery, scope, result, context, rules=rules, settings=settings)
         # the signature slot: no-op until the passkey capability (the constructor refuses a check today)
@@ -944,11 +983,14 @@ def sandbox_run(
     catalog: Mapping[str, JsonValue] | None = None,
     host_context: Mapping[str, JsonValue] | None = None,
     locked_answers: LockedAnswers = LockedAnswers.REFUSE,
+    choice_options: Mapping[str, JsonValue] | None = None,
 ) -> SandboxResult:
     """Run the validation over the stored form (never a hook's copy), the answers and the run's words.
 
     `host_context` is the host's own (`HostContextProvider`), never the body's: absent, no `hostContext` is sent and
-    every rule reading `host.` is left unjudged. A run that gave no verdict is `Unavailable` under its own code.
+    every rule reading `host.` is left unjudged. `choice_options` is the caller's `choiceOptions` (already held by
+    `_choice_options_of`), never the body's: absent, no key is sent. A run that gave no verdict is `Unavailable`
+    under its own code.
     """
     run_input: dict[str, JsonValue] = {
         "formId": delivery.form_key,
@@ -975,6 +1017,9 @@ def sandbox_run(
     if host_context is not None:
         # beside `today` (the host's keys), present even when empty, so every `host.` rule is judged
         run_input["hostContext"] = dict(host_context)
+    if choice_options is not None:
+        # the options the caller drew, by component id: each named choice is held to exactly its list
+        run_input["choiceOptions"] = dict(choice_options)
     if snapshot is not None:
         run_input["optionSnapshot"] = dict(snapshot)
     if scope.journey is not None:
@@ -1096,6 +1141,42 @@ def _host_context_refusal(given: object) -> str | None:
     except BadDocumentError as error:
         return f"no JSON form: {error.reason}"
     return None
+
+
+def _choice_options_refusal(given: object) -> str | None:
+    """Say why the sandbox cannot take `given` as its `choiceOptions`, or None when it can.
+
+    The host context's bounds and JSON rules (`_host_context_refusal`), then each component id's entry a list: an
+    object of lists, as `@argusvane/datum-submissions` holds it. The items are the program's to read (one that is no
+    option allows nothing). The reason names a component id at most, never a value.
+    """
+    refusal = _host_context_refusal(given)
+    if refusal is not None:
+        return refusal
+    for component_id, items in cast("Mapping[str, object]", given).items():
+        if not isinstance(items, list | tuple):
+            return f"the entry for {component_id!r} is a {type(items).__name__}, not a list of options"
+    return None
+
+
+def _choice_options_of(form_key: str, given: ChoiceOptions | None) -> dict[str, JsonValue] | None:
+    """Hold the caller's `choice_options` to what the sandbox takes, and answer a plain copy (None for none).
+
+    One it cannot take is the caller's bug, never a verdict on the answers: logged on `datum.submissions` with the
+    reason and `Unavailable` `server.unavailable` before any run, as a host context the sandbox cannot take is.
+    """
+    if given is None:
+        return None
+    refusal = _choice_options_refusal(given)
+    if refusal is not None:
+        logger.error(
+            "the choice options given for the call are not what the sandbox takes (%s); the answers were not judged",
+            refusal,
+            extra={"datum_form_key": form_key},
+        )
+        raise _Stop(_unavailable_code("server.unavailable", None))
+    copied: dict[str, JsonValue] = json.loads(json.dumps(dict(given), ensure_ascii=False, allow_nan=False))
+    return copied
 
 
 def _named_journey(journey_id: JsonValue) -> str | None:
