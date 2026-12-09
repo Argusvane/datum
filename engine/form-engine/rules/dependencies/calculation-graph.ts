@@ -39,8 +39,10 @@ export interface CalculationSources {
  *   entries': a total over one column that a cell of another column reads back (a line's share
  *   of the total) settles, and is no cycle;
  * - a calculation that reads a section whole in a way that may read any of its columns (a
- *   plugin's function handed its rows, a `pluck` whose key is worked out,
- *   `kernelCalculationWholeSections`) reads the calculation of every cell of its entries.
+ *   function, a built-in or a plugin's, handed its rows or one of its entries, a `pluck` whose key
+ *   is worked out, an answer that is the rows or an entry, `kernelCalculationWholeSections`) reads
+ *   the calculation of every cell of its entries; `count`, `len` and `empty` of the rows read how
+ *   many there are, and no cell.
  *
  * The kernel names all of them the same way (`kernelCalculationLoop`).
  */

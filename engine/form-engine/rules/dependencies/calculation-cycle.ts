@@ -5,14 +5,12 @@
  *
  * Kernel-shaped like the evaluator: the sandbox program splices these
  * functions' source in beside the portable kernel, so the file holds top-level `function`
- * declarations only, referencing only each other, the evaluator's (`kernelExprBuiltIn`) and
- * standard globals; no module constants.
+ * declarations only, referencing only each other and standard globals; no module constants.
  * Every function is listed in {@link CALCULATION_CYCLE_FUNCTIONS}, which `PORTABLE_KERNEL_FUNCTIONS`
  * spreads.
  */
 
 import type { Expression } from "../../core/expressions/expression.js";
-import { kernelExprBuiltIn } from "../evaluator/evaluator.js";
 
 /**
  * The component id a read depends on: the path up to its first `[` or `.`. A contextual read
@@ -110,9 +108,10 @@ export function kernelFindCalculationCycle(ids: string[], inputs: string[][]): s
  *   (`lines.0.n`, and anything read inside that cell).
  *
  * A section read any other way names no column and gives nothing here: handed whole to a call
- * (`count(lines)`, `len`, `empty`, a plugin's function), a `pluck` whose key is worked out, a
- * whole entry (`first(lines)`, `lines.0`) outside a `pluck`. Of those, a plugin's function and a
- * `pluck` whose key is worked out read every column ({@link kernelCalculationWholeSections}).
+ * (`count(lines)`, `len`, `empty`, `sort`, a plugin's function), a `pluck` whose key is worked
+ * out, a whole entry (`first(lines)`, `lines.0`) outside a `pluck`. Of those, all but `count`,
+ * `len` and `empty` handed the rows themselves read every column
+ * ({@link kernelCalculationWholeSections}).
  * Explicit stack.
  */
 export function kernelCalculationColumnShapes(expression: Expression, collections: Record<string, string>): string[] {
@@ -251,19 +250,30 @@ export function kernelCalculationRowSources(rows: Expression): string[] {
  * The sections a calculation reads whole, as section ids in reading order, each once: those whose
  * every column the loop check follows, since which column the rule reads cannot be known before it
  * runs. `collections` is section id -> the collection path its entries live at (an id not in it
- * is no section). Every branch counts, taken or not. The reads:
+ * is no section). Every branch counts, taken or not. What a call is handed of a section, its rows
+ * or one of its entries, is read as {@link kernelCalculationRowsHeld} reads it. The reads:
  *
- * - a plugin's function (a call the evaluator does not answer itself, `kernelExprBuiltIn`) handed
- *   a section's rows as any argument (`myTotal(lines)`), reached as a `pluck` reaches them
- *   ({@link kernelCalculationRowSources});
+ * - a call of any function, a built-in or a plugin's (`sort(lines)`, `sum(first(lines))`,
+ *   `join(lines, ",")`, `myTotal(lines)`), handed a section's rows or an entry as any argument,
+ *   but for the calls below;
  * - a `pluck` whose key is worked out (`pluck(lines, column)`), not written: a key written as
- *   anything but a text reads no column at all.
+ *   anything but a text reads no column at all;
+ * - `count`, `len`, `empty` and `selected` handed an entry (`count(first(lines))`): an entry's
+ *   ticked boxes, or whether anything in it is filled, are its answers;
+ * - the rule's own answer, where it is a section's rows or one of its entries (`first(lines)`).
  *
- * A built-in handed a section whole gives nothing here: `count(lines)`, `len` and `empty` read how
- * many entries there are, so a count of the rows that a cell reads is no loop. Explicit stack.
+ * Handed the rows themselves, `count`, `len` and `empty` read how many entries there are and
+ * `selected` hands them on, so a count of the rows that a cell reads is no loop. A `pluck` with a
+ * written key reads its column alone ({@link kernelCalculationColumnShapes}), and the calls that
+ * hand rows on as they are (`reverse`, `distinct`, `append`, `coalesce`, `first`, `last`, an
+ * `if`'s branches) read what the call they are handed to reads. Explicit stack.
  */
 export function kernelCalculationWholeSections(expression: Expression, collections: Record<string, string>): string[] {
   const sections: string[] = [];
+  const held: string[] = [];
+  for (const one of kernelCalculationRowsHeld(expression)) {
+    held.push(one.id);
+  }
   const stack: Expression[] = [expression];
   while (stack.length > 0) {
     const node = stack.pop() as Expression;
@@ -278,22 +288,39 @@ export function kernelCalculationWholeSections(expression: Expression, collectio
         break;
       case "call": {
         const lists: Expression[] = [];
-        if (node.name === "pluck") {
+        const name = node.name;
+        if (name === "pluck") {
           const rows = node.args[0];
           const key = node.args[1];
           if (rows !== undefined && key !== undefined && key.kind !== "literal") {
             lists.push(rows);
           }
-        } else if (!kernelExprBuiltIn(node.name)) {
+        } else if (name === "count" || name === "len" || name === "empty" || name === "selected") {
+          const first = node.args[0];
+          if (first !== undefined) {
+            for (const one of kernelCalculationRowsHeld(first)) {
+              if (one.entry) {
+                held.push(one.id);
+              }
+            }
+          }
+        } else if (
+          name !== "coalesce" &&
+          name !== "reverse" &&
+          name !== "distinct" &&
+          name !== "append" &&
+          name !== "first" &&
+          name !== "last"
+        ) {
           for (const arg of node.args) {
-            lists.push(arg);
+            for (const one of kernelCalculationRowsHeld(arg)) {
+              held.push(one.id);
+            }
           }
         }
         for (const list of lists) {
           for (const section of kernelCalculationRowSources(list)) {
-            if (Object.prototype.hasOwnProperty.call(collections, section) && sections.indexOf(section) < 0) {
-              sections.push(section);
-            }
+            held.push(section);
           }
         }
         for (let i = node.args.length - 1; i >= 0; i -= 1) {
@@ -315,7 +342,72 @@ export function kernelCalculationWholeSections(expression: Expression, collectio
         break;
     }
   }
+  for (const section of held) {
+    if (Object.prototype.hasOwnProperty.call(collections, section) && sections.indexOf(section) < 0) {
+      sections.push(section);
+    }
+  }
   return sections;
+}
+
+/**
+ * The ids whose rows a value may hold, for {@link kernelCalculationWholeSections}, in reading
+ * order, repeats kept, each with whether it is held as an entry (`entry`): `false` where the value
+ * may be the rows themselves, as read (`lines`) or handed on as they are (`reverse`, `distinct`,
+ * `selected`, the list of `append`, any argument of `coalesce`, any branch of an `if`); `true`
+ * where it may be or hold one entry of them (`lines.0`, `first(lines)`, `last`, the item of
+ * `append`, a section's rows appended as one item). A path that names a component by id alone
+ * counts; whether an id is a section is the caller's to say. Explicit stack; each entry is an
+ * expression and whether what it holds is inside the value rather than the value itself.
+ */
+export function kernelCalculationRowsHeld(value: Expression): Array<{ id: string; entry: boolean }> {
+  const held: Array<{ id: string; entry: boolean }> = [];
+  const stack: Array<{ node: Expression; inside: boolean }> = [{ node: value, inside: false }];
+  while (stack.length > 0) {
+    const top = stack.pop() as { node: Expression; inside: boolean };
+    const node = top.node;
+    const inside = top.inside;
+    if (node.kind === "path") {
+      const path = node.path;
+      if (kernelCalculationInput(path) === "" || path.indexOf("[") >= 0) {
+        continue;
+      }
+      const parts = path.split(".");
+      if (parts.length === 1) {
+        held.push({ id: parts[0] as string, entry: inside });
+      } else if (parts.length === 2 && /^(?:0|[1-9][0-9]*)$/.test(parts[1] as string)) {
+        held.push({ id: parts[0] as string, entry: true });
+      }
+    } else if (node.kind === "if") {
+      if (node.else !== undefined) {
+        stack.push({ node: node.else, inside });
+      }
+      for (let i = node.cases.length - 1; i >= 0; i -= 1) {
+        stack.push({ node: (node.cases[i] as { then: Expression }).then, inside });
+      }
+    } else if (node.kind === "call") {
+      const name = node.name;
+      const first = node.args[0];
+      if (name === "coalesce") {
+        for (let i = node.args.length - 1; i >= 0; i -= 1) {
+          stack.push({ node: node.args[i] as Expression, inside });
+        }
+      } else if (first === undefined) {
+        continue;
+      } else if (name === "reverse" || name === "distinct" || name === "selected") {
+        stack.push({ node: first, inside });
+      } else if (name === "first" || name === "last") {
+        stack.push({ node: first, inside: true });
+      } else if (name === "append") {
+        const added = node.args[1];
+        if (added !== undefined) {
+          stack.push({ node: added, inside: true });
+        }
+        stack.push({ node: first, inside });
+      }
+    }
+  }
+  return held;
 }
 
 /**
@@ -356,6 +448,7 @@ export const CALCULATION_CYCLE_FUNCTIONS: readonly ((...args: never[]) => unknow
   kernelFindCalculationCycle,
   kernelCalculationColumnShapes,
   kernelCalculationRowSources,
+  kernelCalculationRowsHeld,
   kernelCalculationWholeSections,
   kernelCalculationSectionInputs
 ];

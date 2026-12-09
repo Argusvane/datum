@@ -1550,8 +1550,9 @@ function visibilityCycles(rules: LogicRule[], context: WordContext): LogicDiagno
  * (`calculationGraph`) over the rules the browser runs, so a loop is named here exactly when the
  * form would not open: among the form's calculations and defaults, among the cells of one row
  * (`row.n + 1` on `n`), between a total and the column it totals (`sum(pluck(lines, "n"))` and
- * `total + 1` on `n`), and through every column of a section a plugin's function or a worked-out
- * `pluck` key reads. Every loop is named, each once: the fields in it, in document order.
+ * `total + 1` on `n`), and through every column of a section a function handed its rows or an
+ * entry (`sort(lines)`, `first(lines)`, a plugin's) or a worked-out `pluck` key reads. Every loop
+ * is named, each once: the fields in it, in document order.
  */
 function calculationCycles(rules: LogicRule[], context: WordContext): LogicDiagnostic[] {
   const root = context.index.root;
