@@ -16,6 +16,7 @@ Where each answer is saved, what kind of value it is and whether it is required 
 
 1. **A rule model in the engine** (`builder/logic/logic-model.ts`, types in `logic-types.ts`). `buildLogicModel(root, { definition })` walks every rule the form holds, its steps' rules, each journey route's `when`, and each PDF layout's `when`. Every rule becomes a `LogicRule`: its kind, filter, group (the step its target is on, the form, Steps, Journeys, PDF layouts), whether Logic edits it, the paths it reads, and one sentence of tokens. It also returns counts per filter, the form's steps for the page-flow strip, and diagnostics:
    - visibility cycles and self-hiding rules;
+   - calculation loops, read through the runtime's own check (`calculationGraph`), so a loop is named exactly when the form would not open: among calculations and defaults, among one row's cells, through a section's column, and through every column of a section a plugin's function or a worked-out `pluck` key reads (ADR 0139, decision 15);
    - reads of a path nothing stores, and reads of a later step;
    - a stored formula that does not parse (it is still listed, with its text), and a rename that left an unparsed formula naming the old id. A formula is parsed with the built-ins and the host's plugin functions (the `signatures` option; the Logic workspace passes the functions the host wired), so a call to a plugin function is not reported here;
    - the run-scope findings (`rule.server-cannot-run`, `rule.browser-only-required`, `rule.secret-reads-browser-hidden`, ADR 0139, decision 9).

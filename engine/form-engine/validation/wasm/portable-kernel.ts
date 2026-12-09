@@ -1335,12 +1335,20 @@ export function runKernel(
       unsettledCalculations = fold.calculationCycle !== undefined ? fold.calculationCycle : [];
       const named = unsettledCalculations.join(" -> ");
       const message = "the calculations do not settle" + (named !== "" ? ": " + named : "");
+      const first = unsettledCalculations[0] !== undefined ? unsettledCalculations[0] : "";
+      // A loop the check names through a default (`a` seeded from `a + 1`) names that rule.
+      const firstNode =
+        first !== ""
+          ? kernelOwn(kernelPreparedGet(prepared, root, "tree", () => kernelTreeIndex(root)).nodeById, first)
+          : undefined;
+      const seededOnly =
+        firstNode !== undefined && !!firstNode.rules && !firstNode.rules.value && !!firstNode.rules.defaultValue;
       errors.push({
         code: "formula.invalid",
         stage: "definition",
         source: "wasm",
         parameters: {
-          where: "rules:" + (unsettledCalculations[0] !== undefined ? unsettledCalculations[0] : "") + ":value",
+          where: "rules:" + first + ":" + (seededOnly ? "defaultValue" : "value"),
           message
         }
       });

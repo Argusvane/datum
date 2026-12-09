@@ -184,6 +184,15 @@ release across npm, Maven Central and PyPI. 0.1.0, 0.2.0 and 0.3.0 are published
   form opens: a total over one column that a cell of the same column reads back is a cycle (`calculation.cycle`),
   and a total that a cell of another column reads (a line's share of the total) is not. The builder's Logic view
   names such a cycle, and a calculation that reads itself, on the components in it.
+- The calculation loop check catches what can be known before a form runs, so three more kinds of loop are refused
+  when the form opens, not only at submit: the browser will not open the form, the validation program answers
+  `formula.invalid` whatever is sent, and the Logic view names the fields in the loop. A plugin's function handed a
+  section's rows, and a `pluck` whose key is worked out, read every column of that section, so a cell that reads
+  the result back is a loop, even where the rules would have settled. A `defaultValue` is followed as a calculation
+  is, so a default that feeds itself, directly or through other rules, is a loop on both sides: the program accepted
+  any such form, and the browser missed one through a cell of the default's own row or a section's column. The
+  program names it at `rules:<id>:defaultValue`. Conformance vector CTX-09 checks each on the program, under the
+  host's `formulaErrors: "warn"` too.
 - The Logic view marks a calculation cycle and a visibility cycle as errors; a visibility cycle was a warning.
 - `@argusvane/datum-submissions` requires the day a host gives for `today()` to be a real calendar date
   (`YYYY-MM-DD`, a day that exists): anything else throws a `HostContextError` instead of a verdict judged under

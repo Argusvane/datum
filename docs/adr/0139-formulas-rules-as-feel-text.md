@@ -249,6 +249,16 @@ and Python hosts).
     - Calculations that never settle are `formula.invalid` (stage `definition`,
       `parameters.message` "the calculations do not settle: a -> b -> a") under every policy word,
       with no validator run.
+    - The loop check catches what can be known before a form runs, the same on both sides: the
+      browser refuses to open such a form, the sandbox refuses every run of it as above, and the
+      builder's Logic view names the components in the loop (`calculation-cycle`). It follows the
+      `value` and the `defaultValue` rules alike, so a default that feeds itself, directly or
+      through other rules, is a loop. A read of a section's column (`sum(pluck(lines, "n"))`)
+      follows that column's calculation alone. Where the column cannot be known before the rule
+      runs, every column of the section is followed: a plugin's function handed the section's rows
+      (`myTotal(lines)`), and a `pluck` whose key is worked out (`pluck(lines, column)`). This
+      can refuse a form whose rules would have settled; it is chosen over a loop found only when a
+      person submits (`kernelCalculationLoop`, `registerCalculationInputs`).
     - A formula literal that is not a finite number, an interval written `[1...2]` and an unknown
       `dateAdd` unit are parse problems (`numberTooLarge`, `intervalDots`, `badUnit`).
     - A journey with duplicate page ids is refused everywhere (`journey.invalid`; a submission

@@ -412,5 +412,19 @@ export const runtimeKernelCases: readonly RuntimeKernelCase[] = [
       grid({}, [field("qty", "number"), field("n", "number", {}, { value: "total + 1" })])
     ),
     steps: []
+  },
+  {
+    name: "a calculation cycle through a column a worked-out key may name",
+    definition: form(
+      field("key", "text"),
+      field("total", "number", {}, { value: "sum(pluck(lines, key))" }),
+      grid({}, [field("qty", "number"), field("n", "number", {}, { value: "total + row.qty" })])
+    ),
+    steps: []
+  },
+  {
+    name: "a default that feeds itself through a calculation",
+    definition: form(field("a", "number", {}, { defaultValue: "b + 1" }), field("b", "number", {}, { value: "a * 2" })),
+    steps: []
   }
 ];

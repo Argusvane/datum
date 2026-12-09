@@ -711,6 +711,42 @@ export function kernelExprDispatch(name: string, args: unknown[], context: RuleE
 }
 
 /**
+ * Whether the evaluator answers a call to `name` itself: a context-aware call
+ * ({@link kernelEvaluateExpression}), a built-in of {@link kernelExprDispatch}'s switch, or one of
+ * the library's groups. Any other name is a plugin's function, which `context.functions` answers
+ * (or nothing does). A plugin cannot shadow a built-in, so this is the whole test. The loop check
+ * reads a plugin's call by it (`kernelCalculationWholeSections`): what such a call reads of the
+ * rows it is handed cannot be known.
+ */
+export function kernelExprBuiltIn(name: string): boolean {
+  switch (name) {
+    case "today":
+    case "rowIndex":
+    case "rowCount":
+    case "age":
+    case "sum":
+    case "min":
+    case "max":
+    case "len":
+    case "round":
+    case "floor":
+    case "ceil":
+    case "abs":
+    case "coalesce":
+    case "concat":
+    case "lower":
+    case "upper":
+    case "contains":
+    case "empty":
+    case "selected":
+    case "count":
+      return true;
+    default:
+      return kernelTextHandles(name) || kernelNumberHandles(name) || kernelListHandles(name) || kernelDateHandles(name);
+  }
+}
+
+/**
  * One operator of a binary, logical or arithmetic node applied to the value of its left side:
  * the right operand is evaluated here, and only when the operator reads it (`and` stops at a
  * left that does not hold, `or` at one that does).
@@ -984,6 +1020,7 @@ export const EXPRESSION_EVALUATOR_FUNCTIONS: readonly ((...args: never[]) => unk
   kernelExprListTooLong,
   kernelExprCall,
   kernelExprDispatch,
+  kernelExprBuiltIn,
   kernelExprStep,
   kernelEvaluateExpression,
   kernelExprReadsHost,

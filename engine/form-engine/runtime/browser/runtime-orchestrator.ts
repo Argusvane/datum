@@ -568,10 +568,11 @@ export class RuntimeOrchestrator {
         this.dependencyGraph.registerSectionMember(section, id);
       }
     }
-    // What a calculation reads beyond the ids it names: another cell of its own row (`row.qty`),
-    // and the column of a section it totals (`sum(pluck(lines, "n"))`). A loop through either is
-    // a cycle, as one among the form's calculations is, and the kernel names it the same way
-    // (`kernelRecomputeCalculations`).
+    // What a calculation or a default reads beyond the ids it names: another cell of its own row
+    // (`row.qty`), the column of a section it totals (`sum(pluck(lines, "n"))`), and every column
+    // of a section a plugin's function or a worked-out `pluck` key reads. A loop through any of
+    // them is a cycle, as one among the form's calculations is, and the kernel names it the same
+    // way (`kernelCalculationLoop`).
     registerCalculationInputs(this.dependencyGraph, {
       nodes: this.nodesInOrder,
       ruleOf: (node, key) => this.ruleOf(node.rules, key),

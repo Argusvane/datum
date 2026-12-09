@@ -480,7 +480,8 @@ total is right on both sides. It reads the entries the submission carries and ju
 came, or the section is hidden with its answers left out, it reads an empty list, and the server
 works it out over that, never keeping the value as sent. A calculation inside an entry may
 read its own section (a line's share of the total, `row.amount / sum(pluck(items, "amount"))`);
-one whose result feeds back into what it sums never settles, and is refused naming the cycle.
+one whose result feeds back into what it sums never settles, and is refused naming the cycle
+(see "Calculations that never settle" for what the check follows).
 
 ### Rules inside a row
 
@@ -765,6 +766,23 @@ refuses the submission with the blocking error `formula.invalid` (stage `definit
 `parameters.where` the first calculation, `parameters.message` "the calculations do not settle:
 a -> b -> a") under every policy word, and runs no validator; it does not keep the last pass's
 value with a warning. (ADR 0139, decision 15.)
+
+A loop that can be known before the form runs is refused when the form is opened, on both
+sides: the browser will not open it, the sandbox refuses every submission of it with the same
+`formula.invalid`, whatever is sent, and the builder's Logic view names the fields in the loop.
+What the check follows:
+
+- a `value` rule and a `defaultValue` rule alike: a default that reads itself (`a + 1` on `a`), or
+  that feeds a calculation that feeds it back, is a loop;
+- inside a row, a `row.` read of another cell of the same row;
+- a column of a section read by name (`sum(pluck(items, "amount"))`, `items.0.amount`): that
+  column's calculation, and no other cell's, so a line's share of a total over another column is
+  no loop;
+- every column of a section where which column is read cannot be known: a plugin's function
+  handed the section's rows (`taxFor(items)`), and a `pluck` whose key is worked out
+  (`pluck(items, column)`). Such a form is refused if any cell of the section reads the result
+  back, even where the rules would have settled. `count(items)`, `len` and `empty` read how many
+  entries there are, not their answers, and are no loop.
 
 ## Adding your own functions
 

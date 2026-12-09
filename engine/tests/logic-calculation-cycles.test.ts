@@ -1,11 +1,13 @@
 // The Logic view's `calculation-cycle` finding: calculations that feed one another, named to the
 // author before the form is opened. It is read through the runtime's own static check, so a loop
 // is named exactly when `new FormRuntime(...)` would refuse the form: among the form's
-// calculations, among the cells of one row, and between a total and the column it totals.
+// calculations and defaults, among the cells of one row, between a total and the column it
+// totals, and through every column of a section a plugin's function or a worked-out key reads.
 import { describe, expect, it } from "vitest";
 
 import { buildLogicModel } from "../form-engine/builder/logic/logic-model.js";
 import type { LogicDiagnostic } from "../form-engine/builder/logic/logic-types.js";
+import { formulaFunctionSignatures } from "../form-engine/core/expressions/function-table.js";
 import type { ComponentNode, FormDefinition } from "../form-engine/core/schema/types.js";
 import { SubmissionModeRegistry } from "../form-engine/core/submission/submission-modes.js";
 import { FormRuntime } from "../form-engine/runtime/browser/form-runtime.js";
@@ -138,6 +140,59 @@ describe("calculation cycles", () => {
     );
   });
 
+  it("finds a loop through a plugin's function over a section, and none where nothing feeds back", () => {
+    const signatures = [...formulaFunctionSignatures(), { name: "lineTotal", min: 1, max: 1 }];
+    const looped = form([
+      field("total", "Total", { value: "lineTotal(lines)" }),
+      grid([field("qty", "Qty"), field("n", "Line amount", { value: "total + row.qty" })])
+    ]);
+    expect(
+      buildLogicModel(looped, { signatures }).diagnostics.filter((one) => one.code === "calculation-cycle")
+    ).toEqual([
+      {
+        code: "calculation-cycle",
+        severity: "error",
+        message: "Total and Line amount are calculated from each other, so the form cannot open.",
+        ruleIds: ["form:total:value", "form:n:value"]
+      }
+    ]);
+    // The same function read by a field nothing in the section reads back.
+    const unrelated = form([
+      field("total", "Total", { value: "lineTotal(lines)" }),
+      field("tax", "Tax", { value: "total / 10" }),
+      grid([field("qty", "Qty"), field("n", "Line amount", { value: "row.qty * 2" })])
+    ]);
+    expect(
+      buildLogicModel(unrelated, { signatures }).diagnostics.filter((one) => one.code === "calculation-cycle")
+    ).toEqual([]);
+  });
+
+  it("finds a default that feeds itself, naming its defaultValue rule", () => {
+    expect(cycles(form([field("a", "Alpha", { defaultValue: "a + 1" })]))).toEqual([
+      {
+        code: "calculation-cycle",
+        severity: "error",
+        message: "Alpha is calculated from its own value, so the form cannot open.",
+        ruleIds: ["form:a:defaultValue"]
+      }
+    ]);
+    expect(
+      cycles(
+        form([
+          field("total", "Total", { defaultValue: 'sum(pluck(lines, "n"))' }),
+          grid([field("n", "Line amount", { value: "total + 1" })])
+        ])
+      )
+    ).toEqual([
+      {
+        code: "calculation-cycle",
+        severity: "error",
+        message: "Total and Line amount are calculated from each other, so the form cannot open.",
+        ruleIds: ["form:total:defaultValue", "form:n:value"]
+      }
+    ]);
+  });
+
   it("names a loop exactly when the runtime refuses to open the form", () => {
     const share = [field("amount", "Amount"), field("share", "Share", { value: "row.amount / total" })];
     const forms: ComponentNode[] = [
@@ -152,15 +207,24 @@ describe("calculation cycles", () => {
       ]),
       form([field("head", "Head", { value: "lines.0.n" }), grid([field("n", "N", { value: "head" })])]),
       form([grid([field("n", "N", { value: 'sum(pluck(lines, "n"))' })])]),
-      // No loop: a share of a total over another column, a count of the rows, a key worked out,
-      // a rule the browser does not run, a formula that does not parse.
-      form([field("total", "Total", { value: 'sum(pluck(lines, "amount"))' }), grid(share)]),
-      form([field("total", "Total", { value: "count(lines)" }), grid([field("n", "N", { value: "total" })])]),
+      // A key worked out may name any column, so every column is read.
       form([
         field("key", "Key"),
         field("total", "Total", { value: "sum(pluck(lines, key))" }),
         grid([field("n", "N", { value: "total" })])
       ]),
+      // A default that feeds itself: through a column, and through a cell of its own row.
+      form([
+        field("total", "Total", { defaultValue: 'sum(pluck(lines, "n"))' }),
+        grid([field("n", "N", { value: "total" })])
+      ]),
+      form([grid([field("m", "M", { value: "row.n + 1" }), field("n", "N", { defaultValue: "row.m" })])]),
+      // No loop: a share of a total over another column, a count of the rows, a default read by
+      // a calculation it does not feed, a rule the browser does not run, a formula that does not
+      // parse.
+      form([field("total", "Total", { value: 'sum(pluck(lines, "amount"))' }), grid(share)]),
+      form([field("total", "Total", { value: "count(lines)" }), grid([field("n", "N", { value: "total" })])]),
+      form([field("rate", "Rate", { defaultValue: "0.1" }), field("tax", "Tax", { value: "rate * 100" })]),
       form([field("a", "A", { value: { formula: "b", run: "server" } }), field("b", "B", { value: "a" })]),
       form([field("a", "A", { value: "b +" }), field("b", "B", { value: "a" })]),
       form([field("a", "A"), field("b", "B", { value: "a" })])
@@ -179,6 +243,9 @@ describe("calculation cycles", () => {
       }
       refused.push(opened !== true && /Calculation rule cycle detected/.test(opened));
     }
-    expect(refused).toEqual([true, true, true, true, true, true, true, true, false, false, false, false, false, false]);
+    expect(refused).toEqual([
+      ...[true, true, true, true, true, true, true, true, true, true, true],
+      ...[false, false, false, false, false, false]
+    ]);
   });
 });
