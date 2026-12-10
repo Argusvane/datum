@@ -92,7 +92,6 @@ from datum_core.hooks import Awaiter
 from datum_core.http import HttpAnswer
 from datum_core.http.assets import RESOURCE_PACKAGES, AssetCatalog, AssetSource, WithheldAssets
 from datum_core.http.assets import agree_build_ids as agree_resource_build_ids
-from datum_core.loggers import TSA
 from datum_core.observe import (
     CORE_VERSION,
     ObservedPdfKernel,
@@ -184,7 +183,6 @@ __all__ = [
 ]
 
 logger = logging.getLogger(RUNTIME)
-_tsa_logger = logging.getLogger(TSA)
 
 type ErrorTranslator = Callable[[Exception], HttpAnswer | None]
 """An application's answer for an exception a Datum route raised, asked before Datum's own mapping, in list order."""
@@ -1166,7 +1164,7 @@ class Datum:
         """Whether a route that looks a form up by its id is on (`inspect` looks nothing up)."""
         config = self.config
         endpoints = config.web.api.endpoints
-        names = ("definition", "submissions", "validate", "test", "pdf", "fill")
+        names = ("definition", "submissions", "validate", "test", "pdf", "fill", "sign")
         return config.enabled and (config.builder.enabled or any(getattr(endpoints, name) is True for name in names))
 
     def _form_locations(self) -> tuple[str, ...]:

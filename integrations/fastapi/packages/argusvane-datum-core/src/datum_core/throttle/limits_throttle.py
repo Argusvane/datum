@@ -217,10 +217,10 @@ class LimitsThrottleBase[Limiter]:
         )
 
     def check_w004(self) -> DatumCheck | None:
-        """`datum.W004` while the counters live in this process's memory, else None."""
+        """`datum.W004` while the throttle is on and its counters live in this process's memory, else None."""
         if self.delegate is not None:
             return self.delegate.check_w004()
-        if not self._in_process():
+        if not self._settings.enabled or not self._in_process():
             return None
         return DatumCheck(
             CheckLevel.WARNING,

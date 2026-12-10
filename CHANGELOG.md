@@ -12,6 +12,9 @@ release across npm, Maven Central and PyPI. 0.1.0, 0.2.0 and 0.3.0 are published
 
 ### Security
 
+- The signing agent (`tools/piv-agent`) closes the connection after it refuses a request. It kept the connection open
+  with the refused request's body unread, so the body was parsed as the next request: a page whose origin was denied
+  could send one there under an allowed `Origin`. A signature still needed the person's approval in the dialog.
 - A choice that shares its data key with a text box ("Other, please specify") is held to its options again while
   the text box is hidden and withheld: until now the validation program skipped the key's option check whenever the
   definition had such a text box, so with it hidden any value or JSON shape was stored on the choice's key. Among
@@ -51,6 +54,13 @@ release across npm, Maven Central and PyPI. 0.1.0, 0.2.0 and 0.3.0 are published
 
 ### Fixed
 
+- A FastAPI host with only the `sign` endpoint on loads its form files; every request was 404 `form.notFound`.
+- Making a PDF on FastAPI answers 503 `server.unavailable` when the form repository or the translation store fails, as
+  a submission does; it was a 500.
+- A FastAPI host with the throttle off no longer logs `datum.W004` about its counters, and a `Content-Length` of
+  thousands of digits is a 413, not a 500.
+- The signing agent answers a malformed `Origin` or `Content-Length` with a 403, 400 or 413 instead of dropping the
+  connection, and names an unreadable `--chain` file in one line.
 - The PDF routes (`/pdf`, `/pdf/fill`, `/pdf/sign`) hold the answers to the host's choice options as the dry run does,
   on FastAPI and on the JVM. Their dry run took no options, neither a caller's nor the choice options provider's, so a
   PDF could be made for an answer `/test` refused with `option.notAllowed`; such an answer is now refused with the

@@ -284,6 +284,10 @@ def test_w004_is_stated_for_the_default_throttle_and_not_for_a_shared_storage(mo
     assert shared.check_w004() is None
 
 
+def test_w004_is_not_stated_while_the_throttle_is_off() -> None:
+    assert LimitsThrottle(settings(enabled=False)).check_w004() is None
+
+
 def test_retry_after_is_at_least_one_when_the_window_is_gone_by_the_time_it_is_read() -> None:
     class Gone(SpyStorage):
         def get_expiry(self, key: str) -> float:

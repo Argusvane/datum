@@ -403,6 +403,7 @@ def test_a_declared_length_over_max_request_size_is_413_in_plain_text() -> None:
     answer = refused(rig.admit({"Content-Length": "1025"}))
     assert answer.status == 413
     assert is_plain_text(answer)
+    assert refused(rig.admit({"Content-Length": "9" * 5000})).status == 413, "more digits than `int` converts"
     assert isinstance(rig.admit({"Content-Length": "1024"}), Admitted)
 
 

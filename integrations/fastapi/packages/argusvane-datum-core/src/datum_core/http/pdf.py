@@ -44,7 +44,13 @@ from datetime import UTC, datetime
 from typing import TYPE_CHECKING, Any, Final, assert_never
 
 from datum_core.http._headers import header
-from datum_core.http.admission import Refused, check_request_headers, parse_json_body, refuse_too_large
+from datum_core.http.admission import (
+    MAX_LENGTH_DIGITS,
+    Refused,
+    check_request_headers,
+    parse_json_body,
+    refuse_too_large,
+)
 from datum_core.http.admission import count_body as count_body  # noqa: PLC0414  (explicit re-export for mypy)
 from datum_core.http.answer import HttpAnswer
 from datum_core.http.errors import (
@@ -109,8 +115,6 @@ _JSON_TYPES: Final = (JSON,)
 _PDF_TYPES: Final = (PDF_MEDIA_TYPE,)
 _CONTENT_TYPE: Final = "Content-Type"
 _CONTENT_LENGTH: Final = "Content-Length"
-_LENGTH_DIGITS: Final = 18
-"""A declared length with more digits than this is over any cap (and too long to convert safely)."""
 _DOCUMENT: Final = "document"
 _LAYOUT_ID: Final = "layoutId"
 _NO_STORE: Final = "no-store"
@@ -161,7 +165,7 @@ def _check_headers(
         return None
     if not (length.isascii() and length.isdigit()):
         return _refuse(400, "bad_request", "The Content-Length is not a whole number.", problem_details=problem_details)
-    if len(length) > _LENGTH_DIGITS or int(length) > max_bytes:
+    if len(length) > MAX_LENGTH_DIGITS or int(length) > max_bytes:
         return refuse_too_large(problem_details=problem_details)
     return None
 
@@ -385,7 +389,7 @@ def _report(report: "PdfVerifyReport") -> HttpAnswer:
     return HttpAnswer(200, {"Content-Type": JSON, "Cache-Control": _NO_STORE}, text.encode("utf-8"))
 
 
-def verify_answer(  # noqa: PLR0911 - one arm per outcome variant
+def verify_answer(
     outcome: "VerifyOutcome",
     *,
     retry_after: int,
@@ -411,18 +415,7 @@ def verify_answer(  # noqa: PLR0911 - one arm per outcome variant
         case Throttled(seconds):
             return error_answer(429, "flood", retry_after=seconds, **modes)
         case Unavailable(code):
-            if code in RUN_CODES:
-                return error_answer(503, code, **modes)  # the run gave no answer: its own code, no Retry-After
-            if code == _BUSY:
-                return error_answer(503, _BUSY, retry_after=retry_after, **modes)
-            if code in _TYPED_503:
-                return error_answer(503, _UNAVAILABLE, **modes)
-            logger.error(
-                "an unavailable verify outcome carried the code %r, which no answer row lists; answered 500 internal",
-                code,
-                extra={"datum_correlation_id": correlation_id},
-            )
-            return internal_answer(**modes)
+            return _unavailable(code, retry_after, modes)
         case _:
             assert_never(outcome)
 

@@ -14,6 +14,7 @@ import hashlib
 import io
 import json
 import os
+import socket
 import tempfile
 import threading
 import time
@@ -654,6 +655,44 @@ class AgentTest(ServerCase):
         status, _, payload = self.call("POST", "/certificates", {})
         self.assertEqual((status, payload["error"]["code"]), (404, "not_found"))
 
+    def raw(self, request: bytes) -> bytes:
+        """Everything the agent sends back on one connection, to `request` sent as it is."""
+        with socket.create_connection(self.server.server_address[:2], timeout=5) as connection:
+            connection.sendall(request)
+            received = b""
+            while chunk := connection.recv(65536):
+                received += chunk
+        return received
+
+    def test_a_refused_requests_body_is_never_read_as_another_request(self) -> None:
+        hidden = b"GET /certificates HTTP/1.1\r\nHost: 127.0.0.1\r\nOrigin: " + ORIGIN.encode() + b"\r\n\r\n"
+        for origin in (OTHER, ORIGIN):  # denied before the route, and refused by it (an unknown one)
+            with self.subTest(origin=origin):
+                received = self.raw(
+                    b"POST /nope HTTP/1.1\r\nHost: 127.0.0.1\r\nOrigin: "
+                    + origin.encode()
+                    + b"\r\nContent-Length: %d\r\n\r\n" % len(hidden)
+                    + hidden
+                )
+                self.assertEqual(received.count(b"HTTP/1.1 "), 1, received)
+                self.assertIn(b"Connection: close", received)
+                self.assertNotIn(b"Ada Lovelace", received)
+
+    def test_a_malformed_origin_is_denied(self) -> None:
+        for origin in ("http://x:99999", "http://x:port", "http://[::1"):
+            with self.subTest(origin=origin):
+                status, _, payload = self.call("GET", "/certificates", origin=origin)
+                self.assertEqual((status, payload["error"]["code"]), (403, "origin_denied"))
+
+    def test_a_content_length_that_is_no_usable_number_is_refused(self) -> None:
+        for declared, status in (("-1", 400), ("abc", 400), ("9" * 5000, 413)):
+            with self.subTest(declared=declared[:5]):
+                received = self.raw(
+                    b"POST /sign HTTP/1.1\r\nHost: 127.0.0.1\r\nOrigin: %s\r\nContent-Length: %s\r\n\r\n"
+                    % (ORIGIN.encode(), declared.encode())
+                )
+                self.assertTrue(received.startswith(b"HTTP/1.1 %d " % status), received[:80])
+
     def test_backend_failures_become_json_not_tracebacks(self) -> None:
         self.prompter.answers = ["123456"]
         self.backend.fail_with = [AgentError("touch_timeout", "The YubiKey was not touched in time")]
@@ -1065,6 +1104,13 @@ class MainTest(unittest.TestCase):
         )
         self.assertEqual(code, 2)
         self.assertIn("is not the key of the certificate", err)
+
+    def test_an_unreadable_chain_file_is_refused_at_startup(self) -> None:
+        for path in (files().plain_p12 + ".missing", files().key_pem):
+            with self.subTest(path=path):
+                code, err = self.run_main(["--allow-origin", ORIGIN, "--chain", path, "--port", "0"])
+                self.assertEqual(code, 2)
+                self.assertIn("--chain", err)
 
     def test_an_origin_must_be_a_web_origin(self) -> None:
         for bad in [

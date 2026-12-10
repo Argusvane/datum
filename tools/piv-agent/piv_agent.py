@@ -52,6 +52,7 @@ import getpass
 import json
 import os
 import shutil
+import socket
 import subprocess
 import sys
 import threading
@@ -72,6 +73,9 @@ DEFAULT_SLOT = "9c"
 # The pseudo-slot a certificate file is listed under; a PIV slot is two hex digits, so no clash.
 FILE_SLOT = "file"
 MAX_BODY = 64 * 1024
+# How much of a refused request's unread body is read and dropped before the connection closes, and for how long.
+DRAIN_BYTES = 1024 * 1024
+DRAIN_SECONDS = 2.0
 DIALOG_TITLE = "Sign with your YubiKey"
 FILE_DIALOG_TITLE = "Sign with your certificate"
 
@@ -1277,10 +1281,13 @@ class Agent:
 
 
 def normalize_origin(origin: str) -> str:
-    parts = urlsplit(origin.strip())
+    try:
+        parts = urlsplit(origin.strip())
+        port = parts.port
+    except ValueError:  # a malformed host or port: matches no allowed origin
+        return origin.strip().lower().rstrip("/")
     if not parts.scheme or not parts.netloc:
         return origin.strip().lower().rstrip("/")
-    port = parts.port
     host = parts.hostname or ""
     default = {"http": 80, "https": 443}.get(parts.scheme)
     return "%s://%s%s" % (parts.scheme.lower(), host.lower(), "" if port is None or port == default else ":%d" % port)
@@ -1340,6 +1347,28 @@ def build_server(
 
         # -- plumbing --
 
+        _drain = False
+
+        def finish(self) -> None:
+            super().finish()
+            if self._drain:
+                self._drop_unread()
+
+        def _drop_unread(self) -> None:
+            """Read and drop what the client still sends: closing on unread bytes can reset the reply away."""
+            deadline = time.monotonic() + DRAIN_SECONDS
+            dropped = 0
+            try:
+                self.connection.shutdown(socket.SHUT_WR)
+                while dropped < DRAIN_BYTES and (remaining := deadline - time.monotonic()) > 0:
+                    self.connection.settimeout(remaining)
+                    chunk = self.connection.recv(65536)
+                    if not chunk:
+                        break
+                    dropped += len(chunk)
+            except OSError:  # the client is gone, or sent nothing more in time
+                pass
+
         def _origin(self) -> str | None:
             return self.headers.get("Origin")
 
@@ -1363,6 +1392,10 @@ def build_server(
             self.send_header("Content-Length", str(len(data)))
             if origin is not None and agent.origin_allowed(origin):
                 self._cors(origin)
+            if status >= 400:
+                # A refusal may leave the body unread; on a connection kept open it would be parsed as a request.
+                self.send_header("Connection", "close")
+                self._drain = True
             self.end_headers()
             if data:
                 self.wfile.write(data)
@@ -1399,7 +1432,10 @@ def build_server(
                 )
 
         def _read_body(self) -> Any:
-            length = int(self.headers.get("Content-Length") or 0)
+            declared = self.headers.get("Content-Length") or "0"
+            if not (declared.isascii() and declared.isdigit()):
+                raise AgentError("bad_request", "The Content-Length is not a whole number")
+            length = int(declared) if len(declared) <= 18 else MAX_BODY + 1
             if length > MAX_BODY:
                 raise AgentError("too_large", "The request body is over %d bytes" % MAX_BODY)
             raw = self.rfile.read(length) if length else b""
@@ -1525,7 +1561,17 @@ def main(argv: list[str] | None = None) -> int:
     if config.slot not in SLOT_NAMES:
         parser.error("--slot must be a PIV slot such as 9c, or %s" % FILE_SLOT)
     prompter = NativePrompter(terminal_only=args.terminal_pin, log=log)
-    chain = load_chain(args.chain)
+    try:
+        chain = load_chain(args.chain)
+    except ImportError as error:
+        print(
+            "%s: %s\nInstall PyCA cryptography first: pip install cryptography" % (AGENT_NAME, error),
+            file=sys.stderr,
+        )
+        return 2
+    except (ValueError, OSError) as error:
+        print("%s: --chain: %s" % (AGENT_NAME, error), file=sys.stderr)
+        return 2
     backends: list[Any] = []
     try:
         backends.append(YubiKeyBackend(serial=args.serial, chain=chain, log=log))

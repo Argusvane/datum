@@ -30,6 +30,7 @@ from cryptography.exceptions import InvalidSignature
 from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import ec, padding
 from fastapi import FastAPI, Request
+from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import JSONResponse, Response
 from wasmtime import Config, Engine, ExitTrap, Linker, Module, Store, Trap, WasiConfig
 
@@ -253,7 +254,8 @@ def submit(envelope: dict):
 @app.post("/api/submissions/verify")
 async def verify(request: Request):
     pdf = base64.b64encode(await request.body()).decode("ascii")
-    report = render({"abi": "1.0.0", "op": "verify", "pdf": {"data": pdf}})
+    # A thread's work: the kernel's run would hold up every other request on the event loop.
+    report = await run_in_threadpool(render, {"abi": "1.0.0", "op": "verify", "pdf": {"data": pdf}})
     if not report["ok"]:
         return JSONResponse(status_code=400, content={"error": report["error"]})
     verdicts = []
