@@ -540,7 +540,10 @@ export function growthProblem(
     (translations === undefined ? 0 : jsonBytes(translations) - jsonBytes(controller.translationsValue ?? {}));
   const budget = extra > 0 ? controller.definitionBudget?.(extra) : undefined;
   if (budget !== undefined && budget.size > budget.limit) {
-    return `This would make the form ${sizeWords(budget.size, "up")}, past the ${sizeWords(budget.limit, "down")} a form may weigh to be opened again.`;
+    return controller.builderWords().text("controller.pastSizeLimit", {
+      size: sizeWords(budget.size, "up"),
+      limit: sizeWords(budget.limit, "down")
+    });
   }
   return undefined;
 }

@@ -251,9 +251,6 @@ export interface LayoutFollower {
   off(): void;
 }
 
-/** An undo the controller could not take, as `dropError` words it (session.ts `stepFailed`'s pattern). */
-const FAILED_STEP = /could not be (undone|redone)/;
-
 /** The tool that records each kind. */
 const TOOL_OF: Readonly<Record<OutsideEntry["kind"], string>> = {
   catalog: "documents",
@@ -379,7 +376,7 @@ export function createOutsideJournal(host: BuilderToolHost, memory: BuilderMemor
         }
         controller.dropError = undefined;
         controller.undo();
-        if (controller.dropError !== undefined && FAILED_STEP.test(controller.dropError)) {
+        if (controller.historyStepFailed()) {
           failed = true;
           return;
         }

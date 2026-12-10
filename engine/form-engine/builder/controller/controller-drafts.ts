@@ -503,12 +503,7 @@ export function draftRulesCommand(
  * beyond it go with it (`CommandHistory.undo`), and {@link dropError} says so on the canvas.
  * Drafts of components the step took away go with them.
  */
-export function stepThroughHistory(
-  controller: ControllerInternals,
-  step: () => void,
-  taken: string,
-  beyond: string
-): void {
+export function stepThroughHistory(controller: ControllerInternals, step: () => void, taken: "undo" | "redo"): void {
   controller.stepping = true;
   // What each open draft's component looks like before the step (a copy: a command may edit
   // the node in place), and the tree's shape. A step that changes the component must not
@@ -525,14 +520,19 @@ export function stepThroughHistory(
     }
   }
   const shapeBefore = before.size > 0 ? treeShape(controller.editor.componentTree().getRoot()) : "";
-  controller.historyStepToAnnounce = taken === "undone" ? "undo" : "redo";
+  controller.historyStepToAnnounce = taken;
   controller.redoneStep = undefined;
   try {
     try {
       step();
       controller.dropError = undefined;
     } catch (error) {
-      controller.dropError = `This step could not be ${taken}${error instanceof Error ? ` (${error.message})` : ""}, nor can the ones ${beyond} it.`;
+      const words = controller.builderWords();
+      controller.dropError =
+        error instanceof Error
+          ? words.text(`controller.${taken}FailedWhy`, { reason: error.message })
+          : words.text(`controller.${taken}Failed`);
+      controller.failedStepError = controller.dropError;
     }
     const structural = before.size > 0 && treeShape(controller.editor.componentTree().getRoot()) !== shapeBefore;
     for (const [id, draft] of controller.drafts) {

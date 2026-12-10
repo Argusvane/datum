@@ -1777,6 +1777,31 @@ describe("BuilderController — undo and redo around a rename", () => {
     expect(ctrl.dropError).toBeUndefined();
   });
 
+  it("words a step that cannot be undone, and a repeated part id, in the builder's language", () => {
+    const ctrl = controller();
+    ctrl.setTextWords({
+      locale: "fr",
+      catalog: {
+        fr: {
+          "controller.undoFailedWhy": "Annulation impossible : {reason}",
+          "controller.repeatedPartId": "« {id} » en double"
+        }
+      }
+    });
+    ctrl.add("text");
+    const added = ctrl.selectedComponentId()!;
+    (ctrl as unknown as { editor: { componentTree(): { remove(id: string): void } } }).editor
+      .componentTree()
+      .remove(added);
+    ctrl.undo();
+    expect(ctrl.dropError).toBe(`Annulation impossible : Component not found: ${added}`);
+    expect(ctrl.historyStepFailed()).toBe(true);
+    const part = { id: "welcome", type: "text", text: "Hello" };
+    expect(() => ctrl.setProperty(ctrl.rootId(), "chrome", { header: [part], footer: [part] })).toThrow(
+      "« welcome » en double"
+    );
+  });
+
   it("never throws at the bar's Undo: a step the tree no longer matches is said on the canvas, and the steps before it go", () => {
     const ctrl = controller();
     ctrl.add("text");

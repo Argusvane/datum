@@ -44,6 +44,7 @@ export interface ControllerInternals {
   emit: BuilderController["emit"];
   emitChange: BuilderController["emitChange"];
   executeJoining: BuilderController["executeJoining"];
+  failedStepError: BuilderController["failedStepError"];
   getProperty: BuilderController["getProperty"];
   hasPendingChanges: BuilderController["hasPendingChanges"];
   heldAction: BuilderController["heldAction"];
