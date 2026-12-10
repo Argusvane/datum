@@ -12,6 +12,7 @@ import type { BuilderTextCatalog, BuilderTextKey } from "../logic/builder-texts.
 import { areaWords } from "./palette-texts-en.js";
 import { composingKey } from "../composing-key.js";
 import { MODAL_BACKDROP_CLIP, MODAL_H, MODAL_INSET, MODAL_W, showBuilderModal } from "../web-component/modal-place.js";
+import { SR_ONLY } from "../web-component/shared/sr-only.js";
 
 export const DATUM_BUILDER_PALETTE_TAG = "datum-builder-palette";
 
@@ -305,7 +306,7 @@ function highlight(label: string, matched: readonly number[]): string {
 
 const PALETTE_STYLES = `
   :host { display: contents; }
-  .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+  .sr-only { ${SR_ONLY} }
   dialog.palette {
     inset: ${MODAL_INSET};
     margin: calc(${MODAL_H} * .12) auto auto; padding: 0; width: min(560px, calc(${MODAL_W} - 32px)); max-height: calc(${MODAL_H} * .7);

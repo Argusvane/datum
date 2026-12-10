@@ -73,7 +73,7 @@ import { createComponentEditorContext } from "../property-editor/component-edito
 import { BuilderWords, type BuilderTextCatalog } from "../logic/builder-texts.js";
 import { composePropertyEditor } from "../property-editor/editor-composer.js";
 import { normalizeTrySubmission, type TrySubmissionSettings, type TrySubmissionUpdate } from "./try-submission.js";
-import { dependentsOf, withoutDependents, type Dependent, type DependentsSource } from "./dependents.js";
+import { dependentsOf, type Dependent, type DependentsSource } from "./dependents.js";
 import { dataPlaceErrorFor, assertFitsAt } from "./controller-data-paths.js";
 import {
   type ComponentDraft,
@@ -161,7 +161,6 @@ import type {
   BuilderRenameStepped,
   BuilderRenameNote,
   LocaleChanges,
-  BuilderChangeEvent,
   BuilderControllerEventMap,
   Listener
 } from "./controller-types.js";
@@ -441,6 +440,14 @@ export class BuilderController {
    * Cleared by the next successful op.
    */
   public dropError: string | undefined;
+  /** What {@link dropError} was set to by the last Undo or Redo that could not be taken. */
+  public failedStepError: string | undefined;
+
+  /** Whether the message in {@link dropError} is that of an Undo or Redo that could not be taken. */
+  public historyStepFailed(): boolean {
+    return this.dropError !== undefined && this.dropError === this.failedStepError;
+  }
+
   /** While Undo or Redo steps: listeners are {@link emit}'s `guarded`. */
   private stepping = false;
   /**
@@ -3592,13 +3599,13 @@ export class BuilderController {
    */
   public undo(): void {
     if (this.editor.canUndo()) {
-      stepThroughHistory(this.internals, () => this.editor.undo(), "undone", "before");
+      stepThroughHistory(this.internals, () => this.editor.undo(), "undo");
     }
   }
 
   public redo(): void {
     if (this.editor.canRedo()) {
-      stepThroughHistory(this.internals, () => this.editor.redo(), "redone", "after");
+      stepThroughHistory(this.internals, () => this.editor.redo(), "redo");
     }
   }
 

@@ -837,8 +837,8 @@ export function createTestsWords(options: TestsWordsOptions): TestsWords {
   return {
     problem,
     lint,
-    step: (step, _scenario: FormTestScenario | undefined) => sentences(step).full,
-    stepSides: (step, _scenario: FormTestScenario | undefined) => stepSides(step),
+    step: (step) => sentences(step).full,
+    stepSides: (step) => stepSides(step),
     reason,
     summary,
     status

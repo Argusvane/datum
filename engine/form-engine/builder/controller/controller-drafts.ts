@@ -143,15 +143,12 @@ export function hasPendingChanges(controller: ControllerInternals, componentId?:
     canonicalJson(draft.rules ?? null) !== canonicalJson(node.rules ?? null) ||
     (componentId === controller.rootId() &&
       JSON.stringify(draft.identity ?? null) !== JSON.stringify(controller.identityValue ?? null)) ||
-    (componentId === controller.rootId() && changedRootSettings(controller, draft).length > 0)
+    (componentId === controller.rootId() && changedRootSettings(draft).length > 0)
   );
 }
 
 /** The drafted {@link BuilderRootSetting} values that differ from what their owners hold now. */
-export function changedRootSettings(
-  controller: ControllerInternals,
-  draft: ComponentDraft
-): Array<{ setting: BuilderRootSetting; value: string }> {
+export function changedRootSettings(draft: ComponentDraft): Array<{ setting: BuilderRootSetting; value: string }> {
   return [...(draft.settings?.values() ?? [])].filter((entry) => entry.value !== entry.setting.get());
 }
 
@@ -405,7 +402,7 @@ export function commitDraft(
     }
   }
   // A setting something beside the tree owns goes to its owner, which reports it its own way.
-  const settings = changedRootSettings(controller, draft);
+  const settings = changedRootSettings(draft);
   controller.drafts.delete(componentId);
   for (const { setting, value } of settings) {
     setting.set(value);
@@ -503,12 +500,7 @@ export function draftRulesCommand(
  * beyond it go with it (`CommandHistory.undo`), and {@link dropError} says so on the canvas.
  * Drafts of components the step took away go with them.
  */
-export function stepThroughHistory(
-  controller: ControllerInternals,
-  step: () => void,
-  taken: string,
-  beyond: string
-): void {
+export function stepThroughHistory(controller: ControllerInternals, step: () => void, taken: "undo" | "redo"): void {
   controller.stepping = true;
   // What each open draft's component looks like before the step (a copy: a command may edit
   // the node in place), and the tree's shape. A step that changes the component must not
@@ -525,29 +517,32 @@ export function stepThroughHistory(
     }
   }
   const shapeBefore = before.size > 0 ? treeShape(controller.editor.componentTree().getRoot()) : "";
-  controller.historyStepToAnnounce = taken === "undone" ? "undo" : "redo";
+  controller.historyStepToAnnounce = taken;
   controller.redoneStep = undefined;
   try {
     try {
       step();
       controller.dropError = undefined;
     } catch (error) {
-      controller.dropError = `This step could not be ${taken}${error instanceof Error ? ` (${error.message})` : ""}, nor can the ones ${beyond} it.`;
+      const words = controller.builderWords();
+      controller.dropError =
+        error instanceof Error
+          ? words.text(`controller.${taken}FailedWhy`, { reason: error.message })
+          : words.text(`controller.${taken}Failed`);
+      controller.failedStepError = controller.dropError;
     }
     const structural = before.size > 0 && treeShape(controller.editor.componentTree().getRoot()) !== shapeBefore;
     for (const [id, draft] of controller.drafts) {
       const node = controller.editor.componentTree().find(id);
       const was = before.get(id);
-      if (node && was && ownSignature(controller, node) === ownSignature(controller, was)) {
+      if (node && was && ownSignature(node) === ownSignature(was)) {
         continue;
       }
       // A step that changes the tree's shape (a rename, a removal) changes another component only
       // in its rules, as it follows the id or clears the references to it: that component's
       // draft is re-set like any other step's, so the author's pending edits stay.
       const rulesOnly =
-        node !== undefined &&
-        was !== undefined &&
-        ownSignature(controller, node, "rules") === ownSignature(controller, was, "rules");
+        node !== undefined && was !== undefined && ownSignature(node, "rules") === ownSignature(was, "rules");
       if (!node || !was || (structural && !rulesOnly) || !restoreIntoDraft(controller, id, draft, was, node)) {
         controller.drafts.delete(id);
         // A prompt asking about that draft would ask about nothing; it goes with it, and so
@@ -569,11 +564,7 @@ export function stepThroughHistory(
 }
 
 /** A node's own content, children (and `without`) left out: what a draft of it edits. */
-export function ownSignature(
-  controller: ControllerInternals,
-  node: ComponentNode,
-  without?: keyof ComponentNode
-): string {
+export function ownSignature(node: ComponentNode, without?: keyof ComponentNode): string {
   return JSON.stringify({ ...node, children: undefined, ...(without ? { [without]: undefined } : {}) });
 }
 

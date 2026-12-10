@@ -191,7 +191,7 @@ describe("history", () => {
     agentWrite(builder, () => builder.controller.add("date"));
     const controller = builder.controller;
     const failing = vi.spyOn(controller, "undo").mockImplementation(() => {
-      controller.dropError = "This step could not be undone, nor can the ones before it.";
+      controller.dropError = controller.failedStepError = "This step could not be undone, nor can the ones before it.";
     });
     const refused = refusalOf(await builder.execute("history", { action: "undo" }));
     expect(refused).toMatchObject({
@@ -204,7 +204,8 @@ describe("history", () => {
     vi.spyOn(controller, "undo").mockImplementation(() => {
       calls += 1;
       if (calls === 2) {
-        controller.dropError = "This step could not be undone, nor can the ones before it.";
+        controller.dropError = controller.failedStepError =
+          "This step could not be undone, nor can the ones before it.";
         return;
       }
       real();

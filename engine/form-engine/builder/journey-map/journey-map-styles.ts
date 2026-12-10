@@ -22,6 +22,7 @@
  * No backticks in the comments below: this is a template literal.
  */
 import { setRootStyles } from "../../render/web-component/root-styles.js";
+import { SR_ONLY } from "../web-component/shared/sr-only.js";
 
 /** The class on the map's root element, and the bundle checks' sentinel for the map's chunk. */
 export const JOURNEY_MAP_ROOT_CLASS = "datum-journey-map";
@@ -245,7 +246,7 @@ export const JOURNEY_MAP_STYLES = `
   .jm-status { color: var(--jm-muted); }
   .jm-problem { color: var(--jm-danger); }
   .jm-problem[hidden] { display: none; }
-  .jm-sr { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+  .jm-sr { ${SR_ONLY} }
   .jm-stage { padding: 2px 0 12px var(--jm-cover, 0px); }
   .jm-stage:focus-within { outline: none; }
 

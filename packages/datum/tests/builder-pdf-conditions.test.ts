@@ -229,7 +229,7 @@ describe("conditions on PDF layouts in the builder", () => {
     expect(inspector(element).querySelector('[data-inspector-tab="rules"]')).toBeNull();
 
     // A populated form's root has it too.
-    element.pdfMode!.selectLayout("paper");
+    await element.pdfMode!.selectLayout("paper");
     await until(() => element.layoutId === "paper" && element.pdfMode!.ready);
     await rulesTab(element);
     expect(
@@ -290,7 +290,7 @@ describe("conditions on PDF layouts in the builder", () => {
       "Its condition is tried 1st of 1; when none holds, this layout prints anyway: it is the default."
     );
     // The other layout, with no condition and not the default, carries no badge.
-    element.pdfMode!.selectLayout("a4");
+    await element.pdfMode!.selectLayout("a4");
     await until(() => element.layoutId === "a4" && label(element).name === "A4");
     expect(label(element)).toEqual({ name: "A4", badges: [] });
   });
@@ -307,7 +307,7 @@ describe("conditions on PDF layouts in the builder", () => {
     );
     const changes = layoutChanges(element);
     // The page opens on the default; the layout to move is put there.
-    element.pdfMode!.selectLayout("letter");
+    await element.pdfMode!.selectLayout("letter");
     await until(() => element.layoutId === "letter" && element.pdfMode!.ready);
     const controller = element.pdfMode!.controller;
     // An edit on the layout on the page: its history must survive the move.
@@ -489,7 +489,7 @@ describe("conditions on PDF layouts in the builder", () => {
     expect(element.definition.pdf!.layouts![0]!.when).toBe("subscribe");
 
     // A4: its own condition — none — and nothing of Letter's.
-    element.pdfMode!.selectLayout("a4");
+    await element.pdfMode!.selectLayout("a4");
     await until(() => element.layoutId === "a4" && element.pdfMode!.ready);
     panel = await rulesTab(element);
     expect(panel.querySelector('[data-rule-section="when"] .rule-state')!.textContent).toBe("off");
@@ -507,7 +507,7 @@ describe("conditions on PDF layouts in the builder", () => {
     expect(formPanel(element).querySelector("[data-inspector-problems]")!.textContent).toContain("1 problem");
     expect(element.definition.pdf!.layouts![1]).not.toHaveProperty("when");
     expect(a4.hasPendingChanges(a4.rootId())).toBe(true);
-    element.pdfMode!.selectLayout("letter");
+    await element.pdfMode!.selectLayout("letter");
     await until(() => element.layoutId === "letter" && element.pdfMode!.ready);
     const letter = element.pdfMode!.controller;
     letter.setDraftProperty(letter.rootId(), "name", "Letter (US)");
