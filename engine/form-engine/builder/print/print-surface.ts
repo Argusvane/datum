@@ -126,6 +126,7 @@ import {
   restoreFocusSnapshot,
   type FocusSnapshot
 } from "../web-component/shared/focus-snapshot.js";
+import { historyKeyStep } from "../web-component/shared/history-key.js";
 
 /** The zoom's minus and plus, the strokes the canvas bar draws its own with. */
 const zoomIcon = (path: string): string =>
@@ -1800,8 +1801,8 @@ export class DatumBuilderPrintElement extends BuilderControllerElement {
    * sample receipt are the session's, never the form's: in them the keys are the browser's text undo.
    */
   private onKeydown(event: KeyboardEvent): void {
-    const key = event.key?.toLowerCase();
-    if ((event.ctrlKey || event.metaKey) && !event.altKey && (key === "z" || key === "y")) {
+    const step = historyKeyStep(event);
+    if (step) {
       const target = event.target as HTMLElement | null;
       if (target?.closest("[data-print-pasted], [data-print-receipt]")) {
         return;
@@ -1813,7 +1814,7 @@ export class DatumBuilderPrintElement extends BuilderControllerElement {
       }
       // The paint the step makes gives the focused box the form's value, not what was typed.
       this.staleTyping = true;
-      this.stepHistory(key === "y" || event.shiftKey ? "redo" : "undo");
+      this.stepHistory(step);
       if (this.staleTyping) {
         // Nothing stepped on this form (no paint came): the boxes are put back to its values all the same.
         this.paintSettings();

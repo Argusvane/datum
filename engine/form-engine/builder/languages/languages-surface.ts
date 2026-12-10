@@ -89,6 +89,7 @@ import {
   restoreFocusSnapshot,
   type FocusSnapshot
 } from "../web-component/shared/focus-snapshot.js";
+import { historyKeyStep } from "../web-component/shared/history-key.js";
 
 export const DATUM_BUILDER_LANGUAGES_TAG = "datum-builder-languages";
 
@@ -2036,17 +2037,11 @@ export class DatumBuilderLanguagesElement extends BuilderControllerElement {
       const target = keyboard.target as HTMLElement | null;
       // Undo and Redo are the form's, never a box's own (as on the canvas and in the inspector);
       // a modal dialog over the page (an exchange dialog, the Apply or Discard question) keeps them.
-      const key = keyboard.key?.toLowerCase();
-      if (
-        (keyboard.ctrlKey || keyboard.metaKey) &&
-        !keyboard.altKey &&
-        !keyboard.isComposing &&
-        (key === "z" || key === "y") &&
-        !target?.closest?.("dialog")
-      ) {
+      const step = historyKeyStep(keyboard);
+      if (step && !target?.closest?.("dialog")) {
         keyboard.preventDefault();
         this.flushTyped(target);
-        this.stepHistory(key === "y" || keyboard.shiftKey ? "redo" : "undo");
+        this.stepHistory(step);
         return;
       }
       // Enter that commits an input-method candidate (Safari sends it after the composition
