@@ -132,12 +132,19 @@ describe("live files: picking", () => {
     expect(second.runtime.state().values["doc"]).toBeUndefined();
     expect(second.errors.map((error) => error.hook)).toEqual(["files"]);
     expect(second.errors[0]?.message).toContain("offline");
+    // The person is told too: in the field's error slot and its status region.
+    expect(wrapper(second.root, "doc").querySelector(".error")?.textContent).toBe(
+      "a.txt could not be added. Try again."
+    );
+    expect(wrapper(second.root, "doc").querySelector(".status")?.textContent).toBe(
+      "a.txt could not be added. Try again."
+    );
     expect(errors).toEqual([]);
   });
 
   it("reports a storage kind nothing registered, and stores nothing", async () => {
     quiet();
-    const { runtime, form, errors } = await mounted(
+    const { root, runtime, form, errors } = await mounted(
       definitionOf([{ id: "doc", type: "file", configuration: { label: "Doc", storage: "vault" } }]),
       { features: [createFilesFeature()] }
     );
@@ -146,6 +153,7 @@ describe("live files: picking", () => {
     expect(runtime.state().values["doc"]).toBeUndefined();
     expect(errors[0]).toMatchObject({ hook: "files", id: "doc" });
     expect(errors[0]?.message).toContain('"vault"');
+    expect(wrapper(root, "doc").querySelector(".error")?.textContent).toBe("a.txt could not be added. Try again.");
   });
 
   it("drops a pick on a read-only field", async () => {

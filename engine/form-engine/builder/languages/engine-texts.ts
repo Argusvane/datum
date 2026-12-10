@@ -11,7 +11,10 @@
  */
 import { DEFAULT_FORM_TEXTS } from "../../core/localization/form-texts.js";
 import { addressOf, type TextAddress } from "../../core/localization/translations.js";
-import { DEFAULT_VALIDATION_MESSAGES } from "../../core/localization/validation-messages.js";
+import {
+  DEFAULT_SUBMISSION_MESSAGES,
+  DEFAULT_VALIDATION_MESSAGES
+} from "../../core/localization/validation-messages.js";
 
 /** One of the engine's own words, as the grid lists it. */
 export interface EngineText {
@@ -41,7 +44,7 @@ export function engineTexts(): readonly EngineText[] {
         out.push({ address: addressOf.formText(key), key, table: "form", default: text });
       }
     }
-    for (const [code, text] of Object.entries(DEFAULT_VALIDATION_MESSAGES)) {
+    for (const [code, text] of Object.entries({ ...DEFAULT_VALIDATION_MESSAGES, ...DEFAULT_SUBMISSION_MESSAGES })) {
       if (text.trim() !== "") {
         out.push({ address: addressOf.engineMessage(code), key: code, table: "messages", default: text });
       }

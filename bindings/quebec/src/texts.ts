@@ -93,6 +93,7 @@ export const QUEBEC_TEXTS: LanguagePackTable = {
     fileDownload: "Télécharger {{name}}",
     fileNone: "Aucun fichier",
     fileRemoved: "Fichier supprimé : {{name}}",
+    fileNotStored: "Impossible d’ajouter {{name}}. Veuillez réessayer.",
     "fileAnnounced.one": "Vous avez sélectionné le fichier : {{names}}",
     "fileAnnounced.other": "Vous avez sélectionné {{count}} fichiers : {{names}}",
     languageSwitcher: "Langue",

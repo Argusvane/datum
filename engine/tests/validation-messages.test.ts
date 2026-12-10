@@ -320,6 +320,25 @@ describe("DEFAULT_VALIDATION_MESSAGES", () => {
     }
   });
 
+  it("words a submission that could not be signed in the form's language, over the error's English", () => {
+    const error = {
+      code: "signing.failed",
+      message: "The submission could not be signed: No key",
+      parameters: { message: "No key" }
+    };
+    expect(resolveValidationMessage(error, undefined, "en")).toBe("The submission could not be signed: No key");
+    const words = {
+      translations: {
+        fr: {
+          texts: { messages: { "signing.failed": { text: "Signature impossible : {message}", source: "x" } } }
+        }
+      }
+    };
+    expect(resolveValidationMessage(error, undefined, "fr", words)).toBe("Signature impossible : No key");
+    // The page's own words still come first.
+    expect(resolveValidationMessage(error, { "signing.failed": "Not signed" }, "en")).toBe("Not signed");
+  });
+
   it("quotes the bound and the count from the error's parameters", () => {
     expect(resolveValidationMessage({ code: "number.min", parameters: { min: 18 } }, undefined, "en")).toBe(
       "Enter a number of 18 or more"

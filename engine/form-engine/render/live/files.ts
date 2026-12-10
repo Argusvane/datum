@@ -14,8 +14,9 @@
  *   engine's sentence). The words are drawn in the field's error slot, as a validation error is,
  *   until the next pick or drop, a removal, or a change in the field's errors after the pick's own
  *   write and check have landed; and said in the
- *   status region. A storage that is not registered, or
- *   that rejects, leaves the field as it was and is reported (`datum-binding-error`).
+ *   status region. A storage that is not registered, or that rejects, leaves the field as it was,
+ *   is told to the person the same way (the `fileNotStored` text) and is reported
+ *   (`datum-binding-error`).
  * - `on.remove(id)` drops one attachment (a single-file field goes back to holding nothing),
  *   says which one went, and keeps focus in the field: the pressed Remove button leaves with its
  *   row, so once that draw lands the field's focus target takes focus.
@@ -151,7 +152,10 @@ function maxFilesOf(configuration: unknown, multiple: boolean): number {
   return typeof declared === "number" && Number.isFinite(declared) && declared >= 1 ? Math.floor(declared) : 100;
 }
 
-/** A refusal of a picked file, as the validation stage would raise it for the attachment. */
+/** The refusal of files their storage did not take: worded by the form text of that name, not as a validation error. */
+const NOT_STORED = "fileNotStored";
+
+/** A refusal of a picked file: as the validation stage would raise it for the attachment, or {@link NOT_STORED}. */
 interface Refusal {
   code: string;
   parameters: Record<string, unknown>;
@@ -210,8 +214,14 @@ function errorsMark(model: RenderComponentModel): string {
  * own `messages`, its containers', the page's over them, then the form's texts, the translations
  * and the engine's sentence, with the error's parameters filled in.
  */
-function wordRefusals(live: LiveContext, model: RenderComponentModel, refusals: readonly Refusal[]): string[] {
+function wordRefusals(
+  live: LiveContext,
+  model: RenderComponentModel,
+  refusals: readonly Refusal[],
+  fallback: Words
+): string[] {
   const tree = live.tree();
+  const text = tree?.text ?? fallback;
   const output = live.output();
   const locale = tree?.locale ?? "en";
   const words = tree?.text.words;
@@ -235,7 +245,11 @@ function wordRefusals(live: LiveContext, model: RenderComponentModel, refusals: 
     }
   );
   const catalog = resolver.forModel({ ...model, errors, blockingErrors: errors });
-  return errors.map((error) => resolveValidationMessage(error, catalog, locale, words));
+  return errors.map((error) =>
+    error.code === NOT_STORED
+      ? text(NOT_STORED, { name: String(error.parameters?.name) })
+      : resolveValidationMessage(error, catalog, locale, words)
+  );
 }
 
 /** The attachments a file field shows, as the list an adapter draws. */
@@ -366,7 +380,7 @@ export function createFilesFeature(options: FilesOptions = {}): LiveFeature {
         return next;
       }
       // Drawn where the field's validation errors are, under the id the control is described by.
-      const errors = [...wordRefusals(draw.live, node.model, refused.refusals), ...next.errors];
+      const errors = [...wordRefusals(draw.live, node.model, refused.refusals, state.words), ...next.errors];
       const errorId = next.errorId ?? node.model.accessibility.errorId ?? `${state.id}__error`;
       return {
         ...next,
@@ -428,6 +442,20 @@ export function createFilesFeature(options: FilesOptions = {}): LiveFeature {
         );
       };
 
+      /** Shows and says that the storage did not take `names`, beside what the field's picks already refuse. */
+      const notStored = (names: readonly string[]): void => {
+        if (!live.mounted() || target() === undefined) {
+          return;
+        }
+        const shown = shownRefusals(live);
+        const model = live.field(key)?.node.model ?? node.model;
+        const standing = shown.get(key) ?? { refusals: [], errors: errorsMark(model), settling: false };
+        standing.refusals.push({ code: NOT_STORED, parameters: { name: names.join(", ") } });
+        shown.set(key, standing);
+        live.redraw();
+        announce(live, key, state.words, () => wordRefusals(live, model, standing.refusals, state.words).join(". "));
+      };
+
       const files = async (picked: readonly File[]): Promise<void> => {
         const list = [...picked];
         if (list.length === 0 || !live.mounted()) {
@@ -438,9 +466,7 @@ export function createFilesFeature(options: FilesOptions = {}): LiveFeature {
         const wasShown = shown.delete(key);
         const storage = resolver().resolve(configuration.storage);
         if (!storage) {
-          if (wasShown) {
-            live.redraw();
-          }
+          notStored((configuration.multiple ? list : list.slice(0, 1)).map((item) => item.name));
           // An authoring or host mismatch, not something the person can fix: storing through some
           // other kind would put the file somewhere the form did not say.
           live.error({
@@ -471,7 +497,8 @@ export function createFilesFeature(options: FilesOptions = {}): LiveFeature {
           refusals.push({ code: "fileCount", parameters: { count: held + fitting.length, maxFiles } });
         }
         /** Each refusal worded as the field's validation error would be. */
-        const refused = (): string[] => (refusals.length > 0 ? wordRefusals(live, node.model, refusals) : []);
+        const refused = (): string[] =>
+          refusals.length > 0 ? wordRefusals(live, node.model, refusals, state.words) : [];
         const entry: ShownRefusals | undefined =
           refusals.length > 0 ? { refusals, errors: errorsMark(node.model), settling: taken.length > 0 } : undefined;
         if (entry !== undefined) {
@@ -532,6 +559,7 @@ export function createFilesFeature(options: FilesOptions = {}): LiveFeature {
           );
         } catch (thrown) {
           if (latest()) {
+            notStored(taken.map((item) => item.name));
             live.error({
               hook: "files",
               id: key,

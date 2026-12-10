@@ -175,6 +175,18 @@ export const DEFAULT_VALIDATION_MESSAGES: Readonly<Record<string, string>> = {
 };
 
 /**
+ * The engine's sentences for a submission that could not be sent from the page: its envelope is
+ * incomplete, or it could not be signed. Apart from {@link DEFAULT_VALIDATION_MESSAGES}, whose
+ * codes a run of the validation kernel can raise: these are the browser's alone. Like an
+ * engine-owned code's, the sentence outranks the error's own `message`, which is English.
+ */
+export const DEFAULT_SUBMISSION_MESSAGES: Readonly<Record<string, string>> = {
+  "envelope.incomplete": "The submission envelope is missing {field}.",
+  "signing.providerMissing": "The submission could not be signed: no signing provider is registered.",
+  "signing.failed": "The submission could not be signed: {message}"
+};
+
+/**
  * The codes a host or a server may word itself: a field's declared limits. An error of one of
  * these that carries its own `message` (a pattern's author-written one, a server's through
  * `setErrors`) keeps it over the built-in sentence; the built-in only stands where nothing else
@@ -196,12 +208,13 @@ const HOST_WORDED_CODES: ReadonlySet<string> = new Set([
  * derived key of the form: nothing stores it.
  */
 export function defaultValidationMessage(code: string, locale: string, words?: EngineWordSources): string | undefined {
-  if (!Object.prototype.hasOwnProperty.call(DEFAULT_VALIDATION_MESSAGES, code)) {
+  const table = [DEFAULT_VALIDATION_MESSAGES, DEFAULT_SUBMISSION_MESSAGES].find((messages) =>
+    Object.prototype.hasOwnProperty.call(messages, code)
+  );
+  if (table === undefined) {
     return undefined;
   }
-  return (
-    engineWord(addressOf.engineMessage(code), code, locale, words, "messages") ?? DEFAULT_VALIDATION_MESSAGES[code]
-  );
+  return engineWord(addressOf.engineMessage(code), code, locale, words, "messages") ?? table[code];
 }
 
 /**
@@ -215,7 +228,10 @@ const PARAMETERLESS_WORDING: Readonly<Record<string, string>> = {
   maxFileSize: "This file is too large for this field"
 };
 
-const ENGINE_CODE_SET: ReadonlySet<string> = new Set(ENGINE_VALIDATION_CODES.map((entry) => entry.code));
+const ENGINE_CODE_SET: ReadonlySet<string> = new Set([
+  ...ENGINE_VALIDATION_CODES.map((entry) => entry.code),
+  ...Object.keys(DEFAULT_SUBMISSION_MESSAGES)
+]);
 
 /** A host's text: a string, or an object with a string `default` and a word per locale. */
 function isLocalizedText(value: unknown): value is LocalizedText {
@@ -347,7 +363,7 @@ function parameterless(code: string): string | undefined {
  * Resolves the display text for `error`: a catalog entry for its `code`, localized to
  * `locale` (a form's own entries arrive already worded, see {@link readValidationMessages}),
  * if one was supplied; otherwise, for a code the engine raises itself
- * ({@link ENGINE_VALIDATION_CODES}), the engine's wording ({@link DEFAULT_VALIDATION_MESSAGES})
+ * ({@link ENGINE_VALIDATION_CODES}, {@link DEFAULT_SUBMISSION_MESSAGES}), the engine's wording ({@link DEFAULT_VALIDATION_MESSAGES})
  * then the error's own `message`; for any other code the `message` then the engine's wording
  * (a field's declared limits, `required` among them, take the `message` first); falling back
  * to its bare `code`, which only a code nothing words reaches. Either
