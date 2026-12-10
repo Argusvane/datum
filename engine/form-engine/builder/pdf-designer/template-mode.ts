@@ -27,6 +27,7 @@ import { dataKeyFromName, humanizeKey, type DataModelNode } from "../data-model/
 import { generateComponents, rootInsertTarget, type GenerateOptions } from "../data-model/generate.js";
 import type { BuilderTextOptions } from "../logic/builder-texts.js";
 import { builderText } from "./pdf-texts-en.js";
+import { walkNodes } from "../../core/tree/walk.js";
 
 export interface TemplateMappingEditorOptions {
   layoutId: string;
@@ -334,15 +335,12 @@ function uniqueKey(base: string, taken: (candidate: string) => boolean): string 
 }
 
 /** Every id in the form, and every key an answer is stored under (a component's data key, else its id). */
-function collectIdsAndKeys(node: ComponentNode, ids: Set<string>, keys: Set<string>): void {
-  ids.add(node.id);
-  const dataKey = (node.configuration as Record<string, unknown> | undefined)?.dataKey;
-  keys.add(typeof dataKey === "string" && dataKey !== "" ? dataKey : node.id);
-  for (const group of Object.values(node.children ?? {})) {
-    for (const child of group) {
-      collectIdsAndKeys(child, ids, keys);
-    }
-  }
+function collectIdsAndKeys(root: ComponentNode, ids: Set<string>, keys: Set<string>): void {
+  walkNodes(root, (node) => {
+    ids.add(node.id);
+    const dataKey = (node.configuration as Record<string, unknown> | undefined)?.dataKey;
+    keys.add(typeof dataKey === "string" && dataKey !== "" ? dataKey : node.id);
+  });
 }
 
 /**

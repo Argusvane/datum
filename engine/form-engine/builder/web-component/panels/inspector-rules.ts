@@ -7,7 +7,7 @@
  */
 import { BuilderController } from "../../controller/builder-controller.js";
 import { builderText, type BuilderTextOptions } from "../../logic/builder-texts.js";
-import type { NestedTreeNodeView } from "../../tree-editor/nested-tree-view.js";
+import { treeViewLabels } from "../../tree-editor/nested-tree-view.js";
 import type { ComponentNode } from "../../../core/schema/types.js";
 import {
   applicableRuleDescriptors,
@@ -476,16 +476,7 @@ function formulaContext(panel: InspectorInternals, nodeId: string | undefined): 
         .fieldOptions(nodeId)
         .map((choice) => ({ path: choice.value, label: choice.label, kind: "other", options: [] }));
     } else {
-      const labels = new Map<string, string>();
-      const walk = (entry: NestedTreeNodeView): void => {
-        labels.set(entry.id, entry.label);
-        for (const slot of entry.slots) {
-          for (const child of slot.children) {
-            walk(child);
-          }
-        }
-      };
-      walk(controller.treeView());
+      const labels = treeViewLabels(controller.treeView());
       fields = formulaFieldsOf(controller.snapshot(), { labelOf: (componentId) => labels.get(componentId), locale });
     }
   }

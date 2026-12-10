@@ -18,7 +18,7 @@ import {
   type RuleRunControl
 } from "../../property-editor/rules-model.js";
 import { builderPlural, builderText, type BuilderTextOptions } from "../../logic/builder-texts.js";
-import type { NestedTreeNodeView } from "../../tree-editor/nested-tree-view.js";
+import { walkTreeView, type NestedTreeNodeView } from "../../tree-editor/nested-tree-view.js";
 import type { BuilderModeWays } from "../builder-modes.js";
 import type { ComponentNode } from "../../../core/schema/types.js";
 import type { BuilderController, TranslatableText } from "../../controller/builder-controller.js";
@@ -1012,16 +1012,10 @@ export function rulesTabHtml(options: RulesTabOptions): string {
 /** Selectable ids for a rule's field box: every component on the form except the one edited. */
 export function ruleFieldOptions(view: NestedTreeNodeView, excludeId: string | undefined): InspectorChoice[] {
   const out: InspectorChoice[] = [];
-  const walk = (node: NestedTreeNodeView): void => {
+  walkTreeView(view, (node) => {
     if (node.id !== excludeId && node.depth > 0) {
       out.push({ value: node.id, label: `${node.label} (${node.type})` });
     }
-    for (const slot of node.slots) {
-      for (const child of slot.children) {
-        walk(child);
-      }
-    }
-  };
-  walk(view);
+  });
   return out;
 }

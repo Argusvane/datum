@@ -28,6 +28,7 @@ import {
 import { referenceKind } from "./registry.js";
 import { renameConditionPaths } from "./rewrite-journeys.js";
 import type { Reference } from "./reference-types.js";
+import { walkNodes } from "../../core/tree/walk.js";
 
 /** A hand-built stand-in for an id no one can have: renaming to it shows whether a source reads the id. */
 const PROBE = "\u0001gone";
@@ -77,18 +78,12 @@ function subtreeIds(root: ComponentNode, id: string): Set<string> {
   const keyOf = buildRowKeys(root);
   const rows = buildRowCollections(root);
   const sections = new Map<string, string[]>();
-  const visit = (node: ComponentNode): void => {
-    for (const group of Object.values(node.children ?? {})) {
-      for (const child of group) {
-        const collection = collectionPathOf(child);
-        if (collection !== undefined) {
-          sections.set(collection, [...(sections.get(collection) ?? []), child.id]);
-        }
-        visit(child);
-      }
+  walkNodes(root, (node) => {
+    const collection = node === root ? undefined : collectionPathOf(node);
+    if (collection !== undefined) {
+      sections.set(collection, [...(sections.get(collection) ?? []), node.id]);
     }
-  };
-  visit(root);
+  });
   const plucked: PluckKeyMove[] = [];
   for (const member of result) {
     const key = keyOf.get(member);

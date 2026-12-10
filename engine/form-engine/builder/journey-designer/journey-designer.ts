@@ -103,6 +103,7 @@ import { createJourneyStepView, type JourneyStepView } from "./step-view.js";
 import { createStepCanvas } from "./step-canvas-adapter.js";
 import { journeyReviewListing, reviewDropsEntry } from "./step-review.js";
 import { loadChunk } from "../retrying-import.js";
+import { walkNodes } from "../../core/tree/walk.js";
 
 export { emptyJourneyTree, journeyFromTree, journeyNodeTemplate, treeFromJourney } from "./journey-tree.js";
 export { isOnePageShape, journeyFromForm, journeyPagesFromForm, unassignedMembers } from "./journey-from-form.js";
@@ -486,12 +487,9 @@ export function followCopy(copy: ComponentNode, renames: ReadonlyMap<string, str
 }
 
 function idsOf(node: ComponentNode, into: Set<string> = new Set()): Set<string> {
-  into.add(node.id);
-  for (const group of Object.values(node.children ?? {})) {
-    for (const child of group) {
-      idsOf(child, into);
-    }
-  }
+  walkNodes(node, (each) => {
+    into.add(each.id);
+  });
   return into;
 }
 

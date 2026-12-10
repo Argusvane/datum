@@ -29,6 +29,7 @@ import type { SimulatedItems } from "./outside-journal.js";
 import { badInput, tooLarge } from "./refusals.js";
 import type { ReverseCall, TryItResult } from "./types.js";
 import { isRecord } from "../../core/util/values.js";
+import { walkNodes } from "../../core/tree/walk.js";
 
 /** At most this many data sources per call. */
 export const SOURCES_CAP = 20;
@@ -65,18 +66,12 @@ export interface SettingsPlan {
 /** Every component id that reads each data source (`configuration.data.sourceId`), in document order. */
 function readersOf(root: ComponentNode): Map<string, string[]> {
   const readers = new Map<string, string[]>();
-  const visit = (node: ComponentNode): void => {
+  walkNodes(root, (node) => {
     const sourceId = readSourceId(node.configuration);
     if (sourceId !== undefined) {
       readers.set(sourceId, [...(readers.get(sourceId) ?? []), node.id]);
     }
-    for (const children of Object.values(node.children ?? {})) {
-      for (const child of children ?? []) {
-        visit(child);
-      }
-    }
-  };
-  visit(root);
+  });
   return readers;
 }
 

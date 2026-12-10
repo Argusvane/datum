@@ -3,7 +3,6 @@
  * the preview's locale, binding and width, and the host values and simulated data sources the
  * author tries the form with. Functions over the builder element.
  */
-import type { ComponentNode } from "../../../core/schema/types.js";
 import { parseSimulatedOptions } from "../../controller/simulated-options.js";
 import type { BuilderTextKey } from "../../logic/builder-texts.js";
 import type { BuilderController, BuilderLocaleOption } from "../../controller/builder-controller.js";
@@ -17,6 +16,7 @@ import { syncInspection } from "./inspection.js";
 import { syncInspector } from "./strip-panel-state.js";
 import { renderDocuments } from "./modes-and-documents.js";
 import { syncPreviewChrome, syncTrySubmission } from "./try-it-wiring.js";
+import { walkNodes } from "../../../core/tree/walk.js";
 
 /** Subscribes the bar to the controller on the page, so its controls follow that controller's state. */
 export function bindBar(shell: ShellInternals, controller: BuilderController): void {
@@ -67,18 +67,12 @@ export function syncSettingsSources(shell: ShellInternals): void {
   }
   const controller = shell.ctrl;
   const named = new Set<string>();
-  const walk = (node: ComponentNode): void => {
+  walkNodes(controller.snapshot(), (node) => {
     const source = (node.configuration as { data?: { sourceId?: unknown } } | undefined)?.data?.sourceId;
     if (typeof source === "string" && source.trim()) {
       named.add(source.trim());
     }
-    for (const children of Object.values(node.children ?? {})) {
-      for (const child of children) {
-        walk(child);
-      }
-    }
-  };
-  walk(controller.snapshot());
+  });
   const provided = new Set(controller.hostDataSourceIdList());
   const simulated = controller.simulatedDataSources();
   const ids = [...new Set([...named, ...provided, ...simulated.keys()])].sort((a, b) => a.localeCompare(b));
@@ -159,17 +153,11 @@ export function syncHostValues(shell: ShellInternals): void {
   const reads = section.querySelector<HTMLElement>("[data-settings-host-reads]");
   if (reads) {
     const rules: string[] = [];
-    const walk = (node: ComponentNode): void => {
+    walkNodes(controller.snapshot(), (node) => {
       if (node.rules !== undefined) {
         rules.push(JSON.stringify(node.rules));
       }
-      for (const children of Object.values(node.children ?? {})) {
-        for (const child of children) {
-          walk(child);
-        }
-      }
-    };
-    walk(controller.snapshot());
+    });
     const signature = rules.join("\n");
     if (signature !== shell.hostReadsSignature) {
       shell.hostReadsSignature = signature;

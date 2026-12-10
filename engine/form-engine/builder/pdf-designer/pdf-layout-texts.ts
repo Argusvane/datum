@@ -34,7 +34,7 @@ import {
 import { pdfFillTextAddress, pdfLayoutTextAddress, pdfNodeTextAddress } from "../../render/pdf/pdf-text-addresses.js";
 import type { PdfConfiguration, PdfLayoutDocument } from "../../core/schema/pdf-layout.js";
 import type { ComponentNode } from "../../core/schema/types.js";
-import { collectNodes, findNode } from "../../core/tree/walk.js";
+import { collectNodes, findNode, walkNodes } from "../../core/tree/walk.js";
 import { builderText, type BuilderTextKey, type BuilderTextOptions } from "../logic/builder-texts.js";
 import type { TranslatableText } from "../controller/builder-controller.js";
 import type { RenamedTextId } from "../controller/translation-rules.js";
@@ -126,7 +126,7 @@ function layoutTextEntries(configuration: PdfConfiguration | undefined): LayoutT
       }
       continue;
     }
-    const visit = (node: ComponentNode): void => {
+    walkNodes(layout.root, (node) => {
       for (const entry of NODE_TEXTS[node.type] ?? []) {
         const value = asRecord(node.configuration)[entry.propertyPath];
         add({
@@ -139,11 +139,7 @@ function layoutTextEntries(configuration: PdfConfiguration | undefined): LayoutT
           layout
         });
       }
-      for (const children of Object.values(node.children ?? {})) {
-        children.forEach(visit);
-      }
-    };
-    visit(layout.root);
+    });
   }
   return out;
 }
