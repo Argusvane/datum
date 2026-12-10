@@ -162,6 +162,36 @@ describe("a lock only the server decides: the browser leaves the field editable"
     expect(server(definition, sent).errors).toEqual(["plan:field.lockedByServer"]);
   });
 
+  it.each([
+    ["stored under a data key of its own", { dataKey: "grand" }, false],
+    ["inside a container that scopes its data", {}, true]
+  ])("a readonlyWhen reading a server calculation %s", (_name, data, scoped) => {
+    const total = {
+      id: "total",
+      type: "number",
+      configuration: { label: "Total", ...data },
+      rules: { value: { formula: "seats * 10", run: "server" } }
+    } as ComponentNode;
+    const definition = formOf([
+      { id: "seats", type: "number", configuration: { label: "Seats" } } as ComponentNode,
+      scoped
+        ? ({
+            id: "box",
+            type: "container",
+            configuration: { dataKey: "billing" },
+            children: { content: [total] }
+          } as unknown as ComponentNode)
+        : total,
+      {
+        id: "plan",
+        type: "text",
+        configuration: { label: "Plan" },
+        rules: { defaultValue: '"basic"', readonlyWhen: "total > 50" }
+      } as ComponentNode
+    ]);
+    expect(server(definition, { seats: 9, plan: "pro" }).errors).toEqual(["plan:field.lockedByServer"]);
+  });
+
   it("is put back like any locked answer under lockedAnswers: reset", () => {
     const definition = planLockedBy({ formula: "confirm = true", run: "server" });
     const outcome = server(definition, { confirm: true, plan: "pro" }, { lockedAnswers: "reset" });

@@ -191,7 +191,7 @@ export function kernelResolveSemanticState(
 /**
  * Whether a node's `rules.requiredWhen` holds over the settled view: the fold's
  * `ruleRequired`, over the same context as the browser's (`kernelRuleContext`). A rule that
- * reads `host.` is `false` here: the server has no host context, and requiredness is `required`
+ * reads `host.` is `false` here when the server was given no host context: requiredness is `required`
  * OR the rule, so a server that cannot evaluate the rule is never stricter than the browser
  * that can. The builder says so under the rule (the Rules tab's note), and so do the journey
  * diagnostics (`rule.reads-host`) for a form that has a journey — a form without one gets no
@@ -1037,23 +1037,12 @@ export function kernelLockedAnswers(
       }
     }
   }
-  // Whose lock it is, read only for a refused answer: once per component, over a map from each
-  // value path to the first component at it, built the first time it is needed.
-  let byPath: Record<string, string> | undefined;
+  // Whose lock it is, read only for a refused answer: once per component.
   const decided = kernelRecord() as Record<string, boolean>;
   for (const entry of found) {
     let server = kernelOwn(decided, entry.componentId);
     if (server === undefined) {
-      if (byPath === undefined) {
-        byPath = kernelRecord() as Record<string, string>;
-        for (const other of index.order) {
-          const at = kernelOwn(pathOf, other) ?? other;
-          if (kernelOwn(byPath, at) === undefined) {
-            byPath[at] = other;
-          }
-        }
-      }
-      server = kernelLockDecidedByServer(entry.componentId, index.nodeById, index.parentOf, byPath, evaluation);
+      server = kernelLockDecidedByServer(entry.componentId, index.nodeById, index.parentOf, evaluation);
       decided[entry.componentId] = server;
     }
     entry.server = server;
@@ -1075,7 +1064,7 @@ export function kernelLockedAnswers(
  * - it reads the clock (`today()`, `age()`): the server's day may not be the day the person
  *   answered on;
  * - it reads the answer of a component whose calculation (`rules.value`) runs on the server
- *   alone, which the browser never works out (`byPath` maps a value path to its component).
+ *   alone, which the browser never works out (a rule reads an answer by its component's id).
  * A lock that such a rule and a rule the browser applies could both have made is counted as the
  * server's: the refusal is the same, and an honest edit is never told it was forged.
  */
@@ -1083,7 +1072,6 @@ export function kernelLockDecidedByServer(
   id: string,
   nodeById: Record<string, ComponentNode>,
   parentOf: Record<string, string>,
-  byPath: Record<string, string>,
   evaluation?: KernelEvaluation
 ): boolean {
   const today = evaluation !== undefined ? evaluation.today : undefined;
@@ -1119,8 +1107,7 @@ export function kernelLockDecidedByServer(
         continue;
       }
       for (const read of kernelExprReadPaths(expression)) {
-        const reader = kernelOwn(byPath, read);
-        const other = reader !== undefined ? kernelOwn(nodeById, reader) : undefined;
+        const other = kernelOwn(nodeById, read);
         const calculation: unknown = other !== undefined && other.rules ? other.rules.value : undefined;
         if (calculation && !kernelRuleRunsOn(calculation, "value", "browser")) {
           server = true;

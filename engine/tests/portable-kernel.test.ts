@@ -2842,6 +2842,45 @@ describe("portable kernel: formulas, run scopes and the clock", () => {
     expect(known.values).toEqual({ a: "hi", b: "HI" });
   });
 
+  it("lists a repeating section's row calculations that read the clock or run on the server, and its rows' cells", () => {
+    const form = {
+      id: "form",
+      type: "form",
+      configuration: {},
+      children: {
+        content: [
+          {
+            id: "people",
+            type: "section",
+            collection: "people",
+            configuration: { label: "People", repeatable: true },
+            children: {
+              content: [
+                { id: "born", type: "date", configuration: { label: "Born" } },
+                { id: "age", type: "number", configuration: { label: "Age" }, rules: { value: "age(row.born)" } },
+                {
+                  id: "next",
+                  type: "number",
+                  configuration: { label: "Next" },
+                  rules: { value: { formula: "row.age + 1", run: "server" } }
+                }
+              ]
+            }
+          }
+        ]
+      }
+    } as never;
+    const outcome = runKernel(
+      { formId: "f", values: { people: [{ born: "2000-05-10", age: 99, next: 1 }] }, locale: "en", form, today: TODAY },
+      [],
+      undefined,
+      signatures
+    );
+    expect(outcome.errors).toEqual([]);
+    expect(outcome.clockDependent).toEqual(["age"]);
+    expect(outcome.serverRules).toEqual(["next"]);
+  });
+
   it("carries today and formulaErrors across the ABI, and clockDependent and serverRules back", () => {
     const abi = new JsonWasmAbi();
     const context = {

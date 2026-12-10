@@ -451,7 +451,7 @@ describe("the prepared-definition key and store", () => {
   it("stores what it is given and returns it, counting hits and misses", () => {
     const cache = kernelCreatePreparedCache(2, 1_000_000);
     const prepared = (name: string): KernelPrepared =>
-      kernelPrepareDefinition(richForm(name), undefined, undefined, "fail", undefined, signatures);
+      kernelPrepareDefinition(richForm(name), undefined, undefined, undefined, signatures);
     const a = prepared("a");
     const b = prepared("b");
     const c = prepared("c");
@@ -472,7 +472,7 @@ describe("the prepared-definition key and store", () => {
       { id: "oops", type: "text", configuration: {}, rules: { value: "len(f0" } } as ComponentNode
     ]);
     const before = JSON.stringify([authored, journey]);
-    const prepared = kernelPrepareDefinition(authored, journey, undefined, "fail", undefined, signatures);
+    const prepared = kernelPrepareDefinition(authored, journey, undefined, undefined, signatures);
     expect(JSON.stringify([authored, journey])).toBe(before);
     expect(prepared.problems.length).toBeGreaterThan(0);
     expect(prepared.unparsedCalculations).toEqual(["oops"]);

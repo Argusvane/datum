@@ -1050,7 +1050,7 @@ export function runKernel(
   }
 
   // The compile point: copies with every formula a tree, the context's objects untouched. A
-  // problem is judged by the context's policy, else the form's own, else `warn`. The journey
+  // problem is judged by the context's policy, else the form's own, else `fail`. The journey
   // is compiled before its shape is checked (`kernelIsJourney`, below), exactly as the browser
   // reads its journeys from the compiled copy: a page or route `when` that is not a formula, a
   // tree or the object form is the compile's problem (reported, and the condition dropped), so
@@ -1101,7 +1101,6 @@ export function runKernel(
         authored,
         context.journey,
         undefined,
-        formulaPolicy,
         context.riskyPatterns,
         parserSignatures
       );

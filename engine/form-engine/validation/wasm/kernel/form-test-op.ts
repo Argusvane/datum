@@ -971,7 +971,7 @@ export function kernelFormTestOpShare(
   const authored = kernelNormalizeDataGrids(definition.root);
   const word = typeof formulaErrors === "string" ? formulaErrors : undefined;
   const policy = kernelFormulaPolicy(authored.configuration, word);
-  const base = kernelPrepareDefinition(authored, undefined, undefined, policy, undefined, signatures);
+  const base = kernelPrepareDefinition(authored, undefined, undefined, undefined, signatures);
   const used = kernelRulesInventory(definition, kernelParseFormula, signatures).functionsUsed;
   const layouts: Record<string, unknown>[] = [];
   const pdf = kernelOwn(definition as unknown as Record<string, unknown>, "pdf");
@@ -1241,14 +1241,7 @@ export function kernelFormTestOpStart(
   state.pageOrder = kernelFormTestServerPageOrder(state.journey);
   kernelFormTestServerSeedRows(state.answers, shared.index, shared.rowsCap);
   if (state.journey !== undefined) {
-    state.prepared = kernelPrepareDefinition(
-      shared.authored,
-      state.journey,
-      undefined,
-      shared.policy,
-      undefined,
-      shared.signatures
-    );
+    state.prepared = kernelPrepareDefinition(shared.authored, state.journey, undefined, undefined, shared.signatures);
     state.foldJourney = kernelIsJourney(state.prepared.journey) ? state.prepared.journey : undefined;
     const opened = kernelFormTestOpRun(state, undefined);
     kernelFormTestServerReconcile(state.navigation, opened.outcome.trace, state.pageOrder);

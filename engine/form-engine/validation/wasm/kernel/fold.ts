@@ -614,7 +614,7 @@ export function kernelFoldSubmission(
   // never ran. A state rule counts where this side resolves it; a required rule where the fold
   // reads one (a component with an answer of its own; a `validWhen` inside a section only on a
   // cell whose answer has a key in the entry, read per entry); a calculation where
-  // it is worked out here (a node holding data, outside a section).
+  // it is worked out here (a node holding data; inside a section, likewise only such a cell).
   const clockDependent: string[] = [];
   const serverRules: string[] = [];
   const rowFieldsOf = input.rowFields ?? (kernelRecord() as Record<string, { collection: string; suffix: string }>);
@@ -652,7 +652,7 @@ export function kernelFoldSubmission(
       ) {
         continue;
       }
-      if (key === "value" && (!kernelClaimsData(node) || inSection)) {
+      if (key === "value" && (!kernelClaimsData(node) || (inSection && kernelOwn(rowFieldsOf, id) === undefined))) {
         continue;
       }
       if (kernelExprReadsClock(expression)) {
