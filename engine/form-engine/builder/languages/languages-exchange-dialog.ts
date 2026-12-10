@@ -40,6 +40,7 @@ import { LANGUAGES_EXCHANGE_EN } from "./languages-exchange-texts-en.js";
 import { effectiveDefaultLocale, languageEntries, languagesGroupsOf, rowKey } from "./languages-model.js";
 import type { LanguageEntry, LanguagesGroupId, LanguagesRow } from "./languages-model.js";
 import { MODAL_BACKDROP_CLIP, MODAL_H, MODAL_INSET, MODAL_W, showBuilderModal } from "../web-component/modal-place.js";
+import { SR_ONLY } from "../web-component/shared/sr-only.js";
 
 type ExchangeKey = keyof typeof LANGUAGES_EXCHANGE_EN;
 
@@ -948,7 +949,7 @@ const EXCHANGE_STYLES = `
   .ex-table-wrap thead th { position: sticky; top: 0; background: var(--db-surface-sunken); }
   .ex-links { margin: 0 0 var(--db-space-3); padding-inline-start: var(--db-space-4); }
   .ex-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--db-space-2); margin-top: var(--db-space-3); }
-  .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+  .sr-only { ${SR_ONLY} }
   @media (forced-colors: active) {
     .ex-drop.over { outline: 2px solid Highlight; }
   }

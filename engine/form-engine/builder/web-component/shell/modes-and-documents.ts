@@ -778,7 +778,7 @@ export function focusDocumentLabel(shell: ShellInternals): void {
     ? [
         shell.rootNode.querySelector<HTMLElement>("[data-document-back]"),
         shell.rootNode.querySelector<HTMLElement>("[data-menu-open]")
-      ].find((candidate): candidate is HTMLElement => !!candidate && shownDeep(shell, candidate))
+      ].find((candidate): candidate is HTMLElement => !!candidate && shownDeep(candidate))
     : (shell.rootNode.querySelector<HTMLElement>("button[data-document-face]") ?? undefined);
   target?.focus({ preventScroll: true });
 }

@@ -59,6 +59,7 @@ import {
   restoreFocusSnapshot,
   type FocusSnapshot
 } from "../web-component/shared/focus-snapshot.js";
+import { SR_ONLY } from "../web-component/shared/sr-only.js";
 
 export const DATUM_BUILDER_DATA_TAG = "datum-builder-data";
 
@@ -925,7 +926,7 @@ const DATA_STYLES = `
     font-family: var(--db-font); font-size: var(--db-text-md); color: var(--db-ink);
   }
   .data[data-editing] { grid-template-columns: minmax(0, 1fr) minmax(var(--db-editor-min), var(--db-editor-max)); }
-  .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+  .sr-only { ${SR_ONLY} }
   .muted { color: var(--db-ink-muted); }
   /*
    * The card holds still: its title and filters stay put and the table under them scrolls on its

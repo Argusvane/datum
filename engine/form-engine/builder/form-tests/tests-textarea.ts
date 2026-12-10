@@ -21,6 +21,7 @@
  */
 import type { MountTestsEditor, TestsEditorMark, TestsEditorProblem } from "./tests-model.js";
 import { builderText } from "./tests-editor-texts-en.js";
+import { SR_ONLY } from "../web-component/shared/sr-only.js";
 
 /** The height of one line in either editor, in px; the gutter's cells and the textarea's lines share it. */
 export const TESTS_LINE_PX = 20;
@@ -41,7 +42,7 @@ export const TESTS_TEXTAREA_STYLES = `
 .tests-box[data-invalid]{border-color:var(--db-danger-line)}
 .tests-textarea{box-sizing:border-box;min-width:0;width:100%;margin:0;padding:8px 10px;border:0;outline:0;resize:none;background:transparent;color:inherit;font:inherit;line-height:var(--tests-line-h);white-space:pre;overflow:auto;tab-size:2}
 .tests-gutter{box-sizing:border-box;min-width:34px;padding:8px 0;overflow:hidden;background:var(--db-surface-sunken);color:var(--db-ink-subtle);user-select:none;font-variant-numeric:tabular-nums}
-.tests-problems{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.tests-problems { ${SR_ONLY} }
 .tests-cell{box-sizing:border-box;display:flex;align-items:center;justify-content:flex-end;gap:4px;height:var(--tests-line-h);padding:0 8px 0 6px;box-shadow:inset 3px 0 0 transparent}
 .tests-cell[data-status="passed"]{box-shadow:inset 3px 0 0 var(--db-ok-line)}
 .tests-cell[data-status="ran"]{box-shadow:inset 3px 0 0 var(--db-ok-line);color:var(--db-ink-muted)}

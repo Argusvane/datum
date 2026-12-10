@@ -49,6 +49,12 @@ export default tseslint.config(
       // value or a void callback is expected.
       "@typescript-eslint/no-floating-promises": "error",
       "@typescript-eslint/no-misused-promises": "error",
+      // A name that starts with an underscore says it is not read; a property named only to leave it out of
+      // the rest (`const { children, ...own } = node`) is not read either.
+      "@typescript-eslint/no-unused-vars": [
+        "error",
+        { argsIgnorePattern: "^_", varsIgnorePattern: "^_", ignoreRestSiblings: true }
+      ],
       // A switch over a union that misses one of its members.
       "@typescript-eslint/switch-exhaustiveness-check": [
         "error",

@@ -5,6 +5,7 @@
  * (`studioLightValue`), so no colour is typed here; the document in the frame draws its own white.
  */
 import { studioLightValue } from "../web-component/studio-tokens.js";
+import { SR_ONLY } from "../web-component/shared/sr-only.js";
 
 /** The tokens the sheet's own chrome reads, pinned to their light values. */
 const SHEET_TOKENS = [
@@ -26,7 +27,7 @@ function lightSheetTokens(): string {
 export function printStyles(): string {
   return `
     :host { display: block; height: 100%; min-height: 0; container-type: inline-size; container-name: print; }
-    .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+    .sr-only { ${SR_ONLY} }
     .print {
       height: 100%; min-height: 0; display: grid; grid-template-columns: minmax(var(--db-editor-min), var(--db-editor-max)) minmax(0, 1fr);
       gap: var(--db-gap, 12px); padding: var(--db-gap, 12px); box-sizing: border-box;

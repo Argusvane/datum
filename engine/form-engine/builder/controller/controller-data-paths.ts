@@ -203,7 +203,7 @@ export function dataPathProblemAfter(
   const committed = controller.editor.snapshot();
   const keyOf = (problem: DataKeyProblem): string => `${problem.code}:${problem.path}`;
   const before = new Set(findDataKeyProblems(committed).map(keyOf));
-  const after = scratchAfter(controller, committed, mutate);
+  const after = scratchAfter(committed, mutate);
   if (!after) {
     return undefined;
   }
@@ -215,7 +215,6 @@ export function dataPathProblemAfter(
 
 /** The committed tree with `mutate` made on a scratch copy; `undefined` when the edit itself is refused, and the real attempt reports why. */
 export function scratchAfter(
-  controller: ControllerInternals,
   committed: ComponentNode,
   mutate: (tree: ComponentTree) => void
 ): ComponentNode | undefined {

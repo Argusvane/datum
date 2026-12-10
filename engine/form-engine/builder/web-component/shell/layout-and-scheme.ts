@@ -164,7 +164,7 @@ export function syncNarrow(shell: ShellInternals): void {
   const box = shell.wrapEl.getBoundingClientRect();
   const width = box.width;
   // A phone on its side is wider than a phone but no taller than one: a short coarse-pointer viewport stays a phone.
-  const phone = width > 0 && (width < PHONE_MAX || shortCoarseViewport(shell));
+  const phone = width > 0 && (width < PHONE_MAX || shortCoarseViewport());
   const narrow = width > 0 && (width < NARROW_MAX || phone);
   const medium = !phone && width >= NARROW_MAX && width < 1280;
   const small = phone && (width < PHONE_SMALL_WIDTH || (box.height > 0 && box.height < PHONE_SMALL_HEIGHT));
@@ -208,7 +208,7 @@ export function setPointer(shell: ShellInternals, coarse: boolean): void {
 }
 
 /** Whether the window is short and touched, the way a phone held sideways is (a desktop window never is). */
-export function shortCoarseViewport(shell: ShellInternals): boolean {
+export function shortCoarseViewport(): boolean {
   if (typeof window.matchMedia !== "function" || !(window.innerHeight > 0) || window.innerHeight >= PHONE_SHORT_MAX) {
     return false;
   }

@@ -146,7 +146,7 @@ import {
   followJourneyChange
 } from "./shell/tests-wiring.js";
 import { watchWidth, syncNarrow, applyLayout, syncScheme, syncFullWindow } from "./shell/layout-and-scheme.js";
-import { applyPanelControllers, holdInspected } from "./shell/inspection.js";
+import { applyPanelControllers } from "./shell/inspection.js";
 import type { ShellInternals } from "./shell/shell-internals.js";
 import { hold, offered, whileHeld } from "./shell/held-facts.js";
 

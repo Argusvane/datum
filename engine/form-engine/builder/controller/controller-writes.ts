@@ -215,7 +215,7 @@ export function setProperties(
     return;
   }
   for (const [componentId, configuration] of next) {
-    refuseReservedPageId(controller, tree.find(componentId)?.configuration, configuration);
+    refuseReservedPageId(tree.find(componentId)?.configuration, configuration);
   }
   const commands: BuilderCommand[] = edits.flatMap((edit) =>
     edit.target === "rules"

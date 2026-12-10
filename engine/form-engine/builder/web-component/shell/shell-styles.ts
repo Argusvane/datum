@@ -14,6 +14,7 @@ import {
 import { PANEL_DRAWER_WIDTHS } from "../panel-memory.js";
 import { studioTokenDeclarations, studioTokenRules } from "../studio-tokens.js";
 import { PHONE_SHELL_STYLES } from "../phone-styles.js";
+import { SR_ONLY } from "../shared/sr-only.js";
 
 export function wrapperStyles(): string {
   return `
@@ -423,7 +424,7 @@ ${TIP_STYLES}
     }
     .save-cue[hidden] { display: none; }
     .save-cue-dot { flex: none; width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
-    .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+    .sr-only { ${SR_ONLY} }
     /* A host's own strip items sit with the launchers: the strip sizes them, and the builder's host-control sheet (BUILDER_HOST_CONTROL_STYLES) dresses them like .strip-btn unless a class of the host's does. */
     .strip ::slotted(*) { flex: none; }
 

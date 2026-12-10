@@ -271,7 +271,7 @@ export function backToOverview(shell: ShellInternals): void {
 }
 
 /** Whether `element` is drawn as far as the markup says: connected, with no `hidden` on it or above it, through shadow roots. */
-export function shownDeep(shell: ShellInternals, element: Element | undefined): boolean {
+export function shownDeep(element: Element | undefined): boolean {
   let node: Element | undefined = element;
   if (!node?.isConnected) {
     return false;
@@ -294,7 +294,7 @@ export function shownDeep(shell: ShellInternals, element: Element | undefined): 
 /** The element with focus inside the builder, when it is one the author can see. */
 export function shownFocus(shell: ShellInternals): HTMLElement | undefined {
   const active = deepActiveElement(shell);
-  return active && shownDeep(shell, active) ? active : undefined;
+  return active && shownDeep(active) ? active : undefined;
 }
 
 /**
@@ -321,7 +321,7 @@ export function rescueFocus(
   }
   const page = shell.canvasEl?.shadowRoot?.querySelector<HTMLElement>(".canvas-page");
   if (shell.workspaceValue === "form" || shell.activeMode.id !== PRIMARY_BUILDER_MODE) {
-    if (page && shownDeep(shell, page)) {
+    if (page && shownDeep(page)) {
       page.focus({ preventScroll: true });
       return;
     }

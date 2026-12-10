@@ -15,7 +15,6 @@ export const LANGUAGES_EN = {
   // The Languages cards
   "languages.title": "Languages",
   "languages.lead": "The languages a person can read this form in.",
-  "languages.invite.title": "Add a language",
   "languages.invite.body": "This form is in one language. Add a second to translate its texts into it.",
   "languages.noDefault": "No language is the default: the form starts in {code}.",
   "languages.add.title": "Add a language",
@@ -31,7 +30,6 @@ export const LANGUAGES_EN = {
   "languages.code.problem.taken": "“{value}” is already one of the form's languages.",
   "languages.code.problem.tooMany": "A form can have at most {max} languages.",
   "languages.default.badge": "Default",
-  "languages.default.note": "The form starts in it",
   "languages.default.make": "Make default",
   "languages.lang.nameLabel": "Name of {name} ({code})",
   "languages.lang.removeLabel": "Remove {name} ({code})",

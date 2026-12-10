@@ -534,7 +534,7 @@ export function returnFocus(shell: ShellInternals, opener: HTMLElement | undefin
     "[data-strip] [data-panel]"
   ].map((selector) => shell.rootNode.querySelector<HTMLElement>(selector));
   for (const target of [opener, ...fallbacks]) {
-    if (target?.isConnected && !target.closest("[inert]") && shownDeep(shell, target)) {
+    if (target?.isConnected && !target.closest("[inert]") && shownDeep(target)) {
       target.focus({ preventScroll: true });
       if (deepActiveElement(shell) === target) {
         return;

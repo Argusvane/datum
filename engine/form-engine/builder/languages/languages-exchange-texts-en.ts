@@ -35,7 +35,6 @@ export const LANGUAGES_EXCHANGE_EN = {
   "languages.exchange.import.title": "Import translations",
   "languages.exchange.import.lead": "Choose a JSON, CSV or XLIFF file made by Export. Nothing changes until you apply.",
   "languages.exchange.file.label": "File",
-  "languages.exchange.file.choose": "Choose a file",
   "languages.exchange.file.drop": "or drop one here",
   "languages.exchange.file.reading": "Reading {name}…",
   "languages.exchange.file.name": "Read: {name}",
