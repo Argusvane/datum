@@ -132,6 +132,7 @@ import {
   type CanvasMoveType
 } from "./canvas-selection.js";
 import { goStep, placeModeActions, setModeActions, syncStepper, toggleCanvasMore } from "./canvas-bar.js";
+import { historyKeyStep } from "../shared/history-key.js";
 
 /**
  * The id of the row of a Check answers step's list a press on the step's heading region landed
@@ -2429,22 +2430,20 @@ export class DatumBuilderCanvasElement extends BuilderPanelElement implements Te
         this.mover.key(keyEvent);
         return;
       }
-      const undoKey =
-        (keyEvent.metaKey || keyEvent.ctrlKey) &&
-        (keyEvent.key.toLowerCase() === "z" || keyEvent.key.toLowerCase() === "y");
+      const historyStep = historyKeyStep(keyEvent);
       // In a field of the form being tried, undo is the field's own, never the builder's.
-      if (undoKey && this.previewingValue && this.rendererEl && keyEvent.composedPath().includes(this.rendererEl)) {
+      if (historyStep && this.previewingValue && this.rendererEl && keyEvent.composedPath().includes(this.rendererEl)) {
         keyEvent.stopPropagation();
         return;
       }
       // A modal dialog over the canvas (the Delete prompt, Move to...) keeps Undo away from the
       // form under it, as Languages does: the dialog asks about the form as it stands.
-      if (undoKey && (keyEvent.target as HTMLElement | null)?.closest?.("dialog")) {
+      if (historyStep && (keyEvent.target as HTMLElement | null)?.closest?.("dialog")) {
         return;
       }
-      if ((keyEvent.metaKey || keyEvent.ctrlKey) && keyEvent.key.toLowerCase() === "z") {
+      if (historyStep) {
         keyEvent.preventDefault();
-        this.stepHistory(keyEvent.shiftKey ? "redo" : "undo");
+        this.stepHistory(historyStep);
         return;
       }
       // Escape puts the folded width and zoom buttons away, focus back on the button that opened them.

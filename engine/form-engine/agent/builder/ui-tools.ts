@@ -22,7 +22,7 @@ import { draftRefusal, historyStepper, promptRefusal, type BuilderToolsShared } 
 import type { BuilderToolHost } from "./host.js";
 import { builderHandleProperty } from "./reads.js";
 import { triedSplit } from "./tried-split.js";
-import { fitHistory, stepFailed } from "./session.js";
+import { fitHistory } from "./session.js";
 import { AUTHOR_SWITCH_HINT } from "./writes.js";
 import type { HistoryResult, OpenResult, ToolFields } from "./types.js";
 
@@ -427,7 +427,7 @@ export function uiTools(shared: BuilderToolsShared): Tool[] {
             controller.dropError = undefined;
             // The way the person's Undo goes: a Step view takes the step back whole.
             step(controller, action);
-            if (stepFailed(controller)) {
+            if (controller.historyStepFailed()) {
               failure = controller.dropError;
               break;
             }
@@ -440,7 +440,7 @@ export function uiTools(shared: BuilderToolsShared): Tool[] {
               // the counters and the collected ids go back to what they were before the step.
               controller.dropError = undefined;
               step(controller, action === "undo" ? "redo" : "undo");
-              if (stepFailed(controller)) {
+              if (controller.historyStepFailed()) {
                 reversed = false;
               } else {
                 memory.ownSteps = prior.ownSteps;

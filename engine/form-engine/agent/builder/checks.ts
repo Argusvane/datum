@@ -15,9 +15,9 @@
  * form). No check fetches a chunk, and a check that fails is skipped, never the call.
  */
 import { kernelStructureCheck, kernelStructureMessage } from "../../core/expressions/definition-structure.js";
-import { kernelFormTestMessage, kernelParseFormTests } from "../../core/form-tests/form-test-parse.js";
+import { parseFormTestEntry } from "../../core/form-tests/form-test-entry.js";
+import { kernelFormTestMessage } from "../../core/form-tests/form-test-parse.js";
 import { formTestLints } from "../../core/form-tests/form-test-lint.js";
-import type { FormTestProblem } from "../../core/form-tests/form-test-types.js";
 import { DATA_GRID_COMPONENT_TYPE, DATA_GRID_ROWS_CAP } from "../../core/schema/data-grid.js";
 import { readSourceId } from "../../core/schema/data-source-capability.js";
 import type { ComponentNode, FormDefinition } from "../../core/schema/types.js";
@@ -650,20 +650,7 @@ export function committedFindings(shared: BuilderToolsShared, scope: BuilderCall
     const layouts = new Set<string>((whole.pdf?.layouts ?? []).map((layout) => layout.id));
     const names = new Set<string>();
     for (const entry of entries) {
-      const parsed = kernelParseFormTests(entry.source, host.signatures());
-      const problems: FormTestProblem[] = [...parsed.problems];
-      if (parsed.scenarios.length === 0 && problems.length === 0) {
-        problems.push({ code: "expectedName", line: 1, start: 0, end: 0 });
-      }
-      const second = parsed.scenarios[1];
-      if (second !== undefined) {
-        problems.push({
-          code: "stepOutsideTest",
-          line: second.line,
-          start: second.span.start,
-          end: second.nameSpan.end
-        });
-      }
+      const { scenario, problems } = parseFormTestEntry(entry.source, host.signatures());
       for (const problem of problems) {
         push({
           severity: "error",
@@ -675,8 +662,7 @@ export function committedFindings(shared: BuilderToolsShared, scope: BuilderCall
           fix: `write_test { id: ${quoted(entry.id)} }`
         });
       }
-      const scenario = parsed.scenarios[0];
-      if (scenario === undefined || problems.length > 0) {
+      if (scenario === undefined) {
         continue;
       }
       if (names.has(scenario.name)) {

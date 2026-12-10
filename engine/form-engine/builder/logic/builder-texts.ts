@@ -509,8 +509,14 @@ const EN = {
   "journey.mode.view.group": "What the canvas shows",
   "journey.mode.opensAs.label": "The form opens as",
   "journey.mode.opensAs.whole": "The whole form",
+  "journey.mode.opensAs.rowLabel": "Opens as",
+  "journey.mode.opensAs.description":
+    "What the form opens as where the host names nothing; choosing a journey makes it the default. Whichever it is, any journey saved here is accepted by the server as a way to submit.",
+  "journey.mode.opensAs.default": "Default: {name}.",
+  "journey.mode.opensAs.open": "Open the journeys",
   "journey.mode.view.map": "Map",
   "journey.mode.view.mapTitle": "See every way a person can move through the steps",
+  "journey.mode.view.mapLoading": "Drawing the map…",
   "journey.mode.view.step": "Step",
   "journey.mode.view.stepTitle": "Edit one step as the person sees it: its fields, heading and buttons",
   // Other texts
@@ -684,6 +690,13 @@ const EN = {
   "controller.notAllowed": "Component not allowed here.",
   "controller.notAllowedMany": "Components not allowed here.",
   "controller.renameFailed": "Unable to rename this component.",
+  "controller.undoFailed": "This step could not be undone, nor can the ones before it.",
+  "controller.undoFailedWhy": "This step could not be undone ({reason}), nor can the ones before it.",
+  "controller.redoFailed": "This step could not be redone, nor can the ones after it.",
+  "controller.redoFailedWhy": "This step could not be redone ({reason}), nor can the ones after it.",
+  "controller.repeatedPartId":
+    'The part id "{id}" is used twice; every header and footer part needs an id of its own, unique across both.',
+  "controller.pastSizeLimit": "This would make the form {size}, past the {limit} a form may weigh to be opened again.",
   // Drawn on the canvas in place of a choice field with no options, where the canvas draws its controls.
   "canvas.noOptions": "No options yet - edit options",
   "common.cancel": "Cancel",

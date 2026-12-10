@@ -9,6 +9,7 @@ import {
 } from "../../form-engine/core/expressions/function-table.js";
 import { kernelStructureCheck } from "../../form-engine/core/expressions/definition-structure.js";
 import { kernelInspectSizeGate, type DefinitionInspectResponse } from "../../form-engine/core/expressions/inspect.js";
+import { parseFormTestEntry } from "../../form-engine/core/form-tests/form-test-entry.js";
 import { kernelParseFormTests } from "../../form-engine/core/form-tests/form-test-parse.js";
 import { runFormTestScenario } from "../../form-engine/core/form-tests/form-test-run.js";
 import {
@@ -415,6 +416,26 @@ describe("the test op: sources", () => {
       ["e", "duplicateName", 1]
     ]);
     expect(found.problems[3]).toMatchObject({ params: { name: "same" } });
+  });
+
+  it.each([
+    ["a sound entry", 'test "one"\n  expect age visible'],
+    ["nothing", ""],
+    ["comments alone", "# nothing yet"],
+    ["a line that does not parse", 'test "broken"\n  frobnicate'],
+    ["two blocks", 'test "first"\n  expect age visible\ntest "second"\n  expect age visible'],
+    ["two blocks, the first broken", 'test "first"\n  frobnicate\ntest "second"\n  expect age visible']
+  ])("holds a stored entry to the rule the builder and the agent read it by: %s", (_name, source) => {
+    const own = parseFormTestEntry(source, formulaFunctionSignatures());
+    const found = report({ definition: { ...FORM_TESTS_FIXTURE, tests: { scenarios: [{ id: "a", source }] } } });
+    const place = (problem: { code: string; line: number; start: number; end: number }) => [
+      problem.code,
+      problem.line,
+      problem.start,
+      problem.end
+    ];
+    expect((found.problems as Parameters<typeof place>[0][]).map(place)).toEqual(own.problems.map(place));
+    expect(found.scenarios.map((scenario) => scenario.name)).toEqual(own.scenario ? [own.scenario.name] : []);
   });
 });
 

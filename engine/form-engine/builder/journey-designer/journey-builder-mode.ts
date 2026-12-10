@@ -2741,8 +2741,9 @@ class JourneyBuilderModeImpl implements JourneyBuilderMode {
     };
     const named = (journey: Journey): string => journeyLabel(journey, locale, catalog);
     const whole = wholeFormValue(journeys);
+    const words = this.words();
     const choices: InspectorChoice[] = [
-      { value: whole, label: "The whole form" },
+      { value: whole, label: builderText("journey.mode.opensAs.whole", undefined, words) },
       ...journeys.map((journey) => ({ value: journey.id, label: named(journey) }))
     ];
     const makeDefault = (value: string): void => {
@@ -2753,12 +2754,11 @@ class JourneyBuilderModeImpl implements JourneyBuilderMode {
     return [
       {
         id: "journeys.opensAs",
-        label: "Opens as",
-        description:
-          "What the form opens as where the host names nothing; choosing a journey makes it the default. Whichever it is, any journey saved here is accepted by the server as a way to submit.",
+        label: builderText("journey.mode.opensAs.rowLabel", undefined, words),
+        description: builderText("journey.mode.opensAs.description", undefined, words),
         choices,
-        note: `Default: ${named(fallback())}.`,
-        open: { label: "Open the journeys", document: fallback().id },
+        note: builderText("journey.mode.opensAs.default", { name: named(fallback()) }, words),
+        open: { label: builderText("journey.mode.opensAs.open", undefined, words), document: fallback().id },
         get: () => (this.opensAs === "form" ? whole : fallback().id),
         choose: makeDefault,
         // The default and what the form opens as, from one Save: one step.
@@ -4357,9 +4357,9 @@ class JourneyBuilderModeImpl implements JourneyBuilderMode {
       note.className = "journey-load-note";
       note.setAttribute("role", "status");
       note.setAttribute("data-journey-map-note", "");
-      note.textContent = "Drawing the map…";
       this.mapNote = note;
     }
+    this.mapNote.textContent = builderText("journey.mode.view.mapLoading", undefined, this.words());
     return this.mapNote;
   }
 

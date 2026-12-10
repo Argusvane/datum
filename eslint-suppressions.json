@@ -272,7 +272,7 @@
   },
   "engine/form-engine/agent/builder/outside-journal.ts": {
     "@typescript-eslint/no-unnecessary-condition": {
-      "count": 3
+      "count": 2
     }
   },
   "engine/form-engine/agent/builder/properties.ts": {
@@ -704,7 +704,7 @@
   },
   "engine/form-engine/builder/languages/languages-surface.ts": {
     "@typescript-eslint/no-unnecessary-condition": {
-      "count": 18
+      "count": 17
     },
     "no-nested-ternary": {
       "count": 10
@@ -805,7 +805,7 @@
   },
   "engine/form-engine/builder/print/print-surface.ts": {
     "@typescript-eslint/no-unnecessary-condition": {
-      "count": 4
+      "count": 3
     },
     "no-nested-ternary": {
       "count": 4
@@ -3325,17 +3325,11 @@
     }
   },
   "packages/datum/tests/builder-pdf-alone.test.ts": {
-    "@typescript-eslint/no-floating-promises": {
-      "count": 13
-    },
     "@typescript-eslint/no-unnecessary-condition": {
       "count": 4
     }
   },
   "packages/datum/tests/builder-pdf-conditions.test.ts": {
-    "@typescript-eslint/no-floating-promises": {
-      "count": 5
-    },
     "@typescript-eslint/no-unnecessary-condition": {
       "count": 2
     },

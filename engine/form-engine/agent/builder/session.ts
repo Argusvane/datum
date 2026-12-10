@@ -55,14 +55,6 @@ export function saveBarrierNote(at: number): string {
   return `The site keeps the version saved at ${new Date(at).toISOString()}; save again to keep the undo.`;
 }
 
-/** An undo the controller could not take ("This step could not be undone ..."), as `dropError` words it. */
-const FAILED_STEP = /could not be (undone|redone)/;
-
-/** Whether the step just taken failed (`dropError` is read after each step). */
-export function stepFailed(controller: BuilderController): boolean {
-  return controller.dropError !== undefined && FAILED_STEP.test(controller.dropError);
-}
-
 /**
  * Fits the counts to what the history still holds. A step that fails takes the steps beyond it
  * along (`CommandHistory.step` empties that side), with no mutation event: once nothing can be
@@ -187,7 +179,7 @@ export function undoSteps(
         console.error("[datum-agent] undo", error);
         break;
       }
-      if (stepFailed(controller) || memory.mutations === before) {
+      if (controller.historyStepFailed() || memory.mutations === before) {
         break;
       }
       done += 1;

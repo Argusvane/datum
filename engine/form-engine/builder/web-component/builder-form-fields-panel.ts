@@ -13,6 +13,7 @@
  * change a draft keystroke elsewhere brings.
  */
 import { rootStyleMarkup } from "../../render/web-component/root-styles.js";
+import { historyKeyStep } from "./shared/history-key.js";
 import { canDefineCustomElements } from "../../render/web-component/custom-element-base.js";
 import { writeDragPayload } from "../drag-drop/html5-drag-drop.js";
 import type { BuilderChangeReason } from "../controller/builder-controller.js";
@@ -236,10 +237,11 @@ export class DatumBuilderFormFieldsElement extends BuilderPanelElement {
     });
     this.root.addEventListener("keydown", (event) => {
       const keyEvent = event as KeyboardEvent;
-      if ((keyEvent.metaKey || keyEvent.ctrlKey) && keyEvent.key.toLowerCase() === "z") {
+      const step = historyKeyStep(keyEvent);
+      if (step) {
         keyEvent.preventDefault();
         // Through the shell's one Undo: the Step view undoes over the form and the journey.
-        this.stepHistory(keyEvent.shiftKey ? "redo" : "undo");
+        this.stepHistory(step);
       }
     });
   }

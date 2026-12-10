@@ -18,13 +18,12 @@
  */
 import { formulaFunctionSignatures } from "../../core/expressions/function-table.js";
 import type { FormulaFunctionSignature } from "../../core/expressions/formula-types.js";
-import { kernelParseFormTests } from "../../core/form-tests/form-test-parse.js";
+import { parseFormTestEntry } from "../../core/form-tests/form-test-entry.js";
 import { readFormTests } from "../../core/form-tests/form-test-read.js";
 import { runFormTestScenario } from "../../core/form-tests/form-test-run.js";
 import type {
   FormTestConfiguration,
   FormTestDriver,
-  FormTestProblem,
   FormTestScenario,
   FormTestScenarioResult
 } from "../../core/form-tests/form-test-types.js";
@@ -242,26 +241,8 @@ export function createTestsRunner(options: TestsRunnerOptions): TestsRunner {
     const known = signaturesOf();
     const taken = new Set<string>();
     return readFormTests({ tests }).map((stored): TestsEntryModel => {
-      const parsed = kernelParseFormTests(stored.source, known);
-      const problems: FormTestProblem[] = [...parsed.problems];
-      // An empty source (or comments alone) parses to nothing and to no problem; the list still
-      // has to say why it will not run.
-      if (parsed.scenarios.length === 0 && problems.length === 0) {
-        problems.push({ code: "expectedName", line: 1, start: 0, end: 0 });
-      }
-      // An entry is one block: the second header is a statement outside
-      // any test of its own.
-      const second = parsed.scenarios[1];
-      if (second !== undefined) {
-        problems.push({
-          code: "stepOutsideTest",
-          line: second.line,
-          start: second.span.start,
-          end: second.nameSpan.end
-        });
-      }
-      const scenario = parsed.scenarios[0];
-      if (scenario === undefined || problems.length > 0) {
+      const { scenario, problems } = parseFormTestEntry(stored.source, known);
+      if (scenario === undefined) {
         return {
           id: stored.id,
           source: stored.source,
