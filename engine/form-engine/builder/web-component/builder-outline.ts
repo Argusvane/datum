@@ -14,6 +14,7 @@ import { canDefineCustomElements } from "../../render/web-component/custom-eleme
 import { BuilderPanelElement } from "./builder-panels.js";
 import { applyTreeIndents, builderTokens, esc, treeTabHtml, TREE_STYLES } from "./builder-shared.js";
 import { rootStyleMarkup } from "../../render/web-component/root-styles.js";
+import { historyKeyStep } from "./shared/history-key.js";
 
 export const DATUM_BUILDER_OUTLINE_TAG = "datum-builder-outline";
 
@@ -106,10 +107,11 @@ export class DatumBuilderOutlineElement extends BuilderPanelElement {
     });
     this.root.addEventListener("keydown", (event) => {
       const keyEvent = event as KeyboardEvent;
-      if ((keyEvent.metaKey || keyEvent.ctrlKey) && keyEvent.key.toLowerCase() === "z") {
+      const step = historyKeyStep(keyEvent);
+      if (step) {
         keyEvent.preventDefault();
         // Through the shell's one Undo when it set one: a Step view undoes over the form and the journey.
-        this.stepHistory(keyEvent.shiftKey ? "redo" : "undo");
+        this.stepHistory(step);
       }
     });
   }

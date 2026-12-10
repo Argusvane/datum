@@ -317,7 +317,7 @@ describe('the PDF layouts alone: <datum-form-builder workspaces="pdf">', () => {
     expect(selections.map((selection) => selection.layoutId)).toEqual(["paper"]);
 
     // And back: the sheet returns over the custom layout's own tree.
-    element.pdfMode!.selectLayout("letter");
+    await element.pdfMode!.selectLayout("letter");
     await until(
       () =>
         !canvasRoot(element).querySelector(".canvas-page")!.hasAttribute("data-surface") &&
@@ -512,7 +512,7 @@ describe('the PDF layouts alone: <datum-form-builder workspaces="pdf">', () => {
     const controller = () => element.pdfMode!.controller;
 
     // On arrival the PDF is read and the tree seeded from the layout: one widget per field, the mapped one filled.
-    element.pdfMode!.selectLayout("paper");
+    await element.pdfMode!.selectLayout("paper");
     await until(() => status(element)?.includes("2 fields on 1 page"));
     expect(
       controller()
@@ -593,7 +593,7 @@ describe('the PDF layouts alone: <datum-form-builder workspaces="pdf">', () => {
     expect(paper().fields.length).toBe(2);
 
     // Back: the tree is as it was, the PDF not read again; the widget's mapping shows as saved.
-    element.pdfMode!.selectLayout("paper");
+    await element.pdfMode!.selectLayout("paper");
     await until(() => element.layoutId === "paper" && element.pdfMode!.ready);
     expect(inspections).toBe(1);
     expect(controller().getProperty("widget_subscribe", "source.componentId")).toBe("subscribe");
@@ -622,7 +622,7 @@ describe('the PDF layouts alone: <datum-form-builder workspaces="pdf">', () => {
     await ready(element);
     const paper = () => element.pdfMode!.layouts.find((layout) => layout.kind === "template") as PdfTemplateLayout;
     const controller = () => element.pdfMode!.controller;
-    element.pdfMode!.selectLayout("paper");
+    await element.pdfMode!.selectLayout("paper");
     await until(() => status(element)?.includes("2 fields on 1 page"));
     controller().select("widget_subscribe");
     await until(() => prop<HTMLSelectElement>(element, "source.kind"));
@@ -902,7 +902,7 @@ describe('the PDF layouts alone: <datum-form-builder workspaces="pdf">', () => {
       el.pdfTemplates = createPdfTemplateResolver({ url: async () => new Uint8Array([1, 2, 3]) });
     });
     await ready(element);
-    element.pdfMode!.selectLayout("paper");
+    await element.pdfMode!.selectLayout("paper");
     await until(() => element.pdfMode!.pdfLayout?.kind === "template" && element.pdfMode!.ready);
     await until(() => canvasRoot(element).querySelector(".dpd-page"));
     // On a phone the bottom bar's Try it button is the visible proof.
@@ -955,7 +955,7 @@ describe('the PDF layouts alone: <datum-form-builder workspaces="pdf">', () => {
     expect(calls.fills.length).toBe(1);
     expect((calls.fills[0] as { values: Record<string, unknown> }).values).toEqual({ "Full Name": "Grace Hopper" });
 
-    element.pdfMode!.selectLayout("paper");
+    await element.pdfMode!.selectLayout("paper");
     await until(() => element.pdfMode!.pdfLayout?.kind === "template" && element.pdfMode!.ready);
     await element.pdfMode!.previewPdf();
     const preview = shell(element).querySelector<HTMLDialogElement>("[data-preview-dialog]")!;
@@ -1028,7 +1028,7 @@ describe('the PDF layouts alone: <datum-form-builder workspaces="pdf">', () => {
       el.pdfTemplates = createPdfTemplateResolver({ url: async () => new Uint8Array([1, 2, 3]) });
     });
     await ready(element);
-    element.pdfMode!.selectLayout("paper");
+    await element.pdfMode!.selectLayout("paper");
     await until(() => status(element)?.includes("3 fields on 1 page"));
     expect(status(element)).toContain("1 field has no page position and is not drawn on the pages");
     expect(
@@ -1054,7 +1054,7 @@ describe('the PDF layouts alone: <datum-form-builder workspaces="pdf">', () => {
       el.pdfTemplates = createPdfTemplateResolver({ url: async () => new Uint8Array([1, 2, 3]) });
     });
     await ready(element);
-    element.pdfMode!.selectLayout("paper");
+    await element.pdfMode!.selectLayout("paper");
     const paper = () => element.pdfMode!.layouts.find((layout) => layout.kind === "template") as PdfTemplateLayout;
     await until(() => status(element)?.includes("2 fields on 1 page"));
     // The template declares nothing: the status says so.
@@ -1096,7 +1096,7 @@ describe('the PDF layouts alone: <datum-form-builder workspaces="pdf">', () => {
       el.pdfTemplates = createPdfTemplateResolver({ url: async () => new Uint8Array([1, 2, 3]) });
     });
     await ready(second);
-    second.pdfMode!.selectLayout("paper");
+    await second.pdfMode!.selectLayout("paper");
     await until(() => status(second)?.includes("PDF/A-2b"));
     await until(() => rootProp<HTMLSelectElement>(second, "conformance.pdfa"));
     expect(rootProp<HTMLSelectElement>(second, "conformance.pdfa").value).toBe("2b");
@@ -1119,7 +1119,7 @@ describe('the PDF layouts alone: <datum-form-builder workspaces="pdf">', () => {
       el.pdfTemplates = createPdfTemplateResolver({ url: async () => new Uint8Array([1, 2, 3]) });
     });
     await ready(element);
-    element.pdfMode!.selectLayout("paper");
+    await element.pdfMode!.selectLayout("paper");
     await until(() => status(element)?.includes("This PDF carries scripts; they are kept and run only in the viewer"));
     // A PDF without the warning says nothing of scripts.
     const plain = mount((el) => {
@@ -1131,7 +1131,7 @@ describe('the PDF layouts alone: <datum-form-builder workspaces="pdf">', () => {
       el.pdfTemplates = createPdfTemplateResolver({ url: async () => new Uint8Array([1, 2, 3]) });
     });
     await ready(plain);
-    plain.pdfMode!.selectLayout("paper");
+    await plain.pdfMode!.selectLayout("paper");
     await until(() => status(plain)?.includes("2 fields"));
     expect(status(plain)).not.toContain("scripts");
   });
@@ -1151,7 +1151,7 @@ describe('the PDF layouts alone: <datum-form-builder workspaces="pdf">', () => {
       el.pdfTemplates = createPdfTemplateResolver({ url: async () => new Uint8Array([1, 2, 3]) });
     });
     await ready(element);
-    element.pdfMode!.selectLayout("paper");
+    await element.pdfMode!.selectLayout("paper");
     await until(() => status(element)?.includes("2 fields"));
     const box = (name: string) =>
       surface(element)!.querySelector<SVGRectElement>(
@@ -1405,7 +1405,7 @@ describe('the PDF layouts alone: <datum-form-builder workspaces="pdf">', () => {
         new MouseEvent(type, { bubbles: true, cancelable: true, clientX: x, clientY: y, button: 0 })
       );
 
-    element.pdfMode!.selectLayout("paper");
+    await element.pdfMode!.selectLayout("paper");
     await until(() => status(element)?.includes("no form fields on 2 pages"));
     expect(status(element)).toContain("draw areas on the pages");
     // The viewer: one sheet per page, with the overlay in the page's own points.
