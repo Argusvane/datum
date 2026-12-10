@@ -281,7 +281,7 @@ export function nestingProblemsFor(controller: ControllerInternals, componentId:
  * unique across both regions, since a part's translations are keyed by it).
  */
 export function repeatedChromeIdMessage(controller: ControllerInternals, id: string): string {
-  return `The part id "${id}" is used twice; every header and footer part needs an id of its own, unique across both.`;
+  return controller.builderWords().text("controller.repeatedPartId", { id });
 }
 
 /**

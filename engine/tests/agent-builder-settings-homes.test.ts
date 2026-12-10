@@ -518,7 +518,7 @@ describe("history and the author's switch (the five steps)", () => {
     memory.ownSteps = 1;
     memory.ownCeiling = 3;
     vi.spyOn(controller, "redo").mockImplementation(() => {
-      controller.dropError = "This step could not be redone, nor can the ones after it.";
+      controller.dropError = controller.failedStepError = "This step could not be redone, nor can the ones after it.";
       vi.spyOn(controller, "canRedo").mockReturnValue(false);
     });
     const refused = refusalOf(await builder.execute("history", { action: "undo", beyondOwn: true }));

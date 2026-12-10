@@ -297,7 +297,7 @@
   },
   "engine/form-engine/agent/builder/outside-journal.ts": {
     "@typescript-eslint/no-unnecessary-condition": {
-      "count": 3
+      "count": 2
     }
   },
   "engine/form-engine/agent/builder/properties.ts": {
