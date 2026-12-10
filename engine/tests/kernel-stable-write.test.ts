@@ -37,6 +37,16 @@ describe("kernelStableStringify past the recursive writer's depth", () => {
     expect(kernelStableStringify(deep)).toBe(JSON.stringify(kernelSortKeys(deep)));
   });
 
+  it("writes many number-like keys in ascending order, before the rest", () => {
+    const value: Record<string, unknown> = { name: "x", "01": 1 };
+    for (let key = 60000; key > 0; key -= 1) {
+      value[String(key)] = 0;
+    }
+    const text = kernelStableStringify(value);
+    expect(text.startsWith('{"1":0,"2":0,"3":0,')).toBe(true);
+    expect(text.endsWith('"60000":0,"01":1,"name":"x"}')).toBe(true);
+  });
+
   it("writes a 20,000-deep tree without a stack overflow", () => {
     const text = kernelStableStringify(chain(20000));
     expect(text.startsWith('{"kind":"unary","list":[19999,')).toBe(true);

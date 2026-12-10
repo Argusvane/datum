@@ -13,7 +13,7 @@ import {
   kernelAnswerBounds,
   kernelAnswerIsWrongShape,
   kernelAnswerKindCode,
-  kernelIsBlankText,
+  kernelIsEmptyValue,
   type DatePart,
   type FieldInputState
 } from "../../core/schema/answer-kinds.js";
@@ -612,31 +612,7 @@ export function validationCodesRaisedBy(root: ComponentNode, kinds?: Readonly<Re
  * no answer, and the browser must not accept what the server then refuses.
  */
 export function isEmptyValue(value: unknown, type: string): boolean {
-  if (type === "checkbox") {
-    return value !== true;
-  }
-  if (type === "checkboxes") {
-    return (
-      value === null ||
-      typeof value !== "object" ||
-      Array.isArray(value) ||
-      !Object.values(value).some((entry) => entry === true)
-    );
-  }
-  if (value === undefined || value === null) {
-    return true;
-  }
-  if (typeof value === "number" && !Number.isFinite(value)) {
-    return true;
-  }
-  if (typeof value === "string") {
-    // White space and characters that draw nothing are no answer, as the kernel reads them.
-    return kernelIsBlankText(value);
-  }
-  if (Array.isArray(value)) {
-    return value.length === 0;
-  }
-  return false;
+  return kernelIsEmptyValue(value, type);
 }
 
 /**

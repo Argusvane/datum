@@ -48,7 +48,7 @@ const kernelFoldSubmission = (
   values: Record<string, unknown>,
   journey: Journey | undefined
 ): ReturnType<typeof kernelFold> => {
-  const prepared = kernelPrepareDefinition(root, journey, undefined, "fail", undefined, formulaFunctionSignatures());
+  const prepared = kernelPrepareDefinition(root, journey, undefined, undefined, formulaFunctionSignatures());
   return kernelFold(prepared.root, values, prepared.journey as Journey | undefined);
 };
 

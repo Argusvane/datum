@@ -424,7 +424,7 @@ describe("the kernel driver: the snapshot", () => {
 
     // The fold, independently: the definition compiled as the run compiles it, the answers
     // partitioned as the run partitions them, the hidden-required policy applied.
-    const prepared = kernelPrepareDefinition(root, journey, undefined, "fail", undefined, formulaFunctionSignatures());
+    const prepared = kernelPrepareDefinition(root, journey, undefined, undefined, formulaFunctionSignatures());
     const values = kernelPartitionValues(
       { business_structure: "Partnership", items: [{ qty: 3 }] },
       prepared.root,

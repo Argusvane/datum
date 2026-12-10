@@ -273,7 +273,7 @@ export interface WasmSubmissionOutcome {
    * server's side, in document order: what the verdict turned on the day for, when
    * a day was given, or what was left unevaluated for lack of one. Present only when there is
    * one, and whether or not the run blocked. With a journey it also carries page ids: every page
-   * whose `when` or any route's `when` reads the clock.
+   * with a route whose `when` reads the clock.
    */
   clockDependent?: string[];
   /**
@@ -752,9 +752,9 @@ export class WasmValidationHost {
   }
 
   /**
-   * Asks the sandbox one of the three introspection questions: `public` for the
+   * Asks the sandbox one of the four introspection questions: `public` for the
    * definition to serve a browser, `check` for the compile's verdict, `inspect` for the rules
-   * inventory. The request crosses the boundary as canonical JSON with this host's ABI version
+   * inventory, `test` for the form's own tests. The request crosses the boundary as canonical JSON with this host's ABI version
    * filled in, and the answer comes back parsed; an `ok: false` answer is returned, not thrown.
    * Rejects when the instance has no entry point.
    */

@@ -54,6 +54,14 @@ release across npm, Maven Central and PyPI. 0.1.0, 0.2.0 and 0.3.0 are published
 
 ### Fixed
 
+- The validation program writes an object with tens of thousands of number-like keys (`"10000"`) in time that grows
+  with their count. It grew with the square, in the host too before a run's deadline starts: 60,000 such keys took
+  seconds.
+- An edit refused because of a lock that reads a server calculation is `field.lockedByServer` also when the
+  calculated field has a data key or sits in a container that scopes its data; it was `field.locked`, which names a
+  forged answer.
+- `clockDependent` and `serverRules` list the calculations of a repeating section's fields, which the server worked
+  out without listing.
 - A FastAPI host with only the `sign` endpoint on loads its form files; every request was 404 `form.notFound`.
 - Making a PDF on FastAPI answers 503 `server.unavailable` when the form repository or the translation store fails, as
   a submission does; it was a 500.

@@ -218,14 +218,7 @@ export function createFormTestKernelDriver(
   // `runKernel` prepares it. Prepared again in `start` once the journey is known.
   const authored = kernelNormalizeDataGrids(definition.root);
   const formulaPolicy = kernelFormulaPolicy(authored.configuration, undefined);
-  let prepared: KernelPrepared = kernelPrepareDefinition(
-    authored,
-    undefined,
-    undefined,
-    formulaPolicy,
-    undefined,
-    signatures
-  );
+  let prepared: KernelPrepared = kernelPrepareDefinition(authored, undefined, undefined, undefined, signatures);
   const index = kernelFormTestServerIndex(prepared.root);
   const hasLayouts = readPdfConfiguration(definition).length > 0;
   // What reads the clock anywhere in the definition (component rules, page and route
@@ -479,7 +472,7 @@ export function createFormTestKernelDriver(
       // A data grid opens with its starting rows, before the first run reads the answers.
       kernelFormTestServerSeedRows(answers, index, rowsCap);
       if (journey !== undefined) {
-        prepared = kernelPrepareDefinition(authored, journey, undefined, formulaPolicy, undefined, signatures);
+        prepared = kernelPrepareDefinition(authored, journey, undefined, undefined, signatures);
         foldJourney = kernelIsJourney(prepared.journey) ? prepared.journey : undefined;
         // Nothing is completed when a journey starts: it opens on the first page on the path.
         const opened = await run();

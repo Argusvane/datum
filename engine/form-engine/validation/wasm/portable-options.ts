@@ -862,36 +862,32 @@ export function kernelCheckOptions(
     const label = String(index);
     if (Object.prototype.hasOwnProperty.call(refused, label)) {
       const question = found.questions[index] as KernelOptionQuestion;
-      const keys = refused[label] as string[];
       // One error for the question, every key it refused listed.
-      const groups: Array<{ path: string; keys: string[] }> = [{ path: question.path, keys }];
-      for (let at = 0; at < groups.length; at += 1) {
-        const group = groups[at] as { path: string; keys: string[] };
-        if (refusedCode[label] === "option.sourceUnavailable") {
-          errors.push({
-            code: "option.sourceUnavailable",
-            componentId: question.componentId,
-            path: group.path,
-            stage: "options",
-            source: "wasm",
-            parameters: { keys: group.keys, sourceId: question.sourceId as string }
-          });
-          unavailable.push({
-            componentId: question.componentId,
-            path: group.path,
-            sourceId: question.sourceId as string,
-            keys: group.keys
-          });
-        } else {
-          errors.push({
-            code: "option.notAllowed",
-            componentId: question.componentId,
-            path: group.path,
-            stage: "options",
-            source: "wasm",
-            parameters: { keys: group.keys }
-          });
-        }
+      const keys = refused[label] as string[];
+      if (refusedCode[label] === "option.sourceUnavailable") {
+        errors.push({
+          code: "option.sourceUnavailable",
+          componentId: question.componentId,
+          path: question.path,
+          stage: "options",
+          source: "wasm",
+          parameters: { keys, sourceId: question.sourceId as string }
+        });
+        unavailable.push({
+          componentId: question.componentId,
+          path: question.path,
+          sourceId: question.sourceId as string,
+          keys
+        });
+      } else {
+        errors.push({
+          code: "option.notAllowed",
+          componentId: question.componentId,
+          path: question.path,
+          stage: "options",
+          source: "wasm",
+          parameters: { keys }
+        });
       }
     }
   }

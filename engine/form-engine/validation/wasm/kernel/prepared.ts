@@ -43,10 +43,6 @@ export interface KernelPrepared {
   warnings: FormulaProblem[];
   /** The ids of the components whose `rules.value` did not parse. */
   unparsedCalculations: string[];
-  /** The formula-error word the object was prepared under (part of its cache key). */
-  policy: string;
-  /** The risky-pattern word the object was prepared under (part of its cache key). */
-  risky: unknown;
   /** The indexes over `root`, each filled by its first reader; prototype-free. */
   derived: Record<string, unknown>;
 }
@@ -95,7 +91,6 @@ export function kernelPrepareDefinition(
   form: ComponentNode,
   journey: unknown,
   pdf: unknown,
-  policyWord: string,
   riskyWord: unknown,
   signatures: FormulaFunctionSignature[]
 ): KernelPrepared {
@@ -114,8 +109,6 @@ export function kernelPrepareDefinition(
     problems: compiled.problems,
     warnings: compiled.warnings === undefined ? [] : compiled.warnings,
     unparsedCalculations,
-    policy: policyWord,
-    risky: riskyWord,
     derived: kernelRecord() as Record<string, unknown>
   };
 }

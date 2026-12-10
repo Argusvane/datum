@@ -46,19 +46,18 @@ export function kernelIsArrayIndex(key: string): boolean {
  * ascending, whatever order they were added in; the bytes keep that order. The rest sorted by code unit.
  */
 export function kernelStableKeys(object: Record<string, unknown>): string[] {
-  let keys = Object.keys(object).sort();
-  let indexes: string[] | undefined;
+  const keys = Object.keys(object).sort();
+  const indexes: string[] = [];
+  const names: string[] = [];
   for (const key of keys) {
     const lead = key.charCodeAt(0);
-    if (lead >= 48 && lead <= 57 && kernelIsArrayIndex(key)) {
-      (indexes ??= []).push(key);
-    }
+    (lead >= 48 && lead <= 57 && kernelIsArrayIndex(key) ? indexes : names).push(key);
   }
-  if (indexes !== undefined) {
-    indexes.sort((a, b) => Number(a) - Number(b));
-    keys = indexes.concat(keys.filter((key) => indexes!.indexOf(key) < 0));
+  if (indexes.length === 0) {
+    return keys;
   }
-  return keys;
+  indexes.sort((a, b) => Number(a) - Number(b));
+  return indexes.concat(names);
 }
 
 /**
