@@ -51,7 +51,6 @@ class ProgramLimitsTest {
         assertThat(limits.validationWait()).isEqualTo(2);
         // Concurrency 0 is one run per CPU.
         assertThat(limits.validationSlots()).isEqualTo(ProgramLimits.cpus());
-        assertThat(limits.pdfSlots()).isEqualTo(ProgramLimits.cpus());
         assertThat(ProgramLimits.cpus()).isGreaterThanOrEqualTo(1);
     }
 

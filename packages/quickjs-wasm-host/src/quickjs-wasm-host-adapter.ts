@@ -15,7 +15,8 @@ import {
   QuickJsProgramHost,
   VALIDATION_PROFILE,
   assertRequestWithinLimits,
-  type QuickJsExecutionErrorCode
+  type QuickJsExecutionErrorCode,
+  type QuickJsProgramLimits
 } from "./program-host.js";
 import { HEAP_RECYCLE_BYTES, SandboxRecycler } from "./heap-recycle.js";
 import {
@@ -616,6 +617,45 @@ export function proveProgramAbi(answer: () => string, abiVersion: string): void 
       `The sandbox program does not speak ABI ${abiVersion} (${said}); rebuild it`
     );
   }
+}
+
+/** {@link proveProgramAbi} for a host whose calls answer later: `ask` sends the probe and settles with its answer. */
+export async function proveProgramAbiAsync(
+  ask: (probeRequest: string) => Promise<string>,
+  abiVersion: string
+): Promise<void> {
+  let answer: () => string;
+  try {
+    const text = await ask(abiProbeRequest(abiVersion));
+    answer = () => text;
+  } catch (error) {
+    answer = () => {
+      throw error;
+    };
+  }
+  proveProgramAbi(answer, abiVersion);
+}
+
+/** The limits of a host that gives every call its own sandbox: the validation profile with the options that are set. */
+export function perCallLimits(options: Partial<QuickJsProgramLimits>): QuickJsProgramLimits {
+  const { maxEvalMs, memoryLimitBytes, maxStackSizeBytes, maxResultLength, maxRequestDepth, maxRequestLength } =
+    options;
+  const given = { maxEvalMs, memoryLimitBytes, maxStackSizeBytes, maxResultLength, maxRequestDepth, maxRequestLength };
+  const set = Object.entries(given).filter(([, value]) => value !== undefined);
+  return { ...VALIDATION_PROFILE, ...(Object.fromEntries(set) as Partial<QuickJsProgramLimits>) };
+}
+
+/** How long one call to `entry` may run when the host was given no `maxEvalMs`; `ask` is {@link DefinitionBudgets.forRun}'s. */
+export async function perCallBudget(
+  budgets: DefinitionBudgets,
+  entry: string,
+  argument: string,
+  ask: (inspectRequest: string) => Promise<string>
+): Promise<number> {
+  if (entry === "__datum_run") {
+    return withRequestSize(await budgets.forRun(argument, ask), argument);
+  }
+  return entry === "__datum_inspect" ? inspectBudget(argument) : VALIDATION_PROFILE.maxEvalMs;
 }
 
 /** The definition a request carries, as the inspect op takes it. */

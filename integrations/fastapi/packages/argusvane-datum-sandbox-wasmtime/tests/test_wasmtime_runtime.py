@@ -114,7 +114,6 @@ def _io(app: Path, stdin: Path) -> GuestIo:
         stdout=OutputSink(1024),
         stderr=OutputSink(1024),
         argv=("qjs", "--std", "/app/run.js"),
-        entropy=lambda n: b"\0" * n,
     )
 
 

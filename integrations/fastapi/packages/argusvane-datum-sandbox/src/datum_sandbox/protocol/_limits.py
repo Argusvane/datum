@@ -30,8 +30,6 @@ from typing import Final
 from datum_sandbox.wasi import STDERR_CAP, STDOUT_CAP, EngineLimits, RunBudget
 
 MIB: Final = 1024 * 1024
-WASM_PAGE: Final = 64 * 1024
-"""Bytes in one WebAssembly page: the memory floor is the module's initial pages times this."""
 
 #: The memory caps a runtime is built for (`datum.runtime.validation.memory` and `datum.runtime.pdf.memory` defaults).
 DEFAULT_VALIDATION_MEMORY: Final = 32 * MIB

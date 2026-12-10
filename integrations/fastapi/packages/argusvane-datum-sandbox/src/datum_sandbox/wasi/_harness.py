@@ -117,7 +117,6 @@ class RunHarness:
         settings: EngineSettings | None = None,
         on_busy: Callable[[str], None] | None = None,
         clock: Callable[[], float] = time.monotonic,
-        entropy: Callable[[int], bytes] = os.urandom,
     ) -> None:
         """Create a harness with `slots` concurrent runs; `on_busy(reason)` is told of every busy refusal (`"slots"`).
 
@@ -132,7 +131,6 @@ class RunHarness:
         self._settings = settings or EngineSettings()
         self._on_busy = on_busy
         self._clock = clock
-        self._entropy = entropy
         self._lock = threading.Lock()
         self._in_flight = 0
         self._slots_in_use = 0
@@ -325,7 +323,6 @@ class RunHarness:
                 stdout=run.stdout,
                 stderr=run.stderr,
                 argv=tuple(job.argv),
-                entropy=self._entropy,
             )
             if timed:
                 prepared = time.perf_counter()

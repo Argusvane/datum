@@ -217,4 +217,3 @@ class Unavailable:
 
 
 type Availability = Available | Unavailable
-type Entropy = Callable[[int], bytes]

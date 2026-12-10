@@ -1,10 +1,10 @@
 import { createHash } from "node:crypto";
-import { existsSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { FREEZE_INTRINSICS_SNIPPET } from "@argusvane/datum-quickjs-wasm-host";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, onTestFinished } from "vitest";
 
 import { runCli } from "../src/cli.js";
 import { BASE_FORM_ID } from "../src/fixtures/base-form.js";
@@ -129,6 +129,7 @@ describe("the run script and the answer frame of the server hosts", () => {
 
   it("holds the module to its pin before anything compiles it", () => {
     const dir = mkdtempSync(join(tmpdir(), "datum-qjs-wasi-pin-"));
+    onTestFinished(() => rmSync(dir, { recursive: true, force: true }));
     const file = join(dir, "qjs-wasi.wasm");
     writeFileSync(file, "not the module");
     const sha256 = createHash("sha256").update("not the module").digest("hex");
@@ -300,6 +301,7 @@ withWasm("the program on qjs-wasi.wasm", () => {
       return { io: { stdout: () => undefined, stderr: (text: string) => void err.push(text) }, err };
     };
     const dir = mkdtempSync(join(tmpdir(), "datum-qjs-wasi-cli-"));
+    onTestFinished(() => rmSync(dir, { recursive: true, force: true }));
     const program = join(dir, "program.js");
     writeFileSync(program, builtProgramText());
     const alone = io();

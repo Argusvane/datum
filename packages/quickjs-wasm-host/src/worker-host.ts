@@ -4,14 +4,12 @@ import { isSourcePlugin, WASM_ABI_VERSION, type WasmPluginModule } from "@argusv
 import {
   DEFAULT_STARTUP_MS,
   DefinitionBudgets,
-  abiProbeRequest,
-  inspectBudget,
-  proveProgramAbi,
-  withRequestSize
+  perCallBudget,
+  perCallLimits,
+  proveProgramAbiAsync
 } from "./quickjs-wasm-host-adapter.js";
 import {
   QuickJsExecutionError,
-  VALIDATION_PROFILE,
   assertRequestWithinLimits,
   toExecutionError,
   type QuickJsExecutionErrorCode,
@@ -179,15 +177,7 @@ export class QuickJsWorkerHost {
   private readonly budgets = new DefinitionBudgets();
 
   private constructor(options: QuickJsWorkerHostOptions) {
-    this.limits = {
-      ...VALIDATION_PROFILE,
-      ...(options.maxEvalMs !== undefined ? { maxEvalMs: options.maxEvalMs } : {}),
-      ...(options.memoryLimitBytes !== undefined ? { memoryLimitBytes: options.memoryLimitBytes } : {}),
-      ...(options.maxStackSizeBytes !== undefined ? { maxStackSizeBytes: options.maxStackSizeBytes } : {}),
-      ...(options.maxResultLength !== undefined ? { maxResultLength: options.maxResultLength } : {}),
-      ...(options.maxRequestDepth !== undefined ? { maxRequestDepth: options.maxRequestDepth } : {}),
-      ...(options.maxRequestLength !== undefined ? { maxRequestLength: options.maxRequestLength } : {})
-    };
+    this.limits = perCallLimits(options);
     this.program = options.program ?? buildSandboxProgram();
     this.plugins = (options.plugins ?? []).map((plugin) => {
       const source = isSourcePlugin(plugin) ? plugin : toSourcePlugin(plugin);
@@ -213,20 +203,10 @@ export class QuickJsWorkerHost {
     try {
       await host.ensureSandbox();
       if (options.program !== undefined && options.checkProgramAbi !== false) {
-        let reply: { text: string } | { error: unknown };
-        try {
-          reply = {
-            text: await host.send("__datum_inspect", abiProbeRequest(WASM_ABI_VERSION), host.maxStartupMs, Infinity)
-          };
-        } catch (error) {
-          reply = { error };
-        }
-        proveProgramAbi(() => {
-          if ("error" in reply) {
-            throw reply.error;
-          }
-          return reply.text;
-        }, WASM_ABI_VERSION);
+        await proveProgramAbiAsync(
+          (probe) => host.send("__datum_inspect", probe, host.maxStartupMs, Infinity),
+          WASM_ABI_VERSION
+        );
       }
     } catch (error) {
       await host.dispose();
@@ -294,16 +274,9 @@ export class QuickJsWorkerHost {
     const resultCap = entry === "__datum_inspect" ? Infinity : (this.limits.maxResultLength ?? Infinity);
     const budget =
       this.maxEvalMs ??
-      (entry === "__datum_run"
-        ? withRequestSize(
-            await this.budgets.forRun(argument, (request) =>
-              this.send("__datum_inspect", request, this.maxStartupMs, Infinity)
-            ),
-            argument
-          )
-        : entry === "__datum_inspect"
-          ? inspectBudget(argument)
-          : VALIDATION_PROFILE.maxEvalMs);
+      (await perCallBudget(this.budgets, entry, argument, (request) =>
+        this.send("__datum_inspect", request, this.maxStartupMs, Infinity)
+      ));
     return this.send(entry, argument, budget, resultCap);
   }
 

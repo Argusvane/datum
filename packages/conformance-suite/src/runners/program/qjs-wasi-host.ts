@@ -80,25 +80,23 @@ const GUEST = [
   "process.exitCode = code;"
 ].join("\n");
 
-/** The module rewritten with the stack guard, once per module: its file, its hash and its stack's top. */
-interface GuardedFile {
-  path: string;
+/** The module rewritten with the stack guard, once per module: its bytes, their hash and its stack's top. */
+interface GuardedModule {
+  bytes: Uint8Array;
   sha256: string;
   top: number;
 }
-const guardedFiles = new Map<string, GuardedFile>();
+const guardedModules = new Map<string, GuardedModule>();
 
-function guardedFile(module: QjsWasiModule): GuardedFile {
-  const known = guardedFiles.get(module.sha256);
+function guardedModule(module: QjsWasiModule): GuardedModule {
+  const known = guardedModules.get(module.sha256);
   if (known !== undefined) {
     return known;
   }
-  const rewritten = guardStack(module.bytes);
-  const path = join(mkdtempSync(join(tmpdir(), "datum-qjs-wasi-guarded-")), "qjs-wasi.guarded.wasm");
-  writeFileSync(path, rewritten.bytes);
-  const file = { path, sha256: createHash("sha256").update(rewritten.bytes).digest("hex"), top: rewritten.top };
-  guardedFiles.set(module.sha256, file);
-  return file;
+  const { bytes, top } = guardStack(module.bytes);
+  const guarded = { bytes, sha256: createHash("sha256").update(bytes).digest("hex"), top };
+  guardedModules.set(module.sha256, guarded);
+  return guarded;
 }
 
 export interface QjsWasiHostOptions {
@@ -282,11 +280,13 @@ export class QjsWasiHost {
 
   /** One guest run: a fresh `/app` with the program and this script, stdin written whole, the budget from the started marker. */
   private guest(script: string, stdin: string, budgetMs: number): Promise<GuestOutcome> {
-    const guard = guardedFile(this.options.module);
+    const guard = guardedModule(this.options.module);
     const work = mkdtempSync(join(tmpdir(), "datum-qjs-wasi-"));
     const app = join(work, "app");
     mkdirSync(app);
     const stackFile = join(work, "stack");
+    const guardedPath = join(work, "qjs-wasi.guarded.wasm");
+    writeFileSync(guardedPath, guard.bytes);
     writeFileSync(join(app, APP_PROGRAM), this.options.program);
     writeFileSync(join(app, APP_RUN_SCRIPT), script);
     const startedMark = Buffer.from(marker(stdin.slice(0, 32), "started"));
@@ -302,7 +302,7 @@ export class QjsWasiHost {
           "--",
           this.options.module.path,
           this.options.module.sha256,
-          guard.path,
+          guardedPath,
           guard.sha256,
           stackFile,
           app,

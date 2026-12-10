@@ -12,7 +12,6 @@ from datum_sandbox.wasi._records import (
     EngineInfo,
     EngineLimits,
     EngineSettings,
-    Entropy,
     GuestEnd,
     GuestRun,
     RunBudget,
@@ -34,7 +33,6 @@ class GuestIo:
     stdout: OutputSink
     stderr: OutputSink
     argv: tuple[str, ...]
-    entropy: Entropy
 
 
 class GuestInstance(Protocol):
@@ -66,7 +64,7 @@ class GuestEngine(Protocol):
     """What an engine supplies to `RunHarness`: wire WASI, instantiate under the run's budget, without starting."""
 
     def instantiate(self, io: GuestIo, budget: RunBudget, /) -> GuestInstance:
-        """Wire the streams, argv, entropy and directory and instantiate under the budget; do not start.
+        """Wire the streams, argv and directory and instantiate under the budget; do not start.
 
         The budget is the whole record of the run: the engine limits guest memory to `budget.memory_bytes` and may arm
         its own stop from `budget.wall_seconds` (the harness asks for a stop at the wall budget either way).

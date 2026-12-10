@@ -14,32 +14,7 @@
  * the rest, about 270 ms under Node on a quiet machine.
  */
 import { kernelStableStringify } from "@argusvane/datum-engine";
-import {
-  PDF_ABI_VERSION,
-  PdfKernelError,
-  base64ToBytes,
-  unwrapPdfResponse,
-  type PdfCapabilities,
-  type PdfCompleteRequest,
-  type PdfCompleteResult,
-  type PdfDocumentRequest,
-  type PdfFillRequest,
-  type PdfFillResult,
-  type PdfInspectRequest,
-  type PdfKernelRequest,
-  type PdfKernelResponse,
-  type PdfLayoutRequest,
-  type PdfLayoutResult,
-  type PdfRenderProvider,
-  type PdfRenderRequest,
-  type PdfRenderResult,
-  type PdfSignRequest,
-  type PdfSignResult,
-  type PdfTemplateInfo,
-  type PdfTimestampRequest,
-  type PdfVerifyRequest,
-  type PdfVerifyResult
-} from "@argusvane/datum-engine/render";
+import { PdfKernelError, type PdfKernelRequest, type PdfKernelResponse } from "@argusvane/datum-engine/render";
 import {
   DOCUMENT_PROFILE,
   QuickJsExecutionError,
@@ -48,6 +23,7 @@ import {
   type QuickJsProgramHost,
   type QuickJsProgramLimits
 } from "@argusvane/datum-quickjs-wasm-host";
+import { PdfProgramProvider } from "./program-provider.js";
 
 export const QUICKJS_PDF_PROVIDER_ID = "datum-pdf-kernel-quickjs";
 
@@ -93,15 +69,13 @@ export async function loadPdfProgram(location?: string): Promise<string> {
 
 function toKernelError(error: unknown): never {
   if (error instanceof QuickJsExecutionError) {
-    const code = error.code === "interrupted" ? "internal" : "internal";
-    throw new PdfKernelError(code, `QuickJS ${error.code}: ${error.message}`);
+    throw new PdfKernelError("internal", `QuickJS ${error.code}: ${error.message}`);
   }
   throw error;
 }
 
-export class QuickJsPdfProvider implements PdfRenderProvider {
+export class QuickJsPdfProvider extends PdfProgramProvider {
   public readonly id = QUICKJS_PDF_PROVIDER_ID;
-  public readonly abiVersion = PDF_ABI_VERSION;
 
   /** The sandbox `create` built and no call has run in yet; taken (and cleared) by the first call. */
   private prepared: QuickJsProgramHost | undefined;
@@ -113,6 +87,7 @@ export class QuickJsPdfProvider implements PdfRenderProvider {
     private readonly limits: QuickJsProgramLimits,
     prepared: QuickJsProgramHost
   ) {
+    super();
     this.prepared = prepared;
   }
 
@@ -142,7 +117,7 @@ export class QuickJsPdfProvider implements PdfRenderProvider {
     }
   }
 
-  private async exchange(request: PdfKernelRequest): Promise<PdfKernelResponse> {
+  protected async exchange(request: PdfKernelRequest): Promise<PdfKernelResponse> {
     if (this.disposed) {
       throw new PdfKernelError("internal", "The QuickJS PDF provider is disposed");
     }
@@ -160,138 +135,6 @@ export class QuickJsPdfProvider implements PdfRenderProvider {
       // A runtime a host-side error unwound through is left allocated by dispose; its instance goes with it.
       host?.dispose();
     }
-  }
-
-  public async render(request: PdfRenderRequest): Promise<PdfRenderResult> {
-    const response = unwrapPdfResponse(await this.exchange(request));
-    if (response.op !== "render") {
-      throw new Error(`Unexpected response op ${response.op}`);
-    }
-    return {
-      bytes: base64ToBytes(response.bytes),
-      pageCount: response.pageCount,
-      pages: response.pages,
-      warnings: response.warnings,
-      providerId: this.id,
-      ...(response.pdfa ? { pdfa: response.pdfa } : {}),
-      ...(response.attachments ? { attachments: response.attachments } : {}),
-      ...(response.signing ? { signing: response.signing } : {})
-    };
-  }
-
-  public async layout(request: PdfLayoutRequest): Promise<PdfLayoutResult> {
-    const response = unwrapPdfResponse(await this.exchange(request));
-    if (response.op !== "layout") {
-      throw new Error(`Unexpected response op ${response.op}`);
-    }
-    return { pages: response.pages, warnings: response.warnings };
-  }
-
-  public async fill(request: PdfFillRequest): Promise<PdfFillResult> {
-    const response = unwrapPdfResponse(await this.exchange(request));
-    if (response.op !== "fill") {
-      throw new Error(`Unexpected response op ${response.op}`);
-    }
-    return {
-      bytes: base64ToBytes(response.bytes),
-      pageCount: response.pageCount,
-      pages: [],
-      fields: response.fields,
-      ...(response.areas ? { areas: response.areas } : {}),
-      warnings: response.warnings,
-      providerId: this.id,
-      ...(response.pdfa ? { pdfa: response.pdfa } : {}),
-      ...(response.attachments ? { attachments: response.attachments } : {}),
-      ...(response.signing ? { signing: response.signing } : {})
-    };
-  }
-
-  public async inspect(request: PdfInspectRequest): Promise<PdfTemplateInfo> {
-    const response = unwrapPdfResponse(await this.exchange(request));
-    if (response.op !== "inspect") {
-      throw new Error(`Unexpected response op ${response.op}`);
-    }
-    return response.info;
-  }
-
-  public async document(request: PdfDocumentRequest) {
-    const response = unwrapPdfResponse(await this.exchange(request));
-    if (response.op !== "document") {
-      throw new Error(`Unexpected response op ${response.op}`);
-    }
-    return {
-      bytes: base64ToBytes(response.bytes),
-      pageCount: response.pageCount,
-      pages: response.pages,
-      warnings: response.warnings,
-      providerId: this.id,
-      ...(response.fields ? { fields: response.fields } : {}),
-      ...(response.areas ? { areas: response.areas } : {}),
-      ...(response.pdfa ? { pdfa: response.pdfa } : {}),
-      ...(response.attachments ? { attachments: response.attachments } : {}),
-      ...(response.signing ? { signing: response.signing } : {}),
-      // Which layout printed and how it was chosen.
-      ...(response.layoutId !== undefined ? { layoutId: response.layoutId } : {}),
-      ...(response.layoutKind ? { layoutKind: response.layoutKind } : {}),
-      ...(response.layoutChoice ? { layoutChoice: response.layoutChoice } : {})
-    };
-  }
-
-  public async sign(request: PdfSignRequest): Promise<PdfSignResult> {
-    const response = unwrapPdfResponse(await this.exchange(request));
-    if (response.op !== "sign") {
-      throw new Error(`Unexpected response op ${response.op}`);
-    }
-    return {
-      bytes: base64ToBytes(response.bytes),
-      signing: response.signing,
-      warnings: response.warnings,
-      providerId: this.id
-    };
-  }
-
-  public async complete(request: PdfCompleteRequest): Promise<PdfCompleteResult> {
-    const response = unwrapPdfResponse(await this.exchange(request));
-    if (response.op !== "complete") {
-      throw new Error(`Unexpected response op ${response.op}`);
-    }
-    return {
-      bytes: base64ToBytes(response.bytes),
-      field: response.field,
-      cms: response.cms,
-      timestamped: response.timestamped,
-      providerId: this.id
-    };
-  }
-
-  public async timestampRequest(request: PdfTimestampRequest): Promise<Uint8Array> {
-    const response = unwrapPdfResponse(await this.exchange(request));
-    if (response.op !== "timestampRequest") {
-      throw new Error(`Unexpected response op ${response.op}`);
-    }
-    return base64ToBytes(response.request);
-  }
-
-  public async verify(request: PdfVerifyRequest): Promise<PdfVerifyResult> {
-    const response = unwrapPdfResponse(await this.exchange(request));
-    if (response.op !== "verify") {
-      throw new Error(`Unexpected response op ${response.op}`);
-    }
-    return {
-      signatures: response.signatures,
-      attachments: response.attachments,
-      warnings: response.warnings,
-      ...(response.documentId !== undefined ? { documentId: response.documentId } : {}),
-      providerId: this.id
-    };
-  }
-
-  public async capabilities(): Promise<PdfCapabilities> {
-    const response = unwrapPdfResponse(await this.exchange({ abi: PDF_ABI_VERSION, op: "capabilities" }));
-    if (response.op !== "capabilities") {
-      throw new Error(`Unexpected response op ${response.op}`);
-    }
-    return { abi: response.abi, kernelVersion: response.kernelVersion };
   }
 
   public dispose(): void {
