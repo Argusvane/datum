@@ -11,7 +11,6 @@ import type {
 } from "../../controller/builder-controller.js";
 import { defaultIconSet, type IconSet } from "../../../render/icons/icon-set.js";
 import { BuilderControllerElement } from "../controller-element.js";
-import { SR_ONLY } from "../shared/sr-only.js";
 
 /**
  * Base for the independently-usable builder panels. Assign a shared
@@ -243,5 +242,8 @@ export abstract class BuilderPanelElement extends BuilderControllerElement {
  */
 export const PANEL_TITLE_STYLES = `
   .panel-title { margin: 0; font: inherit; color: inherit; }
-  .panel-title--hidden { ${SR_ONLY} }
+  .panel-title--hidden {
+    position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden;
+    clip: rect(0 0 0 0); white-space: nowrap; border: 0;
+  }
 `;
