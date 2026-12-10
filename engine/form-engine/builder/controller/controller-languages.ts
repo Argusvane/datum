@@ -255,7 +255,7 @@ export function setTranslations(
   const localizationBefore = controller.localizationValue;
   let localization = localizationBefore;
   for (const locale of added) {
-    const grown = localizationWithAdded(controller, localization, locale.code, locale.label ?? "", locale.sourceLocale);
+    const grown = localizationWithAdded(localization, locale.code, locale.label ?? "", locale.sourceLocale);
     if (grown !== undefined) {
       localization = grown;
     }
@@ -345,7 +345,7 @@ export function addLocale(
   label: string,
   sourceLocale?: string
 ): boolean {
-  const next = localizationWithAdded(controller, controller.localizationValue, code, label, sourceLocale);
+  const next = localizationWithAdded(controller.localizationValue, code, label, sourceLocale);
   if (next === undefined) {
     return false;
   }
@@ -359,7 +359,6 @@ export function addLocale(
  * additions {@link setTranslations} makes in its one step.
  */
 export function localizationWithAdded(
-  controller: ControllerInternals,
   current: LocalizationConfiguration | undefined,
   code: string,
   label: string,

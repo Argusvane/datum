@@ -50,6 +50,7 @@ import { treeViewDescendants, walkTreeView, type NestedTreeNodeView } from "../t
 import { BuilderPanelElement } from "./builder-panels.js";
 import type { BuilderController } from "../controller/builder-controller.js";
 import { builderTokens, esc } from "./builder-shared.js";
+import { SR_ONLY } from "./shared/sr-only.js";
 
 export const DATUM_BUILDER_VARIABLES_PANEL_TAG = "datum-builder-variables-panel";
 
@@ -575,7 +576,7 @@ const VARIABLES_STYLES = `
   .variable-label { font-size: var(--db-text-md); }
   .variable-note { font-size: var(--db-text-xs); color: var(--db-ink-muted); }
   .variable[data-copied] .variable-note { color: inherit; }
-  .variables-status { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .variables-status { ${SR_ONLY} }
 `;
 
 /** What the panel draws, flattened, so two paints that would look the same can be told apart cheaply. */

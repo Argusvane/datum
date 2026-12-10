@@ -127,6 +127,7 @@ import {
   restoreFocusSnapshot,
   type FocusSnapshot
 } from "../web-component/shared/focus-snapshot.js";
+import { SR_ONLY } from "../web-component/shared/sr-only.js";
 
 export const DATUM_BUILDER_LOGIC_TAG = "datum-builder-logic";
 
@@ -3335,7 +3336,7 @@ const LOGIC_STYLES = `
     font-family: var(--db-font); font-size: var(--db-text-md); color: var(--db-ink);
   }
   .logic[data-editing] { grid-template-columns: 220px minmax(0, 1fr) minmax(var(--db-editor-min), var(--db-editor-max)); }
-  .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+  .sr-only { ${SR_ONLY} }
   .muted { color: var(--db-ink-muted); }
   .small { font-size: var(--db-text-sm); }
   .logic-filters { align-self: start; padding: var(--db-space-2); display: grid; gap: var(--db-space-2); }

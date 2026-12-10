@@ -351,7 +351,7 @@ export function moveAllowance(
       ) {
         deep = false;
       } else {
-        const after = scratchAfter(controller, root, move);
+        const after = scratchAfter(root, move);
         deep = after !== undefined && structureProblem(root, after) !== undefined;
       }
       tooDeep.set(level, deep);

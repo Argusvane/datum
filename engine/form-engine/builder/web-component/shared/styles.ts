@@ -7,6 +7,7 @@ import { FORMULA_EDITOR_STYLES } from "../../formula/formula-editor-styles.js";
 import { studioLightValue, studioTokenDeclarations, studioTokenRules } from "../studio-tokens.js";
 import { STUDIO_DARK_TOKENS } from "../studio-dark-theme.js";
 import { MODAL_BACKDROP_CLIP, MODAL_H, MODAL_INSET, MODAL_W } from "../modal-place.js";
+import { SR_ONLY } from "./sr-only.js";
 
 /**
  * The box a docked panel draws itself in: the palette's, the outline's, the inspector's — and
@@ -671,10 +672,7 @@ export const CANVAS_PANEL_STYLES = `
   .panel--canvas { position: relative; }
   .canvas-page:focus { outline: none; }
   .canvas-page:focus-visible { outline: 2px solid var(--db-focus); outline-offset: -4px; border-radius: var(--db-radius-lg); }
-  .sr-only {
-    position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden;
-    clip: rect(0 0 0 0); white-space: nowrap; border: 0;
-  }
+  .sr-only { ${SR_ONLY} }
   /*
    * The canvas bar and the selection bar sit in fixed places over the part of the canvas the
    * drawers leave showing: --db-side-w and --db-props-w say how far each reaches (capped as the
@@ -1183,7 +1181,7 @@ export const PROPERTIES_STYLES = `
   .field-error { margin: var(--db-space-1) 0 0; font-size: var(--db-text-sm); color: var(--db-danger); }
   /* The box a problem names: see .property-row input[aria-invalid] after the field rules, which it has to follow. */
   /* Read out, never shown: what a refused Save or a jump to a problem says. */
-  .sr-status { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .sr-status { ${SR_ONLY} }
   /*
    * Sections fold like the rules and translations do. No box: each is a plain heading row
    * (sentence case, the muted 12px heading) with a divider above it, and its rows beneath.

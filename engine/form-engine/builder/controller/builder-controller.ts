@@ -73,7 +73,7 @@ import { createComponentEditorContext } from "../property-editor/component-edito
 import { BuilderWords, type BuilderTextCatalog } from "../logic/builder-texts.js";
 import { composePropertyEditor } from "../property-editor/editor-composer.js";
 import { normalizeTrySubmission, type TrySubmissionSettings, type TrySubmissionUpdate } from "./try-submission.js";
-import { dependentsOf, withoutDependents, type Dependent, type DependentsSource } from "./dependents.js";
+import { dependentsOf, type Dependent, type DependentsSource } from "./dependents.js";
 import { dataPlaceErrorFor, assertFitsAt } from "./controller-data-paths.js";
 import {
   type ComponentDraft,
@@ -161,7 +161,6 @@ import type {
   BuilderRenameStepped,
   BuilderRenameNote,
   LocaleChanges,
-  BuilderChangeEvent,
   BuilderControllerEventMap,
   Listener
 } from "./controller-types.js";

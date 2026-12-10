@@ -331,7 +331,7 @@ export function pageIdProblemsFor(controller: ControllerInternals, componentId: 
 }
 
 /** Throws, before any step is made, when a write would give a node a page id no translation could be keyed by. */
-export function refuseReservedPageId(controller: ControllerInternals, before: unknown, after: unknown): void {
+export function refuseReservedPageId(before: unknown, after: unknown): void {
   const reserved = newReservedPageId(before, after);
   if (reserved !== undefined) {
     throw new Error(reservedPageIdMessage(reserved));

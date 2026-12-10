@@ -58,10 +58,9 @@ const ENGLISH_WORDS = areaWords();
  */
 export const DATA_MODEL_IMPORT_STYLES = `
   .dm-body { flex: 1; min-height: 0; overflow: auto; display: flex; flex-direction: column; gap: var(--db-space-3); }
-  .dm-intro, .dm-hint { margin: 0; color: var(--db-ink-muted); font-size: var(--db-text-sm); line-height: 1.4; }
+  .dm-intro { margin: 0; color: var(--db-ink-muted); font-size: var(--db-text-sm); line-height: 1.4; }
   .dm-toolbar { display: flex; gap: var(--db-space-2); align-items: center; flex-wrap: wrap; }
   .dm-toolbar > * { min-width: 0; }
-  .dm-filter { flex: 1 1 120px; }
   /* The boxes are the shared ones (the 14px text box, the focus ring); the paste box adds its height and the code face. */
   .dm-body input[type="search"]::placeholder, .dm-input::placeholder { color: var(--db-ink-subtle); }
   .dm-input { width: 100%; min-height: 140px; resize: vertical; font-family: var(--db-font-mono); line-height: 1.45; white-space: pre; overflow: auto; }

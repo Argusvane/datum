@@ -5,6 +5,9 @@
  * token (`web-component/studio-tokens.ts`), so a builder theme restyles the panel with the rest.
  * No backticks inside this literal (it is a template string; see the builder CSS memory).
  */
+
+import { SR_ONLY } from "../web-component/shared/sr-only.js";
+
 export const TESTS_PANEL_STYLES = `
   /*
    * The panel is a stack of cards (the drawer draws none): the view's cards scroll in .tests-in,
@@ -61,7 +64,7 @@ export const TESTS_PANEL_STYLES = `
   .tests-foot--end { justify-content: flex-end; }
   /* The view between the frame and its parts adds no box: the frame's column lays the parts out. */
   .tests-view { display: contents; }
-  .tests-status { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .tests-status { ${SR_ONLY} }
   .tests-note { margin: 0; font-size: var(--db-text-sm); color: var(--db-ink-muted); }
   /* The problems under the box: a list of buttons that lead to their line. The editor's own sheet
      hides an element of this class inside its box for assistive technology; this list is shown. */

@@ -19,7 +19,7 @@ import { esc } from "../builder-shared.js";
 import { kernelJsonAnswers } from "../../../core/state/submittable-fold.js";
 import { authorCalendarDay } from "../../author-day.js";
 import { buildValuePaths } from "../../../core/tree/data-scope.js";
-import type { CanvasTryForm, DatumBuilderCanvasElement } from "./canvas-element.js";
+import type { CanvasTryForm } from "./canvas-element.js";
 import type { CanvasInternals } from "./canvas-shared.js";
 import { walkNodes } from "../../../core/tree/walk.js";
 

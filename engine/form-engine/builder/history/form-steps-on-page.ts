@@ -41,7 +41,7 @@ type FormHistory = Pick<BuilderController, "undoMark" | "redoMark" | "undo" | "r
 /** Each document controller's undo and redo marks as they stood. */
 type Marks = Map<BuilderController, [object | undefined, object | undefined]>;
 
-export interface FormStepsOnPage<T> extends BuilderModeHistory {
+export interface FormStepsOnPage extends BuilderModeHistory {
   /**
    * Runs a catalog action as one step of the form's history, held by the designer on the page:
    * the block's change over the run, whether or not a translation moved with it. Every step the
@@ -112,7 +112,7 @@ export function formStepsOnPage<T>(
   block: () => T,
   command: (before: T, after: T) => BuilderCommand,
   onPage: () => boolean
-): FormStepsOnPage<T> {
+): FormStepsOnPage {
   const changed = (): void => listeners.notify();
   /** Set while a {@link FormStepsOnPage.stepped} run goes: only the outermost records. */
   let running = 0;
@@ -219,7 +219,7 @@ export function formStepsOnPage<T>(
    * made): weak both ways, as the marks are the histories' own entries.
    */
   const followUps = new WeakMap<object, object>();
-  const steps: FormStepsOnPage<T> = {
+  const steps: FormStepsOnPage = {
     stepped: (run) => {
       const before = block();
       inJoin(run, (controller) => {
