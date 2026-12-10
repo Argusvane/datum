@@ -11,8 +11,6 @@ import java.util.Optional;
 import java.util.function.BiFunction;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
-import org.springframework.core.io.buffer.DataBufferLimitException;
-import org.springframework.core.io.buffer.DataBufferUtils;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.http.MediaType;
 import org.springframework.web.reactive.function.server.ServerRequest;
@@ -105,23 +103,7 @@ public final class PdfWebFluxHandlers {
         } catch (RuntimeException refusal) {
             return Mono.error(refusal);
         }
-        long cap = api.maxPdfBytes();
-        if (request.exchange().getRequest().getHeaders().getContentLength() > cap) {
-            return Mono.error(api.fileTooLarge());
-        }
-        int limit = (int) Math.min(Integer.MAX_VALUE - 8, cap);
-        return DataBufferUtils.join(request.exchange().getRequest().getBody(), limit)
-                .map(buffer -> {
-                    try {
-                        byte[] bytes = new byte[buffer.readableByteCount()];
-                        buffer.read(bytes);
-                        return bytes;
-                    } finally {
-                        DataBufferUtils.release(buffer);
-                    }
-                })
-                .onErrorMap(DataBufferLimitException.class, e -> api.fileTooLarge())
-                .defaultIfEmpty(new byte[0]);
+        return WebFluxBodies.readBytes(request.exchange().getRequest(), api.maxPdfBytes(), api::fileTooLarge);
     }
 
     private static Mono<Optional<Principal>> principal(ServerRequest request) {

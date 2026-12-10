@@ -4,6 +4,7 @@ import com.argusvane.datum.core.DatumEventPublisher;
 import com.argusvane.datum.core.ProgramUnavailableException;
 import com.argusvane.datum.core.RequestTooLargeException;
 import com.argusvane.datum.core.assets.HostBindings;
+import com.argusvane.datum.core.canonical.CanonicalJson;
 import com.argusvane.datum.core.contracts.DatumJson;
 import com.argusvane.datum.core.contracts.PdfCapabilitiesResponse;
 import com.argusvane.datum.core.contracts.PdfSigningHandoff;
@@ -661,7 +662,7 @@ public final class PdfService {
         customize(request, "render", given);
         defaults(request, "render", given);
         Answered answered = answer(request, false, false);
-        PdfResult result = validated(produced(answered, "render"), "render", given.formKey(), false);
+        PdfResult result = validated(produced(answered), "render", given.formKey(), false);
         if (result.signing() == null) {
             publish(new PdfRenderedEvent(given.formKey(), "render", result.bytes(), "", false, false));
         }
@@ -708,7 +709,7 @@ public final class PdfService {
         stamp(copy, "fill");
         customize(copy, "fill", given);
         defaults(copy, "fill", given);
-        PdfResult result = validated(produced(answer(copy, false, false), "fill"), "fill", given.formKey(), false);
+        PdfResult result = validated(produced(answer(copy, false, false)), "fill", given.formKey(), false);
         if (result.signing() == null) {
             publish(new PdfRenderedEvent(given.formKey(), "fill", result.bytes(), "", false, false));
         }
@@ -765,7 +766,7 @@ public final class PdfService {
         stamp(request, "sign");
         customize(request, "sign", given);
         defaults(request, "sign", given);
-        PdfResult result = produced(answer(request, false, false), "sign");
+        PdfResult result = produced(answer(request, false, false));
         if (result.signing() == null) {
             throw PdfException.noPdf("The PDF program prepared no signature.");
         }
@@ -1094,7 +1095,7 @@ public final class PdfService {
         }
         if (plan.spec() == null) {
             request.remove("signature");
-            return produced(answer(request, false, false), "document");
+            return produced(answer(request, false, false));
         }
         request.set("signature", plan.spec().deepCopy());
         return prepareSignature(request);
@@ -1106,7 +1107,7 @@ public final class PdfService {
         if (signature == null || !signature.isObject()) {
             throw PdfException.noPdf("A signature is prepared only for a request that carries one.");
         }
-        PdfResult result = produced(answer(request, false, false), "document");
+        PdfResult result = produced(answer(request, false, false));
         if (result.signing() == null) {
             throw PdfException.noPdf("The PDF program prepared no signature.");
         }
@@ -1805,7 +1806,7 @@ public final class PdfService {
     }
 
     /** A produced reply ({@code document}, {@code render}, {@code fill}, {@code sign}) read. */
-    private PdfResult produced(Answered answered, String op) {
+    private PdfResult produced(Answered answered) {
         ObjectNode answer = answered.answer();
         byte[] bytes = pdf(answer.get("bytes"));
         List<ObjectNode> warnings = new ArrayList<>();
@@ -1876,11 +1877,7 @@ public final class PdfService {
     }
 
     static String sha256(byte[] bytes) {
-        try {
-            return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(bytes));
-        } catch (NoSuchAlgorithmException e) {
-            throw new IllegalStateException("SHA-256 is required of every Java platform", e);
-        }
+        return CanonicalJson.sha256Hex(bytes);
     }
 
     /** Base64 of a JSON string by the JDK's basic decoder (the standard alphabet, no line breaks): null for anything else. */
@@ -2090,13 +2087,13 @@ public final class PdfService {
             return this;
         }
 
-        /** The clock of {@code env.createdAt} and of verification. */
         /** Where the {@value DatumObservationNames#PDF} observations go; none by default. */
         public Builder observations(DatumObservations observations) {
             this.observations = observations;
             return this;
         }
 
+        /** The clock of {@code env.createdAt} and of verification. */
         public Builder clock(Clock clock) {
             this.clock = clock;
             return this;

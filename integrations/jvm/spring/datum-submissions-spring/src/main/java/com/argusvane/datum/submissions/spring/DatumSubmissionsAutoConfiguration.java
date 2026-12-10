@@ -35,8 +35,6 @@ import com.argusvane.datum.web.json.DatumJsonMapper;
 import com.argusvane.datum.web.monitoring.DatumCapability;
 import com.argusvane.datum.web.monitoring.DatumMeters;
 import java.time.Clock;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnBean;
@@ -68,8 +66,6 @@ import org.springframework.context.annotation.Configuration;
         })
 @ConditionalOnProperty(prefix = "datum", name = "enabled", matchIfMissing = true)
 public final class DatumSubmissionsAutoConfiguration {
-
-    private static final Logger LOG = LoggerFactory.getLogger(DatumSubmissionsAutoConfiguration.class);
 
     /**
      * The {@code submissions} capability ({@code engine}, {@code engineRelease}, {@code engineMode} in {@code info.datum}),

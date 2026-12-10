@@ -2,6 +2,7 @@ package com.argusvane.datum.springweb.webflux;
 
 import com.argusvane.datum.web.json.DatumJsonMapper;
 import com.argusvane.datum.web.json.JsonBodies;
+import java.util.function.Supplier;
 import org.springframework.core.io.buffer.DataBufferLimitException;
 import org.springframework.core.io.buffer.DataBufferUtils;
 import org.springframework.http.server.reactive.ServerHttpRequest;
@@ -24,9 +25,14 @@ public final class WebFluxBodies {
         } catch (RuntimeException refusal) {
             return Mono.error(refusal);
         }
-        long declared = request.getHeaders().getContentLength();
-        if (declared > cap) {
-            return Mono.error(JsonBodies.tooLarge(cap));
+        return readBytes(request, cap, () -> JsonBodies.tooLarge(cap));
+    }
+
+    /** The raw body, at most {@code cap} bytes: {@code tooLarge}'s exception past it, declared or counted on the stream. */
+    public static Mono<byte[]> readBytes(
+            ServerHttpRequest request, long cap, Supplier<? extends RuntimeException> tooLarge) {
+        if (request.getHeaders().getContentLength() > cap) {
+            return Mono.error(tooLarge.get());
         }
         int limit = (int) Math.min(Integer.MAX_VALUE - 8, cap);
         return DataBufferUtils.join(request.getBody(), limit)
@@ -39,7 +45,7 @@ public final class WebFluxBodies {
                         DataBufferUtils.release(buffer);
                     }
                 })
-                .onErrorMap(DataBufferLimitException.class, e -> JsonBodies.tooLarge(cap))
+                .onErrorMap(DataBufferLimitException.class, e -> tooLarge.get())
                 .defaultIfEmpty(new byte[0]);
     }
 

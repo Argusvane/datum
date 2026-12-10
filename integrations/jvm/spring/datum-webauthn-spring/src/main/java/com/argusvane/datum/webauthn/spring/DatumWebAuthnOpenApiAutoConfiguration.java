@@ -4,8 +4,6 @@ import com.argusvane.datum.springweb.autoconfigure.DatumOpenApiAutoConfiguration
 import com.argusvane.datum.springweb.spring.DatumOpenApi;
 import com.argusvane.datum.springweb.spring.DatumOpenApiSupport;
 import com.argusvane.datum.webauthn.web.PasskeysRoutes;
-import io.swagger.v3.oas.models.OpenAPI;
-import io.swagger.v3.oas.models.Paths;
 import java.util.List;
 import org.springdoc.core.models.GroupedOpenApi;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
@@ -52,23 +50,6 @@ public final class DatumWebAuthnOpenApiAutoConfiguration {
     @ConditionalOnWebApplication(type = Type.REACTIVE)
     GroupedOpenApi datumWebAuthnReactiveGroup(DatumOpenApiSupport support, PasskeysRoutes routes) {
         GroupedOpenApi group = support.group("webauthn", List.of(ANNOTATED_PATH, ANNOTATED_PATH + "/**"), List.of());
-        if (!routes.path().equals(ANNOTATED_PATH)) {
-            group.addAllOpenApiCustomizer(List.of(openApi -> rebase(openApi, routes.path())));
-        }
-        return group;
-    }
-
-    static void rebase(OpenAPI openApi, String path) {
-        Paths paths = openApi.getPaths();
-        if (paths == null) {
-            return;
-        }
-        Paths moved = new Paths();
-        paths.forEach((key, item) -> moved.addPathItem(
-                key.equals(ANNOTATED_PATH) || key.startsWith(ANNOTATED_PATH + "/")
-                        ? path + key.substring(ANNOTATED_PATH.length())
-                        : key,
-                item));
-        openApi.setPaths(moved);
+        return DatumOpenApiSupport.rebased(group, ANNOTATED_PATH, routes.path());
     }
 }

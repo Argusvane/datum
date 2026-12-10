@@ -23,6 +23,7 @@ import com.argusvane.datum.forms.translation.TranslationCatalogStore;
 import com.argusvane.datum.sandbox.protocol.DefinitionDepth;
 import com.argusvane.datum.sandbox.protocol.JsonSize;
 import com.argusvane.datum.sandbox.protocol.SandboxException;
+import com.argusvane.datum.sandbox.protocol.StrictJson;
 import com.argusvane.datum.ui.UiSettings;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
@@ -30,12 +31,9 @@ import java.security.Principal;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
-import java.util.ArrayDeque;
 import java.util.ArrayList;
-import java.util.Deque;
 import java.util.LinkedHashSet;
 import java.util.List;
-import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
@@ -335,7 +333,7 @@ public final class BuilderService {
             Supplier<Optional<LocaleChanges>> changes,
             Principal principal) {
         Objects.requireNonNull(decoded, "definition");
-        if (holdsUnpairedSurrogate(decoded)) {
+        if (StrictJson.holdsUnpairedSurrogate(decoded)) {
             return new BuilderOutcome.Malformed("The definition is not JSON.");
         }
         List<DefinitionShape.Finding> found = new ArrayList<>(DefinitionShape.problemList(decoded));
@@ -364,7 +362,7 @@ public final class BuilderService {
     /** A create, the route's language changes handed as {@link #saveAdmitted} takes them. */
     BuilderOutcome createAdmitted(JsonNode decoded, Supplier<Optional<LocaleChanges>> changes, Principal principal) {
         Objects.requireNonNull(decoded, "definition");
-        if (holdsUnpairedSurrogate(decoded)) {
+        if (StrictJson.holdsUnpairedSurrogate(decoded)) {
             return new BuilderOutcome.Malformed("The definition is not JSON.");
         }
         List<DefinitionShape.Finding> found = new ArrayList<>(DefinitionShape.problemList(decoded));
@@ -399,7 +397,7 @@ public final class BuilderService {
     /** A catalog write after the precondition on its etag: {@code expected} is the etag that held, or null. */
     BuilderOutcome translationsAdmitted(String key, JsonNode decoded, String expected, Principal principal) {
         Objects.requireNonNull(decoded, "catalog");
-        if (DefinitionDepth.jsonDepth(decoded) > MAX_CATALOG_DEPTH || holdsUnpairedSurrogate(decoded)) {
+        if (DefinitionDepth.jsonDepth(decoded) > MAX_CATALOG_DEPTH || StrictJson.holdsUnpairedSurrogate(decoded)) {
             return new BuilderOutcome.Malformed("The catalog is not JSON.");
         }
         JsonNode catalog = decoded.isObject() && decoded.has("catalog") ? decoded.get("catalog") : decoded;
@@ -504,7 +502,7 @@ public final class BuilderService {
         if (JsonSize.exceeds(definition, maxDefinitionBytes)) {
             return new BuilderOutcome.TooLarge(maxDefinitionBytes);
         }
-        if (holdsUnpairedSurrogate(definition)) {
+        if (StrictJson.holdsUnpairedSurrogate(definition)) {
             return new BuilderOutcome.Malformed("The definition is not JSON.");
         }
         List<DefinitionShape.Finding> found = DefinitionShape.problemList(definition);
@@ -829,51 +827,5 @@ public final class BuilderService {
 
     private Instant now() {
         return Instant.now(clock).truncatedTo(ChronoUnit.SECONDS);
-    }
-
-    /**
-     * Whether a parsed value holds what strict JSON refuses but Jackson reads: an unpaired UTF-16 surrogate in a string or a
-     * key. The route's reader refuses such a body before it is parsed here; a caller handing a tree meets it here, before
-     * the kernel's request could not be written for it. Iterative.
-     */
-    static boolean holdsUnpairedSurrogate(JsonNode value) {
-        Deque<JsonNode> stack = new ArrayDeque<>();
-        stack.push(value);
-        while (!stack.isEmpty()) {
-            JsonNode node = stack.pop();
-            if (node.isString() && unpaired(node.stringValue())) {
-                return true;
-            }
-            if (node.isObject()) {
-                for (Map.Entry<String, JsonNode> entry : node.properties()) {
-                    if (unpaired(entry.getKey())) {
-                        return true;
-                    }
-                    stack.push(entry.getValue());
-                }
-            } else if (node.isArray()) {
-                for (JsonNode child : node.values()) {
-                    stack.push(child);
-                }
-            }
-        }
-        return false;
-    }
-
-    private static boolean unpaired(String text) {
-        for (int i = 0; i < text.length(); i++) {
-            char c = text.charAt(i);
-            if (Character.isHighSurrogate(c)) {
-                if (i + 1 < text.length() && Character.isLowSurrogate(text.charAt(i + 1))) {
-                    i++;
-                    continue;
-                }
-                return true;
-            }
-            if (Character.isLowSurrogate(c)) {
-                return true;
-            }
-        }
-        return false;
     }
 }

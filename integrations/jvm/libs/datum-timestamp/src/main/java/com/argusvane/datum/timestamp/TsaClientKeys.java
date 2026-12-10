@@ -1,11 +1,10 @@
 package com.argusvane.datum.timestamp;
 
+import com.argusvane.datum.core.canonical.CanonicalJson;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
 import java.security.SecureRandom;
 import java.util.Base64;
-import java.util.HexFormat;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -34,12 +33,7 @@ public final class TsaClientKeys {
 
     /** What a store keeps of a key: its SHA-256, lowercase hex. */
     public static String hash(String key) {
-        try {
-            return HexFormat.of()
-                    .formatHex(MessageDigest.getInstance("SHA-256").digest(key.getBytes(StandardCharsets.UTF_8)));
-        } catch (NoSuchAlgorithmException e) {
-            throw new IllegalStateException("SHA-256 is required of every Java platform", e);
-        }
+        return CanonicalJson.sha256Hex(key);
     }
 
     /** The key's first characters, to tell keys apart: the prefix and six more. */

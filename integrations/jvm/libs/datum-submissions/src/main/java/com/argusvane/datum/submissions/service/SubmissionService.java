@@ -24,6 +24,7 @@ import com.argusvane.datum.sandbox.protocol.RunSettings;
 import com.argusvane.datum.sandbox.protocol.Sandbox;
 import com.argusvane.datum.sandbox.protocol.SandboxException;
 import com.argusvane.datum.sandbox.protocol.SandboxResult;
+import com.argusvane.datum.sandbox.protocol.StrictJson;
 import com.argusvane.datum.submissions.events.JourneyCheckedEvent;
 import com.argusvane.datum.submissions.events.SubmissionRejectedEvent;
 import com.argusvane.datum.submissions.events.SubmissionThrottledEvent;
@@ -72,7 +73,6 @@ import java.util.Deque;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
-import java.util.Map.Entry;
 import java.util.Objects;
 import java.util.Set;
 import java.util.function.Supplier;
@@ -631,49 +631,11 @@ public final class SubmissionService {
 
     /**
      * Whether a parsed value holds what strict JSON refuses but Jackson reads: an unpaired UTF-16 surrogate escape in a
-     * string or a key (the conformance suite's lone-surrogate row, REC-02). The same reading as datum-core's
-     * {@code StrictJson} (a key starting with NUL is read: the suite's CAN-07 row for it is advisory). Iterative.
+     * string or a key (the conformance suite's lone-surrogate row, REC-02), as {@link StrictJson} reads it (a key starting
+     * with NUL is read: the suite's CAN-07 row for it is advisory).
      */
     public static boolean holdsUnpairedSurrogate(JsonNode value) {
-        Deque<JsonNode> stack = new ArrayDeque<>();
-        stack.push(value);
-        while (!stack.isEmpty()) {
-            JsonNode node = stack.pop();
-            if (node.isString() && unpaired(node.stringValue())) {
-                return true;
-            }
-            if (node.isObject()) {
-                for (Entry<String, JsonNode> entry : node.properties()) {
-                    if (unpaired(entry.getKey())) {
-                        return true;
-                    }
-                    stack.push(entry.getValue());
-                }
-            } else if (node.isArray()) {
-                for (JsonNode child : node.values()) {
-                    stack.push(child);
-                }
-            }
-        }
-        return false;
-    }
-
-    /** Whether a text holds a UTF-16 surrogate that is not half of a pair. */
-    static boolean unpaired(String text) {
-        for (int i = 0; i < text.length(); i++) {
-            char c = text.charAt(i);
-            if (Character.isHighSurrogate(c)) {
-                if (i + 1 < text.length() && Character.isLowSurrogate(text.charAt(i + 1))) {
-                    i++;
-                    continue;
-                }
-                return true;
-            }
-            if (Character.isLowSurrogate(c)) {
-                return true;
-            }
-        }
-        return false;
+        return StrictJson.holdsUnpairedSurrogate(value);
     }
 
     /** The definition's version: a string, else "". */

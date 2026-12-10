@@ -160,6 +160,14 @@ public final class StrictJson {
         return null;
     }
 
+    /**
+     * Whether a parsed value holds what strict JSON refuses but Jackson reads: an unpaired UTF-16 surrogate in a string or
+     * a key. Iterative.
+     */
+    public static boolean holdsUnpairedSurrogate(JsonNode value) {
+        return firstRefused(value) != null;
+    }
+
     /** What the parser read that Datum refuses (an unpaired surrogate), or null. */
     private static String firstRefused(JsonNode root) {
         Deque<JsonNode> stack = new ArrayDeque<>();

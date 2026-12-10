@@ -369,11 +369,6 @@ public final class DataSourceOptions {
     // ---------------------------------------------------------------- calls
 
     /**
-     * Runs one provider call under the timeout (or what remains of {@code deadline}). A {@link DatumException}
-     * the provider throws on purpose (not found, access denied) goes on unchanged; anything else is the
-     * source being unavailable.
-     */
-    /**
      * Hands one call to the pool. An elastic pool with no queue (the binding's: core 0, a bound, queue 0) takes a
      * task only on a worker already waiting for one, and rejects once the bound is reached. The snapshot's calls are
      * sequential, but the worker that has just answered one is still on its way back to waiting when the caller
@@ -396,6 +391,11 @@ public final class DataSourceOptions {
         throw new DataSourceUnavailableException(id, rejected);
     }
 
+    /**
+     * Runs one provider call under the timeout (or what remains of {@code deadline}). A {@link DatumException}
+     * the provider throws on purpose (not found, access denied) goes on unchanged; anything else is the
+     * source being unavailable.
+     */
     private <T> T guarded(String id, Supplier<T> call, Instant deadline) {
         if (executor == null) {
             try {

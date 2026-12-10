@@ -237,7 +237,7 @@ public final class PasskeysApi {
             // Passkeys not set up is not an error here: the page reads the real mode and the unavailable
             // policy from the block (ready:false) and decides itself, so an optional form
             // keeps sending. The 503 stays on the endpoints that would make or check a passkey.
-            FormSigning signing = formFor(form, request, false);
+            FormSigning signing = formFor(form, false);
             List<Reference> offered = new ArrayList<>();
             if (!subject.isAnonymous()) {
                 // The passkeys that may sign here: those that sign any form and, when passkeys are per form, this
@@ -425,7 +425,7 @@ public final class PasskeysApi {
         if (form == null) {
             return admitAccount(named, subject, request);
         }
-        FormSigning signing = formFor(form, request, true);
+        FormSigning signing = formFor(form, true);
         if (!settings.maySign(subject)) {
             throw new SigningRefusedException(
                     "signing.sign_in",
@@ -474,7 +474,7 @@ public final class PasskeysApi {
      * The form's signing settings after the checks every form endpoint makes: a valid key (404), signing on for the
      * form (404 {@code signing.off}), passkeys set up (503, unless the caller only reads the form's settings).
      */
-    private FormSigning formFor(String form, PasskeysRequest request, boolean mustBeReady) {
+    private FormSigning formFor(String form, boolean mustBeReady) {
         if (!FormKeys.isValid(form)) {
             // Fixed words: a key that is not one never reaches a repository, and is never echoed.
             throw new SigningRefusedException("form.notFound", 404, "There is no such form.");
