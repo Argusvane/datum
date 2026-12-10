@@ -26,7 +26,7 @@
  * logic that resolves a theme for a document lives in pdf-theme.ts and the modules it re-exports,
  * and loads with the PDF service.
  */
-import { PDF_BLOCK_KINDS, type PdfBlock, type PdfWarning } from "./pdf-document.js";
+import { type PdfBlock } from "./pdf-document.js";
 import type {
   PdfBoxSettings,
   PdfChoiceSettings,

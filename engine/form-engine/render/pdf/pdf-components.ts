@@ -37,6 +37,7 @@ import {
 } from "../../core/schema/pdf-layout.js";
 import { PDF_RENDITION_LABELS } from "../../core/schema/pdf-renditions.js";
 import type { PdfProfileOption } from "./pdf-provider.js";
+import { boolean, localized, number, text } from "./pdf-editor-fields.js";
 
 /** A palette entry; structurally a `BuilderComponentType`, declared here so `render/` does not import `builder/`. */
 export interface PdfComponentTypeEntry {
@@ -476,42 +477,6 @@ export const COMMON_RENDITION_CHOICES: PropertyEditorChoice[] = [
 /** The same choices with the default's line worded by the builder's catalog; the renditions' names are the engine's catalog (core/schema/pdf-renditions.ts). */
 function renditionChoices(t: PdfComponentText): PropertyEditorChoice[] {
   return [{ value: "", label: t("pdfComponent.rendition.default") }, ...COMMON_RENDITION_CHOICES.slice(1)];
-}
-
-function number(
-  id: string,
-  propertyPath: string,
-  label: string,
-  extra: Partial<PropertyEditorField> = {}
-): PropertyEditorField {
-  return { id, type: "number", propertyPath, label, ...extra };
-}
-
-function boolean(
-  id: string,
-  propertyPath: string,
-  label: string,
-  extra: Partial<PropertyEditorField> = {}
-): PropertyEditorField {
-  return { id, type: "boolean", propertyPath, label, ...extra };
-}
-
-function text(
-  id: string,
-  propertyPath: string,
-  label: string,
-  extra: Partial<PropertyEditorField> = {}
-): PropertyEditorField {
-  return { id, type: "text", propertyPath, label, ...extra };
-}
-
-function localized(
-  id: string,
-  propertyPath: string,
-  label: string,
-  extra: Partial<PropertyEditorField> = {}
-): PropertyEditorField {
-  return { id, type: "localized-text", propertyPath, label, ...extra };
 }
 
 /** The page-setup fields, shared by the document root and a page break's override. */

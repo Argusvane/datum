@@ -16,6 +16,8 @@ export { readTabDescriptors, type TabDescriptor } from "../core/tab-slots.js";
 export { dataGridSettingsOf } from "../../core/schema/data-grid.js";
 export { readTypedMonth, readTypedNumber } from "../web-component/typed-answers.js";
 export { monthNamesFor } from "./datum/month-names.js";
+export { headingAt } from "./heading-at.js";
+export { leaveListeners } from "./leave-listeners.js";
 export { countCharacters } from "../../core/schema/length-limits.js";
 export * from "../core/presentation-tree.js";
 export type { ErrorSummaryEntry, ErrorSummaryFormEntry, ErrorSummaryWording } from "../core/error-summary.js";

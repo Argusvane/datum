@@ -75,7 +75,6 @@ import { DraftError, type DraftStore, type FormDraftSummary } from "../../persis
 import { assertDraftCompatible, type DraftCompatibilityPolicy } from "../../persistence/core/draft-compatibility.js";
 import {
   canonicalizeSubmission,
-  serializeCanonicalSubmission,
   signedCanonicalOf,
   type CanonicalSubmission,
   type SubmissionVersionContext

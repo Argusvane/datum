@@ -1,6 +1,5 @@
 import type { ComponentNode, ChildrenDefinition } from "./types.js";
 import type { FormHooks } from "../events/hooks.js";
-import type { FormTextCatalog } from "../localization/form-texts.js";
 import type { SubmissionHandlerDefinition } from "../submission/submission-handler.js";
 
 export interface PropertyEditorContext {

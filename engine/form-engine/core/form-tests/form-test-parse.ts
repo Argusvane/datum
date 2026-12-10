@@ -10,7 +10,6 @@ import type {
   FormTestRef,
   FormTestScenario,
   FormTestState,
-  FormTestStatement,
   FormTestValue
 } from "./form-test-types.js";
 

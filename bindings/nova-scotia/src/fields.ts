@@ -34,7 +34,6 @@ import type {
   DateFieldState,
   DateParts,
   FieldAdapter,
-  FieldEvents,
   FieldState,
   LiveBinding,
   NumberFieldState,
@@ -44,6 +43,7 @@ import type {
   TextFieldState,
   View
 } from "../../../engine/form-engine/render/live/contract.js";
+import { leaveListeners } from "../../../engine/form-engine/render/live/index.js";
 import type { Lit, TemplateResult } from "../../../engine/form-engine/render/live/lit.js";
 import { cls, describedByOf, spellcheckOf } from "./shared.js";
 
@@ -51,31 +51,6 @@ export function createFields(lit: Lit, datum: LiveBinding) {
   const { html, live, ifDefined, nothing } = lit;
   /** Datum's date: its focus target is the first part box lacking, in the order the boxes stand (boxes marked `data-value-part`). */
   const datumDate = datum.components.date as FieldAdapter<DateFieldState> | undefined;
-
-  /**
-   * Leaving a field: a change commits, and a blur commits unless a change just did. Shared across
-   * draws (a draw between the change and the blur must not make the blur commit a second time).
-   */
-  const settled = new WeakSet<EventTarget>();
-  const leaving = (on: FieldEvents) => ({
-    change: (event: Event): void => {
-      if (event.target) {
-        settled.add(event.target);
-      }
-      on.commit();
-    },
-    blur: (event: Event): void => {
-      if (event.target && settled.delete(event.target)) {
-        return;
-      }
-      on.commit();
-    },
-    focus: (event: Event): void => {
-      if (event.target) {
-        settled.delete(event.target);
-      }
-    }
-  });
 
   // ── The parts every field shares ───────────────────────────────────────────────────────────
 
@@ -190,7 +165,7 @@ export function createFields(lit: Lit, datum: LiveBinding) {
       placeholder: "drawn"
     },
     template(s, on) {
-      const leave = leaving(on);
+      const leave = leaveListeners(on);
       return textField(
         s,
         affixed(
@@ -237,7 +212,7 @@ export function createFields(lit: Lit, datum: LiveBinding) {
       placeholder: "drawn"
     },
     template(s, on) {
-      const leave = leaving(on);
+      const leave = leaveListeners(on);
       return textField(
         s,
         html`<textarea
@@ -290,7 +265,7 @@ export function createFields(lit: Lit, datum: LiveBinding) {
       placeholder: "drawn"
     },
     template(s, on) {
-      const leave = leaving(on);
+      const leave = leaveListeners(on);
       return textField(
         s,
         affixed(

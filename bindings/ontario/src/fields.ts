@@ -32,7 +32,6 @@ import {
   type TextFieldState,
   type TextareaFieldState
 } from "../../../engine/form-engine/render/live/contract.js";
-import { readTypedNumber } from "../../../engine/form-engine/render/live/index.js";
 import {
   applyModes,
   boxesIn,
@@ -181,17 +180,6 @@ export function createFields(lit: Lit): {
   };
 
   // ── Number: a text box with a numeric keyboard (ontario-input has no type="number") ─────
-  /** What the box reports: what reads as a number as one, an emptied box as "", else the text as typed (validation says what is wrong). */
-  const reported = (typed: string, locale: string): number | string =>
-    typed.trim() === "" ? "" : (readTypedNumber(typed.trim(), locale) ?? typed);
-  /** The box's text already stands for the stored number ("0002", "1,000"): left as typed, so the caret keeps its place. */
-  const standsFor = (typed: string, stored: string, locale: string): boolean => {
-    if (typed.trim() === "" || stored === "") {
-      return typed.trim() === stored;
-    }
-    return readTypedNumber(typed, locale) === Number(stored);
-  };
-
   const number: FieldAdapter<NumberFieldState> = {
     kind: "field",
     name: "ontario-input-number",
@@ -206,14 +194,14 @@ export function createFields(lit: Lit): {
         ?required=${s.required && !s.disabled}
         error-message=${ifDefined(messageOf(s.errors))}
         language=${languageOf(s.locale)}
-        @input=${(event: Event) => on.input(reported(valueOf(event), s.locale), { interim: true })}
+        @input=${(event: Event) => on.input(valueOf(event), { interim: true, typed: "number" })}
         @change=${() => on.commit()}
       ></ontario-input>${noticesOf(lit, s)}${countOf(lit, s)}`,
     // The text is written here, not bound: the box keeps what was typed while it stands for the stored number.
     after(field, s) {
       const host = field.querySelector<HTMLElement & { value?: string }>("ontario-input");
       const whole = typeof s.step === "number" && Number.isInteger(s.step) && s.step > 0;
-      if (host && !standsFor(String(host.value ?? ""), s.value, s.locale)) {
+      if (host && !s.standsFor(String(host.value ?? ""))) {
         host.value = s.value;
       }
       boxAttributes(field, "ontario-input", { ...s, inputMode: s.inputMode ?? (whole ? "numeric" : "decimal") });

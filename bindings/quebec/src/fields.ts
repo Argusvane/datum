@@ -44,7 +44,6 @@ import type {
   DateFieldState,
   DateParts,
   FieldAdapter,
-  FieldEvents,
   FieldState,
   LiveBinding,
   NumberFieldState,
@@ -53,7 +52,7 @@ import type {
   TextFieldState,
   View
 } from "../../../engine/form-engine/render/live/contract.js";
-import { readTypedNumber } from "../../../engine/form-engine/render/live/index.js";
+import { leaveListeners } from "../../../engine/form-engine/render/live/index.js";
 import type { TemplateResult } from "../../../engine/form-engine/render/live/lit.js";
 import {
   addDescribedBy,
@@ -69,7 +68,6 @@ import {
   keepIds,
   labelText,
   notices,
-  readOnlyGuard,
   readyWhen,
   sizeOf,
   type Lit
@@ -103,31 +101,6 @@ const textDrawn = (host: Element): boolean =>
 export function createFields(lit: Lit, datum: LiveBinding) {
   const { html, live, ifDefined, nothing } = lit;
   const datumDate = datum.components["date"] as FieldAdapter<DateFieldState> | undefined;
-
-  /**
-   * Leaving a field: a change commits, and a blur commits unless a change just did. Shared across
-   * draws (a draw between the change and the blur must not make the blur commit a second time).
-   */
-  const settled = new WeakSet<EventTarget>();
-  const leaving = (on: FieldEvents) => ({
-    change: (event: Event): void => {
-      if (event.target) {
-        settled.add(event.target);
-      }
-      on.commit();
-    },
-    blur: (event: Event): void => {
-      if (event.target && settled.delete(event.target)) {
-        return;
-      }
-      on.commit();
-    },
-    focus: (event: Event): void => {
-      if (event.target) {
-        settled.delete(event.target);
-      }
-    }
-  });
 
   const spellcheck = (value: boolean | undefined): string | undefined =>
     value === undefined ? undefined : String(value);
@@ -179,7 +152,7 @@ export function createFields(lit: Lit, datum: LiveBinding) {
     capabilities: { ...COMMON, characterCount: "drawn", hideLabel: "drawn", placeholder: "drawn" },
     idsWrittenBy: "component",
     template(s, on) {
-      const leave = leaving(on);
+      const leave = leaveListeners(on);
       return textfield(
         s,
         html`<input
@@ -213,7 +186,7 @@ export function createFields(lit: Lit, datum: LiveBinding) {
     capabilities: { ...COMMON, characterCount: "drawn", hideLabel: "drawn", placeholder: "drawn" },
     idsWrittenBy: "component",
     template(s, on) {
-      const leave = leaving(on);
+      const leave = leaveListeners(on);
       return textfield(
         s,
         html`<textarea
@@ -241,27 +214,13 @@ export function createFields(lit: Lit, datum: LiveBinding) {
 
   // ── Number: a text box with a numeric keyboard, never type="number": the box keeps what was typed ──
 
-  /** What the box reports: what reads as a number as one, an emptied box as "", else the text as typed (validation says what is wrong). */
-  const reported = (input: HTMLInputElement, locale: string): number | string => {
-    const typed = input.value.trim();
-    return typed === "" ? "" : (readTypedNumber(typed, locale) ?? input.value);
-  };
-  /** The box's text already stands for the stored number ("0002", "1,000"): it is left as typed, so the caret keeps its place. */
-  const standsFor = (input: HTMLInputElement, stored: string, locale: string): boolean => {
-    if (stored === "" || input.value.trim() === "") {
-      return false;
-    }
-    const typed = readTypedNumber(input.value, locale);
-    return typed !== undefined && typed === Number(stored);
-  };
-
   const number: FieldAdapter<NumberFieldState> = {
     kind: "field",
     name: "qc-textfield-number",
     capabilities: { ...COMMON, hideLabel: "drawn", placeholder: "drawn" },
     idsWrittenBy: "component",
     template(s, on) {
-      const leave = leaving(on);
+      const leave = leaveListeners(on);
       const whole = typeof s.step === "number" && Number.isInteger(s.step) && s.step > 0;
       return textfield(
         s,
@@ -275,7 +234,7 @@ export function createFields(lit: Lit, datum: LiveBinding) {
           autocomplete=${ifDefined(s.autocomplete)}
           ?disabled=${s.disabled}
           ?readonly=${s.readOnly}
-          @input=${(event: Event) => on.input(reported(event.target as HTMLInputElement, s.locale), { interim: true })}
+          @input=${(event: Event) => on.input((event.target as HTMLInputElement).value, { interim: true, typed: "number" })}
           @change=${leave.change}
           @blur=${leave.blur}
           @focus=${leave.focus}
@@ -286,7 +245,7 @@ export function createFields(lit: Lit, datum: LiveBinding) {
     after(field, s) {
       afterText(field, s);
       const box = boxOf(field) as HTMLInputElement | null;
-      if (box && box.value !== s.value && !standsFor(box, s.value, s.locale)) {
+      if (box && !s.standsFor(box.value)) {
         box.value = s.value;
       }
     },

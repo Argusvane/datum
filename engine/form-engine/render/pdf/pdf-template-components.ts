@@ -36,6 +36,7 @@ import {
   PDF_TEMPLATE_WIDGETS_SLOT,
   PDF_WIDGET_COMPONENT_TYPE
 } from "./pdf-template-constants.js";
+import { boolean, localized, number, text } from "./pdf-editor-fields.js";
 
 export {
   PDF_AREA_COMPONENT_TYPE,
@@ -306,30 +307,6 @@ function outputIntentChoices(
   ];
 }
 
-function text(
-  id: string,
-  propertyPath: string,
-  label: string,
-  extra: Partial<PropertyEditorField> = {}
-): PropertyEditorField {
-  return { id, type: "text", propertyPath, label, ...extra };
-}
-function number(
-  id: string,
-  propertyPath: string,
-  label: string,
-  extra: Partial<PropertyEditorField> = {}
-): PropertyEditorField {
-  return { id, type: "number", propertyPath, label, ...extra };
-}
-function boolean(
-  id: string,
-  propertyPath: string,
-  label: string,
-  extra: Partial<PropertyEditorField> = {}
-): PropertyEditorField {
-  return { id, type: "boolean", propertyPath, label, ...extra };
-}
 function select(
   id: string,
   propertyPath: string,
@@ -338,14 +315,6 @@ function select(
   extra: Partial<PropertyEditorField> = {}
 ): PropertyEditorField {
   return { id, type: "select", propertyPath, label, choices, ...extra };
-}
-function localized(
-  id: string,
-  propertyPath: string,
-  label: string,
-  extra: Partial<PropertyEditorField> = {}
-): PropertyEditorField {
-  return { id, type: "localized-text", propertyPath, label, ...extra };
 }
 
 function section(
