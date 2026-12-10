@@ -3826,11 +3826,6 @@
       "count": 5
     }
   },
-  "packages/quickjs-wasm-host/src/fresh-sandbox-host.ts": {
-    "no-nested-ternary": {
-      "count": 1
-    }
-  },
   "packages/quickjs-wasm-host/src/program-host.ts": {
     "@typescript-eslint/no-unnecessary-condition": {
       "count": 4
@@ -3838,11 +3833,6 @@
   },
   "packages/quickjs-wasm-host/src/quickjs-wasm-host-adapter.ts": {
     "no-useless-assignment": {
-      "count": 1
-    }
-  },
-  "packages/quickjs-wasm-host/src/worker-host.ts": {
-    "no-nested-ternary": {
       "count": 1
     }
   },

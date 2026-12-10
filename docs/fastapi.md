@@ -1194,7 +1194,7 @@ configuration error, not a program to prove later). Passing your own `runtime=` 
 **What an engine implements.** The engine-neutral half of a run is `datum_sandbox.wasi.RunHarness`: one worker thread per
 run, the stop at the time budget, a fresh private run directory holding only the run's files, the bounded stdout and
 stderr, the bound on stopped runs that outlive their grace, the reading of how a run ended, and (for a run that asks) its
-timings. An engine implements only `GuestEngine`: wire the run's streams, arguments, entropy and directory into its WASI
+timings. An engine implements only `GuestEngine`: wire the run's streams, arguments and directory into its WASI
 layer, instantiate the module under the budget's memory limit without starting it, call `_start`, and say what its own
 exceptions mean (an exit with its code, a trap, an interrupt, a memory end). Its refusals are the WASI layer's own
 (`EngineConfigurationError`, `MemoryFloorError` for a memory below the module's floor), which the sandbox translates once

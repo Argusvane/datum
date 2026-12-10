@@ -69,7 +69,6 @@ def _instance(runtime: WasmtimeGuestRuntime, tmp_path: Path, script: str) -> Was
         stdout=OutputSink(1024),
         stderr=OutputSink(1024),
         argv=("qjs", "--std", "/app/run.js"),
-        entropy=lambda n: b"\0" * n,
     )
     return runtime.instantiate(io, budget(10, 32))
 

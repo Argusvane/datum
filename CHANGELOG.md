@@ -336,6 +336,10 @@ release across npm, Maven Central and PyPI. 0.1.0, 0.2.0 and 0.3.0 are published
 
 ### Removed
 
+- `ProgramLimits.pdfSlots()` in the Java sandbox: it answered one per CPU for a setting of 0, where the server runs
+  the smaller of 2 and the CPUs. `SandboxSettings.pdfSlots()` is the number in use.
+- `entropy` on the Python sandbox's `GuestIo` and `RunHarness`, and the `Entropy` type: no engine read it. A guest
+  still gets the same fixed random stream on every run.
 - The submission key is gone, and every delivery is judged and stored as a new record (ADR 0184). This is a breaking
   change on every host. The page posts `{ document }`; `datum-submit`'s `detail.submissionKey`, the runtime's
   `result.submissionKey`, the `submissionKey` of `SUBMISSION_COMPLETED` and of a submission handler's context are

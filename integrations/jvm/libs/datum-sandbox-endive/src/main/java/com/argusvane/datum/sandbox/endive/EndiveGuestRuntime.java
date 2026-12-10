@@ -92,12 +92,6 @@ public final class EndiveGuestRuntime implements GuestRuntime, AutoCloseable {
     /** How long a stopped run's thread is given to end and close its instance before its output is read anyway. */
     public static final Duration STOP_GRACE = EngineSettings.DEFAULT_STOP_GRACE;
 
-    /**
-     * How many stopped runs may outlive {@link #STOP_GRACE} before new runs are refused: the default slot count (one
-     * per CPU this JVM may use), at least two.
-     */
-    static final int MAX_STRAYS = EngineSettings.defaultMaxStrays();
-
     /** The Panama native-access WARN, once per JVM. */
     private static final AtomicBoolean NATIVE_ACCESS_WARNED = new AtomicBoolean();
 

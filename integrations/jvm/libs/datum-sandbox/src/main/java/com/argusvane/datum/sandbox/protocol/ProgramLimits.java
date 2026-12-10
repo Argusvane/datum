@@ -21,7 +21,7 @@ import org.slf4j.LoggerFactory;
  *   <li>Validation (the sandbox program): {@code validationSeconds}, {@code validationMemory} per run,
  *       {@code validationConcurrency} runs at once (0: one per CPU) and {@code validationWait} seconds a run
  *       waits for a free slot (0 refuses at once).</li>
- *   <li>PDF generation: {@code pdfSeconds}, {@code pdfMemory}, {@code pdfConcurrency} (0: one per CPU).</li>
+ *   <li>PDF generation: {@code pdfSeconds}, {@code pdfMemory}, {@code pdfConcurrency} (0: the smaller of 2 and the CPUs).</li>
  *   <li>Sizes: {@code maxBodyBytes} (the PDF verify route's own cap is datum-pdf's {@code PdfSettings}). Fields that nothing read (a definition size, an
  *       attachment size, server-draft caps) are not here; the builder's own cap is
  *       {@code datum.builder.max-definition-size}.</li>
@@ -61,7 +61,7 @@ public record ProgramLimits(
     public static final Bounds PDF_SECONDS = new Bounds(1, 300, 15);
     /** Bytes of memory one PDF render may use: 32 MiB to 4 GiB, default 256 MiB. */
     public static final Bounds PDF_MEMORY = new Bounds(32 * MIB, 4096 * MIB, 256 * MIB);
-    /** PDF renders at once: up to 64, default 0 (one per CPU). */
+    /** PDF renders at once: up to 64, default 0 (the smaller of 2 and the CPUs). */
     public static final Bounds PDF_CONCURRENCY = new Bounds(0, 64, 0);
     /** The largest submission body: 16 KiB to 64 MiB, default 1 MiB. */
     public static final Bounds BODY_BYTES = new Bounds(16 * 1024, 64 * MIB, MIB);
@@ -108,11 +108,6 @@ public record ProgramLimits(
         return validationConcurrency > 0 ? validationConcurrency : cpus();
     }
 
-    /** PDF slots: the setting, or the CPUs this JVM may use when it is 0. */
-    public int pdfSlots() {
-        return pdfConcurrency > 0 ? pdfConcurrency : cpus();
-    }
-
     /**
      * The CPUs this JVM may use, at least one. The JVM already reads the container's quota and the CPUs the
      * process is pinned to, so nothing reads them by hand.
@@ -134,7 +129,7 @@ public record ProgramLimits(
         return Math.max(bounds.min(), Math.min(bounds.max(), value));
     }
 
-    /** A concurrency setting: 0 (one per CPU) unless a number above 0, then at most the bound's max. */
+    /** A concurrency setting: 0 (the default) unless a number above 0, then at most the bound's max. */
     public static long concurrency(@Nullable Long value, Bounds bounds) {
         if (value == null || value <= 0) {
             return 0;

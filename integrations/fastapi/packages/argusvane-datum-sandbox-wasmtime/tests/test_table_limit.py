@@ -48,7 +48,6 @@ def _exit_code(tmp_path: Path, by: int) -> int | None:
             stdout=OutputSink(64),
             stderr=OutputSink(64),
             argv=("grower",),
-            entropy=lambda n: b"\0" * n,
         )
         instance = runtime.instantiate(io, budget(5, 32))
         try:

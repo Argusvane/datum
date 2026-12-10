@@ -3,7 +3,6 @@ import { WASM_ABI_VERSION, type WasmPluginModule } from "@argusvane/datum-engine
 import {
   ABANDONED_ADVICE,
   QuickJsExecutionError,
-  VALIDATION_PROFILE,
   assertRequestWithinLimits,
   type QuickJsProgramLimits
 } from "./program-host.js";
@@ -11,10 +10,9 @@ import {
   DEFAULT_STARTUP_MS,
   DefinitionBudgets,
   QuickJsWasmHostAdapter,
-  abiProbeRequest,
-  inspectBudget,
-  proveProgramAbi,
-  withRequestSize,
+  perCallBudget,
+  perCallLimits,
+  proveProgramAbiAsync,
   type QuickJsWasmHostAdapterOptions,
   type SandboxInstance
 } from "./quickjs-wasm-host-adapter.js";
@@ -66,20 +64,11 @@ export class QuickJsFreshSandboxHost {
     private readonly plugins: readonly WasmPluginModule[],
     options: QuickJsFreshSandboxHostOptions
   ) {
-    const { maxResultLength, maxRequestDepth, maxRequestLength } = options;
     // The adapter reads its own options and ignores the rest.
     this.adapter = new QuickJsWasmHostAdapter(options);
     this.maxEvalMs = options.maxEvalMs;
     this.maxStartupMs = options.maxStartupMs ?? DEFAULT_STARTUP_MS;
-    this.limits = {
-      ...VALIDATION_PROFILE,
-      ...(options.maxEvalMs !== undefined ? { maxEvalMs: options.maxEvalMs } : {}),
-      ...(options.memoryLimitBytes !== undefined ? { memoryLimitBytes: options.memoryLimitBytes } : {}),
-      ...(options.maxStackSizeBytes !== undefined ? { maxStackSizeBytes: options.maxStackSizeBytes } : {}),
-      ...(maxResultLength !== undefined ? { maxResultLength } : {}),
-      ...(maxRequestDepth !== undefined ? { maxRequestDepth } : {}),
-      ...(maxRequestLength !== undefined ? { maxRequestLength } : {})
-    };
+    this.limits = perCallLimits(options);
   }
 
   /**
@@ -90,21 +79,11 @@ export class QuickJsFreshSandboxHost {
     const host = new QuickJsFreshSandboxHost(options.plugins ?? [], options);
     host.prepared = await host.build();
     if (options.program !== undefined && options.checkProgramAbi !== false) {
-      let reply: { text: string } | { error: unknown };
       try {
-        reply = {
-          text: await host.once("__datum_inspect", abiProbeRequest(WASM_ABI_VERSION), host.maxStartupMs, Infinity)
-        };
-      } catch (error) {
-        reply = { error };
-      }
-      try {
-        proveProgramAbi(() => {
-          if ("error" in reply) {
-            throw reply.error;
-          }
-          return reply.text;
-        }, WASM_ABI_VERSION);
+        await proveProgramAbiAsync(
+          (probe) => host.once("__datum_inspect", probe, host.maxStartupMs, Infinity),
+          WASM_ABI_VERSION
+        );
       } catch (error) {
         host.dispose();
         throw error;
@@ -143,16 +122,9 @@ export class QuickJsFreshSandboxHost {
     const resultCap = entry === "__datum_inspect" ? Infinity : (this.limits.maxResultLength ?? Infinity);
     const budget =
       this.maxEvalMs ??
-      (entry === "__datum_run"
-        ? withRequestSize(
-            await this.budgets.forRun(argument, (request) =>
-              this.once("__datum_inspect", request, this.maxStartupMs, Infinity)
-            ),
-            argument
-          )
-        : entry === "__datum_inspect"
-          ? inspectBudget(argument)
-          : VALIDATION_PROFILE.maxEvalMs);
+      (await perCallBudget(this.budgets, entry, argument, (request) =>
+        this.once("__datum_inspect", request, this.maxStartupMs, Infinity)
+      ));
     return this.once(entry, argument, budget, resultCap);
   }
 
