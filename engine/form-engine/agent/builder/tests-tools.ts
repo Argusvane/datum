@@ -18,7 +18,8 @@
  * unregister stops it, and the call answers `partial: true` with the rest pending.
  */
 import { nextTestId } from "../../builder/form-tests/next-test-id.js";
-import { kernelFormTestMessage, kernelParseFormTests } from "../../core/form-tests/form-test-parse.js";
+import { parseFormTestEntry, type ParsedFormTestEntry } from "../../core/form-tests/form-test-entry.js";
+import { kernelFormTestMessage } from "../../core/form-tests/form-test-parse.js";
 import type {
   FormTestConfiguration,
   FormTestProblem,
@@ -144,26 +145,6 @@ function worded(problem: FormTestProblem): WordedTestProblem {
   };
 }
 
-/** One entry parsed alone, as the runner parses it: exactly one block, or the problems that say why not. */
-interface ParsedEntry {
-  scenario?: FormTestScenario;
-  problems: FormTestProblem[];
-}
-
-function parseEntry(source: string, shared: BuilderToolsShared): ParsedEntry {
-  const parsed = kernelParseFormTests(source, shared.host.signatures());
-  const problems: FormTestProblem[] = [...parsed.problems];
-  if (parsed.scenarios.length === 0 && problems.length === 0) {
-    problems.push({ code: "expectedName", line: 1, start: 0, end: 0 });
-  }
-  const second = parsed.scenarios[1];
-  if (second !== undefined) {
-    problems.push({ code: "stepOutsideTest", line: second.line, start: second.span.start, end: second.nameSpan.end });
-  }
-  const scenario = parsed.scenarios[0];
-  return scenario !== undefined && problems.length === 0 ? { scenario, problems } : { problems };
-}
-
 /** The test-parse-error refusal. */
 function parseRefusal(problems: readonly FormTestProblem[]): ToolRefusal {
   const first = problems[0];
@@ -231,7 +212,7 @@ export function testTools(shared: BuilderToolsShared): Tool[] {
   /** list_tests' rows for the current revision, parsed once. */
   const listed = (
     scope: BuilderCallScope
-  ): Array<{ id: string; source: string; parsed: ParsedEntry; problems: WordedTestProblem[] }> => {
+  ): Array<{ id: string; source: string; parsed: ParsedFormTestEntry; problems: WordedTestProblem[] }> => {
     const revision = scope.ctx.revision();
     const cached = scope.ctx.state.get(LIST_CACHE_KEY) as
       { revision: number; controller: unknown; rows: ReturnType<typeof listed> } | undefined;
@@ -240,7 +221,7 @@ export function testTools(shared: BuilderToolsShared): Tool[] {
     }
     const names = new Set<string>();
     const rows = (scope.controller.tests()?.scenarios ?? []).map((entry) => {
-      const parsed = parseEntry(entry.source, shared);
+      const parsed = parseFormTestEntry(entry.source, shared.host.signatures());
       const problems = parsed.problems.map(worded);
       const scenario = parsed.scenario;
       if (scenario !== undefined) {
@@ -372,7 +353,7 @@ export function testTools(shared: BuilderToolsShared): Tool[] {
       }
       const controller = scope.controller;
       const source = typeof input.source === "string" ? input.source : "";
-      const parsed = parseEntry(source, shared);
+      const parsed = parseFormTestEntry(source, shared.host.signatures());
       const scenario = parsed.scenario;
       if (scenario === undefined) {
         throw parseRefusal(parsed.problems);
@@ -390,7 +371,7 @@ export function testTools(shared: BuilderToolsShared): Tool[] {
         if (entry.id === given) {
           continue;
         }
-        if (parseEntry(entry.source, shared).scenario?.name !== scenario.name) {
+        if (parseFormTestEntry(entry.source, shared.host.signatures()).scenario?.name !== scenario.name) {
           continue;
         }
         if (given === undefined) {
@@ -504,7 +485,7 @@ export function testTools(shared: BuilderToolsShared): Tool[] {
         );
       }
       shared.yieldToPerson(scope, "tests");
-      const name = parseEntry(entry.source, shared).scenario?.name;
+      const name = parseFormTestEntry(entry.source, shared.host.signatures()).scenario?.name;
       const rest = entries.filter((one) => one.id !== id).map((one) => ({ id: one.id, source: one.source }));
       const { steps } = shared.write(scope, () =>
         controller.setTests(rest.length > 0 ? { scenarios: rest } : undefined)
@@ -591,7 +572,7 @@ export function testTools(shared: BuilderToolsShared): Tool[] {
       const ids = checkedIds(input, entries);
       let block: FormTestConfiguration;
       if (source !== undefined) {
-        const parsed = parseEntry(source, shared);
+        const parsed = parseFormTestEntry(source, shared.host.signatures());
         if (parsed.scenario === undefined) {
           throw parseRefusal(parsed.problems);
         }
