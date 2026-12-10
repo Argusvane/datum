@@ -20,7 +20,6 @@ import type { BuilderChangeReason } from "../controller/builder-controller.js";
 import type { BuilderModeFormFieldRow, BuilderModeFormFields } from "./builder-modes.js";
 import { BuilderPanelElement } from "./builder-panels.js";
 import { builderTokens, esc } from "./builder-shared.js";
-import { SR_ONLY } from "./shared/sr-only.js";
 
 export const DATUM_BUILDER_FORM_FIELDS_TAG = "datum-builder-form-fields";
 
@@ -45,7 +44,7 @@ const FORM_FIELDS_STYLES = `
   .field-label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .field-tag { flex: none; display: inline-flex; align-items: center; max-inline-size: 45%; min-block-size: 20px; padding: 0 var(--db-space-2); border-radius: var(--db-radius-pill); background: var(--db-surface-sunken); color: var(--db-ink-muted); font-size: var(--db-text-xs); font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .fields-note { margin: 0; color: var(--db-ink-muted); font-size: var(--db-text-sm); }
-  .sr-only { ${SR_ONLY} }
+  .sr-only { position: absolute; inline-size: 1px; block-size: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
 `;
 
 /** A field's glyph: an input box, the one drawing every row carries. */
