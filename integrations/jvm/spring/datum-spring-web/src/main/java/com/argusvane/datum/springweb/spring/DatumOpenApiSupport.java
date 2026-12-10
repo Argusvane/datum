@@ -2,6 +2,8 @@ package com.argusvane.datum.springweb.spring;
 
 import com.argusvane.datum.web.WebSettings;
 import com.argusvane.datum.web.openapi.DatumOpenApiRegistry;
+import io.swagger.v3.oas.models.OpenAPI;
+import io.swagger.v3.oas.models.Paths;
 import java.util.List;
 import org.springdoc.core.customizers.OpenApiCustomizer;
 import org.springdoc.core.models.GroupedOpenApi;
@@ -43,5 +45,33 @@ public final class DatumOpenApiSupport {
             builder.pathsToExclude(disabledPaths.toArray(String[]::new));
         }
         return builder.build();
+    }
+
+    /**
+     * A group whose operations are annotated under one base path, with its path keys moved to the configured one, so the
+     * document states the paths that exist; the group as it is when the two are the same.
+     *
+     * @param annotated  the base path the operations are annotated with
+     * @param configured the base path the routes are served under
+     */
+    public static GroupedOpenApi rebased(GroupedOpenApi group, String annotated, String configured) {
+        if (!configured.equals(annotated)) {
+            group.addAllOpenApiCustomizer(List.of(openApi -> rebase(openApi, annotated, configured)));
+        }
+        return group;
+    }
+
+    static void rebase(OpenAPI openApi, String annotated, String configured) {
+        Paths paths = openApi.getPaths();
+        if (paths == null) {
+            return;
+        }
+        Paths moved = new Paths();
+        paths.forEach((path, item) -> moved.addPathItem(
+                path.equals(annotated) || path.startsWith(annotated + "/")
+                        ? configured + path.substring(annotated.length())
+                        : path,
+                item));
+        openApi.setPaths(moved);
     }
 }

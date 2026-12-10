@@ -4,9 +4,6 @@ import com.argusvane.datum.forms.web.FormsRoutes;
 import com.argusvane.datum.springweb.autoconfigure.DatumOpenApiAutoConfiguration;
 import com.argusvane.datum.springweb.spring.DatumOpenApi;
 import com.argusvane.datum.springweb.spring.DatumOpenApiSupport;
-import io.swagger.v3.oas.models.OpenAPI;
-import io.swagger.v3.oas.models.Paths;
-import java.util.List;
 import org.springdoc.core.models.GroupedOpenApi;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnBean;
@@ -54,23 +51,6 @@ public final class DatumFormsOpenApiAutoConfiguration {
     GroupedOpenApi datumFormsReactiveGroup(DatumOpenApiSupport support, FormsRoutes routes) {
         GroupedOpenApi group =
                 support.group("forms", routes.groupPaths(ANNOTATED_BASE), routes.disabledPaths(ANNOTATED_BASE));
-        if (!routes.api().equals(ANNOTATED_BASE)) {
-            group.addAllOpenApiCustomizer(List.of(openApi -> rebase(openApi, routes.api())));
-        }
-        return group;
-    }
-
-    static void rebase(OpenAPI openApi, String api) {
-        Paths paths = openApi.getPaths();
-        if (paths == null) {
-            return;
-        }
-        Paths moved = new Paths();
-        paths.forEach((path, item) -> moved.addPathItem(
-                path.startsWith(ANNOTATED_BASE + "/") || path.equals(ANNOTATED_BASE)
-                        ? api + path.substring(ANNOTATED_BASE.length())
-                        : path,
-                item));
-        openApi.setPaths(moved);
+        return DatumOpenApiSupport.rebased(group, ANNOTATED_BASE, routes.api());
     }
 }

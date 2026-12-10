@@ -8,6 +8,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
 
@@ -47,6 +48,19 @@ class DerTest {
         assertThat(hex(Arrays.copyOf(Der.implicit(0, Der.setOf(Der.integer(5))), 4)))
                 .isEqualTo("a0030201");
         assertThat(hex(Der.implicit(0, Der.integer(5)))).isEqualTo("800105");
+    }
+
+    @Test
+    void writesATimeInAsciiDigitsWhateverTheDefaultLocale() {
+        long seconds = Fixtures.OCT_5.getEpochSecond();
+        byte[] expected = Der.generalizedTime(seconds, 123);
+        Locale before = Locale.getDefault();
+        try {
+            Locale.setDefault(Locale.forLanguageTag("ar-EG"));
+            assertThat(Der.generalizedTime(seconds, 123)).isEqualTo(expected);
+        } finally {
+            Locale.setDefault(before);
+        }
     }
 
     @Test

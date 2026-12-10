@@ -1,12 +1,10 @@
 package com.argusvane.datum.sandbox.protocol;
 
+import com.argusvane.datum.core.canonical.CanonicalJson;
 import com.argusvane.datum.sandbox.wasi.GuestRun;
 import java.io.ByteArrayInputStream;
 import java.io.InputStream;
 import java.nio.ByteBuffer;
-import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
-import java.util.HexFormat;
 import java.util.Objects;
 import org.jspecify.annotations.Nullable;
 
@@ -121,10 +119,6 @@ public record Program(Kind kind, byte[] bytes, String sha256) {
     }
 
     static String digest(byte[] bytes) {
-        try {
-            return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(bytes));
-        } catch (NoSuchAlgorithmException e) {
-            throw new IllegalStateException("SHA-256 is missing from this JVM", e);
-        }
+        return CanonicalJson.sha256Hex(bytes);
     }
 }

@@ -3,6 +3,7 @@ package com.argusvane.datum.submissions.receiver;
 import com.argusvane.datum.core.DatumEventPublisher;
 import com.argusvane.datum.core.DatumException;
 import com.argusvane.datum.core.ProgramUnavailableException;
+import com.argusvane.datum.core.canonical.CanonicalJson;
 import com.argusvane.datum.forms.DefinitionService;
 import com.argusvane.datum.forms.datasource.DataSourceOptions;
 import com.argusvane.datum.forms.translation.TranslationCatalogStore;
@@ -32,7 +33,6 @@ import com.argusvane.datum.submissions.spi.SubmissionValidator;
 import com.argusvane.datum.web.error.BadRequestException;
 import com.argusvane.datum.web.json.DatumJsonMapper;
 import com.argusvane.datum.web.json.JsonBodies;
-import java.security.MessageDigest;
 import java.util.List;
 import java.util.Objects;
 import java.util.function.Supplier;
@@ -424,12 +424,7 @@ public final class SubmissionReceiver {
     }
 
     private static String sha256(byte[] body) {
-        try {
-            return java.util.HexFormat.of()
-                    .formatHex(MessageDigest.getInstance("SHA-256").digest(body));
-        } catch (java.security.NoSuchAlgorithmException e) {
-            throw new IllegalStateException("SHA-256 is required of every Java platform", e);
-        }
+        return CanonicalJson.sha256Hex(body);
     }
 
     /**

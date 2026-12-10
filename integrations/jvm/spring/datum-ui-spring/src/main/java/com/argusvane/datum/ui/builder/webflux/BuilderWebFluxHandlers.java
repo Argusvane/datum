@@ -3,11 +3,11 @@ package com.argusvane.datum.ui.builder.webflux;
 import com.argusvane.datum.forms.web.FormsApi;
 import com.argusvane.datum.forms.web.FormsReply;
 import com.argusvane.datum.springweb.webflux.WebFluxBodies;
+import com.argusvane.datum.springweb.webflux.WebFluxRequestViews;
 import com.argusvane.datum.ui.builder.Admission;
 import com.argusvane.datum.ui.builder.BuilderApi;
 import com.argusvane.datum.ui.builder.LocaleChanges;
 import java.security.Principal;
-import java.util.Optional;
 import java.util.function.Supplier;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.http.MediaType;
@@ -81,9 +81,7 @@ public final class BuilderWebFluxHandlers {
                 .subscribeOn(scheduler)
                 .flatMap(admission -> WebFluxBodies.readJsonBytes(
                                 request.exchange().getRequest(), api.maxDefinitionBytes())
-                        .flatMap(body -> request.principal()
-                                .map(Optional::<Principal>of)
-                                .defaultIfEmpty(Optional.empty())
+                        .flatMap(body -> WebFluxRequestViews.principal(request)
                                 .flatMap(principal -> Mono.fromCallable(
                                                 () -> work.apply(admission, body, principal.orElse(null)))
                                         .subscribeOn(scheduler))))

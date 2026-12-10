@@ -10,6 +10,7 @@ import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Locale;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import org.bouncycastle.asn1.ASN1Boolean;
@@ -20,7 +21,6 @@ import org.bouncycastle.asn1.ASN1ObjectIdentifier;
 import org.bouncycastle.asn1.DERGeneralizedTime;
 import org.bouncycastle.asn1.DERNull;
 import org.bouncycastle.asn1.DEROctetString;
-import org.bouncycastle.asn1.DERUTCTime;
 import org.bouncycastle.asn1.DERUTF8String;
 
 /**
@@ -64,8 +64,6 @@ final class Der {
     private static final Pattern DOTTED = Pattern.compile("^([0-2])\\.(0|[1-9][0-9]*)(\\.(0|[1-9][0-9]*))*$");
     private static final DateTimeFormatter GENERALIZED =
             DateTimeFormatter.ofPattern("uuuuMMddHHmmss").withZone(ZoneOffset.UTC);
-    private static final DateTimeFormatter UTC =
-            DateTimeFormatter.ofPattern("uuMMddHHmmss").withZone(ZoneOffset.UTC);
     private static final BigInteger EIGHTY = BigInteger.valueOf(80);
 
     private Der() {}
@@ -177,15 +175,10 @@ final class Der {
     static byte[] generalizedTime(long seconds, Integer milliseconds) {
         StringBuilder text = new StringBuilder(GENERALIZED.format(Instant.ofEpochSecond(seconds)));
         if (milliseconds != null && milliseconds > 0) {
-            String fraction = String.format("%03d", milliseconds).replaceAll("0+$", "");
+            String fraction = String.format(Locale.ROOT, "%03d", milliseconds).replaceAll("0+$", "");
             text.append('.').append(fraction);
         }
         return encode(new DERGeneralizedTime(text.append('Z').toString()));
-    }
-
-    /** A UTCTime (years 1950 to 2049), as CMS's signingTime takes it. */
-    static byte[] utcTime(long seconds) {
-        return encode(new DERUTCTime(UTC.format(Instant.ofEpochSecond(seconds)) + "Z"));
     }
 
     /** An explicit context tag [n] around encoded elements. */

@@ -166,6 +166,8 @@ release across npm, Maven Central and PyPI. 0.1.0, 0.2.0 and 0.3.0 are published
   anew. A failed load is not kept, so the next preview or the side's Retry loads it again; a chunk of it that cannot
   be fetched is reported as `pdf.designer-failed` with a `ChunkLoadError` naming it as the cause, as the builder's
   other chunks are.
+- The JVM timestamp server stamps a time with a fraction of a second under a default locale that writes other digits
+  (Arabic as used in Egypt, say); Bouncy Castle refused the time.
 
 ### Changed
 

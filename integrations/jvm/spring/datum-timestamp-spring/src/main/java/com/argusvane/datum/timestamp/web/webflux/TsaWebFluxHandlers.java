@@ -1,10 +1,11 @@
 package com.argusvane.datum.timestamp.web.webflux;
 
+import com.argusvane.datum.springweb.webflux.WebFluxRequestViews;
 import com.argusvane.datum.timestamp.TsaClient;
 import com.argusvane.datum.timestamp.web.TsaEndpoint;
 import com.argusvane.datum.timestamp.web.TsaHttpReply;
 import com.argusvane.datum.timestamp.web.TsaRequest;
-import java.net.InetSocketAddress;
+import java.util.Objects;
 import java.util.Optional;
 import org.springframework.core.io.buffer.DataBuffer;
 import org.springframework.core.io.buffer.DataBufferLimitException;
@@ -48,7 +49,7 @@ public final class TsaWebFluxHandlers {
                 request.headers().firstHeader("Content-Type"),
                 request.headers().firstHeader("Authorization"),
                 request.cookies().keySet(),
-                request.remoteAddress().map(TsaWebFluxHandlers::host).orElse(""),
+                Objects.requireNonNullElse(WebFluxRequestViews.remoteAddress(request), ""),
                 request.headers().contentLength().orElse(-1));
         return Mono.fromCallable(() -> endpoint.admit(summary))
                 .subscribeOn(scheduler)
@@ -98,10 +99,6 @@ public final class TsaWebFluxHandlers {
         } finally {
             DataBufferUtils.release(buffer);
         }
-    }
-
-    private static String host(InetSocketAddress address) {
-        return address.getAddress() != null ? address.getAddress().getHostAddress() : address.getHostString();
     }
 
     private static Mono<ServerResponse> response(TsaHttpReply reply) {

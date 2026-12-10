@@ -2,9 +2,9 @@ package com.argusvane.datum.forms.web.webflux;
 
 import com.argusvane.datum.forms.web.FormsApi;
 import com.argusvane.datum.forms.web.FormsReply;
+import com.argusvane.datum.springweb.webflux.WebFluxRequestViews;
 import java.security.Principal;
 import java.util.List;
-import java.util.Optional;
 import java.util.function.Function;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.http.MediaType;
@@ -70,9 +70,7 @@ public final class FormsWebFluxHandlers {
     }
 
     private Mono<ServerResponse> call(ServerRequest request, Function<Principal, FormsReply> work) {
-        return request.principal()
-                .map(Optional::<Principal>of)
-                .defaultIfEmpty(Optional.empty())
+        return WebFluxRequestViews.principal(request)
                 .flatMap(principal -> Mono.fromCallable(() -> work.apply(principal.orElse(null)))
                         .subscribeOn(scheduler))
                 .flatMap(FormsWebFluxHandlers::response);

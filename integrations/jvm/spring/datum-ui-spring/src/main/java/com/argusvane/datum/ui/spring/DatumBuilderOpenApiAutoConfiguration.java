@@ -66,10 +66,7 @@ public final class DatumBuilderOpenApiAutoConfiguration {
     GroupedOpenApi datumUiReactiveGroup(DatumOpenApiSupport support, BuilderRoutes routes) {
         GroupedOpenApi group = support.group("ui", BuilderRoutes.groupPaths(ANNOTATED_BASE), List.of());
         group.addAllOpenApiCustomizer(List.of(DatumBuilderOpenApiAutoConfiguration::keepBuilderOperations));
-        if (!routes.api().equals(ANNOTATED_BASE)) {
-            group.addAllOpenApiCustomizer(List.of(openApi -> rebase(openApi, routes.api())));
-        }
-        return group;
+        return DatumOpenApiSupport.rebased(group, ANNOTATED_BASE, routes.api());
     }
 
     /** Takes out every operation not tagged {@link #TAG}, and a path left with none. */
@@ -92,19 +89,5 @@ public final class DatumBuilderOpenApiAutoConfiguration {
             }
         });
         openApi.setPaths(kept);
-    }
-
-    static void rebase(OpenAPI openApi, String api) {
-        Paths paths = openApi.getPaths();
-        if (paths == null) {
-            return;
-        }
-        Paths moved = new Paths();
-        paths.forEach((path, item) -> moved.addPathItem(
-                path.startsWith(ANNOTATED_BASE + "/") || path.equals(ANNOTATED_BASE)
-                        ? api + path.substring(ANNOTATED_BASE.length())
-                        : path,
-                item));
-        openApi.setPaths(moved);
     }
 }
