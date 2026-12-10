@@ -767,3 +767,29 @@ def test_the_servers_key_on_posted_answers_keeps_its_timestamp_and_the_test_seal
         out = printed(rig.render())
     assert out.seal == "test"
     assert "sealing.timestamp" not in codes(out)
+
+
+# -- a store that fails -----------------------------------------------------------------------------------------------
+@pytest.mark.parametrize("failing", ["form repository", "translation store"])
+def test_a_store_that_fails_is_unavailable_and_not_raised(
+    failing: str, pki: DocumentPki, caplog: pytest.LogCaptureFixture
+) -> None:
+    class Failing:
+        def read(self, form_key: str) -> Any:
+            raise RuntimeError("the store's own words")
+
+    def current(form_key: str) -> Any:
+        raise RuntimeError("the store's own words")
+
+    with started_pdf(signer=pki.signer) as rig, pytest.MonkeyPatch.context() as patch:
+        if failing == "form repository":
+            patch.setattr(rig.repository, "current", current)
+        else:
+            patch.setattr(rig.service, "_translation_store", Failing())
+        outcome = rig.render_submission()
+        assert isinstance(outcome, Unavailable)
+        assert outcome.code == "server.unavailable"
+        assert rig.signer is not None
+        assert rig.signer.signs == []
+    assert "failed (RuntimeError)" in caplog.text
+    assert "own words" not in caplog.text

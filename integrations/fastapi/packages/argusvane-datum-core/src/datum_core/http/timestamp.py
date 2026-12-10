@@ -37,7 +37,7 @@ from typing import TYPE_CHECKING, Final
 
 from datum_core.config.models import Tsa, TsaAccess
 from datum_core.http._headers import header
-from datum_core.http.admission import Refused
+from datum_core.http.admission import MAX_LENGTH_DIGITS, Refused
 from datum_core.http.answer import HttpAnswer
 from datum_core.loggers import TSA
 from datum_core.stores.memory import InMemoryTsaFlood
@@ -239,7 +239,7 @@ class TimestampGate:
             return Admitted(client)
         if not _DIGITS.fullmatch(length):
             return Refused(_rejection("badDataFormat", retry_after))
-        if int(length) > self._max_size:
+        if len(length) > MAX_LENGTH_DIGITS or int(length) > self._max_size:
             return self.refuse_too_large()
         return Admitted(client)
 

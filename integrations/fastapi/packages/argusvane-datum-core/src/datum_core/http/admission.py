@@ -28,6 +28,8 @@ MAX_BODY_DEPTH: Final = 256
 _UNSUPPORTED_MEDIA_TYPE: Final = 415
 
 _DIGITS: Final = re.compile(r"[0-9]+", re.ASCII)
+MAX_LENGTH_DIGITS: Final = 18
+"""A declared length with more digits than this is over any cap (and too long to convert safely)."""
 
 
 class BodyTooLargeError(Exception):
@@ -128,7 +130,7 @@ def check_request_headers(
         return None
     if not _DIGITS.fullmatch(length):
         return _refuse(400, "bad_document", "The Content-Length is not a number.", problem_details=problem_details)
-    if int(length) > max_bytes:
+    if len(length) > MAX_LENGTH_DIGITS or int(length) > max_bytes:
         return refuse_too_large(problem_details=problem_details)
     return None
 

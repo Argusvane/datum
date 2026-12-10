@@ -92,11 +92,12 @@ def test_json_with_parameters_and_any_case_is_accepted(content_type: str) -> Non
 
 def test_a_content_length_over_the_cap_is_a_413_before_the_strict_parse_and_before_reading() -> None:
     chunks = Chunks(b"NaN not even json")
-    headers = {**JSON_HEADERS, "Content-Length": str(MIB + 1)}
-    refused = refusal(admit_json(headers, chunks, max_bytes=MIB))
-    assert refused.answer.status == 413
-    assert code_of(refused) == "bad_document"
-    assert chunks.taken == 0
+    for length in (str(MIB + 1), "9" * 5000):  # the second has more digits than `int` converts
+        headers = {**JSON_HEADERS, "Content-Length": length}
+        refused = refusal(admit_json(headers, chunks, max_bytes=MIB))
+        assert refused.answer.status == 413
+        assert code_of(refused) == "bad_document"
+        assert chunks.taken == 0
 
 
 def test_the_strict_parse_comes_last_and_every_refusal_is_a_400_bad_document() -> None:

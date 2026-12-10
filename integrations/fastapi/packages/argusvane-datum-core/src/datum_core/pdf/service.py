@@ -49,7 +49,7 @@ from datum_core.events import EventDispatcher, PdfRenderedEvent, PdfVerifiedEven
 from datum_core.forms import FormDefinitionRepository
 from datum_core.forms.keys import version_matches
 from datum_core.forms.protocols import TranslationCatalogStore
-from datum_core.hooks import Awaiter, HookFindings, HookProblem, call_hook, resolve
+from datum_core.hooks import Awaiter, HookFindings, HookProblem, HookRefusedError, call_hook, resolve
 from datum_core.loggers import PDF
 from datum_core.pdf.outcomes import (
     LayoutNotFound,
@@ -99,9 +99,11 @@ from datum_core.submissions import (
     Unavailable,
 )
 from datum_core.throttle import Deny, SubmissionThrottle, ThrottleKey, counted_address
+from datum_sandbox.checks import DatumConfigurationError
 from datum_sandbox.json import BadDocumentError, JsonValue, json_size
 from datum_sandbox.protocol import (
     MAX_DOCUMENT_DEPTH,
+    DatumError,
     PdfKernel,
     PdfKernelError,
     PdfProduced,
@@ -161,6 +163,20 @@ class _Job:
 
 def _unavailable(code: str, cause: BaseException | None = None) -> Unavailable:
     return Unavailable(code, _REASONS.get(code, _REASONS[_UNAVAILABLE]), cause)
+
+
+def _read[T](what: str, read: Callable[[], T]) -> T:
+    """Read a store; one that raises is `Unavailable` `server.unavailable`, as it is for the submission service.
+
+    A `HookRefusedError`, a `DatumError` and a configuration error rise as they are.
+    """
+    try:
+        return read()
+    except (HookRefusedError, DatumError, DatumConfigurationError, MemoryError):
+        raise
+    except Exception as error:
+        logger.warning("%s failed (%s)", what, type(error).__name__)
+        raise _Stop(_unavailable(_UNAVAILABLE, error)) from None
 
 
 class PdfService:
@@ -248,7 +264,8 @@ class PdfService:
         """Return the form's stored host catalog when it holds anything, else None."""
         if self._translation_store is None:
             return None
-        stored = self._translation_store.read(form_key)
+        store = self._translation_store
+        stored = _read("the translation catalog store (stores.translations)", lambda: store.read(form_key))
         return cast("Mapping[str, JsonValue]", stored.catalog) if stored is not None and stored.catalog else None
 
     # -- what the service is built with ------------------------------------------------------------------------------
@@ -322,7 +339,7 @@ class PdfService:
             if json_depth(accepted.values) > MAX_DOCUMENT_DEPTH:
                 return Malformed(f"the answers nest deeper than {MAX_DOCUMENT_DEPTH}")
             kernel = self._available()
-            stored = self._repository.current(accepted.form_key)
+            stored = _read("the form repository", lambda: self._repository.current(accepted.form_key))
             if stored is None:
                 return NotFound(accepted.form_key)
             if accepted.version is not None and not version_matches(stored.definition, accepted.version):

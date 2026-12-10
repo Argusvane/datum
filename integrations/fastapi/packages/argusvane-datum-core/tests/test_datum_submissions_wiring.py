@@ -142,7 +142,7 @@ def _on(locations: list[str], **endpoints: bool) -> dict[str, Any]:
     return {"forms": {"locations": locations}, "web": {"api": {"endpoints": endpoints}}}
 
 
-@pytest.mark.parametrize("switch", ["submissions", "validate", "test", "definition", "pdf", "fill"])
+@pytest.mark.parametrize("switch", ["submissions", "validate", "test", "definition", "pdf", "fill", "sign"])
 def test_a_route_that_resolves_a_form_by_id_loads_the_form_files_on_its_own(tmp_path: Path, switch: str) -> None:
     assert _forms_held(_on([_form_file(tmp_path)], **{switch: True})) == ["contact"]
 
