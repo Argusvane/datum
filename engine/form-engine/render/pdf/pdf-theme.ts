@@ -37,8 +37,6 @@ import type { PdfWarning } from "./pdf-document.js";
 import {
   DEFAULT_PDF_THEME,
   DEFAULT_PDF_THEME_ID,
-  PDF_KERNEL_FALLBACKS,
-  PLAIN_PDF_THEME,
   isPdfTheme,
   type PdfThemeComponentChoice,
   type PdfThemeDefinition,

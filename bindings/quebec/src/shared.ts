@@ -41,33 +41,6 @@ export const hasClass = (s: Pick<FieldState, "classNames">, name: string): boole
 export const levelOf = (level: number): number =>
   Math.min(6, Math.max(1, Math.round(Number.isFinite(level) ? level : 1)));
 
-/** A heading element at `level` with the given id and class. */
-export function headingAt(
-  lit: Lit,
-  level: number,
-  props: { id?: string | undefined; className: string; focusable?: boolean; journey?: boolean },
-  content: TemplateResult | string
-): TemplateResult {
-  const { html, ifDefined, nothing } = lit;
-  const id = ifDefined(props.id);
-  const tabindex = props.focusable === true ? "-1" : nothing;
-  const journey = props.journey === true ? "" : nothing;
-  switch (levelOf(level)) {
-    case 1:
-      return html`<h1 id=${id} class=${props.className} tabindex=${tabindex} data-journey-heading=${journey}>${content}</h1>`;
-    case 2:
-      return html`<h2 id=${id} class=${props.className} tabindex=${tabindex} data-journey-heading=${journey}>${content}</h2>`;
-    case 3:
-      return html`<h3 id=${id} class=${props.className} tabindex=${tabindex} data-journey-heading=${journey}>${content}</h3>`;
-    case 4:
-      return html`<h4 id=${id} class=${props.className} tabindex=${tabindex} data-journey-heading=${journey}>${content}</h4>`;
-    case 5:
-      return html`<h5 id=${id} class=${props.className} tabindex=${tabindex} data-journey-heading=${journey}>${content}</h5>`;
-    default:
-      return html`<h6 id=${id} class=${props.className} tabindex=${tabindex} data-journey-heading=${journey}>${content}</h6>`;
-  }
-}
-
 /** The design system's warning icon as `FormError` draws it (`qc-icon`, `warning`, red). */
 export const errorIcon = (lit: Lit): TemplateResult =>
   lit.html`<qc-icon icon="warning" color="red-regular" width="var(--error-icon-width)" height="var(--error-icon-height)" aria-hidden="true"></qc-icon>`;

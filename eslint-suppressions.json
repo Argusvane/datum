@@ -32,11 +32,6 @@
       "count": 1
     }
   },
-  "bindings/bootstrap/src/checks.mjs": {
-    "@typescript-eslint/no-unused-vars": {
-      "count": 1
-    }
-  },
   "bindings/bootstrap/src/containers.ts": {
     "no-nested-ternary": {
       "count": 1
@@ -171,11 +166,6 @@
       "count": 1
     }
   },
-  "bindings/quebec/src/fields.ts": {
-    "@typescript-eslint/no-unused-vars": {
-      "count": 1
-    }
-  },
   "bindings/quebec/src/form.ts": {
     "no-nested-ternary": {
       "count": 1
@@ -186,15 +176,7 @@
       "count": 1
     }
   },
-  "bindings/uswds/src/checks.mjs": {
-    "@typescript-eslint/no-unused-vars": {
-      "count": 1
-    }
-  },
   "bindings/uswds/src/fields.ts": {
-    "@typescript-eslint/no-unused-vars": {
-      "count": 1
-    },
     "no-nested-ternary": {
       "count": 2
     }
@@ -1340,9 +1322,6 @@
     "@typescript-eslint/no-unnecessary-condition": {
       "count": 3
     },
-    "@typescript-eslint/no-unused-vars": {
-      "count": 1
-    },
     "no-nested-ternary": {
       "count": 2
     },
@@ -1404,11 +1383,6 @@
       "count": 1
     }
   },
-  "engine/form-engine/core/schema/contracts.ts": {
-    "@typescript-eslint/no-unused-vars": {
-      "count": 1
-    }
-  },
   "engine/form-engine/core/schema/data-grid.ts": {
     "@typescript-eslint/no-unnecessary-condition": {
       "count": 1
@@ -1446,17 +1420,11 @@
     }
   },
   "engine/form-engine/core/schema/pdf-layout-table.ts": {
-    "@typescript-eslint/no-unused-vars": {
-      "count": 1
-    },
     "no-nested-ternary": {
       "count": 1
     }
   },
   "engine/form-engine/core/schema/pdf-layout.ts": {
-    "@typescript-eslint/no-unused-vars": {
-      "count": 7
-    },
     "no-nested-ternary": {
       "count": 2
     }
@@ -1687,9 +1655,6 @@
     "@typescript-eslint/no-unnecessary-condition": {
       "count": 1
     },
-    "@typescript-eslint/no-unused-vars": {
-      "count": 1
-    },
     "no-nested-ternary": {
       "count": 2
     }
@@ -1710,11 +1675,6 @@
   "engine/form-engine/render/live/form-notices.ts": {
     "@typescript-eslint/no-unnecessary-condition": {
       "count": 1
-    }
-  },
-  "engine/form-engine/render/live/journey-page.ts": {
-    "@typescript-eslint/no-unused-vars": {
-      "count": 2
     }
   },
   "engine/form-engine/render/live/journey-review.ts": {
@@ -1759,9 +1719,6 @@
     }
   },
   "engine/form-engine/render/live/tabs.ts": {
-    "@typescript-eslint/no-unused-vars": {
-      "count": 1
-    },
     "no-nested-ternary": {
       "count": 3
     }
@@ -1810,18 +1767,8 @@
       "count": 5
     }
   },
-  "engine/form-engine/render/pdf/pdf-theme-defaults.ts": {
-    "@typescript-eslint/no-unused-vars": {
-      "count": 2
-    }
-  },
   "engine/form-engine/render/pdf/pdf-theme-select.ts": {
     "no-nested-ternary": {
-      "count": 2
-    }
-  },
-  "engine/form-engine/render/pdf/pdf-theme.ts": {
-    "@typescript-eslint/no-unused-vars": {
       "count": 2
     }
   },
@@ -1944,9 +1891,6 @@
   "engine/form-engine/runtime/browser/form-runtime.ts": {
     "@typescript-eslint/no-unnecessary-condition": {
       "count": 5
-    },
-    "@typescript-eslint/no-unused-vars": {
-      "count": 1
     },
     "no-nested-ternary": {
       "count": 2

@@ -20,7 +20,8 @@ import type {
   SummaryState
 } from "../../../engine/form-engine/render/live/contract.js";
 import type { Lit, TemplateResult } from "../../../engine/form-engine/render/live/lit.js";
-import { cls, headingAt } from "./shared.js";
+import { headingAt } from "../../../engine/form-engine/render/live/index.js";
+import { cls } from "./shared.js";
 
 /** qc-notice types by the receipt's kind. */
 const NOTICE_TYPES = { success: "success", info: "information", warning: "warning", error: "error" } as const;

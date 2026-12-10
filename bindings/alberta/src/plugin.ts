@@ -23,7 +23,7 @@ import type {
   FormPlugin,
   PropertyEditorField
 } from "../../../engine/form-engine/core/schema/contracts.js";
-import type { ComponentNode } from "../../../engine/form-engine/core/schema/types.js";
+import { mergeConfiguration } from "../../../engine/form-engine/core/schema/merge-configuration.js";
 import { createDate, ALBERTA_DATE_TYPE } from "./date.js";
 import { createFields } from "./fields.js";
 import type { Lit } from "./shared.js";
@@ -39,18 +39,6 @@ const BINDING = "alberta";
 /** The listbox's type: the dropdown's own custom control, base `select`. */
 export const ALBERTA_DROPDOWN_TYPE = "goa-dropdown";
 
-/** Writes a capability's configuration onto a component: every one of these is a plain configuration key. */
-function merge(component: ComponentNode, configuration: unknown): ComponentNode {
-  if (!configuration || typeof configuration !== "object" || Array.isArray(configuration)) {
-    return component;
-  }
-  const base =
-    component.configuration && typeof component.configuration === "object" && !Array.isArray(component.configuration)
-      ? (component.configuration as Record<string, unknown>)
-      : {};
-  return { ...component, configuration: { ...base, ...(configuration as Record<string, unknown>) } };
-}
-
 const property = (
   id: string,
   field: Omit<PropertyEditorField, "id" | "propertyPath"> & { propertyPath?: string }
@@ -58,7 +46,7 @@ const property = (
   id,
   version: "1.0.0",
   configureEditor: () => ({ fields: [{ id, propertyPath: id, ...field }] }),
-  apply: merge
+  apply: mergeConfiguration
 });
 
 const text = (id: string, label: string, description?: string): CapabilityDefinition =>

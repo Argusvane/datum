@@ -35,7 +35,7 @@ import type { PresentationPage } from "../core/presentation-tree.js";
 import type { JourneyReviewKit } from "../core/journey-review-kit.js";
 import type { LiveBinding, PageState } from "./contract.js";
 import { datumPage } from "./datum/page.js";
-import { html, nothing, type TemplateResult } from "./lit.js";
+import { html } from "./lit.js";
 import type { DrawContext, FormRegion, LiveContext, LiveRuntime } from "./mount.js";
 import type { SummaryTargetFeature } from "./summary.js";
 import type { ErrorSummaryEntry } from "../core/error-summary.js";

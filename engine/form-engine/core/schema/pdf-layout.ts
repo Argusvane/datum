@@ -35,9 +35,6 @@ import {
   type PdfBuiltinProfileId,
   PDF_BUILTIN_PROFILES,
   type PdfAttachmentOverflowPolicy,
-  type PdfSignatureAppearanceConfiguration,
-  type PdfSignatureConfiguration,
-  PDF_SIGNATURE_PLACEHOLDER_MAX_BYTES,
   type PdfGeneratedLayout,
   type PdfAssetSource,
   type PdfTemplateAreaDraw,
@@ -47,11 +44,7 @@ import {
   pdfAClaimOf,
   attachmentNameOf,
   isAssetSource,
-  overflowPolicyOf,
-  signatureCommitmentOf,
-  signatureSubFilterOf,
-  signatureCertifyOf,
-  isRect
+  overflowPolicyOf
 } from "./pdf-layout-read.js";
 import { PDF_TABLE_COMPONENT_TYPE, readPdfTableSpec, pdfTableSlotId, pdfTableSlotIds } from "./pdf-layout-table.js";
 import { isRecord } from "../util/values.js";

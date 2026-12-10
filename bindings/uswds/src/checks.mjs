@@ -8,13 +8,7 @@
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import {
-  buildRun,
-  FIXTURES,
-  form,
-  openCase,
-  startBrowser
-} from "../../../packages/conformance-suite/binding-check/api.mjs";
+import { buildRun, form, openCase, startBrowser } from "../../../packages/conformance-suite/binding-check/api.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const repo = resolve(here, "..", "..", "..");

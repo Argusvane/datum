@@ -25,7 +25,7 @@ import { behaviourOf, type TabsAdapter, type TabsState, type TabState } from "./
 import { drawContainer } from "./container-draw.js";
 import { componentTextOf } from "./component-text.js";
 import { datumTabsAdapter } from "./datum/tabs.js";
-import { html, nothing, type TemplateResult } from "./lit.js";
+import { html, nothing } from "./lit.js";
 import type { DrawContext, LiveContext, LiveFeature } from "./mount.js";
 
 const OWNER = "tabs";

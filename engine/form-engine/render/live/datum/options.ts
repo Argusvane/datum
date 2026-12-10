@@ -32,7 +32,6 @@
  * follows the part order of the binding whose adapter draws it (`LiveBinding.dateOrder`, which
  * the Datum binding sets from `fieldOrder.date`).
  */
-import type { LocalizedText } from "../../../core/schema/contracts.js";
 import type { LanguagePackTable } from "../../../core/localization/translations.js";
 import { createAnnouncerFeature } from "../announcer.js";
 import { assetsFeature } from "../assets-feature.js";

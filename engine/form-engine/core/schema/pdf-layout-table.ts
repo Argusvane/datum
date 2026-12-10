@@ -4,7 +4,6 @@
  * generic tree walk names the slots of a `pdf-table` node, so this is the one slice of the PDF
  * schema every bundle carries, beside the layout reader in pdf-layout-read.ts.
  */
-import type { ComponentNode } from "./types.js";
 import { isRecord } from "../util/values.js";
 
 /** A visual table whose cells are slots. */
