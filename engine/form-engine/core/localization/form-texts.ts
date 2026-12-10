@@ -80,6 +80,8 @@ export interface FormTextCatalog {
   fileRemoveFile?: LocalizedText | undefined;
   /** What the field's status region says once a file is removed, with the file's `{{name}}`. */
   fileRemoved?: LocalizedText | undefined;
+  /** What a field shows and says when a picked file's storage did not take it, with the file's `{{name}}`. */
+  fileNotStored?: LocalizedText | undefined;
   /**
    * What the status region says once a pick lands, where the field's face announces picks
    * (the file adapter's `announceSelection`), counted by the files picked: `{{names}}`
@@ -268,6 +270,7 @@ export type EngineFormTextKey =
   | "fileRemove"
   | "fileRemoveFile"
   | "fileRemoved"
+  | "fileNotStored"
   | "fileAnnounced.one"
   | "fileAnnounced.other"
   | "fileDownload"
@@ -405,6 +408,7 @@ export const DEFAULT_FORM_TEXTS: Readonly<Record<EngineFormTextKey, string>> = {
   dateYear: "Year",
   dateSelectMonth: "Select a month",
   fileRemoved: "File removed: {{name}}",
+  fileNotStored: "{{name}} could not be added. Try again.",
   "fileAnnounced.one": "You have selected the file: {{names}}",
   "fileAnnounced.other": "You have selected {{count}} files: {{names}}",
   languageSelection: "Language selection",

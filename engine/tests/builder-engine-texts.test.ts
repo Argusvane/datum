@@ -18,6 +18,7 @@ import {
   TEXTS_MESSAGES_OWNER
 } from "../form-engine/core/localization/translations.js";
 import {
+  DEFAULT_SUBMISSION_MESSAGES,
   DEFAULT_VALIDATION_MESSAGES,
   resolveValidationMessage
 } from "../form-engine/core/localization/validation-messages.js";
@@ -54,7 +55,7 @@ describe("the engine's own words as texts", () => {
     expect(DEFAULT_FORM_TEXTS.definitionUnavailable).toBe("This form could not be loaded.");
     expect(texts.filter((text) => text.table === "form").map((text) => text.key)).toEqual(formKeys);
     expect(texts.filter((text) => text.table === "messages").map((text) => text.key)).toEqual(
-      Object.keys(DEFAULT_VALIDATION_MESSAGES)
+      Object.keys({ ...DEFAULT_VALIDATION_MESSAGES, ...DEFAULT_SUBMISSION_MESSAGES })
     );
     expect(texts.find((text) => text.key === "selectEmpty")).toEqual({
       address: { kind: "texts", owner: TEXTS_FORM_OWNER, path: ["selectEmpty"] },

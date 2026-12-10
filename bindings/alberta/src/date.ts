@@ -18,6 +18,7 @@
  * base, `date`.
  */
 import type { DateFieldState, DateParts, FieldAdapter } from "../../../engine/form-engine/render/live/contract.js";
+import { monthNamesFor } from "../../../engine/form-engine/render/live/index.js";
 import { bool, detailOf, formItem, noticesOf, readyWhen, requirementOf, type Goa, type Lit } from "./shared.js";
 import { choiceGuard } from "./fields.js";
 
@@ -36,11 +37,6 @@ const isoParts = (value: string): DateParts => {
   return match
     ? { year: match[1] as string, month: match[2] as string, day: match[3] as string }
     : { year: "", month: "", day: "" };
-};
-
-const monthNames = (locale: string): string[] => {
-  const format = new Intl.DateTimeFormat(locale, { month: "long", timeZone: "UTC" });
-  return Array.from({ length: 12 }, (_, index) => format.format(new Date(Date.UTC(2000, index, 1))));
 };
 
 /** The control inside one part of the date: the native box (or select) a goa-input / goa-dropdown draws. */
@@ -138,7 +134,7 @@ export function createDate(lit: Lit): { date: FieldAdapter<DateFieldState>; date
           error=${bool(invalid)}
           disabled=${bool(s.disabled)}
           @_change=${report(false)}
-          ><goa-dropdown-item value="" label=${s.words("dateSelectMonth")}></goa-dropdown-item>${monthNames(s.locale).map((name, index) => html`<goa-dropdown-item value=${String(index + 1).padStart(2, "0")} label=${name}></goa-dropdown-item>`)}</goa-dropdown
+          ><goa-dropdown-item value="" label=${s.words("dateSelectMonth")}></goa-dropdown-item>${monthNamesFor(s.locale).map((name, index) => html`<goa-dropdown-item value=${String(index + 1).padStart(2, "0")} label=${name}></goa-dropdown-item>`)}</goa-dropdown
         ></goa-form-item
       >`;
       return html`<fieldset class=${invalid ? "datum-goa-group datum-goa-date datum-goa-date--invalid" : "datum-goa-group datum-goa-date"} aria-describedby=${ifDefined(s.describedBy.length > 0 ? s.describedBy.join(" ") : undefined)}>

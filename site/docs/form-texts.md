@@ -103,6 +103,7 @@ A category with no key reads `base.other`, so a page that words only `summaryHea
 | `fileRemove` | `Remove` | none | A file row's Remove control. |
 | `fileRemoveFile` | `Remove {{name}}` | `{{name}}` | The same control's accessible name. |
 | `fileRemoved` | `File removed: {{name}}` | `{{name}}` | What the field's status region says once a file is removed. |
+| `fileNotStored` | `{{name}} could not be added. Try again.` | `{{name}}` | What the field's error slot shows, and its status region says, when the storage did not take a picked file. |
 | `fileAnnounced.one` | `You have selected the file: {{names}}` | `{{names}}` | What it says once one file is picked. |
 | `fileAnnounced.other` | `You have selected {{count}} files: {{names}}` | `{{count}}`, `{{names}}` | What it says once several are picked. |
 | `fileDownload` | `Download {{name}}` | `{{name}}` | The title of the link that downloads an embedded file. |

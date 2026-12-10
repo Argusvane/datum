@@ -43,7 +43,7 @@ import type {
   View
 } from "../../../engine/form-engine/render/live/contract.js";
 import type { Lit, TemplateResult } from "../../../engine/form-engine/render/live/lit.js";
-import { readTypedNumber } from "../../../engine/form-engine/render/live/index.js";
+import { monthNamesFor, readTypedNumber } from "../../../engine/form-engine/render/live/index.js";
 
 /** A class list from names, skipping empty ones. */
 export const cls = (...names: ReadonlyArray<string | false | undefined>): string =>
@@ -491,17 +491,6 @@ export function createFields(lit: Lit, datum: LiveBinding) {
   const PART_WORD = { month: "dateMonth", day: "dateDay", year: "dateYear" } as const;
   const PART_HINT = { month: "dateMonthHint", day: "dateDayHint", year: "dateYearHint" } as const;
 
-  /** The months' names in the form's locale, as the platform words them (USWDS's lists are these: "January", "enero"). */
-  const monthNames = (locale: string): string[] => {
-    let format: Intl.DateTimeFormat;
-    try {
-      format = new Intl.DateTimeFormat(locale, { month: "long", timeZone: "UTC" });
-    } catch {
-      format = new Intl.DateTimeFormat("en", { month: "long", timeZone: "UTC" });
-    }
-    return Array.from({ length: 12 }, (_, index) => format.format(new Date(Date.UTC(2000, index, 1))));
-  };
-
   const readParts = (group: Element | null): DateParts => {
     const read = (part: Part): string =>
       group?.querySelector<HTMLInputElement | HTMLSelectElement>(`[data-value-part="${part}"]`)?.value ?? "";
@@ -547,7 +536,7 @@ export function createFields(lit: Lit, datum: LiveBinding) {
           @change=${(event: Event) => report(event, false)}
         >
           <option value="" .selected=${live(month === "")}>${s.words("dateSelectMonth")}</option>
-          ${monthNames(s.locale).map((name, index) => html`<option value=${String(index + 1)} .selected=${live(month === String(index + 1))}>${name}</option>`)}
+          ${monthNamesFor(s.locale).map((name, index) => html`<option value=${String(index + 1)} .selected=${live(month === String(index + 1))}>${name}</option>`)}
         </select>
       </div>`;
       const box = (part: "day" | "year"): View => html`<div class=${`usa-form-group usa-form-group--${part}`}>

@@ -21,6 +21,7 @@ import type {
   FieldAdapter,
   LiveBinding
 } from "../../../engine/form-engine/render/live/contract.js";
+import { monthNamesFor } from "../../../engine/form-engine/render/live/index.js";
 import {
   boxesIn,
   hintOf,
@@ -49,11 +50,6 @@ const isoParts = (value: string): DateParts => {
   return match
     ? { year: match[1] as string, month: match[2] as string, day: match[3] as string }
     : { year: "", month: "", day: "" };
-};
-
-const monthNames = (locale: string): string[] => {
-  const format = new Intl.DateTimeFormat(locale, { month: "long", timeZone: "UTC" });
-  return Array.from({ length: 12 }, (_, index) => format.format(new Date(Date.UTC(2000, index, 1))));
 };
 
 /** The three boxes' values as they stand. */
@@ -144,7 +140,7 @@ export function createDate(
             @change=${(event: Event) => report(event, false)}
           >
             <option value="" disabled ?selected=${parts.month === ""}>${s.words("dateSelectMonth")}</option>
-            ${monthNames(s.locale).map((name, index) => {
+            ${monthNamesFor(s.locale).map((name, index) => {
               const value = String(index + 1).padStart(2, "0");
               return html`<option value=${value} ?selected=${value === parts.month}>${name}</option>`;
             })}
