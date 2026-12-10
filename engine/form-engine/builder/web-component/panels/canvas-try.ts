@@ -21,6 +21,7 @@ import { authorCalendarDay } from "../../author-day.js";
 import { buildValuePaths } from "../../../core/tree/data-scope.js";
 import type { CanvasTryForm, DatumBuilderCanvasElement } from "./canvas-element.js";
 import type { CanvasInternals } from "./canvas-shared.js";
+import { walkNodes } from "../../../core/tree/walk.js";
 
 /**
  * Value path -> the data source id its component's options come from (`configuration.data.sourceId`),
@@ -30,20 +31,14 @@ import type { CanvasInternals } from "./canvas-shared.js";
 function showingSourceIds(root: ComponentNode): Map<string, string> {
   const paths = buildValuePaths(root);
   const sources = new Map<string, string>();
-  const visit = (node: ComponentNode): void => {
+  walkNodes(root, (node) => {
     const data = (node.configuration as { data?: { sourceId?: unknown } } | undefined)?.data;
     const sourceId = data !== null && typeof data === "object" ? data.sourceId : undefined;
     const path = paths.get(node.id);
     if (typeof sourceId === "string" && sourceId !== "" && path !== undefined) {
       sources.set(path, sourceId);
     }
-    for (const children of Object.values(node.children ?? {})) {
-      for (const child of children ?? []) {
-        visit(child);
-      }
-    }
-  };
-  visit(root);
+  });
   return sources;
 }
 
@@ -391,20 +386,14 @@ function seedShowingRows(
  */
 function showingKeys(root: ComponentNode): (key: string) => boolean {
   const known = new Map<string, boolean>();
-  const visit = (node: ComponentNode): void => {
+  walkNodes(root, (node) => {
     const calculated = node.rules?.value !== undefined;
     known.set(node.id, calculated);
     const dataKey = (node.configuration as { dataKey?: unknown } | undefined)?.dataKey;
     if (typeof dataKey === "string" && dataKey !== "") {
       known.set(dataKey, calculated);
     }
-    for (const children of Object.values(node.children ?? {})) {
-      for (const child of children) {
-        visit(child);
-      }
-    }
-  };
-  visit(root);
+  });
   return (key) => {
     if (key.startsWith("@")) {
       return false;

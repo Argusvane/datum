@@ -91,6 +91,44 @@ export function buildNestedTreeView(
   return build(root, 0);
 }
 
+/** Calls `visit` with `view` and every view under it, in document order, and how many levels under `view` each is. */
+export function walkTreeView(view: NestedTreeNodeView, visit: (node: NestedTreeNodeView, depth: number) => void): void {
+  const walk = (node: NestedTreeNodeView, depth: number): void => {
+    visit(node, depth);
+    for (const slot of node.slots) {
+      for (const child of slot.children) {
+        walk(child, depth + 1);
+      }
+    }
+  };
+  walk(view, 0);
+}
+
+/** Every view under `view` in reading order (depth first, slot by slot), `view` itself left out. */
+export function treeViewDescendants(view: NestedTreeNodeView): NestedTreeNodeView[] {
+  const out: NestedTreeNodeView[] = [];
+  walkTreeView(view, (node) => {
+    if (node !== view) {
+      out.push(node);
+    }
+  });
+  return out;
+}
+
+/** The first view in document order, `view` included, whose id is `id`; `undefined` when none is. */
+export function findTreeView(view: NestedTreeNodeView, id: string): NestedTreeNodeView | undefined {
+  return view.id === id ? view : treeViewDescendants(view).find((node) => node.id === id);
+}
+
+/** Each component's label as the outline shows it, by id. */
+export function treeViewLabels(view: NestedTreeNodeView): Map<string, string> {
+  const labels = new Map<string, string>();
+  walkTreeView(view, (node) => {
+    labels.set(node.id, node.label);
+  });
+  return labels;
+}
+
 /** Flattens a nested view to `{ node, parentId, slotId, index, depth }` rows in document order. */
 export interface NestedTreeRow {
   node: ComponentNode;

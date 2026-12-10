@@ -11,7 +11,7 @@ import type {
 } from "../../property-editor/inspector-model.js";
 import { builderPlural, builderText, type BuilderTextKey, type BuilderTextOptions } from "../../logic/builder-texts.js";
 import { PANEL_LOOK_CLASSES, PANEL_LOOK_GROUP } from "../../../render/live/look-classes.js";
-import type { NestedTreeNodeView } from "../../tree-editor/nested-tree-view.js";
+import { walkTreeView, type NestedTreeNodeView } from "../../tree-editor/nested-tree-view.js";
 import type { ComponentNode } from "../../../core/schema/types.js";
 import type { BuilderIdRow, FormIdentity } from "../../controller/builder-controller.js";
 import { DATA_KEY_PROPERTY } from "../../../core/tree/data-scope.js";
@@ -71,7 +71,7 @@ export function applyTreeIndents(container: ParentNode): void {
 
 export function treeTabHtml(view: NestedTreeNodeView, options: TreeTabOptions): string {
   const rows: string[] = [];
-  const walk = (node: NestedTreeNodeView, depth: number): void => {
+  walkTreeView(view, (node, depth) => {
     const active = options.selectedId === node.id ? " active" : "";
     const hidden = options.hiddenIds.has(node.id)
       ? ` <span class="tree-hidden">${esc(builderText("tree.hidden", undefined, options.words))}</span>`
@@ -88,13 +88,7 @@ export function treeTabHtml(view: NestedTreeNodeView, options: TreeTabOptions): 
         </button>
         ${showDelete ? `<button type="button" class="tree-delete" data-tree-delete="${esc(node.id)}">${esc(builderText("common.delete", undefined, options.words))}</button>` : ""}
       </div>`);
-    for (const slot of node.slots) {
-      for (const child of slot.children) {
-        walk(child, depth + 1);
-      }
-    }
-  };
-  walk(view, 0);
+  });
 
   return `<p class="tree-note">${esc(options.note ?? builderText("tree.note", undefined, options.words))}</p>
     <div class="tree-list">${rows.join("")}</div>`;

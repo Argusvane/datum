@@ -46,7 +46,7 @@ import {
 import { JOURNEY_END, PRESENTATION_REFERENCE_TYPE, PRESENTATION_VALUE_TYPE } from "../../core/schema/journey.js";
 import { builderText, type BuilderTextKey, type BuilderTextOptions } from "../logic/builder-texts.js";
 import { canDefineCustomElements } from "../../render/web-component/custom-element-base.js";
-import type { NestedTreeNodeView } from "../tree-editor/nested-tree-view.js";
+import { treeViewDescendants, walkTreeView, type NestedTreeNodeView } from "../tree-editor/nested-tree-view.js";
 import { BuilderPanelElement } from "./builder-panels.js";
 import type { BuilderController } from "../controller/builder-controller.js";
 import { builderTokens, esc } from "./builder-shared.js";
@@ -274,20 +274,6 @@ const JOURNEY_FRAME_TYPES: ReadonlySet<string> = new Set([
   PRESENTATION_REFERENCE_TYPE
 ]);
 
-function viewsOf(view: NestedTreeNodeView): NestedTreeNodeView[] {
-  const out: NestedTreeNodeView[] = [];
-  const walk = (node: NestedTreeNodeView): void => {
-    for (const slot of node.slots) {
-      for (const child of slot.children) {
-        out.push(child);
-        walk(child);
-      }
-    }
-  };
-  walk(view);
-  return out;
-}
-
 /**
  * The Data workspace's list: every answer the form saves at the path it is stored under (the
  * data key when it has one, else the id; a repeating section at its collection path), with the
@@ -297,7 +283,7 @@ function dataModel(view: NestedTreeNodeView, options: VariablesModelOptions): Va
   const text = options.text;
   const paths = buildDataPaths(view.node);
   const entries: VariableEntry[] = [];
-  for (const node of viewsOf(view)) {
+  for (const node of treeViewDescendants(view)) {
     const isSection = node.node.collection !== undefined;
     if (!isSection && (VALUELESS_TYPES.has(node.type) || isContainer(node))) {
       continue;
@@ -325,7 +311,7 @@ function dataModel(view: NestedTreeNodeView, options: VariablesModelOptions): Va
 function journeyGroups(view: NestedTreeNodeView | undefined, text: BuilderTextOptions | undefined): VariableGroup[] {
   const pages: VariableEntry[] = [];
   const own: VariableEntry[] = [];
-  for (const node of view ? viewsOf(view) : []) {
+  for (const node of view ? treeViewDescendants(view) : []) {
     const configuration = asRecord(node.node.configuration);
     if (node.type === "journey-page") {
       const id =
@@ -595,7 +581,7 @@ const VARIABLES_STYLES = `
 /** What the panel draws, flattened, so two paints that would look the same can be told apart cheaply. */
 function treeSignature(view: NestedTreeNodeView): string {
   const parts: string[] = [];
-  const walk = (node: NestedTreeNodeView, depth: number): void => {
+  walkTreeView(view, (node, depth) => {
     const scope =
       node.node.collection !== undefined
         ? `@${collectionPathOf(node.node)}`
@@ -609,13 +595,7 @@ function treeSignature(view: NestedTreeNodeView): string {
     parts.push(
       `${depth}:${node.id}:${node.type}:${node.label}${scope}${key === node.id ? "" : `~${key}`}${extra === "" ? "" : `^${extra}`}`
     );
-    for (const slot of node.slots) {
-      for (const child of slot.children) {
-        walk(child, depth + 1);
-      }
-    }
-  };
-  walk(view, 0);
+  });
   return parts.join("\n");
 }
 

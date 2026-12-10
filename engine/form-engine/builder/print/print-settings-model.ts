@@ -25,6 +25,7 @@ import { drawnBaseOf, kindOf } from "../../registry/kinds.js";
 import type { ComponentNode } from "../../core/schema/types.js";
 import { isRecord } from "../../core/util/values.js";
 import { componentName } from "../component-name.js";
+import { walkNodes } from "../../core/tree/walk.js";
 
 export type PrintRegion = "header" | "footer";
 export type PrintSlotName = "start" | "end";
@@ -326,25 +327,16 @@ export function componentPrintEntries(
   sources: TextSources = {}
 ): ComponentPrintEntry[] {
   const out: ComponentPrintEntry[] = [];
-  const walk = (node: ComponentNode): void => {
-    for (const group of Object.values(node.children ?? {})) {
-      if (!Array.isArray(group)) {
-        continue;
+  if (root) {
+    walkNodes(root, (node) => {
+      if (node === root) {
+        return;
       }
-      for (const child of group) {
-        if (child === null || typeof child !== "object") {
-          continue;
-        }
-        const settings = readComponentPrintSettings(child.configuration);
-        if (settings.on !== "both" || settings.breakBefore || settings.keepTogether || settings.show !== "auto") {
-          out.push({ id: child.id, type: child.type, label: componentLabel(child, locale, sources), settings });
-        }
-        walk(child);
+      const settings = readComponentPrintSettings(node.configuration);
+      if (settings.on !== "both" || settings.breakBefore || settings.keepTogether || settings.show !== "auto") {
+        out.push({ id: node.id, type: node.type, label: componentLabel(node, locale, sources), settings });
       }
-    }
-  };
-  if (root && typeof root === "object") {
-    walk(root);
+    });
   }
   return out;
 }

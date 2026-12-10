@@ -55,6 +55,7 @@ import type {
   TryWasmStatus
 } from "./try-it-types.js";
 import { formLoad, hold } from "../held.js";
+import { walkNodes } from "../../core/tree/walk.js";
 
 // The view's type is declared beside the seam a mode's cards are drawn from.
 export type { TryPanelView } from "./try-it-types.js";
@@ -583,7 +584,7 @@ function recordIndex(root: ComponentNode): TryRecordIndex {
   const fields: ComponentNode[] = [];
   const collections = new Map<string, string>();
   const calculated = new Set<string>();
-  const walk = (node: ComponentNode): void => {
+  walkNodes(root, (node) => {
     const collection = collectionPathOf(node);
     if (collection !== undefined) {
       collections.set(collection, node.id);
@@ -593,13 +594,7 @@ function recordIndex(root: ComponentNode): TryRecordIndex {
     if (node.rules?.value !== undefined) {
       calculated.add(node.id);
     }
-    for (const children of Object.values(node.children ?? {})) {
-      for (const child of children ?? []) {
-        walk(child);
-      }
-    }
-  };
-  walk(root);
+  });
   return {
     fields,
     dataPaths,

@@ -28,6 +28,7 @@ import {
 import { kernelRowFields } from "../../validation/wasm/portable-kernel.js";
 import { kernelOwn } from "../../core/state/submittable-fold.js";
 import { applyHiddenValuePolicy } from "../../core/state/hidden-value-policy.js";
+import { walkNodes } from "../../core/tree/walk.js";
 
 /** A collection-bound container the preview draws rows for: what its rows hold and allow. */
 interface PreviewCollection {
@@ -217,7 +218,7 @@ export class BuilderPreviewRuntime implements RenderHostRuntime {
     const root = normalizeDataGrids(this.root);
     const rowFields = kernelRowFields(root);
     const collections = new Map<string, PreviewCollection>();
-    const walk = (node: ComponentNode): void => {
+    walkNodes(root, (node) => {
       const collectionPath = collectionPathOf(node);
       if (collectionPath !== undefined && node.collection) {
         const listed =
@@ -236,13 +237,7 @@ export class BuilderPreviewRuntime implements RenderHostRuntime {
           initialRows: settings?.initialRows ?? 0
         });
       }
-      for (const children of Object.values(node.children ?? {})) {
-        for (const child of children ?? []) {
-          walk(child);
-        }
-      }
-    };
-    walk(root);
+    });
     this.collections = collections;
   }
 

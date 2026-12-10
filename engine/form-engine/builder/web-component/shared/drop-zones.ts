@@ -2,7 +2,7 @@
  * Where a drag over the canvas lands: the insertion index along a zone's flow, the drop zones
  * marked on the drawn form, and the slots each component declares.
  */
-import type { NestedTreeNodeView } from "../../tree-editor/nested-tree-view.js";
+import { walkTreeView, type NestedTreeNodeView } from "../../tree-editor/nested-tree-view.js";
 import { DATA_GRID_COMPONENT_TYPE } from "../../../core/schema/data-grid.js";
 
 export interface VerticalRect {
@@ -365,15 +365,13 @@ export function placeMarker(
 /** The place of each component in its slot, read off the builder's tree view: what a drop counts in. */
 export function slotPlaces(view: NestedTreeNodeView): Map<string, number> {
   const out = new Map<string, number>();
-  const walk = (node: NestedTreeNodeView): void => {
+  walkTreeView(view, (node) => {
     for (const slot of node.slots) {
       slot.children.forEach((child, index) => {
         out.set(child.id, index);
-        walk(child);
       });
     }
-  };
-  walk(view);
+  });
   return out;
 }
 
@@ -384,20 +382,14 @@ export function slotPlaces(view: NestedTreeNodeView): Map<string, number> {
  */
 export function declaredSlotsByComponent(view: NestedTreeNodeView): Map<string, string[]> {
   const out = new Map<string, string[]>();
-  const walk = (node: NestedTreeNodeView): void => {
+  walkTreeView(view, (node) => {
     if (node.slots.length > 0) {
       out.set(
         node.id,
         node.slots.map((slot) => slot.slotId)
       );
     }
-    for (const slot of node.slots) {
-      for (const child of slot.children) {
-        walk(child);
-      }
-    }
-  };
-  walk(view);
+  });
   return out;
 }
 
@@ -409,7 +401,7 @@ export function declaredSlotsByComponent(view: NestedTreeNodeView): Map<string, 
  */
 export function slotEmptyHintsByComponent(view: NestedTreeNodeView): Map<string, Map<string, string>> {
   const out = new Map<string, Map<string, string>>();
-  const walk = (node: NestedTreeNodeView): void => {
+  walkTreeView(view, (node) => {
     for (const slot of node.slots) {
       const hint = slot.definition?.emptyHint;
       if (hint !== undefined) {
@@ -417,11 +409,7 @@ export function slotEmptyHintsByComponent(view: NestedTreeNodeView): Map<string,
         hints.set(slot.slotId, hint.trim() === "" ? "" : hint);
         out.set(node.id, hints);
       }
-      for (const child of slot.children) {
-        walk(child);
-      }
     }
-  };
-  walk(view);
+  });
   return out;
 }

@@ -32,6 +32,7 @@ import { placeholderFieldPath } from "../formula/rename.js";
 import { extractDependencies } from "../../rules/dependencies/dependency-extractor.js";
 import { collectPdfReferences } from "../references/collect-pdf.js";
 import { textsOf } from "../references/removal.js";
+import { walkNodes } from "../../core/tree/walk.js";
 
 /** One binding of a layout whose field the form does not have. */
 export interface MissingBinding {
@@ -68,7 +69,7 @@ export function missingLayoutBindings(
   const names = new Set<string>();
   // What a field's component id resolves by besides an id: a value path outside any collection.
   const valuePaths = new Set([...buildDataPaths(formRoot).values()].filter((path) => !path.includes("[]")));
-  const visit = (node: ComponentNode): void => {
+  walkNodes(formRoot, (node) => {
     ids.add(node.id);
     names.add(node.id);
     names.add(dataKeyOf(node));
@@ -76,11 +77,7 @@ export function missingLayoutBindings(
     if (collection !== undefined) {
       names.add(journeyLeadingSegment(collection));
     }
-    for (const group of Object.values(node.children ?? {})) {
-      group.forEach(visit);
-    }
-  };
-  visit(formRoot);
+  });
 
   const out: MissingBinding[] = [];
   const seen = new Set<string>();

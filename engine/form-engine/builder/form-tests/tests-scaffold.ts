@@ -43,6 +43,7 @@ import { testsLiteral, testsStringLiteral } from "./tests-accept.js";
 import { testsFormulaName, testsValueCheckHead } from "./tests-names.js";
 import type { TestsNaming, TestsScaffold } from "./tests-model.js";
 import { builderText } from "./tests-texts-en.js";
+import { collectNodes } from "../../core/tree/walk.js";
 
 /** The rule kinds the scaffold writes a test for: the ones coverage can see (the language has no statement for the rest). */
 export const scaffoldableKinds: readonly LogicRuleKind[] = COVERABLE_KINDS;
@@ -101,17 +102,7 @@ function emptyLines(): Lines {
 }
 
 function nodeIndex(root: ComponentNode): Map<string, ComponentNode> {
-  const nodes = new Map<string, ComponentNode>();
-  const walk = (node: ComponentNode): void => {
-    nodes.set(node.id, node);
-    for (const group of Object.values(node.children ?? {})) {
-      for (const child of group) {
-        walk(child);
-      }
-    }
-  };
-  walk(root);
-  return nodes;
+  return new Map(collectNodes(root).map((node) => [node.id, node]));
 }
 
 // --- paths ---------------------------------------------------------------------------------------

@@ -129,7 +129,7 @@ import {
   type TranslatableText
 } from "../controller/builder-controller.js";
 import { formulaFieldsOf, type FormulaField } from "../formula/formula-fields.js";
-import type { NestedTreeNodeView } from "../tree-editor/nested-tree-view.js";
+import { treeViewLabels } from "../tree-editor/nested-tree-view.js";
 import type { InspectorChoice } from "../property-editor/inspector-model.js";
 import { applicableRuleDescriptors, type RuleDescriptor } from "../property-editor/rules-model.js";
 import type {
@@ -2342,16 +2342,7 @@ class JourneyBuilderModeImpl implements JourneyBuilderMode {
    */
   private ruleFormulaFields(nodeId: string): FormulaField[] {
     const choices = this.ruleFieldOptions(nodeId);
-    const labels = new Map<string, string>();
-    const walk = (entry: NestedTreeNodeView): void => {
-      labels.set(entry.id, entry.label);
-      for (const slot of entry.slots) {
-        for (const child of slot.children) {
-          walk(child);
-        }
-      }
-    };
-    walk(this.options.form.treeView());
+    const labels = treeViewLabels(this.options.form.treeView());
     const known = new Map(
       formulaFieldsOf(this.formRoot(), {
         labelOf: (componentId) => labels.get(componentId),
@@ -2380,12 +2371,9 @@ class JourneyBuilderModeImpl implements JourneyBuilderMode {
           listed.add(value);
         }
       }
-      for (const group of Object.values(node.children ?? {})) {
-        group.forEach(collect);
-      }
     };
     for (const page of pages.slice(0, at + 1)) {
-      (page.children?.[JOURNEY_CONTENT_SLOT] ?? []).forEach(collect);
+      (page.children?.[JOURNEY_CONTENT_SLOT] ?? []).forEach((node) => walkNodes(node, collect));
     }
     // Each listed component with all it holds.
     const found = new Set<string>();

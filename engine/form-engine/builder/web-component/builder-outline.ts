@@ -9,7 +9,7 @@
  * repaints only when what it shows changed: the tree's shape and labels, the hidden set, the
  * selection.
  */
-import type { NestedTreeNodeView } from "../tree-editor/nested-tree-view.js";
+import { walkTreeView, type NestedTreeNodeView } from "../tree-editor/nested-tree-view.js";
 import { canDefineCustomElements } from "../../render/web-component/custom-element-base.js";
 import { BuilderPanelElement } from "./builder-panels.js";
 import { applyTreeIndents, builderTokens, esc, treeTabHtml, TREE_STYLES } from "./builder-shared.js";
@@ -20,15 +20,9 @@ export const DATUM_BUILDER_OUTLINE_TAG = "datum-builder-outline";
 /** What the outline draws, flattened, so two paints that would look the same can be told apart cheaply. */
 function treeSignature(view: NestedTreeNodeView): string {
   const parts: string[] = [];
-  const walk = (node: NestedTreeNodeView, depth: number): void => {
+  walkTreeView(view, (node, depth) => {
     parts.push(`${depth}:${node.id}:${node.type}:${node.label}`);
-    for (const slot of node.slots) {
-      for (const child of slot.children) {
-        walk(child, depth + 1);
-      }
-    }
-  };
-  walk(view, 0);
+  });
   return parts.join("\n");
 }
 

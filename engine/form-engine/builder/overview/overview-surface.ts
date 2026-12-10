@@ -24,6 +24,7 @@ import { missingLayoutBindings } from "../pdf-designer/layout-bindings.js";
 import { conditionSentence } from "../logic/logic-model.js";
 import { areaWords } from "./overview-texts-en.js";
 import { loadChunk } from "../retrying-import.js";
+import { walkNodes } from "../../core/tree/walk.js";
 
 export const DATUM_BUILDER_OVERVIEW_TAG = "datum-builder-overview";
 
@@ -453,15 +454,11 @@ export class DatumBuilderOverviewElement extends BuilderControllerElement {
 /** How many answers the form holds. */
 function countAnswers(root: ComponentNode): number {
   let count = 0;
-  const walk = (node: ComponentNode): void => {
+  walkNodes(root, (node) => {
     if (node.id !== root.id && kernelFoldHoldsOwnAnswer(node)) {
       count += 1;
     }
-    for (const group of Object.values(node.children ?? {})) {
-      group.forEach(walk);
-    }
-  };
-  walk(root);
+  });
   return count;
 }
 

@@ -6,7 +6,7 @@
  */
 import type { CanvasMoveHost } from "../../drag-drop/move-ui.js";
 import type { BuilderTextKey } from "../../logic/builder-texts.js";
-import type { NestedTreeNodeView } from "../../tree-editor/nested-tree-view.js";
+import { treeViewDescendants, type NestedTreeNodeView } from "../../tree-editor/nested-tree-view.js";
 import { placeMarker, deleteConfirmHtml } from "../builder-shared.js";
 import { showBuilderModal } from "../modal-place.js";
 import { describeDelete, DATUM_BUILDER_PROPERTIES_TAG } from "./panel-shared.js";
@@ -18,17 +18,7 @@ import { loadChunk } from "../../retrying-import.js";
 
 /** The canvas's components in reading order (depth first, slot by slot), the root left out: what the arrow keys walk. */
 export function readingOrder(view: NestedTreeNodeView): NestedTreeNodeView[] {
-  const out: NestedTreeNodeView[] = [];
-  const walk = (node: NestedTreeNodeView): void => {
-    for (const slot of node.slots) {
-      for (const child of slot.children) {
-        out.push(child);
-        walk(child);
-      }
-    }
-  };
-  walk(view);
-  return out;
+  return treeViewDescendants(view);
 }
 
 /**

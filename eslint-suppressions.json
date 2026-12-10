@@ -329,9 +329,6 @@
     }
   },
   "engine/form-engine/agent/builder/try-settings.ts": {
-    "@typescript-eslint/no-unnecessary-condition": {
-      "count": 1
-    },
     "no-nested-ternary": {
       "count": 1
     }
@@ -892,11 +889,6 @@
       "count": 2
     }
   },
-  "engine/form-engine/builder/preview/builder-preview-runtime.ts": {
-    "@typescript-eslint/no-unnecessary-condition": {
-      "count": 1
-    }
-  },
   "engine/form-engine/builder/print/print-preview.ts": {
     "@typescript-eslint/no-unnecessary-condition": {
       "count": 5
@@ -904,7 +896,7 @@
   },
   "engine/form-engine/builder/print/print-settings-model.ts": {
     "@typescript-eslint/no-unnecessary-condition": {
-      "count": 7
+      "count": 6
     }
   },
   "engine/form-engine/builder/print/print-surface.ts": {
@@ -1084,7 +1076,7 @@
   },
   "engine/form-engine/builder/web-component/panels/canvas-try.ts": {
     "@typescript-eslint/no-unnecessary-condition": {
-      "count": 6
+      "count": 5
     },
     "@typescript-eslint/no-unused-vars": {
       "count": 1
@@ -1307,7 +1299,7 @@
   },
   "engine/form-engine/builder/web-component/try-it.ts": {
     "@typescript-eslint/no-unnecessary-condition": {
-      "count": 10
+      "count": 9
     },
     "no-nested-ternary": {
       "count": 11

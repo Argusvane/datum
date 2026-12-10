@@ -36,6 +36,7 @@ import type {
 import { testsLiteral, testsStringLiteral } from "./tests-accept.js";
 import { builderPlural, builderText, formatListText } from "./tests-texts-en.js";
 import { isRecord } from "../../core/util/values.js";
+import { collectNodes } from "../../core/tree/walk.js";
 
 type Params = Record<string, string | number>;
 
@@ -63,16 +64,7 @@ function plainText(value: LocalizedText | unknown): string | undefined {
  * thing the form does not have is `undefined` and the sentence shows what the test wrote.
  */
 export function createTestsNaming(root: ComponentNode, definition?: FormDefinition): TestsNaming {
-  const byId = new Map<string, ComponentNode>();
-  const walk = (node: ComponentNode): void => {
-    byId.set(node.id, node);
-    for (const group of Object.values(node.children ?? {})) {
-      for (const child of group) {
-        walk(child);
-      }
-    }
-  };
-  walk(root);
+  const byId = new Map(collectNodes(root).map((node) => [node.id, node]));
   const idByPath = new Map<string, string>();
   for (const [id, path] of buildValuePaths(root)) {
     if (id !== root.id && !idByPath.has(path)) {

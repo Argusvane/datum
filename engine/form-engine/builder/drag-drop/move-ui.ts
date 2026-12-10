@@ -1,7 +1,7 @@
 import type { BuilderController, BuilderMoveTarget } from "../controller/builder-controller.js";
 import { rootStyleMarkup } from "../../render/web-component/root-styles.js";
 import type { BuilderTextKey, BuilderWords } from "../logic/builder-texts.js";
-import type { NestedTreeNodeView } from "../tree-editor/nested-tree-view.js";
+import { findTreeView } from "../tree-editor/nested-tree-view.js";
 import { drawnComponentId, zoneItems } from "../web-component/builder-shared.js";
 import { escapeHtml as esc } from "../../render/core/escape-html.js";
 import { areaWords } from "./move-texts-en.js";
@@ -69,14 +69,7 @@ export class CanvasMove {
 
   /** What the selection bar calls the component: its outline label, else its id. */
   private nameOf(controller: BuilderController, componentId: string): string {
-    const find = (node: NestedTreeNodeView): NestedTreeNodeView | undefined =>
-      node.id === componentId
-        ? node
-        : node.slots
-            .flatMap((slot) => slot.children)
-            .map(find)
-            .find(Boolean);
-    return find(controller.treeView())?.label || componentId;
+    return findTreeView(controller.treeView(), componentId)?.label || componentId;
   }
 
   /** A place's name: its container's (the tree's top as such), with the slot when the container has more than one. */
@@ -105,14 +98,9 @@ export class CanvasMove {
     ) {
       return undefined;
     }
-    const find = (node: NestedTreeNodeView): NestedTreeNodeView | undefined =>
-      node.id === source.parentId
-        ? node
-        : node.slots
-            .flatMap((slot) => slot.children)
-            .map(find)
-            .find(Boolean);
-    return find(controller.treeView())?.type === "journey-page" ? this.placeName(source) : undefined;
+    return findTreeView(controller.treeView(), source.parentId)?.type === "journey-page"
+      ? this.placeName(source)
+      : undefined;
   }
 
   /** A position's words: first, after a component already there, or last. */

@@ -103,6 +103,7 @@ import {
   restoreFocusSnapshot,
   type FocusSnapshot
 } from "./shared/focus-snapshot.js";
+import { findNode } from "../../core/tree/walk.js";
 
 // The rename seam: the shell loads this chunk and calls it when a component is renamed,
 // and when an edit moves where answers are stored (a data key).
@@ -2670,25 +2671,11 @@ export class DatumBuilderTestsPanelElement extends BuilderPanelElement {
 
   /** Whether a `requiredWhen` decides the component's required state, in the committed tree. */
   private decidesRequired(componentId: string): boolean {
-    const walk = (node: ComponentNode): boolean | undefined => {
-      if (node.id === componentId) {
-        const rules = node.rules as Record<string, unknown> | undefined;
-        return (
-          rules !== undefined && rules !== null && rules["requiredWhen"] !== undefined && rules["requiredWhen"] !== null
-        );
-      }
-      for (const group of Object.values(node.children ?? {})) {
-        for (const child of group) {
-          const found = walk(child);
-          if (found !== undefined) {
-            return found;
-          }
-        }
-      }
-      return undefined;
-    };
     const root = this.ctrl?.snapshot();
-    return root !== undefined && walk(root) === true;
+    const rules = (root && findNode(root, componentId))?.rules as Record<string, unknown> | undefined;
+    return (
+      rules !== undefined && rules !== null && rules["requiredWhen"] !== undefined && rules["requiredWhen"] !== null
+    );
   }
 
   /** Opens Assert this over the tried form as it is now, the fields the last recorded event moved ticked. */
