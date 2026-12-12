@@ -387,6 +387,8 @@ export class DatumBuilderLogicElement extends BuilderControllerElement {
   private heldSwitch: (() => void) | undefined;
   /** Bumped by every controller change: the key the model, the words and the field list are memoised under. */
   private changeStamp = 0;
+  /** A change came while the surface was hidden and its paint waits for the surface to be shown. */
+  private staleWhileHidden = false;
   /** The kind each rule was applied as this session; the model prefers it while the stored text is the one written. */
   private authoredStamp = 0;
   private readonly authoredKinds = new Map<string, { kind: LogicRuleKind; stored: string }>();
@@ -572,6 +574,10 @@ export class DatumBuilderLogicElement extends BuilderControllerElement {
 
   public set controller(value: BuilderController | undefined) {
     if (value === this.ctrl) {
+      // The shell hands the controller over each time Logic is shown: changes made meanwhile are drawn now.
+      if (this.staleWhileHidden) {
+        this.paint();
+      }
       return;
     }
     this.unlisten();
@@ -737,6 +743,12 @@ export class DatumBuilderLogicElement extends BuilderControllerElement {
       this.tryValues.clear();
     }
     this.changeStamp += 1;
+    // Hidden behind another workspace (the shell hides the host it sits in), nobody sees a paint:
+    // a keystroke in Form would pay for a whole Logic rebuild. It is made up when Logic is shown.
+    if (this.parentElement?.hidden === true) {
+      this.staleWhileHidden = true;
+      return;
+    }
     this.paint();
   }
 
@@ -855,6 +867,7 @@ export class DatumBuilderLogicElement extends BuilderControllerElement {
     if (!this.isConnected) {
       return;
     }
+    this.staleWhileHidden = false;
     const controller = this.ctrl;
     if (!controller) {
       this.root.innerHTML = `${rootStyleMarkup(this.root, "surface", `${builderTokens()}${LOGIC_STYLES}${SURFACE_SHEET_STYLES}${FORMULA_EDITOR_STYLES}`)}<div class="logic"><p class="empty">${esc(this.text("logic.noController"))}</p></div>`;
