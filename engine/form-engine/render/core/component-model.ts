@@ -1,6 +1,7 @@
 import { ownValue, type FormState } from "../../core/state/form-state.js";
 import { kernelEntryKeyParts } from "../../core/state/submittable-fold.js";
 import type { ComponentNode } from "../../core/schema/types.js";
+import type { FormError } from "../../core/errors/form-error.js";
 import { buildAccessibilitySemantics } from "../../core/accessibility/accessibility-semantics.js";
 import { workedOutTextOwner } from "../../core/journey/worked-out-text.js";
 import { addressOf, resolveText } from "../../core/localization/translations.js";
@@ -162,6 +163,33 @@ export function buildComponentModels(
   const rowKeys = buildRowKeys(root);
 
   /**
+   * Each component's errors by the entry key they were raised at (`<id>\0items[3].name`), in the
+   * order the component's list holds them: grouped once, on the first row asking, rather than
+   * filtered from the whole list for every row.
+   */
+  let errorsByEntry: Map<string, FormError[]> | undefined;
+  const errorsAtEntry = (componentId: string, valuePath: string): FormError[] => {
+    if (errorsByEntry === undefined) {
+      errorsByEntry = new Map();
+      for (const [id, list] of context.errorsByComponent ?? []) {
+        for (const error of list) {
+          if (error.path === undefined) {
+            continue;
+          }
+          const key = `${id}\u0000${stringifyComponentPath(error.path)}`;
+          const at = errorsByEntry.get(key);
+          if (at === undefined) {
+            errorsByEntry.set(key, [error]);
+          } else {
+            at.push(error);
+          }
+        }
+      }
+    }
+    return [...(errorsByEntry.get(`${componentId}\u0000${valuePath}`) ?? [])];
+  };
+
+  /**
    * Where a model drawn in a row keeps its answer and its ids: the entry's value
    * path, the instance path its accessibility ids are suffixed with, and the row.
    */
@@ -204,11 +232,10 @@ export function buildComponentModels(
       (inRow ?? context.requiredByComponent?.get(node.id)) === true ||
       readBooleanConfiguration(node.configuration, "required");
     // In a row, only the errors raised at that entry's key are the control's.
-    const errors = (context.errorsByComponent?.get(node.id) ?? []).filter(
-      (error) =>
-        instance === undefined ||
-        (error.path !== undefined && stringifyComponentPath(error.path) === instance.valuePath)
-    );
+    const errors =
+      instance === undefined
+        ? [...(context.errorsByComponent?.get(node.id) ?? [])]
+        : errorsAtEntry(node.id, instance.valuePath);
     const locale = context.locale ?? "en";
     // A component's texts are strings in the form's default language; the map and the host's
     // catalog word them for the locale at `components › <id> › <property>`.

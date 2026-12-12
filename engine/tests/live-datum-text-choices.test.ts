@@ -314,6 +314,67 @@ describe("datum textarea: sizing a read-only copy", () => {
     expect(observed[0]?.disconnect).toHaveBeenCalled();
   });
 
+  it("sizes it again on a draw only when its answer or width changed, it was hidden, it overflows, or it was editable", async () => {
+    // jsdom has no layout: the box reports what a browser would, content and box as set here.
+    let content = 120;
+    let box = 120;
+    let width = 300;
+    vi.spyOn(HTMLTextAreaElement.prototype, "scrollHeight", "get").mockImplementation(() => content);
+    vi.spyOn(HTMLTextAreaElement.prototype, "clientHeight", "get").mockImplementation(() => box);
+    vi.spyOn(HTMLTextAreaElement.prototype, "offsetHeight", "get").mockImplementation(() => box + 4);
+    vi.spyOn(HTMLTextAreaElement.prototype, "clientWidth", "get").mockImplementation(() => width);
+    const drawn = await draw(
+      [
+        { id: "lock", type: "checkbox", configuration: { label: "Lock" } },
+        { id: "other", type: "text", configuration: { label: "Other" } },
+        { id: "about", type: "textarea", configuration: { label: "About" }, rules: { readonlyWhen: "lock" } }
+      ],
+      { values: { lock: true, about: "one\ntwo" }, features: [createReadonlySizingFeature()] }
+    );
+    const area = drawn.shell("about").querySelector("textarea") as HTMLTextAreaElement;
+    const redraw = async (path: string, value: unknown): Promise<void> => {
+      drawn.runtime.setValue(path, value);
+      await settled(drawn.form);
+    };
+    expect(area.style.height).toBe("124px");
+
+    // Same answer, same width, nothing hidden past the box: left as sized.
+    content = 200;
+    box = 200;
+    await redraw("other", "a");
+    expect(area.style.height).toBe("124px");
+    // A new answer is measured.
+    await redraw("about", "one\ntwo\nthree");
+    expect(area.style.height).toBe("204px");
+    // A new width is measured.
+    content = 300;
+    box = 300;
+    width = 200;
+    await redraw("other", "b");
+    expect(area.style.height).toBe("304px");
+    // Hidden (no layout): its height is taken off; shown again at the width it was sized at, it is measured.
+    content = 0;
+    width = 0;
+    await redraw("other", "c");
+    expect(area.style.height).toBe("");
+    content = 160;
+    box = 160;
+    width = 200;
+    await redraw("other", "d");
+    expect(area.style.height).toBe("164px");
+    // Content taller than the box at the same answer and width (a font loaded): measured.
+    content = 240;
+    await redraw("other", "e");
+    expect(area.style.height).toBe("244px");
+    // Editable: its height given back; read-only again with the same answer and width: measured.
+    await redraw("lock", false);
+    expect(area.style.height).toBe("");
+    expect(area.hasAttribute("data-readonly-sized")).toBe(false);
+    box = 240;
+    await redraw("lock", true);
+    expect(area.style.height).toBe("244px");
+  });
+
   it("leaves an editable textarea at its rows", async () => {
     vi.spyOn(HTMLTextAreaElement.prototype, "scrollHeight", "get").mockReturnValue(300);
     const drawn = await draw([{ id: "about", type: "textarea", configuration: { label: "About" } }], {

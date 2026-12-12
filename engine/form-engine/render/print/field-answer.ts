@@ -53,10 +53,45 @@ function withAffixes(text: string, signGap: string, prefix?: string, suffix?: st
 
 const intlTag = (locale: string): string => locale.replace(/_/g, "-");
 
+/**
+ * Intl formatters by locale and options, built once: a long print formats every row's numbers
+ * and dates, and building a formatter costs far more than using one. A locale Intl refuses throws
+ * as before and is not kept. Bounded: past {@link FORMATTER_LIMIT} entries the cache starts over.
+ */
+const FORMATTER_LIMIT = 200;
+const numberFormats = new Map<string, Intl.NumberFormat>();
+const dateFormats = new Map<string, Intl.DateTimeFormat>();
+
+function cachedFormat<F, O>(
+  cache: Map<string, F>,
+  locale: string,
+  options: O,
+  make: (locale: string, options: O) => F
+): F {
+  const key = `${locale}\u0000${JSON.stringify(options)}`;
+  let format = cache.get(key);
+  if (format === undefined) {
+    format = make(locale, options);
+    if (cache.size >= FORMATTER_LIMIT) {
+      cache.clear();
+    }
+    cache.set(key, format);
+  }
+  return format;
+}
+
+function numberFormat(locale: string, options: Intl.NumberFormatOptions): Intl.NumberFormat {
+  return cachedFormat(numberFormats, locale, options, (tag, opts) => new Intl.NumberFormat(tag, opts));
+}
+
+function dateFormat(locale: string, options: Intl.DateTimeFormatOptions): Intl.DateTimeFormat {
+  return cachedFormat(dateFormats, locale, options, (tag, opts) => new Intl.DateTimeFormat(tag, opts));
+}
+
 /** The space `locale` writes between a number and a sign, read from Intl's currency format; "" for none. */
 export function signGapOf(locale: string): string {
   try {
-    const parts = new Intl.NumberFormat(intlTag(locale), { style: "currency", currency: "EUR" }).formatToParts(1);
+    const parts = numberFormat(intlTag(locale), { style: "currency", currency: "EUR" }).formatToParts(1);
     const at = parts.findIndex((part) => part.type === "currency");
     const beside = [parts[at - 1], parts[at + 1]].find((part) => part?.type === "literal");
     return beside !== undefined && /^\s+$/u.test(beside.value) ? beside.value : "";
@@ -78,7 +113,7 @@ export function formatPrintNumber(value: string, locale: string): string {
   }
   const digits = match[1]?.length ?? 0;
   try {
-    const format = new Intl.NumberFormat(intlTag(locale), {
+    const format = numberFormat(intlTag(locale), {
       useGrouping: false,
       minimumFractionDigits: digits,
       maximumFractionDigits: digits
@@ -102,7 +137,7 @@ export function formatPrintDate(value: string, locale: string, gregorian = false
     return value;
   }
   try {
-    return new Intl.DateTimeFormat(locale.replace(/_/g, "-"), {
+    return dateFormat(locale.replace(/_/g, "-"), {
       year: "numeric",
       month: "long",
       day: "numeric",
@@ -131,7 +166,7 @@ function calendarDateOf(value: string): Date | undefined {
 /** The order a locale writes a date's parts in, read from Intl (en-US: month day year; fr: day month year), in the Gregorian calendar the stored date is in. */
 function datePartOrder(locale: string): Array<"day" | "month" | "year"> {
   try {
-    const parts = new Intl.DateTimeFormat(locale.replace(/_/g, "-"), {
+    const parts = dateFormat(locale.replace(/_/g, "-"), {
       year: "numeric",
       month: "long",
       day: "numeric",
@@ -162,7 +197,7 @@ function datePartValues(value: string, locale: string): { day: string; month: st
   const [year, month, day] = [date.getUTCFullYear(), date.getUTCMonth() + 1, date.getUTCDate()];
   let named: string | undefined;
   try {
-    const parts = new Intl.DateTimeFormat(locale.replace(/_/g, "-"), {
+    const parts = dateFormat(locale.replace(/_/g, "-"), {
       month: "long",
       timeZone: "UTC",
       calendar: "gregory"

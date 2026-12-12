@@ -1970,12 +1970,13 @@ export class FormRuntime {
    * key — the renderer's row count, the field constraints' per-entry checks and row count, the
    * per-row calculations — as it is to the kernel, which is sent the row whole
    * ({@link withRowsWhole}). An undefined answer is left out of everything that crosses JSON.
+   * From entry `from` on: the entries before it already hold their keys.
    */
-  private writeEntryKeys(collectionPath: string): void {
+  private writeEntryKeys(collectionPath: string, from = 0): void {
     const values = this.stateStore.readView().values;
     const fields = this.collections.get(collectionPath)?.itemFields ?? [];
     const count = this.collectionRuntime.count(collectionPath);
-    for (let index = 0; index < count; index += 1) {
+    for (let index = from; index < count; index += 1) {
       for (const field of fields) {
         const key = `${collectionPath}[${index}].${field}`;
         if (!Object.prototype.hasOwnProperty.call(values, key)) {
@@ -3005,13 +3006,12 @@ export class FormRuntime {
             .join("."),
           value
         );
-        // A write past the last row (a prefill) adds rows: each holds a key per field.
+        // A write past the last row (a prefill) adds rows: each holds a key per field. Only the
+        // rows it added: those before it already do, and a prefill written key by key would
+        // otherwise rewrite every row once per row it adds.
         if (this.collectionRuntime.count(collectionPath) > before) {
-          this.collectionRuntime.setRows(
-            collectionPath,
-            this.collectionRuntime.list(collectionPath).map((row) => this.emptyRow(collectionPath, row))
-          );
-          this.writeEntryKeys(collectionPath);
+          this.collectionRuntime.rewriteRowsFrom(collectionPath, before, (row) => this.emptyRow(collectionPath, row));
+          this.writeEntryKeys(collectionPath, before);
         }
       }
     }

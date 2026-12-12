@@ -15,6 +15,7 @@ import {
   kernelFoldRowFieldIds,
   kernelFoldRowFieldOf,
   kernelFoldSubmittable,
+  kernelEntryKeyParts,
   kernelJsonAnswers,
   kernelJsonValue,
   kernelOwn,
@@ -1585,35 +1586,52 @@ export class RuntimeOrchestrator {
 
   /**
    * {@link calculationContext} after `written` paths changed in `working`: the id-keyed answers
-   * patched in place for the paths a component owns, else rebuilt whole. The same answers a
-   * rebuild would read (`kernelJsonAnswers`, re-keyed by id), without copying every answer again.
+   * patched in place for the paths a component owns, and for an entry's answer (`items[3].total`,
+   * which no component owns) its key and its section's list of entries; anything else rebuilds
+   * them whole. The same answers a rebuild would read (`kernelJsonAnswers`, re-keyed by id),
+   * without copying every answer again.
    */
   private refreshCalculationContext(
-    context: SemanticResolutionContext,
+    pass: CalculationPass,
     working: FormValues,
     written: readonly string[]
   ): SemanticResolutionContext {
-    const byId = context.values as Record<string, unknown>;
+    const byId = pass.context.values as Record<string, unknown>;
+    const sections: string[] = [];
     for (const path of written) {
       const ids = this.componentIdsByPath.size === 0 ? [path] : this.componentIdsByPath.get(path);
-      if (ids === undefined || ids.length === 0) {
-        return this.calculationContext(working);
+      if (ids !== undefined && ids.length > 0) {
+        for (const id of ids) {
+          setAnswer(byId, id, kernelOwn(working, path));
+        }
+        continue;
       }
-      const held = kernelOwn(working, path);
-      for (const id of ids) {
-        if (held === undefined) {
-          delete byId[id];
-        } else {
-          Object.defineProperty(byId, id, {
-            value: kernelJsonValue(held),
-            enumerable: true,
-            writable: true,
-            configurable: true
-          });
+      const parts = kernelEntryKeyParts(path);
+      // Not an entry's answer, or one spelled as a component's id, which the rebuild lays over it.
+      if (parts === undefined || kernelOwn(this.foldNodeById, path) !== undefined) {
+        pass.context = this.calculationContext(working);
+        pass.sections.clear();
+        return pass.context;
+      }
+      setAnswer(byId, path, kernelOwn(working, path));
+      const owner = kernelOwn(this.foldCollectionOwners, parts.collection);
+      if (owner !== undefined) {
+        pass.sections.get(parts.collection)?.touched.add(parts.index);
+        if (!sections.includes(parts.collection)) {
+          sections.push(parts.collection);
         }
       }
     }
-    return context;
+    for (const collection of sections) {
+      const owner = this.foldCollectionOwners[collection] as string;
+      Object.defineProperty(byId, owner, {
+        value: pass.sectionEntries(collection),
+        enumerable: true,
+        writable: true,
+        configurable: true
+      });
+    }
+    return pass.context;
   }
 
   /**
@@ -1622,8 +1640,11 @@ export class RuntimeOrchestrator {
    * left reads as `null` in the next, as it does where the kernel works them out again from the
    * JSON a server holds. What each calculation stores is its own result, as it came out.
    */
-  private calculationContext(working: FormValues): SemanticResolutionContext {
-    const context = this.contextOver(this.ruleValues(kernelJsonAnswers(working)), working, "");
+  private calculationContext(
+    working: FormValues,
+    answers: FormValues = kernelJsonAnswers(working)
+  ): SemanticResolutionContext {
+    const context = this.contextOver(this.ruleValues(answers), working, "");
     return {
       ...context,
       valueOf: (componentId) => kernelJsonValue(context.valueOf(componentId)),
@@ -1737,7 +1758,9 @@ export class RuntimeOrchestrator {
 
     for (let pass = 0; pass <= maxPasses; pass += 1) {
       let changed = false;
-      let context = this.calculationContext(working);
+      const answers = kernelJsonAnswers(working);
+      const view = new CalculationPass(this.calculationContext(working, answers), working);
+      let context = view.context;
       // A write is read by the calculations after it in the same pass (they run sources
       // first), so the context is brought up to date before the next evaluation after a write.
       let stale = false;
@@ -1747,14 +1770,15 @@ export class RuntimeOrchestrator {
       // Each section's entries and each entry's answers, as of the start of the pass and after a write.
       // Only entries holding an answer, as JSON carries them (a key holding `undefined` is none): the
       // kernel's `kernelRowIndexes` over the envelope, so an empty row is no entry on either side.
-      const entries = hasRows ? kernelRowIndexes(kernelJsonAnswers(working), rowCollections) : undefined;
-      let rowValues = hasRows ? kernelRowValues(working, rowCollections) : undefined;
+      const entries = hasRows ? kernelRowIndexes(answers, rowCollections) : undefined;
+      const rowValues = hasRows ? kernelRowValues(working, rowCollections) : undefined;
 
       for (const { node, value, defaultValue } of calcNodes) {
         if (stale) {
-          context = this.refreshCalculationContext(context, working, written);
-          if (hasRows) {
-            rowValues = kernelRowValues(working, rowCollections);
+          view.noteWritten(written);
+          context = this.refreshCalculationContext(view, working, written);
+          if (rowValues !== undefined) {
+            view.refreshRowValues(rowValues, rowCollections, written);
           }
           written.length = 0;
           stale = false;
@@ -1827,6 +1851,213 @@ export class RuntimeOrchestrator {
     const cycle = this.dependencyGraph.findCalculationCycle(true);
     throw new Error(`Calculation rules did not converge${cycle ? `: cycle ${cycle.join(" -> ")}` : ""}`);
   }
+}
+
+/** Sets `key` in an id-keyed view to `held` as JSON carries it, or takes it out for `undefined`. */
+function setAnswer(byId: Record<string, unknown>, key: string, held: unknown): void {
+  if (held === undefined) {
+    delete byId[key];
+  } else {
+    // Defined, not assigned: a key `__proto__` stays a key.
+    Object.defineProperty(byId, key, {
+      value: kernelJsonValue(held),
+      enumerable: true,
+      writable: true,
+      configurable: true
+    });
+  }
+}
+
+/**
+ * One pass of {@link RuntimeOrchestrator.runValueRules}: its calculation context, and what brings
+ * the context and the entries' `row.` answers up to date after a write without reading every
+ * answer again. An entry is read back from its own keys, in the order the answers hold them,
+ * so it comes out as `kernelSectionEntries` and `kernelRowValues` would build it.
+ */
+class CalculationPass {
+  /** Entry (`items[3]`) -> its keys, in the answers' order; read from the answers on first ask. */
+  private entryKeys: Map<string, string[]> | undefined;
+  /** Collection path -> its entries' indexes, ascending, from {@link entryKeys}. */
+  private entryIndexes: Map<string, number[]> | undefined;
+  /**
+   * Each section's list of entries as the context now holds it, by collection path: the indexes of
+   * the entries that hold an answer, ascending, each entry beside its index, and the indexes
+   * written since the list was last read.
+   */
+  public readonly sections = new Map<
+    string,
+    { indexes: number[]; entries: Array<Record<string, unknown>>; touched: Set<number> }
+  >();
+
+  constructor(
+    public context: SemanticResolutionContext,
+    private readonly working: FormValues
+  ) {}
+
+  /** Records the keys `written` added to the answers: a key the answers did not hold goes last, there as here. */
+  public noteWritten(written: readonly string[]): void {
+    if (this.entryKeys === undefined || this.entryIndexes === undefined) {
+      return;
+    }
+    for (const path of written) {
+      const parts = kernelEntryKeyParts(path);
+      if (parts === undefined) {
+        continue;
+      }
+      const keys = this.entryKeys.get(parts.entry);
+      if (keys === undefined) {
+        this.entryKeys.set(parts.entry, [path]);
+        let indexes = this.entryIndexes.get(parts.collection);
+        if (indexes === undefined) {
+          indexes = [];
+          this.entryIndexes.set(parts.collection, indexes);
+        }
+        indexes.splice(insertionPoint(indexes, parts.index), 0, parts.index);
+      } else if (!keys.includes(path)) {
+        keys.push(path);
+      }
+    }
+  }
+
+  private keysOf(entry: string): readonly string[] {
+    return this.readEntries().keys.get(entry) ?? [];
+  }
+
+  /** {@link entryKeys} and {@link entryIndexes}, read from the answers the first time. */
+  private readEntries(): { keys: Map<string, string[]>; indexes: Map<string, number[]> } {
+    if (this.entryKeys === undefined || this.entryIndexes === undefined) {
+      const byEntry = new Map<string, string[]>();
+      const indexes = new Map<string, number[]>();
+      for (const key of Object.keys(this.working)) {
+        const parts = kernelEntryKeyParts(key);
+        if (parts === undefined) {
+          continue;
+        }
+        const keys = byEntry.get(parts.entry);
+        if (keys === undefined) {
+          byEntry.set(parts.entry, [key]);
+          const list = indexes.get(parts.collection);
+          if (list === undefined) {
+            indexes.set(parts.collection, [parts.index]);
+          } else {
+            list.push(parts.index);
+          }
+        } else {
+          keys.push(key);
+        }
+      }
+      for (const list of indexes.values()) {
+        list.sort((a, b) => a - b);
+      }
+      this.entryKeys = byEntry;
+      this.entryIndexes = indexes;
+    }
+    return { keys: this.entryKeys, indexes: this.entryIndexes };
+  }
+
+  /** An entry's answers as a section's list holds them (`kernelSectionEntries`); `undefined` when it holds none. */
+  private sectionEntry(collection: string, index: number): Record<string, unknown> | undefined {
+    let entry: Record<string, unknown> | undefined;
+    for (const key of this.keysOf(`${collection}[${index}]`)) {
+      const held = this.working[key];
+      if (held !== undefined) {
+        entry ??= {};
+        Object.defineProperty(entry, (kernelEntryKeyParts(key) as { rest: string }).rest, {
+          value: kernelJsonValue(held),
+          enumerable: true,
+          writable: true,
+          configurable: true
+        });
+      }
+    }
+    return entry;
+  }
+
+  /**
+   * A section's entries as a rebuild would list them: read whole on the first ask in this
+   * context, then only the entries written since. A new list each time, so a value that holds the
+   * old one is left as it was.
+   */
+  public sectionEntries(collection: string): Array<Record<string, unknown>> {
+    let section = this.sections.get(collection);
+    if (section === undefined) {
+      section = { indexes: [], entries: [], touched: new Set() };
+      for (const index of this.readEntries().indexes.get(collection) ?? []) {
+        const entry = this.sectionEntry(collection, index);
+        if (entry !== undefined) {
+          section.indexes.push(index);
+          section.entries.push(entry);
+        }
+      }
+      this.sections.set(collection, section);
+      return [...section.entries];
+    }
+    for (const index of section.touched) {
+      const entry = this.sectionEntry(collection, index);
+      const at = insertionPoint(section.indexes, index);
+      const held = section.indexes[at] === index;
+      if (entry === undefined) {
+        if (held) {
+          section.indexes.splice(at, 1);
+          section.entries.splice(at, 1);
+        }
+      } else if (held) {
+        section.entries[at] = entry;
+      } else {
+        section.indexes.splice(at, 0, index);
+        section.entries.splice(at, 0, entry);
+      }
+    }
+    section.touched.clear();
+    return [...section.entries];
+  }
+
+  /** The entries `written` touched, read again into `rowValues` (`kernelRowValues`), each a new record. */
+  public refreshRowValues(
+    rowValues: Record<string, Record<string, Record<string, unknown>>>,
+    collections: Record<string, true>,
+    written: readonly string[]
+  ): void {
+    for (const path of written) {
+      const parts = kernelEntryKeyParts(path);
+      if (parts === undefined || kernelOwn(collections, parts.collection) !== true) {
+        continue;
+      }
+      let entry: Record<string, unknown> | undefined;
+      for (const key of this.keysOf(parts.entry)) {
+        const held = this.working[key];
+        if (held !== undefined) {
+          entry ??= kernelRecord() as Record<string, unknown>;
+          entry[(kernelEntryKeyParts(key) as { rest: string }).rest] = kernelJsonValue(held);
+        }
+      }
+      let byEntry = rowValues[parts.collection];
+      if (entry !== undefined) {
+        if (byEntry === undefined) {
+          byEntry = kernelRecord() as Record<string, Record<string, unknown>>;
+          rowValues[parts.collection] = byEntry;
+        }
+        byEntry[parts.digits] = entry;
+      } else if (byEntry !== undefined) {
+        delete byEntry[parts.digits];
+      }
+    }
+  }
+}
+
+/** Where `value` goes in the ascending `list`: the first place holding `value` or more. */
+function insertionPoint(list: readonly number[], value: number): number {
+  let low = 0;
+  let high = list.length;
+  while (low < high) {
+    const middle = (low + high) >>> 1;
+    if ((list[middle] as number) < value) {
+      low = middle + 1;
+    } else {
+      high = middle;
+    }
+  }
+  return low;
 }
 
 /**
