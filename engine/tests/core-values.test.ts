@@ -126,6 +126,15 @@ describe("sortKeysDeep", () => {
   it("calls no toJSON: a date becomes an empty object", () => {
     expect(sortKeysDeep(new Date(0))).toEqual({});
   });
+
+  it("keeps an own __proto__ key as data", () => {
+    const value = JSON.parse('{"__proto__": true, "a": 1}') as unknown;
+    const sorted = sortKeysDeep(value) as Record<string, unknown>;
+    expect(Object.keys(sorted)).toEqual(["__proto__", "a"]);
+    expect(Object.getPrototypeOf(sorted)).toBe(Object.prototype);
+    expect(stableJson(value)).toBe('{"__proto__":true,"a":1}');
+    expect(stableJson(JSON.parse('{"__proto__": false}'))).not.toBe(stableJson(JSON.parse('{"__proto__": true}')));
+  });
 });
 
 describe("stableJson and stableJsonOrEmpty", () => {

@@ -38,6 +38,11 @@ describe("static html — sanitizing authored content", () => {
     expect(html).not.toContain("alert");
   });
 
+  it("drops a stray close of a dropped-content element on its own, keeping what follows", () => {
+    expect(sanitizeStaticHtml("<p>Intro</p></style><p>Rest</p>")).toBe("<p>Intro</p><p>Rest</p>");
+    expect(sanitizeStaticHtml("<p>Intro</p></script><p>Rest</p>")).toBe("<p>Intro</p><p>Rest</p>");
+  });
+
   it("strips event handlers while keeping the element", () => {
     const html = sanitizeStaticHtml('<p onclick="steal()" class="ok">Text</p>');
     expect(html).toBe('<p class="ok">Text</p>');
@@ -257,6 +262,15 @@ describe("static html — the id prefix", () => {
       '<p id="intro:note">Note</p><span aria-describedby="intro:note" aria-labelledby="intro:email intro:note" ' +
         'aria-owns="intro:email" aria-controls="intro:a" aria-activedescendant="intro:b" aria-details="intro:c" ' +
         'aria-errormessage="intro:d" aria-flowto="intro:e intro:f" aria-label="email" aria-hidden="true">x</span>'
+    );
+  });
+
+  it("decodes only the named references it knows, not an inherited object member", () => {
+    expect(sanitizeStaticHtml('<span aria-owns="a&constructor;">x</span>', { idPrefix: "b" })).toBe(
+      '<span aria-owns="b:a&amp;constructor;">x</span>'
+    );
+    expect(sanitizeStaticHtml('<span aria-owns="a&toString;">x</span>', { idPrefix: "b" })).toBe(
+      '<span aria-owns="b:a&amp;toString;">x</span>'
     );
   });
 

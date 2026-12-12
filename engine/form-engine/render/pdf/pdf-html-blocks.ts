@@ -245,7 +245,7 @@ export function htmlToPdfBlocks(html: string, context: PdfRenditionContext): Pdf
           link = undefined;
         } else {
           const href = /href\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/i.exec(attributes);
-          link = (href?.[1] ?? href?.[2] ?? href?.[3] ?? "").trim() || undefined;
+          link = decodeEntities(href?.[1] ?? href?.[2] ?? href?.[3] ?? "").trim() || undefined;
         }
         break;
       }

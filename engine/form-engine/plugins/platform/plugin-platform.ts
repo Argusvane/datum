@@ -156,8 +156,16 @@ export class PluginPlatform {
     if (plugin.environments && !plugin.environments.includes(context.environment)) {
       return `plugin does not support environment "${context.environment}"`;
     }
-    if (plugin.engineRange && !satisfies(this.policy.engineVersion ?? ENGINE_VERSION, plugin.engineRange)) {
-      return `engine ${this.policy.engineVersion ?? ENGINE_VERSION} does not satisfy ${plugin.engineRange}`;
+    if (plugin.engineRange) {
+      const engine = this.policy.engineVersion ?? ENGINE_VERSION;
+      try {
+        if (!satisfies(engine, plugin.engineRange)) {
+          return `engine ${engine} does not satisfy ${plugin.engineRange}`;
+        }
+      } catch (error) {
+        // A malformed range is no engine's: the plugin is refused, the others still install.
+        return error instanceof Error ? error.message : String(error);
+      }
     }
     return undefined;
   }

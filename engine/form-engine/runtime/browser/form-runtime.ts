@@ -2364,6 +2364,34 @@ export class FormRuntime {
     return indices;
   }
 
+  /**
+   * What the controls of a collection's rows said ({@link setInputState}) after a row was removed
+   * or moved: each state under its row's new index, found by the row keys `before` the change; a
+   * removed row's states go with it.
+   */
+  private moveInputStates(collectionPath: string, before: readonly string[]): void {
+    if (this.inputStates.size === 0) {
+      return;
+    }
+    const after = new Map(this.entryKeys(collectionPath).map((rowKey, index) => [rowKey, index]));
+    const moved: Array<[string, FieldInputState]> = [];
+    for (const [key, state] of [...this.inputStates]) {
+      const entry = entryKeyOf(key, collectionPath, this.rowsCapValue);
+      if (entry === undefined) {
+        continue;
+      }
+      this.inputStates.delete(key);
+      const rowKey = before[entry.index];
+      const index = rowKey !== undefined ? after.get(rowKey) : undefined;
+      if (index !== undefined) {
+        moved.push([`${collectionPath}[${index}].${entry.field}`, state]);
+      }
+    }
+    for (const [key, state] of moved) {
+      this.inputStates.set(key, state);
+    }
+  }
+
   public removeRow(collectionPath: string, rowIndex: number): void {
     const { operations } = this.requireCollection(collectionPath);
     if (operations.remove === false) {
@@ -2371,8 +2399,10 @@ export class FormRuntime {
     }
     // The rows moved as the answers hold them, calculated values included.
     this.collectionRuntime.setRows(collectionPath, this.rowsFromState(collectionPath));
+    const before = this.entryKeys(collectionPath);
     this.collectionRuntime.removeRow(collectionPath, rowIndex);
     this.syncCollectionValuesToState(collectionPath);
+    this.moveInputStates(collectionPath, before);
     this.callOffEntryChecks(collectionPath);
     this.journeyChecks.callOff("stale");
     this.publishCollectionChanged(collectionPath, "remove");
@@ -2386,8 +2416,10 @@ export class FormRuntime {
       throw new Error(`Collection ${collectionPath} does not allow reordering rows`);
     }
     this.collectionRuntime.setRows(collectionPath, this.rowsFromState(collectionPath));
+    const before = this.entryKeys(collectionPath);
     this.collectionRuntime.reorderRow(collectionPath, fromIndex, toIndex);
     this.syncCollectionValuesToState(collectionPath);
+    this.moveInputStates(collectionPath, before);
     this.callOffEntryChecks(collectionPath);
     this.journeyChecks.callOff("stale");
     this.publishCollectionChanged(collectionPath, "reorder");

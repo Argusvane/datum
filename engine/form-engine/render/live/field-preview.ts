@@ -99,9 +99,12 @@ function baseState(node: PresentationField, words: Words, locale: string, dir: "
   const hintId = description !== undefined ? (a11y.descriptionId ?? `${a11y.fieldId}__description`) : undefined;
   const workedOutText = model.workedOut === true ? words("workedOut") : "";
   const workedOutId = workedOutText !== "" ? workedOutNoteId(a11y.fieldId) : undefined;
-  // No error is shown on a preview, so no error id is named.
+  // No error is shown on a preview, so no error id is named; nor a hint's, where none is drawn.
   const describedBy = a11y.ariaDescribedBy.filter(
-    (id) => id !== a11y.errorId && (id !== workedOutNoteId(a11y.fieldId) || workedOutId !== undefined)
+    (id) =>
+      (id !== a11y.descriptionId || hintId !== undefined) &&
+      id !== a11y.errorId &&
+      (id !== workedOutNoteId(a11y.fieldId) || workedOutId !== undefined)
   );
   if (hintId !== undefined && !describedBy.includes(hintId)) {
     describedBy.unshift(hintId);

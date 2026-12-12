@@ -73,7 +73,12 @@ describe("parsePluginManifest", () => {
     [{ id: "x", version: "1.0" }, /major\.minor\.patch/],
     [{ id: "x", version: "1.0.0", environments: ["desktop"] }, /environments/],
     [{ id: "x", version: "1.0.0", contributions: ["nonsense"] }, /unknown kind/],
-    [{ id: "x", version: "1.0.0", dependencies: [{}] }, /dependency needs an 'id'/]
+    [{ id: "x", version: "1.0.0", dependencies: [{}] }, /dependency needs an 'id'/],
+    [{ id: "x", version: "1.0.0", engineRange: "banana" }, /Malformed version range/],
+    [
+      { id: "x", version: "1.0.0", dependencies: [{ id: "y", versionRange: ">=1.0.0 banana" }] },
+      /Malformed version range/
+    ]
   ])("rejects invalid manifest %#", (input, pattern) => {
     expect(() => parsePluginManifest(input as Record<string, unknown>)).toThrow(pattern);
   });

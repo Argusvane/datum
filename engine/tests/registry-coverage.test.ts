@@ -36,6 +36,35 @@ describe("registry coverage", () => {
     expect(() => cyclic.resolveDependencyOrder()).toThrow(/cycle/);
   });
 
+  it("installs the version a dependent's range picks, whichever was registered first", () => {
+    for (const coreFirst of [true, false]) {
+      const plugins = new PluginRegistry();
+      const app = { id: "app", version: "1.0.0", dependencies: [{ id: "core", versionRange: "^1.0.0" }] };
+      if (!coreFirst) {
+        plugins.register(app);
+      }
+      plugins.register({ id: "core", version: "1.0.0" });
+      plugins.register({ id: "core", version: "2.0.0" });
+      if (coreFirst) {
+        plugins.register(app);
+      }
+      expect(plugins.resolveDependencyOrder().map((plugin) => `${plugin.id}@${plugin.version}`)).toEqual([
+        "core@1.0.0",
+        "app@1.0.0"
+      ]);
+    }
+  });
+
+  it("refuses dependents whose ranges no one version of a plugin satisfies", () => {
+    const plugins = new PluginRegistry();
+    plugins.register({ id: "core", version: "1.0.0" });
+    plugins.register({ id: "core", version: "2.0.0" });
+    plugins.register({ id: "old", version: "1.0.0", dependencies: [{ id: "core", versionRange: "^1.0.0" }] });
+    plugins.register({ id: "new", version: "1.0.0", dependencies: [{ id: "core", versionRange: "^2.0.0" }] });
+    expect(() => plugins.resolveDependencyOrder()).toThrow(/conflict/);
+    expect(() => plugins.resolveDependencyOrder(["old", "new"])).toThrow(/conflict/);
+  });
+
   it("errors when plugin dependency is missing", () => {
     const plugins = new PluginRegistry();
     plugins.register({ id: "feature", version: "1.0.0", dependencies: [{ id: "base" }] });

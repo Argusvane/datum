@@ -66,15 +66,42 @@ export class PluginRegistry {
     const latestById = new Map(this.listLatest().map((plugin) => [plugin.id, plugin]));
     const seeds = seedPluginIds ?? [...latestById.keys()];
 
+    // The ranges the seeds ask of each plugin: a seed walked before its dependents takes the
+    // highest version they all accept, so the order plugins were registered in changes nothing.
+    const wanted = new Map<string, string[]>();
+    for (const id of seeds) {
+      for (const dependency of latestById.get(id)?.dependencies ?? []) {
+        if (dependency.versionRange) {
+          wanted.set(dependency.id, [...(wanted.get(dependency.id) ?? []), dependency.versionRange]);
+        }
+      }
+    }
+    const unranged = (id: string): FormPlugin | undefined => {
+      const ranges = wanted.get(id) ?? [];
+      return (
+        (this.plugins.get(id) ?? [])
+          .filter((entry) => ranges.every((range) => satisfies(entry.version, range)))
+          .pop() ?? latestById.get(id)
+      );
+    };
+
     const ordered: FormPlugin[] = [];
     const state = new Map<string, "visiting" | "visited">();
+    // One version per id: the one walked first, which every later range must accept.
+    const chosen = new Map<string, FormPlugin>();
 
-    const walk = (dependency: PluginDependency): void => {
+    const walk = (dependency: PluginDependency, dependent?: FormPlugin): void => {
       const phase = state.get(dependency.id);
       if (phase === "visiting") {
         throw new Error(`Plugin dependency cycle detected at ${dependency.id}`);
       }
       if (phase === "visited") {
+        const picked = chosen.get(dependency.id);
+        if (dependency.versionRange && picked && !satisfies(picked.version, dependency.versionRange)) {
+          throw new Error(
+            `Plugin dependency conflict at ${dependency.id}: ${dependent?.id ?? "a plugin"} needs ${dependency.versionRange}, and ${picked.id}@${picked.version} is already chosen`
+          );
+        }
         return;
       }
 
@@ -82,13 +109,14 @@ export class PluginRegistry {
 
       const plugin = dependency.versionRange
         ? this.resolve(dependency.id, dependency.versionRange)
-        : latestById.get(dependency.id);
+        : unranged(dependency.id);
       if (!plugin) {
         throw new Error(`Plugin dependency not found: ${dependency.id}`);
       }
+      chosen.set(dependency.id, plugin);
 
       for (const nested of plugin.dependencies ?? []) {
-        walk(nested);
+        walk(nested, plugin);
       }
 
       state.set(dependency.id, "visited");

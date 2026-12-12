@@ -536,6 +536,35 @@ describe("FormRuntime input states", () => {
     expect(runtime.inputState("age")).toBeUndefined();
   });
 
+  it("moves a row's states with its row when a row is removed or moved", () => {
+    const form = definitionOf([
+      {
+        id: "items",
+        type: "repeatingSection",
+        configuration: { label: "Items", initialRows: 0 },
+        collection: { collectionPath: "items", operations: { reorder: true } },
+        children: { content: [{ id: "born", type: "date", configuration: { label: "Born" } }] }
+      } as ComponentNode
+    ]);
+    const runtime = browser(form, false);
+    runtime.addRows("items", [{}, {}, {}]);
+    runtime.setInputState("items[1].born", { incomplete: { missing: ["year"] } });
+    runtime.setInputState("items[2].born", { badInput: true });
+    // Row 0 goes: row 1's state is row 0's now, row 2's row 1's, and nothing stays at row 2.
+    runtime.removeRow("items", 0);
+    expect(runtime.inputState("items[0].born")).toEqual({ incomplete: { missing: ["year"] } });
+    expect(runtime.inputState("items[1].born")).toEqual({ badInput: true });
+    expect(runtime.inputState("items[2].born")).toBeUndefined();
+    // The two rows trade places: so do their states.
+    runtime.reorderRow("items", 0, 1);
+    expect(runtime.inputState("items[0].born")).toEqual({ badInput: true });
+    expect(runtime.inputState("items[1].born")).toEqual({ incomplete: { missing: ["year"] } });
+    // A removed row's state goes with it.
+    runtime.removeRow("items", 1);
+    expect(runtime.inputState("items[0].born")).toEqual({ badInput: true });
+    expect(runtime.inputState("items[1].born")).toBeUndefined();
+  });
+
   it("hands the states to its stages as the context's inputStates, and to nothing it sends", async () => {
     const seen: ValidationContext[] = [];
     const runtime = browser(MIXED, false, (context) => seen.push(context));

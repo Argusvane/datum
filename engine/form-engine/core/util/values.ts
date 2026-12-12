@@ -110,11 +110,12 @@ export function sortKeysDeep(value: unknown): unknown {
     return value.map(sortKeysDeep);
   }
   if (isRecord(value)) {
-    const out: Record<string, unknown> = {};
-    for (const key of Object.keys(value).sort()) {
-      out[key] = sortKeysDeep(value[key]);
-    }
-    return out;
+    // Built from entries, not assigned: an own `__proto__` key stays a key.
+    return Object.fromEntries(
+      Object.keys(value)
+        .sort()
+        .map((key) => [key, sortKeysDeep(value[key])])
+    );
   }
   return value;
 }

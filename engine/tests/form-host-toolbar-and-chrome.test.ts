@@ -120,6 +120,33 @@ describe("the host's actions row", () => {
     expect(spy).toHaveBeenCalledTimes(2);
   });
 
+  it("reports a toolbar Validate, Print or PDF that fails as datum-error on the host, not an unhandled rejection", async () => {
+    const el = mountHost();
+    const renderer = rendererOf(el);
+    const failure = new Error("no printer");
+    vi.spyOn(renderer, "validate").mockRejectedValue(failure);
+    vi.spyOn(renderer, "print").mockRejectedValue(failure);
+    vi.spyOn(renderer, "downloadPdf").mockRejectedValue(failure);
+    const logged = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const reports: unknown[] = [];
+    el.addEventListener("datum-error", (event) => {
+      reports.push((event as CustomEvent).detail);
+      expect(event.bubbles && event.composed).toBe(true);
+    });
+
+    const row = el.shadowRoot!.querySelector(".host-actions-row")!;
+    for (const part of ["validate", "print", "pdf"]) {
+      row.querySelector<HTMLButtonElement>(`[data-${part}]`)!.click();
+    }
+    await vi.waitFor(() => expect(reports).toHaveLength(3));
+    expect(reports).toEqual([
+      { code: "validate.failed", message: "no printer", cause: failure },
+      { code: "print.failed", message: "no printer", cause: failure },
+      { code: "pdf.failed", message: "no printer", cause: failure }
+    ]);
+    expect(logged).toHaveBeenCalledTimes(3);
+  });
+
   it("draws Validate and Print as an icon beside a label, named independently of the label", () => {
     // A host can hide the label parts for an icon-only toolbar, so the button's name has to
     // survive without them: aria-label and title carry it.

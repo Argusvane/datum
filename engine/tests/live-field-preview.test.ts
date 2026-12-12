@@ -41,7 +41,8 @@ function form(): ComponentNode {
           }
         },
         { id: "born", type: "date", configuration: { label: "Born" } },
-        { id: "stars", type: "x-rating", configuration: { label: "Rating" } }
+        { id: "stars", type: "x-rating", configuration: { label: "Rating" } },
+        { id: "blank", type: "text", configuration: { label: "Blank", description: "   " } }
       ]
     }
   } as ComponentNode;
@@ -83,6 +84,12 @@ describe("renderFieldPreview", () => {
     expect(preview.querySelector("[data-component-id], [data-value-path], [data-instance]")).toBeNull();
     // No error is shown on a picture.
     expect(preview.querySelector("[aria-invalid='true']")).toBeNull();
+  });
+
+  it("names no hint for a description of only white space, as none is drawn", async () => {
+    const byId = await models({});
+    const input = renderFieldPreview(byId.get("blank")!, "en").querySelector("input");
+    expect(input?.getAttribute("aria-describedby") ?? "").not.toContain("__description");
   });
 
   it("draws a choice and a lone checkbox as answered, and a date in its parts", async () => {

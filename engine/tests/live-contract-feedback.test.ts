@@ -434,6 +434,17 @@ describe("idsWrittenBy", () => {
     ]);
   });
 
+  it("names no hint for a description of only white space, so reports none missing", async () => {
+    quiet();
+    const m = await mounted(
+      definitionOf([{ id: "name", type: "text", configuration: { label: "Name", description: "   " } }]),
+      { binding: createBinding(lit, { components: { text: forgetful() } }) }
+    );
+    m.live().redraw();
+    expect(m.root.querySelector("input")?.getAttribute("aria-describedby") ?? "").not.toContain("name__description");
+    expect(m.errors.filter((e) => e.hook === "ids")).toEqual([]);
+  });
+
   it("asks nothing of a component that writes its own ids", async () => {
     const m = await mounted(described(), {
       binding: createBinding(lit, { components: { text: forgetful("component") } })

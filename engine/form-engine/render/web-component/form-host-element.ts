@@ -520,7 +520,7 @@ export class DatumFormHostElement extends HTMLElementBase {
   private pressPrint(): void {
     this.refreshPrintControls();
     if (this.printMenuRenditions.length === 0) {
-      void this.printOnce();
+      this.reportFailure(this.printOnce(), "print.failed", "The form could not be printed");
       return;
     }
     if (this.printMenuOpen()) {
@@ -1016,6 +1016,23 @@ export class DatumFormHostElement extends HTMLElementBase {
   }
 
   /**
+   * Tells the host a toolbar action failed, as the renderer tells it a draw failed: the console,
+   * and a `datum-error` it can listen for. A press has no caller to reject to.
+   */
+  private reportFailure(action: Promise<void> | undefined, code: string, what: string): void {
+    void action?.catch((error: unknown) => {
+      console.error(`[${DATUM_FORM_HOST_TAG}] ${what}`, error);
+      this.dispatchEvent(
+        new CustomEvent("datum-error", {
+          detail: { code, message: error instanceof Error ? error.message : String(error), cause: error },
+          bubbles: true,
+          composed: true
+        })
+      );
+    });
+  }
+
+  /**
    * Moves focus to the first error once the repaint the errors triggered has landed — to
    * the field it names, or to the summary for a form-level error such as a signing failure.
    * For a host that submits through `runtime.submit` itself after a `datum-form-action`:
@@ -1107,7 +1124,7 @@ export class DatumFormHostElement extends HTMLElementBase {
         return;
       }
       if (target.dataset.validate !== undefined) {
-        void this.rendererEl?.validate();
+        this.reportFailure(this.rendererEl?.validate(), "validate.failed", "The form could not be validated");
       }
       if (target.dataset.print !== undefined) {
         this.pressPrint();
@@ -1115,10 +1132,10 @@ export class DatumFormHostElement extends HTMLElementBase {
       if (target.dataset.printRendition !== undefined) {
         const rendition = target.dataset.printRendition as PrintRendition;
         this.closePrintMenu(true);
-        void this.printOnce({ rendition });
+        this.reportFailure(this.printOnce({ rendition }), "print.failed", "The form could not be printed");
       }
       if (target.dataset.pdf !== undefined) {
-        void this.producePdf();
+        this.reportFailure(this.producePdf(), "pdf.failed", "The PDF could not be made");
       }
     });
   }

@@ -193,6 +193,15 @@ describe("plugin platform", () => {
     expect(regs.components.list("future-box")).toHaveLength(0);
   });
 
+  it("refuses a plugin whose engineRange is malformed, and still installs the others", () => {
+    const regs = registries();
+    regs.plugins.register({ id: "odd", version: "1.0.0", engineRange: "banana" });
+    regs.plugins.register({ id: "now", version: "1.0.0", engineRange: `^${ENGINE_VERSION}` });
+    const result = new PluginPlatform(regs).installAndInitialize({ environment: "browser" });
+    expect(result.incompatiblePluginIds).toEqual(["odd"]);
+    expect(result.installedPluginIds).toEqual(["now"]);
+  });
+
   it("a plugin that fails part-way leaves none of its contributions registered, and later plugins still install", () => {
     const regs = registries();
     const component = (type: string) =>
