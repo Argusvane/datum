@@ -114,9 +114,9 @@ async function treeProblems(page) {
     const grip = kids.find((kid) => classes(kid).has("db-handle"));
     if (!grip || !inTree(grip)) problems.push(`the node ${nameOf(node)} has no grip in the accessibility tree`);
     if (classes(node).has("db-node--container")) {
-      const shell = kids.find(
-        (kid) => kid.nodeType === 1 && !classes(kid).has("db-handle") && !classes(kid).has("db-tag")
-      );
+      // The node's own chrome (the grip, the tag, the quick add's + and its line) is not the container's drawing.
+      const chrome = ["db-handle", "db-tag", "db-add-after", "db-add-line"];
+      const shell = kids.find((kid) => kid.nodeType === 1 && !chrome.some((name) => classes(kid).has(name)));
       const shown = shell && (inTree(shell) || (children.get(shell.nodeId) ?? []).some(inTree));
       if (!shown) problems.push(`the container ${nameOf(node)} has no shell in the accessibility tree`);
       else if (shell.nodeName === "FIELDSET" && byBackend.get(shell.backendNodeId)?.role?.value !== "group")

@@ -3452,21 +3452,31 @@ export class BuilderController {
    */
   public addAfter(type: string, afterId?: string, init?: AddComponentInit): string | undefined {
     const place = afterId === undefined ? undefined : this.parentOf(afterId);
-    const tree = this.editor.componentTree();
-    const parent = place ? tree.find(place.parentId) : undefined;
-    if (place && parent) {
-      const fits = canAcceptInSlot(
-        parent,
-        { id: "probe", type, configuration: {} },
-        place.slotId,
-        this.slotChildCount(place.parentId, place.slotId),
-        this.resolver
-      );
-      if (fits.ok && slotTakes(this.internals, parent, place.slotId, type)) {
-        return addNode(this.internals, type, place.parentId, place.slotId, place.index + 1, init);
-      }
+    if (place && afterId !== undefined && this.fitsAfter(afterId, type)) {
+      return addNode(this.internals, type, place.parentId, place.slotId, place.index + 1, init);
     }
     return addNode(this.internals, type, undefined, undefined, undefined, init);
+  }
+
+  /**
+   * Whether a new `type` can go straight after `afterId`, in the same slot: the slot takes the type
+   * and has room for one more. {@link addAfter} puts a type that does not fit at the form's end
+   * instead; the canvas's quick add offers only the types that fit, so its add lands where it was asked.
+   */
+  public fitsAfter(afterId: string, type: string): boolean {
+    const place = this.parentOf(afterId);
+    const parent = place ? this.editor.componentTree().find(place.parentId) : undefined;
+    if (!place || !parent) {
+      return false;
+    }
+    const fits = canAcceptInSlot(
+      parent,
+      { id: "probe", type, configuration: {} },
+      place.slotId,
+      this.slotChildCount(place.parentId, place.slotId),
+      this.resolver
+    );
+    return fits.ok && slotTakes(this.internals, parent, place.slotId, type);
   }
 
   /** {@link move} through the unsaved-edits guard, as a drop goes through it. Whether it ran now. */

@@ -313,6 +313,10 @@ release across npm, Maven Central and PyPI. 0.1.0, 0.2.0 and 0.3.0 are published
 
 ### Added
 
+- The builder's quick add: pointing at a component on the canvas shows a + on its bottom edge, which opens a card of
+  the common types that fit after it, with a filter, All components and where the new one goes. A type picked there
+  is added straight after the component. The card is a lazy chunk; no + is drawn on a phone or a touch screen, where
+  Add adds after the selection.
 - `choiceOptions` in the validation program's run context: the options a host drew for its choices, by component id
   (`{ province: [{ value: "ON", label: "Ontario" }] }`). Each named component's answer is held to exactly those
   values (`option.notAllowed`), over its inline options, its `data.sourceId` and the snapshot; an entry that is not a

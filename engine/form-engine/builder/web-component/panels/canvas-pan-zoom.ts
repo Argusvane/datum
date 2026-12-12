@@ -5,6 +5,7 @@
  * these, handing itself over as a {@link CanvasInternals}; the state they read and write (the
  * zoom, the offset, the drags in flight) is the canvas's.
  */
+import { closeQuickAdd } from "./canvas-quick-add.js";
 import { writeText, type CanvasInternals } from "./canvas-shared.js";
 import { syncCanvasBarShown } from "./canvas-bar.js";
 
@@ -69,10 +70,15 @@ function panRange(canvas: CanvasInternals): PanRange | undefined {
 export function applyPan(canvas: CanvasInternals): void {
   const surface = canvas.root?.querySelector<HTMLElement>(".canvas-surface");
   if (surface) {
-    surface.style.translate =
+    const translate =
       canvas.panX === 0 && canvas.panY === 0
         ? ""
         : `${canvas.panX / canvas.zoomValue}px ${canvas.panY / canvas.zoomValue}px`;
+    if (surface.style.translate !== translate) {
+      // The quick add's card hangs on a + the sheet is moving away.
+      closeQuickAdd(canvas, false);
+      surface.style.translate = translate;
+    }
   }
   // The row along the sheet's top edge follows it across.
   canvas.root

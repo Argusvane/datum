@@ -57,7 +57,7 @@ The canvas is the form as it will be drawn, with editing around it.
 
 **Selecting.** Click a component to select it. A bar appears beside it with its name and these buttons: Edit, Move up, Move down, Move to…, Duplicate, Add logic and Delete. The same actions are in the command palette.
 
-**Adding.** Press Add, then click a type in the Components panel to add it after the selection or drag it onto the canvas where you want it, or search the palette for "Add …". Containers, tabs and steps take components dropped inside them.
+**Adding.** Point at a field on the canvas and press the **+** on its bottom edge: a card offers the common types that fit there, with a filter for the rest, and adds the one you pick straight after that field. Or press Add, then click a type in the Components panel to add it after the selection or drag it onto the canvas where you want it, or search the palette for "Add …". Containers, tabs and steps take components dropped inside them.
 
 **Moving.** Drag a component by its grip. For a place a drag cannot reach, press M, or Move to…: the arrow keys walk through every place the component may go and Enter moves it there (Move mode), or a dialog names the container and position. A component can only go where it is allowed.
 

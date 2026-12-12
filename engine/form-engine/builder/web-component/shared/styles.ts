@@ -901,6 +901,15 @@ function sheetSchemeRules(): string {
  *   instant the pointer leaves the field on its way over, and an element with no box cannot be hovered
  *   to bring itself back. 24px square: WCAG 2.5.8's floor.
  *
+ * - `.db-add-after`, `.db-add-line`: The quick add's + (canvas-quick-add.ts): round, on the box's
+ *   bottom edge, centred over the gap below it, with the accent line across the gap while it is
+ *   pointed at. It overlaps the box by 4px, so the pointer reaches it without leaving the box's
+ *   hover. Hidden by display, not opacity or visibility: a hidden + takes no click, so it never
+ *   covers the top of the field below, and no room, so it never makes a scroll box (a data grid's)
+ *   scrollable. A container shows its own only while none of its fields is hovered, so one + shows
+ *   at a time. None in a row laid side by side (a data grid's columns), where below is not after.
+ *   No hover, no +: a phone or a touch screen adds with Add, after the selection.
+ *
  * - `.db-node--hidden`: A component the form is currently hiding, shown only because build mode asked
  *   for it (see FormBodyOptions.includeHiddenComponents). Dimmed, ringed with a dashed line and
  *   labelled, so it is never mistaken for something an end user would see. Its tag is in full ink: the
@@ -1000,6 +1009,26 @@ export const CANVAS_CHROME_STYLES = `
   .db-node--container.db-selected > .db-tag { display: block; }
   /* Hover chrome must not follow the pointer around during a drag. */
   .db-dragging .db-handle, .db-dragging .db-tag { display: none !important; }
+  .db-add-after {
+    position: absolute; top: calc(100% + 8px); left: 50%; translate: -50% -50%; z-index: 3;
+    width: 24px; height: 24px; padding: 0; border: 0; border-radius: 50%; background-color: var(--db-accent); color: var(--db-accent-ink);
+    box-shadow: 0 0 0 3px var(--db-surface); cursor: pointer; display: none;
+    background-image: linear-gradient(currentColor, currentColor), linear-gradient(currentColor, currentColor);
+    background-size: 12px 2px, 2px 12px; background-position: center; background-repeat: no-repeat;
+  }
+  .db-add-line {
+    position: absolute; top: calc(100% + 7px); left: 0; right: 0; height: 2px; border-radius: 2px;
+    background: var(--db-accent); pointer-events: none; display: none;
+  }
+  .db-node:hover:not(:has(.db-node:hover)) > .db-add-after,
+  .db-add-after[aria-expanded="true"],
+  .db-add-after:is(:hover, [aria-expanded="true"]) + .db-add-line { display: block; }
+  .db-add-after:hover { background-color: var(--db-accent-hover); }
+  .db-add-after:focus-visible { outline: 2px solid var(--db-focus); outline-offset: 2px; }
+  .db-dragging .db-add-after, .db-dragging .db-add-line,
+  [data-axis="horizontal"] .db-add-after, [data-axis="horizontal"] .db-add-line { display: none !important; }
+  :host([data-phone]) .db-add-after, :host([data-phone]) .db-add-line { display: none; }
+  @media (hover: none) { .db-add-after, .db-add-line { display: none; } }
 
   [data-dropzone] { border-radius: var(--db-radius-sm); }
   [data-dropzone][data-db-drag-over] { outline: 1px dashed var(--db-accent); outline-offset: 3px; }
