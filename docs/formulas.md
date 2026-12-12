@@ -392,7 +392,7 @@ nothing. To add two required numbers write `a + b`, which has no result until bo
 | `avg(value, ...)` | number | The mean of the arguments; a list argument contributes its items. | `avg(pluck(scores, "mark"))` | `mean` |
 | `count(value)` | number | How many items are selected: a list's length or the ticked boxes of a group. | `count(interests)` |  |
 | `abs(number)` | number | The number without its sign. | `abs(balance)` |  |
-| `round(number)` | number | The number rounded to the nearest whole number. | `round(total)` |  |
+| `round(number)` | number | The number rounded to the nearest whole number; a half goes up (`round(-2.5)` is `-2`), unlike `roundTo`. | `round(total)` |  |
 | `roundTo(number, scale)` | number | The number rounded to a count of decimal places. | `roundTo(total, 2)` | `decimal` |
 | `roundUp(number, [scale])` | number | The number rounded away from zero, optionally at a count of decimal places. | `roundUp(hours)` | `round up` |
 | `roundDown(number, [scale])` | number | The number rounded towards zero, optionally at a count of decimal places. | `roundDown(hours)` | `round down` |
