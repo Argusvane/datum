@@ -14,7 +14,9 @@ function decodeEntities(text: string): string {
       // As a browser decodes it: NUL, a surrogate or a number past U+10FFFF is the replacement character.
       return code > 0 && code <= 0x10ffff && (code < 0xd800 || code > 0xdfff) ? String.fromCodePoint(code) : "\uFFFD";
     }
-    return ENTITIES[entity.toLowerCase()] ?? whole;
+    // Own names only: `&constructor;` is no entity, and the table's prototype holds no words.
+    const name = entity.toLowerCase();
+    return Object.hasOwn(ENTITIES, name) ? (ENTITIES[name] ?? whole) : whole;
   });
 }
 
