@@ -324,7 +324,7 @@ ${TIP_STYLES}
     button.document-face:hover { background: var(--db-surface-hover); }
     button.document-face[aria-expanded="true"] { background: var(--db-selected); color: var(--db-selected-ink); }
     .document-face[aria-busy="true"] { opacity: .6; cursor: progress; }
-    .document-face-name { flex: 0 1 auto; min-width: 6ch; overflow: hidden; text-overflow: ellipsis; font-weight: 600; }
+    .document-face-name { min-width: 6ch; flex: 0 1 auto; overflow: hidden; text-overflow: ellipsis; font-weight: 600; }
     /* What kind of document it is, and a word its mode puts beside it (Default, Conditional): small pills. */
     /* A chip too long for the room is cut with an ellipsis, never clipped bare; its title carries the whole word. */
     /* The chips give way before the name: on a crowded bar they shrink to their 3ch first. */

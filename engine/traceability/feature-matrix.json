@@ -506,7 +506,7 @@
       "note": "`core/tree/data-scope.ts`. State is keyed by value path, rules and errors by component id, and the orchestrator is the one place the two meet, so moving a field into a container, or keying it, reshapes the data without rewriting a rule. `configuration.dataKey` lets `shipping.street` and `billing.street` sit side by side (ids `street` and `billing_street`); the builder refuses a key or a move that would give two answers one place, the inspector shows \"Saved as\", and the sandbox kernel and the PDF program read keys the same way. A submission's `values` stay a flat map keyed by path. The seed's address container is a data scope."
     },
     {
-      "feature": "Builder shell — one bar (host controls, undo/redo, the documents menu, the workspaces, the command palette), an activity strip opening one panel at a time (Form, Header & footer, Components, Outline, Variables, Data model, View (the canvas's width, binding picker and show-hidden controls), Settings (the canvas's locale), a Translations launcher), the canvas \"page\" with the form on a centred sheet, and the properties panel docked beside it",
+      "feature": "Builder shell — one bar (the documents menu, undo/redo, the workspaces, the command palette, Try it, host controls), an activity strip opening one panel at a time (Form, Header & footer, Components, Outline, Variables, Data model, View (the canvas's width, binding picker and show-hidden controls), Settings (the canvas's locale), a Translations launcher), the canvas \"page\" with the form on a centred sheet, and the properties panel docked beside it",
       "engine": "wired",
       "engineEvidence": [
         "engine/form-engine/builder/web-component/default-builder-element.ts",

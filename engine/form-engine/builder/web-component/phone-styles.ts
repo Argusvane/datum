@@ -10,7 +10,6 @@
  *
  * No backticks in these comments: the sheet is a template literal.
  */
-import { SR_ONLY } from "./shared/sr-only.js";
 
 /** The bottom bar holds at most this many items; past it, the first ones less one, and More. */
 export const PHONE_BOTTOM_BAR_MAX = 4;
@@ -120,7 +119,10 @@ export const PHONE_SHELL_STYLES = `
     .wrap[data-phone] .bar-try:not([hidden]) {
       order: -1; flex: none; width: 48px; height: 48px; padding: 0; justify-content: center;
     }
-    .wrap[data-phone] .bar-try-label { ${SR_ONLY} }
+    /* SR_ONLY written out: this sheet stays a plain string, so bundles that never draw a phone drop it. */
+    .wrap[data-phone] .bar-try-label {
+      position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
+    }
     .wrap[data-phone] .bar-try svg { width: 18px; height: 18px; }
     .wrap[data-phone] .file-actions:not([hidden]) {
       position: absolute; top: calc(100% + var(--db-space-1)); inset-inline: var(--db-space-2);
