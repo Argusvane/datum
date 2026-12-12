@@ -20,6 +20,7 @@
  * read afresh after each form edit — and hands out, per journey, the options its controller
  * takes and the live view its hooks read. Nothing here runs at import.
  */
+import type { JourneyOwnership } from "../../core/journey/journey-types.js";
 import type { ComponentDefinition } from "../../core/schema/contracts.js";
 import type { TextAddress, TextSources } from "../../core/localization/translations.js";
 import { JOURNEY_END, type Journey } from "../../core/schema/journey.js";
@@ -592,7 +593,8 @@ export function createJourneyDesigner(context: JourneyDesignerContext): JourneyD
     return formMemo.index;
   };
 
-  const unassigned = (journey: Journey): string[] => unassignedMembers(context.formRoot(), journey, holdsOptions);
+  const unassigned = (journey: Journey, ownership?: JourneyOwnership): string[] =>
+    unassignedMembers(context.formRoot(), journey, ownership ? { ...holdsOptions, ownership } : holdsOptions);
 
   /** What the author called the steps and the fields, for the findings' words (`journey-finding-words.ts`): a step by its name, a field by its label. */
   const findingNames = (tree: ComponentNode, journeyId: string): FindingNames => {
@@ -664,7 +666,8 @@ export function createJourneyDesigner(context: JourneyDesignerContext): JourneyD
             tree,
             index: indexJourneyTree(tree),
             check,
-            unassigned: check.journey ? unassigned(check.journey) : []
+            // The check's ownership is the same walk of the form: not done twice.
+            unassigned: check.journey ? unassigned(check.journey, check.ownership) : []
           }
         };
       }

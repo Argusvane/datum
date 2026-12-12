@@ -167,9 +167,10 @@ export function pdfConditionFieldOptions(context: PdfLayoutConditionContext): In
  */
 export function pdfConditionFormulaFields(context: PdfLayoutConditionContext): FormulaField[] {
   const offered = new Set(pdfConditionFieldOptions(context).map((choice) => choice.value));
+  const index = indexForm(context.formRoot);
   return formulaFieldsOf(context.formRoot, {
     labelOf: (componentId) => {
-      const node = indexForm(context.formRoot).nodes.get(componentId)?.node;
+      const node = index.nodes.get(componentId)?.node;
       return node ? componentLabel(node, context) : undefined;
     },
     ...(context.locale !== undefined ? { locale: context.locale } : {})

@@ -677,7 +677,8 @@ function exportOptions(panel: InspectorInternals): void {
   anchor.href = url;
   anchor.download = editor.kind === "messages" ? "messages.json" : "options.json";
   anchor.click();
-  URL.revokeObjectURL(url);
+  // Revoked on a later turn: the browser may read the file only after the click returns.
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
 /** Replaces the working copy with an uploaded options document (nothing is applied until Apply). */

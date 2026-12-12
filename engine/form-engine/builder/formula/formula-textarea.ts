@@ -455,7 +455,8 @@ export function mountFormulaTextarea(parent: HTMLElement, options: FormulaEditor
     },
     focus: () => textarea.focus(),
     get hasFocus() {
-      return document.activeElement === textarea;
+      // Asked of its own root: inside a shadow root the document's active element is the host.
+      return (textarea.getRootNode() as Document | ShadowRoot).activeElement === textarea;
     },
     setFields: (next) => {
       fields = next;

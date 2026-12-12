@@ -677,8 +677,10 @@ export function createPdfTemplateDesigner(options: PdfTemplateDesignerOptions): 
    * and the options of the PDF field. Not drawn without answers to list — unless entries are
    * left over (every option removed), which the section then names so they can be removed.
    */
-  const valueMapFor = (widget: ComponentNode): PropertyEditorValueMap | undefined => {
-    const basis = valueMapBasis(widget);
+  const valueMapFor = (
+    widget: ComponentNode,
+    basis: ReturnType<typeof valueMapBasis> = valueMapBasis(widget)
+  ): PropertyEditorValueMap | undefined => {
     if (!basis || !basis.rows || (basis.rows.length === 0 && basis.stale.remove.length === 0)) {
       return undefined;
     }
@@ -712,7 +714,8 @@ export function createPdfTemplateDesigner(options: PdfTemplateDesignerOptions): 
    * field does not list. Advisory, as ever: none holds Save back.
    */
   const valueMapNotes = (edited: ComponentNode): BuilderNote[] => {
-    const spec = edited.type === PDF_WIDGET_COMPONENT_TYPE ? valueMapFor(edited) : undefined;
+    const basis = edited.type === PDF_WIDGET_COMPONENT_TYPE ? valueMapBasis(edited) : undefined;
+    const spec = basis ? valueMapFor(edited, basis) : undefined;
     if (!spec) {
       return [];
     }
@@ -728,7 +731,7 @@ export function createPdfTemplateDesigner(options: PdfTemplateDesignerOptions): 
       );
       notes.push({ target: "values", message: builderText("pdfTemplate.values.unmatched", { names }, text) });
     }
-    const stale = valueMapBasis(edited)?.stale;
+    const stale = basis?.stale;
     if (stale && stale.keys.length > 0) {
       notes.push({
         target: "values",
@@ -760,7 +763,8 @@ export function createPdfTemplateDesigner(options: PdfTemplateDesignerOptions): 
       }
       // Only where the Values section is drawn: that is where the note and the button are. A
       // component with a data source has neither, so its hand-written map is not called stale.
-      const stale = valueMapFor(widget) ? valueMapBasis(widget)?.stale : undefined;
+      const basis = valueMapBasis(widget);
+      const stale = valueMapFor(widget, basis) ? basis?.stale : undefined;
       if (stale && stale.remove.length > 0) {
         out.push({ widgetId: widget.id, pdfField: config.pdfField, ...stale });
       }
@@ -1095,7 +1099,8 @@ export function createPdfTemplateDesigner(options: PdfTemplateDesignerOptions): 
     const out: string[] = [];
     for (const widget of childrenOf(tree, PDF_TEMPLATE_WIDGETS_SLOT)) {
       const config = asRecord(widget.configuration);
-      const spec = typeof config.pdfField === "string" ? valueMapFor(widget) : undefined;
+      const basis = typeof config.pdfField === "string" ? valueMapBasis(widget) : undefined;
+      const spec = basis ? valueMapFor(widget, basis) : undefined;
       if (!spec || typeof config.pdfField !== "string") {
         continue;
       }
@@ -1103,7 +1108,7 @@ export function createPdfTemplateDesigner(options: PdfTemplateDesignerOptions): 
       const unmatched = spec.rows.some(
         (row) => !spec.targets.some((target) => target.value === row.value) && !chosen?.has(row.value)
       );
-      const stale = valueMapBasis(widget)?.stale;
+      const stale = basis?.stale;
       if (unmatched || (stale !== undefined && (stale.keys.length > 0 || stale.targets.length > 0))) {
         out.push(config.pdfField);
       }

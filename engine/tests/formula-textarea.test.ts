@@ -286,6 +286,26 @@ describe("mountFormulaTextarea", () => {
     expect(document.activeElement).toBe(current.contentDom);
   });
 
+  it("reports hasFocus inside a shadow root, where the document's active element is the host", () => {
+    const host = document.createElement("div");
+    document.body.appendChild(host);
+    const parent = document.createElement("div");
+    host.attachShadow({ mode: "open" }).appendChild(parent);
+    editor = mountFormulaTextarea(parent, {
+      text: "",
+      label: "Formula",
+      fields,
+      functions: [...FORMULA_FUNCTION_ROWS],
+      signatures,
+      onChange: vi.fn(),
+      onCommit: vi.fn()
+    });
+    expect(editor.hasFocus).toBe(false);
+    editor.focus();
+    expect(document.activeElement).toBe(host);
+    expect(editor.hasFocus).toBe(true);
+  });
+
   it("destroy removes the box and its listeners", () => {
     const { editor: current, onChange } = mount();
     const parent = current.dom.parentElement as HTMLElement;

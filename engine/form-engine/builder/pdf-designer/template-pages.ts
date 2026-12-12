@@ -355,8 +355,15 @@ export function createTemplatePageViewer(options: TemplatePageViewerOptions): Te
     try {
       const ratio = typeof devicePixelRatio === "number" && devicePixelRatio > 0 ? devicePixelRatio : 1;
       const picture = await set.render(page.index, { scale: wanted * ratio });
-      if (!ticket() || wanted !== scale) {
-        // Zoomed or swapped out meanwhile: the next render, if any, is already queued.
+      if (!ticket()) {
+        return;
+      }
+      if (wanted !== scale) {
+        // Zoomed meanwhile. A page with a picture is redrawn by the zoom's rerender; one still
+        // waiting for its first is not, and nothing else asks again while it stays in view.
+        if (!page.picture) {
+          void renderPage(page, ticket);
+        }
         return;
       }
       let node: HTMLCanvasElement | HTMLImageElement;
@@ -381,7 +388,16 @@ export function createTemplatePageViewer(options: TemplatePageViewerOptions): Te
       node.style.width = `${page.width * scale}px`;
       node.style.height = `${page.height * scale}px`;
       node.setAttribute("aria-hidden", "true");
-      page.picture?.remove();
+      // The picture replaced lets go of its image file, if it had one.
+      const old = page.picture;
+      if (typeof HTMLImageElement !== "undefined" && old instanceof HTMLImageElement) {
+        const at = objectUrls.indexOf(old.src);
+        if (at >= 0) {
+          URL.revokeObjectURL(old.src);
+          objectUrls.splice(at, 1);
+        }
+      }
+      old?.remove();
       page.picture = node;
       page.element.insertBefore(node, page.overlay);
       page.renderedScale = wanted;

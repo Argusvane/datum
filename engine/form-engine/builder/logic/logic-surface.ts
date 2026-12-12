@@ -406,6 +406,8 @@ export class DatumBuilderLogicElement extends BuilderControllerElement {
       }
     | undefined;
   private fieldsMemo: { stamp: number; ctrl: BuilderController; locale: string; fields: FormulaField[] } | undefined;
+  private labelsMemo:
+    { stamp: number; ctrl: BuilderController; locale: string; labels: Map<string, string> } | undefined;
   /** The cells of every section's entries (`kernelRowFields`), read once per edit of the tree. */
   private rowFieldsMemo:
     | { stamp: number; ctrl: BuilderController; fields: Record<string, { collection: string; suffix: string }> }
@@ -447,6 +449,9 @@ export class DatumBuilderLogicElement extends BuilderControllerElement {
     this.hostWatchOff = undefined;
     this.ctrl?.setLeaveGuard(undefined);
     this.sheet.dispose();
+    // The formula editor's window and document listeners go with it; a return to the page
+    // mounts a new one from the working copy.
+    this.dropEditor();
   }
 
   /** The surface hears the controller's changes. */
@@ -2407,6 +2412,13 @@ export class DatumBuilderLogicElement extends BuilderControllerElement {
         propertyPath: "messages.rule",
         value: words === "" ? undefined : words
       });
+    } else if (
+      working.kind === "validate" &&
+      value === undefined &&
+      this.storedRuleMessage(working.componentId) !== undefined
+    ) {
+      // An emptied check is removed, and its words go with it, as Remove takes them.
+      edits.push({ componentId: working.componentId, propertyPath: "messages.rule", value: undefined });
     }
     if (working.kind === "show" || working.kind === "hide") {
       const storedBehavior = (
@@ -2638,15 +2650,7 @@ export class DatumBuilderLogicElement extends BuilderControllerElement {
       { componentId, propertyPath: working.ruleKey, value: undefined, target: "rules" }
     ];
     // A check's words go with it, in the same undo step.
-    const messages = this.ctrl
-      ? (this.ctrl.snapshotNode(componentId)?.configuration as Record<string, unknown> | undefined)?.messages
-      : undefined;
-    if (
-      working.kind === "validate" &&
-      messages &&
-      typeof messages === "object" &&
-      (messages as Record<string, unknown>).rule !== undefined
-    ) {
+    if (working.kind === "validate" && this.storedRuleMessage(componentId) !== undefined) {
       edits.push({ componentId, propertyPath: "messages.rule", value: undefined });
     }
     this.ctrl?.setProperties(edits);
@@ -2688,6 +2692,13 @@ export class DatumBuilderLogicElement extends BuilderControllerElement {
     if (!controller) {
       return labels;
     }
+    // Asked on every keystroke in the box (Try it's result) and more than once a paint: built once per change.
+    const locale = controller.currentLocale();
+    const memo = this.labelsMemo;
+    if (memo !== undefined && memo.stamp === this.changeStamp && memo.ctrl === controller && memo.locale === locale) {
+      return memo.labels;
+    }
+    this.labelsMemo = { stamp: this.changeStamp, ctrl: controller, locale, labels };
     const walkView = (view: ReturnType<BuilderController["treeView"]>): void => {
       labels.set(view.id, view.label || view.id);
       for (const slot of view.slots) {
@@ -2707,6 +2718,14 @@ export class DatumBuilderLogicElement extends BuilderControllerElement {
     }
     const labels = this.treeLabels();
     return collectNodes(controller.snapshot()).map((node) => ({ node, label: labels.get(node.id) ?? node.id }));
+  }
+
+  /** A component's `messages.rule` as stored: a check's words. */
+  private storedRuleMessage(componentId: string): unknown {
+    const messages = this.ctrl
+      ? (this.ctrl.snapshotNode(componentId)?.configuration as Record<string, unknown> | undefined)?.messages
+      : undefined;
+    return messages && typeof messages === "object" ? (messages as Record<string, unknown>).rule : undefined;
   }
 
   /** A component's `print.show` as stored. */
@@ -3042,6 +3061,9 @@ export class DatumBuilderLogicElement extends BuilderControllerElement {
         const stored = (this.ctrl!.snapshotNode(componentId)?.configuration as Record<string, unknown> | undefined)
           ?.hiddenValueBehavior;
         working.hidden = (stored as HiddenValueBehavior | undefined) ?? this.hiddenDefaultOf(componentId);
+        // "On paper" starts from the field as stored: Apply compares it with the live `print.show`,
+        // so an unticked box would clear an "Always printed" the Print workspace set.
+        working.paper = this.printShowOf(componentId) === "always";
         if (working.kind === "validate" && working.message.trim() === working.openedMessage.trim()) {
           // The field's stored words are what a save would replace, so the box starts from them.
           // Words the author already typed are theirs: only an untouched box is seeded.

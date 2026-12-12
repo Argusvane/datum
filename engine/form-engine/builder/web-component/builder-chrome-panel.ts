@@ -641,6 +641,7 @@ export class DatumBuilderChromePanelElement extends BuilderPanelElement {
     this.stateKeyClean = keys?.clean;
     const head = `<div class="panel-head chrome-head"><h2 class="panel-title"><strong>${esc(this.words.text("chrome.title"))}</strong></h2></div>`;
     if (!controller) {
+      this.unmountJson();
       this.writeMarkup(
         `${rootStyleMarkup(this.root, "panel", builderTokens())}<div class="panel"><p class="empty">${esc(this.words.text("shell.noController"))}</p></div>`
       );
@@ -649,6 +650,7 @@ export class DatumBuilderChromePanelElement extends BuilderPanelElement {
     if (!this.primaryValue) {
       // Another mode's document (a PDF layout) has no chrome: the shell hides this
       // panel's strip item on such a tab, so this is a panel used on its own.
+      this.unmountJson();
       this.writeMarkup(
         `${rootStyleMarkup(this.root, "panel", `${builderTokens()}${CHROME_PANEL_STYLES}${PANEL_TITLE_STYLES}`)}<div class="panel panel--chrome">${head}<p class="empty">${esc(this.words.text("chrome.notPrimary"))}</p></div>`
       );
@@ -768,6 +770,13 @@ export class DatumBuilderChromePanelElement extends BuilderPanelElement {
     event.preventDefault();
     items[next]?.focus();
     return true;
+  }
+
+  public override disconnectedCallback(): void {
+    super.disconnectedCallback();
+    // The JSON editor's window and document listeners go with it; a return paints it again.
+    this.unmountJson();
+    this.forgetMarkup();
   }
 
   private unmountJson(): number | undefined {

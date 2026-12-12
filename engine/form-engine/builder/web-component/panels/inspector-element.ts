@@ -915,8 +915,8 @@ export class DatumBuilderPropertiesElement extends BuilderPanelElement {
   }
 
   /** The component's name as the outline shows it, for the head over the tabs. */
-  private nodeLabel(node: ComponentNode): string {
-    return findTreeNode(this.ctrl?.treeView() ?? EMPTY_TREE_VIEW, node.id)?.label || node.id;
+  private nodeLabel(node: ComponentNode, treeView: NestedTreeNodeView): string {
+    return findTreeNode(treeView, node.id)?.label || node.id;
   }
 
   /** The type's palette name ("Short text"), else the type itself. */
@@ -1284,6 +1284,9 @@ export class DatumBuilderPropertiesElement extends BuilderPanelElement {
     // would write, and therefore what the panel must show. `selectedNode()` stays the
     // committed selection.
     const node = controller?.editedNode(committedId);
+    // The outline's view, built once for the title and the properties (a whole-tree build).
+    let treeViewMemo: NestedTreeNodeView | undefined;
+    const treeView = (): NestedTreeNodeView => (treeViewMemo ??= controller?.treeView() ?? EMPTY_TREE_VIEW);
     const isRoot = !!controller && committedId === controller.rootId();
     const focusSnapshot = captureFocus(this.root);
     // A subject offered no rules (a mode's rules are per node type) has no Rules
@@ -1353,7 +1356,7 @@ export class DatumBuilderPropertiesElement extends BuilderPanelElement {
           isRootPanel
             ? `<div class="panel-head inspector-head"><h2 class="panel-title"><strong>${esc(this.settingsLabel)}</strong></h2></div>`
             : node
-              ? `<div class="inspector-title" data-inspector-title><strong>${esc(this.nodeLabel(node))}</strong><span>${esc(this.typeLabel(node.type))}</span></div>`
+              ? `<div class="inspector-title" data-inspector-title><strong>${esc(this.nodeLabel(node, treeView()))}</strong><span>${esc(this.typeLabel(node.type))}</span></div>`
               : ""
         }
         <div class="inspector-tabs">
@@ -1405,7 +1408,7 @@ export class DatumBuilderPropertiesElement extends BuilderPanelElement {
                 tab: this.tab,
                 words: this.wordsFor(undefined),
                 splitStyle: this.inspectorTabs().some((entry) => entry.id === "style"),
-                treeView: controller?.treeView() ?? EMPTY_TREE_VIEW,
+                treeView: treeView(),
                 hiddenIds: new Set<string>(),
                 problems,
                 idEditable: !!controller && !isRoot,

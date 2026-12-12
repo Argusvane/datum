@@ -302,6 +302,24 @@ function fieldFace(options: PdfCanvasOptions, t: PdfComponentText): FieldAdapter
     copies.set(key, { source, copy });
     return copy;
   };
+  // The bindable components by id, built once per list rather than searched on every draw of every field.
+  let byId: { list: readonly PdfBindableComponent[]; map: Map<string, PdfBindableComponent> } | undefined;
+  const boundOf = (componentId: string): PdfBindableComponent | undefined => {
+    const list = options.formComponents;
+    if (!list) {
+      return undefined;
+    }
+    if (byId?.list !== list) {
+      const map = new Map<string, PdfBindableComponent>();
+      for (const component of list) {
+        if (!map.has(component.id)) {
+          map.set(component.id, component);
+        }
+      }
+      byId = { list, map };
+    }
+    return byId.map.get(componentId);
+  };
   return leaf("pdf-field", (state) => {
     const config = asRecord(state.model.node.configuration);
     const componentId = typeof config.componentId === "string" ? config.componentId : "";
@@ -312,7 +330,7 @@ function fieldFace(options: PdfCanvasOptions, t: PdfComponentText): FieldAdapter
         "pdfComponent.face.fieldPick"
       )}</div></div>`;
     }
-    const bound = options.formComponents?.find((component) => component.id === componentId);
+    const bound = boundOf(componentId);
     const preview = options.fieldPreview?.(componentId);
     if (preview === undefined) {
       copies.delete(state.key);

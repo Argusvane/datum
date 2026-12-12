@@ -150,3 +150,27 @@ describe("a selection change with a draft pending", () => {
     expect(ctrl.selectedComponentId()).toBe("email");
   });
 });
+
+describe("putting a panel away with the form's draft pending", () => {
+  it("asks about the form's draft alone, then puts the panel away, leaving the selection's draft as it is", () => {
+    for (const decision of ["save", "discard"] as const) {
+      const ctrl = controller();
+      ctrl.setDraftProperty("root", "label", "Renamed form");
+      ctrl.select("name");
+      ctrl.setDraftProperty("name", "label", "Full name");
+      let ran = 0;
+      expect(ctrl.requestPanelLeave(() => (ran += 1))).toBe(false);
+      expect(ctrl.unsavedChangesPrompt()).toEqual({ componentId: "root", action: "panel" });
+      expect(ran).toBe(0);
+      ctrl.answerUnsavedChangesPrompt(decision);
+      // No second prompt about the field: its draft is still on screen in the inspector.
+      expect(ctrl.unsavedChangesPrompt()).toBeUndefined();
+      expect(ran).toBe(1);
+      expect(ctrl.hasPendingChanges("root")).toBe(false);
+      expect(ctrl.getProperty("root", "label")).toBe(decision === "save" ? "Renamed form" : undefined);
+      expect(ctrl.selectedComponentId()).toBe("name");
+      expect(ctrl.hasPendingChanges("name")).toBe(true);
+      expect(ctrl.getProperty("name", "label")).toBe("Name");
+    }
+  });
+});

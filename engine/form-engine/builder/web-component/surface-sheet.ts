@@ -149,8 +149,10 @@ export class SurfaceSheet {
       grab!.setAttribute("aria-expanded", String(tall));
       grab!.setAttribute("aria-label", this.o.grabLabel(tall));
     };
-    // A keyboard (or assistive) click toggles too; a tap the gesture answered is swallowed before it gets here.
-    grab.addEventListener("click", () => toggle(!this.tall));
+    // A keyboard (or assistive) click toggles too; a tap the gesture answered is swallowed before it
+    // gets here. Taken off with the gestures: a later draw reuses the button and binds it again.
+    const onGrabClick = (): void => toggle(!this.tall);
+    grab.addEventListener("click", onGrabClick);
     const common = {
       onDismiss: () => this.o.dismiss(),
       onExpand: () => toggle(true),
@@ -162,6 +164,7 @@ export class SurfaceSheet {
     this.off = () => {
       offHandle();
       offBody();
+      grab!.removeEventListener("click", onGrabClick);
     };
   }
 }

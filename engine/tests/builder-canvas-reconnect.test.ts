@@ -93,6 +93,26 @@ describe("a canvas moved in the DOM", () => {
   });
 });
 
+describe("a canvas taken out of the document", () => {
+  it("stops watching the preview's markup for edit-mode inertness", () => {
+    const observe = vi.spyOn(MutationObserver.prototype, "observe");
+    const disconnect = vi.spyOn(MutationObserver.prototype, "disconnect");
+    const { canvas, root } = mount(new BuilderController({ initialRoot: tree() }));
+    const preview = root.querySelector("[data-preview]")!.shadowRoot!;
+    // The inertness watch is the observer on the preview's root that hears `hidden` change.
+    const at = observe.mock.calls.findIndex(
+      ([target, options]) => target === preview && options?.attributeFilter?.includes("hidden")
+    );
+    expect(at).toBeGreaterThanOrEqual(0);
+    const watch = observe.mock.contexts[at];
+    expect(disconnect.mock.contexts).not.toContain(watch);
+    canvas.remove();
+    expect(disconnect.mock.contexts).toContain(watch);
+    observe.mockRestore();
+    disconnect.mockRestore();
+  });
+});
+
 describe("the sheet's width grips while the form is tried over a designer", () => {
   it("set the tried form's width, which the sheet keeps after the drag", () => {
     // A designer whose own tree has no device widths (the journey designer's).

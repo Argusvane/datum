@@ -75,6 +75,20 @@ describe("validateComponentCssClasses", () => {
     expect(check.warning).not.toContain('"wide"');
   });
 
+  it("names a class written twice once", () => {
+    expect(validateComponentCssClasses("foo foo", vocabulary)).toEqual({
+      error: undefined,
+      warning: '"foo" is not one of the binding\'s classes.'
+    });
+    expect(validateComponentCssClasses(["foo", "wide", "foo"], vocabulary).warning).toBe(
+      '"foo" is not one of the binding\'s classes.'
+    );
+    expect(validateComponentCssClasses("2cols wide 2cols", vocabulary)).toEqual({
+      error: '"2cols" is not a valid class name.',
+      warning: undefined
+    });
+  });
+
   it("checks only token syntax when the binding declares no class vocabulary", () => {
     expect(validateComponentCssClasses("anything-goes", [])).toEqual(clean);
     expect(validateComponentCssClasses("still not*valid", []).error).toMatch(/not a valid class name/);

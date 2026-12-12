@@ -118,6 +118,10 @@ function rootDropZone(canvas: CanvasInternals): HTMLElement | undefined {
   const zones = [...(canvas.rendererEl?.shadowRoot?.querySelectorAll<HTMLElement>("[data-dropzone]") ?? [])].filter(
     (zone) => zone.dataset.parentId === rootId
   );
+  if (zones.length <= 1) {
+    // The usual root, one slot: nothing to choose, and no tree to build on every dragover.
+    return zones[0];
+  }
   const primary = canvas.ctrl?.canvasTreeView().slots[0]?.slotId;
   return zones.find((zone) => zone.dataset.slotId === primary) ?? zones[0];
 }

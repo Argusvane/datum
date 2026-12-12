@@ -748,10 +748,17 @@ export function createJourneyPreviewSession(options: JourneyPreviewSessionOption
 
   const rebuildKeeping = (): void => {
     const previous = runtime;
-    build(
-      previous && subject ? carried(typedOf(previous), subject.journeyId) : undefined,
-      previous?.journeyView()?.pageId
-    );
+    // No runtime yet (the last start failed): the answers it was to start from.
+    let from: ReturnType<typeof typedOf> | undefined;
+    if (previous) {
+      from = typedOf(previous);
+    } else if (seed) {
+      from = typedValues(seed, options.typed);
+    }
+    build(from && subject ? carried(from, subject.journeyId) : undefined, previous?.journeyView()?.pageId);
+    if (runtime) {
+      seed = undefined;
+    }
   };
 
   const applyForm = (): void => {
@@ -891,9 +898,12 @@ export function createJourneyPreviewSession(options: JourneyPreviewSessionOption
         // answers only to itself — the page does not. The first runtime starts from the seed.
         const from = runtime ? typedOf(runtime) : seed ? typedValues(seed, options.typed) : undefined;
         const carry = from ? carried(from, next.journeyId) : undefined;
-        seed = undefined;
         subject = next;
         build(carry);
+        // The seed is spent once a runtime holds it; one that failed to start tries again with it.
+        if (runtime) {
+          seed = undefined;
+        }
         return;
       }
       // What moved while it was off the page: the form first (a rebuild reads the journey
@@ -921,7 +931,8 @@ export function createJourneyPreviewSession(options: JourneyPreviewSessionOption
       refreshNow();
     },
     formChanged() {
-      if (!runtime) {
+      // A runtime that failed to start is tried again: the change may be the fix.
+      if (!subject) {
         return;
       }
       if (!visible) {

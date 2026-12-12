@@ -75,6 +75,12 @@ export function answerUnsavedChangesPrompt(controller: ControllerInternals, deci
   const tree = controller.editor.componentTree();
   const renamed =
     decision === "save" && to !== undefined && to !== from && !tree.find(from) && tree.find(to) !== undefined;
+  // Putting a panel away asks about the root's draft alone (`requestPanelLeave`): the
+  // selection's draft stays on screen in the inspector, so the panel goes now.
+  if (held.prompt.action === "panel") {
+    held.run((id) => id);
+    return;
+  }
   // Back through the guard: the draft is settled, but a leave may still have a leave
   // guard's edits to ask about (a second prompt); anything else runs now.
   holdUnlessClean(controller, held.prompt.action, (follow) =>

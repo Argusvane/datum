@@ -1259,7 +1259,11 @@ export function createJourneyMap(options: JourneyMapOptions): JourneyMap {
       return;
     }
     const from = itemOf(event.target) ?? current;
-    const order = graph.readingOrder.filter((item) => itemEl(item) !== null);
+    // The items drawn, read in one query rather than one per item on every key.
+    const drawn = new Set(
+      [...stage.querySelectorAll("[data-map-item]")].map((element) => element.getAttribute("data-map-item"))
+    );
+    const order = graph.readingOrder.filter((item) => drawn.has(item));
     const step = (delta: number): void => {
       const at = from !== undefined ? order.indexOf(from) : -1;
       const next = at < 0 ? (delta > 0 ? 0 : order.length - 1) : Math.min(order.length - 1, Math.max(0, at + delta));

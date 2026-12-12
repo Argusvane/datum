@@ -584,6 +584,8 @@ export class DatumBuilderCanvasElement extends BuilderPanelElement implements Te
     this.fitObserver?.disconnect();
     this.fitObserver = undefined;
     this.fitObserved = undefined;
+    this.inertWatch?.disconnect();
+    this.inertWatch = undefined;
     this.remoteImageGuard?.();
     this.remoteImageGuard = undefined;
     this.watchedRoot = undefined;

@@ -357,7 +357,8 @@ export function attachSheetGestures(sheet: HTMLElement, options: SheetGestureOpt
 
   const onTouchStart = (event: TouchEvent): void => {
     if (event.touches.length !== 1) {
-      phase = "idle";
+      // A second finger ends the gesture; a drag under way settles back rather than staying offset.
+      finish(true);
       return;
     }
     const touch = event.touches[0]!;
