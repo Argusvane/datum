@@ -1195,25 +1195,28 @@ export class DatumBuilderCanvasElement extends BuilderPanelElement implements Te
           <p class="sr-only" aria-live="polite" data-canvas-announce></p>
           <div class="canvas-bar-zone" data-canvas-bar-zone>
             <div class="canvas-bar" data-canvas-bar role="toolbar" aria-label="${t("canvas.bar")}">
+              <!-- The row along the sheet's top edge: the preview widths and a mode's worded tools at its start (folded behind one button on a narrow canvas), the steps at its middle, the zoom at its end. -->
+              <button type="button" class="canvas-tool canvas-more" data-canvas-more aria-expanded="false" aria-controls="canvas-more-pop" aria-label="${t("canvas.previewWidth")}" data-tip="${t("canvas.previewWidth")}">${strokeIcon("M5 12h.01M12 12h.01M19 12h.01")}</button>
+              <span class="canvas-more-pop" id="canvas-more-pop" data-canvas-more-pop>
+              <span class="canvas-devices" data-canvas-devices role="group" aria-label="${t("canvas.previewWidth")}">${DEVICE_WIDTHS.map(
+                (device) =>
+                  `<button type="button" class="canvas-tool" data-device-width="${device.width}" aria-label="${t(device.label)}" data-tip="${t(device.label)}" aria-pressed="false">${strokeIcon(device.glyph)}</button>`
+              ).join("")}</span>
+              <span class="canvas-actions" data-canvas-actions></span>
+              </span>
+              <span class="canvas-mid" data-canvas-mid>
               <span class="canvas-stepper" data-canvas-stepper hidden>
                 <button type="button" class="canvas-tool" data-stepper-go="-1" aria-label="${t("canvas.stepPrev")}" data-tip="${t("canvas.stepPrev")}">${strokeIcon("M15 18l-6-6 6-6")}</button>
                 <span class="canvas-stepper-text" data-stepper-text aria-live="polite"></span>
                 <button type="button" class="canvas-tool" data-stepper-go="1" aria-label="${t("canvas.stepNext")}" data-tip="${t("canvas.stepNext")}">${strokeIcon("M9 18l6-6-6-6")}</button>
               </span>
               <span class="canvas-previewing" data-previewing-note hidden>${t("canvas.previewing")}</span>
-              <button type="button" class="canvas-tool canvas-more" data-canvas-more aria-expanded="false" aria-controls="canvas-more-pop" aria-label="${t("canvas.widthZoom")}" data-tip="${t("canvas.widthZoom")}">${strokeIcon("M5 12h.01M12 12h.01M19 12h.01")}</button>
-              <span class="canvas-more-pop" id="canvas-more-pop" data-canvas-more-pop>
-              <span class="canvas-actions" data-canvas-actions></span>
-              <span class="canvas-devices" data-canvas-devices role="group" aria-label="${t("canvas.previewWidth")}">${DEVICE_WIDTHS.map(
-                (device) =>
-                  `<button type="button" class="canvas-tool" data-device-width="${device.width}" aria-label="${t(device.label)}" data-tip="${t(device.label)}" aria-pressed="false">${strokeIcon(device.glyph)}</button>`
-              ).join("")}</span>
+              </span>
               <span class="canvas-zoom" data-canvas-zoom role="group" aria-label="${t("canvas.zoom")}">
                 <button type="button" class="canvas-tool" data-canvas-zoom-go="out" aria-label="${t("canvas.zoomOut")}" data-tip="${t("canvas.zoomOutTip")}">${strokeIcon("M5 12h14")}</button>
                 <button type="button" class="canvas-tool" data-canvas-zoom-go="in" aria-label="${t("canvas.zoomIn")}" data-tip="${t("canvas.zoomInTip")}">${strokeIcon("M12 5v14M5 12h14")}</button>
                 <button type="button" class="canvas-tool canvas-zoom-word" data-canvas-zoom-go="fit" aria-label="${t("canvas.fitLabel")}" data-tip="${t("canvas.fitTip")}">${t("canvas.fit")}</button>
                 <button type="button" class="canvas-tool canvas-zoom-word" data-canvas-zoom-go="actual" data-canvas-zoom-level aria-label="${t("canvas.actualLabel")}" data-tip="${t("canvas.actualTip")}">100%</button>
-              </span>
               </span>
             </div>
           </div>

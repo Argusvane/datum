@@ -687,36 +687,35 @@ export const CANVAS_PANEL_STYLES = `
     right: calc(min(var(--db-props-w, 0px), max(0px, calc(100% - 240px))) + var(--db-gap, 12px));
     display: flex; justify-content: center; pointer-events: none;
   }
-  /* The canvas bar keeps to the end edge, clear of the bar's documents menu that opens over the canvas's start. */
-  .canvas-bar-zone { top: var(--db-gap, 12px); justify-content: flex-end; }
+  /* The canvas's row runs along the sheet's top edge: as wide as the sheet (never narrower than its tools), centred over it, following it across as it is panned. */
+  .canvas-bar-zone { top: var(--db-gap, 12px); justify-content: center; }
   /* Room for the bars, so neither covers the sheet's first or last row. */
   .panel--canvas[data-canvas-bar-shown] .canvas-page { padding-top: calc(var(--db-gap, 12px) + 52px); }
   .panel--canvas[data-selection-shown] .canvas-page { padding-bottom: calc(var(--db-gap, 12px) + 64px); }
   .selection-zone { bottom: var(--db-gap, 12px); }
   .canvas-bar-zone[hidden], .selection-zone[hidden], .canvas-devices[hidden], .canvas-zoom[hidden], .canvas-previewing[hidden], .canvas-bar[hidden] { display: none; }
   /*
-   * Both bars answer the room the drawers leave them: each zone is a container. A
-   * wide canvas shows the width and zoom buttons in the bar (their wrapper lays out nothing of
-   * its own); a narrow one folds them behind one button, opened as a card under the bar. The
-   * selection bar lets the component's name give way first, and drops it where even its
-   * buttons are tight: the inspector names the selection too.
+   * Both bars answer the room the drawers leave them: each zone is a container. A wide canvas
+   * shows the width buttons and a mode's worded tools at the row's start (their wrapper lays
+   * out nothing of its own); a narrow one folds them behind one button, opened as a card under
+   * it. The selection bar lets the component's name give way first, and drops it where even
+   * its buttons are tight: the inspector names the selection too.
    */
   .canvas-bar-zone { container: db-canvas-bar / inline-size; }
   .selection-zone { container: db-selection-bar / inline-size; }
-  .canvas-more-pop, .canvas-actions { display: contents; }
   .canvas-tool.canvas-more { display: none; }
   @container db-canvas-bar (max-width: 519px) {
     .canvas-bar { position: relative; }
     .canvas-tool.canvas-more { display: inline-flex; }
     .canvas-more-pop {
-      position: absolute; top: calc(100% + var(--db-space-2)); inset-inline-end: 0;
+      position: absolute; top: calc(100% + var(--db-space-2)); inset-inline-start: 0;
       display: none; flex-direction: column; align-items: stretch; gap: var(--db-space-1);
       padding: var(--db-space-1); border: var(--db-border-w) solid var(--db-line-card); border-radius: var(--db-radius-lg);
       background: var(--db-surface); box-shadow: var(--db-shadow-overlay);
     }
     .canvas-bar[data-more-open] .canvas-more-pop { display: flex; }
-    .canvas-more-pop .canvas-zoom { margin: 0; padding: var(--db-space-1) 0 0; border: 0; border-top: var(--db-border-w) solid var(--db-line-divider); }
-    .canvas-more-pop .canvas-zoom[hidden] { display: none; }
+    .canvas-more-pop .canvas-actions { flex-direction: column; align-items: stretch; }
+    .canvas-more-pop .canvas-devices:not([hidden]) + .canvas-actions { padding: var(--db-space-1) 0 0; border-top: var(--db-border-w) solid var(--db-line-divider); }
     .canvas-more-pop .canvas-tool[data-tip]::after { display: none; }
     .canvas-more-pop .canvas-word { justify-content: flex-start; }
     .canvas-stepper-text { max-width: 14ch; }
@@ -731,19 +730,33 @@ export const CANVAS_PANEL_STYLES = `
     pointer-events: auto; display: flex; align-items: center; gap: var(--db-space-1); max-width: 100%;
     padding: var(--db-space-1); border-radius: var(--db-radius-pill); font-family: var(--db-font); font-size: var(--db-text-sm);
   }
-  .canvas-bar { background: var(--db-surface); border: var(--db-border-w) solid var(--db-line-card); box-shadow: var(--db-shadow-pill); color: var(--db-ink); }
-  .canvas-devices { display: inline-flex; gap: 2px; }
-  /* The zoom: out, in, Fit and the level (which goes back to 100%), after a divider. */
-  .canvas-zoom { display: inline-flex; align-items: center; gap: 2px; padding-inline-start: var(--db-space-1); margin-inline-start: var(--db-space-1); border-inline-start: var(--db-border-w) solid var(--db-line-divider); }
-  /* Nothing before it (no width buttons, no previewing word, no worded action of a mode): no divider either, or the bar starts with an empty segment. */
-  .canvas-previewing[hidden] ~ .canvas-more-pop > .canvas-actions:not(:has(> :not([hidden]))) + .canvas-devices[hidden] + .canvas-zoom { padding-inline-start: 0; margin-inline-start: 0; border-inline-start: 0; }
-  .canvas-actions:not(:has(> :not([hidden]))) + .canvas-devices[hidden] + .canvas-zoom { border-block-start: 0; padding-block-start: 0; }
+  /*
+   * The row: no pill of its own, the backdrop's colour behind it so the sheet scrolled under
+   * it stays out of its way. Three columns: the start's tools, the steps centred, the zoom at
+   * the end.
+   */
+  .canvas-bar {
+    display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); column-gap: var(--db-space-2);
+    inline-size: max(min(100%, var(--page-sheet, 100%)), min(100%, 520px));
+    translate: var(--page-pan-x, 0px) 0;
+    padding: 0; border-radius: 0 0 var(--db-radius-lg) var(--db-radius-lg); background: var(--db-backdrop, transparent); color: var(--db-ink-muted);
+    /* The gap above it too, so a sheet scrolled up passes under one band, not a sliver above it. */
+    box-shadow: 0 calc(-1 * var(--db-gap, 12px)) 0 var(--db-backdrop, transparent);
+  }
+  /* The start: the widths, then a mode's worded tools (they lead when there are no widths, on a PDF layout's fixed page). */
+  .canvas-more-pop, .canvas-tool.canvas-more { grid-column: 1; grid-row: 1; justify-self: start; }
+  .canvas-more-pop { display: inline-flex; align-items: center; gap: var(--db-space-2); min-width: 0; }
+  .canvas-devices, .canvas-actions { display: inline-flex; align-items: center; gap: 2px; }
+  .canvas-actions:not(:has(> :not([hidden]))) { display: none; }
+  .canvas-mid { grid-column: 2; grid-row: 1; display: inline-flex; align-items: center; gap: var(--db-space-1); min-width: 0; }
+  /* The zoom: out, in, Fit and the level (which goes back to 100%). */
+  .canvas-zoom { grid-column: 3; grid-row: 1; justify-self: end; display: inline-flex; align-items: center; gap: 2px; }
   .canvas-zoom-word { inline-size: auto; min-inline-size: 32px; padding: 0 var(--db-space-2); font: inherit; font-weight: 500; font-variant-numeric: tabular-nums; }
   .canvas-zoom-word[data-canvas-zoom-level] { min-inline-size: 48px; }
   /* A mode's worded action (Suggest mappings): a tool as wide as its words. */
   .canvas-tool.canvas-word { inline-size: auto; padding: 0 var(--db-space-3); font: inherit; font-weight: 500; white-space: nowrap; }
   .canvas-tool[hidden] { display: none; }
-  .canvas-stepper { display: inline-flex; align-items: center; gap: 2px; padding-inline-end: var(--db-space-2); margin-inline-end: var(--db-space-1); border-inline-end: var(--db-border-w) solid var(--db-line-divider); }
+  .canvas-stepper { display: inline-flex; align-items: center; gap: 2px; color: var(--db-ink); }
   .canvas-stepper[hidden] { display: none; }
   .canvas-stepper-text { padding: 0 var(--db-space-2); font-weight: 500; white-space: nowrap; max-width: 28ch; overflow: hidden; text-overflow: ellipsis; }
   .canvas-tool:disabled { opacity: .4; cursor: default; }

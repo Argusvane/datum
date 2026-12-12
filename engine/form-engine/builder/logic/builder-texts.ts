@@ -991,7 +991,6 @@ const EN = {
   "canvas.stepPrev": "Previous step",
   "canvas.stepNext": "Next step",
   "canvas.previewing": "Previewing",
-  "canvas.widthZoom": "Width and zoom",
   "canvas.previewWidth": "Preview width",
   "canvas.device.desktop": "Desktop, 1280 wide",
   "canvas.device.tablet": "Tablet, 768 wide",

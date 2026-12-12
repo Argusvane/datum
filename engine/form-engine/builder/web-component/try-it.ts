@@ -845,7 +845,7 @@ export function createTryIt(options: TryItOptions & TryItWordsOptions): TryItCon
     if (!showing) {
       const slot = showingEl!;
       showingEl = undefined;
-      const bar = slot.parentElement;
+      const bar = slot.closest<HTMLElement>("[data-canvas-bar]");
       // Focus on a control that goes lands on Back to editing, on the shell's bar, not on the page.
       const hadFocus = active !== null && slot.contains(active);
       slot.remove();
@@ -861,7 +861,7 @@ export function createTryIt(options: TryItOptions & TryItWordsOptions): TryItCon
     }
     // A showing that starts takes the focus: Show me's button went with the side column. A bar built again does not.
     const starting = !showingEl;
-    if (!showingEl || showingEl.parentElement !== bar) {
+    if (!showingEl || showingEl.closest("[data-canvas-bar]") !== bar) {
       // A canvas whose bar was built again (another controller's first paint) gets a fresh control.
       showingEl?.remove();
       showingEl = showingSlot(bar);
@@ -943,7 +943,7 @@ export function createTryIt(options: TryItOptions & TryItWordsOptions): TryItCon
       '<button type="button" class="try-showing-btn try-showing-stop" data-try-show-stop></button>';
     // The canvas routes only the panel's clicks to the chunk; the bar's own are taken here.
     slot.addEventListener("click", (event) => click(event.composedPath() as HTMLElement[]));
-    bar.append(slot);
+    (bar.querySelector<HTMLElement>("[data-canvas-mid]") ?? bar).append(slot);
     return slot;
   }
 
@@ -1355,7 +1355,7 @@ export function createTryIt(options: TryItOptions & TryItWordsOptions): TryItCon
     if (!on) {
       const slot = recordingEl!;
       recordingEl = undefined;
-      const bar = slot.parentElement;
+      const bar = slot.closest<HTMLElement>("[data-canvas-bar]");
       const hadFocus = slot.contains((root as ShadowRoot).activeElement);
       slot.remove();
       bar?.removeAttribute("data-try-recording-on");
@@ -1368,7 +1368,7 @@ export function createTryIt(options: TryItOptions & TryItWordsOptions): TryItCon
     if (!bar) {
       return;
     }
-    if (!recordingEl || recordingEl.parentElement !== bar) {
+    if (!recordingEl || recordingEl.closest("[data-canvas-bar]") !== bar) {
       recordingEl?.remove();
       const slot = document.createElement("span");
       slot.className = "try-recording";
@@ -1378,7 +1378,8 @@ export function createTryIt(options: TryItOptions & TryItWordsOptions): TryItCon
         '<span class="try-recording-text" data-try-recording-label role="status" aria-live="polite"></span>' +
         '<button type="button" class="try-showing-btn try-showing-stop" data-try-record-stop></button>';
       slot.addEventListener("click", (event) => click(event.composedPath() as HTMLElement[]));
-      bar.insertBefore(slot, bar.querySelector("[data-try-showing]"));
+      const row = bar.querySelector<HTMLElement>("[data-canvas-mid]") ?? bar;
+      row.insertBefore(slot, row.querySelector(":scope > [data-try-showing]"));
       recordingEl = slot;
     }
     bar.setAttribute("data-try-recording-on", "");

@@ -359,7 +359,8 @@ describe("surfaces through the shell", () => {
     }
     expect(Math.max(...seen.filter((to): to is number => typeof to === "number"))).toBeGreaterThan(2);
     expect(shadow.querySelector<HTMLElement>("[data-canvas-zoom]")!.hidden).toBe(false);
-    expect(shadow.querySelector<HTMLElement>("[data-canvas-more]")!.hidden).toBe(false);
+    // Nothing to fold: a surface has no widths, and the zoom stays on the row.
+    expect(shadow.querySelector<HTMLElement>("[data-canvas-more]")!.hidden).toBe(true);
   });
 
   it("hides the zoom tools, the folded tools button and Try it for a map-like surface", async () => {

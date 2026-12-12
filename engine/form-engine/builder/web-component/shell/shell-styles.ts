@@ -100,13 +100,14 @@ ${Object.entries(PANEL_DRAWER_WIDTHS)
      * Three columns: what is being edited (the document's name, then undo and redo), the
      * workspaces centred, and the actions at the end. The end keeps its one-row width
      * (max-content); the leading column gives way first, the document's name taking an
-     * ellipsis, so the workspaces stay centred for as long as there is room. On a narrow
-     * shell (data-narrow) the leading column takes what is left.
+     * ellipsis, so the workspaces stay centred for as long as there is room. Where a page's
+     * own controls still crowd the bar, the tabs scroll rather than run under either side.
+     * On a narrow shell (data-narrow) the leading column takes what is left.
      */
     .bar {
       position: relative; z-index: 4;
       flex: none;
-      display: grid; grid-template-columns: minmax(min-content, 1fr) auto minmax(max-content, 1fr);
+      display: grid; grid-template-columns: minmax(min-content, 1fr) minmax(0, auto) minmax(max-content, 1fr);
       align-items: center; column-gap: var(--db-space-2);
       /* Studio: the bar is a row of pills on the backdrop, not a band of its own. */
       background: transparent;
@@ -143,8 +144,9 @@ ${Object.entries(PANEL_DRAWER_WIDTHS)
     /* The leading column: the document's pill, then undo and redo, on one row; the name gives way. */
     .bar-lead { display: flex; align-items: center; gap: var(--db-space-2); flex-wrap: nowrap; min-width: 0; justify-self: start; max-width: 100%; }
     /* The workspaces: a pill of segments, the current one in the selected fill, at the bar's centre. */
-    .workspaces { display: flex; align-items: center; min-width: 0; justify-self: center; }
+    .workspaces { display: flex; align-items: center; min-width: 0; max-width: 100%; justify-self: center; }
     .workspace-tabs {
+      max-width: 100%; overflow-x: auto; scrollbar-width: none;
       display: flex; align-items: center; gap: var(--db-space-half);
       padding: var(--db-space-1);
       background: var(--db-surface); border: var(--db-border-w) solid var(--db-line-card);
@@ -155,6 +157,8 @@ ${Object.entries(PANEL_DRAWER_WIDTHS)
       background: transparent; color: var(--db-ink-muted); font: inherit; font-size: var(--db-text-base); font-weight: 500; cursor: pointer;
       transition: background var(--db-motion-fast) var(--db-ease);
     }
+    .workspace-tabs::-webkit-scrollbar { display: none; }
+    .workspace-tab { flex: none; }
     .workspace-tab:hover { background: var(--db-surface-hover); color: var(--db-ink); }
     .workspace-tab[aria-selected="true"] { background: var(--db-selected); color: var(--db-selected-ink); }
     .workspace-tab[hidden] { display: none; }
@@ -430,9 +434,11 @@ ${TIP_STYLES}
       color: var(--db-warn); font-size: var(--db-text-sm); font-weight: 500; white-space: nowrap; cursor: default;
     }
     .save-cue[hidden] { display: none; }
-    /* Tight: the cue keeps its dot; its words are still read, and in its title. */
-    .wrap[data-bar-tight] .save-cue-text { ${SR_ONLY} }
-    .wrap[data-bar-tight] .save-cue { padding: 0; width: 28px; justify-content: center; }
+    /* Under 1440px of shell the cue keeps its dot: its words are still read, and in its title. */
+    @container db-shell (max-width: 1439px) {
+      .save-cue-text { ${SR_ONLY} }
+      .save-cue { padding: 0; width: 28px; justify-content: center; }
+    }
     /*
      * Try it, on the bar: a pill on the backdrop like a host's, its glyph and word in the
      * accent, so it reads as an action beside the host's accent Save without competing with it.

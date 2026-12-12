@@ -107,7 +107,7 @@ describe("a mode's worded actions in the canvas's toolbar", () => {
   it("names the canvas's fold for the mode while a worded tool shows, and opens it on its first tool, putting it away when one runs", async () => {
     const element = await mountPdf();
     const more = c<HTMLButtonElement>(element, "[data-canvas-more]");
-    expect(more.getAttribute("aria-label")).toBe("Width and zoom");
+    expect(more.getAttribute("aria-label")).toBe("Preview width");
     const before = showSecondary(element);
     // The canvas follows the mode showing them.
     await until(() => more.getAttribute("aria-label") === "More PDF tools");
