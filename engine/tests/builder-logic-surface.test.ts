@@ -409,3 +409,23 @@ describe("the formula box when the surface leaves the page", () => {
     expect(surface.dirty).toBe(true);
   });
 });
+
+describe("while another workspace is shown", () => {
+  it("does not repaint on the form's edits, and draws them once Logic is shown again", async () => {
+    const { element, surface, ctrl } = await mountInLogic();
+    const rules = (): string[] =>
+      [...surface.shadowRoot!.querySelectorAll<HTMLElement>("[data-logic-rule]")].map(
+        (rule) => rule.dataset.logicRule ?? ""
+      );
+    expect(rules()).toContain("form:x:visibleWhen");
+    element.setWorkspace("form");
+    await until(() => surface.parentElement?.hidden === true);
+    const drawn = surface.shadowRoot!.innerHTML;
+    // An edit made in Form: the rule on x goes. Logic, hidden, is not drawn again for it.
+    ctrl.setProperties([{ componentId: "x", propertyPath: "visibleWhen", value: undefined, target: "rules" }]);
+    expect(surface.shadowRoot!.innerHTML).toBe(drawn);
+    element.setWorkspace("logic");
+    await until(() => surface.parentElement?.hidden === false);
+    expect(rules()).not.toContain("form:x:visibleWhen");
+  });
+});
