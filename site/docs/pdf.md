@@ -287,7 +287,7 @@ Add a fillable PDF to the form as a template layout. Its fields appear in the de
 - An uploaded template is embedded in the form, as base64, so the form can only grow to the limit a load accepts (`max-definition-bytes`, 2 MiB unless the page raises it). The builder refuses an upload that would take the form past it, saying the file's size, what the form would weigh and the limit, and changes nothing.
 - A template kept in the host's own store leaves its bytes out of the form and is not limited this way ([Offering your own PDFs](/builder-element#offering-your-own-pdfs)).
 
-On the bar of a template layout in the PDF workspace:
+On the row along the top of a template layout's page in the PDF workspace (behind its ⋯ button, More PDF tools, on a narrow canvas):
 
 - **Suggest mappings** maps every unmapped field whose name matches a form component, comparing the field's last name segment with the component's id and then its label, ignoring case and punctuation. A checkbox takes its first export value as the checked value; a radio group takes none.
 - **Create form fields** adds a form field for every template field nothing fills, and fills each from it, or from a component that already matches by name.

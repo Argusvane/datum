@@ -91,7 +91,8 @@ click on a rule's label opens it in the Logic editor. The bar counts plainly, "4
 
 **The Step view** (ADR 0171) is the form canvas showing one step as a person sees it: its heading, its
 counter, its fields, Back and Continue (or Submit), with the form's binding and the edit chrome on. The
-canvas bar carries "‹ Journeys", the stepper "‹ Step 2 of 4 · name ›", zoom, Fit and Try it. There is no
+canvas's row carries the stepper "‹ Step 2 of 4 · name ›", zoom and Fit; "‹ Journeys" and Try it are on the
+builder's bar. There is no
 Edit | Preview switch: a journey runs in Try it. A step is filled two ways. The **components palette**
 adds journey-only fields (see "Fields only the journey asks"). The **Form fields**
 panel on the activity strip, offered in the Step view only, lists the form's fields, "Not on a step" then

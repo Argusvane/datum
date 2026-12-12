@@ -35,7 +35,7 @@ Some of these keys are named in tooltips (Undo, Redo, Search commands, Move toâ€
 | | Escape | Close it and return to its label. |
 | Name box while renaming a document | Enter | Keep the name. |
 | | Escape | Cancel the rename. |
-| Folded actions (the More card in a designer's bar) | Escape | Close the card. |
+| Folded tools (the â‹¯ card on a narrow canvas's row) | Escape | Close the card. |
 
 ## The strip and its panels
 
@@ -43,8 +43,7 @@ Some of these keys are named in tooltips (Undo, Redo, Search commands, Move toâ€
 |---|---|---|
 | Strip | Down, Up | Move between the panel buttons, wrapping. The page's own strip items are in the same walk. |
 | | Enter, Space | Open or close the panel. |
-| Component rail (Form workspace) | Down, Up, Home, End | Move between the common component buttons, wrapping. |
-| | Enter, Space | Add that component after the selection. |
+| Add (Form workspace) | Enter, Space | Open the Components panel, or close it. |
 | Components panel | Down, Up, Home, End | Move between components and group headings, wrapping. The list is one Tab stop. |
 | | Enter, Space | On a component, add it. On a heading, open or close the group. |
 | Outline | Ctrl+Z, Ctrl+Shift+Z | Undo and redo. |
@@ -116,7 +115,7 @@ The bar that appears with a selection (Edit, Move up, Move down, Move toâ€¦, Dup
 | Home, End | Move to the first or last. |
 | Escape | Return focus to the canvas. |
 
-The width and zoom buttons that fold into a pop-over on a narrow canvas close on Escape, with focus back on the button that opened them.
+The width buttons (and a designer's tools) that fold behind â‹¯ on a narrow canvas close on Escape, with focus back on the button that opened them.
 
 ## The inspector
 

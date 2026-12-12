@@ -10,7 +10,7 @@ The strip holds the builder's panels, and the studio design groups the work by w
 
 ## Decision
 
-1. **Seven workspaces.** `BuilderWorkspace` is `"form" | "logic" | "data" | "languages" | "journeys" | "pdf" | "print"`. They are tabs on the bar after the leading group (`role="tablist"`, one Tab stop, arrows, Home and End, Enter or a click to switch). Under 1024px of shell (a container query) the tabs become one native menu. Journeys and PDF are offered only while their mode is registered: a `features` list that leaves the side out (`-journeys`, `-pdf`) removes the tab, and so does `removeMode`. If that workspace was on the page, the form's last workspace comes back.
+1. **Seven workspaces.** `BuilderWorkspace` is `"form" | "logic" | "data" | "languages" | "journeys" | "pdf" | "print"`. They are tabs at the bar's centre, between the document's name and the actions (`role="tablist"`, one Tab stop, arrows, Home and End, Enter or a click to switch). Under 1280px of shell (a container query) the tabs become one native menu. Journeys and PDF are offered only while their mode is registered: a `features` list that leaves the side out (`-journeys`, `-pdf`) removes the tab, and so does `removeMode`. If that workspace was on the page, the form's last workspace comes back.
 
    A host narrows the tabs two ways on `<datum-form-builder>`:
    - `hidden-workspaces` lists the ones to leave off;
@@ -28,7 +28,7 @@ The strip holds the builder's panels, and the studio design groups the work by w
    | --- | --- |
    | Form settings | Form, Journeys, PDF |
    | Header & footer | Form |
-   | Components | Journeys, PDF (in Form, the rail's All components opens the palette) |
+   | Components | Journeys, PDF (in Form, Add above the strip opens the palette) |
    | Form fields | Journeys, while the Step view is up |
    | Outline | Form, Logic, Journeys, PDF |
    | Variables | Logic, Data, Journeys, PDF, Print |
@@ -60,7 +60,7 @@ The strip holds the builder's panels, and the studio design groups the work by w
 
      The popover opens under the overview's New when that button started it, and is centred near the builder's top, held within its box, when the palette or `newDocument` did, since nothing is anchored. It offers no "copy of this one", since no document is on the page. A choice opens the new document's designer; Escape or a click elsewhere leaves the overview as it was. The mode reports the end through `add(anchor, kind, { fromOverview, onEnd })`, and the shell also opens a document that appears in the mode's list meanwhile, for a mode that never reports. `setMode` on a designer with no documents opens its overview, and deleting the last one returns there. A designer alone (`workspaces="pdf"`), which hides the form, keeps the PDF side's own empty page.
 
-7. **Host places on the bar.** The `history`, `comments`, `publish` and `account` slots join `toolbar-start`, `toolbar` and `canvas-actions`, each drawn only when filled and dressed by the host-control sheet (ADR 0124). `<datum-form-builder>` forwards all of them, and `strip` and `panel` too; the shell reads its strip and panel slots flattened.
+7. **Host places on the bar.** The `history`, `comments`, `publish` and `account` slots join `toolbar-start`, `toolbar` and `canvas-actions`, all at the bar's end in that order after Try it and the save cue, each drawn only when filled and dressed by the host-control sheet (ADR 0124). `<datum-form-builder>` forwards all of them, and `strip` and `panel` too; the shell reads its strip and panel slots flattened.
 
 8. **Problem counts on the tabs.** `workspaceProblems` takes counts per workspace from a host or the wrapper, under the keys of the workspaces. Data adds the form's data-key clashes (ADR 0109) itself. The wrapper counts `journeys` from the journey diagnostics chunk, loaded when the page is idle after a change (until then the tab shows no count and nothing waits), and `pdf` from the layouts' rule findings (ADR 0044). A count is a danger chip drawn `aria-hidden`, and the tab's name says it in words ("Data, 2 problems").
 
@@ -72,7 +72,7 @@ The strip holds the builder's panels, and the studio design groups the work by w
 
     - **Documents.** A mode's `documents` (`BuilderDocuments`: `list()`, `selectedId()`, `select(id)`, `subscribe(listener)`, and optionally `add(anchor, kind, options)`, `prepareAdd`, `rename`, `duplicate`, `remove`, `setDefault`, `move`) are what the bar's documents dropdown lists, the form's own first; a mode without documents is one entry. Choosing one goes through the active controller's unsaved-edits guard (`requestLeave`), deactivates the old mode, awaits the new one's `activate()`, and re-points the toolbar, canvas and properties panels at its controller. A choice held behind the prompt lands nothing when it is answered if the host has removed the mode meanwhile: a removed mode is never activated, nor its documents opened or added to. `hiddenModeIds` leaves a mode's documents out and `showModeSwitch` hides the dropdown.
     - **Events and state.** The `mode` attribute and property reflect the active mode. `builder-mode-change` (bubbling, composed) reports it, `builder-document-change` a move between documents, and `builder-mode-error` a failed activation, with the builder staying put. `value`, `options`, `controller`, `builder-change` and `builder-mutation` stay the primary mode's; `activeController` is whichever mode is on the page; `undo()` and `redo()` act on it.
-    - **Chrome.** A mode's `barActions` sit inside the shell's shadow (its views switch on the bar, its actions in the canvas's toolbar, ADR 0141), its `overlays` (dialogs) are appended to the shadow for its lifetime, and `BuilderModeContext.showCanvasSurface()` puts an element on the canvas in the sheet's place, the panels staying. A mode may also say what the properties panel offers over its tree (`inspector`).
+    - **Chrome.** A mode's `barActions` sit inside the shell's shadow (its views switch and primary action on the bar, its other actions on the canvas's row, ADR 0141), its `overlays` (dialogs) are appended to the shadow for its lifetime, and `BuilderModeContext.showCanvasSurface()` puts an element on the canvas in the sheet's place, the panels staying. A mode may also say what the properties panel offers over its tree (`inspector`).
 
 11. **The Languages workspace.** The Languages workspace (`builder/languages/`, a lazy chunk like Data's) draws where the canvas is, with no drawer of its own (Settings opens beside it). It gathers every text the form says in every language; the translations themselves are the definition's own map (ADR 0158). The inspector edits the default text only: a `localized-text` field is one plain box, and the pointer line under a component's texts (its coverage per language and Open in Languages) opens this workspace on that component.
 

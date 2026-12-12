@@ -18,7 +18,7 @@ The controller already moves a component anywhere by a drop's rules (`move(compo
 
 ### 1. Edit and preview
 
-The canvas edits by default. A field is one click target: its controls take no pointer (`:host(:not([data-previewing]))` in the canvas chrome) and leave the Tab order (`data-db-inert`, kept across repaints by a mutation observer on the preview). Tab and step controls stay live, since they choose what the canvas shows. "Try it" on the canvas bar (`previewing` on `datum-builder-canvas`, `canvas-preview-change`) hands the form back: its controls work, its rules run through the preview runtime, nothing is selected, hidden components are not shown and the builder's chrome is put away. Values typed in preview never reach the definition. ADR 0141 holds Try it's panel and its answers.
+The canvas edits by default. A field is one click target: its controls take no pointer (`:host(:not([data-previewing]))` in the canvas chrome) and leave the Tab order (`data-db-inert`, kept across repaints by a mutation observer on the preview). Tab and step controls stay live, since they choose what the canvas shows. "Try it" on the bar (`previewing` on `datum-builder-canvas`, `canvas-preview-change`) hands the form back: its controls work, its rules run through the preview runtime, nothing is selected, hidden components are not shown and the builder's chrome is put away. Values typed in preview never reach the definition. ADR 0141 holds Try it's panel and its answers.
 
 ### 2. Clicks
 
@@ -39,21 +39,21 @@ A live region says where the selection landed ("Street, text, 3 of 9"). Focus st
 
 One toolbar at the bottom centre of the part of the canvas the drawers leave showing, never attached to a field, so nothing is measured. It holds the selection's name, then Move up, Move down, Move to… (decision 11), Duplicate, Add logic and Delete. Buttons that cannot act are disabled, the bar is one Tab stop roved with the arrow keys (ADR 0179, section 1), and Delete uses the inspector's own prompt. Add logic opens the inspector on Logic. The bar is hidden in preview. On a narrow canvas the component's name gives way first, and below 360px it is dropped (the inspector still names the selection). On a phone the bar leads with Edit (ADR 0137).
 
-### 5. The canvas bar: steps, widths, zoom, Try it
+### 5. The canvas's row: widths, steps, zoom
 
-At the canvas's top end, clear of the document label:
+A quiet row along the sheet's top edge, as wide as the sheet (never narrower than its tools) and following it when it is panned, with no pill of its own: the backdrop behind it, so a sheet scrolled up passes under one band. Its start, middle and end:
 
-- **Stepper.** "Step 2 of 4 · Business details" for the steps container around the selection or the form's first one.
-- **Device widths.** Desktop, tablet and phone (1280, 768, 390). A second press lets go, and the sheet's grips still set any width.
-- **Zoom.** − + Fit and the level, which goes back to 100%.
+- **Stepper**, at its middle. "Step 2 of 4 · Business details" for the steps container around the selection or the form's first one.
+- **Device widths**, at its start. Desktop, tablet and phone (1280, 768, 390). A second press lets go, and the sheet's grips still set any width.
+- **Zoom**, at its end. − + Fit and the level, which goes back to 100%.
   - The keys + − and 0 work on the canvas page, and the API is `canvas.zoom` and `canvas.zoomTo(scale | "fit" | "fit-width")`.
   - Steps multiply by 1.25, between 25% and 200%. Fit shows the whole sheet in the page and never goes above 100%; it is the one measurement, made when asked.
   - The sheet scales by CSS `zoom`, so the page scrolls the scaled sheet, and clicks, drops and scrolling into view land where they are drawn; a sheet-edge drag divides the pointer's travel by the zoom.
   - The zoom is the canvas's for the session, never the definition's, and it hides while a mode's own surface fills the canvas (ADR 0141 says what a surface may ask for).
-- **A mode's actions.** In a designer, the mode's worded tools sit before the widths and zoom and its primary action (Preview PDF) just before Try it (ADR 0141).
-- **Try it.** Hands the form back (decision 1).
+- **A mode's actions.** In a designer, the mode's worded tools follow the widths at the row's start; its primary action (Preview PDF) is on the shell's bar, just before Try it (ADR 0141).
+- **Previewing**, at its middle while the form is tried, with Try it's Show me and Record controls. Try it itself, which hands the form back (decision 1), is on the shell's bar (ADR 0099): one place for it in every workspace, the phone's included.
 
-The bar is one Tab stop, the arrow keys moving between its tools (ADR 0179, section 1). Below 520px of canvas bar, the width and zoom buttons (and a mode's worded tools) fold behind one "Width and zoom" button ("More PDF tools" while a mode's tool is in it) and open as a card under the bar, focus on its first tool; a click elsewhere, a tool from a mode run from it, or Escape puts them away. The canvas page leaves room for both bars.
+The row is one Tab stop, the arrow keys moving between its tools in the order they are drawn (ADR 0179, section 1). Below 520px of row, the width buttons and a mode's worded tools fold behind one "Preview width" button ("More PDF tools" while a mode's tool is in it) and open as a card under it, focus on its first tool; a click elsewhere, a tool from a mode run from it, or Escape puts them away. The zoom stays on the row. The canvas page leaves room for the row and the selection bar.
 
 **Moving the form.** The form moves on the canvas by a drag on empty canvas, a middle-button drag anywhere, or Shift with an arrow key, so it can sit beside an open panel on a laptop. The offset is a translate on the sheet, divided by the zoom so it is in screen pixels, and kept apart from the page's scroll, so centring and zoom are unaffected by it. Some of the sheet always stays in view. Fit centres it again, as does another mode's tree. The click a pan ends on is not a canvas click, so it keeps the selection. `pan` and `panTo(x, y)` are on the canvas element.
 
@@ -63,9 +63,11 @@ In `builder-controller.ts`: `parentOf`, `move`, `moveBy`, `moveTo`, `duplicate` 
 
 Where a drag over the canvas lands is ADR 0028's (decision 9).
 
-### 7. The component rail and the palette's click
+### 7. Add, and the palette's click
 
-Above the strip in the Form workspace, on the form only: up to nine common types the form offers (`RAIL_ORDER`), then All components, which toggles the palette. A click on either adds after the selection in its slot when that slot takes the type, else at the end. A rail type also drags, starting the same copy drag the palette's rows do, so it can be dropped on any drop zone. All components is a button, never a drag.
+Above the strip in the Form workspace, on the form only: one Add button, a plus over its word, which toggles the Components palette; it is not drawn when the palette's panel is left out. A click on a palette row adds after the selection in its slot when that slot takes the type, else at the end; a row also drags, so it can be dropped on any drop zone. Add is a button, never a drag.
+
+One button rather than a rail of the common types: the rail put a second column of icons beside the strip and its "All components" read as one more type. Adding a common field now takes one more click, the palette's, which also names every type the form offers.
 
 The shell also settles the Components palette itself (`settlePalette`), in the Form workspace on the form only: open for a form with nothing to add to yet (no component, or only the untouched Submit button New seeds), shut for one with components. It runs as the shell comes up and whenever a form is put in place (New, Open, a host's definition).
 
@@ -125,7 +127,7 @@ The dialog's and the mode's English is an area table in the chunk (`drag-drop/mo
 
 - A host page tries its rules in Try it (ADR 0141), since the edit canvas takes a field's click as a selection.
 - Hosts that copy the builder's bundle copy its chunks too (the PDF, journeys, JSON, Try it, move, Logic, Data, Languages and overview chunks); without the JSON chunk the JSON shows as plain text.
-- The keyboard walk has the rail's stop before the strip.
+- The keyboard walk has Add's stop before the strip.
 - An author with no mouse can restructure a form and a journey; a mouse author can move a component to a step or tab that is not showing without dragging to it.
 - One undo step per confirmed move; nothing is written while the move mode walks.
 - `runAction` (the command palette's entry to the selection bar) accepts `"move"`, which opens the dialog.

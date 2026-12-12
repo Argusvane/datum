@@ -7,12 +7,27 @@ event is in the [attribute reference](attributes.md).
 
 ## The bar
 
-One bar runs along the top (ADR 0099). Its leading group holds the `toolbar-start` slot, undo and redo and
-the command palette button; then come the workspace tabs, the name of the document on the page, and the
-trailing group: the active mode's views switch, the full-window button, the `canvas-actions` and `toolbar`
-slots, a "Changes not saved" cue while the form is unsaved (`saveState` is `"unsaved"`, which
-`<datum-form-builder>` sets from `dirty`), the `history`, `comments`, `publish` and `account` slots, and the
-menu. The shell's `::part` names are `wrap`, `bar`, `bar-start`, `workspaces`, `documents` and `bar-end`.
+One bar runs along the top (ADR 0099). Its leading group holds the name of the document on the page (in a
+designer, led by "‹ Journeys" or "‹ Layouts") and undo and redo; the workspace tabs sit at its centre; and
+the trailing group holds, in order, the command palette button, the active mode's views switch and its
+primary action (Preview PDF in the PDF designer), Try it, a "Changes not saved" cue while the form is
+unsaved (`saveState` is `"unsaved"`, which `<datum-form-builder>` sets from `dirty`; under 1440px of builder
+width only its dot shows, its words still read by screen readers and in its tooltip), the `toolbar-start`,
+`canvas-actions`, `toolbar`, `history`, `comments`, `publish` and `account` slots, the full-window button,
+and the menu. Under 1280px of builder width the tabs become a menu, and when a page's own controls still
+crowd the bar the tabs scroll rather than overlap them. The shell's `::part` names are `wrap`, `bar`,
+`bar-start`, `workspaces`, `documents` and `bar-end`.
+
+Try it is a pill with a play glyph; while trying it reads Back to editing, with a back arrow, in the
+selected fill, and with the `try-it` feature left out it reads Preview. It is hidden where nothing can be
+tried: Logic, Data, Languages, an overview, or a surface that is not tryable. Its selector is
+`[data-try-it]` in the shell's shadow root.
+
+On a phone (under 768px) the top row holds Menu (or a designer's back title), undo and redo, Try it as a
+glyph (a play, or a back arrow for Back to editing) and the `toolbar-start` controls; the other slots move
+into the menu drawer's "From the page" section. The bottom bar holds Add, the strip's items (at most four,
+the rest behind More) and, while trying, Results in More's place; the Form workspace's is Add, Outline, Form
+and More. The canvas's zoom is not shown on a phone (a designer's is in the menu drawer).
 
 `full-window` (the bar's button and a palette command) fixes the builder over the whole window and holds the
 page's scroll until it leaves; Escape does not leave it, since Escape clears the canvas selection;
@@ -53,7 +68,7 @@ layouts, the journeys and the tests.
   (`type: "form"`), that every component is a node object, and the shapes of `localization`, `pdf`
   (each layout) and `journey` (each journey). The message names the place, for example
   `root.children.content[0] must be a component node object`. A refusal reads `Could not open
-"<name>": <message>.` and an unreadable file `Could not read "<name>": <message>.`; it shows on one
+  "<name>": <message>.` and an unreadable file `Could not read "<name>": <message>.`; it shows on one
   line beside the menu and is whole in its title. The picker opens inside the author's click, and
   its input is cleared each time so a fixed file can be chosen again. An accepted file goes through `Replace this form with "<name>"?`. The
   replacement is all or nothing: the tree, the PDF side and the Journeys side take the new form
@@ -102,16 +117,16 @@ and on a server ([binding authoring](../binding-authoring.md), tier-2 types).
 
 ## Toolbar slots and host controls
 
-The `toolbar-start` and `toolbar` slots put the page's own controls on the builder's bar. The
-first leads the bar, before undo and redo; `toolbar` and `canvas-actions` sit in the bar's
-trailing group. Besides those three, the bar has `history`, `comments`, `publish` and `account` places, each
-drawn only when filled; `<datum-form-builder>` forwards every slot, `strip` and `panel` included.
+The `toolbar-start`, `canvas-actions` and `toolbar` slots put the page's own controls on the builder's
+bar, in its trailing group after Try it and the unsaved cue, in that order. After those three come the
+`history`, `comments`, `publish` and `account` places, each drawn only when filled;
+`<datum-form-builder>` forwards every slot, `strip` and `panel` included. On a phone only `toolbar-start`
+stays on the top row (a page's Save belongs there); the others move into the menu drawer.
 
 A button or select slotted into `toolbar-start`, `toolbar`, `canvas-actions`,
 `history`, `comments`, `publish` or `account`, or a button slotted into `strip`, is drawn in the
-builder's own look, from its `--db-*` tokens: a pill on the backdrop, a round button inside the
-leading pill for `toolbar-start`, a circle when it holds only an icon, and a strip launcher like
-the strip's own items (`aria-selected="true"` and `aria-pressed="true"` take the selected fill).
+builder's own look, from its `--db-*` tokens: a pill on the backdrop, a circle when it holds only
+an icon, and a strip launcher like the strip's own items (`aria-selected="true"` and `aria-pressed="true"` take the selected fill).
 Mark the page's main action (Save, Publish) with `data-builder-primary` for the accent pill. The
 builder's rules weigh one element (`:where()` over the slot names), so a class of the page's
 overrides them in every state, and a page's bare `button {}` reset does not. Each builder installs
@@ -163,25 +178,28 @@ layouts in the order their rules are tried, the default and each rule; a placeho
 one of the renderer's names without its `$` and names no field is flagged with the `$` spelling
 ("`{{page}}` names no field; the page number is `{{$page}}`"), as the template designer and the
 Print workspace's Header & footer card flag it. A card's Open goes into its
-designer ("‹ Journeys" or "‹ Layouts" on the canvas comes back), and + New starts a journey or a
+designer ("‹ Journeys" or "‹ Layouts" on the bar comes back), and + New starts a journey or a
 layout. Both load from a `datum-builder-overview-surface-*.js` chunk the first time either opens.
 
 ## The strip and its panels
 
 The strip opens one panel at a time beside the canvas; clicking the open panel's item puts the side column
-away. The shell's panel ids, and the workspaces each is offered in:
+away. Each item carries its word under its icon. In the Form workspace on the form, an Add button (a plus in
+an accent circle) at the top of the strip opens the Components panel, and a second press puts it away; it
+is not drawn when `hidden-panels` leaves `components` out. The shell's panel ids, and the workspaces each
+is offered in:
 
-| Id           | Panel                                                                   | Workspaces                        |
-| ------------ | ----------------------------------------------------------------------- | --------------------------------- |
-| `form`       | Form settings                                                           | Form, Journeys, PDF               |
-| `chrome`     | Header & footer                                                         | Form                              |
-| `components` | Components                                                              | Journeys, PDF                     |
-| `fields`     | Form fields: a journey step's fields, offered while the Step view is up | Journeys                          |
-| `outline`    | Outline                                                                 | Form, Logic, Journeys, PDF        |
-| `variables`  | Variables                                                               | Logic, Data, Journeys, PDF, Print |
-| `tests`      | Tests                                                                   | every workspace but Languages     |
-| `view`       | View                                                                    | Form                              |
-| `settings`   | Settings                                                                | every workspace                   |
+| Id | Panel | Workspaces |
+|---|---|---|
+| `form` | Form settings | Form, Journeys, PDF |
+| `chrome` | Header & footer | Form |
+| `components` | Components | Journeys, PDF |
+| `fields` | Form fields: a journey step's fields, offered while the Step view is up | Journeys |
+| `outline` | Outline | Form, Logic, Journeys, PDF |
+| `variables` | Variables | Logic, Data, Journeys, PDF, Print |
+| `tests` | Tests | every workspace but Languages |
+| `view` | View | Form |
+| `settings` | Settings | every workspace |
 
 A page's own launcher goes in the `strip` slot and its panel in the `panel` slot, paired by the same
 `data-panel`; the shell shows and hides them together, ArrowUp and ArrowDown walk the page's
@@ -225,7 +243,7 @@ path in braces (a field inside a data-scoping container is `{{applicant.email}}`
 section's `{{$row.field}}` and the row names `{{$rowNumber}}`, `{{$rowIndex}}` and `{{$rowCount}}`,
 `{{$ancestor.<outer>.<field>}}` in a nested section, `{{$page}}` and `{{$pages}}` for a header or
 footer, and `{{$host.key}}` (every name the renderer supplies carries the `$` sigil, so a bare
-name is always a field's value path: `docs/pdf-rendering.md`, _Placeholders_). `conditions` (Journeys): the form's fields by id, with no scoped paths
+name is always a field's value path: `docs/pdf-rendering.md`, *Placeholders*). `conditions` (Journeys): the form's fields by id, with no scoped paths
 and no entries of a section, since a journey condition reaches a section only as a whole, then the
 functions. By workspace: Data lists each answer at the path it is saved under (its data key, else
 its id; a repeating section at its collection path) with the component id and key beside it, and no
@@ -286,13 +304,18 @@ resets a layout.
 
 ADR 0126. The canvas edits by default: a click anywhere on a field
 selects it, the canvas is one Tab stop, and the arrow keys walk the components (Alt with an arrow
-moves one, Delete asks first, Enter opens the inspector). Try it on the canvas bar previews the
-form live (`previewing` on `datum-builder-canvas`, and a `canvas-preview-change` event); the
-same bar sets the preview to a desktop, tablet or phone width and steps through a form's steps.
+moves one, Delete asks first, Enter opens the inspector). Try it on the bar previews the
+form live (`previewing` on `datum-builder-canvas`, and a `canvas-preview-change` event).
+A quiet row along the sheet's top edge, as wide as the sheet and following it when panned, holds
+the preview widths (desktop, tablet, phone) and a mode's worded tools (the PDF designer's Suggest
+mappings and Create form fields) at its start, the step switcher ("Step 2 of 4 · Business details"
+with previous and next), or "Previewing", at its middle, and the zoom (− + Fit, the level back to
+100%; the keys + − 0) at its end. Under 520px of row the widths and a mode's tools fold behind one ⋯
+button, named "Preview width" (or "More PDF tools" when a mode's tool is in it); the zoom stays on the
+row. During Try it, Show me and Record sit in the row's middle.
 The selected component's Move, Duplicate, Add logic and Delete sit in one bar at the bottom of
-the canvas. The rail over the strip adds the common types after the selection, as the palette's
-click does. The canvas bar zooms (− + Fit, the level back to 100%; the keys + − 0), and a click
-on empty canvas puts the selection and the side panel down (asking first about unsaved edits).
+the canvas. A type picked in the Components panel (Add on the strip opens it) is added after the
+selection, and a click on empty canvas puts the selection and the side panel down (asking first about unsaved edits).
 The JSON boxes load their editor on first use, from a
 `datum-builder-json-viewer-*.js` chunk beside the bundle: copy the builder's chunks with it.
 

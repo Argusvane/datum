@@ -6,9 +6,9 @@ Accepted.
 
 ## Context
 
-Try it hands the form back on the canvas: its controls work, its rules run, and the author types answers. It works in the Form workspace (ADR 0126) and in the journey and PDF designers, which run inside the same studio shell on the same canvas. They should look and behave like the Form workspace: the canvas bar with zoom, Fit and Try it, the selection bar, the shell's sizes and tiers, and a Try it that runs the journey or fills the PDF with answers the author has typed. That needs a few mode-level choices to hold:
+Try it hands the form back on the canvas: its controls work, its rules run, and the author types answers. It works in the Form workspace (ADR 0126) and in the journey and PDF designers, which run inside the same studio shell on the same canvas. They should look and behave like the Form workspace: the canvas's zoom and Fit, Try it, the selection bar, the shell's sizes and tiers, and a Try it that runs the journey or fills the PDF with answers the author has typed. That needs a few mode-level choices to hold:
 
-- A fixed-width sheet (the journey's, the PDF paper) must not hide the canvas bar or refuse to shrink under a narrow canvas.
+- A fixed-width sheet (the journey's, the PDF paper) must not hide the canvas's tools or refuse to shrink under a narrow canvas.
 - A mode's controls must be drawn as the shell's own controls: its views switch with the bar's navigation, its actions with the canvas's tools, folding on a narrow canvas.
 - Popovers and dialogs size from the builder's box, not the window, so they are right in a contained builder.
 - Try it works wherever there is a canvas, with one set of answers.
@@ -17,26 +17,27 @@ Try it hands the form back on the canvas: its controls work, its rules run, and 
 
 ### 1. One canvas
 
-1. **A fixed sheet keeps the bar.** A sheet with a width (`sheetWidth`) hides only the device widths and their grips; `previewWidths: false` hides them on the journey's fluid sheet too. Zoom, Fit and Try it stay, and the selection bar works on fixed sheets.
+1. **A fixed sheet keeps the row.** A sheet with a width (`sheetWidth`) hides only the device widths and their grips; `previewWidths: false` hides them on the journey's fluid sheet too. Zoom and Fit stay on the canvas's row, Try it on the bar, and the selection bar works on fixed sheets.
 2. **A fixed sheet fits the canvas.** One that overflows the canvas page opens at fit-width and follows the canvas (`fitIfOverflowing`, a border-box `ResizeObserver`) until the author zooms (`zoomChosen`). `zoomTo("fit-width")` is the phone drawer's Fit. The sheet zooms up to 2x, and a surface that passes `zoom` up to 8x (`SURFACE_ZOOM_MAX`).
-3. **A surface declares what the bar may do.** `showCanvasSurface(surface, { zoom, zoomable, tryable, selectionBar })`; nothing is zoomable or tryable by default. The template page viewer is zoomable and tryable. The journey map is neither: the canvas bar shows no zoom group for it, because the map zooms itself (25% to 200%, `docs/reference/journeys.md`, "The map in detail"), and Try it runs from the pages. A surface that draws a selection bar of its own, as the map does for its selected step, turns the canvas's off with `selectionBar: false`.
+3. **A surface declares what the row and Try it may do.** `showCanvasSurface(surface, { zoom, zoomable, tryable, selectionBar })`; nothing is zoomable or tryable by default. The template page viewer is zoomable and tryable. The journey map is neither: the canvas's row shows no zoom group for it, and the bar no Try it, because the map zooms itself (25% to 200%, `docs/reference/journeys.md`, "The map in detail"), and Try it runs from the pages. A surface that draws a selection bar of its own, as the map does for its selected step, turns the canvas's off with `selectionBar: false`.
 4. **The journey's Step view sheet is fluid.** It follows the Form sheet rule.
 
-### 2. Mode controls: navigation on the bar, actions in the canvas's toolbar
+### 2. Mode controls: navigation and the primary action on the bar, tools on the canvas's row
 
 1. **The top bar is navigation.** A `data-segmented` child of a mode's `barActions` (the switch between its views, Map | Step) is drawn in one `.bar-group` pill on the shell's bar as a segmented control of `bar-btn` buttons, so the Short and coarse-pointer sizes apply. The pill is not drawn while nothing in it shows.
-2. **A mode's actions are the canvas's tools.** Every other control in `barActions` (a worded action: Suggest mappings, Create form fields, Preview PDF) is handed to the canvas (`DatumBuilderCanvasElement.setModeActions(controls, modeLabel)`), which moves the elements themselves into its toolbar in the order Print's toolbar uses: worded tools (`canvas-tool canvas-word`) before the width and zoom groups, then the `data-builder-primary` one (`canvas-try`, the accent pill) just before Try it. The canvas watches their `hidden` attribute, so the bar and its fold follow what the mode offers.
-3. **They fold with the canvas's tools.** Under 520px of the canvas bar's zone (its container query) the worded tools fold with the width and zoom groups behind the canvas's one `⋯` button (`[data-canvas-more]`, its card `[data-canvas-more-pop]`), named "More PDF tools" (`shell.doc.moreTools`) while a worded tool is in it; the primary action and Try it stay. Opening the card takes focus to its first tool; running one, Escape or a click outside puts the card away. The canvas draws no count on an action; a mode that needs one draws it inside its own button.
-4. **A phone has no canvas toolbar.** There every control stays in the bar's group, which the menu drawer takes (ADR 0137), and they go back to the canvas when the shell widens.
-5. **The bar gives way to the name.** Under 1100px `data-bar-tight` hides the document face's chips.
-6. **Sizes come from the shell's box.** The width observer sets `--db-shell-w` through a `:host` rule, on `.wrap` and on the dialogs. Popovers and dialogs size from it, never `vw` or `vh`, and on a phone the PDF designer's dialogs take a full sheet (`.wrap[data-phone] ~ dialog.dpd`).
+2. **The primary action is beside Try it.** The `data-builder-primary` control of `barActions` (Preview PDF) is moved onto the shell's bar, an accent pill just before Try it: the two things a designer is checked with sit together, where they are in every workspace.
+3. **A mode's other actions are the canvas's tools.** Every other control (a worded action: Suggest mappings, Create form fields) is handed to the canvas (`DatumBuilderCanvasElement.setModeActions(controls, modeLabel)`), which moves the elements themselves to its row's start, after the widths (`canvas-tool canvas-word`). The canvas watches their `hidden` attribute, so the row and its fold follow what the mode offers.
+4. **They fold with the widths.** Under 520px of the canvas row's zone (its container query) the worded tools fold with the width group behind the canvas's one `⋯` button (`[data-canvas-more]`, its card `[data-canvas-more-pop]`), named "More PDF tools" (`shell.doc.moreTools`) while a worded tool is in it; the zoom stays on the row. Opening the card takes focus to its first tool; running one, Escape or a click outside puts the card away. The canvas draws no count on an action; a mode that needs one draws it inside its own button.
+5. **A phone has no canvas tools.** There every control stays in the bar's group, which the menu drawer takes (ADR 0137), and they go back to the canvas and the bar when the shell widens.
+6. **The bar gives way to the name.** Under 1100px `data-bar-tight` hides the document face's chips.
+7. **Sizes come from the shell's box.** The width observer sets `--db-shell-w` through a `:host` rule, on `.wrap` and on the dialogs. Popovers and dialogs size from it, never `vw` or `vh`, and on a phone the PDF designer's dialogs take a full sheet (`.wrap[data-phone] ~ dialog.dpd`).
 
 ### 3. Try it everywhere there is a canvas, with one set of answers
 
 1. **Try it is a lazy chunk.** The panel and the canvas code that only runs while trying live in `datum-builder-try-it-*.js` (`builder/web-component/try-it.ts`, types in `try-it-types.ts`), loaded on the first Try it through a retrying memo. While it loads the panel's place shows a note, and a failed load shows Try again (`[data-try-load-retry]`), drawn by the eager module. `data-try-wasm` is also the sentinel `check-bundles.mjs` looks for, besides being the live status attribute of the WebAssembly part of the panel.
 2. **The seam on the mode.** `BuilderMode.tryIt` is `{ session?(answers, dirty?), pdf?: { label(), preview(runtime, { workspace, root? }) }, cards?(view), onTryClick?(action) }`. A `BuilderTrySession` is `{ runtime, answers(), submit(), check?(), refresh(), restart(), dispose() }`. `BuilderMode.valuesChanged?()` is called on every mode a microtask after Back to editing. `BuilderPreviewRuntime` offers `pdfConfiguration()`, `submittableValues()`, `today()`, `clearValues()` and `replaceValues()`.
 3. **Designers try the form.** In the Journeys and PDF workspaces the canvas draws the form's tree, binding, component adapters and data sources over the session's runtime, or the shared preview runtime, in one paint. A host's own mode in the Form workspace tries its own tree.
-4. **It ends when its subject changes.** On every workspace, mode or document switch and on disconnect. The palette's `view:try-it` and the bar's button go through `requestLeave`. The phone bottom bar and drawer offer Try it in designers.
+4. **It ends when its subject changes.** On every workspace, mode or document switch and on disconnect. The palette's `view:try-it` and the bar's button (`[data-try-it]`, the phone's top row's too) go through `requestLeave`. The phone's drawer offers Try it as well.
 5. **One store, for as long as Try it is on.** The canvas's preview store holds the answers, so what was typed in Form carries into Journeys and PDF and back while Try it stays on.
    - Ending Try it empties it: Back to editing and a workspace switch end it, a mode or document switch ends it through the same canvas event, and a disconnect leaves the store to go with the canvas. The edit canvas then draws the form's defaults and the next Try it starts empty.
    - `DatumBuilderElement.triedAnswers()` returns the typed (dirty) answers only, `clearTriedAnswers()` empties them, and the Try panel offers Clear answers. Both are public on `<datum-form-builder>`.
@@ -59,7 +60,7 @@ Try it hands the form back on the canvas: its controls work, its rules run, and 
 1. **The PDF card.** In the PDF workspace the Try panel leads with it: the label from `tryIt.pdf.label()` (the layout's name and paper for a generated layout, the name alone for a template), Preview PDF, "N typed answers" and Clear answers.
 2. **Preview PDF goes through the PDF mode from any workspace.** `renderPdf({ layoutId?, runtime?, byAnswers? })` takes the tried runtime. Outside the PDF workspace it renders the layout the answers choose (`byAnswers`, ADR 0044), inside it the open layout, in the mode's own dialog. The `tryPdf` loader serves hosts without a PDF mode, and `BuilderMode.definitionPdf?()` serves host modes on a page with no PDF mode.
 3. **The canvas's runtime is completed.** The mode wraps it in a Proxy that adds `pdfConfiguration` and, where the runtime lacks them, `translationCatalog`, `pdfRenditionSources` and `formId` from the host's runtime, so the PDF matches the toolbar's Preview PDF.
-4. **The toolbar's Preview PDF and the sheet's previews use the tried answers**, only while Try it is on. After Back to editing they render with blank answers, and the button's tooltip says the answers are those in Try it now, none once it has ended. They read `values()` merged by the host, plus `triedRuntime`, `triedCount` and `clearTried` on the mode's options; the wrapper (`builder-element.ts`) passes all three. Back to editing calls `valuesChanged()`, which reruns `ensureFresh`; that swaps the component definitions so the canvas repaints. A template layout's page viewer is tryable.
+4. **The bar's Preview PDF and the sheet's previews use the tried answers**, only while Try it is on. After Back to editing they render with blank answers, and the button's tooltip says the answers are those in Try it now, none once it has ended. They read `values()` merged by the host, plus `triedRuntime`, `triedCount` and `clearTried` on the mode's options; the wrapper (`builder-element.ts`) passes all three. Back to editing calls `valuesChanged()`, which reruns `ensureFresh`; that swaps the component definitions so the canvas repaints. A template layout's page viewer is tryable.
 
 ### 6. The Try it panel
 
@@ -84,13 +85,13 @@ While the canvas previews a form tree, a column of cards takes the inspector's p
 
 ## Reasoning
 
-- **Try it, not a separate preview.** A separate surface for the run would need its own runtime and bar. Running the journey on the canvas through a session gives it the canvas's bar, tiers, answers and Submit, and one place to maintain.
+- **Try it, not a separate preview.** A separate surface for the run would need its own runtime and bar. Running the journey on the canvas through a session gives it the canvas's row, the bar's Try it, the tiers, answers and Submit, and one place to maintain.
 - **Answers are shared while Try it is on and gone after.** Keeping them in the canvas's one store lets an author type once and see the form, the journey and the PDF; keeping them after Try it ended made the edit canvas show a stranger's typing as if it were the form's own.
 - **Preview PDF uses typed answers.** A PDF rendered over the host's sample values gave the author no way to see their own answers on paper.
 
 ## Consequences
 
-- Journeys and PDF layouts get the Form canvas's bar, Try it and tiers; the PDF paper stays at its paper width and fits.
+- Journeys and PDF layouts get the Form canvas's row, the bar's Try it and the tiers; the PDF paper stays at its paper width and fits.
 - A host page tries its rules in Try it, since the edit canvas takes a field's click as a selection (ADR 0126).
 - Hosts can lend Try it `serverChecks` and `tryPdf` (on `<datum-builder>`; `serverChecks` also on `<datum-form-builder>`).
 - The builder's reference documents `triedAnswers()` and `clearTriedAnswers()` on `<datum-form-builder>`.

@@ -19,7 +19,7 @@ journey's controller under different node ids.
 1. **Two views on the Journeys bar: Map | Step.** `JourneyModeView` is `"map" | "step"`. The Map is
    the default and always offered (ADR 0119); a journey with one step opens on its Step view. Step
    draws the form canvas's sheet showing one step as the renderer draws it, with the edit chrome on.
-   The canvas bar carries a stepper "‹ Step 2 of 4 · name ›", zoom, Fit and Try it. There
+   The canvas's row carries a stepper "‹ Step 2 of 4 · name ›", zoom and Fit; Try it is on the bar. There
    is no Edit | Preview switch: a journey is run in Try it (ADR 0141), not on the sheet. An unknown
    value assigned to `view` reads as `"map"`.
 

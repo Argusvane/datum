@@ -212,7 +212,7 @@ properties and methods a host reaches, by where they are described there:
 - `workspace`, `hidden-workspaces`, `datum-builder-workspace-change` and `workspaceProblems`: [Workspaces](builder.md#workspaces).
 - The strip, `panel` and `builder-panel-change`, the form settings, Header & footer, Variables, View and Settings panels: [The strip and its panels](builder.md#the-strip-and-its-panels).
 - Drawer widths and the width tiers: [Drawers and width tiers](builder.md#drawers-and-width-tiers).
-- `canvas-preview-change` and the canvas bar: [The canvas](builder.md#the-canvas); the inspector: [The inspector](builder.md#the-inspector).
+- `canvas-preview-change` and the canvas's row: [The canvas](builder.md#the-canvas); the inspector: [The inspector](builder.md#the-inspector).
 - `serverChecks` and the settings Try it runs with: [Try it](builder.md#try-it).
 - `registerCommands()` and `openPalette()`: [The command palette](builder.md#the-command-palette).
 - `leave-guard` and `requestLeave()`: [Leaving the page](builder.md#leaving-the-page).
@@ -260,8 +260,8 @@ binding's stylesheets and fonts but never its scripts. See [Print support](../pr
 
 ## Icons
 
-Bring your own icons (ADR 0048). The builder's chrome — palette, canvas toolbar, drag grips,
-the rails' reopen buttons — and `<datum-form-host>`'s Validate / Print / PDF buttons draw every
+Bring your own icons (ADR 0048). The builder's chrome — palette, the canvas's row, drag grips,
+the strip's buttons — and `<datum-form-host>`'s Validate / Print / PDF buttons draw every
 glyph by name through an icon set. `datum-builder.js` carries no icon library and draws with the
 engine's own glyphs; `datum-icons-fontawesome.js`, loaded before it, registers Font Awesome as
 the default (ADR 0095). To draw with something else, register a set before the elements

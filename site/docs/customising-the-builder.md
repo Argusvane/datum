@@ -112,7 +112,7 @@ Seven tokens are the contract, and stay across versions:
 
 The first five are the accent set. A theme that sets the accent should set all five, as above, or hover and selected rows keep the built-in blue.
 
-The other colour, type, radius and elevation tokens can be set too, but they may change between versions. The sizes of the layout (the bar height, the widths of the rail and drawers, the gaps) belong to the builder: do not set them.
+The other colour, type, radius and elevation tokens can be set too, but they may change between versions. The sizes of the layout (the bar height, the widths of the strip and drawers, the gaps) belong to the builder: do not set them.
 
 ## The command palette
 
@@ -151,10 +151,12 @@ The methods are listed on [The builder element](/builder-element#methods): `setW
 
 ## Slots
 
-The bar has places for the page's own controls, drawn in the builder's look:
+The bar has places for the page's own controls, drawn in the builder's look. They sit at its end, after Try it, in this order:
 
-- `toolbar-start`, `toolbar` and `canvas-actions`.
+- `toolbar-start`, `canvas-actions` and `toolbar`.
 - `history`, `comments`, `publish` and `account`, each drawn only when filled.
+
+On a phone only `toolbar-start` stays on the top row, so it suits a Save; the others move into the menu.
 
 Mark the main action with `data-builder-primary` for the accent pill.
 

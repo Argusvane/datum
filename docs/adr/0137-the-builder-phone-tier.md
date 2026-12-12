@@ -6,7 +6,7 @@ Accepted.
 
 ## Context
 
-Under 768px the builder cannot draw its Narrow layout squeezed: a strip and a nine-type rail down the start edge, drawers floating over a 300px canvas, a canvas toolbar, a document row and the bar's three groups at the top leave nothing a thumb can use. Phones get full editing, with the same markup, events and text as the other tiers, in a layout built for them.
+Under 768px the builder cannot draw its Narrow layout squeezed: a captioned strip and its Add down the start edge, drawers floating over a 300px canvas, a canvas toolbar, a document row and the bar's three groups at the top leave nothing a thumb can use. Phones get full editing, with the same markup, events and text as the other tiers, in a layout built for them.
 
 ## Decision
 
@@ -15,9 +15,10 @@ Under 768px the builder cannot draw its Narrow layout squeezed: a strip and a ni
    - The look and the behaviour both key on that one attribute.
    - The shell copies it onto every part with a shadow root of its own: the canvas, the inspector, the side panels, and the Logic, Data, Languages and overview surfaces and the palette once loaded.
    - Each part styles itself under `:host([data-phone])`. `phoneLayout` reads it.
-2. **One top row.** It holds a Menu button named by the workspace with its problem count ("Menu. Form workspace, 2 problems"), undo and redo in one pill, and the host's Save.
+2. **One top row.** It holds a Menu button named by the workspace with its problem count ("Menu. Form workspace, 2 problems"), undo and redo in one pill, Try it, and the host's Save (its `toolbar-start` controls), in the wide bar's order.
+   - Try it is its glyph alone, named by its word: a play mark, and a back arrow while the form is tried (Back to editing). It shows where the canvas can be tried (ADR 0141).
    - In a designer, Menu is its glyph alone and a back title follows it: the document's name over its kind, which returns to the overview.
-   - The workspace tabs and select, the document label, the palette and full-window buttons, the file menu, a mode's actions and the host's other slots are not on the row.
+   - The workspace tabs and select, the document label, the palette and full-window buttons, the save cue, the file menu, a mode's actions and the host's other slots are not on the row.
    - The row orders its own parts below zero, so a Save that arrives through a forwarding slot lands last.
 3. **A menu drawer.** Menu opens a drawer from the start edge, a modal dialog over a scrim. It lists:
    - the workspaces with their counts;
@@ -27,8 +28,8 @@ Under 768px the builder cannot draw its Narrow layout squeezed: a strip and a ni
    - Search commands and Full window.
 
    Its head names the form and, from `<datum-form-builder>`'s `dirty`, whether it is saved (`saveState`). The host's bar slots (`history`, `comments`, `publish`, `account`, `toolbar`, `canvas-actions`) and the mode's actions move into its last section, "From the page". The slot elements move, never what the host slotted, and they go back when the shell widens. The host's bar controls are therefore reachable on a phone only through the drawer; a host that wants a second action on the row puts it in `toolbar-start` beside Save.
-4. **The bottom bar.** The strip and the rail are laid flat as labelled tabs: the rail's All components reads Add with a plus, and each strip item shows a short label (Form, Header, Add).
-   - Form shows Add, Outline, Try it, More.
+4. **The bottom bar.** Add and the strip are laid flat as labelled tabs, each item its glyph over its word, as on the wide strip (Add, Form, Header).
+   - Form shows Add, Outline, Form, More.
    - Logic shows Outline, Variables, Settings, Tests.
    - Data shows Variables, Settings, Tests.
    - A designer shows Add, Outline, Form, More.
@@ -36,7 +37,7 @@ Under 768px the builder cannot draw its Narrow layout squeezed: a strip and a ni
    - At most four items show; past four, the first three show and More lists the rest, the host's strip items included. Script places the items (an inline `order`) and marks the overflow. A host's overflowed item is hidden inline too, so no class of its own brings it back.
    - While the form is tried, Results takes More's place and Add is off.
    - Overviews have no bottom bar.
-   - In designers the bottom bar and drawer offer Try it (ADR 0141).
+   - Try it is on the top row, not the bottom bar, in Form and in the designers alike; the drawer offers it too (ADR 0141).
 5. **Bottom sheets.** Every drawer becomes a sheet over a scrim: the side column, the inspector, More, Try it's results, Logic's rule editor and Data's row editor. One is up at a time.
    - The side column and the inspector rise to 70% of the box, or to the full box from the handle row the shell draws above them, which also holds Close. The tall choice is remembered per panel for the page.
    - On a small phone (a shell under 360px wide or under 600px tall) both open at the full box by default, and lowering one is remembered the same way.
@@ -46,7 +47,7 @@ Under 768px the builder cannot draw its Narrow layout squeezed: a strip and a ni
    - On a phone the inspector and the Form panels drop `data-floating`, so they draw as one framed panel with Apply and Discard pinned in its footer.
 6. **A workspace switch puts every sheet away.** The inspector is folded, Try it ends, and Results, More and the drawer close. A layout's zoom does not carry to another tree.
 7. **The canvas.** The form lays out at the canvas's width: no device switch, grips or drag handles, and the pan hand answers the mouse only, so a finger scrolls.
-   - The canvas toolbar is gone; only the steps stepper and "Previewing · Back to editing" remain, each when it applies.
+   - The canvas's row keeps only the steps stepper and "Previewing", each when it applies: no widths, no zoom (a designer's zoom is in the drawer).
    - Selecting never opens the inspector. Edit, which leads the full-width selection bar above the bottom bar, a second tap on the selected component, and Enter do.
    - Picking a component in the Components or Outline sheet puts the sheet away.
    - A page with a fixed width (a PDF layout) opens at Fit, and two fingers zoom it.
