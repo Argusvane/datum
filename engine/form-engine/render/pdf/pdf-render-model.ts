@@ -302,6 +302,8 @@ class LayoutRenderer {
    * they are read per entry (`rowStateOf`, `rowRequiredOf`).
    */
   private readonly entryModels = new Map<string, Map<string, RenderComponentModel>>();
+  /** Each collection's entries by collection path, read once: every row of a table asks for them. */
+  private readonly entriesByCollection = new Map<string, ReturnType<typeof readCollectionEntries>>();
   /** The components by id, by value path and, for an entry's field, by its indexed path. */
   private readonly modelIndex: PdfModelIndex;
   private readonly nodesById = new Map<string, ComponentNode>();
@@ -956,7 +958,11 @@ class LayoutRenderer {
   private rowFieldsOf(node: ComponentNode, position?: number): RenderComponentModel[] {
     const fields = this.rowFieldCandidates(node);
     const collectionPath = collectionPathOf(node) ?? node.id;
-    const entries = readCollectionEntries(this.state.values, collectionPath);
+    let entries = this.entriesByCollection.get(collectionPath);
+    if (entries === undefined) {
+      entries = readCollectionEntries(this.state.values, collectionPath);
+      this.entriesByCollection.set(collectionPath, entries);
+    }
     if (position !== undefined) {
       const entry = entries[position];
       return entry === undefined

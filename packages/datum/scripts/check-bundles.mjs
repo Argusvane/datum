@@ -254,7 +254,9 @@ const BASE_BUDGETS_KB = {
   // Raised to 1642 for the validation kernel's share of the third round of decisions on the two
   // validators, which the PDF executor carries with the shared fold: measured 1,677,964 B, 1638.6 KB,
   // plus 3 KB, rounded up.
-  "datum-pdf.js": 1642,
+  // Raised to 1646 for the PDF render model's entries cached per collection and print's cached date and
+  // number formatters, which the PDF executor carries: measured 1642.1 KB, plus 3 KB, rounded up.
+  "datum-pdf.js": 1646,
   "datum-pdf-pages.js": 503
 };
 const BUDGETS_KB = effectiveBudgets(BASE_BUDGETS_KB, guards, problems);

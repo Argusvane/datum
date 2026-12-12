@@ -66,6 +66,21 @@ export class CollectionRuntime {
     );
   }
 
+  /**
+   * Rewrites the rows from `from` on through `rewrite`, each result copied as {@link setRows}
+   * copies; the rows before `from` and every row's key stay as they are.
+   */
+  public rewriteRowsFrom(
+    collectionPath: string,
+    from: number,
+    rewrite: (row: Record<string, unknown>) => Record<string, unknown>
+  ): void {
+    const current = this.rows.get(collectionPath) ?? [];
+    for (let index = Math.max(0, from); index < current.length; index += 1) {
+      current[index] = structuredClone(rewrite(current[index] as Record<string, unknown>));
+    }
+  }
+
   /** Sets a single field on a row, growing the collection with empty rows if needed. */
   public setRowField(collectionPath: string, rowIndex: number, fieldId: string, value: unknown): void {
     const current = this.rows.get(collectionPath) ?? [];
