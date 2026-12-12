@@ -238,7 +238,8 @@ function decodeCharacterReferences(value: string): string {
     if (!match.endsWith(";")) {
       return match;
     }
-    const named = NAMED_REFERENCES[body];
+    // Own entries only: `&constructor;` is not a reference, whatever the object inherits.
+    const named = Object.prototype.hasOwnProperty.call(NAMED_REFERENCES, body) ? NAMED_REFERENCES[body] : undefined;
     return named !== undefined ? named : match;
   });
 }
@@ -753,7 +754,7 @@ export function sanitizeStaticHtml(html: string, options: StaticHtmlOptions = {}
       continue;
     }
 
-    if (VOID_OF_CONTENT_TAGS.has(tag.name)) {
+    if (VOID_OF_CONTENT_TAGS.has(tag.name) && !tag.closing) {
       // Skip to the matching close, dropping everything between. The search is case-folded in
       // place: lower-casing the document would change its length for some letters (a dotted
       // capital I), and the index found would no longer be an index into it.

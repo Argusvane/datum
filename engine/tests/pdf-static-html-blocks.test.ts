@@ -23,6 +23,17 @@ describe("static HTML on paper: character references", () => {
     expect(out).toHaveLength(1);
     expect(runsText((out[0] as Extract<PdfBlock, { kind: "paragraph" }>).runs)).toBe("a�b�c�d�eA");
   });
+
+  it("decodes the references in a link's href, as a browser does", () => {
+    const out = blocks('<p><a href="/s?a=1&amp;b=2">q</a></p>');
+    const runs = (out[0] as Extract<PdfBlock, { kind: "paragraph" }>).runs;
+    expect(runs.find((run) => run.text === "q")?.link).toBe("/s?a=1&b=2");
+  });
+
+  it("leaves a name that is no entity, such as `&constructor;`, as written", () => {
+    const out = blocks("<p>a&constructor;b&toString;c</p>");
+    expect(runsText((out[0] as Extract<PdfBlock, { kind: "paragraph" }>).runs)).toBe("a&constructor;b&toString;c");
+  });
 });
 
 describe("static HTML on paper: nested lists", () => {

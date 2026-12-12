@@ -46,20 +46,34 @@ function caretUpperBound(version: string): string {
   return nextPatch(version);
 }
 
-export function parseVersionRange(spec: string): VersionRange {
-  const trimmed = spec.trim();
-  if (trimmed === "" || trimmed === "*" || trimmed === "x") {
+/**
+ * A version as a range writes it: one to three dotted numbers, `x` or `*` standing for any after
+ * the first, then an optional prerelease or build tag (read as the release it tags).
+ */
+const RANGE_VERSION = /^\d+(?:\.(?:\d+|x|\*)){0,2}(?:-[0-9a-z.-]+)?(?:\+[0-9a-z.-]+)?$/i;
+
+/** {@link padVersion} of a range's version, which throws where it is not one. */
+function rangeVersion(raw: string, spec: string): string {
+  if (!RANGE_VERSION.test(raw)) {
+    throw new Error(`Malformed version range "${spec}": "${raw}" is not a version`);
+  }
+  return padVersion(raw);
+}
+
+/** One comparator of a spec: `^1.2.0`, `>=1.0.0`, `1.x`, `*`, a bare version. */
+function parseComparator(trimmed: string, spec: string): VersionRange {
+  if (trimmed === "" || /^[x*]$/i.test(trimmed)) {
     return {};
   }
 
   if (trimmed.startsWith("^")) {
-    const base = padVersion(trimmed.slice(1));
+    const base = rangeVersion(trimmed.slice(1), spec);
     return { min: base, max: caretUpperBound(base), maxInclusive: false };
   }
 
   if (trimmed.startsWith("~")) {
     const raw = trimmed.slice(1);
-    const base = padVersion(raw);
+    const base = rangeVersion(raw, spec);
     const segments = raw.split(".").length;
     // ~1.2.3 and ~1.2 -> < next minor;  ~1 -> < next major
     const max = segments >= 2 ? nextMinor(base) : nextMajor(base);
@@ -67,16 +81,16 @@ export function parseVersionRange(spec: string): VersionRange {
   }
 
   if (trimmed.startsWith(">=")) {
-    return { min: padVersion(trimmed.slice(2)) };
+    return { min: rangeVersion(trimmed.slice(2), spec) };
   }
   if (trimmed.startsWith(">")) {
-    return { min: padVersion(trimmed.slice(1)), minExclusive: true };
+    return { min: rangeVersion(trimmed.slice(1), spec), minExclusive: true };
   }
   if (trimmed.startsWith("<=")) {
-    return { max: padVersion(trimmed.slice(2)), maxInclusive: true };
+    return { max: rangeVersion(trimmed.slice(2), spec), maxInclusive: true };
   }
   if (trimmed.startsWith("<")) {
-    return { max: padVersion(trimmed.slice(1)), maxInclusive: false };
+    return { max: rangeVersion(trimmed.slice(1), spec), maxInclusive: false };
   }
 
   // Wildcards: 1.x / 1.2.x / 1.* / 1.2.*
@@ -90,7 +104,58 @@ export function parseVersionRange(spec: string): VersionRange {
     return { min: `${major}.${minor}.0`, max: `${major}.${minor + 1}.0`, maxInclusive: false };
   }
 
-  return { exact: padVersion(trimmed) };
+  return { exact: rangeVersion(trimmed, spec) };
+}
+
+/** An exact version as the bounds it stands for, so it can meet another comparator's. */
+function asBounds(range: VersionRange): VersionRange {
+  return range.exact !== undefined ? { min: range.exact, max: range.exact, maxInclusive: true } : range;
+}
+
+/** The versions both ranges hold: the higher lower bound and the lower upper bound. */
+function intersect(left: VersionRange, right: VersionRange): VersionRange {
+  const a = asBounds(left);
+  const b = asBounds(right);
+  const out: VersionRange = {};
+  const minFromB =
+    b.min !== undefined &&
+    (a.min === undefined ||
+      compareVersions(b.min, a.min) > 0 ||
+      (compareVersions(b.min, a.min) === 0 && b.minExclusive));
+  const min = minFromB ? b : a;
+  if (min.min !== undefined) {
+    out.min = min.min;
+    if (min.minExclusive) {
+      out.minExclusive = true;
+    }
+  }
+  const maxFromB =
+    b.max !== undefined &&
+    (a.max === undefined ||
+      compareVersions(b.max, a.max) < 0 ||
+      (compareVersions(b.max, a.max) === 0 && b.maxInclusive !== true));
+  const max = maxFromB ? b : a;
+  if (max.max !== undefined) {
+    out.max = max.max;
+    out.maxInclusive = max.maxInclusive === true;
+  }
+  return out;
+}
+
+/**
+ * A spec as a range. A space-separated spec is the AND of its comparators (`>=1.0.0 <2.0.0`); an
+ * operator may stand apart from its version (`>= 1.0.0`). Throws for a version that is not dotted
+ * numbers (`banana`, `1.0.0 || 2.0.0`), so a manifest's malformed spec is refused.
+ */
+export function parseVersionRange(spec: string): VersionRange {
+  const parts = spec
+    .trim()
+    .replace(/([<>]=?|[~^])\s+/g, "$1")
+    .split(/\s+/);
+  if (parts.length === 1) {
+    return parseComparator(parts[0] ?? "", spec);
+  }
+  return parts.map((part) => parseComparator(part, spec)).reduce(intersect, {});
 }
 
 export function satisfies(version: string, spec: string | VersionRange): boolean {

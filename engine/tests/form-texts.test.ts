@@ -134,6 +134,20 @@ describe("form texts (the form's own wording)", () => {
     expect(resolveFormTextPlural(counted, "n", 2, "pl_PL")).toBe("few");
   });
 
+  it("picks the engine's English by English rules, whatever the locale's own category", () => {
+    // French counts 0 as "one"; the English fallback still reads 0 as plural.
+    expect(resolveFormTextPlural(undefined, "agentUndone", 0, "fr", undefined, { count: 0 })).toBe(
+      "0 changes by the assistant were undone"
+    );
+    expect(resolveFormTextPlural(undefined, "agentUndone", 1, "fr", undefined, { count: 1 })).toBe(
+      "1 change by the assistant was undone"
+    );
+    // Polish counts 2 as "few", which the English has no wording for: it reads "other".
+    expect(resolveFormTextPlural(undefined, "agentUndone", 2, "pl", undefined, { count: 2 })).toBe(
+      "2 changes by the assistant were undone"
+    );
+  });
+
   it("words only English itself: a French locale reads the English until the form's texts translate it", () => {
     expect(resolveFormText(undefined, "selectEmpty", "fr")).toBe("Select…");
     expect(resolveFormText(undefined, "selectEmpty", "fr-CA")).toBe("Select…");

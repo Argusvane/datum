@@ -911,8 +911,10 @@ export function mountLive(root: ShadowRoot, options: LiveMountOptions): LiveForm
     // The worked-out line is its own element under the engine's id (the adapter's, else the renderer's).
     const workedOutText = model.workedOut === true ? d.words("workedOut") : "";
     const workedOutId = workedOutText !== "" ? workedOutNoteId(a11y.fieldId) : undefined;
+    // A description of only white space draws no hint, so its id describes nothing.
     const describedBy = a11y.ariaDescribedBy.filter(
       (id) =>
+        (id !== a11y.descriptionId || hintId !== undefined) &&
         (id !== a11y.errorId || errorId !== undefined) &&
         (id !== workedOutNoteId(a11y.fieldId) || workedOutId !== undefined)
     );

@@ -326,7 +326,11 @@ for (const [name, budget] of Object.entries(BUDGETS_KB)) {
 // Both raised for the third round of decisions on the two validators: the calculation loops caught when a form opens (a plugin or a worked-out pluck key over a section, a default that feeds itself), a calculation that reads a key no component owns refused, a lock only the server decides worded as field.lockedByServer, rows past the row cap left out of the filled-row count, and the options a host draws for a choice, with the builder's
 // notes for a choice with no options and for a calculation reading an unowned key (measured
 // datum-form.js 233,832 B, datum-builder.js 574,495 B; each gate set about 500 B above).
-const GZIP_GATE = { "datum-form.js": 234_300, "datum-builder.js": 575_000 };
+// Both raised for a round of renderer and runtime fixes: a version range read as all its comparators,
+// one plugin version per id, a toolbar's failed print or PDF told as datum-error, input states moved
+// with their rows, a throwing event listener kept from cutting a change short, and own-name entity
+// lookups (measured datum-form.js 234,634 B, datum-builder.js 575,193 B; each gate set about 500 B above).
+const GZIP_GATE = { "datum-form.js": 235_150, "datum-builder.js": 575_700 };
 const pairGzip = (name) =>
   [name, ...coreOf(name.replace(/\.js$/, ""))].reduce(
     (total, part) => total + gzipSync(readFileSync(join(dist, part)), { level: 9, mtime: 0 }).length,

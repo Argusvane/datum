@@ -108,6 +108,31 @@ describe("DraftError at every place a draft is refused", () => {
     expect(seen).toMatchObject({ code: "draft.notFound", message: "Draft not found: missing" });
   });
 
+  it("the browser's local storage store: draft.malformed for what is not JSON, and list and delete get past it", async () => {
+    const map = new Map<string, string>([
+      ["draft:bad", "{not json"],
+      ["draft:good", JSON.stringify(draft({ id: "good" }))],
+      ["draft:__index__", JSON.stringify(["bad", "good"])]
+    ]);
+    const storage: StorageLike = {
+      getItem: (key) => map.get(key) ?? null,
+      setItem: (key, value) => void map.set(key, value),
+      removeItem: (key) => void map.delete(key)
+    };
+    const store = new BrowserLocalDraftStore(storage);
+    const seen = await failure(store.load("bad"));
+    expect(seen.error).toBeInstanceOf(DraftError);
+    expect(seen).toMatchObject({ code: "draft.malformed", message: "Draft is malformed: it is not JSON" });
+    // One damaged draft does not hide the others.
+    expect((await store.list()).map((entry) => entry.id)).toEqual(["good"]);
+    // A damaged index lists nothing and is replaced on a delete.
+    map.set("draft:__index__", "[oops");
+    expect(await store.list()).toEqual([]);
+    await store.delete("good");
+    expect(map.has("draft:good")).toBe(false);
+    expect(map.get("draft:__index__")).toBe("[]");
+  });
+
   it("the IndexedDB store: draft.notFound, 'Draft not found: <id>'", async () => {
     const repository = {
       put: async () => undefined,

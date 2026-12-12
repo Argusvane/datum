@@ -24,6 +24,19 @@ function assertDraftKey(id: string): void {
   }
 }
 
+/** The ids the store's index names; an index that is not a list of ids (damaged storage) names none. */
+function readIndex(payload: string | null): string[] {
+  if (!payload) {
+    return [];
+  }
+  try {
+    const ids: unknown = JSON.parse(payload);
+    return Array.isArray(ids) ? ids.filter((id): id is string => typeof id === "string") : [];
+  } catch {
+    return [];
+  }
+}
+
 function summaryOf(draft: FormDraft): FormDraftSummary {
   return {
     id: draft.id,
@@ -52,19 +65,38 @@ export class BrowserLocalDraftStore implements DraftStore {
       throw new DraftError("draft.notFound", `Draft not found: ${id}`);
     }
 
-    return JSON.parse(payload) as FormDraft;
+    let draft: unknown;
+    try {
+      draft = JSON.parse(payload);
+    } catch {
+      throw new DraftError("draft.malformed", "Draft is malformed: it is not JSON");
+    }
+    if (draft === null || typeof draft !== "object" || Array.isArray(draft)) {
+      throw new DraftError("draft.malformed", "Draft is malformed: it is not a record");
+    }
+    return draft as FormDraft;
   }
 
+  /** The drafts the index names, newest first. A damaged one is left out, so it hides none of the others. */
   public async list(): Promise<FormDraftSummary[]> {
-    const indexPayload = this.storage.getItem(`${this.prefix}__index__`);
-    if (!indexPayload) {
-      return [];
-    }
+    const ids = readIndex(this.storage.getItem(`${this.prefix}__index__`));
+    const drafts = await Promise.all(
+      ids.map(async (id) => {
+        try {
+          return await this.load(id);
+        } catch (error) {
+          if (error instanceof DraftError && error.code === "draft.malformed") {
+            return undefined;
+          }
+          throw error;
+        }
+      })
+    );
 
-    const ids = JSON.parse(indexPayload) as string[];
-    const drafts = await Promise.all(ids.map(async (id) => this.load(id)));
-
-    return drafts.map(summaryOf).sort((a, b) => b.updatedAt - a.updatedAt);
+    return drafts
+      .filter((draft): draft is FormDraft => draft !== undefined)
+      .map(summaryOf)
+      .sort((a, b) => b.updatedAt - a.updatedAt);
   }
 
   public async delete(id: string): Promise<void> {
@@ -76,8 +108,7 @@ export class BrowserLocalDraftStore implements DraftStore {
       return;
     }
 
-    const ids = JSON.parse(indexPayload) as string[];
-    const next = ids.filter((entry) => entry !== id);
+    const next = readIndex(indexPayload).filter((entry) => entry !== id);
     this.storage.setItem(`${this.prefix}__index__`, JSON.stringify(next));
   }
 

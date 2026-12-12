@@ -14,7 +14,9 @@ function decodeEntities(text: string): string {
       // As a browser decodes it: NUL, a surrogate or a number past U+10FFFF is the replacement character.
       return code > 0 && code <= 0x10ffff && (code < 0xd800 || code > 0xdfff) ? String.fromCodePoint(code) : "\uFFFD";
     }
-    return ENTITIES[entity.toLowerCase()] ?? whole;
+    // Own names only: `&constructor;` is no entity, and the table's prototype holds no words.
+    const name = entity.toLowerCase();
+    return Object.prototype.hasOwnProperty.call(ENTITIES, name) ? (ENTITIES[name] ?? whole) : whole;
   });
 }
 
@@ -245,7 +247,7 @@ export function htmlToPdfBlocks(html: string, context: PdfRenditionContext): Pdf
           link = undefined;
         } else {
           const href = /href\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/i.exec(attributes);
-          link = (href?.[1] ?? href?.[2] ?? href?.[3] ?? "").trim() || undefined;
+          link = decodeEntities(href?.[1] ?? href?.[2] ?? href?.[3] ?? "").trim() || undefined;
         }
         break;
       }

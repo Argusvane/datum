@@ -45,9 +45,9 @@ For each plugin, before registering its contributions, `PluginPlatform` rejects 
 `PLUGIN_INCOMPATIBLE` event and `onIncompatible` hook, install isolated) when:
 
 1. `plugin.environments` is set and does not include the install environment;
-2. `plugin.engineRange` is set and the engine version does not satisfy the range. The version
-   checked is `PluginCompatibilityPolicy.engineVersion` when the policy gives one, otherwise the
-   engine's own (`ENGINE_VERSION`).
+2. `plugin.engineRange` is set and the engine version does not satisfy the range, or the range is
+   malformed. The version checked is `PluginCompatibilityPolicy.engineVersion` when the policy
+   gives one, otherwise the engine's own (`ENGINE_VERSION`).
 
 ## Registering plugins on a page
 

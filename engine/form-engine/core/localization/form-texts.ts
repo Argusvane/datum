@@ -615,7 +615,7 @@ function pluralCategory(locale: string, count: number): string {
  * A counted text for `count`: `base.<category>` (the locale's `Intl.PluralRules` category, so
  * `countLeft.few` for Polish), else `base.other`, in each layer in turn — the page's texts, the
  * form's `texts` translations, the drawing's, the pack's — then the engine's English, which words
- * `base.one` and `base.other`.
+ * `base.one` and `base.other` and is picked by English rules.
  */
 export function resolveFormTextPlural(
   texts: FormTextCatalog | undefined,
@@ -637,7 +637,10 @@ export function resolveFormTextPlural(
       }
     }
   }
-  const english = keys.find((key) => Object.prototype.hasOwnProperty.call(DEFAULT_FORM_TEXTS, key));
+  // The engine's English is chosen by English rules: French counts 0 as `one`, English does not.
+  const englishCategory = pluralCategory("en", count);
+  const englishKeys = englishCategory === "other" ? [`${base}.other`] : [`${base}.${englishCategory}`, `${base}.other`];
+  const english = englishKeys.find((key) => Object.prototype.hasOwnProperty.call(DEFAULT_FORM_TEXTS, key));
   return fillFormText(
     english !== undefined ? DEFAULT_FORM_TEXTS[english as EngineFormTextKey] : `${base}.other`,
     params

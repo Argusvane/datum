@@ -35,8 +35,14 @@ export class EventBus {
     const exactListeners = this.listeners.get(event.type) ?? new Set<FormEventListener>();
     const wildcardListeners = this.listeners.get("*") ?? new Set<FormEventListener>();
 
+    // One listener that throws neither stops the others nor reaches the publisher, which may be
+    // part-way through a change (a `setValue` with its recompute still to run).
     for (const listener of [...exactListeners, ...wildcardListeners]) {
-      listener(event);
+      try {
+        listener(event);
+      } catch (thrown) {
+        console.error(`[datum events] A ${event.type} listener failed`, thrown);
+      }
     }
   }
 }
