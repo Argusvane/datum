@@ -55,7 +55,7 @@ The builder takes the same attribute with its own names. For each goal there is 
 | No Tests panel | `features="-tests"` | The Tests panel and its editor |
 | No JSON view | `features="-json"` | The JSON view and editor, the code editor chunk |
 | No command palette | `features="-palette"` | The command palette (Ctrl+K) |
-| No Try it | `features="-try-it"` | Try it on the canvas |
+| No Try it | `features="-try-it"` | Try it. The button on the bar reads Preview instead |
 | No data-model import | `features="-data-model"` | The Data workspace's import of a JSON sample or schema. No file of its own |
 | No pointer to Languages under a component's texts | `features="-translations"` | No file of its own |
 | No binding picker | `features="-binding-picker"` | The canvas's design-system picker. The `binding` property still sets the binding. No file of its own |
@@ -75,7 +75,7 @@ These can only take more away from what `features` allows. They never bring a pa
 |---|---|---|
 | `workspaces` | List of `form`, `logic`, `data`, `languages`, `journeys`, `pdf`, `print` | The only workspaces the bar offers. `pdf` or `journeys` alone is [that workspace on its own](/builder-element#one-workspace-alone). It does not remove the others' code |
 | `hidden-workspaces` | List of `form`, `logic`, `data`, `languages`, `journeys`, `pdf`, `print` | Leaves workspaces off the bar. It does not remove their code |
-| `hidden-panels` | List of `form`, `chrome`, `components`, `fields`, `outline`, `variables`, `tests`, `view`, `settings` | Leaves strip panels off. A hidden panel is never loaded and never the open one |
+| `hidden-panels` | List of `form`, `chrome`, `components`, `fields`, `outline`, `variables`, `tests`, `view`, `settings` | Leaves strip panels off. A hidden panel is never loaded and never the open one. Without `components` the Form workspace has no Add button |
 | `component-types` | List of types. A leading `-` drops a type, a trailing `*` matches a prefix | Restricts the palette. Exclusions win over inclusions. The property is `componentTypeFilter` |
 | `file-actions` | `auto`, `none` or `off` (the same), or a list of `new`, `open`, `download` | Which of the builder's own file actions show |
 

@@ -332,7 +332,7 @@ describe("a phone's sheets go with a workspace switch", () => {
 
   it("ends Try it and its results, leaving nothing inert over an overview", async () => {
     const element = await mount(withJourneys(), 390);
-    q(element, "[data-bottom-try]").click();
+    q(element, "[data-try-it]").click();
     await until(() => canvasEl(element).previewing === true);
     q(element, "[data-bottom-results]").click();
     expect(wrap(element).dataset.sheet).toBe("results");

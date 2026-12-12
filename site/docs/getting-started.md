@@ -101,7 +101,7 @@ The builder is one more element from the same folder. Save this as `builder.html
 
 Open `localhost:8080/builder.html`. It opens on a new form that holds a Submit button and nothing else.
 
-1. Click a component in the panel on the left, or drag it onto the form. Click it on the form to edit its label and its settings on the right.
+1. Click a component in the panel on the left (**Add**, at the top of the strip, opens it), or drag it onto the form. Click it on the form to edit its label and its settings on the right.
 2. Press **Try it** to fill the form in as a person would.
 3. Open the menu (⋮) at the right end of the bar and choose **Download form**. The browser saves the definition as a JSON file.
 4. Move that file into `forms/`, point `src` in `index.html` at it, and reload the page.

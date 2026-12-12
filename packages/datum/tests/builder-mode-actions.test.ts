@@ -83,7 +83,7 @@ function showSecondary(element: DatumFormBuilderElement): HTMLButtonElement[] {
 }
 
 describe("a mode's worded actions in the canvas's toolbar", () => {
-  it("puts Suggest mappings and Create form fields before the zoom, Preview PDF as the accent pill before Try it, and nothing on the top bar", async () => {
+  it("puts Suggest mappings and Create form fields before the zoom, Preview PDF on the bar as the accent pill before Try it, and nothing in the views group", async () => {
     const element = await mountPdf();
     const bar = c(element, "[data-canvas-bar]");
     const tools = [...bar.querySelectorAll<HTMLButtonElement>(SECONDARY)];
@@ -94,10 +94,11 @@ describe("a mode's worded actions in the canvas's toolbar", () => {
       expect(tool.classList.contains("canvas-tool")).toBe(true);
       expect(tool.classList.contains("canvas-word")).toBe(true);
     }
-    const preview = c(element, "[data-preview-pdf]");
-    expect(preview.parentElement).toBe(bar);
-    expect(preview.classList.contains("canvas-try")).toBe(true);
-    expect(preview.nextElementSibling).toBe(c(element, "[data-try-it]"));
+    const preview = q(element, "[data-preview-pdf]");
+    expect(preview.parentElement).toBe(q(element, ".bar-end"));
+    expect(preview.classList.contains("bar-btn")).toBe(true);
+    expect(preview.nextElementSibling).toBe(q(element, "[data-try-it]"));
+    expect(bar.querySelector("[data-preview-pdf]")).toBeNull();
     expect(group(element).querySelectorAll("button").length).toBe(0);
     expect(shell(element).querySelector("[data-mode-more], [data-mode-more-pop]")).toBeNull();
     expect(wrap(element).hasAttribute("data-fold-mode-actions")).toBe(false);
@@ -106,7 +107,7 @@ describe("a mode's worded actions in the canvas's toolbar", () => {
   it("names the canvas's fold for the mode while a worded tool shows, and opens it on its first tool, putting it away when one runs", async () => {
     const element = await mountPdf();
     const more = c<HTMLButtonElement>(element, "[data-canvas-more]");
-    expect(more.getAttribute("aria-label")).toBe("Width and zoom");
+    expect(more.getAttribute("aria-label")).toBe("Preview width");
     const before = showSecondary(element);
     // The canvas follows the mode showing them.
     await until(() => more.getAttribute("aria-label") === "More PDF tools");
@@ -135,28 +136,31 @@ describe("a mode's worded actions in the canvas's toolbar", () => {
     expect(canvas(element).activeElement).toBe(more);
   });
 
-  it("puts every action in the menu drawer on a phone, and back in the canvas's toolbar once the shell widens", async () => {
+  it("puts every action in the menu drawer on a phone, and back in the canvas's toolbar and on the bar once the shell widens", async () => {
     const element = await mountPdf();
     const buttons = showSecondary(element);
-    const preview = c<HTMLButtonElement>(element, "[data-preview-pdf]");
-    const homeOf = (button: HTMLElement): string | null =>
-      button.closest("[data-menu-host]")
-        ? "drawer"
-        : button.getRootNode() === canvas(element) && button.closest("[data-canvas-bar]")
-          ? "canvas"
-          : null;
+    const preview = q<HTMLButtonElement>(element, "[data-preview-pdf]");
+    const homeOf = (button: HTMLElement): string | null => {
+      if (button.closest("[data-menu-host]")) {
+        return "drawer";
+      }
+      if (button.getRootNode() === canvas(element) && button.closest("[data-canvas-bar]")) {
+        return "canvas";
+      }
+      return button.parentElement?.matches(".bar-end") ? "bar" : null;
+    };
     resizeTo(element, 390);
     expect(wrap(element).hasAttribute("data-phone")).toBe(true);
     expect([...buttons, preview].map(homeOf)).toEqual(["drawer", "drawer", "drawer"]);
     resizeTo(element, 960);
-    expect([...buttons, preview].map(homeOf)).toEqual(["canvas", "canvas", "canvas"]);
+    expect([...buttons, preview].map(homeOf)).toEqual(["canvas", "canvas", "bar"]);
     // The buttons themselves moved, never copies, and in their order.
     expect([...canvas(element).querySelectorAll(SECONDARY)].every((button, index) => button === buttons[index])).toBe(
       true
     );
-    expect(preview.nextElementSibling).toBe(c(element, "[data-try-it]"));
+    expect(preview.nextElementSibling).toBe(q(element, "[data-try-it]"));
     resizeTo(element, 1400);
-    expect([...buttons, preview].map(homeOf)).toEqual(["canvas", "canvas", "canvas"]);
+    expect([...buttons, preview].map(homeOf)).toEqual(["canvas", "canvas", "bar"]);
   });
 
   it("sizes the popovers to the shell's box through --db-shell-w", async () => {
@@ -182,12 +186,17 @@ describe("a mode's worded actions in the canvas's toolbar", () => {
   it("keeps focus on an action through any resize short of a phone", async () => {
     const element = await mountPdf();
     resizeTo(element, 1400);
-    const preview = c<HTMLButtonElement>(element, "[data-preview-pdf]");
+    const preview = q<HTMLButtonElement>(element, "[data-preview-pdf]");
     preview.focus();
     resizeTo(element, 1450);
-    expect(canvas(element).activeElement).toBe(preview);
+    expect(shell(element).activeElement).toBe(preview);
     resizeTo(element, 960);
-    expect(canvas(element).activeElement).toBe(preview);
+    expect(shell(element).activeElement).toBe(preview);
+    // A worded tool on the canvas's row keeps it too.
+    const [tool] = showSecondary(element);
+    tool!.focus();
+    resizeTo(element, 1400);
+    expect(canvas(element).activeElement).toBe(tool);
   });
 });
 
@@ -204,20 +213,24 @@ describe("the canvas's toolbar is one Tab stop", () => {
         new KeyboardEvent("keydown", { key: name, bubbles: true, composed: true, cancelable: true })
       );
     };
-    const preview = c<HTMLButtonElement>(element, "[data-preview-pdf]");
-    const tryIt = c<HTMLButtonElement>(element, "[data-try-it]");
-    preview.focus();
-    expect(stops()).toEqual([preview]);
-    key(preview, "ArrowRight");
-    expect(canvas(element).activeElement).toBe(tryIt);
+    const zoomOut = c<HTMLButtonElement>(element, '[data-canvas-zoom-go="out"]');
+    const zoomIn = c<HTMLButtonElement>(element, '[data-canvas-zoom-go="in"]');
+    const active = (): HTMLElement => canvas(element).activeElement as HTMLElement;
+    zoomOut.focus();
+    expect(stops()).toEqual([zoomOut]);
+    key(zoomOut, "ArrowRight");
+    expect(active()).toBe(zoomIn);
+    key(zoomIn, "End");
+    const last = active();
+    expect(last).not.toBe(zoomIn);
     // Wraps at the end; the hidden worded tools (nothing to suggest here) are skipped.
-    key(tryIt, "ArrowRight");
-    const first = canvas(element).activeElement as HTMLElement;
+    key(last, "ArrowRight");
+    const first = active();
     expect(first.matches(SECONDARY)).toBe(false);
     key(first, "End");
-    expect(canvas(element).activeElement).toBe(tryIt);
-    key(tryIt, "Home");
-    expect(canvas(element).activeElement).toBe(first);
+    expect(active()).toBe(last);
+    key(last, "Home");
+    expect(active()).toBe(first);
     expect(stops()).toEqual([first]);
   });
 });

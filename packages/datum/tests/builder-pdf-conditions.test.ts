@@ -445,7 +445,7 @@ describe("conditions on PDF layouts in the builder", () => {
     await until(() => element.mode === "pdf");
   });
 
-  it("keeps datum-14's Create form fields in the canvas's toolbar beside Suggest mappings and Preview PDF", async () => {
+  it("keeps datum-14's Create form fields in the canvas's toolbar beside Suggest mappings, Preview PDF on the bar", async () => {
     const element = designer({ layouts: [generated("letter", "Letter")] });
     await until(() => element.pdfMode!.ready);
     const canvasRoot = shell(element).querySelector("datum-builder-canvas")!.shadowRoot!;
@@ -459,7 +459,8 @@ describe("conditions on PDF layouts in the builder", () => {
             ? "preview"
             : "other"
     );
-    expect(keys.filter((key) => key !== "other")).toEqual(["suggest", "create", "preview"]);
+    expect(keys.filter((key) => key !== "other")).toEqual(["suggest", "create"]);
+    expect(shell(element).querySelector(".bar-end > [data-preview-pdf]")).not.toBeNull();
     // Offered on a populated form with fields only: a custom layout leaves it hidden.
     expect(canvasRoot.querySelector<HTMLButtonElement>("[data-create-form-fields]")!.hidden).toBe(true);
     expect(typeof element.pdfMode!.createFormFields).toBe("function");

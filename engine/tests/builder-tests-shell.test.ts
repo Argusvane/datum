@@ -236,11 +236,11 @@ describe("the failing count", () => {
     const panel = await openPanel(element);
     panel.dispatchEvent(status(2));
     const badge = item(element).querySelector<HTMLElement>(".strip-count");
-    expect(badge?.textContent).toBe("2");
+    expect(badge?.dataset.count).toBe("2");
     expect(badge?.getAttribute("aria-hidden")).toBe("true");
     expect(item(element).getAttribute("aria-label")).toBe("Tests, 2 problems");
     panel.dispatchEvent(status(1));
-    expect(item(element).querySelector(".strip-count")?.textContent).toBe("1");
+    expect(item(element).querySelector<HTMLElement>(".strip-count")?.dataset.count).toBe("1");
     expect(item(element).getAttribute("aria-label")).toBe("Tests, 1 problem");
     panel.dispatchEvent(status(0));
     expect(item(element).querySelector(".strip-count")).toBeNull();
@@ -252,7 +252,7 @@ describe("the failing count", () => {
     const panel = await openPanel(element);
     panel.dispatchEvent(status(2));
     element.textCatalog = { en: { "shell.panel.tests.label": "Checks" } };
-    expect(item(element).querySelector(".strip-count")?.textContent).toBe("2");
+    expect(item(element).querySelector<HTMLElement>(".strip-count")?.dataset.count).toBe("2");
     expect(item(element).getAttribute("aria-label")).toBe("Checks, 2 problems");
   });
 });

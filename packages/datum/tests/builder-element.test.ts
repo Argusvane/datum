@@ -347,16 +347,12 @@ describe("<datum-form-builder>", () => {
     await until(() => element.mode === "pdf" && element.pdfMode?.ready);
     expect(element.getAttribute("mode")).toBe("pdf");
     expect(modeChanges.at(-1)).toEqual({ mode: "pdf", previous: "form" });
-    // The PDF side: the PDF palette on the panels, the layout's label on the bar, Preview PDF in the canvas's toolbar.
+    // The PDF side: the PDF palette on the panels, the layout's label on the bar, Preview PDF on the bar before Try it.
     expect(element.pdfMode!.controller.componentTypes().map((entry) => entry.type)).toContain("pdf-field");
     expect(inner.activeController).toBe(element.pdfMode!.controller);
     // "letter" is the PDF layout's name, the default's badge beside it.
     expect(label()).toEqual({ name: "letter", kind: "PDF layout", badges: ["Default"] });
-    expect(
-      inner
-        .shadowRoot!.querySelector("datum-builder-canvas")!
-        .shadowRoot!.querySelector("[data-canvas-bar] [data-preview-pdf]")
-    ).toBeTruthy();
+    expect(inner.shadowRoot!.querySelector(".bar-end > [data-preview-pdf] + [data-try-it]")).toBeTruthy();
     // The PDF side's inspector offers no Rules tab: nothing reads a layout node's rules. It
     // draws only over a selection, so the layout's first node takes one.
     const propertiesRoot = (): ShadowRoot => inner.shadowRoot!.querySelector("datum-builder-properties")!.shadowRoot!;

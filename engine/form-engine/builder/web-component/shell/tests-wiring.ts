@@ -190,7 +190,9 @@ export function applyTestsCount(shell: ShellInternals): void {
       badge.setAttribute("aria-hidden", "true");
       item.append(badge);
     }
-    badge.textContent = String(shell.testsFailing);
+    // Drawn from the attribute, so the digit is not text beside the caption: the item's visible words stay
+    // the start of its name ("Tests, 1 problem"), which says the count.
+    badge.dataset.count = String(shell.testsFailing);
     item.setAttribute(
       "aria-label",
       shell.words.text("phoneMenu.row", { label, problems: shell.words.plural("problems.count", shell.testsFailing) })

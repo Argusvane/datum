@@ -9,13 +9,13 @@
 The builder needs room. Measured on the builder's own width:
 
 - Under 900 pixels the side panels become drawers.
-- Under 768 it takes a phone layout with a bar along its bottom holding the palette, the outline and the rest.
+- Under 768 it takes a phone layout with a bar along its bottom holding Add, the outline and the rest.
 
 So on a wide window the result runs past the text column, into the place of the page outline, which steps aside while the builder is on screen. Press the builder's **Full window** button (the arrows on its bar) for the builder at the full size of the window.
 
 ## Sizing it
 
-- `layout="contained"` keeps the builder's bar and rails inside the box the page gives it, so the page sets a height.
+- `layout="contained"` keeps the builder's bar, strip and panels inside the box the page gives it, so the page sets a height.
 - `layout="page"` takes the viewport instead, for a page that is only the builder.
 
 Under a header of the application's own, set `--db-shell-top` to the header's height so the builder starts below it.

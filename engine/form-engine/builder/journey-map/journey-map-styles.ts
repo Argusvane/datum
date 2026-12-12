@@ -163,8 +163,8 @@ export const JOURNEY_MAP_STYLES = `
   */
   .datum-journey-map[data-editable] { display: flex; flex-direction: column; min-height: var(--jm-view-h, 0px); }
   /*
-    The head is the canvas bar's pill, right-aligned: a strip as wide as the room between the side
-    drawer and the inspector (the zone the canvas bar keeps to), on the page's top edge. The strip
+    The head is a pill of its own, right-aligned: a strip as wide as the room between the side
+    drawer and the inspector (the zone the canvas's row keeps to), on the page's top edge. The strip
     takes no pointer of its own, so the picture under its empty part stays reachable. The
     counts and the problem sit under the pill as quiet lines, on the backdrop so the picture
     scrolling beneath never shows through them. Tools are borderless 32px rounds with the hover

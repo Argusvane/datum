@@ -6,12 +6,14 @@ This is a tour of the builder in the order an author works. It edits one form de
 
 One bar runs across the top. From the start:
 
+- **The document**: the form's name and kind or, in a journey's or layout's designer, ‹ Journeys or ‹ Layouts and the journey or layout you are editing, with a dropdown to switch, rename, duplicate, reorder, set the default or delete.
 - **Undo and Redo.** Each acts on the side you are working on, the form, a PDF layout or a journey.
+- **The workspaces**, in the middle, as tabs on a wide bar and as a menu on a narrower one.
 - **Search commands.** Opens the command palette (see below).
-- **The workspaces**, as tabs on a wide bar and as a menu on a narrow one.
-- **The document**, in the middle, when you are in Journeys or PDF: the journey or layout you are editing, with a dropdown to switch, rename, duplicate, reorder, set the default or delete.
+- **Try it**, or **Back to editing** while you are trying the form (see below).
+- **Changes not saved**, a cue that shows while the form differs from the saved one. On a narrower bar only its dot shows.
+- Any buttons the page that hosts the builder adds.
 - **Full window**, which makes the builder cover the page it sits in.
-- **Changes not saved**, a cue that shows while the form differs from the saved one.
 - **The menu (⋮).** New form, Open form file…, Download form, Dark mode, and a Save when the page that hosts the builder provides one.
   - New and Open ask before they replace the form.
   - A new form starts with a Submit button. Download warns when a form has none, because nobody could send it.
@@ -30,19 +32,19 @@ A workspace is what you are doing. Each has its own tab on the bar and its own p
 | **PDF** | Layouts: pages drawn from the form's components, or an existing fillable PDF with its fields mapped to the answers. See [PDFs](/pdf). |
 | **Print** | What the browser's printed copy carries: which versions are offered, the header and footer lines, page breaks and what shows on paper only, beside a preview sheet. See [Print](/print). |
 
-Journeys and PDF open on a list of cards, one per journey or layout. Opening a card puts that document's designer on the page, with a back link on the canvas (‹ Journeys, ‹ Layouts). A page can hide any workspace; see [Leaving parts out](/leaving-parts-out).
+Journeys and PDF open on a list of cards, one per journey or layout. Opening a card puts that document's designer on the page, with a back link on the bar (‹ Journeys, ‹ Layouts). A page can hide any workspace; see [Leaving parts out](/leaving-parts-out).
 
 Switching workspace never loses an edit: if a panel holds one that is not applied, the builder asks first.
 
 ## The strip and its panels
 
-A strip of buttons down the side opens the panels that apply to the whole form. One panel is open at a time, and the button opens and closes it. Which buttons show depends on the workspace.
+A strip of buttons down the side opens the panels that apply to the whole form. Each button has its name under its icon. One panel is open at a time, and the button opens and closes it. Which buttons show depends on the workspace. On the Form workspace, **Add** at the top of the strip opens the Components panel.
 
 | Panel | What it holds | Where it shows |
 |---|---|---|
 | **Form settings** | The form's own settings, which are the inspector for the form as a whole: its identity (id, version), the Header & footer choices, PDF choices, the journey it opens as. | Form, Journeys, PDF |
 | **Header & footer** | What the form shows above and below its fields, one part to a row: form title, form description, heading, text, HTML, image, language switcher, and groups that put parts side by side. It has a Parts view and a read-only JSON view, and Apply and Discard. | Form |
-| **Components** | The palette: every component type, in groups, with a filter. Click one to add it after the selection, or drag it onto the form. On the Form workspace a rail of the most used types sits beside the strip, with All components to open this panel. | Journeys, PDF (the Form workspace reaches it from the rail) |
+| **Components** | The palette: every component type, in groups, with a filter. Click one to add it after the selection, or drag it onto the form. | Journeys, PDF (the Form workspace opens it with Add) |
 | **Outline** | The form as a tree, in reading order. Click a row to select it. Components that a rule is hiding right now are marked. | Form, Logic, Journeys, PDF |
 | **Variables** | What a rule or a PDF text may name: fields by id, scopes such as `row.` and `host.`, the functions of the formula language, and the placeholders a text may hold. Click one to copy it. | Logic, Data, Journeys, PDF, Print |
 | **Tests** | The form's scenarios, run as you edit. See [Testing a form](/testing). | every workspace but Languages |
@@ -55,7 +57,7 @@ The canvas is the form as it will be drawn, with editing around it.
 
 **Selecting.** Click a component to select it. A bar appears beside it with its name and these buttons: Edit, Move up, Move down, Move to…, Duplicate, Add logic and Delete. The same actions are in the command palette.
 
-**Adding.** Click a type in the rail or the Components panel to add it after the selection, drag it onto the canvas where you want it, or search the palette for "Add …". Containers, tabs and steps take components dropped inside them.
+**Adding.** Press Add, then click a type in the Components panel to add it after the selection or drag it onto the canvas where you want it, or search the palette for "Add …". Containers, tabs and steps take components dropped inside them.
 
 **Moving.** Drag a component by its grip. For a place a drag cannot reach, press M, or Move to…: the arrow keys walk through every place the component may go and Enter moves it there (Move mode), or a dialog names the container and position. A component can only go where it is allowed.
 
@@ -63,9 +65,9 @@ The canvas is the form as it will be drawn, with editing around it.
 
 **Deleting.** Delete, or the Delete key, asks first. If rules, journey pages or PDF layouts read the component, the question lists them and offers to remove those references too; without that they stay, and are flagged as missing.
 
-**Zoom and pan.** The width and zoom buttons on the canvas bar show the form at desktop (1280), tablet (768) or phone (390) width, and zoom in steps from 25% to 200%. Fit shows the whole form. Drag the sheet's edges for a width of your own, and drag empty canvas or hold Shift with the arrow keys to pan. Every key is in [Keyboard shortcuts](/shortcuts).
+**Zoom and pan.** A row along the top of the sheet holds the width buttons at its start and the zoom at its end. They show the form at desktop (1280), tablet (768) or phone (390) width, and zoom in steps from 25% to 200%. Fit shows the whole form. On a narrow canvas the widths fold behind one ⋯ button, and the zoom stays on the row. Drag the sheet's edges for a width of your own, and drag empty canvas or hold Shift with the arrow keys to pan. Every key is in [Keyboard shortcuts](/shortcuts).
 
-**Steps and tabs.** On a form with steps, the canvas bar has Previous step and Next step buttons to bring each into view.
+**Steps and tabs.** On a form with steps, the middle of that row names the step ("Step 2 of 4 · Business details"), with Previous step and Next step buttons to bring each into view.
 
 ## The inspector
 
@@ -102,7 +104,7 @@ Undo and Redo step back and forward through every applied change on the side you
 
 ## Try it
 
-**Try it** on the canvas bar fills the form as a person would, with the real runtime: rules fire, validation runs, journeys move. The button reads Preview in a designer that has nothing to fill, and Back to editing returns to the canvas. A panel beside the form shows:
+**Try it** on the bar fills the form as a person would, with the real runtime: rules fire, validation runs, journeys move. The button reads Preview in a designer that has nothing to fill, and Back to editing returns to the canvas. A panel beside the form shows:
 
 - **Last submit**: whether the form was accepted, refused or could not be sent, and when. A form with no Submit button says so, with a button that adds one.
 - **Typed answers** and **Clear answers**.

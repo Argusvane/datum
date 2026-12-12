@@ -136,8 +136,8 @@ describe("Show me on the canvas", () => {
     expect(back.getAttribute("aria-label")).toBe("Step back");
     expect(forward.getAttribute("aria-label")).toBe("Step forward");
     expect(bar.querySelector("[data-try-show-stop]")?.textContent).toBe("Stop showing");
-    // Before Back to editing, which stays; the bar's "Previewing" gives the label its place.
-    expect(bar.nextElementSibling?.hasAttribute("data-try-it")).toBe(true);
+    // At the row's end (Back to editing is on the shell's bar); the bar's "Previewing" gives the label its place.
+    expect(bar.nextElementSibling).toBeNull();
     expect(root.querySelector("[data-canvas-bar]")!.hasAttribute("data-try-showing-on")).toBe(true);
 
     forward.click();

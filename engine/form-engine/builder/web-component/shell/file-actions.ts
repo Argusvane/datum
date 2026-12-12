@@ -12,7 +12,6 @@ import type { BuilderFileActionDetail, BuilderSaveOutcome } from "./element-type
 import { isApplePlatform } from "./glyphs-and-keys.js";
 import type { ShellInternals } from "./shell-internals.js";
 import { schemeToggleOffered, toggleScheme } from "./layout-and-scheme.js";
-import { syncHostSeparator } from "./shell-dom.js";
 import { closeDocumentMenu } from "./modes-and-documents.js";
 import { menuItemsOf, rovingIndex } from "../shared/menu-keys.js";
 
@@ -100,7 +99,6 @@ export function syncFileActions(shell: ShellInternals): void {
     closeFileConfirm(shell);
     closeFileMenu(shell);
   }
-  syncHostSeparator(shell);
 }
 
 // The file menu: a menu button, its items roved by the arrows as the document menu's are.

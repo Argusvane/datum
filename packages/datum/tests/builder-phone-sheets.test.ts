@@ -286,7 +286,7 @@ describe("More, the menu drawer and the results sheet", () => {
   it("draws the results grabber as a real button with the catalog label, and a tap toggles tall without closing", async () => {
     const element = await mount();
     holdClock();
-    q(element, "[data-bottom-try]").click();
+    q(element, "[data-try-it]").click();
     q(element, "[data-bottom-results]").click();
     const panel = canvas(element).querySelector<HTMLElement>("[data-try-panel]")!;
     const grab = panel.querySelector<HTMLButtonElement>("button[data-try-grab]")!;
@@ -310,7 +310,7 @@ describe("More, the menu drawer and the results sheet", () => {
   it("dismisses the results sheet on a swipe down from the grabber", async () => {
     const element = await mount();
     const clock = holdClock();
-    q(element, "[data-bottom-try]").click();
+    q(element, "[data-try-it]").click();
     q(element, "[data-bottom-results]").click();
     const grab = canvas(element).querySelector<HTMLElement>("[data-try-grab]")!;
     swipe(clock, grab, 0, 300, 300);
@@ -319,7 +319,7 @@ describe("More, the menu drawer and the results sheet", () => {
 
   it("makes the results sheet a dialog, moves focus in, and gives it back on Escape", async () => {
     const element = await mount();
-    q(element, "[data-bottom-try]").click();
+    q(element, "[data-try-it]").click();
     const results = q(element, "[data-bottom-results]");
     results.focus();
     results.click();
@@ -342,7 +342,7 @@ describe("More, the menu drawer and the results sheet", () => {
 
   it("names the Try panel Preview, not Try it, once Try it is left out and the sheet has closed", async () => {
     const element = await mount();
-    q(element, "[data-bottom-try]").click();
+    q(element, "[data-try-it]").click();
     q(element, "[data-bottom-results]").click();
     const panel = canvas(element).querySelector<HTMLElement>("[data-try-panel]")!;
     expect(panel.getAttribute("aria-label")).toBe("Try it results");
@@ -354,7 +354,7 @@ describe("More, the menu drawer and the results sheet", () => {
 
   it("closes the results sheet on a tap of its scrim, but not on a tap inside the sheet", async () => {
     const element = await mount();
-    q(element, "[data-bottom-try]").click();
+    q(element, "[data-try-it]").click();
     q(element, "[data-bottom-results]").click();
     const panel = canvas(element).querySelector<HTMLElement>("[data-try-panel]")!;
     panel.querySelector<HTMLElement>("[data-try-sheet-title]")!.click();
@@ -366,7 +366,7 @@ describe("More, the menu drawer and the results sheet", () => {
   it("dismisses the results sheet on a swipe down from its head or its top, and keeps its scroll below that", async () => {
     const element = await mount();
     const clock = holdClock();
-    q(element, "[data-bottom-try]").click();
+    q(element, "[data-try-it]").click();
     q(element, "[data-bottom-results]").click();
     const panel = canvas(element).querySelector<HTMLElement>("[data-try-panel]")!;
     const title = panel.querySelector<HTMLElement>("[data-try-sheet-title]")!;

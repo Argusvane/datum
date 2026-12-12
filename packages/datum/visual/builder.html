@@ -448,7 +448,7 @@
           apply: async (el) => {
             if (!el.builder.phoneLayout) return false;
             el.builder.activeController.select(undefined);
-            el.builder.shadowRoot.querySelector("[data-bottom-try]").click();
+            el.builder.shadowRoot.querySelector("[data-try-it]").click();
             const results = await wait(() => el.builder.shadowRoot.querySelector("[data-bottom-results]:not([hidden])"));
             results.click();
             await wait(() => el.builder.shadowRoot.querySelector('[data-shell="wrap"][data-sheet="results"]'));
@@ -484,7 +484,7 @@
           apply: async (el) => {
             if (!el.builder.phoneLayout) return false;
             el.builder.activeController.select(undefined);
-            el.builder.shadowRoot.querySelector("[data-bottom-try]").click();
+            el.builder.shadowRoot.querySelector("[data-try-it]").click();
             const results = await wait(() => el.builder.shadowRoot.querySelector("[data-bottom-results]:not([hidden])"));
             results.click();
             await wait(() => el.builder.shadowRoot.querySelector('[data-shell="wrap"][data-sheet="results"]'));
@@ -570,10 +570,9 @@
             el.builder.shadowRoot.querySelector('[data-mode-actions] [data-journey-view="step"]')?.click();
             await settle();
             const canvas = el.builder.shadowRoot.querySelector("datum-builder-canvas");
-            const tryButton = canvas?.shadowRoot?.querySelector('[data-try-it]');
+            // Try it is on the builder's bar.
+            const tryButton = el.builder.shadowRoot.querySelector("[data-try-it]");
             if (!tryButton || tryButton.hidden) return false;
-            const zone = tryButton.closest('[data-canvas-bar-zone]');
-            if (zone?.hidden) return false;
             tryButton.click();
             const panel = await wait(() => canvas.shadowRoot.querySelector('[data-try-panel]:not([hidden])'), 5000).catch(() => null);
             return panel ? true : false;
@@ -601,10 +600,9 @@
             await wait(() => el.builder.shadowRoot.querySelector('[data-shell="wrap"][data-mode="pdf"]'));
             await settle();
             const canvas = el.builder.shadowRoot.querySelector("datum-builder-canvas");
-            const tryButton = canvas?.shadowRoot?.querySelector('[data-try-it]');
+            // Try it is on the builder's bar.
+            const tryButton = el.builder.shadowRoot.querySelector("[data-try-it]");
             if (!tryButton || tryButton.hidden) return false;
-            const zone = tryButton.closest('[data-canvas-bar-zone]');
-            if (zone?.hidden) return false;
             tryButton.click();
             const panel = await wait(() => canvas.shadowRoot.querySelector('[data-try-panel]:not([hidden])'), 5000).catch(() => null);
             return panel ? true : false;
@@ -619,9 +617,8 @@
             await el.builder.setMode("pdf");
             await wait(() => el.builder.shadowRoot.querySelector('[data-shell="wrap"][data-mode="pdf"]'));
             await settle();
-            // In the canvas's toolbar; on a phone, in the menu drawer with the mode's other actions.
-            const previewButton =
-              el.builder.shadowRoot.querySelector("datum-builder-canvas")?.shadowRoot?.querySelector("[data-preview-pdf]") ?? el.builder.shadowRoot.querySelector("[data-preview-pdf]");
+            // On the bar before Try it; on a phone, in the menu drawer with the mode's other actions.
+            const previewButton = el.builder.shadowRoot.querySelector("[data-preview-pdf]");
             if (!previewButton) return false;
             previewButton.click();
             const dialog = await wait(() => el.builder.shadowRoot.querySelector("[data-preview-dialog][open]"), 20000).catch(() => null);
@@ -641,7 +638,7 @@
             // A journey opens on its map, which has no Try it: this state tries it from a step.
             el.builder.shadowRoot.querySelector('[data-mode-actions] [data-journey-view="step"]')?.click();
             await settle();
-            const tryButton = el.builder.shadowRoot.querySelector("[data-bottom-try]");
+            const tryButton = el.builder.shadowRoot.querySelector("[data-try-it]");
             if (!tryButton || tryButton.hidden) return false;
             tryButton.click();
             const results = await wait(() => el.builder.shadowRoot.querySelector("[data-bottom-results]:not([hidden])"), 5000).catch(() => null);
@@ -658,7 +655,7 @@
             await el.builder.setMode("pdf");
             await wait(() => el.builder.shadowRoot.querySelector('[data-shell="wrap"][data-mode="pdf"]'));
             await settle();
-            const tryButton = el.builder.shadowRoot.querySelector("[data-bottom-try]");
+            const tryButton = el.builder.shadowRoot.querySelector("[data-try-it]");
             if (!tryButton || tryButton.hidden) return false;
             tryButton.click();
             const results = await wait(() => el.builder.shadowRoot.querySelector("[data-bottom-results]:not([hidden])"), 5000).catch(() => null);

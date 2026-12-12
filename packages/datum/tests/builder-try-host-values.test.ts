@@ -266,7 +266,7 @@ describe("Host values in the Journeys preview", () => {
         .previewRoot()
         ?.querySelector("[data-journey-heading]")
     );
-    canvas.shadowRoot!.querySelector<HTMLElement>("[data-try-it]")!.click();
+    element.builder!.shadowRoot!.querySelector<HTMLElement>("[data-try-it]")!.click();
     const triedRoot = (): ShadowRoot | null | undefined =>
       canvas.shadowRoot!.querySelector<HTMLElement>("datum-form-renderer")?.shadowRoot;
     await until(

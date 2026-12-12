@@ -1,11 +1,10 @@
 /**
  * The shell's markup and its wiring: the bar, the strip, the side column, the canvas and the
- * inspector drawn into the element's shadow root, the listeners they need, the component rail
+ * inspector drawn into the element's shadow root, the listeners they need, Add over the strip
  * and the host's own strip items and panels. Functions over the builder element, which keeps
  * the parts this draws and the generation each build stamps.
  */
-import { BUILDER_DRAG_MIME_TYPE, writeDragPayload } from "../../drag-drop/html5-drag-drop.js";
-import { paletteIconHtml } from "../builder-shared.js";
+import { BUILDER_DRAG_MIME_TYPE } from "../../drag-drop/html5-drag-drop.js";
 import { escapeHtml } from "../../../render/core/escape-html.js";
 import { DATUM_LOCALE_SELECT_TAG } from "../../../render/web-component/locale-select-element.js";
 import { adoptRootStyles, rootStyleMarkup } from "../../../render/web-component/root-styles.js";
@@ -27,7 +26,6 @@ import type { BuilderLogicOpenTestDetail, BuilderLogicWriteTestDetail } from "..
 import { CHROME_PANEL_TAG as DATUM_BUILDER_CHROME_PANEL_TAG } from "../chrome-panel-loader.js";
 import { VARIABLES_PANEL_TAG as DATUM_BUILDER_VARIABLES_PANEL_TAG } from "../variables-panel-loader.js";
 import { TESTS_PANEL_TAG as DATUM_BUILDER_TESTS_PANEL_TAG } from "../tests-panel-loader.js";
-import { PHONE_MENU_ICONS } from "../phone-menu.js";
 import type { OverviewAddDetail, OverviewOpenDetail } from "../../overview/overview-surface.js";
 import type { BuilderLanguagesGotoDetail } from "../../languages/languages-surface.js";
 import type { LogicOpenDocumentDetail } from "../../logic/logic-surface.js";
@@ -50,7 +48,7 @@ import {
 } from "./strip-panel-state.js";
 import { disposeSheetGestures, syncMenuHostSection, setResults, syncPhone, closeSheet } from "./phone-tier.js";
 import { workspaceLabel, openLanguagesFor, leaveLanguagesFor } from "./workspaces.js";
-import { pdfTryMode, definitionPdf } from "./try-it-wiring.js";
+import { pdfTryMode, definitionPdf, syncBarTry, toggleTryIt } from "./try-it-wiring.js";
 import {
   opensAsJourney,
   syncLogic,
@@ -91,136 +89,37 @@ export const PREVIEW_WIDTHS: ReadonlyArray<{ value: string; label: string }> = [
   { value: "1440", label: "Desktop (1440)" }
 ];
 
-/** The rail's types, most used first: the ones the form offers, in this order. */
-export const RAIL_ORDER: readonly string[] = [
-  "text",
-  "textarea",
-  "number",
-  "date",
-  "select",
-  "radio",
-  "checkboxes",
-  "checkbox",
-  "file",
-  "signature",
-  "fieldset",
-  "panel"
-];
-
-/** How many types the rail shows before All components. */
-export const RAIL_SIZE = 9;
-
 /**
- * The component rail (the left rail): up to {@link RAIL_SIZE} of the
- * types the form offers, in {@link RAIL_ORDER}, then All components. Form on the form only;
- * a PDF layout or a journey has its own palette.
+ * Add: one button over the strip, in the Form workspace on the form only (a
+ * PDF layout or a journey has its own palette). It opens the palette panel, and a second press
+ * puts it away, as the strip's items do. Without that panel (`hidden-panels`) there is nothing to
+ * open, and the rail is not drawn.
  */
 export function renderAddRail(shell: ShellInternals): void {
   const rail = shell.rootNode?.querySelector<HTMLElement>("[data-add-rail]");
   if (!rail) {
     return;
   }
-  const show = shell.workspaceValue === "form" && shell.activeMode.id === PRIMARY_BUILDER_MODE;
+  const show =
+    shell.workspaceValue === "form" && shell.activeMode.id === PRIMARY_BUILDER_MODE && !panelOff(shell, "components");
   rail.hidden = !show;
   if (!show) {
     return;
   }
-  const types = shell.activeMode.controller.componentTypes();
-  // All components opens the palette panel: without that panel (`hidden-panels`) there is nothing to open.
-  const allComponents = !panelOff(shell, "components");
-  const picked = RAIL_ORDER.map((type) => types.find((entry) => entry.type === type)).filter(
-    (entry): entry is NonNullable<typeof entry> => entry !== undefined
-  );
-  const shown = (picked.length > 0 ? picked : types).slice(0, RAIL_SIZE);
-  const icons = shell.iconSet();
-  const markup =
-    shown
-      .map(
-        (entry, rank) =>
-          `<button type="button" class="strip-btn rail-btn" data-rail-add="${escapeHtml(entry.type)}" data-rail-rank="${rank}" draggable="true" aria-label="${escapeHtml(shell.words.text("shell.rail.add", { type: entry.label }))}" data-tip="${escapeHtml(shell.words.text("shell.rail.addTitle", { type: entry.label }))}" data-tip-side="end" tabindex="-1">${paletteIconHtml(entry, icons)}</button>`
-      )
-      .join("") +
-    (!allComponents
-      ? ""
-      : `<button type="button" class="strip-btn rail-btn rail-more" data-rail-more aria-label="${escapeHtml(shell.words.text("shell.rail.all"))}" data-tip="${escapeHtml(shell.words.text("shell.rail.all"))}" data-tip-side="end" aria-pressed="${shell.activePanel === "components"}" tabindex="-1"><span class="glyph"><svg class="rail-more-dots" viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true" focusable="false"><circle cx="5" cy="12" r="1.8"></circle><circle cx="12" cy="12" r="1.8"></circle><circle cx="19" cy="12" r="1.8"></circle></svg><svg class="rail-more-plus" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true" focusable="false"><path d="M12 5v14M5 12h14"></path></svg></span><span class="strip-label" aria-hidden="true">${escapeHtml(shell.words.text("shell.rail.allShort"))}</span></button>`);
+  const label = escapeHtml(shell.words.text("shell.rail.label"));
+  const markup = `<button type="button" class="strip-btn rail-btn rail-more" data-rail-more aria-label="${label}" data-tip="${label}" data-tip-side="end" aria-pressed="${shell.activePanel === "components"}"><span class="glyph"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true" focusable="false"><path d="M12 5v14M5 12h14"></path></svg></span><span class="strip-label" aria-hidden="true">${escapeHtml(shell.words.text("shell.rail.allShort"))}</span></button>`;
   if (rail.dataset.markup !== markup) {
     rail.innerHTML = markup;
     rail.dataset.markup = markup;
   }
-  // One Tab stop: the button last used, else the first.
-  const buttons = [...rail.querySelectorAll<HTMLElement>("button")];
-  if (!buttons.some((button) => button.tabIndex === 0)) {
-    buttons[0]?.setAttribute("tabindex", "0");
-  }
 }
 
-/** A rail button's click: the type added after the selection (or at the end), or the palette. */
+/** Add's click: the palette panel, or put away when it is already open. */
 export function onRailClick(shell: ShellInternals, event: Event): void {
-  const button = (event.target as HTMLElement | null)?.closest?.<HTMLElement>("[data-rail-add], [data-rail-more]");
-  if (!button) {
+  if (!(event.target as HTMLElement | null)?.closest?.("[data-rail-more]")) {
     return;
   }
-  roveRail(shell, button);
-  if (button.dataset.railMore !== undefined) {
-    // A toggle, as the strip's items are: a second press puts the palette away.
-    switchPanel(shell, shell.activePanel === "components" ? undefined : "components");
-    return;
-  }
-  const controller = shell.activeMode.controller;
-  const selected = controller.selectedComponentId();
-  controller.requestAddAfter(
-    button.dataset.railAdd!,
-    selected !== undefined && selected !== controller.rootId() ? selected : undefined
-  );
-}
-
-/**
- * A rail button dragged: the same drag the palette's rows start, so a type can be dropped where
- * it belongs instead of added after the selection. The rail shows the palette's glyphs, and an
- * author who has dragged from the palette expects the rail to drag too.
- */
-export function onRailDragStart(shell: ShellInternals, event: DragEvent): void {
-  const button = (event.target as HTMLElement | null)?.closest?.<HTMLElement>("[data-rail-add]");
-  const type = button?.dataset.railAdd;
-  const dt = event.dataTransfer;
-  if (!button || !type || !dt) {
-    return;
-  }
-  writeDragPayload(dt, shell.activeMode.controller.dragPayloadForType(type));
-  if (typeof dt.setDragImage === "function") {
-    dt.setDragImage(button, 12, 12);
-  }
-}
-
-export function onRailKey(shell: ShellInternals, event: KeyboardEvent): void {
-  const rail = event.currentTarget as HTMLElement;
-  const buttons = [...rail.querySelectorAll<HTMLElement>("button")].filter(
-    (button) => getComputedStyle(button).display !== "none"
-  );
-  const at = buttons.indexOf(event.target as HTMLElement);
-  const next =
-    event.key === "ArrowDown"
-      ? at + 1
-      : event.key === "ArrowUp"
-        ? at - 1
-        : event.key === "Home"
-          ? 0
-          : event.key === "End"
-            ? buttons.length - 1
-            : undefined;
-  if (next === undefined || at < 0) {
-    return;
-  }
-  event.preventDefault();
-  const target = buttons[(next + buttons.length) % buttons.length]!;
-  roveRail(shell, target);
-  target.focus();
-}
-
-export function roveRail(shell: ShellInternals, stop: HTMLElement): void {
-  for (const button of shell.rootNode.querySelectorAll<HTMLElement>("[data-add-rail] button")) {
-    button.setAttribute("tabindex", button === stop ? "0" : "-1");
-  }
+  switchPanel(shell, shell.activePanel === "components" ? undefined : "components");
 }
 
 /** The host's own panels in the side column, each naming the strip item that opens it. */
@@ -277,16 +176,22 @@ export function buildDom(shell: ShellInternals): void {
           <!-- A phone's top row: Menu opens the drawer; in a designer the back title returns to its overview. -->
           <button type="button" class="menu-open" data-menu-open aria-haspopup="dialog" aria-expanded="false" aria-controls="menu-drawer"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true" focusable="false"><path d="M4 7h16M4 12h16M4 17h16"></path></svg><span class="menu-open-label" data-menu-open-label>Form</span><span class="menu-open-count" data-menu-open-count aria-hidden="true" hidden></span></button>
           <button type="button" class="document-back" data-document-back hidden><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true" focusable="false"><path d="M15 18l-6-6 6-6"></path></svg><span class="document-back-text"><span class="document-back-name" data-document-back-name></span> <span class="document-back-kind" data-document-back-kind></span></span><span class="sr-only" data-document-back-place></span></button>
+          <!-- The document on the page, by name and kind (its language is in Settings), first: what is being edited. -->
+          <div class="bar-doc" data-bar-doc>
+            <div class="documents" part="documents" data-documents hidden>
+              <!-- In a journey's or a PDF layout's designer: the way back to the workspace's overview, leading the document's pill. -->
+              <button type="button" class="bar-btn bar-back" data-overview-back hidden></button>
+              <span class="bar-sep" data-overview-back-sep hidden></span>
+              <div class="document-picker" data-document-picker-wrap></div>
+              <div class="menu document-menu" role="menu" data-document-menu-popover hidden></div>
+            </div>
+          </div>
           <div class="bar-start" part="bar-start">
-            <slot name="toolbar-start"></slot>
-            <span class="bar-sep" data-host-sep hidden></span>
             <span class="bar-history" data-bar-history>
             <button type="button" class="bar-btn" data-undo aria-label="Undo" data-tip="Undo (Cmd/Ctrl+Z)" data-t-attr="aria-label:shell.bar.undo;data-tip:shell.bar.undo.tip" disabled>${glyphSlot(icons, "undo")}</button>
             <button type="button" class="bar-btn" data-redo aria-label="Redo" data-tip="Redo (Cmd/Ctrl+Shift+Z)" data-t-attr="aria-label:shell.bar.redo;data-tip:shell.bar.redo.tip" disabled>${glyphSlot(icons, "redo")}</button>
             </span>
-            <!-- The command palette: every command, filtered as you type. -->
-            <button type="button" class="bar-btn" data-palette-open aria-label="Search commands" data-tip="Search commands (Cmd/Ctrl+K)" data-t-attr="aria-label:shell.bar.search;data-tip:shell.bar.search.tip"
-              aria-keyshortcuts="Control+K Meta+K"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true" focusable="false"><circle cx="11" cy="11" r="6.5"></circle><path d="M20 20l-4.2-4.2"></path></svg></button>
+          </div>
           </div>
           <!-- The workspaces: tabs on a wide bar, a menu on a narrow one (container query). -->
           <nav class="workspaces" part="workspaces" data-workspaces-nav aria-label="Workspace" data-t-attr="aria-label:shell.bar.workspace">
@@ -299,30 +204,26 @@ export function buildDom(shell: ShellInternals): void {
                 `<option value="${id}" data-t="shell.workspace.${id}">${escapeHtml(workspaceLabel(shell, id))}</option>`
             ).join("")}</select>
           </nav>
-          </div>
-          <!-- The document on the page, by name and kind (its language is in Settings). -->
-          <div class="bar-centre" data-bar-centre>
-            <div class="documents" part="documents" data-documents hidden>
-              <!-- In a journey's or a PDF layout's designer: the way back to the workspace's overview, leading the document's pill. -->
-              <button type="button" class="bar-btn bar-back" data-overview-back hidden></button>
-              <span class="bar-sep" data-overview-back-sep hidden></span>
-              <div class="document-picker" data-document-picker-wrap></div>
-              <div class="menu document-menu" role="menu" data-document-menu-popover hidden></div>
-            </div>
-          </div>
           <div class="bar-end" part="bar-end">
+            <!-- The command palette: every command, filtered as you type. -->
+            <button type="button" class="bar-btn" data-palette-open aria-label="Search commands" data-tip="Search commands (Cmd/Ctrl+K)" data-t-attr="aria-label:shell.bar.search;data-tip:shell.bar.search.tip"
+              aria-keyshortcuts="Control+K Meta+K"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true" focusable="false"><circle cx="11" cy="11" r="6.5"></circle><path d="M20 20l-4.2-4.2"></path></svg></button>
+            <!-- A mode's views switch (navigation); its primary action (Preview PDF) is put before Try it. -->
             <div class="bar-group mode-actions" data-mode-actions></div>
-            <!-- Full window: the builder over the whole page it is embedded in. -->
-            <button type="button" class="bar-btn tool-toggle" data-full-window aria-pressed="false" aria-label="Full window" data-tip="Full window">${fullWindowGlyph(false)}</button>
-            <slot name="canvas-actions"></slot>
-            <slot name="toolbar"></slot>
+            <!-- Try it: the canvas's form, live, with its panel in the inspector's place. Back to editing while it is. -->
+            <button type="button" class="bar-try" data-try-it aria-pressed="false" hidden><svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor" aria-hidden="true" focusable="false" data-try-it-play><path d="M8 5.5v13l10.5-6.5z"></path></svg><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false" data-try-it-back><path d="M15 18l-6-6 6-6"></path></svg><span class="bar-try-label" data-try-it-label>Try it</span></button>
             <!-- Whether the form is unsaved: the shell's own, from saveState; the history slot below stays the host's. -->
             <span class="save-cue" data-save-cue hidden title="Changes not saved"><span class="save-cue-dot" aria-hidden="true"></span><span class="save-cue-text" data-save-cue-text>Changes not saved</span></span>
             <!-- A host's named places on the bar: each drawn only when filled. -->
+            <slot name="toolbar-start"></slot>
+            <slot name="canvas-actions"></slot>
+            <slot name="toolbar"></slot>
             <slot name="history"></slot>
             <slot name="comments"></slot>
             <slot name="publish"></slot>
             <slot name="account"></slot>
+            <!-- Full window: the builder over the whole page it is embedded in. -->
+            <button type="button" class="bar-btn tool-toggle" data-full-window aria-pressed="false" aria-label="Full window" data-tip="Full window">${fullWindowGlyph(false)}</button>
             <!--
               The file menu, last on the bar: New, Open, Download and the host's Save,
               each there only when the host supplies it (fileActions). A message about a file
@@ -347,9 +248,8 @@ export function buildDom(shell: ShellInternals): void {
         </div>
         <div class="body">
           <div class="rails" data-rails>
-          <!-- The component rail: the most used types, a click adding one after the
-               selection, and All components for the palette. Form, on the form, only. -->
-          <div class="add-rail" role="toolbar" aria-orientation="vertical" aria-label="Add a component" data-t-attr="aria-label:shell.rail.label" data-add-rail hidden></div>
+          <!-- Add, which opens the palette, over the strip. Form, on the form, only. -->
+          <div class="add-rail" data-add-rail hidden></div>
           <div class="strip" data-strip-card>
             <div class="strip-tabs" role="tablist" aria-orientation="vertical" aria-label="Panels" data-t-attr="aria-label:shell.strip.panels" data-strip>
             ${stripItems(icons, shell.words)}
@@ -359,7 +259,6 @@ export function buildDom(shell: ShellInternals): void {
             </div>
           </div>
           <!-- A phone's bottom bar: Try it, Try it's results, and More for the items past four. -->
-          <button type="button" class="bottom-btn" data-bottom-try aria-pressed="false" hidden><span class="glyph"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true" focusable="false"><path d="${PHONE_MENU_ICONS.try}"></path></svg></span><span class="strip-label" data-t="shell.bottom.try">Try it</span></button>
           <button type="button" class="bottom-btn" data-bottom-results aria-haspopup="dialog" aria-expanded="false" hidden><span class="glyph"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M9 11l3 3 8-8M20 12v7a1 1 0 01-1 1H5a1 1 0 01-1-1V5a1 1 0 011-1h11"></path></svg></span><span class="strip-label" data-t="shell.bottom.results">Results</span></button>
           <button type="button" class="bottom-btn" data-bottom-more aria-haspopup="dialog" aria-expanded="false" hidden><span class="glyph"><svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true" focusable="false"><circle cx="5" cy="12" r="1.9"></circle><circle cx="12" cy="12" r="1.9"></circle><circle cx="19" cy="12" r="1.9"></circle></svg></span><span class="strip-label" data-t="shell.bottom.more">More</span></button>
           </div>
@@ -574,8 +473,6 @@ export function buildDom(shell: ShellInternals): void {
     pdfTryMode(shell) || shell.modeMap.has(DESIGNER_WORKSPACES.pdf) ? undefined : definitionPdf(shell);
   const addRail = shell.rootNode.querySelector<HTMLElement>("[data-add-rail]");
   addRail?.addEventListener("click", (event) => onRailClick(shell, event));
-  addRail?.addEventListener("keydown", (event) => onRailKey(shell, event as KeyboardEvent));
-  addRail?.addEventListener("dragstart", (event) => onRailDragStart(shell, event as DragEvent));
   shell.propertiesEl = shell.rootNode.querySelector(".props") as DatumBuilderPropertiesElement;
   shell.formSettingsEl = shell.rootNode.querySelector(".form-settings") as DatumBuilderFormPanelElement;
   shell.syncEmbedBudget();
@@ -664,13 +561,10 @@ export function buildDom(shell: ShellInternals): void {
   shell.outlineEl.historyStep = shell.surfaceHistoryStep;
   shell.fieldsEl.historyStep = shell.surfaceHistoryStep;
   shell.canvasEl.historyStep = shell.surfaceHistoryStep;
-  // Host controls arriving on, or leaving, the leading slot decide whether the divider between
-  // them and undo/redo shows.
   shell.rootNode.querySelectorAll("slot").forEach((slot) => {
     slot.addEventListener("slotchange", () => {
       // A host's strip items arrive or go: they follow the workspace like the shell's own.
       shell.applyWorkspace();
-      syncHostSeparator(shell);
       syncMenuHostSection(shell);
       // A host item slotted after a panel opened shows its state at once, not at the next change.
       if (slot.name === "strip") {
@@ -678,7 +572,6 @@ export function buildDom(shell: ShellInternals): void {
       }
     });
   });
-  syncHostSeparator(shell);
   shell.translationsSource = shell.translationsSourceValue;
   wireFileActions(shell);
   shell.fileActions = shell.fileActionsValue;
@@ -797,6 +690,9 @@ export function buildDom(shell: ShellInternals): void {
     }
     if ((event.target as HTMLElement | null)?.closest?.("[data-full-window]")) {
       shell.fullWindow = !shell.fullWindow;
+    }
+    if ((event.target as HTMLElement | null)?.closest?.("[data-try-it]")) {
+      toggleTryIt(shell);
     }
   });
   listen(shell, "keydown", (raw) => {
@@ -933,6 +829,7 @@ export function buildDom(shell: ShellInternals): void {
   listen(shell.rootNode, "canvas-preview-change", (event) => {
     const trying = (event as CustomEvent<{ previewing: boolean }>).detail?.previewing === true;
     shell.wrapEl?.toggleAttribute("data-trying", trying);
+    syncBarTry(shell);
     // Try it in a designer's workspace tries the FORM: said before the canvas paints
     // (the setter dispatches this first), so its paint draws the form in the designer's place.
     // A host's own mode in the Form workspace tries its own tree.
@@ -1104,24 +1001,4 @@ export function buildDom(shell: ShellInternals): void {
 
   window.addEventListener("mousemove", shell.onMouseMove);
   window.addEventListener("mouseup", shell.onMouseUp);
-}
-
-/**
- * The divider between the leading controls and undo/redo shows only when there is
- * something before it: the file actions, or whatever the host slotted.
- */
-export function syncHostSeparator(shell: ShellInternals): void {
-  const slot = shell.rootNode.querySelector<HTMLSlotElement>('slot[name="toolbar-start"]');
-  const sep = shell.rootNode.querySelector<HTMLElement>("[data-host-sep]");
-  if (!slot || !sep) {
-    return;
-  }
-  const slotted = slot
-    .assignedNodes({ flatten: true })
-    .some(
-      (node) =>
-        node.nodeType === Node.ELEMENT_NODE ||
-        (node.nodeType === Node.TEXT_NODE && (node.textContent ?? "").trim() !== "")
-    );
-  sep.hidden = !slotted;
 }

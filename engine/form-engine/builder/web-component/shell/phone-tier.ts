@@ -16,7 +16,7 @@ import type { ShellInternals } from "./shell-internals.js";
 import { foldInspector, setPanel, switchPanel } from "./strip-panel-state.js";
 import { placeModeActions, isTabSelected, modeLabel } from "./modes-and-documents.js";
 import { workspaceLabel } from "./workspaces.js";
-import { canvasTryable, toggleTryIt } from "./try-it-wiring.js";
+import { canvasTryable, syncBarTry } from "./try-it-wiring.js";
 import { syncDocumentLock } from "./layout-and-scheme.js";
 import { shownDeep, backToOverview } from "./workspace-surfaces.js";
 import { textKey } from "./features.js";
@@ -187,6 +187,8 @@ export function workspaceCount(shell: ShellInternals, id: BuilderWorkspace): num
 
 /** Brings the phone's parts up to date: the top row, the bottom bar, the sheet that is up. */
 export function syncPhone(shell: ShellInternals): void {
+  // Try it on the bar follows the same changes (the workspace, the mode, a surface, the features) at every width.
+  syncBarTry(shell);
   if (!shell.wrapEl || (!shell.phone && !shell.phoneTouched)) {
     return;
   }
@@ -254,7 +256,7 @@ export function syncTopRow(shell: ShellInternals): void {
   back.title = shell.words.text("shell.phone.backTitle", { place: overview });
 }
 
-/** What the bottom bar can hold, in the DOM's order: the rail's Add, the strip's items, the host's, Try it. */
+/** What the bottom bar can hold, in the DOM's order: the rail's Add, the strip's items, the host's. */
 export function bottomBarItems(shell: ShellInternals): HTMLElement[] {
   const one = (selector: string): HTMLElement[] => {
     const found = shell.rootNode.querySelector<HTMLElement>(selector);
@@ -263,17 +265,13 @@ export function bottomBarItems(shell: ShellInternals): HTMLElement[] {
   return [
     ...one("[data-rail-more]"),
     ...shell.rootNode.querySelectorAll<HTMLElement>("[data-strip] [data-panel]"),
-    ...hostStripItems(shell),
-    ...one("[data-bottom-try]")
+    ...hostStripItems(shell)
   ];
 }
 
 export function bottomKey(shell: ShellInternals, item: HTMLElement): string {
   if (item.dataset.railMore !== undefined) {
     return "add";
-  }
-  if (item.dataset.bottomTry !== undefined) {
-    return "try";
   }
   if (item.getRootNode() !== shell.rootNode) {
     return "host";
@@ -288,7 +286,6 @@ export function bottomKey(shell: ShellInternals, item: HTMLElement): string {
  */
 export function syncBottomBar(shell: ShellInternals): void {
   const items = bottomBarItems(shell);
-  const tryButton = shell.rootNode.querySelector<HTMLElement>("[data-bottom-try]");
   const results = shell.rootNode.querySelector<HTMLElement>("[data-bottom-results]");
   const more = shell.rootNode.querySelector<HTMLElement>("[data-bottom-more]");
   const railMore = shell.rootNode.querySelector<HTMLButtonElement>("[data-rail-more]");
@@ -301,37 +298,26 @@ export function syncBottomBar(shell: ShellInternals): void {
     item.removeAttribute("data-bottom-overflow");
     item.toggleAttribute("data-bottom-item", shell.phone && item.getRootNode() !== shell.rootNode);
   }
-  if (!tryButton || !results || !more) {
+  if (!results || !more) {
     return;
   }
   if (!shell.phone) {
-    tryButton.hidden = true;
     results.hidden = true;
     more.hidden = true;
     shell.moreItems = [];
     if (railMore) {
       railMore.disabled = false;
-      railMore.setAttribute("aria-label", shell.words.text("shell.rail.all"));
     }
     components?.setAttribute("aria-label", shell.words.text("components.title"));
     return;
   }
-  // Try it on every canvas that has it: the Form's and a designer's open document.
-  const tryable = canvasTryable(shell);
-  const trying = tryable && shell.canvasEl?.previewing === true;
-  tryButton.hidden = !tryable;
-  tryButton.setAttribute("aria-pressed", String(trying));
+  // Try it is on the top row, on every canvas that has it: the Form's and a designer's open document.
+  const trying = canvasTryable(shell) && shell.canvasEl?.previewing === true;
   // Results are the Try it panel's phone form: no panel (the `try-it` feature left out), no Results.
   results.hidden = !trying || !shell.featureEnabled("try-it");
   results.setAttribute("aria-expanded", String(shell.resultsOpen));
-  // The words on the bar are the names said (WCAG 2.5.3): the rail's button reads Add here.
   if (railMore) {
     railMore.disabled = trying;
-    railMore.setAttribute("aria-label", shell.words.text("shell.rail.label"));
-    // The rail's one Tab stop is Add: the typed buttons it would otherwise rove to are not drawn here.
-    for (const button of shell.rootNode.querySelectorAll<HTMLElement>("[data-add-rail] button")) {
-      button.tabIndex = button === railMore ? 0 : -1;
-    }
   }
   components?.setAttribute("aria-label", shell.words.text("shell.rail.label"));
   const railShown = shell.rootNode.querySelector<HTMLElement>("[data-add-rail]")?.hidden === false;
@@ -825,10 +811,6 @@ export function onPhoneClick(shell: ShellInternals, has: (key: string) => HTMLEl
     closeMore(shell);
     // The item itself answers, as it would on the bar: a shell panel, a host's launcher.
     item?.click();
-    return true;
-  }
-  if (has("bottomTry")) {
-    toggleTryIt(shell);
     return true;
   }
   if (has("bottomResults")) {

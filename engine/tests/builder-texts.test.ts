@@ -416,7 +416,7 @@ describe("the shell chrome keys", () => {
     }
   });
 
-  it("names every strip panel, with a short name on the three that have one", () => {
+  it("names every strip panel, with a short name on the four that have one", () => {
     for (const id of ["form", "chrome", "components", "outline", "variables", "view", "settings"]) {
       expect(BUILDER_TEXTS_EN[`shell.panel.${id}.label` as keyof typeof BUILDER_TEXTS_EN], id).toBeTruthy();
       expect(BUILDER_TEXTS_EN[`shell.panel.${id}.title` as keyof typeof BUILDER_TEXTS_EN], id).toBeTruthy();
@@ -424,7 +424,11 @@ describe("the shell chrome keys", () => {
     expect(keys.filter((key) => key.endsWith(".short")).sort()).toEqual([
       "shell.panel.chrome.short",
       "shell.panel.components.short",
+      "shell.panel.fields.short",
       "shell.panel.form.short"
+    ]);
+    expect(keys.filter((key) => key.startsWith("shell.panel.") && key.endsWith(".name"))).toEqual([
+      "shell.panel.components.name"
     ]);
   });
 

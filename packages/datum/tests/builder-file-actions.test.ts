@@ -119,15 +119,14 @@ describe("<datum-builder> file actions on the bar", () => {
     const element = mount();
     await until(() => shadow(element).querySelector('[data-shell="bar"]'));
     const group = q(element, "[data-file-actions]");
-    const sep = q(element, "[data-host-sep]");
-    // None supplied: the raw element shows no file item (the menu stays for Dark mode), and nothing leads undo/redo.
+    // None supplied: the raw element shows no file item (the menu stays for Dark mode).
     expect(group.hidden).toBe(false);
     expect(shownFileItems(element)).toEqual([]);
-    expect(sep.hidden).toBe(true);
-    // The group is the last thing on the bar, after the host's places at its end.
+    // The group is the last thing on the bar, after the host's places and Full window at its end.
     const barEnd = q(element, ".bar-end");
     expect(barEnd.lastElementChild).toBe(group);
-    expect(group.previousElementSibling?.matches('slot[name="account"]')).toBe(true);
+    expect(group.previousElementSibling?.matches("[data-full-window]")).toBe(true);
+    expect(group.previousElementSibling?.previousElementSibling?.matches('slot[name="account"]')).toBe(true);
     // One menu button, and the menu it controls, shut.
     const toggle = q<HTMLButtonElement>(element, "[data-file-menu]");
     const menu = q(element, "[data-file-menu-list]");
@@ -148,8 +147,6 @@ describe("<datum-builder> file actions on the bar", () => {
     element.fileActions = { download: () => ({ name: "form.json", text: "{}" }) };
     expect(group.hidden).toBe(false);
     expect(shownFileItems(element)).toEqual(["Download form"]);
-    // The file menu brings no divider at the bar's start: that is the host's leading slot's alone.
-    expect(sep.hidden).toBe(true);
 
     element.fileActions = {
       new: () => undefined,
@@ -184,13 +181,14 @@ describe("<datum-builder> file actions on the bar", () => {
     // The menu stays on the bar for Dark mode; the file items are gone from it.
     expect(group.hidden).toBe(false);
     expect(shownFileItems(element)).toEqual([]);
-    expect(sep.hidden).toBe(true);
-    // The host's own leading control brings the divider.
+    // The host's own leading control is with its other places at the bar's end, before the menu.
     const save = document.createElement("button");
     save.slot = "toolbar-start";
     save.textContent = "Save";
     element.append(save);
-    await until(() => !sep.hidden);
+    const start = q<HTMLSlotElement>(element, 'slot[name="toolbar-start"]');
+    await until(() => start.assignedElements().includes(save));
+    expect(start.parentElement).toBe(q(element, ".bar-end"));
   });
 
   it("keeps the actions across a re-connect, and repaints their glyphs with a new icon set", async () => {

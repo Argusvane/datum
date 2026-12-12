@@ -194,7 +194,7 @@ describe("a missing surface chunk", () => {
     const { element, errors } = await mount();
     gone.fail.tryIt = 1;
     const canvas = shell(element).querySelector("datum-builder-canvas") as HTMLElement & { previewing: boolean };
-    canvas.shadowRoot!.querySelector<HTMLButtonElement>("[data-try-it]")!.click();
+    shell(element).querySelector<HTMLButtonElement>("[data-try-it]")!.click();
     const failed = (): Element | null => canvas.shadowRoot!.querySelector('[data-try-load="failed"]');
     await until(failed);
     expect(failed()!.getAttribute("role")).toBe("alert");

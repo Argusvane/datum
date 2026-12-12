@@ -246,7 +246,8 @@ side of it under "Conditions in the builder").
     id) from a structural change (anything else, which rebuilds the designer), for both kinds of
     layout. Adding a layout (decision 2) puts it on the page under a name the popover offers from
     the file or the option and the author confirms. *Preview PDF* and, over a populated form,
-    *Suggest mappings* are the mode's actions, in the canvas's toolbar (ADR 0141).
+    *Suggest mappings* are the mode's actions: Preview PDF on the bar beside Try it, Suggest
+    mappings on the canvas's row (ADR 0141).
 
 22. **A layout's name lives only at the top level of the layout.** The builder's tree carries it
     on its root for the inspector's *Layout name* box, as it carries `when`, and `layoutFrom`

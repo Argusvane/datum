@@ -4,11 +4,9 @@ import "../src/builder.js";
 import type { FormDefinition } from "@argusvane/datum-engine";
 import type { DatumFormBuilderElement } from "../src/builder.js";
 
-import { BUILDER_DRAG_MIME_TYPE } from "@argusvane/datum-engine";
-
 import { sampleDefinition, until } from "./helpers.js";
 
-/** The component rail, the palette's insert-after, and the canvas bar's stepper. */
+/** The component rail (Add), the palette's insert-after, and the canvas's stepper. */
 
 afterEach(() => {
   document.body.innerHTML = "";
@@ -26,7 +24,7 @@ async function mount(definition: FormDefinition = sampleDefinition()): Promise<D
   const element = document.createElement("datum-form-builder");
   element.definition = definition;
   document.body.append(element);
-  await until(() => rail(element)?.querySelector("[data-rail-add]"));
+  await until(() => rail(element).querySelector("[data-rail-more]"));
   return element;
 }
 
@@ -57,71 +55,39 @@ function withSteps(): FormDefinition {
 }
 
 describe("component rail", () => {
-  it("offers the common types in order, then All components, as one Tab stop", async () => {
+  it("is one Add button, its word under its glyph, that opens the palette and shows only in Form", async () => {
     const element = await mount();
-    const buttons = [...rail(element).querySelectorAll<HTMLElement>("button")];
-    expect(rail(element).getAttribute("role")).toBe("toolbar");
-    expect(buttons.slice(0, 3).map((button) => button.dataset.railAdd)).toEqual(["text", "textarea", "number"]);
-    expect(buttons.length).toBeLessThanOrEqual(10);
-    expect(buttons.at(-1)!.getAttribute("aria-label")).toBe("All components");
-    expect(buttons.filter((button) => button.tabIndex === 0)).toHaveLength(1);
-    buttons[0]!.focus();
-    buttons[0]!.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true }));
-    expect(shell(element).activeElement).toBe(buttons[1]);
-    expect(buttons[1]!.tabIndex).toBe(0);
-  });
-
-  it("adds after the selection, or at the end with none", async () => {
-    const element = await mount();
-    const controller = element.builder!.controller;
-    controller.select("fullName");
-    rail(element).querySelector<HTMLButtonElement>('[data-rail-add="number"]')!.click();
-    const added = controller.selectedComponentId()!;
-    expect(ids(element)[1]).toBe(added);
-    controller.select(undefined);
-    rail(element).querySelector<HTMLButtonElement>('[data-rail-add="text"]')!.click();
-    expect(ids(element).at(-1)).toBe(controller.selectedComponentId());
-  });
-
-  it("opens the palette from All components, and shows only in Form", async () => {
-    const element = await mount();
-    const more = (): HTMLButtonElement => rail(element).querySelector<HTMLButtonElement>("[data-rail-more]")!;
+    const buttons = [...rail(element).querySelectorAll<HTMLButtonElement>("button")];
+    expect(buttons).toHaveLength(1);
+    const add = (): HTMLButtonElement => rail(element).querySelector<HTMLButtonElement>("[data-rail-more]")!;
+    // The visible word leads the name (label in name).
+    expect(add().getAttribute("aria-label")).toBe("Add a component");
+    expect(add().querySelector(".strip-label")!.textContent).toBe("Add");
+    expect(add().getAttribute("draggable")).toBeNull();
     element.builder!.panel = undefined;
-    more().click();
+    add().click();
     expect(element.builder!.panel).toBe("components");
-    expect(more().getAttribute("aria-pressed")).toBe("true");
+    expect(add().getAttribute("aria-pressed")).toBe("true");
     // A second press puts the palette away, as the strip's own items do.
-    more().click();
+    add().click();
     expect(element.builder!.panel).toBeUndefined();
-    expect(more().getAttribute("aria-pressed")).toBe("false");
-    more().click();
+    expect(add().getAttribute("aria-pressed")).toBe("false");
+    add().click();
     element.builder!.setWorkspace("data");
     expect(rail(element).hidden).toBe(true);
     element.builder!.setWorkspace("form");
     expect(rail(element).hidden).toBe(false);
   });
 
-  it("drags a type onto the canvas as the palette's rows do", async () => {
-    const element = await mount();
-    const button = rail(element).querySelector<HTMLButtonElement>('[data-rail-add="date"]')!;
-    expect(button.getAttribute("draggable")).toBe("true");
-    const written = new Map<string, string>();
-    const dataTransfer = {
-      effectAllowed: "none",
-      dropEffect: "none",
-      setData: (mime: string, data: string) => written.set(mime, data),
-      getData: () => ""
-    };
-    const event = new Event("dragstart", { bubbles: true, composed: true, cancelable: true });
-    Object.defineProperty(event, "dataTransfer", { value: dataTransfer });
-    button.dispatchEvent(event);
-    // The palette's copy drag: a new date component the canvas's drop zones take.
-    expect(dataTransfer.effectAllowed).toBe("copy");
-    const payload = JSON.parse(written.get(BUILDER_DRAG_MIME_TYPE)!) as { kind: string; component: { type: string } };
-    expect(payload.kind).toBe("template-component");
-    expect(payload.component.type).toBe("date");
-    // All components is a button that opens the palette, never a drag.
-    expect(rail(element).querySelector("[data-rail-more]")!.getAttribute("draggable")).toBeNull();
+  it("is not drawn when the palette panel is left out", async () => {
+    const element = document.createElement("datum-form-builder");
+    element.setAttribute("hidden-panels", "components");
+    element.definition = sampleDefinition();
+    document.body.append(element);
+    await until(() => shell(element).querySelector("[data-add-rail]"));
+    await until(() => element.builder!.controller.treeView().slots.length > 0);
+    expect(rail(element).hidden).toBe(true);
+    expect(rail(element).querySelector("button")).toBeNull();
   });
 
   it("makes the palette's click add after the selection too", async () => {

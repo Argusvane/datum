@@ -979,9 +979,10 @@ export function emitDocumentChange(shell: ShellInternals): void {
 
 /**
  * Where the active mode's controls go: a `data-segmented` child (the mode's views,
- * navigation) on the bar, in the shell's pill; every other one (its worded actions) in the
- * canvas's toolbar. On a phone, whose canvas has no toolbar, every one stays in the bar's
- * group, which the menu drawer takes.
+ * navigation) on the bar, in the shell's pill; its primary action (`data-builder-primary`,
+ * Preview PDF) on the bar just before Try it; every other one (its worded tools) on the
+ * canvas's row at the sheet's edge. On a phone, whose canvas has no such row, every one stays
+ * in the bar's group, which the menu drawer takes.
  */
 export function placeModeActions(shell: ShellInternals, mode: BuilderMode | undefined = shell.activeMode): void {
   const host = shell.modeActionsEl;
@@ -989,6 +990,7 @@ export function placeModeActions(shell: ShellInternals, mode: BuilderMode | unde
     return;
   }
   const toCanvas: HTMLElement[] = [];
+  const tryIt = shell.rootNode.querySelector<HTMLElement>("[data-try-it]");
   for (const control of mode.barActions ?? []) {
     control.removeAttribute("slot");
     if (control instanceof HTMLButtonElement) {
@@ -999,11 +1001,16 @@ export function placeModeActions(shell: ShellInternals, mode: BuilderMode | unde
       for (const button of control.querySelectorAll("button")) {
         button.classList.add("bar-btn");
       }
+    } else if (!shell.phone && control.hasAttribute("data-builder-primary") && tryIt) {
+      // Moves only what is not already home: re-inserting a focused button would blur it.
+      if (control.nextElementSibling !== tryIt) {
+        tryIt.before(control);
+      }
+      continue;
     } else if (!shell.phone) {
       toCanvas.push(control);
       continue;
     }
-    // Moves only what is not already home: re-inserting a focused button would blur it.
     if (control.parentElement !== host) {
       host.append(control);
     }
@@ -1011,7 +1018,7 @@ export function placeModeActions(shell: ShellInternals, mode: BuilderMode | unde
   shell.canvasEl?.setModeActions(toCanvas, modeLabel(shell, mode));
 }
 
-/** Puts the mode's controls away again, from the bar and the canvas's toolbar. */
+/** Puts the mode's controls away again, from the bar and the canvas's row. */
 export function detachModeActions(shell: ShellInternals, mode: BuilderMode): void {
   shell.canvasEl?.setModeActions([]);
   for (const control of mode.barActions ?? []) {

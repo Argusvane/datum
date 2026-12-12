@@ -605,9 +605,9 @@ export class DatumBuilderCanvasElement extends BuilderPanelElement implements Te
   }
 
   /**
-   * The active mode's worded actions in the bar, from the shell: the primary one
-   * (`data-builder-primary`, Preview PDF) an accent pill before Try it, the others worded tools
-   * before the zoom, which a narrow canvas folds behind its one button. The elements are the
+   * The active mode's worded tools on the canvas's row, from the shell (its primary action,
+   * Preview PDF, is on the shell's bar beside Try it): before the zoom, which a narrow canvas
+   * folds behind its one button. The elements are the
    * mode's own, moved here, never copied; `modeLabel` names the folded card.
    */
   public setModeActions(controls: readonly HTMLElement[], modeLabel?: string): void {
@@ -1195,27 +1195,29 @@ export class DatumBuilderCanvasElement extends BuilderPanelElement implements Te
           <p class="sr-only" aria-live="polite" data-canvas-announce></p>
           <div class="canvas-bar-zone" data-canvas-bar-zone>
             <div class="canvas-bar" data-canvas-bar role="toolbar" aria-label="${t("canvas.bar")}">
+              <!-- The row along the sheet's top edge: the preview widths and a mode's worded tools at its start (folded behind one button on a narrow canvas), the steps at its middle, the zoom at its end. -->
+              <button type="button" class="canvas-tool canvas-more" data-canvas-more aria-expanded="false" aria-controls="canvas-more-pop" aria-label="${t("canvas.previewWidth")}" data-tip="${t("canvas.previewWidth")}">${strokeIcon("M5 12h.01M12 12h.01M19 12h.01")}</button>
+              <span class="canvas-more-pop" id="canvas-more-pop" data-canvas-more-pop>
+              <span class="canvas-devices" data-canvas-devices role="group" aria-label="${t("canvas.previewWidth")}">${DEVICE_WIDTHS.map(
+                (device) =>
+                  `<button type="button" class="canvas-tool" data-device-width="${device.width}" aria-label="${t(device.label)}" data-tip="${t(device.label)}" aria-pressed="false">${strokeIcon(device.glyph)}</button>`
+              ).join("")}</span>
+              <span class="canvas-actions" data-canvas-actions></span>
+              </span>
+              <span class="canvas-mid" data-canvas-mid>
               <span class="canvas-stepper" data-canvas-stepper hidden>
                 <button type="button" class="canvas-tool" data-stepper-go="-1" aria-label="${t("canvas.stepPrev")}" data-tip="${t("canvas.stepPrev")}">${strokeIcon("M15 18l-6-6 6-6")}</button>
                 <span class="canvas-stepper-text" data-stepper-text aria-live="polite"></span>
                 <button type="button" class="canvas-tool" data-stepper-go="1" aria-label="${t("canvas.stepNext")}" data-tip="${t("canvas.stepNext")}">${strokeIcon("M9 18l6-6-6-6")}</button>
               </span>
               <span class="canvas-previewing" data-previewing-note hidden>${t("canvas.previewing")}</span>
-              <button type="button" class="canvas-tool canvas-more" data-canvas-more aria-expanded="false" aria-controls="canvas-more-pop" aria-label="${t("canvas.widthZoom")}" data-tip="${t("canvas.widthZoom")}">${strokeIcon("M5 12h.01M12 12h.01M19 12h.01")}</button>
-              <span class="canvas-more-pop" id="canvas-more-pop" data-canvas-more-pop>
-              <span class="canvas-actions" data-canvas-actions></span>
-              <span class="canvas-devices" data-canvas-devices role="group" aria-label="${t("canvas.previewWidth")}">${DEVICE_WIDTHS.map(
-                (device) =>
-                  `<button type="button" class="canvas-tool" data-device-width="${device.width}" aria-label="${t(device.label)}" data-tip="${t(device.label)}" aria-pressed="false">${strokeIcon(device.glyph)}</button>`
-              ).join("")}</span>
+              </span>
               <span class="canvas-zoom" data-canvas-zoom role="group" aria-label="${t("canvas.zoom")}">
                 <button type="button" class="canvas-tool" data-canvas-zoom-go="out" aria-label="${t("canvas.zoomOut")}" data-tip="${t("canvas.zoomOutTip")}">${strokeIcon("M5 12h14")}</button>
                 <button type="button" class="canvas-tool" data-canvas-zoom-go="in" aria-label="${t("canvas.zoomIn")}" data-tip="${t("canvas.zoomInTip")}">${strokeIcon("M12 5v14M5 12h14")}</button>
                 <button type="button" class="canvas-tool canvas-zoom-word" data-canvas-zoom-go="fit" aria-label="${t("canvas.fitLabel")}" data-tip="${t("canvas.fitTip")}">${t("canvas.fit")}</button>
                 <button type="button" class="canvas-tool canvas-zoom-word" data-canvas-zoom-go="actual" data-canvas-zoom-level aria-label="${t("canvas.actualLabel")}" data-tip="${t("canvas.actualTip")}">100%</button>
               </span>
-              </span>
-              <button type="button" class="canvas-try" data-try-it aria-pressed="false">${t("canvas.tryIt")}</button>
             </div>
           </div>
           <div class="canvas-page" tabindex="0" role="group" aria-label="${t("canvas.page")}"
@@ -1532,7 +1534,7 @@ export class DatumBuilderCanvasElement extends BuilderPanelElement implements Te
   private sheetScheme: "light" | "dark" = "light";
 
   /**
-   * The canvas bar (device widths, Try it) and the selection bar, drawn from
+   * The canvas's row (device widths, steps, zoom) and the selection bar, drawn from
    * the controller: in one fixed place each, never attached to a field, so no geometry is measured.
    */
   private syncCanvasChrome(controller: BuilderController): void {
@@ -1575,19 +1577,6 @@ export class DatumBuilderCanvasElement extends BuilderPanelElement implements Te
     const mode = showTry ? this.tryMode : "interactive";
     if (this.rendererEl && this.rendererEl.mode !== mode) {
       this.rendererEl.mode = mode;
-    }
-    const tryIt = this.root.querySelector<HTMLElement>("[data-try-it]");
-    if (tryIt) {
-      // Back to editing is never put away while trying (a surface that cannot be tried ends it first).
-      tryIt.hidden = !tryable && !previewing;
-      tryIt.setAttribute("aria-pressed", String(previewing));
-      // Without the Try it panel the toggle only shows the form live: it says Preview, not Try it.
-      writeText(
-        tryIt,
-        this.words.text(
-          previewing ? "canvas.backToEditing" : this.canvasFeaturesValue.tryIt ? "canvas.tryIt" : "canvas.preview"
-        )
-      );
     }
     const note = this.root.querySelector<HTMLElement>("[data-previewing-note]");
     if (note) {
@@ -2241,18 +2230,6 @@ export class DatumBuilderCanvasElement extends BuilderPanelElement implements Te
         goStep(this.internals, Number(stepperGo.dataset.stepperGo));
         return;
       }
-      if (path.some((el) => el?.dataset?.tryIt !== undefined)) {
-        // Try it's panel takes the inspector's place, so edits not applied there are asked about
-        // first: a prompt in a drawer put away would go unseen. Back to editing asks nothing.
-        if (this.previewingValue || !this.ctrl) {
-          this.previewing = !this.previewingValue;
-        } else {
-          this.ctrl.requestLeave(() => {
-            this.previewing = true;
-          });
-        }
-        return;
-      }
       const action = path.find((el) => el?.dataset?.selectionAction !== undefined);
       if (action) {
         runSelectionAction(this.internals, action.dataset.selectionAction!);
@@ -2448,7 +2425,7 @@ export class DatumBuilderCanvasElement extends BuilderPanelElement implements Te
         this.stepHistory(historyStep);
         return;
       }
-      // Escape puts the folded width and zoom buttons away, focus back on the button that opened them.
+      // Escape puts the folded width buttons away, focus back on the button that opened them.
       if (
         keyEvent.key === "Escape" &&
         this.root.querySelector("[data-canvas-more]")?.getAttribute("aria-expanded") === "true"

@@ -179,6 +179,18 @@ release across npm, Maven Central and PyPI. 0.1.0, 0.2.0 and 0.3.0 are published
 
 ### Changed
 
+- The builder's bar leads with the document's name and undo and redo, centres the workspaces, and ends with what
+  can be done: search, a designer's views and its primary action (Preview PDF), Try it, the unsaved cue, the page's
+  own slots, Full window and the menu. Try it is on the bar in every workspace (`[data-try-it]` is now in
+  `<datum-builder>`'s shadow root, not the canvas's), and on a phone it is a glyph on the top row after undo and
+  redo, no longer on the bottom bar. The canvas's bar is a quiet row along the sheet's top edge: the widths and a
+  designer's tools at its start, the step switcher at its middle, the zoom at its end. The workspace tabs become a
+  menu under 1280px of builder, where it was 1024px, and the unsaved cue keeps only its dot under 1440px.
+- The `toolbar-start` slot is at the bar's end with the page's other slots, just before `canvas-actions`, where it
+  led the bar before undo and redo; its controls take the same pill look as the other slots' (a class of the
+  page's own still wins). A page that put a control there to lead the bar now finds it after Try it.
+- The component rail is one Add button above the strip, which opens the Components panel; adding a field is Add,
+  then a type from the panel (click or drag). The strip's items carry their word under their icon at every width.
 - `<datum-form>`'s `previousPage()`, `goToPage()` and `submit()` reject when the element has no form yet (no
   `definition` or `src`), as the element's other methods that answer a promise do, and as the two page moves
   already did when `features` leaves journeys out: until now they threw before returning a promise. A page that

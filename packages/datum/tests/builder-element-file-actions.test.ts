@@ -161,11 +161,10 @@ describe("<datum-form-builder> file actions", () => {
     expect(shownFileItems(element)).toEqual(["New form", "Open form file…", "Download form"]);
     // No Save: the element has nowhere to keep a form, and the page gave none.
     expect(q(element, "[data-file-save]").hidden).toBe(true);
-    // The menu is last on the bar, so nothing of it leads undo/redo: no divider there.
+    // The menu is last on the bar.
     const group = q(element, "[data-file-actions]");
     expect(group.parentElement!.matches(".bar-end")).toBe(true);
     expect(group.parentElement!.lastElementChild).toBe(group);
-    expect(q(element, "[data-host-sep]").hidden).toBe(true);
     const actions = element.fileActions;
     // With New comes the check that a New loses nothing.
     expect(Object.keys(actions)).toEqual(["new", "open", "download", "isEmpty"]);
@@ -181,11 +180,10 @@ describe("<datum-form-builder> file actions", () => {
     await ready(element);
     expect(shownFileItems(element)).toEqual([]);
     expect(element.fileActions).toEqual({});
-    // No file item, no rule above Dark mode (the menu stays for it), and no divider before undo/redo.
+    // No file item, and no rule above Dark mode (the menu stays for it).
     expect(q(element, "[data-file-actions]").hidden).toBe(false);
     expect(q(element, "[data-file-scheme-sep]").hidden).toBe(true);
     expect(q(element, "[data-file-scheme]").hidden).toBe(false);
-    expect(q(element, "[data-host-sep]").hidden).toBe(true);
 
     element.setAttribute("file-actions", "open, download");
     expect(shownFileItems(element)).toEqual(["Open form file…", "Download form"]);

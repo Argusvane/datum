@@ -37,7 +37,7 @@ describe("the bar's document label", () => {
     expect(face.querySelector("[data-document-kind]")!.textContent).toBe("Form");
     // The form has no options of its own: a label, not a button.
     expect(face.tagName).toBe("SPAN");
-    const centre = shell(element).querySelector("[data-bar-centre]")!;
+    const centre = shell(element).querySelector("[data-bar-doc]")!;
     expect(centre.contains(face)).toBe(true);
     // The language is no longer beside it: the switcher is in the Settings panel.
     expect(centre.querySelector("[data-locale-select]")).toBeNull();
@@ -69,7 +69,7 @@ describe("the strip in Form", () => {
     expect(element.builder!.controller.showHiddenComponents()).toBe(false);
   });
 
-  it("brings Form back when the palette is asked for from Logic, its rail's All components pressed", async () => {
+  it("brings Form back when the palette is asked for from Logic, its rail's Add pressed", async () => {
     const element = await mount();
     const builder = element.builder!;
     builder.setWorkspace("logic");
@@ -344,7 +344,7 @@ describe("Try it's panel", () => {
 });
 
 describe("a mode's bar actions", () => {
-  it("sit in the canvas's toolbar, the primary one the accent pill before Try it, and leave the bar's group empty", async () => {
+  it("sit in the canvas's toolbar but for the primary one, the accent pill before Try it on the bar, and leave the bar's group empty", async () => {
     const element = document.createElement("datum-form-builder");
     element.definition = {
       ...sampleDefinition(),
@@ -375,9 +375,11 @@ describe("a mode's bar actions", () => {
     const bar = shell(element)
       .querySelector("datum-builder-canvas")!
       .shadowRoot!.querySelector<HTMLElement>("[data-canvas-bar]")!;
-    const preview = bar.querySelector<HTMLElement>("[data-preview-pdf]")!;
-    expect(preview.classList.contains("canvas-try")).toBe(true);
-    expect(preview.nextElementSibling).toBe(bar.querySelector("[data-try-it]"));
+    // The primary action is on the shell's bar, the accent pill just before Try it; the canvas keeps the worded tools.
+    expect(bar.querySelector("[data-preview-pdf]")).toBeNull();
+    const preview = shell(element).querySelector<HTMLElement>(".bar-end > [data-preview-pdf]")!;
+    expect(preview.classList.contains("bar-btn")).toBe(true);
+    expect(preview.nextElementSibling).toBe(shell(element).querySelector("[data-try-it]"));
     for (const button of bar.querySelectorAll("[data-canvas-actions] > button")) {
       expect(button.classList.contains("canvas-tool")).toBe(true);
       expect(button.classList.contains("canvas-word")).toBe(true);

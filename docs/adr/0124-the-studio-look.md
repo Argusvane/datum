@@ -33,7 +33,7 @@ The builder also paints text and glyphs on `--db-accent`: pressed and selected c
 
 4. **Size tiers follow the builder's own box.** The shell's wrapper is a size container (`container: db-shell / size`), so a contained builder in a short host box is Short whatever the screen. Container queries decide, never script (the width observer that sets `data-narrow` and `data-phone` is ADR 0099's decision 11 and ADR 0137's).
    - Short (under 720px of shell height) is compact density: 8px insets, 34px controls, a slimmer strip.
-   - Under 1024px of shell width the workspace tabs become one native menu (ADR 0125).
+   - Under 1280px of shell width the workspace tabs become one native menu (ADR 0125).
    - A coarse pointer gets 44px targets.
    - The density reaches every panel through the inherited `--db-density-control-h`, which `--db-control-h` reads (a panel's own `:host` declarations would otherwise reset it).
 

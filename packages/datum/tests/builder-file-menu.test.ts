@@ -190,7 +190,7 @@ describe("the bar's File menu: opening it and its keys", () => {
     toggleOf(element).click();
     expect(menu.hidden).toBe(false);
     // In the builder: the bar's centre (Undo is disabled here, and a disabled button hears no click).
-    q(element, "[data-bar-centre]").click();
+    q(element, "[data-bar-doc]").click();
     expect(menu.hidden).toBe(true);
   });
 

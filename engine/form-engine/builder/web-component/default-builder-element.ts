@@ -191,11 +191,11 @@ export { type BuilderWorkspace, BUILDER_WORKSPACES, type BuilderWorkspaceChangeD
  * `undo()` / `redo()`. `.controller` exposes the shared {@link BuilderController} for
  * advanced hosts that want to lay the panels out themselves.
  *
- * The bar leads with the file actions — New, Open, Download — when the host supplies them
- * ({@link fileActions}). Three named slots take host controls, all on the bar: `toolbar-start`
- * follows the file actions (a save button), `toolbar` trails the row (a theme picker), and
- * `canvas-actions` — kept from when the canvas had a toolbar of its own — lands at the end
- * beside `toolbar`. A button or select slotted there, and a launcher slotted into `strip`,
+ * The bar's menu, last on it, holds the file actions — New, Open, Download — when the host
+ * supplies them ({@link fileActions}). Three named slots take host controls, all at the bar's
+ * end after Try it, in this order: `toolbar-start` (a save button, the one a phone keeps on its
+ * top row), `canvas-actions` — kept from when the canvas had a toolbar of its own — and
+ * `toolbar` (a theme picker). A button or select slotted there, and a launcher slotted into `strip`,
  * takes the builder's own look (see `BUILDER_HOST_CONTROL_STYLES`) unless a class of the
  * host's styles it.
  *
@@ -336,7 +336,7 @@ export class DatumBuilderElement extends HTMLElementBase {
   /**
    * Whether the Components palette's open or shut state is the shell's own doing: it
    * opens with an empty form to start on and stays shut on one with components, and a click on the
-   * canvas puts it away. The author's own move (a strip item, the rail's All components, the
+   * canvas puts it away. The author's own move (a strip item, Add, the
    * `panel` property, a remembered layout) takes the choice, and nothing is written to
    * `persist-panels` until then.
    */

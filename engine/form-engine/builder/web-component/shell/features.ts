@@ -16,11 +16,7 @@ import { renderAddRail } from "./shell-dom.js";
 import { syncTestsPanelFeatures, feedTestsPins } from "./tests-wiring.js";
 
 /** The markup keys whose words depend on the `features` list (see textKey); read again as the list changes. */
-export const FEATURE_WORD_KEYS: ReadonlySet<string> = new Set([
-  "shell.bottom.try",
-  "view.showHidden.label",
-  "view.showHidden.note"
-]);
+export const FEATURE_WORD_KEYS: ReadonlySet<string> = new Set(["view.showHidden.label", "view.showHidden.note"]);
 
 /**
  * The key a text is read under where the builder leaves a part out: with Try it
@@ -31,8 +27,6 @@ export function textKey(shell: ShellInternals, key: BuilderTextKey): BuilderText
   const previewOnly = !shell.featureEnabled("try-it");
   const noRules = !shell.featureEnabled("logic");
   switch (key) {
-    case "shell.bottom.try":
-      return previewOnly ? "shell.bottom.preview" : key;
     case "shell.menu.tryIt":
       return previewOnly ? "shell.menu.preview" : key;
     case "shell.command.tryIt":

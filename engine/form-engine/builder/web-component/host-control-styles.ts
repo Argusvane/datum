@@ -11,14 +11,13 @@
  * reset of the same weight earlier in the cascade loses (an adopted sheet comes after the
  * document's own sheets), and a class of the host's wins, in every state. Colours, corners
  * and sizes come from the `--db-*` tokens the shell declares on its host, which the slotted
- * controls inherit through the flat tree; no token of its own. The one fallback is the bar's tool
- * size, which the shell sets on its bar, not its host.
+ * controls inherit through the flat tree; no token of its own.
  */
 
 /**
  * Selects a host's bar control of one element type, slotted into any of the builder elements:
  * the engine's shell, the package's wrapper, and the PDF designer the wrapper is the base of.
- * `slots` narrows it to some of the bar's slots (the leading pill's, or the trailing ones).
+ * `slots` narrows it to some of the bar's slots.
  */
 function barControl(
   element: "button" | "select",
@@ -29,20 +28,14 @@ function barControl(
 
 const BAR_BUTTON = barControl("button");
 const BAR_SELECT = barControl("select");
-/** In the leading pill (.bar-start), beside undo and redo: borderless, like the shell's own bar buttons. */
-const LEAD_BUTTON = barControl("button", ["toolbar-start"]);
-/** On the backdrop at the bar's end: a pill of its own. */
-const END_BUTTON = barControl("button", ["toolbar", "canvas-actions", "history", "comments", "publish", "account"]);
-const END_SELECT = barControl("select", ["toolbar", "canvas-actions", "history", "comments", "publish", "account"]);
 const STRIP_BUTTON = `:where(datum-builder, datum-form-builder) > button:where([slot="strip"])`;
 // A phone's bottom bar marks the host's strip items data-bottom-item: each is a tab as wide as the shell's.
 
 /**
  * The stylesheet {@link adoptBuilderHostControlStyles} installs: the bar's button and select, the strip's launcher.
  *
- * The studio look: a host's control at the bar's end is a pill
- * on the backdrop — the surface, a card outline, the pill corner and shadow, the control height
- * — and one in the leading pill is a round borderless button like undo and redo. A host marks
+ * The studio look: a host's control on the bar (every slot is at its end) is a pill on the
+ * backdrop — the surface, a card outline, the pill corner and shadow, the control height. A host marks
  * its primary action (Save) with `data-builder-primary` for the accent pill; a class of the
  * host's own Save still wins. An icon-only button is a circle: the side padding is
  * what is left of the control height around the glyph, so a word grows the pill to fit.
@@ -66,12 +59,7 @@ ${BAR_BUTTON} {
   background: var(--db-surface);
   white-space: nowrap;
 }
-${END_BUTTON}, ${END_SELECT} { box-shadow: var(--db-shadow-pill); }
-${LEAD_BUTTON} {
-  min-width: var(--db-bar-tool, 38px); height: var(--db-bar-tool, 38px);
-  padding: 0 calc((var(--db-bar-tool, 38px) - var(--db-icon-size)) / 2);
-  border-color: transparent; background: transparent; color: var(--db-ink-muted);
-}
+${BAR_BUTTON}, ${BAR_SELECT} { box-shadow: var(--db-shadow-pill); }
 ${BAR_SELECT} {
   padding-block: 0; padding-inline: var(--db-space-4) var(--db-space-3);
   background: var(--db-surface);

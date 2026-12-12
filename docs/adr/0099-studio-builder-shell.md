@@ -26,24 +26,25 @@ The shell has state an author sets and expects to keep: which strip panel is ope
 
 ### 1. One bar
 
-The shell has one bar, in flow at the top of a flex column. It holds, in order:
+The shell has one bar, in flow at the top of a flex column, in three columns: what is being edited, where, and what can be done.
 
-- the leading group: the host's `toolbar-start` slot, undo and redo, and the command palette button;
-- the workspace tabs (ADR 0125);
-- at the centre, the label of the document on the page (decision 2);
-- the trailing group: the active mode's views switch (ADR 0141; its worded actions are in the canvas's toolbar), the full-window button, the host's `canvas-actions` and `toolbar` slots, the save cue (below), the host's `history`, `comments`, `publish` and `account` slots (each drawn only when filled), and the menu.
+- At the start: the label of the document on the page (decision 2), then undo and redo.
+- At the centre: the workspace tabs (ADR 0125). Under 1280px of shell they become a menu; where a host's controls still crowd the bar, the tabs scroll rather than run under either side.
+- At the end: the command palette button; the active mode's views switch and its primary action (ADR 0141); Try it (ADR 0141); the save cue (below); the host's `toolbar-start`, `canvas-actions`, `toolbar`, `history`, `comments`, `publish` and `account` slots (each drawn only when filled); the full-window button; and the menu.
+
+The end keeps its one-row width; the start gives way first, the document's name taking an ellipsis, so the workspaces stay centred while there is room.
 
 The bar owns the controls it shows: it subscribes to the active controller and calls the controller's methods (`undo`, `redo`). Cmd/Ctrl+Z is also bound on the canvas and the outline. A button or select a host slots onto the bar, or a launcher onto the strip, is drawn in the builder's look from its `--db-*` tokens, and any class of the host's still wins (ADR 0118, decision 3). The menu is the last control on the bar; its items and Save are ADR 0118's, and the Dark mode item is ADR 0157's.
 
 **Full window.** The bar's button sets `full-window`, and the builder is then fixed over the whole browser window with the page's scroll held until it leaves. `builder-full-window-change` (`datum-builder-full-window-change` on the wrapper) reports a change. Escape does not leave full window, because Escape is the canvas's "clear the selection" and one key must not do both.
 
-**The save cue** shows only while the host reports the form unsaved (`saveState`). It is a pill with a dot and its words, "Changes not saved", in the warning ink: a state must be a word and a mark, not a hue alone. A phone's menu drawer carries the same words in its state line.
+**The save cue** shows only while the host reports the form unsaved (`saveState`). It is a pill with a dot and its words, "Changes not saved", in the warning ink: a state must be a word and a mark, not a hue alone. Under 1440px of shell it keeps the dot, its words still read and in its tooltip. A phone's menu drawer carries the same words in its state line.
 
 Dialogs, confirmations, the roving toolbars and the leave guard are the shell's shared interaction patterns, in ADR 0179.
 
 ### 2. The bar names the document
 
-At the bar's centre (`[data-bar-centre]`) one label (`[data-document-face]`) names the document on the page: its name (the form's title, drafted, or the layout's or journey's label, with the full name as its tooltip), its kind (Form, PDF layout, Journey; absent while a mode has no document yet), and its Default and badge words, as pills. While a switch is under way the face is `aria-busy`. A document with options of its own makes the label the button for its menu. Duplicate and Delete go through the unsaved-edits guard, and Delete is asked twice. Documents are switched on the Journeys and PDF overviews (ADR 0125), through the command palette, and through `selectDocument` and `setMode()`; they are added through an overview's New, the palette, and `newDocument`.
+At the bar's start (`[data-bar-doc]`) one label (`[data-document-face]`) names the document on the page: its name (the form's title, drafted, or the layout's or journey's label, with the full name as its tooltip), its kind (Form, PDF layout, Journey; absent while a mode has no document yet), and its Default and badge words, as pills. While a switch is under way the face is `aria-busy`. A document with options of its own makes the label the button for its menu. Duplicate and Delete go through the unsaved-edits guard, and Delete is asked twice. Documents are switched on the Journeys and PDF overviews (ADR 0125), through the command palette, and through `selectDocument` and `setMode()`; they are added through an overview's New, the palette, and `newDocument`.
 
 Where the add popover opens depends on what is on the page: when the mode's designer is already there, it is anchored on the document label; otherwise the shell enters the overview and the flow runs with no anchor, so the popover is centred near the builder's top. An overview's own New anchors on its button (ADR 0125 decision 6).
 
@@ -61,7 +62,7 @@ Which workspace offers which panel is ADR 0125's. Clicking the open panel's item
 
 The wrap is a flex column: the bar, then the body. `layout="page"` (the default) pins the whole shell to the window below `--db-shell-top`; `layout="contained"` fills the element's box. The two differ by one rule each.
 
-The body is a row. The strip (with the component rail above it in the Form workspace) is a floating card of icons at the start edge. The canvas takes the whole width beside the strip. The side column and the inspector are not columns of the row: each is absolutely placed over the canvas as a drawer at every width (decisions 7 and 8), resized by width only (`--db-side-w`, `--db-props-w`, rewritten by two grips; decision 9), and the inspector folds to a stub.
+The body is a row. The strip (with Add above it in the Form workspace, ADR 0126) is a floating card at the start edge, each item its icon over its word. The canvas takes the whole width beside the strip. The side column and the inspector are not columns of the row: each is absolutely placed over the canvas as a drawer at every width (decisions 7 and 8), resized by width only (`--db-side-w`, `--db-props-w`, rewritten by two grips; decision 9), and the inspector folds to a stub.
 
 A set sheet width (a device width, a dragged or fixed width) keeps its size and the page scrolls sideways to the rest; the default sheet narrows only to the room decision 14 leaves beside a drawer. The look is a floating one (ADR 0124) drawn on these mechanics: every inset is a constant, and nothing is measured from script.
 
@@ -71,7 +72,7 @@ A set sheet width (a device width, a dragged or fixed width) keeps its size and 
 
 A switch goes through the active controller's unsaved-edits guard, then `setMode()` and `documents.select()`; the shell reads `mode.controller` again afterwards (it may be a getter) and re-points the panels and the bar when the instance changed. `builder-document-change` reports a move.
 
-A mode's `barActions` are the controls the shell draws for it: a views switch on the bar, its actions in the canvas's toolbar (ADR 0141). `showCanvasSurface(surface, options)` puts an element on the canvas in the sheet's place, the panels staying; what the canvas bar may do over it is ADR 0141's.
+A mode's `barActions` are the controls the shell draws for it: a views switch and its primary action on the bar, its other actions on the canvas's row (ADR 0141). `showCanvasSurface(surface, options)` puts an element on the canvas in the sheet's place, the panels staying; what the canvas's row may do over it is ADR 0141's.
 
 The PDF mode keeps one controller per layout (ADR 0044) and a populated-form layout is edited as a tree (ADR 0057); the shell treats both as any other mode.
 
@@ -108,7 +109,7 @@ The shell watches its wrap's own width (a `ResizeObserver`, and the window's `re
 
 ### 12. Inside the canvas, the width tokens mean how far a drawer reaches over it
 
-The shell sets `--db-side-w` to `0px` on `datum-builder-canvas` while the side column is folded, and `--db-props-w` to `0px` while the inspector is folded or has nothing to show (52px for its stub). The controls pinned to the canvas's start or end edge read them, so a drawer never hides them: the canvas bar, the selection bar, the journey map's head and foot (ADR 0119). The sheet reads `--db-side-w` too (decision 14); a mode's own surface (the journey map, a template's pages) does not move. ADR 0171 holds how the Journeys workspace's Step view keeps its sheet clear of the drawers.
+The shell sets `--db-side-w` to `0px` on `datum-builder-canvas` while the side column is folded, and `--db-props-w` to `0px` while the inspector is folded or has nothing to show (52px for its stub). The controls pinned to the canvas's start or end edge read them, so a drawer never hides them: the canvas's row, the selection bar, the journey map's head and foot (ADR 0119). The sheet reads `--db-side-w` too (decision 14); a mode's own surface (the journey map, a template's pages) does not move. ADR 0171 holds how the Journeys workspace's Step view keeps its sheet clear of the drawers.
 
 ### 13. The names stay small
 

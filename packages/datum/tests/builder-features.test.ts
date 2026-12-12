@@ -239,7 +239,7 @@ describe("without a features list the builder is today's, byte for byte", () => 
     expect(element.modes.map((mode) => mode.id)).toEqual(["form", "pdf", "journeys"]);
     expect(shell(element).querySelector<HTMLElement>("[data-palette-open]")!.hidden).toBe(false);
     expect(shell(element).querySelector<HTMLElement>("[data-settings-submit]")!.hidden).toBe(false);
-    const tryIt = canvas(element).shadowRoot!.querySelector<HTMLElement>("[data-try-it]")!;
+    const tryIt = shell(element).querySelector<HTMLElement>("[data-try-it]")!;
     expect(tryIt.hidden).toBe(false);
     const root = await inspect(element);
     expect(root.querySelector("#prop-id")).toBeTruthy();
@@ -374,7 +374,7 @@ describe('features="minimal": the form alone', () => {
     await element.openPalette();
     off();
     // Edit / Preview is the canvas's own and stays; Try it, the panel beside the live form (and its chunk), is the feature.
-    const toggle = canvas(element).shadowRoot!.querySelector<HTMLElement>("[data-try-it]")!;
+    const toggle = shell(element).querySelector<HTMLElement>("[data-try-it]")!;
     expect(toggle.hidden).toBe(false);
     canvas(element).previewing = true;
     expect(canvas(element).previewing).toBe(true);
@@ -544,7 +544,7 @@ describe("a list names what exists", () => {
 
   it("offers Try it for its token", async () => {
     const element = await mount({ features: "try-it" });
-    expect(canvas(element).shadowRoot!.querySelector<HTMLElement>("[data-try-it]")!.hidden).toBe(false);
+    expect(shell(element).querySelector<HTMLElement>("[data-try-it]")!.hidden).toBe(false);
     expect(shell(element).querySelector<HTMLElement>("[data-settings-submit]")!.hidden).toBe(false);
     canvas(element).previewing = true;
     expect(canvas(element).previewing).toBe(true);

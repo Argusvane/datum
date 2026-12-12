@@ -21,7 +21,7 @@ export function wrapperStyles(): string {
     :host {
       display: block;
       /* Layout (the shell's own, never a theme's): the strip card's width and the inset every card keeps from the edges and each other. */
-      --db-strip-w: 52px;
+      --db-strip-w: 64px;
       --db-gap: 12px;
       --db-side-w: 240px;
       --db-props-w: 300px;
@@ -97,16 +97,17 @@ ${Object.entries(PANEL_DRAWER_WIDTHS)
      * tabs off centre), and the tabs take only what they need.
      */
     /*
-     * Three columns: the controls either side keep their one-row width (max-content) and the
-     * document tabs between them take what is left and scroll, so a form with many layouts
-     * never wraps the bar; with room to spare the tabs sit centred. On a narrow shell
-     * (data-narrow) the sides give way instead and wrap, with the tabs held to
-     * half the bar.
+     * Three columns: what is being edited (the document's name, then undo and redo), the
+     * workspaces centred, and the actions at the end. The end keeps its one-row width
+     * (max-content); the leading column gives way first, the document's name taking an
+     * ellipsis, so the workspaces stay centred for as long as there is room. Where a page's
+     * own controls still crowd the bar, the tabs scroll rather than run under either side.
+     * On a narrow shell (data-narrow) the leading column takes what is left.
      */
     .bar {
       position: relative; z-index: 4;
       flex: none;
-      display: grid; grid-template-columns: minmax(max-content, 1fr) minmax(0, auto) minmax(max-content, 1fr);
+      display: grid; grid-template-columns: minmax(min-content, 1fr) minmax(0, auto) minmax(max-content, 1fr);
       align-items: center; column-gap: var(--db-space-2);
       /* Studio: the bar is a row of pills on the backdrop, not a band of its own. */
       background: transparent;
@@ -117,8 +118,8 @@ ${Object.entries(PANEL_DRAWER_WIDTHS)
     .bar-start, .bar-end {
       display: flex; align-items: center; gap: var(--db-space-2); flex-wrap: wrap; min-width: 0;
     }
-    /* The leading group (file actions, the host's leading controls, undo and redo) is one pill. */
-    .bar-start { justify-self: start; }
+    /* Undo and redo are one pill, after the document's name. */
+    .bar-start { flex: none; }
     /* A mode's views switch is a pill of the same look, drawn by the shell: .bar-group. */
     .bar-start, .bar-group {
       gap: var(--db-space-half);
@@ -140,11 +141,12 @@ ${Object.entries(PANEL_DRAWER_WIDTHS)
     .bar-group .bar-seg .bar-btn { padding: 0 var(--db-space-4); color: var(--db-ink-muted); }
     .bar-group .bar-seg .bar-btn:hover { background: var(--db-surface-hover); color: var(--db-ink); }
     .bar-group .bar-seg .bar-btn[aria-pressed="true"] { background: var(--db-selected); color: var(--db-selected-ink); }
-    /* The leading column: the leading pill, then the workspaces. */
-    .bar-lead { display: flex; align-items: center; gap: var(--db-space-2); flex-wrap: wrap; min-width: 0; justify-self: start; }
-    /* The workspaces: a pill of segments, the current one in the selected fill. */
-    .workspaces { display: flex; align-items: center; min-width: 0; }
+    /* The leading column: the document's pill, then undo and redo, on one row; the name gives way. */
+    .bar-lead { display: flex; align-items: center; gap: var(--db-space-2); flex-wrap: nowrap; min-width: 0; justify-self: start; max-width: 100%; }
+    /* The workspaces: a pill of segments, the current one in the selected fill, at the bar's centre. */
+    .workspaces { display: flex; align-items: center; min-width: 0; max-width: 100%; justify-self: center; }
     .workspace-tabs {
+      max-width: 100%; overflow-x: auto; scrollbar-width: none;
       display: flex; align-items: center; gap: var(--db-space-half);
       padding: var(--db-space-1);
       background: var(--db-surface); border: var(--db-border-w) solid var(--db-line-card);
@@ -155,6 +157,8 @@ ${Object.entries(PANEL_DRAWER_WIDTHS)
       background: transparent; color: var(--db-ink-muted); font: inherit; font-size: var(--db-text-base); font-weight: 500; cursor: pointer;
       transition: background var(--db-motion-fast) var(--db-ease);
     }
+    .workspace-tabs::-webkit-scrollbar { display: none; }
+    .workspace-tab { flex: none; }
     .workspace-tab:hover { background: var(--db-surface-hover); color: var(--db-ink); }
     .workspace-tab[aria-selected="true"] { background: var(--db-selected); color: var(--db-selected-ink); }
     .workspace-tab[hidden] { display: none; }
@@ -169,6 +173,7 @@ ${Object.entries(PANEL_DRAWER_WIDTHS)
       position: absolute; inset-block-start: 0; inset-inline-end: 0; display: inline-grid; place-items: center; min-width: 16px; height: 16px; padding: 0 4px;
       border-radius: var(--db-radius-pill); background: var(--db-danger); color: var(--db-surface); font-size: var(--db-text-xs); font-weight: 600; line-height: 1; pointer-events: none;
     }
+    .strip-count::before { content: attr(data-count); }
     .workspace-menu {
       display: none; height: 40px; padding: 0 var(--db-space-3); font: inherit; font-size: var(--db-text-base); font-weight: 500;
       color: var(--db-ink); background: var(--db-surface); border: var(--db-border-w) solid var(--db-line-card);
@@ -178,12 +183,10 @@ ${Object.entries(PANEL_DRAWER_WIDTHS)
     [data-out-of-workspace] { display: none !important; }
     .strip ::slotted([data-out-of-workspace]) { display: none !important; }
     /*
-     * Narrow: the sides take what their controls need and the centre the rest, the document's
-     * name giving way first. Shared equally, an empty end column took a third of the bar and
-     * folded the leading controls onto three rows.
+     * Narrow: the workspaces' menu and the end take what they need and the leading column the
+     * rest, the document's name giving way first.
      */
-    .wrap[data-narrow] .bar { grid-template-columns: max-content minmax(0, 1fr) max-content; }
-    .wrap[data-narrow] .bar-centre { justify-content: flex-start; }
+    .wrap[data-narrow] .bar { grid-template-columns: minmax(0, 1fr) auto max-content; }
     .bar-sep { width: var(--db-border-w, 1px); height: 22px; background: var(--db-line-divider); margin: 0 var(--db-space-1); }
     .bar-sep[hidden] { display: none; }
     /* An icon button on the bar: undo, redo, the show-hidden toggle, the tab menu, the add button. */
@@ -204,8 +207,6 @@ ${Object.entries(PANEL_DRAWER_WIDTHS)
       background: var(--db-selected); color: var(--db-selected-ink);
     }
     .bar-btn[hidden] { display: none; }
-    /* At the shell's edge, the leading pill's tooltips start under their button. */
-    .bar-start [data-tip]::after { left: auto; inset-inline-start: 0; transform: none; }
     .bar-end > :last-child[data-tip]::after { left: auto; inset-inline-end: 0; transform: none; }
     /* The way back to an overview is words, not a glyph: as wide as they are, in ink. Not while the form is tried (Back to editing comes first). */
     .bar-btn.bar-back { width: auto; padding: 0 var(--db-space-3); color: var(--db-ink); font-size: var(--db-text-base); white-space: nowrap; }
@@ -297,7 +298,7 @@ ${TIP_STYLES}
      * options of its own (a journey, a layout: rename, duplicate, order, default, delete) makes
      * the label the button that opens them.
      */
-    .bar-centre { display: flex; align-items: center; justify-content: center; gap: var(--db-space-2); min-width: 0; }
+    .bar-doc { display: flex; align-items: center; gap: var(--db-space-2); min-width: 0; flex: 0 1 auto; }
     .documents {
       position: relative;
       display: flex; align-items: center;
@@ -323,11 +324,12 @@ ${TIP_STYLES}
     button.document-face:hover { background: var(--db-surface-hover); }
     button.document-face[aria-expanded="true"] { background: var(--db-selected); color: var(--db-selected-ink); }
     .document-face[aria-busy="true"] { opacity: .6; cursor: progress; }
-    .document-face-name { min-width: 6ch; overflow: hidden; text-overflow: ellipsis; font-weight: 600; }
+    .document-face-name { min-width: 6ch; flex: 0 1 auto; overflow: hidden; text-overflow: ellipsis; font-weight: 600; }
     /* What kind of document it is, and a word its mode puts beside it (Default, Conditional): small pills. */
     /* A chip too long for the room is cut with an ellipsis, never clipped bare; its title carries the whole word. */
+    /* The chips give way before the name: on a crowded bar they shrink to their 3ch first. */
     .document-face-type, .document-face-badge {
-      flex: 0 1 auto; min-width: 3ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 0 var(--db-space-2); border-radius: var(--db-radius-pill);
+      flex: 0 1000 auto; min-width: 3ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 0 var(--db-space-2); border-radius: var(--db-radius-pill);
       background: var(--db-surface-sunken); color: var(--db-ink-muted);
       font-size: var(--db-text-xs); font-weight: 500; line-height: 20px;
     }
@@ -367,8 +369,8 @@ ${TIP_STYLES}
       position: relative;
     }
     /*
-     * Studio: the component rail and the strip are cards floating at the start edge, one over
-     * the other, each as tall as its items; the column scrolls them when the shell is short.
+     * Studio: Add and the strip are one card floating at the start edge, Add over the strip's
+     * items, as tall as they are; the column scrolls them when the shell is short.
      * It reaches 320px past them (its margin gives that back, the pointer passes through) over the drawer, for their tooltips.
      */
     .rails {
@@ -388,27 +390,38 @@ ${TIP_STYLES}
       padding: 6px 0;
       background: var(--db-surface);
       border: var(--db-border-w) solid var(--db-line-card);
-      border-radius: calc(var(--db-strip-w) / 2);
+      border-radius: var(--db-radius-xl);
       box-shadow: var(--db-shadow-card);
     }
+    /* Add heads the strip, in one card with it: a divider between, no gap. */
+    .add-rail:not([hidden]) { padding-bottom: var(--db-space-1); border-bottom: 0; border-end-start-radius: 0; border-end-end-radius: 0; box-shadow: none; }
+    .add-rail:not([hidden]) + .strip { margin-top: calc(-1 * var(--db-space-2)); padding-top: var(--db-space-2); border-top-color: transparent; border-start-start-radius: 0; border-start-end-radius: 0; }
+    .add-rail:not([hidden]) + .strip::before {
+      content: ""; display: block; width: 32px; height: var(--db-border-w); margin-bottom: var(--db-space-1); background: var(--db-line-divider);
+    }
+    /* An item: its glyph over its word, the word the name a pointer user reads (the tooltip has the whole title). */
     .strip-btn {
-      display: inline-flex; align-items: center; justify-content: center;
-      width: 40px; height: 40px; padding: 0; flex: none;
-      border: 0; border-radius: var(--db-radius-pill);
+      display: inline-flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
+      width: calc(var(--db-strip-w) - 8px); min-height: 48px; padding: var(--db-space-1) 2px; flex: none;
+      border: 0; border-radius: var(--db-radius-lg);
       background: transparent; color: var(--db-ink-muted); cursor: pointer;
+      font: inherit;
       transition: background var(--db-motion-fast) var(--db-ease);
+    }
+    .strip-label {
+      display: block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+      font-size: var(--db-text-xs); font-weight: 500; line-height: 1.2;
     }
     .strip-btn:hover { background: var(--db-surface-hover); color: var(--db-ink); }
     .strip-btn[aria-selected="true"] { background: var(--db-selected); color: var(--db-selected-ink); }
     .strip-btn[hidden] { display: none; }
     .strip-btn svg { width: var(--db-icon-size, 16px); height: var(--db-icon-size, 16px); pointer-events: none; }
-    /* A type on the rail drags as a palette row does: the hand says so before the first try. */
-    .rail-btn[data-rail-add] { cursor: grab; }
-    .rail-btn[data-rail-add]:active { cursor: grabbing; }
-    .rail-more { background: var(--db-surface-sunken); }
+    /* Add: its glyph in an accent circle and its word in the accent ink; open, the palette's selected fill. */
+    .rail-more { color: var(--db-accent-text); }
+    .rail-more > .glyph { width: 28px; height: 28px; display: grid; place-items: center; border-radius: 50%; background: var(--db-accent); color: var(--db-accent-ink); }
+    .rail-more .strip-label { font-weight: 600; }
+    .rail-more:hover { color: var(--db-accent-text); }
     .rail-more[aria-pressed="true"] { background: var(--db-selected); color: var(--db-selected-ink); }
-    .rail-btn .palette-icon { width: var(--db-icon-size, 16px); height: var(--db-icon-size, 16px); pointer-events: none; }
-    .rail-btn .palette-icon--text { width: auto; height: auto; font-size: var(--db-text-sm); }
     /* The strip's tab list, inside its card. */
     .strip-tabs { display: flex; flex-direction: column; align-items: center; gap: var(--db-space-half); }
     /*
@@ -423,6 +436,37 @@ ${TIP_STYLES}
       color: var(--db-warn); font-size: var(--db-text-sm); font-weight: 500; white-space: nowrap; cursor: default;
     }
     .save-cue[hidden] { display: none; }
+    /* Under 1440px of shell the cue keeps its dot: its words are still read, and in its title. */
+    @container db-shell (max-width: 1439px) {
+      .save-cue-text { ${SR_ONLY} }
+      .save-cue { padding: 0; width: 28px; justify-content: center; }
+    }
+    /*
+     * Try it, on the bar: a pill on the backdrop like a host's, its glyph and word in the
+     * accent, so it reads as an action beside the host's accent Save without competing with it.
+     * Back to editing (pressed) takes the selected fill.
+     */
+    .bar-try {
+      display: inline-flex; align-items: center; gap: var(--db-space-2); flex: none;
+      height: var(--db-control-h); padding: 0 var(--db-space-4) 0 var(--db-space-3);
+      border: var(--db-border-w) solid var(--db-line-card); border-radius: var(--db-radius-pill);
+      background: var(--db-surface); box-shadow: var(--db-shadow-pill); color: var(--db-accent-text);
+      font: inherit; font-size: var(--db-text-base); font-weight: 600; white-space: nowrap; cursor: pointer;
+      transition: background var(--db-motion-fast) var(--db-ease);
+    }
+    .bar-try:hover { background: var(--db-surface-hover); }
+    .bar-try[aria-pressed="true"] { background: var(--db-selected); border-color: var(--db-selected); color: var(--db-selected-ink); }
+    .bar-try[aria-pressed="true"] [data-try-it-play], .bar-try:not([aria-pressed="true"]) [data-try-it-back] { display: none; }
+    .bar-try svg { flex: none; }
+    .bar-try[hidden] { display: none; }
+    /* A mode's primary action (Preview PDF), just before Try it: the accent pill, worded. */
+    .bar-end > .bar-btn[data-builder-primary] {
+      width: auto; height: var(--db-control-h); padding: 0 var(--db-space-4);
+      background: var(--db-accent); color: var(--db-accent-ink); font-size: var(--db-text-base); font-weight: 600;
+      white-space: nowrap; box-shadow: var(--db-shadow-pill);
+    }
+    .bar-end > .bar-btn[data-builder-primary]:hover:not(:disabled) { background: var(--db-accent-hover); color: var(--db-accent-ink); }
+    .bar-end > .bar-btn[data-builder-primary]:disabled { opacity: .5; }
     .save-cue-dot { flex: none; width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
     .sr-only { ${SR_ONLY} }
     /* A host's own strip items sit with the launchers: the strip sizes them, and the builder's host-control sheet (BUILDER_HOST_CONTROL_STYLES) dresses them like .strip-btn unless a class of the host's does. */
@@ -678,18 +722,20 @@ ${PANEL_BOX_STYLES}
      * --db-density-control-h), a slimmer strip.
      */
     @container db-shell (max-height: 719px) {
-      .bar, .body { --db-gap: 8px; --db-density-control-h: 34px; --db-strip-w: 46px; }
+      .bar, .body { --db-gap: 8px; --db-density-control-h: 34px; --db-strip-w: 58px; }
       .bar { --db-bar-tool: 32px; }
       .document-face { height: 32px; }
-      .strip-btn { width: 34px; height: 34px; }
+      .strip-btn { min-height: 42px; gap: 2px; }
+      .rail-more > .glyph { width: 24px; height: 24px; }
       .strip, .add-rail { padding: 4px 0; }
-      /* Short: the rail keeps its first five types; All components has the rest. */
-      .add-rail [data-rail-rank]:not([data-rail-rank="0"], [data-rail-rank="1"], [data-rail-rank="2"], [data-rail-rank="3"], [data-rail-rank="4"]) { display: none; }
       .workspace-tab { height: 32px; padding: 0 var(--db-space-3); }
       .workspace-menu { height: 34px; }
     }
-    /* Narrow (under 1024px of shell): the workspaces become a menu. */
-    @container db-shell (max-width: 1023px) {
+    /*
+     * Under 1280px of shell the workspaces become a menu: the bar's centre column holds them
+     * between the document's name and the actions, and seven tabs no longer fit beside both.
+     */
+    @container db-shell (max-width: 1279px) {
       .workspace-tabs { display: none; }
       .workspace-menu { display: block; }
     }
@@ -697,7 +743,7 @@ ${PANEL_BOX_STYLES}
     @media (pointer: coarse) {
       .bar, .body { --db-density-control-h: 44px; }
       .bar { --db-bar-tool: 44px; }
-      .strip-btn { width: 44px; height: 44px; }
+      .strip-btn { min-height: 52px; }
       .workspace-tab { height: 44px; }
       .document-face { height: 44px; }
     }

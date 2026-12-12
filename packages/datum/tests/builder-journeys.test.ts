@@ -312,7 +312,7 @@ async function openTry(element: DatumFormBuilderElement): Promise<HTMLElement> {
   if (element.builder?.mode === "journeys" && element.journeyMode?.view === "map") {
     await showStep(element);
   }
-  canvasRoot(element).querySelector<HTMLElement>("[data-try-it]")!.click();
+  shell(element).querySelector<HTMLElement>("[data-try-it]")!.click();
   await until(() => tryJourneyCard(element) !== null && tryHeading(element) !== "");
   return tryForm(element)!;
 }
@@ -417,12 +417,12 @@ describe("<datum-form-builder> journeys", () => {
       await openJourneys(element);
       // Nothing of the Try it surface is on the page yet: not its card.
       expect(tryJourneyCard(element)).toBeNull();
-      canvasRoot(element).querySelector<HTMLElement>("[data-try-it]")!.click();
+      shell(element).querySelector<HTMLElement>("[data-try-it]")!.click();
       // The form runs over the canvas's own preview while the chunk is coming; the load fails and
       // is said once, and Try it ends with the form still on the page, the Journey card never drawn.
       await until(() => errors.includes("The journey preview could not be loaded"), 3000);
       expect(errors.filter((message) => message === "The journey preview could not be loaded")).toHaveLength(1);
-      await until(() => canvasRoot(element).querySelector("[data-try-it]")?.textContent === "Try it", 3000);
+      await until(() => shell(element).querySelector("[data-try-it]")?.textContent === "Try it", 3000);
       expect(tryJourneyCard(element)).toBeNull();
       expect(tryForm(element)).not.toBeNull();
     } finally {
@@ -1063,7 +1063,7 @@ describe("<datum-form-builder> journeys", () => {
     expect(element.journeyMode!.previewRuntime!.state().values.fullName).toBeUndefined();
 
     // Back to editing: the step's sheet is back.
-    canvasRoot(element).querySelector<HTMLElement>("[data-try-it]")!.click();
+    shell(element).querySelector<HTMLElement>("[data-try-it]")!.click();
     await until(() => !canvasRoot(element).querySelector("[data-shell='wrap']")?.getAttribute("data-trying"));
     expect(element.journeyMode!.previewRuntime).toBeUndefined();
     await until(() => sheet(element)?.querySelector("[data-journey-heading]"));
@@ -1184,7 +1184,7 @@ describe("<datum-form-builder> journeys", () => {
     await until(() => element.journeyMode!.view === "step" && controller.selectedComponentId() === plain);
     await until(() => sheet(element)?.querySelector("[data-journey-heading]"));
     // Try it ended: the button is back to "Try it" and the trying state is gone.
-    expect(canvasRoot(element).querySelector<HTMLElement>("[data-try-it]")!.textContent).toBe("Try it");
+    expect(shell(element).querySelector<HTMLElement>("[data-try-it]")!.textContent).toBe("Try it");
     expect(canvasRoot(element).querySelector("[data-shell='wrap']")?.getAttribute("data-trying")).toBeUndefined();
     // Focus goes to the Step button.
     expect(shell(element).activeElement).toBe(viewButton(element, "step"));
@@ -3034,7 +3034,7 @@ describe("the Step view on the bar and its palette", () => {
     // The way back to the journeys list is the bar's, as in the other designers; no Edit | Preview switch beside Try it.
     expect(shell(element).querySelector<HTMLElement>("[data-overview-back]")!.textContent).toBe("‹ Journeys");
     expect(canvas.querySelector("[data-canvas-bar] [data-segmented]")).toBeNull();
-    expect(canvas.querySelector("[data-try-it]")).not.toBeNull();
+    expect(shell(element).querySelector<HTMLElement>("[data-try-it]")!.hidden).toBe(false);
 
     // The next step: its name, the sheet drawn on it, the step selected for the inspector.
     canvas.querySelector<HTMLElement>('[data-stepper-go="1"]')!.click();

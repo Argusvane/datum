@@ -1,6 +1,6 @@
 /**
  * The phone tier's look: the shell under 768px of its
- * own box. One top row (the Menu button, undo and redo, the host's Save), the strip and the
+ * own box. One top row (the Menu button, undo and redo, Try it, the host's Save), the strip and the
  * rail laid flat as a bottom bar, every drawer a bottom sheet over a scrim, and a menu drawer
  * from the start edge for everything the wide bar holds.
  *
@@ -15,8 +15,8 @@
 export const PHONE_BOTTOM_BAR_MAX = 4;
 
 /**
- * The bottom bar's order: Add first, then Outline and Try it in Form, the
- * Form settings panel in a designer, then the rest. Lower comes first; a host's item after the
+ * The bottom bar's order: Add first, then Outline in Form, the Form settings panel in a
+ * designer, then the rest (Try it is on the top row). Lower comes first; a host's item after the
  * shell's, Results and More last.
  */
 export const PHONE_BOTTOM_ORDER: Readonly<Record<string, number>> = {
@@ -25,7 +25,6 @@ export const PHONE_BOTTOM_ORDER: Readonly<Record<string, number>> = {
   // The Form fields panel (a journey's Step view): the other way to fill a step, next to the palette.
   fields: 1.5,
   outline: 2,
-  try: 3,
   form: 4,
   variables: 5,
   chrome: 6,
@@ -41,7 +40,7 @@ export const PHONE_BOTTOM_ORDER: Readonly<Record<string, number>> = {
 
 export const PHONE_SHELL_STYLES = `
     /* Parts only the phone tier draws: absent at every other width. */
-    .menu-open, .document-back, .sheet-head, .db-scrim, .menu-drawer, .more-sheet, .bottom-btn, .strip-label { display: none; }
+    .menu-open, .document-back, .sheet-head, .db-scrim, .menu-drawer, .more-sheet, .bottom-btn { display: none; }
     .bar-history { display: contents; }
 
     .wrap[data-phone] {
@@ -56,13 +55,13 @@ export const PHONE_SHELL_STYLES = `
     .wrap[data-phone][data-overview] { --db-bottom-bar-h: 0px; }
     .wrap[data-phone][data-sheet-tall] { --db-sheet-h: calc(100% - 8px); }
 
-    /* The top row: Menu (or a designer's back title), undo and redo, the host's Save. Nothing else. */
+    /* The top row: Menu (or a designer's back title), undo and redo, Try it, the host's Save. Nothing else. */
     .wrap[data-phone] .bar {
       display: flex; align-items: center; gap: var(--db-space-2);
       padding: var(--db-space-2) var(--db-space-2) 0;
     }
     .wrap[data-phone] :is(.bar-lead, .bar-start) { display: contents; }
-    .wrap[data-phone] :is(.workspaces, .bar-centre, [data-palette-open], [data-host-sep], [data-overview-back], [data-overview-back-sep]) { display: none; }
+    .wrap[data-phone] :is(.workspaces, .bar-doc, [data-overview-back], [data-overview-back-sep]) { display: none; }
     /*
      * Orders below zero: a host's Save comes through a forwarding slot (datum-form-builder's), whose
      * order cannot be set from here, so it keeps the default 0 and lands last on its own.
@@ -105,17 +104,30 @@ export const PHONE_SHELL_STYLES = `
     }
     .wrap[data-phone] .bar-history .bar-btn { width: 44px; height: 44px; }
     /* A renamed document's box takes the row while it is up. */
-    .wrap[data-phone] .bar-centre:has(.document-rename) {
+    .wrap[data-phone] .bar-doc:has(.document-rename) {
       display: flex; position: absolute; inset: var(--db-space-2) var(--db-space-2) auto; z-index: 2; justify-content: stretch;
     }
-    .wrap[data-phone] .bar-centre:has(.document-rename) .documents { flex: 1; }
-    .wrap[data-phone] .bar-centre:has(.document-rename) .document-rename { flex: 1; width: auto; height: 40px; font-size: var(--db-text-lg); }
-    /* The wide bar's end: gone, but for a file's message, which shows under the row. */
-    .wrap[data-phone] .bar-end {
+    .wrap[data-phone] .bar-doc:has(.document-rename) .documents { flex: 1; }
+    .wrap[data-phone] .bar-doc:has(.document-rename) .document-rename { flex: 1; width: auto; height: 40px; font-size: var(--db-text-lg); }
+    /*
+     * The wide bar's end: gone, but for Try it (its glyph, after undo and redo), the host's
+     * leading controls (its Save), which end the top row, and a file's message, which shows
+     * under the row.
+     */
+    .wrap[data-phone] .bar-end { display: contents; }
+    .wrap[data-phone] .bar-end > :not(.file-actions, slot[name="toolbar-start"], .bar-try) { display: none; }
+    .wrap[data-phone] .bar-try:not([hidden]) {
+      order: -1; flex: none; width: 48px; height: 48px; padding: 0; justify-content: center;
+    }
+    /* SR_ONLY written out: this sheet stays a plain string, so bundles that never draw a phone drop it. */
+    .wrap[data-phone] .bar-try-label {
+      position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
+    }
+    .wrap[data-phone] .bar-try svg { width: 18px; height: 18px; }
+    .wrap[data-phone] .file-actions:not([hidden]) {
       position: absolute; top: calc(100% + var(--db-space-1)); inset-inline: var(--db-space-2);
       display: flex; justify-content: center; pointer-events: none;
     }
-    .wrap[data-phone] .bar-end > :not(.file-actions) { display: none; }
     .wrap[data-phone] .file-actions > :not(.file-error) { display: none; }
     .wrap[data-phone] .file-error { pointer-events: auto; max-width: 100%; box-shadow: var(--db-shadow-overlay); }
 
@@ -126,7 +138,7 @@ export const PHONE_SHELL_STYLES = `
     /* The inspector's folded stub has no place on a phone: Edit and a second tap open it. */
     .wrap[data-phone][data-props-collapsed] .body > datum-builder-properties { display: none; }
 
-    /* The bottom bar: the strip and the rail laid flat, labelled tabs, at most four. */
+    /* The bottom bar: Add and the strip laid flat, labelled tabs, at most four. */
     .wrap[data-phone] .rails {
       position: absolute; inset: auto 0 0 0; z-index: 5;
       width: auto; max-height: none; margin: 0;
@@ -161,16 +173,15 @@ export const PHONE_SHELL_STYLES = `
       background: var(--db-selected); color: var(--db-selected-ink);
     }
     .wrap[data-phone] .rail-more { background: transparent; }
-    .rail-more-plus { display: none; }
-    .wrap[data-phone] .rail-more-dots { display: none; }
-    .wrap[data-phone] .rail-more-plus { display: block; }
+    .wrap[data-phone] .rail-more > .glyph { width: 52px; height: 28px; border-radius: var(--db-radius-pill); }
+    .wrap[data-phone] .add-rail:not([hidden]) + .strip::before { display: none; }
     .wrap[data-phone] :is(.strip-btn, .bottom-btn):disabled { opacity: .4; cursor: default; }
     .wrap[data-phone] .strip-label {
       display: block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; line-height: 1.2;
     }
     .wrap[data-phone] [data-bottom-overflow] { display: none !important; }
-    /* The rail keeps its Add alone, and the strip its items: after the item rule above, at more weight. */
-    .wrap[data-phone] .rails .add-rail .rail-btn:not(.rail-more), .wrap[data-phone] .rails .strip-sep { display: none; }
+    /* Add and the strip's items, no divider between them: after the item rule above, at more weight. */
+    .wrap[data-phone] .rails .strip-sep { display: none; }
     .bottom-btn .menu-count { position: absolute; top: 2px; inset-inline-end: calc(50% - 30px); }
     .bottom-btn { position: relative; }
     .bottom-btn .menu-count--ok { background: var(--db-ok); }

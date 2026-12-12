@@ -12,15 +12,15 @@ The builder has many bars, prompts and editors. Built one at a time, each would 
 
 ### 1. A toolbar is one Tab stop
 
-Every bar of tools (`role="toolbar"`: the canvas bar, the selection bar, the journey map's bar and its selected step's bar, Print's toolbar) follows the ARIA toolbar pattern, horizontally, through one helper, `rovingToolbar(bar, selector?, watchSize?)` in `web-component/toolbar-roving.ts`.
+Every bar of tools (`role="toolbar"`: the canvas's row, the selection bar, the journey map's bar and its selected step's bar, Print's toolbar) follows the ARIA toolbar pattern, horizontally, through one helper, `rovingToolbar(bar, selector?, watchSize?)` in `web-component/toolbar-roving.ts`.
 
 - **Keys.** Left and Right move between the tools in the direction the bar reads, wrapping, and Home and End go to the ends. Keys typed in a text box inside a bar are left to the box.
 - **Skipped tools.** A tool that is hidden (by an attribute or by CSS, as in a folded card or behind a container query) or disabled is skipped. An `aria-disabled` tool stays reachable.
 - **The Tab stop.** It stays on the tool last focused while that tool still shows, else on the first that does. A bar with nothing showing yet keeps the stop it had.
-- **When it is put right.** When a tool is added or removed, when its `hidden` or `disabled` attribute changes, and when a tool takes focus; for a bar whose tools a container query folds (the canvas bar), also when the bar changes size and when its `⋯` card is put away. A tool hidden by CSS alone is skipped from the next of those on.
+- **When it is put right.** When a tool is added or removed, when its `hidden` or `disabled` attribute changes, and when a tool takes focus; for a bar whose tools a container query folds (the canvas's row), also when the bar changes size and when its `⋯` card is put away. A tool hidden by CSS alone is skipped from the next of those on.
 - **Folded tools.** A tool folded into a card (the canvas's `⋯`) is reached by opening the card, which takes focus to its first tool.
 - **Tabs.** The workspace tabs are a tablist with the same keys.
-- **The component rail.** The add rail over the strip is a vertical toolbar and roves with its own code, not this helper: Up and Down move between its buttons (wrapping), Home and End go to the ends, and one button holds the Tab stop.
+- **Add.** The Add button over the strip is one button, its own Tab stop, before the strip's tablist.
 
 ### 2. A modal dialog for what Undo cannot restore or where a choice is needed first; an inline note for an undoable removal; nothing for a small undoable edit
 

@@ -101,7 +101,7 @@ describe("moving the form on the canvas", () => {
 });
 
 describe("the canvas bar on a narrow canvas", () => {
-  it("folds the width and zoom buttons behind one, which a click elsewhere and Escape put away", async () => {
+  it("folds the width buttons behind one, the zoom staying on the row, which a click elsewhere and Escape put away", async () => {
     const element = await mount();
     const root = canvas(element);
     const more = root.querySelector<HTMLButtonElement>("[data-canvas-more]")!;
@@ -112,18 +112,18 @@ describe("the canvas bar on a narrow canvas", () => {
     more.style.display = "inline-flex";
     // One copy of each button: the fold is CSS (a container query), the wrapper lays out nothing wide.
     expect(pop.querySelector("[data-canvas-devices]")).not.toBeNull();
-    expect(pop.querySelector("[data-canvas-zoom]")).not.toBeNull();
+    expect(pop.querySelector("[data-canvas-zoom]")).toBeNull();
     expect(more.getAttribute("aria-controls")).toBe(pop.id);
     more.click();
     expect(more.getAttribute("aria-expanded")).toBe("true");
     expect(root.querySelector("[data-canvas-bar]")!.hasAttribute("data-more-open")).toBe(true);
-    // A click inside (a zoom step) keeps it open; one outside puts it away.
-    root.querySelector<HTMLButtonElement>('[data-canvas-zoom-go="in"]')!.click();
+    // A click inside (a width) keeps it open; one outside puts it away.
+    pop.querySelector<HTMLButtonElement>("[data-device-width]")!.click();
     expect(more.getAttribute("aria-expanded")).toBe("true");
     root.querySelector<HTMLElement>(".canvas-page")!.click();
     expect(more.getAttribute("aria-expanded")).toBe("false");
     more.click();
-    key(root.querySelector<HTMLElement>('[data-canvas-zoom-go="out"]')!, { key: "Escape" });
+    key(pop.querySelector<HTMLElement>("[data-device-width]")!, { key: "Escape" });
     expect(more.getAttribute("aria-expanded")).toBe("false");
     expect(root.activeElement).toBe(more);
   });
@@ -235,7 +235,7 @@ describe("Try it and the inspector", () => {
     const controller = element.builder!.controller;
     controller.select("fullName");
     const wrap = shell(element).querySelector<HTMLElement>(".wrap")!;
-    const tryIt = canvas(element).querySelector<HTMLButtonElement>("[data-try-it]")!;
+    const tryIt = shell(element).querySelector<HTMLButtonElement>("[data-try-it]")!;
     tryIt.click();
     await until(() => wrap.hasAttribute("data-trying"));
     expect(canvasEl(element)).toHaveProperty("previewing", true);
@@ -249,7 +249,7 @@ describe("Try it and the inspector", () => {
     const builder = element.builder! as unknown as { panel: string | undefined };
     builder.panel = "outline";
     expect(builder.panel).toBe("outline");
-    const tryIt = canvas(element).querySelector<HTMLButtonElement>("[data-try-it]")!;
+    const tryIt = shell(element).querySelector<HTMLButtonElement>("[data-try-it]")!;
     tryIt.click();
     await until(() => builder.panel === undefined);
     tryIt.click();
@@ -262,12 +262,12 @@ describe("Try it and the inspector", () => {
     controller.select("fullName");
     controller.setDraftProperty("fullName", "label", "Name");
     const wrap = shell(element).querySelector<HTMLElement>(".wrap")!;
-    canvas(element).querySelector<HTMLButtonElement>("[data-try-it]")!.click();
+    shell(element).querySelector<HTMLButtonElement>("[data-try-it]")!.click();
     expect(controller.unsavedChangesPrompt()).toBeDefined();
     expect(wrap.hasAttribute("data-trying")).toBe(false);
     controller.answerUnsavedChangesPrompt("stay");
     expect(wrap.hasAttribute("data-trying")).toBe(false);
-    canvas(element).querySelector<HTMLButtonElement>("[data-try-it]")!.click();
+    shell(element).querySelector<HTMLButtonElement>("[data-try-it]")!.click();
     controller.answerUnsavedChangesPrompt("save");
     await until(() => wrap.hasAttribute("data-trying"));
     expect((controller.snapshot().children!.content![0]!.configuration as { label: unknown }).label).toBe("Name");

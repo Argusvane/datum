@@ -923,10 +923,10 @@
   },
   "engine/form-engine/builder/web-component/panels/canvas-element.ts": {
     "@typescript-eslint/no-unnecessary-condition": {
-      "count": 70
+      "count": 68
     },
     "no-nested-ternary": {
-      "count": 5
+      "count": 4
     }
   },
   "engine/form-engine/builder/web-component/panels/canvas-pan-zoom.ts": {
@@ -1092,7 +1092,7 @@
       "count": 43
     },
     "no-nested-ternary": {
-      "count": 6
+      "count": 3
     }
   },
   "engine/form-engine/builder/web-component/shell/shell-events.ts": {
@@ -3118,11 +3118,6 @@
       "count": 3
     }
   },
-  "packages/datum/tests/builder-add-rail.test.ts": {
-    "@typescript-eslint/no-unnecessary-condition": {
-      "count": 1
-    }
-  },
   "packages/datum/tests/builder-canvas-bar.test.ts": {
     "@typescript-eslint/no-unnecessary-condition": {
       "count": 2
@@ -3232,11 +3227,6 @@
       "count": 1
     }
   },
-  "packages/datum/tests/builder-mode-actions.test.ts": {
-    "no-nested-ternary": {
-      "count": 1
-    }
-  },
   "packages/datum/tests/builder-move-to.test.ts": {
     "@typescript-eslint/no-unnecessary-condition": {
       "count": 4
@@ -3293,7 +3283,7 @@
       "count": 4
     },
     "no-nested-ternary": {
-      "count": 2
+      "count": 1
     }
   },
   "packages/datum/tests/builder-ported-dialogs.test.ts": {

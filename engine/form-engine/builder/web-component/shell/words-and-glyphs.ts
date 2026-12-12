@@ -9,7 +9,7 @@ import { renderIcon } from "../../../render/icons/icon-set.js";
 import type { DatumIconName } from "../../../render/icons/icon-names.js";
 import { adoptRootStyles } from "../../../render/web-component/root-styles.js";
 import type { DatumBuilderVariablesPanelElement } from "../builder-variables-panel.js";
-import { SHELL_PANELS, panelLabel, panelTitle, panelShort } from "./strip-panels.js";
+import { SHELL_PANELS, panelName, panelTitle, panelShort } from "./strip-panels.js";
 import type { ShellInternals } from "./shell-internals.js";
 import { textKey } from "./features.js";
 import { syncOverviewBack } from "./workspace-surfaces.js";
@@ -61,7 +61,7 @@ export function applyShellTexts(shell: ShellInternals): void {
       continue;
     }
     item.setAttribute("data-tip", panelTitle(panel, shell.words));
-    item.setAttribute("aria-label", panelLabel(panel, shell.words));
+    item.setAttribute("aria-label", panelName(panel, shell.words));
     const caption = item.querySelector<HTMLElement>(".strip-label");
     if (caption) {
       caption.textContent = panelShort(panel, shell.words);

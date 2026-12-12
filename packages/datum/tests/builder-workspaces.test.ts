@@ -66,7 +66,7 @@ describe("builder workspaces", () => {
     expect(stripItem(element, "form").getAttribute("aria-label") ?? stripItem(element, "form").textContent).toMatch(
       /Form settings/
     );
-    // The palette is the rail's All components in Form; its strip tab is for the designers, which have no rail.
+    // The palette is the rail's Add in Form; its strip tab is for the designers, which have no rail.
     for (const id of ["components", "variables"]) expect(offered(element, id), id).toBe(false);
     // The data model is the Data workspace's, with its Import; the strip has no panel for it.
     expect(shell(element).querySelector('[data-strip] [data-panel="data-model"]')).toBeNull();
@@ -354,7 +354,7 @@ describe("builder workspaces", () => {
       // No overflow menu gathers them any more.
       for (const gone of ["[data-overflow]", "[data-overflow-toggle]", "[data-overflow-menu]"])
         expect(root.querySelector(gone), gone).toBeNull();
-      const centre = root.querySelector<HTMLElement>("[data-bar-centre]")!;
+      const centre = root.querySelector<HTMLElement>("[data-bar-doc]")!;
       const documents = centre.querySelector<HTMLElement>("[data-documents]")!;
       expect(documents.hidden).toBe(false);
       // The language moved off the bar into the Settings panel.

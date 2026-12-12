@@ -74,6 +74,10 @@ export function applyPan(canvas: CanvasInternals): void {
         ? ""
         : `${canvas.panX / canvas.zoomValue}px ${canvas.panY / canvas.zoomValue}px`;
   }
+  // The row along the sheet's top edge follows it across.
+  canvas.root
+    .querySelector<HTMLElement>(".panel--canvas")
+    ?.style.setProperty("--page-pan-x", canvas.panX === 0 ? "0px" : `${canvas.panX}px`);
 }
 
 export function onPanMove(canvas: CanvasInternals, event: PointerEvent): void {
@@ -292,7 +296,10 @@ function zoomWith(canvas: CanvasInternals, value: number | "fit", widthOnly: boo
 export function syncSheetRoom(canvas: CanvasInternals, surface: HTMLElement): void {
   const width = canvas.appliedSheetWidth ? `${canvas.appliedSheetWidth}px` : "var(--db-sheet-w, 860px)";
   const frame = surface.hasAttribute("data-sheet-fixed") ? " + 2 * var(--db-space-6) + 2 * var(--db-border-w)" : "";
-  surface.parentElement?.style.setProperty("--page-sheet", `calc((${width}${frame}) * ${canvas.zoomValue})`);
+  const sheet = `calc((${width}${frame}) * ${canvas.zoomValue})`;
+  surface.parentElement?.style.setProperty("--page-sheet", sheet);
+  // The row along the sheet's top edge is as wide as the sheet: it sits beside the page, not in it.
+  canvas.root.querySelector<HTMLElement>(".panel--canvas")?.style.setProperty("--page-sheet", sheet);
 }
 
 /** The zoom on the sheet and the bar: the level's readout, and the ends' buttons off. */
@@ -309,18 +316,16 @@ export function applyZoom(canvas: CanvasInternals): void {
     const shown = canvas.shownSurface();
     group.hidden = shown !== undefined && !shown.zoomable;
   }
-  // The narrow bar's folded tools button has nothing to open when no group and no worded action of the mode shows; named for what it holds.
+  // The narrow row's folded tools button has nothing to open when neither the widths nor a worded action of the mode shows; named for what it holds.
   const more = canvas.root.querySelector<HTMLElement>("[data-canvas-more]");
   const devicesGroup = canvas.root.querySelector<HTMLElement>("[data-canvas-devices]");
-  const folded = canvas.modeActionsValue.filter(
-    (control) => !control.hasAttribute("data-builder-primary") && !control.hidden
-  );
-  if (more && group && devicesGroup) {
-    more.hidden = group.hidden && devicesGroup.hidden && folded.length === 0;
+  const folded = canvas.modeActionsValue.filter((control) => !control.hidden);
+  if (more && devicesGroup) {
+    more.hidden = devicesGroup.hidden && folded.length === 0;
     const label =
       canvas.modeActionsLabel !== undefined && folded.length > 0
         ? canvas.words.text("shell.doc.moreTools", { mode: canvas.modeActionsLabel })
-        : canvas.words.text("canvas.widthZoom");
+        : canvas.words.text("canvas.previewWidth");
     more.setAttribute("aria-label", label);
     more.setAttribute("data-tip", label);
   }
