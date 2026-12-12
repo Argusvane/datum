@@ -134,7 +134,7 @@ A function given a value it cannot work with has no result and never throws. Nam
 | `avg(value, ...)` | number | The mean of the arguments; a list argument contributes its items. | `avg(pluck(scores, "mark"))` |
 | `count(value)` | number | How many items are selected: a list's length or the ticked boxes of a group. | `count(interests)` |
 | `abs(number)` | number | The number without its sign. | `abs(balance)` |
-| `round(number)` | number | The number rounded to the nearest whole number. | `round(total)` |
+| `round(number)` | number | The number rounded to the nearest whole number; a half goes away from zero (`round(-2.5)` is `-3`). | `round(total)` |
 | `roundTo(number, scale)` | number | The number rounded to a count of decimal places. | `roundTo(total, 2)` |
 | `roundUp(number, scale?)` | number | The number rounded away from zero, optionally at a count of decimal places. | `roundUp(hours)` |
 | `roundDown(number, scale?)` | number | The number rounded towards zero, optionally at a count of decimal places. | `roundDown(hours)` |

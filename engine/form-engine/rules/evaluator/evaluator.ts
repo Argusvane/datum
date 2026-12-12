@@ -321,7 +321,8 @@ export function kernelExprUnaryNumber(name: "abs" | "round" | "floor" | "ceil", 
     case "abs":
       return Math.abs(n) + 0;
     case "round":
-      return Math.round(n) + 0;
+      // A half goes away from zero, as `roundTo` rounds it: `round(-2.5)` is -3, not -2.
+      return (n < 0 ? -Math.round(-n) : Math.round(n)) + 0;
     case "floor":
       return Math.floor(n) + 0;
     case "ceil":

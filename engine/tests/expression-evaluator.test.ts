@@ -327,6 +327,12 @@ describe("expression evaluator: functions in a formula", () => {
     ["-0", {}, 0],
     ["z / neg", { z: 0, neg: -4 }, 0],
     ["round(-0.4)", {}, 0],
+    // A half goes away from zero, as roundTo rounds it.
+    ["round(-2.5)", {}, -3],
+    ["round(-1.5)", {}, -2],
+    ["round(2.5)", {}, 3],
+    ["round(-2.4)", {}, -2],
+    ["roundTo(-2.5, 0)", {}, -3],
     ["ceil(-0.5)", {}, 0],
     ["abs(-0)", {}, 0],
     ["sum(z, neg)", { z: 0, neg: 0 }, 0],

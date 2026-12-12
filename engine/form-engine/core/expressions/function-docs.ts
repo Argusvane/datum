@@ -82,7 +82,10 @@ export const FORMULA_FUNCTION_DOCS: Readonly<Record<string, FormulaFunctionDoc>>
     example: "count(interests)"
   },
   abs: { summary: "The number without its sign.", example: "abs(balance)" },
-  round: { summary: "The number rounded to the nearest whole number.", example: "round(total)" },
+  round: {
+    summary: "The number rounded to the nearest whole number; a half goes away from zero (`round(-2.5)` is `-3`).",
+    example: "round(total)"
+  },
   roundTo: { summary: "The number rounded to a count of decimal places.", example: "roundTo(total, 2)" },
   roundUp: {
     summary: "The number rounded away from zero, optionally at a count of decimal places.",
