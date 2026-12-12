@@ -520,34 +520,37 @@ export function createJourneyPreviewSession(options: JourneyPreviewSessionOption
     update();
   };
 
-  /** A node's label in `tree` through `through`, trimmed; `undefined` when the tree has no such node or it has no label. */
+  /**
+   * Every node of `tree` by id, walked once: a list of errors looks its fields up here rather than
+   * walking a fresh copy of the tree for each. Where an id repeats, the node a walk meets first is kept.
+   */
+  const nodesById = (tree: ComponentNode | undefined): Map<string, ComponentNode> => {
+    const nodes = new Map<string, ComponentNode>();
+    const stack: ComponentNode[] = tree ? [tree] : [];
+    while (stack.length > 0) {
+      const node = stack.pop() as ComponentNode;
+      if (!nodes.has(node.id)) {
+        nodes.set(node.id, node);
+      }
+      stack.push(...Object.values(node.children ?? {}).flat());
+    }
+    return nodes;
+  };
+
+  /** A node's label among `nodes` through `through`, trimmed; `undefined` when there is no such node or it has no label. */
   const labelIn = (
-    tree: ComponentNode | undefined,
+    nodes: ReadonlyMap<string, ComponentNode>,
     nodeId: string,
     locale: string,
     through: TextSources
   ): string | undefined => {
-    const stack: ComponentNode[] = tree ? [tree] : [];
-    while (stack.length > 0) {
-      const node = stack.pop() as ComponentNode;
-      if (node.id === nodeId) {
-        const written = (node.configuration as { label?: unknown } | undefined)?.label;
-        return (
-          (typeof written === "string"
-            ? resolveText(written, addressOf.component(nodeId, "label"), locale, through).trim()
-            : "") || undefined
-        );
-      }
-      stack.push(...Object.values(node.children ?? {}).flat());
-    }
-    return undefined;
+    const written = (nodes.get(nodeId)?.configuration as { label?: unknown } | undefined)?.label;
+    return (
+      (typeof written === "string"
+        ? resolveText(written, addressOf.component(nodeId, "label"), locale, through).trim()
+        : "") || undefined
+    );
   };
-
-  /**
-   * A page-only field's label, from the journey's tree: its node id is internal, so a field neither the form nor the tree names is "a field of this journey".
-   */
-  const ownLabel = (nodeId: string, locale: string): string =>
-    labelIn(subject?.tree(), nodeId, locale, sources()) ?? words("journey.preview.ownField");
 
   /**
    * The errors in the Try panel's words: each field by its label, the message as the form words
@@ -556,27 +559,37 @@ export function createJourneyPreviewSession(options: JourneyPreviewSessionOption
    */
   const describe = (errors: readonly Record<string, unknown>[]): TryCheckProblem[] => {
     const index = options.formIndex?.();
-    const catalog = readValidationMessages(form.snapshot().configuration);
+    const formRoot = form.snapshot();
+    const catalog = readValidationMessages(formRoot.configuration);
     const locale = form.currentLocale();
     const catalogued = options.translations?.() !== undefined;
+    // Each tree copied and indexed once for the whole list, when a label is first looked up in it.
+    let formNodes: Map<string, ComponentNode> | undefined;
+    let ownNodes: Map<string, ComponentNode> | undefined;
+    const formNodesOf = (): Map<string, ComponentNode> => (formNodes ??= nodesById(formRoot));
+    const ownNodesOf = (): Map<string, ComponentNode> => (ownNodes ??= nodesById(subject?.tree()));
+    // A page-only field's label, from the journey's tree: its node id is internal, so a field neither
+    // the form nor the tree names is "a field of this journey".
+    const ownLabel = (nodeId: string): string =>
+      labelIn(ownNodesOf(), nodeId, locale, sources()) ?? words("journey.preview.ownField");
+    // Through the form's own translations alone, never the site's catalog.
+    const plain: TextSources = { translations: formTranslations() };
     return errors.map((error) => {
       const componentId = typeof error.componentId === "string" ? error.componentId : undefined;
       const label =
         componentId === undefined
           ? words("journey.preview.theForm")
-          : (index?.components.get(componentId)?.label ?? ownLabel(componentId, locale));
+          : (index?.components.get(componentId)?.label ?? ownLabel(componentId));
       const message = resolveValidationMessage(
         error as Parameters<typeof resolveValidationMessage>[0],
         catalog,
         locale
       );
-      // Through the form's own translations alone, never the site's catalog: the form's label, else the journey's own field's.
-      const plain: TextSources = { translations: formTranslations() };
+      // The form's label, else the journey's own field's.
       const own =
         (catalogued &&
           componentId !== undefined &&
-          (labelIn(form.snapshot(), componentId, locale, plain) ??
-            labelIn(subject?.tree(), componentId, locale, plain))) ||
+          (labelIn(formNodesOf(), componentId, locale, plain) ?? labelIn(ownNodesOf(), componentId, locale, plain))) ||
         label;
       return { componentId, label, message, ...(own !== label ? { own: { label: own, message } } : {}) };
     });
