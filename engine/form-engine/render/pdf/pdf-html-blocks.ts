@@ -16,7 +16,7 @@ function decodeEntities(text: string): string {
     }
     // Own names only: `&constructor;` is no entity, and the table's prototype holds no words.
     const name = entity.toLowerCase();
-    return Object.hasOwn(ENTITIES, name) ? (ENTITIES[name] ?? whole) : whole;
+    return Object.prototype.hasOwnProperty.call(ENTITIES, name) ? (ENTITIES[name] ?? whole) : whole;
   });
 }
 

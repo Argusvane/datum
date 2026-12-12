@@ -239,7 +239,7 @@ function decodeCharacterReferences(value: string): string {
       return match;
     }
     // Own entries only: `&constructor;` is not a reference, whatever the object inherits.
-    const named = Object.hasOwn(NAMED_REFERENCES, body) ? NAMED_REFERENCES[body] : undefined;
+    const named = Object.prototype.hasOwnProperty.call(NAMED_REFERENCES, body) ? NAMED_REFERENCES[body] : undefined;
     return named !== undefined ? named : match;
   });
 }
