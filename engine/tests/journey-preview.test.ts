@@ -482,6 +482,34 @@ describe("the session Try it runs", () => {
     expect(preview.answers()).toEqual({});
   });
 
+  it("tries a runtime that failed to start again on the next form change, from the canvas's answers", () => {
+    const value = setup();
+    let fails = true;
+    const failures: unknown[] = [];
+    const preview = session(
+      value,
+      (request) => {
+        if (fails) {
+          throw new Error("The form cannot run");
+        }
+        return createEnginePreviewRuntime(request) as unknown as JourneyPreviewRuntime;
+      },
+      { seed: { fullName: "Ada", contactMethod: "phone" }, onError: (_text, error) => failures.push(error) }
+    );
+    expect(preview.runtime).toBeUndefined();
+    expect(failures).toHaveLength(1);
+
+    // The change that fixes it: the preview starts, with the answers it was to start from.
+    fails = false;
+    value.form.setProperty("notes", "label", "Anything else");
+    const runtime = runtimeOf(preview);
+    expect(runtime.state().values).toMatchObject({ fullName: "Ada", contactMethod: "phone" });
+    expect(runtime.journeyView()?.journeyId).toBe("intake");
+    // The seed is spent once a runtime holds it: Restart starts with none.
+    preview.restart();
+    expect(runtimeOf(preview).state().values.fullName).toBeUndefined();
+  });
+
   it("takes a Submit held back by an answer on an earlier step to that page, and words the problem for the Try panel", async () => {
     const value = setup(deferred());
     const preview = session(value, undefined, withIndex(value));

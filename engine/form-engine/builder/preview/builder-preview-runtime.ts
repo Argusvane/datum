@@ -277,7 +277,8 @@ export class BuilderPreviewRuntime implements RenderHostRuntime {
   private rowsOf(collectionPath: string, collection: PreviewCollection): Record<string, unknown>[] {
     const values = this.store.readView().values;
     const rows: Record<string, unknown>[] = [];
-    for (let index = 0; index < this.entryCount(collectionPath); index += 1) {
+    const count = this.entryCount(collectionPath);
+    for (let index = 0; index < count; index += 1) {
       rows.push(Object.fromEntries(collection.itemFields.map((field) => [field, undefined])));
     }
     for (const key of Object.keys(values)) {

@@ -1507,11 +1507,12 @@ function visibilityCycles(rules: LogicRule[], context: WordContext): LogicDiagno
   // Reported in the order the rule list shows them, not the order the search finished them.
   const found: Array<{ ruleIds: string[]; owners: string[]; first: number }> = [];
   for (const component of components) {
-    const members = new Set(component);
-    const inside = edges.filter((edge) => members.has(edge.from) && members.has(edge.to));
-    if (component.length === 1 && !inside.some((edge) => edge.from === edge.to)) {
+    // A lone node is a cycle only through an edge to itself: most are not, and skip the edge scan.
+    if (component.length === 1 && !(next.get(component[0] as string) ?? []).includes(component[0] as string)) {
       continue;
     }
+    const members = new Set(component);
+    const inside = edges.filter((edge) => members.has(edge.from) && members.has(edge.to));
     const ruleIds = [...new Set(inside.map((edge) => edge.ruleId))].sort(
       (a, b) => (ruleOrder.get(a) ?? 0) - (ruleOrder.get(b) ?? 0)
     );

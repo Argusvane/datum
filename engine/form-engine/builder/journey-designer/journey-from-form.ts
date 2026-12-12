@@ -33,6 +33,7 @@
  *
  * In the designer's lazy chunk; free of work at import.
  */
+import type { JourneyOwnership } from "../../core/journey/journey-types.js";
 import type { ComponentNode } from "../../core/schema/types.js";
 import type { Journey, JourneyPage } from "../../core/schema/journey.js";
 import { addressOf, type TextAddress } from "../../core/localization/translations.js";
@@ -415,9 +416,9 @@ export function journeyFromForm(root: ComponentNode, options: JourneyFromFormOpt
 export function unassignedMembers(
   root: ComponentNode,
   journey: Journey,
-  options: { isValueless?: ((node: ComponentNode) => boolean) | undefined } = {}
+  options: { isValueless?: ((node: ComponentNode) => boolean) | undefined; ownership?: JourneyOwnership } = {}
 ): string[] {
-  const ownership = journeyOwnership(root, journey);
+  const ownership = options.ownership ?? journeyOwnership(root, journey);
   const holdsOptions = options.isValueless ? { isValueless: options.isValueless } : {};
   const asks = (node: ComponentNode): boolean => holdsData(node, holdsOptions) && !isCalculated(node);
   // Off screen on both sides: hidden by its configuration with no rule to show it.

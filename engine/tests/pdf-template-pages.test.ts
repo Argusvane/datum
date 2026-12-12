@@ -1,10 +1,11 @@
 // @vitest-environment jsdom
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { createTemplatePageViewer } from "../form-engine/builder/pdf-designer/template-pages.js";
 import type { PdfAreaRect } from "../form-engine/builder/pdf-designer/template-mode.js";
 import type { PdfTemplateArea } from "../form-engine/core/schema/pdf-layout.js";
 import type { PdfTemplateInfo } from "../form-engine/render/pdf/pdf-abi.js";
+import type { PdfPageRasterizer } from "../form-engine/render/pdf/pdf-pages.js";
 
 const LETTER = { pages: [{ index: 1, width: 612, height: 792 }], fields: [] } as unknown as PdfTemplateInfo;
 
@@ -71,5 +72,98 @@ describe("createTemplatePageViewer drags", () => {
     moved.drag("move", 200, 0);
     expect(moved.changes.at(-1)).toEqual({ x: 562, y: 100, width: 50, height: 20 });
     moved.viewer.dispose();
+  });
+});
+
+/**
+ * A viewer of one Letter page whose rasteriser renders when the test says: each `render` call
+ * waits in `renders` until its `resolve` hands back `picture()`.
+ */
+function pictureRig(picture: () => HTMLCanvasElement | Blob) {
+  const renders: Array<{ scale: number; resolve: () => void }> = [];
+  const rasterizer: PdfPageRasterizer = {
+    open: async () => ({
+      pageCount: 1,
+      pageSize: () => ({ width: 612, height: 792 }),
+      render: (_index, { scale }) =>
+        new Promise((resolve) => renders.push({ scale, resolve: () => resolve(picture()) })),
+      close: () => undefined
+    })
+  };
+  const viewer = createTemplatePageViewer({
+    rasterizer: async () => rasterizer,
+    escape: (value: string) => value,
+    onSelect: () => undefined,
+    onAreaCreate: () => undefined,
+    onAreaChange: () => undefined,
+    onAreaRemove: () => undefined,
+    onFieldClick: () => undefined
+  });
+  document.body.append(viewer.element);
+  viewer.setDocument(LETTER, new Uint8Array([37, 80, 68, 70]));
+  const pictureEl = (): HTMLElement | null => viewer.element.querySelector<HTMLElement>(".dpd-page__picture");
+  const overlayWidth = (): string => viewer.element.querySelector("svg.dpd-page__overlay")!.getAttribute("width")!;
+  return { viewer, renders, pictureEl, overlayWidth };
+}
+
+/** jsdom has no object URLs: the viewer's are stubbed, and put back as they were after each test. */
+const urlStatics = URL as unknown as {
+  createObjectURL?: (blob: Blob) => string;
+  revokeObjectURL?: (url: string) => void;
+};
+const urlDescriptors = {
+  createObjectURL: Object.getOwnPropertyDescriptor(URL, "createObjectURL"),
+  revokeObjectURL: Object.getOwnPropertyDescriptor(URL, "revokeObjectURL")
+};
+
+afterEach(() => {
+  for (const [name, descriptor] of Object.entries(urlDescriptors)) {
+    if (descriptor) {
+      Object.defineProperty(URL, name, descriptor);
+    } else {
+      delete (urlStatics as Record<string, unknown>)[name];
+    }
+  }
+  document.body.innerHTML = "";
+});
+
+describe("createTemplatePageViewer pictures", () => {
+  it("renders a page still waiting for its first picture again when the zoom changes under it", async () => {
+    const { viewer, renders, pictureEl, overlayWidth } = pictureRig(() => document.createElement("canvas"));
+    await vi.waitFor(() => expect(renders).toHaveLength(1));
+    const first = renders[0]!.scale;
+    viewer.zoom(2);
+    // The picture at the old scale is thrown away; the page has none, so it asks again at the new one.
+    renders[0]!.resolve();
+    await vi.waitFor(() => expect(renders).toHaveLength(2));
+    expect(renders[1]!.scale).toBeCloseTo(first * 2);
+    expect(pictureEl()).toBeNull();
+    renders[1]!.resolve();
+    await vi.waitFor(() => expect(pictureEl()).not.toBeNull());
+    // Drawn at the zoomed size, the overlay's.
+    expect(parseFloat(pictureEl()!.style.width)).toBeCloseTo(Number(overlayWidth()), 1);
+    viewer.dispose();
+  });
+
+  it("lets go of a replaced picture's object URL, once", async () => {
+    let made = 0;
+    urlStatics.createObjectURL = () => `blob:stub-${(made += 1)}`;
+    const revoke = vi.fn();
+    urlStatics.revokeObjectURL = revoke;
+    const { viewer, renders, pictureEl } = pictureRig(() => new Blob(["png"], { type: "image/png" }));
+    await vi.waitFor(() => expect(renders).toHaveLength(1));
+    renders[0]!.resolve();
+    await vi.waitFor(() => expect(pictureEl()?.getAttribute("src")).toBe("blob:stub-1"));
+
+    // A zoom redraws the page that has a picture; the new one replaces the first.
+    viewer.zoom(2);
+    await vi.waitFor(() => expect(renders).toHaveLength(2));
+    renders[1]!.resolve();
+    await vi.waitFor(() => expect(pictureEl()?.getAttribute("src")).toBe("blob:stub-2"));
+    expect(revoke.mock.calls).toEqual([["blob:stub-1"]]);
+
+    // Closing releases the one still shown, and not the first a second time.
+    viewer.dispose();
+    expect(revoke.mock.calls).toEqual([["blob:stub-1"], ["blob:stub-2"]]);
   });
 });

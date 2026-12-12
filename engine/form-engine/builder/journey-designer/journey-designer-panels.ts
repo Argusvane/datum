@@ -217,6 +217,11 @@ export function createJourneyAddPopover(host: HTMLElement, context: JourneyAddPo
         error = failure instanceof Error ? failure.message : String(failure);
         open(anchorEl, onDismiss ? { onDismiss } : {});
         error = undefined;
+        // The box is drawn empty (the default name is its placeholder): the name typed goes back in.
+        const box = host.querySelector<HTMLInputElement>("[data-journey-add-name]");
+        if (box) {
+          box.value = name;
+        }
       });
   };
 

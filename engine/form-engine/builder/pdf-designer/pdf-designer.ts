@@ -268,6 +268,7 @@ export async function createPdfDesigner(options: PdfDesignerOptions): Promise<Pd
   const locale = options.locale ?? "en";
   const sources: TextSources = { translations: options.translations, catalog: options.translationCatalog };
   const components = bindableComponents(options.formRoot, locale, sources);
+  const componentById = new Map(components.map((component) => [component.id, component]));
   const collections = bindableCollections(options.formRoot, locale, sources);
   // A layout started from the form carries the form's own words in the default language: the
   // designer edits the authored strings, and the Languages workspace translates them.
@@ -338,7 +339,7 @@ export async function createPdfDesigner(options: PdfDesignerOptions): Promise<Pd
       ...(options.translationCatalog !== undefined ? { translationCatalog: options.translationCatalog } : {})
     });
     for (const field of tree.fields) {
-      const bound = components.find((component) => component.id === field.model.id);
+      const bound = componentById.get(field.model.id);
       // The first copy of a component a collection repeats stands for it.
       if (!bound || bound.container || previews.has(field.model.id)) {
         continue;

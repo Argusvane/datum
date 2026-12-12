@@ -94,7 +94,8 @@ export class DatumBuilderOverviewElement extends BuilderControllerElement {
   protected override listeners(controller: BuilderController): Array<() => void> {
     return [
       controller.on("change", (event) => {
-        if (event.reason !== "select" && event.reason !== "preview") {
+        // Hidden behind another workspace it waits: the shell refreshes it when it is shown again.
+        if (event.reason !== "select" && event.reason !== "preview" && this.parentElement?.hidden !== true) {
           this.paint();
         }
       })

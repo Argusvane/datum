@@ -351,3 +351,61 @@ describe("a rule calling one of the host's plugin functions", () => {
     await until(() => invalid());
   });
 });
+
+describe("On paper on a new rule", () => {
+  it.each(["show", "hide"])(
+    "starts ticked for a field already printed always, so a %s rule's Apply keeps it",
+    async (kind) => {
+      const { surface, ctrl } = await mountInLogic();
+      ctrl.setProperties([{ componentId: "y", propertyPath: "print.show", value: "always" }]);
+      newRule(surface, kind);
+      chooseTarget(surface, "y");
+      expect(inside(surface).querySelector<HTMLInputElement>("[data-logic-paper]")!.checked).toBe(true);
+      type(surface, 'a = "1"');
+      apply(surface);
+      expect(node(ctrl, "y").rules?.visibleWhen).toBe(kind === "show" ? 'a = "1"' : 'not(a = "1")');
+      expect((node(ctrl, "y").configuration as Record<string, unknown>).print).toMatchObject({ show: "always" });
+    }
+  );
+});
+
+describe("an emptied check", () => {
+  it("is removed on Apply with its words, as Remove takes them", async () => {
+    const { surface, ctrl } = await mountInLogic();
+    openCard(surface, "form:v:validWhen");
+    type(surface, "");
+    apply(surface);
+    expect(node(ctrl, "v").rules?.validWhen).toBeUndefined();
+    expect((node(ctrl, "v").configuration as { messages?: { rule?: string } }).messages?.rule).toBeUndefined();
+    // One undo step: both come back together.
+    ctrl.undo();
+    expect(node(ctrl, "v").rules?.validWhen).toBe('v != "bad"');
+    expect((node(ctrl, "v").configuration as { messages: { rule: string } }).messages.rule).toBe("Old");
+  });
+});
+
+describe("the formula box when the surface leaves the page", () => {
+  it("is destroyed, and a return mounts a new one with the working text", async () => {
+    const { surface } = await mountInLogic();
+    openCard(surface, "form:x:visibleWhen");
+    type(surface, 'a = "7"');
+    const held = surface as unknown as { editor: { destroy(): void } | undefined };
+    const editor = held.editor!;
+    let destroyed = 0;
+    const destroy = editor.destroy.bind(editor);
+    editor.destroy = () => {
+      destroyed += 1;
+      destroy();
+    };
+    const before = box(surface);
+    const parent = surface.parentNode!;
+    surface.remove();
+    expect(destroyed).toBe(1);
+    expect(held.editor).toBeUndefined();
+    expect(inside(surface).contains(before)).toBe(false);
+    parent.append(surface);
+    expect(box(surface)).not.toBe(before);
+    expect(box(surface).value).toBe('a = "7"');
+    expect(surface.dirty).toBe(true);
+  });
+});

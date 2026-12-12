@@ -1412,6 +1412,150 @@ describe("text", () => {
     expect(cut[1]!.endsWith("…")).toBe(true);
     expect(estimateTextWidth(cut[1]!, 11)).toBeLessThanOrEqual(80);
   });
+
+  /**
+   * `wrapText` as it was when its ellipsis dropped one character at a time and measured the whole
+   * text again after each: the reference the binary search must agree with.
+   */
+  function popWrapText(text: string, maxWidth: number, px: number, maxLines: number): string[] {
+    const ellipsize = (whole: string): string => {
+      if (estimateTextWidth(whole, px) <= maxWidth) {
+        return whole;
+      }
+      const characters = [...whole];
+      while (characters.length > 0 && estimateTextWidth(`${characters.join("").trimEnd()}…`, px) > maxWidth) {
+        characters.pop();
+      }
+      return `${characters.join("").trimEnd()}…`;
+    };
+    const breakWord = (word: string): string[] => {
+      const pieces: string[] = [];
+      let current = "";
+      for (const character of word) {
+        if (current !== "" && estimateTextWidth(current + character, px) > maxWidth) {
+          pieces.push(current);
+          current = character;
+        } else {
+          current += character;
+        }
+      }
+      if (current !== "") {
+        pieces.push(current);
+      }
+      return pieces;
+    };
+    const words = text.split(/\s+/).filter((word) => word !== "");
+    if (words.length === 0 || maxLines < 1) {
+      return [];
+    }
+    const lines: string[] = [];
+    let current = "";
+    for (const word of words) {
+      const candidate = current === "" ? word : `${current} ${word}`;
+      if (estimateTextWidth(candidate, px) <= maxWidth) {
+        current = candidate;
+        continue;
+      }
+      if (current !== "") {
+        lines.push(current);
+      }
+      if (estimateTextWidth(word, px) <= maxWidth) {
+        current = word;
+      } else {
+        const pieces = breakWord(word);
+        lines.push(...pieces.slice(0, -1));
+        current = pieces[pieces.length - 1] ?? "";
+      }
+    }
+    if (current !== "") {
+      lines.push(current);
+    }
+    if (lines.length <= maxLines) {
+      return lines;
+    }
+    const kept = lines.slice(0, maxLines - 1);
+    let last = ellipsize(lines.slice(maxLines - 1).join(" "));
+    if (!last.endsWith("…")) {
+      last = ellipsize(`${last}…`);
+    }
+    kept.push(last);
+    return kept;
+  }
+
+  it("cuts a long last line where dropping one character at a time would, on fixed long texts", () => {
+    const sentence = "Contact method equals post and the applicant lives outside the United Kingdom";
+    const cases: Array<[string, number, number, number]> = [
+      [sentence.repeat(40), 80, 11, 2],
+      [sentence.repeat(40), 208, 13, 3],
+      [`${"word ".repeat(500)}end`, 120, 11, 1],
+      ["Supercalifragilisticexpialidocious".repeat(30), 60, 11, 3],
+      [`${"日本語の質問 ".repeat(80)}`, 100, 12, 2],
+      [`${"mmm iii WWW ... ".repeat(120)}`, 90, 11, 2],
+      ["A".repeat(2000), 5, 11, 1],
+      [`${"x ".repeat(300)}`, 0, 11, 1]
+    ];
+    for (const [text, maxWidth, px, maxLines] of cases) {
+      expect(wrapText(text, maxWidth, px, maxLines)).toEqual(popWrapText(text, maxWidth, px, maxLines));
+    }
+  });
+
+  it(
+    seeded(`cuts a long last line where dropping one character at a time would, over ${runsOf(2000)} random texts`),
+    () => {
+      const alphabet = [
+        "a",
+        "e",
+        "o",
+        "n",
+        "i",
+        "l",
+        ".",
+        " ",
+        " ",
+        "  ",
+        "A",
+        "Q",
+        "m",
+        "W",
+        "…",
+        "→",
+        "日",
+        "語",
+        "😀",
+        "\t"
+      ];
+      let cut = 0;
+      for (let at = 1; at <= runsOf(2000); at += 1) {
+        const seed = seedFor(at);
+        const next = random(seed);
+        const length = Math.floor(next() * 300);
+        let text = "";
+        for (let index = 0; index < length; index += 1) {
+          text += alphabet[Math.floor(next() * alphabet.length)];
+        }
+        const maxWidth = Math.floor(next() * 220);
+        const px = 8 + Math.floor(next() * 10);
+        const maxLines = Math.floor(next() * 4);
+        const got = wrapText(text, maxWidth, px, maxLines);
+        const want = popWrapText(text, maxWidth, px, maxLines);
+        if (maxLines > 0 && popWrapText(text, maxWidth, px, Infinity).length > maxLines) {
+          cut += 1;
+        }
+        if (JSON.stringify(got) !== JSON.stringify(want)) {
+          expect({ seed, text, maxWidth, px, maxLines, got }).toEqual({
+            seed,
+            text,
+            maxWidth,
+            px,
+            maxLines,
+            got: want
+          });
+        }
+      }
+      // Most texts run past their lines, so the comparison is about the cut, not text that fits.
+      expect(cut).toBeGreaterThan(runsOf(2000) / 2);
+    }
+  );
 });
 
 describe("presentations' own nodes", () => {

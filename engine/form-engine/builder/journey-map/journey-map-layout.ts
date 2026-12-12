@@ -281,10 +281,21 @@ function ellipsize(text: string, maxWidth: number, px: number): string {
     return text;
   }
   const characters = [...text];
-  while (characters.length > 0 && estimateTextWidth(`${characters.join("").trimEnd()}…`, px) > maxWidth) {
-    characters.pop();
+  const cut = (length: number): string => `${characters.slice(0, length).join("").trimEnd()}…`;
+  // The longest prefix that fits with its ellipsis, else none. A longer prefix is never narrower
+  // (a trailing space is trimmed), so a binary search finds what popping one character at a time
+  // would, without measuring the whole text once per character.
+  let low = 0;
+  let high = characters.length;
+  while (low < high) {
+    const middle = Math.ceil((low + high) / 2);
+    if (estimateTextWidth(cut(middle), px) <= maxWidth) {
+      low = middle;
+    } else {
+      high = middle - 1;
+    }
   }
-  return `${characters.join("").trimEnd()}…`;
+  return cut(low);
 }
 
 /** Breaks one word too wide for a line into pieces that fit. */

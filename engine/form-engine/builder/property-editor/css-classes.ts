@@ -229,13 +229,7 @@ export function validateComponentCssClasses(
   classNames: readonly string[],
   words: BuilderWords = new BuilderWords()
 ): CssClassCheckResult {
-  const parts =
-    typeof value === "string"
-      ? value.split(/\s+/)
-      : Array.isArray(value)
-        ? value.filter((entry): entry is string => typeof entry === "string")
-        : [];
-  const tokens = parts.map((part) => part.trim()).filter((part) => part.length > 0);
+  const tokens = cssClassTokens(value);
   if (tokens.length === 0) {
     return { error: undefined, warning: undefined };
   }

@@ -542,6 +542,28 @@ describe("sheet gestures: a body swiped down with touch events", () => {
     r.inner.dispatchEvent(event);
     expect(touch("touchmove", r.inner, 100, 700).defaultPrevented).toBe(false);
   });
+
+  it("puts the sheet back when a second finger lands during a drag, and does not dismiss it", () => {
+    const r = body();
+    touch("touchstart", r.inner, 100, 500);
+    r.clock.t = 100;
+    touch("touchmove", r.inner, 100, 700);
+    expect(r.sheet.style.transform).toBe("translateY(200px)");
+    const second = new Event("touchstart", { bubbles: true, cancelable: true });
+    Object.defineProperty(second, "touches", {
+      value: [
+        { clientX: 100, clientY: 700 },
+        { clientX: 200, clientY: 700 }
+      ]
+    });
+    r.inner.dispatchEvent(second);
+    expect(r.sheet.style.transform).toBe("");
+    expect(touch("touchmove", r.inner, 100, 750).defaultPrevented).toBe(false);
+    expect(r.sheet.style.transform).toBe("");
+    touch("touchend", r.inner, 100, 750);
+    expect(r.calls).toEqual([]);
+    expect(r.sheet.style.transform).toBe("");
+  });
 });
 
 describe("the phone styles the gestures rely on", () => {
