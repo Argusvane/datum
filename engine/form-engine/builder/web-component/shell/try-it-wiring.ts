@@ -174,16 +174,15 @@ export function syncBarTry(shell: ShellInternals): void {
   if (!button) {
     return;
   }
-  const trying = shell.canvasEl?.previewing === true;
+  const trying = shell.canvasEl.previewing;
   const hidden = !trying && !canvasTryable(shell);
   if (button.hidden !== hidden) {
     button.hidden = hidden;
   }
   button.setAttribute("aria-pressed", String(trying));
   const label = button.querySelector<HTMLElement>("[data-try-it-label]");
-  const text = shell.words.text(
-    trying ? "canvas.backToEditing" : shell.featureEnabled("try-it") ? "canvas.tryIt" : "canvas.preview"
-  );
+  const offer = shell.featureEnabled("try-it") ? "canvas.tryIt" : "canvas.preview";
+  const text = shell.words.text(trying ? "canvas.backToEditing" : offer);
   if (label && label.textContent !== text) {
     label.textContent = text;
   }

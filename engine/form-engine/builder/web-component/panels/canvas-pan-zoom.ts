@@ -76,7 +76,7 @@ export function applyPan(canvas: CanvasInternals): void {
   }
   // The row along the sheet's top edge follows it across.
   canvas.root
-    ?.querySelector<HTMLElement>(".panel--canvas")
+    .querySelector<HTMLElement>(".panel--canvas")
     ?.style.setProperty("--page-pan-x", canvas.panX === 0 ? "0px" : `${canvas.panX}px`);
 }
 

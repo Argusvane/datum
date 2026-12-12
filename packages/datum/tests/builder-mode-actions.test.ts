@@ -140,14 +140,15 @@ describe("a mode's worded actions in the canvas's toolbar", () => {
     const element = await mountPdf();
     const buttons = showSecondary(element);
     const preview = q<HTMLButtonElement>(element, "[data-preview-pdf]");
-    const homeOf = (button: HTMLElement): string | null =>
-      button.closest("[data-menu-host]")
-        ? "drawer"
-        : button.getRootNode() === canvas(element) && button.closest("[data-canvas-bar]")
-          ? "canvas"
-          : button.parentElement?.matches(".bar-end")
-            ? "bar"
-            : null;
+    const homeOf = (button: HTMLElement): string | null => {
+      if (button.closest("[data-menu-host]")) {
+        return "drawer";
+      }
+      if (button.getRootNode() === canvas(element) && button.closest("[data-canvas-bar]")) {
+        return "canvas";
+      }
+      return button.parentElement?.matches(".bar-end") ? "bar" : null;
+    };
     resizeTo(element, 390);
     expect(wrap(element).hasAttribute("data-phone")).toBe(true);
     expect([...buttons, preview].map(homeOf)).toEqual(["drawer", "drawer", "drawer"]);

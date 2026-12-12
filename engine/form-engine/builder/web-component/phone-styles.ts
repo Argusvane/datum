@@ -136,7 +136,7 @@ export const PHONE_SHELL_STYLES = `
     /* The inspector's folded stub has no place on a phone: Edit and a second tap open it. */
     .wrap[data-phone][data-props-collapsed] .body > datum-builder-properties { display: none; }
 
-    /* The bottom bar: the strip and the rail laid flat, labelled tabs, at most four. */
+    /* The bottom bar: Add and the strip laid flat, labelled tabs, at most four. */
     .wrap[data-phone] .rails {
       position: absolute; inset: auto 0 0 0; z-index: 5;
       width: auto; max-height: none; margin: 0;
@@ -178,7 +178,7 @@ export const PHONE_SHELL_STYLES = `
       display: block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; line-height: 1.2;
     }
     .wrap[data-phone] [data-bottom-overflow] { display: none !important; }
-    /* The rail keeps its Add alone, and the strip its items: after the item rule above, at more weight. */
+    /* Add and the strip's items, no divider between them: after the item rule above, at more weight. */
     .wrap[data-phone] .rails .strip-sep { display: none; }
     .bottom-btn .menu-count { position: absolute; top: 2px; inset-inline-end: calc(50% - 30px); }
     .bottom-btn { position: relative; }

@@ -1,6 +1,6 @@
 /**
  * The shell's markup and its wiring: the bar, the strip, the side column, the canvas and the
- * inspector drawn into the element's shadow root, the listeners they need, the component rail
+ * inspector drawn into the element's shadow root, the listeners they need, Add over the strip
  * and the host's own strip items and panels. Functions over the builder element, which keeps
  * the parts this draws and the generation each build stamps.
  */
@@ -90,7 +90,7 @@ export const PREVIEW_WIDTHS: ReadonlyArray<{ value: string; label: string }> = [
 ];
 
 /**
- * The component rail: one Add button over the strip, in the Form workspace on the form only (a
+ * Add: one button over the strip, in the Form workspace on the form only (a
  * PDF layout or a journey has its own palette). It opens the palette panel, and a second press
  * puts it away, as the strip's items do. Without that panel (`hidden-panels`) there is nothing to
  * open, and the rail is not drawn.
@@ -248,7 +248,7 @@ export function buildDom(shell: ShellInternals): void {
         </div>
         <div class="body">
           <div class="rails" data-rails>
-          <!-- The component rail: Add, which opens the palette. Form, on the form, only. -->
+          <!-- Add, which opens the palette, over the strip. Form, on the form, only. -->
           <div class="add-rail" data-add-rail hidden></div>
           <div class="strip" data-strip-card>
             <div class="strip-tabs" role="tablist" aria-orientation="vertical" aria-label="Panels" data-t-attr="aria-label:shell.strip.panels" data-strip>

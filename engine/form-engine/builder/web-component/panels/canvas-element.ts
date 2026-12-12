@@ -1534,7 +1534,7 @@ export class DatumBuilderCanvasElement extends BuilderPanelElement implements Te
   private sheetScheme: "light" | "dark" = "light";
 
   /**
-   * The canvas bar (device widths, Try it) and the selection bar, drawn from
+   * The canvas's row (device widths, steps, zoom) and the selection bar, drawn from
    * the controller: in one fixed place each, never attached to a field, so no geometry is measured.
    */
   private syncCanvasChrome(controller: BuilderController): void {
@@ -2425,7 +2425,7 @@ export class DatumBuilderCanvasElement extends BuilderPanelElement implements Te
         this.stepHistory(historyStep);
         return;
       }
-      // Escape puts the folded width and zoom buttons away, focus back on the button that opened them.
+      // Escape puts the folded width buttons away, focus back on the button that opened them.
       if (
         keyEvent.key === "Escape" &&
         this.root.querySelector("[data-canvas-more]")?.getAttribute("aria-expanded") === "true"

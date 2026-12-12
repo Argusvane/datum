@@ -24,7 +24,7 @@ async function mount(definition: FormDefinition = sampleDefinition()): Promise<D
   const element = document.createElement("datum-form-builder");
   element.definition = definition;
   document.body.append(element);
-  await until(() => rail(element)?.querySelector("[data-rail-more]"));
+  await until(() => rail(element).querySelector("[data-rail-more]"));
   return element;
 }
 
@@ -84,7 +84,7 @@ describe("component rail", () => {
     element.setAttribute("hidden-panels", "components");
     element.definition = sampleDefinition();
     document.body.append(element);
-    await until(() => shell(element)?.querySelector("[data-add-rail]"));
+    await until(() => shell(element).querySelector("[data-add-rail]"));
     await until(() => element.builder!.controller.treeView().slots.length > 0);
     expect(rail(element).hidden).toBe(true);
     expect(rail(element).querySelector("button")).toBeNull();

@@ -42,6 +42,11 @@ export interface ShellPanel {
    * `.short` (the word under the item). This flag says the item has a `.short`.
    */
   short?: boolean;
+  /**
+   * The item's accessible name is `shell.panel.<id>.name`, not its label: for an item whose `.short`
+   * is not a word of its label, so the name a screen reader says starts with the word on the item.
+   */
+  named?: boolean;
   glyph: DatumIconName;
   /** A data attribute the item carries for the code and tests that find it, without its value. */
   marker?: string;
@@ -69,10 +74,24 @@ export const SHELL_PANELS: readonly ShellPanel[] = [
     remembered: true,
     workspaces: ["form"]
   },
-  // Form reaches the palette from the rail's All components; a designer, which has no rail, from here.
-  { id: "components", short: true, glyph: "components-panel", remembered: true, workspaces: ["journeys", "pdf"] },
+  // Form reaches the palette from Add above the strip; a designer, which has no Add, from here.
+  {
+    id: "components",
+    short: true,
+    named: true,
+    glyph: "components-panel",
+    remembered: true,
+    workspaces: ["journeys", "pdf"]
+  },
   // The form's fields beside a journey's step: offered while the Step view is up (`fieldsOffered`).
-  { id: "fields", glyph: "fields-panel", marker: "data-fields-panel-item", remembered: true, workspaces: ["journeys"] },
+  {
+    id: "fields",
+    short: true,
+    glyph: "fields-panel",
+    marker: "data-fields-panel-item",
+    remembered: true,
+    workspaces: ["journeys"]
+  },
   { id: "outline", glyph: "outline-panel", remembered: true, workspaces: ["form", "logic", "journeys", "pdf"] },
   {
     id: "variables",
@@ -191,7 +210,12 @@ export function panelTitle(panel: ShellPanel, words: BuilderWords): string {
   return words.text(`shell.panel.${panel.id}.title` as BuilderTextKey);
 }
 
-/** The word under a strip item on a phone's bottom bar: its `.short`, else its label. */
+/** A strip item's accessible name: its `.name` when it has one, else its label. */
+export function panelName(panel: ShellPanel, words: BuilderWords): string {
+  return panel.named ? words.text(`shell.panel.${panel.id}.name` as BuilderTextKey) : panelLabel(panel, words);
+}
+
+/** The word under a strip item: its `.short`, else its label. */
 export function panelShort(panel: ShellPanel, words: BuilderWords): string {
   return panel.short ? words.text(`shell.panel.${panel.id}.short` as BuilderTextKey) : panelLabel(panel, words);
 }
@@ -202,6 +226,6 @@ export function stripItems(icons: IconSet, words: BuilderWords): string {
     (
       panel
     ) => `<button type="button" class="strip-btn" role="tab" data-panel="${panel.id}" aria-selected="${panel.id === INITIAL_PANEL}"
-              aria-controls="side" data-tip="${escapeHtml(panelTitle(panel, words))}" data-tip-side="end" aria-label="${escapeHtml(panelLabel(panel, words))}" data-workspaces="${panel.workspaces.join(" ")}"${panel.marker ? ` ${panel.marker}` : ""}>${glyphSlot(icons, panel.glyph)}<span class="strip-label" aria-hidden="true">${escapeHtml(panelShort(panel, words))}</span></button>`
+              aria-controls="side" data-tip="${escapeHtml(panelTitle(panel, words))}" data-tip-side="end" aria-label="${escapeHtml(panelName(panel, words))}" data-workspaces="${panel.workspaces.join(" ")}"${panel.marker ? ` ${panel.marker}` : ""}>${glyphSlot(icons, panel.glyph)}<span class="strip-label" aria-hidden="true">${escapeHtml(panelShort(panel, words))}</span></button>`
   ).join("\n            ");
 }

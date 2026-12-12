@@ -173,6 +173,7 @@ ${Object.entries(PANEL_DRAWER_WIDTHS)
       position: absolute; inset-block-start: 0; inset-inline-end: 0; display: inline-grid; place-items: center; min-width: 16px; height: 16px; padding: 0 4px;
       border-radius: var(--db-radius-pill); background: var(--db-danger); color: var(--db-surface); font-size: var(--db-text-xs); font-weight: 600; line-height: 1; pointer-events: none;
     }
+    .strip-count::before { content: attr(data-count); }
     .workspace-menu {
       display: none; height: 40px; padding: 0 var(--db-space-3); font: inherit; font-size: var(--db-text-base); font-weight: 500;
       color: var(--db-ink); background: var(--db-surface); border: var(--db-border-w) solid var(--db-line-card);
@@ -323,11 +324,12 @@ ${TIP_STYLES}
     button.document-face:hover { background: var(--db-surface-hover); }
     button.document-face[aria-expanded="true"] { background: var(--db-selected); color: var(--db-selected-ink); }
     .document-face[aria-busy="true"] { opacity: .6; cursor: progress; }
-    .document-face-name { min-width: 6ch; overflow: hidden; text-overflow: ellipsis; font-weight: 600; }
+    .document-face-name { flex: 0 1 auto; min-width: 6ch; overflow: hidden; text-overflow: ellipsis; font-weight: 600; }
     /* What kind of document it is, and a word its mode puts beside it (Default, Conditional): small pills. */
     /* A chip too long for the room is cut with an ellipsis, never clipped bare; its title carries the whole word. */
+    /* The chips give way before the name: on a crowded bar they shrink to their 3ch first. */
     .document-face-type, .document-face-badge {
-      flex: 0 1 auto; min-width: 3ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 0 var(--db-space-2); border-radius: var(--db-radius-pill);
+      flex: 0 1000 auto; min-width: 3ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 0 var(--db-space-2); border-radius: var(--db-radius-pill);
       background: var(--db-surface-sunken); color: var(--db-ink-muted);
       font-size: var(--db-text-xs); font-weight: 500; line-height: 20px;
     }
@@ -367,8 +369,8 @@ ${TIP_STYLES}
       position: relative;
     }
     /*
-     * Studio: the component rail and the strip are cards floating at the start edge, one over
-     * the other, each as tall as its items; the column scrolls them when the shell is short.
+     * Studio: Add and the strip are one card floating at the start edge, Add over the strip's
+     * items, as tall as they are; the column scrolls them when the shell is short.
      * It reaches 320px past them (its margin gives that back, the pointer passes through) over the drawer, for their tooltips.
      */
     .rails {

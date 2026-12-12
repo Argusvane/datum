@@ -48,7 +48,7 @@ export function shellPanelElements(shell: ShellInternals): Array<[ShellPanel["id
 }
 
 /**
- * The author's own move between side panels (a strip item, the rail's All components): a panel
+ * The author's own move between side panels (a strip item, Add): a panel
  * that edits the root's draft — Form, Header & footer — asks about its unapplied edits before
  * it goes, as the inspector does when its selection changes.
  */
@@ -115,7 +115,7 @@ export function setPanel(shell: ShellInternals, requested: DatumBuilderPanel | u
     const selected = button.dataset.panel === panel;
     button.setAttribute("aria-selected", String(selected));
   }
-  // The rail's All components opens the palette: it shows pressed while the palette is open.
+  // Add opens the palette: it shows pressed while the palette is open.
   shell.rootNode.querySelector("[data-rail-more]")?.setAttribute("aria-pressed", String(panel === "components"));
   // Narrow: a panel opening as a drawer folds the inspector, so one drawer is up at a time.
   if (shell.narrow && panel !== undefined && !shell.propertiesEl.collapsed) {

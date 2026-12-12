@@ -130,9 +130,8 @@ export interface CheckAnswersOptions {
  * Back to editing, the Try it toggle on the shell's bar: where focus goes when a control of Try
  * it's on the canvas's row goes from under it. The canvas sits in the shell's shadow root.
  */
-function focusTryToggle(root: Document | ShadowRoot): void {
-  const host = (root as ShadowRoot).host as HTMLElement | undefined;
-  (host?.getRootNode() as ParentNode | undefined)?.querySelector?.<HTMLElement>("[data-try-it]")?.focus();
+function focusTryToggle(root: ShadowRoot): void {
+  (root.host.getRootNode() as ParentNode).querySelector<HTMLElement>("[data-try-it]")?.focus();
 }
 
 export function checkAnswerErrors(
@@ -828,7 +827,7 @@ export function createTryIt(options: TryItOptions & TryItWordsOptions): TryItCon
 
   /**
    * The bar's step control while the canvas shows a test's step: in the
-   * canvas bar, before Back to editing, with the bar's
+   * middle of the canvas's row (Back to editing is on the shell's bar), with the row's
    * "Previewing" giving it the room (`data-try-showing-on`, see the styles). Made once per
    * showing and updated in place, so the label's live region reads a step change out and a
    * focused Step button keeps its focus. Drawn whether or not the panel is on show (a surface
@@ -1342,8 +1341,8 @@ export function createTryIt(options: TryItOptions & TryItWordsOptions): TryItCon
   }
 
   /**
-   * The bar's Recording control while the canvas records: before Back to editing, as
-   * Show me's step control is, with the bar's "Previewing" giving it the room. Made once per
+   * The row's Recording control while the canvas records: in the middle of the canvas's row, as
+   * Show me's step control is, with the row's "Previewing" giving it the room. Made once per
    * recording; gone with it.
    */
   function syncRecordingBar(): void {
@@ -2461,8 +2460,8 @@ export const TRY_PANEL_STYLES = `
   .try-data:focus-visible { outline: 2px solid var(--db-focus); outline-offset: 2px; }
   :host([data-phone]) .try-card { margin-bottom: var(--db-space-2); box-shadow: none; }
   /*
-   * Show me's step control in the canvas bar, before Back to editing: the step on show
-   * says itself in the bar's Previewing place, the label giving way first in a narrow bar.
+   * Show me's step control in the middle of the canvas's row: the step on show says
+   * itself in the row's Previewing place, the label giving way first in a narrow row.
    */
   .canvas-bar[data-try-showing-on] .canvas-previewing { display: none; }
   .try-showing {

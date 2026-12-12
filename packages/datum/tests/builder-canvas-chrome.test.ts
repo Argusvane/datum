@@ -328,7 +328,12 @@ describe("surfaces through the shell", () => {
     return mode;
   }
 
-  async function withNotes(): Promise<{ mode: ReturnType<typeof notesMode>; shadow: ShadowRoot; canvas: Canvas }> {
+  async function withNotes(): Promise<{
+    mode: ReturnType<typeof notesMode>;
+    shadow: ShadowRoot;
+    canvas: Canvas;
+    bar: ShadowRoot;
+  }> {
     const element = document.createElement("datum-builder") as DatumBuilderElement;
     element.options = {
       initialRoot: { id: "root", type: "form", configuration: { title: "Sample" }, children: { content: [] } }
