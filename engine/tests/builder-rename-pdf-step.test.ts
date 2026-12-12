@@ -7,12 +7,22 @@ import { createPdfBuilderMode } from "../form-engine/builder/pdf-designer/pdf-bu
 import type { PdfGeneratedLayout, PdfTemplateLayout } from "../form-engine/core/schema/pdf-layout.js";
 import type { ComponentNode } from "../form-engine/core/schema/types.js";
 import type { RenderableRuntime } from "../form-engine/render/core/runtime-render-bridge.js";
+import type { PdfTemplateInfo } from "../form-engine/render/pdf/pdf-abi.js";
 import type { PdfRenderProvider } from "../form-engine/render/pdf/pdf-provider.js";
 
 /**
  * A PDF layout's sources and condition follow a component's rename inside the rename's own step
  * of the form's history: one Undo puts the id and the layout back together.
  */
+
+/** A template with no fields, as a provider's inspection reads it: every key the type requires. */
+const EMPTY_INSPECTION: PdfTemplateInfo = {
+  pageCount: 1,
+  pages: [{ index: 1, width: 612, height: 792 }],
+  fields: [],
+  hasXfa: false,
+  encrypted: false
+};
 
 const FORM: ComponentNode = {
   id: "root",
@@ -33,7 +43,7 @@ function setUp() {
   const provider = {
     id: "fake",
     abiVersion: "1.0.0",
-    inspect: async () => ({}),
+    inspect: async () => EMPTY_INSPECTION,
     render: async () => ({})
   } as unknown as PdfRenderProvider;
   const mode = createPdfBuilderMode({
@@ -90,7 +100,7 @@ describe("a data key edit's PDF follow-up", () => {
     const provider = {
       id: "fake",
       abiVersion: "1.0.0",
-      inspect: async () => ({}),
+      inspect: async () => EMPTY_INSPECTION,
       render: async () => ({})
     } as unknown as PdfRenderProvider;
     const mode = createPdfBuilderMode({
@@ -143,7 +153,7 @@ describe("a data key edit's PDF follow-up", () => {
     const provider = {
       id: "fake",
       abiVersion: "1.0.0",
-      inspect: async () => ({}),
+      inspect: async () => EMPTY_INSPECTION,
       render: async () => ({})
     } as unknown as PdfRenderProvider;
     const mode = createPdfBuilderMode({
@@ -202,7 +212,7 @@ function setUpBoth() {
   const provider = {
     id: "fake",
     abiVersion: "1.0.0",
-    inspect: async () => ({}),
+    inspect: async () => EMPTY_INSPECTION,
     render: async () => ({})
   } as unknown as PdfRenderProvider;
   const mode = createPdfBuilderMode({
@@ -258,7 +268,7 @@ describe("a generated layout's field bound by a data key", () => {
     const provider = {
       id: "fake",
       abiVersion: "1.0.0",
-      inspect: async () => ({}),
+      inspect: async () => EMPTY_INSPECTION,
       render: async () => ({})
     } as unknown as PdfRenderProvider;
     const mode = createPdfBuilderMode({
