@@ -36,6 +36,10 @@ Some of these keys are named in tooltips (Undo, Redo, Search commands, Move toâ€
 | Name box while renaming a document | Enter | Keep the name. |
 | | Escape | Cancel the rename. |
 | Folded tools (the â‹¯ card on a narrow canvas's row) | Escape | Close the card. |
+| Quick add (the card a field's + opens) | Down (in the filter) | Move to the first component type. |
+| | Left, Right, Up, Down, Home, End | Move between the types, three across; Up from the first row returns to the filter. |
+| | Enter (in the filter) | Add the first type shown. |
+| | Escape | Close the card, focus back on the canvas. |
 
 ## The strip and its panels
 

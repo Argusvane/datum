@@ -96,6 +96,8 @@ export const PREVIEW_WIDTHS: ReadonlyArray<{ value: string; label: string }> = [
  * open, and the rail is not drawn.
  */
 export function renderAddRail(shell: ShellInternals): void {
+  // The canvas's quick add offers All components only where there is a Components panel to open.
+  shell.canvasEl.toggleAttribute("data-quick-add-all-off", panelOff(shell, "components"));
   const rail = shell.rootNode?.querySelector<HTMLElement>("[data-add-rail]");
   if (!rail) {
     return;
@@ -923,6 +925,12 @@ export function buildDom(shell: ShellInternals): void {
   listen(shell.rootNode, "canvas-edit-selection", () => {
     openInspector(shell);
     shell.propertiesEl.focusFirstField();
+  });
+  // The quick add's All components: the palette, which adds after the selection the canvas just made.
+  listen(shell.rootNode, "canvas-open-components", () => {
+    if (shell.activePanel !== "components" && !panelOff(shell, "components")) {
+      switchPanel(shell, "components");
+    }
   });
   listen(shell.rootNode, "canvas-add-logic", () => {
     openInspector(shell);

@@ -332,7 +332,10 @@ for (const [name, budget] of Object.entries(BUDGETS_KB)) {
 // one plugin version per id, a toolbar's failed print or PDF told as datum-error, input states moved
 // with their rows, a throwing event listener kept from cutting a change short, and own-name entity
 // lookups (measured datum-form.js 234,634 B, datum-builder.js 575,193 B; each gate set about 500 B above).
-const GZIP_GATE = { "datum-form.js": 235_150, "datum-builder.js": 575_700 };
+// datum-builder.js raised for the canvas's quick add: the + on a component's bottom edge, its styles
+// and words, and the loader of its card, which is a lazy chunk of its own (measured 575,833 B; gate set
+// about 500 B above).
+const GZIP_GATE = { "datum-form.js": 235_150, "datum-builder.js": 576_350 };
 const pairGzip = (name) =>
   [name, ...coreOf(name.replace(/\.js$/, ""))].reduce(
     (total, part) => total + gzipSync(readFileSync(join(dist, part)), { level: 9, mtime: 0 }).length,

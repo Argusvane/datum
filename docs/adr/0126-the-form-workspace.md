@@ -67,7 +67,11 @@ Where a drag over the canvas lands is ADR 0028's (decision 9).
 
 Above the strip in the Form workspace, on the form only: one Add button, a plus over its word, which toggles the Components palette; it is not drawn when the palette's panel is left out. A click on a palette row adds after the selection in its slot when that slot takes the type, else at the end; a row also drags, so it can be dropped on any drop zone. Add is a button, never a drag.
 
-One button rather than a rail of the common types: the rail put a second column of icons beside the strip and its "All components" read as one more type. Adding a common field now takes one more click, the palette's, which also names every type the form offers.
+One button rather than a rail of the common types: the rail put a second column of icons beside the strip and its "All components" read as one more type. Add takes one more click than the rail did, the palette's, which also names every type the form offers.
+
+The quick add puts the common types back where the author is working. A component's box shows a round + on its bottom edge, centred over the gap below it, while the pointer is on the box (one + at a time: a container shows its own only while none of its fields is hovered). The + opens a card under it: a filter, which takes focus; up to six types, the common ones first (Text, Text area, Number, Date, Select, Radio, then Checkboxes, Checkbox, File); All components; and "Goes after" the component's name. Only types that fit straight after the component, in its slot, are offered (`fitsAfter`, the check `addAfter` makes), so the card never adds at the form's end. A type picked there goes through `requestAddAfter`, as the palette's click does. All components selects the component and opens the palette, whose click then adds after it. The card is a lazy chunk, loaded on the first press of a +.
+
+The + is a pointer's way in, out of the Tab order as the drag grip is; a keyboard adds with Add or the command palette, after the selection. Inside the card the filter's Down goes to the types, the arrows move among them three across, Enter adds and Escape closes it, focus back on the canvas. A phone or a touch screen has no hover and draws no +: Add adds there. The card closes when the sheet moves under it (a scroll, a pan, a zoom), when the form is tried, and when its component goes.
 
 The shell also settles the Components palette itself (`settlePalette`), in the Form workspace on the form only: open for a form with nothing to add to yet (no component, or only the untouched Submit button New seeds), shut for one with components. It runs as the shell comes up and whenever a form is put in place (New, Open, a host's definition).
 
@@ -126,7 +130,7 @@ The dialog's and the mode's English is an area table in the chunk (`drag-drop/mo
 ## Consequences
 
 - A host page tries its rules in Try it (ADR 0141), since the edit canvas takes a field's click as a selection.
-- Hosts that copy the builder's bundle copy its chunks too (the PDF, journeys, JSON, Try it, move, Logic, Data, Languages and overview chunks); without the JSON chunk the JSON shows as plain text.
+- Hosts that copy the builder's bundle copy its chunks too (the PDF, journeys, JSON, Try it, move, quick add, Logic, Data, Languages and overview chunks); without the JSON chunk the JSON shows as plain text.
 - The keyboard walk has Add's stop before the strip.
 - An author with no mouse can restructure a form and a journey; a mouse author can move a component to a step or tab that is not showing without dragging to it.
 - One undo step per confirmed move; nothing is written while the move mode walks.

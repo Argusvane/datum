@@ -125,8 +125,9 @@ function nodeChrome(
     : paperOnly
       ? html`<span class="db-tag db-tag--hidden" data-db-paper-only title=${builderText("canvas.paperOnlyTitle", undefined, words)}>${builderText("canvas.paperOnly", undefined, words)}</span>`
       : nothing;
-  // The icon set's markup is trusted like the builder's own.
-  return html`<span class="db-handle" draggable="true" data-db-handle=${model.id} title=${builderText("canvas.dragTitle", undefined, words)}>${unsafeHTML(
+  // The icon set's markup is trusted like the builder's own. The add button after the box is the
+  // quick add's (canvas-quick-add.ts): a pointer's way in, so out of the Tab order, as the grip is.
+  return html`<button type="button" class="db-add-after" data-db-add-after=${model.id} tabindex="-1" aria-label=${builderText("canvas.quickAdd.here", undefined, words)}></button><span class="db-add-line" aria-hidden="true"></span><span class="db-handle" draggable="true" data-db-handle=${model.id} title=${builderText("canvas.dragTitle", undefined, words)}>${unsafeHTML(
     renderIcon(icons, "drag-handle", { size: DRAG_HANDLE_SIZE })
   )}</span>${tag}${note === undefined ? hidden : html`${hidden}<span class="db-tag db-tag--note" data-db-tag>${note}</span>`}`;
 }

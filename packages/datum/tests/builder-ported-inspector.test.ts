@@ -249,7 +249,7 @@ describe("what a keystroke in the inspector does to the canvas", () => {
     // The type's own default gives "Submit": not a generic placeholder the builder invents for a
     // type with no registered default. The canvas previews the real button the live form renders.
     const control = previewOf(element)!.querySelector<HTMLElement>(
-      `[data-component-id="${id}"] button, button[data-component-id="${id}"]`
+      `[data-component-id="${id}"] .db-leaf button, button[data-component-id="${id}"]`
     )!;
     expect(control.tagName).toBe("BUTTON");
     expect(control.textContent!.trim()).toBe("Submit");

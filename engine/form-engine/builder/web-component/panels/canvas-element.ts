@@ -131,6 +131,7 @@ import {
   SELECTION_ACTIONS,
   type CanvasMoveType
 } from "./canvas-selection.js";
+import { closeQuickAdd, quickAddOpen, syncQuickAdd, toggleQuickAdd } from "./canvas-quick-add.js";
 import { goStep, placeModeActions, setModeActions, syncStepper, toggleCanvasMore } from "./canvas-bar.js";
 import { historyKeyStep } from "../shared/history-key.js";
 
@@ -626,6 +627,8 @@ export class DatumBuilderCanvasElement extends BuilderPanelElement implements Te
    * canvas measures, when asked.
    */
   public zoomTo(value: number | "fit" | "fit-width"): void {
+    // The quick add's card hangs on a + the zoom is about to move.
+    closeQuickAdd(this.internals, false);
     zoomTo(this.internals, value);
   }
 
@@ -1101,6 +1104,7 @@ export class DatumBuilderCanvasElement extends BuilderPanelElement implements Te
   protected render(): void {
     // A change from anywhere else (an edit, an undo, a click, Try it) ends a keyboard move.
     this.mover?.end(true);
+    syncQuickAdd(this.internals);
     if (!this.ctrl) {
       this.root.innerHTML = `${rootStyleMarkup(this.root, "panel", builderTokens())}<div class="panel"><p class="empty">${esc(this.words.text("shell.noController"))}</p></div>`;
       this.rendererEl = undefined;
@@ -2185,6 +2189,20 @@ export class DatumBuilderCanvasElement extends BuilderPanelElement implements Te
       if (this.panEndedAt >= 0 && event.timeStamp - this.panEndedAt < 400) {
         this.panEndedAt = -1;
         return;
+      }
+      // The quick add: its card answers its own clicks; a + opens or closes it; any other click puts it away.
+      // The path ends at the document and the window, which have no dataset.
+      const marks = (el: HTMLElement): DOMStringMap | undefined => (el as Partial<HTMLElement>).dataset;
+      if (path.some((el) => marks(el)?.quickAdd !== undefined)) {
+        return;
+      }
+      const addAfter = path.find((el) => marks(el)?.dbAddAfter !== undefined);
+      if (addAfter) {
+        toggleQuickAdd(this.internals, addAfter.dataset.dbAddAfter!, addAfter, this.iconSet());
+        return;
+      }
+      if (quickAddOpen(this.internals)) {
+        closeQuickAdd(this.internals, false);
       }
       // A narrow canvas folds the width and zoom buttons behind one; a click
       // anywhere else puts them away again.
