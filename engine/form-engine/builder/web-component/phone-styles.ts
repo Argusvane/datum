@@ -41,7 +41,7 @@ export const PHONE_BOTTOM_ORDER: Readonly<Record<string, number>> = {
 
 export const PHONE_SHELL_STYLES = `
     /* Parts only the phone tier draws: absent at every other width. */
-    .menu-open, .document-back, .sheet-head, .db-scrim, .menu-drawer, .more-sheet, .bottom-btn, .strip-label { display: none; }
+    .menu-open, .document-back, .sheet-head, .db-scrim, .menu-drawer, .more-sheet, .bottom-btn { display: none; }
     .bar-history { display: contents; }
 
     .wrap[data-phone] {
@@ -161,16 +161,15 @@ export const PHONE_SHELL_STYLES = `
       background: var(--db-selected); color: var(--db-selected-ink);
     }
     .wrap[data-phone] .rail-more { background: transparent; }
-    .rail-more-plus { display: none; }
-    .wrap[data-phone] .rail-more-dots { display: none; }
-    .wrap[data-phone] .rail-more-plus { display: block; }
+    .wrap[data-phone] .rail-more > .glyph { width: 52px; height: 28px; border-radius: var(--db-radius-pill); }
+    .wrap[data-phone] .add-rail:not([hidden]) + .strip::before { display: none; }
     .wrap[data-phone] :is(.strip-btn, .bottom-btn):disabled { opacity: .4; cursor: default; }
     .wrap[data-phone] .strip-label {
       display: block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; line-height: 1.2;
     }
     .wrap[data-phone] [data-bottom-overflow] { display: none !important; }
     /* The rail keeps its Add alone, and the strip its items: after the item rule above, at more weight. */
-    .wrap[data-phone] .rails .add-rail .rail-btn:not(.rail-more), .wrap[data-phone] .rails .strip-sep { display: none; }
+    .wrap[data-phone] .rails .strip-sep { display: none; }
     .bottom-btn .menu-count { position: absolute; top: 2px; inset-inline-end: calc(50% - 30px); }
     .bottom-btn { position: relative; }
     .bottom-btn .menu-count--ok { background: var(--db-ok); }

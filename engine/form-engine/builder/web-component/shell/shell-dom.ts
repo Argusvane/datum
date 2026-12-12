@@ -4,8 +4,7 @@
  * and the host's own strip items and panels. Functions over the builder element, which keeps
  * the parts this draws and the generation each build stamps.
  */
-import { BUILDER_DRAG_MIME_TYPE, writeDragPayload } from "../../drag-drop/html5-drag-drop.js";
-import { paletteIconHtml } from "../builder-shared.js";
+import { BUILDER_DRAG_MIME_TYPE } from "../../drag-drop/html5-drag-drop.js";
 import { escapeHtml } from "../../../render/core/escape-html.js";
 import { DATUM_LOCALE_SELECT_TAG } from "../../../render/web-component/locale-select-element.js";
 import { adoptRootStyles, rootStyleMarkup } from "../../../render/web-component/root-styles.js";
@@ -91,136 +90,37 @@ export const PREVIEW_WIDTHS: ReadonlyArray<{ value: string; label: string }> = [
   { value: "1440", label: "Desktop (1440)" }
 ];
 
-/** The rail's types, most used first: the ones the form offers, in this order. */
-export const RAIL_ORDER: readonly string[] = [
-  "text",
-  "textarea",
-  "number",
-  "date",
-  "select",
-  "radio",
-  "checkboxes",
-  "checkbox",
-  "file",
-  "signature",
-  "fieldset",
-  "panel"
-];
-
-/** How many types the rail shows before All components. */
-export const RAIL_SIZE = 9;
-
 /**
- * The component rail (the left rail): up to {@link RAIL_SIZE} of the
- * types the form offers, in {@link RAIL_ORDER}, then All components. Form on the form only;
- * a PDF layout or a journey has its own palette.
+ * The component rail: one Add button over the strip, in the Form workspace on the form only (a
+ * PDF layout or a journey has its own palette). It opens the palette panel, and a second press
+ * puts it away, as the strip's items do. Without that panel (`hidden-panels`) there is nothing to
+ * open, and the rail is not drawn.
  */
 export function renderAddRail(shell: ShellInternals): void {
   const rail = shell.rootNode?.querySelector<HTMLElement>("[data-add-rail]");
   if (!rail) {
     return;
   }
-  const show = shell.workspaceValue === "form" && shell.activeMode.id === PRIMARY_BUILDER_MODE;
+  const show =
+    shell.workspaceValue === "form" && shell.activeMode.id === PRIMARY_BUILDER_MODE && !panelOff(shell, "components");
   rail.hidden = !show;
   if (!show) {
     return;
   }
-  const types = shell.activeMode.controller.componentTypes();
-  // All components opens the palette panel: without that panel (`hidden-panels`) there is nothing to open.
-  const allComponents = !panelOff(shell, "components");
-  const picked = RAIL_ORDER.map((type) => types.find((entry) => entry.type === type)).filter(
-    (entry): entry is NonNullable<typeof entry> => entry !== undefined
-  );
-  const shown = (picked.length > 0 ? picked : types).slice(0, RAIL_SIZE);
-  const icons = shell.iconSet();
-  const markup =
-    shown
-      .map(
-        (entry, rank) =>
-          `<button type="button" class="strip-btn rail-btn" data-rail-add="${escapeHtml(entry.type)}" data-rail-rank="${rank}" draggable="true" aria-label="${escapeHtml(shell.words.text("shell.rail.add", { type: entry.label }))}" data-tip="${escapeHtml(shell.words.text("shell.rail.addTitle", { type: entry.label }))}" data-tip-side="end" tabindex="-1">${paletteIconHtml(entry, icons)}</button>`
-      )
-      .join("") +
-    (!allComponents
-      ? ""
-      : `<button type="button" class="strip-btn rail-btn rail-more" data-rail-more aria-label="${escapeHtml(shell.words.text("shell.rail.all"))}" data-tip="${escapeHtml(shell.words.text("shell.rail.all"))}" data-tip-side="end" aria-pressed="${shell.activePanel === "components"}" tabindex="-1"><span class="glyph"><svg class="rail-more-dots" viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true" focusable="false"><circle cx="5" cy="12" r="1.8"></circle><circle cx="12" cy="12" r="1.8"></circle><circle cx="19" cy="12" r="1.8"></circle></svg><svg class="rail-more-plus" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true" focusable="false"><path d="M12 5v14M5 12h14"></path></svg></span><span class="strip-label" aria-hidden="true">${escapeHtml(shell.words.text("shell.rail.allShort"))}</span></button>`);
+  const label = escapeHtml(shell.words.text("shell.rail.label"));
+  const markup = `<button type="button" class="strip-btn rail-btn rail-more" data-rail-more aria-label="${label}" data-tip="${label}" data-tip-side="end" aria-pressed="${shell.activePanel === "components"}"><span class="glyph"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true" focusable="false"><path d="M12 5v14M5 12h14"></path></svg></span><span class="strip-label" aria-hidden="true">${escapeHtml(shell.words.text("shell.rail.allShort"))}</span></button>`;
   if (rail.dataset.markup !== markup) {
     rail.innerHTML = markup;
     rail.dataset.markup = markup;
   }
-  // One Tab stop: the button last used, else the first.
-  const buttons = [...rail.querySelectorAll<HTMLElement>("button")];
-  if (!buttons.some((button) => button.tabIndex === 0)) {
-    buttons[0]?.setAttribute("tabindex", "0");
-  }
 }
 
-/** A rail button's click: the type added after the selection (or at the end), or the palette. */
+/** Add's click: the palette panel, or put away when it is already open. */
 export function onRailClick(shell: ShellInternals, event: Event): void {
-  const button = (event.target as HTMLElement | null)?.closest?.<HTMLElement>("[data-rail-add], [data-rail-more]");
-  if (!button) {
+  if (!(event.target as HTMLElement | null)?.closest?.("[data-rail-more]")) {
     return;
   }
-  roveRail(shell, button);
-  if (button.dataset.railMore !== undefined) {
-    // A toggle, as the strip's items are: a second press puts the palette away.
-    switchPanel(shell, shell.activePanel === "components" ? undefined : "components");
-    return;
-  }
-  const controller = shell.activeMode.controller;
-  const selected = controller.selectedComponentId();
-  controller.requestAddAfter(
-    button.dataset.railAdd!,
-    selected !== undefined && selected !== controller.rootId() ? selected : undefined
-  );
-}
-
-/**
- * A rail button dragged: the same drag the palette's rows start, so a type can be dropped where
- * it belongs instead of added after the selection. The rail shows the palette's glyphs, and an
- * author who has dragged from the palette expects the rail to drag too.
- */
-export function onRailDragStart(shell: ShellInternals, event: DragEvent): void {
-  const button = (event.target as HTMLElement | null)?.closest?.<HTMLElement>("[data-rail-add]");
-  const type = button?.dataset.railAdd;
-  const dt = event.dataTransfer;
-  if (!button || !type || !dt) {
-    return;
-  }
-  writeDragPayload(dt, shell.activeMode.controller.dragPayloadForType(type));
-  if (typeof dt.setDragImage === "function") {
-    dt.setDragImage(button, 12, 12);
-  }
-}
-
-export function onRailKey(shell: ShellInternals, event: KeyboardEvent): void {
-  const rail = event.currentTarget as HTMLElement;
-  const buttons = [...rail.querySelectorAll<HTMLElement>("button")].filter(
-    (button) => getComputedStyle(button).display !== "none"
-  );
-  const at = buttons.indexOf(event.target as HTMLElement);
-  const next =
-    event.key === "ArrowDown"
-      ? at + 1
-      : event.key === "ArrowUp"
-        ? at - 1
-        : event.key === "Home"
-          ? 0
-          : event.key === "End"
-            ? buttons.length - 1
-            : undefined;
-  if (next === undefined || at < 0) {
-    return;
-  }
-  event.preventDefault();
-  const target = buttons[(next + buttons.length) % buttons.length]!;
-  roveRail(shell, target);
-  target.focus();
-}
-
-export function roveRail(shell: ShellInternals, stop: HTMLElement): void {
-  for (const button of shell.rootNode.querySelectorAll<HTMLElement>("[data-add-rail] button")) {
-    button.setAttribute("tabindex", button === stop ? "0" : "-1");
-  }
+  switchPanel(shell, shell.activePanel === "components" ? undefined : "components");
 }
 
 /** The host's own panels in the side column, each naming the strip item that opens it. */
@@ -347,9 +247,8 @@ export function buildDom(shell: ShellInternals): void {
         </div>
         <div class="body">
           <div class="rails" data-rails>
-          <!-- The component rail: the most used types, a click adding one after the
-               selection, and All components for the palette. Form, on the form, only. -->
-          <div class="add-rail" role="toolbar" aria-orientation="vertical" aria-label="Add a component" data-t-attr="aria-label:shell.rail.label" data-add-rail hidden></div>
+          <!-- The component rail: Add, which opens the palette. Form, on the form, only. -->
+          <div class="add-rail" data-add-rail hidden></div>
           <div class="strip" data-strip-card>
             <div class="strip-tabs" role="tablist" aria-orientation="vertical" aria-label="Panels" data-t-attr="aria-label:shell.strip.panels" data-strip>
             ${stripItems(icons, shell.words)}
@@ -574,8 +473,6 @@ export function buildDom(shell: ShellInternals): void {
     pdfTryMode(shell) || shell.modeMap.has(DESIGNER_WORKSPACES.pdf) ? undefined : definitionPdf(shell);
   const addRail = shell.rootNode.querySelector<HTMLElement>("[data-add-rail]");
   addRail?.addEventListener("click", (event) => onRailClick(shell, event));
-  addRail?.addEventListener("keydown", (event) => onRailKey(shell, event as KeyboardEvent));
-  addRail?.addEventListener("dragstart", (event) => onRailDragStart(shell, event as DragEvent));
   shell.propertiesEl = shell.rootNode.querySelector(".props") as DatumBuilderPropertiesElement;
   shell.formSettingsEl = shell.rootNode.querySelector(".form-settings") as DatumBuilderFormPanelElement;
   shell.syncEmbedBudget();

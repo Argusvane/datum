@@ -120,12 +120,9 @@ describe("the phone tier", () => {
     for (const panel of ["form", "chrome", "view", "settings"]) {
       expect(q(element, `[data-strip] [data-panel="${panel}"]`).hasAttribute("data-bottom-overflow")).toBe(true);
     }
-    // The rail's button says what it shows here, and is the rail's one Tab stop.
+    // The rail's button says what it shows here, and is a Tab stop.
     expect(q(element, "[data-rail-more]").getAttribute("aria-label")).toBe("Add a component");
     expect(q(element, "[data-rail-more]").tabIndex).toBe(0);
-    expect(
-      [...shell(element).querySelectorAll<HTMLElement>("[data-rail-add]")].every((button) => button.tabIndex === -1)
-    ).toBe(true);
 
     element.builder!.setWorkspace("logic");
     expect(bottomBar(element)).toEqual(["outline", "variables", "settings", "tests"]);
@@ -137,7 +134,7 @@ describe("the phone tier", () => {
     element.builder!.setWorkspace("form");
     resizeTo(element, 1200);
     expect(shell(element).querySelectorAll("[data-bottom-overflow]").length).toBe(0);
-    expect(q(element, "[data-rail-more]").getAttribute("aria-label")).toBe("All components");
+    expect(q(element, "[data-rail-more]").getAttribute("aria-label")).toBe("Add a component");
   });
 
   it("opens More as a dialog of the items past four; a row opens its panel as a sheet, the rest inert", async () => {

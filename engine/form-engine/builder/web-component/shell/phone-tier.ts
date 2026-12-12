@@ -311,7 +311,6 @@ export function syncBottomBar(shell: ShellInternals): void {
     shell.moreItems = [];
     if (railMore) {
       railMore.disabled = false;
-      railMore.setAttribute("aria-label", shell.words.text("shell.rail.all"));
     }
     components?.setAttribute("aria-label", shell.words.text("components.title"));
     return;
@@ -324,14 +323,8 @@ export function syncBottomBar(shell: ShellInternals): void {
   // Results are the Try it panel's phone form: no panel (the `try-it` feature left out), no Results.
   results.hidden = !trying || !shell.featureEnabled("try-it");
   results.setAttribute("aria-expanded", String(shell.resultsOpen));
-  // The words on the bar are the names said (WCAG 2.5.3): the rail's button reads Add here.
   if (railMore) {
     railMore.disabled = trying;
-    railMore.setAttribute("aria-label", shell.words.text("shell.rail.label"));
-    // The rail's one Tab stop is Add: the typed buttons it would otherwise rove to are not drawn here.
-    for (const button of shell.rootNode.querySelectorAll<HTMLElement>("[data-add-rail] button")) {
-      button.tabIndex = button === railMore ? 0 : -1;
-    }
   }
   components?.setAttribute("aria-label", shell.words.text("shell.rail.label"));
   const railShown = shell.rootNode.querySelector<HTMLElement>("[data-add-rail]")?.hidden === false;

@@ -69,7 +69,7 @@ describe("the strip in Form", () => {
     expect(element.builder!.controller.showHiddenComponents()).toBe(false);
   });
 
-  it("brings Form back when the palette is asked for from Logic, its rail's All components pressed", async () => {
+  it("brings Form back when the palette is asked for from Logic, its rail's Add pressed", async () => {
     const element = await mount();
     const builder = element.builder!;
     builder.setWorkspace("logic");

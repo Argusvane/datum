@@ -21,7 +21,7 @@ export function wrapperStyles(): string {
     :host {
       display: block;
       /* Layout (the shell's own, never a theme's): the strip card's width and the inset every card keeps from the edges and each other. */
-      --db-strip-w: 52px;
+      --db-strip-w: 64px;
       --db-gap: 12px;
       --db-side-w: 240px;
       --db-props-w: 300px;
@@ -388,27 +388,38 @@ ${TIP_STYLES}
       padding: 6px 0;
       background: var(--db-surface);
       border: var(--db-border-w) solid var(--db-line-card);
-      border-radius: calc(var(--db-strip-w) / 2);
+      border-radius: var(--db-radius-xl);
       box-shadow: var(--db-shadow-card);
     }
+    /* Add heads the strip, in one card with it: a divider between, no gap. */
+    .add-rail:not([hidden]) { padding-bottom: var(--db-space-1); border-bottom: 0; border-end-start-radius: 0; border-end-end-radius: 0; box-shadow: none; }
+    .add-rail:not([hidden]) + .strip { margin-top: calc(-1 * var(--db-space-2)); padding-top: var(--db-space-2); border-top-color: transparent; border-start-start-radius: 0; border-start-end-radius: 0; }
+    .add-rail:not([hidden]) + .strip::before {
+      content: ""; display: block; width: 32px; height: var(--db-border-w); margin-bottom: var(--db-space-1); background: var(--db-line-divider);
+    }
+    /* An item: its glyph over its word, the word the name a pointer user reads (the tooltip has the whole title). */
     .strip-btn {
-      display: inline-flex; align-items: center; justify-content: center;
-      width: 40px; height: 40px; padding: 0; flex: none;
-      border: 0; border-radius: var(--db-radius-pill);
+      display: inline-flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
+      width: calc(var(--db-strip-w) - 8px); min-height: 48px; padding: var(--db-space-1) 2px; flex: none;
+      border: 0; border-radius: var(--db-radius-lg);
       background: transparent; color: var(--db-ink-muted); cursor: pointer;
+      font: inherit;
       transition: background var(--db-motion-fast) var(--db-ease);
+    }
+    .strip-label {
+      display: block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+      font-size: var(--db-text-xs); font-weight: 500; line-height: 1.2;
     }
     .strip-btn:hover { background: var(--db-surface-hover); color: var(--db-ink); }
     .strip-btn[aria-selected="true"] { background: var(--db-selected); color: var(--db-selected-ink); }
     .strip-btn[hidden] { display: none; }
     .strip-btn svg { width: var(--db-icon-size, 16px); height: var(--db-icon-size, 16px); pointer-events: none; }
-    /* A type on the rail drags as a palette row does: the hand says so before the first try. */
-    .rail-btn[data-rail-add] { cursor: grab; }
-    .rail-btn[data-rail-add]:active { cursor: grabbing; }
-    .rail-more { background: var(--db-surface-sunken); }
+    /* Add: its glyph in an accent circle and its word in the accent ink; open, the palette's selected fill. */
+    .rail-more { color: var(--db-accent-text); }
+    .rail-more > .glyph { width: 28px; height: 28px; display: grid; place-items: center; border-radius: 50%; background: var(--db-accent); color: var(--db-accent-ink); }
+    .rail-more .strip-label { font-weight: 600; }
+    .rail-more:hover { color: var(--db-accent-text); }
     .rail-more[aria-pressed="true"] { background: var(--db-selected); color: var(--db-selected-ink); }
-    .rail-btn .palette-icon { width: var(--db-icon-size, 16px); height: var(--db-icon-size, 16px); pointer-events: none; }
-    .rail-btn .palette-icon--text { width: auto; height: auto; font-size: var(--db-text-sm); }
     /* The strip's tab list, inside its card. */
     .strip-tabs { display: flex; flex-direction: column; align-items: center; gap: var(--db-space-half); }
     /*
@@ -678,13 +689,12 @@ ${PANEL_BOX_STYLES}
      * --db-density-control-h), a slimmer strip.
      */
     @container db-shell (max-height: 719px) {
-      .bar, .body { --db-gap: 8px; --db-density-control-h: 34px; --db-strip-w: 46px; }
+      .bar, .body { --db-gap: 8px; --db-density-control-h: 34px; --db-strip-w: 58px; }
       .bar { --db-bar-tool: 32px; }
       .document-face { height: 32px; }
-      .strip-btn { width: 34px; height: 34px; }
+      .strip-btn { min-height: 42px; gap: 2px; }
+      .rail-more > .glyph { width: 24px; height: 24px; }
       .strip, .add-rail { padding: 4px 0; }
-      /* Short: the rail keeps its first five types; All components has the rest. */
-      .add-rail [data-rail-rank]:not([data-rail-rank="0"], [data-rail-rank="1"], [data-rail-rank="2"], [data-rail-rank="3"], [data-rail-rank="4"]) { display: none; }
       .workspace-tab { height: 32px; padding: 0 var(--db-space-3); }
       .workspace-menu { height: 34px; }
     }
@@ -697,7 +707,7 @@ ${PANEL_BOX_STYLES}
     @media (pointer: coarse) {
       .bar, .body { --db-density-control-h: 44px; }
       .bar { --db-bar-tool: 44px; }
-      .strip-btn { width: 44px; height: 44px; }
+      .strip-btn { min-height: 52px; }
       .workspace-tab { height: 44px; }
       .document-face { height: 44px; }
     }
