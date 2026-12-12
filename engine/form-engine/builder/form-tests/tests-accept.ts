@@ -130,10 +130,6 @@ function said(rest: string | undefined): Rewrite {
   return rest === undefined ? noActual() : { text: rest };
 }
 
-function literalOr(value: unknown): string | undefined {
-  return testsLiteral(value);
-}
-
 /** An error entry as the judge reports it: a path (or a component id when the error has no path) and a code. */
 function errorEntry(entry: unknown): { path?: string; code: string } | undefined {
   if (entry === null || typeof entry !== "object") {
@@ -153,7 +149,8 @@ function errorEntry(entry: unknown): { path?: string; code: string } | undefined
   return where === undefined ? { code } : { path: where, code };
 }
 
-function errorLine(path: string, code: string | undefined): string {
+/** `error on <path>: <code>`, or `error on <path>` (an error of any code) when the language cannot write the code. */
+export function testsErrorLine(path: string, code: string | undefined): string {
   return code !== undefined && /^[A-Za-z0-9._-]+$/.test(code) ? `error on ${path}: ${code}` : `error on ${path}`;
 }
 
@@ -172,7 +169,7 @@ function rewriteExpectation(statement: FormTestExpectation, step: FormTestStepRe
       if (code !== "expect.value") {
         return noActual();
       }
-      const literal = literalOr(actual);
+      const literal = testsLiteral(actual);
       // A failed `!=` found the value it said the answer was not: accepting is saying it is. A
       // path that was backticked keeps its ticks, or `expect page = 6` would check the page.
       return said(literal === undefined ? undefined : `${testsValueCheckPath(statement.path)} = ${literal}`);
@@ -183,7 +180,7 @@ function rewriteExpectation(statement: FormTestExpectation, step: FormTestStepRe
       }
       const codes = Array.isArray(actual) ? actual.filter((entry): entry is string => typeof entry === "string") : [];
       // No error at all: the field is clean now. Errors of other codes: the form raises those.
-      return { text: codes.length === 0 ? `no error on ${statement.path}` : errorLine(statement.path, codes[0]) };
+      return { text: codes.length === 0 ? `no error on ${statement.path}` : testsErrorLine(statement.path, codes[0]) };
     }
     case "expectMessage": {
       if (code !== "expect.message") {
@@ -203,7 +200,9 @@ function rewriteExpectation(statement: FormTestExpectation, step: FormTestStepRe
         return noActual();
       }
       const path = statement.path ?? first.path;
-      return path === undefined || !kernelFormTestIsPath(path) ? noActual() : { text: errorLine(path, first.code) };
+      return path === undefined || !kernelFormTestIsPath(path)
+        ? noActual()
+        : { text: testsErrorLine(path, first.code) };
     }
     case "expectVerdict":
       return code === "expect.verdict"
@@ -241,7 +240,7 @@ function rewriteExpectation(statement: FormTestExpectation, step: FormTestStepRe
       if (code !== "expect.submitted") {
         return noActual();
       }
-      const literal = literalOr(actual);
+      const literal = testsLiteral(actual);
       return said(literal === undefined ? undefined : `submitted ${statement.path} = ${literal}`);
     }
     case "expectWithheld": {
@@ -251,7 +250,7 @@ function rewriteExpectation(statement: FormTestExpectation, step: FormTestStepRe
       if (code !== "expect.withheld" || params === undefined || !Object.prototype.hasOwnProperty.call(params, "sent")) {
         return noActual();
       }
-      const literal = literalOr(params["sent"]);
+      const literal = testsLiteral(params["sent"]);
       return said(literal === undefined ? undefined : `submitted ${statement.path} = ${literal}`);
     }
     case "expectRows":

@@ -8,7 +8,7 @@ import {
 import { pluckKeyMovesOf, rowKeyMoveOf } from "../../form-engine/builder/formula/rename.js";
 import { renamePdfLayoutConditions } from "../../form-engine/builder/pdf-designer/layout-conditions.js";
 import { moveRowKeysInRules, renameRules, ruleHolders } from "../../form-engine/builder/references/rewrite-rules.js";
-import { moveReviewLabelTexts } from "../../form-engine/builder/controller/translation-rules.js";
+import { moveReviewLabelReferences } from "../../form-engine/builder/references/rewrite-translations.js";
 import {
   moveValuePathsInTests,
   renameInTests,
@@ -209,7 +209,7 @@ describe(seeded("the rewriters on the reference index rewrite as before"), () =>
         const to = r.chance(0.2) ? r.pick(idsOf(definition.root)) : `${id}_${r.int(9)}`;
         const renamed: unknown[] = [];
         const was: unknown[] = [];
-        const next = moveReviewLabelTexts(current, id, to, renamed as never);
+        const next = moveReviewLabelReferences(current, id, to, renamed as never);
         const before = legacyMoveReviewLabelTexts(legacy, id, to, was as never);
         expect(JSON.stringify([next, renamed]), `${name}: ${id}`).toBe(JSON.stringify([before, was]));
         current = next;

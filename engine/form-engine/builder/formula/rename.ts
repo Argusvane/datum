@@ -459,17 +459,8 @@ export function renameRowKeysInRuleSource<T extends RuleSource | unknown>(
     if (!path.startsWith(scope)) {
       return path;
     }
-    let key: { readonly from: string; readonly to: string } | undefined;
-    for (const entry of moved) {
-      const reads =
-        path === scope + entry.from ||
-        path.startsWith(scope + entry.from + ".") ||
-        path.startsWith(scope + entry.from + "[");
-      if (reads && (key === undefined || entry.from.length > key.from.length)) {
-        key = entry;
-      }
-    }
-    return key === undefined ? path : scope + key.to + path.slice(scope.length + key.from.length);
+    const key = moveRowKey(path.slice(scope.length), moved);
+    return key === undefined ? path : scope + key;
   };
   return mapRuleSourcePaths(source, map, signatures);
 }

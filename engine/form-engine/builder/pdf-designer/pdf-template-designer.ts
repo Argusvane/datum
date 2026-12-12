@@ -72,8 +72,6 @@ import { textsOf } from "../references/removal.js";
 import { rendererSpellingOf, scanPlaceholders } from "../../core/text/placeholders.js";
 import { renameComponentSource } from "../references/rewrite-pdf.js";
 import { isScopedExpressionPath } from "../../core/expressions/condition-shape.js";
-import { kernelRuleExpression } from "../../core/expressions/compile.js";
-import { kernelParseFormula } from "../../core/expressions/formula.js";
 import { formulaFunctionSignatures } from "../../core/expressions/function-table.js";
 import { journeyLeadingSegment } from "../../core/journey/journey-shared.js";
 import { buildDataPaths, collectionPathOf, dataKeyOf } from "../../core/tree/data-scope.js";
@@ -82,7 +80,7 @@ import type { BuilderTextCatalog, BuilderTextOptions } from "../logic/builder-te
 import { builderPlural, builderText, formatListText } from "./pdf-texts-en.js";
 import { formulaFieldsOf } from "../formula/formula-fields.js";
 import { formulaEditorState } from "../formula/formula-textarea.js";
-import { extractDependencies } from "../../rules/dependencies/dependency-extractor.js";
+import { formulaPaths } from "./layout-bindings.js";
 import {
   followBindingProperty,
   followStringProperty,
@@ -910,7 +908,7 @@ export function createPdfTemplateDesigner(options: PdfTemplateDesignerOptions): 
       return missingPlaceholders(source.text, ids).map((placeholder) => `{{${placeholder.path}}}`);
     }
     const paths =
-      source.kind === "path" ? [source.path] : source.kind === "expression" ? readSourcePaths(source.expression) : [];
+      source.kind === "path" ? [source.path] : source.kind === "expression" ? formulaPaths(source.expression) : [];
     const missing = new Set<string>();
     for (const path of paths) {
       const leading = journeyLeadingSegment(path);
@@ -1139,7 +1137,7 @@ export function createPdfTemplateDesigner(options: PdfTemplateDesignerOptions): 
       } else if (source?.kind === "path") {
         readPaths.add(source.path);
       } else if (source?.kind === "expression") {
-        readSourcePaths(source.expression).forEach((path) => readPaths.add(path));
+        formulaPaths(source.expression).forEach((path) => readPaths.add(path));
       } else if (source?.kind === "template") {
         // Every wording of the text: a translation may place an answer the default does not.
         const wordings = [
@@ -1258,12 +1256,6 @@ export function createPdfTemplateDesigner(options: PdfTemplateDesignerOptions): 
 }
 
 const SOURCE_SIGNATURES = formulaFunctionSignatures();
-
-/** The value paths an `expression` source reads; none for one that does not parse (it prints blank on its own). */
-function readSourcePaths(expression: unknown): string[] {
-  const tree = kernelRuleExpression(expression, kernelParseFormula, SOURCE_SIGNATURES);
-  return tree === undefined ? [] : [...extractDependencies(tree)];
-}
 
 /** A field or area formula a form rename could not follow in an open template designer (it does not parse). */
 export interface TemplateRenameUnparsed {

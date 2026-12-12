@@ -18,7 +18,6 @@ import {
 import type { ChromeTextProperty } from "../../core/schema/form-chrome.js";
 import { kernelMaxComponentDepth } from "../../core/expressions/compile.js";
 import { isRecord } from "../../core/util/values.js";
-import { moveReviewLabelReferences } from "../references/rewrite-translations.js";
 
 /**
  * An id the form re-keyed, as the change event announces it (translations are addressed by id): a
@@ -259,24 +258,6 @@ export function tabIds(configuration: unknown): string[] {
 /** Where a tab's caption is translated: the tab's own id, never its position. */
 export function tabLabelAddress(ownerId: string, tabId: string): TextAddress {
   return { kind: "components", owner: ownerId, path: ["tabs", tabId, "label"] };
-}
-
-/**
- * `map` with every Check answers step's row wording for the component `from` moved to `to`, in
- * every language: a step words its rows by component id (`journeys › <journey id> › pages ›
- * <page id> › review › labels › <component id>`), so a renamed component's row keeps its
- * translations as the step's configuration keeps its wording. Read from the map, not from the
- * journeys, so the move is the same whether or not the Journeys mode is loaded; the rows are the
- * reference index's (`moveReviewLabelReferences`). Each row moved is pushed on `renamed` when the
- * caller passes a list, for the change event.
- */
-export function moveReviewLabelTexts(
-  map: FormTranslations,
-  from: string,
-  to: string,
-  renamed?: RenamedTextId[]
-): FormTranslations {
-  return moveReviewLabelReferences(map, from, to, renamed);
 }
 
 /**

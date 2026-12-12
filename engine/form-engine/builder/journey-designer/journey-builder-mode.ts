@@ -154,6 +154,7 @@ import type {
   BuilderTrySession
 } from "../web-component/builder-modes.js";
 import { ruleFieldOptions } from "../web-component/builder-shared.js";
+import { holdsFocus } from "../web-component/shared/focus-key.js";
 import {
   builderText,
   type BuilderTextCatalog,
@@ -572,12 +573,6 @@ function isOwnType(type: string): boolean {
 /** The tree the controllers hold before a journey is built on them: a journey with no pages, and no palette. */
 function idleRoot(): ComponentNode {
   return { id: JOURNEY_ROOT_ID, type: JOURNEY_ROOT_TYPE, configuration: {}, children: { [JOURNEY_PAGES_SLOT]: [] } };
-}
-
-/** Whether focus is on `element` or inside it, as its own document or shadow root sees it. */
-function holdsFocus(element: HTMLElement): boolean {
-  const active = (element.getRootNode() as Document | ShadowRoot).activeElement;
-  return active !== null && active !== undefined && element.contains(active);
 }
 
 /**
