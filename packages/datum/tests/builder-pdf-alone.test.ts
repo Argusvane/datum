@@ -923,7 +923,7 @@ describe('the PDF layouts alone: <datum-form-builder workspaces="pdf">', () => {
       window.dispatchEvent(new Event("resize"));
     };
     const tryShown = (target: DatumFormBuilderElement) =>
-      shell(target).querySelector(".wrap[data-phone] [data-bottom-try]:not([hidden])") !== null;
+      shell(target).querySelector(".wrap[data-phone] [data-try-it]:not([hidden])") !== null;
     phone(element);
     await until(() => tryShown(element));
 

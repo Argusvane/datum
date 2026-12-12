@@ -799,7 +799,8 @@ export const CANVAS_PANEL_STYLES = `
    * runs the width above the bottom bar, Edit first.
    */
   :host([data-phone]) .canvas-more,
-  :host([data-phone]) .canvas-more-pop { display: none; }
+  :host([data-phone]) .canvas-more-pop,
+  :host([data-phone]) .canvas-zoom { display: none; }
   :host([data-phone]) .canvas-bar-zone { inset-inline: var(--db-gap, 8px); justify-content: flex-start; }
   :host([data-phone]) .canvas-bar-zone:not(:has(.canvas-stepper:not([hidden]), .canvas-previewing:not([hidden]))) { display: none; }
   :host([data-phone]) .canvas-bar { min-block-size: 44px; }

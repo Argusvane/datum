@@ -36,7 +36,7 @@ const press = (target: HTMLElement, key: string): void => {
 const bottomBar = (element: DatumFormBuilderElement): string[] =>
   [
     ...shell(element).querySelectorAll<HTMLElement>(
-      "[data-rail-more], [data-strip] [data-panel], [data-bottom-try], [data-bottom-results], [data-bottom-more]"
+      "[data-rail-more], [data-strip] [data-panel], [data-bottom-results], [data-bottom-more]"
     )
   ]
     .filter(
@@ -50,13 +50,7 @@ const bottomBar = (element: DatumFormBuilderElement): string[] =>
     .map(
       (item) =>
         item.dataset.panel ??
-        (item.dataset.railMore !== undefined
-          ? "add"
-          : item.dataset.bottomTry !== undefined
-            ? "try"
-            : item.dataset.bottomResults !== undefined
-              ? "results"
-              : "more")
+        (item.dataset.railMore !== undefined ? "add" : item.dataset.bottomResults !== undefined ? "results" : "more")
     );
 
 /** Pretends the shell's wrap is `width` px wide, the way a real layout would, and tells the shell. */
@@ -96,7 +90,7 @@ describe("the phone tier", () => {
     expect(canvasEl(element).hasAttribute("data-phone")).toBe(false);
     expect(properties(element).hasAttribute("data-floating")).toBe(true);
     // The bottom bar's own buttons are gone with it.
-    expect(q(element, "[data-bottom-try]").hidden).toBe(true);
+    expect(q(element, "[data-bottom-results]").hidden).toBe(true);
     expect(q(element, "[data-bottom-more]").hidden).toBe(true);
   });
 
@@ -115,9 +109,9 @@ describe("the phone tier", () => {
 
   it("lays the strip and the rail flat: four items at most, the rest behind More", async () => {
     const element = await mount();
-    expect(bottomBar(element)).toEqual(["add", "outline", "try", "more"]);
+    expect(bottomBar(element)).toEqual(["add", "outline", "form", "more"]);
     // What does not fit is marked, so the phone's CSS puts it away.
-    for (const panel of ["form", "chrome", "view", "settings"]) {
+    for (const panel of ["chrome", "view", "settings"]) {
       expect(q(element, `[data-strip] [data-panel="${panel}"]`).hasAttribute("data-bottom-overflow")).toBe(true);
     }
     // The rail's button says what it shows here, and is a Tab stop.
@@ -126,7 +120,8 @@ describe("the phone tier", () => {
 
     element.builder!.setWorkspace("logic");
     expect(bottomBar(element)).toEqual(["outline", "variables", "settings", "tests"]);
-    expect(q(element, "[data-bottom-try]").hidden).toBe(true);
+    // Nothing to try in Logic: the top row's Try it is put away.
+    expect(q(element, "[data-try-it]").hidden).toBe(true);
     element.builder!.setWorkspace("data");
     expect(bottomBar(element)).toEqual(["variables", "settings", "tests"]);
 
@@ -145,16 +140,11 @@ describe("the phone tier", () => {
     expect(wrap(element).dataset.sheet).toBe("more");
     expect(more.getAttribute("aria-expanded")).toBe("true");
     const rows = [...shell(element).querySelectorAll<HTMLElement>("[data-more-list] [data-more-go]")];
-    expect(rows.map((row) => row.textContent?.trim())).toEqual([
-      "Form settings",
-      "Header and footer",
-      "View",
-      "Settings",
-      "Tests"
-    ]);
+    // Form settings is on the bottom bar itself now that Try it is on the top row.
+    expect(rows.map((row) => row.textContent?.trim())).toEqual(["Header and footer", "View", "Settings", "Tests"]);
     expect(q(element, "[data-shell=bar]").hasAttribute("inert")).toBe(true);
 
-    rows[2]!.click();
+    rows[1]!.click();
     expect(element.builder!.panel).toBe("view");
     expect(wrap(element).dataset.sheet).toBe("side");
     const side = q(element, "[data-side]");
@@ -310,12 +300,19 @@ describe("the phone tier", () => {
     expect(q(element, '.bar-end slot[name="publish"]')).not.toBeNull();
   });
 
-  it("puts Try it on the bottom bar and its results in a sheet, Results in More's place", async () => {
+  it("puts Try it on the top row after undo and redo, its results in a sheet, Results in More's place", async () => {
     const element = await mount();
-    q(element, "[data-bottom-try]").click();
+    const tryIt = q(element, "[data-try-it]");
+    expect(tryIt.hidden).toBe(false);
+    expect(tryIt.parentElement!.matches(".bar-end")).toBe(true);
+    // A glyph on the row; its name is still read.
+    expect(tryIt.getAttribute("aria-pressed")).toBe("false");
+    expect(tryIt.textContent).toBe("Try it");
+    tryIt.click();
     expect(canvasEl(element).previewing).toBe(true);
-    expect(q(element, "[data-bottom-try]").getAttribute("aria-pressed")).toBe("true");
-    expect(bottomBar(element)).toEqual(["add", "outline", "try", "results"]);
+    expect(tryIt.getAttribute("aria-pressed")).toBe("true");
+    expect(tryIt.textContent).toBe("Back to editing");
+    expect(bottomBar(element)).toEqual(["add", "outline", "form", "results"]);
     expect(q<HTMLButtonElement>(element, "[data-rail-more]").disabled).toBe(true);
 
     q(element, "[data-bottom-results]").click();
@@ -331,13 +328,13 @@ describe("the phone tier", () => {
 
     // Back to editing takes the results with it.
     q(element, "[data-bottom-results]").click();
-    q(element, "[data-bottom-try]").click();
+    tryIt.click();
     expect(canvasEl(element).previewing).toBe(false);
     expect(canvasEl(element).hasAttribute("data-results-open")).toBe(false);
-    expect(bottomBar(element)).toEqual(["add", "outline", "try", "more"]);
+    expect(bottomBar(element)).toEqual(["add", "outline", "form", "more"]);
   });
 
-  it("puts Try it on the bottom bar of a PDF layout too, and tries the form there", async () => {
+  it("puts Try it on the top row of a PDF layout too, and tries the form there", async () => {
     const layout: PdfGeneratedLayout = {
       id: "letter",
       kind: "generated",
@@ -378,16 +375,15 @@ describe("the phone tier", () => {
     await until(() => element.pdfMode !== undefined);
     element.mode = "pdf";
     await until(() => element.mode === "pdf" && element.pdfMode?.ready);
-    await until(() => !q(element, "[data-bottom-try]").hidden);
+    await until(() => !q(element, "[data-try-it]").hidden);
     await until(() => form(element).querySelector('[data-component-id="letter-field"]'));
-    expect(bottomBar(element)).toContain("try");
-    q(element, "[data-bottom-try]").click();
+    q(element, "[data-try-it]").click();
     expect(canvasEl(element).previewing).toBe(true);
-    expect(q(element, "[data-bottom-try]").getAttribute("aria-pressed")).toBe("true");
+    expect(q(element, "[data-try-it]").getAttribute("aria-pressed")).toBe("true");
     // The form in the layout's place, the layout's tree gone meanwhile.
     await until(() => form(element).querySelector('[data-component-id="fullName"] input'));
     expect(form(element).querySelector('[data-component-id="letter-field"]')).toBeNull();
-    q(element, "[data-bottom-try]").click();
+    q(element, "[data-try-it]").click();
     expect(canvasEl(element).previewing).toBe(false);
     await until(() => form(element).querySelector('[data-component-id="letter-field"]'));
     expect(form(element).querySelector('[data-component-id="fullName"] input')).toBeNull();

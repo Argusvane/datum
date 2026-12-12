@@ -454,7 +454,7 @@ ${TIP_STYLES}
     }
     .bar-try:hover { background: var(--db-surface-hover); }
     .bar-try[aria-pressed="true"] { background: var(--db-selected); border-color: var(--db-selected); color: var(--db-selected-ink); }
-    .bar-try[aria-pressed="true"] [data-try-it-play] { display: none; }
+    .bar-try[aria-pressed="true"] [data-try-it-play], .bar-try:not([aria-pressed="true"]) [data-try-it-back] { display: none; }
     .bar-try svg { flex: none; }
     .bar-try[hidden] { display: none; }
     /* A mode's primary action (Preview PDF), just before Try it: the accent pill, worded. */

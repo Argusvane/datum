@@ -574,8 +574,6 @@ const EN = {
   "shell.file.openConfirm.title": "Open form file",
   "shell.file.openConfirm.message": 'Replace this form with "{name}"? This can\'t be undone.',
   "shell.file.openConfirm.ok": "Replace",
-  "shell.bottom.try": "Try it",
-  "shell.bottom.preview": "Preview",
   "shell.bottom.results": "Results",
   "shell.bottom.more": "More",
   "shell.sheet.close": "Close",

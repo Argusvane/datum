@@ -380,8 +380,8 @@ describe("the File menu offers no publishing line", () => {
 });
 
 describe("one name for the preview in the minimal builder", () => {
-  const bottomTry = (element: DatumBuilderElement): string =>
-    shell(element).querySelector('[data-bottom-try] [data-t^="shell.bottom."]')!.textContent ?? "";
+  const barTry = (element: DatumBuilderElement): string =>
+    shell(element).querySelector("[data-try-it] [data-try-it-label]")!.textContent ?? "";
   const hiddenRow = (element: DatumBuilderElement): { label: string; note: string } => ({
     label:
       shell(element).querySelector('[data-show-hidden-field] [data-t^="view.showHidden.label"]')!.textContent ?? "",
@@ -390,24 +390,24 @@ describe("one name for the preview in the minimal builder", () => {
 
   it("says Preview, and speaks of no rules, where Try it and Logic are left out", async () => {
     const full = await mount(formRoot([NAME]));
-    expect(bottomTry(full)).toBe("Try it");
+    expect(barTry(full)).toBe("Try it");
     expect(hiddenRow(full).label).toBe("Show components a rule hides");
     expect(hiddenRow(full).note).toContain("Try it shows the form");
 
     const minimal = await mount(formRoot([NAME], "other"), (el) => el.setAttribute("features", "minimal"));
-    expect(bottomTry(minimal)).toBe("Preview");
+    expect(barTry(minimal)).toBe("Preview");
     expect(hiddenRow(minimal).label).toBe("Show hidden components");
     expect(hiddenRow(minimal).note).not.toMatch(/rule|Try it/i);
 
     // Logic on, Try it off: the rule is spoken of, the preview is named Preview.
     const preview = await mount(formRoot([NAME], "third"), (el) => el.setAttribute("features", "logic"));
-    expect(bottomTry(preview)).toBe("Preview");
+    expect(barTry(preview)).toBe("Preview");
     expect(hiddenRow(preview).note).toContain("Preview shows the form");
     expect(hiddenRow(preview).note).not.toContain("Try it");
 
     // The list changing back brings the words back.
     preview.setAttribute("features", "logic try-it");
-    expect(bottomTry(preview)).toBe("Try it");
+    expect(barTry(preview)).toBe("Try it");
     expect(hiddenRow(preview).note).toContain("Try it shows the form");
   });
 });

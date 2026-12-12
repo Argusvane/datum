@@ -26,7 +26,6 @@ import type { BuilderLogicOpenTestDetail, BuilderLogicWriteTestDetail } from "..
 import { CHROME_PANEL_TAG as DATUM_BUILDER_CHROME_PANEL_TAG } from "../chrome-panel-loader.js";
 import { VARIABLES_PANEL_TAG as DATUM_BUILDER_VARIABLES_PANEL_TAG } from "../variables-panel-loader.js";
 import { TESTS_PANEL_TAG as DATUM_BUILDER_TESTS_PANEL_TAG } from "../tests-panel-loader.js";
-import { PHONE_MENU_ICONS } from "../phone-menu.js";
 import type { OverviewAddDetail, OverviewOpenDetail } from "../../overview/overview-surface.js";
 import type { BuilderLanguagesGotoDetail } from "../../languages/languages-surface.js";
 import type { LogicOpenDocumentDetail } from "../../logic/logic-surface.js";
@@ -212,7 +211,7 @@ export function buildDom(shell: ShellInternals): void {
             <!-- A mode's views switch (navigation); its primary action (Preview PDF) is put before Try it. -->
             <div class="bar-group mode-actions" data-mode-actions></div>
             <!-- Try it: the canvas's form, live, with its panel in the inspector's place. Back to editing while it is. -->
-            <button type="button" class="bar-try" data-try-it aria-pressed="false" hidden><svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor" aria-hidden="true" focusable="false" data-try-it-play><path d="M8 5.5v13l10.5-6.5z"></path></svg><span class="bar-try-label" data-try-it-label>Try it</span></button>
+            <button type="button" class="bar-try" data-try-it aria-pressed="false" hidden><svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor" aria-hidden="true" focusable="false" data-try-it-play><path d="M8 5.5v13l10.5-6.5z"></path></svg><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false" data-try-it-back><path d="M15 18l-6-6 6-6"></path></svg><span class="bar-try-label" data-try-it-label>Try it</span></button>
             <!-- Whether the form is unsaved: the shell's own, from saveState; the history slot below stays the host's. -->
             <span class="save-cue" data-save-cue hidden title="Changes not saved"><span class="save-cue-dot" aria-hidden="true"></span><span class="save-cue-text" data-save-cue-text>Changes not saved</span></span>
             <!-- A host's named places on the bar: each drawn only when filled. -->
@@ -260,7 +259,6 @@ export function buildDom(shell: ShellInternals): void {
             </div>
           </div>
           <!-- A phone's bottom bar: Try it, Try it's results, and More for the items past four. -->
-          <button type="button" class="bottom-btn" data-bottom-try aria-pressed="false" hidden><span class="glyph"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true" focusable="false"><path d="${PHONE_MENU_ICONS.try}"></path></svg></span><span class="strip-label" data-t="shell.bottom.try">Try it</span></button>
           <button type="button" class="bottom-btn" data-bottom-results aria-haspopup="dialog" aria-expanded="false" hidden><span class="glyph"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M9 11l3 3 8-8M20 12v7a1 1 0 01-1 1H5a1 1 0 01-1-1V5a1 1 0 011-1h11"></path></svg></span><span class="strip-label" data-t="shell.bottom.results">Results</span></button>
           <button type="button" class="bottom-btn" data-bottom-more aria-haspopup="dialog" aria-expanded="false" hidden><span class="glyph"><svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true" focusable="false"><circle cx="5" cy="12" r="1.9"></circle><circle cx="12" cy="12" r="1.9"></circle><circle cx="19" cy="12" r="1.9"></circle></svg></span><span class="strip-label" data-t="shell.bottom.more">More</span></button>
           </div>

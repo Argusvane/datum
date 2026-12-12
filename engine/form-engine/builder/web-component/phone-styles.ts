@@ -1,6 +1,6 @@
 /**
  * The phone tier's look: the shell under 768px of its
- * own box. One top row (the Menu button, undo and redo, the host's Save), the strip and the
+ * own box. One top row (the Menu button, undo and redo, Try it, the host's Save), the strip and the
  * rail laid flat as a bottom bar, every drawer a bottom sheet over a scrim, and a menu drawer
  * from the start edge for everything the wide bar holds.
  *
@@ -10,13 +10,14 @@
  *
  * No backticks in these comments: the sheet is a template literal.
  */
+import { SR_ONLY } from "./shared/sr-only.js";
 
 /** The bottom bar holds at most this many items; past it, the first ones less one, and More. */
 export const PHONE_BOTTOM_BAR_MAX = 4;
 
 /**
- * The bottom bar's order: Add first, then Outline and Try it in Form, the
- * Form settings panel in a designer, then the rest. Lower comes first; a host's item after the
+ * The bottom bar's order: Add first, then Outline in Form, the Form settings panel in a
+ * designer, then the rest (Try it is on the top row). Lower comes first; a host's item after the
  * shell's, Results and More last.
  */
 export const PHONE_BOTTOM_ORDER: Readonly<Record<string, number>> = {
@@ -25,7 +26,6 @@ export const PHONE_BOTTOM_ORDER: Readonly<Record<string, number>> = {
   // The Form fields panel (a journey's Step view): the other way to fill a step, next to the palette.
   fields: 1.5,
   outline: 2,
-  try: 3,
   form: 4,
   variables: 5,
   chrome: 6,
@@ -56,7 +56,7 @@ export const PHONE_SHELL_STYLES = `
     .wrap[data-phone][data-overview] { --db-bottom-bar-h: 0px; }
     .wrap[data-phone][data-sheet-tall] { --db-sheet-h: calc(100% - 8px); }
 
-    /* The top row: Menu (or a designer's back title), undo and redo, the host's Save. Nothing else. */
+    /* The top row: Menu (or a designer's back title), undo and redo, Try it, the host's Save. Nothing else. */
     .wrap[data-phone] .bar {
       display: flex; align-items: center; gap: var(--db-space-2);
       padding: var(--db-space-2) var(--db-space-2) 0;
@@ -111,11 +111,17 @@ export const PHONE_SHELL_STYLES = `
     .wrap[data-phone] .bar-doc:has(.document-rename) .documents { flex: 1; }
     .wrap[data-phone] .bar-doc:has(.document-rename) .document-rename { flex: 1; width: auto; height: 40px; font-size: var(--db-text-lg); }
     /*
-     * The wide bar's end: gone, but for the host's leading controls (its Save), which end the
-     * top row, and a file's message, which shows under the row.
+     * The wide bar's end: gone, but for Try it (its glyph, after undo and redo), the host's
+     * leading controls (its Save), which end the top row, and a file's message, which shows
+     * under the row.
      */
     .wrap[data-phone] .bar-end { display: contents; }
-    .wrap[data-phone] .bar-end > :not(.file-actions, slot[name="toolbar-start"]) { display: none; }
+    .wrap[data-phone] .bar-end > :not(.file-actions, slot[name="toolbar-start"], .bar-try) { display: none; }
+    .wrap[data-phone] .bar-try:not([hidden]) {
+      order: -1; flex: none; width: 48px; height: 48px; padding: 0; justify-content: center;
+    }
+    .wrap[data-phone] .bar-try-label { ${SR_ONLY} }
+    .wrap[data-phone] .bar-try svg { width: 18px; height: 18px; }
     .wrap[data-phone] .file-actions:not([hidden]) {
       position: absolute; top: calc(100% + var(--db-space-1)); inset-inline: var(--db-space-2);
       display: flex; justify-content: center; pointer-events: none;
