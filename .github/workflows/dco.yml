@@ -10,11 +10,15 @@ name: DCO
 # only when GitHub verified their signature: the bot adds no sign-off, and a commit that merely
 # claims the bot's email is not verified, so it is checked like any other.
 #
-# The workflow runs from the base branch (pull_request_target), so a pull request cannot change the
-# check that judges it, and it checks out nothing: it reads the commits through the API and never
-# touches the pull request's code. Keep it that way; do not add a checkout of the head.
+# The workflow runs on pull_request, as GitHub advises for a check that needs no secrets: a fork's
+# pull request gets a read-only token and nothing else. GitHub blocks pull_request_target on public
+# repositories by default (https://gh.io/securely-using-pull_request_target), which stopped this check
+# from starting at all. It checks out nothing: it reads the commits through the API and never touches
+# the pull request's code. Keep it that way; do not add a checkout of the head. Because the workflow
+# file comes from the pull request's own merge commit, a pull request that changes this file changes
+# its own check: review any change to it.
 on:
-  pull_request_target:
+  pull_request:
     types: [opened, synchronize, reopened, edited]
 
 # Read-only token: the job reads the commits and writes nothing.
