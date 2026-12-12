@@ -2280,7 +2280,6 @@ export class DatumBuilderElement extends HTMLElementBase {
       this.drag = undefined;
       savePanels(this.internals);
     }
-    this.drag = undefined;
   };
 
   // --- what tests reach on the element ------------------------------------

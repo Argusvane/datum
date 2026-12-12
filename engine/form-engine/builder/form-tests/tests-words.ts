@@ -15,7 +15,6 @@ import { kernelFormTestMessage } from "../../core/form-tests/form-test-parse.js"
 import { FORM_TEST_MAX_STEPS } from "../../core/form-tests/form-test-types.js";
 import type {
   FormTestProblem,
-  FormTestScenario,
   FormTestScenarioResult,
   FormTestStepResult
 } from "../../core/form-tests/form-test-types.js";

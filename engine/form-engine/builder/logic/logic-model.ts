@@ -393,15 +393,9 @@ function valueText(raw: ClauseValue, path: string, context: WordContext, strict 
     return builderText("cond.value.empty", undefined, context.text);
   }
   if (typeof raw === "string") {
-    const choice = choiceOptionsOf(path, context);
-    const option = choice?.options.find((entry) => entry.value === raw);
-    if (choice && option) {
-      return resolveText(
-        option.label,
-        addressOf.option(choice.id, option.value, "label"),
-        context.locale,
-        context.sources
-      );
+    const label = optionLabel(path, raw, context);
+    if (label !== undefined) {
+      return label;
     }
     return raw === "" ? builderText("cond.value.blank", undefined, context.text) : raw;
   }
@@ -428,14 +422,10 @@ export function expressionText(expression: Expression, labelOf?: (path: string) 
 
 /** The option label a value stands for, when `path` names a choice field storing it. */
 function optionLabel(path: string, value: string, context: WordContext): string | undefined {
-  const resolved = isScopedExpressionPath(path) ? undefined : componentOfPath(context.index, path);
-  if (!resolved?.exact) {
-    return undefined;
-  }
-  const node = context.index.nodeById.get(resolved.id);
-  const option = readInlineOptions(node?.configuration).find((entry) => entry.value === value);
-  return option
-    ? resolveText(option.label, addressOf.option(resolved.id, option.value, "label"), context.locale, context.sources)
+  const choice = choiceOptionsOf(path, context);
+  const option = choice?.options.find((entry) => entry.value === value);
+  return choice && option
+    ? resolveText(option.label, addressOf.option(choice.id, option.value, "label"), context.locale, context.sources)
     : undefined;
 }
 

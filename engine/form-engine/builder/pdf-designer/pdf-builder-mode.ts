@@ -1851,10 +1851,11 @@ class PdfBuilderModeImpl implements PdfBuilderMode {
     const current = entry.template ?? designer;
     const tree = entry.controller.snapshot();
     const edits: Array<{ componentId: string; propertyPath: string; value: unknown }> = [];
+    const treeIds = new Set(collectIds(tree));
     let filled = 0;
     for (const mapping of plan.mappings) {
       const id = current.widgetIdFor(mapping.pdfField);
-      if (!id || !containsNode(tree, id)) {
+      if (!id || !treeIds.has(id)) {
         continue;
       }
       edits.push({ componentId: id, propertyPath: "source", value: { ...mapping.source } });
@@ -2767,7 +2768,7 @@ class PdfBuilderModeImpl implements PdfBuilderMode {
   ): PdfTemplateFieldInfo[] {
     const tree = entry.controller.snapshot();
     const mapped = designer.mappedFieldsOf(tree);
-    const unresolved = designer.unresolvedFieldsOf(tree, collectNodeIds(formRoot));
+    const unresolved = designer.unresolvedFieldsOf(tree, new Set(collectIds(formRoot)));
     return (designer.inspection?.fields ?? []).filter((field) => !mapped.has(field.name) || unresolved.has(field.name));
   }
 
@@ -3151,7 +3152,7 @@ class PdfBuilderModeImpl implements PdfBuilderMode {
     const areas = designer.areasOf(root);
     viewer.setAreas(areas, selected !== undefined && areas.some((area) => area.id === selected) ? selected : undefined);
     // A field whose component the form lost is not filled: drawn as a warning, not as mapped.
-    const unresolved = designer.missingSourcesOf(root, collectNodeIds(this.options.formRoot()));
+    const unresolved = designer.missingSourcesOf(root, this.formIds());
     const mapped = designer.mappedFieldsOf(root);
     for (const name of unresolved.keys()) {
       mapped.delete(name);
@@ -3373,21 +3374,6 @@ function createFieldsSummary(
     },
     words
   );
-}
-
-/** Every id in a tree. */
-function collectNodeIds(root: ComponentNode, into = new Set<string>()): Set<string> {
-  into.add(root.id);
-  for (const group of Object.values(root.children ?? {})) {
-    for (const child of group) {
-      collectNodeIds(child, into);
-    }
-  }
-  return into;
-}
-
-function containsNode(root: ComponentNode, id: string): boolean {
-  return collectNodeIds(root).has(id);
 }
 
 /** The PDF designer as a builder mode: register it with `<datum-builder>.addMode()`. */

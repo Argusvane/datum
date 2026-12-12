@@ -10,6 +10,7 @@ import { builderTokens, paletteGroupsHtml, esc, TOOLBAR_STYLES } from "../builde
 import { DATUM_BUILDER_CANVAS_TAG } from "./panel-shared.js";
 import { BuilderPanelElement, PANEL_TITLE_STYLES } from "./panel-element.js";
 import type { DatumBuilderCanvasElement } from "./canvas-element.js";
+import { rovingIndex } from "../shared/menu-keys.js";
 
 /**
  * The palette's keyboard. The component list is one Tab stop with the arrow keys
@@ -210,17 +211,8 @@ export class DatumBuilderToolbarElement extends BuilderPanelElement {
       }
       const stops = this.rovingStops();
       const at = stops.indexOf(stop);
-      const to =
-        key === "ArrowDown"
-          ? (at + 1) % stops.length
-          : key === "ArrowUp"
-            ? (at - 1 + stops.length) % stops.length
-            : key === "Home"
-              ? 0
-              : key === "End"
-                ? stops.length - 1
-                : undefined;
-      if (to === undefined || at < 0) {
+      const to = at < 0 ? undefined : rovingIndex(key, at, stops.length);
+      if (to === undefined) {
         return;
       }
       event.preventDefault();

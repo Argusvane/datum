@@ -4,6 +4,7 @@ import { dataModelFromSample } from "./from-sample.js";
 import type { BuilderWords } from "../logic/builder-texts.js";
 import { areaWords } from "../data/data-texts-en.js";
 import { isRecord } from "../../core/util/values.js";
+import { lineColumnAt } from "../property-editor/component-json.js";
 
 /** What pasted or opened text is taken to be. */
 export type DataModelSourceKind = "sample" | "schema";
@@ -70,13 +71,6 @@ export function detectDataModelSource(value: unknown): DataModelSourceKind {
     }
   }
   return "sample";
-}
-
-/** Line and column (from 1) of a character offset. */
-function lineAndColumn(text: string, offset: number): { line: number; column: number } {
-  const before = text.slice(0, Math.max(0, Math.min(offset, text.length)));
-  const lines = before.split("\n");
-  return { line: lines.length, column: (lines[lines.length - 1]?.length ?? 0) + 1 };
 }
 
 const JSON_NUMBER = /-?(?:0|[1-9]\d*)(?:\.\d+)?(?:[eE][+-]?\d+)?/y;
@@ -214,9 +208,9 @@ function parseFailure(text: string, error: unknown, words: BuilderWords): ReadDa
   const where = lineColumn
     ? { line: Number(lineColumn[1]), column: Number(lineColumn[2]) }
     : position
-      ? lineAndColumn(text, Number(position[1]))
+      ? lineColumnAt(text, Number(position[1]))
       : scanned !== undefined
-        ? lineAndColumn(text, scanned)
+        ? lineColumnAt(text, scanned)
         : undefined;
   return { ok: false, error: words.text("dataModel.input.notJson", { message }), ...(where ?? {}) };
 }

@@ -51,7 +51,7 @@ export interface MissingBinding {
 const SIGNATURES = /* @__PURE__ */ formulaFunctionSignatures();
 
 /** The value paths a formula source reads; none for one that does not parse (it prints blank on its own, and the designer says so). */
-function formulaPaths(expression: unknown): string[] {
+export function formulaPaths(expression: unknown): string[] {
   const tree = kernelRuleExpression(expression, kernelParseFormula, SIGNATURES);
   return tree === undefined ? [] : [...extractDependencies(tree)];
 }

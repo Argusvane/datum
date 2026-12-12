@@ -46,6 +46,12 @@ export function findByFocusKey(
   return undefined;
 }
 
+/** Whether focus is on `element` or inside it, as its own document or shadow root sees it. */
+export function holdsFocus(element: Element): boolean {
+  const active = (element.getRootNode() as Document | ShadowRoot).activeElement;
+  return active !== null && element.contains(active);
+}
+
 /** Focuses `element` and, for a text box, puts the caret at `start`..`end` when `start` is known. */
 export function focusWithCaret(element: HTMLElement, start: number | null, end: number | null): void {
   element.focus();

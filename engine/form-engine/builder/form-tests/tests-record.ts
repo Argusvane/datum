@@ -12,7 +12,7 @@
  */
 import { kernelFormTestIsId, kernelFormTestIsPath } from "../../core/form-tests/form-test-parse.js";
 import type { TestsAssertField, TestsAssertSnapshot, TestsNaming, TestsRecordEvent } from "./tests-model.js";
-import { testsFlagKeys, testsLiteral } from "./tests-accept.js";
+import { testsErrorLine, testsFlagKeys, testsLiteral } from "./tests-accept.js";
 
 /**
  * Why an event wrote no line: a row removal the event cannot place (`removeRow`: the canvas
@@ -119,13 +119,6 @@ export interface TestsAssertOptions {
   decidesRequired?(componentId: string): boolean;
 }
 
-/** An error code as the language takes it after `error on <path>:`; anything else asserts an error of any code. */
-const CODE = /^[A-Za-z0-9._-]+$/;
-
-function errorLine(path: string, code: string): string {
-  return CODE.test(code) ? `expect error on ${path}: ${code}` : `expect error on ${path}`;
-}
-
 function sameErrors(a: readonly string[], b: readonly string[]): boolean {
   return a.length === b.length && a.every((code, at) => code === b[at]);
 }
@@ -177,7 +170,7 @@ function fieldLines(field: TestsAssertField, was: TestsAssertField | undefined, 
       lines.push(`expect no error on ${field.path}`);
     } else {
       for (const code of field.errors) {
-        lines.push(errorLine(field.path, code));
+        lines.push(`expect ${testsErrorLine(field.path, code)}`);
       }
     }
   }
@@ -226,7 +219,7 @@ export function assertLines(
     }
     for (const field of shown) {
       for (const code of field.errors) {
-        add(errorLine(field.path, code));
+        add(`expect ${testsErrorLine(field.path, code)}`);
       }
     }
   }

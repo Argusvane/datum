@@ -150,12 +150,6 @@ function noOptionsHint(
   return html`<button type="button" class="db-no-options" data-no-options=${model.id}>${builderText("canvas.noOptions", undefined, words)}</button>`;
 }
 
-/** The attributes every drop zone carries, drawn (an empty slot) or marked (`markDropZones`). */
-export interface DropZoneAddress {
-  parentId: string;
-  slotId: string;
-}
-
 /**
  * The builder canvas's hooks for the live renderer. Built once per selection, slot layout, hint
  * set, icon set and language (the canvas memoizes them): a new object draws the form again.

@@ -90,6 +90,7 @@ import { normalizeJourneyMapLayout, type JourneyMapLayout } from "./journey-map-
 import { journeyMapSvg } from "./journey-map-svg.js";
 import { rovingToolbar } from "../web-component/toolbar-roving.js";
 import { JOURNEY_MAP_ROOT_CLASS, JOURNEY_MAP_STYLES, journeyMapStylesInto } from "./journey-map-styles.js";
+import { holdsFocus } from "../web-component/shared/focus-key.js";
 import { attrSelector } from "../web-component/shared/selectors.js";
 
 // What a second root needs to hold a map (its stylesheet), and the ids its state names.
@@ -286,12 +287,6 @@ const MARKUP = `
     </div>
   </div>
 `;
-
-/** Whether focus is on `element` or inside it, as its own document or shadow root sees it. */
-function holdsFocus(element: Element): boolean {
-  const active = (element.getRootNode() as Document | ShadowRoot).activeElement;
-  return active !== null && active !== undefined && element.contains(active);
-}
 
 function focusElement(element: Element | null | undefined): void {
   const target = element as (Element & { focus?: () => void }) | null | undefined;
