@@ -26,14 +26,12 @@ describe("the panels' words", () => {
       textLocale: string | undefined;
       textCatalog: Record<string, Record<string, string>> | undefined;
     };
-    await until(() => canvas.shadowRoot?.querySelector("[data-try-it]"));
+    await until(() => canvas.shadowRoot?.querySelector('[data-canvas-zoom-go="fit"]'));
     const root = canvas.shadowRoot!;
-    const tryIt = root.querySelector<HTMLElement>("[data-try-it]")!;
-    expect(tryIt.textContent).toBe("Try it");
+    expect(root.querySelector('[data-canvas-zoom-go="fit"]')!.textContent).toBe("Fit");
     const preview = root.querySelector("[data-preview]");
     canvas.textLocale = "fr";
     canvas.textCatalog = { fr: { "canvas.tryIt": "Essayer", "canvas.fit": "Ajuster", "canvas.zoomOut": "Réduire" } };
-    expect(root.querySelector<HTMLElement>("[data-try-it]")!.textContent).toBe("Essayer");
     expect(root.querySelector('[data-canvas-zoom-go="fit"]')!.textContent).toBe("Ajuster");
     expect(root.querySelector('[data-canvas-zoom-go="out"]')!.getAttribute("aria-label")).toBe("Réduire");
     // Relabelled, not rebuilt: the renderer element (and the caret in it) is the same one.

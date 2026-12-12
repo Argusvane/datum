@@ -163,7 +163,33 @@ export function readTrySubmission(shell: ShellInternals, target: HTMLElement): v
   syncTrySubmission(shell);
 }
 
-/** Try it from the bottom bar or the drawer: unapplied edits are asked about first, as the canvas's own Try it does. */
+/**
+ * Try it on the bar: shown where the canvas can be tried, pressed while it is, and named for
+ * what a press does. Back to editing is never put away while trying (a surface that cannot be
+ * tried ends it first). Without the Try it panel (the `try-it` feature left out) the toggle
+ * only shows the form live: it says Preview.
+ */
+export function syncBarTry(shell: ShellInternals): void {
+  const button = shell.rootNode.querySelector<HTMLButtonElement>("[data-try-it]");
+  if (!button) {
+    return;
+  }
+  const trying = shell.canvasEl?.previewing === true;
+  const hidden = !trying && !canvasTryable(shell);
+  if (button.hidden !== hidden) {
+    button.hidden = hidden;
+  }
+  button.setAttribute("aria-pressed", String(trying));
+  const label = button.querySelector<HTMLElement>("[data-try-it-label]");
+  const text = shell.words.text(
+    trying ? "canvas.backToEditing" : shell.featureEnabled("try-it") ? "canvas.tryIt" : "canvas.preview"
+  );
+  if (label && label.textContent !== text) {
+    label.textContent = text;
+  }
+}
+
+/** Try it from the bar, the bottom bar or the drawer: unapplied edits are asked about first, a prompt in a drawer put away would go unseen. */
 export function toggleTryIt(shell: ShellInternals): void {
   const canvas = shell.canvasEl;
   if (canvas.previewing) {

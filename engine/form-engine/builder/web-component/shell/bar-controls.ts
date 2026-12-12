@@ -15,7 +15,7 @@ import type { ShellInternals } from "./shell-internals.js";
 import { syncInspection } from "./inspection.js";
 import { syncInspector } from "./strip-panel-state.js";
 import { renderDocuments } from "./modes-and-documents.js";
-import { syncPreviewChrome, syncTrySubmission } from "./try-it-wiring.js";
+import { syncBarTry, syncPreviewChrome, syncTrySubmission } from "./try-it-wiring.js";
 import { walkNodes } from "../../../core/tree/walk.js";
 
 /** Subscribes the bar to the controller on the page, so its controls follow that controller's state. */
@@ -297,6 +297,7 @@ export function syncBar(shell: ShellInternals): void {
   syncSettingsSources(shell);
   syncTrySubmission(shell);
   syncHostValues(shell);
+  syncBarTry(shell);
 
   const fixedWidth = controller.sheetWidth(controller.previewSnapshot());
   const widthSelect = root.querySelector<HTMLSelectElement>("[data-preview-width]");

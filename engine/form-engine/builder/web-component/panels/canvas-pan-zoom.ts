@@ -312,9 +312,7 @@ export function applyZoom(canvas: CanvasInternals): void {
   // The narrow bar's folded tools button has nothing to open when no group and no worded action of the mode shows; named for what it holds.
   const more = canvas.root.querySelector<HTMLElement>("[data-canvas-more]");
   const devicesGroup = canvas.root.querySelector<HTMLElement>("[data-canvas-devices]");
-  const folded = canvas.modeActionsValue.filter(
-    (control) => !control.hasAttribute("data-builder-primary") && !control.hidden
-  );
+  const folded = canvas.modeActionsValue.filter((control) => !control.hidden);
   if (more && group && devicesGroup) {
     more.hidden = group.hidden && devicesGroup.hidden && folded.length === 0;
     const label =

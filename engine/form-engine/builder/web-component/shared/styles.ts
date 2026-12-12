@@ -758,14 +758,6 @@ export const CANVAS_PANEL_STYLES = `
   .canvas-tool { color: var(--db-ink-muted); }
   .canvas-tool:hover { background: var(--db-surface-hover); color: var(--db-ink); }
   .canvas-tool[aria-pressed="true"] { background: var(--db-accent-soft); color: var(--db-accent-text); }
-  .canvas-try {
-    min-block-size: 32px; padding: 0 var(--db-space-3); border: 0; border-radius: var(--db-radius-pill);
-    background: var(--db-accent); color: var(--db-accent-ink); font: inherit; font-weight: 600; cursor: pointer;
-  }
-  .canvas-try:hover { background: var(--db-accent-hover); }
-  /* A primary action that cannot run now keeps the accent; only the fade says so. */
-  .canvas-try:disabled { opacity: .5; cursor: default; background: var(--db-accent); }
-  .canvas-try[aria-pressed="true"] { background: var(--db-selected); color: var(--db-selected-ink); }
   .canvas-previewing { padding: 0 var(--db-space-2) 0 var(--db-space-3); font-weight: 600; color: var(--db-ink); }
   /* The selection bar is the studio's one dark part: the selected colour, its own focus ring. */
   .selection-bar { background: var(--db-selected); color: var(--db-selected-ink); box-shadow: var(--db-shadow-overlay); }
@@ -781,7 +773,6 @@ export const CANVAS_PANEL_STYLES = `
   .selection-btn[data-tip]::after { top: auto; bottom: calc(100% + 10px); }
   @media (pointer: coarse) {
     .canvas-tool, .selection-btn { inline-size: 44px; block-size: 44px; }
-    .canvas-try { min-block-size: 44px; }
   }
   @media (forced-colors: active) {
     .canvas-bar, .selection-bar { border: 1px solid CanvasText; }
@@ -790,20 +781,18 @@ export const CANVAS_PANEL_STYLES = `
   .selection-edit[hidden] { display: none; }
   /*
    * The phone tier: the shell's data-phone, set on this element. The canvas is the
-   * phone's width and has no toolbar: Try it is on the bottom bar, zoom and Show hidden are in the menu drawer. Two pills stay, each only
-   * when it applies: the steps stepper, and Previewing with Back to editing. The selection bar
+   * phone's width and has no toolbar: Try it is on the top row, zoom and Show hidden are in the menu drawer. Two pills stay, each only
+   * when it applies: the steps stepper, and Previewing. The selection bar
    * runs the width above the bottom bar, Edit first.
    */
   :host([data-phone]) .canvas-more,
-  :host([data-phone]) .canvas-more-pop,
-  :host([data-phone]) .panel--canvas:not([data-previewing]) .canvas-try { display: none; }
+  :host([data-phone]) .canvas-more-pop { display: none; }
   :host([data-phone]) .canvas-bar-zone { inset-inline: var(--db-gap, 8px); justify-content: flex-start; }
   :host([data-phone]) .canvas-bar-zone:not(:has(.canvas-stepper:not([hidden]), .canvas-previewing:not([hidden]))) { display: none; }
   :host([data-phone]) .canvas-bar { min-block-size: 44px; }
   :host([data-phone]) .canvas-tool { inline-size: 40px; block-size: 40px; }
   :host([data-phone]) .canvas-stepper { border-inline-end: 0; margin-inline-end: 0; }
   :host([data-phone]) .canvas-stepper-text { max-width: 24ch; }
-  :host([data-phone]) .canvas-try { min-block-size: 40px; }
   :host([data-phone]) .canvas-page {
     padding-inline: var(--db-gap, 8px);
     padding-bottom: calc(var(--db-bottom-bar-h, 0px) + var(--db-gap, 8px));

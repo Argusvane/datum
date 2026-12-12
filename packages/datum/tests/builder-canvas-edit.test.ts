@@ -93,7 +93,7 @@ describe("canvas edit and preview", () => {
     element.builder!.controller.select("fullName");
     await until(() => !zone(element).hidden);
 
-    const tryIt = canvas(element).querySelector<HTMLButtonElement>("[data-try-it]")!;
+    const tryIt = shell(element).querySelector<HTMLButtonElement>("[data-try-it]")!;
     tryIt.click();
     await settle();
     expect(canvasEl(element).previewing).toBe(true);
@@ -134,11 +134,11 @@ describe("a data grid on the canvas", () => {
     const element = await mount(withGrid());
     const rendererEl = renderer(element) as HTMLElement & { dataGridRows?: string };
     expect(rendererEl.dataGridRows).toBe("template");
-    canvas(element).querySelector<HTMLButtonElement>("[data-try-it]")!.click();
+    shell(element).querySelector<HTMLButtonElement>("[data-try-it]")!.click();
     await settle();
     expect(canvasEl(element).previewing).toBe(true);
     expect(rendererEl.dataGridRows).toBe("entries");
-    canvas(element).querySelector<HTMLButtonElement>("[data-try-it]")!.click();
+    shell(element).querySelector<HTMLButtonElement>("[data-try-it]")!.click();
     await settle();
     expect(rendererEl.dataGridRows).toBe("template");
   });

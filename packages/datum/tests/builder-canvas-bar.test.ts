@@ -235,7 +235,7 @@ describe("Try it and the inspector", () => {
     const controller = element.builder!.controller;
     controller.select("fullName");
     const wrap = shell(element).querySelector<HTMLElement>(".wrap")!;
-    const tryIt = canvas(element).querySelector<HTMLButtonElement>("[data-try-it]")!;
+    const tryIt = shell(element).querySelector<HTMLButtonElement>("[data-try-it]")!;
     tryIt.click();
     await until(() => wrap.hasAttribute("data-trying"));
     expect(canvasEl(element)).toHaveProperty("previewing", true);
@@ -249,7 +249,7 @@ describe("Try it and the inspector", () => {
     const builder = element.builder! as unknown as { panel: string | undefined };
     builder.panel = "outline";
     expect(builder.panel).toBe("outline");
-    const tryIt = canvas(element).querySelector<HTMLButtonElement>("[data-try-it]")!;
+    const tryIt = shell(element).querySelector<HTMLButtonElement>("[data-try-it]")!;
     tryIt.click();
     await until(() => builder.panel === undefined);
     tryIt.click();
@@ -262,12 +262,12 @@ describe("Try it and the inspector", () => {
     controller.select("fullName");
     controller.setDraftProperty("fullName", "label", "Name");
     const wrap = shell(element).querySelector<HTMLElement>(".wrap")!;
-    canvas(element).querySelector<HTMLButtonElement>("[data-try-it]")!.click();
+    shell(element).querySelector<HTMLButtonElement>("[data-try-it]")!.click();
     expect(controller.unsavedChangesPrompt()).toBeDefined();
     expect(wrap.hasAttribute("data-trying")).toBe(false);
     controller.answerUnsavedChangesPrompt("stay");
     expect(wrap.hasAttribute("data-trying")).toBe(false);
-    canvas(element).querySelector<HTMLButtonElement>("[data-try-it]")!.click();
+    shell(element).querySelector<HTMLButtonElement>("[data-try-it]")!.click();
     controller.answerUnsavedChangesPrompt("save");
     await until(() => wrap.hasAttribute("data-trying"));
     expect((controller.snapshot().children!.content![0]!.configuration as { label: unknown }).label).toBe("Name");

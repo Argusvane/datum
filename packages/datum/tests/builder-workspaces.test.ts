@@ -354,7 +354,7 @@ describe("builder workspaces", () => {
       // No overflow menu gathers them any more.
       for (const gone of ["[data-overflow]", "[data-overflow-toggle]", "[data-overflow-menu]"])
         expect(root.querySelector(gone), gone).toBeNull();
-      const centre = root.querySelector<HTMLElement>("[data-bar-centre]")!;
+      const centre = root.querySelector<HTMLElement>("[data-bar-doc]")!;
       const documents = centre.querySelector<HTMLElement>("[data-documents]")!;
       expect(documents.hidden).toBe(false);
       // The language moved off the bar into the Settings panel.

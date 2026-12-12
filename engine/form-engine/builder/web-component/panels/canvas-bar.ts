@@ -52,17 +52,13 @@ export function setModeActions(canvas: CanvasInternals, controls: readonly HTMLE
 
 export function placeModeActions(canvas: CanvasInternals): void {
   const tools = canvas.root.querySelector<HTMLElement>("[data-canvas-actions]");
-  const tryIt = canvas.root.querySelector<HTMLElement>("[data-try-it]");
-  if (!tools || !tryIt) {
+  if (!tools) {
     return;
   }
   for (const control of canvas.modeActionsValue) {
-    const primary = control.hasAttribute("data-builder-primary");
-    control.classList.add(...(primary ? ["canvas-try"] : ["canvas-tool", "canvas-word"]));
+    control.classList.add("canvas-tool", "canvas-word");
     // Moves only what is not already home: re-inserting a focused button would blur it.
-    if (primary && control.nextElementSibling !== tryIt) {
-      tryIt.before(control);
-    } else if (!primary && control.parentElement !== tools) {
+    if (control.parentElement !== tools) {
       tools.append(control);
     }
   }
@@ -107,7 +103,7 @@ function stepperIndex(canvas: CanvasInternals, subject: { id: string; steps: Nes
 
 /**
  * The canvas bar is put away while nothing in it shows (the journey map's surface has its own
- * zoom, no Try it and no steps to walk), so no empty pill is left at the canvas's top corner.
+ * zoom and no steps to walk), so no empty pill is left at the canvas's top corner.
  * The room kept above the page for it goes with it.
  */
 export function syncCanvasBarShown(canvas: CanvasInternals): void {
@@ -117,16 +113,12 @@ export function syncCanvasBarShown(canvas: CanvasInternals): void {
   }
   const shown =
     canvas.modeActionsValue.some((control) => !control.hidden) ||
-    [
-      "[data-canvas-stepper]",
-      "[data-previewing-note]",
-      "[data-canvas-devices]",
-      "[data-canvas-zoom]",
-      "[data-try-it]"
-    ].some((selector) => {
-      const part = bar.querySelector<HTMLElement>(selector);
-      return part !== null && !part.hidden;
-    });
+    ["[data-canvas-stepper]", "[data-previewing-note]", "[data-canvas-devices]", "[data-canvas-zoom]"].some(
+      (selector) => {
+        const part = bar.querySelector<HTMLElement>(selector);
+        return part !== null && !part.hidden;
+      }
+    );
   if (bar.hidden === shown) {
     bar.hidden = !shown;
   }

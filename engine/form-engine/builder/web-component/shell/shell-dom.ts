@@ -49,7 +49,7 @@ import {
 } from "./strip-panel-state.js";
 import { disposeSheetGestures, syncMenuHostSection, setResults, syncPhone, closeSheet } from "./phone-tier.js";
 import { workspaceLabel, openLanguagesFor, leaveLanguagesFor } from "./workspaces.js";
-import { pdfTryMode, definitionPdf } from "./try-it-wiring.js";
+import { pdfTryMode, definitionPdf, syncBarTry, toggleTryIt } from "./try-it-wiring.js";
 import {
   opensAsJourney,
   syncLogic,
@@ -177,16 +177,22 @@ export function buildDom(shell: ShellInternals): void {
           <!-- A phone's top row: Menu opens the drawer; in a designer the back title returns to its overview. -->
           <button type="button" class="menu-open" data-menu-open aria-haspopup="dialog" aria-expanded="false" aria-controls="menu-drawer"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true" focusable="false"><path d="M4 7h16M4 12h16M4 17h16"></path></svg><span class="menu-open-label" data-menu-open-label>Form</span><span class="menu-open-count" data-menu-open-count aria-hidden="true" hidden></span></button>
           <button type="button" class="document-back" data-document-back hidden><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true" focusable="false"><path d="M15 18l-6-6 6-6"></path></svg><span class="document-back-text"><span class="document-back-name" data-document-back-name></span> <span class="document-back-kind" data-document-back-kind></span></span><span class="sr-only" data-document-back-place></span></button>
+          <!-- The document on the page, by name and kind (its language is in Settings), first: what is being edited. -->
+          <div class="bar-doc" data-bar-doc>
+            <div class="documents" part="documents" data-documents hidden>
+              <!-- In a journey's or a PDF layout's designer: the way back to the workspace's overview, leading the document's pill. -->
+              <button type="button" class="bar-btn bar-back" data-overview-back hidden></button>
+              <span class="bar-sep" data-overview-back-sep hidden></span>
+              <div class="document-picker" data-document-picker-wrap></div>
+              <div class="menu document-menu" role="menu" data-document-menu-popover hidden></div>
+            </div>
+          </div>
           <div class="bar-start" part="bar-start">
-            <slot name="toolbar-start"></slot>
-            <span class="bar-sep" data-host-sep hidden></span>
             <span class="bar-history" data-bar-history>
             <button type="button" class="bar-btn" data-undo aria-label="Undo" data-tip="Undo (Cmd/Ctrl+Z)" data-t-attr="aria-label:shell.bar.undo;data-tip:shell.bar.undo.tip" disabled>${glyphSlot(icons, "undo")}</button>
             <button type="button" class="bar-btn" data-redo aria-label="Redo" data-tip="Redo (Cmd/Ctrl+Shift+Z)" data-t-attr="aria-label:shell.bar.redo;data-tip:shell.bar.redo.tip" disabled>${glyphSlot(icons, "redo")}</button>
             </span>
-            <!-- The command palette: every command, filtered as you type. -->
-            <button type="button" class="bar-btn" data-palette-open aria-label="Search commands" data-tip="Search commands (Cmd/Ctrl+K)" data-t-attr="aria-label:shell.bar.search;data-tip:shell.bar.search.tip"
-              aria-keyshortcuts="Control+K Meta+K"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true" focusable="false"><circle cx="11" cy="11" r="6.5"></circle><path d="M20 20l-4.2-4.2"></path></svg></button>
+          </div>
           </div>
           <!-- The workspaces: tabs on a wide bar, a menu on a narrow one (container query). -->
           <nav class="workspaces" part="workspaces" data-workspaces-nav aria-label="Workspace" data-t-attr="aria-label:shell.bar.workspace">
@@ -199,30 +205,26 @@ export function buildDom(shell: ShellInternals): void {
                 `<option value="${id}" data-t="shell.workspace.${id}">${escapeHtml(workspaceLabel(shell, id))}</option>`
             ).join("")}</select>
           </nav>
-          </div>
-          <!-- The document on the page, by name and kind (its language is in Settings). -->
-          <div class="bar-centre" data-bar-centre>
-            <div class="documents" part="documents" data-documents hidden>
-              <!-- In a journey's or a PDF layout's designer: the way back to the workspace's overview, leading the document's pill. -->
-              <button type="button" class="bar-btn bar-back" data-overview-back hidden></button>
-              <span class="bar-sep" data-overview-back-sep hidden></span>
-              <div class="document-picker" data-document-picker-wrap></div>
-              <div class="menu document-menu" role="menu" data-document-menu-popover hidden></div>
-            </div>
-          </div>
           <div class="bar-end" part="bar-end">
+            <!-- The command palette: every command, filtered as you type. -->
+            <button type="button" class="bar-btn" data-palette-open aria-label="Search commands" data-tip="Search commands (Cmd/Ctrl+K)" data-t-attr="aria-label:shell.bar.search;data-tip:shell.bar.search.tip"
+              aria-keyshortcuts="Control+K Meta+K"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true" focusable="false"><circle cx="11" cy="11" r="6.5"></circle><path d="M20 20l-4.2-4.2"></path></svg></button>
+            <!-- A mode's views switch (navigation); its primary action (Preview PDF) is put before Try it. -->
             <div class="bar-group mode-actions" data-mode-actions></div>
-            <!-- Full window: the builder over the whole page it is embedded in. -->
-            <button type="button" class="bar-btn tool-toggle" data-full-window aria-pressed="false" aria-label="Full window" data-tip="Full window">${fullWindowGlyph(false)}</button>
-            <slot name="canvas-actions"></slot>
-            <slot name="toolbar"></slot>
+            <!-- Try it: the canvas's form, live, with its panel in the inspector's place. Back to editing while it is. -->
+            <button type="button" class="bar-try" data-try-it aria-pressed="false" hidden><svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor" aria-hidden="true" focusable="false" data-try-it-play><path d="M8 5.5v13l10.5-6.5z"></path></svg><span class="bar-try-label" data-try-it-label>Try it</span></button>
             <!-- Whether the form is unsaved: the shell's own, from saveState; the history slot below stays the host's. -->
             <span class="save-cue" data-save-cue hidden title="Changes not saved"><span class="save-cue-dot" aria-hidden="true"></span><span class="save-cue-text" data-save-cue-text>Changes not saved</span></span>
             <!-- A host's named places on the bar: each drawn only when filled. -->
+            <slot name="toolbar-start"></slot>
+            <slot name="canvas-actions"></slot>
+            <slot name="toolbar"></slot>
             <slot name="history"></slot>
             <slot name="comments"></slot>
             <slot name="publish"></slot>
             <slot name="account"></slot>
+            <!-- Full window: the builder over the whole page it is embedded in. -->
+            <button type="button" class="bar-btn tool-toggle" data-full-window aria-pressed="false" aria-label="Full window" data-tip="Full window">${fullWindowGlyph(false)}</button>
             <!--
               The file menu, last on the bar: New, Open, Download and the host's Save,
               each there only when the host supplies it (fileActions). A message about a file
@@ -561,13 +563,10 @@ export function buildDom(shell: ShellInternals): void {
   shell.outlineEl.historyStep = shell.surfaceHistoryStep;
   shell.fieldsEl.historyStep = shell.surfaceHistoryStep;
   shell.canvasEl.historyStep = shell.surfaceHistoryStep;
-  // Host controls arriving on, or leaving, the leading slot decide whether the divider between
-  // them and undo/redo shows.
   shell.rootNode.querySelectorAll("slot").forEach((slot) => {
     slot.addEventListener("slotchange", () => {
       // A host's strip items arrive or go: they follow the workspace like the shell's own.
       shell.applyWorkspace();
-      syncHostSeparator(shell);
       syncMenuHostSection(shell);
       // A host item slotted after a panel opened shows its state at once, not at the next change.
       if (slot.name === "strip") {
@@ -575,7 +574,6 @@ export function buildDom(shell: ShellInternals): void {
       }
     });
   });
-  syncHostSeparator(shell);
   shell.translationsSource = shell.translationsSourceValue;
   wireFileActions(shell);
   shell.fileActions = shell.fileActionsValue;
@@ -694,6 +692,9 @@ export function buildDom(shell: ShellInternals): void {
     }
     if ((event.target as HTMLElement | null)?.closest?.("[data-full-window]")) {
       shell.fullWindow = !shell.fullWindow;
+    }
+    if ((event.target as HTMLElement | null)?.closest?.("[data-try-it]")) {
+      toggleTryIt(shell);
     }
   });
   listen(shell, "keydown", (raw) => {
@@ -830,6 +831,7 @@ export function buildDom(shell: ShellInternals): void {
   listen(shell.rootNode, "canvas-preview-change", (event) => {
     const trying = (event as CustomEvent<{ previewing: boolean }>).detail?.previewing === true;
     shell.wrapEl?.toggleAttribute("data-trying", trying);
+    syncBarTry(shell);
     // Try it in a designer's workspace tries the FORM: said before the canvas paints
     // (the setter dispatches this first), so its paint draws the form in the designer's place.
     // A host's own mode in the Form workspace tries its own tree.
@@ -1001,24 +1003,4 @@ export function buildDom(shell: ShellInternals): void {
 
   window.addEventListener("mousemove", shell.onMouseMove);
   window.addEventListener("mouseup", shell.onMouseUp);
-}
-
-/**
- * The divider between the leading controls and undo/redo shows only when there is
- * something before it: the file actions, or whatever the host slotted.
- */
-export function syncHostSeparator(shell: ShellInternals): void {
-  const slot = shell.rootNode.querySelector<HTMLSlotElement>('slot[name="toolbar-start"]');
-  const sep = shell.rootNode.querySelector<HTMLElement>("[data-host-sep]");
-  if (!slot || !sep) {
-    return;
-  }
-  const slotted = slot
-    .assignedNodes({ flatten: true })
-    .some(
-      (node) =>
-        node.nodeType === Node.ELEMENT_NODE ||
-        (node.nodeType === Node.TEXT_NODE && (node.textContent ?? "").trim() !== "")
-    );
-  sep.hidden = !slotted;
 }

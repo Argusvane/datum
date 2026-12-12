@@ -16,7 +16,7 @@ import type { ShellInternals } from "./shell-internals.js";
 import { foldInspector, setPanel, switchPanel } from "./strip-panel-state.js";
 import { placeModeActions, isTabSelected, modeLabel } from "./modes-and-documents.js";
 import { workspaceLabel } from "./workspaces.js";
-import { canvasTryable, toggleTryIt } from "./try-it-wiring.js";
+import { canvasTryable, syncBarTry, toggleTryIt } from "./try-it-wiring.js";
 import { syncDocumentLock } from "./layout-and-scheme.js";
 import { shownDeep, backToOverview } from "./workspace-surfaces.js";
 import { textKey } from "./features.js";
@@ -187,6 +187,8 @@ export function workspaceCount(shell: ShellInternals, id: BuilderWorkspace): num
 
 /** Brings the phone's parts up to date: the top row, the bottom bar, the sheet that is up. */
 export function syncPhone(shell: ShellInternals): void {
+  // Try it on the bar follows the same changes (the workspace, the mode, a surface, the features) at every width.
+  syncBarTry(shell);
   if (!shell.wrapEl || (!shell.phone && !shell.phoneTouched)) {
     return;
   }

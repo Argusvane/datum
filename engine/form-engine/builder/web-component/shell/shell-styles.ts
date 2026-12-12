@@ -97,16 +97,16 @@ ${Object.entries(PANEL_DRAWER_WIDTHS)
      * tabs off centre), and the tabs take only what they need.
      */
     /*
-     * Three columns: the controls either side keep their one-row width (max-content) and the
-     * document tabs between them take what is left and scroll, so a form with many layouts
-     * never wraps the bar; with room to spare the tabs sit centred. On a narrow shell
-     * (data-narrow) the sides give way instead and wrap, with the tabs held to
-     * half the bar.
+     * Three columns: what is being edited (the document's name, then undo and redo), the
+     * workspaces centred, and the actions at the end. The end keeps its one-row width
+     * (max-content); the leading column gives way first, the document's name taking an
+     * ellipsis, so the workspaces stay centred for as long as there is room. On a narrow
+     * shell (data-narrow) the leading column takes what is left.
      */
     .bar {
       position: relative; z-index: 4;
       flex: none;
-      display: grid; grid-template-columns: minmax(max-content, 1fr) minmax(0, auto) minmax(max-content, 1fr);
+      display: grid; grid-template-columns: minmax(min-content, 1fr) auto minmax(max-content, 1fr);
       align-items: center; column-gap: var(--db-space-2);
       /* Studio: the bar is a row of pills on the backdrop, not a band of its own. */
       background: transparent;
@@ -117,8 +117,8 @@ ${Object.entries(PANEL_DRAWER_WIDTHS)
     .bar-start, .bar-end {
       display: flex; align-items: center; gap: var(--db-space-2); flex-wrap: wrap; min-width: 0;
     }
-    /* The leading group (file actions, the host's leading controls, undo and redo) is one pill. */
-    .bar-start { justify-self: start; }
+    /* Undo and redo are one pill, after the document's name. */
+    .bar-start { flex: none; }
     /* A mode's views switch is a pill of the same look, drawn by the shell: .bar-group. */
     .bar-start, .bar-group {
       gap: var(--db-space-half);
@@ -140,10 +140,10 @@ ${Object.entries(PANEL_DRAWER_WIDTHS)
     .bar-group .bar-seg .bar-btn { padding: 0 var(--db-space-4); color: var(--db-ink-muted); }
     .bar-group .bar-seg .bar-btn:hover { background: var(--db-surface-hover); color: var(--db-ink); }
     .bar-group .bar-seg .bar-btn[aria-pressed="true"] { background: var(--db-selected); color: var(--db-selected-ink); }
-    /* The leading column: the leading pill, then the workspaces. */
-    .bar-lead { display: flex; align-items: center; gap: var(--db-space-2); flex-wrap: wrap; min-width: 0; justify-self: start; }
-    /* The workspaces: a pill of segments, the current one in the selected fill. */
-    .workspaces { display: flex; align-items: center; min-width: 0; }
+    /* The leading column: the document's pill, then undo and redo, on one row; the name gives way. */
+    .bar-lead { display: flex; align-items: center; gap: var(--db-space-2); flex-wrap: nowrap; min-width: 0; justify-self: start; max-width: 100%; }
+    /* The workspaces: a pill of segments, the current one in the selected fill, at the bar's centre. */
+    .workspaces { display: flex; align-items: center; min-width: 0; justify-self: center; }
     .workspace-tabs {
       display: flex; align-items: center; gap: var(--db-space-half);
       padding: var(--db-space-1);
@@ -178,12 +178,10 @@ ${Object.entries(PANEL_DRAWER_WIDTHS)
     [data-out-of-workspace] { display: none !important; }
     .strip ::slotted([data-out-of-workspace]) { display: none !important; }
     /*
-     * Narrow: the sides take what their controls need and the centre the rest, the document's
-     * name giving way first. Shared equally, an empty end column took a third of the bar and
-     * folded the leading controls onto three rows.
+     * Narrow: the workspaces' menu and the end take what they need and the leading column the
+     * rest, the document's name giving way first.
      */
-    .wrap[data-narrow] .bar { grid-template-columns: max-content minmax(0, 1fr) max-content; }
-    .wrap[data-narrow] .bar-centre { justify-content: flex-start; }
+    .wrap[data-narrow] .bar { grid-template-columns: minmax(0, 1fr) auto max-content; }
     .bar-sep { width: var(--db-border-w, 1px); height: 22px; background: var(--db-line-divider); margin: 0 var(--db-space-1); }
     .bar-sep[hidden] { display: none; }
     /* An icon button on the bar: undo, redo, the show-hidden toggle, the tab menu, the add button. */
@@ -204,8 +202,6 @@ ${Object.entries(PANEL_DRAWER_WIDTHS)
       background: var(--db-selected); color: var(--db-selected-ink);
     }
     .bar-btn[hidden] { display: none; }
-    /* At the shell's edge, the leading pill's tooltips start under their button. */
-    .bar-start [data-tip]::after { left: auto; inset-inline-start: 0; transform: none; }
     .bar-end > :last-child[data-tip]::after { left: auto; inset-inline-end: 0; transform: none; }
     /* The way back to an overview is words, not a glyph: as wide as they are, in ink. Not while the form is tried (Back to editing comes first). */
     .bar-btn.bar-back { width: auto; padding: 0 var(--db-space-3); color: var(--db-ink); font-size: var(--db-text-base); white-space: nowrap; }
@@ -297,7 +293,7 @@ ${TIP_STYLES}
      * options of its own (a journey, a layout: rename, duplicate, order, default, delete) makes
      * the label the button that opens them.
      */
-    .bar-centre { display: flex; align-items: center; justify-content: center; gap: var(--db-space-2); min-width: 0; }
+    .bar-doc { display: flex; align-items: center; gap: var(--db-space-2); min-width: 0; flex: 0 1 auto; }
     .documents {
       position: relative;
       display: flex; align-items: center;
@@ -434,6 +430,35 @@ ${TIP_STYLES}
       color: var(--db-warn); font-size: var(--db-text-sm); font-weight: 500; white-space: nowrap; cursor: default;
     }
     .save-cue[hidden] { display: none; }
+    /* Tight: the cue keeps its dot; its words are still read, and in its title. */
+    .wrap[data-bar-tight] .save-cue-text { ${SR_ONLY} }
+    .wrap[data-bar-tight] .save-cue { padding: 0; width: 28px; justify-content: center; }
+    /*
+     * Try it, on the bar: a pill on the backdrop like a host's, its glyph and word in the
+     * accent, so it reads as an action beside the host's accent Save without competing with it.
+     * Back to editing (pressed) takes the selected fill.
+     */
+    .bar-try {
+      display: inline-flex; align-items: center; gap: var(--db-space-2); flex: none;
+      height: var(--db-control-h); padding: 0 var(--db-space-4) 0 var(--db-space-3);
+      border: var(--db-border-w) solid var(--db-line-card); border-radius: var(--db-radius-pill);
+      background: var(--db-surface); box-shadow: var(--db-shadow-pill); color: var(--db-accent-text);
+      font: inherit; font-size: var(--db-text-base); font-weight: 600; white-space: nowrap; cursor: pointer;
+      transition: background var(--db-motion-fast) var(--db-ease);
+    }
+    .bar-try:hover { background: var(--db-surface-hover); }
+    .bar-try[aria-pressed="true"] { background: var(--db-selected); border-color: var(--db-selected); color: var(--db-selected-ink); }
+    .bar-try[aria-pressed="true"] [data-try-it-play] { display: none; }
+    .bar-try svg { flex: none; }
+    .bar-try[hidden] { display: none; }
+    /* A mode's primary action (Preview PDF), just before Try it: the accent pill, worded. */
+    .bar-end > .bar-btn[data-builder-primary] {
+      width: auto; height: var(--db-control-h); padding: 0 var(--db-space-4);
+      background: var(--db-accent); color: var(--db-accent-ink); font-size: var(--db-text-base); font-weight: 600;
+      white-space: nowrap; box-shadow: var(--db-shadow-pill);
+    }
+    .bar-end > .bar-btn[data-builder-primary]:hover:not(:disabled) { background: var(--db-accent-hover); color: var(--db-accent-ink); }
+    .bar-end > .bar-btn[data-builder-primary]:disabled { opacity: .5; }
     .save-cue-dot { flex: none; width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
     .sr-only { ${SR_ONLY} }
     /* A host's own strip items sit with the launchers: the strip sizes them, and the builder's host-control sheet (BUILDER_HOST_CONTROL_STYLES) dresses them like .strip-btn unless a class of the host's does. */
@@ -698,8 +723,11 @@ ${PANEL_BOX_STYLES}
       .workspace-tab { height: 32px; padding: 0 var(--db-space-3); }
       .workspace-menu { height: 34px; }
     }
-    /* Narrow (under 1024px of shell): the workspaces become a menu. */
-    @container db-shell (max-width: 1023px) {
+    /*
+     * Under 1280px of shell the workspaces become a menu: the bar's centre column holds them
+     * between the document's name and the actions, and seven tabs no longer fit beside both.
+     */
+    @container db-shell (max-width: 1279px) {
       .workspace-tabs { display: none; }
       .workspace-menu { display: block; }
     }

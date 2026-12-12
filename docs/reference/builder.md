@@ -53,7 +53,7 @@ layouts, the journeys and the tests.
   (`type: "form"`), that every component is a node object, and the shapes of `localization`, `pdf`
   (each layout) and `journey` (each journey). The message names the place, for example
   `root.children.content[0] must be a component node object`. A refusal reads `Could not open
-  "<name>": <message>.` and an unreadable file `Could not read "<name>": <message>.`; it shows on one
+"<name>": <message>.` and an unreadable file `Could not read "<name>": <message>.`; it shows on one
   line beside the menu and is whole in its title. The picker opens inside the author's click, and
   its input is cleared each time so a fixed file can be chosen again. An accepted file goes through `Replace this form with "<name>"?`. The
   replacement is all or nothing: the tree, the PDF side and the Journeys side take the new form
@@ -131,7 +131,7 @@ author is doing (ADR 0125); Journeys and PDF show while their side is on. `works
 (a workspace remembered under `persist-panels` wins), `hidden-workspaces` leaves some off, and
 `datum-builder-workspace-change` says when the author moves. A switch waits for an unapplied draft like any
 other. Give a strip item of your own `data-workspace="data"` (or several, space-separated) to show it in those
-workspaces only; without one it shows in all. Under 1024px of builder the workspace tabs become a menu.
+workspaces only; without one it shows in all. Under 1280px of builder the workspace tabs become a menu.
 
 The tabs count problems: Data the form's data-key clashes, Journeys the journeys' errors (checked when the
 page is idle), PDF the layouts' rule problems, and `builder.workspaceProblems = { … }` adds counts of your own.
@@ -171,17 +171,17 @@ layout. Both load from a `datum-builder-overview-surface-*.js` chunk the first t
 The strip opens one panel at a time beside the canvas; clicking the open panel's item puts the side column
 away. The shell's panel ids, and the workspaces each is offered in:
 
-| Id | Panel | Workspaces |
-|---|---|---|
-| `form` | Form settings | Form, Journeys, PDF |
-| `chrome` | Header & footer | Form |
-| `components` | Components | Journeys, PDF |
-| `fields` | Form fields: a journey step's fields, offered while the Step view is up | Journeys |
-| `outline` | Outline | Form, Logic, Journeys, PDF |
-| `variables` | Variables | Logic, Data, Journeys, PDF, Print |
-| `tests` | Tests | every workspace but Languages |
-| `view` | View | Form |
-| `settings` | Settings | every workspace |
+| Id           | Panel                                                                   | Workspaces                        |
+| ------------ | ----------------------------------------------------------------------- | --------------------------------- |
+| `form`       | Form settings                                                           | Form, Journeys, PDF               |
+| `chrome`     | Header & footer                                                         | Form                              |
+| `components` | Components                                                              | Journeys, PDF                     |
+| `fields`     | Form fields: a journey step's fields, offered while the Step view is up | Journeys                          |
+| `outline`    | Outline                                                                 | Form, Logic, Journeys, PDF        |
+| `variables`  | Variables                                                               | Logic, Data, Journeys, PDF, Print |
+| `tests`      | Tests                                                                   | every workspace but Languages     |
+| `view`       | View                                                                    | Form                              |
+| `settings`   | Settings                                                                | every workspace                   |
 
 A page's own launcher goes in the `strip` slot and its panel in the `panel` slot, paired by the same
 `data-panel`; the shell shows and hides them together, ArrowUp and ArrowDown walk the page's
@@ -225,7 +225,7 @@ path in braces (a field inside a data-scoping container is `{{applicant.email}}`
 section's `{{$row.field}}` and the row names `{{$rowNumber}}`, `{{$rowIndex}}` and `{{$rowCount}}`,
 `{{$ancestor.<outer>.<field>}}` in a nested section, `{{$page}}` and `{{$pages}}` for a header or
 footer, and `{{$host.key}}` (every name the renderer supplies carries the `$` sigil, so a bare
-name is always a field's value path: `docs/pdf-rendering.md`, *Placeholders*). `conditions` (Journeys): the form's fields by id, with no scoped paths
+name is always a field's value path: `docs/pdf-rendering.md`, _Placeholders_). `conditions` (Journeys): the form's fields by id, with no scoped paths
 and no entries of a section, since a journey condition reaches a section only as a whole, then the
 functions. By workspace: Data lists each answer at the path it is saved under (its data key, else
 its id; a repeating section at its collection path) with the component id and key beside it, and no

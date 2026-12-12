@@ -367,7 +367,7 @@ describe("the page the form sits on", () => {
     expect(wrap.style.getPropertyValue("--db-topbar-h")).toBe("");
     expect(wrap.style.getPropertyValue("--db-rail-top")).toBe("");
     // The columns beside the canvas, each sized by a token the resizers rewrite.
-    expect(css).toContain("--db-strip-w: 52px;");
+    expect(css).toContain("--db-strip-w: 64px;");
     expect(css).toContain("--db-side-w: 240px;");
     expect(css).toContain("--db-props-w: 300px;");
     expect(element.shadowRoot!.querySelectorAll("[data-resizer]").length).toBe(2);

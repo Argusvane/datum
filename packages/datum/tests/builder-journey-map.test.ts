@@ -576,7 +576,7 @@ describe("<datum-form-builder> journeys: the Map view", () => {
     const { pages } = nodes(element);
 
     // Open Try it, set an answer, note the runtime.
-    canvasRoot(element).querySelector<HTMLElement>("[data-try-it]")!.click();
+    shell(element).querySelector<HTMLElement>("[data-try-it]")!.click();
     await until(
       () =>
         element.journeyMode!.previewRuntime &&
@@ -587,12 +587,12 @@ describe("<datum-form-builder> journeys: the Map view", () => {
     if (!runtime) throw new Error("previewRuntime is undefined");
     runtime.setValue("fullName", "Ada");
     // Exit Try it to go to Map.
-    canvasRoot(element).querySelector<HTMLElement>("[data-try-it]")!.click();
+    shell(element).querySelector<HTMLElement>("[data-try-it]")!.click();
     await until(() => !element.journeyMode!.previewRuntime);
 
     await openMap(element);
     // Try it again: a runtime is there, and the answers typed before are not (leaving Try it clears them).
-    canvasRoot(element).querySelector<HTMLElement>("[data-try-it]")!.click();
+    shell(element).querySelector<HTMLElement>("[data-try-it]")!.click();
     await until(
       () =>
         element.journeyMode!.previewRuntime &&
@@ -600,7 +600,7 @@ describe("<datum-form-builder> journeys: the Map view", () => {
     );
     expect(element.journeyMode!.previewRuntime).toBeDefined();
     expect(element.journeyMode!.previewRuntime!.state().values.fullName).toBeUndefined();
-    canvasRoot(element).querySelector<HTMLElement>("[data-try-it]")!.click();
+    shell(element).querySelector<HTMLElement>("[data-try-it]")!.click();
     await until(() => !element.journeyMode!.previewRuntime);
     await openMap(element);
 

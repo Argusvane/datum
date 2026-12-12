@@ -135,7 +135,7 @@ async function tryIt(element: DatumFormBuilderElement): Promise<void> {
   element.mode = "journeys";
   await until(() => element.builder!.mode === "journeys" && element.journeyMode?.ready);
   await until(() => sheet(element)?.querySelector("[data-journey-heading]"));
-  canvasRoot(element).querySelector<HTMLElement>("[data-try-it]")!.click();
+  shell(element).querySelector<HTMLElement>("[data-try-it]")!.click();
   await until(() => card(element) !== null && mapOf(element) !== null);
 }
 
@@ -163,12 +163,12 @@ describe("loading the map and the column's width", () => {
     const element = mount({ ...sampleDefinition(), journey: threeSteps() });
     await ready(element);
     // Try it on the form (the Form workspace): no journey, no card, no map chunk.
-    canvasRoot(element).querySelector<HTMLElement>("[data-try-it]")!.click();
+    shell(element).querySelector<HTMLElement>("[data-try-it]")!.click();
     await until(() => canvasRoot(element).querySelector("[data-try-panel] [data-try-mode]"));
     expect(card(element)).toBeNull();
     expect(loads.map).toBe(before);
     expect(canvasRoot(element).querySelector(".panel--canvas")!.hasAttribute("data-try-journeys")).toBe(false);
-    canvasRoot(element).querySelector<HTMLElement>("[data-try-it]")!.click();
+    shell(element).querySelector<HTMLElement>("[data-try-it]")!.click();
 
     // Journeys, opened on a step (the Map view loads the map chunk itself): Try it brings it in.
     await tryIt(element);
@@ -183,7 +183,7 @@ describe("loading the map and the column's width", () => {
     expect(pane.hasAttribute("data-try-shown")).toBe(true);
     expect(pane.hasAttribute("data-try-journeys")).toBe(true);
     // Back to editing: the column goes, and its width with it.
-    canvasRoot(element).querySelector<HTMLElement>("[data-try-it]")!.click();
+    shell(element).querySelector<HTMLElement>("[data-try-it]")!.click();
     await until(() => !pane.hasAttribute("data-try-shown"));
     expect(pane.hasAttribute("data-try-journeys")).toBe(false);
   });
@@ -446,7 +446,7 @@ describe("a second map on the page", () => {
     expect(marks(b)).toEqual({ current: [aboutB], taken: [], lines: ["start"] });
 
     // A disposed Try it takes its map away; the other goes on.
-    canvasRoot(a).querySelector<HTMLElement>("[data-try-it]")!.click();
+    shell(a).querySelector<HTMLElement>("[data-try-it]")!.click();
     await until(() => mapOf(a) === null);
     expect(mapOf(b)).toBe(mapB);
     expect(marks(b).current).toEqual([aboutB]);

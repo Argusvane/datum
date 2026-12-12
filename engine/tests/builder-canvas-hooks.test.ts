@@ -498,7 +498,7 @@ describe("the canvas's bar across a commit", () => {
     const { canvas, controller, renderer } = await mount(tree(), "name");
     const shell = canvas.shadowRoot!;
     const texts = (): (Node | null)[] =>
-      ["[data-canvas-zoom-level]", "[data-selection-name]", "[data-try-it]"].map(
+      ["[data-canvas-zoom-level]", "[data-selection-name]"].map(
         (selector) => shell.querySelector(selector)!.firstChild
       );
     const before = texts();

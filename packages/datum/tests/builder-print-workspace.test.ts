@@ -965,8 +965,8 @@ describe("a journey form in the Print workspace", () => {
     element.mode = "journeys";
     await until(() => builder.mode === "journeys" && element.journeyMode?.ready);
     const canvas = builder.shadowRoot!.querySelector("datum-builder-canvas")!.shadowRoot!;
-    await until(() => canvas.querySelector<HTMLElement>("[data-try-it]"));
-    canvas.querySelector<HTMLElement>("[data-try-it]")!.click();
+    await until(() => builder.shadowRoot!.querySelector<HTMLElement>("[data-try-it]"));
+    builder.shadowRoot!.querySelector<HTMLElement>("[data-try-it]")!.click();
     await until(() => element.journeyMode?.previewRuntime !== undefined, 6000);
     // An edit while Print is hidden: nothing of Print's runs, and Try it goes on.
     const prepare = vi.spyOn(surface.previewRenderer!, "preparePrintDocument");

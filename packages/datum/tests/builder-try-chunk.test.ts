@@ -431,11 +431,9 @@ describe("the canvas's seams for an agent's Try it", () => {
     element.mode = "journeys";
     await until(
       () =>
-        element.builder!.mode === "journeys" &&
-        element.journeyMode?.ready &&
-        canvas.shadowRoot!.querySelector("[data-try-it]")
+        element.builder!.mode === "journeys" && element.journeyMode?.ready && shellRoot.querySelector("[data-try-it]")
     );
-    canvas.shadowRoot!.querySelector<HTMLElement>("[data-try-it]")!.click();
+    shellRoot.querySelector<HTMLElement>("[data-try-it]")!.click();
     await canvas.tryReady();
     const journeyRuntime = element.journeyMode!.previewRuntime;
     expect(journeyRuntime).toBeDefined();
@@ -472,7 +470,8 @@ describe("the canvas's seams for an agent's Try it", () => {
     document.body.append(element);
     await until(() => element.builder?.shadowRoot?.querySelector("datum-builder-canvas"));
     await modesReady(element);
-    const canvas = element.builder!.shadowRoot!.querySelector("datum-builder-canvas") as Canvas;
+    const shellRoot = element.builder!.shadowRoot!;
+    const canvas = shellRoot.querySelector("datum-builder-canvas") as Canvas;
     // The person's server checks, in hand: the server faults Full name, on the journey's first page.
     element.builder!.serverChecks = {
       label: "Sandbox",
@@ -485,11 +484,9 @@ describe("the canvas's seams for an agent's Try it", () => {
     element.mode = "journeys";
     await until(
       () =>
-        element.builder!.mode === "journeys" &&
-        element.journeyMode?.ready &&
-        canvas.shadowRoot!.querySelector("[data-try-it]")
+        element.builder!.mode === "journeys" && element.journeyMode?.ready && shellRoot.querySelector("[data-try-it]")
     );
-    canvas.shadowRoot!.querySelector<HTMLElement>("[data-try-it]")!.click();
+    shellRoot.querySelector<HTMLElement>("[data-try-it]")!.click();
     await canvas.tryReady();
     const panel = canvas.shadowRoot!.querySelector<HTMLElement>("[data-try-panel]")!;
     const serverSwitch = (): HTMLInputElement | null => panel.querySelector<HTMLInputElement>("[data-try-server]");
@@ -579,8 +576,8 @@ describe("the canvas's seams for an agent's Try it", () => {
     };
     element.addMode(mode);
     element.setMode("pdf");
-    await until(() => element.mode === "pdf" && canvas.shadowRoot!.querySelector("[data-try-it]"));
-    canvas.shadowRoot!.querySelector<HTMLElement>("[data-try-it]")!.click();
+    await until(() => element.mode === "pdf" && element.shadowRoot!.querySelector("[data-try-it]"));
+    element.shadowRoot!.querySelector<HTMLElement>("[data-try-it]")!.click();
     await until(() => sessions.length === 1);
     expect(canvas.triedRuntime()).toBe(sessions[0]!.runtime);
     let ready = false;

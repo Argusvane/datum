@@ -167,8 +167,8 @@ describe("Record on the canvas", () => {
     expect(bar.querySelector("[data-try-recording-label]")!.textContent).toBe("Recording");
     expect(bar.querySelector("[data-try-recording-label]")!.getAttribute("role")).toBe("status");
     expect(bar.querySelector("[data-try-record-stop]")!.textContent).toBe("Stop recording");
-    // Before Back to editing, as Show me's control is.
-    expect(bar.querySelector("[data-try-recording]")!.nextElementSibling?.hasAttribute("data-try-it")).toBe(true);
+    // At the row's end, as Show me's control is (Back to editing is on the shell's bar).
+    expect(bar.lastElementChild?.hasAttribute("data-try-recording")).toBe(true);
     // Try it was off: the start, then the chunk's arrival.
     expect(changes).toEqual([true, "ready"]);
   });

@@ -296,16 +296,14 @@ describe("<datum-builder> modes", () => {
     expect(shadow(element).querySelector("[data-settings-panel] [data-locale-select]")).toBeTruthy();
     expect(bar.querySelector("[data-preview-width]")).toBeNull();
     expect(shadow(element).querySelector("[data-view-panel] [data-preview-width]")).toBeTruthy();
-    // The divider between the host's leading controls and undo/redo shows only once something is slotted.
-    const sep = bar.querySelector<HTMLElement>("[data-host-sep]")!;
-    expect(sep.hidden).toBe(true);
-    const save = document.createElement("button");
-    save.slot = "toolbar-start";
-    save.textContent = "Save";
-    element.append(save);
-    await until(() => !sep.hidden);
-    save.remove();
-    await until(() => sep.hidden);
+    // The host's leading controls are with its other places, at the bar's end, after Try it and the
+    // unsaved cue: the bar leads with the document's name, then undo and redo.
+    const lead = bar.querySelector<HTMLElement>("[data-bar-lead]")!;
+    expect([...lead.querySelectorAll("[data-bar-doc], [data-bar-history]")].length).toBe(2);
+    expect(lead.querySelector('slot[name="toolbar-start"]')).toBeNull();
+    const start = bar.querySelector<HTMLSlotElement>('.bar-end > slot[name="toolbar-start"]')!;
+    expect(start.previousElementSibling?.matches("[data-save-cue]")).toBe(true);
+    expect(start.nextElementSibling?.matches('slot[name="canvas-actions"]')).toBe(true);
   });
 
   it("switches modes, re-points the panels, keeps each mode's own tree and history, and mounts the mode's chrome in its shadow", async () => {

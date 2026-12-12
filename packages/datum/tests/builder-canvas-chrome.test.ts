@@ -97,11 +97,11 @@ async function onPdf(): Promise<{ element: DatumFormBuilderElement; canvas: Canv
 
 describe("the canvas bar on a PDF layout", () => {
   it("shows the bar with zoom and Try it but no device widths, and the zoom buttons work", async () => {
-    const { canvas, root } = await onPdf();
+    const { element, canvas, root } = await onPdf();
     expect(root.querySelector<HTMLElement>("[data-canvas-bar-zone]")!.hidden).toBe(false);
     expect(root.querySelector(".panel--canvas")!.hasAttribute("data-canvas-bar-shown")).toBe(true);
     expect(root.querySelector<HTMLElement>("[data-canvas-devices]")!.hidden).toBe(true);
-    const tryIt = root.querySelector<HTMLElement>("[data-try-it]")!;
+    const tryIt = element.builder!.shadowRoot!.querySelector<HTMLElement>("[data-try-it]")!;
     expect(tryIt).not.toBeNull();
     expect(tryIt.hidden).toBe(false);
     expect(root.querySelector<HTMLElement>("[data-canvas-zoom]")!.hidden).toBe(false);
@@ -159,10 +159,8 @@ describe("a surface on the canvas", () => {
     expect(shadow.querySelector<HTMLElement>("[data-canvas-zoom]")!.hidden).toBe(false);
     canvas.showSurface(document.createElement("div"), undefined, { zoomable: false, tryable: true });
     expect(shadow.querySelector<HTMLElement>("[data-canvas-zoom]")!.hidden).toBe(true);
-    expect(shadow.querySelector<HTMLElement>("[data-try-it]")!.hidden).toBe(false);
     expect(shadow.querySelector<HTMLElement>("[data-canvas-bar-zone]")!.hidden).toBe(false);
     canvas.showSurface(document.createElement("div"), undefined, { tryable: false });
-    expect(shadow.querySelector<HTMLElement>("[data-try-it]")!.hidden).toBe(true);
     // A zoomable surface is driven by the bar's tools.
     const seen: Array<number | "fit"> = [];
     canvas.showSurface(document.createElement("div"), undefined, { zoomable: true, zoom: (to) => seen.push(to) });
@@ -174,7 +172,7 @@ describe("a surface on the canvas", () => {
     expect(seen[1]).toBeGreaterThan(1);
     expect(seen[2]).toBe("fit");
     canvas.showSurface(undefined);
-    expect(shadow.querySelector<HTMLElement>("[data-try-it]")!.hidden).toBe(false);
+    expect(shadow.querySelector<HTMLElement>("[data-canvas-zoom]")!.hidden).toBe(false);
   });
 
   it("draws a journey's sheet without data-sheet-fixed: the Form sheet rule", async () => {
@@ -346,7 +344,7 @@ describe("surfaces through the shell", () => {
     element.setMode("notes");
     await until(() => element.mode === "notes" && mode.context);
     const canvas = element.shadowRoot!.querySelector("datum-builder-canvas") as Canvas;
-    return { mode, shadow: canvas.shadowRoot!, canvas };
+    return { mode, shadow: canvas.shadowRoot!, canvas, bar: element.shadowRoot! };
   }
 
   it("drives a zoomable surface's own zoom from the bar's buttons, up to its own maximum", async () => {
@@ -365,20 +363,20 @@ describe("surfaces through the shell", () => {
   });
 
   it("hides the zoom tools, the folded tools button and Try it for a map-like surface", async () => {
-    const { mode, shadow } = await withNotes();
+    const { mode, shadow, bar } = await withNotes();
     mode.context!.showCanvasSurface(document.createElement("div"), { zoomable: false });
     expect(shadow.querySelector<HTMLElement>("[data-canvas-zoom]")!.hidden).toBe(true);
     expect(shadow.querySelector<HTMLElement>("[data-canvas-devices]")!.hidden).toBe(true);
     expect(shadow.querySelector<HTMLElement>("[data-canvas-more]")!.hidden).toBe(true);
-    expect(shadow.querySelector<HTMLElement>("[data-try-it]")!.hidden).toBe(true);
+    expect(bar.querySelector<HTMLElement>("[data-try-it]")!.hidden).toBe(true);
     mode.context!.showCanvasSurface(document.createElement("div"), { tryable: true });
-    expect(shadow.querySelector<HTMLElement>("[data-try-it]")!.hidden).toBe(false);
+    expect(bar.querySelector<HTMLElement>("[data-try-it]")!.hidden).toBe(false);
   });
 
   it("ends trying when a surface that cannot be tried arrives, so Back to editing never hides", async () => {
-    const { mode, shadow, canvas } = await withNotes();
+    const { mode, bar, canvas } = await withNotes();
     canvas.previewing = true;
-    const tryIt = shadow.querySelector<HTMLElement>("[data-try-it]")!;
+    const tryIt = bar.querySelector<HTMLElement>("[data-try-it]")!;
     expect(tryIt.hidden).toBe(false);
     mode.context!.showCanvasSurface(document.createElement("div"));
     expect(canvas.previewing).toBe(false);

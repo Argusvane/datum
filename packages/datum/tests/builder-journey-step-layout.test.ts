@@ -176,6 +176,6 @@ describe("the Journeys workspace's Step view and shell", () => {
 
     element.builder!.workspace = "form";
     await until(() => wrap(element).dataset.workspace === "form" && !bar().hidden);
-    expect(canvas(element).querySelector<HTMLElement>("[data-try-it]")!.hidden).toBe(false);
+    expect(shell(element).querySelector<HTMLElement>("[data-try-it]")!.hidden).toBe(false);
   }, 30_000);
 });

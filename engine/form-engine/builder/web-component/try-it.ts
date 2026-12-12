@@ -126,6 +126,15 @@ export interface CheckAnswersOptions {
 }
 
 /** The browser's checks on the answers as errors, as the form's field rules make them; those on hidden components are left out. */
+/**
+ * Back to editing, the Try it toggle on the shell's bar: where focus goes when a control of Try
+ * it's on the canvas's row goes from under it. The canvas sits in the shell's shadow root.
+ */
+function focusTryToggle(root: Document | ShadowRoot): void {
+  const host = (root as ShadowRoot).host as HTMLElement | undefined;
+  (host?.getRootNode() as ParentNode | undefined)?.querySelector?.<HTMLElement>("[data-try-it]")?.focus();
+}
+
 export function checkAnswerErrors(
   root: ComponentNode,
   answers: Record<string, unknown>,
@@ -837,12 +846,12 @@ export function createTryIt(options: TryItOptions & TryItWordsOptions): TryItCon
       const slot = showingEl!;
       showingEl = undefined;
       const bar = slot.parentElement;
-      // Focus on a control that goes lands on Back to editing, beside where it was, not on the page.
+      // Focus on a control that goes lands on Back to editing, on the shell's bar, not on the page.
       const hadFocus = active !== null && slot.contains(active);
       slot.remove();
       bar?.removeAttribute("data-try-showing-on");
       if (hadFocus) {
-        bar?.querySelector<HTMLElement>("[data-try-it]")?.focus();
+        focusTryToggle(root);
       }
       return;
     }
@@ -921,7 +930,7 @@ export function createTryIt(options: TryItOptions & TryItWordsOptions): TryItCon
     }
   }
 
-  /** The step control's shell, put before Back to editing; its clicks go through {@link click}, as the panel's do. */
+  /** The step control's shell, at the end of the canvas's row; its clicks go through {@link click}, as the panel's do. */
   function showingSlot(bar: HTMLElement): HTMLElement {
     const slot = document.createElement("span");
     slot.className = "try-showing";
@@ -934,7 +943,7 @@ export function createTryIt(options: TryItOptions & TryItWordsOptions): TryItCon
       '<button type="button" class="try-showing-btn try-showing-stop" data-try-show-stop></button>';
     // The canvas routes only the panel's clicks to the chunk; the bar's own are taken here.
     slot.addEventListener("click", (event) => click(event.composedPath() as HTMLElement[]));
-    bar.insertBefore(slot, bar.querySelector("[data-try-it]"));
+    bar.append(slot);
     return slot;
   }
 
@@ -1351,7 +1360,7 @@ export function createTryIt(options: TryItOptions & TryItWordsOptions): TryItCon
       slot.remove();
       bar?.removeAttribute("data-try-recording-on");
       if (hadFocus) {
-        bar?.querySelector<HTMLElement>("[data-try-it]")?.focus();
+        focusTryToggle(root);
       }
       return;
     }
@@ -1369,7 +1378,7 @@ export function createTryIt(options: TryItOptions & TryItWordsOptions): TryItCon
         '<span class="try-recording-text" data-try-recording-label role="status" aria-live="polite"></span>' +
         '<button type="button" class="try-showing-btn try-showing-stop" data-try-record-stop></button>';
       slot.addEventListener("click", (event) => click(event.composedPath() as HTMLElement[]));
-      bar.insertBefore(slot, bar.querySelector("[data-try-showing]") ?? bar.querySelector("[data-try-it]"));
+      bar.insertBefore(slot, bar.querySelector("[data-try-showing]"));
       recordingEl = slot;
     }
     bar.setAttribute("data-try-recording-on", "");
@@ -2474,11 +2483,8 @@ export const TRY_PANEL_STYLES = `
   .try-showing-btn:disabled { opacity: .4; cursor: default; }
   .try-showing-btn:focus-visible { outline: 2px solid var(--db-focus); outline-offset: 2px; }
   .try-showing-stop { color: var(--db-ink); }
-  /* Back to editing keeps to one line beside the control (the phone run wrapped it). */
-  .canvas-bar[data-try-showing-on] .canvas-try { white-space: nowrap; flex: none; }
   /* Record: the bar says it records, in the Previewing place, as Show me does. */
   .canvas-bar[data-try-recording-on] .canvas-previewing { display: none; }
-  .canvas-bar[data-try-recording-on] .canvas-try { white-space: nowrap; flex: none; }
   .try-recording {
     display: inline-flex; align-items: center; gap: 2px; min-width: 0; flex: 0 1 auto;
     padding-inline-end: var(--db-space-1); margin-inline-end: var(--db-space-1);

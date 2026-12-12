@@ -605,9 +605,9 @@ export class DatumBuilderCanvasElement extends BuilderPanelElement implements Te
   }
 
   /**
-   * The active mode's worded actions in the bar, from the shell: the primary one
-   * (`data-builder-primary`, Preview PDF) an accent pill before Try it, the others worded tools
-   * before the zoom, which a narrow canvas folds behind its one button. The elements are the
+   * The active mode's worded tools on the canvas's row, from the shell (its primary action,
+   * Preview PDF, is on the shell's bar beside Try it): before the zoom, which a narrow canvas
+   * folds behind its one button. The elements are the
    * mode's own, moved here, never copied; `modeLabel` names the folded card.
    */
   public setModeActions(controls: readonly HTMLElement[], modeLabel?: string): void {
@@ -1215,7 +1215,6 @@ export class DatumBuilderCanvasElement extends BuilderPanelElement implements Te
                 <button type="button" class="canvas-tool canvas-zoom-word" data-canvas-zoom-go="actual" data-canvas-zoom-level aria-label="${t("canvas.actualLabel")}" data-tip="${t("canvas.actualTip")}">100%</button>
               </span>
               </span>
-              <button type="button" class="canvas-try" data-try-it aria-pressed="false">${t("canvas.tryIt")}</button>
             </div>
           </div>
           <div class="canvas-page" tabindex="0" role="group" aria-label="${t("canvas.page")}"
@@ -1575,19 +1574,6 @@ export class DatumBuilderCanvasElement extends BuilderPanelElement implements Te
     const mode = showTry ? this.tryMode : "interactive";
     if (this.rendererEl && this.rendererEl.mode !== mode) {
       this.rendererEl.mode = mode;
-    }
-    const tryIt = this.root.querySelector<HTMLElement>("[data-try-it]");
-    if (tryIt) {
-      // Back to editing is never put away while trying (a surface that cannot be tried ends it first).
-      tryIt.hidden = !tryable && !previewing;
-      tryIt.setAttribute("aria-pressed", String(previewing));
-      // Without the Try it panel the toggle only shows the form live: it says Preview, not Try it.
-      writeText(
-        tryIt,
-        this.words.text(
-          previewing ? "canvas.backToEditing" : this.canvasFeaturesValue.tryIt ? "canvas.tryIt" : "canvas.preview"
-        )
-      );
     }
     const note = this.root.querySelector<HTMLElement>("[data-previewing-note]");
     if (note) {
@@ -2239,18 +2225,6 @@ export class DatumBuilderCanvasElement extends BuilderPanelElement implements Te
       const stepperGo = path.find((el) => el?.dataset?.stepperGo !== undefined);
       if (stepperGo) {
         goStep(this.internals, Number(stepperGo.dataset.stepperGo));
-        return;
-      }
-      if (path.some((el) => el?.dataset?.tryIt !== undefined)) {
-        // Try it's panel takes the inspector's place, so edits not applied there are asked about
-        // first: a prompt in a drawer put away would go unseen. Back to editing asks nothing.
-        if (this.previewingValue || !this.ctrl) {
-          this.previewing = !this.previewingValue;
-        } else {
-          this.ctrl.requestLeave(() => {
-            this.previewing = true;
-          });
-        }
         return;
       }
       const action = path.find((el) => el?.dataset?.selectionAction !== undefined);

@@ -610,7 +610,7 @@ async function onFakeMode(options: FakeOptions = {}): Promise<{ element: DatumBu
 }
 
 async function tryOnFakeMode(element: DatumBuilderElement): Promise<HTMLElement> {
-  canvas(element).querySelector<HTMLElement>("[data-try-it]")!.click();
+  element.shadowRoot!.querySelector<HTMLElement>("[data-try-it]")!.click();
   const panel = canvas(element).querySelector<HTMLElement>("[data-try-panel]")!;
   await until(() => !panel.hidden && panel.querySelector("[data-try-pdf-card]") && drawn(element, "fullName"));
   return panel;
@@ -884,7 +884,7 @@ describe("Try it in a mode", () => {
 
   it("tries a host's own mode in the Form workspace on its own tree, as before", async () => {
     const { element, fake } = await onFakeMode({ id: "notes" });
-    canvas(element).querySelector<HTMLElement>("[data-try-it]")!.click();
+    element.shadowRoot!.querySelector<HTMLElement>("[data-try-it]")!.click();
     expect(canvasEl(element).previewing).toBe(true);
     expect(wrapOf(element).hasAttribute("data-trying")).toBe(true);
     await until(() => renderer(element).hasAttribute("data-previewing"));
