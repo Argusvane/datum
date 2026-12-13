@@ -18,8 +18,10 @@ The rest of the ADRs build on the rules below, which name the module or type a r
 ### The definition is a semantic model
 A form is a `ComponentNode` tree (`core/schema/types.ts`), held by `ComponentTree` (`core/tree/component-tree.ts`). It carries meaning (types, configuration, rules, validation), never framework markup. Components are addressed by a stable id (`core/tree/component-id.ts`), never by position, so a move, a reorder or a repeated row does not change what a rule, an error or a translation refers to. Renderers draw the runtime's state; they own no answers of their own.
 
-### The core imports no upper layer
-Everything under `engine/form-engine/core` is independent of React, the DOM and every layer above it: builder, render, runtime, data, persistence, plugins, registry, validation and the agent tools. `npm run lint:arch` (`engine/scripts/check-architecture-boundaries.mjs`) walks `core/` and fails when an import names one of those layers or an icon library; it runs first in `npm run ci`. Anything the core shares with a higher layer lives in the core and the higher layer imports it.
+### The engine is layered, and the core imports no upper layer
+The folders under `engine/form-engine` are layers, lowest first: `core`, `rules`, `registry`, `data`, `persistence`, `validation`, `render`, `plugins`, `runtime`, the parity harness (`validation/parity`), `verification`, the form's custom element (`render/web-component`), `builder`, `agent` and `testing`. A file imports its own layer and the layers below it, never one above. The barrels `package.json` exports are the package's entry points: they re-export from any layer, and nothing inside the engine imports them.
+
+Everything under `core` is therefore independent of React, the DOM and every layer above it. Anything the core shares with a higher layer lives in the core and the higher layer imports it; so does anything two layers share. `npm run lint:arch` (`engine/scripts/check-architecture-boundaries.mjs`) holds the order: it fails on an import up the order, on a file in a folder the order does not place, and on an icon-library import anywhere in the engine. It runs first in `npm run ci`. The few upward imports that predate the check are named in it and let through; one that is gone fails the check too, so the list only shrinks.
 
 ### Environments have explicit privileges
 Code runs in one of three places: the browser (`runtime/browser`), the WASM sandbox (`validation/wasm`) and a server (`runtime/server`, `validation/server`). Each is handed what it may use and nothing else:

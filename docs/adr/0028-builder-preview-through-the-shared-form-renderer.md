@@ -54,7 +54,7 @@ The canvas also has to be editable: a field is selected by a click, dragged by a
 ## Consequences
 
 - Adding a component type means registering a definition with an `adapter`; both surfaces draw it.
-- `builder/` imports `runtime/browser/runtime-orchestrator.js` and `render/`. These are downward imports; the layering check in `check-architecture-boundaries.mjs` constrains only `core/` (the script also bans icon-library imports engine-wide, ADR 0048).
+- `builder/` imports `runtime/browser/runtime-orchestrator.js` and `render/`. These are downward imports, as the layering check in `check-architecture-boundaries.mjs` requires (the script also bans icon-library imports engine-wide, ADR 0048).
 - The canvas draws asynchronously, like the live form, because building a render model resolves data-source options. Hosts and tests read the drawn form through `DatumBuilderCanvasElement.previewRoot()`.
 - A design-system stylesheet the canvas cannot fetch draws the renderer's alert in the canvas's place, naming the URL, as the live form does.
 - `engine/tests/builder-preview-parity.test.ts` holds the preview runtime's render model equal to the live runtime's on the same tree.
