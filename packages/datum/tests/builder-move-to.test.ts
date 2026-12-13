@@ -107,7 +107,7 @@ describe("the selection bar's Move to...", () => {
     const bar = canvas(element).querySelector<HTMLElement>("[data-selection-bar]")!;
     expect(
       [...bar.querySelectorAll<HTMLElement>("[data-selection-action]")].map((button) => button.dataset.selectionAction)
-    ).toEqual(["up", "down", "move", "duplicate", "logic", "delete"]);
+    ).toEqual(["up", "down", "move", "add", "duplicate", "logic", "delete"]);
     expect(action(element, "move").getAttribute("aria-label")).toBe("Move to…");
     expect(action(element, "move").getAttribute("data-tip")).toBe("Move to… (M)");
     expect(action(element, "move").disabled).toBe(false);

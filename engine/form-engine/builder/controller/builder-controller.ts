@@ -3465,18 +3465,37 @@ export class BuilderController {
    */
   public fitsAfter(afterId: string, type: string): boolean {
     const place = this.parentOf(afterId);
-    const parent = place ? this.editor.componentTree().find(place.parentId) : undefined;
-    if (!place || !parent) {
+    return place !== undefined && this.fitsIn(place.parentId, place.slotId, type);
+  }
+
+  /**
+   * Whether a new `type` can go into `slotId` of `parentId`: the slot takes the type and has room
+   * for one more. What {@link fitsAfter} asks of the slot a component is in; the canvas's quick add
+   * asks it of the place before a slot's first component too.
+   */
+  public fitsIn(parentId: string, slotId: string, type: string): boolean {
+    const parent = this.editor.componentTree().find(parentId);
+    if (!parent) {
       return false;
     }
     const fits = canAcceptInSlot(
       parent,
       { id: "probe", type, configuration: {} },
-      place.slotId,
-      this.slotChildCount(place.parentId, place.slotId),
+      slotId,
+      this.slotChildCount(parentId, slotId),
       this.resolver
     );
-    return fits.ok && slotTakes(this.internals, parent, place.slotId, type);
+    return fits.ok && slotTakes(this.internals, parent, slotId, type);
+  }
+
+  /**
+   * {@link add} at a place in a slot, through the unsaved-edits guard as {@link requestAdd} is: the
+   * quick add's "before the first" names index 0. Whether it ran now.
+   */
+  public requestAddAt(type: string, parentId: string, slotId: string, index: number): boolean {
+    return holdUnlessClean(this.internals, "add", (follow) => {
+      addNode(this.internals, type, follow(parentId), slotId, index, undefined);
+    });
   }
 
   /** {@link move} through the unsaved-edits guard, as a drop goes through it. Whether it ran now. */

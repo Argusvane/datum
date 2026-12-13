@@ -393,6 +393,20 @@ export function declaredSlotsByComponent(view: NestedTreeNodeView): Map<string, 
   return out;
 }
 
+/** The components first in their slot, read off the builder's tree view: the quick add's + before them. */
+export function firstInSlots(view: NestedTreeNodeView): Set<string> {
+  const out = new Set<string>();
+  walkTreeView(view, (node) => {
+    for (const slot of node.slots) {
+      const first = slot.children[0];
+      if (first) {
+        out.add(first.id);
+      }
+    }
+  });
+  return out;
+}
+
 /**
  * The `emptyHint` of every declared slot that has one, per container id then slot id, read
  * off the builder's own tree view like {@link declaredSlotsByComponent}: what the canvas says

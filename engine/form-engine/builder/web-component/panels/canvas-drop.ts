@@ -149,7 +149,13 @@ export function bindDragDrop(canvas: CanvasInternals): void {
      * the class must land only after the browser has actually begun the drag.
      */
     canvas.dragSourceNode = node;
-    setTimeout(() => canvas.dragSourceNode?.classList.add("db-dragging"), 0);
+    setTimeout(() => {
+      canvas.dragSourceNode?.classList.add("db-dragging");
+      // The selection toolbar goes while a component is dragged: it would hang where it was.
+      canvas.root
+        .querySelector(".panel--canvas")
+        ?.toggleAttribute("data-dragging", canvas.dragSourceNode !== undefined);
+    }, 0);
   });
 
   canvas.root.addEventListener("dragover", (event) => {
@@ -248,4 +254,5 @@ export function bindDragDrop(canvas: CanvasInternals): void {
 function clearDragging(canvas: CanvasInternals): void {
   canvas.dragSourceNode = undefined;
   canvas.rendererEl?.shadowRoot?.querySelector(".db-node.db-dragging")?.classList.remove("db-dragging");
+  canvas.root.querySelector(".panel--canvas")?.removeAttribute("data-dragging");
 }

@@ -335,7 +335,10 @@ for (const [name, budget] of Object.entries(BUDGETS_KB)) {
 // datum-builder.js raised for the canvas's quick add: the + on a component's bottom edge, its styles
 // and words, and the loader of its card, which is a lazy chunk of its own (measured 575,833 B; gate set
 // about 500 B above).
-const GZIP_GATE = { "datum-form.js": 235_150, "datum-builder.js": 576_350 };
+// datum-builder.js raised for the selection toolbar attached to the selected component (placed by
+// measuring, so eager), its Add after and the A key, and the + before the first component in a slot
+// (measured 576,935 B; gate set about 500 B above).
+const GZIP_GATE = { "datum-form.js": 235_150, "datum-builder.js": 577_450 };
 const pairGzip = (name) =>
   [name, ...coreOf(name.replace(/\.js$/, ""))].reduce(
     (total, part) => total + gzipSync(readFileSync(join(dist, part)), { level: 9, mtime: 0 }).length,

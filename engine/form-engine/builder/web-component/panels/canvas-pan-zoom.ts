@@ -6,6 +6,7 @@
  * zoom, the offset, the drags in flight) is the canvas's.
  */
 import { closeQuickAdd } from "./canvas-quick-add.js";
+import { queueSelectionPlace } from "./canvas-selection-place.js";
 import { writeText, type CanvasInternals } from "./canvas-shared.js";
 import { syncCanvasBarShown } from "./canvas-bar.js";
 
@@ -84,6 +85,8 @@ export function applyPan(canvas: CanvasInternals): void {
   canvas.root
     .querySelector<HTMLElement>(".panel--canvas")
     ?.style.setProperty("--page-pan-x", canvas.panX === 0 ? "0px" : `${canvas.panX}px`);
+  // The selection toolbar follows the component it hangs on (a zoom comes here too).
+  queueSelectionPlace(canvas);
 }
 
 export function onPanMove(canvas: CanvasInternals, event: PointerEvent): void {

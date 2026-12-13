@@ -180,6 +180,142 @@ describe("the quick add's card", () => {
   });
 });
 
+describe("the + before the first in a slot", () => {
+  const before = (element: DatumFormBuilderElement, id: string): HTMLButtonElement | null =>
+    form(element).querySelector<HTMLButtonElement>(`[data-db-add-before="${id}"]`);
+
+  it("is on the first component of each slot only, and adds before it", async () => {
+    const element = await mount(withSteps());
+    await until(() => plus(element, "about"));
+    expect(before(element, "fullName")).not.toBeNull();
+    expect(before(element, "about")).not.toBeNull();
+    expect(before(element, "country")).toBeNull();
+    expect(before(element, "fullName")!.tabIndex).toBe(-1);
+    before(element, "fullName")!.click();
+    await until(() => card(element));
+    const opened = card(element)!;
+    expect(opened.querySelector(".quick-add-where")!.textContent).toBe("Goes before Full name");
+    // The Components panel adds after the selection: it has no way to the place before the first.
+    expect(opened.querySelector("[data-quick-add-all]")).toBeNull();
+    expect(before(element, "fullName")!.getAttribute("aria-expanded")).toBe("true");
+    opened.querySelector<HTMLButtonElement>('[data-quick-add-type="date"]')!.click();
+    const added = element.builder!.controller.selectedComponentId()!;
+    expect(ids(element)[0]).toBe(added);
+    expect(ids(element)[1]).toBe("fullName");
+    expect(element.builder!.controller.treeView().slots[0]!.children[0]!.type).toBe("date");
+  });
+});
+
+describe("the quick add from the keyboard", () => {
+  const page = (element: DatumFormBuilderElement): HTMLElement =>
+    canvas(element).querySelector<HTMLElement>(".canvas-page")!;
+  const addAfter = (element: DatumFormBuilderElement): HTMLButtonElement =>
+    canvas(element).querySelector<HTMLButtonElement>('[data-selection-action="add"]')!;
+
+  async function selected(element: DatumFormBuilderElement, id: string): Promise<void> {
+    element.builder!.controller.select(id);
+    await until(() => !canvas(element).querySelector<HTMLElement>("[data-selection-zone]")!.hidden);
+  }
+
+  it("opens with A on the canvas, after the selection, and Escape gives the canvas its focus back", async () => {
+    const element = await mount();
+    await selected(element, "country");
+    page(element).focus();
+    page(element).dispatchEvent(new KeyboardEvent("keydown", { key: "a", bubbles: true, composed: true }));
+    await until(() => card(element));
+    expect(card(element)!.querySelector(".quick-add-where")!.textContent).toBe("Goes after Country");
+    const filter = card(element)!.querySelector<HTMLInputElement>("[data-quick-add-filter]")!;
+    expect(canvas(element).activeElement).toBe(filter);
+    filter.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+    expect(card(element)).toBeNull();
+    expect(canvas(element).activeElement).toBe(page(element));
+  });
+
+  it("opens from the selection toolbar's Add after, which says it is open and takes focus back", async () => {
+    const element = await mount();
+    await selected(element, "country");
+    const button = addAfter(element);
+    expect(button.getAttribute("aria-label")).toBe("Add after");
+    expect(button.getAttribute("data-tip")).toBe("Add a component after it (A)");
+    expect(button.disabled).toBe(false);
+    button.focus();
+    button.click();
+    await until(() => card(element));
+    expect(button.getAttribute("aria-expanded")).toBe("true");
+    card(element)!
+      .querySelector("[data-quick-add-filter]")!
+      .dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+    expect(card(element)).toBeNull();
+    expect(button.hasAttribute("aria-expanded")).toBe(false);
+    expect(canvas(element).activeElement).toBe(button);
+    // A second press closes it.
+    button.click();
+    await until(() => card(element));
+    button.click();
+    expect(card(element)).toBeNull();
+  });
+
+  it("adds after the selection, and leaves the keyboard on the canvas with the new one selected", async () => {
+    const element = await mount();
+    await selected(element, "country");
+    addAfter(element).click();
+    await until(() => card(element));
+    card(element)!.querySelector<HTMLButtonElement>('[data-quick-add-type="number"]')!.click();
+    const place = ids(element).indexOf("country");
+    const added = element.builder!.controller.selectedComponentId()!;
+    expect(ids(element)[place + 1]).toBe(added);
+    expect(canvas(element).activeElement).toBe(page(element));
+  });
+});
+
+describe("the attached selection toolbar", () => {
+  type Box = { left: number; top: number; right: number; bottom: number };
+  const rect = (box: Box): DOMRect =>
+    ({
+      ...box,
+      x: box.left,
+      y: box.top,
+      width: box.right - box.left,
+      height: box.bottom - box.top,
+      toJSON: () => box
+    }) as DOMRect;
+
+  it("sits over the selected component's top end corner, held to the top edge when there is no room", async () => {
+    const element = await mount();
+    element.builder!.controller.select("country");
+    const zone = canvas(element).querySelector<HTMLElement>("[data-selection-zone]")!;
+    await until(() => !zone.hidden);
+    const pane = canvas(element).querySelector<HTMLElement>(".panel--canvas")!;
+    const bar = canvas(element).querySelector<HTMLElement>("[data-selection-bar]")!;
+    const row = canvas(element).querySelector<HTMLElement>("[data-canvas-bar-zone]")!;
+    const node = form(element).querySelector<HTMLElement>('.db-node[data-component-id="country"]')!;
+    let nodeTop = 300;
+    pane.getBoundingClientRect = () => rect({ left: 0, top: 0, right: 1000, bottom: 700 });
+    zone.getBoundingClientRect = () => rect({ left: 100, top: 0, right: 900, bottom: 40 });
+    row.getBoundingClientRect = () => rect({ left: 100, top: 12, right: 900, bottom: 56 });
+    node.getBoundingClientRect = () => rect({ left: 200, top: nodeTop, right: 760, bottom: nodeTop + 80 });
+    Object.defineProperty(bar, "offsetHeight", { configurable: true, value: 40 });
+    Object.defineProperty(bar, "offsetWidth", { configurable: true, value: 300 });
+    const { placeSelectionBar } =
+      await import("../../../engine/form-engine/builder/web-component/panels/canvas-selection-place.js");
+    const place = (): void => placeSelectionBar(canvasEl(element) as never);
+    place();
+    // Above the component, 6 over it; its end edge 140 in from the zone's.
+    expect(zone.style.getPropertyValue("--selection-top")).toBe("254px");
+    expect(zone.style.getPropertyValue("--selection-end")).toBe("140px");
+    expect(zone.hasAttribute("data-held")).toBe(false);
+    // Scrolled up under the top edge: held below the sheet's row (or the edge), its tips opening below.
+    nodeTop = 20;
+    place();
+    expect(zone.style.getPropertyValue("--selection-top")).toBe(row.hidden ? "12px" : "62px");
+    expect(zone.hasAttribute("data-held")).toBe(true);
+    // Scrolled out below: held on the bottom edge.
+    nodeTop = 2000;
+    place();
+    expect(zone.style.getPropertyValue("--selection-top")).toBe("648px");
+  });
+});
+
 describe("quickAddShown", () => {
   const entry = (type: string, label: string): { type: string; label: string } => ({ type, label });
   const fitting = [

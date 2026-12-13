@@ -36,10 +36,10 @@ Some of these keys are named in tooltips (Undo, Redo, Search commands, Move to�
 | Name box while renaming a document | Enter | Keep the name. |
 | | Escape | Cancel the rename. |
 | Folded tools (the ⋯ card on a narrow canvas's row) | Escape | Close the card. |
-| Quick add (the card a field's + opens) | Down (in the filter) | Move to the first component type. |
+| Quick add (the card a field's +, A or Add after opens) | Down (in the filter) | Move to the first component type. |
 | | Left, Right, Up, Down, Home, End | Move between the types, three across; Up from the first row returns to the filter. |
 | | Enter (in the filter) | Add the first type shown. |
-| | Escape | Close the card, focus back on the canvas. |
+| | Escape | Close the card, focus back where it was: the canvas, or Add after. |
 
 ## The strip and its panels
 
@@ -82,6 +82,7 @@ These keys work with focus on the canvas page. Right and Left swap in a right-to
 | Home, End | Select the first or last component of the form. |
 | Alt+Up, Alt+Down | Move the selected component up or down among its siblings. |
 | M | Start Move mode on the selected component. |
+| A | Open the quick add card under the selected component, to add after it. |
 | Delete, Backspace | Delete the selected component, after a confirmation. |
 | Enter | Move focus to the inspector to edit the selected component's settings. |
 | Escape | Clear the selection. |
@@ -111,7 +112,7 @@ Press M with a component selected. Move mode takes every key until it ends, and 
 
 ### The selection bar
 
-The bar that appears with a selection (Edit, Move up, Move down, Move to…, Duplicate, Add logic, Delete) is one Tab stop.
+The toolbar over the selected component (Move up, Move down, Move to…, Add after, Duplicate, Add logic, Delete; on a phone, across the bottom with Edit first and no Add after) is one Tab stop.
 
 | Keys | Does |
 |---|---|

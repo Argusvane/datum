@@ -35,6 +35,7 @@ export interface CanvasInternals extends HTMLElement {
   modeActionsObserver: DatumBuilderCanvasElement["modeActionsObserver"];
   modeActionsValue: DatumBuilderCanvasElement["modeActionsValue"];
   mover: DatumBuilderCanvasElement["mover"];
+  readonly openAddAfter: DatumBuilderCanvasElement["openAddAfter"];
   readonly onPanEnd: DatumBuilderCanvasElement["onPanEnd"];
   readonly onPanMove: DatumBuilderCanvasElement["onPanMove"];
   readonly onSheetDrag: DatumBuilderCanvasElement["onSheetDrag"];

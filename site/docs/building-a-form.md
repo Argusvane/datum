@@ -57,7 +57,9 @@ The canvas is the form as it will be drawn, with editing around it.
 
 **Selecting.** Click a component to select it. A bar appears beside it with its name and these buttons: Edit, Move up, Move down, Move to…, Duplicate, Add logic and Delete. The same actions are in the command palette.
 
-**Adding.** Point at a field on the canvas and press the **+** on its bottom edge: a card offers the common types that fit there, with a filter for the rest, and adds the one you pick straight after that field. Or press Add, then click a type in the Components panel to add it after the selection or drag it onto the canvas where you want it, or search the palette for "Add …". Containers, tabs and steps take components dropped inside them.
+**Adding.** Point at a field on the canvas and press the **+** on its bottom edge: a card offers the common types that fit there, with a filter for the rest, and adds the one you pick straight after that field. The first field in the form, a section or a step also has a **+** on its top edge, to add before it; in a data grid's row the **+** is on a column's side. From the keyboard, select a field and press A, or Add after (**+**) on its toolbar, for the same card. Or press Add, then click a type in the Components panel to add it after the selection or drag it onto the canvas where you want it, or search the palette for "Add …". Containers, tabs and steps take components dropped inside them.
+
+**The selection toolbar.** A selected component carries a small dark toolbar over its top right corner (top left in a right-to-left page): Move up, Move down, Move to…, Add after, Duplicate, Add logic and Delete. It stays the same size at any zoom; scroll the component out of view and the toolbar waits at the canvas's edge. On a phone it runs across the bottom instead.
 
 **Moving.** Drag a component by its grip. For a place a drag cannot reach, press M, or Move to…: the arrow keys walk through every place the component may go and Enter moves it there (Move mode), or a dialog names the container and position. A component can only go where it is allowed.
 

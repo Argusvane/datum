@@ -840,6 +840,7 @@ const EN = {
   "canvas.quickAdd.none": "No component that fits here matches.",
   "canvas.quickAdd.all": "All components",
   "canvas.quickAdd.after": "Goes after {name}",
+  "canvas.quickAdd.before": "Goes before {name}",
   "canvas.dropRoot": "Drop components here to build the form.",
   "canvas.drop": "Drop components here.",
   "tree.hidden": "hidden",
@@ -984,7 +985,7 @@ const EN = {
   "gap.noAnswer":
     "Never enforced: this component holds no answer of its own. Put the rule on the field it is about, or turn it off.",
   "canvas.keys":
-    "Arrow keys move between components; Alt with an arrow moves the selected one, M asks where to; Delete removes it; Enter edits its settings; Escape clears the selection. Shift with an arrow moves the form on the canvas; 0 fits and centres it.",
+    "Arrow keys move between components; Alt with an arrow moves the selected one, M asks where to; A adds a component after it; Delete removes it; Enter edits its settings; Escape clears the selection. Shift with an arrow moves the form on the canvas; 0 fits and centres it.",
   "inspector.managedBySite": "Managed by the site.",
   "canvas.remoteLoad": "Load remote content?",
   "canvas.remoteConfirm":
@@ -1023,6 +1024,8 @@ const EN = {
   "canvas.action.move": "Move to…",
   "canvas.action.moveTip": "Move to… (M)",
   "canvas.action.duplicate": "Duplicate",
+  "canvas.action.add": "Add after",
+  "canvas.action.addTip": "Add a component after it (A)",
   "canvas.action.logic": "Add logic",
   "canvas.stepper": "Step {n} of {total} · {label}",
   "canvas.zoomBack": "Zoom {percent}, back to actual size",
