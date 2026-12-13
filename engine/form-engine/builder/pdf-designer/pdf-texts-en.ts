@@ -6,7 +6,7 @@
  * table); the shell (`pdf-builder-mode.ts`) and the layout conditions the overviews also read keep
  * their words in the core table. The palette, property and canvas-face words (`pdfComponent.*`) are
  * `render/pdf/pdf-components.ts`'s own table, spread in here so a host's catalog lists them with the rest.
- * `engine/tests/builder-texts.test.ts` holds each key to exactly one table and each table to its own readers.
+ * `engine/tests/builder/builder-texts.test.ts` holds each key to exactly one table and each table to its own readers.
  */
 import { areaText } from "../logic/builder-texts.js";
 import { PDF_COMPONENT_TEXT_EN } from "../../render/pdf/pdf-components.js";

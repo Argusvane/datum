@@ -1013,7 +1013,7 @@ export const DEFINITION_VECTORS: Vector[] = [
     severity: "S2",
     tests: [
       INSPECT,
-      { path: "engine/tests/unowned-calculation-reads.test.ts" },
+      { path: "engine/tests/builder/unowned-calculation-reads.test.ts" },
       { path: "packages/quickjs-wasm-host/tests/sandbox-inspect.test.ts" }
     ],
     input: request("check"),

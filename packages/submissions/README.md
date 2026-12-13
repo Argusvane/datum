@@ -310,4 +310,4 @@ npm run typecheck && npx vitest run
 
 The store contract runs against the `Map` store and, under `fake-indexeddb`, the IndexedDB
 store. PDF tests use the in-process kernel and Node's WebCrypto; the WebAuthn fixture comes from
-`engine/tests/webauthn-fixture.ts`.
+`engine/tests/render/webauthn-fixture.ts`.

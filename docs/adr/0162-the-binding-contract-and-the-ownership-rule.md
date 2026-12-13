@@ -118,7 +118,7 @@ At its top level lit-html reads `document`, calls `Math.random()` and creates a 
 policy. In the sandbox or the PDF program (ADR 0029, ADR 0043) that would be a ReferenceError or
 lost determinism. The sentinel is two checks that hold the same rules:
 `packages/datum/scripts/guards/16-lit-isolation.mjs` over the source and the built bundles, and
-`engine/tests/live-lit-isolation.test.ts` over the source. The three programs
+`engine/tests/render/live-lit-isolation.test.ts` over the source. The three programs
 (`datum-wasm.js`, `datum-sandbox-program.js`, `datum-pdf-program.js`) contain no lit-html; nothing
 a DOM-free entry imports reaches `lit.ts` at run time (the entries are listed in the guard's
 `DOM_FREE_ROOTS`); and `render/index.ts` re-exports only DOM-free pieces from `render/live/`,

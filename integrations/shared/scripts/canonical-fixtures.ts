@@ -26,7 +26,7 @@ import type { SubmissionSigningScope } from "../../../engine/form-engine/core/su
 import { bytesToBase64Url } from "../../../engine/form-engine/core/submission/webauthn-assertion.ts";
 import { registerCredential } from "../../../engine/form-engine/render/webauthn/registration.ts";
 import { createWebAuthnSigningProvider } from "../../../engine/form-engine/render/webauthn/signing-provider.ts";
-import { createSoftwareAuthenticator } from "../../../engine/tests/webauthn-fixture.ts";
+import { createSoftwareAuthenticator } from "../../../engine/tests/render/webauthn-fixture.ts";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const repo = join(here, "..", "..", "..");

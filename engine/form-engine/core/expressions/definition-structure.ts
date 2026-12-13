@@ -22,7 +22,7 @@
  *
  * This module mirrors, and does not import, the engine's `isValidComponentId`,
  * `isValidDataKey`/`findDataKeyProblems`, `duplicateComponentIds` and the envelope of
- * `validatePdfLayout`; `tests/definition-structure.test.ts` holds each copy to its original.
+ * `validatePdfLayout`; `tests/validation/definition-structure.test.ts` holds each copy to its original.
  *
  * Tunable policy, each piece behind one named function so it can be flipped in one
  * line: the caps ({@link kernelStructureLimits} and the two "large" thresholds); which of
@@ -118,7 +118,7 @@ export function kernelStructureLargeOptions(): number {
  * One entry per rule that refuses definitions the engine would otherwise silently tolerate: `"refuse"`
  * puts the finding in `structure` (the verdict becomes `fail`), `"warn"` in `structureWarnings`.
  * A code not listed here has the severity its rule was written with. Flip one entry to change one
- * rule; the shipped-definition corpus (`tests/definition-structure-corpus.test.ts`) is the check
+ * rule; the shipped-definition corpus (`tests/testing/definition-structure-corpus.test.ts`) is the check
  * that no entry refuses a definition the repository ships.
  */
 export function kernelStructureSeverity(code: string): string {

@@ -108,7 +108,7 @@ export function journeyPagesOfKey(ownership: JourneyOwnership, key: string): str
  * allowlist (`kernelKnownKeyShapes`, `validation/wasm/kernel/data-scope.ts`) without the shapes
  * holding `[` or `]` — a field's value path, a data-scoping container's, a repeating section's
  * collection path (a data grid's among them). A copy, kept here because this
- * module calls nothing outside its own list; `engine/tests/journey-path.test.ts` holds the two
+ * module calls nothing outside its own list; `engine/tests/validation/journey-path.test.ts` holds the two
  * to one result. What rule I reads: the key an own answer lives under,
  * `@<presentation id>.<own id>`, never holds an index, so it can only meet one of these. The
  * record has no prototype. Walks with an explicit stack, however deep the form nests.
@@ -295,7 +295,7 @@ export function journeyOwnNodeUsable(
 /**
  * The deepest a definition may nest components, counting the root as level 1: a copy of
  * `kernelMaxComponentDepth` (`core/expressions/compile.ts`), kept here because the path engine
- * calls nothing outside its own list; `engine/tests/journey-walk-depth.test.ts` holds the two to
+ * calls nothing outside its own list; `engine/tests/builder/journey-walk-depth.test.ts` holds the two to
  * one number. Every walk up or down the form's tree stops at it, so a tree that loops back on
  * itself, or nests past anything a run accepts, ends instead of walking forever.
  */

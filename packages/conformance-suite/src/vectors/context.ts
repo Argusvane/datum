@@ -10,7 +10,7 @@ import type { DefinitionBuilder, Fixture, Variant, Vector, VectorInput } from ".
  * a warning), never crash the run or reach the wall clock.
  */
 const QUICKJS_KERNEL_TESTS = "packages/quickjs-wasm-host/tests/quickjs-kernel-limits.test.ts";
-const KERNEL_LIMIT_TESTS = "engine/tests/kernel-limits-and-secrecy.test.ts";
+const KERNEL_LIMIT_TESTS = "engine/tests/validation/kernel-limits-and-secrecy.test.ts";
 const everywhere = { program: RUNS, endpoint: RUNS, parity: RUNS } as const;
 
 type ValuesInput = Extract<VectorInput, { kind: "values" }>;
@@ -293,7 +293,7 @@ export const CONTEXT_VECTORS: Vector[] = [
     class: "context",
     severity: "S3",
     attacker: "host-config",
-    provenance: { tests: [{ path: "engine/tests/validate-rule.test.ts" }] },
+    provenance: { tests: [{ path: "engine/tests/builder/validate-rule.test.ts" }] },
     fixture: unparsable("fail"),
     input: run(flatValid({ v: "x" })),
     expect: all(accepted(false), { op: "codes", includes: ["formula.invalid"] }),
@@ -366,7 +366,7 @@ export const CONTEXT_VECTORS: Vector[] = [
     provenance: {
       tests: [
         { path: "packages/quickjs-wasm-host/tests/quickjs-component-kinds.test.ts" },
-        { path: "engine/tests/component-kinds.test.ts" }
+        { path: "engine/tests/agent/component-kinds.test.ts" }
       ]
     },
     fixture: {
@@ -398,7 +398,7 @@ export const CONTEXT_VECTORS: Vector[] = [
     attacker: "host-config",
     provenance: {
       tests: [
-        { path: "engine/tests/host-context-kernel.test.ts" },
+        { path: "engine/tests/runtime/host-context-kernel.test.ts" },
         { path: "packages/quickjs-wasm-host/tests/quickjs-host-context.test.ts" },
         { path: "packages/submissions/tests/service-host-context.test.ts" }
       ]
@@ -447,7 +447,7 @@ export const CONTEXT_VECTORS: Vector[] = [
     class: "context",
     severity: "S3",
     attacker: "host-config",
-    provenance: { tests: [{ path: "engine/tests/calculation-loop-what-can-be-known.test.ts" }] },
+    provenance: { tests: [{ path: "engine/tests/runtime/calculation-loop-what-can-be-known.test.ts" }] },
     fixture: defaultLoop(),
     input: run(flatValid()),
     expect: refusedForLoop,
@@ -523,7 +523,7 @@ export const CONTEXT_VECTORS: Vector[] = [
     attacker: "author",
     provenance: {
       tests: [
-        { path: "engine/tests/locked-by-server.test.ts" },
+        { path: "engine/tests/runtime/locked-by-server.test.ts" },
         { path: "packages/submissions/tests/service-locked-answers.test.ts" }
       ]
     },

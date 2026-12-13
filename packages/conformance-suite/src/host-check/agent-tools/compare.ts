@@ -155,7 +155,7 @@ function sectionOf(markdown: string, name: string): string | undefined {
 }
 
 /**
- * docs/reference/agent-tools.md (the generated tool reference) against the golden, by the rules of engine/tests/agent-tools-doc.test.ts: a
+ * docs/reference/agent-tools.md (the generated tool reference) against the golden, by the rules of engine/tests/agent/agent-tools-doc.test.ts: a
  * "### `name`" section per tool holding "- Title: <title>", "> <description>" on its own line and
  * the schema in a json fence (compared as JSON, so the golden's sorted keys match the page's order). A section the golden does not
  * name is a finding too (a documented tool that no catalogue has).

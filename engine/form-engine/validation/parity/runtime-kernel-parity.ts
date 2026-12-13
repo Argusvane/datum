@@ -16,7 +16,7 @@ import { kernelStableStringify, runKernel } from "../wasm/portable-kernel.js";
  *
  * This is what the release gate `runtime-kernel-parity` runs (`verification/gate-inputs.ts`),
  * over {@link runtimeKernelCases}: one case per rule the two sides have been found to read
- * differently. The seeded suite in `engine/tests/both-sides-invariants.test.ts` holds the same
+ * differently. The seeded suite in `engine/tests/core/both-sides-invariants.test.ts` holds the same
  * over generated forms.
  */
 

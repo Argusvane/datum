@@ -12,7 +12,7 @@ import { setDefaultJourneyEngine } from "../../form-engine/runtime/browser/journ
  *
  * It imports the four engine files directly: anything wider (the package root) would load
  * modules a test file means to mock before its own mocks are in place.
- * `tests/journey-engine.test.ts` passes engines explicitly and does not depend on it.
+ * `tests/runtime/journey-engine.test.ts` passes engines explicitly and does not depend on it.
  */
 // DATUM_NO_JOURNEY_SETUP=1 skips it, to prove which tests lean on the registration.
 if (process.env.DATUM_NO_JOURNEY_SETUP !== "1") {

@@ -7,7 +7,7 @@ import { COVERABLE_KINDS, coverageOf } from "../src/coverage.js";
 import { FORM_TESTS_FIXTURE } from "../../../engine/tests/form-tests/fixtures/form-tests-fixture.js";
 
 // The coverage logic and its tests live in the engine
-// (engine/tests/builder-form-tests/coverage.test.ts). This test pins what the package still
+// (engine/tests/builder/form-tests/coverage.test.ts). This test pins what the package still
 // owns: that its name carries the command line's reading (scenarios that ran) over the engine's.
 describe("the package's coverageOf", () => {
   const parsed = kernelParseFormTests('test "shows"\n  expect pet_name visible', formulaFunctionSignatures());

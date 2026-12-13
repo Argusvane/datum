@@ -13,8 +13,8 @@ import { resolveErrorPresentationPolicy, type ErrorPresentationPolicy } from "./
 import { resolveFirstErrorFocusTarget, type ErrorFocusTarget } from "./error-accessibility.js";
 import { isRtlLocale } from "../../core/localization/localized-text.js";
 import { buildContainerLayouts, type ContainerDescriptor, type RenderModelContext } from "./component-model.js";
-import { buildInteractiveRenderModel, type InteractiveRenderModel } from "../react/interactive-renderer.js";
-import { buildReadonlyRenderModel, type ReadonlyRenderModel } from "../readonly/readonly-renderer.js";
+import { buildInteractiveRenderModel, type InteractiveRenderModel } from "./interactive-renderer.js";
+import { buildReadonlyRenderModel, type ReadonlyRenderModel } from "./readonly-renderer.js";
 import type { PdfRenderModel, PdfRenderModelOptions } from "../pdf/pdf-render-model.js";
 import type { JourneyView } from "../../core/journey/journey-types.js";
 import type { RenderJourneyMeta } from "./journey-render.js";

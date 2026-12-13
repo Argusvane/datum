@@ -25,7 +25,7 @@ import type { ComponentNode } from "../../core/schema/types.js";
  * path walk is a copy of the kernel's `kernelKnownKeyShapes` (data keys, data-scoping
  * containers, repeating sections at their collection path, a data grid among them),
  * the leaf reading a copy of the fold's `kernelFoldHoldsOwnAnswer`, and the source reading a
- * copy of `readSourceId`; `engine/tests/portable-options.test.ts` holds each copy to its
+ * copy of `readSourceId`; `engine/tests/validation/portable-options.test.ts` holds each copy to its
  * original (the walk over generated trees, the leaf reading by its text).
  *
  * The rules:

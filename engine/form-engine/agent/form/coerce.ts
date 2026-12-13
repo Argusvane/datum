@@ -10,7 +10,7 @@
  * The reading itself lives in the shared answers module (`agent/answers/`), which the builder's Try it tool reads through too and which carries no wording. This
  * module is the renderer's voice over it: each function keeps its name and signature,
  * calls the answers function and words its problem into the renderer's refusal, byte for byte
- * (`engine/tests/agent-answers.test.ts` holds both to the golden outputs captured before the
+ * (`engine/tests/agent/agent-answers.test.ts` holds both to the golden outputs captured before the
  * move).
  */
 

@@ -30,7 +30,7 @@ import tools.jackson.databind.node.ObjectNode;
 
 /**
  * A software passkey for tests: creates and asserts as a platform would (on the JCA; the engine's own software
- * authenticator, engine/tests/webauthn-fixture.ts, has the same options).
+ * authenticator, engine/tests/render/webauthn-fixture.ts, has the same options).
  *
  * <p>A P-256 (ES256) or RSA 2048 (RS256) key pair, a random credential id, attestation "none".
  * {@link #register} answers what the engine's {@code registerCredential()} posts (its record with the raw

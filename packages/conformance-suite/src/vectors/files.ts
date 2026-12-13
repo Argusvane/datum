@@ -78,7 +78,7 @@ export const FILE_VECTORS: Vector[] = [
     provenance: {
       tests: [
         {
-          path: "engine/tests/file-storage-mismatch.test.ts",
+          path: "engine/tests/validation/file-storage-mismatch.test.ts",
           name: "refuses a url reference on a field that takes inline files, on both sides"
         }
       ]

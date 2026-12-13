@@ -1068,7 +1068,7 @@ export class RuntimeOrchestrator {
    *
    * `presentation.ts`'s `isPresentationKey` with this form's `defines`, spelt here:
    * every form's answers pass through it, and the presentation module loads with the journey
-   * engine. `tests/journey-engine.test.ts` pins the two to the same answers.
+   * engine. `tests/runtime/journey-engine.test.ts` pins the two to the same answers.
    */
   public isPresentationKey(key: string): boolean {
     return key.startsWith("@") && !this.foldDefines(key);

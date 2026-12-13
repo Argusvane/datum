@@ -32,7 +32,7 @@ export const GOLDEN_DOCUMENT_INPUTS: { name: string; input: string }[] = [
  * The golden case: a run over sections, a container, a grid and several error kinds, 60 rows,
  * a document and the fold report. The bytes of its outcome are pinned by the engine's own
  * the engine's kernel test; the golden file carries their length and SHA-256 so a
- * program can be held to them. A copy of `engine/tests/golden-fixture.ts` (the suite cannot
+ * program can be held to them. A copy of `engine/tests/validation/golden-fixture.ts` (the suite cannot
  * import engine tests).
  */
 export function goldenCaseContext(): Record<string, unknown> {

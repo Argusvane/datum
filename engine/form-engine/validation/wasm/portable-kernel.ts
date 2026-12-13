@@ -535,7 +535,7 @@ export {
  * here. The modules import each other and the shared engine modules, and take only types from
  * this one, with one exception: the `test` op (`kernel/form-test-op.ts`) runs {@link runKernel},
  * a cycle that holds because nothing but this module imports it, so its list is made before
- * this module's reads it. `engine/tests/portable-kernel-modules.test.ts` holds each module to
+ * this module's reads it. `engine/tests/validation/portable-kernel-modules.test.ts` holds each module to
  * these rules.
  *
  * **Formulas, the clock and run scopes.** The definition a context carries
@@ -555,7 +555,7 @@ export {
  * (`validation/core/field-constraints.ts`), the file-field readings behind them
  * (`core/schema/file-upload.ts`), and the rules-driven semantic state the browser's
  * `RulesSemanticStateResolver` resolves (`runtime/browser/runtime-orchestrator.ts`).
- * `engine/tests/portable-kernel.test.ts` and `engine/tests/journey-kernel.test.ts` hold the
+ * `engine/tests/validation/portable-kernel.test.ts` and `engine/tests/validation/journey-kernel.test.ts` hold the
  * readings identical.
  */
 

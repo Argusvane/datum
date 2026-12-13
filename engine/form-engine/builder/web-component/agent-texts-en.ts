@@ -9,7 +9,7 @@
  * Tool names, descriptions, hints and guidance are not here: they are static English for the
  * agent, not words for the person. The `run_tests` step and
  * reason sentences are not here either: they come from the tests chunk's `createTestsWords`, so
- * every `tests.*` key stays in exactly one table. `engine/tests/builder-texts.test.ts` holds each
+ * every `tests.*` key stays in exactly one table. `engine/tests/builder/builder-texts.test.ts` holds each
  * key to exactly one table.
  */
 import { areaText } from "../logic/builder-texts.js";

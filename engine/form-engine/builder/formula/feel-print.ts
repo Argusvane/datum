@@ -2,7 +2,7 @@
  * The formula printer: an expression tree back as FEEL-subset text, the way the parser
  * (`core/expressions/formula.ts`) reads it. Lossless by structure: for every tree `e`,
  * `kernelParseFormula(printFormula(e), signatures).expression` deep-equals `e` (the seeded
- * random-tree test in `tests/feel-print.test.ts` pins it). The builder uses it to write a rule
+ * random-tree test in `tests/builder/feel-print.test.ts` pins it). The builder uses it to write a rule
  * it works out as text (a generated default, a placeholder value) and, with labels, for the
  * "Reads as" line.
  *

@@ -106,7 +106,7 @@ export const RESOURCE_VECTORS: Vector[] = [
           path: "packages/quickjs-wasm-host/tests/quickjs-kernel-data-key-and-text-caps.test.ts",
           name: "a long answer through text functions"
         },
-        { path: "engine/tests/kernel-data-key-and-text-caps.test.ts" }
+        { path: "engine/tests/validation/kernel-data-key-and-text-caps.test.ts" }
       ]
     },
     fixture: {
@@ -558,7 +558,7 @@ export const RESOURCE_VECTORS: Vector[] = [
     class: "resource",
     severity: "S3",
     attacker: "source-operator",
-    provenance: { tests: [{ path: "engine/tests/wasm-validation-host.test.ts" }] },
+    provenance: { tests: [{ path: "engine/tests/validation/wasm-validation-host.test.ts" }] },
     input: run(flatValid(), { externalData: { items: { $gen: "rows", n: 1_000_001, row: 0 } } as unknown as Json }),
     expect: all(
       { op: "refusal", anyOf: ["too_large"], codes: ["serialize"] },

@@ -12,7 +12,7 @@
  * is an error: a new tool is not documented until its result is.
  *
  * `gen-agent-tools-reference.mjs` writes the file (or checks it with `--check`);
- * `tests/agent-tools-doc.test.ts` holds the committed file to this render.
+ * `tests/agent/agent-tools-doc.test.ts` holds the committed file to this render.
  */
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";

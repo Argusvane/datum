@@ -100,7 +100,7 @@ The kernel runs in two places from literally the same source: the in-process ref
 calls the functions directly; the QuickJS adapter splices their `Function.prototype.toString()`
 output into one evaluated program, with the entry points bound by `fn.name` so minifier renames
 survive. The kernel deliberately re-implements the data-scope and field-constraint readings it
-must not import; `engine/tests/portable-kernel.test.ts` holds the two readings identical, and the
+must not import; `engine/tests/validation/portable-kernel.test.ts` holds the two readings identical, and the
 package's parity tests require **byte-identical outcomes** between QuickJS and V8 for every
 vector.
 

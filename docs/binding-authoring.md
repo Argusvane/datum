@@ -660,7 +660,7 @@ What a host's CSS and tests can hold on to in the Datum binding.
 - **Contrast floors.** Text, muted text, the accent, the error and white text on every filled
   button hold 4.5:1 on white and on the light well; input and error lines hold 3:1. The dark set
   names every colour the sheet reads, at 4.5:1 text and 3:1 input borders.
-  `engine/tests/datum-token-contrast.test.ts` resolves every pair the stylesheet draws, in both
+  `engine/tests/render/datum-token-contrast.test.ts` resolves every pair the stylesheet draws, in both
   sets, against the WCAG 2.2 AA floors.
 - **Surface and scheme.** `.datum-form` reads `--color-surface` (default `transparent`) for its
   background and `--color-scheme` (default `normal`) for the CSS `color-scheme`. The light set
@@ -675,7 +675,7 @@ What a host's CSS and tests can hold on to in the Datum binding.
   host that embeds the form on a card of its own paints the card in the form's surface colour, or
   a dark form shows a light frame.
 - **The sheet's rules,** at low specificity so a host's `css` for the same state outranks them,
-  held by `engine/tests/default-themes-gc-practices.test.ts`:
+  held by `engine/tests/render/default-themes-gc-practices.test.ts`:
   - an invalid text, number, date, select or textarea, and an affix inside an invalid field, take
     `border-color: var(--color-error)`; a choice keeps its mark;
   - the help bubble (WCAG 1.4.13) is `tooltipView` (`render/live/tooltips.ts`) and answers the

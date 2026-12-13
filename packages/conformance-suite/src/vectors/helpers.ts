@@ -11,9 +11,9 @@ export const TESTS = {
   isolation: "packages/quickjs-wasm-host/tests/quickjs-sandbox-isolation.test.ts",
   inspect: "packages/quickjs-wasm-host/tests/sandbox-inspect.test.ts",
   quickjsKernel: "packages/quickjs-wasm-host/tests/quickjs-kernel-limits.test.ts",
-  kernelLimits: "engine/tests/kernel-limits-and-secrecy.test.ts",
-  portableKernel: "engine/tests/portable-kernel.test.ts",
-  inspectEngine: "engine/tests/inspect.test.ts"
+  kernelLimits: "engine/tests/validation/kernel-limits-and-secrecy.test.ts",
+  portableKernel: "engine/tests/validation/portable-kernel.test.ts",
+  inspectEngine: "engine/tests/validation/inspect.test.ts"
 } as const;
 
 export const accepted = (value: boolean): Expectation => ({ op: "accepted", value });

@@ -23,7 +23,7 @@ import type { Attacker, Gate, Severity, Variant, Vector, VectorInput } from "./s
  */
 const TESTS = {
   service: "packages/submissions/tests/service-journey.test.ts",
-  kernel: "engine/tests/journey-kernel.test.ts"
+  kernel: "engine/tests/validation/journey-kernel.test.ts"
 } as const;
 
 const accepted = (value: boolean): Expectation => ({ op: "accepted", value });

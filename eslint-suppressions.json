@@ -1864,147 +1864,142 @@
       "count": 1
     }
   },
-  "engine/tests/agent-add-components-kinds.test.ts": {
+  "engine/tests/agent/agent-add-components-kinds.test.ts": {
     "@typescript-eslint/no-explicit-any": {
       "count": 8
     }
   },
-  "engine/tests/agent-answers.test.ts": {
+  "engine/tests/agent/agent-answers.test.ts": {
     "no-nested-ternary": {
       "count": 2
     }
   },
-  "engine/tests/agent-builder-catalog-steps.test.ts": {
+  "engine/tests/agent/agent-builder-catalog-steps.test.ts": {
     "prefer-const": {
       "count": 1
     }
   },
-  "engine/tests/agent-builder-check.test.ts": {
+  "engine/tests/agent/agent-builder-check.test.ts": {
     "prefer-const": {
       "count": 2
     }
   },
-  "engine/tests/agent-builder-documents.test.ts": {
+  "engine/tests/agent/agent-builder-documents.test.ts": {
     "prefer-const": {
       "count": 1
     }
   },
-  "engine/tests/agent-builder-envelope.test.ts": {
+  "engine/tests/agent/agent-builder-envelope.test.ts": {
     "@typescript-eslint/no-unnecessary-condition": {
       "count": 1
     }
   },
-  "engine/tests/agent-builder-journal.test.ts": {
+  "engine/tests/agent/agent-builder-journal.test.ts": {
     "prefer-const": {
       "count": 1
     }
   },
-  "engine/tests/agent-builder-reads.test.ts": {
+  "engine/tests/agent/agent-builder-reads.test.ts": {
     "prefer-const": {
       "count": 1
     }
   },
-  "engine/tests/agent-form-envelope.test.ts": {
+  "engine/tests/agent/agent-form-envelope.test.ts": {
     "@typescript-eslint/no-unnecessary-condition": {
       "count": 1
     }
   },
-  "engine/tests/agent-form-navigate.test.ts": {
+  "engine/tests/agent/agent-form-navigate.test.ts": {
     "@typescript-eslint/no-unused-vars": {
       "count": 1
     }
   },
-  "engine/tests/agent-form-submit.test.ts": {
+  "engine/tests/agent/agent-form-submit.test.ts": {
     "prefer-const": {
       "count": 1
     }
   },
-  "engine/tests/agent-move-depth.test.ts": {
+  "engine/tests/agent/agent-move-depth.test.ts": {
     "@typescript-eslint/no-explicit-any": {
       "count": 2
     }
   },
-  "engine/tests/agent-refusal-caps.test.ts": {
+  "engine/tests/agent/agent-refusal-caps.test.ts": {
     "@typescript-eslint/no-explicit-any": {
       "count": 5
     }
   },
-  "engine/tests/agent-rule-guards.test.ts": {
+  "engine/tests/agent/agent-rule-guards.test.ts": {
     "@typescript-eslint/no-explicit-any": {
       "count": 9
     }
   },
-  "engine/tests/agent-set-properties-kinds.test.ts": {
+  "engine/tests/agent/agent-set-properties-kinds.test.ts": {
     "@typescript-eslint/no-explicit-any": {
       "count": 7
     }
   },
-  "engine/tests/builder-canvas-delete-prompt.test.ts": {
+  "engine/tests/builder/builder-canvas-delete-prompt.test.ts": {
     "@typescript-eslint/no-unnecessary-condition": {
       "count": 2
     }
   },
-  "engine/tests/builder-canvas-hooks.test.ts": {
+  "engine/tests/builder/builder-canvas-hooks.test.ts": {
     "@typescript-eslint/no-unnecessary-condition": {
       "count": 2
     }
   },
-  "engine/tests/builder-canvas-step-seams.test.ts": {
+  "engine/tests/builder/builder-canvas-step-seams.test.ts": {
     "@typescript-eslint/no-unnecessary-condition": {
       "count": 1
     }
   },
-  "engine/tests/builder-dependents.test.ts": {
+  "engine/tests/builder/builder-dependents.test.ts": {
     "@typescript-eslint/no-unnecessary-condition": {
       "count": 9
     }
   },
-  "engine/tests/builder-editor-scheme.test.ts": {
+  "engine/tests/builder/builder-editor-scheme.test.ts": {
     "@typescript-eslint/no-unnecessary-condition": {
       "count": 1
     }
   },
-  "engine/tests/builder-form-tests/record-on-canvas.test.ts": {
-    "@typescript-eslint/no-unnecessary-condition": {
-      "count": 1
-    }
-  },
-  "engine/tests/builder-journey-risky-patterns.test.ts": {
+  "engine/tests/builder/builder-journey-risky-patterns.test.ts": {
     "@typescript-eslint/no-explicit-any": {
       "count": 4
     }
   },
-  "engine/tests/builder-languages-shown.test.ts": {
+  "engine/tests/builder/builder-languages-shown.test.ts": {
     "@typescript-eslint/no-unnecessary-condition": {
       "count": 1
     }
   },
-  "engine/tests/builder-logic-surface.test.ts": {
+  "engine/tests/builder/builder-logic-surface.test.ts": {
     "@typescript-eslint/no-unnecessary-condition": {
       "count": 1
     }
   },
-  "engine/tests/builder-logic-tests-pins.test.ts": {
+  "engine/tests/builder/builder-logic-tests-pins.test.ts": {
     "@typescript-eslint/no-unnecessary-condition": {
       "count": 1
     }
   },
-  "engine/tests/builder-move-dialog-held.test.ts": {
+  "engine/tests/builder/builder-move-dialog-held.test.ts": {
     "@typescript-eslint/no-unnecessary-condition": {
       "count": 1
     }
   },
-  "engine/tests/builder-preview-parity.test.ts": {
+  "engine/tests/builder/builder-preview-parity.test.ts": {
     "@typescript-eslint/no-unnecessary-condition": {
       "count": 1
     }
   },
-  "engine/tests/builder-print-settings.test.ts": {
+  "engine/tests/builder/builder-print-settings.test.ts": {
     "@typescript-eslint/no-explicit-any": {
       "count": 4
     }
   },
-  "engine/tests/builder-shared.test.ts": {
+  "engine/tests/builder/builder-shared.test.ts": {
     "@typescript-eslint/no-unused-vars": {
       "count": 1
     },
@@ -2012,12 +2007,12 @@
       "count": 1
     }
   },
-  "engine/tests/builder-shell-agent-seams.test.ts": {
+  "engine/tests/builder/builder-shell-agent-seams.test.ts": {
     "@typescript-eslint/no-unnecessary-condition": {
       "count": 2
     }
   },
-  "engine/tests/builder-tests-panel.test.ts": {
+  "engine/tests/builder/builder-tests-panel.test.ts": {
     "@typescript-eslint/no-unnecessary-condition": {
       "count": 8
     },
@@ -2025,27 +2020,12 @@
       "count": 1
     }
   },
-  "engine/tests/checkbox-answer-shapes.test.ts": {
-    "@typescript-eslint/no-unnecessary-condition": {
-      "count": 2
-    }
-  },
-  "engine/tests/compile.test.ts": {
+  "engine/tests/builder/compile.test.ts": {
     "no-nested-ternary": {
       "count": 1
     }
   },
-  "engine/tests/data-grid-schema.test.ts": {
-    "no-nested-ternary": {
-      "count": 1
-    }
-  },
-  "engine/tests/data-keys.test.ts": {
-    "@typescript-eslint/no-unnecessary-condition": {
-      "count": 1
-    }
-  },
-  "engine/tests/data-model-export.test.ts": {
+  "engine/tests/builder/data-model-export.test.ts": {
     "@typescript-eslint/no-unnecessary-condition": {
       "count": 1
     },
@@ -2053,27 +2033,218 @@
       "count": 3
     }
   },
-  "engine/tests/data-source-capability.test.ts": {
+  "engine/tests/builder/data-source-capability.test.ts": {
     "@typescript-eslint/no-unnecessary-condition": {
       "count": 2
     }
   },
-  "engine/tests/data-source-localized-labels.test.ts": {
-    "@typescript-eslint/no-unnecessary-condition": {
-      "count": 2
-    }
-  },
-  "engine/tests/default-themes-gc-practices.test.ts": {
+  "engine/tests/builder/flowmap-edit.test.ts": {
     "@typescript-eslint/no-unnecessary-condition": {
       "count": 1
     }
   },
-  "engine/tests/definition-structure.test.ts": {
-    "@typescript-eslint/no-explicit-any": {
+  "engine/tests/builder/flowmap-flow.test.ts": {
+    "no-nested-ternary": {
+      "count": 1
+    }
+  },
+  "engine/tests/builder/flowmap-instances.test.ts": {
+    "prefer-const": {
+      "count": 2
+    }
+  },
+  "engine/tests/builder/flowmap-label-in-name.test.ts": {
+    "@typescript-eslint/no-unnecessary-condition": {
+      "count": 1
+    }
+  },
+  "engine/tests/builder/flowmap-layout.test.ts": {
+    "@typescript-eslint/no-unnecessary-condition": {
       "count": 1
     },
+    "no-nested-ternary": {
+      "count": 1
+    }
+  },
+  "engine/tests/builder/flowmap-model.test.ts": {
+    "@typescript-eslint/no-unnecessary-condition": {
+      "count": 1
+    }
+  },
+  "engine/tests/builder/form-renderer-agent-seams.test.ts": {
+    "@typescript-eslint/no-unnecessary-condition": {
+      "count": 1
+    }
+  },
+  "engine/tests/builder/form-tests/record-on-canvas.test.ts": {
+    "@typescript-eslint/no-unnecessary-condition": {
+      "count": 1
+    }
+  },
+  "engine/tests/builder/hidden-value-default.test.ts": {
+    "@typescript-eslint/no-unnecessary-condition": {
+      "count": 1
+    }
+  },
+  "engine/tests/builder/journey-authoring.test.ts": {
     "@typescript-eslint/no-unused-vars": {
-      "count": 4
+      "count": 1
+    }
+  },
+  "engine/tests/builder/journey-builder-mode.test.ts": {
+    "@typescript-eslint/no-non-null-asserted-optional-chain": {
+      "count": 1
+    },
+    "@typescript-eslint/no-unnecessary-condition": {
+      "count": 1
+    },
+    "no-nested-ternary": {
+      "count": 1
+    }
+  },
+  "engine/tests/builder/journey-checks.test.ts": {
+    "no-nested-ternary": {
+      "count": 1
+    }
+  },
+  "engine/tests/builder/journey-map-words.test.ts": {
+    "@typescript-eslint/no-unnecessary-condition": {
+      "count": 1
+    }
+  },
+  "engine/tests/builder/journey-tree.test.ts": {
+    "no-nested-ternary": {
+      "count": 1
+    }
+  },
+  "engine/tests/builder/languages-exchange.test.ts": {
+    "@typescript-eslint/no-unnecessary-condition": {
+      "count": 1
+    },
+    "no-irregular-whitespace": {
+      "count": 1
+    },
+    "no-nested-ternary": {
+      "count": 2
+    }
+  },
+  "engine/tests/builder/languages-roundtrip.test.ts": {
+    "no-control-regex": {
+      "count": 1
+    }
+  },
+  "engine/tests/builder/nested-tree-view.test.ts": {
+    "no-nested-ternary": {
+      "count": 2
+    }
+  },
+  "engine/tests/builder/outside-language-texts.test.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 3
+    }
+  },
+  "engine/tests/builder/pdf-designer.test.ts": {
+    "@typescript-eslint/no-unnecessary-condition": {
+      "count": 1
+    },
+    "prefer-const": {
+      "count": 2
+    }
+  },
+  "engine/tests/builder/print-preview.test.ts": {
+    "@typescript-eslint/no-unnecessary-condition": {
+      "count": 1
+    }
+  },
+  "engine/tests/builder/references/controller-fuzz.ts": {
+    "@typescript-eslint/no-unnecessary-condition": {
+      "count": 1
+    }
+  },
+  "engine/tests/builder/references/differential-rewriters.test.ts": {
+    "@typescript-eslint/no-unnecessary-condition": {
+      "count": 1
+    },
+    "no-nested-ternary": {
+      "count": 2
+    }
+  },
+  "engine/tests/builder/references/fixed-kinds.ts": {
+    "no-nested-ternary": {
+      "count": 1
+    }
+  },
+  "engine/tests/builder/references/fixtures.ts": {
+    "@typescript-eslint/no-unnecessary-condition": {
+      "count": 2
+    }
+  },
+  "engine/tests/builder/references/legacy/controller-follows-legacy.ts": {
+    "@typescript-eslint/no-unnecessary-condition": {
+      "count": 1
+    }
+  },
+  "engine/tests/builder/references/legacy/dependents-legacy.ts": {
+    "@typescript-eslint/no-unnecessary-condition": {
+      "count": 6
+    },
+    "no-nested-ternary": {
+      "count": 2
+    }
+  },
+  "engine/tests/builder/references/legacy/designer-trees-legacy.ts": {
+    "@typescript-eslint/no-unnecessary-condition": {
+      "count": 1
+    }
+  },
+  "engine/tests/builder/references/legacy/journey-rename-legacy.ts": {
+    "@typescript-eslint/no-unnecessary-condition": {
+      "count": 8
+    }
+  },
+  "engine/tests/builder/references/legacy/pdf-rename-legacy.ts": {
+    "@typescript-eslint/no-unnecessary-condition": {
+      "count": 3
+    }
+  },
+  "engine/tests/builder/references/legacy/rename-legacy.ts": {
+    "no-nested-ternary": {
+      "count": 1
+    }
+  },
+  "engine/tests/builder/references/legacy/tests-rename-legacy.ts": {
+    "@typescript-eslint/no-unnecessary-condition": {
+      "count": 6
+    }
+  },
+  "engine/tests/builder/references/reference-coverage.test.ts": {
+    "no-nested-ternary": {
+      "count": 3
+    }
+  },
+  "engine/tests/builder/style-tab-looks.test.ts": {
+    "@typescript-eslint/no-unnecessary-condition": {
+      "count": 1
+    }
+  },
+  "engine/tests/builder/try-it-agent-seams.test.ts": {
+    "@typescript-eslint/no-unnecessary-condition": {
+      "count": 2
+    }
+  },
+  "engine/tests/core/form-chrome-schema.test.ts": {
+    "no-nested-ternary": {
+      "count": 3
+    }
+  },
+  "engine/tests/core/functions-text.test.ts": {
+    "no-invalid-regexp": {
+      "count": 1
+    }
+  },
+  "engine/tests/core/jcs.test.ts": {
+    "no-loss-of-precision": {
+      "count": 1
     }
   },
   "engine/tests/fixtures/agent-stub-catalogue.ts": {
@@ -2086,88 +2257,6 @@
       "count": 3
     }
   },
-  "engine/tests/flowmap-edit.test.ts": {
-    "@typescript-eslint/no-unnecessary-condition": {
-      "count": 1
-    }
-  },
-  "engine/tests/flowmap-flow.test.ts": {
-    "no-nested-ternary": {
-      "count": 1
-    }
-  },
-  "engine/tests/flowmap-instances.test.ts": {
-    "prefer-const": {
-      "count": 2
-    }
-  },
-  "engine/tests/flowmap-label-in-name.test.ts": {
-    "@typescript-eslint/no-unnecessary-condition": {
-      "count": 1
-    }
-  },
-  "engine/tests/flowmap-layout.test.ts": {
-    "@typescript-eslint/no-unnecessary-condition": {
-      "count": 1
-    },
-    "no-nested-ternary": {
-      "count": 1
-    }
-  },
-  "engine/tests/flowmap-model.test.ts": {
-    "@typescript-eslint/no-unnecessary-condition": {
-      "count": 1
-    }
-  },
-  "engine/tests/form-chrome-schema.test.ts": {
-    "no-nested-ternary": {
-      "count": 3
-    }
-  },
-  "engine/tests/form-frame.test.ts": {
-    "@typescript-eslint/no-unnecessary-condition": {
-      "count": 1
-    }
-  },
-  "engine/tests/form-renderer-agent-seams.test.ts": {
-    "@typescript-eslint/no-unnecessary-condition": {
-      "count": 1
-    }
-  },
-  "engine/tests/form-renderer-element-seam.test.ts": {
-    "@typescript-eslint/no-unnecessary-condition": {
-      "count": 1
-    }
-  },
-  "engine/tests/form-renderer-element.test.ts": {
-    "@typescript-eslint/no-unnecessary-condition": {
-      "count": 7
-    },
-    "@typescript-eslint/no-unused-vars": {
-      "count": 1
-    }
-  },
-  "engine/tests/form-renderer-features.test.ts": {
-    "@typescript-eslint/no-unnecessary-condition": {
-      "count": 2
-    }
-  },
-  "engine/tests/form-runtime-agent-provenance.test.ts": {
-    "@typescript-eslint/no-unnecessary-condition": {
-      "count": 1
-    }
-  },
-  "engine/tests/form-runtime.test.ts": {
-    "@typescript-eslint/no-explicit-any": {
-      "count": 1
-    },
-    "@typescript-eslint/no-unnecessary-condition": {
-      "count": 1
-    },
-    "no-nested-ternary": {
-      "count": 1
-    }
-  },
   "engine/tests/form-tests/kernel-test-op.test.ts": {
     "@typescript-eslint/no-unnecessary-condition": {
       "count": 1
@@ -2175,21 +2264,6 @@
   },
   "engine/tests/form-tests/run.test.ts": {
     "no-nested-ternary": {
-      "count": 1
-    }
-  },
-  "engine/tests/functions-text.test.ts": {
-    "no-invalid-regexp": {
-      "count": 1
-    }
-  },
-  "engine/tests/hidden-value-default.test.ts": {
-    "@typescript-eslint/no-unnecessary-condition": {
-      "count": 1
-    }
-  },
-  "engine/tests/inline-options.test.ts": {
-    "@typescript-eslint/no-unnecessary-condition": {
       "count": 1
     }
   },
@@ -2203,349 +2277,195 @@
       "count": 1
     }
   },
-  "engine/tests/jcs.test.ts": {
-    "no-loss-of-precision": {
+  "engine/tests/render/data-grid-schema.test.ts": {
+    "no-nested-ternary": {
       "count": 1
     }
   },
-  "engine/tests/journey-authoring.test.ts": {
-    "@typescript-eslint/no-unused-vars": {
-      "count": 1
-    }
-  },
-  "engine/tests/journey-builder-mode.test.ts": {
-    "@typescript-eslint/no-non-null-asserted-optional-chain": {
-      "count": 1
-    },
+  "engine/tests/render/data-source-localized-labels.test.ts": {
     "@typescript-eslint/no-unnecessary-condition": {
-      "count": 1
-    },
-    "no-nested-ternary": {
-      "count": 1
-    }
-  },
-  "engine/tests/journey-checks.test.ts": {
-    "no-nested-ternary": {
-      "count": 1
-    }
-  },
-  "engine/tests/journey-diagnostics-own-nodes.test.ts": {
-    "@typescript-eslint/no-unused-vars": {
-      "count": 1
-    },
-    "no-nested-ternary": {
-      "count": 1
-    }
-  },
-  "engine/tests/journey-diagnostics.test.ts": {
-    "@typescript-eslint/no-unused-vars": {
-      "count": 1
-    }
-  },
-  "engine/tests/journey-map-words.test.ts": {
-    "@typescript-eslint/no-unnecessary-condition": {
-      "count": 1
-    }
-  },
-  "engine/tests/journey-render.test.ts": {
-    "@typescript-eslint/no-unused-vars": {
       "count": 2
     }
   },
-  "engine/tests/journey-tree.test.ts": {
-    "no-nested-ternary": {
+  "engine/tests/render/default-themes-gc-practices.test.ts": {
+    "@typescript-eslint/no-unnecessary-condition": {
       "count": 1
     }
   },
-  "engine/tests/kernel-digest-index-paths.test.ts": {
-    "no-nested-ternary": {
+  "engine/tests/render/form-frame.test.ts": {
+    "@typescript-eslint/no-unnecessary-condition": {
       "count": 1
     }
   },
-  "engine/tests/kernel-test-op-rows.test.ts": {
-    "@typescript-eslint/no-explicit-any": {
+  "engine/tests/render/form-renderer-element-seam.test.ts": {
+    "@typescript-eslint/no-unnecessary-condition": {
       "count": 1
     }
   },
-  "engine/tests/kernel-tree-guards.test.ts": {
+  "engine/tests/render/form-renderer-element.test.ts": {
+    "@typescript-eslint/no-unnecessary-condition": {
+      "count": 7
+    },
     "@typescript-eslint/no-unused-vars": {
       "count": 1
     }
   },
-  "engine/tests/languages-exchange.test.ts": {
+  "engine/tests/render/form-renderer-features.test.ts": {
     "@typescript-eslint/no-unnecessary-condition": {
-      "count": 1
-    },
-    "no-irregular-whitespace": {
-      "count": 1
-    },
-    "no-nested-ternary": {
       "count": 2
     }
   },
-  "engine/tests/languages-roundtrip.test.ts": {
-    "no-control-regex": {
-      "count": 1
-    }
-  },
-  "engine/tests/live-announcer.test.ts": {
+  "engine/tests/render/inline-options.test.ts": {
     "@typescript-eslint/no-unnecessary-condition": {
       "count": 1
     }
   },
-  "engine/tests/live-assets.test.ts": {
+  "engine/tests/render/live-announcer.test.ts": {
+    "@typescript-eslint/no-unnecessary-condition": {
+      "count": 1
+    }
+  },
+  "engine/tests/render/live-assets.test.ts": {
     "@typescript-eslint/no-unnecessary-condition": {
       "count": 3
     }
   },
-  "engine/tests/live-bindings-engine.test.ts": {
+  "engine/tests/render/live-bindings-engine.test.ts": {
     "@typescript-eslint/no-unused-vars": {
       "count": 1
     }
   },
-  "engine/tests/live-chrome.test.ts": {
+  "engine/tests/render/live-chrome.test.ts": {
     "@typescript-eslint/no-unnecessary-condition": {
       "count": 2
     }
   },
-  "engine/tests/live-data-grid.test.ts": {
+  "engine/tests/render/live-data-grid.test.ts": {
     "@typescript-eslint/no-unused-vars": {
       "count": 1
     }
   },
-  "engine/tests/live-datum-carry-overs.test.ts": {
+  "engine/tests/render/live-datum-carry-overs.test.ts": {
     "@typescript-eslint/no-unnecessary-condition": {
       "count": 2
     }
   },
-  "engine/tests/live-datum-chrome.test.ts": {
+  "engine/tests/render/live-datum-chrome.test.ts": {
     "@typescript-eslint/no-unnecessary-condition": {
       "count": 2
     }
   },
-  "engine/tests/live-datum-css.test.ts": {
+  "engine/tests/render/live-datum-css.test.ts": {
     "@typescript-eslint/no-unnecessary-condition": {
       "count": 1
     }
   },
-  "engine/tests/live-datum-leaf.test.ts": {
+  "engine/tests/render/live-datum-leaf.test.ts": {
     "@typescript-eslint/no-unnecessary-condition": {
       "count": 2
     }
   },
-  "engine/tests/live-datum-options.test.ts": {
+  "engine/tests/render/live-datum-options.test.ts": {
     "@typescript-eslint/no-unnecessary-condition": {
       "count": 1
     }
   },
-  "engine/tests/live-datum-panel-description.test.ts": {
+  "engine/tests/render/live-datum-panel-description.test.ts": {
     "@typescript-eslint/no-unnecessary-condition": {
       "count": 1
     }
   },
-  "engine/tests/live-datum-tabs-name-and-description.test.ts": {
+  "engine/tests/render/live-datum-tabs-name-and-description.test.ts": {
     "@typescript-eslint/no-unnecessary-condition": {
       "count": 1
     }
   },
-  "engine/tests/live-datum-text-choices.test.ts": {
+  "engine/tests/render/live-datum-text-choices.test.ts": {
     "@typescript-eslint/no-unused-vars": {
       "count": 1
     }
   },
-  "engine/tests/live-files-late-writes-and-stable-ids.test.ts": {
+  "engine/tests/render/live-files-late-writes-and-stable-ids.test.ts": {
     "@typescript-eslint/no-unnecessary-condition": {
       "count": 1
     }
   },
-  "engine/tests/live-journey-page.test.ts": {
+  "engine/tests/render/live-journey-page.test.ts": {
     "@typescript-eslint/no-unused-vars": {
       "count": 2
     }
   },
-  "engine/tests/live-journey-review.test.ts": {
+  "engine/tests/render/live-journey-review.test.ts": {
     "@typescript-eslint/no-unnecessary-condition": {
       "count": 2
     }
   },
-  "engine/tests/live-lit-isolation.test.ts": {
+  "engine/tests/render/live-lit-isolation.test.ts": {
     "no-nested-ternary": {
       "count": 2
     }
   },
-  "engine/tests/live-modules-fixes.test.ts": {
+  "engine/tests/render/live-modules-fixes.test.ts": {
     "@typescript-eslint/no-unnecessary-condition": {
       "count": 3
     }
   },
-  "engine/tests/live-mount-ready-lifecycle.test.ts": {
+  "engine/tests/render/live-mount-ready-lifecycle.test.ts": {
     "prefer-const": {
       "count": 2
     }
   },
-  "engine/tests/live-mount-reentry.test.ts": {
+  "engine/tests/render/live-mount-reentry.test.ts": {
     "prefer-const": {
       "count": 3
     }
   },
-  "engine/tests/live-mount.test.ts": {
+  "engine/tests/render/live-mount.test.ts": {
     "@typescript-eslint/no-unnecessary-condition": {
       "count": 2
     }
   },
-  "engine/tests/live-notices.test.ts": {
+  "engine/tests/render/live-notices.test.ts": {
     "@typescript-eslint/no-unnecessary-condition": {
       "count": 3
     }
   },
-  "engine/tests/live-summary.test.ts": {
+  "engine/tests/render/live-summary.test.ts": {
     "@typescript-eslint/no-unnecessary-condition": {
       "count": 2
     }
   },
-  "engine/tests/live-tabs.test.ts": {
+  "engine/tests/render/live-tabs.test.ts": {
     "@typescript-eslint/no-unnecessary-condition": {
       "count": 2
     }
   },
-  "engine/tests/nested-tree-view.test.ts": {
-    "no-nested-ternary": {
-      "count": 2
-    }
-  },
-  "engine/tests/number-date-validity.test.ts": {
-    "@typescript-eslint/no-unnecessary-condition": {
-      "count": 2
-    },
-    "no-nested-ternary": {
-      "count": 2
-    }
-  },
-  "engine/tests/outside-language-texts.test.ts": {
-    "@typescript-eslint/no-explicit-any": {
-      "count": 3
-    }
-  },
-  "engine/tests/pdf-agent-signer.test.ts": {
+  "engine/tests/render/pdf-agent-signer.test.ts": {
     "@typescript-eslint/no-unnecessary-condition": {
       "count": 2
     }
   },
-  "engine/tests/pdf-collection-row-answers.test.ts": {
+  "engine/tests/render/pdf-collection-row-answers.test.ts": {
     "no-nested-ternary": {
       "count": 1
     }
   },
-  "engine/tests/pdf-designer.test.ts": {
-    "@typescript-eslint/no-unnecessary-condition": {
-      "count": 1
-    },
-    "prefer-const": {
-      "count": 2
-    }
-  },
-  "engine/tests/pdf-page-setup-inheritance.test.ts": {
+  "engine/tests/render/pdf-page-setup-inheritance.test.ts": {
     "@typescript-eslint/no-unnecessary-condition": {
       "count": 1
     }
   },
-  "engine/tests/pdf-render-model-theme.test.ts": {
+  "engine/tests/render/pdf-render-model.test.ts": {
     "@typescript-eslint/no-unnecessary-condition": {
       "count": 2
     }
   },
-  "engine/tests/pdf-render-model.test.ts": {
-    "@typescript-eslint/no-unnecessary-condition": {
-      "count": 2
-    }
-  },
-  "engine/tests/pdf-service.test.ts": {
-    "@typescript-eslint/no-unnecessary-condition": {
-      "count": 2
-    }
-  },
-  "engine/tests/pdf-theme.test.ts": {
+  "engine/tests/render/pdf-theme.test.ts": {
     "no-nested-ternary": {
       "count": 1
     }
   },
-  "engine/tests/portable-kernel.test.ts": {
-    "no-nested-ternary": {
-      "count": 4
-    }
-  },
-  "engine/tests/print-preview.test.ts": {
-    "@typescript-eslint/no-unnecessary-condition": {
-      "count": 1
-    }
-  },
-  "engine/tests/references/controller-fuzz.ts": {
-    "@typescript-eslint/no-unnecessary-condition": {
-      "count": 1
-    }
-  },
-  "engine/tests/references/differential-rewriters.test.ts": {
-    "@typescript-eslint/no-unnecessary-condition": {
-      "count": 1
-    },
-    "no-nested-ternary": {
-      "count": 2
-    }
-  },
-  "engine/tests/references/fixed-kinds.ts": {
-    "no-nested-ternary": {
-      "count": 1
-    }
-  },
-  "engine/tests/references/fixtures.ts": {
-    "@typescript-eslint/no-unnecessary-condition": {
-      "count": 2
-    }
-  },
-  "engine/tests/references/legacy/controller-follows-legacy.ts": {
-    "@typescript-eslint/no-unnecessary-condition": {
-      "count": 1
-    }
-  },
-  "engine/tests/references/legacy/dependents-legacy.ts": {
-    "@typescript-eslint/no-unnecessary-condition": {
-      "count": 6
-    },
-    "no-nested-ternary": {
-      "count": 2
-    }
-  },
-  "engine/tests/references/legacy/designer-trees-legacy.ts": {
-    "@typescript-eslint/no-unnecessary-condition": {
-      "count": 1
-    }
-  },
-  "engine/tests/references/legacy/journey-rename-legacy.ts": {
-    "@typescript-eslint/no-unnecessary-condition": {
-      "count": 8
-    }
-  },
-  "engine/tests/references/legacy/pdf-rename-legacy.ts": {
-    "@typescript-eslint/no-unnecessary-condition": {
-      "count": 3
-    }
-  },
-  "engine/tests/references/legacy/rename-legacy.ts": {
-    "no-nested-ternary": {
-      "count": 1
-    }
-  },
-  "engine/tests/references/legacy/tests-rename-legacy.ts": {
-    "@typescript-eslint/no-unnecessary-condition": {
-      "count": 6
-    }
-  },
-  "engine/tests/references/reference-coverage.test.ts": {
-    "no-nested-ternary": {
-      "count": 3
-    }
-  },
-  "engine/tests/render-hostile-input.test.ts": {
+  "engine/tests/render/render-hostile-input.test.ts": {
     "@typescript-eslint/no-unused-vars": {
       "count": 3
     },
@@ -2553,27 +2473,99 @@
       "count": 1
     }
   },
-  "engine/tests/render-locale-data-sources.test.ts": {
+  "engine/tests/render/render-locale-data-sources.test.ts": {
     "@typescript-eslint/no-unnecessary-condition": {
       "count": 1
     }
   },
-  "engine/tests/render-runtime-defaults.test.ts": {
+  "engine/tests/render/render-runtime-defaults.test.ts": {
     "@typescript-eslint/no-unused-vars": {
       "count": 4
     }
   },
-  "engine/tests/renderer-focus-across-repaint.test.ts": {
+  "engine/tests/render/renderer-focus-across-repaint.test.ts": {
     "@typescript-eslint/no-unnecessary-condition": {
       "count": 1
     }
   },
-  "engine/tests/runtime-submit-failures.test.ts": {
+  "engine/tests/render/translations-render.test.ts": {
+    "@typescript-eslint/no-unnecessary-condition": {
+      "count": 12
+    }
+  },
+  "engine/tests/render/webauthn-fixture.ts": {
+    "@typescript-eslint/no-this-alias": {
+      "count": 1
+    }
+  },
+  "engine/tests/render/webauthn.test.ts": {
+    "no-nested-ternary": {
+      "count": 1
+    }
+  },
+  "engine/tests/runtime/checkbox-answer-shapes.test.ts": {
+    "@typescript-eslint/no-unnecessary-condition": {
+      "count": 2
+    }
+  },
+  "engine/tests/runtime/data-keys.test.ts": {
+    "@typescript-eslint/no-unnecessary-condition": {
+      "count": 1
+    }
+  },
+  "engine/tests/runtime/form-runtime-agent-provenance.test.ts": {
+    "@typescript-eslint/no-unnecessary-condition": {
+      "count": 1
+    }
+  },
+  "engine/tests/runtime/form-runtime.test.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 1
+    },
+    "@typescript-eslint/no-unnecessary-condition": {
+      "count": 1
+    },
+    "no-nested-ternary": {
+      "count": 1
+    }
+  },
+  "engine/tests/runtime/journey-diagnostics-own-nodes.test.ts": {
+    "@typescript-eslint/no-unused-vars": {
+      "count": 1
+    },
+    "no-nested-ternary": {
+      "count": 1
+    }
+  },
+  "engine/tests/runtime/journey-diagnostics.test.ts": {
+    "@typescript-eslint/no-unused-vars": {
+      "count": 1
+    }
+  },
+  "engine/tests/runtime/journey-render.test.ts": {
+    "@typescript-eslint/no-unused-vars": {
+      "count": 2
+    }
+  },
+  "engine/tests/runtime/number-date-validity.test.ts": {
+    "@typescript-eslint/no-unnecessary-condition": {
+      "count": 2
+    },
+    "no-nested-ternary": {
+      "count": 2
+    }
+  },
+  "engine/tests/runtime/pdf-service.test.ts": {
+    "@typescript-eslint/no-unnecessary-condition": {
+      "count": 2
+    }
+  },
+  "engine/tests/runtime/runtime-submit-failures.test.ts": {
     "prefer-const": {
       "count": 1
     }
   },
-  "engine/tests/runtime-submit-waits-on-host.test.ts": {
+  "engine/tests/runtime/runtime-submit-waits-on-host.test.ts": {
     "prefer-const": {
       "count": 4
     }
@@ -2583,33 +2575,41 @@
       "count": 2
     }
   },
-  "engine/tests/stack-sized-limits.test.ts": {
-    "@typescript-eslint/no-unused-vars": {
-      "count": 1
-    }
-  },
-  "engine/tests/style-tab-looks.test.ts": {
-    "@typescript-eslint/no-unnecessary-condition": {
-      "count": 1
-    }
-  },
-  "engine/tests/translations-render.test.ts": {
-    "@typescript-eslint/no-unnecessary-condition": {
-      "count": 12
-    }
-  },
-  "engine/tests/try-it-agent-seams.test.ts": {
+  "engine/tests/testing/pdf-render-model-theme.test.ts": {
     "@typescript-eslint/no-unnecessary-condition": {
       "count": 2
     }
   },
-  "engine/tests/webauthn-fixture.ts": {
-    "@typescript-eslint/no-this-alias": {
+  "engine/tests/validation/definition-structure.test.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 1
+    },
+    "@typescript-eslint/no-unused-vars": {
+      "count": 4
+    }
+  },
+  "engine/tests/validation/kernel-digest-index-paths.test.ts": {
+    "no-nested-ternary": {
       "count": 1
     }
   },
-  "engine/tests/webauthn.test.ts": {
+  "engine/tests/validation/kernel-test-op-rows.test.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 1
+    }
+  },
+  "engine/tests/validation/kernel-tree-guards.test.ts": {
+    "@typescript-eslint/no-unused-vars": {
+      "count": 1
+    }
+  },
+  "engine/tests/validation/portable-kernel.test.ts": {
     "no-nested-ternary": {
+      "count": 4
+    }
+  },
+  "engine/tests/validation/stack-sized-limits.test.ts": {
+    "@typescript-eslint/no-unused-vars": {
       "count": 1
     }
   },

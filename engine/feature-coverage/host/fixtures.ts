@@ -2,7 +2,7 @@
  * The forms the feature-coverage scenarios mount, by name: each one taken from the engine's own
  * test corpus (engine/tests/fixtures, engine/tests/form-tests/fixtures), never written here, so the
  * harness judges the renderer on the definitions the engine's other suites already run.
- * engine/tests/builder-form-tests defines its forms inline in each test and exports none; a
+ * engine/tests/builder/form-tests defines its forms inline in each test and exports none; a
  * scenario that needs one of those shapes adds it to a corpus fixture file first.
  *
  * A fixture is a function so every mount gets a fresh copy the runtime may change.

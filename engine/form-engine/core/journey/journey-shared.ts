@@ -49,7 +49,7 @@ export function journeyCollectionPathOf(node: ComponentNode): string | undefined
 /**
  * Whether a node holds an answer of its own. A copy of the fold's `kernelFoldHoldsOwnAnswer`
  * (`core/state/submittable-fold.ts`), kept here because the path engine calls nothing outside
- * its own list; `engine/tests/journey-path.test.ts` holds the two to one verdict. False for a
+ * its own list; `engine/tests/validation/journey-path.test.ts` holds the two to one verdict. False for a
  * repeating section, a data grid, a group — anything with a `children` map, or a grouping type
  * — and a component that carries no answer (a button, static HTML, an image, a signature).
  * What a presentation's usability rules read: the form field an alias fills or a

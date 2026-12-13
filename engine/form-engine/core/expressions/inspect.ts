@@ -199,7 +199,7 @@ export type DefinitionInspectResponse =
 
 /**
  * The sandbox ABI this entry point answers. Kept here as a literal because the kernel cannot
- * read `WASM_ABI_VERSION` (a module constant, never spliced); `tests/inspect.test.ts` pins the
+ * read `WASM_ABI_VERSION` (a module constant, never spliced); `tests/validation/inspect.test.ts` pins the
  * two to the same string, so a bump changes both.
  */
 export function kernelInspectAbi(): string {

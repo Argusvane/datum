@@ -2,7 +2,7 @@ import type { ComponentNode, FormDefinition } from "../../form-engine/core/schem
 
 /**
  * Ladder forms and the rule corpus for the FEEL performance harness (engine/scripts/bench-feel.mjs)
- * and its counts test (tests/feel-perf-counts.test.ts). Plain data builders, no timing.
+ * and its counts test (tests/runtime/feel-perf-counts.test.ts). Plain data builders, no timing.
  */
 
 const KINDS = ["text", "number", "select", "checkboxes", "date"] as const;

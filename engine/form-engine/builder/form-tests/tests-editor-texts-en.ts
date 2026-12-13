@@ -3,7 +3,7 @@
  * on first opening Tests, kept out of the eager table in
  * `logic/builder-texts.ts` so the builder entry carries none of it (to keep the eager bundle small). Every key here is read only by code in that chunk, through this module's
  * `builderText` and its kin (or `areaWords`): the lookup is the builder's one, this table only
- * supplies the English. `engine/tests/builder-texts.test.ts` holds each key to exactly one table
+ * supplies the English. `engine/tests/builder/builder-texts.test.ts` holds each key to exactly one table
  * and each table to its own readers.
  *
  * Two prefixes, so the panel's and the result words' keys (`tests.panel.*`, `tests.result.*`)
