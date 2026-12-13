@@ -54,6 +54,9 @@ release across npm, Maven Central and PyPI. 0.1.0, 0.2.0 and 0.3.0 are published
 
 ### Fixed
 
+- On a narrow canvas, the sheet's row no longer draws its middle (Try it's "Stop recording", the steps) over the
+  zoom: the row's ends take the room they need and the middle the rest. Under 400px of row the zoom keeps zoom out
+  and in, Fit having its key (0).
 - Try it on the bar is a plain button named for what a press does (Try it, Back to editing), not a toggle: a screen
   reader heard "Back to editing, toggle button, pressed". Its state is `data-trying`, no longer `aria-pressed`.
 - On a phone, a designer's own actions (Preview PDF) are in the menu drawer under the designer's name, not under
