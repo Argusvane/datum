@@ -54,6 +54,25 @@ release across npm, Maven Central and PyPI. 0.1.0, 0.2.0 and 0.3.0 are published
 
 ### Fixed
 
+- A container's quick add + can be pressed: it sat exactly on its last field's +, so it never could, and a tab or a
+  step had none in reach. It is at the start of the container's bottom edge now, shows while the pointer is anywhere
+  on the container, and a container in a container has its + a step further along. Each + is named for its place
+  ("Add after Country") rather than "Add a component here", as a tip too.
+- The selection toolbar no longer covers half of the + in the gap above a narrow selected component: that + moves
+  along its edge, clear of the toolbar.
+- The quick add's + no longer shows on a phone or a touch screen after a tap.
+- Undo and Redo pressed in the quick add card's filter undo the filter's typing, not the form.
+- The quick add card stays inside the canvas: it ran under the inspector, and opened from A on a tall component
+  it covered the sheet's row. A component whose bottom is out of view is scrolled to first.
+- The quick add card closes when the canvas or the form changes size under it, and closing by itself (a scroll, a
+  zoom, an undo) leaves focus on the canvas, as does adding after the unsaved-edits prompt: it fell to the page.
+- On a narrow canvas, the sheet's row folds its widths behind "⋯" into a card again: the card drew in the row.
+- The sheet's row lines up with the sheet when the inspector or Try it is open: it was off by up to a drawer's width.
+- On a 320px phone, the selection toolbar's Delete is in view.
+- The workspace tabs fold into their menu wider than 1280px too when they do not fit, or would cut the document's
+  name or labels (a designer's bar, a page's own controls), and the bar's end wraps rather than running over the
+  workspaces.
+- On a phone, Tab follows the bottom bar's order: it went through the strip in its desktop order.
 - A selection toolbar button the builder hides (Add logic, where the page turns Logic off) is hidden: the button's
   own `display` kept it showing.
 - The validation program writes an object with tens of thousands of number-like keys (`"10000"`) in time that grows

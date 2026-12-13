@@ -560,18 +560,21 @@ export const CANVAS_PANEL_STYLES = `
    * (nothing while it is folded or has nothing to show), and --page-end is the end padding the
    * start padding above centres against. With under 480px left beside the inspector the padding
    * stays plain and the inspector lies over the sheet. Try it sets --page-end itself.
+   *
+   * Both are worked out on the pane, not the page, so the row along the sheet's top edge
+   * (.canvas-bar-zone) can take the same two edges and sit centred over the sheet. A percentage
+   * in them is the pane's width either way: the page's padding and the zone's left and right
+   * both measure against it.
    */
-  .canvas-page:not([data-surface]) {
+  .panel--canvas {
     --page-props: min(calc(var(--db-props-w, 0px) * 1000), calc(var(--db-props-w, 0px) + 2 * var(--db-gap, 12px)));
     --page-end: max(var(--db-space-4), min(var(--page-props), calc((100% - var(--page-props) - 480px) * 1000)));
-    padding-right: var(--page-end);
-  }
-  .canvas-page:not([data-surface]) {
     --page-clear: min(calc(var(--db-side-w, 0px) * 1000), calc(var(--db-side-w, 0px) + 2 * var(--db-gap, 12px)));
-    padding-left: max(var(--db-space-4), min(
-      clamp(var(--db-space-4), calc(2 * var(--page-clear) + var(--page-sheet, var(--db-sheet-w, 860px)) + var(--page-end, var(--db-space-4)) - 100%), var(--page-clear)),
-      calc((100% - var(--page-clear) - var(--page-end, var(--db-space-4)) - 480px) * 1000)));
+    --page-start: max(var(--db-space-4), min(
+      clamp(var(--db-space-4), calc(2 * var(--page-clear) + var(--page-sheet, var(--db-sheet-w, 860px)) + var(--page-end) - 100%), var(--page-clear)),
+      calc((100% - var(--page-clear) - var(--page-end) - 480px) * 1000)));
   }
+  .canvas-page:not([data-surface]) { padding-left: var(--page-start); padding-right: var(--page-end); }
   /*
    * In Chromium and WebKit a non-auto scrollbar-width/color displaces the ::-webkit-scrollbar
    * styling below, and a "thin" bar on macOS is still an overlay one that hides until touched
@@ -682,7 +685,9 @@ export const CANVAS_PANEL_STYLES = `
    * corner: canvas-selection-place.ts measures it and sets --selection-top (from the pane's top)
    * and --selection-end (from the zone's end edge in).
    */
-  .canvas-bar-zone, .selection-zone {
+  /* The room itself, never drawn: what the quick add's card measures to keep clear of the drawers. */
+  .canvas-room { top: 0; height: 0; visibility: hidden; }
+  .canvas-bar-zone, .selection-zone, .canvas-room {
     position: absolute; z-index: var(--db-z-canvas-ui);
     /* Physical, as the drawers are (left and right in the shell): in a right-to-left page the bars must still clear the drawer, not trade sides with it. */
     left: calc(min(var(--db-side-w, 0px), max(0px, calc(100% - 240px))) + var(--db-gap, 12px));
@@ -691,6 +696,8 @@ export const CANVAS_PANEL_STYLES = `
   }
   /* The canvas's row runs along the sheet's top edge: as wide as the sheet (never narrower than its tools), centred over it, following it across as it is panned. */
   .canvas-bar-zone { top: var(--db-gap, 12px); justify-content: center; }
+  /* Over a form's sheet, the page's own two edges (above): the row's middle is the sheet's. */
+  :host(:not([data-phone])) .panel--canvas:has(> .canvas-page:not([data-surface])) .canvas-bar-zone { left: var(--page-start); right: var(--page-end); }
   /* Room for the bars, so neither covers the sheet's first or last row. */
   .panel--canvas[data-canvas-bar-shown] .canvas-page { padding-top: calc(var(--db-gap, 12px) + 52px); }
   .selection-zone { top: var(--selection-top, var(--db-gap, 12px)); justify-content: flex-end; padding-inline-end: var(--selection-end, 0px); }
@@ -705,6 +712,10 @@ export const CANVAS_PANEL_STYLES = `
    */
   .canvas-bar-zone { container: db-canvas-bar / inline-size; }
   .selection-zone { container: db-selection-bar / inline-size; }
+  /* The start: the widths, then a mode's worded tools (they lead when there are no widths, on a PDF layout's fixed page).
+     Before the narrow row's rules, which fold it into a card: same weight, so the later one wins. */
+  .canvas-more-pop, .canvas-tool.canvas-more { grid-column: 1; grid-row: 1; justify-self: start; }
+  .canvas-more-pop { display: inline-flex; align-items: center; gap: var(--db-space-2); min-width: 0; }
   .canvas-tool.canvas-more { display: none; }
   @container db-canvas-bar (max-width: 519px) {
     .canvas-bar { position: relative; }
@@ -745,9 +756,6 @@ export const CANVAS_PANEL_STYLES = `
     /* The gap above it too, so a sheet scrolled up passes under one band, not a sliver above it. */
     box-shadow: 0 calc(-1 * var(--db-gap, 12px)) 0 var(--db-backdrop, transparent);
   }
-  /* The start: the widths, then a mode's worded tools (they lead when there are no widths, on a PDF layout's fixed page). */
-  .canvas-more-pop, .canvas-tool.canvas-more { grid-column: 1; grid-row: 1; justify-self: start; }
-  .canvas-more-pop { display: inline-flex; align-items: center; gap: var(--db-space-2); min-width: 0; }
   .canvas-devices, .canvas-actions { display: inline-flex; align-items: center; gap: 2px; }
   .canvas-actions:not(:has(> :not([hidden]))) { display: none; }
   .canvas-mid { grid-column: 2; grid-row: 1; display: inline-flex; align-items: center; gap: var(--db-space-1); min-width: 0; }
@@ -825,6 +833,12 @@ export const CANVAS_PANEL_STYLES = `
   :host([data-phone]) .selection-name { flex: 1; min-width: 0; padding: 0 var(--db-space-1); }
   :host([data-phone]) .selection-btn { inline-size: 44px; block-size: 44px; }
   :host([data-phone]) .selection-btn[data-tip]::after { display: none; }
+  /* The smallest phones (320 wide): seven 44px buttons and their gaps overflow, Delete last; 40px and no gaps fit. */
+  @container db-selection-bar (max-width: 359px) {
+    :host([data-phone]) .selection-bar { gap: 0; }
+    :host([data-phone]) .selection-btn { inline-size: 40px; }
+    :host([data-phone]) .selection-btn[data-selection-action="delete"] { margin-inline-start: 0; }
+  }
 `;
 
 /**
@@ -909,9 +923,13 @@ function sheetSchemeRules(): string {
  *   pointed at. It overlaps the box by 4px, so the pointer reaches it without leaving the box's
  *   hover. Hidden by display, not opacity or visibility: a hidden + takes no click, so it never
  *   covers the top of the field below, and no room, so it never makes a scroll box (a data grid's)
- *   scrollable. A container shows its own only while none of its fields is hovered, so one + shows
- *   at a time. The first in its slot has a second + on its top edge, which adds before it. In a row
- *   laid side by side (a data grid's columns) the + is on the end edge, the line down the gap.
+ *   scrollable. A container's own + is at the start of its bottom edge, not centred, and shows while
+ *   the pointer is anywhere on it, its fields included: its last field's + sits at the same height,
+ *   centred, and a container in a container (a tab in its tabs, often ending where it does) has its
+ *   + a step further along. Each + names its place ("Add after Country"), as a tip too. One
+ *   the selection toolbar would cover moves along its edge, clear of it. The first in its slot has a
+ *   second + on its top edge, which adds before it. In a row laid side by side (a data grid's
+ *   columns) the + is on the end edge, the line down the gap.
  *   No hover, no +: a phone or a touch screen adds with Add, after the selection.
  *
  * - `.db-node--hidden`: A component the form is currently hiding, shown only because build mode asked
@@ -1025,19 +1043,29 @@ export const CANVAS_CHROME_STYLES = `
     background: var(--db-accent); pointer-events: none; display: none;
   }
   .db-node:hover:not(:has(.db-node:hover)) > .db-add-after,
+  .db-node--container:hover > .db-add-after:where(:not(.db-add-before)),
   .db-add-after[aria-expanded="true"],
   .db-add-after:is(:hover, [aria-expanded="true"]) + .db-add-line { display: block; }
   .db-add-after:hover { background-color: var(--db-accent-hover); }
   .db-add-after:focus-visible { outline: 2px solid var(--db-focus); outline-offset: 2px; }
   .db-add-before { top: -8px; }
+  /* A container's own + at its bottom edge's start, clear of its last field's, which is centred. */
+  .db-node--container > .db-add-after:where(:not(.db-add-before)) { left: auto; inset-inline-start: 12px; translate: 0 -50%; }
+  /* One container in another often ends where it does (a tab in its tabs): each level a + further along. */
+  .db-node--container:where(.db-node--container .db-node--container) > .db-add-after:where(:not(.db-add-before)) { inset-inline-start: 44px; }
+  .db-node--container:where(.db-node--container .db-node--container .db-node--container) > .db-add-after:where(:not(.db-add-before)) { inset-inline-start: 76px; }
+  /* Moved along its edge to just short of the selection toolbar, which would cover it (canvas-selection-place.ts). */
+  .db-node[data-db-plus-start] > .db-add-after:where(:not(.db-add-before)) { inset-inline-start: auto; left: var(--plus-x); translate: -50% -50%; }
+  .db-node[data-db-plus-before-start] > .db-add-before { inset-inline-start: auto; left: var(--plus-before-x); translate: -50% -50%; }
   .db-add-line--before { top: -9px; }
   [data-axis="horizontal"] .db-add-after { top: 50%; left: auto; inset-inline-start: calc(100% - 4px); translate: 0 -50%; }
   [data-axis="horizontal"] .db-add-before { inset-inline-start: -20px; }
   [data-axis="horizontal"] .db-add-line { top: 0; bottom: 0; left: auto; right: auto; inset-inline-start: calc(100% + 7px); width: 2px; height: auto; }
   [data-axis="horizontal"] .db-add-line--before { inset-inline-start: -9px; }
   .db-dragging .db-add-after, .db-dragging .db-add-line { display: none !important; }
-  :host([data-phone]) .db-add-after, :host([data-phone]) .db-add-line { display: none; }
-  @media (hover: none) { .db-add-after, .db-add-line { display: none; } }
+  /* !important, as the drag's: the hover rule that shows the + outweighs these, and a tap is a hover. */
+  :host([data-phone]) .db-add-after, :host([data-phone]) .db-add-line { display: none !important; }
+  @media (hover: none) { .db-add-after, .db-add-line { display: none !important; } }
 
   [data-dropzone] { border-radius: var(--db-radius-sm); }
   [data-dropzone][data-db-drag-over] { outline: 1px dashed var(--db-accent); outline-offset: 3px; }

@@ -74,7 +74,7 @@ describe("the quick add's +", () => {
   it("is on every component's box, named, out of the Tab order, and gone while the form is tried", async () => {
     const element = await mount();
     const button = plus(element, "country")!;
-    expect(button.getAttribute("aria-label")).toBe("Add a component here");
+    expect(button.title).toBe("Add after Country");
     expect(button.tabIndex).toBe(-1);
     // Outside the leaf, which is inert: the + answers a click.
     expect(button.closest("[inert]")).toBeNull();
@@ -191,6 +191,9 @@ describe("the + before the first in a slot", () => {
     expect(before(element, "about")).not.toBeNull();
     expect(before(element, "country")).toBeNull();
     expect(before(element, "fullName")!.tabIndex).toBe(-1);
+    // Each + names its place: a container's and its last field's show at once.
+    expect(before(element, "fullName")!.title).toBe("Add before Full name");
+    expect(plus(element, "about")!.title).toBe("Add after About you");
     before(element, "fullName")!.click();
     await until(() => card(element));
     const opened = card(element)!;
@@ -253,6 +256,26 @@ describe("the quick add from the keyboard", () => {
     await until(() => card(element));
     button.click();
     expect(card(element)).toBeNull();
+  });
+
+  it("leaves Undo to the filter while the card is open: the form is not undone", async () => {
+    const element = await mount();
+    await selected(element, "country");
+    addAfter(element).click();
+    await until(() => card(element));
+    card(element)!.querySelector<HTMLButtonElement>('[data-quick-add-type="number"]')!.click();
+    const after = ids(element);
+    await selected(element, "country");
+    addAfter(element).click();
+    await until(() => card(element));
+    const filter = card(element)!.querySelector<HTMLInputElement>("[data-quick-add-filter]")!;
+    for (const modifier of [{ metaKey: true }, { ctrlKey: true }]) {
+      filter.dispatchEvent(
+        new KeyboardEvent("keydown", { key: "z", ...modifier, bubbles: true, composed: true, cancelable: true })
+      );
+    }
+    expect(ids(element)).toEqual(after);
+    expect(card(element)).not.toBeNull();
   });
 
   it("adds after the selection, and leaves the keyboard on the canvas with the new one selected", async () => {

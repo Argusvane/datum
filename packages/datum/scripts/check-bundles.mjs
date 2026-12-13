@@ -338,7 +338,11 @@ for (const [name, budget] of Object.entries(BUDGETS_KB)) {
 // datum-builder.js raised for the selection toolbar attached to the selected component (placed by
 // measuring, so eager), its Add after and the A key, and the + before the first component in a slot
 // (measured 576,935 B; gate set about 500 B above).
-const GZIP_GATE = { "datum-form.js": 235_150, "datum-builder.js": 577_450 };
+// datum-builder.js raised for fixes to the bar and the canvas: the bar measured for a cut name or
+// controls that overlap (it folds its workspaces then), the phone strip put in its drawn order, the
+// + of a container and each + named for its place, and a + the selection toolbar covers moved
+// clear of it, all measured on a resize or a draw, so eager (measured 579,000 B; gate set about 500 B above).
+const GZIP_GATE = { "datum-form.js": 235_150, "datum-builder.js": 579_500 };
 const pairGzip = (name) =>
   [name, ...coreOf(name.replace(/\.js$/, ""))].reduce(
     (total, part) => total + gzipSync(readFileSync(join(dist, part)), { level: 9, mtime: 0 }).length,

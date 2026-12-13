@@ -115,6 +115,7 @@ import {
   applyWorkspace
 } from "./shell/workspaces.js";
 import { applyFeatures, panelOff, syncFeatures } from "./shell/features.js";
+import { unwatchBarFold } from "./shell/bar-fold.js";
 import {
   syncOverviewBack,
   hostCatalogData,
@@ -558,6 +559,7 @@ export class DatumBuilderElement extends HTMLElementBase {
     this.panelsReady = false;
     this.widthObserver?.disconnect();
     this.widthObserver = undefined;
+    unwatchBarFold(this.internals);
     window.removeEventListener("resize", this.onWindowResize);
     window.removeEventListener("mousemove", this.onMouseMove);
     window.removeEventListener("mouseup", this.onMouseUp);
