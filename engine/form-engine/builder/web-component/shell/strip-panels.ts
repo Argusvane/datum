@@ -74,7 +74,8 @@ export const SHELL_PANELS: readonly ShellPanel[] = [
     remembered: true,
     workspaces: ["form"]
   },
-  // Form reaches the palette from Add above the strip; a designer, which has no Add, from here.
+  // Every workspace reaches the palette from Add above the strip: the item is never on the strip
+  // (features.ts hides it), and stays only as the panel's entry, offered where a palette is.
   {
     id: "components",
     short: true,

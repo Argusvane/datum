@@ -97,7 +97,9 @@ describe("canvas edit and preview", () => {
     tryIt.click();
     await settle();
     expect(canvasEl(element).previewing).toBe(true);
-    expect(tryIt.getAttribute("aria-pressed")).toBe("true");
+    // Its name says its state: a plain button, not a toggle (a pressed "Back to editing" said it twice).
+    expect(tryIt.hasAttribute("aria-pressed")).toBe(false);
+    expect(tryIt.hasAttribute("data-trying")).toBe(true);
     expect(tryIt.textContent).toBe("Back to editing");
     expect(canvas(element).querySelector<HTMLElement>("[data-previewing-note]")!.hidden).toBe(false);
     expect(renderer(element).hasAttribute("data-previewing")).toBe(true);

@@ -226,16 +226,7 @@ describe("without a features list the builder is today's, byte for byte", () => 
     expect(element.builder!.getAttribute("features")).toBeNull();
     expect(element.builder!.availableWorkspaces()).toEqual(ALL_WORKSPACES);
     // The strip's items, in order; Translations waits for a source.
-    expect(stripIds(element)).toEqual([
-      "form",
-      "chrome",
-      "components",
-      "outline",
-      "variables",
-      "tests",
-      "view",
-      "settings"
-    ]);
+    expect(stripIds(element)).toEqual(["form", "chrome", "outline", "variables", "tests", "view", "settings"]);
     expect(element.modes.map((mode) => mode.id)).toEqual(["form", "pdf", "journeys"]);
     expect(shell(element).querySelector<HTMLElement>("[data-palette-open]")!.hidden).toBe(false);
     expect(shell(element).querySelector<HTMLElement>("[data-settings-submit]")!.hidden).toBe(false);
@@ -321,7 +312,7 @@ describe('features="minimal": the form alone', () => {
     expect(element.pdfMode).toBeUndefined();
     expect(element.journeyMode).toBeUndefined();
     expect(element.modes.map((mode) => mode.id)).toEqual(["form"]);
-    expect(stripIds(element)).toEqual(["form", "components", "outline", "view", "settings"]);
+    expect(stripIds(element)).toEqual(["form", "outline", "view", "settings"]);
     // One workspace: no switch at all.
     expect(shell(element).querySelector<HTMLElement>("[data-workspaces-nav]")!.hidden).toBe(true);
     // The layouts and journeys the definition carries pass through as given.
@@ -523,7 +514,7 @@ describe("a list names what exists", () => {
 
   it("offers the Variables and Header & footer panels for their tokens, loading each on opening", async () => {
     const element = await mount({ features: "variables header-footer" });
-    expect(stripIds(element)).toEqual(["form", "chrome", "components", "outline", "variables", "view", "settings"]);
+    expect(stripIds(element)).toEqual(["form", "chrome", "outline", "variables", "view", "settings"]);
     expect(asked.chrome + asked.variables).toBe(0);
     element.builder!.panel = "chrome";
     await until(() =>
@@ -811,7 +802,7 @@ describe("the list is the master: the other attributes only restrict", () => {
 
   it("lets hidden-panels take a listed panel away, and the list refuse a panel hidden-panels would keep", async () => {
     const element = await mount({ features: "variables header-footer", "hidden-panels": "variables" });
-    expect(stripIds(element)).toEqual(["form", "chrome", "components", "outline", "view", "settings"]);
+    expect(stripIds(element)).toEqual(["form", "chrome", "outline", "view", "settings"]);
     element.builder!.panel = "variables";
     expect(element.builder!.panel).not.toBe("variables");
     await settle();
@@ -837,7 +828,7 @@ describe("hidden-panels on its own", () => {
   it("takes panels off the strip and never loads them", async () => {
     const element = await mount({ "hidden-panels": "chrome variables" });
     await settle();
-    expect(stripIds(element)).toEqual(["form", "components", "outline", "tests", "view", "settings"]);
+    expect(stripIds(element)).toEqual(["form", "outline", "tests", "view", "settings"]);
     expect(element.hiddenPanels).toEqual(["chrome", "variables"]);
     element.builder!.panel = "chrome";
     expect(element.builder!.panel).toBe("components");
@@ -938,7 +929,7 @@ describe("the features property", () => {
     expect(element.builder!.availableWorkspaces()).toEqual(["form"]);
     // The workspace on the page gave way, the panel with it.
     expect(element.builder!.workspace).toBe("form");
-    expect(stripIds(element)).toEqual(["form", "components", "outline", "view", "settings"]);
+    expect(stripIds(element)).toEqual(["form", "outline", "view", "settings"]);
     expect(element.builder!.panel).not.toBe("variables");
     expect(shell(element).querySelector<HTMLElement>("[data-palette-open]")!.hidden).toBe(true);
     expect(shell(element).querySelector<HTMLElement>("[data-settings-submit]")!.hidden).toBe(true);

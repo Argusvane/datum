@@ -429,6 +429,8 @@ ${TIP_STYLES}
     .rail-more .strip-label { font-weight: 600; }
     .rail-more:hover { color: var(--db-accent-text); }
     .rail-more[aria-pressed="true"] { background: var(--db-selected); color: var(--db-selected-ink); }
+    /* The item whose panel is open has no tip: it would lie over the panel's first row (Add's, over the filter). */
+    .strip-btn:is([aria-pressed="true"], [aria-selected="true"])::after { display: none; }
     /* The strip's tab list, inside its card. */
     .strip-tabs { display: flex; flex-direction: column; align-items: center; gap: var(--db-space-half); }
     /*
@@ -443,10 +445,11 @@ ${TIP_STYLES}
       color: var(--db-warn); font-size: var(--db-text-sm); font-weight: 500; white-space: nowrap; cursor: default;
     }
     .save-cue[hidden] { display: none; }
-    /* Under 1440px of shell the cue keeps its dot: its words are still read, and in its title. */
+    .save-cue-short { display: none; }
+    /* Under 1440px of shell the cue says it in one word; the whole phrase is still what is read. */
     @container db-shell (max-width: 1439px) {
       .save-cue-text { ${SR_ONLY} }
-      .save-cue { padding: 0; width: 28px; justify-content: center; }
+      .save-cue-short { display: inline; }
     }
     /*
      * Try it, on the bar: a pill on the backdrop like a host's, its glyph and word in the
@@ -462,10 +465,12 @@ ${TIP_STYLES}
       transition: background var(--db-motion-fast) var(--db-ease);
     }
     .bar-try:hover { background: var(--db-surface-hover); }
-    .bar-try[aria-pressed="true"] { background: var(--db-selected); border-color: var(--db-selected); color: var(--db-selected-ink); }
-    .bar-try[aria-pressed="true"] [data-try-it-play], .bar-try:not([aria-pressed="true"]) [data-try-it-back] { display: none; }
+    .bar-try[data-trying] { background: var(--db-selected); border-color: var(--db-selected); color: var(--db-selected-ink); }
+    .bar-try[data-trying] [data-try-it-play], .bar-try:not([data-trying]) [data-try-it-back] { display: none; }
     .bar-try svg { flex: none; }
     .bar-try[hidden] { display: none; }
+    /* Nothing to try here: on a desktop bar it keeps its place, unseen and out of reach, so the controls beside it never move on a switch. */
+    .wrap:not([data-phone]) .bar-try[hidden] { display: inline-flex; visibility: hidden; }
     /* A mode's primary action (Preview PDF), just before Try it: the accent pill, worded. */
     .bar-end > .bar-btn[data-builder-primary] {
       width: auto; height: var(--db-control-h); padding: 0 var(--db-space-4);

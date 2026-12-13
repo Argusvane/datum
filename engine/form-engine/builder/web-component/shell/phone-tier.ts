@@ -72,6 +72,11 @@ export function syncSaveCue(shell: ShellInternals): void {
   if (text && text.textContent !== words) {
     text.textContent = words;
   }
+  const short = cue.querySelector<HTMLElement>("[data-save-cue-short]");
+  const word = shell.words.text("shell.menu.unsavedShort");
+  if (short && short.textContent !== word) {
+    short.textContent = word;
+  }
   cue.hidden = shell.saveStateValue !== "unsaved";
 }
 
@@ -141,20 +146,22 @@ export function applyPhoneToParts(shell: ShellInternals): void {
  */
 export function moveHostSlots(shell: ShellInternals, on: boolean): void {
   const host = shell.rootNode.querySelector<HTMLElement>("[data-menu-host]");
-  if (!host) {
+  const modeHost = shell.rootNode.querySelector<HTMLElement>("[data-menu-mode]");
+  if (!host || !modeHost) {
     return;
   }
   if (on && shell.hostSlotHomes.length === 0) {
-    const parts: HTMLElement[] = [
-      ...PHONE_HOST_SLOTS.map((name) =>
-        shell.rootNode.querySelector<HTMLElement>(`.bar-end slot[name="${name}"]`)
-      ).filter((slot): slot is HTMLElement => slot !== null),
-      ...(shell.modeActionsEl ? [shell.modeActionsEl] : [])
+    // The page's slots under "From the page"; a mode's own actions under the mode's name.
+    const parts: [HTMLElement, HTMLElement][] = [
+      ...PHONE_HOST_SLOTS.map((name) => shell.rootNode.querySelector<HTMLElement>(`.bar-end slot[name="${name}"]`))
+        .filter((slot): slot is HTMLElement => slot !== null)
+        .map((slot): [HTMLElement, HTMLElement] => [slot, host]),
+      ...(shell.modeActionsEl ? [[shell.modeActionsEl, modeHost] as [HTMLElement, HTMLElement]] : [])
     ];
-    for (const part of parts) {
+    for (const [part, into] of parts) {
       const marker = document.createComment("phone");
       part.before(marker);
-      host.append(part);
+      into.append(part);
       shell.hostSlotHomes.push({ part, marker });
     }
   } else if (!on) {
@@ -166,18 +173,30 @@ export function moveHostSlots(shell: ShellInternals, on: boolean): void {
   syncMenuHostSection(shell);
 }
 
-/** The drawer's "From the page" section shows only when the host put something in one of its slots. */
+/**
+ * The drawer's "From the page" section shows only when the host put something in one of its
+ * slots; the mode's section, under the mode's name, only when the mode has actions of its own.
+ */
 export function syncMenuHostSection(shell: ShellInternals): void {
   const section = shell.rootNode.querySelector<HTMLElement>("[data-menu-host-section]");
   const host = shell.rootNode.querySelector<HTMLElement>("[data-menu-host]");
-  if (!section || !host) {
-    return;
+  if (section && host) {
+    section.hidden = !(
+      shell.phone &&
+      [...host.querySelectorAll("slot")].some((slot) => slot.assignedElements({ flatten: true }).length > 0)
+    );
   }
-  const filled =
-    shell.phone &&
-    ([...host.querySelectorAll("slot")].some((slot) => slot.assignedElements({ flatten: true }).length > 0) ||
-      (shell.modeActionsEl?.childElementCount ?? 0) > 0);
-  section.hidden = !filled;
+  const modeSection = shell.rootNode.querySelector<HTMLElement>("[data-menu-mode-section]");
+  const heading = shell.rootNode.querySelector<HTMLElement>("[data-menu-mode-heading]");
+  if (modeSection && heading) {
+    const mode = shell.activeMode;
+    const shown = shell.phone && mode.id !== PRIMARY_BUILDER_MODE && (shell.modeActionsEl?.childElementCount ?? 0) > 0;
+    modeSection.hidden = !shown;
+    const label = modeLabel(shell, mode);
+    if (heading.textContent !== label) {
+      heading.textContent = label;
+    }
+  }
 }
 
 /** The count a workspace shows: the reported problems, and for Data the form's data-key clashes. */

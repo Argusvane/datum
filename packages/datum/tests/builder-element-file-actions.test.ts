@@ -831,6 +831,11 @@ describe("<datum-form-builder> file actions", () => {
     expect(element.builder!.querySelector(".save-cue")).toBeNull();
     expect(cue()!.textContent).toContain("Changes not saved");
     expect(cue()!.title).toBe("Changes not saved");
+    // Its one word for a narrower bar (under 1440px), hidden from screen readers, which read the phrase.
+    const short = cue()!.querySelector<HTMLElement>("[data-save-cue-short]")!;
+    expect(short.textContent).toBe("Unsaved");
+    expect(short.getAttribute("aria-hidden")).toBe("true");
+    expect(cue()!.querySelector("[data-save-cue-text]")!.textContent).toBe("Changes not saved");
     expect(cue()!.querySelector("[aria-hidden=true]")).not.toBeNull();
 
     q<HTMLButtonElement>(element, "[data-file-download]").click();

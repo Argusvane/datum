@@ -27,12 +27,12 @@ Under 768px the builder cannot draw its Narrow layout squeezed: a captioned stri
    - the host's file actions;
    - Search commands and Full window.
 
-   Its head names the form and, from `<datum-form-builder>`'s `dirty`, whether it is saved (`saveState`). The host's bar slots (`history`, `comments`, `publish`, `account`, `toolbar`, `canvas-actions`) and the mode's actions move into its last section, "From the page". The slot elements move, never what the host slotted, and they go back when the shell widens. The host's bar controls are therefore reachable on a phone only through the drawer; a host that wants a second action on the row puts it in `toolbar-start` beside Save.
+   Its head names the form and, from `<datum-form-builder>`'s `dirty`, whether it is saved (`saveState`). The host's bar slots (`history`, `comments`, `publish`, `account`, `toolbar`, `canvas-actions`) move into its last section, "From the page"; a mode's own actions (Preview PDF) into a section before it, under the mode's name, since they are the designer's, not the page's. The slot elements move, never what the host slotted, and they go back when the shell widens. The host's bar controls are therefore reachable on a phone only through the drawer; a host that wants a second action on the row puts it in `toolbar-start` beside Save.
 4. **The bottom bar.** Add and the strip are laid flat as labelled tabs, each item its glyph over its word, as on the wide strip (Add, Form, Header).
    - Form shows Add, Outline, Form, More.
    - Logic shows Outline, Variables, Settings, Tests.
    - Data shows Variables, Settings, Tests.
-   - A designer shows Add, Outline, Form, More.
+   - A designer shows Add, Outline, Form, More; a journey's Step view, Add, Fields, Outline, More.
    - Tests, an author's check rather than a way to change the form, sorts after Settings.
    - At most four items show; past four, the first three show and More lists the rest, the host's strip items included. Script places the items (an inline `order`) and marks the overflow. A host's overflowed item is hidden inline too, so no class of its own brings it back.
    - While the form is tried, Results takes More's place and Add is off.

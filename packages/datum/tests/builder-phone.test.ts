@@ -326,11 +326,11 @@ describe("the phone tier", () => {
     expect(tryIt.hidden).toBe(false);
     expect(tryIt.parentElement!.matches(".bar-end")).toBe(true);
     // A glyph on the row; its name is still read.
-    expect(tryIt.getAttribute("aria-pressed")).toBe("false");
+    expect(tryIt.hasAttribute("data-trying")).toBe(false);
     expect(tryIt.textContent).toBe("Try it");
     tryIt.click();
     expect(canvasEl(element).previewing).toBe(true);
-    expect(tryIt.getAttribute("aria-pressed")).toBe("true");
+    expect(tryIt.hasAttribute("data-trying")).toBe(true);
     expect(tryIt.textContent).toBe("Back to editing");
     expect(bottomBar(element)).toEqual(["add", "outline", "form", "results"]);
     expect(q<HTMLButtonElement>(element, "[data-rail-more]").disabled).toBe(true);
@@ -399,7 +399,7 @@ describe("the phone tier", () => {
     await until(() => form(element).querySelector('[data-component-id="letter-field"]'));
     q(element, "[data-try-it]").click();
     expect(canvasEl(element).previewing).toBe(true);
-    expect(q(element, "[data-try-it]").getAttribute("aria-pressed")).toBe("true");
+    expect(q(element, "[data-try-it]").hasAttribute("data-trying")).toBe(true);
     // The form in the layout's place, the layout's tree gone meanwhile.
     await until(() => form(element).querySelector('[data-component-id="fullName"] input'));
     expect(form(element).querySelector('[data-component-id="letter-field"]')).toBeNull();

@@ -1846,8 +1846,11 @@ describe("<datum-form-builder> journeys", () => {
         toJSON: () => ({})
       }) as DOMRect;
     window.dispatchEvent(new Event("resize"));
-    const host = shell(element).querySelector<HTMLElement>("[data-menu-host]")!;
-    expect(shell(element).querySelector<HTMLElement>("[data-menu-host-section]")!.hidden).toBe(false);
+    // The designer's own, under its name: not "From the page", which holds the page's slots alone.
+    const host = shell(element).querySelector<HTMLElement>("[data-menu-mode]")!;
+    expect(shell(element).querySelector<HTMLElement>("[data-menu-mode-section]")!.hidden).toBe(false);
+    expect(shell(element).querySelector<HTMLElement>("[data-menu-mode-heading]")!.textContent).toBe("Journeys");
+    expect(shell(element).querySelector<HTMLElement>("[data-menu-host-section]")!.hidden).toBe(true);
     const views = host.querySelector<HTMLElement>("[data-journey-views]")!;
     expect(views).not.toBeNull();
     expect(views.hidden).toBe(false);

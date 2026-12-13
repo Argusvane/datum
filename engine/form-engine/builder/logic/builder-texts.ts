@@ -609,6 +609,7 @@ const EN = {
   "shell.menu.fit": "Fit to width",
   "shell.menu.search": "Search commands…",
   "shell.menu.unsaved": "Changes not saved",
+  "shell.menu.unsavedShort": "Unsaved",
   "shell.menu.saved": "All changes saved",
   "shell.phone.backPlace": ". Back to {place}",
   "shell.phone.backTitle": "Back to {place}",

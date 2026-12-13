@@ -141,7 +141,7 @@ describe("a mode's worded actions in the canvas's toolbar", () => {
     const buttons = showSecondary(element);
     const preview = q<HTMLButtonElement>(element, "[data-preview-pdf]");
     const homeOf = (button: HTMLElement): string | null => {
-      if (button.closest("[data-menu-host]")) {
+      if (button.closest("[data-menu-mode]")) {
         return "drawer";
       }
       if (button.getRootNode() === canvas(element) && button.closest("[data-canvas-bar]")) {
@@ -197,6 +197,30 @@ describe("a mode's worded actions in the canvas's toolbar", () => {
     tool!.focus();
     resizeTo(element, 1400);
     expect(canvas(element).activeElement).toBe(tool);
+  });
+});
+
+describe("Add in a designer", () => {
+  it("is the same Add as the form's, over the strip, opening the layout's palette; the strip has no Components item", async () => {
+    const element = await mountPdf();
+    const add = q<HTMLButtonElement>(element, "[data-rail-more]");
+    expect(q(element, "[data-add-rail]").hidden).toBe(false);
+    expect(add.getAttribute("aria-label")).toBe("Add a component");
+    expect(q(element, '[data-strip] [data-panel="components"]').hidden).toBe(true);
+    element.builder!.panel = "outline";
+    expect(add.getAttribute("aria-pressed")).toBe("false");
+    add.click();
+    expect(element.builder!.panel).toBe("components");
+    expect(add.getAttribute("aria-pressed")).toBe("true");
+    add.click();
+    expect(element.builder!.panel).toBeUndefined();
+  });
+
+  it("is not drawn on an overview, which has no palette", async () => {
+    const element = await mountPdf();
+    element.builder!.setWorkspace("journeys");
+    await until(() => element.builder!.workspace === "journeys");
+    expect(q(element, "[data-add-rail]").hidden).toBe(true);
   });
 });
 
