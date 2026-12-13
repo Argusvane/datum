@@ -6,7 +6,7 @@ import { kernelJsonValue, kernelOwn, type KernelFoldResult } from "../../../core
 // The shared helper's own module: the same function the kernel and the path engine read.
 import { journeyHoldsOwnAnswer } from "../../../core/journey/journey-shared.js";
 import type { PresentationIndex } from "../../../core/journey/presentation.js";
-import { evaluateExpression } from "../../../rules/evaluator/evaluator.js";
+import { evaluateExpression } from "../../../core/rules/evaluator/evaluator.js";
 import { isEmptyValue } from "../../../validation/core/field-constraints.js";
 import type { PresentationNodeState, SemanticResolutionContext } from "../runtime-orchestrator.js";
 import type {

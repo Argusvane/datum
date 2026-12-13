@@ -1,9 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import {
-  BuilderThemeRegistry,
-  type BuilderThemeDefinition
-} from "../form-engine/builder/web-component/builder-theme-registry.js";
+import { BuilderThemeRegistry, type BuilderThemeDefinition } from "../form-engine/registry/builder-theme-registry.js";
 import { DATUM_DARK_BUILDER_THEME } from "../form-engine/builder/web-component/studio-dark-theme.js";
 import { DataSourceProviderRegistry } from "../form-engine/data/providers/data-source-provider-registry.js";
 import { PluginPlatform } from "../form-engine/plugins/platform/plugin-platform.js";

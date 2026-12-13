@@ -1,11 +1,6 @@
-import type { Expression } from "../../core/expressions/expression.js";
-import type { ComponentNode } from "../../core/schema/types.js";
-import {
-  kernelFoldRowFieldIds,
-  kernelOwn,
-  kernelRecord,
-  kernelRowReadShape
-} from "../../core/state/submittable-fold.js";
+import type { Expression } from "../../expressions/expression.js";
+import type { ComponentNode } from "../../schema/types.js";
+import { kernelFoldRowFieldIds, kernelOwn, kernelRecord, kernelRowReadShape } from "../../state/submittable-fold.js";
 import { kernelExprReadPaths } from "../evaluator/evaluator.js";
 import { kernelCalculationSectionInputs } from "./calculation-cycle.js";
 import { DependencyGraph } from "./dependency-graph.js";

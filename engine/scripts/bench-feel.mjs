@@ -27,7 +27,7 @@ const load = (p) => import(join(engine, p));
 const [formula, compile, evaluator, fnTable, kernel, runtimeMod, fold, ladder, hostMod, inProc] = await Promise.all([
   load("core/expressions/formula.ts"),
   load("core/expressions/compile.ts"),
-  load("rules/evaluator/evaluator.ts"),
+  load("core/rules/evaluator/evaluator.ts"),
   load("core/expressions/function-table.ts"),
   load("validation/wasm/portable-kernel.ts"),
   load("runtime/browser/form-runtime.ts"),

@@ -27,7 +27,7 @@ import {
   buildRowKeys,
   collectionPathOf
 } from "../../core/tree/data-scope.js";
-import { evaluateExpression, type RuleEvaluationContext } from "../../rules/evaluator/evaluator.js";
+import { evaluateExpression, type RuleEvaluationContext } from "../../core/rules/evaluator/evaluator.js";
 import type { RenderModelContext } from "../core/component-model-types.js";
 
 /**

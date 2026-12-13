@@ -3,7 +3,7 @@
  * answers and place on its journey with nothing but the kernel, as the browser runtime would
  * (answers and rows written, row actions refused, pages moved through, a page's errors kept on
  * show), and why a snapshot's verdict could not be replayed on the server. The host side,
- * `createFormTestKernelDriver` (`../form-test-kernel-driver.ts`), runs it in-process; the
+ * `createFormTestKernelDriver` (`../../../runtime/form-tests/form-test-kernel-driver.ts`), runs it in-process; the
  * sandbox's `test` op (`form-test-op.ts`) runs it inside the program.
  *
  * Part of the portable validation kernel, and bound by the rules in the opening comment of
@@ -33,7 +33,11 @@ import type { Journey } from "../../../core/schema/journey.js";
 import { journeyReachable } from "../../../core/journey/journey-path.js";
 import type { EffectiveNodeState } from "../../../core/state/effective-state.js";
 import type { Expression } from "../../../core/expressions/expression.js";
-import { kernelExprReadsHost, kernelExprReadsClock, kernelExprReadPaths } from "../../../rules/evaluator/evaluator.js";
+import {
+  kernelExprReadsHost,
+  kernelExprReadsClock,
+  kernelExprReadPaths
+} from "../../../core/rules/evaluator/evaluator.js";
 import { kernelRuleRun } from "../../../core/expressions/compile.js";
 import { kernelOptionChoiceOf } from "../portable-options.js";
 import type { WasmValidationError, WasmUnknownFieldsMode, WasmSubmissionOutcome } from "../wasm-validation-host.js";

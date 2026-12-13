@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { evaluateExpression } from "../form-engine/rules/evaluator/evaluator.js";
+import { evaluateExpression } from "../form-engine/core/rules/evaluator/evaluator.js";
 import type { ComponentNode } from "../form-engine/core/schema/types.js";
 import {
   validateJourneyShape,

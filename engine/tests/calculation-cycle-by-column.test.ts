@@ -11,7 +11,7 @@ import { kernelParseFormula } from "../form-engine/core/expressions/formula.js";
 import { formulaFunctionSignatures } from "../form-engine/core/expressions/function-table.js";
 import type { FormDefinition } from "../form-engine/core/schema/types.js";
 import { SubmissionModeRegistry } from "../form-engine/core/submission/submission-modes.js";
-import { kernelCalculationColumnShapes } from "../form-engine/rules/dependencies/calculation-cycle.js";
+import { kernelCalculationColumnShapes } from "../form-engine/core/rules/dependencies/calculation-cycle.js";
 import { FormRuntime } from "../form-engine/runtime/browser/form-runtime.js";
 import { runKernel } from "../form-engine/validation/wasm/portable-kernel.js";
 

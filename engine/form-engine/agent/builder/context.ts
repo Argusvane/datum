@@ -24,7 +24,7 @@ import type { BuilderController, UnsavedChangesPrompt } from "../../builder/cont
 import type { BuilderWords } from "../../builder/logic/builder-texts.js";
 import { ToolRefusal, type CatalogueLink, type ToolContext } from "../tool-types.js";
 import { checkActionArgs } from "../folded-actions.js";
-import { agentWords } from "./agent-texts-en.js";
+import { agentWords } from "../../builder/web-component/agent-texts-en.js";
 import type { FormulaChecker } from "./formulas.js";
 import type { BuilderToolHost } from "./host.js";
 import { buildOutline, closestId, type Outline, type OutlineOptions } from "./outline.js";

@@ -19,8 +19,8 @@ import { kernelReadFlag } from "../state/semantic-state.js";
 import { kernelFoldRequiredReadsHost, kernelFoldVisibilityReadsHost } from "../state/submittable-fold.js";
 import { isValidComponentId } from "../tree/component-id.js";
 import { collectionPathOf, holdsData } from "../tree/data-scope.js";
-import { extractDependencies } from "../../rules/dependencies/dependency-extractor.js";
-import { kernelExprReadsClock, kernelExprReadsHost } from "../../rules/evaluator/evaluator.js";
+import { extractDependencies } from "../rules/dependencies/dependency-extractor.js";
+import { kernelExprReadsClock, kernelExprReadsHost } from "../rules/evaluator/evaluator.js";
 import {
   journeyFormKeys,
   journeyOwnNodeRule,

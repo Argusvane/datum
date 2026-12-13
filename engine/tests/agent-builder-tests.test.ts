@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { agentWords } from "../form-engine/agent/builder/agent-texts-en.js";
+import { agentWords } from "../form-engine/builder/web-component/agent-texts-en.js";
 import type { TestsChunk } from "../form-engine/agent/builder/host.js";
 import { createTestsRunner } from "../form-engine/builder/form-tests/tests-runner.js";
 import { createTestsNaming, createTestsWords } from "../form-engine/builder/form-tests/tests-words.js";

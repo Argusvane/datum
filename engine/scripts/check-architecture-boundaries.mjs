@@ -20,9 +20,8 @@ function entryPoints() {
  * `render/`. Every file must belong to a layer: a new folder is placed here when it is made.
  */
 const layers = [
-  // The definition, its state and the expression language: framework-neutral, portable.
+  // The definition, its state, the expression language and its evaluator: framework-neutral, portable.
   { name: "core", paths: ["core/"] },
-  { name: "rules", paths: ["rules/"] },
   { name: "registry", paths: ["registry/"] },
   { name: "data", paths: ["data/"] },
   { name: "persistence", paths: ["persistence/"] },
@@ -44,27 +43,6 @@ const layers = [
   // The barrels `package.json` exports: the package's entry points, which re-export from any layer.
   // Nothing inside the engine imports one, save another entry point.
   { name: "entry", paths: entryPoints() }
-];
-
-/**
- * Imports that point up the layer order today, as `from -> to` paths relative to `form-engine/`.
- * An import listed here is let through; one listed that no longer exists fails the check, so the
- * list only shrinks. Do not add to it: move what both layers need down instead.
- */
-const knownUpwardImports = [
-  "core/form-tests/form-test-run.ts -> rules/evaluator/evaluator.ts",
-  "core/journey/journey-diagnostics.ts -> rules/dependencies/dependency-extractor.ts",
-  "core/journey/journey-diagnostics.ts -> rules/evaluator/evaluator.ts",
-  "core/state/submittable-fold.ts -> rules/evaluator/evaluator.ts",
-  "builder/logic/builder-texts.ts -> agent/builder/agent-texts-en.ts",
-  "plugins/platform/plugin-platform.ts -> builder/web-component/builder-theme-registry.ts",
-  "render/live/fields.ts -> render/web-component/typed-answers.ts",
-  "render/live/index.ts -> render/web-component/typed-answers.ts",
-  "render/live/journey-page.ts -> runtime/browser/journey/journey-action.ts",
-  "render/pdf/pdf-service.ts -> runtime/browser/form-runtime.ts",
-  "runtime/browser/form-runtime.ts -> render/web-component/typed-answers.ts",
-  "validation/wasm/form-test-kernel-driver.ts -> render/pdf/pdf-layout-selection.ts",
-  "verification/gate-inputs.ts -> builder/web-component/builder-theme-registry.ts"
 ];
 
 /**
@@ -124,7 +102,6 @@ const files = walk(engineRoot);
 const unplaced = [];
 const upward = [];
 const icons = [];
-const seenKnown = new Set();
 
 for (const file of files) {
   const from = enginePath(file);
@@ -148,20 +125,13 @@ for (const file of files) {
     if (toLayer <= fromLayer) {
       continue;
     }
-    const edge = `${from} -> ${to}`;
-    if (knownUpwardImports.includes(edge)) {
-      seenKnown.add(edge);
-      continue;
-    }
-    upward.push(`${edge} (${layers[fromLayer].name} imports ${layers[toLayer].name})`);
+    upward.push(`${from} -> ${to} (${layers[fromLayer].name} imports ${layers[toLayer].name})`);
   }
 }
 
-const stale = knownUpwardImports.filter((edge) => !seenKnown.has(edge));
 const failures = [
   ["Files in no layer (place their folder in `layers` in scripts/check-architecture-boundaries.mjs):", unplaced],
   ["Imports up the layer order (a file imports only its own layer and those below it):", upward],
-  ["Known upward imports that no longer exist (remove them from `knownUpwardImports`):", stale],
   ["Icon library imports (the engine draws icons through IconSet; icon libraries live in plugins/icons-*):", icons]
 ].filter(([, list]) => list.length > 0);
 

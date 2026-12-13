@@ -24,7 +24,7 @@ import {
   kernelExprReadNested,
   kernelExprReadScopedPath,
   type RuleEvaluationContext
-} from "../../rules/evaluator/evaluator.js";
+} from "../../core/rules/evaluator/evaluator.js";
 import type { PdfTextRun } from "./pdf-document.js";
 import { formatPdfPlainValue } from "./pdf-values.js";
 

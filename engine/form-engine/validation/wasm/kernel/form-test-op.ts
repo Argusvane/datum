@@ -52,7 +52,7 @@ import type {
 } from "../../../core/form-tests/form-test-types.js";
 import { kernelParseFormTests } from "../../../core/form-tests/form-test-parse.js";
 import { kernelParseFormula } from "../../../core/expressions/formula.js";
-import { kernelEvaluateExpression, type RuleEvaluationContext } from "../../../rules/evaluator/evaluator.js";
+import { kernelEvaluateExpression, type RuleEvaluationContext } from "../../../core/rules/evaluator/evaluator.js";
 import {
   kernelRulesInventory,
   kernelInspectError,

@@ -20,7 +20,7 @@ import { FormStateStore } from "../core/state/form-state.js";
 import { PluginRegistry } from "../registry/plugins/plugin-registry.js";
 import { ComponentRegistry } from "../registry/components/component-registry.js";
 import { ValidatorRegistry } from "../registry/validators/validator-registry.js";
-import { BuilderThemeRegistry } from "../builder/web-component/builder-theme-registry.js";
+import { BuilderThemeRegistry } from "../registry/builder-theme-registry.js";
 import { PdfThemeRegistry } from "../render/pdf/pdf-theme-registry.js";
 import { DataSourceRegistry } from "../registry/data-sources/data-source-registry.js";
 import { DataSourceProviderRegistry } from "../data/providers/data-source-provider-registry.js";

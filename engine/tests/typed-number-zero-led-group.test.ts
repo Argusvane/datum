@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { coerceAnswer } from "../form-engine/agent/answers/index.js";
 import type { RenderComponentModel } from "../form-engine/render/core/component-model.js";
-import { readTypedNumber } from "../form-engine/render/web-component/typed-answers.js";
+import { readTypedNumber } from "../form-engine/core/localization/typed-answers.js";
 
 /*
  * A first group of digits led by a zero ("0,500", "00,500", "0.500" in German) is never a

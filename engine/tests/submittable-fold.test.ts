@@ -39,7 +39,7 @@ import {
 } from "../form-engine/core/tree/data-scope.js";
 import type { FormDefinition } from "../form-engine/core/schema/types.js";
 import { SubmissionModeRegistry } from "../form-engine/core/submission/submission-modes.js";
-import { evaluateExpression } from "../form-engine/rules/evaluator/evaluator.js";
+import { evaluateExpression } from "../form-engine/core/rules/evaluator/evaluator.js";
 import { FormRuntime } from "../form-engine/runtime/browser/form-runtime.js";
 import { RulesSemanticStateResolver } from "../form-engine/runtime/browser/runtime-orchestrator.js";
 import { ValidationPipeline } from "../form-engine/validation/core/validation-pipeline.js";

@@ -1189,7 +1189,7 @@ export type BuilderTextKey =
   | keyof typeof import("../form-tests/tests-editor-texts-en.js").TESTS_EDITOR_EN
   // The builder agent tools' words: their table is in the builder agent chunk.
   | keyof typeof import("../languages/languages-exchange-texts-en.js").LANGUAGES_EXCHANGE_EN
-  | keyof typeof import("../../agent/builder/agent-texts-en.js").AGENT_EN;
+  | keyof typeof import("../web-component/agent-texts-en.js").AGENT_EN;
 
 /** One lazy area's English: key to template, supplied by the area's own module (`areaText`). */
 export type BuilderTextTable = Readonly<Record<string, string>>;

@@ -30,7 +30,7 @@
 import { FormEventType, type PageChangedEventData } from "../../core/events/event-types.js";
 import type { JourneyNavigationResult } from "../../core/journey/journey-types.js";
 import { BUTTON_COMPONENT_TYPE, readButtonAction } from "../../core/schema/button.js";
-import type { JourneyActionOutcome, JourneyActionPage } from "../../runtime/browser/journey/journey-action.js";
+import type { JourneyActionOutcome, JourneyActionPage } from "../../core/journey/journey-action.js";
 import type { PresentationPage } from "../core/presentation-tree.js";
 import type { JourneyReviewKit } from "../core/journey-review-kit.js";
 import type { LiveBinding, PageState } from "./contract.js";

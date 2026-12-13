@@ -6,7 +6,7 @@ import { formulaFunctionSignatures } from "../form-engine/core/expressions/funct
 import { kernelRekeyById, kernelSectionEntries } from "../form-engine/core/state/submittable-fold.js";
 import { buildComponentIdsByPath, valuesByComponentId } from "../form-engine/core/tree/data-scope.js";
 import { SubmissionModeRegistry } from "../form-engine/core/submission/submission-modes.js";
-import { DependencyGraph } from "../form-engine/rules/dependencies/dependency-graph.js";
+import { DependencyGraph } from "../form-engine/core/rules/dependencies/dependency-graph.js";
 import { kernelParseFormula } from "../form-engine/core/expressions/formula.js";
 import { FormRuntime } from "../form-engine/runtime/browser/form-runtime.js";
 import { createFieldConstraintsStage } from "../form-engine/validation/core/field-constraints.js";

@@ -48,12 +48,12 @@ import {
   kernelRecord,
   type KernelFoldResult
 } from "../../core/state/submittable-fold.js";
-import { EXPRESSION_EVALUATOR_FUNCTIONS, kernelExprPluginProblem } from "../../rules/evaluator/evaluator.js";
-import { CALCULATION_CYCLE_FUNCTIONS } from "../../rules/dependencies/calculation-cycle.js";
-import { TEXT_FUNCTIONS } from "../../rules/evaluator/functions-text.js";
-import { NUMBER_FUNCTIONS } from "../../rules/evaluator/functions-number.js";
-import { LIST_FUNCTIONS } from "../../rules/evaluator/functions-list.js";
-import { DATE_FUNCTIONS } from "../../rules/evaluator/functions-date.js";
+import { EXPRESSION_EVALUATOR_FUNCTIONS, kernelExprPluginProblem } from "../../core/rules/evaluator/evaluator.js";
+import { CALCULATION_CYCLE_FUNCTIONS } from "../../core/rules/dependencies/calculation-cycle.js";
+import { TEXT_FUNCTIONS } from "../../core/rules/evaluator/functions-text.js";
+import { NUMBER_FUNCTIONS } from "../../core/rules/evaluator/functions-number.js";
+import { LIST_FUNCTIONS } from "../../core/rules/evaluator/functions-list.js";
+import { DATE_FUNCTIONS } from "../../core/rules/evaluator/functions-date.js";
 import {
   PORTABLE_OPTIONS_FUNCTIONS,
   kernelCheckOptions,
@@ -503,7 +503,7 @@ export {
  * - **Runtime imports only of spliced functions.** Type-only imports are erased and safe. A
  *   value import is allowed only for a function that is itself spliced into the program — the
  *   engine modules the kernel shares with the browser runtime: the expression
- *   evaluator (`rules/evaluator/evaluator.ts`), the semantic-state readers
+ *   evaluator (`core/rules/evaluator/evaluator.ts`), the semantic-state readers
  *   (`core/state/semantic-state.ts`), `computeEffectiveNodeState`, the submittable fold
  *   (`core/state/submittable-fold.ts`), the journey path engine
  *   (`core/journey/journey-path.ts`) and its shared helpers (`core/journey/journey-shared.ts`,

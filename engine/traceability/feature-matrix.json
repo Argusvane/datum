@@ -6,8 +6,8 @@
       "engine": "wired",
       "engineEvidence": [
         "engine/form-engine/runtime/browser/runtime-orchestrator.ts",
-        "engine/form-engine/rules/evaluator/evaluator.ts",
-        "engine/form-engine/rules/dependencies/dependency-graph.ts",
+        "engine/form-engine/core/rules/evaluator/evaluator.ts",
+        "engine/form-engine/core/rules/dependencies/dependency-graph.ts",
         "engine/tests/runtime-orchestrator.test.ts",
         "engine/tests/rules-evaluator-extended.test.ts",
         "engine/tests/expression-evaluator.test.ts",

@@ -1,5 +1,5 @@
-import type { Expression } from "../../core/expressions/expression.js";
-import { kernelIsDateAnswer } from "../../core/schema/answer-kinds.js";
+import type { Expression } from "../../expressions/expression.js";
+import { kernelIsDateAnswer } from "../../schema/answer-kinds.js";
 import {
   kernelTextArg,
   kernelTextCall,

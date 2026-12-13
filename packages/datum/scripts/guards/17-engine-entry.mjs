@@ -39,10 +39,9 @@ const JOURNEY_SOURCES = [
 const JOURNEY_ENGINE = "datum-journey-engine-eager";
 /** Prose in the file that names a DOM global's word without reading it. */
 const PROSE = ["No document to post to"];
-/** The engine's render/web-component/ modules the runtime reads that draw nothing. */
-const WEB_COMPONENT_HELPERS = new Set(["engine/form-engine/render/web-component/typed-answers.ts"]);
 const FORBIDDEN = [
   [/-element\.ts$/, "an element module"],
+  [/^engine\/form-engine\/render\/web-component\//, "a module of the form element's"],
   [/^engine\/form-engine\/render\/live\//, "the live renderer or a binding"],
   [/^bindings\//, "a design-system binding"],
   [/(^|\/)node_modules\/lit(-html)?\//, "lit-html"],
@@ -125,13 +124,6 @@ export default function guard({ files, read, expect, sourcesOf }) {
       expect(
         PACKAGE_SOURCES.has(source),
         `datum-engine.js.map names ${source}; the entry reaches only the runtime factory and its DOM-free sources (guards/17-engine-entry.mjs)`
-      );
-      continue;
-    }
-    if (source.startsWith("engine/form-engine/render/web-component/")) {
-      expect(
-        WEB_COMPONENT_HELPERS.has(source),
-        `datum-engine.js.map names ${source}, a module of the form element's; the entry draws nothing`
       );
       continue;
     }

@@ -1,7 +1,7 @@
 import type { ComponentNode } from "../schema/types.js";
 import type { Journey } from "../schema/journey.js";
 import type { JourneyOwnership, JourneyPathInput, JourneyPlacement, JourneyTrace } from "../journey/journey-types.js";
-import { kernelExprReadsClock, kernelExprReadsHost } from "../../rules/evaluator/evaluator.js";
+import { kernelExprReadsClock, kernelExprReadsHost } from "../rules/evaluator/evaluator.js";
 import {
   kernelIsExpressionTree,
   kernelIsRuleObject,

@@ -29,7 +29,7 @@ import type { ComponentNode } from "../../core/schema/types.js";
 import { rendererSpellingOf, scanPlaceholders } from "../../core/text/placeholders.js";
 import { buildDataPaths, collectionPathOf, dataKeyOf } from "../../core/tree/data-scope.js";
 import { placeholderFieldPath } from "../formula/rename.js";
-import { extractDependencies } from "../../rules/dependencies/dependency-extractor.js";
+import { extractDependencies } from "../../core/rules/dependencies/dependency-extractor.js";
 import { collectPdfReferences } from "../references/collect-pdf.js";
 import { textsOf } from "../references/removal.js";
 import { walkNodes } from "../../core/tree/walk.js";

@@ -45,7 +45,7 @@ import {
 } from "../../core/tree/data-scope.js";
 import { defineDataSources, type DataSourceInputs } from "../../data/host/data-source-set.js";
 import { selectPdfLayoutForValues } from "../../render/pdf/pdf-layout-selection.js";
-import { evaluateExpression, kernelExprAsBoolean } from "../../rules/evaluator/evaluator.js";
+import { evaluateExpression, kernelExprAsBoolean } from "../../core/rules/evaluator/evaluator.js";
 import {
   kernelFlattenRows,
   kernelFormTestServerNotScalar,
@@ -58,7 +58,7 @@ import { kernelIsEmptyValue } from "../../core/schema/answer-kinds.js";
 import { kernelOptionChoiceOf } from "../../validation/wasm/portable-options.js";
 import { kernelCollectionPathOf } from "../../validation/wasm/kernel/data-scope.js";
 import { kernelRowFields } from "../../validation/wasm/kernel/field-constraints.js";
-import type { CheckValuesResult, FormRuntime, WrongShapeAnswerError } from "./form-runtime.js";
+import type { CheckValuesResult, FormRuntime, WrongShapeAnswerError } from "../browser/form-runtime.js";
 
 /**
  * The browser runtime's driver for form tests: a scenario's actions played

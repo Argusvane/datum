@@ -6,7 +6,7 @@ import type { FieldInputState } from "../../core/schema/answer-kinds.js";
 import type { SetValueOptions } from "../../core/events/event-types.js";
 import type { JourneyNavigationResult } from "../../core/journey/journey-types.js";
 import type { RenderMode } from "../core/render-contracts.js";
-import type { JourneyActionOutcome, JourneyActionPage } from "../../runtime/browser/journey/journey-action.js";
+import type { JourneyActionOutcome, JourneyActionPage } from "../../core/journey/journey-action.js";
 import type { PrintPageSize, PrintRendition } from "../print/model.js";
 import type { PreparedPrint } from "../print/document.js";
 import type { PdfLayoutDocument } from "../../core/schema/pdf-layout.js";

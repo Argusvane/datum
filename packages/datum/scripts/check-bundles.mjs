@@ -342,7 +342,11 @@ for (const [name, budget] of Object.entries(BUDGETS_KB)) {
 // controls that overlap (it folds its workspaces then), the phone strip put in its drawn order, the
 // + of a container and each + named for its place, and a + the selection toolbar covers moved
 // clear of it, all measured on a resize or a draw, so eager (measured 579,000 B; gate set about 500 B above).
-const GZIP_GATE = { "datum-form.js": 235_150, "datum-builder.js": 579_500 };
+// datum-builder.js raised when the runtime moved from its core chunk into the entry: no lazy chunk
+// shares it once the PDF service reads the calendar day from the core, so the core chunk's rule leaves
+// it in the entry. A page loads the same modules; the two files, compressed apart, are 488 B larger
+// together (measured 579,844 B; gate set about 500 B above).
+const GZIP_GATE = { "datum-form.js": 235_150, "datum-builder.js": 580_350 };
 const pairGzip = (name) =>
   [name, ...coreOf(name.replace(/\.js$/, ""))].reduce(
     (total, part) => total + gzipSync(readFileSync(join(dist, part)), { level: 9, mtime: 0 }).length,

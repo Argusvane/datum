@@ -29,7 +29,7 @@ import {
 import type { FormTranslations } from "../../form-engine/core/localization/translations.js";
 import { validatePdfLayout } from "../../form-engine/core/schema/pdf-layout-read.js";
 import type { ComponentNode, FormDefinition } from "../../form-engine/core/schema/types.js";
-import { createFormTestKernelDriver } from "../../form-engine/validation/wasm/form-test-kernel-driver.js";
+import { createFormTestKernelDriver } from "../../form-engine/runtime/form-tests/form-test-kernel-driver.js";
 import {
   InProcessWasmHostAdapter,
   createInProcessWasmValidationHost

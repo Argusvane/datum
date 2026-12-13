@@ -14,7 +14,7 @@ import type { Journey, JourneyPage, PresentationNode } from "../form-engine/core
 import { journeyOwnership, journeyPath, journeyPlacements } from "../form-engine/core/journey/journey-path.js";
 import { buildPresentationIndex, type PresentationIndex } from "../form-engine/core/journey/presentation.js";
 import { parseComponentPath } from "../form-engine/core/tree/component-path.js";
-import { evaluateExpression } from "../form-engine/rules/evaluator/evaluator.js";
+import { evaluateExpression } from "../form-engine/core/rules/evaluator/evaluator.js";
 import { kernelDefinesKey, kernelKnownKeyShapes } from "../form-engine/validation/wasm/portable-kernel.js";
 import { applyJourney, presentationRoot } from "./fixtures/presentation-form.js";
 

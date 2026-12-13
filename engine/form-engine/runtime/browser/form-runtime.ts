@@ -59,8 +59,8 @@ import { parseComponentPath, stringifyComponentPath } from "../../core/tree/comp
 import { ComponentTree, assertAcyclicComponentTree } from "../../core/tree/component-tree.js";
 import { buildRowKeys, collectionPathOf } from "../../core/tree/data-scope.js";
 import { CollectionRuntime } from "./collection-runtime.js";
-import type { JourneyActionOutcome, JourneyActionPage } from "./journey/journey-action.js";
-import { readTypedMonth } from "../../render/web-component/typed-answers.js";
+import type { JourneyActionOutcome, JourneyActionPage } from "../../core/journey/journey-action.js";
+import { readTypedMonth } from "../../core/localization/typed-answers.js";
 import type { CollectionOperations } from "../../core/schema/collection.js";
 import {
   rowsCapOf,
@@ -162,10 +162,13 @@ import {
   kernelFormulaPolicy,
   kernelRiskGuardParser
 } from "../../core/expressions/compile.js";
+import { localCalendarDate } from "../../core/util/calendar-date.js";
 import { kernelParseFormula } from "../../core/expressions/formula.js";
 import { formulaFunctionSignatures } from "../../core/expressions/function-table.js";
 import type { FormulaFunctionRegistry } from "../../registry/formula-functions/formula-function-registry.js";
 import { isRecord, isPlainObject } from "../../core/util/values.js";
+
+export { localCalendarDate };
 
 /**
  * The definition the runtime refuses under `formulaErrors: "fail"`: a rule whose formula does
@@ -324,18 +327,6 @@ function sameSubmitRequest(a: unknown, b: unknown): boolean {
   return (
     keys.length === otherKeys.length && keys.every((key) => Object.hasOwn(b, key) && sameSubmitRequest(a[key], b[key]))
   );
-}
-
-/**
- * A date as the calendar day it falls on where the code runs, `YYYY-MM-DD`: the day a person
- * filling the form would name. Never `toISOString`, which names the UTC day and is a day off
- * in the evening or the morning for everyone east or west of it.
- */
-export function localCalendarDate(date: Date): string {
-  const year = date.getFullYear();
-  const month = date.getMonth() + 1;
-  const day = date.getDate();
-  return `${year < 1000 ? String(year).padStart(4, "0") : year}-${month < 10 ? "0" : ""}${month}-${day < 10 ? "0" : ""}${day}`;
 }
 
 /**

@@ -647,8 +647,8 @@ describe("the words", () => {
   const files = [
     "core/form-tests/form-test-run.ts",
     "core/form-tests/form-test-types.ts",
-    "runtime/browser/form-test-runtime-driver.ts",
-    "validation/wasm/form-test-kernel-driver.ts"
+    "runtime/form-tests/form-test-runtime-driver.ts",
+    "runtime/form-tests/form-test-kernel-driver.ts"
   ];
 
   it("has a row for every code the engine's sources emit", () => {

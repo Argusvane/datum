@@ -14,7 +14,7 @@ export { rowModelsByValuePath } from "../core/error-wording.js";
 export { journeyPageComponents } from "../core/journey-render.js";
 export { readTabDescriptors, type TabDescriptor } from "../core/tab-slots.js";
 export { dataGridSettingsOf } from "../../core/schema/data-grid.js";
-export { readTypedMonth, readTypedNumber } from "../web-component/typed-answers.js";
+export { readTypedMonth, readTypedNumber } from "../../core/localization/typed-answers.js";
 export { monthNamesFor } from "./datum/month-names.js";
 export { headingAt } from "./heading-at.js";
 export { leaveListeners } from "./leave-listeners.js";

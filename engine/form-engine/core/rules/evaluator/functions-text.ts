@@ -26,7 +26,7 @@
  * kernel a pattern of a catastrophic shape (`kernelRegexRisky`) is refused here too, whatever
  * built it, when the run's `regexCache` says `refuseRisky`.
  */
-import { kernelRegexRisky, kernelRegexTooDeep } from "../../core/expressions/compile.js";
+import { kernelRegexRisky, kernelRegexTooDeep } from "../../expressions/compile.js";
 
 /** Whether `name` is a function this group evaluates. */
 export function kernelTextHandles(name: string): boolean {

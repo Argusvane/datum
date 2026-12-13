@@ -14,7 +14,7 @@ import { formulaFunctionSignatures } from "../form-engine/core/expressions/funct
 import type { FormDefinition } from "../form-engine/core/schema/types.js";
 import { SubmissionModeRegistry } from "../form-engine/core/submission/submission-modes.js";
 import { FormulaFunctionRegistry } from "../form-engine/registry/formula-functions/formula-function-registry.js";
-import { kernelCalculationWholeSections } from "../form-engine/rules/dependencies/calculation-cycle.js";
+import { kernelCalculationWholeSections } from "../form-engine/core/rules/dependencies/calculation-cycle.js";
 import { FormRuntime } from "../form-engine/runtime/browser/form-runtime.js";
 import { runKernel } from "../form-engine/validation/wasm/portable-kernel.js";
 

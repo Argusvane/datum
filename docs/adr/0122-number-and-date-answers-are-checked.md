@@ -105,7 +105,7 @@ A number must be a number and a date must be a date, in the browser and on every
 8. **Typed numbers and month names are read at the box.** A number may be typed with its digits
    grouped ("1,000", "1 000") and a month by its name ("Feb", "February"), at the UI level only.
    The reading happens where the box is read: `readTypedNumber` and `readTypedMonth`
-   (`render/web-component/typed-answers.ts`), used by `typedNumberAnswer` (`render/live/fields.ts`)
+   (`core/localization/typed-answers.ts`), used by `typedNumberAnswer` (`render/live/fields.ts`)
    for a number box and by `FormRuntime.setDateParts` for a month typed as a name, and only the
    canonical value is ever stored: a number, or a `YYYY-MM-DD` date with digit parts. Validation
    is unchanged: `number` and `date` read the stored value's strict format, text neither reader

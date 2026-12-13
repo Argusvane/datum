@@ -74,7 +74,7 @@ and Python hosts).
    `Math.random` (a parity guard greps the spliced sources), and answers `undefined` to input it
    does not understand, never a throw. Dispatch is `kernelExprCall(name, args, context)`: the
    evaluator's own switch, then the four group modules
-   (`rules/evaluator/functions-{text,number,list,date}.ts`, each a `Handles`/`Call` pair), then the
+   (`core/rules/evaluator/functions-{text,number,list,date}.ts`, each a `Handles`/`Call` pair), then the
    context's plugin functions. A plugin cannot shadow a built-in.
 
    What a rule's answer is when its operands are missing, mixed or too large is fixed by

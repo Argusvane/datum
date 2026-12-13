@@ -6,7 +6,7 @@ import type { FormTestScenario, FormTestScenarioResult } from "../../form-engine
 import { formulaFunctionSignatures } from "../../form-engine/core/expressions/function-table.js";
 import type { Journey } from "../../form-engine/core/schema/journey.js";
 import type { ComponentNode, FormDefinition } from "../../form-engine/core/schema/types.js";
-import { createFormTestKernelDriver } from "../../form-engine/validation/wasm/form-test-kernel-driver.js";
+import { createFormTestKernelDriver } from "../../form-engine/runtime/form-tests/form-test-kernel-driver.js";
 import { createInProcessWasmValidationHost } from "../../form-engine/validation/wasm/in-process-host.js";
 import {
   kernelFoldSubmission,

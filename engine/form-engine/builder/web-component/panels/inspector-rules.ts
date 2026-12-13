@@ -49,7 +49,7 @@ import {
 import { isEvaluableExpression } from "../../../core/expressions/condition-shape.js";
 import { kernelFoldHoldsOwnAnswer } from "../../../core/state/submittable-fold.js";
 import { holdsData } from "../../../core/tree/data-scope.js";
-import { extractDependencies } from "../../../rules/dependencies/dependency-extractor.js";
+import { extractDependencies } from "../../../core/rules/dependencies/dependency-extractor.js";
 import type { RulesWorkingState } from "./inspector-shared.js";
 import type { InspectorInternals } from "./inspector-shared.js";
 import { refreshFooterLive } from "./inspector-problems.js";

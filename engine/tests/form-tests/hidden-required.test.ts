@@ -12,11 +12,11 @@ import {
   createFormTestRuntimeDriver,
   type FormTestRuntimeFactory,
   type FormTestRuntimeGivens
-} from "../../form-engine/runtime/browser/form-test-runtime-driver.js";
+} from "../../form-engine/runtime/form-tests/form-test-runtime-driver.js";
 import { createFieldConstraintsStage } from "../../form-engine/validation/core/field-constraints.js";
 import { ValidationPipeline } from "../../form-engine/validation/core/validation-pipeline.js";
 import { createInProcessWasmValidationHost } from "../../form-engine/validation/wasm/in-process-host.js";
-import { createFormTestKernelDriver } from "../../form-engine/validation/wasm/form-test-kernel-driver.js";
+import { createFormTestKernelDriver } from "../../form-engine/runtime/form-tests/form-test-kernel-driver.js";
 
 /**
  * A form test's `expect f required` reads the hidden-field rule as submit holds it: a hidden

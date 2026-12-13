@@ -6,7 +6,7 @@ import { describe, expect, it } from "vitest";
 import { formulaFunctionSignatures } from "../form-engine/core/expressions/function-table.js";
 import { kernelIsBlankText, kernelIsEmptyValue } from "../form-engine/core/schema/answer-kinds.js";
 import type { ComponentNode } from "../form-engine/core/schema/types.js";
-import { kernelNumberCall } from "../form-engine/rules/evaluator/functions-number.js";
+import { kernelNumberCall } from "../form-engine/core/rules/evaluator/functions-number.js";
 import { createFieldConstraintsStage, isEmptyValue } from "../form-engine/validation/core/field-constraints.js";
 import { runKernel } from "../form-engine/validation/wasm/portable-kernel.js";
 

@@ -18,7 +18,7 @@ import type { JourneyState } from "../../../core/state/form-state.js";
 import type { FormTranslations, TranslationCatalog } from "../../../core/localization/translations.js";
 import { kernelOwn } from "../../../core/state/submittable-fold.js";
 import type { FormDraftJourney } from "../../../persistence/core/draft-store.js";
-import { evaluateExpression } from "../../../rules/evaluator/evaluator.js";
+import { evaluateExpression } from "../../../core/rules/evaluator/evaluator.js";
 import type { ActiveJourney, JourneyNavigation, JourneyRuntimeHost } from "../journey-engine.js";
 
 /** The running journey's own nodes, as the engine worked them out. */

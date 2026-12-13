@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { readTypedMonth } from "../form-engine/render/web-component/typed-answers.js";
+import { readTypedMonth } from "../form-engine/core/localization/typed-answers.js";
 
 /*
  * A date's month is a Gregorian month, so the names a typed month is read against are the

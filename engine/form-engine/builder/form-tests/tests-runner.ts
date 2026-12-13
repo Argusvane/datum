@@ -36,7 +36,7 @@ import {
   createFormTestRuntimeDriver,
   type FormTestRuntimeFactory,
   type FormTestRuntimeGivens
-} from "../../runtime/browser/form-test-runtime-driver.js";
+} from "../../runtime/form-tests/form-test-runtime-driver.js";
 import { EagerJourneyEngine } from "../../runtime/browser/journey-engine-eager.js";
 import { createFieldConstraintsStage } from "../../validation/core/field-constraints.js";
 import { ValidationPipeline } from "../../validation/core/validation-pipeline.js";

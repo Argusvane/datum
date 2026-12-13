@@ -34,7 +34,7 @@ import { readInlineOptions } from "../../core/schema/inline-options.js";
 import { readJourneys } from "../../core/schema/journey.js";
 import type { ComponentNode, FormDefinition } from "../../core/schema/types.js";
 import { buildDataPaths, holdsData } from "../../core/tree/data-scope.js";
-import { evaluateExpression, kernelExprReadsClock } from "../../rules/evaluator/evaluator.js";
+import { evaluateExpression, kernelExprReadsClock } from "../../core/rules/evaluator/evaluator.js";
 import type { BuilderTextOptions } from "../logic/builder-texts.js";
 import { COVERABLE_KINDS } from "../logic/coverage.js";
 import { conditionSentence } from "../logic/logic-model.js";

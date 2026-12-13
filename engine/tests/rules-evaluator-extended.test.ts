@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { Expression, ExpressionFunctionName } from "../form-engine/core/expressions/expression.js";
-import { evaluateExpression } from "../form-engine/rules/evaluator/evaluator.js";
+import { evaluateExpression } from "../form-engine/core/rules/evaluator/evaluator.js";
 
 describe("rules evaluator — extended scopes and operations", () => {
   it("resolves ancestor and component scopes with nested paths", () => {
@@ -95,7 +95,7 @@ import {
   kernelExprReadsClock,
   kernelExprReadsHost,
   kernelExprSelected
-} from "../form-engine/rules/evaluator/evaluator.js";
+} from "../form-engine/core/rules/evaluator/evaluator.js";
 
 const lit = (value: string | number | boolean | null): Expression => ({ kind: "literal", value });
 const call = (name: ExpressionFunctionName, ...args: Expression[]): Expression => ({

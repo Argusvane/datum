@@ -32,7 +32,7 @@ import {
 } from "../../core/schema/pdf-layout.js";
 import { collectionPathOf, holdsData, isDataScopeContainer } from "../../core/tree/data-scope.js";
 import { readPropertyPath } from "../../core/tree/property-path.js";
-import { extractDependencies } from "../../rules/dependencies/dependency-extractor.js";
+import { extractDependencies } from "../../core/rules/dependencies/dependency-extractor.js";
 import type { BuilderController } from "../controller/builder-controller.js";
 import { formulaFieldsOf, type FormulaField } from "../formula/formula-fields.js";
 import { renameInRuleSource, renamePlaceholderPaths, type ValuePathMoves } from "../formula/rename.js";

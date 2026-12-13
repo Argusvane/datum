@@ -23,7 +23,7 @@ import {
   type ResolvedPdfAreaDraw,
   type ResolvedPdfAreaField
 } from "../../core/schema/pdf-layout.js";
-import type { RuleEvaluationContext } from "../../rules/evaluator/evaluator.js";
+import type { RuleEvaluationContext } from "../../core/rules/evaluator/evaluator.js";
 import type { RenderComponentModel } from "../core/component-model.js";
 import { scalarText } from "../core/scalar-text.js";
 import type { PdfSignatureSettings } from "./pdf-abi.js";
