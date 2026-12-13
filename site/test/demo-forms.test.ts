@@ -7,7 +7,7 @@ import type { ComponentNode, FormDefinition } from "../../engine/form-engine/cor
 import { readJourneys, type Journey } from "../../engine/form-engine/core/schema/journey";
 import { diagnoseJourney, diagnoseJourneys } from "../../engine/form-engine/core/journey/journey-diagnostics";
 import { journeyOwnership, journeyPath } from "../../engine/form-engine/core/journey/journey-path";
-import { evaluateExpression } from "../../engine/form-engine/rules/evaluator/evaluator";
+import { evaluateExpression } from "../../engine/form-engine/core/rules/evaluator/evaluator";
 // And the browser runtime and the server's kernel, so the presentations are held to what a
 // person filling them would get: a submission, judged on both sides.
 import { SubmissionModeRegistry } from "../../engine/form-engine/core/submission/submission-modes";

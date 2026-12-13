@@ -1245,9 +1245,37 @@
       "count": 1
     }
   },
+  "engine/form-engine/core/localization/typed-answers.ts": {
+    "no-irregular-whitespace": {
+      "count": 1
+    }
+  },
   "engine/form-engine/core/localization/validation-messages.ts": {
     "no-nested-ternary": {
       "count": 1
+    }
+  },
+  "engine/form-engine/core/rules/evaluator/evaluator.ts": {
+    "@typescript-eslint/no-unnecessary-condition": {
+      "count": 1
+    }
+  },
+  "engine/form-engine/core/rules/evaluator/functions-list.ts": {
+    "no-nested-ternary": {
+      "count": 1
+    }
+  },
+  "engine/form-engine/core/rules/evaluator/functions-number.ts": {
+    "no-nested-ternary": {
+      "count": 1
+    }
+  },
+  "engine/form-engine/core/rules/evaluator/functions-text.ts": {
+    "@typescript-eslint/no-unnecessary-condition": {
+      "count": 2
+    },
+    "@typescript-eslint/no-unused-vars": {
+      "count": 2
     }
   },
   "engine/form-engine/core/schema/component-classes.ts": {
@@ -1682,11 +1710,6 @@
       "count": 2
     }
   },
-  "engine/form-engine/render/web-component/typed-answers.ts": {
-    "no-irregular-whitespace": {
-      "count": 1
-    }
-  },
   "engine/form-engine/render/webauthn/registration.ts": {
     "@typescript-eslint/no-unnecessary-condition": {
       "count": 10
@@ -1700,29 +1723,6 @@
   "engine/form-engine/render/webauthn/spki.ts": {
     "no-nested-ternary": {
       "count": 1
-    }
-  },
-  "engine/form-engine/rules/evaluator/evaluator.ts": {
-    "@typescript-eslint/no-unnecessary-condition": {
-      "count": 1
-    }
-  },
-  "engine/form-engine/rules/evaluator/functions-list.ts": {
-    "no-nested-ternary": {
-      "count": 1
-    }
-  },
-  "engine/form-engine/rules/evaluator/functions-number.ts": {
-    "no-nested-ternary": {
-      "count": 1
-    }
-  },
-  "engine/form-engine/rules/evaluator/functions-text.ts": {
-    "@typescript-eslint/no-unnecessary-condition": {
-      "count": 2
-    },
-    "@typescript-eslint/no-unused-vars": {
-      "count": 2
     }
   },
   "engine/form-engine/runtime/browser/draft-read.ts": {
@@ -1746,6 +1746,11 @@
       "count": 1
     }
   },
+  "engine/form-engine/runtime/form-tests/form-test-kernel-driver.ts": {
+    "@typescript-eslint/no-unused-vars": {
+      "count": 1
+    }
+  },
   "engine/form-engine/testing/fake-model-context.ts": {
     "@typescript-eslint/no-unnecessary-condition": {
       "count": 2
@@ -1758,11 +1763,6 @@
   },
   "engine/form-engine/validation/parity/vectors.ts": {
     "no-loss-of-precision": {
-      "count": 1
-    }
-  },
-  "engine/form-engine/validation/wasm/form-test-kernel-driver.ts": {
-    "@typescript-eslint/no-unused-vars": {
       "count": 1
     }
   },

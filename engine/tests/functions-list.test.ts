@@ -4,7 +4,7 @@ import {
   kernelListCall,
   kernelListHandles,
   kernelMaxFormulaListItems
-} from "../form-engine/rules/evaluator/functions-list.js";
+} from "../form-engine/core/rules/evaluator/functions-list.js";
 
 const rows: Array<[string, unknown[], unknown]> = [
   ["first", [[3, 4]], 3],

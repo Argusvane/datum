@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { FORMULA_FUNCTION_TABLE } from "../form-engine/core/expressions/function-table.js";
-import { kernelTextCall, kernelTextHandles, TEXT_FUNCTIONS } from "../form-engine/rules/evaluator/functions-text.js";
+import {
+  kernelTextCall,
+  kernelTextHandles,
+  TEXT_FUNCTIONS
+} from "../form-engine/core/rules/evaluator/functions-text.js";
 
 const CASES: Array<[string, unknown[], unknown]> = [
   ["titleCase", ["hello wORLD"], "Hello World"],

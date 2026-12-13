@@ -39,7 +39,7 @@ import {
   kernelExprReadsClock,
   kernelEvaluateExpression,
   type RuleEvaluationContext
-} from "../../../rules/evaluator/evaluator.js";
+} from "../../../core/rules/evaluator/evaluator.js";
 import type { Expression } from "../../../core/expressions/expression.js";
 import type { Journey } from "../../../core/schema/journey.js";
 // The path engine is read here alone among the kernel's readings ({@link kernelFoldSubmission},

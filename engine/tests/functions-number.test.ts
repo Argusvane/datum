@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { FORMULA_FUNCTION_TABLE } from "../form-engine/core/expressions/function-table.js";
-import { kernelNumberCall, kernelNumberHandles } from "../form-engine/rules/evaluator/functions-number.js";
+import { kernelNumberCall, kernelNumberHandles } from "../form-engine/core/rules/evaluator/functions-number.js";
 
 const cases: Array<[string, unknown[], unknown]> = [
   ["avg", [1, 2, 3], 2],

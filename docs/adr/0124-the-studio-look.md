@@ -18,7 +18,7 @@ The builder also paints text and glyphs on `--db-accent`: pressed and selected c
 
 1. **One built-in look, "studio" (light), and a dark palette.** The builder-theme seam stays: `theme`, the `--db-*` tokens, and host-registered builder themes (`builderThemes.register`). The built-in look is the only one the package ships. A page that names a builder theme nobody registered gets the built-in look and one `datum-error`, `Unknown builder theme "<id>"`, naming the ids that are registered (`themes.resolveBuilder` in `packages/datum/src/themes.ts`; reported once per id). No id is treated specially: an id is known only once a theme is registered under it (the package registers `datum-dark` itself; a page registers the rest).
 
-   A builder theme (`BuilderThemeDefinition`, `builder/web-component/builder-theme-registry.ts`) sets the tokens inline on the builder's wrapper and its panels (`applyTheme`); `theme = undefined` reverts to the defaults printed from the one token list. A builder theme says nothing about the form the canvas draws, which is the binding's (ADR 0163).
+   A builder theme (`BuilderThemeDefinition`, `registry/builder-theme-registry.ts`) sets the tokens inline on the builder's wrapper and its panels (`applyTheme`); `theme = undefined` reverts to the defaults printed from the one token list. A builder theme says nothing about the form the canvas draws, which is the binding's (ADR 0163).
 
    The dark palette (`STUDIO_DARK_TOKENS`) is a change of values only: every colour is a semantic token, and no rule mixes a literal white or black (ADR 0157).
 

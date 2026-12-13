@@ -56,7 +56,7 @@ import {
   type PdfLayoutSelection,
   type ResolvedPdfPageSetup
 } from "../../core/schema/pdf-layout.js";
-import type { RuleEvaluationContext } from "../../rules/evaluator/evaluator.js";
+import type { RuleEvaluationContext } from "../../core/rules/evaluator/evaluator.js";
 import {
   buildComponentModels,
   flattenComponentTree,

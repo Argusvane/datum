@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { typedNumberAnswer, typedNumberStandsFor } from "../form-engine/render/live/fields.js";
-import { readTypedNumber } from "../form-engine/render/web-component/typed-answers.js";
+import { readTypedNumber } from "../form-engine/core/localization/typed-answers.js";
 
 /*
  * Text typed in a number box is read as a decimal numeral in the form's locale. JavaScript's

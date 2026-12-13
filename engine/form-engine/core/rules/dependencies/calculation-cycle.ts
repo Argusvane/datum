@@ -10,7 +10,7 @@
  * spreads.
  */
 
-import type { Expression } from "../../core/expressions/expression.js";
+import type { Expression } from "../../expressions/expression.js";
 
 /**
  * The component id a read depends on: the path up to its first `[` or `.`. A contextual read

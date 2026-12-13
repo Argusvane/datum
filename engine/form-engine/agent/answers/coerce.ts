@@ -10,7 +10,7 @@
 
 import { kernelIsDateAnswer } from "../../core/schema/answer-kinds.js";
 import type { RenderComponentModel } from "../../render/core/component-model.js";
-import { readTypedNumber } from "../../render/web-component/typed-answers.js";
+import { readTypedNumber } from "../../core/localization/typed-answers.js";
 import type { FieldKind } from "../../registry/kinds.js";
 import type { FieldColumn } from "./kinds.js";
 import { matchOption } from "./match.js";

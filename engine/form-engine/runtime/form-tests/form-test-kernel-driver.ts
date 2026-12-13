@@ -25,7 +25,7 @@ import type { FormTranslations } from "../../core/localization/translations.js";
 import { readPdfConfiguration } from "../../core/schema/pdf-layout-read.js";
 import { kernelOwn } from "../../core/state/submittable-fold.js";
 import { selectPdfLayoutForValues } from "../../render/pdf/pdf-layout-selection.js";
-import { kernelEvaluateExpression, type RuleEvaluationContext } from "../../rules/evaluator/evaluator.js";
+import { kernelEvaluateExpression, type RuleEvaluationContext } from "../../core/rules/evaluator/evaluator.js";
 import {
   kernelFoldSubmission,
   kernelFormTestServerAddRow,
@@ -80,8 +80,12 @@ import {
   type FormTestServerNavigation,
   type KernelPrepared,
   type KernelSubmissionFold
-} from "./portable-kernel.js";
-import { kernelOptionChoiceOf, kernelOptionSourceId, type KernelOptionSnapshot } from "./portable-options.js";
+} from "../../validation/wasm/portable-kernel.js";
+import {
+  kernelOptionChoiceOf,
+  kernelOptionSourceId,
+  type KernelOptionSnapshot
+} from "../../validation/wasm/portable-options.js";
 import {
   WasmValidationHost,
   type WasmSandboxPolicy,
@@ -89,7 +93,7 @@ import {
   type WasmSubmissionOutcome,
   type WasmUnknownFieldsMode,
   type WasmValidationError
-} from "./wasm-validation-host.js";
+} from "../../validation/wasm/wasm-validation-host.js";
 
 /**
  * The validation kernel's driver for form tests: the server's reading of

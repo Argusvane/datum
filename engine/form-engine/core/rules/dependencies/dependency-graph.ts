@@ -1,4 +1,4 @@
-import type { Expression } from "../../core/expressions/expression.js";
+import type { Expression } from "../../expressions/expression.js";
 import { kernelFindCalculationCycle } from "./calculation-cycle.js";
 import { extractDependencies } from "./dependency-extractor.js";
 

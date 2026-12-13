@@ -9,7 +9,7 @@ import type { FormDraft } from "../form-engine/persistence/core/draft-store.js";
 import type { LiveBinding } from "../form-engine/render/live/contract.js";
 import { datumChoiceComponents } from "../form-engine/render/live/datum/choice-fields.js";
 import { typedNumberAnswer, typedNumberStandsFor } from "../form-engine/render/live/fields.js";
-import { readTypedNumber } from "../form-engine/render/web-component/typed-answers.js";
+import { readTypedNumber } from "../form-engine/core/localization/typed-answers.js";
 import { FormRuntime, WrongShapeAnswerError } from "../form-engine/runtime/browser/form-runtime.js";
 import { createFieldConstraintsStage } from "../form-engine/validation/core/field-constraints.js";
 import { ValidationPipeline } from "../form-engine/validation/core/validation-pipeline.js";

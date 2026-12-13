@@ -174,7 +174,7 @@ export type {
   SettingsEntry,
   SimulatedItems
 } from "./builder/outside-journal.js";
-export { AGENT_EN, agentPlural, agentText, agentWords } from "./builder/agent-texts-en.js";
+export { AGENT_EN, agentPlural, agentText, agentWords } from "../builder/web-component/agent-texts-en.js";
 export type {
   BannerMemory,
   Blockers,

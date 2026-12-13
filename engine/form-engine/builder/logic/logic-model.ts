@@ -46,7 +46,7 @@ import {
 } from "../../core/localization/translations.js";
 import type { HiddenValueBehavior } from "../../core/state/effective-state.js";
 import { buildComponentIdsByPath, buildDataPaths, collectionPathOf, holdsData } from "../../core/tree/data-scope.js";
-import { kernelExprReadsClock, kernelExprReadsHost } from "../../rules/evaluator/evaluator.js";
+import { kernelExprReadsClock, kernelExprReadsHost } from "../../core/rules/evaluator/evaluator.js";
 import { printFormula, printFormulaTokens } from "../formula/feel-print.js";
 import { ruleExpression, ruleRun, ruleText } from "../property-editor/rule-source.js";
 import { DATA_GRID_ROW_BOUND_DESCRIPTORS, RULE_DESCRIPTORS } from "../property-editor/rules-model.js";
@@ -72,7 +72,7 @@ import { isRecord } from "../../core/util/values.js";
 import { componentName } from "../component-name.js";
 import { collectNodes } from "../../core/tree/walk.js";
 import { kernelComponentTreeFault, kernelRuleRunsOn } from "../../core/expressions/compile.js";
-import { calculationGraph } from "../../rules/dependencies/calculation-graph.js";
+import { calculationGraph } from "../../core/rules/dependencies/calculation-graph.js";
 import { kernelRowFields } from "../../validation/wasm/kernel/field-constraints.js";
 import { kernelUnownedRuleReads } from "../../validation/wasm/kernel/rules.js";
 import { normalizeDataGrids } from "../../core/schema/data-grid.js";

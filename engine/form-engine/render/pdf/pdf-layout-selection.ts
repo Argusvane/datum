@@ -22,7 +22,7 @@ import { normalizeDataGrids } from "../../core/schema/data-grid.js";
 import { selectPdfLayout, type PdfConditionEvaluate, type PdfLayoutSelection } from "../../core/schema/pdf-layout.js";
 import { kernelJsonAnswers } from "../../core/state/submittable-fold.js";
 import { buildCollectionOwners, buildComponentIdsByPath, valuesByComponentId } from "../../core/tree/data-scope.js";
-import { evaluateExpression, type RuleEvaluationContext } from "../../rules/evaluator/evaluator.js";
+import { evaluateExpression, type RuleEvaluationContext } from "../../core/rules/evaluator/evaluator.js";
 import { kernelPartitionValues } from "../../validation/wasm/portable-kernel.js";
 import { pdfRegexCache } from "./template-text.js";
 

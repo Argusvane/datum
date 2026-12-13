@@ -24,7 +24,7 @@ import type { ComponentNode } from "../../../form-engine/core/schema/types.js";
 import { scanPlaceholders } from "../../../form-engine/core/text/placeholders.js";
 import { collectionPathOf, dataKeyOf } from "../../../form-engine/core/tree/data-scope.js";
 import { isPdfTemplateKeyword } from "../../../form-engine/render/pdf/template-text.js";
-import { extractDependencies } from "../../../form-engine/rules/dependencies/dependency-extractor.js";
+import { extractDependencies } from "../../../form-engine/core/rules/dependencies/dependency-extractor.js";
 import { pdfLayoutsOf } from "../../../form-engine/builder/pdf-designer/layout-catalog.js";
 import { isRecord } from "../../../form-engine/core/util/values.js";
 

@@ -3,10 +3,7 @@ import { readFileSync, readdirSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
 import { buildThemeStyleVars } from "../form-engine/render/core/token-style-vars.js";
-import {
-  BuilderThemeRegistry,
-  type BuilderThemeDefinition
-} from "../form-engine/builder/web-component/builder-theme-registry.js";
+import { BuilderThemeRegistry, type BuilderThemeDefinition } from "../form-engine/registry/builder-theme-registry.js";
 import {
   DATUM_DARK_BUILDER_THEME,
   STUDIO_DARK_TOKENS

@@ -15,7 +15,7 @@ import type {
 import { FORM_TEST_MAX_STEPS } from "./form-test-types.js";
 import { kernelJsonValue, kernelOwn, kernelRecord } from "../state/submittable-fold.js";
 import { kernelIsEmptyValue } from "../schema/answer-kinds.js";
-import { kernelExprAsBoolean, kernelExprReadPaths } from "../../rules/evaluator/evaluator.js";
+import { kernelExprAsBoolean, kernelExprReadPaths } from "../rules/evaluator/evaluator.js";
 
 /**
  * The judge and the runner of form tests.

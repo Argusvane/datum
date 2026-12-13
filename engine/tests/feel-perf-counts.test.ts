@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import * as evaluator from "../form-engine/rules/evaluator/evaluator.js";
+import * as evaluator from "../form-engine/core/rules/evaluator/evaluator.js";
 import * as formula from "../form-engine/core/expressions/formula.js";
 import * as fold from "../form-engine/core/state/submittable-fold.js";
 import { ComponentTree } from "../form-engine/core/tree/component-tree.js";

@@ -53,7 +53,7 @@ import { kernelRowFields } from "../../validation/wasm/kernel/field-constraints.
 import type { EffectiveNodeState } from "../../core/state/effective-state.js";
 import { ownValue } from "../../core/state/form-state.js";
 import { defaultValidationMessage } from "../../core/localization/validation-messages.js";
-import { kernelExprReadsClock } from "../../rules/evaluator/evaluator.js";
+import { kernelExprReadsClock } from "../../core/rules/evaluator/evaluator.js";
 import type { Expression, RunScope } from "../../core/expressions/expression.js";
 import {
   DEFAULT_HIDDEN_VALUE_BEHAVIOR,

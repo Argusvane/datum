@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { FORMULA_FUNCTION_TABLE } from "../form-engine/core/expressions/function-table.js";
-import { DATE_FUNCTIONS, kernelDateCall, kernelDateHandles } from "../form-engine/rules/evaluator/functions-date.js";
+import {
+  DATE_FUNCTIONS,
+  kernelDateCall,
+  kernelDateHandles
+} from "../form-engine/core/rules/evaluator/functions-date.js";
 
 const cases: Array<[string, unknown[], unknown]> = [
   ["isDate", ["2026-02-30"], false],

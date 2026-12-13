@@ -18,7 +18,7 @@ import {
   type FormTestStartError,
   type FormTestStatement
 } from "../../form-engine/core/form-tests/form-test-types.js";
-import { evaluateExpression } from "../../form-engine/rules/evaluator/evaluator.js";
+import { evaluateExpression } from "../../form-engine/core/rules/evaluator/evaluator.js";
 
 // The judge and the runner of form tests. Scenarios are literal data here: the
 // parser is another stage's, so nothing below depends on it.

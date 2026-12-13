@@ -12,10 +12,7 @@ import type { DataSourceProviderRegistry } from "../../data/providers/data-sourc
 import type { ComponentRegistry } from "../../registry/components/component-registry.js";
 import type { DataSourceRegistry } from "../../registry/data-sources/data-source-registry.js";
 import type { PluginRegistry } from "../../registry/plugins/plugin-registry.js";
-import type {
-  BuilderThemeDefinition,
-  BuilderThemeRegistry
-} from "../../builder/web-component/builder-theme-registry.js";
+import type { BuilderThemeDefinition, BuilderThemeRegistry } from "../../registry/builder-theme-registry.js";
 import type { PdfThemeDefinition } from "../../render/pdf/pdf-theme-defaults.js";
 import type { PdfThemeRegistry } from "../../render/pdf/pdf-theme-registry.js";
 import type { ValidatorRegistry } from "../../registry/validators/validator-registry.js";

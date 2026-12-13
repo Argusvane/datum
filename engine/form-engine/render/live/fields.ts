@@ -30,7 +30,7 @@ import type {
   TextFieldState
 } from "./contract.js";
 import type { DrawContext, LiveFeature } from "./mount.js";
-import { readTypedNumber } from "../web-component/typed-answers.js";
+import { readTypedNumber } from "../../core/localization/typed-answers.js";
 import { asRecord } from "../../core/util/values.js";
 
 /** Builds the per-kind state of one field from its common state. */

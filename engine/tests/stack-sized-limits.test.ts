@@ -17,7 +17,7 @@ import { formulaFunctionSignatures } from "../form-engine/core/expressions/funct
 import type { Expression } from "../form-engine/core/expressions/expression.js";
 import { isValidPattern } from "../form-engine/core/schema/pattern-validity.js";
 import type { ComponentNode } from "../form-engine/core/schema/types.js";
-import { kernelExprReadKeyed } from "../form-engine/rules/evaluator/evaluator.js";
+import { kernelExprReadKeyed } from "../form-engine/core/rules/evaluator/evaluator.js";
 import { compilePattern } from "../form-engine/validation/core/field-constraints.js";
 import { InProcessWasmHostAdapter } from "../form-engine/validation/wasm/in-process-host.js";
 import {

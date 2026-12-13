@@ -1,5 +1,5 @@
-import type { LocalizedText, ThemeAssets, ThemeSource } from "../../core/schema/contracts.js";
-import { VersionedThemeRegistry } from "../../registry/versioned-theme-registry.js";
+import type { LocalizedText, ThemeAssets, ThemeSource } from "../core/schema/contracts.js";
+import { VersionedThemeRegistry } from "./versioned-theme-registry.js";
 
 /*
  * A leaf module with no side effects: the renderer bundle registers the dark builder theme

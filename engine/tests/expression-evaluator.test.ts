@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { Expression } from "../form-engine/core/expressions/expression.js";
-import { extractDependencies } from "../form-engine/rules/dependencies/dependency-extractor.js";
+import { extractDependencies } from "../form-engine/core/rules/dependencies/dependency-extractor.js";
 import { isEvaluableExpression } from "../form-engine/core/expressions/condition-shape.js";
 import { kernelParseFormula } from "../form-engine/core/expressions/formula.js";
 import { formulaFunctionSignatures } from "../form-engine/core/expressions/function-table.js";
@@ -15,7 +15,7 @@ import {
   kernelExprReadsClock,
   kernelExprReadsHost,
   type RuleEvaluationContext
-} from "../form-engine/rules/evaluator/evaluator.js";
+} from "../form-engine/core/rules/evaluator/evaluator.js";
 
 describe("expression evaluator", () => {
   it("evaluates deterministic visibility rule", () => {

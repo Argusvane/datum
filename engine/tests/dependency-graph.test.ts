@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { Expression } from "../form-engine/core/expressions/expression.js";
-import { DependencyGraph } from "../form-engine/rules/dependencies/dependency-graph.js";
+import { DependencyGraph } from "../form-engine/core/rules/dependencies/dependency-graph.js";
 
 const path = (p: string): Expression => ({ kind: "path", path: p });
 

@@ -11,7 +11,7 @@ import {
 import type { FormulaFunctionsSource } from "./builder-panels.js";
 import type { TryItPdfSource, TryItServerChecksSource } from "./try-it-types.js";
 import { buildThemeStyleVars } from "../../render/core/token-style-vars.js";
-import type { BuilderThemeDefinition } from "./builder-theme-registry.js";
+import type { BuilderThemeDefinition } from "../../registry/builder-theme-registry.js";
 import { HTMLElementBase, canDefineCustomElements } from "../../render/web-component/custom-element-base.js";
 import type { DataSourceResolver } from "../../render/core/component-options.js";
 import type { DataSourceSet } from "../../core/schema/contracts.js";

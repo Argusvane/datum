@@ -19,7 +19,7 @@
  * says so. Unknown-typed input yields `undefined`, never a throw.
  */
 
-import { kernelIsDateAnswer } from "../../core/schema/answer-kinds.js";
+import { kernelIsDateAnswer } from "../../schema/answer-kinds.js";
 
 /** Whether `name` is a function this group evaluates. */
 export function kernelDateHandles(name: string): boolean {

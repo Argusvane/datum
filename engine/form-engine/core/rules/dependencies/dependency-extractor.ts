@@ -1,4 +1,4 @@
-import type { Expression } from "../../core/expressions/expression.js";
+import type { Expression } from "../../expressions/expression.js";
 import { kernelExprReadPaths } from "../evaluator/evaluator.js";
 
 /**

@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 
 import { runKernel } from "../form-engine/validation/wasm/portable-kernel.js";
-import { kernelTextCall } from "../form-engine/rules/evaluator/functions-text.js";
-import { kernelExprDispatch } from "../form-engine/rules/evaluator/evaluator.js";
+import { kernelTextCall } from "../form-engine/core/rules/evaluator/functions-text.js";
+import { kernelExprDispatch } from "../form-engine/core/rules/evaluator/evaluator.js";
 import {
   collectFieldConstraints,
   createFieldConstraintsStage,

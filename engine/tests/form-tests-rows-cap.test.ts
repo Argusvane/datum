@@ -16,10 +16,10 @@ import { EagerJourneyEngine } from "../form-engine/runtime/browser/journey-engin
 import {
   createFormTestRuntimeDriver,
   type FormTestRuntimeFactory
-} from "../form-engine/runtime/browser/form-test-runtime-driver.js";
+} from "../form-engine/runtime/form-tests/form-test-runtime-driver.js";
 import { createFieldConstraintsStage } from "../form-engine/validation/core/field-constraints.js";
 import { ValidationPipeline } from "../form-engine/validation/core/validation-pipeline.js";
-import { createFormTestKernelDriver } from "../form-engine/validation/wasm/form-test-kernel-driver.js";
+import { createFormTestKernelDriver } from "../form-engine/runtime/form-tests/form-test-kernel-driver.js";
 import {
   createInProcessWasmValidationHost,
   InProcessWasmHostAdapter

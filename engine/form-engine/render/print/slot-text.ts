@@ -16,7 +16,7 @@
  *   `page`, `{{host.x}}` one at `host.x`).
  */
 import { isRendererPlaceholder, scanPlaceholders } from "../../core/text/placeholders.js";
-import { kernelExprReadNested } from "../../rules/evaluator/evaluator.js";
+import { kernelExprReadNested } from "../../core/rules/evaluator/evaluator.js";
 
 /** What a margin box draws: literal text, or one of the page counters. */
 export type PrintSlotPiece = { text: string } | { counter: "page" | "pages" };

@@ -21,7 +21,7 @@ import { FormRuntime } from "../form-engine/runtime/browser/form-runtime.js";
 import { SubmissionModeRegistry } from "../form-engine/core/submission/submission-modes.js";
 import { ValidationPipeline } from "../form-engine/validation/core/validation-pipeline.js";
 import { collectFieldConstraints } from "../form-engine/validation/core/field-constraints.js";
-import { evaluateExpression } from "../form-engine/rules/evaluator/evaluator.js";
+import { evaluateExpression } from "../form-engine/core/rules/evaluator/evaluator.js";
 import {
   kernelKnownValuePaths,
   kernelRunFieldConstraints,

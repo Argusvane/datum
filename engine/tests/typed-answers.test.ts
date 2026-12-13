@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { readTypedMonth, readTypedNumber } from "../form-engine/render/web-component/typed-answers.js";
+import { readTypedMonth, readTypedNumber } from "../form-engine/core/localization/typed-answers.js";
 
 describe("a number typed into a text box", () => {
   it("reads grouped digits and the locale's decimal mark, and plain numerals as before", () => {

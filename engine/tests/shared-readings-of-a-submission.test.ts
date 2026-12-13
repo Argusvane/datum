@@ -26,8 +26,8 @@ import type { Expression } from "../form-engine/core/expressions/expression.js";
 import { kernelParseFormula } from "../form-engine/core/expressions/formula.js";
 import { formulaFunctionSignatures } from "../form-engine/core/expressions/function-table.js";
 import { collectionEntryCount } from "../form-engine/render/core/component-model.js";
-import { extractDependencies } from "../form-engine/rules/dependencies/dependency-extractor.js";
-import { kernelExprReadPaths } from "../form-engine/rules/evaluator/evaluator.js";
+import { extractDependencies } from "../form-engine/core/rules/dependencies/dependency-extractor.js";
+import { kernelExprReadPaths } from "../form-engine/core/rules/evaluator/evaluator.js";
 import {
   kernelCalculationReadsKey,
   kernelKeyShape,

@@ -70,7 +70,7 @@ import { createTestsRunner } from "../form-tests/tests-runner.js";
 import { formTestLints, type FormTestLint } from "../../core/form-tests/form-test-lint.js";
 import { acceptRefusalText, createTestsNaming, createTestsWords } from "../form-tests/tests-words.js";
 import { acceptNewBehaviour, testsLiteral, testsStringLiteral } from "../form-tests/tests-accept.js";
-import { kernelExprReadsClock } from "../../rules/evaluator/evaluator.js";
+import { kernelExprReadsClock } from "../../core/rules/evaluator/evaluator.js";
 import { decidingRuleOf } from "../form-tests/tests-rules.js";
 import { createTestsCompletions } from "../form-tests/tests-completions.js";
 import {

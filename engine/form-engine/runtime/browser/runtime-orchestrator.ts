@@ -42,14 +42,14 @@ import {
   kernelExprReadsClock,
   kernelExprReadsHost,
   type RuleEvaluationContext
-} from "../../rules/evaluator/evaluator.js";
+} from "../../core/rules/evaluator/evaluator.js";
 import type { Expression } from "../../core/expressions/expression.js";
 import { kernelRuleExpression, kernelRuleRunsOn, kernelTreeReadsRow } from "../../core/expressions/compile.js";
 import { kernelParseFormula } from "../../core/expressions/formula.js";
 import { formulaFunctionSignatures } from "../../core/expressions/function-table.js";
 import type { FormulaFunctionSignature } from "../../core/expressions/formula-types.js";
-import { DependencyGraph } from "../../rules/dependencies/dependency-graph.js";
-import { registerCalculationInputs } from "../../rules/dependencies/calculation-graph.js";
+import { DependencyGraph } from "../../core/rules/dependencies/dependency-graph.js";
+import { registerCalculationInputs } from "../../core/rules/dependencies/calculation-graph.js";
 import {
   kernelCalculationReadsKey,
   kernelClaimsData,

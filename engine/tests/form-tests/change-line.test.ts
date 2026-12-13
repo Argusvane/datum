@@ -16,14 +16,14 @@ import { EagerJourneyEngine } from "../../form-engine/runtime/browser/journey-en
 import {
   createFormTestRuntimeDriver,
   type FormTestRuntimeFactory
-} from "../../form-engine/runtime/browser/form-test-runtime-driver.js";
+} from "../../form-engine/runtime/form-tests/form-test-runtime-driver.js";
 import { createFieldConstraintsStage } from "../../form-engine/validation/core/field-constraints.js";
 import { ValidationPipeline } from "../../form-engine/validation/core/validation-pipeline.js";
 import {
   InProcessWasmHostAdapter,
   createInProcessWasmValidationHost
 } from "../../form-engine/validation/wasm/in-process-host.js";
-import { createFormTestKernelDriver } from "../../form-engine/validation/wasm/form-test-kernel-driver.js";
+import { createFormTestKernelDriver } from "../../form-engine/runtime/form-tests/form-test-kernel-driver.js";
 import {
   JsonWasmAbi,
   WASM_ABI_VERSION,

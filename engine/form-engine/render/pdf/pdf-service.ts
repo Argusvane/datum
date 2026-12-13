@@ -14,7 +14,7 @@ import {
   type PdfLayoutDocument
 } from "../../core/schema/pdf-layout.js";
 import { buildRuntimeRenderOutput, type RenderableRuntime } from "../core/runtime-render-bridge.js";
-import { localCalendarDate } from "../../runtime/browser/form-runtime.js";
+import { localCalendarDate } from "../../core/util/calendar-date.js";
 import { FormEventType } from "../../core/events/event-types.js";
 import {
   PDF_ABI_VERSION,

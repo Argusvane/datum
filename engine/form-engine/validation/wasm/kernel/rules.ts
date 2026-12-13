@@ -20,7 +20,7 @@ import {
   kernelExprReadsClock,
   kernelExprReadsHost,
   type RuleEvaluationContext
-} from "../../../rules/evaluator/evaluator.js";
+} from "../../../core/rules/evaluator/evaluator.js";
 import {
   kernelRecord,
   kernelOwn,
@@ -42,7 +42,7 @@ import {
   kernelCalculationInput,
   kernelCalculationSectionInputs,
   kernelFindCalculationCycle
-} from "../../../rules/dependencies/calculation-cycle.js";
+} from "../../../core/rules/dependencies/calculation-cycle.js";
 import {
   kernelCollectionPathOf,
   kernelClaimsData,

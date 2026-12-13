@@ -13,7 +13,7 @@ import {
   type TextAddress
 } from "../form-engine/core/localization/translations.js";
 import type { FormDefinition } from "../form-engine/core/schema/types.js";
-import { createFormTestKernelDriver } from "../form-engine/validation/wasm/form-test-kernel-driver.js";
+import { createFormTestKernelDriver } from "../form-engine/runtime/form-tests/form-test-kernel-driver.js";
 import {
   InProcessWasmHostAdapter,
   createInProcessWasmValidationHost

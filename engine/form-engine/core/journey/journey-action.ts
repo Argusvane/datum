@@ -1,4 +1,4 @@
-import type { JourneyNavigationResult } from "../../../core/journey/journey-types.js";
+import type { JourneyNavigationResult } from "./journey-types.js";
 
 /**
  * The part of a journey page's meta (`RenderOutputMeta.journey`) a page action reads: which

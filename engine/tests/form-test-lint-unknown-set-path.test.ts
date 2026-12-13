@@ -5,7 +5,7 @@ import { formTestLints } from "../form-engine/core/form-tests/form-test-lint.js"
 import { kernelParseFormTests } from "../form-engine/core/form-tests/form-test-parse.js";
 import { runFormTestScenario } from "../form-engine/core/form-tests/form-test-run.js";
 import type { ComponentNode, FormDefinition } from "../form-engine/core/schema/types.js";
-import { createFormTestKernelDriver } from "../form-engine/validation/wasm/form-test-kernel-driver.js";
+import { createFormTestKernelDriver } from "../form-engine/runtime/form-tests/form-test-kernel-driver.js";
 import { createInProcessWasmValidationHost } from "../form-engine/validation/wasm/in-process-host.js";
 
 /**

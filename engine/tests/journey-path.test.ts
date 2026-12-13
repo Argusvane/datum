@@ -35,7 +35,7 @@ import { kernelParseFormula } from "../form-engine/core/expressions/formula.js";
 import type { FormulaProblem } from "../form-engine/core/expressions/formula-types.js";
 import { formulaFunctionSignatures } from "../form-engine/core/expressions/function-table.js";
 import { isValidComponentId } from "../form-engine/core/tree/component-id.js";
-import { evaluateExpression } from "../form-engine/rules/evaluator/evaluator.js";
+import { evaluateExpression } from "../form-engine/core/rules/evaluator/evaluator.js";
 import {
   kernelIsDataScopeContainer,
   kernelKnownKeyShapes,
