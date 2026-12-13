@@ -90,10 +90,10 @@ export const PREVIEW_WIDTHS: ReadonlyArray<{ value: string; label: string }> = [
 ];
 
 /**
- * Add: one button over the strip, in the Form workspace on the form only (a
- * PDF layout or a journey has its own palette). It opens the palette panel, and a second press
- * puts it away, as the strip's items do. Without that panel (`hidden-panels`) there is nothing to
- * open, and the rail is not drawn.
+ * Add: one button over the strip, wherever there is a palette to open: the Form workspace on the
+ * form, and a designer's open document (a PDF layout's or a journey's own palette), never an
+ * overview. It opens the palette panel, and a second press puts it away, as the strip's items do.
+ * Without that panel (`hidden-panels`) there is nothing to open, and the rail is not drawn.
  */
 export function renderAddRail(shell: ShellInternals): void {
   // The canvas's quick add offers All components only where there is a Components panel to open.
@@ -102,8 +102,12 @@ export function renderAddRail(shell: ShellInternals): void {
   if (!rail) {
     return;
   }
-  const show =
-    shell.workspaceValue === "form" && shell.activeMode.id === PRIMARY_BUILDER_MODE && !panelOff(shell, "components");
+  const workspace = shell.workspaceValue;
+  const onDocument =
+    workspace === "form"
+      ? shell.activeMode.id === PRIMARY_BUILDER_MODE
+      : isDesignerWorkspace(workspace) && shell.activeMode.id !== PRIMARY_BUILDER_MODE;
+  const show = onDocument && !panelOff(shell, "components");
   rail.hidden = !show;
   if (!show) {
     return;
@@ -213,9 +217,9 @@ export function buildDom(shell: ShellInternals): void {
             <!-- A mode's views switch (navigation); its primary action (Preview PDF) is put before Try it. -->
             <div class="bar-group mode-actions" data-mode-actions></div>
             <!-- Try it: the canvas's form, live, with its panel in the inspector's place. Back to editing while it is. -->
-            <button type="button" class="bar-try" data-try-it aria-pressed="false" hidden><svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor" aria-hidden="true" focusable="false" data-try-it-play><path d="M8 5.5v13l10.5-6.5z"></path></svg><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false" data-try-it-back><path d="M15 18l-6-6 6-6"></path></svg><span class="bar-try-label" data-try-it-label>Try it</span></button>
+            <button type="button" class="bar-try" data-try-it hidden><svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor" aria-hidden="true" focusable="false" data-try-it-play><path d="M8 5.5v13l10.5-6.5z"></path></svg><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false" data-try-it-back><path d="M15 18l-6-6 6-6"></path></svg><span class="bar-try-label" data-try-it-label>Try it</span></button>
             <!-- Whether the form is unsaved: the shell's own, from saveState; the history slot below stays the host's. -->
-            <span class="save-cue" data-save-cue hidden title="Changes not saved"><span class="save-cue-dot" aria-hidden="true"></span><span class="save-cue-text" data-save-cue-text>Changes not saved</span></span>
+            <span class="save-cue" data-save-cue hidden title="Changes not saved"><span class="save-cue-dot" aria-hidden="true"></span><span class="save-cue-short" data-save-cue-short aria-hidden="true">Unsaved</span><span class="save-cue-text" data-save-cue-text>Changes not saved</span></span>
             <!-- A host's named places on the bar: each drawn only when filled. -->
             <slot name="toolbar-start"></slot>
             <slot name="canvas-actions"></slot>
@@ -260,7 +264,7 @@ export function buildDom(shell: ShellInternals): void {
             <slot name="strip"></slot>
             </div>
           </div>
-          <!-- A phone's bottom bar: Try it, Try it's results, and More for the items past four. -->
+          <!-- A phone's bottom bar: Try it's results, and More for the items past four (Try it is on the top row). -->
           <button type="button" class="bottom-btn" data-bottom-results aria-haspopup="dialog" aria-expanded="false" hidden><span class="glyph"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M9 11l3 3 8-8M20 12v7a1 1 0 01-1 1H5a1 1 0 01-1-1V5a1 1 0 011-1h11"></path></svg></span><span class="strip-label" data-t="shell.bottom.results">Results</span></button>
           <button type="button" class="bottom-btn" data-bottom-more aria-haspopup="dialog" aria-expanded="false" hidden><span class="glyph"><svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true" focusable="false"><circle cx="5" cy="12" r="1.9"></circle><circle cx="12" cy="12" r="1.9"></circle><circle cx="19" cy="12" r="1.9"></circle></svg></span><span class="strip-label" data-t="shell.bottom.more">More</span></button>
           </div>
@@ -433,6 +437,11 @@ export function buildDom(shell: ShellInternals): void {
           </div>
           <div class="menu-body">
             <div data-menu-sections></div>
+            <!-- A designer's own actions (Preview PDF), under its name: the designer's, not the page's. -->
+            <section class="menu-section" aria-labelledby="menu-heading-mode" data-menu-mode-section hidden>
+              <h2 class="menu-heading" id="menu-heading-mode" data-menu-mode-heading></h2>
+              <div class="menu-host" data-menu-mode></div>
+            </section>
             <section class="menu-section" aria-labelledby="menu-heading-host" data-menu-host-section hidden>
               <h2 class="menu-heading" id="menu-heading-host" data-t="shell.menu.host">From the page</h2>
               <div class="menu-host" data-menu-host></div>

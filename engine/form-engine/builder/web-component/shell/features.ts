@@ -72,7 +72,8 @@ export function usablePanel(
 
 /** Whether the strip's item for a shell panel is put away: the panel is left off, or the tab offers no such panel. */
 export function stripItemHidden(shell: ShellInternals, panel: ShellPanel): boolean {
-  if (panelOff(shell, panel.id)) {
+  // The palette is opened from Add above the strip (renderAddRail), in every workspace that has one.
+  if (panelOff(shell, panel.id) || panel.id === "components") {
     return true;
   }
   // The header and footer are the form's: another mode's document has none.

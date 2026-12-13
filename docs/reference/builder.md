@@ -12,7 +12,7 @@ designer, led by "‹ Journeys" or "‹ Layouts") and undo and redo; the workspa
 the trailing group holds, in order, the command palette button, the active mode's views switch and its
 primary action (Preview PDF in the PDF designer), Try it, a "Changes not saved" cue while the form is
 unsaved (`saveState` is `"unsaved"`, which `<datum-form-builder>` sets from `dirty`; under 1440px of builder
-width only its dot shows, its words still read by screen readers and in its tooltip), the `toolbar-start`,
+width it reads "Unsaved", the whole phrase still read by screen readers and in its tooltip), the `toolbar-start`,
 `canvas-actions`, `toolbar`, `history`, `comments`, `publish` and `account` slots, the full-window button,
 and the menu. Under 1280px of builder width the tabs become a menu, and wider too when they would not fit
 or would cut the document's name or its labels (a designer's bar, or a page's own controls); when the bar's
@@ -20,15 +20,18 @@ controls would still run over one another, its end wraps onto a second row. The 
 `bar-start`, `workspaces`, `documents` and `bar-end`.
 
 Try it is a pill with a play glyph; while trying it reads Back to editing, with a back arrow, in the
-selected fill, and with the `try-it` feature left out it reads Preview. It is hidden where nothing can be
-tried: Logic, Data, Languages, an overview, or a surface that is not tryable. Its selector is
-`[data-try-it]` in the shell's shadow root.
+selected fill (`data-trying`), and with the `try-it` feature left out it reads Preview. Its name says what a
+press does, so it is a plain button, not a toggle. It is hidden where nothing can be tried: Logic, Data,
+Languages, Print, an overview, a journey's map, or a surface that is not tryable. On a desktop bar a hidden
+Try it still holds its place, unseen and out of the Tab order, so the controls beside it do not move when the
+author switches workspace or view. Its selector is `[data-try-it]` in the shell's shadow root.
 
 On a phone (under 768px) the top row holds Menu (or a designer's back title), undo and redo, Try it as a
 glyph (a play, or a back arrow for Back to editing) and the `toolbar-start` controls; the other slots move
-into the menu drawer's "From the page" section. The bottom bar holds Add, the strip's items (at most four,
-the rest behind More) and, while trying, Results in More's place; the Form workspace's is Add, Outline, Form
-and More. The canvas's zoom is not shown on a phone (a designer's is in the menu drawer).
+into the menu drawer's "From the page" section, and a designer's own actions (Preview PDF) into a section
+under the designer's name. Under 360px of builder a designer's back title is its arrow alone, the name still
+read. The bottom bar holds Add, the strip's items (at most four, the rest behind More) and, while trying,
+Results in More's place; the Form workspace's is Add, Outline, Form and More. The canvas's zoom is not shown on a phone (a designer's is in the menu drawer).
 
 `full-window` (the bar's button and a palette command) fixes the builder over the whole window and holds the
 page's scroll until it leaves; Escape does not leave it, since Escape clears the canvas selection;
@@ -186,16 +189,17 @@ layout. Both load from a `datum-builder-overview-surface-*.js` chunk the first t
 ## The strip and its panels
 
 The strip opens one panel at a time beside the canvas; clicking the open panel's item puts the side column
-away. Each item carries its word under its icon. In the Form workspace on the form, an Add button (a plus in
-an accent circle) at the top of the strip opens the Components panel, and a second press puts it away; it
-is not drawn when `hidden-panels` leaves `components` out. The shell's panel ids, and the workspaces each
+away. Each item carries its word under its icon. Wherever there is a palette (the Form workspace on the
+form, and a designer's open PDF layout or journey, never an overview), an Add button (a plus in an accent
+circle) at the top of the strip opens the Components panel, and a second press puts it away; it is not drawn
+when `hidden-panels` leaves `components` out. The Components panel has no item of its own on the strip. The shell's panel ids, and the workspaces each
 is offered in:
 
 | Id | Panel | Workspaces |
 |---|---|---|
 | `form` | Form settings | Form, Journeys, PDF |
 | `chrome` | Header & footer | Form |
-| `components` | Components | Journeys, PDF |
+| `components` | Components (opened from Add) | Form, Journeys, PDF |
 | `fields` | Form fields: a journey step's fields, offered while the Step view is up | Journeys |
 | `outline` | Outline | Form, Logic, Journeys, PDF |
 | `variables` | Variables | Logic, Data, Journeys, PDF, Print |

@@ -164,8 +164,10 @@ export function readTrySubmission(shell: ShellInternals, target: HTMLElement): v
 }
 
 /**
- * Try it on the bar: shown where the canvas can be tried, pressed while it is, and named for
- * what a press does. Back to editing is never put away while trying (a surface that cannot be
+ * Try it on the bar: shown where the canvas can be tried, and named for what a press does (Try it,
+ * Back to editing): its name says its state, so it is no toggle button. Where nothing can be tried
+ * it is hidden, but on a desktop bar still holds its place (shell-styles.ts), so nothing beside it
+ * moves when the author switches workspace or view. Back to editing is never put away while trying (a surface that cannot be
  * tried ends it first). Without the Try it panel (the `try-it` feature left out) the toggle
  * only shows the form live: it says Preview.
  */
@@ -179,7 +181,7 @@ export function syncBarTry(shell: ShellInternals): void {
   if (button.hidden !== hidden) {
     button.hidden = hidden;
   }
-  button.setAttribute("aria-pressed", String(trying));
+  button.toggleAttribute("data-trying", trying);
   const label = button.querySelector<HTMLElement>("[data-try-it-label]");
   const offer = shell.featureEnabled("try-it") ? "canvas.tryIt" : "canvas.preview";
   const text = shell.words.text(trying ? "canvas.backToEditing" : offer);

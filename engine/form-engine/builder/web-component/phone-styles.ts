@@ -259,6 +259,8 @@ export const PHONE_SHELL_STYLES = `
     }
     .more-row-icon svg, .menu-row-icon svg { width: 18px; height: 18px; }
     .more-row-label, .menu-row-label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    /* A drawer row's words wrap rather than lose their end ("Show hidden components" on a 320px phone). */
+    .menu-row-label { white-space: normal; overflow-wrap: anywhere; padding-block: var(--db-space-1); }
 
     /* The menu drawer, from the start edge over the scrim. */
     .wrap[data-phone] .menu-drawer:not([hidden]) {
@@ -305,6 +307,11 @@ export const PHONE_SHELL_STYLES = `
     @container db-shell (max-width: 359px) {
       .wrap[data-phone] .bar-history .bar-btn { width: 40px; }
       .wrap[data-phone] .menu-open { max-width: 40%; }
+      /* A designer's back title has no room beside undo, Try it and Save: its arrow alone, the name still read (the drawer's head names the form). */
+      .wrap[data-phone] .document-back:not([hidden]) { flex: none; width: 48px; padding: 0; justify-content: center; }
+      .wrap[data-phone] .document-back-text {
+        position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
+      }
     }
     @media (prefers-reduced-motion: no-preference) {
       .wrap[data-phone] .menu-drawer:not([hidden]) { animation: db-drawer-in var(--db-motion-base) var(--db-ease); }

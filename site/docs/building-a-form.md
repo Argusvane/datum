@@ -10,8 +10,9 @@ One bar runs across the top. From the start:
 - **Undo and Redo.** Each acts on the side you are working on, the form, a PDF layout or a journey.
 - **The workspaces**, in the middle, as tabs on a wide bar and as a menu on a narrower one.
 - **Search commands.** Opens the command palette (see below).
-- **Try it**, or **Back to editing** while you are trying the form (see below).
-- **Changes not saved**, a cue that shows while the form differs from the saved one. On a narrower bar only its dot shows.
+- In a journey's designer, **Map** and **Step**, to switch views; in a layout's designer, **Preview PDF**.
+- **Try it**, or **Back to editing** while you are trying the form (see below). Where there is nothing to try (Logic, Data, Languages, Print, an overview, a journey's map) its place stays empty, so the buttons beside it never move.
+- **Changes not saved**, a cue that shows while the form differs from the saved one. On a narrower bar it reads **Unsaved**.
 - Any buttons the page that hosts the builder adds.
 - **Full window**, which makes the builder cover the page it sits in.
 - **The menu (⋮).** New form, Open form file…, Download form, Dark mode, and a Save when the page that hosts the builder provides one.
@@ -38,13 +39,13 @@ Switching workspace never loses an edit: if a panel holds one that is not applie
 
 ## The strip and its panels
 
-A strip of buttons down the side opens the panels that apply to the whole form. Each button has its name under its icon. One panel is open at a time, and the button opens and closes it. Which buttons show depends on the workspace. On the Form workspace, **Add** at the top of the strip opens the Components panel.
+A strip of buttons down the side opens the panels that apply to the whole form. Each button has its name under its icon. One panel is open at a time, and the button opens and closes it. Which buttons show depends on the workspace. Wherever there are components to add (the form, a journey, a layout), **Add** at the top of the strip opens the Components panel.
 
 | Panel | What it holds | Where it shows |
 |---|---|---|
 | **Form settings** | The form's own settings, which are the inspector for the form as a whole: its identity (id, version), the Header & footer choices, PDF choices, the journey it opens as. | Form, Journeys, PDF |
 | **Header & footer** | What the form shows above and below its fields, one part to a row: form title, form description, heading, text, HTML, image, language switcher, and groups that put parts side by side. It has a Parts view and a read-only JSON view, and Apply and Discard. | Form |
-| **Components** | The palette: every component type, in groups, with a filter. Click one to add it after the selection, or drag it onto the form. | Journeys, PDF (the Form workspace opens it with Add) |
+| **Components** | The palette: every component type, in groups, with a filter. Click one to add it after the selection, or drag it onto the form. **Add** opens it. | Form, Journeys, PDF |
 | **Outline** | The form as a tree, in reading order. Click a row to select it. Components that a rule is hiding right now are marked. | Form, Logic, Journeys, PDF |
 | **Variables** | What a rule or a PDF text may name: fields by id, scopes such as `row.` and `host.`, the functions of the formula language, and the placeholders a text may hold. Click one to copy it. | Logic, Data, Journeys, PDF, Print |
 | **Tests** | The form's scenarios, run as you edit. See [Testing a form](/testing). | every workspace but Languages |
@@ -55,11 +56,11 @@ A strip of buttons down the side opens the panels that apply to the whole form. 
 
 The canvas is the form as it will be drawn, with editing around it.
 
-**Selecting.** Click a component to select it. A bar appears beside it with its name and these buttons: Edit, Move up, Move down, Move to…, Duplicate, Add logic and Delete. The same actions are in the command palette.
+**Selecting.** Click a component to select it. Its name and its actions appear on the selection toolbar (below); the same actions are in the command palette.
 
 **Adding.** Point at a field on the canvas and press the **+** on its bottom edge: a card offers the common types that fit there, with a filter for the rest, and adds the one you pick straight after that field. The first field in the form, a section or a step also has a **+** on its top edge, to add before it; in a data grid's row the **+** is on a column's side. A section, a step or a tab has its own **+** at the start of its bottom edge, to add after the whole of it, beside its last field's; each **+** names its place when you point at it. From the keyboard, select a field and press A, or Add after (**+**) on its toolbar, for the same card. Or press Add, then click a type in the Components panel to add it after the selection or drag it onto the canvas where you want it, or search the palette for "Add …". Containers, tabs and steps take components dropped inside them.
 
-**The selection toolbar.** A selected component carries a small dark toolbar over its top right corner (top left in a right-to-left page): Move up, Move down, Move to…, Add after, Duplicate, Add logic and Delete. It stays the same size at any zoom; scroll the component out of view and the toolbar waits at the canvas's edge. On a phone it runs across the bottom instead.
+**The selection toolbar.** A selected component carries a small dark toolbar over its top right corner (top left in a right-to-left page): Move up, Move down, Move to…, Add after, Duplicate, Add logic and Delete. It stays the same size at any zoom; scroll the component out of view and the toolbar waits at the canvas's edge. On a phone it runs across the bottom instead, with an Edit button that opens the inspector and no Add after.
 
 **Moving.** Drag a component by its grip. For a place a drag cannot reach, press M, or Move to…: the arrow keys walk through every place the component may go and Enter moves it there (Move mode), or a dialog names the container and position. A component can only go where it is allowed.
 
