@@ -60,6 +60,7 @@ import type {
 import {
   builderTokens,
   declaredSlotsByComponent,
+  firstInSlots,
   slotEmptyHintsByComponent,
   esc,
   CANVAS_PANEL_STYLES,
@@ -132,6 +133,7 @@ import {
   type CanvasMoveType
 } from "./canvas-selection.js";
 import { closeQuickAdd, quickAddOpen, syncQuickAdd, toggleQuickAdd } from "./canvas-quick-add.js";
+import { nodeBox, observeSelectionPlace, placeSelectionBar, queueSelectionPlace } from "./canvas-selection-place.js";
 import { goStep, placeModeActions, setModeActions, syncStepper, toggleCanvasMore } from "./canvas-bar.js";
 import { historyKeyStep } from "../shared/history-key.js";
 
@@ -554,6 +556,23 @@ export class DatumBuilderCanvasElement extends BuilderPanelElement implements Te
    * palette click puts it where the selection is, or at the end of the form, often below the
    * pane. "Nearest", so a drop — under the pointer already — scrolls nothing.
    */
+  /**
+   * The quick add card for the place after the selection, under its box: A on the canvas and
+   * the selection toolbar's Add after, the keyboard's way to the + on its bottom edge. `returnTo`
+   * (the toolbar's button) takes focus back when the card is put away.
+   */
+  public readonly openAddAfter = (returnTo?: HTMLElement): void => {
+    const controller = this.ctrl;
+    const selected = controller?.selectedComponentId();
+    if (!controller || selected === undefined || selected === controller.canvasRootId() || this.previewingValue) {
+      return;
+    }
+    const box = nodeBox(this.internals, selected);
+    if (box) {
+      toggleQuickAdd(this.internals, { id: selected, before: false }, box, this.iconSet(), returnTo);
+    }
+  };
+
   private scrollToAdded(componentId: string): void {
     const token = (this.addScroll = {});
     let ticks = 0;
@@ -561,9 +580,7 @@ export class DatumBuilderCanvasElement extends BuilderPanelElement implements Te
       if (this.addScroll !== token) {
         return;
       }
-      const box = [...(this.previewRoot()?.querySelectorAll<HTMLElement>(".db-node[data-component-id]") ?? [])].find(
-        (node) => node.dataset.componentId === componentId
-      );
+      const box = nodeBox(this.internals, componentId);
       if (box) {
         box.scrollIntoView?.({ block: "nearest", inline: "nearest" });
         return;
@@ -1295,6 +1312,7 @@ export class DatumBuilderCanvasElement extends BuilderPanelElement implements Te
       this.bind();
     }
     this.watchRenderer();
+    observeSelectionPlace(this.internals);
     this.syncSurface();
 
     // `previewSnapshot` is the committed tree with any uncommitted properties-panel draft laid
@@ -1633,16 +1651,30 @@ export class DatumBuilderCanvasElement extends BuilderPanelElement implements Te
     if (logicButton) {
       logicButton.hidden = !this.canvasFeaturesValue.logic;
     }
+    // A phone adds with its bottom bar's Add (after the selection too): its bar keeps the room for Delete.
+    const addButton = bar.querySelector<HTMLButtonElement>('[data-selection-action="add"]');
+    if (addButton) {
+      addButton.hidden = phone;
+    }
     disable("up", fixedNode || !place || place.index === 0);
     disable("down", fixedNode || !place || place.index >= count - 1);
     // Where it may go is worked out when asked: the dialog says so when it is nowhere.
     disable("move", fixedNode || !place);
     disable("duplicate", fixedNode);
+    // Add after is off where nothing may follow (a type of its own slot only, all of them there).
+    disable(
+      "add",
+      !place ||
+        !controller.offeredTypes().some((entry) => entry.type !== "form" && controller.fitsAfter(selected, entry.type))
+    );
     disable("delete", fixedNode);
     // A mode's action standing in for Delete words the button ("Take off this step").
     syncDeleteLabel(this.internals);
     // Keep the bar's one Tab stop on an enabled button, the one last used where it still is.
     this.syncSelectionTools?.();
+    // Over the selected component: placed now, and again once the form under it has repainted.
+    placeSelectionBar(this.internals);
+    queueSelectionPlace(this.internals);
   }
 
   /**
@@ -1732,6 +1764,7 @@ export class DatumBuilderCanvasElement extends BuilderPanelElement implements Te
       this.inertQueued = false;
       this.applyEditInertness();
       markZones(this.internals);
+      queueSelectionPlace(this.internals);
       this.syncSheetColour();
       const controller = this.sheetController();
       if (controller) {
@@ -2037,6 +2070,7 @@ export class DatumBuilderCanvasElement extends BuilderPanelElement implements Te
     const declaredSlots = view ? declaredSlotsByComponent(view) : new Map<string, string[]>();
     const emptyHints = view ? slotEmptyHintsByComponent(view) : undefined;
     const rootId = controller?.canvasRootId();
+    const firstInSlot = view ? firstInSlots(view) : new Set<string>();
     // A designer's own types draw live leaves (their fix-its answer a click).
     const liveTypes = Object.keys(controller?.canvasComponents() ?? {}).sort();
     // A step's decoration (canvas-hooks.ts): absent on every other canvas, whose key is as it was.
@@ -2049,7 +2083,8 @@ export class DatumBuilderCanvasElement extends BuilderPanelElement implements Te
       [...declaredSlots],
       emptyHints ? [...emptyHints].map(([id, hints]) => [id, [...hints]]) : null,
       this.words.locale ?? null,
-      liveTypes
+      liveTypes,
+      [...firstInSlot]
     ];
     // The owner's name is read at each draw, not keyed: a step's title edit redraws its page
     // anyway, and a new hooks object on top of that would draw it twice.
@@ -2074,7 +2109,8 @@ export class DatumBuilderCanvasElement extends BuilderPanelElement implements Te
       ...(regionOwner
         ? { regionOwner: { id: regionOwner.id, label: () => this.regionOwnerNow?.label ?? regionOwner.label } }
         : {}),
-      ...(partOf ? { partOf } : {})
+      ...(partOf ? { partOf } : {}),
+      firstInSlot
     });
     this.hooksMemo = { key, icons, hooks };
     return hooks;
@@ -2183,6 +2219,17 @@ export class DatumBuilderCanvasElement extends BuilderPanelElement implements Te
     }
     this.bound = true;
 
+    // The page scrolled under the selection toolbar: it follows its component (a scroll does not bubble).
+    this.root.addEventListener(
+      "scroll",
+      (event) => {
+        if ((event.target as Partial<HTMLElement>).classList?.contains("canvas-page")) {
+          queueSelectionPlace(this.internals);
+        }
+      },
+      { capture: true, passive: true }
+    );
+
     this.root.addEventListener("click", (event) => {
       const path = event.composedPath() as HTMLElement[];
       // The click a pan ends on (the same press) moved the sheet; it is not a click on the canvas.
@@ -2196,12 +2243,20 @@ export class DatumBuilderCanvasElement extends BuilderPanelElement implements Te
       if (path.some((el) => marks(el)?.quickAdd !== undefined)) {
         return;
       }
-      const addAfter = path.find((el) => marks(el)?.dbAddAfter !== undefined);
-      if (addAfter) {
-        toggleQuickAdd(this.internals, addAfter.dataset.dbAddAfter!, addAfter, this.iconSet());
+      // The + on a component's bottom edge, or on the first one's top edge.
+      const plus = path.find((el) => marks(el)?.dbAddAfter !== undefined || marks(el)?.dbAddBefore !== undefined);
+      if (plus) {
+        const before = plus.dataset.dbAddBefore;
+        toggleQuickAdd(
+          this.internals,
+          { id: before ?? plus.dataset.dbAddAfter!, before: before !== undefined },
+          plus,
+          this.iconSet()
+        );
         return;
       }
-      if (quickAddOpen(this.internals)) {
+      // Any other click puts the card away; Add after, which opened it, toggles it below.
+      if (quickAddOpen(this.internals) && !path.some((el) => marks(el)?.selectionAction === "add")) {
         closeQuickAdd(this.internals, false);
       }
       // A narrow canvas folds the width and zoom buttons behind one; a click
@@ -2250,7 +2305,7 @@ export class DatumBuilderCanvasElement extends BuilderPanelElement implements Te
       }
       const action = path.find((el) => el?.dataset?.selectionAction !== undefined);
       if (action) {
-        runSelectionAction(this.internals, action.dataset.selectionAction!);
+        runSelectionAction(this.internals, action.dataset.selectionAction!, action);
         return;
       }
       // A phone's Edit: the inspector's sheet, on the selection.
@@ -2511,6 +2566,10 @@ export class DatumBuilderCanvasElement extends BuilderPanelElement implements Te
         // Move mode: the arrows choose any place it may go, Enter moves it there.
         keyEvent.preventDefault();
         this.guarded(() => withMover(this.internals, (mover) => mover.start()));
+      } else if ((key === "a" || key === "A") && !keyEvent.altKey && !keyEvent.metaKey && !keyEvent.ctrlKey) {
+        // The quick add card, after the selection: the keyboard's way to the + under it.
+        keyEvent.preventDefault();
+        this.openAddAfter();
       } else if (key === "Delete" || key === "Backspace") {
         keyEvent.preventDefault();
         runSelectionAction(this.internals, "delete");

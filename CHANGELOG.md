@@ -54,6 +54,8 @@ release across npm, Maven Central and PyPI. 0.1.0, 0.2.0 and 0.3.0 are published
 
 ### Fixed
 
+- A selection toolbar button the builder hides (Add logic, where the page turns Logic off) is hidden: the button's
+  own `display` kept it showing.
 - The validation program writes an object with tens of thousands of number-like keys (`"10000"`) in time that grows
   with their count. It grew with the square, in the host too before a run's deadline starts: 60,000 such keys took
   seconds.
@@ -179,6 +181,10 @@ release across npm, Maven Central and PyPI. 0.1.0, 0.2.0 and 0.3.0 are published
 
 ### Changed
 
+- The builder's selection toolbar is attached to the selected component, over its top end corner, at one size
+  whatever the zoom, instead of fixed at the bottom of the canvas. It holds to the canvas's top or bottom edge when the
+  component is out of view, and goes while a component is dragged. It has a seventh button, Add after. The phone keeps
+  its bar across the bottom, without Add after.
 - The builder's bar leads with the document's name and undo and redo, centres the workspaces, and ends with what
   can be done: search, a designer's views and its primary action (Preview PDF), Try it, the unsaved cue, the page's
   own slots, Full window and the menu. Try it is on the bar in every workspace (`[data-try-it]` is now in
@@ -317,6 +323,9 @@ release across npm, Maven Central and PyPI. 0.1.0, 0.2.0 and 0.3.0 are published
   the common types that fit after it, with a filter, All components and where the new one goes. A type picked there
   is added straight after the component. The card is a lazy chunk; no + is drawn on a phone or a touch screen, where
   Add adds after the selection.
+- More ways into the quick add: the first component in the form, a section or a step has a second + on its top edge,
+  which adds before it; a data grid's columns have a + on their end edge, adding a column after; and the keyboard
+  opens the card under the selection with A on the canvas or the selection toolbar's new Add after button.
 - `choiceOptions` in the validation program's run context: the options a host drew for its choices, by component id
   (`{ province: [{ value: "ON", label: "Ontario" }] }`). Each named component's answer is held to exactly those
   values (`option.notAllowed`), over its inline options, its `data.sourceId` and the snapshot; an entry that is not a

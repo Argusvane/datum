@@ -36,6 +36,7 @@ export {
   placeMarker,
   slotPlaces,
   declaredSlotsByComponent,
+  firstInSlots,
   slotEmptyHintsByComponent
 } from "./shared/drop-zones.js";
 export {

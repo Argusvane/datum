@@ -314,7 +314,7 @@ describe("selection bar", () => {
     // One Tab stop on the first enabled button (Move to... is the third).
     expect(
       [...bar.querySelectorAll<HTMLElement>("[data-selection-action]")].map((button) => button.getAttribute("tabindex"))
-    ).toEqual(["-1", "0", "-1", "-1", "-1", "-1"]);
+    ).toEqual(["-1", "0", "-1", "-1", "-1", "-1", "-1"]);
     element.builder!.controller.select("submit");
     await until(() => action(element, "down").disabled);
     expect(action(element, "up").disabled).toBe(false);

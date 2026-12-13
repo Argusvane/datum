@@ -36,7 +36,7 @@ function loadMoveUi(): Promise<MoveUiModule> {
 
 /** The selection bar's actions, in its order. */
 export const SELECTION_ACTIONS: ReadonlyArray<{
-  id: "up" | "down" | "move" | "duplicate" | "logic" | "delete";
+  id: "up" | "down" | "move" | "add" | "duplicate" | "logic" | "delete";
   label: BuilderTextKey;
   tip?: BuilderTextKey;
   glyph: string;
@@ -50,6 +50,8 @@ export const SELECTION_ACTIONS: ReadonlyArray<{
     tip: "canvas.action.moveTip",
     glyph: "M5 9l-3 3 3 3M9 5l3-3 3 3M15 19l-3 3-3-3M19 9l3 3-3 3M2 12h20M12 2v20"
   },
+  // The quick add card, under the component: the keyboard's way to the + on its bottom edge.
+  { id: "add", label: "canvas.action.add", tip: "canvas.action.addTip", glyph: "M12 5v14M5 12h14" },
   { id: "duplicate", label: "canvas.action.duplicate", glyph: "M9 9h11v11H9zM5 15H4V4h11v1" },
   { id: "logic", label: "canvas.action.logic", glyph: "M6 3v6a3 3 0 003 3h6a3 3 0 013 3v6M6 21v-2M18 3v2" },
   { id: "delete", label: "common.delete", glyph: "M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3" }
@@ -79,7 +81,8 @@ export function syncDeleteLabel(canvas: CanvasInternals): void {
   canvas.deleteRelabelled = action !== undefined;
 }
 
-export function runSelectionAction(canvas: CanvasInternals, action: string): void {
+/** Runs a selection toolbar action on the selection; `from` is the button pressed, where focus goes back to. */
+export function runSelectionAction(canvas: CanvasInternals, action: string, from?: HTMLElement): void {
   const controller = canvas.ctrl;
   const selected = controller?.selectedComponentId();
   if (!controller || selected === undefined || selected === controller.canvasRootId()) {
@@ -95,6 +98,9 @@ export function runSelectionAction(canvas: CanvasInternals, action: string): voi
     case "move":
       // Another place may be another container out of sight (another journey step): asked first.
       canvas.guarded(() => withMover(canvas, (mover) => mover.openDialog(selected)));
+      return;
+    case "add":
+      canvas.openAddAfter(from);
       return;
     case "duplicate":
       controller.requestDuplicate(selected);

@@ -1,16 +1,18 @@
 /**
  * The canvas's quick add, its card: a lazy chunk (canvas-quick-add.ts loads it on the first press
- * of a +). The + on a component's bottom edge (drawn by canvas-hooks.ts) opens a small card under it. The card has a filter, the common types that fit after that component,
- * All components, and a line saying where the new one goes. A type picked there is added
- * straight after the component, in its slot, through the unsaved-edits guard, as Add and the
- * command palette add after the selection.
+ * of a +). The + on a component's bottom edge (drawn by canvas-hooks.ts) opens a small card under
+ * it; the first component in a slot has a second + on its top edge, for the place before it. The
+ * card has a filter, the common types that fit there, All components, and a line saying where the
+ * new one goes. A type picked there is added straight after (or before) the component, in its
+ * slot, through the unsaved-edits guard.
  *
- * Only the types that fit after the component are offered (`fitsAfter`): `addAfter` puts a type
- * that does not fit at the form's end, and a card that said "Goes after Email" must not do that.
+ * Only the types that fit in that slot are offered (`fitsIn`): `addAfter` puts a type that does
+ * not fit at the form's end, and a card that said "Goes after Email" must not do that.
  *
- * The + is a pointer's way in, out of the Tab order as the drag grip is: a keyboard adds with
- * Add or the command palette, after the selection. The card itself is all keyboard: the filter
- * takes focus, Down goes to the types, the arrows move among them, Escape closes it.
+ * The + is a pointer's way in, out of the Tab order as the drag grip is. A keyboard opens the
+ * same card, for the place after the selection, with A on the canvas or the selection toolbar's
+ * Add after. The card itself is all keyboard: the filter takes focus, Down goes to the types, the
+ * arrows move among them, Escape closes it and focus goes back where it was.
  */
 import type { BuilderComponentType } from "../../controller/controller-types.js";
 import type { IconSet } from "../../../render/icons/icon-set.js";
@@ -37,10 +39,19 @@ export const QUICK_ADD_SIZE = 6;
 const QUICK_ADD_FILTERED_SIZE = 9;
 const QUICK_ADD_COLUMNS = 3;
 
+/** Where the card adds: next to the component `id`, after it or (the first in its slot) before it. */
+export interface QuickAddAt {
+  id: string;
+  before: boolean;
+}
+
 interface OpenCard {
-  afterId: string;
+  at: QuickAddAt;
   card: HTMLElement;
+  /** What the card is placed under: the + pressed, or the selected component. */
   anchor: HTMLElement;
+  /** Where focus goes back to when the card is put away from the keyboard: the toolbar's button, or the canvas page. */
+  returnTo: HTMLElement | undefined;
   icons: IconSet;
   fitting: BuilderComponentType[];
   unbind?: () => void;
@@ -97,24 +108,38 @@ export function quickAddOpen(canvas: CanvasInternals): boolean {
   return opened.has(canvas);
 }
 
-/** A press on the +: opens the card for that component, or closes it when it is already open for it. */
-export function toggleQuickAdd(canvas: CanvasInternals, afterId: string, anchor: HTMLElement, icons: IconSet): void {
-  if (opened.get(canvas)?.afterId === afterId) {
+/**
+ * A press on a + (or A, or Add after): opens the card for that place, or closes it when it is
+ * already open for it. `returnTo` is where focus goes back to; the + itself is no Tab stop.
+ */
+export function toggleQuickAdd(
+  canvas: CanvasInternals,
+  at: QuickAddAt,
+  anchor: HTMLElement,
+  icons: IconSet,
+  returnTo?: HTMLElement
+): void {
+  const open = opened.get(canvas)?.at;
+  if (open?.id === at.id && open.before === at.before) {
     closeQuickAdd(canvas, true);
     return;
   }
-  openQuickAdd(canvas, afterId, anchor, icons);
+  openQuickAdd(canvas, at, anchor, icons, returnTo);
 }
 
-/** The types that can go straight after `afterId`, as the palette lists them. */
-function fittingTypes(canvas: CanvasInternals, afterId: string): BuilderComponentType[] {
+/** Whether `type` can go at `at`: in the component's slot. */
+function fitsAt(canvas: CanvasInternals, at: QuickAddAt, type: string): boolean {
+  const place = canvas.ctrl?.parentOf(at.id);
+  return place !== undefined && canvas.ctrl!.fitsIn(place.parentId, place.slotId, type);
+}
+
+/** The types that can go at `at`, as the palette lists them. */
+function fittingTypes(canvas: CanvasInternals, at: QuickAddAt): BuilderComponentType[] {
   const controller = canvas.ctrl;
   if (!controller) {
     return [];
   }
-  return controller
-    .offeredTypes()
-    .filter((entry) => entry.type !== "form" && controller.fitsAfter(afterId, entry.type));
+  return controller.offeredTypes().filter((entry) => entry.type !== "form" && fitsAt(canvas, at, entry.type));
 }
 
 /** What the grid shows for `query`: the common types first, unfiltered; the matches, filtered. */
@@ -133,7 +158,13 @@ export function quickAddShown(fitting: readonly BuilderComponentType[], query: s
   return [...common, ...rest].slice(0, QUICK_ADD_SIZE);
 }
 
-function openQuickAdd(canvas: CanvasInternals, afterId: string, anchor: HTMLElement, icons: IconSet): void {
+function openQuickAdd(
+  canvas: CanvasInternals,
+  at: QuickAddAt,
+  anchor: HTMLElement,
+  icons: IconSet,
+  returnTo: HTMLElement | undefined
+): void {
   closeQuickAdd(canvas, false);
   const pane = canvas.root.querySelector<HTMLElement>(".panel--canvas");
   const controller = canvas.ctrl;
@@ -142,7 +173,7 @@ function openQuickAdd(canvas: CanvasInternals, afterId: string, anchor: HTMLElem
   }
   const t = (key: Parameters<typeof canvas.words.text>[0], params?: Record<string, string | number>): string =>
     esc(canvas.words.text(key, params));
-  const name = readingOrder(controller.canvasTreeView()).find((entry) => entry.id === afterId)?.label || afterId;
+  const name = readingOrder(controller.canvasTreeView()).find((entry) => entry.id === at.id)?.label || at.id;
   const card = document.createElement("div");
   card.className = "quick-add";
   card.dataset.quickAdd = "";
@@ -152,14 +183,15 @@ function openQuickAdd(canvas: CanvasInternals, afterId: string, anchor: HTMLElem
     <div class="quick-add-grid" role="group" aria-label="${t("canvas.quickAdd.dialog")}" data-quick-add-list></div>
     <p class="quick-add-none" data-quick-add-none hidden>${t("canvas.quickAdd.none")}</p>
     <div class="quick-add-foot">${
-      canvas.hasAttribute("data-quick-add-all-off")
+      // The Components panel adds after the selection: it has no way to the place before the first.
+      canvas.hasAttribute("data-quick-add-all-off") || at.before
         ? ""
         : `<button type="button" class="quick-add-all" data-quick-add-all>${t("canvas.quickAdd.all")}</button>`
-    }<span class="quick-add-where">${t("canvas.quickAdd.after", { name })}</span></div>`;
+    }<span class="quick-add-where">${t(at.before ? "canvas.quickAdd.before" : "canvas.quickAdd.after", { name })}</span></div>`;
   pane.append(card);
-  const state: OpenCard = { afterId, card, anchor, icons, fitting: fittingTypes(canvas, afterId) };
+  const state: OpenCard = { at, card, anchor, returnTo, icons, fitting: fittingTypes(canvas, at) };
   opened.set(canvas, state);
-  anchor.setAttribute("aria-expanded", "true");
+  expander(state)?.setAttribute("aria-expanded", "true");
   fill(state, "");
   place(pane, card, anchor);
   card.addEventListener("input", () => fill(state, filterOf(card).value));
@@ -176,8 +208,8 @@ function openQuickAdd(canvas: CanvasInternals, afterId: string, anchor: HTMLElem
   state.unbind = () => page?.removeEventListener("scroll", onScroll);
   card.addEventListener("focusout", (event) => {
     const next = event.relatedTarget as Node | null;
-    // Focus moving within the card, or back to the + (whose click toggles), keeps it open.
-    if (next && (card.contains(next) || next === anchor)) {
+    // Focus moving within the card, or back to what opened it (whose click toggles), keeps it open.
+    if (next && (card.contains(next) || next === anchor || next === returnTo)) {
       return;
     }
     if (opened.get(canvas) === state) {
@@ -196,12 +228,18 @@ export function syncQuickAdd(canvas: CanvasInternals): void {
   if (!state) {
     return;
   }
-  if (canvas.previewingValue || !state.anchor.isConnected || canvas.ctrl?.parentOf(state.afterId) === undefined) {
+  if (canvas.previewingValue || !state.anchor.isConnected || canvas.ctrl?.parentOf(state.at.id) === undefined) {
     closeQuickAdd(canvas, false);
   }
 }
 
-/** Puts the card away; `restoreFocus` returns focus to the canvas page, where the keyboard was. */
+/** The button that says the card is open: the toolbar's Add after, or the + pressed. */
+function expander(state: OpenCard): HTMLElement | undefined {
+  const button = state.returnTo ?? state.anchor;
+  return button.localName === "button" ? button : undefined;
+}
+
+/** Puts the card away; `restoreFocus` returns focus to what opened it (the canvas page, for a + or A). */
 export function closeQuickAdd(canvas: CanvasInternals, restoreFocus: boolean): void {
   const state = opened.get(canvas);
   if (!state) {
@@ -209,10 +247,11 @@ export function closeQuickAdd(canvas: CanvasInternals, restoreFocus: boolean): v
   }
   opened.delete(canvas);
   state.unbind?.();
-  state.anchor.removeAttribute("aria-expanded");
+  expander(state)?.removeAttribute("aria-expanded");
   state.card.remove();
   if (restoreFocus) {
-    canvas.root.querySelector<HTMLElement>(".canvas-page")?.focus({ preventScroll: true });
+    const back = state.returnTo?.isConnected ? state.returnTo : canvas.root.querySelector<HTMLElement>(".canvas-page");
+    back?.focus({ preventScroll: true });
   }
 }
 
@@ -237,8 +276,8 @@ function fill(state: OpenCard, query: string): void {
 }
 
 /**
- * Under the + when the card fits below it in the canvas pane, else above it; centred on the +,
- * kept inside the pane's sides.
+ * Under the + (or the component) when the card fits below it in the canvas pane, else above it;
+ * centred on it, kept inside the pane's sides.
  */
 function place(pane: HTMLElement, card: HTMLElement, anchor: HTMLElement): void {
   const paneBox = pane.getBoundingClientRect();
@@ -257,14 +296,21 @@ function place(pane: HTMLElement, card: HTMLElement, anchor: HTMLElement): void 
 }
 
 function pick(canvas: CanvasInternals, state: OpenCard, type: string): void {
-  closeQuickAdd(canvas, true);
+  // The new component is selected on the canvas: the keyboard goes there, not back to the toolbar.
+  closeQuickAdd(canvas, false);
+  canvas.root.querySelector<HTMLElement>(".canvas-page")?.focus({ preventScroll: true });
   const controller = canvas.ctrl;
   // The form may have moved under the card (an undo): a type that no longer fits there is not added elsewhere.
-  if (!controller || !controller.fitsAfter(state.afterId, type)) {
+  const place = controller?.parentOf(state.at.id);
+  if (!controller || !place || !fitsAt(canvas, state.at, type)) {
     return;
   }
   canvas.guarded(() => {
-    controller.requestAddAfter(type, state.afterId);
+    if (state.at.before) {
+      controller.requestAddAt(type, place.parentId, place.slotId, place.index);
+    } else {
+      controller.requestAddAfter(type, state.at.id);
+    }
   });
 }
 
@@ -281,7 +327,7 @@ function onClick(canvas: CanvasInternals, state: OpenCard, event: Event): void {
     closeQuickAdd(canvas, false);
     const controller = canvas.ctrl;
     canvas.guarded(() => {
-      controller?.requestSelect(state.afterId);
+      controller?.requestSelect(state.at.id);
       canvas.dispatchEvent(new CustomEvent("canvas-open-components", { bubbles: true, composed: true }));
     });
   }

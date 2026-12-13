@@ -676,9 +676,11 @@ export const CANVAS_PANEL_STYLES = `
     clip: rect(0 0 0 0); white-space: nowrap; border: 0;
   }
   /*
-   * The canvas bar and the selection bar sit in fixed places over the part of the canvas the
-   * drawers leave showing: --db-side-w and --db-props-w say how far each reaches (capped as the
-   * page's margins are, above). Nothing is measured; neither bar is ever attached to a field.
+   * The canvas bar and the selection bar sit over the part of the canvas the drawers leave
+   * showing: --db-side-w and --db-props-w say how far each reaches (capped as the page's margins
+   * are, above). The selection bar is attached to the selected component, over its top end
+   * corner: canvas-selection-place.ts measures it and sets --selection-top (from the pane's top)
+   * and --selection-end (from the zone's end edge in).
    */
   .canvas-bar-zone, .selection-zone {
     position: absolute; z-index: var(--db-z-canvas-ui);
@@ -691,8 +693,8 @@ export const CANVAS_PANEL_STYLES = `
   .canvas-bar-zone { top: var(--db-gap, 12px); justify-content: center; }
   /* Room for the bars, so neither covers the sheet's first or last row. */
   .panel--canvas[data-canvas-bar-shown] .canvas-page { padding-top: calc(var(--db-gap, 12px) + 52px); }
-  .panel--canvas[data-selection-shown] .canvas-page { padding-bottom: calc(var(--db-gap, 12px) + 64px); }
-  .selection-zone { bottom: var(--db-gap, 12px); }
+  .selection-zone { top: var(--selection-top, var(--db-gap, 12px)); justify-content: flex-end; padding-inline-end: var(--selection-end, 0px); }
+  .panel--canvas[data-dragging] .selection-zone { display: none; }
   .canvas-bar-zone[hidden], .selection-zone[hidden], .canvas-devices[hidden], .canvas-zoom[hidden], .canvas-previewing[hidden], .canvas-bar[hidden] { display: none; }
   /*
    * Both bars answer the room the drawers leave them: each zone is a container. A wide canvas
@@ -782,8 +784,9 @@ export const CANVAS_PANEL_STYLES = `
   .selection-btn:disabled { opacity: .4; cursor: default; }
   .selection-btn:focus-visible { outline: 2px solid var(--db-focus-on-dark); outline-offset: -2px; }
   .selection-btn[data-selection-action="delete"] { margin-inline-start: var(--db-space-1); }
-  /* The canvas's icon buttons carry the shared tooltips (TIP_STYLES): below the canvas bar, above the selection bar. */
+  /* The canvas's icon buttons carry the shared tooltips (TIP_STYLES): below the canvas bar, above the selection bar (below it when it is held to the top edge). */
   .selection-btn[data-tip]::after { top: auto; bottom: calc(100% + 10px); }
+  .selection-zone[data-held] .selection-btn[data-tip]::after { top: calc(100% + 10px); bottom: auto; }
   @media (pointer: coarse) {
     .canvas-tool, .selection-btn { inline-size: 44px; block-size: 44px; }
   }
@@ -791,12 +794,12 @@ export const CANVAS_PANEL_STYLES = `
     .canvas-bar, .selection-bar { border: 1px solid CanvasText; }
     .selection-btn:disabled { color: GrayText; opacity: 1; }
   }
-  .selection-edit[hidden] { display: none; }
+  .selection-btn[hidden] { display: none; }
   /*
    * The phone tier: the shell's data-phone, set on this element. The canvas is the
    * phone's width and has no toolbar: Try it is on the top row, zoom and Show hidden are in the menu drawer. Two pills stay, each only
    * when it applies: the steps stepper, and Previewing. The selection bar
-   * runs the width above the bottom bar, Edit first.
+   * runs the width above the bottom bar, Edit first, not attached to the component.
    */
   :host([data-phone]) .canvas-more,
   :host([data-phone]) .canvas-more-pop,
@@ -817,7 +820,7 @@ export const CANVAS_PANEL_STYLES = `
   :host([data-phone]) .canvas-surface:not([data-sheet-fixed]) { width: 100% !important; max-width: none !important; }
   :host([data-phone]) .sheet-grip { display: none; }
   :host([data-phone]) .panel--canvas[data-try-shown] .canvas-page { padding-right: var(--db-gap, 8px); }
-  :host([data-phone]) .selection-zone { inset-inline: var(--db-gap, 8px); bottom: calc(var(--db-bottom-bar-h, 0px) + var(--db-gap, 8px)); }
+  :host([data-phone]) .selection-zone { inset-inline: var(--db-gap, 8px); top: auto; bottom: calc(var(--db-bottom-bar-h, 0px) + var(--db-gap, 8px)); justify-content: center; padding-inline-end: 0; }
   :host([data-phone]) .selection-bar { width: 100%; min-block-size: 48px; padding: 2px; }
   :host([data-phone]) .selection-name { flex: 1; min-width: 0; padding: 0 var(--db-space-1); }
   :host([data-phone]) .selection-btn { inline-size: 44px; block-size: 44px; }
@@ -907,7 +910,8 @@ function sheetSchemeRules(): string {
  *   hover. Hidden by display, not opacity or visibility: a hidden + takes no click, so it never
  *   covers the top of the field below, and no room, so it never makes a scroll box (a data grid's)
  *   scrollable. A container shows its own only while none of its fields is hovered, so one + shows
- *   at a time. None in a row laid side by side (a data grid's columns), where below is not after.
+ *   at a time. The first in its slot has a second + on its top edge, which adds before it. In a row
+ *   laid side by side (a data grid's columns) the + is on the end edge, the line down the gap.
  *   No hover, no +: a phone or a touch screen adds with Add, after the selection.
  *
  * - `.db-node--hidden`: A component the form is currently hiding, shown only because build mode asked
@@ -1025,8 +1029,13 @@ export const CANVAS_CHROME_STYLES = `
   .db-add-after:is(:hover, [aria-expanded="true"]) + .db-add-line { display: block; }
   .db-add-after:hover { background-color: var(--db-accent-hover); }
   .db-add-after:focus-visible { outline: 2px solid var(--db-focus); outline-offset: 2px; }
-  .db-dragging .db-add-after, .db-dragging .db-add-line,
-  [data-axis="horizontal"] .db-add-after, [data-axis="horizontal"] .db-add-line { display: none !important; }
+  .db-add-before { top: -8px; }
+  .db-add-line--before { top: -9px; }
+  [data-axis="horizontal"] .db-add-after { top: 50%; left: auto; inset-inline-start: calc(100% - 4px); translate: 0 -50%; }
+  [data-axis="horizontal"] .db-add-before { inset-inline-start: -20px; }
+  [data-axis="horizontal"] .db-add-line { top: 0; bottom: 0; left: auto; right: auto; inset-inline-start: calc(100% + 7px); width: 2px; height: auto; }
+  [data-axis="horizontal"] .db-add-line--before { inset-inline-start: -9px; }
+  .db-dragging .db-add-after, .db-dragging .db-add-line { display: none !important; }
   :host([data-phone]) .db-add-after, :host([data-phone]) .db-add-line { display: none; }
   @media (hover: none) { .db-add-after, .db-add-line { display: none; } }
 

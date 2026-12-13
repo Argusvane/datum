@@ -75,6 +75,8 @@ export interface CanvasHooksOptions {
   regionOwner?: { id: string; label(): string } | undefined;
   /** Drawn id -> the id whose box it is part of (a field inside a placed form container -> the placement). */
   partOf?: ReadonlyMap<string, string> | undefined;
+  /** The components first in their slot: they carry a second quick add +, on their top edge, that adds before them. */
+  firstInSlot?: ReadonlySet<string> | undefined;
 }
 
 /** The regions a journey page draws its own heading, counter and buttons in: the step's chrome on the canvas. */
@@ -112,7 +114,8 @@ function nodeChrome(
   words: BuilderTextOptions | undefined,
   container: boolean,
   note: string | undefined,
-  paperOnly: boolean
+  paperOnly: boolean,
+  first: boolean
 ): TemplateResult {
   // The chip reads the type name as stored; a data grid's `dataGrid` reads from the catalog.
   const tag = container
@@ -125,9 +128,13 @@ function nodeChrome(
     : paperOnly
       ? html`<span class="db-tag db-tag--hidden" data-db-paper-only title=${builderText("canvas.paperOnlyTitle", undefined, words)}>${builderText("canvas.paperOnly", undefined, words)}</span>`
       : nothing;
-  // The icon set's markup is trusted like the builder's own. The add button after the box is the
-  // quick add's (canvas-quick-add.ts): a pointer's way in, so out of the Tab order, as the grip is.
-  return html`<button type="button" class="db-add-after" data-db-add-after=${model.id} tabindex="-1" aria-label=${builderText("canvas.quickAdd.here", undefined, words)}></button><span class="db-add-line" aria-hidden="true"></span><span class="db-handle" draggable="true" data-db-handle=${model.id} title=${builderText("canvas.dragTitle", undefined, words)}>${unsafeHTML(
+  // The quick add's + after the box (canvas-quick-add.ts), and before it for the first in its slot: a
+  // pointer's way in, so out of the Tab order, as the grip is. The icon set's markup is trusted like the builder's own.
+  const here = builderText("canvas.quickAdd.here", undefined, words);
+  const before = first
+    ? html`<button type="button" class="db-add-after db-add-before" data-db-add-before=${model.id} tabindex="-1" aria-label=${here}></button><span class="db-add-line db-add-line--before" aria-hidden="true"></span>`
+    : nothing;
+  return html`${before}<button type="button" class="db-add-after" data-db-add-after=${model.id} tabindex="-1" aria-label=${here}></button><span class="db-add-line" aria-hidden="true"></span><span class="db-handle" draggable="true" data-db-handle=${model.id} title=${builderText("canvas.dragTitle", undefined, words)}>${unsafeHTML(
     renderIcon(icons, "drag-handle", { size: DRAG_HANDLE_SIZE })
   )}</span>${tag}${note === undefined ? hidden : html`${hidden}<span class="db-tag db-tag--note" data-db-tag>${note}</span>`}`;
 }
@@ -189,7 +196,7 @@ export function buildCanvasHooks(options: CanvasHooksOptions): CanvasHooks {
       // previewing). A designer's own face stays live: its buttons are the builder's.
       const live = options.liveTypes?.has(model.type) === true;
       const paper = paperOnly === true;
-      return html`<div class=${classes(model, container, paper)} data-component-id=${model.id}>${nodeChrome(model, icons, words, container, options.tags?.get(model.id), paper)}<div class="db-leaf" ?inert=${!live}>${content}</div>${noOptionsHint(
+      return html`<div class=${classes(model, container, paper)} data-component-id=${model.id}>${nodeChrome(model, icons, words, container, options.tags?.get(model.id), paper, options.firstInSlot?.has(model.id) === true)}<div class="db-leaf" ?inert=${!live}>${content}</div>${noOptionsHint(
         model,
         words
       )}</div>`;
@@ -207,7 +214,7 @@ export function buildCanvasHooks(options: CanvasHooksOptions): CanvasHooks {
       }
       // Never inert: a container's drawing holds nodes and drop zones of its own.
       const paper = info.paperOnly === true;
-      return html`<div class=${classes(info.model, true, paper)} data-component-id=${info.model.id}>${nodeChrome(info.model, icons, words, true, options.tags?.get(info.model.id), paper)}${drawn}</div>`;
+      return html`<div class=${classes(info.model, true, paper)} data-component-id=${info.model.id}>${nodeChrome(info.model, icons, words, true, options.tags?.get(info.model.id), paper, options.firstInSlot?.has(info.model.id) === true)}${drawn}</div>`;
     },
 
     emptySlot(info: { containerId: string; slotId: string }): TemplateResult | typeof nothing {
