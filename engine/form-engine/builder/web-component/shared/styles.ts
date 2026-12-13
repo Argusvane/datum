@@ -763,6 +763,16 @@ export const CANVAS_PANEL_STYLES = `
   .canvas-zoom { grid-column: 3; grid-row: 1; justify-self: end; display: inline-flex; align-items: center; gap: 2px; }
   .canvas-zoom-word { inline-size: auto; min-inline-size: 32px; padding: 0 var(--db-space-2); font: inherit; font-weight: 500; font-variant-numeric: tabular-nums; }
   .canvas-zoom-word[data-canvas-zoom-level] { min-inline-size: 48px; }
+  /* After the row's own rules, which they change (same weight, so the later one wins). */
+  @container db-canvas-bar (max-width: 519px) {
+    /* The ends as wide as they are, the middle what is left (centred in it): three equal columns let the zoom run under the middle. */
+    .canvas-bar { grid-template-columns: auto minmax(0, 1fr) auto; }
+    .canvas-mid { justify-self: center; max-inline-size: 100%; overflow: hidden; }
+  }
+  /* Tighter, the zoom keeps out and in: Fit has its key (0), and the steps reach 100% again. */
+  @container db-canvas-bar (max-width: 399px) {
+    .canvas-zoom .canvas-zoom-word { display: none; }
+  }
   /* A mode's worded action (Suggest mappings): a tool as wide as its words. */
   .canvas-tool.canvas-word { inline-size: auto; padding: 0 var(--db-space-3); font: inherit; font-weight: 500; white-space: nowrap; }
   .canvas-tool[hidden] { display: none; }

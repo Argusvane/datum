@@ -68,7 +68,7 @@ The canvas is the form as it will be drawn, with editing around it.
 
 **Deleting.** Delete, or the Delete key, asks first. If rules, journey pages or PDF layouts read the component, the question lists them and offers to remove those references too; without that they stay, and are flagged as missing.
 
-**Zoom and pan.** A row along the top of the sheet holds the width buttons at its start and the zoom at its end. They show the form at desktop (1280), tablet (768) or phone (390) width, and zoom in steps from 25% to 200%. Fit shows the whole form. On a narrow canvas the widths fold behind one ⋯ button, and the zoom stays on the row. Drag the sheet's edges for a width of your own, and drag empty canvas or hold Shift with the arrow keys to pan. Every key is in [Keyboard shortcuts](/shortcuts).
+**Zoom and pan.** A row along the top of the sheet holds the width buttons at its start and the zoom at its end. They show the form at desktop (1280), tablet (768) or phone (390) width, and zoom in steps from 25% to 200%. Fit shows the whole form. On a narrow canvas the widths fold behind one ⋯ button, and the zoom stays on the row; on a very narrow one it keeps only zoom out and in (press 0 to fit). Drag the sheet's edges for a width of your own, and drag empty canvas or hold Shift with the arrow keys to pan. Every key is in [Keyboard shortcuts](/shortcuts).
 
 **Steps and tabs.** On a form with steps, the middle of that row names the step ("Step 2 of 4 · Business details"), with Previous step and Next step buttons to bring each into view.
 
