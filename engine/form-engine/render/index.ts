@@ -64,8 +64,8 @@ export {
   type PresentedPrintDocument
 } from "./web-component/print-frame.js";
 export * from "./web-component/submission-download.js";
-export * from "./react/interactive-renderer.js";
-export * from "./readonly/readonly-renderer.js";
+export * from "./core/interactive-renderer.js";
+export * from "./core/readonly-renderer.js";
 export * from "./web-component/locale-select-element.js";
 export {
   adoptRootStyles,

@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { FormDefinition } from "@argusvane/datum-engine";
 import { createWebAuthnSigningProvider, normalizeSigningFormat, signedCanonicalOf } from "@argusvane/datum-engine";
 
-import { createSoftwareAuthenticator } from "../../../engine/tests/webauthn-fixture.js";
+import { createSoftwareAuthenticator } from "../../../engine/tests/render/webauthn-fixture.js";
 import {
   InMemorySubmissionStore,
   catalogKeyOf,

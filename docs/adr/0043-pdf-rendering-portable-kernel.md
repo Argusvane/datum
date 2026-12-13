@@ -306,7 +306,7 @@ slim renderer bundle (ADR 0045).
 
 - The engine has `core/schema/pdf-layout.ts`, `render/pdf/*`, `registry/pdf/*`,
   `builder/pdf-designer/*` and a `pdf` branch in the orchestrator; it takes no dependency for
-  them. `engine/tests/barrel-node-import.test.ts` and `check-architecture-boundaries.mjs` keep
+  them. `engine/tests/agent/barrel-node-import.test.ts` and `check-architecture-boundaries.mjs` keep
   applying.
 - Two portable programs exist (validation, PDF), each with its own ABI version and resource
   profile. They share the QuickJS program host and the stable-stringify rule.

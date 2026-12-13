@@ -133,6 +133,12 @@ a different server.
 There is no root vitest config. Tests run per package, from the package directory or through the root forwarders;
 running vitest from the repository root gives spurious failures.
 
+The engine's tests sit in `engine/tests/<layer>/`, one folder per layer of `engine/form-engine` (`core`, `render`,
+`runtime`, `builder`, `agent` and the rest): a test goes in the folder of the layer it tests, so
+`npx vitest run tests/builder` runs the builder's. Suites that cross the layers keep folders of their own
+(`integration`, `form-tests`), the shared fixtures are in `fixtures`, and a helper that tests in several folders use
+sits in `engine/tests` itself.
+
 ## Generated files
 
 Do not edit these by hand; change the source and regenerate. Each has a `--check` form that CI or a test runs.

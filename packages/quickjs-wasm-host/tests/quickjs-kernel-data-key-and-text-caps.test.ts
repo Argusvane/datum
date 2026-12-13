@@ -6,7 +6,7 @@ import { createQuickJsValidationHost } from "../src/index.js";
 import { SLOW_FACTOR } from "./slow-machine.js";
 
 // More kernel hardening on the real QuickJS program: what
-// engine/tests/kernel-data-key-and-text-caps.test.ts asserts in-process, asserted where the program runs.
+// engine/tests/validation/kernel-data-key-and-text-caps.test.ts asserts in-process, asserted where the program runs.
 // A columns-shape grid is normalized first, so a cell's error names the field
 // inside the row, and a choice in a row is reported as a section's field (index-free path, keys).
 

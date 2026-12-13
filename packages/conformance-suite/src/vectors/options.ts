@@ -21,7 +21,7 @@ import type { Fixture, Variant, Vector, VectorInput } from "./schema.js";
  * are the S1 vectors of the suite: a program that stores a value the form does not offer has
  * stopped being a gate. Paths come from the fixture form (`addr.pick`, `tags`, `rows`).
  */
-const OPTIONS_TESTS = "engine/tests/portable-options.test.ts";
+const OPTIONS_TESTS = "engine/tests/validation/portable-options.test.ts";
 const QUICKJS_KERNEL_TESTS = "packages/quickjs-wasm-host/tests/quickjs-kernel-limits.test.ts";
 const everywhere = { program: RUNS, endpoint: RUNS, parity: RUNS } as const;
 const programOnly = { program: RUNS, endpoint: false, parity: false } as const;
@@ -405,7 +405,7 @@ export const OPTIONS_VECTORS: Vector[] = [
     provenance: {
       tests: [
         {
-          path: "engine/tests/kernel-data-key-and-text-caps.test.ts",
+          path: "engine/tests/validation/kernel-data-key-and-text-caps.test.ts",
           name: "keeps the check when the other component is anything but a plain text input"
         }
       ]
@@ -467,7 +467,7 @@ export const OPTIONS_VECTORS: Vector[] = [
     provenance: {
       tests: [
         {
-          path: "engine/tests/kernel-data-key-and-text-caps.test.ts",
+          path: "engine/tests/validation/kernel-data-key-and-text-caps.test.ts",
           name: "refuses a nested object, a list holding one, a null item and a record entry that is not a boolean"
         }
       ]
@@ -493,7 +493,7 @@ export const OPTIONS_VECTORS: Vector[] = [
     attacker: "filler",
     provenance: {
       tests: [
-        { path: "engine/tests/kernel-data-key-and-text-caps.test.ts" },
+        { path: "engine/tests/validation/kernel-data-key-and-text-caps.test.ts" },
         { path: "packages/quickjs-wasm-host/tests/quickjs-kernel-data-key-and-text-caps.test.ts" }
       ]
     },
@@ -542,7 +542,7 @@ export const OPTIONS_VECTORS: Vector[] = [
     attacker: "filler",
     provenance: {
       tests: [
-        { path: "engine/tests/portable-kernel.test.ts", name: "a data grid's row count" },
+        { path: "engine/tests/validation/portable-kernel.test.ts", name: "a data grid's row count" },
         { path: "packages/quickjs-wasm-host/tests/quickjs-data-grid.test.ts" }
       ]
     },

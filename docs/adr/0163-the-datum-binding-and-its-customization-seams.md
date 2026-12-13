@@ -63,7 +63,7 @@ literal as its fallback, and no colour is bare: every colour is `var(--token, <l
 form with no tokens set still paints from the engine's literals.
 
 The manifest of those properties is `datum/tokens.ts` (`FORM_TOKENS`, in tiers `base`, `derived`
-and `geometry`), and an engine test (`engine/tests/live-datum-css.test.ts`) holds the manifest and
+and `geometry`), and an engine test (`engine/tests/render/live-datum-css.test.ts`) holds the manifest and
 the sheet to each other both ways, so a token the sheet starts reading is a manifest entry before
 it ships. The values themselves are the studio look in `datum/default-tokens.ts`:
 `DATUM_TOKENS` for light, `DATUM_DARK_TOKENS` for dark. The rules read the renderer's state hooks
@@ -147,7 +147,7 @@ drawn to its own floors, so the two are one form in two palettes. Text, muted te
 error and white text on every filled button variant hold 4.5:1 on white and on the light well; the
 input line holds 3:1, the error line 3:1, and the well stays 1.15:1 off the surface. The dark set
 names every colour the sheet reads, so no light fallback shows through, at 4.5:1 text, 3:1 input
-borders and surface steps an HDR display cannot flatten. `engine/tests/datum-token-contrast.test.ts`
+borders and surface steps an HDR display cannot flatten. `engine/tests/render/datum-token-contrast.test.ts`
 resolves every text-on-fill and boundary-on-fill pair the stylesheet draws, in both sets, against
 the WCAG 2.2 AA floors.
 
@@ -184,7 +184,7 @@ native date picker, font sizes in rem, hints, errors and counts at 13px with a d
 error, a number drawn as a text box with a numeric `inputmode`, an error summary that takes focus
 on an invalid submit, a default notice that leads with its kind word, and a dark affix at 4.5:1.
 The rules are listed in the guide, section 5, and held by
-`engine/tests/default-themes-gc-practices.test.ts`, with `datum-token-contrast.test.ts` and
+`engine/tests/render/default-themes-gc-practices.test.ts`, with `datum-token-contrast.test.ts` and
 `live-datum-css.test.ts`.
 
 ### The seams
@@ -226,7 +226,7 @@ setting they use for any binding.
 
 ## Consequences
 
-- One binding to maintain for Datum's look. `engine/tests/live-datum-options.test.ts` holds each
+- One binding to maintain for Datum's look. `engine/tests/render/live-datum-options.test.ts` holds each
   seam to a change in the drawn tree.
 - Every form drawn with the `datum` binding shows the studio look, on the canvas and on its own
   page, and so does whatever a design-system binding leaves to Datum's adapters (tinted by that

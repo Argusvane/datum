@@ -240,4 +240,4 @@ leaves out:
 | drawables remembering their block; running regions as artifacts | `packages/pdf-kernel/src/kernel/layout.ts` |
 | marked content, elements, parent tree, widgets, `MarkInfo` | `packages/pdf-kernel/src/kernel/tagging.ts`, driven from `writer.ts` (`writePages`) |
 | `/Lang`, title, `DisplayDocTitle` | `writer.ts` (`writeMetadata`) |
-| tests | `packages/pdf-kernel/tests/kernel-tagging.test.ts`; `engine/tests/pdf-layout-schema.test.ts`, `pdf-render-model.test.ts` for the setting |
+| tests | `packages/pdf-kernel/tests/kernel-tagging.test.ts`; `engine/tests/core/pdf-layout-schema.test.ts`, `pdf-render-model.test.ts` for the setting |

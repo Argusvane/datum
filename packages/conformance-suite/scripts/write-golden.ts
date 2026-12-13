@@ -62,7 +62,7 @@ const documents = [
 });
 
 // The golden case runs over the context as a host sends it: serialized by the ABI (keys sorted), which
-// is the order a program sees. engine/tests/golden-fixture.ts runs the same case over the object literal
+// is the order a program sees. engine/tests/validation/golden-fixture.ts runs the same case over the object literal
 // (insertion order) and so pins other bytes, the same length; the suite pins what a program returns.
 const wireContext = JSON.parse(
   new JsonWasmAbi().serializeContext(goldenCaseContext() as never, WasmValidationHost.STRICT_POLICY)

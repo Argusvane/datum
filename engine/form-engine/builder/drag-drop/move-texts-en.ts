@@ -3,7 +3,7 @@
  * canvas loads on the first Move to... or `M`, kept out of the eager table in
  * `logic/builder-texts.ts` (to keep the eager bundle small). Read only by `move-ui.ts`,
  * through this module's `areaWords`; a host catalog words them by key as any other.
- * `engine/tests/builder-texts.test.ts` holds each key to exactly one table and each table to its
+ * `engine/tests/builder/builder-texts.test.ts` holds each key to exactly one table and each table to its
  * own readers. The selection bar's own button ("Move to…") is drawn with the bar, so its two
  * keys are the canvas's (`canvas.action.move` and `canvas.action.moveTip` in `logic/builder-texts.ts`).
  */

@@ -75,9 +75,9 @@ flowchart LR
 4. **Record.** The accepted submission is stored where you decide, and the same definition
    produces the PDF record.
 
-The engine at the centre is plain TypeScript and knows nothing about HTML frameworks. The form,
-the builder, print and PDF are all views over the same form state, which is why they agree with
-each other.
+At the centre of the engine is its core: the definition, its state and its rules, in plain
+TypeScript with no DOM and no UI framework. The form, the builder, print and PDF are all views
+drawn over the same form state, which is why they agree with each other.
 
 ## A quick taste
 

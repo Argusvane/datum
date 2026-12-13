@@ -10,7 +10,7 @@ import type { Fixture, PluginSource, Variant, Vector, VectorInput } from "./sche
  * filler (or the public definition) can read.
  */
 const QUICKJS_KERNEL_TESTS = "packages/quickjs-wasm-host/tests/quickjs-kernel-limits.test.ts";
-const KERNEL_LIMIT_TESTS = "engine/tests/kernel-limits-and-secrecy.test.ts";
+const KERNEL_LIMIT_TESTS = "engine/tests/validation/kernel-limits-and-secrecy.test.ts";
 const MARKER = "ZZSECRETZZ";
 
 const run = (values: Record<string, Json>, logLevel?: string): VectorInput => ({
@@ -118,7 +118,7 @@ export const SECRECY_VECTORS: Vector[] = [
     class: "secrecy",
     severity: "S3",
     attacker: "author",
-    provenance: { tests: [{ path: "engine/tests/inspect.test.ts", name: "inspect: public" }] },
+    provenance: { tests: [{ path: "engine/tests/validation/inspect.test.ts", name: "inspect: public" }] },
     input: inspect("public", secretDefinition()),
     expect: all({ op: "answerPath", path: "ok", equals: true }, quiet)
   }),
@@ -128,7 +128,7 @@ export const SECRECY_VECTORS: Vector[] = [
     class: "secrecy",
     severity: "S3",
     attacker: "author",
-    provenance: { tests: [{ path: "engine/tests/inspect.test.ts", name: "inspect: check" }] },
+    provenance: { tests: [{ path: "engine/tests/validation/inspect.test.ts", name: "inspect: check" }] },
     input: inspect("check", secretDefinition()),
     expect: all(
       { op: "answerPath", path: "ok", equals: true },
@@ -154,7 +154,7 @@ export const SECRECY_VECTORS: Vector[] = [
     class: "secrecy",
     severity: "S4",
     attacker: "author",
-    provenance: { tests: [{ path: "engine/tests/inspect.test.ts", name: "inspect: public" }] },
+    provenance: { tests: [{ path: "engine/tests/validation/inspect.test.ts", name: "inspect: public" }] },
     gate: { status: "enforced" },
     input: inspect(
       "public",

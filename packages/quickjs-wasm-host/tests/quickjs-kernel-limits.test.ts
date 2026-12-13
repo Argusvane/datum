@@ -12,7 +12,7 @@ import { QuickJsWasmHostAdapter, createQuickJsValidationHost } from "../src/inde
 import { SLOW_FACTOR } from "./slow-machine.js";
 
 // Kernel hardening on the real QuickJS program: what the in-process tests in
-// engine/tests/kernel-limits-and-secrecy.test.ts and portable-options.test.ts assert, asserted
+// engine/tests/validation/kernel-limits-and-secrecy.test.ts and portable-options.test.ts assert, asserted
 // again where the program runs inside the sandbox.
 
 const SECRET = "ZZSECRETZZ";

@@ -15,7 +15,7 @@
  *
  * Contrast (light): every surface step is at least 1.15:1, card outlines at least 2:1 against the
  * card and the backdrop, input borders 3:1, dividers 1.5:1 — floors an HDR display's tone mapping
- * cannot flatten — and text 4.5:1 (WCAG 2.2 AA). `tests/builder-default-tokens.test.ts` holds the dark
+ * cannot flatten — and text 4.5:1 (WCAG 2.2 AA). `tests/builder/builder-default-tokens.test.ts` holds the dark
  * palette to these floors and the light accent and its ink to 4.5:1.
  */
 

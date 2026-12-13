@@ -9,7 +9,7 @@ import {
   type SignedSubmissionDocument
 } from "@argusvane/datum-engine";
 
-import { createSoftwareAuthenticator } from "../../../engine/tests/webauthn-fixture.js";
+import { createSoftwareAuthenticator } from "../../../engine/tests/render/webauthn-fixture.js";
 import { inspectEnvelopeSignatures, summarize, type EnvelopeVerifierDeps } from "../src/index.js";
 
 const RP = "localhost";

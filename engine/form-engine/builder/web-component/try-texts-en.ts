@@ -2,7 +2,7 @@
  * Try it's English (a lazy chunk the builder loads on the first Try it), kept out of the eager table in `logic/builder-texts.ts` so the builder entry
  * carries none of it (the entry's size budget). Every key here is read only by code
  * in that chunk, through this module's `builderText` and its kin (or `areaWords`, the builder words reading this table): the lookup is the builder's
- * one (`builderText`), this table only supplies the English. `engine/tests/builder-texts.test.ts`
+ * one (`builderText`), this table only supplies the English. `engine/tests/builder/builder-texts.test.ts`
  * holds each key to exactly one table and each table to its own readers.
  */
 import { areaText } from "../logic/builder-texts.js";

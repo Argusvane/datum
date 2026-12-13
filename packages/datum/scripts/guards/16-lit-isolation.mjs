@@ -20,7 +20,7 @@
 //     and no web-components source names the package (a binding is handed lit through
 //     `createBinding(lit)` and imports it as a type only).
 // The source checks read the source tree, not dist, so they hold before a build too. The
-// engine's own test (engine/tests/live-lit-isolation.test.ts) holds the same source rules.
+// engine's own test (engine/tests/render/live-lit-isolation.test.ts) holds the same source rules.
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";

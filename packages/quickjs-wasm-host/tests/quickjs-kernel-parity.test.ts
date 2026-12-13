@@ -998,7 +998,7 @@ describe("QuickJS vs in-process kernel parity (two genuinely different JS engine
       configuration: Record<string, unknown> = {},
       extra: Partial<ComponentNode> = {}
     ): ComponentNode => ({ id, type: "text", configuration, ...extra });
-    // The engine's parity fixture (engine/tests/journey-kernel-parity.test.ts), spelled out for this package.
+    // The engine's parity fixture (engine/tests/runtime/journey-kernel-parity.test.ts), spelled out for this package.
     const journey: Journey = {
       id: "reach",
       pages: [
@@ -1243,7 +1243,7 @@ describe("QuickJS vs in-process kernel parity (two genuinely different JS engine
       configuration: Record<string, unknown> = {},
       extra: Partial<ComponentNode> = {}
     ): ComponentNode => ({ id, type: "text", configuration, ...extra });
-    // The engine's parity fixture (engine/tests/journey-kernel-parity.test.ts `leftOut`), spelled out for this package:
+    // The engine's parity fixture (engine/tests/runtime/journey-kernel-parity.test.ts `leftOut`), spelled out for this package:
     // a two-page journey leaves most of the form off every page.
     const journey: Journey = {
       id: "short",
