@@ -3,6 +3,7 @@
  * width handed to its parts, the contained layout, full window and the page's scroll it holds,
  * and the light or dark scheme. Functions over the builder element.
  */
+import { watchBarFold } from "./bar-fold.js";
 import { setRootStyles } from "../../../render/web-component/root-styles.js";
 import { writeSchemeMemory, type BuilderScheme } from "../panel-memory.js";
 import { fullWindowGlyph } from "./glyphs-and-keys.js";
@@ -154,6 +155,7 @@ export function watchWidth(shell: ShellInternals): void {
   }
   window.addEventListener("resize", shell.onWindowResize);
   syncNarrow(shell);
+  watchBarFold(shell);
 }
 
 /** Reads the wrap's width and moves between the wide and the narrow layout when it crosses the line. */

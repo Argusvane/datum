@@ -14,8 +14,9 @@ primary action (Preview PDF in the PDF designer), Try it, a "Changes not saved" 
 unsaved (`saveState` is `"unsaved"`, which `<datum-form-builder>` sets from `dirty`; under 1440px of builder
 width only its dot shows, its words still read by screen readers and in its tooltip), the `toolbar-start`,
 `canvas-actions`, `toolbar`, `history`, `comments`, `publish` and `account` slots, the full-window button,
-and the menu. Under 1280px of builder width the tabs become a menu, and when a page's own controls still
-crowd the bar the tabs scroll rather than overlap them. The shell's `::part` names are `wrap`, `bar`,
+and the menu. Under 1280px of builder width the tabs become a menu, and wider too when they would not fit
+or would cut the document's name or its labels (a designer's bar, or a page's own controls); when the bar's
+controls would still run over one another, its end wraps onto a second row. The shell's `::part` names are `wrap`, `bar`,
 `bar-start`, `workspaces`, `documents` and `bar-end`.
 
 Try it is a pill with a play glyph; while trying it reads Back to editing, with a back arrow, in the
@@ -146,7 +147,8 @@ author is doing (ADR 0125); Journeys and PDF show while their side is on. `works
 (a workspace remembered under `persist-panels` wins), `hidden-workspaces` leaves some off, and
 `datum-builder-workspace-change` says when the author moves. A switch waits for an unapplied draft like any
 other. Give a strip item of your own `data-workspace="data"` (or several, space-separated) to show it in those
-workspaces only; without one it shows in all. Under 1280px of builder the workspace tabs become a menu.
+workspaces only; without one it shows in all. Under 1280px of builder the workspace tabs become a menu, and wider when they
+would not fit.
 
 The tabs count problems: Data the form's data-key clashes, Journeys the journeys' errors (checked when the
 page is idle), PDF the layouts' rule problems, and `builder.workspaceProblems = { … }` adds counts of your own.

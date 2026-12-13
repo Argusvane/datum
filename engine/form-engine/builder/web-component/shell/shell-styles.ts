@@ -187,6 +187,13 @@ ${Object.entries(PANEL_DRAWER_WIDTHS)
      * rest, the document's name giving way first.
      */
     .wrap[data-narrow] .bar { grid-template-columns: minmax(0, 1fr) auto max-content; }
+    /*
+     * Crowded (bar-fold.ts measures it): a designer's bar and a page's own controls want more
+     * than the bar has even with the workspaces folded. The leading column keeps what it cannot
+     * give (Back, the name's least, undo and redo), the workspaces' menu its width, and the end's
+     * controls wrap onto a second row rather than run over either.
+     */
+    .wrap .bar[data-bar-crowded] { grid-template-columns: minmax(min-content, 1fr) min-content minmax(0, max-content); }
     .bar-sep { width: var(--db-border-w, 1px); height: 22px; background: var(--db-line-divider); margin: 0 var(--db-space-1); }
     .bar-sep[hidden] { display: none; }
     /* An icon button on the bar: undo, redo, the show-hidden toggle, the tab menu, the add button. */
@@ -739,6 +746,9 @@ ${PANEL_BOX_STYLES}
       .workspace-tabs { display: none; }
       .workspace-menu { display: block; }
     }
+    /* Wider, the same when they do not fit beside a designer's bar or a page's controls (bar-fold.ts measures it). */
+    .bar[data-tabs-folded] .workspace-tabs { display: none; }
+    .bar[data-tabs-folded] .workspace-menu { display: block; }
     /* A coarse pointer (finger, pen) gets 44px targets everywhere (WCAG 2.5.5). */
     @media (pointer: coarse) {
       .bar, .body { --db-density-control-h: 44px; }

@@ -107,6 +107,26 @@ describe("the phone tier", () => {
     expect(q(element, "[data-menu-open-label]").textContent).toBe("Logic");
   });
 
+  it("puts the strip's items in the bottom bar's order, so Tab follows what is drawn, and back when wide", async () => {
+    const element = await mount();
+    const strip = (): string[] =>
+      [...shell(element).querySelectorAll<HTMLElement>("[data-strip] [data-panel]")].map((item) => item.dataset.panel!);
+    const home = [...strip()].sort(
+      (a, b) =>
+        Number(
+          q(element, `[data-strip] [data-panel="${a}"]`).closest("[data-strip-at]")?.getAttribute("data-strip-at")
+        ) -
+        Number(q(element, `[data-strip] [data-panel="${b}"]`).closest("[data-strip-at]")?.getAttribute("data-strip-at"))
+    );
+    expect(home.slice(0, 3)).toEqual(["form", "chrome", "components"]);
+    expect(strip().slice(0, 2)).toEqual(["outline", "form"]);
+    element.builder!.setWorkspace("logic");
+    expect(strip().slice(0, 4)).toEqual(["outline", "variables", "settings", "tests"]);
+    resizeTo(element, 1440);
+    await settle();
+    expect(strip()).toEqual(home);
+  });
+
   it("lays the strip and the rail flat: four items at most, the rest behind More", async () => {
     const element = await mount();
     expect(bottomBar(element)).toEqual(["add", "outline", "form", "more"]);

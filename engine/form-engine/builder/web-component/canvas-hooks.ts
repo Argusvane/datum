@@ -130,11 +130,12 @@ function nodeChrome(
       : nothing;
   // The quick add's + after the box (canvas-quick-add.ts), and before it for the first in its slot: a
   // pointer's way in, so out of the Tab order, as the grip is. The icon set's markup is trusted like the builder's own.
-  const here = builderText("canvas.quickAdd.here", undefined, words);
+  // Each names its place, as the card's foot does: a container's + and its last field's both show at once.
+  const name = model.label || model.id;
   const before = first
-    ? html`<button type="button" class="db-add-after db-add-before" data-db-add-before=${model.id} tabindex="-1" aria-label=${here}></button><span class="db-add-line db-add-line--before" aria-hidden="true"></span>`
+    ? html`<button type="button" class="db-add-after db-add-before" data-db-add-before=${model.id} tabindex="-1" title=${builderText("canvas.quickAdd.addBefore", { name }, words)}></button><span class="db-add-line db-add-line--before" aria-hidden="true"></span>`
     : nothing;
-  return html`${before}<button type="button" class="db-add-after" data-db-add-after=${model.id} tabindex="-1" aria-label=${here}></button><span class="db-add-line" aria-hidden="true"></span><span class="db-handle" draggable="true" data-db-handle=${model.id} title=${builderText("canvas.dragTitle", undefined, words)}>${unsafeHTML(
+  return html`${before}<button type="button" class="db-add-after" data-db-add-after=${model.id} tabindex="-1" title=${builderText("canvas.quickAdd.addAfter", { name }, words)}></button><span class="db-add-line" aria-hidden="true"></span><span class="db-handle" draggable="true" data-db-handle=${model.id} title=${builderText("canvas.dragTitle", undefined, words)}>${unsafeHTML(
     renderIcon(icons, "drag-handle", { size: DRAG_HANDLE_SIZE })
   )}</span>${tag}${note === undefined ? hidden : html`${hidden}<span class="db-tag db-tag--note" data-db-tag>${note}</span>`}`;
 }

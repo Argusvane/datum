@@ -184,7 +184,7 @@ const TRY_PANEL_PLACE_STYLES = `
   .panel--canvas[data-try-journeys] { --db-try-w: min(400px, calc(100% - 2 * var(--db-gap, 12px) - 280px)); }
   .panel--canvas[data-try-shown] { --db-props-w: calc(var(--db-try-w) + var(--db-gap, 12px)); }
   /* Placed physically, as the drawers and the canvas's bars are: the bars clear --db-props-w on the right. */
-  .panel--canvas[data-try-shown] .canvas-page { --page-end: calc(var(--db-try-w) + 2 * var(--db-gap, 12px)); padding-right: var(--page-end); }
+  .panel--canvas[data-try-shown] { --page-end: calc(var(--db-try-w) + 2 * var(--db-gap, 12px)); }
   .try-panel {
     position: absolute; z-index: var(--db-z-canvas-ui); top: var(--db-gap, 12px); bottom: var(--db-gap, 12px);
     right: var(--db-gap, 12px); width: var(--db-try-w);
@@ -568,13 +568,44 @@ export class DatumBuilderCanvasElement extends BuilderPanelElement implements Te
       return;
     }
     const box = nodeBox(this.internals, selected);
-    if (box) {
-      toggleQuickAdd(this.internals, { id: selected, before: false }, box, this.iconSet(), returnTo);
+    if (!box) {
+      return;
     }
+    const open = (): void => {
+      if (box.isConnected && this.ctrl?.selectedComponentId() === selected) {
+        toggleQuickAdd(this.internals, { id: selected, before: false }, box, this.iconSet(), returnTo);
+      }
+    };
+    // Where the new one goes (the component's bottom edge) out of view: scrolled to first, the
+    // card opened under it once the scroll has run (a scroll closes an open card).
+    const page = this.root.querySelector<HTMLElement>(".canvas-page");
+    const room = page?.getBoundingClientRect();
+    const bottom = box.getBoundingClientRect().bottom;
+    if (
+      page &&
+      room &&
+      room.height > 0 &&
+      (bottom > room.bottom - 48 || bottom < room.top + 48) &&
+      !quickAddOpen(this.internals)
+    ) {
+      page.scrollTop += bottom - (room.top + room.height * 0.4);
+      requestAnimationFrame(open);
+      return;
+    }
+    open();
   };
 
   private scrollToAdded(componentId: string): void {
     const token = (this.addScroll = {});
+    // An add the unsaved-edits prompt held (the quick add's, the palette's) runs on its Apply,
+    // and the prompt goes with focus in it: the keyboard comes to the canvas, where the new
+    // component is selected, not the page's body.
+    requestAnimationFrame(() => {
+      const doc = this.ownerDocument;
+      if (this.addScroll === token && (doc.activeElement === null || doc.activeElement === doc.body)) {
+        this.root.querySelector<HTMLElement>(".canvas-page")?.focus({ preventScroll: true });
+      }
+    });
     let ticks = 0;
     const step = (): void => {
       if (this.addScroll !== token) {
@@ -1252,6 +1283,7 @@ export class DatumBuilderCanvasElement extends BuilderPanelElement implements Te
             </div>
             <div class="canvas-mode-surface" data-canvas-surface hidden></div>
           </div>
+          <div class="canvas-room" data-canvas-room aria-hidden="true"></div>
           <div class="selection-zone" data-selection-zone hidden>
             <div class="selection-bar" role="toolbar" data-selection-bar>
               <button type="button" class="selection-btn selection-edit" data-selection-edit aria-label="${t("canvas.edit")}" data-tip="${t("canvas.editTip")}" hidden>${strokeIcon("M12 20h9M16.5 3.5a2.1 2.1 0 013 3L7 19l-4 1 1-4z")}</button>
@@ -2489,8 +2521,9 @@ export class DatumBuilderCanvasElement extends BuilderPanelElement implements Te
         return;
       }
       // A modal dialog over the canvas (the Delete prompt, Move to...) keeps Undo away from the
-      // form under it, as Languages does: the dialog asks about the form as it stands.
-      if (historyStep && (keyEvent.target as HTMLElement | null)?.closest?.("dialog")) {
+      // form under it, as Languages does: the dialog asks about the form as it stands. The quick
+      // add's card too: undo in its filter is the filter's own.
+      if (historyStep && (keyEvent.target as HTMLElement | null)?.closest?.("dialog, [data-quick-add]")) {
         return;
       }
       if (historyStep) {

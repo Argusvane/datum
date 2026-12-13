@@ -193,7 +193,7 @@ function openQuickAdd(
   opened.set(canvas, state);
   expander(state)?.setAttribute("aria-expanded", "true");
   fill(state, "");
-  place(pane, card, anchor);
+  place(canvas, pane, card, anchor);
   card.addEventListener("input", () => fill(state, filterOf(card).value));
   card.addEventListener("keydown", (event) => onKey(canvas, state, event));
   card.addEventListener("click", (event) => onClick(canvas, state, event));
@@ -205,7 +205,26 @@ function openQuickAdd(
     }
   };
   page?.addEventListener("scroll", onScroll, { once: true, passive: true });
-  state.unbind = () => page?.removeEventListener("scroll", onScroll);
+  // So does a resize of the pane (the window, a drawer) or of the form: the sheet moves under the card.
+  let observed = false;
+  const resize =
+    typeof ResizeObserver === "function"
+      ? new ResizeObserver(() => {
+          // A ResizeObserver reports once as it starts observing: that is no resize.
+          if (observed) {
+            onScroll();
+          }
+          observed = true;
+        })
+      : undefined;
+  resize?.observe(pane);
+  if (canvas.rendererEl) {
+    resize?.observe(canvas.rendererEl);
+  }
+  state.unbind = () => {
+    page?.removeEventListener("scroll", onScroll);
+    resize?.disconnect();
+  };
   card.addEventListener("focusout", (event) => {
     const next = event.relatedTarget as Node | null;
     // Focus moving within the card, or back to what opened it (whose click toggles), keeps it open.
@@ -248,8 +267,10 @@ export function closeQuickAdd(canvas: CanvasInternals, restoreFocus: boolean): v
   opened.delete(canvas);
   state.unbind?.();
   expander(state)?.removeAttribute("aria-expanded");
+  // Put away while it had focus (a scroll, a zoom, an undo): the keyboard goes back, not to the page's body.
+  const hadFocus = state.card.contains(canvas.root.activeElement);
   state.card.remove();
-  if (restoreFocus) {
+  if (restoreFocus || hadFocus) {
     const back = state.returnTo?.isConnected ? state.returnTo : canvas.root.querySelector<HTMLElement>(".canvas-page");
     back?.focus({ preventScroll: true });
   }
@@ -276,21 +297,27 @@ function fill(state: OpenCard, query: string): void {
 }
 
 /**
- * Under the + (or the component) when the card fits below it in the canvas pane, else above it;
- * centred on it, kept inside the pane's sides.
+ * Under the + (or the component) when the card fits below it, else above it; centred on it. Kept
+ * inside the room the drawers leave showing (`[data-canvas-room]`, its sides as the selection
+ * bar's) and under the sheet's row, so neither a drawer nor the row covers it.
  */
-function place(pane: HTMLElement, card: HTMLElement, anchor: HTMLElement): void {
+function place(canvas: CanvasInternals, pane: HTMLElement, card: HTMLElement, anchor: HTMLElement): void {
   const paneBox = pane.getBoundingClientRect();
+  const roomBox = canvas.root.querySelector<HTMLElement>("[data-canvas-room]")?.getBoundingClientRect();
+  const row = canvas.root.querySelector<HTMLElement>("[data-canvas-bar-zone]");
   const plus = anchor.getBoundingClientRect();
   const width = card.offsetWidth;
   const height = card.offsetHeight;
   const gap = 6;
+  const start = roomBox && roomBox.width >= width ? roomBox.left - paneBox.left : 8;
+  const end = roomBox && roomBox.width >= width ? roomBox.right - paneBox.left : paneBox.width - 8;
   const left = Math.min(
-    Math.max(8, plus.left + plus.width / 2 - paneBox.left - width / 2),
-    Math.max(8, paneBox.width - width - 8)
+    Math.max(start, plus.left + plus.width / 2 - paneBox.left - width / 2),
+    Math.max(start, end - width)
   );
+  const low = row && !row.hidden ? row.getBoundingClientRect().bottom - paneBox.top + gap : 8;
   const below = plus.bottom - paneBox.top + gap;
-  const top = below + height > paneBox.height - 8 ? Math.max(8, plus.top - paneBox.top - height - gap) : below;
+  const top = below + height > paneBox.height - 8 ? Math.max(low, plus.top - paneBox.top - height - gap) : below;
   card.style.left = `${Math.round(left)}px`;
   card.style.top = `${Math.round(top)}px`;
 }

@@ -302,6 +302,7 @@ export function syncBottomBar(shell: ShellInternals): void {
     return;
   }
   if (!shell.phone) {
+    arrangeStrip(shell, undefined);
     results.hidden = true;
     more.hidden = true;
     shell.moreItems = [];
@@ -329,6 +330,7 @@ export function syncBottomBar(shell: ShellInternals): void {
         (PHONE_BOTTOM_ORDER[bottomKey(shell, b)] ?? PHONE_BOTTOM_ORDER.host!)
     );
   shown.forEach((item, index) => item.style.setProperty("order", String(index)));
+  arrangeStrip(shell, shown);
   results.style.setProperty("order", "90");
   more.style.setProperty("order", "91");
   const room = trying || shown.length > PHONE_BOTTOM_BAR_MAX ? PHONE_BOTTOM_BAR_MAX - 1 : shown.length;
@@ -345,6 +347,40 @@ export function syncBottomBar(shell: ShellInternals): void {
   more.setAttribute("aria-expanded", String(shell.moreOpen));
   if (more.hidden && shell.moreOpen) {
     closeMore(shell);
+  }
+}
+
+/**
+ * The strip's own items in the order they are drawn, so Tab walks them as they are seen (WCAG
+ * 2.4.3): the inline order above places them on screen, and only the DOM orders the keyboard. On
+ * a phone the bottom bar's order (`shown` first), elsewhere the strip's own, kept on each item
+ * the first time it is seen (`data-strip-at`). Add sits before the strip and a page's items after
+ * it, as the bottom bar draws them, so only the strip's own items move. A move keeps focus.
+ */
+function arrangeStrip(shell: ShellInternals, shown: readonly HTMLElement[] | undefined): void {
+  const strip = shell.rootNode.querySelector<HTMLElement>("[data-strip]");
+  if (!strip) {
+    return;
+  }
+  const slot = strip.querySelector(":scope > slot");
+  const own = [...strip.children].filter(
+    (child): child is HTMLElement => child !== slot && child instanceof HTMLElement
+  );
+  own.forEach((item, index) => {
+    item.dataset.stripAt ??= String(index);
+  });
+  const home = [...own].sort((a, b) => Number(a.dataset.stripAt) - Number(b.dataset.stripAt));
+  const first = (shown ?? []).filter((item) => item.parentElement === strip);
+  const wanted = [...first, ...home.filter((item) => !first.includes(item))];
+  if (wanted.every((item, index) => own[index] === item)) {
+    return;
+  }
+  const focused = shell.rootNode.activeElement;
+  for (const item of wanted) {
+    strip.insertBefore(item, slot);
+  }
+  if (focused instanceof HTMLElement && strip.contains(focused) && shell.rootNode.activeElement !== focused) {
+    focused.focus({ preventScroll: true });
   }
 }
 
