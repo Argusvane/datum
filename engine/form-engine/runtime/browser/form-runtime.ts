@@ -9,7 +9,7 @@ import type {
   JourneyView
 } from "../../core/journey/journey-types.js";
 import type { PresentationIndex } from "../../core/journey/presentation.js";
-import { kernelEntryKeyParts, kernelJsonAnswers, kernelOwn } from "../../core/state/submittable-fold.js";
+import { kernelJsonAnswers, kernelOwn } from "../../core/state/submittable-fold.js";
 // The journey functions (the path, the presentation index, the server-check helpers) are asked
 // of the runtime's journey engine, never imported here: the renderer entry carries
 // this module and loads the engine on its own.
@@ -43,13 +43,7 @@ import { declaredDefaultLocale, supportedLocaleCodes } from "../../core/localiza
 import { readDraft } from "./draft-read.js";
 import type { EffectiveNodeState } from "../../core/state/effective-state.js";
 import { applyHiddenValuePolicy } from "../../core/state/hidden-value-policy.js";
-import {
-  SCALAR_ANSWER_TYPES,
-  checkboxAnswer,
-  checkboxesAnswer,
-  isScalarAnswer,
-  sameAnswer
-} from "../../core/state/answer-shape.js";
+import { sameAnswer } from "../../core/state/answer-shape.js";
 import { parseComponentPath, stringifyComponentPath } from "../../core/tree/component-path.js";
 import { ComponentTree } from "../../core/tree/component-tree.js";
 import { buildRowKeys, collectionPathOf } from "../../core/tree/data-scope.js";
@@ -109,18 +103,8 @@ import { ValidationPipeline, type ValidationPipelineResult } from "../../validat
 import { PathValidationRuns, type PathRunOutcome } from "./path-validation-runs.js";
 import { readValidateOnSetting } from "../../core/schema/validate-on-setting.js";
 import type { FieldConstraintsContext } from "../../validation/core/field-constraints.js";
-import {
-  kernelAnswerIsWrongShape,
-  kernelAnswerKindCode,
-  kernelIsEmptyValue,
-  type FieldInputState
-} from "../../core/schema/answer-kinds.js";
+import { type FieldInputState } from "../../core/schema/answer-kinds.js";
 import { kernelKindBase } from "../../core/schema/component-kinds.js";
-import {
-  FILE_COMPONENT_TYPE,
-  readFileAttachments,
-  readFileUploadConfiguration
-} from "../../core/schema/file-upload.js";
 import { ErrorStore } from "../../validation/core/error-store.js";
 import {
   WASM_ABI_VERSION,
@@ -133,8 +117,6 @@ import {
   type WasmUnknownFieldsMode
 } from "../../validation/wasm/wasm-validation-host.js";
 import {
-  kernelOptionChoiceOf,
-  kernelOptionPicked,
   kernelOptionQuestions,
   type KernelOptionSnapshot,
   type KernelChoiceOptions
@@ -153,13 +135,7 @@ import { localCalendarDate } from "../../core/util/calendar-date.js";
 import { kernelParseFormula } from "../../core/expressions/formula.js";
 import { formulaFunctionSignatures } from "../../core/expressions/function-table.js";
 import { isRecord, isPlainObject } from "../../core/util/values.js";
-import {
-  FormulaError,
-  UnownedReadError,
-  SubmitBusyError,
-  NonScalarAnswerError,
-  WrongShapeAnswerError
-} from "./runtime-errors.js";
+import { FormulaError, UnownedReadError, SubmitBusyError, WrongShapeAnswerError } from "./runtime-errors.js";
 import type {
   DraftRestoreResult,
   RuntimeVersionContext,
@@ -172,6 +148,7 @@ import type {
   NavigationResult
 } from "./form-runtime-types.js";
 import { compileFormDefinition } from "./compile-form-definition.js";
+import { AnswerShapes, entryKeyOf } from "./answer-shapes.js";
 
 export {
   FormulaError,
@@ -215,23 +192,6 @@ function sameSubmitRequest(a: unknown, b: unknown): boolean {
   return (
     keys.length === otherKeys.length && keys.every((key) => Object.hasOwn(b, key) && sameSubmitRequest(a[key], b[key]))
   );
-}
-
-/**
- * A key as one field of a collection's entry (`items[2].sku` -> entry 2, field `sku`), as
- * `kernelEntryKeyParts` reads an entry's key and below the most rows a collection may hold
- * (`cap`, the runtime's `rowsCap()`); `undefined` for any other key.
- */
-function entryKeyOf(key: string, collectionPath: string, cap: number): { index: number; field: string } | undefined {
-  // The cheap test first: this is asked of every key for every collection.
-  if (key.charCodeAt(collectionPath.length) !== 91 || !key.startsWith(collectionPath)) {
-    return undefined;
-  }
-  const parts = kernelEntryKeyParts(key);
-  if (parts === undefined || parts.collection !== collectionPath || parts.index >= cap) {
-    return undefined;
-  }
-  return { index: parts.index, field: parts.rest };
 }
 
 /** Whether the value path `path` is an answer of the collection entry at `entryPath` (`items[1]`, not `items[10]`). */
@@ -497,6 +457,8 @@ export class FormRuntime {
   /** What the plugin platform installed for this runtime, when one was given. */
   private installedPluginsResult: PluginPlatformResult | undefined;
   private readonly tree: ComponentTree;
+  /** The field a key names, an empty row, a stored answer read back, a wrong-shaped value refused. */
+  private readonly answerShapes: AnswerShapes;
   private readonly orchestrator: RuntimeOrchestrator;
   private readonly errorStore = new ErrorStore();
   private readonly collectionRuntime = new CollectionRuntime();
@@ -701,6 +663,14 @@ export class FormRuntime {
     const form = this.form;
 
     this.tree = new ComponentTree(form.root);
+    this.answerShapes = new AnswerShapes({
+      form,
+      tree: this.tree,
+      collections: this.collections,
+      rowsCap: this.rowsCapValue,
+      // The orchestrator comes next; nothing asks for a key's component before it does.
+      componentIdForPath: (key) => this.orchestrator.componentIdForPath(key)
+    });
     this.errorStore.setTree(this.tree);
     this.registerCollections();
     // A data grid opens with its starting rows, before the first recompute reads them.
@@ -1427,24 +1397,12 @@ export class FormRuntime {
       // No more than the collection may hold: a host's cap below the grid's starting rows wins.
       const initial = Math.min(dataGridSettingsOf(node).initialRows, this.rowsCapValue);
       for (let index = 0; index < initial; index += 1) {
-        this.collectionRuntime.addRow(collectionPath, this.emptyRow(collectionPath));
+        this.collectionRuntime.addRow(collectionPath, this.answerShapes.emptyRow(collectionPath));
       }
       if (initial > 0) {
         this.writeEntryKeys(collectionPath);
       }
     }
-  }
-
-  /** A row with every field of the collection's entries present and unanswered. */
-  private emptyRow(collectionPath: string, row: Record<string, unknown> = {}): Record<string, unknown> {
-    const out: Record<string, unknown> = {};
-    for (const field of this.collections.get(collectionPath)?.itemFields ?? []) {
-      out[field] = undefined;
-    }
-    for (const key of Object.keys(row)) {
-      out[key] = row[key];
-    }
-    return out;
   }
 
   /**
@@ -1490,7 +1448,7 @@ export class FormRuntime {
       }
       this.collectionRuntime.setRows(
         collectionPath,
-        rows.map((row) => this.emptyRow(collectionPath, row)),
+        rows.map((row) => this.answerShapes.emptyRow(collectionPath, row)),
         { freshKeys: true }
       );
       this.writeEntryKeys(collectionPath);
@@ -1509,7 +1467,7 @@ export class FormRuntime {
     const count = this.collectionRuntime.count(collectionPath);
     const rows: Record<string, unknown>[] = [];
     for (let index = 0; index < count; index += 1) {
-      rows.push(this.emptyRow(collectionPath));
+      rows.push(this.answerShapes.emptyRow(collectionPath));
     }
     const values = this.stateStore.readView().values;
     for (const key of Object.keys(values)) {
@@ -1522,43 +1480,15 @@ export class FormRuntime {
   }
 
   /**
-   * One row posted whole, read as the runtime keys an entry: a plain object under a
-   * key that leads on to fields of the entry (a data-scoping container, `address: { city }`)
-   * is read a level further (`address.city`), anything else is the answer, as the kernel reads
-   * rows posted whole (`kernelFlattenRows`).
-   */
-  private flattenRow(collectionPath: string, row: Record<string, unknown>): Record<string, unknown> {
-    const fields = this.collections.get(collectionPath)?.itemFields ?? [];
-    const out: Record<string, unknown> = {};
-    const walk = (prefix: string, object: Record<string, unknown>, depth: number): void => {
-      for (const key of Object.keys(object)) {
-        const name = prefix === "" ? key : `${prefix}.${key}`;
-        const value = object[key];
-        if (
-          depth < 16 &&
-          value !== null &&
-          typeof value === "object" &&
-          !Array.isArray(value) &&
-          fields.some((field) => field.startsWith(`${name}.`))
-        ) {
-          walk(name, value as Record<string, unknown>, depth + 1);
-        } else {
-          out[name] = value;
-        }
-      }
-    };
-    walk("", row, 0);
-    return out;
-  }
-
-  /**
    * A collection's rows written whole at its path (`setValues({ items: [{ sku: "A" }, {}] })`,
    * a prefill or a host's record): they become its entries — in the collection
    * runtime and as the state's `items[i].…` keys, a key per field of every row — and no answer
    * is kept at the bare path, so the form draws, checks and posts them as rows.
    */
   private replaceRows(collectionPath: string, list: ReadonlyArray<Record<string, unknown>>): void {
-    const rows = list.map((row) => this.emptyRow(collectionPath, this.flattenRow(collectionPath, row)));
+    const rows = list.map((row) =>
+      this.answerShapes.emptyRow(collectionPath, this.answerShapes.flattenRow(collectionPath, row))
+    );
     this.collectionRuntime.setRows(collectionPath, rows, { freshKeys: true });
     this.callOffEntryChecks(collectionPath);
     this.stateStore.replaceCollectionValues(collectionPath, rows);
@@ -1593,7 +1523,7 @@ export class FormRuntime {
         continue;
       }
       list.forEach((row, index) => {
-        const flat = this.flattenRow(collectionPath, row);
+        const flat = this.answerShapes.flattenRow(collectionPath, row);
         for (const field of Object.keys(flat)) {
           (out as Record<string, unknown>)[`${collectionPath}[${index}].${field}`] = flat[field];
         }
@@ -1801,10 +1731,13 @@ export class FormRuntime {
       throw new Error(`Collection ${collectionPath} does not allow adding rows`);
     }
     this.assertRowRoom(collectionPath, 1);
-    this.assertScalarCells(collectionPath, [row], this.collectionRuntime.count(collectionPath));
-    this.rightShapeCells(collectionPath, [row], this.collectionRuntime.count(collectionPath));
+    this.answerShapes.assertScalarCells(collectionPath, [row], this.collectionRuntime.count(collectionPath));
+    this.answerShapes.rightShapeCells(collectionPath, [row], this.collectionRuntime.count(collectionPath));
     // Every field of the new row present, unanswered where the caller gave nothing.
-    this.collectionRuntime.addRow(collectionPath, this.emptyRow(collectionPath, this.storedCells(collectionPath, row)));
+    this.collectionRuntime.addRow(
+      collectionPath,
+      this.answerShapes.emptyRow(collectionPath, this.answerShapes.storedCells(collectionPath, row))
+    );
     const index = this.collectionRuntime.count(collectionPath) - 1;
     this.syncCollectionValuesToState(collectionPath);
     this.journeyChecks.callOff("stale");
@@ -1830,13 +1763,13 @@ export class FormRuntime {
       return [];
     }
     this.assertRowRoom(collectionPath, rows.length);
-    this.assertScalarCells(collectionPath, rows, this.collectionRuntime.count(collectionPath));
-    this.rightShapeCells(collectionPath, rows, this.collectionRuntime.count(collectionPath));
+    this.answerShapes.assertScalarCells(collectionPath, rows, this.collectionRuntime.count(collectionPath));
+    this.answerShapes.rightShapeCells(collectionPath, rows, this.collectionRuntime.count(collectionPath));
     const indices: number[] = [];
     for (const row of rows) {
       this.collectionRuntime.addRow(
         collectionPath,
-        this.emptyRow(collectionPath, this.storedCells(collectionPath, row))
+        this.answerShapes.emptyRow(collectionPath, this.answerShapes.storedCells(collectionPath, row))
       );
       indices.push(this.collectionRuntime.count(collectionPath) - 1);
     }
@@ -2155,8 +2088,11 @@ export class FormRuntime {
     for (const [path, value] of Object.entries(values)) {
       try {
         const key = stringifyComponentPath(parseComponentPath(path));
-        if (!(this.collections.has(key) && isRowList(value)) && this.nonScalarAnswer(key, value) === undefined) {
-          const wrong = this.wrongShapeAnswer(key, this.storedAnswer(key, value));
+        if (
+          !(this.collections.has(key) && isRowList(value)) &&
+          this.answerShapes.nonScalarAnswer(key, value) === undefined
+        ) {
+          const wrong = this.answerShapes.wrongShapeAnswer(key, this.answerShapes.storedAnswer(key, value));
           if (wrong !== undefined) {
             failed.push({ path, error: wrong });
             continue;
@@ -2177,7 +2113,7 @@ export class FormRuntime {
 
   /**
    * Writes one answer (or a collection's rows whole) and publishes it; `false` when it was already
-   * stored, and nothing happened. A row cell of the wrong shape ({@link rightShapeCells}) is left
+   * stored, and nothing happened. A row cell of the wrong shape ({@link AnswerShapes.rightShapeCells}) is left
    * out and handed to `refused` when given; without it the first such cell is thrown, before
    * anything is written.
    */
@@ -2193,16 +2129,16 @@ export class FormRuntime {
     // entries, kept as the runtime keys them; no answer stays at the bare path, and the change
     // reports the rows as they now stand.
     if (this.collections.has(key) && isRowList(value)) {
-      this.assertScalarCells(key, value, 0);
-      const rows = this.rightShapeCells(key, this.storedRows(key, value), 0, refused);
+      this.answerShapes.assertScalarCells(key, value, 0);
+      const rows = this.answerShapes.rightShapeCells(key, this.answerShapes.storedRows(key, value), 0, refused);
       if (this.rowsStored(key, rows)) {
         return false;
       }
       this.replaceRows(key, rows);
       value = this.rowsFromState(key);
     } else {
-      this.assertScalarAnswer(key, value);
-      value = this.storedAnswer(key, value);
+      this.answerShapes.assertScalarAnswer(key, value);
+      value = this.answerShapes.storedAnswer(key, value);
       if (this.answerStored(key, value)) {
         return false;
       }
@@ -2256,192 +2192,10 @@ export class FormRuntime {
         return false;
       }
     }
-    const next = rows.map((row) => this.emptyRow(collectionPath, this.flattenRow(collectionPath, row)));
+    const next = rows.map((row) =>
+      this.answerShapes.emptyRow(collectionPath, this.answerShapes.flattenRow(collectionPath, row))
+    );
     return sameAnswer(this.rowsFromState(collectionPath), next);
-  }
-
-  /**
-   * Refuses, before anything is written, a row whose cell is not a scalar in a field that holds
-   * one value, naming the cell by the index the row will take (`first` for the first of `rows`).
-   */
-  private assertScalarCells(collectionPath: string, rows: ReadonlyArray<Record<string, unknown>>, first: number): void {
-    rows.forEach((row, offset) => {
-      const flat = this.flattenRow(collectionPath, row);
-      for (const field of Object.keys(flat)) {
-        this.assertScalarAnswer(`${collectionPath}[${first + offset}].${field}`, flat[field]);
-      }
-    });
-  }
-
-  /**
-   * `rows` (flattened and stored for the check, as {@link storedRows} reads them) held to their
-   * fields' kinds ({@link wrongShapeAnswer}), each cell named by the entry key it will take
-   * (`first` for the first of `rows`). Without `refused` the first cell of the wrong shape is
-   * thrown; with it each one is taken out of its row (the rows edited in place) and handed back.
-   * The rows, as given.
-   */
-  private rightShapeCells<T extends Record<string, unknown>>(
-    collectionPath: string,
-    rows: ReadonlyArray<T>,
-    first: number,
-    refused?: Array<{ path: string; error: unknown }>
-  ): ReadonlyArray<T> {
-    rows.forEach((row, offset) => {
-      const cells =
-        refused !== undefined ? row : this.storedCells(collectionPath, this.flattenRow(collectionPath, row));
-      for (const field of Object.keys(cells)) {
-        const path = `${collectionPath}[${first + offset}].${field}`;
-        const wrong = this.wrongShapeAnswer(path, cells[field]);
-        if (wrong === undefined) {
-          continue;
-        }
-        if (refused === undefined) {
-          throw wrong;
-        }
-        refused.push({ path, error: wrong });
-        delete row[field];
-      }
-    });
-    return rows;
-  }
-
-  /**
-   * `value` as it is stored at `key`: a lone checkbox's `"true"` / `"false"` as the booleans, a
-   * checkbox group's list of the values picked as its record of one boolean per option
-   * (`checkboxAnswer`, `checkboxesAnswer`), so every surface reads the one shape. Anything
-   * else as written.
-   */
-  private storedAnswer(key: string, value: unknown): unknown {
-    if (value !== "true" && value !== "false" && !Array.isArray(value)) {
-      return value;
-    }
-    const node = this.answerFieldAt(key);
-    // The type as the definition's `kinds` map reads it, as the kernel does: a design system's
-    // `ds-checks` mapped to `checkboxes` stores the record its base stores.
-    const base = node !== undefined ? kernelKindBase(node.type, this.form.kinds) : undefined;
-    if (node !== undefined && base === "checkbox") {
-      return checkboxAnswer(value);
-    }
-    if (node !== undefined && base === "checkboxes") {
-      return checkboxesAnswer(value, kernelOptionChoiceOf(node)?.options ?? []);
-    }
-    return value;
-  }
-
-  /** Rows written whole, each read as the runtime keys an entry ({@link flattenRow}) and its cells as {@link storedCells} stores them. */
-  private storedRows(collectionPath: string, rows: ReadonlyArray<Record<string, unknown>>): Record<string, unknown>[] {
-    return rows.map((row) => this.storedCells(collectionPath, this.flattenRow(collectionPath, row)));
-  }
-
-  /** A row's cells, each as {@link storedAnswer} stores the answer of that field of the collection's entries. */
-  private storedCells(collectionPath: string, row: Record<string, unknown>): Record<string, unknown> {
-    const out: Record<string, unknown> = { ...row };
-    for (const field of Object.keys(out)) {
-      out[field] = this.storedAnswer(`${collectionPath}[0].${field}`, out[field]);
-    }
-    return out;
-  }
-
-  /** Each collection path -> its row fields (`sku`, `address.city`) -> the field's component. */
-  private rowFieldNodes: Map<string, Map<string, ComponentNode>> | undefined;
-
-  /**
-   * The component of a field that holds one value whose answer is stored at `key` — a field of
-   * the form, or a field of a collection's entry (`items[0].sku`) — or `undefined` for any other
-   * key (a checkbox group, a file field, a plugin's type, a host's extra).
-   */
-  private singleValueFieldAt(key: string): ComponentNode | undefined {
-    const node = this.answerFieldAt(key);
-    return node !== undefined && SCALAR_ANSWER_TYPES.has(node.type) ? node : undefined;
-  }
-
-  /** The component whose answer is stored at `key`, a field of the form or of a collection's entry; `undefined` for a host's extra. */
-  private answerFieldAt(key: string): ComponentNode | undefined {
-    const id = this.orchestrator.componentIdForPath(key);
-    let node = id !== undefined ? this.tree.find(id) : undefined;
-    if (node === undefined && key.includes("[")) {
-      if (this.rowFieldNodes === undefined) {
-        const byCollection = new Map<string, Map<string, ComponentNode>>();
-        const rowFields = kernelRowFields(this.form.root);
-        for (const fieldId of Object.keys(rowFields)) {
-          const field = rowFields[fieldId] as { collection: string; suffix: string };
-          const fieldNode = this.tree.find(fieldId);
-          if (fieldNode !== undefined) {
-            const fields = byCollection.get(field.collection) ?? new Map<string, ComponentNode>();
-            fields.set(field.suffix.slice(1), fieldNode);
-            byCollection.set(field.collection, fields);
-          }
-        }
-        this.rowFieldNodes = byCollection;
-      }
-      for (const collectionPath of this.collections.keys()) {
-        const entry = entryKeyOf(key, collectionPath, this.rowsCapValue);
-        if (entry !== undefined) {
-          node = this.rowFieldNodes.get(collectionPath)?.get(entry.field);
-          break;
-        }
-      }
-    }
-    return node;
-  }
-
-  /** The failure a non-scalar answer for a single-valued field is, or `undefined` when `value` may be stored at `key`. */
-  private nonScalarAnswer(key: string, value: unknown): NonScalarAnswerError | undefined {
-    if (isScalarAnswer(value)) {
-      return undefined;
-    }
-    const node = this.singleValueFieldAt(key);
-    return node !== undefined ? new NonScalarAnswerError(this.form.id, key, node.id, node.type) : undefined;
-  }
-
-  /**
-   * The {@link WrongShapeAnswerError} for an answer, as stored ({@link storedAnswer}), that the
-   * field's kind refuses — the field-constraints stage's and the kernel's kind check
-   * (`kernelAnswerKindCode`, `kernelAnswerIsWrongShape`), and for a file field an answer that is
-   * no attachment or names another storage than the field's — or `undefined` when it holds.
-   * No answer (`undefined`, `null`) and an empty one are never refused here.
-   */
-  private wrongShapeAnswer(key: string, value: unknown): WrongShapeAnswerError | undefined {
-    if (value === undefined || value === null) {
-      return undefined;
-    }
-    const node = this.answerFieldAt(key);
-    if (node === undefined) {
-      return undefined;
-    }
-    const base = kernelKindBase(node.type, this.form.kinds);
-    let kind: string | null = null;
-    if (base === FILE_COMPONENT_TYPE) {
-      if (!kernelIsEmptyValue(value, base)) {
-        const attachments = readFileAttachments(value);
-        if (attachments.length !== (Array.isArray(value) ? value.length : 1)) {
-          kind = "file";
-        } else {
-          const storage = readFileUploadConfiguration(node.configuration).storage;
-          kind = attachments.some((attachment) => attachment.storage !== storage) ? "file.storage" : null;
-        }
-      }
-    } else if (kernelAnswerIsWrongShape(base, value)) {
-      kind = kernelAnswerKindCode(base, value) ?? base;
-    } else if (!kernelIsEmptyValue(value, base)) {
-      kind = kernelAnswerKindCode(base, value);
-    }
-    if (kind === null) {
-      // A choice's answer of a shape no choice takes (a number for a radio, a record of other than
-      // booleans for checkboxes): the kernel's option check refuses it (`option.notAllowed`).
-      const choice = kernelOptionChoiceOf(node, (type) => kernelKindBase(type, this.form.kinds));
-      if (choice !== undefined && kernelOptionPicked(choice.kind, value) === null) {
-        kind = "option.notAllowed";
-      }
-    }
-    return kind !== null ? new WrongShapeAnswerError(this.form.id, key, node.id, node.type, kind) : undefined;
-  }
-
-  private assertScalarAnswer(key: string, value: unknown): void {
-    const refused = this.nonScalarAnswer(key, value);
-    if (refused !== undefined) {
-      throw refused;
-    }
   }
 
   /** One answer written at its key, mirrored into its collection when it is an entry's field. */
@@ -2493,7 +2247,9 @@ export class FormRuntime {
         // rows it added: those before it already do, and a prefill written key by key would
         // otherwise rewrite every row once per row it adds.
         if (this.collectionRuntime.count(collectionPath) > before) {
-          this.collectionRuntime.rewriteRowsFrom(collectionPath, before, (row) => this.emptyRow(collectionPath, row));
+          this.collectionRuntime.rewriteRowsFrom(collectionPath, before, (row) =>
+            this.answerShapes.emptyRow(collectionPath, row)
+          );
           this.writeEntryKeys(collectionPath, before);
         }
       }
@@ -2703,16 +2459,16 @@ export class FormRuntime {
     // Typed text of the wrong shape, restored for now: kept only where its field is on screen.
     const typed: Array<{ path: string; error: WrongShapeAnswerError }> = [];
     for (const key of Object.keys(values)) {
-      const refused = this.nonScalarAnswer(key, values[key]);
+      const refused = this.answerShapes.nonScalarAnswer(key, values[key]);
       if (refused !== undefined) {
         dropped.push({ path: key, error: refused });
         delete values[key];
         continue;
       }
-      const stored = this.storedAnswer(key, values[key]);
+      const stored = this.answerShapes.storedAnswer(key, values[key]);
       // Never converted: an answer of the wrong shape (a number field's `"12"`) is left out,
       // unless it is text a box keeps as typed (decided below, once visibility is known).
-      const wrong = this.wrongShapeAnswer(key, stored);
+      const wrong = this.answerShapes.wrongShapeAnswer(key, stored);
       if (wrong !== undefined && !this.typedTextAnswer(key, stored)) {
         dropped.push({ path: key, error: wrong });
         delete values[key];
@@ -2799,14 +2555,14 @@ export class FormRuntime {
     if (typeof value !== "string") {
       return false;
     }
-    const node = this.answerFieldAt(key);
+    const node = this.answerShapes.answerFieldAt(key);
     const base = node !== undefined ? kernelKindBase(node.type, this.form.kinds) : undefined;
     return base === "number" || base === "date";
   }
 
   /** Whether the field whose answer `key` holds is on screen to correct as of the last recompute: visible, neither disabled nor read-only. */
   private correctableOnScreen(key: string): boolean {
-    const node = this.answerFieldAt(key);
+    const node = this.answerShapes.answerFieldAt(key);
     const state = node !== undefined ? this.effectiveState(node.id) : undefined;
     return state !== undefined && state.visible && !state.disabled && !state.readonly;
   }
