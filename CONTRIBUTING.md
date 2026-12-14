@@ -140,8 +140,9 @@ The engine's tests sit in `engine/tests/<layer>/`, one folder per layer of `engi
 sits in `engine/tests` itself.
 
 A builder feature keeps its state and decisions in a `*-model.ts` and draws them in a view. `npm run typecheck`
-compiles every `*-model.ts` under `engine/form-engine/builder`, and what it imports, with no DOM library
-(`engine/tsconfig.builder-models.json`), so a model that uses the page or imports a view fails there.
+compiles every `*-model.ts` under `engine/form-engine/builder` and the controller (`builder/controller/`), and what
+they import, with no DOM library (`engine/tsconfig.builder-models.json`), so a model that uses the page or imports a
+view fails there. A page type a model only passes along is named in `engine/typecheck/dom-type-names.d.ts`.
 A feature's panels, views and loader sit in its own folder under `engine/form-engine/builder` (`logic/`, `try-it/`,
 `form-tests/`, …); `builder/web-component/` holds the builder elements, the shell (`shell/`), the panels every mode
 shares (`panels/`: the canvas, the inspector, the outline) and the pieces they reuse (`shared/`).

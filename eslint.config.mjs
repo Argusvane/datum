@@ -30,7 +30,9 @@ export default tseslint.config(
       // Program fixtures that hosts load as text: their bytes are the fixture.
       "packages/conformance-suite/src/host-check/fixtures/",
       "packages/form-test/tests/vitest-helper-project/fixtures/",
-      "integrations/jvm/**/src/*/resources/"
+      "integrations/jvm/**/src/*/resources/",
+      // Declarations only the builder models' no-DOM typecheck reads (empty on purpose), in no tsconfig.json.
+      "engine/typecheck/"
     ]
   },
   {

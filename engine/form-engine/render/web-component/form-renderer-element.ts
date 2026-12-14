@@ -50,7 +50,7 @@ import { bindingAssetsById, bindingById, onBindingsChanged } from "../live/bindi
 import { componentDrawingOf, withComponentDrawing, type ComponentDrawing } from "../../plugins/component-adapters.js";
 import { lit } from "../live/lit.js";
 import type { FormNoticesFeature } from "../live/form-notices.js";
-import type { JourneyPageFeature } from "../live/journey-page.js";
+import type { JourneyPageFeature } from "../live/journey-page-feature.js";
 import {
   createDatumBinding,
   createDatumFeatures,

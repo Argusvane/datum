@@ -1,11 +1,8 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import {
-  guardRemoteImages,
-  isRemoteImage,
-  newRemoteLoadToken
-} from "../../form-engine/builder/web-component/shared/remote-images.js";
+import { guardRemoteImages } from "../../form-engine/builder/web-component/shared/remote-images.js";
+import { isRemoteImage, newRemoteLoadToken } from "../../form-engine/builder/remote-content.js";
 import { sanitizeStaticHtml } from "../../form-engine/core/schema/static-html.js";
 
 const page = { href: "https://app.example/builder/", origin: "https://app.example" };

@@ -38,6 +38,9 @@ import { focusGridOwner } from "./data-grid.js";
 import { errorFieldOf } from "./error-target.js";
 import { html, type TemplateResult } from "./lit.js";
 import type { DrawContext, FormRegion, LiveContext, LiveFeature } from "./mount.js";
+import type { SummaryTargetFeature } from "./journey-page-feature.js";
+
+export type { SummaryTargetFeature };
 import { headingElement } from "./heading.js";
 
 /** The attribute of the wrapper the summary is drawn in: focus falls back to it, and the renderer finds the summary by it (also written in the template). */
@@ -90,15 +93,6 @@ function wording(draw: DrawContext): ErrorSummaryWording | undefined {
   }
   const { entries, formEntries, heading } = meta.errorSummary;
   return entries.length + formEntries.length === 0 ? undefined : { heading, formEntries, entries };
-}
-
-/**
- * A module that draws, itself, the place an entry of the summary goes to: a journey's Check answers
- * page lists the answers it is checking as rows, not fields (`render/live/journey-review.ts`).
- * Asked first, in `features` order; `undefined` leaves the entry to the field or the grid.
- */
-export interface SummaryTargetFeature extends LiveFeature {
-  summaryTarget?(entry: ErrorSummaryEntry, draw: DrawContext): { href: string; focus(): void } | undefined;
 }
 
 /** The first module that draws the place `entry` goes to (a Check answers row). */

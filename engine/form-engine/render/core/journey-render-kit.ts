@@ -4,7 +4,7 @@ import type { FormTextCatalog } from "../../core/localization/form-texts.js";
 import type { JourneyView } from "../../core/journey/journey-types.js";
 import type { RenderComponentModel } from "./component-model.js";
 import type { JourneyMetaContext, RenderJourneyMeta } from "./journey-render.js";
-import type { JourneyPageFeature } from "../live/journey-page.js";
+import type { JourneyPageFeature } from "../live/journey-page-feature.js";
 
 /**
  * The renderer's side of a journey: everything the render layer does only for a

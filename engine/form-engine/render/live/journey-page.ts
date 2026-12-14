@@ -37,7 +37,9 @@ import type { LiveBinding, PageState } from "./contract.js";
 import { datumPage } from "./datum/page.js";
 import { html } from "./lit.js";
 import type { DrawContext, FormRegion, LiveContext, LiveRuntime } from "./mount.js";
-import type { SummaryTargetFeature } from "./summary.js";
+import type { JourneyPageFeature } from "./journey-page-feature.js";
+
+export type { JourneyPageFeature };
 import type { ErrorSummaryEntry } from "../core/error-summary.js";
 import { messageOf } from "../core/thrown.js";
 import { headingLevelOf as levelOf } from "./heading.js";
@@ -56,22 +58,6 @@ export interface JourneyFormActionDetail {
 export interface JourneyRuntime {
   journeyAction?(page: JourneyActionPage): Promise<JourneyActionOutcome>;
   previousPage?(): Promise<JourneyNavigationResult>;
-}
-
-/** The feature, with the call an agent's move makes before it moves. */
-export interface JourneyPageFeature extends SummaryTargetFeature {
-  /**
-   * The next page change moves no focus and scrolls nothing (an agent never takes focus from
-   * where the person left it). Nothing is quieted while focus is inside the form: it sits on the
-   * page being left, which the move removes. One-shot: the next `PAGE_CHANGED` uses it up, and
-   * the returned release ends it unused (call it when the agent's call settles).
-   */
-  quietNextPageFocus(): () => void;
-  /**
-   * Whether the page drawn is where the person was put after the page they asked for was refused:
-   * a polite status line (`pageRedirected`) under the heading, until the next page change ends it.
-   */
-  setPageRedirected(on: boolean): void;
 }
 
 interface PageMemory {

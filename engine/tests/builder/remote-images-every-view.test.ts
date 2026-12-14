@@ -17,11 +17,10 @@ import type { DatumFormRendererElement } from "../../form-engine/render/web-comp
 import {
   guardRemoteImages,
   holdRemoteImages,
-  isRemoteContentConfirmed,
   pageOf,
-  remoteImageCreationScope,
-  resetRemoteImageConfirmations
+  remoteImageCreationScope
 } from "../../form-engine/builder/web-component/shared/remote-images.js";
+import { isRemoteContentConfirmed, resetRemoteImageConfirmations } from "../../form-engine/builder/remote-content.js";
 import {
   PDF_DOCUMENT_COMPONENT_TYPE,
   PDF_FIELD_COMPONENT_TYPE,
