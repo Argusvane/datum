@@ -624,7 +624,8 @@ async function runRow(ctx: BuilderCtx, vector: Vector, row: BuilderRow): Promise
   const status: ResultStatus = violated ? "FAIL" : statusFor({ pass, warn: judgement.warn && pass }, gate);
   const allNotes = [
     ...(pass && !judgement.warn ? [] : [reason]),
-    ...notes.filter((_note) => !(pass && !judgement.warn) || true)
+    // A pass has no notes (`pass` needs them empty): any note there is always shown.
+    ...notes
   ];
   const secrets = Object.values(ctx.config.headers).filter((value) => value.length >= 6);
   const bodyOf = response !== undefined ? response.text.slice(0, 2048) : undefined;
