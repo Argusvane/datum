@@ -354,7 +354,10 @@ for (const [name, budget] of Object.entries(BUDGETS_KB)) {
 // the runs, the go-on attempts, the server's errors and the run's context, each reading the runtime
 // through a host object (measured datum-form.js 236,398 B, datum-builder.js 581,379 B; each gate set
 // about 500 B above).
-const GZIP_GATE = { "datum-form.js": 236_900, "datum-builder.js": 581_900 };
+// Both raised when the form and builder elements' private features became collaborator classes in
+// src/form/ and src/builder/, each reading its element through a host object (measured datum-form.js
+// 237,252 B, datum-builder.js 582,455 B; each gate set about 500 B above).
+const GZIP_GATE = { "datum-form.js": 237_750, "datum-builder.js": 582_950 };
 const pairGzip = (name) =>
   [name, ...coreOf(name.replace(/\.js$/, ""))].reduce(
     (total, part) => total + gzipSync(readFileSync(join(dist, part)), { level: 9, mtime: 0 }).length,
