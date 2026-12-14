@@ -620,9 +620,10 @@ export interface BuilderMode {
    * and wording, each page's title — as committed, written or not, each with its address in the
    * definition's `translations` map. The shell lists them after the form's
    * (`DatumBuilderElement.translatableTexts`) and the Languages workspace under Journeys. Each
-   * `componentId` must name no form component: it is the group. Absent: the mode adds none.
+   * `componentId` must name no form component: it is the group. Absent, or returning nothing (a
+   * host's mode in plain JavaScript may): the mode adds none.
    */
-  translatableTexts?(words?: BuilderTextOptions): TranslatableText[];
+  translatableTexts?(words?: BuilderTextOptions): TranslatableText[] | undefined;
   /**
    * The builder's own words per locale, read live (`<datum-builder>.textCatalog`): assigned by
    * the shell when the mode is added, unless the mode was given its own in its options. A mode

@@ -471,6 +471,14 @@ describe("agentLanguageInputs and agentLanguagesPending", () => {
     expect(element.translatableTexts().some((row) => row.address.kind === "chrome")).toBe(true);
   });
 
+  it("lists the form's texts when a host's mode returns none from translatableTexts", async () => {
+    const element = await mountLanguages();
+    // A mode written in plain JavaScript may return nothing: it adds no texts, as one without the hook.
+    element.addMode(textsMode("journeys", { translatableTexts: () => undefined }));
+    expect(element.translatableTexts().some((row) => row.address.kind === "chrome")).toBe(true);
+    expect(element.agentLanguageInputs().extraTexts).toEqual([]);
+  });
+
   it("is the same without the surface ever on the page, and has no catalog key without a host catalog", async () => {
     const element = await mountLanguages();
     const inputs = element.agentLanguageInputs();
