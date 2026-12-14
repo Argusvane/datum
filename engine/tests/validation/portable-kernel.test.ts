@@ -43,7 +43,8 @@ import {
 import { ComponentTree } from "../../form-engine/core/tree/component-tree.js";
 import type { Journey } from "../../form-engine/core/schema/journey.js";
 import { RulesSemanticStateResolver } from "../../form-engine/runtime/browser/runtime-orchestrator.js";
-import { FormRuntime, NonScalarAnswerError } from "../../form-engine/runtime/browser/form-runtime.js";
+import { FormRuntime } from "../../form-engine/runtime/browser/form-runtime.js";
+import { NonScalarAnswerError } from "../../form-engine/runtime/browser/runtime-errors.js";
 import { SubmissionModeRegistry } from "../../form-engine/core/submission/submission-modes.js";
 import { ValidationPipeline } from "../../form-engine/validation/core/validation-pipeline.js";
 import { createFieldConstraintsStage, isEmptyValue } from "../../form-engine/validation/core/field-constraints.js";

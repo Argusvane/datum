@@ -5,7 +5,7 @@ import { FormEventType } from "../../form-engine/core/events/event-types.js";
 import { ComponentTree } from "../../form-engine/core/tree/component-tree.js";
 import { FormStateStore } from "../../form-engine/core/state/form-state.js";
 import { RuntimeOrchestrator, type RecomputeResult } from "../../form-engine/runtime/browser/runtime-orchestrator.js";
-import { compileFormDefinition } from "../../form-engine/runtime/browser/form-runtime.js";
+import { compileFormDefinition } from "../../form-engine/runtime/browser/compile-form-definition.js";
 import { applyHiddenValuePolicy } from "../../form-engine/core/state/hidden-value-policy.js";
 import type { ComponentNode } from "../../form-engine/core/schema/types.js";
 import type { Expression, RuleSource } from "../../form-engine/core/expressions/expression.js";

@@ -12,7 +12,8 @@ import type { FormDefinition } from "../../../../engine/form-engine/core/schema/
 import { EagerJourneyRenderKit } from "../../../../engine/form-engine/render/core/journey-render-kit-eager.js";
 import { EagerJourneyReviewKit } from "../../../../engine/form-engine/render/core/journey-review-kit-eager.js";
 import { createJourneyPageFeature as createBareJourneyPageFeature } from "../../../../engine/form-engine/render/live/journey-page.js";
-import { compileFormDefinition, FormRuntime } from "../../../../engine/form-engine/runtime/browser/form-runtime.js";
+import { FormRuntime } from "../../../../engine/form-engine/runtime/browser/form-runtime.js";
+import { compileFormDefinition } from "../../../../engine/form-engine/runtime/browser/compile-form-definition.js";
 import { EagerJourneyEngine } from "../../../../engine/form-engine/runtime/browser/journey-engine-eager.js";
 import { createFieldConstraintsStage } from "../../../../engine/form-engine/validation/core/field-constraints.js";
 import { ValidationPipeline } from "../../../../engine/form-engine/validation/core/validation-pipeline.js";

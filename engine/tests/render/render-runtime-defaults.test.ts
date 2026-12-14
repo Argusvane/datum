@@ -19,7 +19,7 @@ import { buildRenderOutput } from "../../form-engine/render/core/render-orchestr
 import type { ErrorWordingSources } from "../../form-engine/render/core/error-wording.js";
 import type { FormTranslations } from "../../form-engine/core/localization/translations.js";
 import { RuntimeOrchestrator } from "../../form-engine/runtime/browser/runtime-orchestrator.js";
-import { compileFormDefinition } from "../../form-engine/runtime/browser/form-runtime.js";
+import { compileFormDefinition } from "../../form-engine/runtime/browser/compile-form-definition.js";
 import { createFieldConstraintsStage } from "../../form-engine/validation/core/field-constraints.js";
 import { runKernel } from "../../form-engine/validation/wasm/portable-kernel.js";
 import { markupOf, unmountAll } from "../live-datum-parts-kit.js";

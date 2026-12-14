@@ -3,7 +3,8 @@ import { describe, expect, it } from "vitest";
 import type { FormDefinition } from "../../form-engine/core/schema/types.js";
 import type { SubmissionVersionContext } from "../../form-engine/core/submission/canonical-submission.js";
 import { SubmissionModeRegistry } from "../../form-engine/core/submission/submission-modes.js";
-import { FormRuntime, type FormRuntimeDependencies } from "../../form-engine/runtime/browser/form-runtime.js";
+import { FormRuntime } from "../../form-engine/runtime/browser/form-runtime.js";
+import { type FormRuntimeDependencies } from "../../form-engine/runtime/browser/form-runtime-types.js";
 import { ValidationPipeline } from "../../form-engine/validation/core/validation-pipeline.js";
 
 const VERSION: SubmissionVersionContext = {

@@ -9,7 +9,8 @@ import { formulaFunctionSignatures } from "../form-engine/core/expressions/funct
 import type { ComponentPath, FormDefinition } from "../form-engine/core/schema/types.js";
 import { SubmissionModeRegistry } from "../form-engine/core/submission/submission-modes.js";
 import { stringifyComponentPath } from "../form-engine/core/tree/component-path.js";
-import { compileFormDefinition, FormRuntime } from "../form-engine/runtime/browser/form-runtime.js";
+import { FormRuntime } from "../form-engine/runtime/browser/form-runtime.js";
+import { compileFormDefinition } from "../form-engine/runtime/browser/compile-form-definition.js";
 import { createFieldConstraintsStage } from "../form-engine/validation/core/field-constraints.js";
 import { ValidationPipeline } from "../form-engine/validation/core/validation-pipeline.js";
 import { runKernel } from "../form-engine/validation/wasm/portable-kernel.js";

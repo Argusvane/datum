@@ -1,11 +1,6 @@
 import type { AccessibilityConfiguration, FormDefinition, LocalizationConfiguration } from "../../core/schema/types.js";
 import type { PdfConfiguration } from "../../core/schema/pdf-layout.js";
-import {
-  readJourneys,
-  type Journey,
-  type JourneyConfiguration,
-  type JourneyHostChoice
-} from "../../core/schema/journey.js";
+import { readJourneys, type Journey, type JourneyConfiguration } from "../../core/schema/journey.js";
 import type {
   JourneyNavigationResult,
   JourneyServerValidator,
@@ -56,7 +51,7 @@ import {
   sameAnswer
 } from "../../core/state/answer-shape.js";
 import { parseComponentPath, stringifyComponentPath } from "../../core/tree/component-path.js";
-import { ComponentTree, assertAcyclicComponentTree } from "../../core/tree/component-tree.js";
+import { ComponentTree } from "../../core/tree/component-tree.js";
 import { buildRowKeys, collectionPathOf } from "../../core/tree/data-scope.js";
 import { CollectionRuntime } from "./collection-runtime.js";
 import type { JourneyActionOutcome, JourneyActionPage } from "../../core/journey/journey-action.js";
@@ -70,7 +65,7 @@ import {
   rowOperationsOf
 } from "../../core/schema/data-grid.js";
 import { kernelRowFields, kernelUnownedRuleReads } from "../../validation/wasm/portable-kernel.js";
-import { RuntimeOrchestrator, type SemanticStateResolver } from "./runtime-orchestrator.js";
+import { RuntimeOrchestrator } from "./runtime-orchestrator.js";
 import { DraftError, type DraftStore, type FormDraftSummary } from "../../persistence/core/draft-store.js";
 import { assertDraftCompatible, type DraftCompatibilityPolicy } from "../../persistence/core/draft-compatibility.js";
 import {
@@ -81,7 +76,6 @@ import {
 } from "../../core/submission/canonical-submission.js";
 import { SubmissionModeRegistry } from "../../core/submission/submission-modes.js";
 import type { SubmissionHandlerDefinition } from "../../core/submission/submission-handler.js";
-import type { SubmissionHandlerRegistry } from "../../registry/submission/submission-handler-registry.js";
 import {
   DEFAULT_SUBMISSION_SIGNING_FORMAT,
   normalizeSigningFormat,
@@ -90,8 +84,7 @@ import {
   type SigningProvider,
   type SignatureResult,
   type SignatureParticipant,
-  type SubmissionSigningFormat,
-  type SubmissionSigningOptions
+  type SubmissionSigningFormat
 } from "../../core/submission/signing.js";
 import { assertEnvelopeComplete } from "../../core/submission/envelope-completeness.js";
 import { SIGNATURE_COMPONENT_TYPE } from "../../core/schema/signature.js";
@@ -103,7 +96,6 @@ import type {
   ComponentDefinition,
   DataSourceResult,
   DataSourceRuntime,
-  FormPlugin,
   TranslationCatalog,
   ValidationContext,
   ValidationResult
@@ -134,7 +126,6 @@ import {
   WASM_ABI_VERSION,
   WasmValidationHost,
   wasmAbiAccepted,
-  type WasmAbiCheck,
   type WasmSandboxPolicy,
   type WasmSubmissionContext,
   type WasmSubmissionOutcome,
@@ -153,10 +144,6 @@ import type { PluginRegistry } from "../../registry/plugins/plugin-registry.js";
 import type { FormulaErrorPolicy } from "../../core/expressions/expression.js";
 import type { FormulaFunctionSignature, FormulaProblem } from "../../core/expressions/formula-types.js";
 import {
-  kernelCompileDefinition,
-  kernelComponentTooDeep,
-  kernelComponentTreeFault,
-  kernelMaxComponentDepth,
   kernelCompileJourney,
   kernelCompilePdf,
   kernelFormulaPolicy,
@@ -165,147 +152,48 @@ import {
 import { localCalendarDate } from "../../core/util/calendar-date.js";
 import { kernelParseFormula } from "../../core/expressions/formula.js";
 import { formulaFunctionSignatures } from "../../core/expressions/function-table.js";
-import type { FormulaFunctionRegistry } from "../../registry/formula-functions/formula-function-registry.js";
 import { isRecord, isPlainObject } from "../../core/util/values.js";
+import {
+  FormulaError,
+  UnownedReadError,
+  SubmitBusyError,
+  NonScalarAnswerError,
+  WrongShapeAnswerError
+} from "./runtime-errors.js";
+import type {
+  DraftRestoreResult,
+  RuntimeVersionContext,
+  FormRuntimeDependencies,
+  DataSourceResolutionRequest,
+  SubmitOptions,
+  SubmitResult,
+  CheckValuesOptions,
+  CheckValuesResult,
+  NavigationResult
+} from "./form-runtime-types.js";
+import { compileFormDefinition } from "./compile-form-definition.js";
+
+export {
+  FormulaError,
+  UnownedReadError,
+  SubmitBusyError,
+  NonScalarAnswerError,
+  WrongShapeAnswerError
+} from "./runtime-errors.js";
+export type {
+  DraftRestoreResult,
+  RuntimeVersionContext,
+  FormRuntimeDependencies,
+  DataSourceResolutionRequest,
+  SubmitOptions,
+  SubmitResult,
+  CheckValuesOptions,
+  CheckValuesResult,
+  NavigationResult
+} from "./form-runtime-types.js";
+export { compileFormDefinition, pluginFormulaSignatures } from "./compile-form-definition.js";
 
 export { localCalendarDate };
-
-/**
- * The definition the runtime refuses under `formulaErrors: "fail"`: a rule whose formula does
- * not parse, or a scope a rule may not take. `problems` lists each, in document order, as the
- * compile step found them (`kernelCompileDefinition`).
- */
-export class FormulaError extends Error {
-  public readonly formId: string;
-  public readonly problems: FormulaProblem[];
-
-  constructor(formId: string, problems: FormulaProblem[]) {
-    super(
-      `Form "${formId}" has ${problems.length} formula problem${problems.length === 1 ? "" : "s"}: ` +
-        problems.map((problem) => `${problem.where}: ${problem.message}`).join("; ")
-    );
-    this.name = "FormulaError";
-    this.formId = formId;
-    this.problems = problems;
-  }
-}
-
-/**
- * The definition the runtime refuses, under every formula policy, because a calculation
- * (`rules.value`) or a default (`rules.defaultValue`) reads a data key no component owns
- * (`kernelUnownedRuleReads`): a host's extra or a `setValue` of an unknown key would be carried
- * into a stored answer here, while the validation program, which reads only the keys the schema
- * defines, refuses every submission to the form (`rule.readsUnownedKey`). `problems` lists each
- * rule, in document order, as `{ code, where, path, message }`, `where` being `rules:<id>:<key>`
- * and `path` the first read no component owns.
- */
-export class UnownedReadError extends Error {
-  public readonly code = "rule.readsUnownedKey";
-  public readonly formId: string;
-  public readonly problems: Array<{ code: string; where: string; path: string; message: string }>;
-
-  constructor(formId: string, reads: ReadonlyArray<{ componentId: string; key: string; path: string }>) {
-    const problems = reads.map((read) => ({
-      code: "rule.readsUnownedKey",
-      where: `rules:${read.componentId}:${read.key}`,
-      path: read.path,
-      message: `reads "${read.path}", a value no component of the form stores; read it from the host context (host.) or give it a component.`
-    }));
-    super(
-      `Form "${formId}" has ${problems.length} calculation${problems.length === 1 ? "" : "s"} reading a value no component stores: ` +
-        problems.map((problem) => `${problem.where} ${problem.message}`).join("; ")
-    );
-    this.name = "UnownedReadError";
-    this.formId = formId;
-    this.problems = problems;
-  }
-}
-
-/**
- * A submit refused because another one, asking for something else, is still in flight: the
- * runtime runs one submission at a time, and only an identical call may join it.
- */
-export class SubmitBusyError extends Error {
-  public readonly code = "submission.busy";
-  public readonly formId: string;
-  /** The mode of the submission in flight. */
-  public readonly modeId: string;
-
-  constructor(formId: string, modeId: string) {
-    super(`Form "${formId}" is already submitting ("${modeId}"); wait for it to finish before submitting again.`);
-    this.name = "SubmitBusyError";
-    this.formId = formId;
-    this.modeId = modeId;
-  }
-}
-
-/**
- * An answer refused as it is written: a value that is not a scalar (an object, a list, a
- * function) for a field whose control holds one value (`SCALAR_ANSWER_TYPES`: a text box, a text
- * area, a number or date control, a select, a radio group, a lone checkbox), in a row of a
- * collection too. Such a value is no answer a person could give, and the renderer could not draw
- * it. `setValue` throws it, `setValues` lists it among its failures, `addRow` and `addRows`
- * throw it for a new row's cell, and `hydrateFromDraft` leaves such an answer out and reports
- * it, restoring the rest.
- */
-export class NonScalarAnswerError extends Error {
-  public readonly code = "value.notScalar";
-  public readonly formId: string;
-  /** The value path written. */
-  public readonly path: string;
-  public readonly componentId: string;
-  public readonly componentType: string;
-
-  constructor(formId: string, path: string, componentId: string, componentType: string) {
-    super(
-      `Form "${formId}": "${path}" holds one value (a ${componentType} field); an object, a list or a function cannot be its answer.`
-    );
-    this.name = "NonScalarAnswerError";
-    this.formId = formId;
-    this.path = path;
-    this.componentId = componentId;
-    this.componentType = componentType;
-  }
-}
-
-/**
- * An answer from a draft or a host's prefill (`hydrateFromDraft`, `setValues`) whose shape the
- * field's kind refuses: a number field given text (`"12"`), a date that is no real
- * `YYYY-MM-DD`, a text given a number, a lone checkbox given anything but a boolean (after
- * `"true"` / `"false"` are read as the booleans), a file field given something that is no
- * attachment or an attachment carried by another storage than the field's. Such an answer is
- * never converted: it is left out and reported, so a field the person may not see (hidden with
- * its answer retained) never holds an answer validation refuses with nothing on screen to fix it.
- * `kind` is the code validation would raise (`number`, `date`, `text`, `checkbox`, `file`,
- * `file.storage`, and `option.notAllowed` for a choice's answer of a shape no choice takes).
- */
-export class WrongShapeAnswerError extends Error {
-  public readonly code = "value.wrongShape";
-  public readonly formId: string;
-  /** The value path written. */
-  public readonly path: string;
-  public readonly componentId: string;
-  public readonly componentType: string;
-  /** The validation code the answer would raise. */
-  public readonly kind: string;
-
-  constructor(formId: string, path: string, componentId: string, componentType: string, kind: string) {
-    super(
-      `Form "${formId}": "${path}" (a ${componentType} field) cannot hold this answer: it is the wrong shape (${kind}).`
-    );
-    this.name = "WrongShapeAnswerError";
-    this.formId = formId;
-    this.path = path;
-    this.componentId = componentId;
-    this.componentType = componentType;
-    this.kind = kind;
-  }
-}
-
-/** What {@link FormRuntime.hydrateFromDraft} restored without: each answer left out, and why. */
-export interface DraftRestoreResult {
-  dropped: Array<{ path: string; error: NonScalarAnswerError | WrongShapeAnswerError }>;
-}
 
 /**
  * Whether two submit calls ask for the same thing: equal plain data all the way down (an element
@@ -327,26 +215,6 @@ function sameSubmitRequest(a: unknown, b: unknown): boolean {
   return (
     keys.length === otherKeys.length && keys.every((key) => Object.hasOwn(b, key) && sameSubmitRequest(a[key], b[key]))
   );
-}
-
-/**
- * The name and arity of each formula function a plugin declares (`FormPlugin.formulaFunctions`),
- * as the parser checks a call: what `FormulaFunctionRegistry.signatures()` answers once the
- * plugins are installed, read from the declarations alone.
- */
-export function pluginFormulaSignatures(plugins: readonly FormPlugin[]): FormulaFunctionSignature[] {
-  const signatures: FormulaFunctionSignature[] = [];
-  for (const plugin of plugins) {
-    for (const contribution of plugin.formulaFunctions ?? []) {
-      const required = contribution.params.filter((param) => !param.endsWith("?")).length;
-      signatures.push(
-        contribution.variadic
-          ? { name: contribution.name, min: contribution.min ?? 0, max: Infinity }
-          : { name: contribution.name, min: contribution.min ?? required, max: contribution.params.length }
-      );
-    }
-  }
-  return signatures;
 }
 
 /**
@@ -418,376 +286,6 @@ function withProvenance<T extends { agent?: Readonly<AgentProvenance> }>(
   return context;
 }
 
-/**
- * A definition compiled for a runtime: every formula replaced by its tree, in a copy, with
- * the problems found (`kernelCompileDefinition`). The parser checks calls against the
- * built-in functions plus whatever `functions` adds: signatures already worked out, or the
- * plugins whose declarations hold them.
- */
-export function compileFormDefinition(
-  definition: FormDefinition,
-  functions: {
-    signatures?: readonly FormulaFunctionSignature[];
-    plugins?: readonly FormPlugin[];
-    /** `"allow"` lets a literal `matches` pattern of a catastrophic shape compile; default `"refuse"`. */
-    riskyPatterns?: "refuse" | "allow" | undefined;
-  } = {}
-): { definition: FormDefinition; problems: FormulaProblem[]; warnings: FormulaProblem[] } {
-  const signatures = [
-    ...formulaFunctionSignatures(),
-    ...(functions.signatures ?? []),
-    ...pluginFormulaSignatures(functions.plugins ?? [])
-  ];
-  // A definition that is its own ancestor is refused here, with a message, before the kernel's walk.
-  assertAcyclicComponentTree(definition.root);
-  // A data grid with no collection binding is bound at its id before anything walks the tree:
-  // the kernel does the same at the top of its run, so both sides read its rows at one path.
-  const root = normalizeDataGrids(definition.root);
-  // The form's tree nested past the limit is refused with a message too, the count the sandbox
-  // and the server hosts use (root = level 1). A journey page's own
-  // nodes are left to the sandbox and `check` (the browser may draw them deeper).
-  const deep = kernelComponentTooDeep(root, undefined);
-  if (deep !== undefined) {
-    throw new Error(
-      `Components nest more than ${kernelMaxComponentDepth()} levels deep (at ${deep}): the validator reads at most ${kernelMaxComponentDepth()}.`
-    );
-  }
-  // Then what no walk survives, refused as the sandbox refuses it: a node that is no component
-  // record, a slot that is no list, or an id on its own ancestor chain (every walk up the
-  // parents of such a tree would come back to where it began).
-  const fault = kernelComponentTreeFault(root);
-  if (fault !== undefined) {
-    throw new Error(
-      fault.code === "definition.idCycle"
-        ? `A component shares an id with one of its own ancestors (at ${fault.where}): a form tree cannot hold that.`
-        : `A component or a children slot is not of the shape a form tree has (at ${fault.where}).`
-    );
-  }
-  const compiled = kernelCompileDefinition(
-    root,
-    definition.journey,
-    definition.pdf,
-    kernelParseFormula,
-    signatures,
-    functions.riskyPatterns
-  );
-  // The compiled tree is the author's tree and nothing else: the browser and the sandbox kernel
-  // validate the same stored definition. A keyboard (`inputmode: "email"`) is a device hint and
-  // derives no pattern here; the inspector's Email preset writes one.
-  const copy: FormDefinition = { ...definition, root: compiled.definition.root };
-  if (definition.journey !== undefined) {
-    copy.journey = compiled.definition.journey as JourneyConfiguration;
-  }
-  if (definition.pdf !== undefined) {
-    copy.pdf = compiled.definition.pdf as PdfConfiguration;
-  }
-  return { definition: copy, problems: compiled.problems, warnings: compiled.warnings ?? [] };
-}
-
-/**
- * Runtime-level version identity captured into drafts on save. Mirrors the client half of
- * {@link SubmissionVersionContext} without submission-time server fields.
- */
-export interface RuntimeVersionContext {
-  formVersion: string;
-  schemaVersion: string;
-  rendererVersion: string;
-}
-
-export interface FormRuntimeDependencies {
-  eventBus?: EventBus;
-  hooks?: FormHooks;
-  validationPipeline: ValidationPipeline;
-  submissionModes: SubmissionModeRegistry;
-  wasmValidationHost?: WasmValidationHost;
-  /**
-   * How {@link wasmValidationHost} is held to this engine's ABI (`WASM_ABI_VERSION`) when the
-   * runtime is built: `"strict"` (the default) throws for a host whose `abiVersion` is another
-   * version or is not stated; `"allow-unstated"` builds over a host that states none (one
-   * standing for a server that does not expose its ABI). A host that states another version
-   * throws under either word.
-   */
-  wasmAbiCheck?: WasmAbiCheck;
-  /**
-   * Resolves the deterministic external-data snapshot injected into the wasm validation
-   * context: the host gathers whatever data-source results validation needs —
-   * the sandbox itself never fetches. Every key must be allowlisted via
-   * {@link wasmPolicy}'s `allowedExternalDataKeys` or the run is rejected at the ABI.
-   */
-  wasmExternalDataProvider?: (context: {
-    formId: string;
-    values: Record<string, unknown>;
-    locale?: string;
-  }) => Promise<Record<string, unknown>>;
-  /**
-   * Policy for wasm validation runs. Privileges must remain all-`false` (the host throws
-   * otherwise); this exists so a host can set `allowedExternalDataKeys` for the data its
-   * {@link wasmExternalDataProvider} injects. Defaults to `WasmValidationHost.STRICT_POLICY`.
-   */
-  wasmPolicy?: WasmSandboxPolicy;
-  /**
-   * Default for what the sandbox does with submitted keys the schema does not define:
-   * `"strip"` (silently removed — the default), `"keep"`, or `"reject"` (blocks with
-   * `unknown_field` errors). Overridable per call via `submit()`'s `options`.
-   */
-  wasmUnknownFields?: WasmUnknownFieldsMode;
-  /**
-   * Default for what the sandbox's run log keeps: `"off"`, `"error"`, `"warn"`
-   * (the kernel's own default), `"info"` or `"debug"`. The log comes back on
-   * `WASM_VALIDATION_COMPLETED` as `response.logs`. Overridable per call via `submit()`'s
-   * `options`.
-   */
-  wasmLogLevel?: WasmLogLevel;
-  serverValidationRunner?: ServerValidationRunner;
-  dataSources?: DataSourceRuntime;
-  pluginRegistry?: PluginRegistry;
-  pluginPlatform?: PluginPlatform;
-  /**
-   * Post-acceptance submission handlers invoked after `SUBMISSION_COMPLETED`. Handlers
-   * contributed by installed plugins (via `pluginPlatform`) are appended to these.
-   */
-  submissionHandlerRegistry?: SubmissionHandlerRegistry;
-  draftStore?: DraftStore;
-  versionContext?: RuntimeVersionContext;
-  semanticStateResolver?: SemanticStateResolver;
-  hostContext?: Record<string, unknown>;
-  /** Supplies the service bag passed to server validation hooks (policy-guarded by the runner). */
-  serverServicesProvider?: () => Record<string, unknown>;
-  /** Required for submission modes with `sign === true`: the default signer, the one a signing mode forces. */
-  signingProvider?: SigningProvider;
-  /**
-   * Further signers a submission may name by id (`SubmitOptions.signWith`, a button's
-   * `signature` option): a WebAuthn provider beside a server-side one. The default
-   * `signingProvider` is reachable by its id too.
-   */
-  signingProviders?: SigningProvider[];
-  /**
-   * The provider every submission signs with when the call names none ("signature required"): a submission signs whether or not its mode does, and a missing
-   * provider refuses it (`signing.providerMissing`) — never delivered unsigned. A call's own
-   * `signWith` (a button's `signature` option) still wins.
-   */
-  signWith?: string;
-  /**
-   * How submissions are signed — what is hashed, where the signatures land, in
-   * which canonical text (`"jcs"` by default) — and the signing statement the signer
-   * agrees to, signed with the document. The default is embedded, over the whole envelope.
-   */
-  signing?: SubmissionSigningOptions;
-  /** Used to auto-populate `client.components` manifest entries during submit. */
-  componentRegistry?: ComponentRegistry;
-  /** Which of the host's form versions `hydrateFromDraft` takes a draft from; the schema version must always match. */
-  draftCompatibilityPolicy?: DraftCompatibilityPolicy;
-  /**
-   * The host's translations of the form's texts, sourced by the host — fetched,
-   * bundled, read from a database, however it likes — and handed to the runtime ready-made, in
-   * the shape of the definition's own `translations` map (locale → kind → owner → property,
-   * string leaves). The runtime never fetches translations itself: supplying (or not supplying)
-   * this is the whole translation-loading story. Resolution order per text: the catalog's entry
-   * for the locale, the definition's own, then the default-language string.
-   */
-  translationCatalog?: TranslationCatalog;
-  /**
-   * The PDF layouts this runtime renders under, for a host that keeps them
-   * outside the definition — a layout designer editing them while the form runs, a layout
-   * library shared by several forms. A function is read on every render, so the layouts
-   * may change without rebuilding the runtime (and losing what has been typed). Absent, the
-   * definition's own `pdf` block applies.
-   */
-  pdfConfiguration?: PdfConfiguration | (() => PdfConfiguration | undefined);
-  /**
-   * The journeys this runtime runs, in place of the definition's own `journey`
-   * block — for a builder previewing journeys while they are edited. A function is read on
-   * every recompute, so a page or a route may change without rebuilding the runtime. Only a
-   * preview should set it: a server judges a submission by the definition's journeys, so a
-   * form in service keeps them there.
-   */
-  journeyConfiguration?: JourneyConfiguration | (() => JourneyConfiguration | undefined);
-  /**
-   * Which journey the form opens as, when the host says: a journey's id, `"form"`
-   * for the whole form on one page, or `"journey"` for the definition's default journey even
-   * when the definition opens as a form. Absent, the definition decides. A journey the form
-   * does not have is warned about once and the definition decides instead.
-   */
-  journey?: JourneyHostChoice;
-  /**
-   * The page the journey opens on — a resume point. Honoured only when the page is reachable
-   * (on the path, at or before the first page not yet completed). Nothing is completed when a
-   * journey starts, so at first that is the first page alone; a later page is kept until a
-   * draft is restored (`hydrateFromDraft`) whose completed pages reach it, and the journey then
-   * opens on it rather than on the draft's own page. The person's first move forgets it.
-   */
-  page?: string;
-  /**
-   * The host's way to its server for the checks a journey asks for: a page's on
-   * Continue (`validation.server`) and the whole journey's when it is submitted
-   * (`validation.end: "server"`). The definition says when a check runs; this says how.
-   * Without one, a check the journey asks for counts as the server being unavailable (and the
-   * console says once how to set one), so a host that forgot the wiring never ships unchecked
-   * journeys. {@link FormRuntime.setJourneyServerValidator} replaces it without a rebuild.
-   */
-  journeyServerValidator?: JourneyServerValidator;
-  /**
-   * The version context a journey's check stamps into the submission envelope it hands the
-   * validator (`document`, which `createFetchJourneyValidator` posts to a Datum host), enriched
-   * and canonicalized as {@link FormRuntime.submit} does with its own. Absent: checks carry no
-   * envelope. `submit` takes its version context from its caller, never from here.
-   */
-  submissionVersionContext?: SubmissionVersionContext;
-  /**
-   * How long a check against the host's server may take before it counts as unavailable, in
-   * milliseconds. Absent: 10000. `0`: no limit (the validator's own, if it has one).
-   */
-  journeyServerValidationTimeoutMs?: number;
-  /**
-   * The journey machinery this runtime asks: the path, the ownership, a page's view,
-   * a move's checks, a server check's key. Absent, the default engine
-   * (`setDefaultJourneyEngine`; the Noop one until a host sets another), which has no
-   * journeys: a definition that declares some is warned about once and runs as one page.
-   * `<datum-form>` passes the engine it loaded; a host building runtimes itself passes
-   * `EagerJourneyEngine` or sets it as the default once at startup.
-   */
-  journeyEngine?: JourneyEngine;
-  /**
-   * How long a data source may take to answer before it counts as failed, in milliseconds:
-   * the request ends with an error naming the source, which the renderer draws
-   * under the field and reports as `datum-error`. Absent: 15000. `0`: no limit.
-   */
-  dataSourceTimeoutMs?: number;
-  /**
-   * What the runtime does with a rule whose formula does not parse, or a scope a rule may not
-   * take: `"fail"` (the default) refuses the definition
-   * (the constructor throws a {@link FormulaError}); `"warn"`, the explicit opt-in for preview
-   * and staging, drops the rule, says so on the console and publishes `FORMULA_INVALID`.
-   * Overrides the form's own `root.configuration.formulaErrors`; absent, the form's word, else
-   * `"fail"`. A `submit()` may say otherwise for the sandbox's run
-   * (`SubmitOptions.formulaErrors`).
-   */
-  formulaErrors?: FormulaErrorPolicy;
-  /**
-   * What the runtime does with a regular expression of a catastrophic shape (a repeat of a repeat
-   * such as `(x+)+`, a repeated back-reference; `kernelRegexRisky`): `"refuse"` (the default)
-   * reads a literal `matches` pattern as a formula problem (`pattern.risky`, judged by
-   * `formulaErrors`) and does not run a field's `pattern` of that shape; `"allow"` runs them.
-   * What a submit tells the sandbox, which judges by the same word.
-   */
-  riskyPatterns?: "refuse" | "allow";
-  /**
-   * The calendar day the rules read (`today()`, `age()`), as `YYYY-MM-DD`, or a function read
-   * at the top of every recompute. Absent: the day where the code runs
-   * ({@link localCalendarDate}). What the sandbox is told at submit, so a server given no day
-   * of its own judges by the browser's.
-   */
-  today?: string | (() => string);
-  /**
-   * The most rows a collection may hold, a data grid and a repeating section alike: the host's
-   * cap, a positive safe integer; absent, 500. Adding a row past it is refused (`addRow`, a
-   * `setValue` at an entry past it), the Add button is disabled there, and the field-constraints
-   * stage refuses a collection holding more (`rows.max`). A grid's own `maxRows` applies below
-   * it. Not a setting of the form: an author cannot raise it, and an authored `minRows` or
-   * `maxRows` is read as at most 500 whatever the cap. What the sandbox is told at submit, and
-   * what a server is given as its own `rowsCap`, so both sides hold the same number. Any other
-   * value throws a `RangeError` when the runtime is built. `undefined` is the same as absent.
-   */
-  rowsCap?: number | undefined;
-  /**
-   * Formula functions beyond the plugin platform's: a host wiring functions without
-   * a platform registers them here. The platform's registry (`pluginPlatform.formulaFunctions`)
-   * is read as well; the two must not share a name.
-   */
-  formulaFunctions?: FormulaFunctionRegistry;
-}
-
-export interface DataSourceResolutionRequest {
-  componentId: string;
-  sourcePropertyPath?: string;
-  query?: Record<string, unknown>;
-  /** The locale the source loads in, for a render in another language than the runtime's (`buildRuntimeRenderOutput`'s `locale`); else the runtime's own. */
-  locale?: string | undefined;
-}
-
-export interface SubmitOptions {
-  /**
-   * Per-submission override of the sandbox's unknown-submitted-fields policy (see
-   * `FormRuntimeDependencies.wasmUnknownFields`). Only meaningful when a
-   * `wasmValidationHost` is configured.
-   */
-  wasmUnknownFields?: WasmUnknownFieldsMode;
-  /** Per-submission override of what the sandbox's run log keeps (see `FormRuntimeDependencies.wasmLogLevel`). */
-  wasmLogLevel?: WasmLogLevel;
-  /** Per-submission override of the sandbox's formula policy (see `FormRuntimeDependencies.formulaErrors`). */
-  formulaErrors?: FormulaErrorPolicy;
-  /**
-   * Sign this submission with the provider of that id — what a button's
-   * `signature: "webauthn"` option asks for — whether or not the mode signs. An id no
-   * provider carries is refused as `signing.providerMissing`.
-   */
-  signWith?: string;
-  /** Per-submission override of the signing format and statement (see `FormRuntimeDependencies.signing`). */
-  signing?: SubmissionSigningOptions;
-  /** The component that triggered the submission, handed to the signing provider. */
-  trigger?: { componentId?: string };
-  /**
-   * `"skip"` leaves out the journey's check against the host's server at its end —
-   * what a download button asks, so a person offline can still keep their answers. Absent:
-   * the check runs whenever the journey asks for it.
-   */
-  journeyEndCheck?: "skip";
-  /**
-   * The page's account of the answers the agent tools wrote, as the caller
-   * worked it out (the `<datum-form>` element; a runtime driven without one, its agent host).
-   * The runtime does not know agents: it puts a frozen copy into the `beforeSubmit` and
-   * `afterSubmit` hook contexts as `agent` and nowhere else, not the envelope, the signing
-   * request, the value transforms or a draft. Absent, the contexts carry no `agent`.
-   */
-  agent?: AgentProvenance;
-}
-
-export interface SubmitResult {
-  accepted: boolean;
-  errors: ReturnType<ErrorStore["listAll"]>;
-  canonicalSubmission?: CanonicalSubmission;
-  signatures?: SignatureResult[];
-  /**
-   * Under the `"wrapper"` placement: the document to deliver — the envelope untouched
-   * as `payload`, the signatures beside it. Absent under `"embedded"`, where the signatures are
-   * on `canonicalSubmission` itself.
-   */
-  signed?: SignedSubmissionDocument;
-  /**
-   * Delivery failures from post-acceptance submission handlers. Present only when a handler
-   * threw; the submission is still `accepted: true` (delivery failure does not un-accept).
-   */
-  handlerErrors?: Array<{ id: string; message: string }>;
-}
-
-/** What {@link FormRuntime.checkValues} is asked: a page to keep to, and the sandbox overrides `submit` takes. */
-export interface CheckValuesOptions extends Pick<
-  SubmitOptions,
-  "wasmUnknownFields" | "wasmLogLevel" | "formulaErrors"
-> {
-  /**
-   * A page of the running journey: only the errors on its components are kept, as
-   * `validate({ page })` keeps them, and of the sandbox's those on no component too, bar
-   * `journey.exit` (the exit is the path's verdict, not the page's). Absent: the whole form,
-   * with an exit path refused first, as `submit` refuses it.
-   */
-  page?: string;
-}
-
-/** What {@link FormRuntime.checkValues} found. */
-export interface CheckValuesResult {
-  /** Whether a submit over these answers would be refused: an error that blocks was found. */
-  refused: boolean;
-  /**
-   * The errors the check that refused raised, as `submit` returns them: the pipeline's, the
-   * exit's or the sandbox's. With nothing refused, the pipeline's and the sandbox's that do not
-   * block (warnings, information).
-   */
-  errors: FormError[];
-  /** Which check refused: the pipeline (`"validation"`), the journey's exit path, or the sandbox. Absent when nothing did. */
-  refusedBy?: "validation" | "journey" | "wasm";
-}
-
 /** One run of the sandbox's check, as `submit` and `checkValues` both make it. */
 interface WasmCheck {
   /** Its errors after the browser's hidden policy, with `wasm.values-missing` or `wasm.execution_error` as the run came to. */
@@ -801,12 +299,6 @@ interface WasmCheck {
   unknownFields: WasmUnknownFieldsMode | undefined;
   logLevel: WasmLogLevel | undefined;
   startedAt: number;
-}
-
-export interface NavigationResult {
-  ok: boolean;
-  currentStepId: string | undefined;
-  reason?: string;
 }
 
 /** Absent `dataSourceTimeoutMs`: fifteen seconds. */

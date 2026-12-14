@@ -14,7 +14,8 @@ import { formulaFunctionSignatures } from "../../form-engine/core/expressions/fu
 import { FORMULA_FUNCTION_NAMES } from "../../form-engine/core/expressions/function-table.js";
 import type { DefinitionInspectResponse } from "../../form-engine/core/expressions/inspect.js";
 import type { ComponentNode, FormDefinition } from "../../form-engine/core/schema/types.js";
-import { compileFormDefinition, UnownedReadError } from "../../form-engine/runtime/browser/form-runtime.js";
+import { compileFormDefinition } from "../../form-engine/runtime/browser/compile-form-definition.js";
+import { UnownedReadError } from "../../form-engine/runtime/browser/runtime-errors.js";
 import { kernelUnownedRuleReads, runInspect } from "../../form-engine/validation/wasm/portable-kernel.js";
 import { WASM_ABI_VERSION } from "../../form-engine/validation/wasm/wasm-validation-host.js";
 import {

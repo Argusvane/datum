@@ -31,7 +31,8 @@ import type { ComponentNode, FormDefinition } from "../../form-engine/core/schem
 import { SubmissionModeRegistry } from "../../form-engine/core/submission/submission-modes.js";
 import { defineDataSources } from "../../form-engine/data/host/data-source-set.js";
 import { EagerJourneyRenderKit } from "../../form-engine/render/core/journey-render-kit-eager.js";
-import { FormRuntime, type FormRuntimeDependencies } from "../../form-engine/runtime/browser/form-runtime.js";
+import { FormRuntime } from "../../form-engine/runtime/browser/form-runtime.js";
+import { type FormRuntimeDependencies } from "../../form-engine/runtime/browser/form-runtime-types.js";
 import { EagerJourneyEngine } from "../../form-engine/runtime/browser/journey-engine-eager.js";
 import { createFieldConstraintsStage } from "../../form-engine/validation/core/field-constraints.js";
 import { ValidationPipeline } from "../../form-engine/validation/core/validation-pipeline.js";

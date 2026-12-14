@@ -39,7 +39,8 @@ import {
   mountLive,
   type DatumBindingOptions
 } from "../../form-engine/render/live/renderer.js";
-import { compileFormDefinition, FormRuntime } from "../../form-engine/runtime/browser/form-runtime.js";
+import { FormRuntime } from "../../form-engine/runtime/browser/form-runtime.js";
+import { compileFormDefinition } from "../../form-engine/runtime/browser/compile-form-definition.js";
 import { EagerJourneyEngine } from "../../form-engine/runtime/browser/journey-engine-eager.js";
 import { createFieldConstraintsStage } from "../../form-engine/validation/core/field-constraints.js";
 import { ValidationPipeline } from "../../form-engine/validation/core/validation-pipeline.js";

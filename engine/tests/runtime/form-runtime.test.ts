@@ -4,13 +4,10 @@ import type { FormDefinition, ComponentNode } from "../../form-engine/core/schem
 import { SubmissionModeRegistry } from "../../form-engine/core/submission/submission-modes.js";
 import { ValidationPipeline } from "../../form-engine/validation/core/validation-pipeline.js";
 import { createFieldConstraintsStage } from "../../form-engine/validation/core/field-constraints.js";
-import {
-  FormRuntime,
-  FormulaError,
-  compileFormDefinition,
-  localCalendarDate,
-  type FormRuntimeDependencies
-} from "../../form-engine/runtime/browser/form-runtime.js";
+import { FormRuntime, localCalendarDate } from "../../form-engine/runtime/browser/form-runtime.js";
+import { FormulaError } from "../../form-engine/runtime/browser/runtime-errors.js";
+import { compileFormDefinition } from "../../form-engine/runtime/browser/compile-form-definition.js";
+import { type FormRuntimeDependencies } from "../../form-engine/runtime/browser/form-runtime-types.js";
 import { JsonWasmAbi, WASM_ABI_VERSION } from "../../form-engine/validation/wasm/wasm-validation-host.js";
 import { EventBus } from "../../form-engine/core/events/event-bus.js";
 import type { Expression } from "../../form-engine/core/expressions/expression.js";

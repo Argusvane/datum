@@ -13,7 +13,8 @@ import {
 } from "../../form-engine/core/localization/validation-messages.js";
 import type { ComponentNode, FormDefinition } from "../../form-engine/core/schema/types.js";
 import { SubmissionModeRegistry } from "../../form-engine/core/submission/submission-modes.js";
-import { FormRuntime, FormulaError } from "../../form-engine/runtime/browser/form-runtime.js";
+import { FormRuntime } from "../../form-engine/runtime/browser/form-runtime.js";
+import { FormulaError } from "../../form-engine/runtime/browser/runtime-errors.js";
 import {
   createFieldConstraintsStage,
   validationCodesRaisedBy

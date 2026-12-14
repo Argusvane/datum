@@ -25,7 +25,8 @@ import { defaultJourneyRenderKit } from "../../render/core/journey-render-kit-de
 import type { RuntimeRenderOptions } from "../../render/core/runtime-render-bridge.js";
 import type { DownloadPdfResult } from "../../render/web-component/pdf-download.js";
 import type { PdfLayoutOption } from "../../render/web-component/form-renderer-element.js";
-import type { FormRuntime, SubmitResult } from "../../runtime/browser/form-runtime.js";
+import type { FormRuntime } from "../../runtime/browser/form-runtime.js";
+import type { SubmitResult } from "../../runtime/browser/form-runtime-types.js";
 
 /**
  * The page features a tool asks the host about: nothing reads server validation.

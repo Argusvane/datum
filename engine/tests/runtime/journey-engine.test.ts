@@ -8,7 +8,8 @@ import type { JourneyTrace } from "../../form-engine/core/journey/journey-types.
 import { SubmissionModeRegistry } from "../../form-engine/core/submission/submission-modes.js";
 import { ValidationPipeline } from "../../form-engine/validation/core/validation-pipeline.js";
 import { createFieldConstraintsStage } from "../../form-engine/validation/core/field-constraints.js";
-import { FormRuntime, type FormRuntimeDependencies } from "../../form-engine/runtime/browser/form-runtime.js";
+import { FormRuntime } from "../../form-engine/runtime/browser/form-runtime.js";
+import { type FormRuntimeDependencies } from "../../form-engine/runtime/browser/form-runtime-types.js";
 import {
   JOURNEY_ENGINE_MISSING,
   NoopJourneyEngine,
@@ -734,7 +735,7 @@ describe("drafts, error pages and presentations are the engine's", () => {
     expect(runtime).toEqual([
       {
         from: "../../core/schema/journey.js",
-        names: "{ readJourneys, type Journey, type JourneyConfiguration, type JourneyHostChoice }"
+        names: "{ readJourneys, type Journey, type JourneyConfiguration }"
       }
     ]);
     const orchestrator = valueImports(orchestratorSource()).filter((entry) => journeyModule.test(entry.from));
