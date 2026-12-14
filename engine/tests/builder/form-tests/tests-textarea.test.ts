@@ -19,7 +19,8 @@ import {
   TESTS_TEXTAREA_STYLES,
   type TestsInsertLineOptions
 } from "../../../form-engine/builder/form-tests/tests-textarea.js";
-import type { TestsEditor, TestsEditorOptions } from "../../../form-engine/builder/form-tests/tests-model.js";
+import type { TestsEditorOptions } from "../../../form-engine/builder/form-tests/tests-model.js";
+import type { TestsEditor } from "../../../form-engine/builder/form-tests/tests-editor-mount.js";
 
 const SOURCE = [
   'test "Name is required"',

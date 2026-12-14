@@ -93,7 +93,7 @@
   },
   "scripts": {
     "build": "tsc -p tsconfig.build.json",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "tsc --noEmit && tsc -p tsconfig.builder-models.json",
     "test": "vitest run",
     "test:watch": "vitest",
     "test:fuzz": "vitest run tests/builder/references tests/builder/feel-print.test.ts tests/builder/flowmap-flow.test.ts tests/builder/flowmap-layout.test.ts tests/core/formula.test.ts tests/form-tests/parse-fuzz.test.ts tests/validation/portable-options.test.ts tests/validation/portable-kernel.test.ts tests/render/data-grid-schema.test.ts tests/builder/languages-roundtrip.test.ts tests/builder/compile.test.ts tests/validation/definition-structure.test.ts tests/validation/journey-path.test.ts tests/core/both-sides-invariants.test.ts --testTimeout=900000 -t DATUM_FUZZ_SEED=",

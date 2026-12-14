@@ -15,7 +15,8 @@ import { EditorView } from "@codemirror/view";
 import { createTestsCompletions } from "../../../form-engine/builder/form-tests/tests-completions.js";
 import { mountTestsEditor, testsCompletionSource } from "../../../form-engine/builder/form-tests/tests-editor.js";
 import { loadTestsEditor } from "../../../form-engine/builder/form-tests/tests-editor-loader.js";
-import type { TestsEditor, TestsEditorOptions } from "../../../form-engine/builder/form-tests/tests-model.js";
+import type { TestsEditorOptions } from "../../../form-engine/builder/form-tests/tests-model.js";
+import type { TestsEditor } from "../../../form-engine/builder/form-tests/tests-editor-mount.js";
 import {
   lineStartOffset,
   SHOWN_CLASS,

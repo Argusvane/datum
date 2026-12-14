@@ -19,7 +19,8 @@
  * {@link TESTS_EDITOR_STYLES}) and the pure edit {@link statementInsertion}: the panel's chunk
  * imports them from here, so it never pulls CodeMirror in with them.
  */
-import type { MountTestsEditor, TestsEditorMark, TestsEditorProblem } from "./tests-model.js";
+import type { TestsEditorMark, TestsEditorProblem } from "./tests-model.js";
+import type { MountTestsEditor } from "./tests-editor-mount.js";
 import { builderText } from "./tests-editor-texts-en.js";
 import { SR_ONLY } from "../web-component/shared/sr-only.js";
 

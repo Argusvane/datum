@@ -13,7 +13,7 @@ import type { ComponentNode, LocalizationConfiguration, SlotDefinition } from ".
 import type { AdapterEntry, LiveAssets, LiveBinding } from "../../render/live/contract.js";
 import type { DataSourceResolver } from "../../render/core/component-options.js";
 import type { LocaleOption } from "../../core/localization/supported-locales.js";
-import type { FormTranslations, TextAddress } from "../../core/localization/translations.js";
+import type { FormTranslations } from "../../core/localization/translations.js";
 import type { BuilderMutationEvent } from "../tree-editor/tree-editor.js";
 import type { BuilderCommand } from "../history/command-history.js";
 import type { ValuePathMove } from "../formula/rename.js";
@@ -22,25 +22,7 @@ import type { JourneyView } from "../../core/journey/journey-types.js";
 import type { HostValidationCode, InspectorChoice, InspectorModel } from "../property-editor/inspector-model.js";
 import type { RenamedTextId } from "./translation-rules.js";
 
-/**
- * One translatable text of the form as {@link BuilderController.translatableTexts} lists it: a string in the form's default language and the address its translations live at.
- * The builder still names the text by its `propertyPath` (`label`, `options.2.label`,
- * `messages.required`, `chrome.header.0.text`) to read and write the default; `address`
- * is the same text as the map keys it, by ids and values, never an index.
- */
-export interface TranslatableText {
-  componentId: string;
-  /** The component's own label (the form's title on the root), resolved in the builder's locale. */
-  componentLabel: string;
-  propertyPath: string;
-  /** The inspector's name for the property ("Label", "Pattern message"). */
-  label: string;
-  /** The inspector section the property sits in, when it has one. */
-  section?: string;
-  /** The text in the form's default language: what every language without a translation shows. */
-  default: string;
-  address: TextAddress;
-}
+export type { TranslatableText } from "./translatable-text.js";
 
 /**
  * The language list's actions ({@link BuilderController.localizationActions}): each changes
