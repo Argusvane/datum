@@ -48,8 +48,11 @@ function isOptionalText(value: unknown): boolean {
   return value === undefined || typeof value === "string";
 }
 
+/** An option entry as authored: its `label` may be left out, and the option is then shown by its value. */
+export type AuthoredInlineOption = Omit<InlineOption, "label"> & { label?: string };
+
 /** Whether `value` is a usable option entry: a string `value`, and a string `label` and `description` if any. */
-export function isInlineOption(value: unknown): value is InlineOption {
+export function isInlineOption(value: unknown): value is AuthoredInlineOption {
   if (!value || typeof value !== "object" || Array.isArray(value)) {
     return false;
   }
@@ -78,8 +81,7 @@ export function parseInlineOptions(value: unknown): InlineOption[] {
     const description = entry.description === "" ? undefined : entry.description;
     out.push({
       value: entry.value,
-      // `isInlineOption` lets through an option with no label.
-      label: (entry.label as string | undefined) ?? entry.value,
+      label: entry.label ?? entry.value,
       ...(description !== undefined ? { description } : {})
     });
   }

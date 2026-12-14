@@ -188,8 +188,14 @@ export function needsKindsEntry(
   definitionKinds: Readonly<Record<string, string>> | undefined,
   type: string
 ): boolean {
-  const own = binding?.kinds;
-  if (own === undefined || !Object.prototype.hasOwnProperty.call(own, type)) {
+  // A binding is a host's JavaScript object: its `kinds` may be anything (`drawingKindsOf`).
+  const own = binding?.kinds as Readonly<Record<string, string>> | null | undefined;
+  if (
+    own === undefined ||
+    own === null ||
+    typeof own !== "object" ||
+    !Object.prototype.hasOwnProperty.call(own, type)
+  ) {
     return false;
   }
   return definitionKinds === undefined || !Object.prototype.hasOwnProperty.call(definitionKinds, type);

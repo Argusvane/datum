@@ -3040,13 +3040,13 @@ class JourneyBuilderModeImpl implements JourneyBuilderMode {
       }
       return;
     }
-    entry.lastProblem = undefined;
     const nextJson = JSON.stringify(next);
     if (nextJson === entry.reportedJson) {
       // An edit that left the journey as it was: nothing to keep or report. The chrome still
       // follows the tree — a route added to a one-page journey's page is not written until its
       // target is chosen, yet the Map comes at once, as the card draws it.
       // A page node renamed under an id of its own is still that page: known by its new node from now on.
+      entry.lastProblem = undefined;
       entry.reportedPages = writtenPages(root, next);
       this.syncControls();
       return;
@@ -3070,6 +3070,8 @@ class JourneyBuilderModeImpl implements JourneyBuilderMode {
       }
       return;
     }
+    // Cleared only once the journey can be written: one that still cannot is not reported again.
+    entry.lastProblem = undefined;
     const blockBefore = this.model.configuration;
     try {
       this.model.replaceQuietly(entry.id, next);

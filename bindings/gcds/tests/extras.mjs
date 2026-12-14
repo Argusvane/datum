@@ -82,7 +82,7 @@ async function probe(id, run) {
     say("FAIL", id, `probe error: ${String(error.message ?? error).split("\n")[0]}`);
   } finally {
     try {
-      p?.close();
+      await p?.close();
     } catch {
       // Closing only tidies up: a page that fails to close does not change the probe's result.
     }

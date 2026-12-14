@@ -270,6 +270,18 @@ describe("a binding's own kinds", () => {
     expect(withEntry.form.unsupported()).toEqual([]);
   });
 
+  it("draws a form whose binding sets kinds to null, as one with no kinds", async () => {
+    // A host's JavaScript can hand over any value; the types only say what a TypeScript host may.
+    const binding = createBinding(lit, { kinds: null } as never);
+    const m = await mounted(definitionOf([{ id: "name", type: "text", configuration: { label: "Name" } }]), {
+      binding,
+      datum: DATUM,
+      features: createDatumFeatures()
+    });
+    expect(wrapper(m.root, "name").getAttribute("data-kind")).toBe("text");
+    expect(m.form.unsupported()).toEqual([]);
+  });
+
   it("stands under the definition's map, which wins, and reaches the inspector's capabilities", () => {
     const binding = createBinding(lit, { kinds: { "ds-date": "date", "ds-pick": "select" } });
     expect(drawingKindsOf(binding, { "ds-pick": "radio" })).toEqual({ "ds-date": "date", "ds-pick": "radio" });
