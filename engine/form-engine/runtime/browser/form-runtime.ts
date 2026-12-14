@@ -443,11 +443,6 @@ export class FormRuntime {
   private readonly orchestrator: RuntimeOrchestrator;
   private readonly errorStore = new ErrorStore();
   private readonly collectionRuntime = new CollectionRuntime();
-  /** collectionPath -> its binding metadata. */
-  private readonly collections = new Map<
-    string,
-    { componentId: string; operations: CollectionOperations; itemFields: string[] }
-  >();
   /** Host-supplied at construction; see {@link translationCatalog}. */
   private translationCatalogValue: TranslationCatalog | undefined;
   /** Host-supplied at construction; see {@link FormRuntimeDependencies.pdfConfiguration}. */
@@ -640,7 +635,7 @@ export class FormRuntime {
     this.answerShapes = new AnswerShapes({
       form,
       tree: this.tree,
-      collections: this.collections,
+      collections: this.collectionRuntime.collections,
       rowsCap: this.rowsCapValue,
       // The orchestrator comes next; nothing asks for a key's component before it does.
       componentIdForPath: (key) => this.orchestrator.componentIdForPath(key)
@@ -1358,8 +1353,7 @@ export class FormRuntime {
             .map((id) => rowFields[id] as { collection: string; suffix: string })
             .filter((field) => field.collection === collectionPath)
             .map((field) => field.suffix.slice(1));
-        this.collectionRuntime.initialize({ collectionPath, itemSchema: node, operations });
-        this.collections.set(collectionPath, { componentId: node.id, operations, itemFields });
+        this.collectionRuntime.register(collectionPath, { componentId: node.id, operations, itemFields });
       }
     }
   }
@@ -1371,7 +1365,7 @@ export class FormRuntime {
    * toward the grid's least once it holds an answer. Not marked dirty: nobody typed anything.
    */
   private seedInitialRows(): void {
-    for (const [collectionPath, entry] of this.collections) {
+    for (const [collectionPath, entry] of this.collectionRuntime.collections) {
       const node = this.tree.find(entry.componentId);
       if (!node || !isDataGrid(node) || this.collectionRuntime.count(collectionPath) > 0) {
         continue;
@@ -1397,7 +1391,7 @@ export class FormRuntime {
    */
   private writeEntryKeys(collectionPath: string, from = 0): void {
     const values = this.stateStore.readView().values;
-    const fields = this.collections.get(collectionPath)?.itemFields ?? [];
+    const fields = this.collectionRuntime.collections.get(collectionPath)?.itemFields ?? [];
     const count = this.collectionRuntime.count(collectionPath);
     for (let index = from; index < count; index += 1) {
       for (const field of fields) {
@@ -1416,7 +1410,7 @@ export class FormRuntime {
    */
   private reseedCollections(): void {
     const values = this.stateStore.readView().values;
-    for (const collectionPath of this.collections.keys()) {
+    for (const collectionPath of this.collectionRuntime.collections.keys()) {
       const rows: Record<string, unknown>[] = [];
       for (const key of Object.keys(values)) {
         const entry = entryKeyOf(key, collectionPath, this.rowsCapValue);
@@ -1491,7 +1485,7 @@ export class FormRuntime {
    */
   private withRowListsAsKeys(values: Readonly<Record<string, unknown>>): Record<string, unknown> {
     let out: Record<string, unknown> | undefined;
-    for (const collectionPath of this.collections.keys()) {
+    for (const collectionPath of this.collectionRuntime.collections.keys()) {
       if (!Object.prototype.hasOwnProperty.call(values, collectionPath)) {
         continue;
       }
@@ -1530,7 +1524,7 @@ export class FormRuntime {
     drawn: Readonly<Record<string, unknown>>
   ): Record<string, unknown> {
     let out: Record<string, unknown> | undefined;
-    for (const [collectionPath, entry] of this.collections) {
+    for (const [collectionPath, entry] of this.collectionRuntime.collections) {
       const state = this.orchestrator.effectiveStates().get(entry.componentId);
       const submits = state === undefined || (state.submitValue && !state.clearValue);
       // Every row the person has, even one whose answers the hidden-value policy all withheld:
@@ -1644,7 +1638,7 @@ export class FormRuntime {
   private requireCollection(collectionPath: string): {
     operations: CollectionOperations;
   } {
-    const entry = this.collections.get(collectionPath);
+    const entry = this.collectionRuntime.collections.get(collectionPath);
     if (!entry) {
       throw new Error(`No collection registered for path: ${collectionPath}`);
     }
@@ -1656,7 +1650,7 @@ export class FormRuntime {
    * calculated values included.
    */
   public rows(collectionPath: string): Record<string, unknown>[] {
-    return this.collections.has(collectionPath)
+    return this.collectionRuntime.collections.has(collectionPath)
       ? this.rowsFromState(collectionPath)
       : this.collectionRuntime.list(collectionPath);
   }
@@ -1668,7 +1662,7 @@ export class FormRuntime {
    * ({@link rowsCap}).
    */
   private assertRowRoom(collectionPath: string, adding: number): void {
-    const componentId = this.collections.get(collectionPath)?.componentId;
+    const componentId = this.collectionRuntime.collections.get(collectionPath)?.componentId;
     const own =
       componentId !== undefined ? kernelOwn(this.orchestrator.dataGridRowBounds(), componentId)?.maxRows : undefined;
     const limit = own !== undefined && own < this.rowsCapValue ? own : this.rowsCapValue;
@@ -1690,7 +1684,7 @@ export class FormRuntime {
   /** {@link entryKeys} of every registered collection, by collection path (what the render model is built with). */
   public entryKeysByCollection(): ReadonlyMap<string, readonly string[]> {
     const out = new Map<string, readonly string[]>();
-    for (const collectionPath of this.collections.keys()) {
+    for (const collectionPath of this.collectionRuntime.collections.keys()) {
       out.set(collectionPath, this.collectionRuntime.rowKeys(collectionPath));
     }
     return out;
@@ -2071,7 +2065,7 @@ export class FormRuntime {
       try {
         const key = stringifyComponentPath(parseComponentPath(path));
         if (
-          !(this.collections.has(key) && isRowList(value)) &&
+          !(this.collectionRuntime.collections.has(key) && isRowList(value)) &&
           this.answerShapes.nonScalarAnswer(key, value) === undefined
         ) {
           const wrong = this.answerShapes.wrongShapeAnswer(key, this.answerShapes.storedAnswer(key, value));
@@ -2110,7 +2104,7 @@ export class FormRuntime {
     // A collection's rows written whole (`items: [{ sku: "A" }, {}]`) are its
     // entries, kept as the runtime keys them; no answer stays at the bare path, and the change
     // reports the rows as they now stand.
-    if (this.collections.has(key) && isRowList(value)) {
+    if (this.collectionRuntime.collections.has(key) && isRowList(value)) {
       this.answerShapes.assertScalarCells(key, value, 0);
       const rows = this.answerShapes.rightShapeCells(key, this.answerShapes.storedRows(key, value), 0, refused);
       if (this.rowsStored(key, rows)) {
@@ -2202,7 +2196,7 @@ export class FormRuntime {
       collectionPath !== undefined &&
       entry?.index !== undefined &&
       entry.index >= this.rowsCapValue &&
-      this.collections.has(collectionPath)
+      this.collectionRuntime.collections.has(collectionPath)
     ) {
       throw new RangeError(`"${key}" is past the last entry a collection can hold (${this.rowsCapValue} rows)`);
     }
@@ -2214,7 +2208,7 @@ export class FormRuntime {
     }
 
     if (collectionPath !== undefined && entry?.index !== undefined) {
-      if (this.collections.has(collectionPath)) {
+      if (this.collectionRuntime.collections.has(collectionPath)) {
         const before = this.collectionRuntime.count(collectionPath);
         this.collectionRuntime.setRowField(
           collectionPath,
@@ -2506,7 +2500,7 @@ export class FormRuntime {
    * (as {@link writeEntryKeys} gives one), and is cleared in its collection too; any other key goes.
    */
   private clearStoredAnswer(key: string): void {
-    for (const collectionPath of this.collections.keys()) {
+    for (const collectionPath of this.collectionRuntime.collections.keys()) {
       const entry = entryKeyOf(key, collectionPath, this.rowsCapValue);
       if (entry !== undefined) {
         this.stateStore.setComputedValue(parseComponentPath(key), undefined);
@@ -2699,6 +2693,8 @@ export class FormRuntime {
 
     return this.navigate(target);
   }
+
+  // --- Validation ---------------------------------------------------------------
 
   /**
    * Validates the form. With `scope`, only the errors on that component and its
@@ -3035,7 +3031,7 @@ export class FormRuntime {
       }
     }
     let posted: Record<string, number> | undefined;
-    for (const [collectionPath, entry] of this.collections) {
+    for (const [collectionPath, entry] of this.collectionRuntime.collections) {
       const state = this.orchestrator.effectiveStates().get(entry.componentId);
       if (state === undefined || (state.submitValue && !state.clearValue)) {
         continue;
@@ -3128,7 +3124,7 @@ export class FormRuntime {
    */
   private entriesHolding(key: string): string[] {
     const out: string[] = [];
-    for (const collectionPath of this.collections.keys()) {
+    for (const collectionPath of this.collectionRuntime.collections.keys()) {
       const entry = entryKeyOf(key, collectionPath, this.rowsCapValue);
       if (entry !== undefined) {
         out.push(`${collectionPath}#${this.collectionRuntime.rowKeys(collectionPath)[entry.index] ?? ""}`);
@@ -3575,7 +3571,7 @@ export class FormRuntime {
     }
     let at = path;
     while (at.length > 0) {
-      const owner = this.orchestrator.componentIdForPath(at) ?? this.collections.get(at)?.componentId;
+      const owner = this.orchestrator.componentIdForPath(at) ?? this.collectionRuntime.collections.get(at)?.componentId;
       if (owner !== undefined) {
         return at === path ? owner : (this.entryFieldOf(owner, path.slice(at.length)) ?? owner);
       }
@@ -3707,7 +3703,7 @@ export class FormRuntime {
       const ids = [error.componentId, ...tree.descendantsOf(error.componentId).map((node) => node.id)];
       for (const id of ids) {
         roots.push(this.presentationValuePathOf(id) ?? this.orchestrator.valuePathOf(id));
-        for (const [collectionPath, entry] of this.collections) {
+        for (const [collectionPath, entry] of this.collectionRuntime.collections) {
           if (entry.componentId === id) {
             roots.push(collectionPath);
           }
