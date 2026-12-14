@@ -1,12 +1,14 @@
-import { negotiateLocale } from "../../core/localization/supported-locales.js";
-import type { FormValues } from "../../core/state/form-state.js";
+import { negotiateLocale } from "../../../core/localization/supported-locales.js";
+import type { FormValues } from "../../../core/state/form-state.js";
 import {
   DraftError,
   readDraftJourney,
   type FormDraft,
   type FormDraftJourney
-} from "../../persistence/core/draft-store.js";
-import { isRecord } from "../../core/util/values.js";
+} from "../../../persistence/core/draft-store.js";
+import { isRecord } from "../../../core/util/values.js";
+import { assertDraftCompatible, type DraftCompatibilityPolicy } from "../../../persistence/core/draft-compatibility.js";
+import type { RuntimeVersionContext } from "../form-runtime-types.js";
 
 /** A draft as {@link readDraft} hands it to `FormRuntime.hydrateFromDraft`: every member of the type it says it is. */
 export interface ReadDraft {
@@ -76,4 +78,39 @@ export function readDraft(draft: FormDraft, supported: readonly string[], curren
     completedSteps,
     journey: state.journey === undefined ? undefined : readDraftJourney(state.journey)
   };
+}
+
+/**
+ * `draft` checked as one this form can restore, then read ({@link readDraft}): refused as
+ * `draft.malformed` when it is no record, `draft.formMismatch` when it is another form's, and
+ * `draft.incompatible` when the compatibility policy refuses the versions it was saved under
+ * (checked only when the runtime knows its own).
+ */
+export function readDraftFor(
+  draft: FormDraft,
+  form: {
+    id: string;
+    versionContext: RuntimeVersionContext | undefined;
+    compatibility: DraftCompatibilityPolicy | undefined;
+    supportedLocales: () => readonly string[];
+    currentLocale: () => string;
+  }
+): ReadDraft {
+  if (!isRecord(draft)) {
+    throw new DraftError("draft.malformed", "Draft is malformed: it is not a record");
+  }
+  if (draft.formId !== form.id) {
+    throw new DraftError("draft.formMismatch", `Draft form mismatch: ${draft.formId} != ${form.id}`);
+  }
+  if (form.versionContext) {
+    assertDraftCompatible(
+      draft,
+      {
+        formVersion: form.versionContext.formVersion,
+        schemaVersion: form.versionContext.schemaVersion
+      },
+      form.compatibility
+    );
+  }
+  return readDraft(draft, form.supportedLocales(), form.currentLocale());
 }

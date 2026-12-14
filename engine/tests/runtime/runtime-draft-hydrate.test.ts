@@ -10,7 +10,7 @@ import { createFieldConstraintsStage } from "../../form-engine/validation/core/f
 import { ValidationPipeline } from "../../form-engine/validation/core/validation-pipeline.js";
 import { DraftError, type FormDraft } from "../../form-engine/persistence/core/draft-store.js";
 import { parseDraftFile } from "../../form-engine/persistence/file-draft/draft-file.js";
-import { readDraft } from "../../form-engine/runtime/browser/draft-read.js";
+import { readDraft } from "../../form-engine/runtime/browser/drafts/draft-read.js";
 
 const VERSION: SubmissionVersionContext = {
   form: { id: "f", version: "1.0.0" },
