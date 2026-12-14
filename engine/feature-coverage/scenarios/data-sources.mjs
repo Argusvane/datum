@@ -2,7 +2,7 @@
 // with its options, a source that fails marks the field and tells the host, and a host can hold
 // the first draw for the sources. The `sources` form has two selects fed by the sources `cities`
 // and `towns`, held at gates until the scenario lets them answer (recipe `sources`).
-import { attributes, fcx, has, mountHeld, wrapperOf } from "./behaviour-kit.mjs";
+import { fcx, has, mountHeld, wrapperOf } from "./behaviour-kit.mjs";
 
 const RECIPES = { recipes: ["sources"] };
 

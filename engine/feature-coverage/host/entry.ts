@@ -447,7 +447,7 @@ const fc = {
     const events: Mounted["events"] = [];
     for (const type of EVENTS) {
       host.addEventListener(type, (event) => {
-        let detail: unknown = null;
+        let detail: unknown;
         try {
           detail = JSON.parse(JSON.stringify((event as CustomEvent).detail ?? null));
         } catch {
@@ -676,7 +676,7 @@ const fc = {
   async quietSubmit(): Promise<{ quieted: boolean; accepted: boolean }> {
     const m = need();
     const release = m.element?.quietNextPageFocus();
-    let accepted = false;
+    let accepted: boolean;
     try {
       const version = {
         form: { id: "feature-coverage", version: "1.0.0" },

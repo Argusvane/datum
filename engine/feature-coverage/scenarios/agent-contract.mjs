@@ -4,7 +4,7 @@
 // `data-container-id`, state hooks on every field wrapper, `settleInput()` to commit what is being
 // typed, and `focusField` to reveal and focus a field by id. Each scenario reads them the way the
 // agent host does (`[data-component-id], [data-container-id]` queries and `focusedValuePath()`).
-import { fcx, has, until } from "./behaviour-kit.mjs";
+import { fcx, until } from "./behaviour-kit.mjs";
 
 /** Every field wrapper in the form: its hooks, by data-value-path. */
 const fieldWrappers = (t) =>

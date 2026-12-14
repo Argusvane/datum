@@ -2,7 +2,7 @@
 // errors, never in the summary, never announced as alerts), and the host's receipt for the whole
 // form is drawn, announced once and takes focus. The `checks` form with recipe `advice` raises a
 // warning on `nick` (an answer under four characters) and an info on `tip` (any answer).
-import { attributes, fcx, has, until, wrapperOf } from "./behaviour-kit.mjs";
+import { fcx, has, until, wrapperOf } from "./behaviour-kit.mjs";
 
 const RECIPES = { recipes: ["advice"] };
 

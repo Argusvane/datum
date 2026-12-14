@@ -24,7 +24,7 @@ const WARM = flag("warm", 2);
 const REPORT = join(here, "bench-feel.last.json");
 
 const load = (p) => import(join(engine, p));
-const [formula, compile, evaluator, fnTable, kernel, runtimeMod, fold, ladder, hostMod, inProc] = await Promise.all([
+const [formula, compile, evaluator, fnTable, , runtimeMod, fold, ladder, hostMod, inProc] = await Promise.all([
   load("core/expressions/formula.ts"),
   load("core/expressions/compile.ts"),
   load("core/rules/evaluator/evaluator.ts"),
@@ -196,7 +196,13 @@ function benchEvaluate() {
     if (!e || typeof e !== "object") return;
     if (e.kind === "call" || e.type === "call")
       groups[e.name ?? e.fn ?? "?"] = (groups[e.name ?? e.fn ?? "?"] ?? 0) + 1;
-    for (const v of Object.values(e)) Array.isArray(v) ? v.forEach(walk) : walk(v);
+    for (const v of Object.values(e)) {
+      if (Array.isArray(v)) {
+        v.forEach(walk);
+      } else {
+        walk(v);
+      }
+    }
   };
   exprs.forEach(walk);
   row("evaluate", "path-reads-per-pass", undefined, { value_reads: reads, calls_by_name: JSON.stringify(groups) });
