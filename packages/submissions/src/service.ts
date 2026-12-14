@@ -890,8 +890,7 @@ function checkDelivered(document: unknown): void {
   if (!isRecord(submission) || !isRecord(submission.values)) {
     throw new SubmissionServiceError("bad_document", "A submission holds its answers as submission.values.");
   }
-  const locale =
-    submission !== null && typeof submission === "object" ? (submission as { locale?: unknown }).locale : undefined;
+  const locale = submission.locale;
   if (locale !== undefined && (typeof locale !== "string" || !LOCALE_TAG.test(locale))) {
     throw new SubmissionServiceError("bad_document", "The locale is a short language tag.");
   }
@@ -979,7 +978,7 @@ export function createSubmissionService(deps: SubmissionServiceDeps): Submission
     if (maxBodyBytes === Infinity) {
       return;
     }
-    const text = JSON.stringify(body) ?? "";
+    const text = (JSON.stringify(body) as string | undefined) ?? "";
     // A UTF-8 byte count is never below the UTF-16 length, and at most three times it.
     let bytes: number;
     if (text.length > maxBodyBytes) {
@@ -1184,7 +1183,7 @@ export function createSubmissionService(deps: SubmissionServiceDeps): Submission
           sourceId,
           Array.isArray(items)
             ? items.map((item) => {
-                if (item === null || typeof item !== "object") {
+                if ((item as typeof item | null) === null || typeof item !== "object") {
                   return item;
                 }
                 const plain: typeof item = { ...item };
@@ -1216,7 +1215,7 @@ export function createSubmissionService(deps: SubmissionServiceDeps): Submission
       }
     }
 
-    const hostCatalog = deps.translationCatalog;
+    const hostCatalog = deps.translationCatalog as TranslationCatalog | null | undefined;
     const context: WasmSubmissionContext & {
       today?: string;
       formulaErrors?: FormulaErrorPolicy;
@@ -1752,7 +1751,7 @@ export function createSubmissionService(deps: SubmissionServiceDeps): Submission
       return publicDefinition(entry.definition);
     },
 
-    async inspect(key, op) {
+    async inspect(key, op: unknown) {
       // The `test` op runs every scenario of the form in process, with no budget: it is not one of
       // the three questions a host serves.
       if (op !== "public" && op !== "check" && op !== "inspect") {

@@ -264,7 +264,7 @@ describe("live mount: the DOM contract and the state hooks", () => {
     // The renderer's structure: the container wrapper lays nothing out.
     expect(
       Array.from(root.querySelectorAll("style[data-datum-live]")).some((style) =>
-        style.textContent?.includes(".datum-live-container { display: contents; }")
+        style.textContent.includes(".datum-live-container { display: contents; }")
       )
     ).toBe(true);
   });
@@ -504,7 +504,7 @@ describe("live mount: adapters, fallbacks and unsupported()", () => {
     expect(form.unsupported()).toContain('born: component "acme-date"');
     expect(
       Array.from(root.querySelectorAll("style[data-datum-live]")).some((style) =>
-        style.textContent?.includes("[data-fallback] { --datum-color-text: var(--ds-ink); }")
+        style.textContent.includes("[data-fallback] { --datum-color-text: var(--ds-ink); }")
       )
     ).toBe(true);
   });

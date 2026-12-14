@@ -456,7 +456,7 @@ export function controllerFuzz(seed: number, steps: number, extended = false, pr
         }
         case 11: {
           // An unsaved edit in an open layout's tree, which the next rename follows into.
-          const designer = r.pick(
+          const designer = r.pick<BuilderController | undefined>(
             [open.generated, open.template].filter(
               (controller): controller is BuilderController => controller !== undefined
             )

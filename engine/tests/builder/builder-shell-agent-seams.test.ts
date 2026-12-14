@@ -68,7 +68,12 @@ async function mount(setup?: (element: DatumBuilderElement) => void): Promise<Da
   element.options = { initialRoot: formRoot(), componentTypes: [{ type: "text", label: "Text" }] };
   setup?.(element);
   document.body.append(element);
-  await until(() => canvasOf(element)?.previewRoot()?.querySelector(".db-node[data-component-id]"));
+  await until(() =>
+    element
+      .shadowRoot!.querySelector<DatumBuilderCanvasElement>(".canvas")
+      ?.previewRoot()
+      ?.querySelector(".db-node[data-component-id]")
+  );
   return element;
 }
 
@@ -463,7 +468,7 @@ describe("agentLanguageInputs and agentLanguagesPending", () => {
     const inputs = element.agentLanguageInputs();
     // The header and footer texts are the form controller's own now, not the shell's to feed.
     expect(inputs).toEqual({ extraTexts: [journeyText], pdfTexts: [pdfText], catalog, notLoaded: [] });
-    expect(element.translatableTexts().some((row) => row.address?.kind === "chrome")).toBe(true);
+    expect(element.translatableTexts().some((row) => row.address.kind === "chrome")).toBe(true);
   });
 
   it("is the same without the surface ever on the page, and has no catalog key without a host catalog", async () => {

@@ -131,7 +131,7 @@ describe("encrypted templates", () => {
       PLAN_THEME
     );
     expect(codes(drawn.warnings)).toEqual(["template.decrypted", "template.permissions"]);
-    expect(drawn.areas?.map((area) => area.status)).toEqual(["filled"]);
+    expect(drawn.areas.map((area) => area.status)).toEqual(["filled"]);
 
     // The owner allows modifying: the decryption is still said, the permissions are not in question.
     const modifiable = await template({ ...FILL_ONLY, permissions: { fillingForms: true, modifying: true } });

@@ -46,8 +46,8 @@ const tabsForm = (extra: Record<string, unknown> = {}) =>
   );
 
 const tab = (root: ShadowRoot, slot: string): HTMLElement => root.getElementById(`t__tab-${slot}`) as HTMLElement;
-const panel = (root: ShadowRoot, slot: string): HTMLElement => root.getElementById(`t__panel-${slot}`) as HTMLElement;
-const shown = (root: ShadowRoot): string[] => ["one", "two", "three"].filter((slot) => !panel(root, slot).hidden);
+const panel = (root: ShadowRoot, slot: string): HTMLElement | null => root.getElementById(`t__panel-${slot}`);
+const shown = (root: ShadowRoot): string[] => ["one", "two", "three"].filter((slot) => !panel(root, slot)!.hidden);
 const press = (element: HTMLElement, key: string): void => {
   element.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, composed: true, cancelable: true }));
 };
@@ -62,7 +62,7 @@ describe("tabs: which tab shows", () => {
     expect(tab(m.root, "two").getAttribute("tabindex")).toBe("-1");
     expect(m.root.querySelector('[data-container-id="t"]')?.getAttribute("data-kind")).toBe("tabs");
     // An untitled tab is named by its place.
-    expect(tab(m.root, "three").textContent?.trim()).toBe("Tab 3");
+    expect(tab(m.root, "three").textContent.trim()).toBe("Tab 3");
     expect(m.form.adapterOf("t")).toMatchObject({ from: "renderer", via: "tabs", name: "datum-tabs" });
 
     const field = inputOf(m.root, "a");

@@ -739,7 +739,7 @@ describe("editing a journey", () => {
     });
     const controller = mode.controller;
     const named = (): string | undefined =>
-      (mode.formSettings?.rows() ?? [])[0]?.choices?.find((choice) => choice.value === "v")?.label;
+      (mode.formSettings?.rows() ?? [])[0]?.choices.find((choice) => choice.value === "v")?.label;
     expect(mode.documents?.list()).toEqual([{ id: "v", label: "Short", isDefault: true }]);
     expect(named()).toBe("Short");
     // A route with no target is not written: the journey, and what a host hears, stay as they were, and so do its words.

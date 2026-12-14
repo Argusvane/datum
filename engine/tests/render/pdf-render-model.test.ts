@@ -533,8 +533,8 @@ describe("buildPdfRenderModel — authored layout", () => {
 
     const table = sectionBlocks.find((block) => block.kind === "table")!;
     expect(table).toMatchObject({ borders: "horizontal", repeatHeader: true });
-    expect(table.kind === "table" && table.header!.cells.every((cell) => cell.header)).toBe(true);
-    expect(table.kind === "table" && table.rows.map((row) => row.cells.map((cell) => cell.blocks[0]))).toMatchObject([
+    expect(table.header!.cells.every((cell) => cell.header)).toBe(true);
+    expect(table.rows.map((row) => row.cells.map((cell) => cell.blocks[0]))).toMatchObject([
       [
         { kind: "paragraph", runs: [{ text: "A-1" }] },
         { kind: "labelValue", label: "", value: [{ text: "2" }] }

@@ -35,8 +35,8 @@ async function until(check: () => unknown, timeoutMs = 4000): Promise<void> {
   }
 }
 
-const canvasOf = (element: DatumBuilderElement): DatumBuilderCanvasElement =>
-  element.shadowRoot!.querySelector(".canvas") as DatumBuilderCanvasElement;
+const canvasOf = (element: DatumBuilderElement): DatumBuilderCanvasElement | null =>
+  element.shadowRoot!.querySelector<DatumBuilderCanvasElement>(".canvas");
 
 async function mount(): Promise<DatumBuilderElement> {
   const element = document.createElement("datum-builder") as DatumBuilderElement;

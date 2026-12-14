@@ -120,7 +120,17 @@ export function registerPdfProgramModule(module: unknown): number {
   return registered + list.length;
 }
 
-function validate(request: unknown): PdfKernelRequest {
+/**
+ * A request as a host sends it. A render, a layout and a fill may leave out their fonts, and a
+ * fill its values: each is read as none.
+ */
+type ReceivedRequest =
+  | Exclude<PdfKernelRequest, { op: "render" | "layout" | "fill" }>
+  | Loosened<Extract<PdfKernelRequest, { op: "render" | "layout" }>, "fonts">
+  | Loosened<Extract<PdfKernelRequest, { op: "fill" }>, "fonts" | "values">;
+type Loosened<T, K extends keyof T> = T extends unknown ? Omit<T, K> & Partial<Pick<T, K>> : never;
+
+function validate(request: unknown): ReceivedRequest {
   if (!isRecord(request)) {
     throw new PdfKernelError("invalid_request", "The request must be an object");
   }
@@ -136,7 +146,7 @@ function validate(request: unknown): PdfKernelRequest {
   if (typeof request.op !== "string") {
     throw new PdfKernelError("invalid_request", "The request names no op");
   }
-  return request as unknown as PdfKernelRequest;
+  return request as unknown as ReceivedRequest;
 }
 
 /** The archival profile a template fill carries once `options.pdfa` is applied — the same rule the render path uses. */
@@ -350,7 +360,7 @@ export async function handlePdfRequest(raw: unknown): Promise<PdfKernelResponse>
             model.fill.options,
             request.fonts,
             request.env,
-            model.fill.areas ?? [],
+            model.fill.areas,
             fillConformance(model.fill.conformance, request.options),
             model.fill.attachments,
             { typography: model.fill.typography, colors: model.fill.colors },

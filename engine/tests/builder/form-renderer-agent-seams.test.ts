@@ -382,7 +382,7 @@ describe("quietNextPageFocus(): an agent's journey page move", () => {
 
   /** A page's own button, by its accessible name. */
   const button = (root: ShadowRoot, name: string): HTMLButtonElement | undefined =>
-    Array.from(root.querySelectorAll("button")).find((candidate) => candidate.textContent?.trim() === name);
+    Array.from(root.querySelectorAll("button")).find((candidate) => candidate.textContent.trim() === name);
 
   /** The person's chat box outside the form, holding focus. */
   function chatBox(): HTMLInputElement {

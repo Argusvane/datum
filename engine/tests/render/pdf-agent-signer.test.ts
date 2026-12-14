@@ -358,10 +358,7 @@ describe("through renderFormPdf", () => {
       context: { title: "Customer intake" }
     });
     const complete = requests.find((request) => request.op === "complete");
-    expect(complete && complete.op === "complete" ? complete.signing.value : undefined).toBe("c2lnbmVk");
-    expect(complete && complete.op === "complete" ? complete.signing.certificates : undefined).toEqual([
-      "Y2VydA==",
-      "aXNzdWVy"
-    ]);
+    expect(complete?.signing.value).toBe("c2lnbmVk");
+    expect(complete?.signing.certificates).toEqual(["Y2VydA==", "aXNzdWVy"]);
   });
 });

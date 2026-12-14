@@ -125,7 +125,7 @@ describe("a tab's own label", () => {
     children: { one: [{ id: "tab1", type: "tab", configuration: tab, children: { content: [text("n", "Name")] } }] }
   });
   const tabNames = (m: Mounted): string[] =>
-    Array.from(m.root.querySelectorAll('[role="tab"]')).map((tab) => tab.textContent?.trim() ?? "");
+    Array.from(m.root.querySelectorAll('[role="tab"]')).map((tab) => tab.textContent.trim());
 
   it("names a tab the descriptor leaves untitled by the tab component's label", async () => {
     expect(tabNames(await mountAsDatum(definitionOf([tabs({}, { label: "First" })] as never)))).toEqual(["First"]);

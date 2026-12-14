@@ -292,14 +292,14 @@ describe("<datum-form-renderer> builder settings", () => {
     expect(rows().map((row) => row.getAttribute("data-value-path"))).toEqual(
       Array.from({ length: entries }, (_, index) => `people[${index}].who`)
     );
-    const buttons = () => Array.from(root.querySelectorAll("button")).map((button) => button.textContent?.trim());
-    expect(buttons().some((text) => text?.startsWith("Add"))).toBe(true);
+    const buttons = () => Array.from(root.querySelectorAll("button")).map((button) => button.textContent.trim());
+    expect(buttons().some((text) => text.startsWith("Add"))).toBe(true);
 
     element.dataGridRows = "template";
     await element.painted();
     expect(rows()).toHaveLength(1);
     expect(rows()[0]?.getAttribute("data-value-path")).not.toMatch(/\[\d+\]/);
-    expect(buttons().some((text) => text?.startsWith("Add") || text?.startsWith("Remove"))).toBe(false);
+    expect(buttons().some((text) => text.startsWith("Add") || text.startsWith("Remove"))).toBe(false);
     expect(root.querySelector('[data-container-id="people"]')).not.toBeNull();
   });
 
@@ -547,7 +547,7 @@ describe("<datum-form-renderer> journeys and the language switch", () => {
 
   const heading = (root: ShadowRoot) => root.querySelector<HTMLElement>("h1, h2, h3, h4, h5, h6");
   const button = (root: ShadowRoot, label: string) =>
-    Array.from(root.querySelectorAll("button")).find((candidate) => candidate.textContent?.trim() === label);
+    Array.from(root.querySelectorAll("button")).find((candidate) => candidate.textContent.trim() === label);
 
   it("moves on through the runtime on Continue, and reports the last page's Submit as the form's action", async () => {
     const runtime = runtimeFor(journey());
@@ -557,7 +557,7 @@ describe("<datum-form-renderer> journeys and the language switch", () => {
     });
     expect(heading(root)?.textContent).toContain("Page one");
     button(root, "Continue")!.click();
-    await until(() => heading(root)?.textContent?.includes("Page two"));
+    await until(() => heading(root)?.textContent.includes("Page two"));
     await element.painted();
     expect(root.activeElement).toBe(heading(root));
     button(root, "Submit")!.click();
@@ -575,7 +575,7 @@ describe("<datum-form-renderer> journeys and the language switch", () => {
       el.pageRedirected = true;
     });
     const status = () =>
-      Array.from(root.querySelectorAll('[role="status"]')).find((line) => (line.textContent ?? "").trim() !== "");
+      Array.from(root.querySelectorAll('[role="status"]')).find((line) => line.textContent.trim() !== "");
     await until(() => status());
     runtime.setValues({ first: "A" });
     expect((await runtime.nextPage()).ok).toBe(true);

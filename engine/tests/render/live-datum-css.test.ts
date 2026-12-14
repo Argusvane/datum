@@ -269,7 +269,7 @@ describe("the renderer adopts the Datum sheet", () => {
 
   const sheets = (root: ShadowRoot): string =>
     Array.from(root.querySelectorAll("style[data-datum-live]"))
-      .map((style) => style.textContent ?? "")
+      .map((style) => style.textContent)
       .join("\n");
 
   it("as the binding's css, with the form element wearing the Datum classes", async () => {

@@ -181,7 +181,9 @@ export function evaluate(expect: Expectation, observation: Observation, env: Pre
       if (expect.equals !== undefined) {
         return JSON.stringify(at) === JSON.stringify(expect.equals)
           ? pass()
-          : fail(`${expect.path} is ${JSON.stringify(at)?.slice(0, 120)}, wanted ${JSON.stringify(expect.equals)}`);
+          : fail(
+              `${expect.path} is ${(JSON.stringify(at) as string | undefined)?.slice(0, 120)}, wanted ${JSON.stringify(expect.equals)}`
+            );
       }
       if (expect.contains !== undefined) {
         const held = Array.isArray(at)
@@ -190,7 +192,7 @@ export function evaluate(expect: Expectation, observation: Observation, env: Pre
         return held
           ? pass()
           : fail(
-              `${expect.path} (${JSON.stringify(at)?.slice(0, 120)}) does not contain ${JSON.stringify(expect.contains)}`
+              `${expect.path} (${(JSON.stringify(at) as string | undefined)?.slice(0, 120)}) does not contain ${JSON.stringify(expect.contains)}`
             );
       }
       return at !== undefined ? pass() : fail(`${expect.path} is absent`);
@@ -265,7 +267,7 @@ export function evaluate(expect: Expectation, observation: Observation, env: Pre
       if (observation.kind !== "answer") {
         return fail(`wanted an answer, got ${observation.kind}`);
       }
-      const bytes = Buffer.byteLength(JSON.stringify(observation.json) ?? "", "utf8");
+      const bytes = Buffer.byteLength((JSON.stringify(observation.json) as string | undefined) ?? "", "utf8");
       return bytes <= expect.maxBytes
         ? pass(`${bytes} bytes`)
         : fail(`the answer is ${bytes} bytes, over ${expect.maxBytes}`);

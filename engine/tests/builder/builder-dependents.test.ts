@@ -221,7 +221,7 @@ describe("dependentsOf", () => {
 
   it("finds the rules of other components that read it, in any stored shape", () => {
     const found = dependentsOf({ root: root() }, "amount").filter((entry) => entry.kind === "rule");
-    expect(found.map((entry) => entry.kind === "rule" && `${entry.componentId}:${entry.rule}`)).toEqual([
+    expect(found.map((entry) => `${entry.componentId}:${entry.rule}`)).toEqual([
       "reason:visibleWhen",
       "reason:requiredWhen"
     ]);
@@ -229,26 +229,24 @@ describe("dependentsOf", () => {
     expect(
       dependentsOf({ root: root() }, "other")
         .filter((entry) => entry.kind === "rule")
-        .map((entry) => entry.kind === "rule" && `${entry.componentId}:${entry.rule}`)
+        .map((entry) => `${entry.componentId}:${entry.rule}`)
     ).toEqual(["reason:requiredWhen", "reason:enabledWhen"]);
   });
 
   it("finds journey pages that list it, fill from it, work out into it, route on it, or have a rule that reads it", () => {
     const found = dependentsOf(source(), "amount").filter((entry) => entry.kind === "journey");
-    expect(found.map((entry) => entry.kind === "journey" && `${entry.pageId}:${entry.where}`).sort()).toEqual(
+    expect(found.map((entry) => `${entry.pageId}:${entry.where}`).sort()).toEqual(
       ["one:question", "one:fills", "one:rule", "one:route", "two:question"].sort()
     );
     const other = dependentsOf(source(), "other").filter((entry) => entry.kind === "journey");
-    expect(other.map((entry) => entry.kind === "journey" && `${entry.pageId}:${entry.where}`).sort()).toEqual(
+    expect(other.map((entry) => `${entry.pageId}:${entry.where}`).sort()).toEqual(
       ["one:question", "one:rule", "one:value", "one:route"].sort()
     );
   });
 
   it("finds PDF layouts: a condition, generated nodes bound to it, a template's fields and areas", () => {
     const found = dependentsOf(source(), "amount").filter((entry) => entry.kind === "pdf");
-    expect(
-      found.map((entry) => entry.kind === "pdf" && `${entry.layoutId}:${entry.where}:${entry.detail ?? ""}`)
-    ).toEqual([
+    expect(found.map((entry) => `${entry.layoutId}:${entry.where}:${entry.detail ?? ""}`)).toEqual([
       "summary:when:",
       "summary:node:f1",
       "summary:node:rep",
@@ -260,7 +258,7 @@ describe("dependentsOf", () => {
     expect(
       dependentsOf(source(), "other")
         .filter((entry) => entry.kind === "pdf")
-        .map((entry) => entry.kind === "pdf" && `${entry.layoutId}:${entry.where}:${entry.detail ?? ""}`)
+        .map((entry) => `${entry.layoutId}:${entry.where}:${entry.detail ?? ""}`)
     ).toEqual(["summary:node:f2", "summary:node:deep", "summary:node:tab", "official:field:Other", "official:area:a2"]);
   });
 
@@ -288,11 +286,7 @@ describe("dependentsOf", () => {
       ]
     } as never;
     const found = dependentsOf({ root: root(), pdf: layouts }, "amount").filter((entry) => entry.kind === "pdf");
-    expect(found.map((entry) => entry.kind === "pdf" && `${entry.where}:${entry.detail}`)).toEqual([
-      "text:hello",
-      "text:tr",
-      "text:sig"
-    ]);
+    expect(found.map((entry) => `${entry.where}:${entry.detail}`)).toEqual(["text:hello", "text:tr", "text:sig"]);
     expect(dependentLines(found, undefined)[0]).toContain("Letter");
   });
 
@@ -566,9 +560,7 @@ describe("a rule inside a grid row reads its fields by key", () => {
     const found = dependentsOf({ root: grid({ requiredWhen: 'row.sku != ""' }) }, "code").filter(
       (entry) => entry.kind === "rule"
     );
-    expect(found.map((entry) => entry.kind === "rule" && `${entry.componentId}:${entry.rule}`)).toEqual([
-      "qty:requiredWhen"
-    ]);
+    expect(found.map((entry) => `${entry.componentId}:${entry.rule}`)).toEqual(["qty:requiredWhen"]);
   });
 
   it("row.<id> of a field with another key is no read of it", () => {
@@ -588,7 +580,7 @@ describe("a rule inside a grid row reads its fields by key", () => {
     expect(
       dependentsOf({ root: reads }, "code")
         .filter((entry) => entry.kind === "rule")
-        .map((entry) => entry.kind === "rule" && entry.componentId)
+        .map((entry) => entry.componentId)
     ).toEqual(["qty", "note"]);
   });
 

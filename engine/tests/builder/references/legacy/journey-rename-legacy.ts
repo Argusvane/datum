@@ -56,7 +56,7 @@ export function renameConditionPaths<T>(condition: T, from: string, to: string):
       return renamePathsInFormula(value, from, to);
     }
     if (Array.isArray(value)) {
-      let changed = false;
+      let changed = false as boolean;
       const next = value.map((item) => {
         const renamed = typeof item === "string" ? item : visit(item);
         changed ||= renamed !== item;
@@ -74,7 +74,7 @@ export function renameConditionPaths<T>(condition: T, from: string, to: string):
     // Strings inside a tree are literals and names; only the object form's `formula` is a
     // formula (a node has a `kind`, the object form has none).
     const formulaKey = value.kind === undefined && typeof value.formula === "string" ? "formula" : undefined;
-    let changed = false;
+    let changed = false as boolean;
     const entries = Object.entries(value).map(([key, item]) => {
       const renamed = key === formulaKey || typeof item !== "string" ? visit(item) : item;
       changed ||= renamed !== item;
@@ -149,7 +149,7 @@ export function renameEntry(entry: JourneyPageEntry, from: string, to: string): 
         if (!Array.isArray(held)) {
           continue;
         }
-        let slotChanged = false;
+        let slotChanged = false as boolean;
         const renamed = held.map((child: unknown) => {
           const visited = visit(child);
           slotChanged ||= visited !== child;
@@ -181,7 +181,7 @@ function renamePage(page: JourneyPage, from: string, to: string): JourneyPage {
   let changed = false;
   const next: JourneyPage = { ...page };
   // A Check answers step's row wording is keyed by the form field it words.
-  const labels = page.review?.labels;
+  const labels = page.review?.labels as Record<string, string> | null | undefined;
   if (page.review !== undefined && labels !== undefined && labels !== null && typeof labels === "object") {
     const renamed = renameReviewLabels(labels, from, to);
     if (renamed !== labels) {
@@ -190,7 +190,7 @@ function renamePage(page: JourneyPage, from: string, to: string): JourneyPage {
     }
   }
   if (page.components !== undefined) {
-    let entriesChanged = false;
+    let entriesChanged = false as boolean;
     const components = page.components.map((entry) => {
       const renamed = renameEntry(entry, from, to);
       entriesChanged ||= renamed !== entry;
@@ -202,7 +202,7 @@ function renamePage(page: JourneyPage, from: string, to: string): JourneyPage {
     }
   }
   if (page.routes !== undefined) {
-    let routesChanged = false;
+    let routesChanged = false as boolean;
     const routes = page.routes.map((route) => {
       if (route.when === undefined) {
         return route;
@@ -230,7 +230,7 @@ export function renameJourneyReferences(journey: Journey, from: string, to: stri
   if (from === "" || from === to) {
     return journey;
   }
-  let changed = false;
+  let changed = false as boolean;
   const pages = journey.pages.map((page) => {
     const renamed = renamePage(page, from, to);
     changed ||= renamed !== page;
@@ -253,7 +253,7 @@ export function renameReferencesInConfiguration(
   if (!Array.isArray(declared) || from === "" || from === to) {
     return configuration;
   }
-  let changed = false;
+  let changed = false as boolean;
   const journeys = declared.map((entry: unknown) => {
     if (validateJourneyShape(entry).length > 0) {
       return entry;

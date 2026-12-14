@@ -164,12 +164,7 @@ export function sentDocument(runtime: Runtime, body: string | Uint8Array | undef
   }
   try {
     const parsed = JSON.parse(body) as unknown;
-    if (
-      runtime.target.profile === "submissions" &&
-      parsed !== null &&
-      typeof parsed === "object" &&
-      "document" in parsed
-    ) {
+    if (parsed !== null && typeof parsed === "object" && "document" in parsed) {
       return (parsed as { document: unknown }).document;
     }
     return parsed;

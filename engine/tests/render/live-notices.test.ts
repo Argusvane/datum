@@ -94,7 +94,7 @@ describe("live notices: in a form", () => {
     const box = wrapper(root, "nick");
     const notice = box.querySelector("[data-notices]") as HTMLElement;
     expect(notice.id).toBe("nick__notice");
-    expect(notice.textContent?.replace(/\s+/g, " ").trim()).toBe("Warning: That is short.");
+    expect(notice.textContent.replace(/\s+/g, " ").trim()).toBe("Warning: That is short.");
     const described = (input(root, "nick").getAttribute("aria-describedby") ?? "").split(" ");
     expect(described).toEqual([box.querySelector(".hint")?.id, "nick__notice"]);
     for (const id of described) {
@@ -111,7 +111,7 @@ describe("live notices: in a form", () => {
 
   it("words an info message with its own severity word", async () => {
     const { root } = await withNotice("info");
-    expect(wrapper(root, "nick").querySelector("[data-notices]")?.textContent?.replace(/\s+/g, " ").trim()).toBe(
+    expect(wrapper(root, "nick").querySelector("[data-notices]")?.textContent.replace(/\s+/g, " ").trim()).toBe(
       "Information: That is short."
     );
   });
@@ -119,7 +119,7 @@ describe("live notices: in a form", () => {
   it("takes the severity word from a language pack the binding ships", async () => {
     const binding = bindingOf(lit, textAdapter(lit), { texts: { en: { noticeWarning: "Heads up: " } } });
     const { root } = await withNotice("warning", { binding });
-    expect(wrapper(root, "nick").querySelector("[data-notices]")?.textContent?.replace(/\s+/g, " ").trim()).toBe(
+    expect(wrapper(root, "nick").querySelector("[data-notices]")?.textContent.replace(/\s+/g, " ").trim()).toBe(
       "Heads up: That is short."
     );
   });

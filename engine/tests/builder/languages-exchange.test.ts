@@ -66,7 +66,7 @@ function defaultOf(address: TextAddress): string {
     if (Array.isArray(value)) {
       value = value.find((item) => (item as Bag).value === segment);
     } else {
-      value = (value as Bag)?.[segment];
+      value = (value as Bag | undefined)?.[segment];
     }
   }
   return String(value ?? "");

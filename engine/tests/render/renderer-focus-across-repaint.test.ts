@@ -292,7 +292,7 @@ describe("the language switcher", () => {
 
     expect(runtime.state().locale).toBe("fr-CA");
     expect(applied).toEqual(["fr-CA"]);
-    await until(() => box(root, "fullName").textContent?.includes("Nom complet"));
+    await until(() => box(root, "fullName").textContent.includes("Nom complet"));
     await wait(30);
     // The form repainted in French; the switcher shows the new locale and still has focus: the
     // person who just used it has not lost their place.

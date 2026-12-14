@@ -319,7 +319,7 @@ describe("Datum receipt, status line and required note", () => {
     const lines = Array.from(m.root.querySelectorAll(".datum-form__status"));
     expect(lines).toHaveLength(2);
     expect(lines[0]?.getAttribute("role")).toBe("status");
-    expect(lines[0]?.textContent?.trim()).toBe("Submitting…");
+    expect(lines[0]?.textContent.trim()).toBe("Submitting…");
     expect(lines[1]?.getAttribute("aria-hidden")).toBe("true");
     expect(one(m.root, "form").classList.contains("datum-form--submitting")).toBe(true);
     m.live().setBusy("submitting", false);
@@ -333,7 +333,7 @@ describe("Datum receipt, status line and required note", () => {
       features: [createFormNoticesFeature()],
       texts: { requiredNote: "Fields marked * are required" }
     });
-    expect(one(m.root, ".datum-form__required-note").textContent?.trim()).toBe("Fields marked * are required");
+    expect(one(m.root, ".datum-form__required-note").textContent.trim()).toBe("Fields marked * are required");
     unmountAll();
     const unworded = await mounted(def, { features: [createFormNoticesFeature()] });
     expect(unworded.root.querySelector(".datum-form__required-note")).toBeNull();

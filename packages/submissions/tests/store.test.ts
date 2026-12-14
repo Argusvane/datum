@@ -48,7 +48,7 @@ function storeContract(name: string, make: () => SubmissionStore | Promise<Submi
   describe(name, () => {
     let store: SubmissionStore;
     afterEach(async () => {
-      await store?.clear();
+      await (store as SubmissionStore | undefined)?.clear();
     });
 
     it("keeps the catalog, newest registration first, and cascades a delete to the form's records and blobs", async () => {

@@ -198,7 +198,10 @@ function agentTools(args: HostCheckArgs, io: HostCliIo): number {
 function findingLine(finding: AgentToolsFinding): string {
   const where = `${finding.catalogue}${finding.tool !== undefined ? `/${finding.tool}` : ""}${finding.field !== undefined ? ` ${finding.field}` : ""}`;
   const show = (value: unknown): string => {
-    const text = typeof value === "string" ? JSON.stringify(value) : (JSON.stringify(value) ?? "undefined");
+    const text =
+      typeof value === "string"
+        ? JSON.stringify(value)
+        : ((JSON.stringify(value) as string | undefined) ?? "undefined");
     return text.length > 160 ? `${text.slice(0, 157)}...` : text;
   };
   const values =

@@ -862,7 +862,7 @@ function press(canvas: DatumBuilderCanvasElement, key: string): void {
 }
 
 const announced = (canvas: DatumBuilderCanvasElement): string =>
-  canvas.shadowRoot!.querySelector("[data-canvas-announce]")!.textContent ?? "";
+  canvas.shadowRoot!.querySelector("[data-canvas-announce]")!.textContent;
 
 /** A click as a pointer makes it: `false` when the canvas took it (default prevented). */
 function clickOn(element: HTMLElement): boolean {

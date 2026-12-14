@@ -42,7 +42,7 @@ const referenced = (root: ShadowRoot, element: Element | null, attribute: string
   (element?.getAttribute(attribute) ?? "")
     .split(/\s+/)
     .filter(Boolean)
-    .map((id) => root.getElementById(id)?.textContent?.trim() ?? `<missing ${id}>`)
+    .map((id) => root.getElementById(id)?.textContent.trim() ?? `<missing ${id}>`)
     .join(" ");
 
 describe("live Datum tabs: the tab list's name and description", () => {

@@ -147,7 +147,7 @@ describe("draft lifecycle integration", () => {
     const persisted = await store.load("wiz");
     expect(persisted.state.mode).toBe("wizard");
     expect(persisted.state.currentStep).toBe("s2");
-    expect(persisted.state.visitedSteps?.sort()).toEqual(["s1", "s2"]);
+    expect(persisted.state.visitedSteps.sort()).toEqual(["s1", "s2"]);
 
     const reader = new FormRuntime(wizardForm, deps);
     await reader.hydrateFromDraft(persisted);

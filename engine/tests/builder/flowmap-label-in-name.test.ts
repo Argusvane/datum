@@ -104,7 +104,7 @@ function items(svg: string): Array<{ drawn: string; name: string }> {
   return [...host.querySelectorAll('[role="button"]')].map((element) => {
     const copy = element.cloneNode(true) as Element;
     copy.querySelectorAll("title").forEach((title) => title.remove());
-    return { drawn: copy.textContent ?? "", name: element.getAttribute("aria-label")! };
+    return { drawn: copy.textContent, name: element.getAttribute("aria-label")! };
   });
 }
 

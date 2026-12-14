@@ -133,9 +133,7 @@ async function pressCheck(made: Made): Promise<void> {
 
 /** The problems the panel draws, as the person reads them. */
 function drawnProblems(panel: HTMLElement): string[] {
-  return [...panel.querySelectorAll(".try-problems li")].map(
-    (item) => item.textContent?.replace(/\s+/g, " ").trim() ?? ""
-  );
+  return [...panel.querySelectorAll(".try-problems li")].map((item) => item.textContent.replace(/\s+/g, " ").trim());
 }
 
 /** Focus on the chat beside the builder: the person is not in the canvas. */

@@ -323,7 +323,7 @@ describe("a PDF and a printed copy do not show an answer the submission leaves o
     runtime.setValue("detail", "secret");
     runtime.setValue("more", false);
     await runtime.saveDraft("d1");
-    expect((await store.load("d1"))?.values).toEqual({ more: false, detail: "secret" });
+    expect((await store.load("d1")).values).toEqual({ more: false, detail: "secret" });
   });
 });
 

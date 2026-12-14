@@ -177,7 +177,7 @@ function certifyOf(value: unknown): PdfSignatureCertify {
 }
 
 /** The commitment-type attribute a spec asks for: a named ETSI type, with the statement; nothing when absent. */
-function commitmentOf(value: PdfSignatureSpec["commitment"]): Pick<SignedAttributesInput, "commitment"> {
+function commitmentOf(value: unknown): Pick<SignedAttributesInput, "commitment"> {
   if (value === undefined || value === null) {
     return {};
   }
@@ -281,10 +281,11 @@ export async function prepareSignature(
   const algorithm = signatureAlgorithmFor(leaf);
   const subFilter = subFilterOf(spec.subFilter);
   const certify = certifyOf(spec.certify);
-  if (spec.digestAlgorithm !== undefined && spec.digestAlgorithm !== "sha256") {
+  const digestAlgorithm: unknown = spec.digestAlgorithm;
+  if (digestAlgorithm !== undefined && digestAlgorithm !== "sha256") {
     throw new PdfKernelError(
       "signature",
-      `Unsupported digest algorithm "${String(spec.digestAlgorithm)}"; only sha256 is offered`
+      `Unsupported digest algorithm "${String(digestAlgorithm)}"; only sha256 is offered`
     );
   }
   certificateWarnings(leaf, chain, env, warnings);

@@ -1111,12 +1111,12 @@ describe("renderFormPdf — signatures", () => {
     expect(result.signature?.timestamped).toBe(true);
     expect([...timestamper.requests[0]!]).toEqual([9, 9]);
     const complete = fake.requests.find((request) => request.op === "complete");
-    expect(complete && complete.op === "complete" ? complete.signing.timestamp : undefined).toEqual({
+    expect(complete?.signing.timestamp).toEqual({
       token: Buffer.from([3, 1, 6, 1]).toString("base64")
     });
-    expect(
-      complete && complete.op === "complete" ? (complete.signing as { timestamp?: unknown; reserve?: unknown }) : {}
-    ).not.toHaveProperty("reserve");
+    expect(complete ? (complete.signing as { timestamp?: unknown; reserve?: unknown }) : {}).not.toHaveProperty(
+      "reserve"
+    );
   });
 
   it("signs a template fill the same way", async () => {

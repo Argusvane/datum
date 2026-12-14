@@ -147,7 +147,7 @@ describe("SubmissionService over a sandbox that remembers prepared definitions",
     const calls = vi.mocked(runKernel).mock.calls;
     expect(calls.length).toBe(2);
     // Built-in signatures and a cache, the same cache both times.
-    expect(Array.isArray(calls[0]?.[3]) && (calls[0]?.[3] as unknown[]).length).toBeGreaterThan(0);
+    expect(Array.isArray(calls[0]?.[3]) && (calls[0][3] as unknown[]).length).toBeGreaterThan(0);
     const cache = calls[0]?.[4] as KernelPreparedCache;
     expect(cache).toBeDefined();
     expect(calls[1]?.[4]).toBe(cache);

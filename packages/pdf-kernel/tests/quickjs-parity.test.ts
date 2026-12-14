@@ -48,7 +48,7 @@ describe("in-process vs QuickJS parity", () => {
   }, 60_000);
 
   afterAll(() => {
-    quickJs?.dispose();
+    (quickJs as QuickJsPdfProvider | undefined)?.dispose();
   });
 
   function richDocument(): PdfBlock[] {

@@ -99,7 +99,7 @@ describe("inline options — reading", () => {
     expect(
       createInlineOptionsCapability({ propertyPath: "choices" }).configureEditor?.({
         component: { id: "answer", type: "radio", configuration: {} }
-      })?.fields?.[0]?.propertyPath
+      }).fields?.[0]?.propertyPath
     ).toBe("choices");
   });
 });

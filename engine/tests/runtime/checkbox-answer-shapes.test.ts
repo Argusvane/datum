@@ -198,7 +198,7 @@ describe("only true answers a checkbox, and only a record with a box ticked answ
     // Unticked, a blank text or no answer is `required`; anything else that is no boolean is the wrong kind.
     for (const value of [false, null, undefined, "", "  "]) {
       const values = { consent: value, topics: { news: true } };
-      const label = JSON.stringify(value) ?? "undefined";
+      const label = (JSON.stringify(value) as string | undefined) ?? "undefined";
       expect(clientCodes(values), label).toEqual(["consent:required"]);
       expect(kernelCodes(values), label).toEqual(["consent:required"]);
     }
@@ -257,7 +257,7 @@ describe("only true answers a checkbox, and only a record with a box ticked answ
       const label = `${JSON.stringify(value)} as ${type}`;
       const expected = !(
         (type === "checkbox" && value === true) ||
-        (type === "checkboxes" && (value as { a?: unknown })?.a === true && !Array.isArray(value)) ||
+        (type === "checkboxes" && (value as { a?: unknown }).a === true && !Array.isArray(value)) ||
         type === "text" ||
         type === "select"
       );

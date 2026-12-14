@@ -245,9 +245,8 @@ function runsJourney(scenario: FormTestScenario, options: TestsRenameOptions): b
   if (options.journeyId === undefined) {
     return true;
   }
-  const given = scenario.givens.find((entry) => entry.kind === "given" && entry.key === "journey");
-  const used =
-    given !== undefined && given.kind === "given" && given.key === "journey" ? given.value : options.defaultJourneyId;
+  const given = scenario.givens.find((entry) => entry.key === "journey");
+  const used = given !== undefined ? given.value : options.defaultJourneyId;
   return used === undefined || used === options.journeyId;
 }
 
@@ -343,7 +342,7 @@ export function renameInTests(
   // The entries as the definition's reader keeps them: a stored entry the reader would drop
   // (no id, a repeated id) is not the panel's, so it is not carried into the rewritten block.
   const entries = readFormTests({ tests });
-  let changed = false;
+  let changed = false as boolean;
   const scenarios = entries.map((entry) => {
     const source = renameInSource(entry.source, from, to, known, kind, options);
     if (source === undefined) {
@@ -379,7 +378,7 @@ export function moveValuePathsInTests(
     return undefined;
   }
   const known = [...formulaFunctionSignatures(), ...signatures];
-  let changed = false;
+  let changed = false as boolean;
   const scenarios = readFormTests({ tests }).map((entry) => {
     const source = moveInSource(entry.source, real, known, pluckKeys);
     if (source === undefined) {
@@ -475,7 +474,7 @@ function localeGivens(
   const found: Array<{ start: number; end: number }> = [];
   for (const scenario of parsed.scenarios) {
     for (const given of scenario.givens) {
-      if (given.kind !== "given" || given.key !== "locale" || given.value !== code) {
+      if (given.key !== "locale" || given.value !== code) {
         continue;
       }
       const text = lines[given.line - 1] ?? "";
@@ -509,7 +508,7 @@ export function renameLocaleInTests(
     return undefined;
   }
   const known = [...formulaFunctionSignatures(), ...signatures];
-  let changed = false;
+  let changed = false as boolean;
   const scenarios = readFormTests({ tests }).map((entry) => {
     const spans = localeGivens(entry.source, from, known);
     if (spans === undefined || spans.length === 0) {

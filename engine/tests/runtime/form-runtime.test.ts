@@ -1947,7 +1947,7 @@ describe("form runtime: formulas, the policy, the day and the run scopes", () =>
         values: {},
         locale: "en",
         form: form.root,
-        journey: form.journey?.journeys?.[0] as Journey
+        journey: form.journey.journeys?.[0] as Journey
       };
       const warned = runKernel({ ...context, formulaErrors: "warn" }, [], undefined, formulaFunctionSignatures());
       expect(

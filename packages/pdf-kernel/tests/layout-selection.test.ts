@@ -130,7 +130,7 @@ describe("layouts chosen by the answers in the program", () => {
   }, 60_000);
 
   afterAll(() => {
-    host?.dispose();
+    (host as QuickJsProgramHost | undefined)?.dispose();
   });
 
   async function inProcess(request: unknown): Promise<string> {

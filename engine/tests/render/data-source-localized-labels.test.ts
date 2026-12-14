@@ -111,7 +111,7 @@ describe("the provisional answer memo is kept per locale", () => {
   }
 
   const labelsOf = (output: Awaited<ReturnType<typeof buildRuntimeRenderOutput>>): Array<string | undefined> =>
-    output.components.find((component) => component.id === "country")?.optionState?.items.map((item) => item.label) ??
+    output.components.find((component) => component.id === "country")?.optionState.items.map((item) => item.label) ??
     [];
 
   it("a provisional build for another locale is pending, never the previous language's labels", async () => {
@@ -122,7 +122,7 @@ describe("the provisional answer memo is kept per locale", () => {
     const again = await buildRuntimeRenderOutput(runtime, "interactive", { answerMemo, provisional: true });
     expect(labelsOf(again)).toEqual(["Canada EN"]);
     const fr = await buildRuntimeRenderOutput(runtime, "interactive", { answerMemo, provisional: true, locale: "fr" });
-    expect(fr.components.find((component) => component.id === "country")?.optionState?.status).toBe("loading");
+    expect(fr.components.find((component) => component.id === "country")?.optionState.status).toBe("loading");
     expect(labelsOf(fr)).toEqual([]);
   });
 });

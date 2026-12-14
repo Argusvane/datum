@@ -64,7 +64,7 @@ async function promptOpen(): Promise<DatumBuilderElement> {
   const element = document.createElement("datum-builder") as DatumBuilderElement;
   element.options = { initialRoot: formA(), componentTypes: [{ type: "text", label: "Text" }] };
   document.body.append(element);
-  await until(() => canvasRoot(element)?.querySelector('[data-selection-action="delete"]'));
+  await until(() => canvasRoot(element).querySelector('[data-selection-action="delete"]'));
   element.controller.select("name");
   canvasRoot(element).querySelector<HTMLElement>('[data-selection-action="delete"]')!.click();
   expect(canvasRoot(element).querySelector("[data-confirm-delete]")).not.toBeNull();
@@ -118,7 +118,7 @@ describe("the canvas's Delete prompt when the form under it changes", () => {
     const element = document.createElement("datum-builder") as DatumBuilderElement;
     element.options = { initialRoot: formB(), componentTypes: [{ type: "text", label: "Text" }] };
     document.body.append(element);
-    await until(() => canvasRoot(element)?.querySelector('[data-selection-action="delete"]'));
+    await until(() => canvasRoot(element).querySelector('[data-selection-action="delete"]'));
     element.controller.setProperty("other", "label", "Changed");
     element.controller.select("name");
     canvasRoot(element).querySelector<HTMLElement>('[data-selection-action="delete"]')!.click();

@@ -250,7 +250,7 @@ describe("live files: an attachment's Remove is bound to that file", () => {
     runtime.setValue("f", [attachment("A.txt"), attachment("B.txt"), attachment("C.txt")]);
     await settled(form);
     const names = (): string[] =>
-      Array.from(root.querySelectorAll(".datum-form__file-name"), (name) => name.textContent ?? "");
+      Array.from(root.querySelectorAll(".datum-form__file-name"), (name) => name.textContent);
     const rowB = root.querySelectorAll(".datum-form__file-item")[1];
     const button = root.querySelector<HTMLButtonElement>(".datum-form__file-remove") as HTMLButtonElement;
     button.focus();

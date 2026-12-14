@@ -316,7 +316,7 @@ function kernelAccepts(root: ComponentNode, values: Record<string, unknown>, jou
     { formId: "f", values, locale: "en", form: root, ...(journey ? { journey } : {}) } as never,
     []
   );
-  return (outcome.errors ?? []).length === 0;
+  return outcome.errors.length === 0;
 }
 
 describe("the export against what the form accepts", () => {

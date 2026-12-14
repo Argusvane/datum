@@ -18,7 +18,7 @@ import { AGENT_BUILDER_DEFINITIONS } from "../fixtures/agent-builder-definitions
 /** The fixtures' definitions with a panel that, as the standard one does, edits its CSS classes (which is what brings the Style tab). */
 const DEFINITIONS: ComponentDefinition[] = AGENT_BUILDER_DEFINITIONS.map((definition) =>
   definition.type === "panel"
-    ? { ...definition, capabilities: [...(definition.capabilities ?? []), cssClassCapability] }
+    ? { ...definition, capabilities: [...definition.capabilities, cssClassCapability] }
     : definition
 );
 

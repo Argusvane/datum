@@ -435,11 +435,11 @@ export class QuickJsProgramHost {
    * internals used here are checked at runtime so a bump fails loudly rather than quietly.
    */
   private runJobs(): number {
-    const internals = this.runtime as unknown as JobRunnerInternals;
+    const internals = this.runtime as unknown as Partial<JobRunnerInternals>;
     const { module, ffi, rt } = internals;
     if (
       typeof module?._malloc !== "function" ||
-      typeof module?._free !== "function" ||
+      typeof module._free !== "function" ||
       typeof ffi?.QTS_ExecutePendingJob !== "function" ||
       typeof rt?.value !== "number"
     ) {

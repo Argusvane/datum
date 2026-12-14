@@ -748,8 +748,8 @@ async function loadTemplate(template: Uint8Array): Promise<LoadedTemplate> {
     return { pdf: asSupplied };
   }
   const dict = asSupplied.context.lookup(asSupplied.context.trailerInfo.Encrypt, PDFDict);
-  const filter = dict?.get(PDFName.of("Filter"));
-  if (!dict || !(filter instanceof PDFName) || filter.asString() !== "/Standard") {
+  const filter = dict.get(PDFName.of("Filter"));
+  if (!(filter instanceof PDFName) || filter.asString() !== "/Standard") {
     throw new PdfKernelError(
       "template",
       "The template is encrypted with a security handler the kernel does not support; supply an unencrypted copy of the template."

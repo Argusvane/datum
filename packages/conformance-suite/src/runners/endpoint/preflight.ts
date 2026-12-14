@@ -60,7 +60,7 @@ export async function runPreflight(runtime: Runtime): Promise<PreflightOutcome> 
         !observation.accepted &&
         observation.errors.length === 1 &&
         observation.errors[0]?.code === "required" &&
-        observation.errors[0]?.field === "name"
+        observation.errors[0].field === "name"
           ? undefined
           : ""
     },
@@ -73,7 +73,7 @@ export async function runPreflight(runtime: Runtime): Promise<PreflightOutcome> 
         !observation.accepted &&
         observation.errors.length === 1 &&
         observation.errors[0]?.code === "option.notAllowed" &&
-        observation.errors[0]?.field === "pick"
+        observation.errors[0].field === "pick"
           ? undefined
           : ""
     }
