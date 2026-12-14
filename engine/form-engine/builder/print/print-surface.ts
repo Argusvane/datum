@@ -67,7 +67,7 @@ import {
 } from "../../core/localization/supported-locales.js";
 import { defaultFormText } from "../../core/localization/form-texts.js";
 import { rendererSpellingOf } from "../../core/text/placeholders.js";
-import { loadTestsPanel } from "../web-component/tests-panel-loader.js";
+import { loadTestsPanel } from "../form-tests/tests-panel-loader.js";
 import { missingSlotPaths, printValuePaths } from "./print-slot-bindings.js";
 import {
   confirmRemoteContent,

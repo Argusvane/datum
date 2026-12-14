@@ -6,9 +6,9 @@
  */
 import { escapeHtml } from "../../../render/core/escape-html.js";
 import { PRIMARY_BUILDER_MODE } from "../builder-modes.js";
-import type { DatumBuilderChromePanelElement } from "../builder-chrome-panel.js";
-import type { DatumBuilderVariablesPanelElement } from "../builder-variables-panel.js";
-import type { DatumBuilderTestsPanelElement } from "../builder-tests-panel.js";
+import type { DatumBuilderChromePanelElement } from "../../chrome/builder-chrome-panel.js";
+import type { DatumBuilderVariablesPanelElement } from "../../variables/builder-variables-panel.js";
+import type { DatumBuilderTestsPanelElement } from "../../form-tests/builder-tests-panel.js";
 import { readPanelMemory, writePanelMemory, type PanelMemory } from "../panel-memory.js";
 import { featureOn } from "../builder-features.js";
 import type { DatumBuilderPanel } from "./element-types.js";

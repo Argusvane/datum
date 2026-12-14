@@ -26,7 +26,7 @@
  * `try-it-busy` is spelled in this chunk alone.
  */
 import { TRY_SUBMISSION_FAILED_MESSAGE } from "../../builder/controller/try-submission.js";
-import type { TryCheckOutcome, TrySubmitOutcome } from "../../builder/web-component/try-it-types.js";
+import type { TryCheckOutcome, TrySubmitOutcome } from "../../builder/try-it/try-it-types.js";
 import type { JourneyNavigationResult, JourneyView } from "../../core/journey/journey-types.js";
 import type { FieldKind } from "../../registry/kinds.js";
 import { coerceAnswer, coerceRowsAnswer, kindOfNode, isNestedCollection, type FieldColumn } from "../answers/index.js";

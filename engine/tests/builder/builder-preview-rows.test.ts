@@ -7,7 +7,7 @@ import {
   checkAnswerErrors,
   previewCheckedAnswers,
   previewSubmissionAnswers
-} from "../../form-engine/builder/web-component/try-it.js";
+} from "../../form-engine/builder/try-it/try-it.js";
 import { definitionOf, drawDatum, unmountAll } from "../live-datum-parts-kit.js";
 
 afterEach(unmountAll);

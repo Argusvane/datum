@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { BuilderController } from "../../form-engine/builder/controller/builder-controller.js";
-import type { TrySubmitOutcome } from "../../form-engine/builder/web-component/try-it-types.js";
+import type { TrySubmitOutcome } from "../../form-engine/builder/try-it/try-it-types.js";
 import type { ComponentNode } from "../../form-engine/core/schema/types.js";
 import { AGENT_BUILDER_DEFINITIONS, agentBuilder, okOf, refusalOf, uiStub } from "../fixtures/agent-builder.js";
 import { personTypes } from "../fixtures/agent-form.js";

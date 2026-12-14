@@ -47,9 +47,9 @@ import { JOURNEY_END, PRESENTATION_REFERENCE_TYPE, PRESENTATION_VALUE_TYPE } fro
 import { builderText, type BuilderTextKey, type BuilderTextOptions } from "../logic/builder-texts.js";
 import { canDefineCustomElements } from "../../render/web-component/custom-element-base.js";
 import { treeViewDescendants, walkTreeView, type NestedTreeNodeView } from "../tree-editor/nested-tree-view.js";
-import { BuilderPanelElement } from "./builder-panels.js";
+import { BuilderPanelElement } from "../web-component/builder-panels.js";
 import type { BuilderController } from "../controller/builder-controller.js";
-import { builderTokens, esc } from "./builder-shared.js";
+import { builderTokens, esc } from "../web-component/builder-shared.js";
 
 export const DATUM_BUILDER_VARIABLES_PANEL_TAG = "datum-builder-variables-panel";
 

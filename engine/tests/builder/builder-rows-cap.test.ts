@@ -10,8 +10,8 @@ import {
   type DatumBuilderElement
 } from "../../form-engine/builder/web-component/default-builder-element.js";
 import type { DatumBuilderCanvasElement } from "../../form-engine/builder/web-component/panels/canvas-element.js";
-import { checkAnswerErrors, createTryIt } from "../../form-engine/builder/web-component/try-it.js";
-import type { TryItServerChecks } from "../../form-engine/builder/web-component/try-it-types.js";
+import { checkAnswerErrors, createTryIt } from "../../form-engine/builder/try-it/try-it.js";
+import type { TryItServerChecks } from "../../form-engine/builder/try-it/try-it-types.js";
 import { formulaFunctionSignatures } from "../../form-engine/core/expressions/function-table.js";
 import { DATA_GRID_ROWS_CAP } from "../../form-engine/core/schema/data-grid.js";
 import type { ComponentNode } from "../../form-engine/core/schema/types.js";

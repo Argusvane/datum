@@ -33,7 +33,7 @@ export { DatumBuilderPropertiesElement } from "./panels/inspector-element.js";
 export type { InspectorSubject, FormPanelModeSettings } from "./panels/inspector-element.js";
 export { DatumBuilderFormPanelElement } from "./panels/form-panel-element.js";
 
-export type { BuilderTrySubmitDetail } from "./try-it-types.js";
+export type { BuilderTrySubmitDetail } from "../try-it/try-it-types.js";
 
 export function defineBuilderPanels(): void {
   if (!canDefineCustomElements()) {

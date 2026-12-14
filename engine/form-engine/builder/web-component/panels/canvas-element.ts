@@ -56,7 +56,7 @@ import type {
   TryItServerChecksSource,
   TryShowingGiven,
   TrySubmitOutcome
-} from "../try-it-types.js";
+} from "../../try-it/try-it-types.js";
 import {
   builderTokens,
   declaredSlotsByComponent,

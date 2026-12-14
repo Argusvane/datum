@@ -7,7 +7,7 @@ import {
   chromeRegionEditorHtml,
   defineBuilderChromePanel,
   type DatumBuilderChromePanelElement
-} from "../../form-engine/builder/web-component/builder-chrome-panel.js";
+} from "../../form-engine/builder/chrome/builder-chrome-panel.js";
 import { addressOf, writeTranslation } from "../../form-engine/core/localization/translations.js";
 import { languagesController } from "../fixtures/builder-languages.js";
 

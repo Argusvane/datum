@@ -1181,7 +1181,7 @@ export type BuilderTextKey =
   | keyof typeof import("../overview/overview-texts-en.js").OVERVIEW_EN
   | keyof typeof import("../palette/palette-texts-en.js").PALETTE_EN
   | keyof typeof import("../formula/formula-texts-en.js").FORMULA_EN
-  | keyof typeof import("../web-component/try-texts-en.js").TRY_EN
+  | keyof typeof import("../try-it/try-texts-en.js").TRY_EN
   | keyof typeof import("../pdf-designer/pdf-texts-en.js").PDF_EN
   | keyof typeof import("../drag-drop/move-texts-en.js").MOVE_EN
   | keyof typeof import("../form-tests/tests-texts-en.js").TESTS_EN

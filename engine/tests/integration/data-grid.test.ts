@@ -14,7 +14,7 @@ import {
   checkAnswerErrors,
   previewCheckedAnswers,
   previewSubmissionAnswers
-} from "../../form-engine/builder/web-component/try-it.js";
+} from "../../form-engine/builder/try-it/try-it.js";
 
 /**
  * A data grid at the runtime: its rows are a collection's entries —

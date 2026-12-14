@@ -55,8 +55,8 @@ function stubbed<T extends object>(real: T): T {
   return { ...real, ...(renameStub ? { renameInTests: renameStub } : {}), ...(pinsStub ?? {}) };
 }
 
-vi.mock("../../form-engine/builder/web-component/tests-panel-loader.js", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("../../form-engine/builder/web-component/tests-panel-loader.js")>();
+vi.mock("../../form-engine/builder/form-tests/tests-panel-loader.js", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../../form-engine/builder/form-tests/tests-panel-loader.js")>();
   return {
     ...actual,
     loadTestsPanel: async () => {

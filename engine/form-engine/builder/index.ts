@@ -7,8 +7,8 @@ export * from "./web-component/default-builder-element.js";
 export * from "./web-component/host-control-styles.js";
 export * from "./web-component/builder-modes.js";
 export * from "./web-component/builder-outline.js";
-export * from "./web-component/builder-chrome-panel.js";
-export * from "./web-component/builder-variables-panel.js";
+export * from "./chrome/builder-chrome-panel.js";
+export * from "./variables/builder-variables-panel.js";
 export * from "./web-component/panel-memory.js";
 export * from "./web-component/json-viewer.js";
 // The command palette: its element is a chunk the shell loads; its command types alone.
@@ -19,7 +19,7 @@ export type {
   TryItPdfSupport,
   TryItServerChecks,
   TryItServerChecksSource
-} from "./web-component/try-it-types.js";
+} from "./try-it/try-it-types.js";
 // What Submit does in Try it: session settings on the controller.
 export * from "./controller/try-submission.js";
 export * from "./tree-editor/tree-editor.js";

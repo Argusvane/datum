@@ -53,7 +53,7 @@ vi.mock(
   async (importOriginal) => gate("overview")(importOriginal as never) as never
 );
 vi.mock(
-  "../../../engine/form-engine/builder/web-component/try-it.ts",
+  "../../../engine/form-engine/builder/try-it/try-it.ts",
   async (importOriginal) => gate("tryIt")(importOriginal as never) as never
 );
 

@@ -10,7 +10,7 @@ import { findNode } from "../../../core/tree/walk.js";
 import { pluckKeyMovesOf, type PluckKeyMove, type ValuePathMove } from "../../formula/rename.js";
 import { formulaSignatures, formulaSignaturesKey } from "../../formula/feel-functions.js";
 import { supportedLocaleCodes } from "../../../core/localization/supported-locales.js";
-import type { DatumBuilderTestsPanelElement } from "../builder-tests-panel.js";
+import type { DatumBuilderTestsPanelElement } from "../../form-tests/builder-tests-panel.js";
 import type {
   BuilderTestsOpenRuleDetail,
   BuilderTestsStatusDetail,
@@ -24,7 +24,7 @@ import type {
 } from "../../form-tests/tests-model.js";
 import type { FormulaFunctionSignature } from "../../../core/expressions/formula-types.js";
 import type { FormTestConfiguration } from "../../../core/form-tests/form-test-types.js";
-import { loadTestsPanel, testsPanelLoaded } from "../tests-panel-loader.js";
+import { loadTestsPanel, testsPanelLoaded } from "../../form-tests/tests-panel-loader.js";
 import { featureOn } from "../builder-features.js";
 import type { ShellInternals } from "./shell-internals.js";
 import { enterWorkspace } from "./workspaces.js";

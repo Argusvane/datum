@@ -3,8 +3,8 @@ import { describe, expect, it, vi } from "vitest";
 import { BuilderController } from "../../form-engine/builder/controller/builder-controller.js";
 import { FormRuntime } from "../../form-engine/runtime/browser/form-runtime.js";
 import { BuilderPreviewRuntime } from "../../form-engine/builder/preview/builder-preview-runtime.js";
-import { checkAnswerErrors, checkAnswers, createTryIt } from "../../form-engine/builder/web-component/try-it.js";
-import type { BuilderTrySubmitDetail } from "../../form-engine/builder/web-component/try-it-types.js";
+import { checkAnswerErrors, checkAnswers, createTryIt } from "../../form-engine/builder/try-it/try-it.js";
+import type { BuilderTrySubmitDetail } from "../../form-engine/builder/try-it/try-it-types.js";
 import type { ComponentNode } from "../../form-engine/core/schema/types.js";
 
 /**

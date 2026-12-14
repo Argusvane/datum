@@ -47,7 +47,7 @@ const FORBIDDEN = [
   [/(^|\/)node_modules\/lit(-html)?\//, "lit-html"],
   [/^engine\/form-engine\/render\/(pdf|print)\//, "a drawing pipeline (PDF or print)"],
   [
-    /^engine\/form-engine\/builder\/(web-component|journey-designer|pdf-designer|logic|data|languages)\//,
+    /^engine\/form-engine\/builder\/(web-component|journey-designer|pdf-designer|logic|data|languages|try-it|chrome|variables)\//,
     "a builder surface"
   ],
   [/^engine\/form-engine\/agent\//, "the agent tools"],

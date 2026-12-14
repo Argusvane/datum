@@ -25,7 +25,7 @@ const fetches = vi.hoisted(() => ({
   holdVariables: undefined as Promise<void> | undefined
 }));
 
-vi.mock("../../../engine/form-engine/builder/web-component/chrome-panel-loader.js", async (importOriginal) => {
+vi.mock("../../../engine/form-engine/builder/chrome/chrome-panel-loader.js", async (importOriginal) => {
   const actual = await importOriginal<{ loadChromePanel(): Promise<unknown>; chromePanelLoaded(): unknown }>();
   return {
     ...actual,
@@ -44,7 +44,7 @@ vi.mock("../../../engine/form-engine/builder/web-component/chrome-panel-loader.j
   };
 });
 
-vi.mock("../../../engine/form-engine/builder/web-component/variables-panel-loader.js", async (importOriginal) => {
+vi.mock("../../../engine/form-engine/builder/variables/variables-panel-loader.js", async (importOriginal) => {
   const actual = await importOriginal<{ loadVariablesPanel(): Promise<unknown>; variablesPanelLoaded(): unknown }>();
   return {
     ...actual,
@@ -217,7 +217,7 @@ describe("the lazy Header & footer and Variables panels", () => {
   it("fetches a panel remembered open at connect, the loading card then the panel in one paint", async () => {
     const gate = gateOf();
     fetches.holdChrome = gate.promise;
-    const chromeModule = await import("../../../engine/form-engine/builder/web-component/builder-chrome-panel.js");
+    const chromeModule = await import("../../../engine/form-engine/builder/chrome/builder-chrome-panel.js");
     // The draws, not the requests: a paint asked for while the panel is hidden or suspended draws nothing.
     const base = chromeModule.DatumBuilderChromePanelElement.prototype as unknown as { render(): void };
     const original = base.render;
@@ -292,7 +292,7 @@ describe("the lazy Header & footer and Variables panels", () => {
   });
 
   it("answers a panel that throws on adoption with the failure card and a datum-error, not a rejection", async () => {
-    const chromeModule = await import("../../../engine/form-engine/builder/web-component/builder-chrome-panel.js");
+    const chromeModule = await import("../../../engine/form-engine/builder/chrome/builder-chrome-panel.js");
     // The element cannot be defined: the upgrade step throws before the panel exists.
     const define = vi.spyOn(customElements, "upgrade").mockImplementation(() => {
       throw new Error("upgrade broke");
@@ -327,7 +327,7 @@ describe("the lazy Header & footer and Variables panels", () => {
   });
 
   it("keeps a panel whose property setter throws on adoption, reports it, and leaves paints balanced", async () => {
-    const chromeModule = await import("../../../engine/form-engine/builder/web-component/builder-chrome-panel.js");
+    const chromeModule = await import("../../../engine/form-engine/builder/chrome/builder-chrome-panel.js");
     vi.spyOn(chromeModule.DatumBuilderChromePanelElement.prototype, "textLocale", "set").mockImplementation(() => {
       throw new Error("setter broke");
     });

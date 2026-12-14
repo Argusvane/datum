@@ -6,28 +6,25 @@ import { describe, expect, it, vi } from "vitest";
  */
 const state = vi.hoisted(() => ({ chromeFails: true, variablesFails: true }));
 
-vi.mock("../../../engine/form-engine/builder/web-component/builder-chrome-panel.js", async (importOriginal) => {
+vi.mock("../../../engine/form-engine/builder/chrome/builder-chrome-panel.js", async (importOriginal) => {
   if (state.chromeFails) {
     throw new Error("offline");
   }
   return importOriginal();
 });
 
-vi.mock("../../../engine/form-engine/builder/web-component/builder-variables-panel.js", async (importOriginal) => {
+vi.mock("../../../engine/form-engine/builder/variables/builder-variables-panel.js", async (importOriginal) => {
   if (state.variablesFails) {
     throw new Error("offline");
   }
   return importOriginal();
 });
 
-import {
-  chromePanelLoaded,
-  loadChromePanel
-} from "../../../engine/form-engine/builder/web-component/chrome-panel-loader.js";
+import { chromePanelLoaded, loadChromePanel } from "../../../engine/form-engine/builder/chrome/chrome-panel-loader.js";
 import {
   loadVariablesPanel,
   variablesPanelLoaded
-} from "../../../engine/form-engine/builder/web-component/variables-panel-loader.js";
+} from "../../../engine/form-engine/builder/variables/variables-panel-loader.js";
 
 describe("the lazy panels' loaders", () => {
   it("forgets a failed Header & footer load, so the next call imports again, then keeps the module", async () => {

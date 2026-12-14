@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { BuilderController } from "../../form-engine/builder/controller/builder-controller.js";
 import { BuilderPreviewRuntime } from "../../form-engine/builder/preview/builder-preview-runtime.js";
 import { buildInspectorModel } from "../../form-engine/builder/property-editor/inspector-model.js";
-import { chromeRegionEditorHtml } from "../../form-engine/builder/web-component/builder-chrome-panel.js";
+import { chromeRegionEditorHtml } from "../../form-engine/builder/chrome/builder-chrome-panel.js";
 import {
   CHROME_PART_TYPE_LABELS,
   chromeListAt,

@@ -23,9 +23,9 @@ import {
 import { DATUM_BUILDER_OUTLINE_TAG, type DatumBuilderOutlineElement } from "../builder-outline.js";
 import { DATUM_BUILDER_FORM_FIELDS_TAG, type DatumBuilderFormFieldsElement } from "../builder-form-fields-panel.js";
 import type { BuilderLogicOpenTestDetail, BuilderLogicWriteTestDetail } from "../../form-tests/tests-model.js";
-import { CHROME_PANEL_TAG as DATUM_BUILDER_CHROME_PANEL_TAG } from "../chrome-panel-loader.js";
-import { VARIABLES_PANEL_TAG as DATUM_BUILDER_VARIABLES_PANEL_TAG } from "../variables-panel-loader.js";
-import { TESTS_PANEL_TAG as DATUM_BUILDER_TESTS_PANEL_TAG } from "../tests-panel-loader.js";
+import { CHROME_PANEL_TAG as DATUM_BUILDER_CHROME_PANEL_TAG } from "../../chrome/chrome-panel-loader.js";
+import { VARIABLES_PANEL_TAG as DATUM_BUILDER_VARIABLES_PANEL_TAG } from "../../variables/variables-panel-loader.js";
+import { TESTS_PANEL_TAG as DATUM_BUILDER_TESTS_PANEL_TAG } from "../../form-tests/tests-panel-loader.js";
 import type { OverviewAddDetail, OverviewOpenDetail } from "../../overview/overview-surface.js";
 import type { BuilderLanguagesGotoDetail } from "../../languages/languages-surface.js";
 import type { LogicOpenDocumentDetail } from "../../logic/logic-surface.js";

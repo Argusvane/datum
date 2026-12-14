@@ -9,7 +9,7 @@ import {
   type BuilderTextOptions
 } from "../logic/builder-texts.js";
 import type { FormulaFunctionsSource } from "./builder-panels.js";
-import type { TryItPdfSource, TryItServerChecksSource } from "./try-it-types.js";
+import type { TryItPdfSource, TryItServerChecksSource } from "../try-it/try-it-types.js";
 import { buildThemeStyleVars } from "../../render/core/token-style-vars.js";
 import type { BuilderThemeDefinition } from "../../registry/builder-theme-registry.js";
 import { HTMLElementBase, canDefineCustomElements } from "../../render/web-component/custom-element-base.js";
@@ -46,9 +46,9 @@ import { defineBuilderOutline, DatumBuilderOutlineElement } from "./builder-outl
 import { defineBuilderFormFields, DatumBuilderFormFieldsElement } from "./builder-form-fields-panel.js";
 // The Header & footer and Variables panels are chunks of their own: types only from
 // their modules, the values through the loaders, so neither lands in the builder's entry chunk.
-import type { DatumBuilderChromePanelElement } from "./builder-chrome-panel.js";
-import type { DatumBuilderVariablesPanelElement } from "./builder-variables-panel.js";
-import type { DatumBuilderTestsPanelElement } from "./builder-tests-panel.js";
+import type { DatumBuilderChromePanelElement } from "../chrome/builder-chrome-panel.js";
+import type { DatumBuilderVariablesPanelElement } from "../variables/builder-variables-panel.js";
+import type { DatumBuilderTestsPanelElement } from "../form-tests/builder-tests-panel.js";
 import type { TestsAssertSnapshot, TestsPinsOf, TestsRecordListener } from "../form-tests/tests-model.js";
 import type { FormTestConfiguration } from "../../core/form-tests/form-test-types.js";
 import { PROPS_MAX, PROPS_MIN, SIDE_MAX, SIDE_MIN, readSchemeMemory, type BuilderScheme } from "./panel-memory.js";

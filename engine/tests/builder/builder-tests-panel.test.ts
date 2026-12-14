@@ -7,7 +7,7 @@ import {
   renameInTests,
   TESTS_RUN_AS_I_EDIT_KEY,
   type DatumBuilderTestsPanelElement
-} from "../../form-engine/builder/web-component/builder-tests-panel.js";
+} from "../../form-engine/builder/form-tests/builder-tests-panel.js";
 import { TESTS_PANEL_EN } from "../../form-engine/builder/form-tests/tests-panel-texts-en.js";
 import type {
   BuilderTestsOpenRuleDetail,
@@ -20,7 +20,7 @@ import type {
   TestsRunner
 } from "../../form-engine/builder/form-tests/tests-model.js";
 import { untestedRules } from "../../form-engine/builder/form-tests/tests-coverage.js";
-import { createTestsRunner, testsPinsOf } from "../../form-engine/builder/web-component/builder-tests-panel.js";
+import { createTestsRunner, testsPinsOf } from "../../form-engine/builder/form-tests/builder-tests-panel.js";
 import type { FormDefinition } from "../../form-engine/core/schema/types.js";
 import type { FormTestConfiguration } from "../../form-engine/core/form-tests/form-test-types.js";
 import {

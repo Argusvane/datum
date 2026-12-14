@@ -24,7 +24,7 @@
  * go through a repaint. Runs never start while the panel is hidden; one missed is made up when
  * it is shown again.
  */
-import { nextTestId } from "../form-tests/next-test-id.js";
+import { nextTestId } from "./next-test-id.js";
 import { rootStyleMarkup } from "../../render/web-component/root-styles.js";
 import type { DataSourceSet } from "../../core/schema/contracts.js";
 import type { ComponentNode, FormDefinition } from "../../core/schema/types.js";
@@ -61,18 +61,18 @@ import type {
   TestsRunSummary,
   TestsShowingGivens,
   TestsWords
-} from "../form-tests/tests-model.js";
-import type { TestsEditor } from "../form-tests/tests-editor-mount.js";
+} from "./tests-model.js";
+import type { TestsEditor } from "./tests-editor-mount.js";
 import type { FormulaFunctionSignature } from "../../core/expressions/formula-types.js";
 import { formulaFunctionSignatures } from "../../core/expressions/function-table.js";
 import { canDefineCustomElements } from "../../render/web-component/custom-element-base.js";
-import { createTestsRunner } from "../form-tests/tests-runner.js";
+import { createTestsRunner } from "./tests-runner.js";
 import { formTestLints, type FormTestLint } from "../../core/form-tests/form-test-lint.js";
-import { acceptRefusalText, createTestsNaming, createTestsWords } from "../form-tests/tests-words.js";
-import { acceptNewBehaviour, testsLiteral, testsStringLiteral } from "../form-tests/tests-accept.js";
+import { acceptRefusalText, createTestsNaming, createTestsWords } from "./tests-words.js";
+import { acceptNewBehaviour, testsLiteral, testsStringLiteral } from "./tests-accept.js";
 import { kernelExprReadsClock } from "../../core/rules/evaluator/evaluator.js";
-import { decidingRuleOf } from "../form-tests/tests-rules.js";
-import { createTestsCompletions } from "../form-tests/tests-completions.js";
+import { decidingRuleOf } from "./tests-rules.js";
+import { createTestsCompletions } from "./tests-completions.js";
 import {
   lastFilledLine,
   lineEndOffset,
@@ -81,45 +81,46 @@ import {
   TESTS_EDITOR_STYLES,
   TESTS_TEXTAREA_STYLES,
   type TestsInsertLineOptions
-} from "../form-tests/tests-textarea.js";
-import { assertLines, changedFields, recordStep, type TestsRecordRefusal } from "../form-tests/tests-record.js";
-import { untestedRules, type TestsUntestedView } from "../form-tests/tests-coverage.js";
-import { scaffoldableKinds, scaffoldTestsForRule } from "../form-tests/tests-scaffold.js";
+} from "./tests-textarea.js";
+import { assertLines, changedFields, recordStep, type TestsRecordRefusal } from "./tests-record.js";
+import { untestedRules, type TestsUntestedView } from "./tests-coverage.js";
+import { scaffoldableKinds, scaffoldTestsForRule } from "./tests-scaffold.js";
 import { buildLogicModel } from "../logic/logic-model.js";
 import { formulaSignaturesKey } from "../formula/feel-functions.js";
-import { loadTestsEditor, type TestsEditorModule } from "../form-tests/tests-editor-loader.js";
-import { addStepChoices, addStepFields } from "../form-tests/tests-add-step.js";
-import { TESTS_PANEL_STYLES } from "../form-tests/tests-panel-styles.js";
-import { builderPlural, builderText } from "../form-tests/tests-panel-texts-en.js";
-import { BuilderPanelElement, type FormulaFunctionsSource } from "./builder-panels.js";
-import { builderTokens, composingKey, esc, unsavedChangesPromptHtml, unsavedAnswerOf } from "./builder-shared.js";
-import { showBuilderModal } from "./modal-place.js";
-import { panelMemoryStore } from "./panel-memory.js";
+import { loadTestsEditor, type TestsEditorModule } from "./tests-editor-loader.js";
+import { addStepChoices, addStepFields } from "./tests-add-step.js";
+import { TESTS_PANEL_STYLES } from "./tests-panel-styles.js";
+import { builderPlural, builderText } from "./tests-panel-texts-en.js";
+import { BuilderPanelElement, type FormulaFunctionsSource } from "../web-component/builder-panels.js";
+import {
+  builderTokens,
+  composingKey,
+  esc,
+  unsavedChangesPromptHtml,
+  unsavedAnswerOf
+} from "../web-component/builder-shared.js";
+import { showBuilderModal } from "../web-component/modal-place.js";
+import { panelMemoryStore } from "../web-component/panel-memory.js";
 import { hold } from "../held.js";
-import { menuItemsOf, rovingIndex } from "./shared/menu-keys.js";
+import { menuItemsOf, rovingIndex } from "../web-component/shared/menu-keys.js";
 import {
   attributesSelector,
   captureFocusSnapshot,
   restoreFocusSnapshot,
   type FocusSnapshot
-} from "./shared/focus-snapshot.js";
+} from "../web-component/shared/focus-snapshot.js";
 import { findNode } from "../../core/tree/walk.js";
 
 // The rename seam: the shell loads this chunk and calls it when a component is renamed,
 // and when an edit moves where answers are stored (a data key).
-export {
-  moveValuePathsInTests,
-  renameInTests,
-  renameLocaleInTests,
-  testsNamingLocale
-} from "../form-tests/tests-rename.js";
+export { moveValuePathsInTests, renameInTests, renameLocaleInTests, testsNamingLocale } from "./tests-rename.js";
 // The Logic editor's "Pinned by" line: the shell loads this chunk and asks it,
 // parsing the block with the runner's pure `parse` (the chunk's one parser).
-export { testsPinsOf, untestedRules } from "../form-tests/tests-coverage.js";
-export { createTestsRunner } from "../form-tests/tests-runner.js";
+export { testsPinsOf, untestedRules } from "./tests-coverage.js";
+export { createTestsRunner } from "./tests-runner.js";
 // The builder agent's run_tests words its steps with the panel's own sentences, read
 // through this chunk's loader, so the tests.* keys stay in one table and the runner in one chunk.
-export { createTestsNaming, createTestsWords } from "../form-tests/tests-words.js";
+export { createTestsNaming, createTestsWords } from "./tests-words.js";
 
 export const DATUM_BUILDER_TESTS_PANEL_TAG = "datum-builder-tests-panel";
 
