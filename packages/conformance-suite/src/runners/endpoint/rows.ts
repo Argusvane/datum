@@ -1,5 +1,4 @@
 import type { Expectation } from "../../predicates.js";
-import type { Gate } from "../../vectors/schema.js";
 import type { ProfileName } from "./http.js";
 import type { CheckParts } from "./profiles/types.js";
 

@@ -127,7 +127,7 @@ const result = await build({
         // initialization for them at all, and the program answers no ABI. Their re-exports
         // (`export *` in the render barrel) resolve to empty modules here.
         pluginBuild.onResolve(
-          { filter: /[\/]web-component[\/](?:form-renderer-element|form-host-element|locale-select-element)\.js$/ },
+          { filter: /[/]web-component[/](?:form-renderer-element|form-host-element|locale-select-element)\.js$/ },
           (args) => ({
             path: join(args.resolveDir, args.path.replace(/\.js$/, ".ts")),
             namespace: "datum-program-stub"
@@ -141,7 +141,7 @@ const result = await build({
         // ("not a function"). Only the dynamic edge is stubbed: a static import of the same
         // module still reaches the real one, which tree shaking then drops.
         pluginBuild.onResolve({ filter: /\.js$/ }, (args) =>
-          args.kind === "dynamic-import" && /[\/]engine[\/]form-engine[\/]/.test(args.resolveDir)
+          args.kind === "dynamic-import" && /[/]engine[/]form-engine[/]/.test(args.resolveDir)
             ? { path: join(args.resolveDir, args.path.replace(/\.js$/, ".ts")), namespace: "datum-program-stub" }
             : undefined
         );

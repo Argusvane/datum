@@ -49,7 +49,8 @@ import {
   existingField,
   findSignatureFields,
   uniqueFieldName,
-  type AcquiredField
+  type AcquiredField,
+  type PdfRectangle
 } from "./field.js";
 import {
   digestOverRanges,
@@ -253,12 +254,14 @@ async function acquire(
     throw new PdfKernelError("signature", `The document has no page ${pageIndex + 1} for the signature`);
   }
   const box = appearance === false ? undefined : appearance?.rect;
-  const rect =
-    appearance === false || invisible
-      ? { x: 0, y: 0, width: 0, height: 0 }
-      : box
-        ? pdfRect(page, { x: box[0], y: box[1], width: box[2], height: box[3] })
-        : { ...DEFAULT_APPEARANCE_RECT };
+  let rect: PdfRectangle;
+  if (appearance === false || invisible) {
+    rect = { x: 0, y: 0, width: 0, height: 0 };
+  } else if (box) {
+    rect = pdfRect(page, { x: box[0], y: box[1], width: box[2], height: box[3] });
+  } else {
+    rect = { ...DEFAULT_APPEARANCE_RECT };
+  }
   return createField(pdf, uniqueFieldName(entries.map((entry) => entry.name)), page, rect, tooltip);
 }
 
@@ -346,11 +349,12 @@ export async function prepareSignature(
       warnings
     });
   }
+  const signerName = spec.name !== undefined ? spec.name : leaf.commonName;
   attachSignatureValue(pdf, field, {
     subFilter,
     capacity,
     createdAt: env.createdAt,
-    ...(spec.name !== undefined ? { name: spec.name } : leaf.commonName !== undefined ? { name: leaf.commonName } : {}),
+    ...(signerName !== undefined ? { name: signerName } : {}),
     ...(spec.reason !== undefined ? { reason: spec.reason } : {}),
     ...(spec.location !== undefined ? { location: spec.location } : {}),
     ...(spec.contactInfo !== undefined ? { contactInfo: spec.contactInfo } : {}),

@@ -8,7 +8,7 @@
 //
 //   node ../../scripts/npm/bundle-licence.mjs <name> <built file>...     from the package folder, after the build
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { dirname, join, resolve } from "node:path";
+import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { collectPackages, packageProblems, renderLicenceFile } from "../../packages/datum/scripts/notices-lib.mjs";

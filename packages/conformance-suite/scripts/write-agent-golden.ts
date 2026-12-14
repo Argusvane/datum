@@ -13,7 +13,6 @@ import { fileURLToPath } from "node:url";
 import {
   AGENT_TOOLSET_VERSION,
   BUILDER_AGENT_TOOL_NAMES,
-  createBuilderTools,
   createFormAgentTools,
   FORM_AGENT_TOOL_NAMES,
   runtimeAgentHost,
@@ -26,13 +25,19 @@ import {
 import { AGENT_SINGLE_FORM, agentRuntime } from "@argusvane/datum-engine/tests/fixtures/agent-form";
 import { agentBuilder } from "@argusvane/datum-engine/tests/fixtures/agent-builder";
 
+function compareKeys(a: string, b: string): number {
+  if (a < b) return -1;
+  if (a > b) return 1;
+  return 0;
+}
+
 /** Object keys sorted at every depth (arrays keep their order), so a regeneration diff shows only what moved. */
 function sortKeys(value: unknown): unknown {
   if (Array.isArray(value)) return value.map(sortKeys);
   if (value !== null && typeof value === "object") {
     return Object.fromEntries(
       Object.entries(value as Record<string, unknown>)
-        .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
+        .sort(([a], [b]) => compareKeys(a, b))
         .map(([key, entry]) => [key, sortKeys(entry)])
     );
   }

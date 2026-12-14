@@ -631,12 +631,14 @@ function mergeSettings(
   if (!patch) {
     return structuredClone(base);
   }
-  const pdf =
-    patch.pdf === null
-      ? undefined
-      : patch.pdf
-        ? { enabled: false, sign: false, attachSubmission: true, ...(base.pdf ?? {}), ...patch.pdf }
-        : base.pdf;
+  let pdf: SubmissionSettings["pdf"];
+  if (patch.pdf === null) {
+    pdf = undefined;
+  } else if (patch.pdf) {
+    pdf = { enabled: false, sign: false, attachSubmission: true, ...(base.pdf ?? {}), ...patch.pdf };
+  } else {
+    pdf = base.pdf;
+  }
   return {
     validation: { ...base.validation, ...(patch.validation ?? {}) },
     ...(pdf ? { pdf } : {}),
@@ -979,12 +981,14 @@ export function createSubmissionService(deps: SubmissionServiceDeps): Submission
     }
     const text = JSON.stringify(body) ?? "";
     // A UTF-8 byte count is never below the UTF-16 length, and at most three times it.
-    const bytes =
-      text.length > maxBodyBytes
-        ? text.length
-        : text.length * 3 <= maxBodyBytes
-          ? 0
-          : new TextEncoder().encode(text).length;
+    let bytes: number;
+    if (text.length > maxBodyBytes) {
+      bytes = text.length;
+    } else if (text.length * 3 <= maxBodyBytes) {
+      bytes = 0;
+    } else {
+      bytes = new TextEncoder().encode(text).length;
+    }
     if (bytes > maxBodyBytes) {
       throw new SubmissionServiceError(
         "payload_too_large",
@@ -1261,9 +1265,13 @@ export function createSubmissionService(deps: SubmissionServiceDeps): Submission
     } = await unlessUnavailable("The sandbox", async () => {
       const answer: unknown = await deps.validator.validate(context);
       if (!isSubmissionOutcome(answer)) {
-        throw new Error(
-          `it answered ${answer === null ? "null" : Array.isArray(answer) ? "a list" : `a ${typeof answer}`} that is not a verdict`
-        );
+        let kind = `a ${typeof answer}`;
+        if (answer === null) {
+          kind = "null";
+        } else if (Array.isArray(answer)) {
+          kind = "a list";
+        }
+        throw new Error(`it answered ${kind} that is not a verdict`);
       }
       return answer;
     });

@@ -425,13 +425,17 @@ export async function runBindingCheck(
                 try {
                   shots[spec.id] = await c.shot();
                   result.shot = `shots/${spec.id}.png`;
-                } catch {}
+                } catch {
+                  // A failed case without a screenshot is still reported.
+                }
               }
             } finally {
               clearTimeout(timer);
               try {
                 await c?.takeConsole();
-              } catch {}
+              } catch {
+                // The console log is best effort: the case result stands without it.
+              }
               result.console = (c?.console ?? []).filter((l) => l.type);
               await c?.page.close().catch(() => undefined);
             }

@@ -11,7 +11,9 @@ import {
   createInProcessWasmValidationHost,
   type ComponentNode,
   type FormDefinition,
-  type Journey
+  type HiddenValueBehavior,
+  type Journey,
+  type JourneyPageKind
 } from "@argusvane/datum-engine";
 
 import { QuickJsWasmHostAdapter } from "../src/index.js";
@@ -46,6 +48,14 @@ interface Case {
   simple: boolean;
 }
 
+/** A generated page: its entries are field and container ids, its conditions formula strings. */
+interface GenPage {
+  id: string;
+  kind?: JourneyPageKind;
+  components: string[];
+  routes?: Array<{ when?: string; to: string }>;
+}
+
 const HOSTILE = ["constructor", "__proto__", "toString", "hasOwnProperty", "valueOf"];
 
 function gen(seed: number, simple: boolean): Case {
@@ -67,8 +77,8 @@ function gen(seed: number, simple: boolean): Case {
     if (!simple && r() < 0.15) configuration.dataKey = "k_" + id;
     const node: ComponentNode = { id, type: "text", configuration } as ComponentNode;
     if (!simple) {
-      if (r() < 0.25) (node as any).rules = { visibleWhen: eq(pick(ids), "a") };
-      else if (r() < 0.12) (node as any).rules = { requiredWhen: eq(pick(ids), "a") };
+      if (r() < 0.25) node.rules = { visibleWhen: eq(pick(ids), "a") };
+      else if (r() < 0.12) node.rules = { requiredWhen: eq(pick(ids), "a") };
     }
     fields.push({ id, required, ...(hvb ? { hvb } : {}) });
     nodes.push(node);
@@ -101,20 +111,20 @@ function gen(seed: number, simple: boolean): Case {
   const pageIds: string[] = [];
   for (let i = 0; i < nPages; i += 1)
     pageIds.push(simple && r() < 0.1 ? pick(HOSTILE.filter((h) => !pageIds.includes(h))) : "p" + i);
-  const pages: Journey["pages"] = pageIds.map((id) => ({ id, components: [] as string[] })) as Journey["pages"];
+  const pages: GenPage[] = pageIds.map((id) => ({ id, components: [] as string[] }));
   for (const u of units) {
     const roll = r();
     if (roll < 0.15) continue; // unassigned
     const first = Math.floor(r() * nPages);
-    (pages[first] as any).components.push(u);
+    pages[first]!.components.push(u);
     if (roll > 0.88) {
       const second = Math.floor(r() * nPages);
-      if (second !== first) (pages[second] as any).components.push(u);
+      if (second !== first) pages[second]!.components.push(u);
     }
-    if (roll > 0.8 && roll <= 0.88) (pages[first] as any).components.push("removed_" + u); // stale id
+    if (roll > 0.8 && roll <= 0.88) pages[first]!.components.push("removed_" + u); // stale id
   }
   const condField = () => pick(ids);
-  pages.forEach((page: any, i) => {
+  pages.forEach((page, i) => {
     // Pages have no condition of their own; the draws that made one are kept, so the corpus is
     // the one it was with those conditions left out.
     if (i > 0 && r() < 0.45) void [condField(), pick(["a", "b"])];
@@ -123,18 +133,22 @@ function gen(seed: number, simple: boolean): Case {
       page.routes = [];
       for (let k = 0; k < nr; k += 1) {
         const roll = r();
-        const to = roll < 0.15 ? "$end" : roll < 0.25 ? "nope" : roll < 0.35 ? page.id : pick(pageIds);
+        let to: string;
+        if (roll < 0.15) to = "$end";
+        else if (roll < 0.25) to = "nope";
+        else if (roll < 0.35) to = page.id;
+        else to = pick(pageIds);
         page.routes.push({ ...(r() < 0.75 ? { when: eq(condField(), pick(["a", "b"])) } : {}), to });
       }
     }
   });
   if (r() < 0.15) {
-    pages.push({ id: "gone", kind: "exit", components: ["bye"] } as any);
+    pages.push({ id: "gone", kind: "exit", components: ["bye"] });
   }
   const journey: Journey = {
     id: "j",
     pages,
-    ...(r() < 0.5 ? { offPathValues: pick(["retain", "clear", "exclude-from-submission"]) as any } : {})
+    ...(r() < 0.5 ? { offPathValues: pick<HiddenValueBehavior>(["retain", "clear", "exclude-from-submission"]) } : {})
   } as Journey;
   const form: FormDefinition = {
     id: "fz",
@@ -154,7 +168,7 @@ function gen(seed: number, simple: boolean): Case {
       });
   }
   const pageFields: Record<string, string[]> = Object.create(null);
-  for (const page of pages) pageFields[page.id] = ((page as any).components as string[]).filter((c) => ids.includes(c));
+  for (const page of pages) pageFields[page.id] = page.components.filter((c) => ids.includes(c));
   return { form, journey, fields, pageFields, values, simple };
 }
 
@@ -173,7 +187,7 @@ function oracle(c: Case) {
     if (!placed.has(f.id)) view[f.id] = Object.hasOwn(c.values, f.id) ? c.values[f.id] : undefined;
     else pending.add(f.id);
   }
-  const pages = c.journey.pages as any[];
+  const pages = c.journey.pages as GenPage[];
   const idx = new Map<string, number>();
   pages.forEach((p, i) => {
     if (!idx.has(p.id)) idx.set(p.id, i);
@@ -186,7 +200,7 @@ function oracle(c: Case) {
   let end = "end";
   let i = 0;
   while (i < pages.length) {
-    const page = pages[i];
+    const page = pages[i]!;
     // Every page the walk reaches is on the path, one with nothing of the form on it included.
     onPath.push(page.id);
     for (const f of [...pending])
@@ -255,7 +269,7 @@ function genCalc(seed: number, rich: boolean) {
   const nodes: ComponentNode[] = [];
   for (const id of fields) {
     const configuration: Record<string, unknown> = { required: false };
-    const node: any = { id, type: "number", configuration };
+    const node: ComponentNode = { id, type: "number", configuration };
     if (rich) {
       if (r() < 0.3) configuration.hiddenValueBehavior = pick(["retain", "clear", "exclude-from-submission"]);
       if (r() < 0.3) node.rules = { visibleWhen: bin("gt", pick(fields), pick([1, 2, 3])) };
@@ -278,10 +292,10 @@ function genCalc(seed: number, rich: boolean) {
   nodes.push({ id: "tail", type: "text", configuration: { required: false } } as never);
   const all = [...fields, ...calcs, "tail"];
   const nPages = 2 + Math.floor(r() * 3);
-  const pages: any[] = Array.from({ length: nPages }, (_, i) => ({ id: "p" + i, components: [] as string[] }));
+  const pages: GenPage[] = Array.from({ length: nPages }, (_, i) => ({ id: "p" + i, components: [] as string[] }));
   for (const u of all) {
     if (r() < 0.1) continue;
-    pages[Math.floor(r() * nPages)].components.push(u);
+    pages[Math.floor(r() * nPages)]!.components.push(u);
   }
   pages.forEach((p, i) => {
     // Pages have no condition of their own; the draws that made one are kept, so the corpus is
@@ -361,7 +375,7 @@ describe("journey fold corpus", async () => {
           // withheld off-path under the default or "exclude"; journey offPathValues decides
           const stored = out.values !== undefined && Object.hasOwn(out.values, f.id) && out.values[f.id] !== undefined;
           if (out.values !== undefined && o.off(f.id) && has) {
-            const mode = (c.journey as any).offPathValues ?? "exclude-from-submission";
+            const mode = c.journey.offPathValues ?? "exclude-from-submission";
             const wantStored = mode === "retain";
             if (stored !== wantStored) bad.push(`A seed ${seed} off-path ${f.id} stored=${stored} mode=${mode}`);
           }
@@ -471,8 +485,8 @@ describe("journey fold corpus", async () => {
         const sent = sentOutcome.canonicalSubmission?.submission.values as Record<string, unknown> | undefined;
         if (sent === undefined) continue;
         const browserUnsettled = (await started.submit()).errors.some((e) => e.code === "fold.unsettled");
-        const honest = abi.deserializeOutcome(inProc.run(ctx(cx, c.values)) as string) as any;
-        const serverUnsettled = honest.errors.some((e: any) => e.code === "fold.unsettled");
+        const honest = abi.deserializeOutcome(inProc.run(ctx(cx, c.values)) as string);
+        const serverUnsettled = honest.errors.some((e) => e.code === "fold.unsettled");
         if (browserUnsettled !== serverUnsettled) {
           bad.push(`seed ${seed}: unsettled browser=${browserUnsettled} server=${serverUnsettled}`);
           continue;
@@ -482,8 +496,8 @@ describe("journey fold corpus", async () => {
           continue;
         }
         compared += 1;
-        const forged = abi.deserializeOutcome(inProc.run(ctx(cx, c.forged)) as string) as any;
-        const fromEnvelope = abi.deserializeOutcome(inProc.run(ctx(cx, sent)) as string) as any;
+        const forged = abi.deserializeOutcome(inProc.run(ctx(cx, c.forged)) as string);
+        const fromEnvelope = abi.deserializeOutcome(inProc.run(ctx(cx, sent)) as string);
         if (sorted(honest.values) !== sorted(sent))
           bad.push(`seed ${seed}: server(raw) ${sorted(honest.values)} != browser ${sorted(sent)}`);
         // A hideable input that excludes or clears its hidden answer is a maybe-withheld read the server takes on trust, so a forged calculation over one is out of the plain-form claim.

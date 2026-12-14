@@ -14,6 +14,7 @@ import type { FormReport, ParityLine, Report, ScenarioReport } from "./model.js"
 
 // Characters XML 1.0 cannot carry at all: replaced, never emitted raw.
 const INVALID_XML =
+  // eslint-disable-next-line no-control-regex -- the control characters are what the pattern exists to find.
   /[\u0000-\u0008\u000B\u000C\u000E-\u001F￾￿]|[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/g;
 
 function clean(text: string): string {

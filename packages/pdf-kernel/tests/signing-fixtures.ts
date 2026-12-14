@@ -47,12 +47,12 @@ export function identity(name: FixtureName): SigningIdentity {
   if (name === "chain-leaf") {
     certificates.push(certificateBase64("demo-ca.cert.pem"));
   }
-  const algorithm: PdfSignatureAlgorithm =
-    key.asymmetricKeyType === "rsa"
-      ? "RSASSA-PKCS1-v1_5-SHA256"
-      : key.asymmetricKeyDetails?.namedCurve === "secp384r1"
-        ? "ECDSA-P384-SHA256"
-        : "ECDSA-P256-SHA256";
+  let algorithm: PdfSignatureAlgorithm;
+  if (key.asymmetricKeyType === "rsa") {
+    algorithm = "RSASSA-PKCS1-v1_5-SHA256";
+  } else {
+    algorithm = key.asymmetricKeyDetails?.namedCurve === "secp384r1" ? "ECDSA-P384-SHA256" : "ECDSA-P256-SHA256";
+  }
   return { name, key, certificates, certificatePem: pem(`${name}.cert.pem`), algorithm };
 }
 

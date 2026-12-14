@@ -142,10 +142,16 @@ const cases: Array<{ name: string; input: unknown }> = [
   { name: "astral", input: envelope({ "\u{1F600}": "emoji key", "�": "replacement", z: "z" }) }
 ];
 
+const compareCodeUnits = (a: string, b: string): number => {
+  if (a < b) return -1;
+  if (a > b) return 1;
+  return 0;
+};
+
 const codeUnitSort = (value: unknown): unknown => {
   if (Array.isArray(value)) return value.map(codeUnitSort);
   if (value && typeof value === "object") {
-    const entries = Object.entries(value as Record<string, unknown>).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
+    const entries = Object.entries(value as Record<string, unknown>).sort(([a], [b]) => compareCodeUnits(a, b));
     return Object.fromEntries(entries.map(([key, inner]) => [key, codeUnitSort(inner)]));
   }
   return value;

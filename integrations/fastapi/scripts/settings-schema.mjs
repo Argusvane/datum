@@ -57,7 +57,9 @@ export const checkSettingsSchema = (text) => {
   try {
     parsed = JSON.parse(text);
   } catch (error) {
-    throw new Error(`settings schema is not valid JSON: ${error instanceof Error ? error.message : String(error)}`);
+    throw new Error(`settings schema is not valid JSON: ${error instanceof Error ? error.message : String(error)}`, {
+      cause: error
+    });
   }
   const properties =
     parsed && typeof parsed === "object" && parsed.properties && typeof parsed.properties === "object"

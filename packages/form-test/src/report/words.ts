@@ -223,11 +223,12 @@ const WORDS: Record<string, Word> = {
       : "An action failed before the scenario could run.",
   "action.refused": (subject) => {
     const reason = param(subject, "reason", "");
-    const why = has(REFUSAL, reason)
-      ? (REFUSAL[reason] as string)
-      : reason === ""
-        ? "the form turned it down"
-        : `the form turned it down (${reason})`;
+    let why = `the form turned it down (${reason})`;
+    if (has(REFUSAL, reason)) {
+      why = REFUSAL[reason] as string;
+    } else if (reason === "") {
+      why = "the form turned it down";
+    }
     const where = has(subject.params, "path") ? ` on ${pathOf(subject)}` : "";
     return `The form refused the ${param(subject, "action", "row")} action${where}: ${why}.`;
   },

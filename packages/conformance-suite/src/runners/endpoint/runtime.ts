@@ -153,7 +153,8 @@ export function sha256(body: string | Uint8Array | undefined): string | undefine
 }
 
 export function byteLength(body: string | Uint8Array | undefined): number {
-  return body === undefined ? 0 : typeof body === "string" ? Buffer.byteLength(body) : body.length;
+  if (body === undefined) return 0;
+  return typeof body === "string" ? Buffer.byteLength(body) : body.length;
 }
 
 /** The document the suite delivered, parsed back from the last request body (the profile's wire says where it sits). */

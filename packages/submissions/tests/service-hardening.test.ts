@@ -10,7 +10,6 @@ import {
   createSubmissionService,
   recordValuesOf,
   statusOf,
-  type SubmissionStore,
   type SubmissionValidator
 } from "../src/index.js";
 

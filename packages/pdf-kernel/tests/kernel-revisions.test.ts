@@ -118,7 +118,12 @@ function appendUpdate(pdf: Uint8Array, update: Update): Uint8Array {
     body += `${row.number} 1\n${row.line}\n`;
   }
   const newSize = Math.max(size, ...rows.map((row) => row.number + 1));
-  const infoEntry = update.info !== undefined ? ` /Info ${update.info} 0 R` : info ? ` /Info ${info}` : "";
+  let infoEntry = "";
+  if (update.info !== undefined) {
+    infoEntry = ` /Info ${update.info} 0 R`;
+  } else if (info) {
+    infoEntry = ` /Info ${info}`;
+  }
   body += `trailer\n<< /Size ${newSize} /Root ${root}${infoEntry} /Prev ${previous}${id ? ` ${id}` : ""} >>\nstartxref\n${xref}\n%%EOF\n`;
   return new Uint8Array(Buffer.from(body, "latin1"));
 }

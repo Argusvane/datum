@@ -556,7 +556,12 @@ function timestampReportOf(
     });
   }
   const signer = carried ?? knownSigner;
-  const signerSource = carried ? "token" : signer ? "known" : null;
+  let signerSource: "token" | "known" | null = null;
+  if (carried) {
+    signerSource = "token";
+  } else if (signer) {
+    signerSource = "known";
+  }
   const expected = digestFor(info.digestAlgorithm, token.tstInfo);
   if (!expected) {
     warnings.push({
@@ -812,12 +817,18 @@ export async function verifySignatures(bytes: Uint8Array, options: VerifyOptions
         });
       }
     }
+    let signerSource: "signature" | "known" | null = null;
+    if (carriedLeaf) {
+      signerSource = "signature";
+    } else if (leaf) {
+      signerSource = "known";
+    }
     signatures.push({
       ...base,
       digestMatches,
       certificateMatches,
       signer: leaf ? signerOf(leaf) : null,
-      signerSource: carriedLeaf ? "signature" : leaf ? "known" : null,
+      signerSource,
       certificates: certificates.map((certificate) => bytesToBase64(certificate.der)),
       signatureAlgorithm: cms.signatureAlgorithm,
       toBeVerified: bytesToBase64(cms.toBeVerified),

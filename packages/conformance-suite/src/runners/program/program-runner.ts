@@ -551,11 +551,9 @@ export class ProgramRunner {
 /** An ABI serialization failure (external data too deep or too big) as the refusal it is. */
 function serializationRefusal(error: unknown): Observation {
   const detail = error instanceof Error ? error.message : String(error);
-  const refusal = /deeper|depth|nest|cycle/i.test(detail)
-    ? "too_deep"
-    : /more than|in all|too (?:large|big)|size/i.test(detail)
-      ? "too_large"
-      : "other";
+  let refusal: "too_deep" | "too_large" | "other" = "other";
+  if (/deeper|depth|nest|cycle/i.test(detail)) refusal = "too_deep";
+  else if (/more than|in all|too (?:large|big)|size/i.test(detail)) refusal = "too_large";
   return { kind: "refusal", refusal, code: "serialize", detail };
 }
 

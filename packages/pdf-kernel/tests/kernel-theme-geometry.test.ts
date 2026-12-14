@@ -9,7 +9,7 @@ import {
 } from "@cantoo/pdf-lib";
 import { describe, expect, it } from "vitest";
 
-import { PDF_KERNEL_FALLBACKS, type PdfBlock, type PdfDocument } from "@argusvane/datum-engine/render";
+import { PDF_KERNEL_FALLBACKS, type PdfDocument } from "@argusvane/datum-engine/render";
 import { layoutDocument, type Drawable, type LayoutContext } from "../src/kernel/layout.js";
 import { FontSet } from "../src/kernel/fonts.js";
 import { layoutOnly, renderDocument } from "../src/kernel/render.js";

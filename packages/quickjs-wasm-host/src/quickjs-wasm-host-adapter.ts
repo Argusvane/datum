@@ -742,7 +742,6 @@ export function topLevelValues(text: string, names: readonly string[]): Record<s
         if (valueStart >= 0 && names.includes(keyName)) {
           found[keyName] = text.slice(valueStart, at).trim();
         }
-        valueStart = -1;
         break;
       }
     } else if (depth === 1) {

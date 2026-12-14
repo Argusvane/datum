@@ -278,7 +278,7 @@ describe("attachment names", () => {
     expect(names).toContain("dup-2.md");
     for (const name of names) {
       expect(name.length, name).toBeLessThanOrEqual(255);
-      expect(name, name).not.toMatch(/[\u0000-\u001F\u007F-\u009F\u202A-\u202E]/);
+      expect(name, name).not.toMatch(/[\p{Cc}\u202A-\u202E]/u);
     }
     expect(names.find((n) => n.endsWith(".txt") && n.length > 100)).toMatch(/^n+\.txt$/);
     const types = new Map(embedded.map((file) => [file.name, file.mimeType]));

@@ -263,9 +263,12 @@ export function splitUrl(url: string): {
   const authority = match[2] as string;
   const ipv6 = /^\[([^\]]+)\](?::(\d+))?$/.exec(authority);
   const plain = /^([^:]+)(?::(\d+))?$/.exec(authority);
-  const hostname = ipv6 !== null ? (ipv6[1] as string) : plain !== null ? (plain[1] as string) : authority;
+  let hostname = authority;
+  if (ipv6 !== null) hostname = ipv6[1] as string;
+  else if (plain !== null) hostname = plain[1] as string;
   const portText = ipv6 !== null ? ipv6[2] : plain?.[2];
-  const port = portText !== undefined ? Number(portText) : protocol === "https:" ? 443 : 80;
+  let port = protocol === "https:" ? 443 : 80;
+  if (portText !== undefined) port = Number(portText);
   let requestTarget = match[3] as string;
   if (requestTarget === "") requestTarget = "/";
   else if (requestTarget.startsWith("?")) requestTarget = `/${requestTarget}`;
@@ -400,12 +403,9 @@ export class HostHttp {
       who,
       csrf !== undefined ? { name: csrf.header, token: csrfToken } : undefined
     );
-    const body =
-      options.body === undefined
-        ? undefined
-        : typeof options.body === "string"
-          ? new TextEncoder().encode(options.body)
-          : options.body;
+    let body: Uint8Array | undefined;
+    if (typeof options.body === "string") body = new TextEncoder().encode(options.body);
+    else body = options.body;
     const { requestTarget } = splitUrl(url);
     const started = performance.now();
     this.requestsSent += 1;
@@ -475,8 +475,9 @@ export class HostHttp {
     if (options.contentType !== undefined) lines.push(["Content-Type", options.contentType]);
     for (const entry of Object.entries(this.target.headers)) lines.push(entry);
     for (const entry of Object.entries(options.headers ?? {})) lines.push(entry);
-    const persona =
-      who === "person" ? this.target.personHeaders : who === "other-person" ? this.target.otherPersonHeaders : {};
+    let persona: Record<string, string> = {};
+    if (who === "person") persona = this.target.personHeaders;
+    else if (who === "other-person") persona = this.target.otherPersonHeaders;
     for (const entry of Object.entries(persona)) lines.push(entry);
     if (csrf?.token !== undefined) lines.push([csrf.name, csrf.token]);
     const recipe = this.target.csrf;
@@ -493,7 +494,8 @@ export class HostHttp {
       const key = names.get(name.toLowerCase()) ?? name;
       names.set(name.toLowerCase(), key);
       const previous = out[key];
-      out[key] = previous === undefined ? value : Array.isArray(previous) ? [...previous, value] : [previous, value];
+      if (previous === undefined) out[key] = value;
+      else out[key] = Array.isArray(previous) ? [...previous, value] : [previous, value];
     }
     if (jarCookies !== undefined) cookies.push(jarCookies);
     if (cookies.length > 0) out["Cookie"] = cookies.join("; ");

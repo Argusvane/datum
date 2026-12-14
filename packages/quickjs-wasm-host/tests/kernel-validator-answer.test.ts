@@ -35,7 +35,7 @@ describe("a validator's answer in the sandbox", () => {
     try {
       let failure: unknown;
       try {
-        instance.run(ctx({ flag: "1" }));
+        await instance.run(ctx({ flag: "1" }));
       } catch (error) {
         failure = error;
       }

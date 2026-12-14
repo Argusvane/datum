@@ -55,7 +55,8 @@ test("a runtime.json that differs, or a pin that leaves a field out, fails", () 
     writeFileSync(other, JSON.stringify({ ...pin, sha256: "f".repeat(64) }));
     assert.match(pinDifferences(readPins({ fastapi: other })).join("\n"), /^sha256: /);
     const noSize = join(dir, "no-size.json");
-    const { size: _size, ...rest } = pin;
+    const rest = { ...pin };
+    delete rest.size;
     writeFileSync(noSize, JSON.stringify(rest));
     assert.match(pinDifferences(readPins({ fastapi: noSize })).join("\n"), /^size: .*both must name it/);
   } finally {

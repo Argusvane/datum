@@ -5,6 +5,7 @@ import {
   PDFHexString,
   PDFName,
   PDFNumber,
+  type PDFObject,
   PDFRawStream,
   PDFRef,
   PDFStream,
@@ -50,7 +51,12 @@ function latin1(bytes: Uint8Array): string {
 /** A page's content streams, inflated and joined. */
 function pageContent(pdf: PDFDocument, index: number): string {
   const contents = pdf.getPage(index).node.Contents();
-  const refs = contents instanceof PDFArray ? contents.asArray() : contents ? [contents] : [];
+  let refs: PDFObject[] = [];
+  if (contents instanceof PDFArray) {
+    refs = contents.asArray();
+  } else if (contents) {
+    refs = [contents];
+  }
   return refs
     .map((entry) => {
       const stream = pdf.context.lookup(entry as PDFRef) as PDFRawStream;

@@ -155,7 +155,10 @@ export function summarize(statuses: readonly SignatureStatus[]): SignatureStatus
 }
 
 function narrowestScope(scopes: readonly SubmissionSigningFormat["scope"][]): "envelope" | "submission" | "values" {
-  return scopes.includes("values") ? "values" : scopes.includes("submission") ? "submission" : "envelope";
+  if (scopes.includes("values")) {
+    return "values";
+  }
+  return scopes.includes("submission") ? "submission" : "envelope";
 }
 
 export async function inspectEnvelopeSignatures(
@@ -166,13 +169,18 @@ export async function inspectEnvelopeSignatures(
   const problems = signatures.map((signature) => signatureEntryProblem(signature));
   // The first signature names the report's format and digest only when it is one the verifiers can read.
   const first = problems[0] === undefined ? signatures[0] : undefined;
-  const placement = "payload" in document ? "wrapper" : signatures.length > 0 ? "embedded" : "none";
-  const read =
-    "payload" in document
-      ? signatureFormatOf(document, undefined)
-      : first
-        ? signatureFormatOf(document, first)
-        : undefined;
+  let placement: "wrapper" | "embedded" | "none" = "none";
+  if ("payload" in document) {
+    placement = "wrapper";
+  } else if (signatures.length > 0) {
+    placement = "embedded";
+  }
+  let read: SubmissionSigningFormat | undefined;
+  if ("payload" in document) {
+    read = signatureFormatOf(document, undefined);
+  } else if (first) {
+    read = signatureFormatOf(document, first);
+  }
   const format: SubmissionSigningFormat = read ?? {
     ...DEFAULT_SUBMISSION_SIGNING_FORMAT,
     ...(placement === "wrapper" ? { placement } : {})

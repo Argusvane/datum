@@ -101,16 +101,14 @@ describe("the server's signing identity", () => {
         return raw;
       }
     });
+    const lengthOctets = (length: number): number[] => {
+      if (length < 128) {
+        return [length];
+      }
+      return length < 256 ? [0x81, length] : [0x82, length >> 8, length & 0xff];
+    };
     const tlv = (tag: number, body: Uint8Array): Uint8Array =>
-      new Uint8Array([
-        tag,
-        ...(body.length < 128
-          ? [body.length]
-          : body.length < 256
-            ? [0x81, body.length]
-            : [0x82, body.length >> 8, body.length & 0xff]),
-        ...body
-      ]);
+      new Uint8Array([tag, ...lengthOctets(body.length), ...body]);
     const ecdsaWithSha256 = new Uint8Array([0x30, 0x0a, 0x06, 0x08, 0x2a, 0x86, 0x48, 0xce, 0x3d, 0x04, 0x03, 0x02]);
     const old = tlv(0x30, new Uint8Array([...tbs!, ...ecdsaWithSha256, ...tlv(0x03, new Uint8Array([0, ...raw!]))]));
     expect(new X509Certificate(Buffer.from(old)).verify(new X509Certificate(Buffer.from(old)).publicKey)).toBe(false);

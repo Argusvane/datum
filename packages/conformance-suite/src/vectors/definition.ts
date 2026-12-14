@@ -52,7 +52,8 @@ import {
   longBetweenChain,
   ruledComponent,
   withRuledComponent,
-  deepConfiguration
+  deepConfiguration,
+  type Def
 } from "../fixtures/definitions.js";
 import { validValues } from "../fixtures/base-form.js";
 import type { Json } from "../observation.js";
@@ -66,7 +67,7 @@ import type { Fixture, Gate, Variant, Vector, VectorInput } from "./schema.js";
  * save route (`src/runners/endpoint/profiles/builder-specs.ts` holds the status/code table).
  */
 /** The base definition's top-level components, for a variant that adds one. */
-const contentOf = (def: Record<string, any>): unknown[] => def["root"]["children"]["content"] as unknown[];
+const contentOf = (def: Def): unknown[] => def["root"]["children"]["content"] as unknown[];
 const INSPECT = { path: TESTS.inspectEngine } as const;
 
 const ENFORCED: Gate = { status: "enforced" };

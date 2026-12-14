@@ -1,13 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { Budget, BudgetExhausted, RateLimitedOut, parseRetryAfter } from "../src/runners/endpoint/budget.js";
-import {
-  AllowlistViolation,
-  HttpClient,
-  TransportError,
-  routesFor,
-  type EndpointTarget
-} from "../src/runners/endpoint/http.js";
+import { AllowlistViolation, HttpClient, TransportError, type EndpointTarget } from "../src/runners/endpoint/http.js";
 
 const onBase = (overrides: Partial<EndpointTarget> = {}): EndpointTarget => ({
   baseUrl: "https://site.example/base",

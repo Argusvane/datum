@@ -223,10 +223,16 @@ export function toolsSection({ tarballs }) {
   };
 }
 
+const byTarget = (a, b) => {
+  if (a.to < b.to) return -1;
+  if (a.to > b.to) return 1;
+  return 0;
+};
+
 /** The `files` list of a manifest: every bundle file with its size and sha256, sorted by path. */
 export function describeFiles(files) {
   return [...files]
-    .sort((a, b) => (a.to < b.to ? -1 : a.to > b.to ? 1 : 0))
+    .sort(byTarget)
     .map((file) => ({ path: file.to, bytes: statSync(file.from).size, sha256: sha256Of(file.from) }));
 }
 

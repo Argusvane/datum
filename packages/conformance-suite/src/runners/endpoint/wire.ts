@@ -146,9 +146,12 @@ function errorsFrom(list: unknown[]): ObservedError[] | undefined {
       return undefined;
     }
     const field = entry["field"];
+    let fieldPart: { field?: string | null } = {};
+    if (typeof field === "string") fieldPart = { field };
+    else if (field === null) fieldPart = { field: null };
     out.push({
       code: entry["code"],
-      ...(typeof field === "string" ? { field } : field === null ? { field: null } : {}),
+      ...fieldPart,
       ...(typeof entry["severity"] === "string" ? { severity: entry["severity"] } : {})
     });
   }

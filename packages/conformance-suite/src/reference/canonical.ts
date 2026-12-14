@@ -18,6 +18,12 @@ export function canonicalText(value: unknown): string {
   return text === undefined ? "null" : text;
 }
 
+function compareCodeUnits(a: string, b: string): number {
+  if (a < b) return -1;
+  if (a > b) return 1;
+  return 0;
+}
+
 function isArrayIndex(key: string): boolean {
   if (!/^(?:0|[1-9][0-9]*)$/.test(key)) {
     return false;
@@ -38,7 +44,7 @@ function write(value: unknown): string | undefined {
   const record = value as Record<string, unknown>;
   const keys = Object.keys(record);
   const indexes = keys.filter(isArrayIndex).sort((a, b) => Number(a) - Number(b));
-  const others = keys.filter((key) => !isArrayIndex(key)).sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
+  const others = keys.filter((key) => !isArrayIndex(key)).sort(compareCodeUnits);
   const members: string[] = [];
   for (const key of [...indexes, ...others]) {
     const text = write(record[key]);

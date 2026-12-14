@@ -19,7 +19,6 @@ const cell = (r, g) => {
   for (const c of r.cases) if (c.group === g) n[c.status] += 1;
   return `${n.pass}/${n.fail}/${n.skip}/${n.pending}`;
 };
-const w = 13;
 console.log("pass/fail/skip/pending".padEnd(24) + groups.map((g) => g.padEnd(8)).join("") + "TOTAL");
 for (const r of reports) {
   const t = r.summary.total;

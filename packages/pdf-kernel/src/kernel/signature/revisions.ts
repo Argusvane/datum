@@ -554,12 +554,14 @@ class Revision {
         if (type > 2) {
           fail(this.where, `the cross-reference stream at ${offset} has an entry of reserved type ${type}`);
         }
-        const entry: XrefEntry =
-          type === 1
-            ? { kind: "offset", generation: third, offset: second, section }
-            : type === 2
-              ? { kind: "stream", stream: second, index: third, section }
-              : { kind: "free", generation: third, section };
+        let entry: XrefEntry;
+        if (type === 1) {
+          entry = { kind: "offset", generation: third, offset: second, section };
+        } else if (type === 2) {
+          entry = { kind: "stream", stream: second, index: third, section };
+        } else {
+          entry = { kind: "free", generation: third, section };
+        }
         this.merge(first + i, entry);
       }
     }
@@ -956,12 +958,12 @@ function decodeStream(
     return resolve ? resolve(value) : fail(where, "a cross-reference stream's /Filter or /DecodeParms is indirect");
   };
   const filterValue = direct(stream.dict.get(PDFName.of("Filter")));
-  const filters =
-    filterValue instanceof PDFArray
-      ? filterValue.asArray().map(direct)
-      : filterValue === undefined
-        ? []
-        : [filterValue];
+  let filters: (PDFObject | undefined)[];
+  if (filterValue instanceof PDFArray) {
+    filters = filterValue.asArray().map(direct);
+  } else {
+    filters = filterValue === undefined ? [] : [filterValue];
+  }
   if (!filters.every((filter) => filter instanceof PDFName)) {
     return fail(where, "a stream's /Filter is not a name or an array of names");
   }
@@ -1038,7 +1040,13 @@ function decodeStream(
         const pa = Math.abs(p - left);
         const pb = Math.abs(p - up);
         const pc = Math.abs(p - upLeft);
-        value = raw + (pa <= pb && pa <= pc ? left : pb <= pc ? up : upLeft);
+        let predictor: number;
+        if (pa <= pb && pa <= pc) {
+          predictor = left;
+        } else {
+          predictor = pb <= pc ? up : upLeft;
+        }
+        value = raw + predictor;
       } else {
         return fail(where, `PNG filter ${filter} is not defined`);
       }
@@ -1159,6 +1167,13 @@ interface Classified {
   detail?: string;
 }
 
+function compareText(a: string, b: string): number {
+  if (a < b) {
+    return -1;
+  }
+  return a > b ? 1 : 0;
+}
+
 function rank(kind: LaterChangeKind): number {
   if (FORM_FILLING_KINDS.has(kind)) {
     return 1;
@@ -1244,7 +1259,10 @@ class Roles {
         return;
       }
       const partial = textOf(view.get(dict, "T"));
-      const name = partial !== undefined ? (prefix ? `${prefix}.${partial}` : partial) : prefix;
+      let name = prefix;
+      if (partial !== undefined) {
+        name = prefix ? `${prefix}.${partial}` : partial;
+      }
       if (adopt(value)) {
         this.fields.add(value);
         this.names.set(value, name);
@@ -1364,7 +1382,7 @@ class Analysis {
       }
       this.classify(ref, before, after);
     }
-    return this.changes.sort((a, b) => order(a.ref) - order(b.ref) || (a.kind < b.kind ? -1 : a.kind > b.kind ? 1 : 0));
+    return this.changes.sort((a, b) => order(a.ref) - order(b.ref) || compareText(a.kind, b.kind));
   }
 
   private add(ref: PDFRef | string, classified: Classified): void {
@@ -1464,13 +1482,12 @@ class Analysis {
       return this.locks.length > 0;
     }
     const covers = (field: string): boolean => name === field || name.startsWith(`${field}.`);
-    return this.locks.some((lock) =>
-      lock.action === "Include"
-        ? lock.fields.some(covers)
-        : lock.action === "Exclude"
-          ? !lock.fields.some(covers)
-          : true
-    );
+    return this.locks.some((lock) => {
+      if (lock.action === "Include") {
+        return lock.fields.some(covers);
+      }
+      return lock.action === "Exclude" ? !lock.fields.some(covers) : true;
+    });
   }
 
   /**
@@ -1715,12 +1732,14 @@ class Analysis {
     for (const entry of removed) {
       const annotation =
         what === "annotation" && entry instanceof PDFRef && this.isAnnotation(entry) && !this.isFieldOrWidget(entry);
-      const detail =
-        what === "field"
-          ? "a field removed"
-          : entry instanceof PDFRef && this.isFieldOrWidget(entry)
-            ? "a widget removed from a page"
-            : "a non-annotation removed from a page";
+      let detail: string;
+      if (what === "field") {
+        detail = "a field removed";
+      } else if (entry instanceof PDFRef && this.isFieldOrWidget(entry)) {
+        detail = "a widget removed from a page";
+      } else {
+        detail = "a non-annotation removed from a page";
+      }
       out.push(annotation ? { kind: "annotation", detail: "removed" } : { kind: "other", detail });
     }
     for (const entry of added) {

@@ -11,7 +11,6 @@ import type { DefinitionBuilder, Fixture, Variant, Vector, VectorInput } from ".
  */
 const QUICKJS_KERNEL_TESTS = "packages/quickjs-wasm-host/tests/quickjs-kernel-limits.test.ts";
 const KERNEL_LIMIT_TESTS = "engine/tests/validation/kernel-limits-and-secrecy.test.ts";
-const everywhere = { program: RUNS, endpoint: RUNS, parity: RUNS } as const;
 
 type ValuesInput = Extract<VectorInput, { kind: "values" }>;
 const run = (values: Record<string, Json>, extra: Partial<ValuesInput> = {}): VectorInput => ({

@@ -125,8 +125,10 @@ function ensureWorktree(path, branch, base) {
     spawnSync("git", ["rev-parse", "--verify", "--quiet", `refs/heads/${branch}`], { cwd: repo }).status === 0;
   const args = ["worktree", "add", path];
   if (branch && exists) args.push(branch);
-  else if (branch) (args.splice(2, 0, "-b", branch), args.push(base ?? "HEAD"));
-  else if (base) args.push(base);
+  else if (branch) {
+    args.splice(2, 0, "-b", branch);
+    args.push(base ?? "HEAD");
+  } else if (base) args.push(base);
   console.log(`worktree: git ${args.join(" ")}`);
   execFileSync("git", args, { cwd: repo, stdio: "inherit" });
 }

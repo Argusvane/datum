@@ -27,7 +27,11 @@ export interface TextStyle {
 
 /** The weight a run or style asks for: an explicit weight, else the bold flag, else regular. */
 export function weightOf(style: { weight?: number | undefined; bold?: boolean | undefined }): number | undefined {
-  return style.weight ?? (style.bold === undefined ? undefined : style.bold ? 700 : 400);
+  let fromBold: number | undefined;
+  if (style.bold !== undefined) {
+    fromBold = style.bold ? 700 : 400;
+  }
+  return style.weight ?? fromBold;
 }
 
 /** A run resolved to a font, ready to measure. */
@@ -106,7 +110,7 @@ function widthOf(text: string, run: ShapedRun): number {
 
 /** Unicode script of a character, for the writing systems a theme may name a fallback font for. */
 const SCRIPT_RANGES: Array<[string, RegExp]> = [
-  ["Arab", /[؀-ۿݐ-ݿࢠ-ࣿﭐ-﷿ﹰ-﻿]/u],
+  ["Arab", /[\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF\uFB50-\uFDFF\uFE70-\uFEFF]/u],
   ["Hebr", /[֐-׿יִ-ﭏ]/u],
   ["Cyrl", /[Ѐ-ӿԀ-ԯ]/u],
   ["Grek", /[Ͱ-Ͽἀ-῿]/u],
@@ -172,7 +176,12 @@ function splitByCoverage(
     const last = pieces[pieces.length - 1];
     const neutral = scriptOf(char) === undefined && /[\s\d\p{P}]/u.test(char);
     const preferred = neutral && last ? last.font : main;
-    const font = fonts.covers(preferred, char) ? preferred : fonts.covers(main, char) ? main : fallback;
+    let font: LoadedFont;
+    if (fonts.covers(preferred, char)) {
+      font = preferred;
+    } else {
+      font = fonts.covers(main, char) ? main : fallback;
+    }
     if (last && last.font === font) {
       last.text += char;
     } else {
@@ -198,13 +207,12 @@ export async function resolveRuns(
     const italic = run.italic ?? style.italic ?? false;
     const mainFont = await fonts.get(family, weight, italic);
     const transform = run.transform ?? style.transform ?? "none";
-    const raw = run.token
-      ? tokens
-        ? String(run.token === "pageNumber" ? tokens.pageNumber : tokens.pageCount)
-        : TOKEN_PLACEHOLDER
-      : transform === "uppercase"
-        ? run.text.toUpperCase()
-        : run.text;
+    let raw: string;
+    if (run.token) {
+      raw = tokens ? String(run.token === "pageNumber" ? tokens.pageNumber : tokens.pageCount) : TOKEN_PLACEHOLDER;
+    } else {
+      raw = transform === "uppercase" ? run.text.toUpperCase() : run.text;
+    }
     // Direction controls typed into an answer are removed where the answer is formatted
     // (`stripAnswerBidi`, engine), not here: author text keeps its own isolates. An answer run
     // is laid out as an isolate besides (`run.isolate`), so even its visible right-to-left

@@ -167,11 +167,12 @@ function agentTools(args: HostCheckArgs, io: HostCliIo): number {
   } catch (error) {
     throw new HostUsageError(`--tools ${file} is not JSON: ${error instanceof Error ? error.message : String(error)}`);
   }
-  const tools = Array.isArray(dump)
-    ? dump
-    : dump !== null && typeof dump === "object" && Array.isArray((dump as { tools?: unknown }).tools)
-      ? (dump as { tools: unknown[] }).tools
-      : undefined;
+  let tools: unknown[] | undefined;
+  if (Array.isArray(dump)) {
+    tools = dump;
+  } else if (dump !== null && typeof dump === "object" && Array.isArray((dump as { tools?: unknown }).tools)) {
+    tools = (dump as { tools: unknown[] }).tools;
+  }
   if (tools === undefined)
     throw new HostUsageError(`--tools ${file} must hold an array of tools (getTools() or agentTools() as JSON)`);
   const golden = JSON.parse(agentGoldenText) as AgentToolsGolden;

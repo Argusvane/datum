@@ -36,32 +36,43 @@ const GENERIC_FAMILIES: Record<string, "sans" | "serif" | "mono"> = {
   mono: "mono"
 };
 
+interface StandardFaces {
+  regular: StandardFonts;
+  bold: StandardFonts;
+  italic: StandardFonts;
+  boldItalic: StandardFonts;
+}
+
+const STANDARD_FACES: Record<"sans" | "serif" | "mono", StandardFaces> = {
+  serif: {
+    regular: StandardFonts.TimesRoman,
+    bold: StandardFonts.TimesRomanBold,
+    italic: StandardFonts.TimesRomanItalic,
+    boldItalic: StandardFonts.TimesRomanBoldItalic
+  },
+  mono: {
+    regular: StandardFonts.Courier,
+    bold: StandardFonts.CourierBold,
+    italic: StandardFonts.CourierOblique,
+    boldItalic: StandardFonts.CourierBoldOblique
+  },
+  sans: {
+    regular: StandardFonts.Helvetica,
+    bold: StandardFonts.HelveticaBold,
+    italic: StandardFonts.HelveticaOblique,
+    boldItalic: StandardFonts.HelveticaBoldOblique
+  }
+};
+
 function standardFor(kind: "sans" | "serif" | "mono", bold: boolean, italic: boolean): StandardFonts {
-  if (kind === "serif") {
-    return bold && italic
-      ? StandardFonts.TimesRomanBoldItalic
-      : bold
-        ? StandardFonts.TimesRomanBold
-        : italic
-          ? StandardFonts.TimesRomanItalic
-          : StandardFonts.TimesRoman;
+  const faces = STANDARD_FACES[kind];
+  if (bold && italic) {
+    return faces.boldItalic;
   }
-  if (kind === "mono") {
-    return bold && italic
-      ? StandardFonts.CourierBoldOblique
-      : bold
-        ? StandardFonts.CourierBold
-        : italic
-          ? StandardFonts.CourierOblique
-          : StandardFonts.Courier;
+  if (bold) {
+    return faces.bold;
   }
-  return bold && italic
-    ? StandardFonts.HelveticaBoldOblique
-    : bold
-      ? StandardFonts.HelveticaBold
-      : italic
-        ? StandardFonts.HelveticaOblique
-        : StandardFonts.Helvetica;
+  return italic ? faces.italic : faces.regular;
 }
 
 /** WinAnsi's repertoire, as pdf-lib's standard fonts can encode it. */

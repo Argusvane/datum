@@ -1,5 +1,6 @@
 // The byte libraries ship no types; a consumer compiling this package's sources (a file: link)
 // needs the declarations too, so they are referenced from the entry rather than left to tsconfig.
+// eslint-disable-next-line @typescript-eslint/triple-slash-reference -- modules.d.ts holds ambient module declarations, which no import can bring in.
 /// <reference path="./types/modules.d.ts" />
 export {
   createInProcessPdfProvider,

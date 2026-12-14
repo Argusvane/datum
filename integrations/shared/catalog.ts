@@ -22,12 +22,15 @@ const json = (path: string): Record<string, unknown> =>
   JSON.parse(readFileSync(join(repo, path), "utf8")) as Record<string, unknown>;
 
 /** A theme's or binding's label is host data: text or `{ default, locales }` (LocalizedText); the catalog keeps the default wording. */
-const labelOf = (label: unknown, id: string): string =>
-  typeof label === "string"
-    ? label
-    : label && typeof label === "object" && typeof (label as { default?: unknown }).default === "string"
-      ? (label as { default: string }).default
-      : id;
+const labelOf = (label: unknown, id: string): string => {
+  if (typeof label === "string") {
+    return label;
+  }
+  if (label && typeof label === "object" && typeof (label as { default?: unknown }).default === "string") {
+    return (label as { default: string }).default;
+  }
+  return id;
+};
 
 // The bindings the bundles draw with no registration, each with the PDF theme a server host prints under when a route is
 // drawn by it: the binding id -> PDF theme map the hosts read. A binding that suggests no PDF theme has no

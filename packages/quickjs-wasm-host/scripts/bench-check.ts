@@ -50,8 +50,8 @@ async function main(): Promise<void> {
     JSON.parse(text);
     const parse = ms(t);
     t = performance.now();
-    let answer = "";
-    let inproc = "";
+    let answer: string;
+    let inproc: string;
     try {
       answer = await inProcess.inspect!(text);
       inproc = ms(t);
@@ -59,8 +59,8 @@ async function main(): Promise<void> {
       inproc = "ERR";
       answer = String(error);
     }
-    let cold = "";
-    let warm = "";
+    let cold: string;
+    let warm: string;
     let note = "";
     const quick = await new QuickJsWasmHostAdapter({ maxEvalMs: 5_000 }).instantiate([], abi);
     try {
@@ -85,7 +85,7 @@ async function main(): Promise<void> {
     } finally {
       quick.dispose?.();
     }
-    let summary = "";
+    let summary: string;
     try {
       const parsed = JSON.parse(answer) as {
         ok?: boolean;

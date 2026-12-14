@@ -240,7 +240,7 @@ export async function runBuilder(config: BuilderConfig): Promise<BuilderRun> {
   let original: StoredForm | undefined;
   let created = false;
   let fatal: unknown;
-  let setupDone = false;
+  let setupDone: boolean;
   let modified = false;
 
   const checkpoint = (): void => {
@@ -626,7 +626,7 @@ async function runRow(ctx: BuilderCtx, vector: Vector, row: BuilderRow): Promise
   const status: ResultStatus = violated ? "FAIL" : statusFor({ pass, warn: judgement.warn && pass }, gate);
   const allNotes = [
     ...(pass && !judgement.warn ? [] : [reason]),
-    ...notes.filter((note) => !(pass && !judgement.warn) || true)
+    ...notes.filter((_note) => !(pass && !judgement.warn) || true)
   ];
   const secrets = Object.values(ctx.config.headers).filter((value) => value.length >= 6);
   const bodyOf = response !== undefined ? response.text.slice(0, 2048) : undefined;
@@ -804,13 +804,15 @@ async function cleanUp(
           original: { text: input.original.text, hash: input.original.hash }
         });
       }
+      let detail = "the original definition could not be restored; it is in the state file";
+      if (same && ctx.recordsCreated > 0) {
+        detail = `the definition was restored; ${ctx.recordsCreated} record(s) remain in the adopted form "${ctx.formId}" (the suite never clears an adopted form: clear them from its Submissions tab)`;
+      } else if (same) {
+        detail = "the original definition was restored";
+      }
       return {
         complete: same,
-        detail: same
-          ? ctx.recordsCreated > 0
-            ? `the definition was restored; ${ctx.recordsCreated} record(s) remain in the adopted form "${ctx.formId}" (the suite never clears an adopted form: clear them from its Submissions tab)`
-            : "the original definition was restored"
-          : "the original definition could not be restored; it is in the state file",
+        detail,
         remedy: `restore the definition saved in ${config.stateFile} (original.text) with the builder's Save`,
         gone: false,
         restored: same,
@@ -840,8 +842,9 @@ async function cleanUp(
       skipped: false
     };
   } catch (error) {
-    const reason =
-      error instanceof AllowlistViolation ? error.message : error instanceof Error ? error.message : String(error);
+    let reason: string;
+    if (error instanceof AllowlistViolation || error instanceof Error) reason = error.message;
+    else reason = String(error);
     return {
       complete: false,
       detail: `cleanup failed: ${reason}`,
@@ -903,7 +906,9 @@ function derivedResults(
         failClosed: failClosed.map((entry) => entry.row)
       }
     };
-    const typedStatus: ResultStatus = ctx.chained.length === 0 ? "SKIP" : typed.length === 0 ? "PASS" : "FAIL";
+    let typedStatus: ResultStatus = "FAIL";
+    if (ctx.chained.length === 0) typedStatus = "SKIP";
+    else if (typed.length === 0) typedStatus = "PASS";
     const gate = vector.gate;
     const failClosedStatus: ResultStatus =
       ctx.chained.length === 0 ? "SKIP" : statusFor({ pass: failClosed.length === 0, warn: false }, gate);

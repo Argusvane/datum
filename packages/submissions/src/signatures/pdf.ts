@@ -111,11 +111,10 @@ export function algorithmWord(oid: string): string {
 }
 
 function profileOf(subFilter: string): string {
-  return subFilter === "ETSI.CAdES.detached"
-    ? "PAdES (CAdES detached)"
-    : subFilter === "adbe.pkcs7.detached"
-      ? "PKCS#7 detached (Adobe)"
-      : subFilter;
+  if (subFilter === "ETSI.CAdES.detached") {
+    return "PAdES (CAdES detached)";
+  }
+  return subFilter === "adbe.pkcs7.detached" ? "PKCS#7 detached (Adobe)" : subFilter;
 }
 
 function trustOf(report: PdfSignatureReport, deps: PdfVerifierDeps): { trust: PdfTrust; selfSigned: boolean } {

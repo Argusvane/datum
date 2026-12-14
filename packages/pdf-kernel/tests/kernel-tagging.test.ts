@@ -1,14 +1,28 @@
 import { describe, expect, it } from "vitest";
 
 import { inflateSync } from "node:zlib";
-import { PDFArray, PDFDict, PDFDocument, PDFName, PDFNumber, PDFRawStream, PDFRef } from "@cantoo/pdf-lib";
+import {
+  PDFArray,
+  PDFDict,
+  PDFDocument,
+  PDFName,
+  PDFNumber,
+  PDFRawStream,
+  PDFRef,
+  type PDFObject
+} from "@cantoo/pdf-lib";
 import { renderDocument } from "../src/kernel/render.js";
 
 /** A page's content stream, inflated: pdf-lib compresses it, so raw byte searches see nothing. */
 function pageContent(pdf: PDFDocument, index: number): string {
   const page = pdf.getPage(index);
   const contents = page.node.Contents();
-  const refs = contents instanceof PDFArray ? contents.asArray() : contents ? [contents] : [];
+  let refs: PDFObject[] = [];
+  if (contents instanceof PDFArray) {
+    refs = contents.asArray();
+  } else if (contents) {
+    refs = [contents];
+  }
   return refs
     .map((entry) => {
       const stream = pdf.context.lookup(entry as PDFRef) as PDFRawStream;

@@ -171,7 +171,7 @@ export function csrfOf(value: string | undefined): CsrfRecipe | undefined {
  */
 export function parseProperties(text: string): Map<string, string> {
   const out = new Map<string, string>();
-  const physical = text.replace(/^﻿/, "").split(/\r\n|\r|\n/);
+  const physical = text.replace(/^\uFEFF/, "").split(/\r\n|\r|\n/);
   for (let at = 0; at < physical.length; at += 1) {
     let line = (physical[at] as string).replace(/^[ \t\f]+/, "");
     if (line === "" || line.startsWith("#") || line.startsWith("!")) continue;

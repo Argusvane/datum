@@ -25,14 +25,14 @@ function readText(path: string, what: string): string {
     return readFileSync(path, "utf8");
   } catch (error) {
     const code = (error as { code?: unknown }).code;
-    const why =
-      code === "ENOENT"
-        ? "no such file"
-        : code === "EISDIR"
-          ? "it is a folder"
-          : error instanceof Error
-            ? error.message
-            : String(error);
+    let why: string;
+    if (code === "ENOENT") {
+      why = "no such file";
+    } else if (code === "EISDIR") {
+      why = "it is a folder";
+    } else {
+      why = error instanceof Error ? error.message : String(error);
+    }
     throw new InputError(`cannot read the ${what} ${path}: ${why}`);
   }
 }

@@ -323,7 +323,13 @@ export function formulaStaleAnswers(): Record<string, unknown> {
     }
     // The section total is taken on trust (its read of the entries comes back unanswered here),
     // so its stale answer must still pass the number check.
-    stale[id] = id === "size" ? "small" : id === "items_total" ? 999 : `stale ${id}`;
+    if (id === "size") {
+      stale[id] = "small";
+    } else if (id === "items_total") {
+      stale[id] = 999;
+    } else {
+      stale[id] = `stale ${id}`;
+    }
   }
   return stale;
 }

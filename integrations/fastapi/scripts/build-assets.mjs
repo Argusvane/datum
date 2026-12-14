@@ -350,24 +350,28 @@ for (const { name } of DISTRIBUTIONS) {
   );
   const rows = notices.modules[name] ?? [];
   const vendored = rows.filter((row) => row.kind === "vendored");
+  let statement = "This distribution bundles no third-party components.";
+  if (vendored.length > 0) {
+    statement =
+      "This distribution ships the third-party components marked (vendored) inside its files; the others are installed beside it, each under its own licence.";
+  } else if (rows.length > 0) {
+    statement =
+      "This distribution ships no third-party files; the components below are installed beside it, each under its own licence.";
+  }
   const lines = [
     `Datum for FastAPI: ${name}`,
     `${copyright}. Licensed under the MIT License (see LICENSE).`,
     "",
-    vendored.length > 0
-      ? "This distribution ships the third-party components marked (vendored) inside its files; the others are installed beside it, each under its own licence."
-      : rows.length > 0
-        ? "This distribution ships no third-party files; the components below are installed beside it, each under its own licence."
-        : "This distribution bundles no third-party components.",
+    statement,
     ""
   ];
   for (const row of rows) {
-    const where =
-      row.kind === "vendored"
-        ? "vendored"
-        : row.kind === "extra"
-          ? `installed by the [${row.extra}] extra`
-          : "dependency";
+    let where = "dependency";
+    if (row.kind === "vendored") {
+      where = "vendored";
+    } else if (row.kind === "extra") {
+      where = `installed by the [${row.extra}] extra`;
+    }
     lines.push(`== ${row.name} ${row.version} (${row.license}) — ${where} ==`, `Source: ${row.source}`, "");
     if (row.textFile) {
       const textPath = join(repo, row.textFile);

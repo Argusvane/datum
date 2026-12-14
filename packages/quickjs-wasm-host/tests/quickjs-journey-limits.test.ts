@@ -10,7 +10,7 @@ import { SLOW_FACTOR } from "./slow-machine.js";
 
 describe("journeys on the QuickJS program, hardening", () => {
   it("a calculation never reads an answer the journey withheld, and so derives nothing from a forged one", async () => {
-    const form: any = {
+    const form: unknown = {
       id: "form",
       type: "form",
       configuration: {},
@@ -33,7 +33,7 @@ describe("journeys on the QuickJS program, hardening", () => {
         ]
       }
     };
-    const journey: any = {
+    const journey: unknown = {
       id: "j",
       pages: [
         { id: "who", components: ["resident"], routes: [{ when: 'not(resident = "yes")', to: "result" }] },
@@ -81,7 +81,7 @@ describe("journeys on the QuickJS program, hardening", () => {
       inproc: new InProcessWasmHostAdapter().instantiate([], abi),
       quickjs: await new QuickJsWasmHostAdapter().instantiate([], abi)
     };
-    const osc: any = {
+    const osc: unknown = {
       id: "form",
       type: "form",
       configuration: {},
@@ -93,14 +93,14 @@ describe("journeys on the QuickJS program, hardening", () => {
         ]
       }
     };
-    const oscJourney: any = {
+    const oscJourney: unknown = {
       id: "j",
       pages: [
         { id: "p0", components: ["n0", "c0"], routes: [{ when: "c0 > 3", to: "$end" }] },
         { id: "p1", components: ["n1"] }
       ]
     };
-    const money: any = {
+    const money: unknown = {
       id: "form",
       type: "form",
       configuration: {},
@@ -117,7 +117,7 @@ describe("journeys on the QuickJS program, hardening", () => {
         ]
       }
     };
-    const moneyJourney: any = {
+    const moneyJourney: unknown = {
       id: "j",
       pages: [
         { id: "who", components: ["resident"], routes: [{ when: 'not(resident = "yes")', to: "result" }] },
@@ -127,7 +127,7 @@ describe("journeys on the QuickJS program, hardening", () => {
       ]
     };
     for (const [name, host] of Object.entries(hosts)) {
-      const run = async (form: any, journey: any, values: any) =>
+      const run = async (form: unknown, journey: unknown, values: unknown) =>
         abi.deserializeOutcome(
           await host.run(
             abi.serializeContext(
@@ -135,10 +135,10 @@ describe("journeys on the QuickJS program, hardening", () => {
               WasmValidationHost.STRICT_POLICY
             )
           )
-        ) as any;
+        );
       const unsettled = await run(osc, oscJourney, { n0: 4, n1: 5 });
       expect(
-        unsettled.errors.map((e: any) => e.code),
+        unsettled.errors.map((e) => e.code),
         name
       ).toContain("fold.unsettled");
       expect(unsettled.values, name).toBeUndefined();
@@ -154,8 +154,8 @@ describe("journeys on the QuickJS program, hardening", () => {
   it("a journey at the page cap (1,000 pages) is judged in the QuickJS sandbox in the time of the same fields without a journey", async () => {
     const abi = new JsonWasmAbi();
     const n = 1000;
-    const content: any[] = [];
-    const pages: any[] = [];
+    const content: unknown[] = [];
+    const pages: unknown[] = [];
     const values: Record<string, unknown> = {};
     for (let i = 0; i < n; i += 1) {
       content.push({ id: "f" + i, type: "text", configuration: {} });
@@ -202,7 +202,7 @@ describe("journeys on the QuickJS program, hardening", () => {
   it("a page, route or exit condition reading the clock, with no day given, is refused (journey.clockDependent), and runs with one", async () => {
     const DAY = "2026-10-14";
     const onDay = `today() = "${DAY}"`;
-    const form: any = {
+    const form: unknown = {
       id: "form",
       type: "form",
       configuration: {},
@@ -214,7 +214,7 @@ describe("journeys on the QuickJS program, hardening", () => {
         ]
       }
     };
-    const journeys: Record<string, any> = {
+    const journeys: Record<string, unknown> = {
       page: {
         id: "j",
         pages: [
@@ -248,7 +248,7 @@ describe("journeys on the QuickJS program, hardening", () => {
     };
     for (const [name, host] of Object.entries(hosts)) {
       for (const [kind, journey] of Object.entries(journeys)) {
-        const run = async (values: any, day?: string) =>
+        const run = async (values: unknown, day?: string) =>
           abi.deserializeOutcome(
             await host.run(
               abi.serializeContext(
@@ -256,13 +256,13 @@ describe("journeys on the QuickJS program, hardening", () => {
                 WasmValidationHost.STRICT_POLICY
               )
             )
-          ) as any;
+          );
         const noDay = await run({ name: "a", consent: true });
         expect(
-          noDay.errors.map((e: any) => e.code),
+          noDay.errors.map((e) => e.code),
           name + " " + kind
         ).toEqual(["journey.clockDependent"]);
-        expect(noDay.errors[0].parameters, name + " " + kind).toEqual({ journey: "j", page: listed[kind] });
+        expect(noDay.errors[0]!.parameters, name + " " + kind).toEqual({ journey: "j", page: listed[kind] });
         expect(noDay.values, name + " " + kind).toBeUndefined();
         // A day that does not match takes the other branch, as the browser's does.
         const other = await run({ name: "a", consent: true }, "2026-10-15");

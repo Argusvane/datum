@@ -1,4 +1,11 @@
-import { PDFArray, PDFRawStream, decodePDFRawStream, type PDFDocument, type PDFRef } from "@cantoo/pdf-lib";
+import {
+  PDFArray,
+  PDFRawStream,
+  decodePDFRawStream,
+  type PDFDocument,
+  type PDFObject,
+  type PDFRef
+} from "@cantoo/pdf-lib";
 import { describe, expect, it } from "vitest";
 
 import { PDF_KERNEL_FALLBACKS, type PdfFillArea } from "@argusvane/datum-engine/render";
@@ -9,7 +16,12 @@ import { FILL_OPTIONS, plainTemplate } from "./pdfa-fixtures.js";
 /** A page's content streams, inflated and joined. */
 function pageContent(pdf: PDFDocument, index: number): string {
   const contents = pdf.getPage(index).node.Contents();
-  const refs = contents instanceof PDFArray ? contents.asArray() : contents ? [contents] : [];
+  let refs: PDFObject[] = [];
+  if (contents instanceof PDFArray) {
+    refs = contents.asArray();
+  } else if (contents) {
+    refs = [contents];
+  }
   return refs
     .map((entry) =>
       Buffer.from(decodePDFRawStream(pdf.context.lookup(entry as PDFRef) as PDFRawStream).decode()).toString("latin1")

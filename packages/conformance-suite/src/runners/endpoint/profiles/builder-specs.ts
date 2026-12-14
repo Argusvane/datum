@@ -10,7 +10,7 @@ import {
 import type { Expectation } from "../../../predicates.js";
 import { DEFINITION_VECTORS } from "../../../vectors/definition.js";
 import type { Fixture, Gate, Vector } from "../../../vectors/schema.js";
-import type { BuilderCtx, BuilderRow, BuilderSpec, SaveSpec } from "./builder-types.js";
+import type { BuilderCtx, BuilderSpec, SaveSpec } from "./builder-types.js";
 
 /**
  * What each DEF and BLD vector sends through a host's definition-saving route and what it expects
@@ -212,7 +212,7 @@ export const BUILDER_SPECS: Record<string, BuilderSpec> = {
       { id: "open-brace", save: () => ({ body: "{" }), expect: refusedAs("bad_document") },
       {
         id: "byte-order-mark",
-        save: (ctx) => ({ body: `﻿${baseBody(ctx)}` }),
+        save: (ctx) => ({ body: `\uFEFF${baseBody(ctx)}` }),
         expect: either(refusedAs("bad_document"), refused),
         chain: false
       },

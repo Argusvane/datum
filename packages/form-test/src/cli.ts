@@ -36,7 +36,9 @@ const FILE_NAMES: Record<ReportFormat, string> = {
 };
 
 function render(format: ReportFormat, report: Report): string {
-  return format === "json" ? renderJson(report) : format === "junit" ? renderJunit(report) : renderMarkdown(report);
+  if (format === "json") return renderJson(report);
+  if (format === "junit") return renderJunit(report);
+  return renderMarkdown(report);
 }
 
 /** The whole command line. Never throws: a usage or input error is exit 2, anything else exit 4 with the stack. */

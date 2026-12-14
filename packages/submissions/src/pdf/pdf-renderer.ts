@@ -243,12 +243,12 @@ async function resolveTemplate(
   try {
     return await templates.resolve(source);
   } catch (error) {
-    const why =
-      choice === "condition"
-        ? " (its condition held on the answers)"
-        : choice === "asked"
-          ? " (the layout set for this form)"
-          : "";
+    let why = "";
+    if (choice === "condition") {
+      why = " (its condition held on the answers)";
+    } else if (choice === "asked") {
+      why = " (the layout set for this form)";
+    }
     throw new PdfKernelError(
       "template",
       `Template layout "${layoutId}"${why} has no PDF this server can resolve: ${error instanceof Error ? error.message : String(error)}`

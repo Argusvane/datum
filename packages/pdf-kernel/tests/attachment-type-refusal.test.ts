@@ -156,7 +156,8 @@ describe("attachment type refusal: HTML and SVG", () => {
 
   it("reads UTF-16 text, with or without a byte order mark", () => {
     const utf16 = (text: string, bom: "le" | "be" | "none"): string => {
-      const out: number[] = bom === "le" ? [0xff, 0xfe] : bom === "be" ? [0xfe, 0xff] : [];
+      const marks = { le: [0xff, 0xfe], be: [0xfe, 0xff], none: [] };
+      const out: number[] = [...marks[bom]];
       for (const ch of text) {
         const c = ch.charCodeAt(0);
         out.push(...(bom === "be" ? [c >> 8, c & 0xff] : [c & 0xff, c >> 8]));

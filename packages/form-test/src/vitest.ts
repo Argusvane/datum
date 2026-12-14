@@ -39,6 +39,7 @@ export interface FormDefinitionLike {
   root: object;
   // `any`, not `unknown`: only an `any` index signature accepts an interface such as the engine's
   // `FormDefinition` (which has no implicit index signature), and a literal's other keys.
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any -- the index signature must accept interfaces, as said above.
   [key: string]: any;
 }
 
@@ -106,7 +107,8 @@ function failingLines(result: FormTestScenarioResult, prefix: string): string[] 
 }
 
 function cellText(cell: { status: string; code?: string } | null): string {
-  return cell === null ? "(no step)" : cell.code !== undefined ? `${cell.status} ${cell.code}` : cell.status;
+  if (cell === null) return "(no step)";
+  return cell.code !== undefined ? `${cell.status} ${cell.code}` : cell.status;
 }
 
 /** The disagreement as the lines a reader compares side by side (the parity table of the report). */

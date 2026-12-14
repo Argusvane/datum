@@ -85,13 +85,11 @@ describe("hardening (HRD-01..05)", () => {
 
   it("passes a host whose memory and 40 MiB refusals are a failed run (503) as well as one whose guest threw (422)", async () => {
     const stopped = await host({
-      fault: hardened((name) =>
-        name === "datum-tck-memory"
-          ? FAILED
-          : name === "datum-tck-huge"
-            ? { status: 503, code: "outcome_too_large" }
-            : GOOD(name)
-      )
+      fault: hardened((name) => {
+        if (name === "datum-tck-memory") return FAILED;
+        if (name === "datum-tck-huge") return { status: 503, code: "outcome_too_large" };
+        return GOOD(name);
+      })
     });
     const result = await check(["--endpoint", stopped.url, "--capabilities", "hardening", "--only", "HRD-02,HRD-03"]);
     expect(result.code, result.out + result.err).toBe(0);

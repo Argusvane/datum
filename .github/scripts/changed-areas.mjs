@@ -204,7 +204,9 @@ const ZERO = /^0+$/;
 const changedFiles = (env) => {
   if (env.CHANGED_FILES_FILE) return readFileSync(env.CHANGED_FILES_FILE, "utf8").split("\n").filter(Boolean);
   const event = env.EVENT_NAME ?? "push";
-  const from = event === "pull_request" ? env.BASE_SHA : event === "push" ? env.BEFORE_SHA : undefined;
+  let from;
+  if (event === "pull_request") from = env.BASE_SHA;
+  else if (event === "push") from = env.BEFORE_SHA;
   if (event !== "push" && event !== "pull_request") return null;
   if (!from || ZERO.test(from) || !env.HEAD_SHA) return null;
   try {

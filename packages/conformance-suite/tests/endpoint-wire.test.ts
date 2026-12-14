@@ -6,7 +6,7 @@ import { LEAK_MARKERS, observe, violatesNever500, wireProblems } from "../src/ru
 const answer = (status: number, body: unknown | undefined, text?: string) => {
   const raw = text ?? (body === undefined ? "" : JSON.stringify(body));
   let json: unknown;
-  let jsonOk = false;
+  let jsonOk: boolean;
   try {
     json = JSON.parse(raw);
     jsonOk = true;

@@ -483,13 +483,10 @@ export function describe(expect: Expectation, customs: Record<string, CustomPred
     case "textIncludes":
       return `output holds ${expect.markers.map((text) => JSON.stringify(text)).join(", ")}`;
     case "rawAt":
-      return expect.absent === true
-        ? `outcome.${expect.path} absent`
-        : expect.equals !== undefined
-          ? `outcome.${expect.path} = ${JSON.stringify(expect.equals)}`
-          : expect.contains !== undefined
-            ? `outcome.${expect.path} contains ${JSON.stringify(expect.contains)}`
-            : `outcome.${expect.path} present`;
+      if (expect.absent === true) return `outcome.${expect.path} absent`;
+      if (expect.equals !== undefined) return `outcome.${expect.path} = ${JSON.stringify(expect.equals)}`;
+      if (expect.contains !== undefined) return `outcome.${expect.path} contains ${JSON.stringify(expect.contains)}`;
+      return `outcome.${expect.path} present`;
     case "goldenCase":
       return "the outcome bytes (length, SHA-256) equal the golden case";
     case "logsSome":

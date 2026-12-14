@@ -132,7 +132,7 @@ function toElementErrors(errors) {
 async function deliver(element, delivery, { headers }) {
   element.setErrors([]);
   let response;
-  let body = {};
+  let body;
   try {
     const host = await config();
     const extra = {
@@ -623,7 +623,7 @@ async function wireBuilder(element, { formKey, status, seed, dataSources: source
     try {
       json = JSON.parse(file.text);
     } catch (error) {
-      throw new Error(`it is not JSON: ${error.message}`);
+      throw new Error(`it is not JSON: ${error.message}`, { cause: error });
     }
     // Throws, with its reason, for what is not a form definition (the builder's own Open checks).
     const opened = datum.toFormDefinition(json);
@@ -986,7 +986,7 @@ async function passkeys(element, options = {}) {
       response: record.response
     };
     for (;;) {
-      let reply = null;
+      let reply;
       try {
         // eslint-disable-next-line no-await-in-loop
         reply = await requestJson("/register", {
@@ -1031,12 +1031,12 @@ async function passkeys(element, options = {}) {
   };
 
   const offerText = (why, refusal) => {
-    const lead =
-      why === "unknown"
-        ? "The passkey you chose is not registered on this site."
-        : why === "unusable"
-          ? "The passkey you chose cannot sign this form."
-          : "No passkey was used. If you have none for this site yet, make one now.";
+    let lead = "No passkey was used. If you have none for this site yet, make one now.";
+    if (why === "unknown") {
+      lead = "The passkey you chose is not registered on this site.";
+    } else if (why === "unusable") {
+      lead = "The passkey you chose cannot sign this form.";
+    }
     const tail = refusal
       ? "Make a new passkey for this site now: your device keeps it, and asks for your fingerprint, face or PIN. Or send the form again and choose another of yours."
       : "Make a new passkey for this site now, or try another of yours: your device keeps it, and asks for your fingerprint, face or PIN.";
@@ -1258,7 +1258,7 @@ async function passkeys(element, options = {}) {
 
   // ----- a refused delivery: a new passkey is offered at once, then the form is sent with it
   const offerAfterRefusal = async (reason) => {
-    let made = false;
+    let made;
     try {
       made = await offerRegistration(reason, true);
     } catch (error) {

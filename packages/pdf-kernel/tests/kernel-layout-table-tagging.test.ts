@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { PDFArray, PDFDict, PDFDocument, PDFName, PDFRef } from "@cantoo/pdf-lib";
+import { PDFArray, PDFDict, PDFDocument, PDFName, PDFRef, type PDFObject } from "@cantoo/pdf-lib";
 import type { PdfBlock } from "@argusvane/datum-engine/render";
 import { renderDocument } from "../src/kernel/render.js";
 import { structureOf } from "../src/kernel/tagging.js";
@@ -12,7 +12,12 @@ function tree(pdf: PDFDocument): string[] {
   const lines: string[] = [];
   const visit = (element: PDFDict, depth: number): void => {
     const kids = element.get(PDFName.of("K"));
-    const items = kids instanceof PDFArray ? kids.asArray() : kids ? [kids] : [];
+    let items: PDFObject[] = [];
+    if (kids instanceof PDFArray) {
+      items = kids.asArray();
+    } else if (kids) {
+      items = [kids];
+    }
     const parts: string[] = [];
     const children: PDFDict[] = [];
     for (const item of items) {

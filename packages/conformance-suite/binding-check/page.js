@@ -10,10 +10,7 @@ for (const type of ["warn", "error"]) {
   console[type] = (...args) => {
     consoleLog.push({
       type,
-      text: args
-        .map((a) => (a instanceof Error ? a.message : typeof a === "string" ? a : safe(a)))
-        .join(" ")
-        .slice(0, 400)
+      text: args.map(logText).join(" ").slice(0, 400)
     });
     original(...args);
   };
@@ -30,6 +27,11 @@ function safe(value) {
   } catch {
     return String(value);
   }
+}
+/** One console argument as text: an error's message, a string as it is, anything else as JSON. */
+function logText(value) {
+  if (value instanceof Error) return value.message;
+  return typeof value === "string" ? value : safe(value);
 }
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -119,8 +121,10 @@ function controlRole(el, wrapper) {
   return null;
 }
 /** What kind of control `el` is: a native input's type, "select", "textarea", or the role it was found by. */
-const kindOf = (el, wrapper) =>
-  el.localName === "input" ? el.type : NATIVE_CONTROL.test(el.localName) ? el.localName : controlRole(el, wrapper);
+const kindOf = (el, wrapper) => {
+  if (el.localName === "input") return el.type;
+  return NATIVE_CONTROL.test(el.localName) ? el.localName : controlRole(el, wrapper);
+};
 /** Whether a control found by role says it is checked: its `checked` property, else `aria-checked`. */
 const checkedOf = (el) => (typeof el.checked === "boolean" ? el.checked : el.getAttribute("aria-checked") === "true");
 /** Every control under `wrapper` in composed-tree order (see above). */
@@ -411,7 +415,9 @@ const bc = {
     if (el.setSelectionRange && /^(text|search|email|tel|url|number|)$/.test(el.type ?? "")) {
       try {
         el.setSelectionRange(el.value.length, el.value.length);
-      } catch {}
+      } catch {
+        // Some input types throw on a selection range; focus alone is enough for them.
+      }
     }
     // A control found by role may delegate focus into its own shadow root.
     const active = deepActive();
@@ -519,13 +525,10 @@ const bc = {
         .filter(Boolean)
         .join(" ")
         .toLowerCase();
-      const part = /year|ann[ée]e|yyyy|aaaa/.test(key)
-        ? "year"
-        : /month|mois|\bmm\b/.test(key)
-          ? "month"
-          : /\bday\b|jour|\bdd\b|\bjj\b/.test(key)
-            ? "day"
-            : null;
+      let part = null;
+      if (/year|ann[ée]e|yyyy|aaaa/.test(key)) part = "year";
+      else if (/month|mois|\bmm\b/.test(key)) part = "month";
+      else if (/\bday\b|jour|\bdd\b|\bjj\b/.test(key)) part = "day";
       if (part && out[part] === undefined) out[part] = index;
     });
     return out;

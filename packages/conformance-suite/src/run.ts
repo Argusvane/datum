@@ -208,7 +208,9 @@ export function readManifestAbi(path: string): string {
   try {
     parsed = JSON.parse(readFileSync(path, "utf8"));
   } catch (error) {
-    throw new Error(`cannot read the manifest ${path}: ${error instanceof Error ? error.message : String(error)}`);
+    throw new Error(`cannot read the manifest ${path}: ${error instanceof Error ? error.message : String(error)}`, {
+      cause: error
+    });
   }
   const abi = (parsed as { sandboxAbi?: unknown } | null)?.sandboxAbi;
   if (typeof abi !== "string") {
