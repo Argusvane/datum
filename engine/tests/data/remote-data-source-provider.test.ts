@@ -57,6 +57,18 @@ describe("remote data source provider", () => {
     await expect(provider.load({ sourceId: "countries" }, { environment: "server" })).rejects.toThrow(/503/);
   });
 
+  it("refuses a reply that is no JSON object", async () => {
+    const provider = new RemoteDataSourceProvider(
+      "remote",
+      "https://example.test/data",
+      async () => ({ ok: true, status: 200, json: async () => null }) as Response
+    );
+
+    await expect(provider.load({ sourceId: "countries" }, { environment: "server" })).rejects.toThrow(
+      "Remote data source reply is not a JSON object"
+    );
+  });
+
   describe("calling fetch as a browser requires (`this` the global or undefined)", () => {
     afterEach(() => vi.unstubAllGlobals());
 

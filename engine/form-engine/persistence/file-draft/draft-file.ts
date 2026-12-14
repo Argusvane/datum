@@ -9,7 +9,11 @@ export function serializeDraftFile(draft: FormDraft): string {
 }
 
 export function parseDraftFile(payload: string): FormDraft {
-  const parsed = JSON.parse(payload) as Partial<FormDraft>;
+  const parsed = JSON.parse(payload) as Partial<FormDraft> | null;
+
+  if (parsed === null || typeof parsed !== "object") {
+    throw new Error("Invalid draft file: not a JSON object.");
+  }
 
   if (!parsed.id || !parsed.formId || !parsed.formVersion) {
     throw new Error("Invalid draft file: missing required identifiers.");

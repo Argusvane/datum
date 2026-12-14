@@ -78,7 +78,10 @@ export class RemoteDataSourceProvider implements DataSourceProvider {
       throw new Error(`Remote data source request failed: ${response.status}`);
     }
 
-    const payload = (await response.json()) as Partial<HttpDataSourceResponse>;
+    const payload = (await response.json()) as Partial<HttpDataSourceResponse> | null;
+    if (payload === null || typeof payload !== "object") {
+      throw new Error("Remote data source reply is not a JSON object");
+    }
     return {
       items: payload.items ?? []
     };
