@@ -683,6 +683,16 @@ describe("an option list rewritten whole does not carry words to unrelated optio
     expect(entry(ctrl, "fr-CA", addressOf.option("contact", "courriel", "label"))?.text).toBe("Courriel");
     expect(entry(ctrl, "fr-CA", addressOf.option("contact", "email", "label"))).toBeUndefined();
   });
+
+  it("does not take two options without a label for the same option", () => {
+    const ctrl = controller();
+    ctrl.setProperty("contact", "options", [{ value: "email" }, { value: "phone" }, { value: "sms" }]);
+    expect(entry(ctrl, "fr-CA", addressOf.option("contact", "phone", "label"))?.text).toBe("Téléphone");
+    // Phone and Text message go and Fax comes, none of them labelled: no label says Fax is Phone.
+    ctrl.setProperty("contact", "options", [{ value: "email" }, { value: "fax" }]);
+    expect(entry(ctrl, "fr-CA", addressOf.option("contact", "fax", "label"))).toBeUndefined();
+    expect(entry(ctrl, "fr-CA", addressOf.option("contact", "phone", "label"))).toBeUndefined();
+  });
 });
 
 describe("an id the translations map cannot key is refused", () => {

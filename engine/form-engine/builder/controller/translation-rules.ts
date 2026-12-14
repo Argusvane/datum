@@ -220,11 +220,14 @@ function renamedPartIds(before: unknown, after: unknown): Array<[string, string]
   return pairs;
 }
 
-/** The inline options a configuration lists, in order (an entry that is no option is passed over). */
+/**
+ * The inline options a configuration lists, in order (an entry that is no option is passed over).
+ * An option with no label reads as an empty one: no evidence of which option it is.
+ */
 function inlineOptionsOf(configuration: unknown): Array<{ value: string; label: string }> | undefined {
   const options = isRecord(configuration) ? configuration.options : undefined;
   return Array.isArray(options)
-    ? options.filter(isInlineOption).map((option) => ({ value: option.value, label: option.label }))
+    ? options.filter(isInlineOption).map((option) => ({ value: option.value, label: option.label ?? "" }))
     : undefined;
 }
 
