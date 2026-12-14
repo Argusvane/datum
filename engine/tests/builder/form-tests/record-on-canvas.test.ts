@@ -10,7 +10,7 @@ import {
 import {
   defineBuilderTestsPanel,
   TESTS_RUN_AS_I_EDIT_KEY
-} from "../../../form-engine/builder/web-component/builder-tests-panel.js";
+} from "../../../form-engine/builder/form-tests/builder-tests-panel.js";
 import type { ComponentNode } from "../../../form-engine/core/schema/types.js";
 import { panelMemoryStore } from "../../../form-engine/builder/web-component/panel-memory.js";
 

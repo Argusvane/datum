@@ -36,9 +36,9 @@ import {
   PANEL_TITLE_STYLES,
   describeUnsavedChanges,
   type BuilderOpenPanelDetail
-} from "./builder-panels.js";
-import type { JsonViewer } from "./json-viewer.js";
-import { mountJsonViewerAfter } from "./json-viewer-loader.js";
+} from "../web-component/builder-panels.js";
+import type { JsonViewer } from "../web-component/json-viewer.js";
+import { mountJsonViewerAfter } from "../web-component/json-viewer-loader.js";
 import {
   CHROME_PART_TYPE_LABELS,
   builderTokens,
@@ -53,12 +53,12 @@ import {
   translationPointerHtml,
   unsavedChangesPromptHtml,
   unsavedAnswerOf
-} from "./builder-shared.js";
+} from "../web-component/builder-shared.js";
 import type { BuilderLanguagesGotoDetail } from "../languages/languages-surface.js";
-import { showBuilderModal } from "./modal-place.js";
-import { cssAttrValue } from "./shared/selectors.js";
-import { menuItemsOf, rovingIndex } from "./shared/menu-keys.js";
-import { findByFocusKey, focusWithCaret, keyedFocusOf, type KeyedFocus } from "./shared/focus-key.js";
+import { showBuilderModal } from "../web-component/modal-place.js";
+import { cssAttrValue } from "../web-component/shared/selectors.js";
+import { menuItemsOf, rovingIndex } from "../web-component/shared/menu-keys.js";
+import { findByFocusKey, focusWithCaret, keyedFocusOf, type KeyedFocus } from "../web-component/shared/focus-key.js";
 
 // Re-exported for the element's load check (`@argusvane/datum-engine` has no other door to the schema layer's reader).
 export { chromePartIdProblems } from "../../core/schema/form-chrome.js";

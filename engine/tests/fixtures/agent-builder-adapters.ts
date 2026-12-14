@@ -16,7 +16,7 @@ import type {
   BuilderAgentLanguageInputs
 } from "../../form-engine/builder/web-component/default-builder-element.js";
 import type { BuilderDocument } from "../../form-engine/builder/web-component/builder-modes.js";
-import type { TryCheckOutcome, TrySubmitOutcome } from "../../form-engine/builder/web-component/try-it-types.js";
+import type { TryCheckOutcome, TrySubmitOutcome } from "../../form-engine/builder/try-it/try-it-types.js";
 import type {
   CreateFormFieldsResult,
   PdfOpenState,

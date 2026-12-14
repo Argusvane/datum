@@ -21,7 +21,7 @@ const fetches = vi.hoisted(() => ({
   holdVariables: undefined as Promise<void> | undefined
 }));
 
-vi.mock("../../../engine/form-engine/builder/web-component/variables-panel-loader.js", async (importOriginal) => {
+vi.mock("../../../engine/form-engine/builder/variables/variables-panel-loader.js", async (importOriginal) => {
   const actual = await importOriginal<{ loadVariablesPanel(): Promise<unknown> }>();
   return {
     ...actual,

@@ -17,7 +17,7 @@ afterEach(() => {
 
 describe("a lazy panel that was wired and then threw", { timeout: 20000 }, () => {
   it("shows an alert beside the panel while it is open, and tells the host", async () => {
-    const chromeModule = await import("../../../engine/form-engine/builder/web-component/builder-chrome-panel.js");
+    const chromeModule = await import("../../../engine/form-engine/builder/chrome/builder-chrome-panel.js");
     vi.spyOn(chromeModule.DatumBuilderChromePanelElement.prototype, "textLocale", "set").mockImplementation(() => {
       throw new Error("setter broke");
     });

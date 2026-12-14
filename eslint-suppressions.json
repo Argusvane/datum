@@ -854,7 +854,7 @@
       "count": 1
     }
   },
-  "engine/form-engine/builder/web-component/builder-chrome-panel.ts": {
+  "engine/form-engine/builder/chrome/builder-chrome-panel.ts": {
     "@typescript-eslint/no-unnecessary-condition": {
       "count": 13
     }
@@ -872,7 +872,7 @@
       "count": 1
     }
   },
-  "engine/form-engine/builder/web-component/builder-tests-panel.ts": {
+  "engine/form-engine/builder/form-tests/builder-tests-panel.ts": {
     "@typescript-eslint/no-unnecessary-condition": {
       "count": 12
     },
@@ -880,7 +880,7 @@
       "count": 1
     }
   },
-  "engine/form-engine/builder/web-component/builder-variables-panel.ts": {
+  "engine/form-engine/builder/variables/builder-variables-panel.ts": {
     "@typescript-eslint/no-unnecessary-condition": {
       "count": 4
     },
@@ -1154,7 +1154,7 @@
       "count": 1
     }
   },
-  "engine/form-engine/builder/web-component/try-it.ts": {
+  "engine/form-engine/builder/try-it/try-it.ts": {
     "@typescript-eslint/no-unnecessary-condition": {
       "count": 9
     },

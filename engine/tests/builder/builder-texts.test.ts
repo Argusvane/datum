@@ -22,7 +22,7 @@ import { LOGIC_EN } from "../../form-engine/builder/logic/logic-texts-en.js";
 import { OVERVIEW_EN } from "../../form-engine/builder/overview/overview-texts-en.js";
 import { PALETTE_EN } from "../../form-engine/builder/palette/palette-texts-en.js";
 import { FORMULA_EN } from "../../form-engine/builder/formula/formula-texts-en.js";
-import { TRY_EN } from "../../form-engine/builder/web-component/try-texts-en.js";
+import { TRY_EN } from "../../form-engine/builder/try-it/try-texts-en.js";
 import { PDF_EN } from "../../form-engine/builder/pdf-designer/pdf-texts-en.js";
 import { MOVE_EN } from "../../form-engine/builder/drag-drop/move-texts-en.js";
 import { TESTS_EN } from "../../form-engine/builder/form-tests/tests-texts-en.js";

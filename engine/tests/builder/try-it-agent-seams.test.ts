@@ -3,13 +3,13 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { BuilderController } from "../../form-engine/builder/controller/builder-controller.js";
 import { BuilderPreviewRuntime } from "../../form-engine/builder/preview/builder-preview-runtime.js";
-import { checkAnswerErrors, createTryIt } from "../../form-engine/builder/web-component/try-it.js";
+import { checkAnswerErrors, createTryIt } from "../../form-engine/builder/try-it/try-it.js";
 import type { BuilderTrySession } from "../../form-engine/builder/web-component/builder-modes.js";
 import type {
   BuilderTrySubmitDetail,
   TryItController,
   TryItServerChecks
-} from "../../form-engine/builder/web-component/try-it-types.js";
+} from "../../form-engine/builder/try-it/try-it-types.js";
 import type { ComponentNode } from "../../form-engine/core/schema/types.js";
 
 /**

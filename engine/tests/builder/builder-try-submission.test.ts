@@ -14,7 +14,7 @@ import {
   describeProblems,
   tryPanelHtml,
   type TryPanelView
-} from "../../form-engine/builder/web-component/try-it.js";
+} from "../../form-engine/builder/try-it/try-it.js";
 import { FormEventType } from "../../form-engine/core/events/event-types.js";
 import type { ComponentNode } from "../../form-engine/core/schema/types.js";
 

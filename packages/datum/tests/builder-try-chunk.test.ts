@@ -21,7 +21,7 @@ import { hideConstructedSheets } from "./setup/constructed-sheets.js";
  */
 
 /** The chunk, as the canvas imports it: mocked by the first case alone. */
-const TRY_MODULE = "../../../engine/form-engine/builder/web-component/try-it.js";
+const TRY_MODULE = "../../../engine/form-engine/builder/try-it/try-it.js";
 
 afterEach(() => {
   document.body.innerHTML = "";

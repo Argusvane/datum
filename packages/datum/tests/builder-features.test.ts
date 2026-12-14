@@ -47,7 +47,7 @@ vi.mock("../../../engine/form-engine/builder/journey-designer/journey-mode-loade
 );
 // The panels' loaders keep a flag of their own for "on the page", reset before each test, so a chunk
 // an earlier test fetched is asked for again (the import itself is cached): every ask is counted.
-vi.mock("../../../engine/form-engine/builder/web-component/chrome-panel-loader.ts", async (importOriginal) => {
+vi.mock("../../../engine/form-engine/builder/chrome/chrome-panel-loader.ts", async (importOriginal) => {
   const actual = await importOriginal<{ loadChromePanel(): Promise<unknown>; chromePanelLoaded(): unknown }>();
   return {
     ...actual,
@@ -60,7 +60,7 @@ vi.mock("../../../engine/form-engine/builder/web-component/chrome-panel-loader.t
     }
   };
 });
-vi.mock("../../../engine/form-engine/builder/web-component/variables-panel-loader.ts", async (importOriginal) => {
+vi.mock("../../../engine/form-engine/builder/variables/variables-panel-loader.ts", async (importOriginal) => {
   const actual = await importOriginal<{ loadVariablesPanel(): Promise<unknown>; variablesPanelLoaded(): unknown }>();
   return {
     ...actual,
@@ -96,7 +96,7 @@ vi.mock("../../../engine/form-engine/builder/web-component/json-viewer-loader.ts
 );
 // Try it's chunk is `import("./try-it.js")`, cached by the module system: the canvas making its
 // controller from it is the ask, once per canvas.
-vi.mock("../../../engine/form-engine/builder/web-component/try-it.ts", async (importOriginal) => {
+vi.mock("../../../engine/form-engine/builder/try-it/try-it.ts", async (importOriginal) => {
   const actual = await importOriginal<{ createTryIt(...args: unknown[]): unknown }>();
   return {
     ...actual,

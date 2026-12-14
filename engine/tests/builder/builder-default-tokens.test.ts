@@ -20,14 +20,14 @@ import {
 
 /** The builder's own styles: the panels' tokens and rules, the shell, the JSON viewer, the outline panel. */
 const BUILDER_SOURCES = [
-  "builder-shared.ts",
-  "shell/shell-styles.ts",
-  "json-viewer.ts",
-  "builder-outline.ts",
-  "builder-chrome-panel.ts",
-  "builder-variables-panel.ts",
-  "phone-styles.ts"
-].map((name) => fileURLToPath(new URL(`../../form-engine/builder/web-component/${name}`, import.meta.url)));
+  "web-component/builder-shared.ts",
+  "web-component/shell/shell-styles.ts",
+  "web-component/json-viewer.ts",
+  "web-component/builder-outline.ts",
+  "chrome/builder-chrome-panel.ts",
+  "variables/builder-variables-panel.ts",
+  "web-component/phone-styles.ts"
+].map((name) => fileURLToPath(new URL(`../../form-engine/builder/${name}`, import.meta.url)));
 /** The modules under shared/ that builder-shared.ts re-exports, where the panels' tokens and rules are written. */
 const SHARED_DIR = fileURLToPath(new URL("../../form-engine/builder/web-component/shared/", import.meta.url));
 const SHARED_SOURCES = readdirSync(SHARED_DIR)
@@ -50,7 +50,7 @@ const SURFACE_SOURCES = [
       .filter((name) => name.endsWith(".ts"))
       .map((name) => `${dir}${name}`);
   }),
-  fileURLToPath(new URL("../../form-engine/builder/web-component/try-it.ts", import.meta.url))
+  fileURLToPath(new URL("../../form-engine/builder/try-it/try-it.ts", import.meta.url))
 ];
 const PDF_MODE_SOURCE = fileURLToPath(
   new URL("../../form-engine/builder/pdf-designer/pdf-builder-mode.ts", import.meta.url)

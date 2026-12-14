@@ -343,7 +343,7 @@
         "engine/form-engine/core/schema/form-chrome.ts",
         "engine/form-engine/render/live/chrome.ts",
         "engine/form-engine/render/live/datum/frames.ts",
-        "engine/form-engine/builder/web-component/builder-chrome-panel.ts",
+        "engine/form-engine/builder/chrome/builder-chrome-panel.ts",
         "engine/tests/core/form-chrome-schema.test.ts",
         "engine/tests/render/live-chrome.test.ts",
         "engine/tests/render/live-datum-chrome.test.ts",

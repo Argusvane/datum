@@ -33,7 +33,7 @@ import { readPropertyPath } from "../../core/tree/property-path.js";
 import { collectionEntryCount, type RenderComponentModel } from "../../render/core/component-model.js";
 import type { RenderOutput } from "../../render/core/render-orchestrator.js";
 import { buildRuntimeRenderOutput } from "../../render/core/runtime-render-bridge.js";
-import type { TryCheckProblem } from "../../builder/web-component/try-it-types.js";
+import type { TryCheckProblem } from "../../builder/try-it/try-it-types.js";
 import type { FieldKind } from "../../registry/kinds.js";
 import {
   STRING_VALUE_CAP,

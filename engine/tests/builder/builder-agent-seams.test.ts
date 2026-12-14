@@ -323,7 +323,7 @@ describe("the canvas highlight rule", () => {
 
 describe("the Tests chunk's words", () => {
   it("are exported by the chunk entry beside the runner", async () => {
-    const chunk = await import("../../form-engine/builder/web-component/builder-tests-panel.js");
+    const chunk = await import("../../form-engine/builder/form-tests/builder-tests-panel.js");
     expect(typeof chunk.createTestsRunner).toBe("function");
     expect(typeof chunk.createTestsWords).toBe("function");
     expect(typeof chunk.createTestsNaming).toBe("function");

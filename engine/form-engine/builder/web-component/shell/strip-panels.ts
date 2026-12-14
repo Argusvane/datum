@@ -11,17 +11,17 @@ import {
   CHROME_PANEL_TAG as DATUM_BUILDER_CHROME_PANEL_TAG,
   chromePanelLoaded,
   loadChromePanel
-} from "../chrome-panel-loader.js";
+} from "../../chrome/chrome-panel-loader.js";
 import {
   VARIABLES_PANEL_TAG as DATUM_BUILDER_VARIABLES_PANEL_TAG,
   loadVariablesPanel,
   variablesPanelLoaded
-} from "../variables-panel-loader.js";
+} from "../../variables/variables-panel-loader.js";
 import {
   TESTS_PANEL_TAG as DATUM_BUILDER_TESTS_PANEL_TAG,
   loadTestsPanel,
   testsPanelLoaded
-} from "../tests-panel-loader.js";
+} from "../../form-tests/tests-panel-loader.js";
 import type { RememberedPanel } from "../panel-memory.js";
 import type { DatumBuilderPanel } from "./element-types.js";
 import type { BuilderWorkspace } from "./workspace-ids.js";

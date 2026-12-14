@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { BuilderController } from "../../form-engine/builder/controller/builder-controller.js";
 import { BuilderPreviewRuntime } from "../../form-engine/builder/preview/builder-preview-runtime.js";
-import { createTryIt } from "../../form-engine/builder/web-component/try-it.js";
+import { createTryIt } from "../../form-engine/builder/try-it/try-it.js";
 import { formulaFunctionSignatures } from "../../form-engine/core/expressions/function-table.js";
 import type { ComponentNode } from "../../form-engine/core/schema/types.js";
 import { stringifyComponentPath } from "../../form-engine/core/tree/component-path.js";

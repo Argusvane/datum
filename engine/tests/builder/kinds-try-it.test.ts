@@ -3,8 +3,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { BuilderController } from "../../form-engine/builder/controller/builder-controller.js";
 import { BuilderPreviewRuntime } from "../../form-engine/builder/preview/builder-preview-runtime.js";
-import { checkAnswerErrors, createTryIt } from "../../form-engine/builder/web-component/try-it.js";
-import type { TryItServerChecks } from "../../form-engine/builder/web-component/try-it-types.js";
+import { checkAnswerErrors, createTryIt } from "../../form-engine/builder/try-it/try-it.js";
+import type { TryItServerChecks } from "../../form-engine/builder/try-it/try-it-types.js";
 import { formulaFunctionSignatures } from "../../form-engine/core/expressions/function-table.js";
 import type { ComponentDefinition } from "../../form-engine/core/schema/contracts.js";
 import type { ComponentNode } from "../../form-engine/core/schema/types.js";

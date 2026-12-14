@@ -892,7 +892,7 @@ expect(pdf.includes(SIGNER), "datum-pdf.js should carry the signature pass besid
   }
   const MAIN_AGENT_FORBIDDEN = [
     /^engine\/form-engine\/builder\/data-model\//,
-    /^engine\/form-engine\/builder\/web-component\/try-it\.ts$/,
+    /^engine\/form-engine\/builder\/try-it\/try-it\.ts$/,
     /^engine\/form-engine\/agent\/answers\//,
     /\/agentpart-[a-z]+\.ts$/,
     // The body-only helpers (<area>-*.ts) and the mode modules with their designers: a value import from tools.ts would drag one in.

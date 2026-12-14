@@ -18,12 +18,12 @@ import type { InspectorChoice } from "../property-editor/inspector-model.js";
 import type { RuleDescriptor } from "../property-editor/rules-model.js";
 import type { FormulaField } from "../formula/formula-fields.js";
 import type { ValuePathMove } from "../formula/rename.js";
-import type { VariablesSyntax } from "./builder-variables-panel.js";
+import type { VariablesSyntax } from "../variables/builder-variables-panel.js";
 import type { FormulaFunctionsSource } from "./builder-panels.js";
 import type { PdfConfiguration } from "../../core/schema/pdf-layout.js";
 import type { RenderableRuntime } from "../../render/core/runtime-render-bridge.js";
 import type { RenderHostRuntime } from "../../render/web-component/form-renderer-element.js";
-import type { TryCheckProblem, TryPanelView } from "./try-it-types.js";
+import type { TryCheckProblem, TryPanelView } from "../try-it/try-it-types.js";
 
 /** The builder's own mode: the form tree. Always present, never removable. */
 export const PRIMARY_BUILDER_MODE = "form";

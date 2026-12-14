@@ -1665,7 +1665,7 @@ describe("file control", () => {
 
 describe("phone targets and the safe area", () => {
   it("pads the Header and footer panel's footer by the shell's safe-area token and sizes its rows for a finger", async () => {
-    const { CHROME_PANEL_STYLES } = await import("../../form-engine/builder/web-component/builder-chrome-panel.js");
+    const { CHROME_PANEL_STYLES } = await import("../../form-engine/builder/chrome/builder-chrome-panel.js");
     expect(CHROME_PANEL_STYLES).toContain(
       ":host([data-phone]) .inspector-footer { padding-bottom: calc(var(--db-space-3) + var(--db-safe-bottom"
     );

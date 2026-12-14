@@ -30,8 +30,8 @@ import { parseComponentPath, stringifyComponentPath } from "../../core/tree/comp
 import { FormEventType, type PageBlockedEventData, type PageChangedEventData } from "../../core/events/event-types.js";
 import type { FormEvent } from "../../core/events/event-bus.js";
 import { TRY_SUBMISSION_FAILED_MESSAGE, trySubmissionReference } from "../controller/try-submission.js";
-import { esc } from "./builder-shared.js";
-import { hasSubmitButton, starterSubmitButton } from "./starter-submit.js";
+import { esc } from "../web-component/builder-shared.js";
+import { hasSubmitButton, starterSubmitButton } from "../web-component/starter-submit.js";
 import type { BuilderWords } from "../logic/builder-texts.js";
 import type {
   CanvasScenarioShowing,

@@ -6,7 +6,7 @@ import {
   DATUM_BUILDER_CHROME_PANEL_TAG,
   defineBuilderChromePanel,
   type DatumBuilderChromePanelElement
-} from "../../form-engine/builder/web-component/builder-chrome-panel.js";
+} from "../../form-engine/builder/chrome/builder-chrome-panel.js";
 import {
   DATUM_BUILDER_PROPERTIES_TAG,
   defineBuilderPanels,

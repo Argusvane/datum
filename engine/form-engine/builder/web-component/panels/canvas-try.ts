@@ -14,7 +14,7 @@ import { loadChunk } from "../../retrying-import.js";
 import type { CanvasScenarioShowing, TestsRecordListener, TestsShowingGivens } from "../../form-tests/tests-model.js";
 import type { ComponentNode } from "../../../core/schema/types.js";
 import { FormEventType } from "../../../core/events/event-types.js";
-import type { TryItController } from "../try-it-types.js";
+import type { TryItController } from "../../try-it/try-it-types.js";
 import { esc } from "../builder-shared.js";
 import { kernelJsonAnswers } from "../../../core/state/submittable-fold.js";
 import { authorCalendarDay } from "../../author-day.js";
@@ -47,9 +47,9 @@ function showingSourceIds(root: ComponentNode): Map<string, string> {
  * first time the author tries the form. A rejected load is forgotten (`loadChunk`), never kept
  * with `??=`, so Try again asks the network again.
  */
-type TryItModule = typeof import("../try-it.js");
+type TryItModule = typeof import("../../try-it/try-it.js");
 
-const tryItChunk = { fetch: () => import("../try-it.js") };
+const tryItChunk = { fetch: () => import("../../try-it/try-it.js") };
 
 function loadTryIt(): Promise<TryItModule> {
   return loadChunk(tryItChunk);

@@ -9,7 +9,7 @@ import {
   builtInFunctionRows,
   feelPath,
   type VariableGroup
-} from "../../form-engine/builder/web-component/builder-variables-panel.js";
+} from "../../form-engine/builder/variables/builder-variables-panel.js";
 
 /**
  * A form with every shape the panel must describe: a plain field, a field in a data-scoping
