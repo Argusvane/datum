@@ -82,7 +82,10 @@ const KERNEL = "PDFAcroForm"; // pdf-lib (check-bundles.mjs KERNEL)
 // calculation reading a key no component owns refused, a lock only the server decides worded on its
 // own, rows past the row cap left uncounted and the options a host draws for a choice (347,734 B,
 // 339.6 KB measured), plus 3 KB, rounded up.
-export const budgets = { "datum-engine.js": 343 };
+// Raised to 347 when the runtime's answer-shape rules, its submission signing, envelopes and handlers
+// became classes of their own beside FormRuntime: the same code reached through a field, and each
+// class's constructor (351,750 B, 343.5 KB measured), plus 3 KB, rounded up.
+export const budgets = { "datum-engine.js": 347 };
 
 export default function guard({ files, read, expect, sourcesOf }) {
   const name = "datum-engine.js";

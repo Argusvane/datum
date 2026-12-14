@@ -62,26 +62,8 @@ import { kernelRowFields, kernelUnownedRuleReads } from "../../validation/wasm/p
 import { RuntimeOrchestrator } from "./runtime-orchestrator.js";
 import { DraftError, type DraftStore, type FormDraftSummary } from "../../persistence/core/draft-store.js";
 import { assertDraftCompatible, type DraftCompatibilityPolicy } from "../../persistence/core/draft-compatibility.js";
-import {
-  canonicalizeSubmission,
-  signedCanonicalOf,
-  type CanonicalSubmission,
-  type SubmissionVersionContext
-} from "../../core/submission/canonical-submission.js";
+import { type CanonicalSubmission, type SubmissionVersionContext } from "../../core/submission/canonical-submission.js";
 import { SubmissionModeRegistry } from "../../core/submission/submission-modes.js";
-import type { SubmissionHandlerDefinition } from "../../core/submission/submission-handler.js";
-import {
-  DEFAULT_SUBMISSION_SIGNING_FORMAT,
-  normalizeSigningFormat,
-  signingStatementOf,
-  type SignedSubmissionDocument,
-  type SigningProvider,
-  type SignatureResult,
-  type SignatureParticipant,
-  type SubmissionSigningFormat
-} from "../../core/submission/signing.js";
-import { assertEnvelopeComplete } from "../../core/submission/envelope-completeness.js";
-import { SIGNATURE_COMPONENT_TYPE } from "../../core/schema/signature.js";
 import type { ComponentRegistry } from "../../registry/components/component-registry.js";
 import type { PdfRenditionRegistry } from "../../registry/pdf/pdf-rendition-registry.js";
 import { resolveLocalizedText } from "../../core/localization/localized-text.js";
@@ -98,7 +80,7 @@ import type { FormError, HostError } from "../../core/errors/form-error.js";
 import type { ComponentNode, ComponentPath } from "../../core/schema/types.js";
 import type { FormDraft } from "../../persistence/core/draft-store.js";
 import { PluginLifecycle } from "../../plugins/lifecycle/plugin-lifecycle.js";
-import { PluginPlatform, type PluginPlatformResult } from "../../plugins/platform/plugin-platform.js";
+import { type PluginPlatformResult } from "../../plugins/platform/plugin-platform.js";
 import { ValidationPipeline, type ValidationPipelineResult } from "../../validation/core/validation-pipeline.js";
 import { PathValidationRuns, type PathRunOutcome } from "./path-validation-runs.js";
 import { readValidateOnSetting } from "../../core/schema/validate-on-setting.js";
@@ -122,7 +104,6 @@ import {
   type KernelChoiceOptions
 } from "../../validation/wasm/portable-options.js";
 import { ServerValidationRunner } from "../../validation/server/server-validation.js";
-import type { PluginRegistry } from "../../registry/plugins/plugin-registry.js";
 import type { FormulaErrorPolicy } from "../../core/expressions/expression.js";
 import type { FormulaFunctionSignature, FormulaProblem } from "../../core/expressions/formula-types.js";
 import {
@@ -149,6 +130,9 @@ import type {
 } from "./form-runtime-types.js";
 import { compileFormDefinition } from "./compile-form-definition.js";
 import { AnswerShapes, entryKeyOf } from "./answer-shapes.js";
+import { SubmissionEnvelopes } from "./submission/submission-envelope.js";
+import { SubmissionHandlers } from "./submission/submission-handlers.js";
+import { SubmissionSigning, signatureParticipantsOf } from "./submission/submission-signing.js";
 
 export {
   FormulaError,
@@ -431,17 +415,12 @@ export class FormRuntime {
   private readonly versionContext: RuntimeVersionContext | undefined;
   private readonly submissionVersionContext: SubmissionVersionContext | undefined;
   private readonly serverServicesProvider: (() => Record<string, unknown>) | undefined;
-  private readonly signingProvider: SigningProvider | undefined;
-  private readonly signingProviders: SigningProvider[];
-  private readonly signingFormat: SubmissionSigningFormat;
-  private readonly signingStatement: string | undefined;
-  private readonly defaultSignWith: string | undefined;
+  /** The host's signing providers and format, and what signing does to a submission. */
+  private readonly signing: SubmissionSigning;
   private readonly componentRegistry: ComponentRegistry | undefined;
   /** The installed plugins' PDF renditions, from the platform's registry. */
   private readonly pluginPdfRenditions: PdfRenditionRegistry | undefined;
   private readonly draftCompatibilityPolicy: DraftCompatibilityPolicy | undefined;
-  private readonly pluginRegistryRef: PluginRegistry | undefined;
-  private readonly pluginPlatformRef: PluginPlatform | undefined;
   /** The submission in flight and what it was asked, so a second call can join or be refused. */
   private submitInFlight:
     { request: readonly [string, SubmissionVersionContext, SubmitOptions]; result?: Promise<SubmitResult> } | undefined;
@@ -453,7 +432,9 @@ export class FormRuntime {
    */
   private submitCallbacksRunning = 0;
   /** Post-acceptance handlers: from `submissionHandlerRegistry` then installed plugins. */
-  private readonly submissionHandlers: SubmissionHandlerDefinition[] = [];
+  private readonly submissionHandlers: SubmissionHandlers;
+  /** The envelope a submission sends, under the version context the registries complete. */
+  private readonly envelopes: SubmissionEnvelopes;
   /** What the plugin platform installed for this runtime, when one was given. */
   private installedPluginsResult: PluginPlatformResult | undefined;
   private readonly tree: ComponentTree;
@@ -585,18 +566,10 @@ export class FormRuntime {
     this.versionContext = deps.versionContext;
     this.submissionVersionContext = deps.submissionVersionContext;
     this.serverServicesProvider = deps.serverServicesProvider;
-    this.signingProvider = deps.signingProvider;
-    this.signingProviders = deps.signingProviders ?? [];
-    this.signingFormat = deps.signing
-      ? normalizeSigningFormat({ ...DEFAULT_SUBMISSION_SIGNING_FORMAT, ...deps.signing })
-      : DEFAULT_SUBMISSION_SIGNING_FORMAT;
-    this.signingStatement = signingStatementOf(deps.signing?.statement);
-    this.defaultSignWith = deps.signWith !== undefined && deps.signWith !== "" ? deps.signWith : undefined;
+    this.signing = new SubmissionSigning(deps);
     this.componentRegistry = deps.componentRegistry;
     this.pluginPdfRenditions = deps.pluginPlatform?.pdfRenditions;
     this.draftCompatibilityPolicy = deps.draftCompatibilityPolicy;
-    this.pluginRegistryRef = deps.pluginRegistry;
-    this.pluginPlatformRef = deps.pluginPlatform;
     this.pdfConfigurationSource = deps.pdfConfiguration;
     this.journeyConfigurationSource = deps.journeyConfiguration;
     const sourceTimeout = deps.dataSourceTimeoutMs;
@@ -604,8 +577,9 @@ export class FormRuntime {
       typeof sourceTimeout === "number" && Number.isFinite(sourceTimeout) && sourceTimeout >= 0
         ? sourceTimeout
         : DEFAULT_DATA_SOURCE_TIMEOUT_MS;
+    this.submissionHandlers = new SubmissionHandlers(this.eventBus);
     if (deps.submissionHandlerRegistry) {
-      this.submissionHandlers.push(...deps.submissionHandlerRegistry.listLatest());
+      this.submissionHandlers.add(deps.submissionHandlerRegistry.listLatest());
     }
     // The host's row cap: a positive safe integer or nothing. A wrong one is refused here, not
     // read as the default, which may be higher than the host meant.
@@ -670,6 +644,14 @@ export class FormRuntime {
       rowsCap: this.rowsCapValue,
       // The orchestrator comes next; nothing asks for a key's component before it does.
       componentIdForPath: (key) => this.orchestrator.componentIdForPath(key)
+    });
+    this.envelopes = new SubmissionEnvelopes({
+      form,
+      tree: this.tree,
+      componentRegistry: this.componentRegistry,
+      pluginRegistry: deps.pluginRegistry,
+      pluginPlatform: deps.pluginPlatform,
+      installedPlugins: () => this.installedPluginsResult
     });
     this.errorStore.setTree(this.tree);
     this.registerCollections();
@@ -793,7 +775,7 @@ export class FormRuntime {
       // Plugin-contributed runtime hooks run after host hooks.
       this.hooks = mergeFormHooks(this.hooks, result.mergedHooks);
       // Plugin-contributed submission handlers run after any host-registered ones.
-      this.submissionHandlers.push(...result.mergedSubmissionHandlers);
+      this.submissionHandlers.add(result.mergedSubmissionHandlers);
       // Plugin-contributed validators run after the host's stages (deterministic ones first,
       // as the pipeline orders them).
       this.validationPipeline = this.validationPipeline.withStages(result.mergedValidators);
@@ -4590,14 +4572,8 @@ export class FormRuntime {
 
     // Enrich the version context with manifests from the registries, then require
     // completeness before acceptance.
-    const enrichedContext = this.enrichVersionContext(versionContext, mode.serverValidation);
-    const completeness = assertEnvelopeComplete(enrichedContext, {
-      // Component-manifest coverage is only enforceable when a registry can supply and
-      // verify versions; runtime/renderer/schema/plugin/server manifests are always checked.
-      componentTypes: this.componentRegistry ? this.formComponentTypes() : [],
-      pluginVersions: this.installedPluginVersions(),
-      requireServer: mode.serverValidation
-    });
+    const enrichedContext = this.envelopes.enrichVersionContext(versionContext, mode.serverValidation);
+    const completeness = this.envelopes.completeness(enrichedContext, mode.serverValidation);
     if (!completeness.complete) {
       const envelopeErrors: FormError[] = completeness.missing.map((field, index) => ({
         id: `envelope_${index}`,
@@ -4620,7 +4596,7 @@ export class FormRuntime {
     }
 
     // Canonicalization is required before signing or cross-runtime comparison.
-    let canonicalSubmission: CanonicalSubmission = this.submissionEnvelope(
+    let canonicalSubmission: CanonicalSubmission = this.envelopes.envelope(
       enrichedContext,
       this.stateStore.snapshot().locale,
       submissionValues,
@@ -4628,101 +4604,29 @@ export class FormRuntime {
     );
 
     // Signing (optional; required when the mode requests it, or when the call names a
-    // provider — a button's `signature` option). The format says what the provider
-    // sees and where its result lands.
-    let signatures: SignatureResult[] | undefined;
-    let signed: SignedSubmissionDocument | undefined;
-    const format = options.signing
-      ? normalizeSigningFormat({ ...this.signingFormat, ...options.signing })
-      : this.signingFormat;
-    // A call's statement replaces the host's; an empty one clears it.
-    const statement =
-      options.signing?.statement !== undefined ? signingStatementOf(options.signing.statement) : this.signingStatement;
-    // The call's provider, else the one the host requires for every submission.
-    const signWith = options.signWith ?? this.defaultSignWith;
-    const wantsSigning = signWith !== undefined || mode.sign;
-    if (wantsSigning) {
-      const provider = this.resolveSigningProvider(signWith);
-      if (!provider) {
-        const missingErrors: FormError[] = [
-          {
-            id: "signing_0",
-            code: "signing.providerMissing",
-            message:
-              signWith !== undefined
-                ? `The submission could not be signed: no signing provider "${signWith}" is registered.`
-                : "The submission could not be signed: no signing provider is registered.",
-            stage: "signing",
-            source: "custom" as const,
-            ...(signWith !== undefined ? { parameters: { signWith } } : {})
-          }
-        ];
-        this.rejectSubmission(missingErrors, "runtime");
-        this.eventBus.publish({
-          id: "submission_failed",
-          type: FormEventType.SUBMISSION_FAILED,
-          timestamp: Date.now(),
-          source: "runtime",
-          formId: this.form.id,
-          data: { modeId, reason: "signing-provider-missing", ...(signWith !== undefined ? { signWith } : {}) }
-        });
-        return { accepted: false, errors: missingErrors };
-      }
-      let results: SignatureResult[];
-      try {
-        results = await provider.sign({
-          canonical: signedCanonicalOf(canonicalSubmission, format.scope, statement),
-          participants: this.signatureParticipants(),
-          modeId,
-          format,
-          ...(signWith !== undefined ? { signWith } : {}),
-          ...(options.trigger ? { trigger: options.trigger } : {}),
-          ...(statement !== undefined ? { statement } : {})
-        });
-      } catch (error) {
-        // A provider that could not sign — a dismissed passkey prompt, no token registered —
-        // fails the submission the way a missing provider does: never delivered unsigned.
-        const message = error instanceof Error ? error.message : String(error);
-        const errorCode =
-          error && typeof error === "object" && "code" in error ? String((error as { code: unknown }).code) : undefined;
-        const failedErrors: FormError[] = [
-          {
-            id: "signing_1",
-            code: "signing.failed",
-            message: `The submission could not be signed: ${message}`,
-            stage: "signing",
-            source: "custom" as const,
-            parameters: { providerId: provider.id, message, ...(errorCode ? { errorCode } : {}) }
-          }
-        ];
-        this.rejectSubmission(failedErrors, "runtime");
-        this.eventBus.publish({
-          id: "submission_failed",
-          type: FormEventType.SUBMISSION_FAILED,
-          timestamp: Date.now(),
-          source: "runtime",
-          formId: this.form.id,
-          data: {
-            modeId,
-            reason: "signing-failed",
-            providerId: provider.id,
-            message,
-            ...(errorCode ? { errorCode } : {})
-          }
-        });
-        return { accepted: false, errors: failedErrors };
-      }
-      signatures = results.map((result) => ({
-        ...result,
-        format: result.format ?? format,
-        ...(statement !== undefined && result.statement === undefined ? { statement } : {})
-      }));
-      if (format.placement === "wrapper") {
-        signed = { format, payload: canonicalSubmission, signatures };
-      } else {
-        canonicalSubmission = { ...canonicalSubmission, signatures };
-      }
+    // provider — a button's `signature` option).
+    const signing = await this.signing.sign({
+      canonical: canonicalSubmission,
+      modeId,
+      modeSigns: mode.sign,
+      options,
+      participants: () => signatureParticipantsOf(this.form, this.tree)
+    });
+    if ("refused" in signing) {
+      const { errors, data } = signing.refused;
+      this.rejectSubmission(errors, "runtime");
+      this.eventBus.publish({
+        id: "submission_failed",
+        type: FormEventType.SUBMISSION_FAILED,
+        timestamp: Date.now(),
+        source: "runtime",
+        formId: this.form.id,
+        data: { modeId, ...data }
+      });
+      return { accepted: false, errors };
     }
+    const { signatures, signed } = signing;
+    canonicalSubmission = signing.canonical;
 
     const submissionId = `${this.form.id}:${Date.now()}`;
     this.stateStore.completeSubmission(submissionId);
@@ -4738,7 +4642,7 @@ export class FormRuntime {
         submissionId,
         sign: mode.sign,
         signatureCount: signatures?.length ?? 0,
-        ...(signatures ? { signWith: signWith ?? this.signingProvider?.id, signing: format } : {}),
+        ...(signatures ? { signWith: signing.signedWith, signing: signing.format } : {}),
         serverValidation: mode.serverValidation
       }
     });
@@ -4747,7 +4651,11 @@ export class FormRuntime {
 
     // Post-acceptance delivery. A handler that throws is isolated and reported via
     // SUBMISSION_HANDLER_FAILED + `handlerErrors`; the submission stays accepted.
-    const handlerErrors = await this.runSubmissionHandlers(canonicalSubmission, modeId, signed);
+    const handlerErrors = await this.submissionHandlers.run(canonicalSubmission, {
+      formId: this.form.id,
+      modeId,
+      signed
+    });
 
     await this.hostCallback(true, this.hooks.afterSubmit, () =>
       runHookSeries(
@@ -4795,85 +4703,6 @@ export class FormRuntime {
     this.revealErrorPage();
   }
 
-  /** The signer for this submission: the id the call named (any provider carries it), else the mode's default. */
-  private resolveSigningProvider(signWith: string | undefined): SigningProvider | undefined {
-    if (signWith === undefined) {
-      return this.signingProvider;
-    }
-    if (this.signingProvider?.id === signWith) {
-      return this.signingProvider;
-    }
-    return this.signingProviders.find((provider) => provider.id === signWith);
-  }
-
-  private async runSubmissionHandlers(
-    submission: CanonicalSubmission,
-    modeId: string,
-    signed: SignedSubmissionDocument | undefined
-  ): Promise<Array<{ id: string; message: string }>> {
-    const handlerErrors: Array<{ id: string; message: string }> = [];
-    for (const handler of this.submissionHandlers) {
-      try {
-        await handler.handle(submission, {
-          modeId,
-          formId: this.form.id,
-          ...(signed ? { signed } : {})
-        });
-      } catch (error) {
-        const message = error instanceof Error ? error.message : String(error);
-        handlerErrors.push({ id: handler.id, message });
-        this.eventBus.publish({
-          id: `submission_handler_failed_${handler.id}_${Date.now()}`,
-          type: FormEventType.SUBMISSION_HANDLER_FAILED,
-          timestamp: Date.now(),
-          source: "runtime",
-          formId: this.form.id,
-          data: { modeId, handlerId: handler.id, message }
-        });
-      }
-    }
-    return handlerErrors;
-  }
-
-  private formComponentTypes(): string[] {
-    const types = new Set<string>([this.form.root.type]);
-    for (const node of this.tree.descendantsOf(this.form.root.id)) {
-      types.add(node.type);
-    }
-    return [...types];
-  }
-
-  private installedPluginVersions(): Record<string, string> {
-    // The plugins the platform installed (what shaped a formula's value), then the engine registry's.
-    const versions: Record<string, string> =
-      this.pluginPlatformRef && this.installedPluginsResult
-        ? this.pluginPlatformRef.pluginVersions(this.installedPluginsResult.installedPluginIds)
-        : {};
-    for (const plugin of this.pluginRegistryRef?.listLatest() ?? []) {
-      versions[plugin.id] = plugin.version;
-    }
-    return versions;
-  }
-
-  /** The canonical envelope over `values`: Submit's, and a journey check's `document`. */
-  private submissionEnvelope(
-    enrichedContext: SubmissionVersionContext,
-    locale: string,
-    values: Record<string, unknown>,
-    journeyId: string | undefined
-  ): CanonicalSubmission {
-    return canonicalizeSubmission({
-      versionContext: enrichedContext,
-      submission: {
-        locale,
-        values,
-        // Which journey the answers were given through — never its path, which a
-        // server works out again from the values.
-        ...(journeyId !== undefined ? { journey: { id: journeyId } } : {})
-      }
-    });
-  }
-
   /**
    * The envelope a journey's check hands its validator: the request's answers, locale and
    * journey under the host's version context, enriched as Submit enriches its own, so a Datum
@@ -4885,76 +4714,11 @@ export class FormRuntime {
     if (!context) {
       return undefined;
     }
-    const enriched = this.enrichVersionContext(
+    const enriched = this.envelopes.enrichVersionContext(
       { ...context, form: { id: context.form.id, version: request.formVersion } },
       false
     );
-    return this.submissionEnvelope(enriched, request.locale, request.values, request.journeyId);
-  }
-
-  private enrichVersionContext(
-    versionContext: SubmissionVersionContext,
-    requireServer: boolean
-  ): SubmissionVersionContext {
-    const components: Record<string, string> = { ...(versionContext.client.components ?? {}) };
-    if (this.componentRegistry) {
-      for (const type of this.formComponentTypes()) {
-        if (!components[type]) {
-          try {
-            components[type] = this.componentRegistry.resolve(type).version;
-          } catch {
-            // Unregistered types are reported by the completeness check.
-          }
-        }
-      }
-    }
-
-    const plugins: Record<string, string> = {
-      ...(versionContext.client.plugins ?? {}),
-      ...this.installedPluginVersions()
-    };
-
-    const enriched: SubmissionVersionContext = {
-      form: versionContext.form,
-      client: {
-        ...versionContext.client,
-        components,
-        plugins
-      }
-    };
-    if (versionContext.server || requireServer) {
-      enriched.server = { ...(versionContext.server ?? {}) };
-    }
-    return enriched;
-  }
-
-  private signatureParticipants(): SignatureParticipant[] {
-    const participants: SignatureParticipant[] = [];
-    for (const node of [this.form.root, ...this.tree.descendantsOf(this.form.root.id)]) {
-      if (node.type !== SIGNATURE_COMPONENT_TYPE) {
-        continue;
-      }
-      const config = node.configuration;
-      if (config && typeof config === "object" && !Array.isArray(config)) {
-        const raw = (config as Record<string, unknown>).participants;
-        if (Array.isArray(raw)) {
-          for (const entry of raw) {
-            if (
-              entry &&
-              typeof entry === "object" &&
-              typeof (entry as { id?: unknown }).id === "string" &&
-              typeof (entry as { role?: unknown }).role === "string"
-            ) {
-              participants.push({
-                id: (entry as { id: string }).id,
-                role: (entry as { role: string }).role
-              });
-            }
-          }
-        }
-      }
-    }
-    return participants;
+    return this.envelopes.envelope(enriched, request.locale, request.values, request.journeyId);
   }
 
   /**
