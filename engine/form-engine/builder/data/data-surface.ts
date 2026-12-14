@@ -665,6 +665,10 @@ export class DatumBuilderDataElement extends BuilderControllerElement {
   }
 
   private onClick(event: Event): void {
+    // A click a script dispatches on the shadow root itself has no element to act on.
+    if (!(event.target instanceof Element)) {
+      return;
+    }
     const target = event.target as HTMLElement;
     const hit = (selector: string): HTMLElement | null => target.closest<HTMLElement>(selector);
     const controller = this.ctrl;
