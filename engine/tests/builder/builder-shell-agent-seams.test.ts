@@ -14,7 +14,7 @@ import { createJourneyBuilderMode } from "../../form-engine/builder/journey-desi
 import { JOURNEY_ROOT_TYPE } from "../../form-engine/builder/journey-designer/journey-mode-model.js";
 import type { DatumBuilderLanguagesElement } from "../../form-engine/builder/languages/languages-surface.js";
 import type { DatumBuilderCanvasElement } from "../../form-engine/builder/web-component/builder-panels.js";
-import type { BuilderMode } from "../../form-engine/builder/web-component/builder-modes.js";
+import type { BuilderMode } from "../../form-engine/builder/web-component/shell/builder-modes.js";
 import {
   defineDatumBuilderElement,
   type BuilderAgentTryParts,

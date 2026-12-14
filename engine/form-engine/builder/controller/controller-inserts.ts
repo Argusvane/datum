@@ -46,7 +46,7 @@ import { isRecord } from "../../core/util/values.js";
 import { textsOf } from "./controller-texts.js";
 import { moveRowKeysInRules, repointCopiedReferences } from "../references/rewrite-rules.js";
 import { FORM_TOO_DEEP, reusedNodes, collectIds } from "./controller-tree-shape.js";
-import { isStarterSubmitButton } from "../web-component/starter-submit.js";
+import { isStarterSubmitButton } from "../starter-submit.js";
 import { collectNodes } from "../../core/tree/walk.js";
 import type {
   AddComponentInit,

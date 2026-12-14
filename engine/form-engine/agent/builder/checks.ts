@@ -25,7 +25,7 @@ import { componentIdProblem, isValidComponentId } from "../../core/tree/componen
 import { findDataKeyProblems } from "../../core/tree/data-scope.js";
 import { inspectorWarnings } from "../../builder/property-editor/inspector-model.js";
 import { builderText } from "../../builder/logic/builder-texts.js";
-import { hasSubmitButton } from "../../builder/web-component/starter-submit.js";
+import { hasSubmitButton } from "../../builder/starter-submit.js";
 import { cutString, pageOf } from "../result-caps.js";
 import type { AgentTool, ToolContext } from "../tool-types.js";
 import { STATE_KEYS, type BuilderCallScope, type BuilderToolsShared } from "./context.js";

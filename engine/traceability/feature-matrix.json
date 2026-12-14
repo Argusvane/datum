@@ -511,8 +511,8 @@
       "engineEvidence": [
         "engine/form-engine/builder/web-component/default-builder-element.ts",
         "engine/form-engine/builder/web-component/builder-panels.ts",
-        "engine/form-engine/builder/web-component/studio-tokens.ts",
-        "engine/form-engine/builder/web-component/builder-outline.ts",
+        "engine/form-engine/builder/web-component/shared/studio-tokens.ts",
+        "engine/form-engine/builder/web-component/panels/builder-outline.ts",
         "engine/tests/builder/builder-shell-move-fixed.test.ts",
         "engine/tests/builder/builder-surfaces-catalog.test.ts",
         "engine/tests/builder/builder-theme-targets.test.ts",
@@ -659,8 +659,8 @@
       "feature": "Builder remembered panels and narrow layout — `persist-panels=\"<key>\"` keeps the open strip panel, the column widths and the inspector's fold across sessions; under 900px the side column and the inspector are drawers over the canvas",
       "engine": "wired",
       "engineEvidence": [
-        "engine/form-engine/builder/web-component/panel-memory.ts",
-        "engine/form-engine/builder/web-component/phone-menu.ts",
+        "engine/form-engine/builder/web-component/shell/panel-memory.ts",
+        "engine/form-engine/builder/web-component/shell/phone-menu.ts",
         "engine/tests/builder/panel-memory.test.ts",
         "engine/tests/builder/builder-phone-menu.test.ts"
       ],

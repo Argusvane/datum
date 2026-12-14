@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it } from "vitest";
-import { rovingToolbar } from "../../form-engine/builder/web-component/toolbar-roving.js";
+import { rovingToolbar } from "../../form-engine/builder/web-component/shared/toolbar-roving.js";
 
 function bar(count: number): HTMLElement {
   const el = document.createElement("div");

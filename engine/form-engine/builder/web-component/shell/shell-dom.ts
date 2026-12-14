@@ -8,7 +8,7 @@ import { BUILDER_DRAG_MIME_TYPE } from "../../drag-drop/html5-drag-drop.js";
 import { escapeHtml } from "../../../render/core/escape-html.js";
 import { DATUM_LOCALE_SELECT_TAG } from "../../../render/web-component/locale-select-element.js";
 import { adoptRootStyles, rootStyleMarkup } from "../../../render/web-component/root-styles.js";
-import { PRIMARY_BUILDER_MODE, type BuilderOpenModeDetail } from "../builder-modes.js";
+import { PRIMARY_BUILDER_MODE, type BuilderOpenModeDetail } from "./builder-modes.js";
 import {
   DATUM_BUILDER_CANVAS_TAG,
   DATUM_BUILDER_FORM_PANEL_TAG,
@@ -20,8 +20,11 @@ import {
   type DatumBuilderPropertiesElement,
   type DatumBuilderToolbarElement
 } from "../builder-panels.js";
-import { DATUM_BUILDER_OUTLINE_TAG, type DatumBuilderOutlineElement } from "../builder-outline.js";
-import { DATUM_BUILDER_FORM_FIELDS_TAG, type DatumBuilderFormFieldsElement } from "../builder-form-fields-panel.js";
+import { DATUM_BUILDER_OUTLINE_TAG, type DatumBuilderOutlineElement } from "../panels/builder-outline.js";
+import {
+  DATUM_BUILDER_FORM_FIELDS_TAG,
+  type DatumBuilderFormFieldsElement
+} from "../panels/builder-form-fields-panel.js";
 import type { BuilderLogicOpenTestDetail, BuilderLogicWriteTestDetail } from "../../form-tests/tests-model.js";
 import { CHROME_PANEL_TAG as DATUM_BUILDER_CHROME_PANEL_TAG } from "../../chrome/chrome-panel-loader.js";
 import { VARIABLES_PANEL_TAG as DATUM_BUILDER_VARIABLES_PANEL_TAG } from "../../variables/variables-panel-loader.js";

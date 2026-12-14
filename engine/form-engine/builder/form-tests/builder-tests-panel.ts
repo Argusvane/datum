@@ -99,8 +99,8 @@ import {
   unsavedChangesPromptHtml,
   unsavedAnswerOf
 } from "../web-component/builder-shared.js";
-import { showBuilderModal } from "../web-component/modal-place.js";
-import { panelMemoryStore } from "../web-component/panel-memory.js";
+import { showBuilderModal } from "../web-component/shared/modal-place.js";
+import { panelMemoryStore } from "../web-component/shell/panel-memory.js";
 import { hold } from "../held.js";
 import { menuItemsOf, rovingIndex } from "../web-component/shared/menu-keys.js";
 import {

@@ -10,7 +10,7 @@ import type { PdfFontProvider, PdfRenderProvider } from "../../render/pdf/pdf-pr
 import type { BuilderController } from "../controller/builder-controller.js";
 import type { DatumFormRendererElement } from "../../render/web-component/form-renderer-element.js";
 import type { BuilderPreviewRuntime } from "../preview/builder-preview-runtime.js";
-import type { BuilderMode, BuilderTrySession } from "../web-component/builder-modes.js";
+import type { BuilderMode, BuilderTrySession } from "../web-component/shell/builder-modes.js";
 // A type only: the canvas is eager code, and a value import from the Tests chunk would pull it into the entry.
 import type { CanvasScenarioShowing, TestsAssertSnapshot, TestsRecordListener } from "../form-tests/tests-model.js";
 

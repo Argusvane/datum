@@ -28,7 +28,7 @@ import {
   FORM_TESTS_FIXTURE_SCENARIOS,
   fixtureWithTests
 } from "../form-tests/fixtures/form-tests-fixture.js";
-import { panelMemoryStore } from "../../form-engine/builder/web-component/panel-memory.js";
+import { panelMemoryStore } from "../../form-engine/builder/web-component/shell/panel-memory.js";
 
 /**
  * The Tests panel element: the list with its dots, Run all and

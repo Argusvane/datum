@@ -20,11 +20,11 @@ import { escapeHtml } from "../../render/core/escape-html.js";
 import { placePopover } from "../popover-place.js";
 import { composingKey } from "../composing-key.js";
 import { hold, newest } from "../held.js";
-import { beginDialogDrag, captureDialogFrame, type DialogFrameState } from "../web-component/dialog-frame.js";
+import { beginDialogDrag, captureDialogFrame, type DialogFrameState } from "../web-component/shared/dialog-frame.js";
 import type { PdfAreaReport, PdfFillReport } from "../../render/pdf/pdf-abi.js";
 import type { PdfTemplateOption } from "../../render/pdf/pdf-provider.js";
 import type { RenderFormPdfResult } from "../../render/pdf/pdf-service.js";
-import { showBuilderModal } from "../web-component/modal-place.js";
+import { showBuilderModal } from "../web-component/shared/modal-place.js";
 
 // --- shared -------------------------------------------------------------------------------
 

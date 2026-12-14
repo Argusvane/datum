@@ -16,7 +16,7 @@ import {
   type BuilderModeChangeDetail,
   type BuilderModeContext,
   type BuilderModeErrorDetail
-} from "../builder-modes.js";
+} from "./builder-modes.js";
 import { addressOf, resolveText } from "../../../core/localization/translations.js";
 import { isDesignerWorkspace, workspaceForMode } from "./workspace-ids.js";
 import { documentNoun, documentKind, capitalized } from "./document-words.js";

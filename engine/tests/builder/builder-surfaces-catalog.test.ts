@@ -7,10 +7,10 @@ import {
   dataModelRowHtml
 } from "../../form-engine/builder/data/data-model-import.js";
 import { schemaTypeText } from "../../form-engine/builder/data/schema-rows.js";
-import { phoneMenuButtonName } from "../../form-engine/builder/web-component/phone-menu.js";
+import { phoneMenuButtonName } from "../../form-engine/builder/web-component/shell/phone-menu.js";
 import { tryPanelHtml } from "../../form-engine/builder/try-it/try-it.js";
 import type { TryPanelView } from "../../form-engine/builder/try-it/try-it-types.js";
-import { formulaSettingsSectionHtml } from "../../form-engine/builder/web-component/formula-settings.js";
+import { formulaSettingsSectionHtml } from "../../form-engine/builder/web-component/panels/formula-settings.js";
 import { validateComponentCssClasses } from "../../form-engine/builder/property-editor/css-classes.js";
 import type { DataModelNode } from "../../form-engine/builder/data-model/data-model.js";
 

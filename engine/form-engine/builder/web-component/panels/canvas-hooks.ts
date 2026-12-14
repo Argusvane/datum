@@ -35,15 +35,15 @@
  *
  * The only module of the builder that draws with lit: the renderer's one copy (render/live/lit.ts).
  */
-import { html, nothing, unsafeHTML, type TemplateResult } from "../../render/live/lit.js";
-import type { CanvasHooks, FormRegion } from "../../render/live/renderer.js";
-import type { View } from "../../render/live/contract.js";
-import type { RenderComponentModel } from "../../render/core/component-model.js";
-import { readInlineOptions } from "../../core/schema/inline-options.js";
-import { readSourceId } from "../../core/schema/data-source-capability.js";
-import { DATA_GRID_COMPONENT_TYPE } from "../../core/schema/data-grid.js";
-import { defaultIconSet, renderIcon, type IconSet } from "../../render/icons/icon-set.js";
-import { builderText, type BuilderTextOptions } from "../logic/builder-texts.js";
+import { html, nothing, unsafeHTML, type TemplateResult } from "../../../render/live/lit.js";
+import type { CanvasHooks, FormRegion } from "../../../render/live/renderer.js";
+import type { View } from "../../../render/live/contract.js";
+import type { RenderComponentModel } from "../../../render/core/component-model.js";
+import { readInlineOptions } from "../../../core/schema/inline-options.js";
+import { readSourceId } from "../../../core/schema/data-source-capability.js";
+import { DATA_GRID_COMPONENT_TYPE } from "../../../core/schema/data-grid.js";
+import { defaultIconSet, renderIcon, type IconSet } from "../../../render/icons/icon-set.js";
+import { builderText, type BuilderTextOptions } from "../../logic/builder-texts.js";
 
 export interface CanvasHooksOptions {
   selectedId: string | undefined;

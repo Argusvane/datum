@@ -18,7 +18,7 @@
  * mounted in — a shadow root or the document — as an adopted sheet, which survives a panel
  * replacing its markup.
  */
-import { keepRootStylesFirst } from "../../render/web-component/root-styles.js";
+import { keepRootStylesFirst } from "../../../render/web-component/root-styles.js";
 import { json } from "@codemirror/lang-json";
 import { HighlightStyle, bracketMatching, foldGutter, indentOnInput, syntaxHighlighting } from "@codemirror/language";
 import { Annotation, type AnnotationType, EditorState, type Extension } from "@codemirror/state";

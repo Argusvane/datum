@@ -79,7 +79,7 @@ import {
   type LanguagesRow,
   type LanguagesTexts
 } from "./languages-model.js";
-import { showBuilderModal } from "../web-component/modal-place.js";
+import { showBuilderModal } from "../web-component/shared/modal-place.js";
 import { isRecord } from "../../core/util/values.js";
 import { cssAttrValue } from "../web-component/shared/selectors.js";
 import {

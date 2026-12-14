@@ -14,7 +14,7 @@ import {
   type IconSet
 } from "../../../render/icons/icon-set.js";
 import { BUILTIN_ICON_ATTRS } from "../../../render/icons/builtin-icons.js";
-import { PALETTE_GLYPH_BODIES, PALETTE_GLYPH_VIEWBOX } from "../palette-glyphs.js";
+import { PALETTE_GLYPH_BODIES, PALETTE_GLYPH_VIEWBOX } from "./palette-glyphs.js";
 import type { DatumIconName } from "../../../render/icons/icon-names.js";
 import { escapeHtml } from "../../../render/core/escape-html.js";
 import type { UnsavedChangesDecision } from "../../controller/controller-types.js";

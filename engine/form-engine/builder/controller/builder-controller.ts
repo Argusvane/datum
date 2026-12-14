@@ -30,7 +30,7 @@ import {
   holdsData,
   type DataKeyProblem
 } from "../../core/tree/data-scope.js";
-import { newRemoteLoadToken } from "../web-component/remote-images.js";
+import { newRemoteLoadToken } from "../web-component/shared/remote-images.js";
 import type { TranslationCatalog } from "../../core/schema/contracts.js";
 import { supportedLocaleCodes, supportedLocaleOptions } from "../../core/localization/supported-locales.js";
 import {

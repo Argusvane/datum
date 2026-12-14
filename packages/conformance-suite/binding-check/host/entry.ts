@@ -28,7 +28,7 @@ export function createJourneyPageFeature(): ReturnType<typeof createBareJourneyP
   return createBareJourneyPageFeature(EagerJourneyReviewKit);
 }
 // CNV: the builder canvas's hooks (selection nodes, inert leaves, drop zones), which the tester lays over a fixture the way the builder does.
-export { buildCanvasHooks } from "../../../../engine/form-engine/builder/web-component/canvas-hooks.js";
+export { buildCanvasHooks } from "../../../../engine/form-engine/builder/web-component/panels/canvas-hooks.js";
 // PRT and PDF: the renderer's print path and the PDF theme ladder, for a binding's print and PDF themes.
 export {
   basicPrintTheme,

@@ -26,8 +26,8 @@ import {
   unsavedChangesPromptHtml,
   unsavedAnswerOf
 } from "../web-component/builder-shared.js";
-import { SURFACE_SHEET_STYLES, SurfaceSheet } from "../web-component/surface-sheet.js";
-import { mountJsonViewerAfter } from "../web-component/json-viewer-loader.js";
+import { SURFACE_SHEET_STYLES, SurfaceSheet } from "../web-component/shared/surface-sheet.js";
+import { mountJsonViewerAfter } from "../web-component/shared/json-viewer-loader.js";
 import { canDefineCustomElements } from "../../render/web-component/custom-element-base.js";
 import { BuilderControllerElement } from "../web-component/controller-element.js";
 import { defaultHiddenValueBehaviorFor, type HiddenValueBehavior } from "../../core/state/effective-state.js";
@@ -50,7 +50,13 @@ import {
   restoreResultsFocus,
   type BuilderDataModelApplyDetail
 } from "./data-model-import.js";
-import { MODAL_BACKDROP_CLIP, MODAL_H, MODAL_INSET, MODAL_W, showBuilderModal } from "../web-component/modal-place.js";
+import {
+  MODAL_BACKDROP_CLIP,
+  MODAL_H,
+  MODAL_INSET,
+  MODAL_W,
+  showBuilderModal
+} from "../web-component/shared/modal-place.js";
 import { attrSelector } from "../web-component/shared/selectors.js";
 import {
   attributesSelector,

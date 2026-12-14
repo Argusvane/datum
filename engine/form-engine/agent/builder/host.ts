@@ -34,7 +34,7 @@ import type { BuilderController } from "../../builder/controller/builder-control
 import { loadDataModelPlan, type DataModelPlanModule } from "../../builder/data/data-model-plan-loader.js";
 import { formulaEditorLoaded, type FormulaEditorModule } from "../../builder/formula/formula-editor-loader.js";
 import { BuilderWords } from "../../builder/logic/builder-texts.js";
-import type { BuilderFeature } from "../../builder/web-component/builder-features.js";
+import type { BuilderFeature } from "../../builder/web-component/shell/builder-features.js";
 import { loadTestsPanel, type TestsPanelModule } from "../../builder/form-tests/tests-panel-loader.js";
 import type {
   BuilderAgentLanguageInputs,
@@ -42,7 +42,7 @@ import type {
   BuilderWorkspace
 } from "../../builder/web-component/default-builder-element.js";
 import type { FormulaFunctionsSource } from "../../builder/web-component/builder-panels.js";
-import type { BuilderDocument, BuilderTrySession } from "../../builder/web-component/builder-modes.js";
+import type { BuilderDocument, BuilderTrySession } from "../../builder/web-component/shell/builder-modes.js";
 import type { TryCheckOutcome, TrySubmitOutcome } from "../../builder/try-it/try-it-types.js";
 import type { JourneyBuilderMode, NewJourneyOptions } from "../../builder/journey-designer/journey-builder-mode.js";
 import type {

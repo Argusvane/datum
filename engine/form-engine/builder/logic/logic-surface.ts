@@ -44,7 +44,7 @@ import {
   unsavedChangesPromptHtml,
   unsavedAnswerOf
 } from "../web-component/builder-shared.js";
-import { SURFACE_SHEET_STYLES, SurfaceSheet } from "../web-component/surface-sheet.js";
+import { SURFACE_SHEET_STYLES, SurfaceSheet } from "../web-component/shared/surface-sheet.js";
 import { canDefineCustomElements } from "../../render/web-component/custom-element-base.js";
 import { BuilderControllerElement } from "../web-component/controller-element.js";
 import { isEmptyValue } from "../../validation/core/field-constraints.js";
@@ -119,7 +119,7 @@ import type {
   BuilderLogicWriteTestDetail,
   TestsPinsOf
 } from "../form-tests/tests-model.js";
-import { showBuilderModal } from "../web-component/modal-place.js";
+import { showBuilderModal } from "../web-component/shared/modal-place.js";
 import { cssAttrValue } from "../web-component/shared/selectors.js";
 import {
   attributesSelector,

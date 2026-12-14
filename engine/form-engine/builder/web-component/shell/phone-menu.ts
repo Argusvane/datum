@@ -3,8 +3,8 @@
  * the shell fills in. Pure, so the rows can be read and tested apart from the shell. The host's
  * own bar controls are not here: the shell moves their slots into the drawer's last section.
  */
-import { escapeHtml } from "../../render/core/escape-html.js";
-import { BuilderWords } from "../logic/builder-texts.js";
+import { escapeHtml } from "../../../render/core/escape-html.js";
+import { BuilderWords } from "../../logic/builder-texts.js";
 
 /** One row: a button that runs `go` (see the shell's onMenuGo), or a switch. */
 export interface PhoneMenuRow {

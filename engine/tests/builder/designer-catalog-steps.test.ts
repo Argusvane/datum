@@ -11,7 +11,7 @@ import {
   type PdfBuilderMode,
   type PdfBuilderModeOptions
 } from "../../form-engine/builder/pdf-designer/pdf-builder-mode.js";
-import type { BuilderModeContext } from "../../form-engine/builder/web-component/builder-modes.js";
+import type { BuilderModeContext } from "../../form-engine/builder/web-component/shell/builder-modes.js";
 import { sourceHash, type FormTranslations } from "../../form-engine/core/localization/translations.js";
 import type { JourneyConfiguration } from "../../form-engine/core/schema/journey.js";
 import type { PdfConfiguration, PdfGeneratedLayout } from "../../form-engine/core/schema/pdf-layout.js";

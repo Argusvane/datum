@@ -11,19 +11,19 @@
  * controller's unsaved-edits guard and re-points the three panels; the shell never learns what
  * a mode edits. The form is the primary mode, always present; the PDF designer registers another.
  */
-import type { BuilderController, BuilderRootSetting, TranslatableText } from "../controller/builder-controller.js";
-import type { BuilderTextCatalog, BuilderTextOptions } from "../logic/builder-texts.js";
-import type { OutsideDocument } from "../../core/localization/locale-documents.js";
-import type { InspectorChoice } from "../property-editor/inspector-model.js";
-import type { RuleDescriptor } from "../property-editor/rules-model.js";
-import type { FormulaField } from "../formula/formula-fields.js";
-import type { ValuePathMove } from "../formula/rename.js";
-import type { VariablesSyntax } from "../variables/builder-variables-panel.js";
-import type { FormulaFunctionsSource } from "./builder-panels.js";
-import type { PdfConfiguration } from "../../core/schema/pdf-layout.js";
-import type { RenderableRuntime } from "../../render/core/runtime-render-bridge.js";
-import type { RenderHostRuntime } from "../../render/web-component/form-renderer-element.js";
-import type { TryCheckProblem, TryPanelView } from "../try-it/try-it-types.js";
+import type { BuilderController, BuilderRootSetting, TranslatableText } from "../../controller/builder-controller.js";
+import type { BuilderTextCatalog, BuilderTextOptions } from "../../logic/builder-texts.js";
+import type { OutsideDocument } from "../../../core/localization/locale-documents.js";
+import type { InspectorChoice } from "../../property-editor/inspector-model.js";
+import type { RuleDescriptor } from "../../property-editor/rules-model.js";
+import type { FormulaField } from "../../formula/formula-fields.js";
+import type { ValuePathMove } from "../../formula/rename.js";
+import type { VariablesSyntax } from "../../variables/builder-variables-panel.js";
+import type { FormulaFunctionsSource } from "../builder-panels.js";
+import type { PdfConfiguration } from "../../../core/schema/pdf-layout.js";
+import type { RenderableRuntime } from "../../../render/core/runtime-render-bridge.js";
+import type { RenderHostRuntime } from "../../../render/web-component/form-renderer-element.js";
+import type { TryCheckProblem, TryPanelView } from "../../try-it/try-it-types.js";
 
 /** The builder's own mode: the form tree. Always present, never removable. */
 export const PRIMARY_BUILDER_MODE = "form";

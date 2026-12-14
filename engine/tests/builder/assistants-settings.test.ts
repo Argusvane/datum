@@ -7,7 +7,7 @@ import {
   assistantsDraftValue,
   assistantsHint,
   assistantsSettingsSectionHtml
-} from "../../form-engine/builder/web-component/assistants-settings.js";
+} from "../../form-engine/builder/web-component/panels/assistants-settings.js";
 import { BUILDER_TEXTS_EN, builderText } from "../../form-engine/builder/logic/builder-texts.js";
 
 // The Form panel's Browser assistants row: the markup and the three

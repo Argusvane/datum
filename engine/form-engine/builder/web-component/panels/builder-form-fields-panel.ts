@@ -12,14 +12,14 @@
  * when what it would draw changed (the rows, the filter, the words), not on every controller
  * change a draft keystroke elsewhere brings.
  */
-import { rootStyleMarkup } from "../../render/web-component/root-styles.js";
-import { historyKeyStep } from "./shared/history-key.js";
-import { canDefineCustomElements } from "../../render/web-component/custom-element-base.js";
-import { writeDragPayload } from "../drag-drop/html5-drag-drop.js";
-import type { BuilderChangeReason } from "../controller/builder-controller.js";
-import type { BuilderModeFormFieldRow, BuilderModeFormFields } from "./builder-modes.js";
-import { BuilderPanelElement } from "./builder-panels.js";
-import { builderTokens, esc } from "./builder-shared.js";
+import { rootStyleMarkup } from "../../../render/web-component/root-styles.js";
+import { historyKeyStep } from "../shared/history-key.js";
+import { canDefineCustomElements } from "../../../render/web-component/custom-element-base.js";
+import { writeDragPayload } from "../../drag-drop/html5-drag-drop.js";
+import type { BuilderChangeReason } from "../../controller/builder-controller.js";
+import type { BuilderModeFormFieldRow, BuilderModeFormFields } from "../shell/builder-modes.js";
+import { BuilderPanelElement } from "../builder-panels.js";
+import { builderTokens, esc } from "../builder-shared.js";
 
 export const DATUM_BUILDER_FORM_FIELDS_TAG = "datum-builder-form-fields";
 

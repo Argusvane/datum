@@ -5,7 +5,7 @@
  */
 import { watchBarFold } from "./bar-fold.js";
 import { setRootStyles } from "../../../render/web-component/root-styles.js";
-import { writeSchemeMemory, type BuilderScheme } from "../panel-memory.js";
+import { writeSchemeMemory, type BuilderScheme } from "./panel-memory.js";
 import { fullWindowGlyph } from "./glyphs-and-keys.js";
 import type { ShellInternals } from "./shell-internals.js";
 import { syncFileActions } from "./file-actions.js";

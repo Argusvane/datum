@@ -37,8 +37,8 @@ import {
   describeUnsavedChanges,
   type BuilderOpenPanelDetail
 } from "../web-component/builder-panels.js";
-import type { JsonViewer } from "../web-component/json-viewer.js";
-import { mountJsonViewerAfter } from "../web-component/json-viewer-loader.js";
+import type { JsonViewer } from "../web-component/shared/json-viewer.js";
+import { mountJsonViewerAfter } from "../web-component/shared/json-viewer-loader.js";
 import {
   CHROME_PART_TYPE_LABELS,
   builderTokens,
@@ -55,7 +55,7 @@ import {
   unsavedAnswerOf
 } from "../web-component/builder-shared.js";
 import type { BuilderLanguagesGotoDetail } from "../languages/languages-surface.js";
-import { showBuilderModal } from "../web-component/modal-place.js";
+import { showBuilderModal } from "../web-component/shared/modal-place.js";
 import { cssAttrValue } from "../web-component/shared/selectors.js";
 import { menuItemsOf, rovingIndex } from "../web-component/shared/menu-keys.js";
 import { findByFocusKey, focusWithCaret, keyedFocusOf, type KeyedFocus } from "../web-component/shared/focus-key.js";

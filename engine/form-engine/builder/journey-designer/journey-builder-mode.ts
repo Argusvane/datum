@@ -152,7 +152,7 @@ import type {
   BuilderModeTryIt,
   BuilderPrintSession,
   BuilderTrySession
-} from "../web-component/builder-modes.js";
+} from "../web-component/shell/builder-modes.js";
 import { ruleFieldOptions } from "../web-component/builder-shared.js";
 import { holdsFocus } from "../web-component/shared/focus-key.js";
 import {

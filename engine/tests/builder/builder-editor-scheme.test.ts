@@ -15,11 +15,11 @@ import { formulaFunctionSignatures } from "../../form-engine/core/expressions/fu
 import { FORMULA_FUNCTION_ROWS, FORMULA_SNIPPETS } from "../../form-engine/builder/formula/feel-functions.js";
 import { mountFormulaEditor } from "../../form-engine/builder/formula/formula-editor.js";
 import { mountTestsEditor } from "../../form-engine/builder/form-tests/tests-editor.js";
-import { mountJsonViewer } from "../../form-engine/builder/web-component/json-viewer.js";
+import { mountJsonViewer } from "../../form-engine/builder/web-component/shared/json-viewer.js";
 import { CANVAS_CHROME_STYLES } from "../../form-engine/builder/web-component/builder-shared.js";
 import { PDF_DESIGNER_PANEL_STYLES } from "../../form-engine/builder/pdf-designer/pdf-panel-styles.js";
-import { STUDIO_DARK_TOKENS } from "../../form-engine/builder/web-component/studio-dark-theme.js";
-import { studioLightValue, studioTokenRules } from "../../form-engine/builder/web-component/studio-tokens.js";
+import { STUDIO_DARK_TOKENS } from "../../form-engine/builder/web-component/shared/studio-dark-theme.js";
+import { studioLightValue, studioTokenRules } from "../../form-engine/builder/web-component/shared/studio-tokens.js";
 
 /** Every rule CodeMirror and style-mod have put into the document so far, as one text. */
 function mountedCss(): string {
@@ -218,7 +218,7 @@ describe("the chrome drawn on a sheet or a paper page", () => {
       (name) => `web-component/panels/${name}`
     );
     for (const file of [
-      "web-component/phone-styles.ts",
+      "web-component/shell/phone-styles.ts",
       "web-component/builder-panels.ts",
       ...panels,
       "logic/logic-surface.ts",

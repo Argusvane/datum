@@ -5,12 +5,12 @@
  * which keeps the open panel and the loads in flight.
  */
 import { escapeHtml } from "../../../render/core/escape-html.js";
-import { PRIMARY_BUILDER_MODE } from "../builder-modes.js";
+import { PRIMARY_BUILDER_MODE } from "./builder-modes.js";
 import type { DatumBuilderChromePanelElement } from "../../chrome/builder-chrome-panel.js";
 import type { DatumBuilderVariablesPanelElement } from "../../variables/builder-variables-panel.js";
 import type { DatumBuilderTestsPanelElement } from "../../form-tests/builder-tests-panel.js";
-import { readPanelMemory, writePanelMemory, type PanelMemory } from "../panel-memory.js";
-import { featureOn } from "../builder-features.js";
+import { readPanelMemory, writePanelMemory, type PanelMemory } from "./panel-memory.js";
+import { featureOn } from "./builder-features.js";
 import type { DatumBuilderPanel } from "./element-types.js";
 import { DESIGNER_WORKSPACES } from "./workspace-ids.js";
 import {

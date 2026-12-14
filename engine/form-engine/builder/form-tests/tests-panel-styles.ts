@@ -2,7 +2,7 @@
  * The Tests panel's look: the side drawer's list and the editor view of
  * a test, at the drawer's width (360 px: the panel's own default in `panel-memory.ts` PANEL_DRAWER_WIDTHS, its rows being sentences) and in the phone's sheet (the shell owns the
  * sheet; nothing here depends on the width). Every colour, size and radius is a builder `--db-*`
- * token (`web-component/studio-tokens.ts`), so a builder theme restyles the panel with the rest.
+ * token (`web-component/shared/studio-tokens.ts`), so a builder theme restyles the panel with the rest.
  * No backticks inside this literal (it is a template string; see the builder CSS memory).
  */
 

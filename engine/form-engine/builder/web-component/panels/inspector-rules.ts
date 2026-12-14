@@ -22,7 +22,7 @@ import {
 } from "../../property-editor/rules-model.js";
 import type { Expression, RuleSource, RunScope } from "../../../core/expressions/expression.js";
 import type { FormulaFunctionSignature } from "../../../core/expressions/formula-types.js";
-import type { BuilderModeWays } from "../builder-modes.js";
+import type { BuilderModeWays } from "../shell/builder-modes.js";
 import { ruleExpression as ruleExpressionOf, ruleRun, ruleText } from "../../property-editor/rule-source.js";
 import { formulaFieldsOf, type FormulaField } from "../../formula/formula-fields.js";
 import { formulaEditorState, type FormulaEditorState } from "../../formula/formula-textarea.js";

@@ -10,7 +10,7 @@
  * map's chunk has loaded; the map's model re-exports what it shares from here. Nothing runs at
  * import.
  */
-import { panelMemoryStore, type PanelMemoryStore } from "../web-component/panel-memory.js";
+import { panelMemoryStore, type PanelMemoryStore } from "../web-component/shell/panel-memory.js";
 import type { FlowDirection } from "./journey-map-layout.js";
 import { isRecord } from "../../core/util/values.js";
 

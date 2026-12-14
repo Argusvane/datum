@@ -1,4 +1,4 @@
-import type { OptionsEditorFrame } from "./builder-shared.js";
+import type { OptionsEditorFrame } from "../builder-shared.js";
 import { modalBox, showBuilderModal } from "./modal-place.js";
 
 /**

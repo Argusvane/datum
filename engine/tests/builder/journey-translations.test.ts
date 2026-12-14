@@ -8,7 +8,7 @@ import {
 import { JOURNEY_PAGES_SLOT } from "../../form-engine/builder/journey-designer/journey-mode-model.js";
 import { journeyTextAddress } from "../../form-engine/builder/journey-designer/journey-catalog.js";
 import { ownNodeIdsOf, setJourneyDefaults } from "../../form-engine/builder/journey-designer/journey-texts.js";
-import type { BuilderModeContext } from "../../form-engine/builder/web-component/builder-modes.js";
+import type { BuilderModeContext } from "../../form-engine/builder/web-component/shell/builder-modes.js";
 import {
   addressOf,
   readTranslation,

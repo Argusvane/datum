@@ -23,8 +23,8 @@ import {
   type OptionsEditorView,
   esc
 } from "../builder-shared.js";
-import { applyDialogFrame, beginDialogDrag, captureDialogFrame, openDialogModally } from "../dialog-frame.js";
-import { showBuilderModal } from "../modal-place.js";
+import { applyDialogFrame, beginDialogDrag, captureDialogFrame, openDialogModally } from "../shared/dialog-frame.js";
+import { showBuilderModal } from "../shared/modal-place.js";
 import type { InspectorInternals } from "./inspector-shared.js";
 import { captureFocus, restoreFocus } from "./inspector-focus.js";
 import { canonicalJson, isRecord } from "../../../core/util/values.js";

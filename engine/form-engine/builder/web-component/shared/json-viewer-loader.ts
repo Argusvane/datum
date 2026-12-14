@@ -6,7 +6,7 @@
  * A host page that wants the box itself keeps importing `mountJsonViewer` (json-viewer.ts).
  */
 import type { JsonViewer, JsonViewerOptions } from "./json-viewer.js";
-import { loadChunk } from "../retrying-import.js";
+import { loadChunk } from "../../retrying-import.js";
 
 /** Whether the page has heard of a failed load since the last success: one datum-error per burst, not one per box. */
 let failureReported = false;

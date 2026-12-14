@@ -23,7 +23,7 @@ import {
 } from "../../form-engine/builder/journey-map/journey-map-styles.js";
 import { journeyMapSvg } from "../../form-engine/builder/journey-map/journey-map-svg.js";
 import { journeyFlow } from "../../form-engine/core/journey/journey-flow.js";
-import { studioTokenDeclarations } from "../../form-engine/builder/web-component/studio-tokens.js";
+import { studioTokenDeclarations } from "../../form-engine/builder/web-component/shared/studio-tokens.js";
 import { conditionTerms, mapSource, mapWords } from "./flowmap-words.js";
 import { applyJourney, presentationRoot, publicVariant } from "../fixtures/presentation-form.js";
 import type { Journey } from "../../form-engine/core/schema/journey.js";

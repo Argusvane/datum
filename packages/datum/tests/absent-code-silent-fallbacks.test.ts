@@ -69,7 +69,7 @@ describe("the JSON editor's chunk is missing", () => {
   it("keeps the plain box and tells the host once per burst, from the box itself", async () => {
     // The builder's index imports the editor statically, so a fresh copy of the loader is made over a
     // mocked editor module whose first load throws (how a missing file looks to import()).
-    const editorPath = "../../../engine/form-engine/builder/web-component/json-viewer.ts";
+    const editorPath = "../../../engine/form-engine/builder/web-component/shared/json-viewer.ts";
     const actual = await vi.importActual<Record<string, unknown>>(editorPath);
     let failing = 1;
     let asked = 0;
@@ -83,7 +83,7 @@ describe("the JSON editor's chunk is missing", () => {
       return actual;
     });
     const { mountJsonViewerAfter } =
-      await import("../../../engine/form-engine/builder/web-component/json-viewer-loader.js");
+      await import("../../../engine/form-engine/builder/web-component/shared/json-viewer-loader.js");
     const wrap = document.createElement("div");
     const first = document.createElement("pre");
     first.textContent = '{"a":1}';

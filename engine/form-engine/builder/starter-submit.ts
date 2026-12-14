@@ -3,7 +3,7 @@
  * none: one definition of it, so the id, the type, the label and the action are the same wherever
  * the builder makes it. Plain functions with nothing to load, for any bundle to take.
  */
-import type { ComponentNode } from "../../core/schema/types.js";
+import type { ComponentNode } from "../core/schema/types.js";
 
 /** The button as a component node: a form with no way to send it is the first thing a new author meets. */
 export function starterSubmitButton(): ComponentNode {

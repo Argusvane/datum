@@ -3,8 +3,8 @@
  * page viewer's surface), in their own module because the mode puts them on the page when it
  * registers, while the panels themselves (`pdf-designer-panels.ts`) load with the designer's chunk.
  */
-import { MODAL_BACKDROP_CLIP, MODAL_H, MODAL_INSET, MODAL_W } from "../web-component/modal-place.js";
-import { studioLightValue } from "../web-component/studio-tokens.js";
+import { MODAL_BACKDROP_CLIP, MODAL_H, MODAL_INSET, MODAL_W } from "../web-component/shared/modal-place.js";
+import { studioLightValue } from "../web-component/shared/studio-tokens.js";
 
 /**
  * The tokens a template page pins to the light look. The paper is white whatever the builder's

@@ -91,7 +91,7 @@ vi.mock("../../../engine/form-engine/builder/overview/overview-loader.ts", async
 vi.mock("../../../engine/form-engine/builder/palette/palette-loader.ts", async (importOriginal) =>
   counting("palette", ["loadCommandPalette"])(importOriginal as () => Promise<Loader>)
 );
-vi.mock("../../../engine/form-engine/builder/web-component/json-viewer-loader.ts", async (importOriginal) =>
+vi.mock("../../../engine/form-engine/builder/web-component/shared/json-viewer-loader.ts", async (importOriginal) =>
   counting("json", ["loadJsonViewer", "mountJsonViewerAfter"])(importOriginal as () => Promise<Loader>)
 );
 // Try it's chunk is `import("./try-it.js")`, cached by the module system: the canvas making its
@@ -113,7 +113,7 @@ vi.mock("../src/journey-debug.js", async (importOriginal) =>
 import "../src/builder.js";
 import { bindings } from "../src/builder.js";
 import { clearPanelMemory, writePanelMemory, type FormDefinition } from "@argusvane/datum-engine";
-import { resetBuilderFeatureWarnings } from "../../../engine/form-engine/builder/web-component/builder-features.js";
+import { resetBuilderFeatureWarnings } from "../../../engine/form-engine/builder/web-component/shell/builder-features.js";
 import type { DatumFormBuilderElement } from "../src/builder.js";
 
 import { sampleDefinition, until, pdfAlone } from "./helpers.js";

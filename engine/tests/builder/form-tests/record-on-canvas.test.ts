@@ -12,7 +12,7 @@ import {
   TESTS_RUN_AS_I_EDIT_KEY
 } from "../../../form-engine/builder/form-tests/builder-tests-panel.js";
 import type { ComponentNode } from "../../../form-engine/core/schema/types.js";
-import { panelMemoryStore } from "../../../form-engine/builder/web-component/panel-memory.js";
+import { panelMemoryStore } from "../../../form-engine/builder/web-component/shell/panel-memory.js";
 
 /**
  * Record and Assert this over the real canvas and the real panel. The

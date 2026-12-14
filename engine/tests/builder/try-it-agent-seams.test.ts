@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { BuilderController } from "../../form-engine/builder/controller/builder-controller.js";
 import { BuilderPreviewRuntime } from "../../form-engine/builder/preview/builder-preview-runtime.js";
 import { checkAnswerErrors, createTryIt } from "../../form-engine/builder/try-it/try-it.js";
-import type { BuilderTrySession } from "../../form-engine/builder/web-component/builder-modes.js";
+import type { BuilderTrySession } from "../../form-engine/builder/web-component/shell/builder-modes.js";
 import type {
   BuilderTrySubmitDetail,
   TryItController,

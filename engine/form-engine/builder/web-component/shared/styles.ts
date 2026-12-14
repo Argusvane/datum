@@ -4,9 +4,9 @@
  * the canvas layers over the rendered form, and the outline's and the inspector's.
  */
 import { FORMULA_EDITOR_STYLES } from "../../formula/formula-editor-styles.js";
-import { studioLightValue, studioTokenDeclarations, studioTokenRules } from "../studio-tokens.js";
-import { STUDIO_DARK_TOKENS } from "../studio-dark-theme.js";
-import { MODAL_BACKDROP_CLIP, MODAL_H, MODAL_INSET, MODAL_W } from "../modal-place.js";
+import { studioLightValue, studioTokenDeclarations, studioTokenRules } from "./studio-tokens.js";
+import { STUDIO_DARK_TOKENS } from "./studio-dark-theme.js";
+import { MODAL_BACKDROP_CLIP, MODAL_H, MODAL_INSET, MODAL_W } from "./modal-place.js";
 
 /**
  * The box a docked panel draws itself in: the palette's, the outline's, the inspector's — and

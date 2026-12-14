@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { BuilderController } from "../../form-engine/builder/controller/builder-controller.js";
 import { createJourneyBuilderMode } from "../../form-engine/builder/journey-designer/journey-builder-mode.js";
 import { createPdfBuilderMode } from "../../form-engine/builder/pdf-designer/pdf-builder-mode.js";
-import type { BuilderMode, BuilderModeContext } from "../../form-engine/builder/web-component/builder-modes.js";
+import type { BuilderMode, BuilderModeContext } from "../../form-engine/builder/web-component/shell/builder-modes.js";
 import {
   defineDatumBuilderElement,
   type DatumBuilderElement

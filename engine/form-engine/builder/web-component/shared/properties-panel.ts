@@ -15,8 +15,8 @@ import { walkTreeView, type NestedTreeNodeView } from "../../tree-editor/nested-
 import type { ComponentNode } from "../../../core/schema/types.js";
 import type { BuilderIdRow, FormIdentity } from "../../controller/builder-controller.js";
 import { DATA_KEY_PROPERTY } from "../../../core/tree/data-scope.js";
-import { formulaSettingsSectionHtml, type FormulaSettingsView } from "../formula-settings.js";
-import { assistantsSettingsSectionHtml, type AssistantsSettingsView } from "../assistants-settings.js";
+import { formulaSettingsSectionHtml, type FormulaSettingsView } from "../panels/formula-settings.js";
+import { assistantsSettingsSectionHtml, type AssistantsSettingsView } from "../panels/assistants-settings.js";
 import { esc } from "./markup.js";
 import {
   propertyDomId,

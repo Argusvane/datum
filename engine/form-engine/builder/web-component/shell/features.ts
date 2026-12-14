@@ -4,8 +4,8 @@
  * fields panel a journey's step offers. Functions over the builder element, which keeps the list.
  */
 import type { BuilderTextKey } from "../../logic/builder-texts.js";
-import { PRIMARY_BUILDER_MODE } from "../builder-modes.js";
-import { featureOn, panelAllowed, type BuilderFeature, type BuilderFeatureSet } from "../builder-features.js";
+import { PRIMARY_BUILDER_MODE } from "./builder-modes.js";
+import { featureOn, panelAllowed, type BuilderFeature, type BuilderFeatureSet } from "./builder-features.js";
 import type { DatumBuilderPanel } from "./element-types.js";
 import { type ShellPanel, SHELL_PANELS, WORKSPACE_DEFAULT_PANEL } from "./strip-panels.js";
 import type { ShellInternals } from "./shell-internals.js";

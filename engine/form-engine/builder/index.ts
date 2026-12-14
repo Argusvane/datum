@@ -4,13 +4,13 @@ export * from "./controller/builder-controller.js";
 export * from "./controller/simulated-options.js";
 export * from "./web-component/builder-panels.js";
 export * from "./web-component/default-builder-element.js";
-export * from "./web-component/host-control-styles.js";
-export * from "./web-component/builder-modes.js";
-export * from "./web-component/builder-outline.js";
+export * from "./web-component/shell/host-control-styles.js";
+export * from "./web-component/shell/builder-modes.js";
+export * from "./web-component/panels/builder-outline.js";
 export * from "./chrome/builder-chrome-panel.js";
 export * from "./variables/builder-variables-panel.js";
-export * from "./web-component/panel-memory.js";
-export * from "./web-component/json-viewer.js";
+export * from "./web-component/shell/panel-memory.js";
+export * from "./web-component/shared/json-viewer.js";
 // The command palette: its element is a chunk the shell loads; its command types alone.
 export type { BuilderCommand, BuilderCommandGroup, BuilderCommandSource } from "./palette/palette-filter.js";
 // Try it's host seams: the server's checks and the PDF support a host lends the builder.

@@ -45,7 +45,7 @@
  * own Undo does in the Form workspace.
  */
 import type { BuilderController } from "../controller/builder-controller.js";
-import type { BuilderModeHistory } from "../web-component/builder-modes.js";
+import type { BuilderModeHistory } from "../web-component/shell/builder-modes.js";
 import { Listeners } from "../listeners.js";
 
 /** How the history reads a controller's top undo and redo steps: opaque, compared by identity. */

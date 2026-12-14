@@ -8,13 +8,13 @@ import type { BuilderTextKey, BuilderTextOptions } from "../../logic/builder-tex
 import type { BuilderController, TranslatableText } from "../../controller/builder-controller.js";
 import type { TranslationCatalog } from "../../../core/schema/contracts.js";
 import { escapeHtml } from "../../../render/core/escape-html.js";
-import { PRIMARY_BUILDER_MODE } from "../builder-modes.js";
+import { PRIMARY_BUILDER_MODE } from "./builder-modes.js";
 import { loadLogicSurface, type LogicSurfaceModule } from "../../logic/logic-loader.js";
 import { loadDataSurface, type DataSurfaceModule } from "../../data/data-loader.js";
 import { loadLanguagesSurface, type LanguagesSurfaceModule } from "../../languages/languages-loader.js";
 import { loadPrintSurface, type PrintSurfaceModule } from "../../print/print-loader.js";
 import { loadOverviewSurface, type OverviewSurfaceModule } from "../../overview/overview-loader.js";
-import { featureOn } from "../builder-features.js";
+import { featureOn } from "./builder-features.js";
 import type { DatumBuilderOverviewElement, OverviewSection } from "../../overview/overview-surface.js";
 import type { DatumBuilderDataElement } from "../../data/data-surface.js";
 import type { DatumBuilderLanguagesElement } from "../../languages/languages-surface.js";

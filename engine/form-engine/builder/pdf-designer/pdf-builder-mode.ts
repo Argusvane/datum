@@ -121,7 +121,7 @@ import type {
   BuilderModeContext,
   BuilderModeHistory,
   BuilderModeRules
-} from "../web-component/builder-modes.js";
+} from "../web-component/shell/builder-modes.js";
 import { appliedStep, formStepsOnPage } from "../history/form-steps-on-page.js";
 import {
   addPdfLayout,
@@ -154,8 +154,8 @@ import type { PdfDesigner } from "./pdf-designer.js";
 import { loadPdfDesigner, type PdfDesignerModule } from "./pdf-designer-loader.js";
 import type { AddPopover, PreviewDialog } from "./pdf-designer-panels.js";
 import { PDF_DESIGNER_PANEL_STYLES } from "./pdf-panel-styles.js";
-import { MODAL_INSET, followModalBox } from "../web-component/modal-place.js";
-import { holdRemotePdfImages, isRemoteContentConfirmed } from "../web-component/remote-images.js";
+import { MODAL_INSET, followModalBox } from "../web-component/shared/modal-place.js";
+import { holdRemotePdfImages, isRemoteContentConfirmed } from "../web-component/shared/remote-images.js";
 import {
   embeddedTemplateProblem,
   sameTemplate,

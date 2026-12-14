@@ -6,7 +6,7 @@
  * is the canvas's.
  */
 import { BuilderController } from "../../controller/builder-controller.js";
-import type { BuilderTrySession } from "../builder-modes.js";
+import type { BuilderTrySession } from "../shell/builder-modes.js";
 import { setRootStyles } from "../../../render/web-component/root-styles.js";
 import { BuilderPreviewRuntime } from "../../preview/builder-preview-runtime.js";
 import { loadChunk } from "../../retrying-import.js";

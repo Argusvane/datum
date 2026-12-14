@@ -152,7 +152,17 @@ export function readFeatureTokens() {
       "FORM_FEATURES"
     ),
     builder: readTokens(
-      join(packageRoot, "..", "..", "engine", "form-engine", "builder", "web-component", "builder-features.ts"),
+      join(
+        packageRoot,
+        "..",
+        "..",
+        "engine",
+        "form-engine",
+        "builder",
+        "web-component",
+        "shell",
+        "builder-features.ts"
+      ),
       "BUILDER_FEATURES"
     )
   };

@@ -621,7 +621,7 @@ What a host's CSS and tests can hold on to in the Datum binding.
   error type, spacing, layout width) is tokens too, so restyling a box is one line. A
   `:focus-visible` ring from the focus tokens covers controls, buttons, summary links and tabs.
   Light and dark share the geometry and type; the dark set holds its own palette. Each value of
-  the light set is the studio's token (`builder/web-component/studio-tokens.ts`) copied as a
+  the light set is the studio's token (`builder/web-component/shared/studio-tokens.ts`) copied as a
   literal, not read through `var(--db-*)`, so a change to a studio token is followed here by hand.
   Token by studio token:
 

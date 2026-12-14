@@ -53,7 +53,7 @@ import type { ComponentNode } from "../../core/schema/types.js";
 import type { Journey, JourneyPage, JourneyPageKind } from "../../core/schema/journey.js";
 import type { JourneyView } from "../../core/journey/journey-types.js";
 import type { BuilderController, CanvasViewTools } from "../controller/builder-controller.js";
-import type { BuilderInspectorAction, BuilderModeInspection } from "../web-component/builder-modes.js";
+import type { BuilderInspectorAction, BuilderModeInspection } from "../web-component/shell/builder-modes.js";
 import type { NestedTreeNodeView, NestedTreeSlotView } from "../tree-editor/nested-tree-view.js";
 import type { JourneyFinding } from "./journey-checks.js";
 import {

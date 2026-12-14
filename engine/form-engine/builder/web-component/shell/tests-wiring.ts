@@ -25,7 +25,7 @@ import type {
 import type { FormulaFunctionSignature } from "../../../core/expressions/formula-types.js";
 import type { FormTestConfiguration } from "../../../core/form-tests/form-test-types.js";
 import { loadTestsPanel, testsPanelLoaded } from "../../form-tests/tests-panel-loader.js";
-import { featureOn } from "../builder-features.js";
+import { featureOn } from "./builder-features.js";
 import type { ShellInternals } from "./shell-internals.js";
 import { enterWorkspace } from "./workspaces.js";
 import { setPanel, switchPanel, ensureLazyPanel } from "./strip-panel-state.js";

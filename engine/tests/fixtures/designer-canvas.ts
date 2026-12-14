@@ -7,7 +7,7 @@
  */
 import type { BuilderController } from "../../form-engine/builder/controller/builder-controller.js";
 import { BuilderPreviewRuntime } from "../../form-engine/builder/preview/builder-preview-runtime.js";
-import { buildCanvasHooks } from "../../form-engine/builder/web-component/canvas-hooks.js";
+import { buildCanvasHooks } from "../../form-engine/builder/web-component/panels/canvas-hooks.js";
 import {
   declaredSlotsByComponent,
   markDropZones,

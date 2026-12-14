@@ -7,7 +7,7 @@ import {
   writeJourneyMapLayout
 } from "../../form-engine/builder/journey-map/journey-map-preferences.js";
 import { normalizeJourneyMapLayout as fromModel } from "../../form-engine/builder/journey-map/journey-map-model.js";
-import type { PanelMemoryStore } from "../../form-engine/builder/web-component/panel-memory.js";
+import type { PanelMemoryStore } from "../../form-engine/builder/web-component/shell/panel-memory.js";
 
 /**
  * The flow map's layout as a viewer's preference: kept beside the shell's panels

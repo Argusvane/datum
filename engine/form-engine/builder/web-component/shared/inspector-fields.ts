@@ -19,7 +19,7 @@ import {
 } from "../../property-editor/rules-model.js";
 import { builderPlural, builderText, type BuilderTextOptions } from "../../logic/builder-texts.js";
 import { walkTreeView, type NestedTreeNodeView } from "../../tree-editor/nested-tree-view.js";
-import type { BuilderModeWays } from "../builder-modes.js";
+import type { BuilderModeWays } from "../shell/builder-modes.js";
 import type { ComponentNode } from "../../../core/schema/types.js";
 import type { BuilderController, TranslatableText } from "../../controller/builder-controller.js";
 import type { FormTranslations, TranslationCatalog } from "../../../core/localization/translations.js";

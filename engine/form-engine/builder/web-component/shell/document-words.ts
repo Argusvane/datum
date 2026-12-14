@@ -3,7 +3,7 @@
  * kind the bar's label shows. Pure, read by the bar, its menu and the phone's drawer alike.
  */
 import type { BuilderWords } from "../../logic/builder-texts.js";
-import { PRIMARY_BUILDER_MODE, type BuilderDocument, type BuilderMode } from "../builder-modes.js";
+import { PRIMARY_BUILDER_MODE, type BuilderDocument, type BuilderMode } from "./builder-modes.js";
 
 /**
  * A mode's word for one of its documents (`BuilderDocuments.noun`), lower case — the document's

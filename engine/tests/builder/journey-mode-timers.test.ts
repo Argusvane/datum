@@ -6,7 +6,7 @@ import {
   createJourneyBuilderMode,
   type JourneyBuilderMode
 } from "../../form-engine/builder/journey-designer/journey-builder-mode.js";
-import type { BuilderModeContext } from "../../form-engine/builder/web-component/builder-modes.js";
+import type { BuilderModeContext } from "../../form-engine/builder/web-component/shell/builder-modes.js";
 import type { ComponentNode } from "../../form-engine/core/schema/types.js";
 
 /*

@@ -24,8 +24,8 @@ const MODULE_FIELDS: Record<string, string[]> = {
   "web-component/panels/canvas-element.ts": ["canvasEl"],
   // The Form panel extends the inspector and prints the tokens through its render.
   "web-component/panels/inspector-element.ts": ["propertiesEl", "formSettingsEl"],
-  "web-component/builder-outline.ts": ["outlineEl"],
-  "web-component/builder-form-fields-panel.ts": ["fieldsEl"],
+  "web-component/panels/builder-outline.ts": ["outlineEl"],
+  "web-component/panels/builder-form-fields-panel.ts": ["fieldsEl"],
   "chrome/builder-chrome-panel.ts": ["chromePanelHost"],
   "variables/builder-variables-panel.ts": ["variablesPanelHost"],
   "form-tests/builder-tests-panel.ts": ["testsPanelHost"],
@@ -40,7 +40,7 @@ const MODULE_FIELDS: Record<string, string[]> = {
 /**
  * Modules that mention the functions without being a themed host: the two that define them.
  */
-const NOT_HOSTS = ["web-component/shared/styles.ts", "web-component/studio-tokens.ts"];
+const NOT_HOSTS = ["web-component/shared/styles.ts", "web-component/shared/studio-tokens.ts"];
 
 function sources(dir: string): string[] {
   return readdirSync(dir).flatMap((name) => {

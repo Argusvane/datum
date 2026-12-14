@@ -34,7 +34,7 @@ import type {
   BuilderInspectorAction,
   BuilderModeHistory,
   BuilderModeInspection
-} from "../web-component/builder-modes.js";
+} from "../web-component/shell/builder-modes.js";
 import { builderText } from "./journey-texts-en.js";
 import { indexJourneyTree, type JourneyFinding, type JourneyPageEntry } from "./journey-checks.js";
 import { JOURNEY_FIELD_TYPE, JOURNEY_PAGE_TYPE, JOURNEY_PAGES_SLOT, JOURNEY_ROUTE_TYPE } from "./journey-mode-model.js";

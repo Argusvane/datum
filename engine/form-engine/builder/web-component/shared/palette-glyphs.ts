@@ -1,4 +1,4 @@
-import type { DatumIconName } from "../../render/icons/icon-names.js";
+import type { DatumIconName } from "../../../render/icons/icon-names.js";
 
 /**
  * The builder's own drawings for the palette: one per component kind the palette names, so a

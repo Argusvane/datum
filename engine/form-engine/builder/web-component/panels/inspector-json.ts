@@ -8,8 +8,8 @@
 import { BuilderController } from "../../controller/builder-controller.js";
 import type { ComponentNode } from "../../../core/schema/types.js";
 import type { JsonEditView } from "../builder-shared.js";
-import type { JsonViewer, JsonViewerOptions } from "../json-viewer.js";
-import { mountJsonViewerAfter } from "../json-viewer-loader.js";
+import type { JsonViewer, JsonViewerOptions } from "../shared/json-viewer.js";
+import { mountJsonViewerAfter } from "../shared/json-viewer-loader.js";
 import {
   type ComponentJsonProblem,
   componentJsonChanges,

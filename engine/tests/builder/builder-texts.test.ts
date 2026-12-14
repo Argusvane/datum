@@ -28,7 +28,7 @@ import { MOVE_EN } from "../../form-engine/builder/drag-drop/move-texts-en.js";
 import { TESTS_EN } from "../../form-engine/builder/form-tests/tests-texts-en.js";
 import { TESTS_PANEL_EN } from "../../form-engine/builder/form-tests/tests-panel-texts-en.js";
 import { TESTS_EDITOR_EN } from "../../form-engine/builder/form-tests/tests-editor-texts-en.js";
-import { AGENT_EN, agentText } from "../../form-engine/builder/web-component/agent-texts-en.js";
+import { AGENT_EN, agentText } from "../../form-engine/builder/web-component/shared/agent-texts-en.js";
 import { LANGUAGES_EXCHANGE_EN } from "../../form-engine/builder/languages/languages-exchange-texts-en.js";
 
 // The core table and every lazy area's, read through one lookup the way the whole builder is.

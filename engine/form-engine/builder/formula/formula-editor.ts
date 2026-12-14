@@ -82,8 +82,8 @@ import {
   type FormulaFunctionRow,
   type FormulaSnippet
 } from "./feel-functions.js";
-import { snapshotHistory } from "../web-component/editor-history.js";
-import { skipString } from "../web-component/editor-stream.js";
+import { snapshotHistory } from "../web-component/shared/editor-history.js";
+import { skipString } from "../web-component/shared/editor-stream.js";
 import { isKnownFormulaPath, type FormulaField } from "./formula-fields.js";
 import {
   formulaEditorState,

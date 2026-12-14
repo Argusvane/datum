@@ -12,7 +12,7 @@
  * every `tests.*` key stays in exactly one table. `engine/tests/builder/builder-texts.test.ts` holds each
  * key to exactly one table.
  */
-import { areaText } from "../logic/builder-texts.js";
+import { areaText } from "../../logic/builder-texts.js";
 
 export const AGENT_EN = {
   // The session banner: a region in the wrapper's shadow root, outside the inert shell.

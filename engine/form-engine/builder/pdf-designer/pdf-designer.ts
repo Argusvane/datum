@@ -32,7 +32,7 @@ import { foldPresentation } from "../../render/core/presentation-tree.js";
 import { buildRuntimeRenderOutput } from "../../render/core/runtime-render-bridge.js";
 import { renderFieldPreview, type FieldPreviewOptions } from "../../render/live/field-preview.js";
 import type { PresentationField } from "../../render/core/presentation-tree.js";
-import { holdRemoteImages, pageOf, remoteImageCreationScope } from "../web-component/remote-images.js";
+import { holdRemoteImages, pageOf, remoteImageCreationScope } from "../web-component/shared/remote-images.js";
 import { deriveDefaultPdfLayout } from "../../render/pdf/default-layout.js";
 import {
   pdfComponentDefinitions,

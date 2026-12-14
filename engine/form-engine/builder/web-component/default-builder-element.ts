@@ -25,7 +25,7 @@ import {
 } from "../controller/builder-controller.js";
 import type { BuilderMutationEvent } from "../tree-editor/tree-editor.js";
 import type { TranslationCatalog } from "../../core/schema/contracts.js";
-import { adoptBuilderHostControlStyles, isBuilderHostControlRoot } from "./host-control-styles.js";
+import { adoptBuilderHostControlStyles, isBuilderHostControlRoot } from "./shell/host-control-styles.js";
 import { defaultIconSet, type IconSet } from "../../render/icons/icon-set.js";
 import {
   PRIMARY_BUILDER_MODE,
@@ -34,7 +34,7 @@ import {
   type BuilderModeFormFields,
   type BuilderModeInspection,
   type CanvasSurfaceOptions
-} from "./builder-modes.js";
+} from "./shell/builder-modes.js";
 import {
   defineBuilderPanels,
   DatumBuilderCanvasElement,
@@ -42,8 +42,8 @@ import {
   DatumBuilderPropertiesElement,
   DatumBuilderToolbarElement
 } from "./builder-panels.js";
-import { defineBuilderOutline, DatumBuilderOutlineElement } from "./builder-outline.js";
-import { defineBuilderFormFields, DatumBuilderFormFieldsElement } from "./builder-form-fields-panel.js";
+import { defineBuilderOutline, DatumBuilderOutlineElement } from "./panels/builder-outline.js";
+import { defineBuilderFormFields, DatumBuilderFormFieldsElement } from "./panels/builder-form-fields-panel.js";
 // The Header & footer and Variables panels are chunks of their own: types only from
 // their modules, the values through the loaders, so neither lands in the builder's entry chunk.
 import type { DatumBuilderChromePanelElement } from "../chrome/builder-chrome-panel.js";
@@ -51,8 +51,15 @@ import type { DatumBuilderVariablesPanelElement } from "../variables/builder-var
 import type { DatumBuilderTestsPanelElement } from "../form-tests/builder-tests-panel.js";
 import type { TestsAssertSnapshot, TestsPinsOf, TestsRecordListener } from "../form-tests/tests-model.js";
 import type { FormTestConfiguration } from "../../core/form-tests/form-test-types.js";
-import { PROPS_MAX, PROPS_MIN, SIDE_MAX, SIDE_MIN, readSchemeMemory, type BuilderScheme } from "./panel-memory.js";
-import { DATUM_DARK_BUILDER_THEME } from "./studio-dark-theme.js";
+import {
+  PROPS_MAX,
+  PROPS_MIN,
+  SIDE_MAX,
+  SIDE_MIN,
+  readSchemeMemory,
+  type BuilderScheme
+} from "./shell/panel-memory.js";
+import { DATUM_DARK_BUILDER_THEME } from "./shared/studio-dark-theme.js";
 import {
   featureOn,
   normalizeBuilderFeatures,
@@ -60,7 +67,7 @@ import {
   workspaceAllowed,
   type BuilderFeature,
   type BuilderFeatureSet
-} from "./builder-features.js";
+} from "./shell/builder-features.js";
 import type { DatumBuilderPaletteElement } from "../palette/command-palette.js";
 import type { BuilderCommand, BuilderCommandSource } from "../palette/palette-filter.js";
 import type { DatumBuilderOverviewElement } from "../overview/overview-surface.js";
@@ -164,7 +171,7 @@ export {
   type BuilderFeature,
   type BuilderFeatureSet,
   type BuilderSides
-} from "./builder-features.js";
+} from "./shell/builder-features.js";
 
 export const DATUM_BUILDER_TAG_NAME = "datum-builder";
 
