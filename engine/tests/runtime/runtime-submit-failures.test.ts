@@ -4,11 +4,9 @@ import type { FormDefinition } from "../../form-engine/core/schema/types.js";
 import type { SubmissionVersionContext } from "../../form-engine/core/submission/canonical-submission.js";
 import { SubmissionModeRegistry } from "../../form-engine/core/submission/submission-modes.js";
 import { FormEventType } from "../../form-engine/core/events/event-types.js";
-import {
-  FormRuntime,
-  SubmitBusyError,
-  type FormRuntimeDependencies
-} from "../../form-engine/runtime/browser/form-runtime.js";
+import { FormRuntime } from "../../form-engine/runtime/browser/form-runtime.js";
+import { SubmitBusyError } from "../../form-engine/runtime/browser/runtime-errors.js";
+import { type FormRuntimeDependencies } from "../../form-engine/runtime/browser/form-runtime-types.js";
 import { EagerJourneyEngine } from "../../form-engine/runtime/browser/journey-engine-eager.js";
 import { createFieldConstraintsStage } from "../../form-engine/validation/core/field-constraints.js";
 import { ValidationPipeline } from "../../form-engine/validation/core/validation-pipeline.js";

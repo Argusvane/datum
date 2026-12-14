@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { compileFormDefinition } from "../../form-engine/runtime/browser/form-runtime.js";
+import { compileFormDefinition } from "../../form-engine/runtime/browser/compile-form-definition.js";
 import { kernelMaxComponentDepth } from "../../form-engine/core/expressions/compile.js";
 import { runKernel } from "../../form-engine/validation/wasm/portable-kernel.js";
 import type { ComponentNode, FormDefinition } from "../../form-engine/core/schema/types.js";

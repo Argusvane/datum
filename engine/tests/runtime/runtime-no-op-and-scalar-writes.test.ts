@@ -5,7 +5,8 @@ import type { FormEvent } from "../../form-engine/core/events/event-bus.js";
 import { FormEventType } from "../../form-engine/core/events/event-types.js";
 import { SubmissionModeRegistry } from "../../form-engine/core/submission/submission-modes.js";
 import { ValidationPipeline } from "../../form-engine/validation/core/validation-pipeline.js";
-import { FormRuntime, NonScalarAnswerError } from "../../form-engine/runtime/browser/form-runtime.js";
+import { FormRuntime } from "../../form-engine/runtime/browser/form-runtime.js";
+import { NonScalarAnswerError } from "../../form-engine/runtime/browser/runtime-errors.js";
 import { isScalarAnswer } from "../../form-engine/core/state/answer-shape.js";
 import type { FormDraft } from "../../form-engine/persistence/core/draft-store.js";
 

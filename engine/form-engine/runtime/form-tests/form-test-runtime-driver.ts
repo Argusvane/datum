@@ -58,7 +58,9 @@ import { kernelIsEmptyValue } from "../../core/schema/answer-kinds.js";
 import { kernelOptionChoiceOf } from "../../validation/wasm/portable-options.js";
 import { kernelCollectionPathOf } from "../../validation/wasm/kernel/data-scope.js";
 import { kernelRowFields } from "../../validation/wasm/kernel/field-constraints.js";
-import type { CheckValuesResult, FormRuntime, WrongShapeAnswerError } from "../browser/form-runtime.js";
+import type { FormRuntime } from "../browser/form-runtime.js";
+import type { CheckValuesResult } from "../browser/form-runtime-types.js";
+import type { WrongShapeAnswerError } from "../browser/runtime-errors.js";
 
 /**
  * The browser runtime's driver for form tests: a scenario's actions played

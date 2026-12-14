@@ -2,7 +2,8 @@ import { formulaFunctionSignatures } from "../../core/expressions/function-table
 import type { ComponentPath, FormDefinition } from "../../core/schema/types.js";
 import { SubmissionModeRegistry } from "../../core/submission/submission-modes.js";
 import { stringifyComponentPath } from "../../core/tree/component-path.js";
-import { compileFormDefinition, FormRuntime } from "../../runtime/browser/form-runtime.js";
+import { FormRuntime } from "../../runtime/browser/form-runtime.js";
+import { compileFormDefinition } from "../../runtime/browser/compile-form-definition.js";
 import { createFieldConstraintsStage } from "../core/field-constraints.js";
 import { ValidationPipeline } from "../core/validation-pipeline.js";
 import { kernelStableStringify, runKernel } from "../wasm/portable-kernel.js";

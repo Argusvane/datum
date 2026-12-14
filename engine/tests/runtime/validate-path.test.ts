@@ -6,7 +6,8 @@ import type { Journey } from "../../form-engine/core/schema/journey.js";
 import { SubmissionModeRegistry } from "../../form-engine/core/submission/submission-modes.js";
 import { ValidationPipeline } from "../../form-engine/validation/core/validation-pipeline.js";
 import { createFieldConstraintsStage } from "../../form-engine/validation/core/field-constraints.js";
-import { FormRuntime, type FormRuntimeDependencies } from "../../form-engine/runtime/browser/form-runtime.js";
+import { FormRuntime } from "../../form-engine/runtime/browser/form-runtime.js";
+import { type FormRuntimeDependencies } from "../../form-engine/runtime/browser/form-runtime-types.js";
 import { FormEventType } from "../../form-engine/core/events/event-types.js";
 import { readValidateOnSetting } from "../../form-engine/core/schema/validate-on-setting.js";
 

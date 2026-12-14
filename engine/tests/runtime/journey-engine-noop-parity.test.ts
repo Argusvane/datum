@@ -5,7 +5,8 @@ import { SubmissionModeRegistry } from "../../form-engine/core/submission/submis
 import { ValidationPipeline } from "../../form-engine/validation/core/validation-pipeline.js";
 import { createFieldConstraintsStage } from "../../form-engine/validation/core/field-constraints.js";
 import { InMemoryDraftStore } from "../../form-engine/persistence/local-storage/in-memory-draft-store.js";
-import { FormRuntime, type FormRuntimeDependencies } from "../../form-engine/runtime/browser/form-runtime.js";
+import { FormRuntime } from "../../form-engine/runtime/browser/form-runtime.js";
+import { type FormRuntimeDependencies } from "../../form-engine/runtime/browser/form-runtime-types.js";
 import { defaultJourneyEngine } from "../../form-engine/runtime/browser/journey-engine.js";
 
 /*

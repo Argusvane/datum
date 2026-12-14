@@ -11,7 +11,8 @@ import { registerPdfRenderMode } from "../../form-engine/render/pdf/pdf-render-m
 import { SubmissionModeRegistry } from "../../form-engine/core/submission/submission-modes.js";
 import { ValidationPipeline } from "../../form-engine/validation/core/validation-pipeline.js";
 import { createFieldConstraintsStage } from "../../form-engine/validation/core/field-constraints.js";
-import { FormRuntime, type FormRuntimeDependencies } from "../../form-engine/runtime/browser/form-runtime.js";
+import { FormRuntime } from "../../form-engine/runtime/browser/form-runtime.js";
+import { type FormRuntimeDependencies } from "../../form-engine/runtime/browser/form-runtime-types.js";
 import { defineDataSources } from "../../form-engine/data/host/data-source-set.js";
 import { presentationForm } from "../fixtures/presentation-form.js";
 

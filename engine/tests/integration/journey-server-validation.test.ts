@@ -14,7 +14,8 @@ import { SubmissionModeRegistry } from "../../form-engine/core/submission/submis
 import type { SigningProvider } from "../../form-engine/core/submission/signing.js";
 import { ValidationPipeline } from "../../form-engine/validation/core/validation-pipeline.js";
 import { createFieldConstraintsStage } from "../../form-engine/validation/core/field-constraints.js";
-import { FormRuntime, type FormRuntimeDependencies } from "../../form-engine/runtime/browser/form-runtime.js";
+import { FormRuntime } from "../../form-engine/runtime/browser/form-runtime.js";
+import { type FormRuntimeDependencies } from "../../form-engine/runtime/browser/form-runtime-types.js";
 import type {
   WasmSubmissionOutcome,
   WasmValidationHost,

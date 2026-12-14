@@ -4,7 +4,8 @@ import type { ComponentNode, FormDefinition } from "../../form-engine/core/schem
 import { SubmissionModeRegistry } from "../../form-engine/core/submission/submission-modes.js";
 import { normalizeDataGrids } from "../../form-engine/core/schema/data-grid.js";
 import { formulaFunctionSignatures } from "../../form-engine/core/expressions/function-table.js";
-import { FormRuntime, WrongShapeAnswerError } from "../../form-engine/runtime/browser/form-runtime.js";
+import { FormRuntime } from "../../form-engine/runtime/browser/form-runtime.js";
+import { WrongShapeAnswerError } from "../../form-engine/runtime/browser/runtime-errors.js";
 import { createFieldConstraintsStage } from "../../form-engine/validation/core/field-constraints.js";
 import { ValidationPipeline } from "../../form-engine/validation/core/validation-pipeline.js";
 import { runKernel } from "../../form-engine/validation/wasm/portable-kernel.js";

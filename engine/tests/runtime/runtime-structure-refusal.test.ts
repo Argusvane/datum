@@ -10,7 +10,8 @@ import {
 } from "../../form-engine/core/state/submittable-fold.js";
 import { ComponentTree } from "../../form-engine/core/tree/component-tree.js";
 import { SubmissionModeRegistry } from "../../form-engine/core/submission/submission-modes.js";
-import { FormRuntime, type FormRuntimeDependencies } from "../../form-engine/runtime/browser/form-runtime.js";
+import { FormRuntime } from "../../form-engine/runtime/browser/form-runtime.js";
+import { type FormRuntimeDependencies } from "../../form-engine/runtime/browser/form-runtime-types.js";
 import { RuntimeOrchestrator } from "../../form-engine/runtime/browser/runtime-orchestrator.js";
 
 function definitionOf(content: unknown[]): FormDefinition {
