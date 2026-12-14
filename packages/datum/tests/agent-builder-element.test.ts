@@ -1008,7 +1008,7 @@ describe("Try it and the designers on the page", () => {
     const element = mounted.element;
     const host = elementBuilderHost(element);
     expect(element.agentModeState).toEqual({ journeys: "ready", pdf: "ready" });
-    const load = vi.spyOn(element as unknown as { modeLoadState(side: string): string }, "modeLoadState");
+    const load = vi.spyOn((element as unknown as { sides: { state(side: string): string } }).sides, "state");
     load.mockReturnValue("none");
     expect(element.agentModeState).toEqual({ journeys: "loading", pdf: "loading" });
     expect(host.ui!.journeys!()).toEqual({ state: "loading" });

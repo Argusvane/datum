@@ -135,12 +135,12 @@ describe("<datum-form-builder>'s integrity attributes", () => {
   it("hand the sandbox loader the wasm-integrity Try it's module is held to", async () => {
     const el = builder({ wasm: "auto", "wasm-integrity": "  sha384-AAAA  " });
     expect(el.wasmIntegrity).toBe("sha384-AAAA");
-    const source = (el as unknown as { wasmChecks(): () => Promise<unknown> }).wasmChecks();
+    const source = (el as unknown as { tryIt: { wasmChecks(): () => Promise<unknown> } }).tryIt.wasmChecks();
     void source();
     expect(loads.wasm).toEqual([{ spec: "auto", integrity: "sha384-AAAA" }]);
     el.removeAttribute("wasm-integrity");
     expect(el.wasmIntegrity).toBeUndefined();
     // A new integrity is a new loader: the one held to the old hash is not reused.
-    expect((el as unknown as { wasmChecks(): () => Promise<unknown> }).wasmChecks()).not.toBe(source);
+    expect((el as unknown as { tryIt: { wasmChecks(): () => Promise<unknown> } }).tryIt.wasmChecks()).not.toBe(source);
   });
 });

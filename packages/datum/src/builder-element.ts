@@ -20,15 +20,11 @@ import {
   unknownFeaturesMessage,
   warnBuilderFeatureOnce,
   loadJourneyBuilderMode,
-  definitionSizeProblem,
   loadPdfBuilderMode,
   loadedJourneyBuilderMode,
   loadedPdfBuilderMode,
   paletteEntriesOf,
   pdfLayoutConditionFindings,
-  pdfLayoutsOf,
-  renamePdfLayoutConditions,
-  renameReferencesInConfiguration,
   type BuilderController,
   type BuilderFeature,
   type BuilderFeatureSet,
@@ -36,10 +32,6 @@ import {
   type BuilderFileActions,
   type LocaleChanges,
   type TryItServerChecks,
-  type TryItServerChecksSource,
-  type WasmPluginModule,
-  type WasmSandboxPolicy,
-  type BuilderFormFile,
   type BuilderModeChangeDetail,
   type BuilderWorkspace,
   type BuilderWorkspaceChangeDetail,
@@ -60,7 +52,6 @@ import {
   escapeHtml,
   featureLeftOutMessage,
   hasSubmitButton,
-  isStarterSubmitButton,
   bindingAssetsById,
   bindingById,
   type FormulaFunctionsSource,
@@ -72,23 +63,12 @@ import {
   type PdfBuilderModeSupport,
   type PdfBuilderModeSupportSource,
   type PdfConfiguration,
-  type PdfPageRasterizer,
   type PdfTemplateResolver,
   type PrintTheme,
   type TranslationCatalog,
   rootStyleMarkup
 } from "@argusvane/datum-engine";
-
-import { ChunkLoadError } from "./chunk-load-error.js";
 import { isDataSourceSet, type DatumFormDataSources } from "./form-element.js";
-import type { IntegrityManifest } from "./integrity.js";
-import {
-  defaultPdfModuleUrl,
-  loadPdfPageRasterizer,
-  loadPdfSupport,
-  resolvePdfModuleUrl,
-  resolvePdfPagesModuleUrl
-} from "./pdf-loader.js";
 import {
   pluginComponents,
   plugins as sharedPlugins,
@@ -96,7 +76,6 @@ import {
   type DatumPluginRegistry
 } from "./plugins.js";
 import { createFormRuntime } from "./runtime-factory.js";
-import { loadWasmValidationHost } from "./wasm-loader.js";
 import { mergeComponentDefinitions, standardComponentTypes } from "./standard-components.js";
 import { adoptPreUpgradeProperties } from "./pre-upgrade.js";
 // The agent tools: a lazy chunk the opt-in `agent` token asks for; the entry holds only the loader and types.
@@ -117,7 +96,6 @@ import {
   chromePartProblem,
   definitionTreeProblem,
   differsOnlyInAgent,
-  formDefinitionProblem,
   isDefinitionByteLimit,
   moduleAttributeUrl,
   journeyConfigurationProblem,
@@ -144,11 +122,9 @@ import {
   type PdfThemeInput
 } from "./themes.js";
 import type {
-  MovedValuePath,
   RenamedDataPath,
   DatumFormBuilderChangeDetail,
   DatumFormBuilderBindingChangeDetail,
-  DatumFormBuilderDirtyChangeDetail,
   DatumFormBuilderWorkspaceChangeDetail,
   DatumFormBuilderModeChangeDetail,
   DatumPdfLayoutChangeDetail,
@@ -158,22 +134,23 @@ import type {
   DatumJourneySelectDetail,
   DatumFormBuilderFileActions,
   DatumFormBuilderFileActionDetail,
-  DatumFormBuilderFileWarning,
-  DatumFormBuilderSaveDetail
+  DatumFormBuilderFileWarning
 } from "./builder-element-types.js";
 import {
   SAVE_METHODS,
-  SAVE_TIMEOUT_MS,
   matchesTypeFilter,
-  FILE_ACTION_NAMES,
   parseFileActions,
-  chosenAction,
-  downloadFileName,
-  freshFormId,
   startingFormRoot,
   NO_SUBMIT_WARNING_KEY
 } from "./builder-files.js";
-import type { SaveMethod, SaveContext, FileActionName } from "./builder-files.js";
+import type { SaveMethod } from "./builder-files.js";
+import { composeDefinition, withJourney } from "./builder/compose-definition.js";
+import { ElementFileActions } from "./builder/file-actions.js";
+import { pdfExecutorLoader, type PdfModulePins } from "./builder/pdf-executor.js";
+import { SavedBaseline } from "./builder/saved-baseline.js";
+import { SeedFollow } from "./builder/seed-follow.js";
+import { SideLoads } from "./builder/side-loads.js";
+import { TryItChecks } from "./builder/try-it-checks.js";
 
 export type {
   DatumFormBuilderChangeDetail,
@@ -205,9 +182,6 @@ function copyOfRename<T extends { dataPath?: RenamedDataPath }>(renamed: T): T {
 }
 
 type Update = "options" | "theme" | "preview" | "locale" | "layout" | "pdf" | "journeys" | "mode";
-
-/** A designer side: the PDF layouts or the journeys, each a mode of its own chunk. */
-type DesignerSide = "pdf" | "journeys";
 
 /** The order a flush applies the updates in; a throw leaves the ones after it still pending. */
 const FLUSH_ORDER: readonly Update[] = ["layout", "theme", "options", "preview", "locale", "pdf", "journeys", "mode"];
@@ -352,17 +326,16 @@ export class DatumFormBuilderElement extends ElementBase {
   private readonly root: ShadowRoot;
   private builderEl: DatumBuilderElement | undefined;
 
-  /**
-   * Where answers moved with each rename the form made, by the ids as first made (`from>to`), `[]` when
-   * the answer did not move: its Undo (turned round) and its Redo move the layouts' paths the same way.
-   */
-  private readonly seededDataPaths = new Map<string, MovedValuePath[]>();
-  /**
-   * The steps (a rename by its ids, an edit by its first moved path, as first made) the seed route
-   * followed into a side's seed while that side had no mode. Such a step has no entry of its own in
-   * the mode's history, so once the mode has registered its Undo and Redo are followed here.
-   */
-  private readonly seededSteps: Record<"pdf" | "journeys", Set<string>> = { pdf: new Set(), journeys: new Set() };
+  /** The form's moves followed into the sides that have no mode to follow them (see {@link SeedFollow}). */
+  private readonly seedFollow = new SeedFollow({
+    element: this,
+    seed: () => this.seed,
+    setSeed: (seed) => {
+      this.seed = seed;
+    },
+    pdfMode: () => this.pdfModeValue,
+    journeyMode: () => this.journeyModeValue
+  });
 
   private seed: FormDefinition = { ...DEFAULT_FORM_IDENTITY, root: startingFormRoot() };
   /**
@@ -420,12 +393,7 @@ export class DatumFormBuilderElement extends ElementBase {
   private pdfValue: string | undefined;
   private pdfPagesValue: string | undefined;
   /** `pdf-integrity`, `pdf-pages-integrity`, `pdf-manifest` and `pdf-manifest-integrity`, trimmed; blank is unset. */
-  private pdfPin: {
-    pdf?: string | undefined;
-    pages?: string | undefined;
-    manifest?: string | undefined;
-    manifestIntegrity?: string | undefined;
-  } = {};
+  private pdfPin: PdfModulePins = {};
   private pdfSupportValue: PdfBuilderModeSupport | undefined;
   private pdfThemeValue: PdfThemeInput = undefined;
   private pdfTemplatesValue: PdfTemplateResolver | undefined;
@@ -441,32 +409,31 @@ export class DatumFormBuilderElement extends ElementBase {
   private journeyModeValue: JourneyBuilderMode | undefined;
   /**
    * The PDF and Journeys modes are chunks, fetched only for a side that is on and a
-   * workspace that is shown. Each apply bumps the side's `token`, so a load that resolves after
-   * the `features` list drops the side, a hidden workspace or a later apply registers nothing;
-   * `loading` says a load is in flight, for a switch to that side asked for meanwhile. `failed`
-   * says the side's chunk failed to load (absent-code resilience): an inline card with Retry says
-   * so, and the next flush (a reconnect, any change, Retry) tries the chunk again.
+   * workspace that is shown: their loads, what the page asked of a side meanwhile, and the
+   * cards a failed one leaves (see {@link SideLoads}).
    */
-  private readonly sideLoads: Record<DesignerSide, { token: number; loading: boolean; failed: boolean }> = {
-    pdf: { token: 0, loading: false, failed: false },
-    journeys: { token: 0, loading: false, failed: false }
-  };
-  /** A designer workspace (`"pdf"`, `"journeys"`) asked for while its mode's chunk was coming: entered once it registers. */
-  private pendingDesignerWorkspace: BuilderWorkspace | undefined;
-  /** A side (`mode`, `setMode`) asked for while its mode's chunk was coming: put on the page once it registers, unless the author moved on meanwhile. */
-  private pendingDesignerMode: string | undefined;
-  /** While a late mode registers and catches up: the builder's own workspace and mode events then are not the author moving on. */
-  private registeringLateMode = false;
-  /** The status card's markup as last written, so it is written only when it changes. */
-  private modeStatusMarkup = "";
-  /** Sides whose chunk failed: asked for again on a reconnect or Retry, never by an unrelated flush. */
-  private readonly failedSides = new Set<"pdf" | "journeys">();
+  private readonly sides = new SideLoads({
+    element: this,
+    builder: () => this.builderEl,
+    modeOf: (side) => (side === "pdf" ? this.pdfModeValue : this.journeyModeValue),
+    dropMode: (side) => {
+      if (side === "pdf") {
+        this.pdfModeValue = undefined;
+      } else {
+        this.journeyModeValue = undefined;
+      }
+    },
+    workspaceShown: (side) => this.workspaceShown(side),
+    designerAlone: () => this.designerAlone(),
+    pend: (side) => {
+      this.pending.add(side);
+    },
+    request: (side) => this.request(side)
+  });
   /** The module attributes refused for their origin, and what a change to `allow-origins` applies again. */
   private readonly origins = new AttributeOriginGate(this, ORIGIN_BOUND_ATTRIBUTES, (name, value) =>
     this.originProblem(name, value)
   );
-  /** Sides the author pressed Retry on and whose chunk is still coming: the card stays, busy, so focus has somewhere to stay. */
-  private readonly retryingSides = new Set<"pdf" | "journeys">();
   private modeValue: string | undefined;
   private showModeSwitchValue = true;
   private hiddenModeIdsValue: string[] = [];
@@ -488,18 +455,11 @@ export class DatumFormBuilderElement extends ElementBase {
   private managedSettingsValue: string[] = [];
   /** The page's palette commands, handed to each builder this element builds. */
   private readonly commandSourcesValue = new Set<BuilderCommandSource>();
-  /**
-   * The saved baseline: the definition as last saved, as JSON. Set from the
-   * definition a page loads, then by `markSaved()` or `savedDefinition`; `dirty` compares with it.
-   */
-  private savedSignature: string | undefined;
-  /** The saved baseline parsed once per signature, for the getter. */
-  private savedParsed: { signature: string; definition: FormDefinition } | undefined;
-  private baselinePending = true;
-  /** Whether the baseline is the definition as loaded (not a host's `markSaved` / `savedDefinition`), and untouched since. */
-  private baselineFromLoad = false;
-  private editedSinceBaseline = false;
-  private dirtyValue = false;
+  /** The saved baseline `dirty` compares with (see {@link SavedBaseline}). */
+  private readonly baseline = new SavedBaseline({
+    element: this,
+    loadedSignature: () => this.loadBaselineSignature()
+  });
   /**
    * Leaving the page with unsaved work asks first: the form differs from the saved one, or an
    * edit is still held in a panel. The browser asks, in its own words; nothing else can stop a
@@ -523,100 +483,17 @@ export class DatumFormBuilderElement extends ElementBase {
   private diagnosticsTimer: ReturnType<typeof setTimeout> | undefined;
   /** The PDF layout to put on the page when the PDF side is first set up (`layout-id`). */
   private initialPdfLayoutId: string | undefined;
-  /** The page's own file actions over the element's (`fileActions`): a function replaces one, `null` puts it away. */
-  private fileActionsOverride: DatumFormBuilderFileActions | undefined;
-  private serverChecksValue: TryItServerChecks | undefined;
-  private wasmValue: string | undefined;
-  private wasmIntegrityValue: string | undefined;
-  /** Try it's WebAssembly validator from `wasm`, built once per module URL, integrity and plugin set (see {@link wasmChecks}). */
-  private wasmChecksMemo:
-    | {
-        spec: string;
-        integrity: string | undefined;
-        plugins: readonly WasmPluginModule[];
-        source: TryItServerChecksSource;
-      }
-    | undefined;
-  /** The file actions `file-actions` names; `undefined` shows all three. */
-  private fileActionsNamed: ReadonlySet<FileActionName> | undefined;
-  /**
-   * `save`: the menu has a Save. `true` (the bare attribute) leaves the storing to the page's
-   * `datum-builder-save` listener; a string is the address the element sends the form to itself.
-   */
-  private saveValue: string | boolean = false;
-  private saveMethodValue: SaveMethod = SAVE_METHODS[0];
-  /** `save-label`: Save's name in the menu, whichever Save it is. */
-  private saveLabelValue: string | undefined;
-  /**
-   * The element's own file actions, over its whole definition — the tree, the languages, the
-   * identity, the PDF layouts, the journeys: New starts a form under a fresh neutral id (the
-   * version and schema version are kept) holding one Submit button; Open takes a definition (or
-   * a bare form tree) from a JSON file, refusing one the builder could not take (see
-   * `formDefinitionProblem`); Download saves the definition as JSON, named after the form's
-   * title, else its id. `isEmpty` tells the builder when New has nothing to lose,
-   * whichever New the page uses: an empty tree, nothing set on the form, no languages, no
-   * journeys, no tests, and no PDF layout but the one the PDF side derives for an empty form.
-   */
-  private readonly ownFileActions = {
-    new: (): void => {
-      const { version, schemaVersion } = this.definition;
-      // A neutral id of its own, not the last form's; a Submit button so the form
-      // can be sent as it stands.
-      this.replaceDefinition({ id: freshFormId(), version, schemaVersion, root: startingFormRoot() });
-    },
-    open: (file: BuilderFormFile): (() => void) => {
-      this.refuseWhileSrcLoads();
-      // Measured before it is parsed, as every other import is.
-      const tooLarge = definitionSizeProblem(utf8Length(file.text), this.maxDefinitionBytesValue);
-      if (tooLarge) {
-        throw new Error(tooLarge);
-      }
-      let json: unknown;
-      try {
-        json = JSON.parse(file.text) as unknown;
-      } catch (error) {
-        throw new Error(`it is not JSON: ${error instanceof Error ? error.message : String(error)}`, { cause: error });
-      }
-      const definition = toFormDefinition(json);
-      const problem = formDefinitionProblem(definition);
-      if (problem) {
-        throw new Error(problem);
-      }
-      return () => this.replaceDefinition(definition);
-    },
-    download: (): { name: string; text: string; type: string } => {
-      const definition = this.definition;
-      return {
-        name: downloadFileName(definition),
-        text: `${JSON.stringify(definition, null, 2)}\n`,
-        type: "application/json"
-      };
-    },
-    isEmpty: (): boolean => {
-      const definition = this.definition;
-      const root = definition.root;
-      // The Submit button New seeds, untouched, is not work to lose: a New after a New asks nothing.
-      if (
-        Object.values<FormDefinition["root"][] | undefined>(root.children ?? {}).some((group) =>
-          (group ?? []).some((child) => !isStarterSubmitButton(child))
-        )
-      ) {
-        return false;
-      }
-      // A setting cleared on the Form panel can stay behind as a key with no value: nothing set.
-      const configured = Object.values(root.configuration ?? {}).some((value) => value !== undefined);
-      if (
-        configured ||
-        definition.localization !== undefined ||
-        definition.journey !== undefined ||
-        definition.tests !== undefined
-      ) {
-        return false;
-      }
-      // Every layout is someone's work: the PDF side derives none for an empty form.
-      return (definition.pdf?.layouts?.length ?? 0) === 0;
-    }
-  } satisfies Required<Omit<BuilderFileActions, "save" | "saveLabel">>;
+  /** What Try it validates with on the server's side: `serverChecks`, else the sandbox `wasm` names (see {@link TryItChecks}). */
+  private readonly tryIt = new TryItChecks({
+    allPlugins: () => this.allPlugins(),
+    definition: () => this.definition
+  });
+  /** The bar's file actions: the element's own, the page's over them, and Save (see {@link ElementFileActions}). */
+  private readonly files = new ElementFileActions({
+    element: this,
+    replaceDefinition: (definition) => this.replaceDefinition(definition),
+    refuseWhileSrcLoads: () => this.refuseWhileSrcLoads()
+  });
 
   private readonly pending = new Set<Update>();
   private flushQueued = false;
@@ -698,10 +575,10 @@ export class DatumFormBuilderElement extends ElementBase {
       this.pending.add("mode");
     }
     // A side whose chunk failed is asked for again here (a reconnect), not by every later flush.
-    for (const side of this.failedSides) {
+    for (const side of this.sides.failed) {
       this.pending.add(side);
     }
-    this.failedSides.clear();
+    this.sides.failed.clear();
     this.watchThemes();
     this.watchBindings();
     this.watchPlugins();
@@ -967,9 +844,9 @@ export class DatumFormBuilderElement extends ElementBase {
           this.workspaceValue = this.allowedWorkspace((value ?? undefined) as BuilderWorkspace | undefined);
           value = this.workspaceValue ?? null;
           // Journeys or PDF while its mode's chunk is coming: entered once the mode registers.
-          this.pendingDesignerWorkspace =
-            this.builderEl && value && this.designerLoading(value) ? (value as BuilderWorkspace) : undefined;
-          if (this.pendingDesignerWorkspace) {
+          this.sides.pendingWorkspace =
+            this.builderEl && value && this.sides.loading(value) ? (value as BuilderWorkspace) : undefined;
+          if (this.sides.pendingWorkspace) {
             break;
           }
           if (this.builderEl && value && this.builderEl.workspace !== value) {
@@ -1041,7 +918,7 @@ export class DatumFormBuilderElement extends ElementBase {
           }
           break;
         case "file-actions":
-          this.fileActionsNamed = parseFileActions(value);
+          this.files.named = parseFileActions(value);
           this.syncFileActions();
           break;
         case "save":
@@ -1084,78 +961,7 @@ export class DatumFormBuilderElement extends ElementBase {
    * side's block (the saved baseline's declared layouts, see {@link loadBaselineSignature}).
    */
   private composeDefinition(pdfAsLoaded?: PdfConfiguration): FormDefinition {
-    const builder = this.builderEl;
-    if (!builder) {
-      return this.seed;
-    }
-    // The seed's keys in the seed's order, each side's own written over it in place — a key the
-    // seed lacked goes last — so a definition read back before anything is edited is the one
-    // given, byte for byte, and a host saving it on load writes no spurious diff.
-    // The identity as authored on the Form panel's Identity section, over whatever else the
-    // seed carried (metadata, accessibility) that the builder does not edit.
-    const definition: FormDefinition = { ...this.seed, ...(builder.identity ?? {}), root: builder.value };
-    // A definition handed over without an identity (or with one that is not text) reads back with
-    // the default one, as the attribute and `src` routes fill it, never as a blank id.
-    for (const key of ["id", "version", "schemaVersion"] as const) {
-      if (typeof definition[key] !== "string") {
-        definition[key] = DEFAULT_FORM_IDENTITY[key];
-      }
-    }
-    const localization = builder.localization;
-    if (localization) {
-      // The seed's own object while the builder holds the same locales, which it may keep with
-      // their keys in another order.
-      definition.localization =
-        this.seed.localization && sameData(localization, this.seed.localization)
-          ? this.seed.localization
-          : localization;
-    } else {
-      delete definition.localization;
-    }
-    // The form's translations: the seed's own object while the builder holds the same
-    // map, and nothing once the last language is removed, as the localization goes with it.
-    const translations = builder.controller.translations();
-    if (translations) {
-      definition.translations =
-        this.seed.translations && sameData(translations, this.seed.translations)
-          ? this.seed.translations
-          : translations;
-    } else {
-      delete definition.translations;
-    }
-    // The form's `kinds` map: the engine type each plugin or binding type it uses reads
-    // as, so validation, the sandbox and the PDF treat a `gcds-date` as a date with none of the
-    // binding's code. The seed's own object while nothing changes it.
-    const kinds = builder.controller.definitionKinds(this.seed.kinds);
-    if (kinds) {
-      definition.kinds = kinds;
-    } else {
-      delete definition.kinds;
-    }
-    const pdf = pdfAsLoaded ?? this.pdfModeValue?.pdfConfiguration ?? this.seed.pdf;
-    // No layout, no block: a host prints such a form from the form itself.
-    if (pdf && (pdf.layouts?.length ?? 0) > 0) {
-      definition.pdf = pdf;
-    } else {
-      delete definition.pdf;
-    }
-    // The form's scenarios: the seed's own object while the builder holds the same
-    // block, and nothing once they are all removed, as the localization goes with its last locale.
-    const tests = builder.tests;
-    if (tests) {
-      definition.tests = this.seed.tests && sameData(tests, this.seed.tests) ? this.seed.tests : tests;
-    } else {
-      delete definition.tests;
-    }
-    // The Journeys side's block once it is on: the seed's own object until a journey is edited,
-    // and nothing once the journeys are edited down to none — never the seed's again.
-    const journey = this.journeyModeValue ? this.journeyModeValue.journeyConfiguration : this.seed.journey;
-    if (journey !== undefined) {
-      definition.journey = journey;
-    } else {
-      delete definition.journey;
-    }
-    return definition;
+    return composeDefinition(this.seed, this.builderEl, this.pdfModeValue, this.journeyModeValue, pdfAsLoaded);
   }
 
   public set definition(value: FormDefinition | undefined) {
@@ -1263,7 +1069,7 @@ export class DatumFormBuilderElement extends ElementBase {
     // Told once the builder has taken the form (see flush): a form it then refuses was never loaded.
     this.heldLoadWarning = value === undefined ? undefined : this.droppedTranslationsWarning(value);
     // The definition a page loads is the saved one until it says otherwise.
-    this.baselinePending = true;
+    this.baseline.pending = true;
     this.request("options");
     return true;
   }
@@ -1323,7 +1129,7 @@ export class DatumFormBuilderElement extends ElementBase {
 
   /** Whether the definition differs from the saved one (the one loaded, or the last `markSaved()`). */
   public get dirty(): boolean {
-    return this.dirtyValue;
+    return this.baseline.dirty;
   }
 
   /**
@@ -1331,56 +1137,17 @@ export class DatumFormBuilderElement extends ElementBase {
    * so are its languages (a host keeping a translation catalog has applied `localeChangesSinceSave()` by now).
    */
   public markSaved(): void {
-    this.builderEl?.markLocalesSaved();
-    this.savedSignature = JSON.stringify(this.definition);
-    this.baselinePending = false;
-    this.baselineFromLoad = false;
-    this.updateDirty();
+    this.baseline.markSaved();
   }
 
   /** The definition as the host last saved it (the one loaded, or the last `markSaved()`); `dirty` compares with it. */
   public get savedDefinition(): FormDefinition | undefined {
-    if (this.savedSignature === undefined) {
-      return undefined;
-    }
-    if (this.savedParsed?.signature !== this.savedSignature) {
-      this.savedParsed = {
-        signature: this.savedSignature,
-        definition: JSON.parse(this.savedSignature) as FormDefinition
-      };
-    }
-    return this.savedParsed.definition;
+    return this.baseline.definition;
   }
 
   /** The definition as the host last saved it, for a host that keeps it apart from what it loaded. */
   public set savedDefinition(value: FormDefinition | undefined) {
-    this.savedSignature = value === undefined ? undefined : JSON.stringify(value);
-    this.baselinePending = value === undefined;
-    this.baselineFromLoad = false;
-    this.updateDirty();
-  }
-
-  private updateDirty(): void {
-    // A draft held outside the tree counts, as it does for hasUnsavedChanges(): the definition
-    // omits it, so a host gating Save on `dirty` would otherwise see a clean form.
-    const dirty =
-      this.savedSignature !== undefined &&
-      (JSON.stringify(this.definition) !== this.savedSignature || this.hasUnsavedChanges());
-    // A phone's menu drawer says whether the form is saved.
-    const builder = this.root.querySelector("datum-builder") as DatumBuilderElement | null;
-    if (builder) {
-      if (this.savedSignature === undefined) {
-        builder.saveState = undefined;
-      } else {
-        builder.saveState = dirty ? "unsaved" : "saved";
-      }
-    }
-    if (dirty === this.dirtyValue) {
-      return;
-    }
-    this.dirtyValue = dirty;
-    this.toggleAttribute("dirty", dirty);
-    emit<DatumFormBuilderDirtyChangeDetail>(this, "datum-builder-dirty-change", { dirty });
+    this.baseline.definition = value;
   }
 
   /** Shows the Download's warnings above the builder, or puts the notice away when there are none. */
@@ -1402,18 +1169,9 @@ export class DatumFormBuilderElement extends ElementBase {
    * The journey diagnostics are a lazy chunk; nothing waits on them.
    */
   private afterChange(reason: string): void {
-    if (this.baselinePending && reason === "init") {
-      this.savedSignature = this.loadBaselineSignature();
-      this.baselinePending = false;
-      this.baselineFromLoad = true;
-      this.editedSinceBaseline = false;
-    } else if (reason !== "init" && reason !== "select" && reason !== "preview") {
-      this.editedSinceBaseline = true;
-      if (this.srcLoading) {
-        this.editedWhileSrcLoads = true;
-      }
+    if (this.baseline.changed(reason) && this.srcLoading) {
+      this.editedWhileSrcLoads = true;
     }
-    this.updateDirty();
     if (this.diagnosticsTimer !== undefined) {
       clearTimeout(this.diagnosticsTimer);
     }
@@ -1710,7 +1468,7 @@ export class DatumFormBuilderElement extends ElementBase {
     this.request("pdf");
   }
 
-  private setPdfPin(key: "pdf" | "pages" | "manifest" | "manifestIntegrity", value: string | undefined): void {
+  private setPdfPin(key: keyof PdfModulePins, value: string | undefined): void {
     this.pdfPin = {
       ...this.pdfPin,
       [key]: typeof value === "string" && value.trim() !== "" ? value.trim() : undefined
@@ -1991,12 +1749,12 @@ export class DatumFormBuilderElement extends ElementBase {
   public setWorkspace(id: BuilderWorkspace): boolean {
     this.workspaceValue = id;
     // A workspace asked for now wins over a side asked for while its chunk was coming.
-    this.pendingDesignerMode = undefined;
-    if (this.builderEl && this.designerLoading(id)) {
-      this.pendingDesignerWorkspace = id;
+    this.sides.pendingMode = undefined;
+    if (this.builderEl && this.sides.loading(id)) {
+      this.sides.pendingWorkspace = id;
       return true;
     }
-    this.pendingDesignerWorkspace = undefined;
+    this.sides.pendingWorkspace = undefined;
     return this.builderEl ? this.builderEl.setWorkspace(id) : true;
   }
 
@@ -2119,8 +1877,8 @@ export class DatumFormBuilderElement extends ElementBase {
       return;
     }
     builder.hiddenModeIds = this.effectiveHiddenModeIds();
-    this.syncModeStatus();
-    // A designer alone whose mode is already in goes on the page now; one still coming follows in `afterLateMode`.
+    this.sides.syncStatus();
+    // A designer alone whose mode is already in goes on the page now; one still coming follows once it registers (SideLoads).
     const alone = this.designerAlone();
     if (alone && builder.mode !== alone && builder.modes.some((mode) => mode.id === alone)) {
       builder.setMode(alone);
@@ -2358,11 +2116,11 @@ export class DatumFormBuilderElement extends ElementBase {
   public setMode(id: string): boolean {
     this.modeValue = id;
     const builder = this.builderEl;
-    if (builder && this.designerLoading(id)) {
-      this.pendingDesignerMode = id;
+    if (builder && this.sides.loading(id)) {
+      this.sides.pendingMode = id;
       return true;
     }
-    this.pendingDesignerMode = undefined;
+    this.sides.pendingMode = undefined;
     if (!builder || !builder.modes.some((mode) => mode.id === id)) {
       return false;
     }
@@ -2425,44 +2183,11 @@ export class DatumFormBuilderElement extends ElementBase {
    * definition after it.
    */
   public get fileActions(): BuilderFileActions {
-    const shown = this.fileActionsNamed ?? new Set<FileActionName>(FILE_ACTION_NAMES);
-    const override = this.fileActionsOverride ?? {};
-    const own = this.ownFileActions;
-    const actions: BuilderFileActions = {};
-    const newAction = shown.has("new") ? chosenAction(override.new, own.new) : undefined;
-    const openAction = shown.has("open") ? chosenAction(override.open, own.open) : undefined;
-    const downloadAction = shown.has("download") ? chosenAction(override.download, own.download) : undefined;
-    // Only New asks whether the form is empty.
-    const isEmpty = newAction ? chosenAction(override.isEmpty, own.isEmpty) : undefined;
-    if (newAction) {
-      actions.new = newAction;
-    }
-    if (openAction) {
-      actions.open = openAction;
-    }
-    if (downloadAction) {
-      actions.download = downloadAction;
-    }
-    if (isEmpty) {
-      actions.isEmpty = isEmpty;
-    }
-    // Save is there only when the page asks for one, whatever `file-actions` names:
-    // the element has nowhere of its own to keep a form. The page's function comes first; else
-    // the element's own Save, which the `save` attribute turns on (see {@link ownSave}).
-    const ownSave = this.saveValue !== false ? this.ownSave : undefined;
-    const save = typeof override.save === "function" ? override.save : ownSave;
-    if (save) {
-      actions.save = save;
-      const label = typeof override.saveLabel === "string" ? override.saveLabel : this.saveLabelValue;
-      if (label !== undefined) {
-        actions.saveLabel = label;
-      }
-    }
-    return actions;
+    return this.files.actions();
   }
 
   public set fileActions(value: DatumFormBuilderFileActions | undefined) {
-    this.fileActionsOverride = value ? { ...value } : undefined;
+    this.files.override = value ? { ...value } : undefined;
     this.syncFileActions();
   }
 
@@ -2478,27 +2203,27 @@ export class DatumFormBuilderElement extends ElementBase {
    * `fileActions.save` function wins over it.
    */
   public get save(): string | boolean {
-    return this.saveValue;
+    return this.files.save;
   }
 
   public set save(value: string | boolean | null | undefined) {
     if (typeof value === "string") {
-      this.saveValue = value.trim() || true;
+      this.files.save = value.trim() || true;
     } else {
-      this.saveValue = value === true;
+      this.files.save = value === true;
     }
     this.syncFileActions();
   }
 
   /** The request a `save` address is sent by: `PUT` unless `save-method` says `POST`. */
   public get saveMethod(): string {
-    return this.saveMethodValue;
+    return this.files.saveMethod;
   }
 
   public set saveMethod(value: string | undefined) {
     const method = value?.trim().toUpperCase();
     if (method === undefined || method === "") {
-      this.saveMethodValue = SAVE_METHODS[0];
+      this.files.saveMethod = SAVE_METHODS[0];
       return;
     }
     if (!(SAVE_METHODS as readonly string[]).includes(method)) {
@@ -2509,79 +2234,17 @@ export class DatumFormBuilderElement extends ElementBase {
       );
       return;
     }
-    this.saveMethodValue = method as SaveMethod;
+    this.files.saveMethod = method as SaveMethod;
   }
 
   /** Save's name in the menu (the `save-label` attribute): "Save" unless given; a `fileActions.saveLabel` wins. */
   public get saveLabel(): string | undefined {
-    return this.saveLabelValue;
+    return this.files.saveLabel;
   }
 
   public set saveLabel(value: string | undefined) {
-    this.saveLabelValue = value?.trim() || undefined;
+    this.files.saveLabel = value?.trim() || undefined;
     this.syncFileActions();
-  }
-
-  /**
-   * The element's own Save, behind the `save` attribute: `datum-builder-save` first, with the
-   * form as it is sent, for the page to store it or to add to the storing (`waitUntil`); then,
-   * with an address in `save` and unless a listener cancelled the event, the
-   * element's own request. Once all of it has succeeded the form as sent is the saved one, so
-   * `dirty` clears, and stays set for an edit made while the save ran. Anything that fails is
-   * the save failing: the builder shows the reason beside the menu and the form stays unsaved.
-   */
-  private readonly ownSave = async (context: SaveContext): Promise<void> => {
-    const definition = this.definition;
-    const waits: Promise<unknown>[] = [];
-    let dispatching = true;
-    const detail: DatumFormBuilderSaveDetail = {
-      definition,
-      localeChanges: context.localeChanges,
-      ...(context.trigger === undefined ? {} : { trigger: context.trigger }),
-      waitUntil: (work) => {
-        if (!dispatching) {
-          throw new Error("waitUntil() must be called while datum-builder-save is being dispatched");
-        }
-        waits.push(Promise.resolve(work));
-      }
-    };
-    let proceed: boolean;
-    try {
-      proceed = emit<DatumFormBuilderSaveDetail>(this, "datum-builder-save", detail, { cancelable: true });
-    } finally {
-      dispatching = false;
-    }
-    await Promise.all(waits);
-    const url = this.saveValue;
-    if (proceed && typeof url === "string") {
-      await this.sendSave(url, definition);
-    }
-    this.savedDefinition = definition;
-  };
-
-  /** The request of `save="/url"`: the definition as JSON; a failure worded for "Could not save: …". */
-  private async sendSave(url: string, definition: FormDefinition): Promise<void> {
-    let response: Response;
-    try {
-      response = await fetch(url, {
-        method: this.saveMethodValue,
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify(definition),
-        // `save` is held to the page's origin; an open redirect there must not carry the definition on.
-        redirect: "error",
-        signal: AbortSignal.timeout(SAVE_TIMEOUT_MS)
-      });
-    } catch (error) {
-      throw new Error(
-        (error as { name?: string } | null)?.name === "TimeoutError"
-          ? "the server took too long to answer"
-          : "the server could not be reached",
-        { cause: error }
-      );
-    }
-    if (!response.ok) {
-      throw new Error(`the server answered ${response.status} ${response.statusText}`.trim());
-    }
   }
 
   /**
@@ -2590,13 +2253,13 @@ export class DatumFormBuilderElement extends ElementBase {
    * browser alone.
    */
   public get serverChecks(): TryItServerChecks | undefined {
-    return this.serverChecksValue;
+    return this.tryIt.serverChecks;
   }
 
   public set serverChecks(value: TryItServerChecks | undefined) {
-    this.serverChecksValue = value;
+    this.tryIt.serverChecks = value;
     if (this.builderEl) {
-      this.builderEl.serverChecks = this.tryItChecks();
+      this.builderEl.serverChecks = this.tryIt.source();
     }
   }
 
@@ -2607,13 +2270,13 @@ export class DatumFormBuilderElement extends ElementBase {
    * to be unavailable there. A page's own `serverChecks` wins over it.
    */
   public get wasm(): string | undefined {
-    return this.wasmValue;
+    return this.tryIt.wasm;
   }
 
   public set wasm(value: string | undefined) {
-    this.wasmValue = value;
+    this.tryIt.wasm = value;
     if (this.builderEl) {
-      this.builderEl.serverChecks = this.tryItChecks();
+      this.builderEl.serverChecks = this.tryIt.source();
     }
   }
 
@@ -2624,92 +2287,14 @@ export class DatumFormBuilderElement extends ElementBase {
    * validator is unavailable. The `wasm-integrity` attribute. Unset, the module is imported by its URL.
    */
   public get wasmIntegrity(): string | undefined {
-    return this.wasmIntegrityValue;
+    return this.tryIt.wasmIntegrity;
   }
 
   public set wasmIntegrity(value: string | undefined) {
-    this.wasmIntegrityValue = typeof value === "string" && value.trim() !== "" ? value.trim() : undefined;
+    this.tryIt.wasmIntegrity = typeof value === "string" && value.trim() !== "" ? value.trim() : undefined;
     if (this.builderEl) {
-      this.builderEl.serverChecks = this.tryItChecks();
+      this.builderEl.serverChecks = this.tryIt.source();
     }
-  }
-
-  /** What Try it validates with on the server's side: the page's checks, else the sandbox `wasm` names. */
-  private tryItChecks(): TryItServerChecksSource | undefined {
-    return this.serverChecksValue ?? this.wasmChecks();
-  }
-
-  /**
-   * A loader of the sandbox `wasm` names, wired with the plugins' sandbox modules:
-   * the same kernel and validators a submission meets, run on the answers tried, under the
-   * strict policy (no network, files, processes or environment).
-   */
-  private wasmChecks(): TryItServerChecksSource | undefined {
-    const spec = this.wasmValue?.trim() || "auto";
-    if (spec === "off" || spec === "none") {
-      return undefined;
-    }
-    const plugins = this.allPlugins().flatMap((plugin) =>
-      plugin.wasmPlugin ? [plugin.wasmPlugin as WasmPluginModule] : []
-    );
-    const memo = this.wasmChecksMemo;
-    const integrity = this.wasmIntegrityValue;
-    if (
-      memo &&
-      memo.spec === spec &&
-      memo.integrity === integrity &&
-      memo.plugins.length === plugins.length &&
-      memo.plugins.every((module, index) => module === plugins[index])
-    ) {
-      return memo.source;
-    }
-    const policy: WasmSandboxPolicy = {
-      allowNetwork: false,
-      allowFilesystem: false,
-      allowProcess: false,
-      allowEnvironment: false
-    };
-    const source: TryItServerChecksSource = () =>
-      loadWasmValidationHost(spec, plugins, { integrity }).then(
-        (host): TryItServerChecks => ({
-          label: "WebAssembly",
-          run: async ({ root, answers, locale, kinds, hostContext, rowsCap }) => {
-            const outcome = await host.run({
-              context: {
-                formId: this.definition.id,
-                values: answers,
-                locale,
-                form: root,
-                ...(this.definition.translations !== undefined ? { translations: this.definition.translations } : {}),
-                // The form's `kinds` map as Save writes it: the kernel checks a `gcds-date` as a date, as the browser does.
-                ...(kinds !== undefined ? { kinds } : {}),
-                // The host values Try it's Settings gave, so a `host.` rule is judged here as the preview judges it.
-                ...(hostContext !== undefined ? { hostContext } : {}),
-                // The host's row cap, as the builder tries the form under it: the kernel holds a collection to the same number.
-                ...(rowsCap !== undefined ? { rowsCap } : {}),
-                unknownFields: "strip"
-              },
-              policy
-            });
-            return { errors: outcome.errors };
-          }
-        }),
-        (error: unknown) => {
-          // Said plainly in Try it: the file the page did not ship, rather than a module error. A
-          // module refused for its hash was there, and its own message says so.
-          if (error instanceof Error && error.name === "IntegrityError") {
-            throw error;
-          }
-          const reason = error instanceof Error ? error.message : String(error);
-          throw new Error(
-            spec === "auto"
-              ? `datum-wasm.js was not found beside the builder (${reason})`
-              : `the module at ${spec} did not load (${reason})`
-          );
-        }
-      );
-    this.wasmChecksMemo = { spec, integrity, plugins, source };
-    return source;
   }
 
   /** Hands the file actions as they stand to the inner builder, which draws a button for each. */
@@ -2782,7 +2367,7 @@ export class DatumFormBuilderElement extends ElementBase {
       if (!this.workspaceShown(side)) {
         return "hidden";
       }
-      const load = this.modeLoadState(side);
+      const load = this.sides.state(side);
       return load === "none" ? "loading" : load;
     };
     return { journeys: state("journeys"), pdf: state("pdf") };
@@ -2958,7 +2543,7 @@ export class DatumFormBuilderElement extends ElementBase {
       </datum-builder>`;
     const builder = this.root.querySelector("datum-builder") as DatumBuilderElement;
     this.builderEl = builder;
-    this.modeStatusMarkup = "";
+    this.sides.statusMarkup = "";
     // Retry on a failed side's card: the chunk is asked for again (the loaders forget a failed load).
     this.root.querySelector("[data-mode-status]")?.addEventListener("click", (event) => {
       const side = (event.target as Partial<Pick<Element, "closest">> | null)
@@ -2966,9 +2551,7 @@ export class DatumFormBuilderElement extends ElementBase {
         ?.getAttribute("data-mode-retry");
       if (side === "pdf" || side === "journeys") {
         // A second press while the chunk is coming does nothing (the busy button is aria-disabled).
-        if (!this.retryingSides.has(side)) {
-          this.retryModeLoad(side);
-        }
+        this.sides.retry(side);
       }
     });
     this.root.querySelector("[data-file-warning-dismiss]")?.addEventListener("click", () => {
@@ -3002,7 +2585,7 @@ export class DatumFormBuilderElement extends ElementBase {
     });
     builder.textLocale = this.textLocaleValue;
     builder.textCatalog = this.textCatalogValue;
-    builder.serverChecks = this.tryItChecks();
+    builder.serverChecks = this.tryIt.source();
     // The seed's own `kinds` map, which Save keeps (definitionKinds(this.seed.kinds)): Try it checks with it too.
     builder.controller.openedKinds = () => this.seed.kinds;
 
@@ -3033,12 +2616,10 @@ export class DatumFormBuilderElement extends ElementBase {
         return;
       }
       if (detail.reason === "init") {
-        this.seededDataPaths.clear();
-        this.seededSteps.pdf.clear();
-        this.seededSteps.journeys.clear();
+        this.seedFollow.clear();
       }
       this.emitFormChange(detail);
-      this.followMovesInSeed(detail);
+      this.seedFollow.follow(detail);
     });
     // The builder's file actions, as this element's own event, with the definition after each.
     builder.addEventListener("builder-file-action", (event) => {
@@ -3075,8 +2656,8 @@ export class DatumFormBuilderElement extends ElementBase {
       const detail = (event as CustomEvent<BuilderModeChangeDetail>).detail;
       this.modeValue = detail.mode;
       // The author moved on while a side's chunk was coming: that move wins.
-      if (!this.registeringLateMode) {
-        this.pendingDesignerMode = undefined;
+      if (!this.sides.registeringLate) {
+        this.sides.pendingMode = undefined;
       }
       if (this.getAttribute("mode") !== detail.mode) {
         this.setAttribute("mode", detail.mode);
@@ -3087,9 +2668,9 @@ export class DatumFormBuilderElement extends ElementBase {
       const detail = (event as CustomEvent<BuilderWorkspaceChangeDetail>).detail;
       this.workspaceValue = detail.workspace;
       // The author moved on while a designer's chunk was coming: that move wins.
-      if (!this.registeringLateMode) {
-        this.pendingDesignerWorkspace = undefined;
-        this.pendingDesignerMode = undefined;
+      if (!this.sides.registeringLate) {
+        this.sides.pendingWorkspace = undefined;
+        this.sides.pendingMode = undefined;
       }
       if (this.getAttribute("workspace") !== detail.workspace) {
         this.setAttribute("workspace", detail.workspace);
@@ -3337,14 +2918,14 @@ export class DatumFormBuilderElement extends ElementBase {
       reached("mode");
       const wanted = this.designerAlone() ?? this.modeValue ?? "form";
       if (builder.modes.some((mode) => mode.id === wanted)) {
-        this.pendingDesignerMode = undefined;
+        this.sides.pendingMode = undefined;
         builder.setMode(wanted);
-      } else if (this.designerLoading(wanted)) {
+      } else if (this.sides.loading(wanted)) {
         // Its chunk is coming: put on the page once it registers.
-        this.pendingDesignerMode = wanted;
+        this.sides.pendingMode = wanted;
       }
     }
-    this.syncModeStatus();
+    this.sides.syncStatus();
   }
 
   /** Registers the PDF mode (with its executor, or a loader for it), or removes it when the `features` list leaves it out. */
@@ -3360,7 +2941,7 @@ export class DatumFormBuilderElement extends ElementBase {
       ? undefined
       : () => (this.pdfSupportValue ? Promise.resolve(this.pdfSupportValue) : this.executorLoader()());
     if (this.pdfOff()) {
-      this.cancelSideLoad("pdf");
+      this.sides.cancel("pdf");
       if (this.pdfModeValue) {
         // The layouts as edited stay in the definition, as the journeys do when they go off.
         const edited = this.pdfModeValue.pdfConfiguration;
@@ -3376,218 +2957,9 @@ export class DatumFormBuilderElement extends ElementBase {
       this.pdfModeValue.support = this.themedSupport(this.pdfSupportValue ?? this.executorLoader());
       return;
     }
-    this.loadSide(builder, "pdf", loadedPdfBuilderMode, loadPdfBuilderMode, (module) =>
+    this.sides.load(builder, "pdf", loadedPdfBuilderMode, loadPdfBuilderMode, (module) =>
       this.registerPdfMode(builder, module)
     );
-  }
-
-  /**
-   * Registers a side that is on and has no mode yet, from its chunk. None is fetched for a hidden
-   * workspace. Once a builder on the page has the module (`loaded`), it registers at once, as it
-   * did when it was part of the bundle. Otherwise `load` fetches it, under a new token: a load that
-   * resolves after a later apply or cancel registers nothing; one that resolves while the element
-   * is off the page is registered by the next connect's flush, from the module then in; one that
-   * resolves after the side went off, its workspace was hidden or its mode came another way only
-   * brings the status cards up to date.
-   */
-  private loadSide<M>(
-    builder: DatumBuilderElement,
-    side: DesignerSide,
-    loaded: () => M | undefined,
-    load: () => Promise<M>,
-    register: (module: M) => void
-  ): void {
-    if (!this.workspaceShown(side)) {
-      this.cancelSideLoad(side);
-      return;
-    }
-    const ready = loaded();
-    if (ready) {
-      this.cancelSideLoad(side);
-      // Also the module that came while the element was off the page: what was asked meanwhile follows.
-      this.registerLateMode(builder, side, () => register(ready));
-      return;
-    }
-    const state = this.sideLoads[side];
-    const token = (state.token += 1);
-    state.loading = true;
-    state.failed = false;
-    load().then(
-      (module) => {
-        if (token !== state.token) {
-          return;
-        }
-        state.loading = false;
-        if (!this.isConnected) {
-          // Registered by the next connect's flush, from the module now in.
-          this.pending.add(side);
-          return;
-        }
-        if (
-          this.builderEl !== builder ||
-          this.modeOf(side) ||
-          !this.featureEnabled(side) ||
-          !this.workspaceShown(side)
-        ) {
-          this.syncModeStatus();
-          return;
-        }
-        this.registerLateMode(builder, side, () => register(module));
-      },
-      (error: unknown) => {
-        if (token !== state.token) {
-          return;
-        }
-        this.modeLoadFailed(side, error);
-      }
-    );
-  }
-
-  /** Drops a side's load in flight, if any (its late result registers nothing), and its failure. */
-  private cancelSideLoad(side: DesignerSide): void {
-    const state = this.sideLoads[side];
-    state.token += 1;
-    state.loading = false;
-    state.failed = false;
-  }
-
-  /** A side's registered mode, if any. */
-  private modeOf(side: DesignerSide): PdfBuilderMode | JourneyBuilderMode | undefined {
-    return side === "pdf" ? this.pdfModeValue : this.journeyModeValue;
-  }
-
-  /**
-   * A side's mode chunk failed (absent-code resilience): `datum-error`, the inline card
-   * with Retry, and the side back in `pending`, so the next flush — a reconnect, any change, Retry
-   * — asks for the chunk again (the loaders forget a failed load). The rest of the builder works on.
-   */
-  private modeLoadFailed(side: DesignerSide, error: unknown): void {
-    const state = this.sideLoads[side];
-    state.loading = false;
-    state.failed = true;
-    if (this.pendingDesignerWorkspace === side) {
-      this.pendingDesignerWorkspace = undefined;
-    }
-    // The author may have asked for the side's mode too (mode="journeys"): a later Retry must not yank them there.
-    if (this.pendingDesignerMode === side) {
-      this.pendingDesignerMode = undefined;
-    }
-    this.failedSides.add(side);
-    this.syncModeStatus();
-    reportError(
-      this,
-      "file.unavailable",
-      side === "pdf" ? "The PDF side could not be loaded" : "The Journeys side could not be loaded",
-      error
-    );
-  }
-
-  /** Retry on a failed side's card: the chunk is asked for again now. */
-  private retryModeLoad(side: DesignerSide): void {
-    this.failedSides.delete(side);
-    this.retryingSides.add(side);
-    this.sideLoads[side].failed = false;
-    this.request(side);
-  }
-
-  /**
-   * Registers a side's mode, then lets what the page asked for meanwhile follow
-   * ({@link afterLateMode}). A registration that throws is reported as `datum-error` and shown as
-   * the side's failure card, never an unhandled rejection; the side is tried again on the next flush.
-   */
-  private registerLateMode(builder: DatumBuilderElement, side: DesignerSide, register: () => void): void {
-    this.registeringLateMode = true;
-    try {
-      register();
-      this.sideLoads[side].failed = false;
-      this.afterLateMode(builder, side);
-    } catch (error) {
-      // A mode made but never put on the bar is no mode: the seed keeps the side's block.
-      const made = this.modeOf(side);
-      if (made && !builder.modes.some((mode) => mode.id === made.id)) {
-        if (side === "pdf") {
-          this.pdfModeValue = undefined;
-        } else {
-          this.journeyModeValue = undefined;
-        }
-      }
-      this.modeLoadFailed(side, error);
-      return;
-    } finally {
-      this.registeringLateMode = false;
-    }
-    this.syncModeStatus();
-  }
-
-  /** Whether a side's mode is loading, failed or registered . */
-  private modeLoadState(side: DesignerSide): "loading" | "failed" | "ready" | "none" {
-    const { loading, failed } = this.sideLoads[side];
-    if (this.modeOf(side)) {
-      return "ready";
-    }
-    if (failed) {
-      return "failed";
-    }
-    return loading ? "loading" : "none";
-  }
-
-  /**
-   * The inline card for a side whose chunk failed — role alert, the builder's words, a Retry
-   * button — and, for a designer alone (`workspaces="pdf"`), the loading card in the builder's
-   * place until its mode registers. Written only when it changes.
-   */
-  private syncModeStatus(): void {
-    const host = this.root.querySelector<HTMLElement>("[data-mode-status]");
-    const builder = this.builderEl;
-    if (!host || !builder) {
-      return;
-    }
-    const cards: string[] = [];
-    const word = (key: string): string => escapeHtml(this.shellWord(key));
-    const alone = this.designerAlone();
-    for (const side of ["pdf", "journeys"] as const) {
-      const state = this.modeLoadState(side);
-      const name = side === "pdf" ? "layouts" : "journeys";
-      if (state !== "loading") {
-        this.retryingSides.delete(side);
-      }
-      // The failure card; after Retry it stays while the chunk comes (busy: the same button, aria-disabled so it keeps focus).
-      const busy = state === "loading" && this.retryingSides.has(side);
-      const retry =
-        state === "failed" || busy
-          ? `<button type="button" data-mode-retry="${side}"${busy ? ' aria-disabled="true" aria-busy="true"' : ""}>${word("shell.load.retry")}</button>`
-          : "";
-      if (state === "failed") {
-        cards.push(
-          `<div role="alert" data-mode-failed="${side}"><p><strong>${word(`shell.load.failed.${name}`)}</strong></p><p>${word("shell.load.check")}</p>${retry}</div>`
-        );
-      } else if (busy || (state === "loading" && alone === side)) {
-        // Busy after Retry, with its button; for a designer alone, the loading card in the builder's place, with none.
-        cards.push(`<div role="status" data-mode-loading="${side}"><p>${word(`shell.load.${name}`)}</p>${retry}</div>`);
-      }
-    }
-    const markup = cards.join("");
-    if (markup !== this.modeStatusMarkup) {
-      this.modeStatusMarkup = markup;
-      // The Retry button the author pressed is replaced with the card: put focus on the new one.
-      const hadFocus = host.contains(this.root.activeElement);
-      host.innerHTML = markup;
-      host.hidden = markup === "";
-      if (hadFocus) {
-        host.querySelector<HTMLElement>("[data-mode-retry]")?.focus();
-      }
-    }
-    // A designer alone shows no form editor while its mode is coming or failed.
-    const awaited = alone ? this.modeLoadState(alone) : "none";
-    const hideBuilder = awaited === "loading" || awaited === "failed";
-    if (builder.hidden !== hideBuilder) {
-      builder.hidden = hideBuilder;
-    }
-  }
-
-  /** One of the builder's words (`shell.load.*`), asked of the inner builder so the cards say what the shell's cards say; every caller has the builder. */
-  private shellWord(key: string): string {
-    return this.builderEl!.shellText(key);
   }
 
   /** What a Download of a form with no submit button says, in the builder's language; also the event's `warnings[].message`. */
@@ -3595,209 +2967,9 @@ export class DatumFormBuilderElement extends ElementBase {
     return this.builderEl!.shellText(NO_SUBMIT_WARNING_KEY);
   }
 
-  /**
-   * What one change of the form moved — a component given a new id (`renamed`), a
-   * rename an Undo or a Redo made again (`renameStepped`), and where answers are stored
-   * (`dataMoved`, an Undo's reversed and a Redo's repeated moves among them) — followed into the
-   * PDF layouts and the journeys of the seed, for each side whose mode is not registered: off,
-   * hidden, its chunk still coming or failed. The seed is no part of the form's
-   * history, so every change that moved something reaches it, as one map. A registered mode
-   * follows the form itself (`formRenamed`, `formDataMoved`); a mode registering later reads the
-   * seed as rewritten here, and has no entry in its history for those steps, so their Undo and
-   * Redo are followed into the mode here (`seededSteps`). Each side rewritten is reported as its
-   * own change after the form's, as its mode would.
-   */
-  private followMovesInSeed(detail: DatumBuilderChangeDetail): void {
-    const { renamed, renameStepped, dataMoved, historyStep } = detail;
-    const rename = renamed ?? renameStepped;
-    const real = rename && rename.from !== "" && rename.from !== rename.to ? rename : undefined;
-    const undone = historyStep === "undo";
-    const own: MovedValuePath[] = [];
-    const renameKeys: string[] = [];
-    if (real) {
-      // The step as it was first made: an Undo's ids run the other way.
-      const first = undone ? `${real.to}>${real.from}` : `${real.from}>${real.to}`;
-      renameKeys.push(`rename ${first}`);
-      if (renamed) {
-        if (renamed.dataPath !== undefined) {
-          own.push(...("from" in renamed.dataPath ? [renamed.dataPath] : renamed.dataPath));
-        }
-        this.seededDataPaths.set(first, [...own]);
-      } else {
-        // The rename's own data path was told once, with the rename; its Undo's is that, turned round.
-        const told = this.seededDataPaths.get(first) ?? [];
-        own.push(...(undone ? told.map((move) => ({ from: move.to, to: move.from })) : told));
-      }
-    }
-    // What the edit moved besides the rename is told in the places the rename left them: it is followed after the rename, and an Undo's reversed moves before the rename is put back.
-    const rest = dataMoved ?? [];
-    const moveKeys =
-      rest.length > 0 ? [`move ${undone ? `${rest[0]!.to}>${rest[0]!.from}` : `${rest[0]!.from}>${rest[0]!.to}`}`] : [];
-    const sides = {
-      pdf: this.sideToFollow("pdf", [...renameKeys, ...moveKeys], historyStep),
-      journeys: this.sideToFollow("journeys", renameKeys, historyStep)
-    };
-    const steps = undone
-      ? [
-          () => this.followInSeed("", "", rest, sides),
-          () => this.followInSeed(real?.from ?? "", real?.to ?? "", own, sides)
-        ]
-      : [
-          () => this.followInSeed(real?.from ?? "", real?.to ?? "", own, sides),
-          () => this.followInSeed("", "", rest, sides)
-        ];
-    for (const step of steps) {
-      step();
-    }
-  }
-
-  /**
-   * Where one change's follow for a side goes: its seed while the side has no mode (and the step is
-   * remembered, as it has no entry in a mode's history); its mode for the Undo or Redo of such a
-   * step once the mode has registered; nowhere for a step a registered mode follows with an entry of its own.
-   */
-  private sideToFollow(
-    side: "pdf" | "journeys",
-    keys: readonly string[],
-    historyStep: "undo" | "redo" | undefined
-  ): "seed" | "mode" | undefined {
-    const remembered = this.seededSteps[side];
-    const mode = this.modeOf(side);
-    if (mode === undefined) {
-      if (side === "pdf" ? this.seed.pdf : this.seed.journey) {
-        for (const key of keys) {
-          remembered.add(key);
-        }
-      }
-      return "seed";
-    }
-    if (historyStep === undefined) {
-      // A step the mode follows now holds its rewrite in the history; the same ids made again are no step of the seed's.
-      for (const key of keys) {
-        remembered.delete(key);
-      }
-      return undefined;
-    }
-    return keys.some((key) => remembered.has(key)) ? "mode" : undefined;
-  }
-
-  /** {@link followMovesInSeed} for the ids `from` → `to` (none when `from` is empty) and where answers went, on the sides it says. */
-  private followInSeed(
-    from: string,
-    to: string,
-    dataPath: readonly MovedValuePath[],
-    sides: { pdf: "seed" | "mode" | undefined; journeys: "seed" | "mode" | undefined }
-  ): void {
-    const renaming = from !== "" && from !== to;
-    dataPath = dataPath.filter((move) => move.from !== "" && move.from !== move.to);
-    if (!renaming && dataPath.length === 0) {
-      return;
-    }
-    const pdfMode = sides.pdf === "mode" ? this.pdfModeValue : undefined;
-    const pdf = sides.pdf === "seed" ? this.seed.pdf : pdfMode?.pdfConfiguration;
-    if (sides.pdf && pdf) {
-      const followed = renamePdfLayoutConditions(pdf, from, to, dataPath.length > 0 ? dataPath : undefined);
-      // Formulas that spell the old id but do not parse stay as written: say so, as a registered PDF mode does.
-      for (const note of renaming ? followed.unparsed : []) {
-        reportError(
-          this,
-          "pdf.rename-unparsed",
-          this.shellWord("pdf.rename.unparsed").replace(
-            /\{(\w+)\}/g,
-            (_match, name: string) =>
-              ({ layout: note.layoutId, where: note.where, from, to, formula: note.formula })[name] ?? ""
-          )
-        );
-      }
-      if (followed.configuration !== pdf) {
-        if (pdfMode) {
-          pdfMode.pdfConfiguration = followed.configuration;
-        } else {
-          this.seed = { ...this.seed, pdf: followed.configuration };
-        }
-        const definition = this.definition;
-        for (const id of followed.renamed) {
-          const layout = pdfLayoutsOf(followed.configuration).find((entry) => entry.id === id);
-          if (layout) {
-            emit<DatumPdfLayoutChangeDetail>(this, "datum-pdf-layout-change", {
-              layout,
-              pdf: followed.configuration,
-              definition,
-              reason: "layouts"
-            });
-          }
-        }
-        emit<DatumFormBuilderChangeDetail>(this, "datum-builder-change", {
-          definition,
-          reason: "layouts",
-          mode: "pdf",
-          selectedComponentId: undefined
-        });
-      }
-    }
-    const journeyMode = sides.journeys === "mode" ? this.journeyModeValue : undefined;
-    const current = sides.journeys === "seed" ? this.seed.journey : journeyMode?.journeyConfiguration;
-    if (renaming && sides.journeys && current) {
-      const journey = renameReferencesInConfiguration(current, from, to);
-      if (journey !== current) {
-        if (journeyMode) {
-          journeyMode.reseed(journey);
-        } else {
-          this.seed = withJourney(this.seed, journey);
-        }
-        const definition = this.definition;
-        emit<DatumJourneyChangeDetail>(this, "datum-journey-change", {
-          configuration: journey,
-          definition,
-          reason: "form-rename"
-        });
-        emit<DatumFormBuilderChangeDetail>(this, "datum-builder-change", {
-          definition,
-          reason: "form-rename",
-          mode: "journeys",
-          selectedComponentId: undefined
-        });
-      }
-    }
-  }
-
   /** Whether the bar may offer this workspace: the host has not hidden it (`hidden-workspaces`) and a `workspaces` list names it. */
   private workspaceShown(id: BuilderWorkspace): boolean {
     return !this.effectiveHiddenWorkspaces().includes(id);
-  }
-
-  /** Whether `id` names the PDF or Journeys side while its mode's chunk is still coming. */
-  private designerLoading(id: string): boolean {
-    let side: DesignerSide | undefined;
-    if (id === "pdf") {
-      side = "pdf";
-    } else if (id === JOURNEY_BUILDER_MODE) {
-      side = "journeys";
-    }
-    return side !== undefined && this.sideLoads[side].loading && !this.modeOf(side);
-  }
-
-  /**
-   * A mode registered after its chunk came: what the page asked for meanwhile follows —
-   * the workspace a host switched to, else the side `mode` names — as the flush that registered
-   * it in one go would have done. The mode's own registration (`addMode`) is the one repaint.
-   */
-  private afterLateMode(builder: DatumBuilderElement, id: string): void {
-    if (this.pendingDesignerWorkspace === id) {
-      this.pendingDesignerWorkspace = undefined;
-      this.pendingDesignerMode = undefined;
-      builder.setWorkspace(id as BuilderWorkspace);
-      return;
-    }
-    // The side asked for (`mode`, `setMode`) while it was coming, unless the author moved on
-    // meanwhile; a designer alone (`workspaces="pdf"`) always opens on its own side.
-    const wanted = this.pendingDesignerMode === id || this.designerAlone() === id;
-    if (this.pendingDesignerMode === id) {
-      this.pendingDesignerMode = undefined;
-    }
-    if (wanted && builder.mode !== id && builder.modes.some((mode) => mode.id === id)) {
-      builder.setMode(id);
-    }
   }
 
   /** Builds the PDF mode over the inner builder and puts it on the bar, ahead of the journeys. */
@@ -3857,19 +3029,7 @@ export class DatumFormBuilderElement extends ElementBase {
     // Ahead of the journeys when they are already on (a `features` list naming `pdf` later), so the
     // dropdown and the + menu keep the layouts before the journeys; appended when they are not.
     builder.addMode(mode, { before: JOURNEY_BUILDER_MODE });
-    this.retakeLoadBaseline();
-  }
-
-  /**
-   * A mode attached after the first seeding reads its block in its own words (the PDF side's
-   * default layout, say). Until the author edits anything, the definition as loaded is the saved
-   * one in those words too, so `dirty` does not count the difference.
-   */
-  private retakeLoadBaseline(): void {
-    if (this.baselineFromLoad && !this.editedSinceBaseline) {
-      this.savedSignature = this.loadBaselineSignature();
-      this.updateDirty();
-    }
+    this.baseline.retake();
   }
 
   /**
@@ -3898,7 +3058,7 @@ export class DatumFormBuilderElement extends ElementBase {
     }
     this.reportIgnoredSides();
     if (this.journeysOff()) {
-      this.cancelSideLoad("journeys");
+      this.sides.cancel("journeys");
       const mode = this.journeyModeValue;
       if (mode) {
         this.seed = withJourney(this.seed, mode.journeyConfiguration);
@@ -3910,7 +3070,7 @@ export class DatumFormBuilderElement extends ElementBase {
     if (this.journeyModeValue) {
       return;
     }
-    this.loadSide(builder, "journeys", loadedJourneyBuilderMode, loadJourneyBuilderMode, (module) =>
+    this.sides.load(builder, "journeys", loadedJourneyBuilderMode, loadJourneyBuilderMode, (module) =>
       this.registerJourneyMode(builder, module)
     );
   }
@@ -3962,78 +3122,12 @@ export class DatumFormBuilderElement extends ElementBase {
     });
     this.journeyModeValue = mode;
     builder.addMode(mode);
-    this.retakeLoadBaseline();
+    this.baseline.retake();
   }
 
-  /**
-   * How the executor arrives when the page built none: the chunk of this bundle (absent or
-   * `"auto"`), or the module a URL names. Fonts come from `fonts/` beside whichever it is.
-   * The page imagery for template areas follows the same choice — the chunk of
-   * this bundle, or `datum-pdf-pages.js` beside the module named — unless `pdf-pages` names
-   * another URL or is `"off"`; it is fetched with the executor and, failing, left out, which
-   * the area editor shows as blank sheets.
-   */
+  /** How the executor arrives when the page built none, as `pdf`, `pdf-pages` and the pins choose (see pdfExecutorLoader). */
   private executorLoader(): () => Promise<PdfBuilderModeSupport> {
-    const spec = this.pdfValue?.trim();
-    const pagesSpec = this.pdfPagesValue?.trim();
-    const withPages = (
-      support: PdfBuilderModeSupport,
-      pages: () => Promise<PdfPageRasterizer>
-    ): Promise<PdfBuilderModeSupport> =>
-      pagesSpec === "off"
-        ? Promise.resolve(support)
-        : pages().then(
-            (rasterizer) => ({ ...support, pages: rasterizer }),
-            (cause: unknown) => {
-              // The imagery module is missing: the area editor must say so ("Page images
-              // unavailable (reason), blank sheets"), not draw blank sheets as if none were
-              // asked for, and the page hears it. A rasterizer that refuses
-              // to open is how the editor learns the reason.
-              reportError(this, "file.unavailable", "The PDF page images could not be loaded", cause);
-              const reason = cause instanceof Error ? cause.message : String(cause);
-              return { ...support, pages: { open: () => Promise.reject(new Error(reason)) } };
-            }
-          );
-    // A module held to a hash is always `datum-pdf.js` (or `datum-pdf-pages.js`) by URL: this
-    // bundle's own chunks are pinned by the page's import map, not by these attributes.
-    const { pdf: pdfIntegrity, pages: pagesIntegrity, manifest, manifestIntegrity } = this.pdfPin;
-    const pdfByUrl = (spec !== undefined && spec !== "" && spec !== "auto") || pdfIntegrity !== undefined;
-    const pagesByUrl =
-      pdfByUrl || (pagesSpec !== undefined && pagesSpec !== "" && pagesSpec !== "auto") || pagesIntegrity !== undefined;
-    const pdfModuleUrl = pdfByUrl ? resolvePdfModuleUrl(spec ?? "auto") : defaultPdfModuleUrl();
-    // This bundle's chunks find their files beside the bundle, as datum-pdf.js beside it would.
-    const ownOptions = (): Promise<{ manifest?: IntegrityManifest }> =>
-      manifestIntegrity === undefined
-        ? Promise.resolve({})
-        : import("./integrity.js").then(({ pinnedModuleOptions }) =>
-            pinnedModuleOptions(defaultPdfModuleUrl(), { manifest, manifestIntegrity })
-          );
-    // Either way the support is built once and shared: a preview or a PDF setting that assigns the
-    // side its support again reuses it, and a failed load is forgotten, so the next use tries again.
-    // The bundle's own executor is two chunks a host deletes together, the small one that keeps the
-    // shared support and the executor it loads: either missing is a ChunkLoadError naming the executor.
-    const missing = (error: unknown): never => {
-      throw new ChunkLoadError("The PDF executor (datum-builder-pdf-*.js)", error);
-    };
-    const support = pdfByUrl
-      ? () => loadPdfSupport(spec ?? "auto", { integrity: pdfIntegrity, manifest, manifestIntegrity })
-      : () =>
-          import("./builder-pdf-support.js").then(
-            (module) => module.loadBundledPdfSupport({ manifest, manifestIntegrity }, ownOptions, missing),
-            missing
-          );
-    const pages = pagesByUrl
-      ? () =>
-          loadPdfPageRasterizer(resolvePdfPagesModuleUrl(pagesSpec, pdfModuleUrl), {
-            integrity: pagesIntegrity,
-            manifest,
-            manifestIntegrity
-          })
-      : () =>
-          Promise.all([import("./pdf-pages.js"), ownOptions()]).then(([module, options]) =>
-            module.createPdfPageRasterizer(options)
-          );
-    return () => support().then((loaded) => withPages(loaded, pages));
+    return pdfExecutorLoader(this, this.pdfValue, this.pdfPagesValue, this.pdfPin);
   }
 
   /**
@@ -4198,40 +3292,6 @@ export class DatumFormBuilderElement extends ElementBase {
       }
     );
   }
-}
-
-/** Whether two JSON values hold the same data, whatever order their objects' keys are in. */
-function sameData(a: unknown, b: unknown): boolean {
-  if (a === b) {
-    return true;
-  }
-  if (Array.isArray(a) || Array.isArray(b)) {
-    return (
-      Array.isArray(a) &&
-      Array.isArray(b) &&
-      a.length === b.length &&
-      a.every((item, index) => sameData(item, b[index]))
-    );
-  }
-  if (typeof a !== "object" || typeof b !== "object" || a === null || b === null) {
-    return false;
-  }
-  const left = a as Record<string, unknown>;
-  const right = b as Record<string, unknown>;
-  const keys = Object.keys(left);
-  return (
-    keys.length === Object.keys(right).length &&
-    keys.every((key) => Object.prototype.hasOwnProperty.call(right, key) && sameData(left[key], right[key]))
-  );
-}
-
-/** `definition` with its `journey` block replaced, in place when it had one; `undefined` drops the key. */
-function withJourney(definition: FormDefinition, journey: JourneyConfiguration | undefined): FormDefinition {
-  if (journey !== undefined) {
-    return { ...definition, journey };
-  }
-  const { journey: _dropped, ...rest } = definition;
-  return rest;
 }
 
 export function defineDatumFormBuilderElement(): void {
