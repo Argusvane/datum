@@ -23,6 +23,7 @@ import {
 } from "../../core/schema/file-upload.js";
 import { kernelOptionChoiceOf, kernelOptionPicked } from "../../validation/wasm/portable-options.js";
 import { NonScalarAnswerError, WrongShapeAnswerError } from "./runtime-errors.js";
+import type { DraftRestoreResult } from "./form-runtime-types.js";
 
 /**
  * A key as one field of a collection's entry (`items[2].sku` -> entry 2, field `sku`), as
@@ -287,6 +288,56 @@ export class AnswerShapes {
       }
     }
     return kind !== null ? new WrongShapeAnswerError(this.form.id, key, node.id, node.type, kind) : undefined;
+  }
+
+  /**
+   * A draft's answers sorted for restoring: each read back as stored ({@link storedAnswer}),
+   * one `setValue` would refuse ({@link nonScalarAnswer}) or of a shape its field's kind refuses
+   * ({@link wrongShapeAnswer}) dropped, never converted. Text a box keeps as typed is the exception,
+   * kept for now in `typed`: whether it stays depends on its field being on screen to correct.
+   */
+  public draftAnswers(values: Record<string, unknown>): {
+    values: Record<string, unknown>;
+    dropped: DraftRestoreResult["dropped"];
+    typed: Array<{ path: string; error: WrongShapeAnswerError }>;
+  } {
+    const dropped: DraftRestoreResult["dropped"] = [];
+    const typed: Array<{ path: string; error: WrongShapeAnswerError }> = [];
+    for (const key of Object.keys(values)) {
+      const refused = this.nonScalarAnswer(key, values[key]);
+      if (refused !== undefined) {
+        dropped.push({ path: key, error: refused });
+        delete values[key];
+        continue;
+      }
+      const stored = this.storedAnswer(key, values[key]);
+      // Never converted: an answer of the wrong shape (a number field's `"12"`) is left out,
+      // unless it is text a box keeps as typed (decided by the caller, once visibility is known).
+      const wrong = this.wrongShapeAnswer(key, stored);
+      if (wrong !== undefined && !this.typedTextAnswer(key, stored)) {
+        dropped.push({ path: key, error: wrong });
+        delete values[key];
+      } else {
+        if (wrong !== undefined) {
+          typed.push({ path: key, error: wrong });
+        }
+        values[key] = stored;
+      }
+    }
+    return { values, dropped, typed };
+  }
+
+  /**
+   * Whether `value` at `key` is text a person typed into a box drawn for a number or a date that
+   * the box keeps as typed when it cannot read it (`typed-answers.ts`): a string in such a field.
+   */
+  public typedTextAnswer(key: string, value: unknown): boolean {
+    if (typeof value !== "string") {
+      return false;
+    }
+    const node = this.answerFieldAt(key);
+    const base = node !== undefined ? kernelKindBase(node.type, this.form.kinds) : undefined;
+    return base === "number" || base === "date";
   }
 
   public assertScalarAnswer(key: string, value: unknown): void {

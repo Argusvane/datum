@@ -40,7 +40,8 @@ import {
 import { mergeFormHooks, runHookSeries, runValueTransforms } from "../../core/events/hooks.js";
 import { FormStateStore, ownValue, type FormState } from "../../core/state/form-state.js";
 import { declaredDefaultLocale, supportedLocaleCodes } from "../../core/localization/supported-locales.js";
-import { readDraft } from "./draft-read.js";
+import { readDraftFor } from "./drafts/draft-read.js";
+import { draftOf, draftSummaryOf } from "./drafts/draft-write.js";
 import type { EffectiveNodeState } from "../../core/state/effective-state.js";
 import { applyHiddenValuePolicy } from "../../core/state/hidden-value-policy.js";
 import { sameAnswer } from "../../core/state/answer-shape.js";
@@ -60,8 +61,8 @@ import {
 } from "../../core/schema/data-grid.js";
 import { kernelRowFields, kernelUnownedRuleReads } from "../../validation/wasm/portable-kernel.js";
 import { RuntimeOrchestrator } from "./runtime-orchestrator.js";
-import { DraftError, type DraftStore, type FormDraftSummary } from "../../persistence/core/draft-store.js";
-import { assertDraftCompatible, type DraftCompatibilityPolicy } from "../../persistence/core/draft-compatibility.js";
+import { type DraftStore, type FormDraftSummary } from "../../persistence/core/draft-store.js";
+import { type DraftCompatibilityPolicy } from "../../persistence/core/draft-compatibility.js";
 import { type CanonicalSubmission, type SubmissionVersionContext } from "../../core/submission/canonical-submission.js";
 import { SubmissionModeRegistry } from "../../core/submission/submission-modes.js";
 import type { ComponentRegistry } from "../../registry/components/component-registry.js";
@@ -86,7 +87,6 @@ import { PathValidationRuns, type PathRunOutcome } from "./path-validation-runs.
 import { readValidateOnSetting } from "../../core/schema/validate-on-setting.js";
 import type { FieldConstraintsContext } from "../../validation/core/field-constraints.js";
 import { type FieldInputState } from "../../core/schema/answer-kinds.js";
-import { kernelKindBase } from "../../core/schema/component-kinds.js";
 import { ErrorStore } from "../../validation/core/error-store.js";
 import {
   WASM_ABI_VERSION,
@@ -116,7 +116,7 @@ import { localCalendarDate } from "../../core/util/calendar-date.js";
 import { kernelParseFormula } from "../../core/expressions/formula.js";
 import { formulaFunctionSignatures } from "../../core/expressions/function-table.js";
 import { isRecord, isPlainObject } from "../../core/util/values.js";
-import { FormulaError, UnownedReadError, SubmitBusyError, WrongShapeAnswerError } from "./runtime-errors.js";
+import { FormulaError, UnownedReadError, SubmitBusyError } from "./runtime-errors.js";
 import type {
   DraftRestoreResult,
   RuntimeVersionContext,
@@ -2413,54 +2413,19 @@ export class FormRuntime {
    * clear it (a field hidden with its answer retained, one locked) is it dropped.
    */
   public async hydrateFromDraft(draft: FormDraft): Promise<DraftRestoreResult> {
-    if (!isRecord(draft)) {
-      throw new DraftError("draft.malformed", "Draft is malformed: it is not a record");
-    }
-    if (draft.formId !== this.form.id) {
-      throw new DraftError("draft.formMismatch", `Draft form mismatch: ${draft.formId} != ${this.form.id}`);
-    }
-
-    if (this.versionContext) {
-      assertDraftCompatible(
-        draft,
-        {
-          formVersion: this.versionContext.formVersion,
-          schemaVersion: this.versionContext.schemaVersion
-        },
-        this.draftCompatibilityPolicy
-      );
-    }
-
     // Read and checked whole before the first change: a draft that cannot be put back leaves
     // the form as it was, never half restored.
-    const read = readDraft(draft, supportedLocaleCodes(this.form.localization), this.stateStore.snapshot().locale);
+    const read = readDraftFor(draft, {
+      id: this.form.id,
+      versionContext: this.versionContext,
+      compatibility: this.draftCompatibilityPolicy,
+      supportedLocales: () => supportedLocaleCodes(this.form.localization),
+      currentLocale: () => this.stateStore.snapshot().locale
+    });
     const currentStep = read.currentStep;
-    // Rows a draft holds whole (`items: [...]`) are put back as the entries' keys.
-    const values = this.withRowListsAsKeys(read.values);
-    const dropped: DraftRestoreResult["dropped"] = [];
-    // Typed text of the wrong shape, restored for now: kept only where its field is on screen.
-    const typed: Array<{ path: string; error: WrongShapeAnswerError }> = [];
-    for (const key of Object.keys(values)) {
-      const refused = this.answerShapes.nonScalarAnswer(key, values[key]);
-      if (refused !== undefined) {
-        dropped.push({ path: key, error: refused });
-        delete values[key];
-        continue;
-      }
-      const stored = this.answerShapes.storedAnswer(key, values[key]);
-      // Never converted: an answer of the wrong shape (a number field's `"12"`) is left out,
-      // unless it is text a box keeps as typed (decided below, once visibility is known).
-      const wrong = this.answerShapes.wrongShapeAnswer(key, stored);
-      if (wrong !== undefined && !this.typedTextAnswer(key, stored)) {
-        dropped.push({ path: key, error: wrong });
-        delete values[key];
-      } else {
-        if (wrong !== undefined) {
-          typed.push({ path: key, error: wrong });
-        }
-        values[key] = stored;
-      }
-    }
+    // Rows a draft holds whole (`items: [...]`) are put back as the entries' keys; typed text of
+    // the wrong shape is restored for now, and kept only where its field is on screen.
+    const { values, dropped, typed } = this.answerShapes.draftAnswers(this.withRowListsAsKeys(read.values));
     this.journeyChecks.callOff("cancelled");
     // Every check of one field still out is about answers the draft replaces.
     this.pathRuns.cancelWhere(() => true);
@@ -2529,19 +2494,6 @@ export class FormRuntime {
     return { dropped };
   }
 
-  /**
-   * Whether `value` at `key` is text a person typed into a box drawn for a number or a date that
-   * the box keeps as typed when it cannot read it (`typed-answers.ts`): a string in such a field.
-   */
-  private typedTextAnswer(key: string, value: unknown): boolean {
-    if (typeof value !== "string") {
-      return false;
-    }
-    const node = this.answerShapes.answerFieldAt(key);
-    const base = node !== undefined ? kernelKindBase(node.type, this.form.kinds) : undefined;
-    return base === "number" || base === "date";
-  }
-
   /** Whether the field whose answer `key` holds is on screen to correct as of the last recompute: visible, neither disabled nor read-only. */
   private correctableOnScreen(key: string): boolean {
     const node = this.answerShapes.answerFieldAt(key);
@@ -2587,28 +2539,14 @@ export class FormRuntime {
       values: { ...state.values }
     });
 
-    const updatedAt = Date.now();
-    const draft: FormDraft = {
+    const draft = draftOf({
       id,
       formId: this.form.id,
-      formVersion: this.versionContext.formVersion,
-      runtime: {
-        schemaVersion: this.versionContext.schemaVersion,
-        rendererVersion: this.versionContext.rendererVersion
-      },
-      locale: state.locale,
-      values: { ...state.values },
-      state: {
-        mode: state.navigation.mode,
-        ...(state.navigation.currentStepId !== undefined ? { currentStep: state.navigation.currentStepId } : {}),
-        touched: [...state.touched],
-        dirty: [...state.dirty],
-        visitedSteps: [...state.navigation.visitedSteps],
-        completedSteps: [...state.navigation.completedSteps],
-        ...(journey ? { journey } : {})
-      },
-      updatedAt
-    };
+      versionContext: this.versionContext,
+      state,
+      journey,
+      updatedAt: Date.now()
+    });
 
     const saveStartedAt = Date.now();
     await this.draftStore.save(draft);
@@ -2617,19 +2555,13 @@ export class FormRuntime {
     this.eventBus.publish({
       id: `draft_saved_${id}`,
       type: FormEventType.DRAFT_SAVED,
-      timestamp: updatedAt,
+      timestamp: draft.updatedAt,
       source: "runtime",
       formId: this.form.id,
       data: { draftId: id, latencyMs }
     });
 
-    return {
-      id,
-      formId: this.form.id,
-      formVersion: draft.formVersion,
-      locale: draft.locale,
-      updatedAt
-    };
+    return draftSummaryOf(draft);
   }
 
   // --- Navigation ---------------------------------------------------------------
