@@ -354,6 +354,11 @@
       "count": 5
     }
   },
+  "engine/form-engine/builder/chrome/builder-chrome-panel.ts": {
+    "@typescript-eslint/no-unnecessary-condition": {
+      "count": 13
+    }
+  },
   "engine/form-engine/builder/controller/builder-controller.ts": {
     "@typescript-eslint/no-unnecessary-condition": {
       "count": 3
@@ -482,6 +487,14 @@
   "engine/form-engine/builder/drag-drop/move-ui.ts": {
     "@typescript-eslint/no-unnecessary-condition": {
       "count": 3
+    },
+    "no-nested-ternary": {
+      "count": 1
+    }
+  },
+  "engine/form-engine/builder/form-tests/builder-tests-panel.ts": {
+    "@typescript-eslint/no-unnecessary-condition": {
+      "count": 12
     },
     "no-nested-ternary": {
       "count": 1
@@ -854,9 +867,33 @@
       "count": 1
     }
   },
-  "engine/form-engine/builder/chrome/builder-chrome-panel.ts": {
+  "engine/form-engine/builder/starter-submit.ts": {
     "@typescript-eslint/no-unnecessary-condition": {
-      "count": 13
+      "count": 3
+    }
+  },
+  "engine/form-engine/builder/try-it/try-it.ts": {
+    "@typescript-eslint/no-unnecessary-condition": {
+      "count": 9
+    },
+    "no-nested-ternary": {
+      "count": 11
+    }
+  },
+  "engine/form-engine/builder/variables/builder-variables-panel.ts": {
+    "@typescript-eslint/no-unnecessary-condition": {
+      "count": 4
+    },
+    "no-nested-ternary": {
+      "count": 2
+    }
+  },
+  "engine/form-engine/builder/web-component/default-builder-element.ts": {
+    "@typescript-eslint/no-unnecessary-condition": {
+      "count": 29
+    },
+    "no-nested-ternary": {
+      "count": 1
     }
   },
   "engine/form-engine/builder/web-component/panels/builder-form-fields-panel.ts": {
@@ -872,50 +909,6 @@
       "count": 1
     }
   },
-  "engine/form-engine/builder/form-tests/builder-tests-panel.ts": {
-    "@typescript-eslint/no-unnecessary-condition": {
-      "count": 12
-    },
-    "no-nested-ternary": {
-      "count": 1
-    }
-  },
-  "engine/form-engine/builder/variables/builder-variables-panel.ts": {
-    "@typescript-eslint/no-unnecessary-condition": {
-      "count": 4
-    },
-    "no-nested-ternary": {
-      "count": 2
-    }
-  },
-  "engine/form-engine/builder/web-component/panels/canvas-hooks.ts": {
-    "no-nested-ternary": {
-      "count": 1
-    }
-  },
-  "engine/form-engine/builder/web-component/default-builder-element.ts": {
-    "@typescript-eslint/no-unnecessary-condition": {
-      "count": 29
-    },
-    "no-nested-ternary": {
-      "count": 1
-    }
-  },
-  "engine/form-engine/builder/web-component/shell/host-control-styles.ts": {
-    "@typescript-eslint/no-unnecessary-condition": {
-      "count": 2
-    }
-  },
-  "engine/form-engine/builder/web-component/shared/json-viewer-loader.ts": {
-    "@typescript-eslint/no-unnecessary-condition": {
-      "count": 1
-    }
-  },
-  "engine/form-engine/builder/web-component/shared/modal-place.ts": {
-    "@typescript-eslint/no-unnecessary-condition": {
-      "count": 2
-    }
-  },
   "engine/form-engine/builder/web-component/panels/canvas-drop.ts": {
     "@typescript-eslint/no-unnecessary-condition": {
       "count": 13
@@ -927,6 +920,11 @@
     },
     "no-nested-ternary": {
       "count": 4
+    }
+  },
+  "engine/form-engine/builder/web-component/panels/canvas-hooks.ts": {
+    "no-nested-ternary": {
+      "count": 1
     }
   },
   "engine/form-engine/builder/web-component/panels/canvas-pan-zoom.ts": {
@@ -991,11 +989,6 @@
       "count": 10
     }
   },
-  "engine/form-engine/builder/web-component/shared/remote-images.ts": {
-    "@typescript-eslint/no-unnecessary-condition": {
-      "count": 7
-    }
-  },
   "engine/form-engine/builder/web-component/shared/drop-zones.ts": {
     "no-nested-ternary": {
       "count": 1
@@ -1006,6 +999,11 @@
       "count": 10
     }
   },
+  "engine/form-engine/builder/web-component/shared/json-viewer-loader.ts": {
+    "@typescript-eslint/no-unnecessary-condition": {
+      "count": 1
+    }
+  },
   "engine/form-engine/builder/web-component/shared/markup.ts": {
     "no-control-regex": {
       "count": 1
@@ -1014,19 +1012,31 @@
       "count": 3
     }
   },
+  "engine/form-engine/builder/web-component/shared/modal-place.ts": {
+    "@typescript-eslint/no-unnecessary-condition": {
+      "count": 2
+    }
+  },
   "engine/form-engine/builder/web-component/shared/properties-panel.ts": {
     "no-nested-ternary": {
       "count": 4
     }
   },
-  "engine/form-engine/builder/web-component/shell/sheet-gestures.ts": {
+  "engine/form-engine/builder/web-component/shared/remote-images.ts": {
+    "@typescript-eslint/no-unnecessary-condition": {
+      "count": 7
+    }
+  },
+  "engine/form-engine/builder/web-component/shared/surface-sheet.ts": {
+    "@typescript-eslint/no-unnecessary-condition": {
+      "count": 2
+    }
+  },
+  "engine/form-engine/builder/web-component/shared/toolbar-roving.ts": {
     "@typescript-eslint/no-unnecessary-condition": {
       "count": 1
     },
     "no-nested-ternary": {
-      "count": 3
-    },
-    "prefer-const": {
       "count": 1
     }
   },
@@ -1049,6 +1059,11 @@
   "engine/form-engine/builder/web-component/shell/file-actions.ts": {
     "@typescript-eslint/no-unnecessary-condition": {
       "count": 10
+    }
+  },
+  "engine/form-engine/builder/web-component/shell/host-control-styles.ts": {
+    "@typescript-eslint/no-unnecessary-condition": {
+      "count": 2
     }
   },
   "engine/form-engine/builder/web-component/shell/inspection.ts": {
@@ -1084,6 +1099,17 @@
       "count": 21
     },
     "no-nested-ternary": {
+      "count": 1
+    }
+  },
+  "engine/form-engine/builder/web-component/shell/sheet-gestures.ts": {
+    "@typescript-eslint/no-unnecessary-condition": {
+      "count": 1
+    },
+    "no-nested-ternary": {
+      "count": 3
+    },
+    "prefer-const": {
       "count": 1
     }
   },
@@ -1134,32 +1160,6 @@
   "engine/form-engine/builder/web-component/shell/workspaces.ts": {
     "@typescript-eslint/no-unnecessary-condition": {
       "count": 4
-    }
-  },
-  "engine/form-engine/builder/starter-submit.ts": {
-    "@typescript-eslint/no-unnecessary-condition": {
-      "count": 3
-    }
-  },
-  "engine/form-engine/builder/web-component/shared/surface-sheet.ts": {
-    "@typescript-eslint/no-unnecessary-condition": {
-      "count": 2
-    }
-  },
-  "engine/form-engine/builder/web-component/shared/toolbar-roving.ts": {
-    "@typescript-eslint/no-unnecessary-condition": {
-      "count": 1
-    },
-    "no-nested-ternary": {
-      "count": 1
-    }
-  },
-  "engine/form-engine/builder/try-it/try-it.ts": {
-    "@typescript-eslint/no-unnecessary-condition": {
-      "count": 9
-    },
-    "no-nested-ternary": {
-      "count": 11
     }
   },
   "engine/form-engine/core/expressions/compile.ts": {
@@ -3018,13 +3018,18 @@
       "count": 1
     },
     "@typescript-eslint/no-unnecessary-condition": {
-      "count": 8
+      "count": 7
     },
     "no-nested-ternary": {
-      "count": 9
+      "count": 8
     },
     "preserve-caught-error": {
       "count": 2
+    }
+  },
+  "packages/datum/src/builder-files.ts": {
+    "@typescript-eslint/no-unnecessary-condition": {
+      "count": 1
     }
   },
   "packages/datum/src/builder-fonts.ts": {
@@ -3042,12 +3047,22 @@
       "count": 1
     }
   },
+  "packages/datum/src/form-attributes.ts": {
+    "@typescript-eslint/no-unnecessary-condition": {
+      "count": 1
+    }
+  },
   "packages/datum/src/form-element.ts": {
     "@typescript-eslint/no-unnecessary-condition": {
-      "count": 10
+      "count": 8
     },
     "no-nested-ternary": {
       "count": 4
+    }
+  },
+  "packages/datum/src/form-notice.ts": {
+    "@typescript-eslint/no-unnecessary-condition": {
+      "count": 1
     }
   },
   "packages/datum/src/integrity.ts": {

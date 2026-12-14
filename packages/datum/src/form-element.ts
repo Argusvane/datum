@@ -6,7 +6,6 @@ import {
   SUBMISSION_SIGNING_SCOPES,
   NoopJourneyEngine,
   NoopJourneyRenderKit,
-  WASM_ABI_VERSION,
   WasmValidationHost,
   addressOf,
   defineDataSources,
@@ -25,10 +24,8 @@ import {
   stringifyComponentPath,
   supportedLocaleCodes,
   type AgentProvenance,
-  type CanonicalSubmission,
   type ComponentDefinition,
   type ComponentPath,
-  type DataSourceInputs,
   type DataSourceSet,
   type DatumFormActionDetail,
   type DownloadPdfResult,
@@ -47,7 +44,6 @@ import {
   type JourneyEngine,
   type JourneyHostChoice,
   type JourneyNavigationResult,
-  type JourneyPageKind,
   type JourneyRenderKit,
   type JourneyServerValidator,
   type LocalizedText,
@@ -56,22 +52,16 @@ import {
   type PdfLayoutOption,
   type RenderFormPdfOptions,
   type RenderFormPdfResult,
-  type RenderMode,
-  type SignedSubmissionDocument,
   type SigningProvider,
   type SubmissionSigningOptions,
   type SubmitOptions,
-  type SubmitResult,
   SubmitBusyError,
   type TranslationCatalog,
   type ValidationMessageCatalog,
   type WasmAbiCheck,
-  type WasmLogEntry,
   type WasmLogLevel,
   type WasmPluginModule,
-  type WasmSubmissionOutcome,
-  type WasmValidationRequest,
-  isPlainObjectOfAnyRealm
+  type WasmSubmissionOutcome
 } from "@argusvane/datum-engine";
 
 import { createFormRuntime, versionContextFor, EMBED_SUBMISSION_MODE } from "./runtime-factory.js";
@@ -91,7 +81,6 @@ import {
   fetchJson,
   isDefinitionByteLimit,
   parseJsonAttribute,
-  parseList,
   reportError,
   resolveElementPdfTheme,
   reportWarning,
@@ -146,6 +135,62 @@ import type {
   LiveBinding,
   PdfUnknownComponentPolicy
 } from "@argusvane/datum-engine";
+import type {
+  DatumFormSubmitDetail,
+  DatumFormChangeDetail,
+  DatumFormValidatedDetail,
+  DatumFormReadyDetail,
+  DatumFormWasmReadyDetail,
+  DatumFormWasmValidatedDetail,
+  DatumFormPageChangeDetail,
+  DatumFormJourneyOption,
+  DatumFormChangeOn,
+  DatumFormWasmExternalDataContext,
+  DatumFormWasmExternalData,
+  DatumFormWasmHost,
+  DatumFormMode,
+  DatumFormDataSources
+} from "./form-element-types.js";
+import {
+  WASM_LOG_LEVELS,
+  PDF_UNKNOWN_COMPONENT_POLICIES,
+  FORMULA_ERROR_POLICIES,
+  RISKY_PATTERN_POLICIES,
+  WASM_ABI_CHECKS,
+  CHANGE_ON_VALUES,
+  oneOf,
+  agentAccessError,
+  toAgentAccess,
+  toChangeDebounce,
+  toDataSourceWait,
+  toTimeoutMs,
+  mergeChromeShorthand,
+  namedValue,
+  ORIGIN_BOUND_ATTRIBUTES,
+  originBoundUrl,
+  parseSubmittingPlacement,
+  parseErrorSummaryPlacement
+} from "./form-attributes.js";
+import { receiptReference, receiptData, noticeDraws, withPlainData } from "./form-notice.js";
+import { DeferredWasmValidationHost, sameModules } from "./deferred-wasm-host.js";
+import type { WasmLoad } from "./deferred-wasm-host.js";
+
+export type {
+  DatumFormSubmitDetail,
+  DatumFormChangeDetail,
+  DatumFormValidatedDetail,
+  DatumFormReadyDetail,
+  DatumFormWasmReadyDetail,
+  DatumFormWasmValidatedDetail,
+  DatumFormPageChangeDetail,
+  DatumFormJourneyOption,
+  DatumFormChangeOn,
+  DatumFormWasmExternalDataContext,
+  DatumFormWasmExternalData,
+  DatumFormWasmHost,
+  DatumFormMode,
+  DatumFormDataSources
+} from "./form-element-types.js";
 
 export const DATUM_FORM_TAG = "datum-form";
 
@@ -162,307 +207,12 @@ const FORM_ELEMENT_CSS = `:host { display: block; } datum-form-renderer { displa
 datum-form-renderer[hidden] { display: none !important; }
 `;
 
-/** Detail of `datum-submit`: the outcome of `FormRuntime.submit` for the embedded form. */
-export interface DatumFormSubmitDetail {
-  accepted: boolean;
-  /** The canonical submission envelope, present when accepted. */
-  submission: CanonicalSubmission | undefined;
-  errors: FormError[];
-  /** The full runtime result, for a page that wants the signatures or handler errors. */
-  result: SubmitResult;
-  /**
-   * Under the `"wrapper"` signing placement: the document to deliver — the envelope
-   * untouched as its `payload`, the signatures beside it. Absent under `"embedded"`, where the
-   * signatures ride on `submission` itself.
-   */
-  signed?: SignedSubmissionDocument;
-  /**
-   * `"agent"` when an agent tool submitted the form: the way a page tells
-   * an assistant's submit from the person's. Absent otherwise; never forwarded to the runtime.
-   */
-  trigger?: "agent";
-  /**
-   * The page's account of the answers the agent tools wrote:
-   * which submitted answers they wrote last, whether they were ever involved, who started this
-   * submit. Absent when the agent tools were never live for this form since it loaded (never
-   * registered, or only ever sealed by `agent-access="definition"`).
-   * Client-side and advisory, never in the canonical envelope; the `beforeSubmit` and
-   * `afterSubmit` hooks get a frozen copy as `context.agent`.
-   */
-  agent?: AgentProvenance;
-  /**
-   * Keeps the form submitting until `promise` settles: the page hands over its
-   * delivery — the `fetch` of the envelope — and the form stays locked, its status line up,
-   * until the reply is in. Call it while the event is being dispatched, or while an earlier
-   * extension is still pending; afterwards it throws. A rejected promise is reported as
-   * `datum-error` and lifts the lock like a resolved one — what the page shows for it is
-   * the page's `catch` (`setErrors`).
-   */
-  waitUntil(promise: Promise<unknown>): void;
-}
-
-/**
- * Detail of `datum-change`: a value changed. `path` is the value path written (a component
- * id, or `container.field` inside a data-scoping container), `value` what it now holds, and
- * `values` the whole form's current values.
- *
- * Not one per keystroke: a value typed in reports once it has settled — under
- * `change-on="input"` (the default) after `change-debounce` ms without another keystroke or
- * when the field is left, whichever comes first; under `change-on="commit"` only when the
- * field is left. A pick (a select, a checkbox, a radio, a clickable renderer) and a value the
- * page writes report at once. What is still pending is reported before `datum-submit`.
- *
- * The form's answers alone: `values` never holds what a presentation's own fields
- * hold (`presentationValues()` does), and a write to one is not reported by its path — what
- * it moves on the form is: each worked-out value it feeds that changed, as a change of that
- * form field. An alias writes the form field it fills, and is reported as that field.
- */
-export interface DatumFormChangeDetail {
-  path: string | undefined;
-  value: unknown;
-  values: Record<string, unknown>;
-}
-
-/** Detail of `datum-validated`: the errors after `validate()` ran. */
-export interface DatumFormValidatedDetail {
-  errors: FormError[];
-}
-
-/** Detail of `datum-ready`: a runtime was built for the current definition. */
-export interface DatumFormReadyDetail {
-  runtime: FormRuntime;
-}
-
-/** Detail of `datum-wasm-ready`: the sandbox behind the form has arrived. */
-export interface DatumFormWasmReadyDetail {
-  host: WasmValidationHost;
-}
-
-/**
- * Detail of `datum-wasm-validated`: what crossed the sandbox at a submit. `logs` is
- * the run log — the kernel's steps and what the rules said, at the level
- * `wasm-log-level` asked for — for the page to forward to its console or its logger; the
- * sandbox itself has none. `outcome` is the sandbox's answer, `executionError` why it gave
- * none.
- */
-export interface DatumFormWasmValidatedDetail {
-  blocked: boolean;
-  durationMs: number;
-  unknownFields: string;
-  logLevel?: WasmLogLevel;
-  values: Record<string, unknown>;
-  externalData?: Record<string, unknown>;
-  outcome?: WasmSubmissionOutcome;
-  executionError?: string;
-  logs: WasmLogEntry[];
-}
-
-/**
- * Detail of `datum-page-change`: a journey moved to another page — on Continue
- * (`"forward"`), Back (`"back"`), a jump to a page already reached (`"jump"`), a Check answers
- * page's Change link (`"change"`: `returnPageId` names the Check answers page, which Continue goes
- * back to; it stays on each move until the person is there again), to the page holding an error
- * after a blocked submit (`"error"`), a journey started over the running form (`"start"`) or a
- * draft restored (`"resume"`). `"redirect"` reports a page the host asked for
- * (the `page` attribute) that the answers cannot reach: `pageId` is the page the person is on instead,
- * and the page draws a polite line saying so until the next move. `index` and `total` place the page on
- * the path as the answers draw it now (0-based; every page on it, an exit page included),
- * `title` is its heading in the form's locale, and `errorCount` the errors that block which
- * the page shows — on its fields and in its summary. For a page keeping the address bar in
- * step (`history.pushState` here, `goToPage` on `popstate`) or prefixing its title with
- * "Error: " while the page has errors.
- */
-export interface DatumFormPageChangeDetail {
-  journeyId: string;
-  pageId: string;
-  /** `null` when the journey has just started. */
-  fromPageId: string | null;
-  direction: PageChangeDirection | "redirect";
-  index: number;
-  total: number;
-  title: string;
-  kind: JourneyPageKind;
-  errorCount: number;
-  /** The Check answers page the person is on the way back to after a Change link; absent otherwise. */
-  returnPageId?: string;
-}
-
-/** A journey the form declares, as `journeys()` lists it for a page offering a choice. */
-export interface DatumFormJourneyOption {
-  id: string;
-  /** Its `name` in the form's locale, else its id. */
-  label: string;
-}
-
-const WASM_LOG_LEVELS: readonly WasmLogLevel[] = ["off", "error", "warn", "info", "debug"];
-
-/** A word from a fixed list, or the attribute's "must be one of" error naming the list. */
-function oneOf<T extends string>(name: string, allowed: readonly T[], value: string): T {
-  if (!(allowed as readonly string[]).includes(value)) {
-    throw new Error(`${name} must be one of ${allowed.join(", ")}, not "${value}"`);
-  }
-  return value as T;
-}
-
-const PDF_UNKNOWN_COMPONENT_POLICIES: readonly PdfUnknownComponentPolicy[] = ["ignore", "warn", "fail"];
-
-const FORMULA_ERROR_POLICIES: readonly FormulaErrorPolicy[] = ["fail", "warn"];
-
-/** The `agent-access` sentence for a word outside the three. */
-function agentAccessError(value: unknown): string {
-  return `agent-access must be "always", "definition" or "never"; got "${String(value)}"`;
-}
-
-function toAgentAccess(value: string): AgentAccess {
-  if (!(AGENT_ACCESS_VALUES as readonly string[]).includes(value)) {
-    throw new Error(agentAccessError(value));
-  }
-  return value as AgentAccess;
-}
-
-const RISKY_PATTERN_POLICIES: readonly ("refuse" | "allow")[] = ["refuse", "allow"];
-
-const WASM_ABI_CHECKS: readonly WasmAbiCheck[] = ["strict", "allow-unstated"];
-
-/**
- * When a value typed into a field is reported as `datum-change`: `"input"` once
- * typing pauses for `change-debounce` ms (or the field is left), `"commit"` only when the
- * field is left.
- */
-export type DatumFormChangeOn = "input" | "commit";
-
-const CHANGE_ON_VALUES: readonly DatumFormChangeOn[] = ["input", "commit"];
-
-function toChangeDebounce(value: string): number {
-  const parsed = Number(value.trim());
-  if (value.trim() === "" || !Number.isInteger(parsed) || parsed < 0) {
-    throw new Error(`change-debounce must be a whole number of milliseconds, not "${value}"`);
-  }
-  return parsed;
-}
-
 /** Absent `wasm-timeout`: fifteen seconds for the sandbox module to arrive. */
 const DEFAULT_WASM_TIMEOUT_MS = 15000;
-
-/** `data-source-wait`: `none` (paint at once) or `all` (paint when every source has answered or timed out). */
-function toDataSourceWait(value: string): "none" | "all" {
-  const wait = value.trim().toLowerCase();
-  if (wait !== "none" && wait !== "all") {
-    throw new Error(`data-source-wait must be "none" or "all", not "${value}"`);
-  }
-  return wait;
-}
-
-/** A whole number of milliseconds, `0` for no limit: `data-source-timeout`, `wasm-timeout` and `validate-timeout`. */
-function toTimeoutMs(name: string, value: string): number {
-  const parsed = Number(value.trim());
-  if (value.trim() === "" || !Number.isInteger(parsed) || parsed < 0) {
-    throw new Error(`${name} must be a whole number of milliseconds (0 for no limit), not "${value}"`);
-  }
-  return parsed;
-}
-
-/** Whether a list of chrome parts holds a language switcher, at the top or inside a group. */
-function hasLanguageSwitcherPart(parts: FormChromeConfiguration["header"]): boolean {
-  return (parts ?? []).some(
-    (part) => part.type === "language-switcher" || (part.type === "group" && hasLanguageSwitcherPart(part.parts))
-  );
-}
-
-/**
- * The page's `chrome` with the attribute shorthand (`language-switcher`, `frame`,
- * `frame-fixed`) merged in. Where both name the same setting the `chrome` wins whole: a `frame`
- * in it is used as it stands (`fixed` or not), and a language-switcher part in its header or
- * footer, wherever the page placed it, means the attribute adds none. Otherwise the shorthand
- * fills in: a frame, or a switcher at the end of the header. Nothing in either: `undefined`.
- */
-function mergeChromeShorthand(
-  chrome: FormChromeConfiguration | undefined,
-  shorthand: FormChromeConfiguration
-): FormChromeConfiguration | undefined {
-  if (Object.keys(shorthand).length === 0) {
-    return chrome;
-  }
-  if (chrome === undefined) {
-    return shorthand;
-  }
-  const switcher = shorthand.header;
-  const addSwitcher =
-    switcher !== undefined && !hasLanguageSwitcherPart(chrome.header) && !hasLanguageSwitcherPart(chrome.footer);
-  return {
-    ...chrome,
-    ...(addSwitcher ? { header: [...(chrome.header ?? []), ...switcher] } : {}),
-    ...(shorthand.frame !== undefined && (chrome.frame === undefined || chrome.frame === null)
-      ? { frame: shorthand.frame }
-      : {})
-  };
-}
-
-/** An attribute that names something, trimmed; empty is the same as absent. */
-function namedValue(value: string | null): string | undefined {
-  const trimmed = value?.trim();
-  return trimmed ? trimmed : undefined;
-}
-
-/** The attributes that name code to import or an endpoint that receives answers, with the property each sets. */
-const ORIGIN_BOUND_ATTRIBUTES: Readonly<Record<string, string>> = {
-  wasm: "wasm",
-  pdf: "pdf",
-  "draft-store": "draftStore",
-  "validate-url": "validateUrl"
-};
-
-/** The absolute URL an origin-bound attribute's value names; `undefined` for one that names none (`auto`, `local`, blank). */
-function originBoundUrl(name: string, value: string): string | undefined {
-  switch (name) {
-    case "wasm":
-    case "pdf":
-      return moduleAttributeUrl(value);
-    case "validate-url": {
-      const named = namedValue(value);
-      return named === undefined ? undefined : new URL(named, document.baseURI).href;
-    }
-    case "draft-store": {
-      if (value.trim() === "") {
-        return undefined;
-      }
-      const spec = parseDraftStoreSpec(value);
-      return spec.kind === "server" ? spec.url : undefined;
-    }
-    default:
-      return undefined;
-  }
-}
 
 function isBlocking(error: FormError): boolean {
   return (error.severity ?? "error") === "error";
 }
-
-/** What a submit hands the page's external-data resolver: the form's id, the values as submitted, the locale. */
-export interface DatumFormWasmExternalDataContext {
-  formId: string;
-  values: Record<string, unknown>;
-  locale?: string | undefined;
-}
-
-/**
- * What the page injects into the sandbox beside the values: a snapshot, or a
- * function resolving one per submit. The sandbox itself never fetches, so whatever the rules
- * need to read — a list from the server, today's date — is gathered here, outside it. Every
- * value must be plain data.
- */
-export type DatumFormWasmExternalData =
-  | Record<string, unknown>
-  | ((context: DatumFormWasmExternalDataContext) => Record<string, unknown> | Promise<Record<string, unknown>>);
-
-/** A sandbox the page built: a host, or a promise of one (a submit before it arrives waits for it). */
-export type DatumFormWasmHost = WasmValidationHost | Promise<WasmValidationHost>;
-
-/** What `mode` accepts: the two the renderer paints. */
-export type DatumFormMode = Extract<RenderMode, "interactive" | "readonly">;
-
-/** A page's data sources: what `defineDataSources` takes, or a set it already built. */
-export type DatumFormDataSources = DataSourceInputs | DataSourceSet;
 
 type Update = "runtime" | "renderer" | "locale" | "values" | "pdf" | "journey" | "page" | "validator" | "host-context";
 
@@ -490,190 +240,6 @@ const AUTOSAVE_DEBOUNCE_MS = 300;
 const DEFAULT_CHANGE_DEBOUNCE_MS = AUTOSAVE_DEBOUNCE_MS;
 
 /**
- * The reference a delivery's reply carries, if it has one: a `reference` or `confirmationNumber`
- * on the value a `waitUntil` promise settled with, or on its `receipt`. A reply that is not an
- * object, or names none, has no reference and the confirmation is shown without one.
- */
-function receiptReference(replies: readonly unknown[]): string | undefined {
-  for (const reply of replies) {
-    if (!reply || typeof reply !== "object") {
-      continue;
-    }
-    const outer = reply as Record<string, unknown>;
-    const holder =
-      outer.receipt && typeof outer.receipt === "object" ? (outer.receipt as Record<string, unknown>) : outer;
-    for (const key of ["reference", "confirmationNumber"]) {
-      const value = holder[key];
-      if ((typeof value === "string" && value.trim() !== "") || typeof value === "number") {
-        return String(value);
-      }
-    }
-  }
-  return undefined;
-}
-
-/**
- * The bounds of a notice's `data` (what `{{$receipt.<path>}}` reads in a printed header or footer):
- * nested at most {@link NOTICE_DATA_MAX_DEPTH} objects or arrays below the top one, at most
- * {@link NOTICE_DATA_MAX_VALUES} values read in all (every key and array slot counts, kept or
- * not), and no string longer than {@link NOTICE_DATA_MAX_STRING} characters (a key or a value:
- * dropped, never cut).
- */
-const NOTICE_DATA_MAX_DEPTH = 8;
-const NOTICE_DATA_MAX_VALUES = 500;
-const NOTICE_DATA_MAX_STRING = 2000;
-
-/**
- * `value` reduced to plain JSON for a notice's `data`: strings, finite numbers, booleans, null,
- * arrays and plain objects, within the bounds above; anything else (a function, a symbol, a
- * bigint, a date, a class instance, a value past the bounds, a reference back to an object
- * being read) is dropped, its key or array slot with it. `undefined` when `value` is no plain
- * object. Never throws, whatever getters or proxies it meets.
- */
-function plainNoticeData(value: unknown): Record<string, unknown> | undefined {
-  let budget = NOTICE_DATA_MAX_VALUES + 1;
-  const reading = new Set<object>();
-  const define = (out: Record<string, unknown>, key: string, item: unknown): void => {
-    // Defined, not assigned: a key named `__proto__` is an entry, not a prototype.
-    Object.defineProperty(out, key, { value: item, enumerable: true, writable: true, configurable: true });
-  };
-  const reduce = (input: unknown, depth: number): { value: unknown } | undefined => {
-    budget -= 1;
-    if (budget < 0) {
-      return undefined;
-    }
-    if (input === null || typeof input === "boolean") {
-      return { value: input };
-    }
-    if (typeof input === "number") {
-      return Number.isFinite(input) ? { value: input } : undefined;
-    }
-    if (typeof input === "string") {
-      return input.length <= NOTICE_DATA_MAX_STRING ? { value: input } : undefined;
-    }
-    if (typeof input !== "object" || depth > NOTICE_DATA_MAX_DEPTH || reading.has(input)) {
-      return undefined;
-    }
-    let list: boolean;
-    try {
-      list = Array.isArray(input);
-    } catch {
-      return undefined;
-    }
-    if (!list && !isPlainObjectOfAnyRealm(input)) {
-      return undefined;
-    }
-    reading.add(input);
-    try {
-      if (list) {
-        const items = input as unknown[];
-        const length = typeof items.length === "number" ? items.length : 0;
-        const out: unknown[] = [];
-        for (let index = 0; index < length && budget > 0; index += 1) {
-          const item = reduce(items[index], depth + 1);
-          if (item !== undefined) {
-            out.push(item.value);
-          }
-        }
-        return { value: out };
-      }
-      const record = input as Record<string, unknown>;
-      const out: Record<string, unknown> = {};
-      for (const key of Object.keys(record)) {
-        if (budget <= 0) {
-          break;
-        }
-        if (key.length > NOTICE_DATA_MAX_STRING) {
-          budget -= 1;
-          continue;
-        }
-        let raw: unknown;
-        try {
-          raw = record[key];
-        } catch {
-          budget -= 1;
-          continue;
-        }
-        const item = reduce(raw, depth + 1);
-        if (item !== undefined) {
-          define(out, key, item.value);
-        }
-      }
-      return { value: out };
-    } catch {
-      return undefined;
-    } finally {
-      reading.delete(input);
-    }
-  };
-  if (!isPlainObjectOfAnyRealm(value)) {
-    return undefined;
-  }
-  const top = reduce(value, 0);
-  return top !== undefined && isPlainObjectOfAnyRealm(top.value) ? top.value : undefined;
-}
-
-/**
- * The receipt data a delivery's reply carries: the first reply that is a plain object (a parsed
- * JSON body, never a fetch Response), or its `receipt` object when it has one, reduced by
- * {@link plainNoticeData}.
- */
-function receiptData(replies: readonly unknown[]): Record<string, unknown> | undefined {
-  for (const reply of replies) {
-    if (!isPlainObjectOfAnyRealm(reply)) {
-      continue;
-    }
-    let inner: unknown;
-    try {
-      inner = reply.receipt;
-    } catch {
-      inner = undefined;
-    }
-    const data = plainNoticeData(isPlainObjectOfAnyRealm(inner) ? inner : reply);
-    if (data !== undefined) {
-      return data;
-    }
-  }
-  return undefined;
-}
-
-/** Whether a text of a notice says something: a non-empty string, or a `LocalizedText` with one. */
-function noticeWords(value: unknown): boolean {
-  if (typeof value === "string") {
-    return value !== "";
-  }
-  if (!value || typeof value !== "object") {
-    return false;
-  }
-  const text = value as { default?: unknown; locales?: unknown };
-  return (
-    (typeof text.default === "string" && text.default !== "") ||
-    (!!text.locales &&
-      typeof text.locales === "object" &&
-      Object.values(text.locales).some((entry) => typeof entry === "string" && entry !== ""))
-  );
-}
-
-/** Whether a notice draws anything: a title, a message or a detail. One that carries only its `data` draws nothing and takes no focus. */
-function noticeDraws(notice: FormNotice): boolean {
-  return (
-    noticeWords(notice.title) ||
-    noticeWords(notice.message) ||
-    (Array.isArray(notice.details) && notice.details.some((detail) => detail !== null && typeof detail === "object"))
-  );
-}
-
-/** `notice` with its `data` reduced to plain JSON ({@link plainNoticeData}); the notice itself when it carries no `data` key. */
-function withPlainData(notice: FormNotice | undefined): FormNotice | undefined {
-  if (!notice || typeof notice !== "object" || !Object.prototype.hasOwnProperty.call(notice, "data")) {
-    return notice;
-  }
-  const { data, ...rest } = notice;
-  const plain = plainNoticeData(data);
-  return plain !== undefined ? { ...rest, data: plain } : rest;
-}
-
-/**
  * A value typed but not yet reported, and the timer that will report it (input mode). The value
  * itself is read from the form when the report goes out, never kept here.
  */
@@ -690,51 +256,6 @@ function changedPathOf(event: { path?: ComponentPath; componentId?: string }): s
 /** Whether `dataSources` was given a set already built with `defineDataSources`, rather than what it takes. */
 export function isDataSourceSet(value: DatumFormDataSources): value is DataSourceSet {
   return typeof (value as DataSourceSet).ids === "function" && typeof (value as DataSourceSet).has === "function";
-}
-
-/**
- * The host the runtime is built with whenever the element has a way to a sandbox — `wasm` set,
- * or `wasmValidationHost` assigned — before that sandbox has necessarily arrived. It is a host
- * in name alone: each run defers to whichever sandbox the element resolves at that moment (the
- * page's, else the module's for the plugins of the moment). So a submit before the sandbox has
- * loaded waits for it rather than skipping it; the sandbox landing later rebuilds nothing,
- * which would drop what has been typed; and a change of plugins takes effect on the next submit.
- */
-class DeferredWasmValidationHost extends WasmValidationHost {
-  constructor(private readonly resolve: () => Promise<WasmValidationHost>) {
-    // The base holds an instance; this one is never run, as `run` defers past it.
-    super([], {
-      instance: {
-        abiVersion: WASM_ABI_VERSION,
-        run: () => {
-          throw new Error("The deferred sandbox runs through the one it resolves");
-        }
-      }
-    });
-  }
-
-  public override run(request: WasmValidationRequest): Promise<WasmSubmissionOutcome> {
-    return this.resolve().then((host) => host.run(request));
-  }
-
-  /** The sandboxes it resolves to are the element's, or the page's, to release. */
-  public override dispose(): void {}
-}
-
-/** A sandbox load in progress or done: what it was asked for, and the host once it has arrived. */
-interface WasmLoad {
-  spec: string;
-  /** The integrity the module was held to, when one was given. */
-  integrity: string | undefined;
-  /** The modules it was wired with: the installed plugins', then the page's `wasmPlugins`. */
-  plugins: readonly WasmPluginModule[];
-  host: Promise<WasmValidationHost>;
-  ready: WasmValidationHost | undefined;
-}
-
-/** Whether two module lists are the same modules in the same order — a rebuilt runtime with the same plugins keeps its sandbox. */
-function sameModules(a: readonly WasmPluginModule[], b: readonly WasmPluginModule[]): boolean {
-  return a.length === b.length && a.every((module, index) => module === b[index]);
 }
 
 /** The pair a form with no journeys is built with: nothing to load, so nothing is fetched. */
@@ -780,30 +301,6 @@ function openBuildGate(): BuildGate {
   // A failure no call waits on is told by the card and `datum-error`, never as an unhandled rejection.
   promise.catch(() => {});
   return { promise, resolve, reject };
-}
-
-/** The `submitting-placement` attribute: the ends named, separated by spaces or commas. */
-function parseSubmittingPlacement(raw: string): FormNoticePlacement[] {
-  return parseList(raw).map((token) => {
-    if (token !== "top" && token !== "bottom") {
-      throw new Error(`submitting-placement lists "top" and/or "bottom", not "${token}"`);
-    }
-    return token;
-  });
-}
-
-/** The `error-summary` attribute: the ends named, separated by spaces or commas, or "none". */
-function parseErrorSummaryPlacement(raw: string): FormNoticePlacement[] {
-  const tokens = parseList(raw);
-  if (tokens.length === 0 || (tokens.length === 1 && tokens[0] === "none")) {
-    return [];
-  }
-  return tokens.map((token) => {
-    if (token !== "top" && token !== "bottom") {
-      throw new Error(`error-summary lists "top" and/or "bottom", or "none", not "${token}"`);
-    }
-    return token;
-  });
 }
 
 /**

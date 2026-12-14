@@ -29,7 +29,6 @@ import {
   pdfLayoutsOf,
   renamePdfLayoutConditions,
   renameReferencesInConfiguration,
-  type BuilderChangeReason,
   type BuilderController,
   type BuilderFeature,
   type BuilderFeatureSet,
@@ -55,7 +54,6 @@ import {
   type FormDefinition,
   type FormPlugin,
   type IconSet,
-  type Journey,
   type JourneyBuilderMode,
   type JourneyBuilderModeModule,
   FormulaFunctionRegistry,
@@ -63,7 +61,6 @@ import {
   featureLeftOutMessage,
   hasSubmitButton,
   isStarterSubmitButton,
-  starterSubmitButton,
   bindingAssetsById,
   bindingById,
   type FormulaFunctionsSource,
@@ -75,7 +72,6 @@ import {
   type PdfBuilderModeSupport,
   type PdfBuilderModeSupportSource,
   type PdfConfiguration,
-  type PdfLayoutDocument,
   type PdfPageRasterizer,
   type PdfTemplateResolver,
   type PrintTheme,
@@ -117,7 +113,6 @@ import {
   AttributeOriginGate,
   canDefineCustomElements,
   emit,
-  emptyFormRoot,
   fetchJson,
   chromePartProblem,
   definitionTreeProblem,
@@ -148,13 +143,57 @@ import {
   type DatumThemeRegistry,
   type PdfThemeInput
 } from "./themes.js";
+import type {
+  MovedValuePath,
+  RenamedDataPath,
+  DatumFormBuilderChangeDetail,
+  DatumFormBuilderBindingChangeDetail,
+  DatumFormBuilderDirtyChangeDetail,
+  DatumFormBuilderWorkspaceChangeDetail,
+  DatumFormBuilderModeChangeDetail,
+  DatumPdfLayoutChangeDetail,
+  DatumPdfLayoutSelectDetail,
+  DatumPdfDesignerReadyDetail,
+  DatumJourneyChangeDetail,
+  DatumJourneySelectDetail,
+  DatumFormBuilderFileActions,
+  DatumFormBuilderFileActionDetail,
+  DatumFormBuilderFileWarning,
+  DatumFormBuilderSaveDetail
+} from "./builder-element-types.js";
+import {
+  SAVE_METHODS,
+  SAVE_TIMEOUT_MS,
+  matchesTypeFilter,
+  FILE_ACTION_NAMES,
+  parseFileActions,
+  chosenAction,
+  downloadFileName,
+  freshFormId,
+  startingFormRoot,
+  NO_SUBMIT_WARNING_KEY
+} from "./builder-files.js";
+import type { SaveMethod, SaveContext, FileActionName } from "./builder-files.js";
+
+export type {
+  DatumFormBuilderChangeDetail,
+  DatumFormBuilderBindingChangeDetail,
+  DatumFormBuilderDirtyChangeDetail,
+  DatumFormBuilderWorkspaceChangeDetail,
+  DatumFormBuilderModeChangeDetail,
+  DatumPdfLayoutChangeDetail,
+  DatumPdfLayoutSelectDetail,
+  DatumPdfDesignerReadyDetail,
+  DatumJourneyChangeDetail,
+  DatumJourneySelectDetail,
+  DatumFormBuilderFileActions,
+  DatumFormBuilderFileActionDetail,
+  DatumFormBuilderFileWarning,
+  DatumFormBuilderSaveDetail
+} from "./builder-element-types.js";
 
 export const DATUM_FORM_BUILDER_TAG = "datum-form-builder";
 
-/** Where a renamed component's value moved in the data, when the rename carries it (the PDF layouts follow it). */
-type RenamedDataPath = Parameters<typeof renamePdfLayoutConditions>[3];
-
-/** A rename as the page is told it: its own copy, with the rules and notes the builder added and the path it moved. */
 function copyOfRename<T extends { dataPath?: RenamedDataPath }>(renamed: T): T {
   const { rules, unparsed, dataPath } = renamed as T & { rules?: readonly string[]; unparsed?: readonly object[] };
   return {
@@ -163,108 +202,6 @@ function copyOfRename<T extends { dataPath?: RenamedDataPath }>(renamed: T): T {
     ...(unparsed ? { unparsed: unparsed.map((note) => ({ ...note })) } : {}),
     ...(dataPath ? { dataPath: Array.isArray(dataPath) ? dataPath.map((move) => ({ ...move })) : { ...dataPath } } : {})
   };
-}
-
-/** One moved value path, before and after, as the builder's change announces it. */
-type MovedValuePath = NonNullable<DatumBuilderChangeDetail["dataMoved"]>[number];
-
-/**
- * Detail of `datum-builder-change`: the form as authored so far, and why it changed. `mode`
- * says which side changed — `"form"` for the tree, `"pdf"` for the PDF layouts (reasons
- * `"layouts"` and `"template"` are the latter's own), `"journeys"` for the journeys (reason `"journeys"` for the catalog — a journey added, renamed, copied, removed, made the default,
- * the form's "Opens as" — and `"form-rename"` for a form component's new id followed into them;
- * `"page-rename"` and `"journey-rename"` follow an edit that gave a journey page, or a journey, a
- * new id, so the form's tests are carried along).
- */
-export interface DatumFormBuilderChangeDetail {
-  definition: FormDefinition;
-  reason: BuilderChangeReason | "layouts" | "template" | "journeys" | "form-rename" | "page-rename" | "journey-rename";
-  mode: string;
-  selectedComponentId: string | undefined;
-  /**
-   * Only on the form's change that gave a component a new id. The form's own
-   * references are not rewritten; the journeys follow it themselves, in a `"form-rename"`
-   * change of their own right after this one.
-   */
-  renamed?: { from: string; to: string; dataPath?: RenamedDataPath };
-  /**
-   * Only on the change an Undo or a Redo of a rename made: the component answers to `to` again,
-   * as the builder's own change says it. A page that followed {@link renamed} in references of
-   * its own follows this too.
-   */
-  renameStepped?: { from: string; to: string; by: "undo" | "redo" };
-  /**
-   * Only on the change of an edit that moved where answers are stored (a data key, a container's
-   * key or `scopeData`): each moved value path before and after, to be followed as one map by a
-   * page reading answers by path. The change an Undo made announces the moves reversed (the
-   * answers go back) and the change a Redo made the same moves again, with {@link historyStep}.
-   * The array is the page's own copy.
-   */
-  dataMoved?: readonly { from: string; to: string }[];
-  /**
-   * On every change an Undo or a Redo made, so a page can tell a redone {@link dataMoved} from a
-   * new one: apply each change's map as it is told, once. A follower whose rewrite joined the
-   * step's own entry (a registered mode) skips these changes: the entry already puts it back.
-   */
-  historyStep?: "undo" | "redo";
-}
-
-/** Detail of `datum-builder-binding-change`: the canvas's picker chose a binding (`"datum"` for Datum's own). */
-export interface DatumFormBuilderBindingChangeDetail {
-  bindingId: string;
-}
-
-/** Detail of `datum-builder-dirty-change`: whether the definition now differs from the saved one. */
-export interface DatumFormBuilderDirtyChangeDetail {
-  dirty: boolean;
-}
-
-/** Detail of `datum-builder-workspace-change`: the author moved between Form, Logic, Data, Languages, Journeys and PDF. */
-export type DatumFormBuilderWorkspaceChangeDetail = BuilderWorkspaceChangeDetail;
-
-/** Detail of `datum-builder-mode-change`: the author moved between the form and its PDF layouts. */
-export type DatumFormBuilderModeChangeDetail = BuilderModeChangeDetail;
-
-/** Detail of `datum-pdf-layout-change`: a change to the definition's PDF layouts, with the definition ready to save. */
-export interface DatumPdfLayoutChangeDetail {
-  layout: PdfLayoutDocument;
-  pdf: PdfConfiguration;
-  definition: FormDefinition;
-  reason: BuilderChangeReason | "layouts" | "template";
-}
-
-/** Detail of `datum-pdf-layout-select`: the PDF mode moved to another of the form's layouts. */
-export interface DatumPdfLayoutSelectDetail {
-  layoutId: string;
-  layout: PdfLayoutDocument;
-}
-
-/** Detail of `datum-pdf-designer-ready`: a layout is up on the PDF side. */
-export interface DatumPdfDesignerReadyDetail {
-  layout: PdfLayoutDocument;
-}
-
-/** Detail of `datum-journey-change`: a change to the definition's journeys, with the definition ready to save. */
-export interface DatumJourneyChangeDetail {
-  /** The journey the change concerns — edited, added, renamed, copied, removed, made the default — when there is one. */
-  journey?: Journey;
-  /** The definition's `journey` block as it stands; `undefined` once edited down to saying nothing. */
-  configuration: JourneyConfiguration | undefined;
-  definition: FormDefinition;
-  /**
-   * A builder reason for an edit on the canvas or in the inspector; `"journeys"` for the catalog;
-   * `"form-rename"` for a form component's new id followed; `"page-rename"` and `"journey-rename"`
-   * right after the edit that gave a page, or a journey, another id (see `renamed`).
-   */
-  reason: BuilderChangeReason | "journeys" | "form-rename" | "page-rename" | "journey-rename";
-  /** Only on `"page-rename"` and `"journey-rename"`: the journey concerned and the id before and after. */
-  renamed?: { journeyId: string; from: string; to: string };
-}
-
-/** Detail of `datum-journey-select`: the Journeys side moved to another of the form's journeys. Nothing in the definition changed. */
-export interface DatumJourneySelectDetail {
-  journeyId: string;
-  journey: Journey;
 }
 
 type Update = "options" | "theme" | "preview" | "locale" | "layout" | "pdf" | "journeys" | "mode";
@@ -288,183 +225,6 @@ const ORIGIN_BOUND_ATTRIBUTES: Readonly<Record<string, string>> = {
   "pdf-pages": "pdfPages",
   save: "save"
 };
-
-/** The requests `save-method` may name; the first is the one an absent attribute means. */
-const SAVE_METHODS = ["PUT", "POST"] as const;
-
-type SaveMethod = (typeof SAVE_METHODS)[number];
-
-/** How long the element's own save request (`save="/url"`) may take before it counts as failed. */
-const SAVE_TIMEOUT_MS = 30_000;
-
-/** What the builder hands a Save: the languages changed since the last one, and who asked. */
-type SaveContext = Parameters<NonNullable<BuilderFileActions["save"]>>[0];
-
-/**
- * Whether a palette type passes the `component-types` filter: no filter offers everything;
- * entries name types to keep, or, led by `-`, types to drop, and a trailing `*` matches a
- * prefix (`-acme-*` drops a plugin's acme types). An exclusion wins; with exclusions
- * alone, everything else is offered.
- */
-function matchesTypeFilter(type: string, filter: string[] | undefined): boolean {
-  if (!filter || filter.length === 0) {
-    return true;
-  }
-  const hit = (pattern: string): boolean =>
-    pattern.endsWith("*") ? type.startsWith(pattern.slice(0, -1)) : type === pattern;
-  const excluded = filter.filter((entry) => entry.startsWith("-")).map((entry) => entry.slice(1));
-  if (excluded.some(hit)) {
-    return false;
-  }
-  const included = filter.filter((entry) => !entry.startsWith("-"));
-  return included.length === 0 || included.some(hit);
-}
-
-/**
- * What `fileActions` takes on `<datum-form-builder>`: the host's own New, Open or Download in
- * place of the element's, and its Save (which wins over the one the `save` attribute turns on),
- * a key set to `null` putting that button away, a key left out (or
- * `undefined`) keeping the element's own.
- */
-export type DatumFormBuilderFileActions = {
-  [K in keyof BuilderFileActions]?: NonNullable<BuilderFileActions[K]> | null | undefined;
-};
-
-/**
- * Detail of `datum-builder-file-action`: which of the bar's file actions completed (New, Open,
- * Download), the file's name when there is one, and the definition as it stands after it —
- * the new form after New or Open, ready to save. A Save a browser assistant asked for carries
- * `trigger: "agent"`, passed on from the builder's own event as it came; the
- * person's own Save carries none.
- */
-export type DatumFormBuilderFileActionDetail = BuilderFileActionDetail & {
-  definition: FormDefinition;
-  /**
-   * Only on a Download that left something worth saying: what the saved form lacks (it has no
-   * submit button, so nobody can send it). The notice on the builder says the same; the
-   * download itself goes ahead.
-   */
-  warnings?: DatumFormBuilderFileWarning[];
-};
-
-/** One thing a Download warned about (see {@link DatumFormBuilderFileActionDetail.warnings}). */
-export interface DatumFormBuilderFileWarning {
-  code: "no-submit-button";
-  message: string;
-}
-
-/**
- * Detail of `datum-builder-save`: the element's own Save (the `save` attribute) was chosen,
- * past the unsaved-edits guard. A page that stores the form itself (a bare `save`) does it here
- * and hands the work to `waitUntil`; one that only adds to the element's own request
- * (`save="/url"`) listens for what it needs and lets the request go ahead, or calls
- * `preventDefault()` to do the storing in its place.
- */
-export interface DatumFormBuilderSaveDetail {
-  /** The form as authored: what this save stores, and the saved baseline once it succeeds. */
-  definition: FormDefinition;
-  /** The net change to the form's languages since it was loaded or last saved, for a page keeping a translation catalog. */
-  localeChanges: LocaleChanges;
-  /** `"agent"` when a browser assistant asked for the save; absent when the person did. */
-  trigger?: "agent";
-  /**
-   * Has the save wait for `work`: the menu's item reads "Saving…" until it settles, and a
-   * rejection is the save failing, its message shown beside the menu. Called while the event is
-   * being dispatched; any number of listeners may each hand in their own.
-   */
-  waitUntil(work: Promise<unknown>): void;
-}
-
-type FileActionName = "new" | "open" | "download";
-
-const FILE_ACTION_NAMES: readonly FileActionName[] = ["new", "open", "download"];
-
-/**
- * The file actions the `file-actions` attribute names: `undefined` for the element's own
- * default (absent, `"auto"`, empty), none for `"off"` or `"none"`, else those a space- or
- * comma-separated list names (anything else in it is ignored).
- */
-function parseFileActions(value: string | null): ReadonlySet<FileActionName> | undefined {
-  const spec = value?.trim();
-  if (spec === undefined || spec === "" || spec === "auto") {
-    return undefined;
-  }
-  if (spec === "off" || spec === "none") {
-    return new Set();
-  }
-  const listed = parseList(spec);
-  return new Set(FILE_ACTION_NAMES.filter((name) => listed.includes(name)));
-}
-
-/** The host's action when it gave one, none when it put it away (`null`), else the element's own. */
-function chosenAction<T>(override: T | null | undefined, own: T): T | undefined {
-  return override === null ? undefined : (override ?? own);
-}
-
-/** `<form id>.json`, with anything a file system would object to in the id replaced; `form.json` for an id with nothing left. */
-function formFileName(id: string): string {
-  const stem = id
-    .trim()
-    .replace(/[^A-Za-z0-9._-]+/g, "-")
-    .replace(/^[.-]+|[.-]+$/g, "");
-  return `${stem || "form"}.json`;
-}
-
-/**
- * The file a Download is named after the form's title, slugified: a form the author
- * called "Customer intake" saves as `customer-intake.json` whatever its id says. A form with no
- * title, or one with nothing a file name can keep (a title in a script the slug drops), falls
- * back to the id.
- */
-function downloadFileName(definition: FormDefinition): string {
-  const title = (definition.root.configuration as { title?: unknown } | undefined)?.title;
-  const text =
-    typeof title === "string"
-      ? title
-      : title && typeof title === "object" && typeof (title as { default?: unknown }).default === "string"
-        ? (title as { default: string }).default
-        : "";
-  const slug = text
-    .normalize("NFKD")
-    .replace(/[̀-ͯ]/g, "")
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "");
-  return slug ? `${slug}.json` : formFileName(definition.id);
-}
-
-/**
- * An id for the form File > New starts: neutral, and not the last form's — the
- * demo's `customer-intake` would otherwise name every download. Six random base-36 digits, so
- * two forms started in one session do not share an id.
- */
-function freshFormId(): string {
-  const bytes = new Uint8Array(4);
-  if (typeof globalThis.crypto?.getRandomValues === "function") {
-    globalThis.crypto.getRandomValues(bytes);
-  } else {
-    for (let index = 0; index < bytes.length; index += 1) {
-      bytes[index] = Math.floor(Math.random() * 256);
-    }
-  }
-  const digits = [...bytes].map((byte) => byte.toString(36).padStart(2, "0")).join("");
-  return `form-${digits.slice(0, 6)}`;
-}
-
-/**
- * The form a builder starts on, and the one File > New makes: an empty root holding the one Submit
- * button every form starts with, so a form can be sent as it stands. The same button
- * Try it's notice adds to a form without one (`starterSubmitButton`). A definition the page
- * supplies never goes through here.
- */
-function startingFormRoot(): FormDefinition["root"] {
-  const root = emptyFormRoot();
-  root.children = { content: [starterSubmitButton()] };
-  return root;
-}
-
-/** The text-table key of what a Download says when the form it saves has no submit button. */
-const NO_SUBMIT_WARNING_KEY = "shell.file.noSubmitWarning";
 /** The tokens this element's own shadow root reads (status card, Download notice, assistant banner), set on its host while dark. */
 const SCHEME_LOOK_TOKENS: readonly string[] = [
   "--db-surface",
