@@ -519,6 +519,11 @@ type ClauseComparator = "eq" | "neq" | "gt" | "gte" | "lt" | "lte" | "isTrue" | 
 /** A compared literal, its type kept: the text `"2"` and the number `2` read differently. */
 type ClauseValue = string | number | boolean | null;
 
+/** Whether a literal's value is one a clause can hold (a list or a record is not). */
+function isClauseValue(value: unknown): value is ClauseValue {
+  return value === null || typeof value === "string" || typeof value === "number" || typeof value === "boolean";
+}
+
 interface Clause {
   path: string;
   comparator: ClauseComparator;
@@ -542,7 +547,8 @@ function leafClause(expression: Expression): Clause | undefined {
     expression.kind === "binary" &&
     COMPARISON_OPERATORS.has(expression.operator) &&
     expression.left.kind === "path" &&
-    expression.right.kind === "literal"
+    expression.right.kind === "literal" &&
+    isClauseValue(expression.right.value)
   ) {
     return {
       path: expression.left.path,
@@ -588,7 +594,8 @@ function anyOfClause(expression: Expression): Clause | undefined {
       node.kind === "binary" &&
       node.operator === "eq" &&
       node.left.kind === "path" &&
-      node.right.kind === "literal"
+      node.right.kind === "literal" &&
+      isClauseValue(node.right.value)
     ) {
       if (path === undefined) {
         path = node.left.path;
@@ -800,7 +807,7 @@ function ruleSentence(key: BuilderTextKey, target: LogicToken, fill: SlotFill, c
 
 /** A value rule's result: a literal as one value token, anything else as its printed formula. */
 function valueTokens(expression: Expression, context: WordContext): LogicToken[] {
-  if (expression.kind === "literal") {
+  if (expression.kind === "literal" && isClauseValue(expression.value)) {
     return [{ kind: "value", text: valueText(expression.value, "", context) }];
   }
   return formulaTokens(expression, context);

@@ -156,7 +156,8 @@ function addRows(lines: Lines, rows: readonly string[]): void {
 /** The value an operand stands for: a literal, or `today()` as the scaffold's fixed day. Anything else is not a value. */
 function valueOf(expression: Expression): Scalar | undefined {
   if (expression.kind === "literal") {
-    return expression.value === null ? undefined : expression.value;
+    const value = expression.value;
+    return typeof value === "string" || typeof value === "number" || typeof value === "boolean" ? value : undefined;
   }
   if (expression.kind === "call" && expression.name === "today" && expression.args.length === 0) {
     return SCAFFOLD_DAY;

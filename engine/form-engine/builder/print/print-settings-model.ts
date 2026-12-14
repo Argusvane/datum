@@ -345,6 +345,11 @@ export interface PrintPickerEntry {
   depth: number;
 }
 
+/** Whether an entry of a child slot is a component: the tree is the form's JSON, which may hold anything there. */
+function isNode(value: unknown): value is ComponentNode {
+  return value !== null && typeof value === "object" && typeof (value as { id?: unknown }).id === "string";
+}
+
 /**
  * Every component that can print (the root and buttons aside, which print nothing), in the
  * form's order: what the card's picker lists, so a component is reached without the sheet.
@@ -357,12 +362,12 @@ export function printPickerEntries(
 ): PrintPickerEntry[] {
   const out: PrintPickerEntry[] = [];
   const walk = (node: ComponentNode, depth: number): void => {
-    for (const group of Object.values(node.children ?? {})) {
+    for (const group of Object.values<unknown>(node.children ?? {})) {
       if (!Array.isArray(group)) {
         continue;
       }
-      for (const child of group) {
-        if (child === null || typeof child !== "object" || typeof child.id !== "string") {
+      for (const child of group as unknown[]) {
+        if (!isNode(child)) {
           continue;
         }
         if (kindOf(drawnBaseOf(child, kinds), kinds)?.base !== "button") {
@@ -411,12 +416,12 @@ export function printFieldOptions(
   }
   const out: PrintFieldOption[] = [];
   const walk = (node: ComponentNode): void => {
-    for (const group of Object.values(node.children ?? {})) {
+    for (const group of Object.values<unknown>(node.children ?? {})) {
       if (!Array.isArray(group)) {
         continue;
       }
-      for (const child of group) {
-        if (child === null || typeof child !== "object" || child.collection !== undefined) {
+      for (const child of group as unknown[]) {
+        if (!isNode(child) || child.collection !== undefined) {
           continue;
         }
         const entry = kindOf(drawnBaseOf(child, kinds), kinds);

@@ -24,7 +24,12 @@ export type Expression =
 
 export interface LiteralExpression {
   kind: "literal";
-  value: string | number | boolean | null;
+  /**
+   * The value as written. A formula only writes text, a number, a boolean or `null`, but a rule
+   * stored as JSON may hold any value (`kernelExpressionFault` takes it): a choice's default is a
+   * list or a record of the options it ticks, and a literal with no `value` reads as missing.
+   */
+  value: unknown;
 }
 
 export interface PathExpression {

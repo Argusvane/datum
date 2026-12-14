@@ -1620,7 +1620,7 @@ export class DatumBuilderElement extends HTMLElementBase {
     const texts = [...this.ctrl.translatableTexts()];
     for (const mode of this.modeMap.values()) {
       if (mode.id !== PRIMARY_BUILDER_MODE && mode.translatableTexts) {
-        texts.push(...mode.translatableTexts(this.words.options()));
+        texts.push(...(mode.translatableTexts(this.words.options()) ?? []));
       }
     }
     return texts;

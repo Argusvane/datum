@@ -33,7 +33,7 @@ function parse(text: string): Expression | undefined {
 }
 
 const path = (name: string): Expression => ({ kind: "path", path: name });
-const lit = (value: string | number | boolean | null): Expression => ({ kind: "literal", value });
+const lit = (value: unknown): Expression => ({ kind: "literal", value });
 const bin = (
   operator: "eq" | "neq" | "gt" | "gte" | "lt" | "lte",
   left: Expression,
@@ -243,6 +243,15 @@ describe("printFormula: canonical spelling", () => {
     for (const value of ["", "QC", 'say "hi"', "it's", "back\\slash", "tab\tnew\nline\r", "`@'"]) {
       expect(parse(spellFormulaString(value))).toEqual(lit(value));
     }
+  });
+
+  it("shows a list or record literal (a choice's default stored as JSON) as its JSON, never as true", () => {
+    expect(printFormula(lit(["email", "phone"]))).toBe('["email","phone"]');
+    expect(printFormula(lit({ email: true }))).toBe('{"email":true}');
+    // No formula spells either: the text is refused on reading back, not taken as another value.
+    expect(kernelParseFormula('["email","phone"]', signatures()).ok).toBe(false);
+    expect(printFormula(lit(true))).toBe("true");
+    expect(printFormula(lit(null))).toBe("null");
   });
 
   it("compares trees structurally, key order aside", () => {

@@ -100,7 +100,11 @@ function formController(initial: FormTranslations) {
       rewriteTranslations: (rewrite: (map: FormTranslations) => FormTranslations) => {
         held.map = rewrite(held.map);
         held.steps += 1;
-      }
+      },
+      // A history that keeps nothing: no step is ever on it to pair with the page's.
+      undoMark: () => undefined,
+      redoMark: () => undefined,
+      recordStep: () => undefined
     }
   };
 }

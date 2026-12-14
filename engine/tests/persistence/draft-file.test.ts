@@ -45,6 +45,12 @@ describe("draft file serialization", () => {
     expect(() => parseDraftFile(JSON.stringify({ id: "d2" }))).toThrow(/Invalid draft file/);
   });
 
+  it("refuses a file that is no JSON object as an invalid draft file", () => {
+    for (const payload of ["null", "42", '"draft"']) {
+      expect(() => parseDraftFile(payload), payload).toThrow(/Invalid draft file/);
+    }
+  });
+
   it("orders keys by code unit, whatever the machine's collation", () => {
     const payload = serializeDraftFile({
       id: "d1",

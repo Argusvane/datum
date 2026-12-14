@@ -19,17 +19,7 @@
       "count": 1
     }
   },
-  "engine/form-engine/builder/history/form-steps-on-page.ts": {
-    "@typescript-eslint/no-unnecessary-condition": {
-      "count": 5
-    }
-  },
   "engine/form-engine/builder/journey-designer/journey-builder-mode.ts": {
-    "@typescript-eslint/no-unnecessary-condition": {
-      "count": 2
-    }
-  },
-  "engine/form-engine/builder/print/print-settings-model.ts": {
     "@typescript-eslint/no-unnecessary-condition": {
       "count": 2
     }
@@ -69,17 +59,7 @@
       "count": 1
     }
   },
-  "engine/form-engine/builder/web-component/shell/workspace-surfaces.ts": {
-    "@typescript-eslint/no-unnecessary-condition": {
-      "count": 1
-    }
-  },
   "engine/form-engine/core/expressions/formula.ts": {
-    "@typescript-eslint/no-unnecessary-condition": {
-      "count": 2
-    }
-  },
-  "engine/form-engine/core/journey/journey-diagnostics.ts": {
     "@typescript-eslint/no-unnecessary-condition": {
       "count": 2
     }

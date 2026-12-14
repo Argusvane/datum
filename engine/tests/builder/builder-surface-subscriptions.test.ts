@@ -140,3 +140,12 @@ describe.each([
     expect(countSecond.live()).toBe(0);
   });
 });
+
+describe("the Data surface and a click with no element under it", () => {
+  it("leaves a click a script dispatches on its shadow root itself alone", () => {
+    const surface = document.createElement(DATUM_BUILDER_DATA_TAG) as Surface;
+    surface.controller = languagesController();
+    document.body.append(surface);
+    expect(() => surface.shadowRoot!.dispatchEvent(new MouseEvent("click", { bubbles: true }))).not.toThrow();
+  });
+});

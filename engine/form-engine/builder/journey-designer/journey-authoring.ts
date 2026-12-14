@@ -266,7 +266,9 @@ function ownDefinition(
   holds: (node: ComponentNode) => boolean,
   text?: BuilderTextOptions
 ): ComponentDefinition {
-  const capabilities = definition.capabilities.filter((capability) => !DROPPED_CAPABILITIES.includes(capability.id));
+  // A plugin's definition, written in plain JavaScript, may declare no capabilities (`BuilderController.capabilitiesFor`).
+  const declared = (definition as Partial<ComponentDefinition>).capabilities ?? [];
+  const capabilities = declared.filter((capability) => !DROPPED_CAPABILITIES.includes(capability.id));
   const given = definition.propertyEditor;
   const editor: PropertyEditorDefinition | undefined = given && {
     ...given,
