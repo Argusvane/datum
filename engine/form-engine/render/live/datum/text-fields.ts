@@ -190,7 +190,7 @@ export function createTextareaAdapter(
  */
 function numberReport(input: HTMLInputElement): { value: number | string; options: FieldInputOptions } {
   if (input.type === "number") {
-    if (input.validity?.badInput === true) {
+    if ((input.validity as ValidityState | undefined)?.badInput === true) {
       return { value: "", options: { interim: true, badInput: true } };
     }
     return { value: input.value === "" ? "" : Number(input.value), options: { interim: true } };

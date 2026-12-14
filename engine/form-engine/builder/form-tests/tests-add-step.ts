@@ -12,6 +12,7 @@
  * `@"2026-01-01"`, a checkbox `true`, a choice its first option's value, a checkbox group or a
  * multiple choice a list of its first option.
  */
+import type { Journey } from "../../core/schema/journey.js";
 import type { ComponentNode, FormDefinition } from "../../core/schema/types.js";
 import type { BuilderTextOptions } from "../logic/builder-texts.js";
 import { createTestsCompletions, type TestsCompletionLists } from "./tests-completions.js";
@@ -207,9 +208,9 @@ export function addStepChoices(
     }
   }
   // A Check answers step's Change link for the picked field, while some journey has such a step.
-  const reviews = (definition?.journey?.journeys ?? []).some((entry) =>
-    (entry.pages ?? []).some((page) => page.kind === "review")
-  );
+  // Read as the author's file holds it: a journey there may have no `pages` yet.
+  const journeys: ReadonlyArray<Partial<Journey>> = definition?.journey?.journeys ?? [];
+  const reviews = journeys.some((entry) => (entry.pages ?? []).some((page) => page.kind === "review"));
   if (reviews && picked !== undefined && !picked.collection) {
     journey.push({
       label: word("tests.addStep.journey.change", { field: picked.label }),

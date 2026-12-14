@@ -53,7 +53,8 @@ export function renameConditionPaths<T>(condition: T, from: string, to: string):
       return formula(value);
     }
     if (Array.isArray(value)) {
-      let changed = false;
+      // Set inside the callback below, which the narrowing from this assignment cannot see.
+      let changed = false as boolean;
       const next = value.map((item) => {
         const renamed = typeof item === "string" ? item : visit(item);
         changed ||= renamed !== item;
@@ -71,7 +72,8 @@ export function renameConditionPaths<T>(condition: T, from: string, to: string):
     // Strings inside a tree are literals and names; only the object form's `formula` is a
     // formula (a node has a `kind`, the object form has none).
     const formulaKey = value.kind === undefined && typeof value.formula === "string" ? "formula" : undefined;
-    let changed = false;
+    // Set inside the callback below, which the narrowing from this assignment cannot see.
+    let changed = false as boolean;
     const entries = Object.entries(value).map(([key, item]) => {
       const renamed = key === formulaKey || typeof item !== "string" ? visit(item) : item;
       changed ||= renamed !== item;

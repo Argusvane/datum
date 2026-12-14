@@ -201,7 +201,7 @@ export function uiTools(shared: BuilderToolsShared): Tool[] {
       }
 
       // 2. The workspace.
-      if (changesWorkspace && workspace !== undefined) {
+      if (changesWorkspace) {
         const feature = workspaceFeature(workspace);
         // Only what the person typed holds the workspace back: the assistant's own answers need no flag.
         const tried = triedSplit(shared);
@@ -410,7 +410,7 @@ export function uiTools(shared: BuilderToolsShared): Tool[] {
       let failure: string | undefined;
       // Set when a step moved the author's switch (agentTools): the steps kept, and whether the step was put back.
       let refusedAt: number | undefined;
-      let reversed = true;
+      let reversed = true as boolean;
       memory.collect = new Set();
       let touched: string[];
       try {

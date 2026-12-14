@@ -561,7 +561,7 @@ function pageContent(view: JourneyMapSource, entry: JourneyPageEntry | undefined
     !members ||
     (!used.has(node.id) &&
       members.includes(node.id) &&
-      !!journeyOwn(own?.ownNodes ?? {}, node.id) &&
+      !!journeyOwn(own.ownNodes ?? {}, node.id) &&
       !!used.add(node.id));
   // In document order, so what it fills and works out is said in the order the page asks it.
   const stack = (entry?.node.children?.[JOURNEY_CONTENT_SLOT] ?? [])

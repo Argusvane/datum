@@ -102,7 +102,7 @@ function textOf(value: unknown): string {
     return value;
   }
   try {
-    return JSON.stringify(value) ?? "";
+    return (JSON.stringify(value) as string | undefined) ?? "";
   } catch {
     throw badInput([{ key: "fromData", expected: "JSON data: an object, or text that holds JSON" }]);
   }

@@ -62,7 +62,7 @@ export function adoptOwnSheets(root: ShadowRoot, sheets: readonly string[]): () 
       // A browser that has the property but refuses the sheet: the elements below.
     }
   }
-  const owner = root.ownerDocument ?? document;
+  const owner = root.ownerDocument;
   const elements = sheets.map((css) => {
     const style = owner.createElement("style");
     style.setAttribute("data-datum-live", "");

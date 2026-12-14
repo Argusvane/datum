@@ -606,8 +606,8 @@ export class BuilderController {
         options.availableBindings.some(
           (option, index) =>
             option.id !== this.bindingOptions[index]?.id ||
-            option.binding !== this.bindingOptions[index]?.binding ||
-            option.assets !== this.bindingOptions[index]?.assets
+            option.binding !== this.bindingOptions[index].binding ||
+            option.assets !== this.bindingOptions[index].assets
         ));
     if (options.availableBindings) {
       this.bindingOptions = options.availableBindings;
@@ -2258,7 +2258,8 @@ export class BuilderController {
       return [];
     }
     try {
-      return this.componentRegistry.resolve(type).capabilities ?? [];
+      // A plugin's definition, written in plain JavaScript, may declare no capabilities.
+      return (this.componentRegistry.resolve(type) as Partial<ComponentDefinition>).capabilities ?? [];
     } catch {
       return [];
     }

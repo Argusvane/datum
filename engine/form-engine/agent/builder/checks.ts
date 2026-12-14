@@ -262,7 +262,7 @@ export function committedFindings(shared: BuilderToolsShared, scope: BuilderCall
   const editorLoaded = probe(() => host.formulaEditorLoaded?.()) !== undefined;
   run.lintTried = editorLoaded;
   const lintFindings: Finding[] = [];
-  let lintFailed = false;
+  let lintFailed = false as boolean;
   const formulaRan = area("formula", () => {
     for (const node of nodes) {
       for (const [key, source] of Object.entries(node.rules ?? {})) {
@@ -598,7 +598,7 @@ export function committedFindings(shared: BuilderToolsShared, scope: BuilderCall
     skipped.push({ area: "journey", reason: "feature-off" });
   } else {
     // The definition is read inside the guard: a host whose definition() throws skips the area.
-    let hasJourneys = false;
+    let hasJourneys = false as boolean;
     let diagnostics: ReturnType<NonNullable<NonNullable<typeof ui>["journeyDiagnostics"]>> | undefined;
     const answered = guarded(() => {
       const journeys = definitionOf().journey?.journeys;
@@ -643,7 +643,9 @@ export function committedFindings(shared: BuilderToolsShared, scope: BuilderCall
     const journeyIds = new Set<string>();
     for (const journey of whole.journey?.journeys ?? []) {
       journeyIds.add(journey.id);
-      for (const page of journey.pages ?? []) {
+      // A journey as the author's file holds it may have no pages.
+      const listed = journey.pages as (typeof journey)["pages"] | undefined;
+      for (const page of listed ?? []) {
         pages.add(page.id);
       }
     }

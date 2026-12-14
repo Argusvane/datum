@@ -590,7 +590,7 @@ function feelStreamParser(): StreamParser<unknown> {
       }
       const word = stream.match(/^[A-Za-z_][A-Za-z0-9_]*(?:[-.][A-Za-z0-9_]+)*/);
       if (word !== null && word !== false) {
-        const spelling = typeof word === "boolean" ? "" : (word[0] ?? "");
+        const spelling = typeof word === "boolean" ? "" : word[0];
         if (KEYWORDS.has(spelling)) {
           return "keyword";
         }

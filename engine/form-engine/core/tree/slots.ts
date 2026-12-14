@@ -9,7 +9,7 @@ import type { ComponentNode } from "../schema/types.js";
 // `Object.prototype.hasOwnProperty.call`, not `Object.hasOwn`: this reader runs in the PDF program
 // too, on a QuickJS older than `Object.hasOwn`.
 export function slotChildren(node: ComponentNode | undefined, slotId: string): ComponentNode[] | undefined {
-  const children = node?.children;
+  const children = node?.children as ComponentNode["children"] | null;
   if (children === undefined || children === null || !Object.prototype.hasOwnProperty.call(children, slotId)) {
     return undefined;
   }

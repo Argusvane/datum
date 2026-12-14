@@ -253,7 +253,7 @@ export function createFormulaChecker(signatures: () => readonly FormulaFunctionS
           // The builder's own table has no sentence for a risky pattern (the formula editor's chunk does); the kernel's wording stands in.
           message:
             parsed.code === "pattern.risky"
-              ? kernelRiskyPatternMessage(String(parsed.params?.pattern ?? ""))
+              ? kernelRiskyPatternMessage(String(parsed.params.pattern ?? ""))
               : formulaErrorText(parsed.code, parsed.params, scope.words.options()),
           start: parsed.start,
           end: parsed.end

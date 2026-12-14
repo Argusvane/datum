@@ -704,7 +704,7 @@ export class DatumFormRendererElement extends HTMLElementBase {
     return this.featuresValue ? [...this.featuresValue] : undefined;
   }
 
-  public set features(value: FormFeaturesInput | undefined) {
+  public set features(value: FormFeaturesInput | null | undefined) {
     let next: Set<FormFeature> | undefined;
     if (value !== undefined && value !== null) {
       const parsed = parseFormFeatures(value);

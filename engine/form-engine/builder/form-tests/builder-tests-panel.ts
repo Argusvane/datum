@@ -396,7 +396,7 @@ export class DatumBuilderTestsPanelElement extends BuilderPanelElement {
    * bottom, so it is not worth four forced layouts per event; the panel's own scroller (and the page) is what matters.
    */
   private readonly onFitEvent = (event?: Event): void => {
-    const target = event?.target as Element | null | undefined;
+    const target = event?.target as Partial<Element> | null | undefined;
     if (target?.closest?.(".tests-add-pop, .tests-assert-pop, .tests-editor-slot")) {
       return;
     }
@@ -1516,7 +1516,7 @@ export class DatumBuilderTestsPanelElement extends BuilderPanelElement {
       this.region("list-rows", markup);
       return;
     }
-    const scratch = (this.ownerDocument ?? document).createElement("template");
+    const scratch = this.ownerDocument.createElement("template");
     for (const [index, entry] of shown.entries()) {
       scratch.innerHTML = this.rowHtml(entry, words);
       const fresh = scratch.content.querySelector<HTMLElement>("[data-tests-entry]")!;
@@ -2155,7 +2155,7 @@ export class DatumBuilderTestsPanelElement extends BuilderPanelElement {
     const wasClean =
       working !== undefined && working.id !== undefined && working.text === this.storedSource(working.id);
     this.reparse();
-    if (wasClean && working && working.id !== undefined && this.working === working) {
+    if (wasClean && working.id !== undefined && this.working === working) {
       const now = this.storedSource(working.id);
       if (now !== undefined && now !== working.text) {
         working.text = now;
@@ -2673,7 +2673,7 @@ export class DatumBuilderTestsPanelElement extends BuilderPanelElement {
   /** Whether a `requiredWhen` decides the component's required state, in the committed tree. */
   private decidesRequired(componentId: string): boolean {
     const root = this.ctrl?.snapshot();
-    const rules = (root && findNode(root, componentId))?.rules as Record<string, unknown> | undefined;
+    const rules = (root && findNode(root, componentId))?.rules as Record<string, unknown> | null | undefined;
     return (
       rules !== undefined && rules !== null && rules["requiredWhen"] !== undefined && rules["requiredWhen"] !== null
     );
@@ -2937,19 +2937,19 @@ export class DatumBuilderTestsPanelElement extends BuilderPanelElement {
     this.bound = true;
     this.root.addEventListener("click", (event) => this.onClick(event));
     this.root.addEventListener("input", (event) => {
-      const target = event.target as HTMLInputElement | null;
+      const target = event.target as Partial<HTMLInputElement> | null;
       if (target?.hasAttribute?.("data-tests-filter")) {
-        this.filter = target.value;
+        this.filter = (target as HTMLInputElement).value;
         this.applyFilter();
       }
       if (target?.hasAttribute?.("data-tests-assert-search") && this.assertState) {
         // Typed into the box itself, as the list's filter: rows hide in place, nothing is rewritten.
-        this.assertState.search = target.value;
+        this.assertState.search = (target as HTMLInputElement).value;
         this.applyAssertSearch();
       }
     });
     this.root.addEventListener("change", (event) => {
-      const target = event.target as HTMLSelectElement | null;
+      const target = event.target as Partial<HTMLSelectElement> | null;
       if (target?.hasAttribute?.("data-tests-add-field")) {
         this.addField = target.value;
         this.paint();
@@ -2995,7 +2995,7 @@ export class DatumBuilderTestsPanelElement extends BuilderPanelElement {
     this.root.addEventListener(
       "cancel",
       (event) => {
-        if ((event.target as HTMLElement | null)?.hasAttribute?.("data-prompt")) {
+        if ((event.target as Partial<HTMLElement> | null)?.hasAttribute?.("data-prompt")) {
           event.preventDefault();
           this.answerPrompt("stay");
         }
@@ -3005,7 +3005,7 @@ export class DatumBuilderTestsPanelElement extends BuilderPanelElement {
   }
 
   private onClick(event: Event): void {
-    const target = event.target as Element | null;
+    const target = event.target as Partial<Element> | null;
     const hit = (selector: string): HTMLElement | null => target?.closest?.<HTMLElement>(selector) ?? null;
     const answer = unsavedAnswerOf(event.target);
     if (answer) {
@@ -3294,7 +3294,7 @@ export class DatumBuilderTestsPanelElement extends BuilderPanelElement {
     if (composingKey(event)) {
       return;
     }
-    const target = event.target as Element | null;
+    const target = event.target as Partial<Element> | null;
     if (
       this.assertState &&
       event.key === "Escape" &&

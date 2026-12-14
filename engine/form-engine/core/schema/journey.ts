@@ -664,7 +664,7 @@ export interface ResolvedJourneyReview {
 export function journeyReviewSettings(page: JourneyPage | undefined): ResolvedJourneyReview {
   const own = page?.review ?? {};
   const labels = Object.create(null) as Record<string, string>;
-  const written = own.labels;
+  const written = own.labels as NonNullable<JourneyPage["review"]>["labels"] | null;
   if (written !== undefined && written !== null && typeof written === "object") {
     for (const key of Object.keys(written)) {
       const text = written[key];

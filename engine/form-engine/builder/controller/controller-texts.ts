@@ -237,7 +237,8 @@ export function textsOf(
           `options.${index}.label`,
           quoted,
           addressOfPropertyPath(node, `options.${index}.label`, false),
-          option.label ?? ""
+          // `isInlineOption` lets through an option with no label.
+          (option.label as string | undefined) ?? ""
         );
         if (option.description !== undefined) {
           add(

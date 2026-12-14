@@ -165,7 +165,10 @@ export function setRootStyles(
     const style = doc.createElement("style");
     style.setAttribute(FALLBACK_MARKER, part);
     style.textContent = text;
-    (root.nodeType === 9 ? (doc.head ?? doc.documentElement) : root)?.append(style);
+    (root.nodeType === 9
+      ? ((doc.head as HTMLHeadElement | null) ?? (doc.documentElement as HTMLElement | null))
+      : root
+    )?.append(style);
   } catch {
     // A detached or foreign root keeps what it has.
   }

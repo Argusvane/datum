@@ -486,7 +486,7 @@ export function createJourneyMap(options: JourneyMapOptions): JourneyMap {
   const itemEl = (key: string): SVGElement | null =>
     stage.querySelector<SVGElement>(attrSelector("data-map-item", key));
   const itemOf = (target: EventTarget | null): string | undefined =>
-    (target as Element | null)?.closest?.("[data-map-item]")?.getAttribute("data-map-item") ?? undefined;
+    (target as Partial<Element> | null)?.closest?.("[data-map-item]")?.getAttribute("data-map-item") ?? undefined;
   const focusedItem = (): string | undefined => {
     const active = (stage.getRootNode() as Document | ShadowRoot).activeElement;
     return active && stage.contains(active) ? itemOf(active) : undefined;
@@ -1040,12 +1040,7 @@ export function createJourneyMap(options: JourneyMapOptions): JourneyMap {
   /** Whether focus is nowhere in particular: on the page, the canvas that holds the map, or the map itself. */
   const focusLost = (): boolean => {
     const active = (element.getRootNode() as Document | ShadowRoot).activeElement;
-    return (
-      !active ||
-      active === document.body ||
-      active.classList?.contains("canvas-page") === true ||
-      element.contains(active)
-    );
+    return !active || active === document.body || active.classList.contains("canvas-page") || element.contains(active);
   };
 
   /** The selected step's bar is one Tab stop over its enabled buttons; this puts the stop right at once. */
@@ -1515,7 +1510,7 @@ export function createJourneyMap(options: JourneyMapOptions): JourneyMap {
   // --- the picture's events ------------------------------------------------------------------
 
   stage.addEventListener("click", (event) => {
-    const target = (event.target as Element | null)?.closest?.("[data-select]");
+    const target = (event.target as Partial<Element> | null)?.closest?.("[data-select]");
     if (!target || !stage.contains(target)) {
       return;
     }
@@ -1530,7 +1525,7 @@ export function createJourneyMap(options: JourneyMapOptions): JourneyMap {
     }
   });
   stage.addEventListener("dblclick", (event) => {
-    const target = (event.target as Element | null)?.closest?.("[data-select]");
+    const target = (event.target as Partial<Element> | null)?.closest?.("[data-select]");
     const item = target ? itemOf(target) : undefined;
     // A step opens as Enter opens it. A rule's first click already opened it in the Logic workspace
     // (the Journeys mode is on its way out), and it is no step: nothing is left to open.
@@ -1546,8 +1541,8 @@ export function createJourneyMap(options: JourneyMapOptions): JourneyMap {
     }
   });
   stage.addEventListener("mouseover", (event) => {
-    const target = event.target as Element | null;
-    const item = itemOf(target);
+    const target = event.target as Partial<Element> | null;
+    const item = itemOf(event.target);
     const edge = item === undefined ? target?.closest?.(".jm-edge")?.getAttribute("data-edge") : undefined;
     setLit(item ?? (edge ? `edge:${edge}` : focusedItem()));
   });
@@ -1802,9 +1797,7 @@ export function createJourneyMap(options: JourneyMapOptions): JourneyMap {
       if (disposed) {
         return;
       }
-      applyLayout(
-        normalizeJourneyMapLayout({ ...layout, ...(typeof value === "object" && value !== null ? value : {}) })
-      );
+      applyLayout(normalizeJourneyMapLayout({ ...layout, ...value }));
     },
     zoom(value) {
       zoom(value);

@@ -368,7 +368,7 @@ function adoptReviewSheet(root: ShadowRoot): () => void {
   } catch {
     // A root that has the property but refuses the sheet: the element below.
   }
-  const style = (root.ownerDocument ?? document).createElement("style");
+  const style = root.ownerDocument.createElement("style");
   style.setAttribute("data-datum-live", "");
   style.textContent = REVIEW_CSS;
   root.prepend(style);

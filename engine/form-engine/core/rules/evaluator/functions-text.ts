@@ -141,7 +141,7 @@ function kernelTextCapped(text: string, warn: ((message: string) => void) | unde
  * past it, a pattern compiles every time as it does with no cache). A compiled `RegExp` here is
  * neither global nor sticky, so reusing one carries no state between calls.
  */
-function kernelTextAnchored(other: string, regexCache?: Record<string, unknown>): RegExp | null {
+function kernelTextAnchored(other: string, regexCache?: Record<string, unknown> | null): RegExp | null {
   if (regexCache !== undefined && regexCache !== null && typeof regexCache === "object") {
     const key = "p:" + other;
     if (Object.prototype.hasOwnProperty.call(regexCache, key)) {
@@ -202,7 +202,7 @@ export function kernelTextCall(
   name: string,
   args: unknown[],
   warn?: (message: string) => void,
-  regexCache?: Record<string, unknown>
+  regexCache?: Record<string, unknown> | null
 ): unknown {
   const a = args[0];
   const b = args[1];

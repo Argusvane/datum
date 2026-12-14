@@ -553,7 +553,8 @@ export function stepThroughHistory(controller: ControllerInternals, step: () => 
     controller.reconcileSelection();
     // A rename or a move of data made again takes its follow-ups as at its first run: one
     // dropped while it was undone joins it on this change.
-    if (controller.redoneStep !== undefined) {
+    // `step()` above may have set it, which the narrowing from the reset before it cannot see.
+    if ((controller.redoneStep as ControllerInternals["redoneStep"]) !== undefined) {
       controller.openRename = controller.redoneStep;
       controller.redoneStep = undefined;
     }

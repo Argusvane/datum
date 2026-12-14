@@ -29,7 +29,7 @@ export class RegisteredDataSourceRuntime implements DataSourceRuntime {
         sourceId,
         query: {
           ...(definition.defaultQuery ?? {}),
-          ...(query ?? {})
+          ...query
         }
       },
       {

@@ -256,7 +256,7 @@ export class DatumBuilderDataElement extends BuilderControllerElement {
       reason === "edit" &&
       subject !== undefined &&
       this.ctrl?.hasPendingChanges(subject.componentId) &&
-      this.root.activeElement?.closest?.("[data-data-editor]")
+      this.root.activeElement?.closest("[data-data-editor]")
     ) {
       this.root.querySelector("[data-data-notice]")?.remove();
       this.refreshLive();
@@ -631,7 +631,8 @@ export class DatumBuilderDataElement extends BuilderControllerElement {
     this.root.addEventListener(
       "cancel",
       (event) => {
-        const dialog = event.target as HTMLElement | null;
+        // Whatever the event was dispatched on: not always an element.
+        const dialog = event.target as Partial<HTMLElement> | null;
         if (dialog?.dataset?.prompt !== undefined) {
           event.preventDefault();
           this.ctrl?.answerUnsavedChangesPrompt("stay");
@@ -647,14 +648,16 @@ export class DatumBuilderDataElement extends BuilderControllerElement {
     // browser's own close request (the cancel above) does not follow it.
     this.root.addEventListener("keydown", (event) => {
       const keyboard = event as KeyboardEvent;
-      const target = keyboard.target as HTMLElement | null;
+      // Whatever the event was dispatched on: not always an element.
+      const target = keyboard.target as Partial<HTMLElement> | null;
       // An input method's Escape drops its candidate; it closes nothing here.
       if (composingKey(keyboard)) {
         return;
       }
       if (keyboard.key === "Escape" && target?.closest?.("[data-import-dialog]")) {
         keyboard.preventDefault();
-        this.escapeImport(target);
+        // Inside the dialog, so an element.
+        this.escapeImport(target as HTMLElement);
       } else if (keyboard.key === "Escape") {
         this.sheet.onEscape(keyboard);
       }
@@ -724,7 +727,9 @@ export class DatumBuilderDataElement extends BuilderControllerElement {
     }
     if (hit("[data-data-copy]")) {
       const text = JSON.stringify(this.jsonValue(), null, 2);
-      const clipboard = typeof navigator !== "undefined" ? navigator.clipboard : undefined;
+      // Missing outside a secure context, and a stand-in clipboard may lack `writeText`.
+      const clipboard: Partial<Clipboard> | undefined =
+        typeof navigator !== "undefined" ? navigator.clipboard : undefined;
       void clipboard?.writeText?.(text).then(
         () => this.say(this.t("data.copied")),
         () => this.say(this.t("data.copyRefused"))
@@ -750,12 +755,13 @@ export class DatumBuilderDataElement extends BuilderControllerElement {
 
   private onEdit(event: Event): void {
     const target = event.target as HTMLInputElement | HTMLSelectElement;
-    const data = target.dataset ?? {};
+    // Whatever the event was dispatched on: not always an element.
+    const data = (target as Partial<HTMLElement>).dataset ?? {};
     const controller = this.ctrl;
     if (!controller) {
       return;
     }
-    if (target.closest?.("[data-import-dialog]")) {
+    if ((target as Partial<HTMLElement>).closest?.("[data-import-dialog]")) {
       if (event.type === "input") {
         this.importer.input(target);
       } else {

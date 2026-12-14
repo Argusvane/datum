@@ -332,9 +332,7 @@ export function kernelFormTestServerRowAnswers(
   for (let k = 0; k < keys.length; k += 1) {
     const key = keys[k] as string;
     const value = values[key] as FormTestValue;
-    if (value !== undefined) {
-      kernelFormTestServerPut(answers, key, answerFor(collection + "[" + at + "]." + key, value));
-    }
+    kernelFormTestServerPut(answers, key, answerFor(collection + "[" + at + "]." + key, value));
   }
   return answers;
 }
@@ -550,7 +548,7 @@ export function kernelFormTestServerAllows(
   if (node.type === "dataGrid") {
     return kernelOwn(kernelConfigurationOf(node), operation === "add" ? "canAdd" : "canRemove") !== false;
   }
-  const binding = node.collection;
+  const binding = node.collection as { operations?: unknown } | null | undefined;
   const operations = binding !== undefined && binding !== null ? binding.operations : undefined;
   return (
     operations === undefined ||
@@ -837,7 +835,8 @@ export function kernelFormTestServerPageOrder(journey: Journey | undefined): str
   if (journey === undefined || !Array.isArray(journey.pages)) {
     return order;
   }
-  for (const page of journey.pages) {
+  const pages: ReadonlyArray<Journey["pages"][number] | null> = journey.pages;
+  for (const page of pages) {
     if (page !== null && typeof page === "object" && typeof page.id === "string") {
       order.push(page.id);
     }
@@ -853,7 +852,8 @@ export function kernelFormTestServerPage(
   if (journey === undefined || pageId === undefined || !Array.isArray(journey.pages)) {
     return undefined;
   }
-  for (const page of journey.pages) {
+  const pages: ReadonlyArray<Journey["pages"][number] | null> = journey.pages;
+  for (const page of pages) {
     if (page !== null && typeof page === "object" && page.id === pageId) {
       return page;
     }
@@ -866,17 +866,15 @@ export function kernelFormTestServerDeferred(
   journey: Journey | undefined,
   page: Journey["pages"][number] | undefined
 ): boolean {
-  const own =
-    page !== undefined && page.validation !== undefined && page.validation !== null
-      ? page.validation.continue
-      : undefined;
+  const pageValidation =
+    page !== undefined ? (page.validation as Journey["pages"][number]["validation"] | null) : undefined;
+  const own = pageValidation !== undefined && pageValidation !== null ? pageValidation.continue : undefined;
   if (own === "defer" || own === "page") {
     return own === "defer";
   }
+  const journeyValidation = journey !== undefined ? (journey.validation as Journey["validation"] | null) : undefined;
   const settings =
-    journey !== undefined && journey.validation !== undefined && journey.validation !== null
-      ? journey.validation.continue
-      : undefined;
+    journeyValidation !== undefined && journeyValidation !== null ? journeyValidation.continue : undefined;
   return settings !== "page";
 }
 
@@ -1042,7 +1040,7 @@ export function kernelFormTestServerChange(
   if (page === undefined || page.kind !== "review" || trace === undefined || trace.pages.indexOf(page.id) < 0) {
     return { refused: "change.notReview", params: { path } };
   }
-  const review = page.review;
+  const review = page.review as Journey["pages"][number]["review"] | null;
   if (review !== undefined && review !== null && review.change === false) {
     return { refused: "change.off", params: { path } };
   }
@@ -1312,14 +1310,16 @@ export function kernelFormTestServerMarkTrace(
     return undefined;
   }
   let first: FormTestSkipReason | undefined;
-  for (let at = 0; at < journey.pages.length; at += 1) {
-    const page = journey.pages[at];
+  const pages: ReadonlyArray<Journey["pages"][number] | null> = journey.pages;
+  for (let at = 0; at < pages.length; at += 1) {
+    const page = pages[at];
     if (page === null || typeof page !== "object") {
       continue;
     }
     let routed: FormTestSkipReason | undefined;
     if (Array.isArray(page.routes)) {
-      for (const route of page.routes) {
+      const routes: ReadonlyArray<NonNullable<Journey["pages"][number]["routes"]>[number] | null> = page.routes;
+      for (const route of routes) {
         const found =
           route !== null && typeof route === "object"
             ? kernelFormTestServerReadsReason(route.when, index, reasons)
@@ -1331,8 +1331,8 @@ export function kernelFormTestServerMarkTrace(
     }
     if (routed !== undefined) {
       first = first === undefined ? routed : first;
-      for (let later = at + 1; later < journey.pages.length; later += 1) {
-        const next = journey.pages[later];
+      for (let later = at + 1; later < pages.length; later += 1) {
+        const next = pages[later];
         if (next !== null && typeof next === "object") {
           kernelFormTestServerMarkPage(ownership, next.id, routed, reasons);
         }
@@ -1362,10 +1362,11 @@ export function kernelFormTestServerCanRefuse(node: ComponentNode): boolean {
   if (kernelOwn(kernelConfigurationOf(node), "required") === true) {
     return true;
   }
-  if (node.rules === undefined || node.rules === null) {
+  const given = node.rules as ComponentNode["rules"] | null;
+  if (given === undefined || given === null) {
     return false;
   }
-  const rules = node.rules as Record<string, unknown>;
+  const rules = given as Record<string, unknown>;
   return kernelOwn(rules, "requiredWhen") !== undefined || kernelOwn(rules, "validWhen") !== undefined;
 }
 

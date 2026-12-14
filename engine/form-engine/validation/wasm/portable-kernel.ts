@@ -861,7 +861,7 @@ export function runKernel(
     kinds?: unknown;
   },
   validators: readonly KernelValidator[],
-  functions?: Record<string, (args: unknown[]) => unknown>,
+  functions?: Record<string, (args: unknown[]) => unknown> | null,
   signatures?: FormulaFunctionSignature[],
   cache?: KernelPreparedCache
 ): KernelOutcome {
@@ -872,8 +872,8 @@ export function runKernel(
   // (`normalizeDataGrids`), before anything — the depth check included — walks the tree:
   // every reader below knows a grid only by its `collection`. The context's own objects are
   // never changed.
-  const form =
-    context.form !== undefined && context.form !== null ? kernelNormalizeDataGrids(context.form) : context.form;
+  const givenForm = context.form as ComponentNode | null | undefined;
+  const form = givenForm !== undefined && givenForm !== null ? kernelNormalizeDataGrids(givenForm) : givenForm;
   const tooDeepAt = form !== undefined && form !== null ? kernelComponentTooDeep(form, context.journey) : undefined;
   // Then what no walk survives: a node that is no record, a slot that is no list, ids whose
   // parents loop. `check` refuses each; a run not given that verdict refuses here, typed, rather
@@ -881,7 +881,8 @@ export function runKernel(
   const faultAt =
     tooDeepAt === undefined && form !== undefined && form !== null ? kernelComponentTreeFault(form) : undefined;
   const authored = tooDeepAt === undefined && faultAt === undefined ? form : undefined;
-  const rawValues = context.values ?? {};
+  const givenValues = context.values as Record<string, unknown> | null | undefined;
+  const rawValues = givenValues ?? {};
   const mode: KernelUnknownFieldsMode =
     context.unknownFields === "keep" || context.unknownFields === "reject" ? context.unknownFields : "strip";
   const errors: KernelValidationError[] = [];
@@ -924,9 +925,10 @@ export function runKernel(
   // The locale picks a message text: a text of at most 35 characters (a BCP 47 tag fits), else
   // read as absent, so a host passing a request member through never gets a raw TypeError.
   let locale = "en";
-  if (context.locale !== undefined && context.locale !== null) {
-    if (typeof context.locale === "string" && context.locale.length <= 35) {
-      locale = context.locale;
+  const givenLocale: unknown = context.locale;
+  if (givenLocale !== undefined && givenLocale !== null) {
+    if (typeof givenLocale === "string" && givenLocale.length <= 35) {
+      locale = givenLocale;
     } else {
       log.warn("context.locale is not a text of at most 35 characters; treated as absent");
     }
@@ -939,11 +941,12 @@ export function runKernel(
 
   // The day the rules read: a real calendar date, or none.
   let today: string | undefined;
-  if (context.today !== undefined && context.today !== null) {
-    if (kernelIsDateAnswer(context.today)) {
-      today = context.today;
+  const givenToday: unknown = context.today;
+  if (givenToday !== undefined && givenToday !== null) {
+    if (kernelIsDateAnswer(givenToday)) {
+      today = givenToday as string;
     } else {
-      log.warn("context.today is not a YYYY-MM-DD calendar date; treated as absent", { today: context.today });
+      log.warn("context.today is not a YYYY-MM-DD calendar date; treated as absent", { today: givenToday });
     }
   }
   // The host's cap on a collection's rows: a positive safe integer, or none (the default). Any
@@ -1272,9 +1275,7 @@ export function runKernel(
       let tooMany: "journey.page.tooMany" | "journey.route.tooMany" | undefined;
       let cap = 0;
       const rawPages: unknown =
-        typeof journeySource === "object" && journeySource !== null
-          ? (journeySource as { pages?: unknown }).pages
-          : undefined;
+        typeof journeySource === "object" ? (journeySource as { pages?: unknown }).pages : undefined;
       if (Array.isArray(rawPages)) {
         if (rawPages.length > caps.pages) {
           tooMany = "journey.page.tooMany";
@@ -1622,7 +1623,7 @@ export function runKernel(
           : { where: failure.where, message: text, function: failure.name }
       });
       log.error("formula invalid: " + failure.where + ": " + text);
-    } else if (formulaPolicy === "warn") {
+    } else {
       log.warn("formula function threw: " + failure.where + ": " + text);
     }
   }
@@ -1675,11 +1676,17 @@ export function runKernel(
     // fails, as one that cannot run does, instead of ignoring the answer it never gave.
     // The answer is copied once and the copy is what is checked and used: a getter on `errors`
     // (or on an entry's `code`) answers once, so the list judged is the list that is kept.
-    if (result !== null && typeof result === "object" && typeof (result as { then?: unknown }).then === "function") {
+    // A host's validator may answer anything at all: its answer is read as unknown.
+    const answered: unknown = result;
+    if (
+      answered !== null &&
+      typeof answered === "object" &&
+      typeof (answered as { then?: unknown }).then === "function"
+    ) {
       // A promise is read as one whatever it answers on a second look.
       result = { then: function (): void {} } as unknown as ValidationResult;
-    } else if (result !== null && typeof result === "object") {
-      const listed = (result as { errors?: unknown }).errors;
+    } else if (answered !== null && typeof answered === "object") {
+      const listed = (answered as { errors?: unknown }).errors;
       // Every level, by index and own key: a list subclass's `map` (`Symbol.species`) or a
       // parameter that holds itself never reaches what the run judges and writes.
       const copied = Array.isArray(listed) ? kernelValidatorErrorsCopy(listed) : listed;
@@ -1705,12 +1712,8 @@ export function runKernel(
     // Only `warning` and `info` let a submission through; a severity nobody defined (a typo, a
     // number) is an error.
     for (const error of kept) {
-      if (
-        error.severity !== undefined &&
-        error.severity !== "error" &&
-        error.severity !== "warning" &&
-        error.severity !== "info"
-      ) {
+      const severity: unknown = error.severity;
+      if (severity !== undefined && severity !== "error" && severity !== "warning" && severity !== "info") {
         errors.push({ ...error, severity: "error" });
       } else {
         errors.push(error);
@@ -1832,7 +1835,7 @@ export function kernelRunInspect(
   request: unknown,
   signatures?: FormulaFunctionSignature[],
   builtins?: string[],
-  functions?: Record<string, (args: unknown[]) => unknown>,
+  functions?: Record<string, (args: unknown[]) => unknown> | null,
   validators?: readonly KernelValidator[]
 ): DefinitionInspectResponse {
   try {

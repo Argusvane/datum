@@ -94,7 +94,7 @@ function configuredLabel(node: ComponentNode, locale: string, sources: TextSourc
   // A worked-out copy that took its target's label (`inheritsLabel`) words it at the target's
   // address, as the field itself is worded; every other node words its label at its own id.
   const label = resolveText(raw, addressOf.component(workedOutTextOwner(node, "label"), "label"), locale, sources);
-  return label !== undefined && label.trim() !== "" ? label : undefined;
+  return label.trim() !== "" ? label : undefined;
 }
 
 function nonEmpty(value: string | undefined): string | undefined {
@@ -147,7 +147,8 @@ function pageSubtree(
     return;
   }
   out.push(member);
-  for (const group of Object.values(member.children ?? {})) {
+  // A tree read from JSON may hold `null` for a slot.
+  for (const group of Object.values<ComponentNode[] | null | undefined>(member.children ?? {})) {
     for (const child of group ?? []) {
       pageSubtree(child, byId, rootId, visited, out);
     }

@@ -770,7 +770,7 @@ const CAPABILITY_PROPERTIES: Readonly<Partial<Record<DrawingCapabilityId, readon
 /** The capability a setting's box is the other half of, when it has one. */
 export function drawingCapabilityOfProperty(propertyPath: string): DrawingCapabilityId | undefined {
   for (const [capability, paths] of Object.entries(CAPABILITY_PROPERTIES)) {
-    if (paths?.includes(propertyPath)) {
+    if (paths.includes(propertyPath)) {
       return capability as DrawingCapabilityId;
     }
   }

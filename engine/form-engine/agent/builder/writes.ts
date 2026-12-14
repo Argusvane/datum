@@ -1060,7 +1060,9 @@ export function writeTools(shared: BuilderToolsShared): AgentTool<Record<string,
       raw.forEach((edit, index) => {
         let bytes: number;
         try {
-          bytes = new TextEncoder().encode(JSON.stringify((edit as Record<string, unknown>).value) ?? "null").length;
+          bytes = new TextEncoder().encode(
+            (JSON.stringify((edit as Record<string, unknown>).value) as string | undefined) ?? "null"
+          ).length;
         } catch {
           throw badInput([{ key: `edits[${index}].value`, expected: "a JSON value" }]);
         }

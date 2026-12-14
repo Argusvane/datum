@@ -114,7 +114,11 @@ export interface DataModelFromFormOptions {
  * first page to the end, conditions aside, passes none of those pages. An exit page ends no
  * submission, so a way through one is no way to the end.
  */
-function skippableComponents(root: ComponentNode, journeys: readonly Journey[]): Set<string> {
+function skippableComponents(
+  root: ComponentNode,
+  // As the definition holds them: an entry may be missing.
+  journeys: readonly (Journey | null | undefined)[]
+): Set<string> {
   const skippable = new Set<string>();
   for (const journey of journeys) {
     if (!journey || !Array.isArray(journey.pages) || journey.pages.length === 0) {

@@ -444,5 +444,5 @@ export function moveIndexAfterRemoval(
 ): number {
   const location = controller.editor.componentTree().locate(componentId);
   const sameSlot = location?.parentId === target.parentId && location.slotId === target.slotId;
-  return sameSlot && location?.index !== undefined && target.index > location.index ? target.index - 1 : target.index;
+  return sameSlot && location.index !== undefined && target.index > location.index ? target.index - 1 : target.index;
 }

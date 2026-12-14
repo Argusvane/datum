@@ -173,7 +173,7 @@ function collectionsIn(
     found.push({ id: node.id, path });
   }
   for (const children of Object.values(node.children ?? {})) {
-    for (const child of children ?? []) {
+    for (const child of children) {
       collectionsIn(child, found);
     }
   }
@@ -455,7 +455,8 @@ function pdfCardHtml(view: TryPanelView, label: string, words: BuilderWords): st
 
 /** Puts the results sheet's grabber in step with the shell: its height and its words ride on attributes of the canvas host (the panel is redrawn from here, so they are read on every draw). */
 function syncTryGrab(panel: HTMLElement): void {
-  const host = (panel.getRootNode() as ShadowRoot).host;
+  // A panel outside a shadow root has no host.
+  const host = (panel.getRootNode() as Partial<ShadowRoot>).host;
   const grab = panel.querySelector<HTMLElement>("[data-try-grab]");
   if (!host || !grab) {
     return;
@@ -625,7 +626,8 @@ function eventKey(event: FormEvent): string | undefined {
 
 /** A value as Record compares it: JSON, `undefined` its own word, so an untouched field and a cleared one are told apart from "". */
 function settledKey(value: unknown): string {
-  return value === undefined ? "undefined" : (JSON.stringify(value) ?? "undefined");
+  // `JSON.stringify` gives `undefined` for a function or a symbol.
+  return value === undefined ? "undefined" : ((JSON.stringify(value) as string | undefined) ?? "undefined");
 }
 
 /** An answer that says nothing: what `clear` writes (a box emptied, every box of a group unticked, no pick). */
@@ -951,7 +953,7 @@ export function createTryIt(options: TryItOptions & TryItWordsOptions): TryItCon
       '<button type="button" class="try-showing-btn" data-try-step="1"></button>' +
       '<button type="button" class="try-showing-btn try-showing-stop" data-try-show-stop></button>';
     // The canvas routes only the panel's clicks to the chunk; the bar's own are taken here.
-    slot.addEventListener("click", (event) => click(event.composedPath() as HTMLElement[]));
+    slot.addEventListener("click", (event) => click(event.composedPath() as Array<Partial<HTMLElement>>));
     (bar.querySelector<HTMLElement>("[data-canvas-mid]") ?? bar).append(slot);
     return slot;
   }
@@ -1386,7 +1388,7 @@ export function createTryIt(options: TryItOptions & TryItWordsOptions): TryItCon
         '<span class="try-recording-dot" aria-hidden="true"></span>' +
         '<span class="try-recording-text" data-try-recording-label role="status" aria-live="polite"></span>' +
         '<button type="button" class="try-showing-btn try-showing-stop" data-try-record-stop></button>';
-      slot.addEventListener("click", (event) => click(event.composedPath() as HTMLElement[]));
+      slot.addEventListener("click", (event) => click(event.composedPath() as Array<Partial<HTMLElement>>));
       const row = bar.querySelector<HTMLElement>("[data-canvas-mid]") ?? bar;
       row.insertBefore(slot, row.querySelector(":scope > [data-try-showing]"));
       recordingEl = slot;
@@ -1735,7 +1737,8 @@ export function createTryIt(options: TryItOptions & TryItWordsOptions): TryItCon
       return undefined;
     }
     const checks = await loadServerChecks();
-    if (!checks || !server.on) {
+    // The author may turn the checks off while they load.
+    if (!checks || !(server.on as boolean)) {
       return undefined;
     }
     const running: typeof server = { on: true, busy: true };
@@ -2265,8 +2268,10 @@ export function createTryIt(options: TryItOptions & TryItWordsOptions): TryItCon
     render();
   }
 
-  function click(path: HTMLElement[]): void {
-    const hit = (key: string): HTMLElement | undefined => path.find((el) => el?.dataset?.[key] !== undefined);
+  // The event's path, which ends in the document and the window: not every entry has a `dataset`.
+  function click(path: Array<Partial<HTMLElement>>): void {
+    const hit = (key: string): HTMLElement | undefined =>
+      path.find((el) => el.dataset?.[key] !== undefined) as HTMLElement | undefined;
     // Show me's step control: the panel replays and hands the canvas the next step; Stop is the canvas's to carry out.
     const step = hit("tryStep") as HTMLButtonElement | undefined;
     if (step) {
@@ -2337,9 +2342,12 @@ export function createTryIt(options: TryItOptions & TryItWordsOptions): TryItCon
     }
     if (hit("tryCopy")) {
       const text = JSON.stringify(answers(), null, 2);
-      void (typeof navigator !== "undefined" ? navigator.clipboard?.writeText?.(text) : undefined)?.catch?.(
-        () => undefined
-      );
+      // The clipboard is missing outside a secure context, and a stand-in one may lack `writeText`.
+      void (
+        typeof navigator !== "undefined"
+          ? (navigator.clipboard as Partial<Clipboard> | undefined)?.writeText?.(text)
+          : undefined
+      )?.catch?.(() => undefined);
       return;
     }
     if (hit("tryClose")) {

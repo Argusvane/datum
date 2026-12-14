@@ -168,7 +168,7 @@ export async function waitForPrintAssets(doc: Document, timeoutMs: number): Prom
   const rest = async (): Promise<void> => {
     await Promise.all(sheets);
     // Faces are only fetched once text uses them: one layout first, then wait.
-    void doc.body?.offsetHeight;
+    void (doc.body as HTMLElement | null)?.offsetHeight;
     const waits: Promise<unknown>[] = [];
     // Neither is guaranteed: jsdom has no `document.fonts`, and `decode` is newer than `complete`.
     const fonts = (doc as { fonts?: FontFaceSet }).fonts;
@@ -252,10 +252,10 @@ export function writePrintDocument(
   doc.open();
   doc.close();
   // Some engines leave the closed document without its elements (jsdom); others parse html, head and body.
-  const root = doc.documentElement ?? doc.appendChild(doc.createElement("html"));
+  const root = (doc.documentElement as HTMLElement | null) ?? doc.appendChild(doc.createElement("html"));
   copyAttributes(parsed.documentElement, root);
-  const head = doc.head ?? root.appendChild(doc.createElement("head"));
-  const body = doc.body ?? root.appendChild(doc.createElement("body"));
+  const head = (doc.head as HTMLHeadElement | null) ?? root.appendChild(doc.createElement("head"));
+  const body = (doc.body as HTMLElement | null) ?? root.appendChild(doc.createElement("body"));
   head.replaceChildren();
   body.replaceChildren();
   const from = Array.from(parsed.head.childNodes);

@@ -447,7 +447,7 @@ export function makeDefaultLocale(controller: ControllerInternals, requested: st
     "MAKE_DEFAULT_LOCALE",
     current,
     normalizeLocalizationConfiguration(withDefaultLanguage(current, code)),
-    swap?.translations ?? controller.translationsValue,
+    swap.translations,
     swap
   );
 }

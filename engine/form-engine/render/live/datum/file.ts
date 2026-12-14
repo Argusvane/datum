@@ -39,7 +39,9 @@ import {
 } from "./field-scaffold.js";
 
 /** The state of a file field with what the files module adds read back from the model when it did not. */
-function figuresOf(state: FileFieldState): {
+function figuresOf(
+  state: Omit<FileFieldState, "files" | "multiple"> & Partial<Pick<FileFieldState, "files" | "multiple">>
+): {
   files: readonly FileItem[];
   multiple: boolean;
   accept: string | undefined;

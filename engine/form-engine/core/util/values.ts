@@ -126,7 +126,7 @@ export function sortKeysDeep(value: unknown): unknown {
  * ISO text). A top-level `undefined` (or a function) gives `""`. A `BigInt` or a cycle throws.
  */
 export function stableJson(value: unknown): string {
-  return JSON.stringify(sortKeysDeep(value)) ?? "";
+  return (JSON.stringify(sortKeysDeep(value)) as string | undefined) ?? "";
 }
 
 /**

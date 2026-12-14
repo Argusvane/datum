@@ -148,7 +148,7 @@ export function ancestorsOf(tree: ComponentNode, componentId: string): Component
       return trail;
     }
     for (const slot of Object.values(node.children ?? {})) {
-      for (const child of slot ?? []) {
+      for (const child of slot) {
         const found = walk(child, [node, ...trail]);
         if (found) {
           return found;

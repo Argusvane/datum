@@ -175,7 +175,7 @@ export function loadScript(entry: ScriptSource, doc: Document = document): Promi
           },
           { once: true }
         );
-        (doc.head ?? doc.documentElement).append(added);
+        ((doc.head as HTMLHeadElement | null) ?? doc.documentElement).append(added);
       });
   all.set(address, { integrity: onPage ? pageIntegrity : entry.integrity, loaded });
   return loaded;

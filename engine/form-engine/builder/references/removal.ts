@@ -345,7 +345,8 @@ export function textWithout(value: unknown, ids: ReadonlySet<string>): unknown {
   if (!isRecord(value)) {
     return value;
   }
-  let changed = false;
+  // Set inside the callback below, which the narrowing from this assignment cannot see.
+  let changed = false as boolean;
   const next = Object.fromEntries(
     Object.entries(value).map(([locale, text]) => {
       const kept = typeof text === "string" ? strip(text) : text;

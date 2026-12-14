@@ -104,10 +104,12 @@ export function componentDrawingOf(
   const adapters: Record<string, AdapterEntry> = {};
   const css: string[] = [];
   const bases: Record<string, unknown> = {};
-  for (const definition of definitions) {
-    if (definition === null || typeof definition !== "object" || typeof definition.type !== "string") {
+  // A host registers its definitions from JavaScript: an entry may be anything.
+  for (const entry of definitions as readonly unknown[]) {
+    if (entry === null || typeof entry !== "object" || typeof (entry as { type?: unknown }).type !== "string") {
       continue;
     }
+    const definition = entry as ComponentDefinition;
     if (typeof definition.base === "string") {
       Object.defineProperty(bases, definition.type, {
         value: definition.base,
@@ -164,9 +166,7 @@ export function componentDrawingOf(
 export function isEmptyDrawing(drawing: ComponentDrawing | undefined): boolean {
   return (
     drawing === undefined ||
-    (Object.keys(drawing.adapters).length === 0 &&
-      drawing.css.length === 0 &&
-      Object.keys(drawing.kinds ?? {}).length === 0)
+    (Object.keys(drawing.adapters).length === 0 && drawing.css.length === 0 && Object.keys(drawing.kinds).length === 0)
   );
 }
 
@@ -190,7 +190,7 @@ export function withComponentDrawing(
     return binding;
   }
   const withCss = options.css !== false && drawing.css.length > 0;
-  const ownKinds = drawing.kinds ?? {};
+  const ownKinds = drawing.kinds;
   if (!withCss && Object.keys(drawing.adapters).length === 0 && Object.keys(ownKinds).length === 0) {
     return binding;
   }

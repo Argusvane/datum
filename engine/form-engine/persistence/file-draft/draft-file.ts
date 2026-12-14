@@ -15,7 +15,7 @@ export function parseDraftFile(payload: string): FormDraft {
     throw new Error("Invalid draft file: missing required identifiers.");
   }
 
-  if (!parsed.runtime?.schemaVersion || !parsed.runtime?.rendererVersion) {
+  if (!parsed.runtime?.schemaVersion || !parsed.runtime.rendererVersion) {
     throw new Error("Invalid draft file: missing runtime version context.");
   }
 

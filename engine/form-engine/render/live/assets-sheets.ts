@@ -145,7 +145,7 @@ export function acquireFontSheet(
       if (!element) {
         element = doc.createElement("style");
         element.setAttribute("data-datum-binding-fonts", bindingId);
-        (doc.head ?? doc.documentElement).append(element);
+        ((doc.head as HTMLHeadElement | null) ?? doc.documentElement).append(element);
         held.element = element;
       }
       element.textContent = [...held.faces].join("\n");

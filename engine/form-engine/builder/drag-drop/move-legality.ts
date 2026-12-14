@@ -74,7 +74,7 @@ function locate(
   id: string
 ): { node: ComponentNode; parent: ComponentNode; parentId: string; slotId: string } | undefined {
   for (const [slotId, children] of Object.entries(root.children ?? {})) {
-    for (const child of children ?? []) {
+    for (const child of children) {
       if (child.id === id) {
         return { node: child, parent: root, parentId: root.id, slotId };
       }

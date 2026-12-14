@@ -100,7 +100,9 @@ function stringifyResult(value: unknown): string {
   if (typeof value === "bigint") {
     return value.toString();
   }
-  const text = JSON.stringify(value, (_key, item: unknown) => (typeof item === "bigint" ? item.toString() : item));
+  // `JSON.stringify` answers `undefined` for a function or a symbol.
+  const text = JSON.stringify(value, (_key, item: unknown) => (typeof item === "bigint" ? item.toString() : item)) as
+    string | undefined;
   return text === undefined ? "undefined" : text;
 }
 
@@ -200,7 +202,8 @@ class FakeModelContextImpl extends EventTarget implements FakeModelContext {
   }
 
   async executeTool(
-    entry: RegisteredToolEntry,
+    // The page's argument, checked as the browser checks it: a member may be missing.
+    entry: Partial<RegisteredToolEntry>,
     input?: unknown,
     options?: { signal?: AbortSignal }
   ): Promise<string | null> {

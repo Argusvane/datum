@@ -52,15 +52,15 @@ export function createSourcesFeature(): LiveFeature {
       if (state.source === "error") {
         return html`<p class="datum-live-source-note" id=${id} data-source-note data-source-error>${draw.words("optionsFailed")}</p>`;
       }
-      const shown = option?.items.length ?? 0;
-      const total = option?.truncated?.total ?? shown;
+      const shown = option.items.length;
+      const total = option.truncated?.total ?? shown;
       return html`<p class="datum-live-source-note" id=${id} data-source-note>${draw.words("optionsTruncated", { shown, total })}</p>`;
     },
 
     afterDraw(report, live) {
       for (const model of report.output.components) {
         const option = model.optionState;
-        if (option?.status !== "error" || option.error === undefined) {
+        if (option.status !== "error" || option.error === undefined) {
           continue;
         }
         const key = `${model.id}\u0000${option.error}`;

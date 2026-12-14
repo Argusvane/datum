@@ -767,7 +767,7 @@ export function kernelPartitionValues(
   // posted as `{}`, and the row count (`rows.min` / `rows.max`) and its required cells
   // see it, as the browser's stage counts the list it was handed.
   const emptyRows = rows.emptyRows;
-  if (rows.filledRows !== undefined && rows.filledRows.length > 0) {
+  if (rows.filledRows.length > 0) {
     const kept = kernelRecord() as Record<string, true>;
     for (const key of Object.keys(known)) {
       for (let at = key.indexOf("]."); at >= 0; at = key.indexOf("].", at + 1)) {
@@ -975,7 +975,7 @@ export function kernelDefinitionPaths(authored: ComponentNode): InspectedPath[] 
   const out: InspectedPath[] = [];
   const stack: Array<{ node: ComponentNode; prefix: string; collection: string | undefined }> = [];
   function pushChildren(node: ComponentNode, prefix: string, collection: string | undefined): void {
-    const children = node.children;
+    const children: unknown = node.children;
     if (children === null || typeof children !== "object") {
       return;
     }

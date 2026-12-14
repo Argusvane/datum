@@ -538,7 +538,7 @@ function noticeOf(notice: FormNotice | undefined, locale: string, text: FormText
   if (!notice) {
     return undefined;
   }
-  const worded = (value: LocalizedText | undefined): string | undefined => {
+  const worded = (value: LocalizedText | null | undefined): string | undefined => {
     const resolved = value === undefined || value === null ? undefined : resolveLocalizedText(value, locale);
     return resolved !== undefined && resolved.trim() !== "" ? resolved : undefined;
   };

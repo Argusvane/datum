@@ -510,7 +510,7 @@ export function languagesBody(shared: BuilderToolsShared): ToolBody<Input, Build
     run: (actions: BuilderController["localizationActions"]) => boolean,
     failure: string
   ): number => {
-    let ran = false;
+    let ran = false as boolean;
     let steps: number;
     try {
       steps = shared.write(scope, () => {

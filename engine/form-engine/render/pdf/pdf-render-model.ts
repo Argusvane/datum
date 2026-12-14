@@ -436,7 +436,7 @@ class LayoutRenderer {
       }
       for (const heading of headings) {
         this.sectionHeadingIds.add(heading.id);
-        if (first && tag !== undefined && heading.kind === "heading") {
+        if (first && tag !== undefined) {
           heading.tag = tag;
         }
         first = false;

@@ -96,7 +96,8 @@ function requiredSentence(node: DataModelNode): string | undefined {
  * (`anyOf: [<the answer>, { const: "" }]` where the answer's own keywords would refuse it).
  */
 export function dataModelToJsonSchema(model: DataModel): Record<string, unknown> {
-  let usesAttachment = false;
+  // Set inside `convert` below, which the narrowing from this assignment cannot see.
+  let usesAttachment = false as boolean;
 
   const convert = (node: DataModelNode): Record<string, unknown> => {
     const schema: Record<string, unknown> = {};

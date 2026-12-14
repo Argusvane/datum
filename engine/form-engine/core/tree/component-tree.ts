@@ -86,11 +86,11 @@ export function assertAcyclicComponentTree(root: ComponentNode): void {
     }
     onPath.add(entry.node);
     stack.push({ node: entry.node, leaving: true });
-    for (const group of Object.values(entry.node.children)) {
+    for (const group of Object.values<unknown>(entry.node.children)) {
       if (!Array.isArray(group)) {
         continue;
       }
-      for (const child of group) {
+      for (const child of group as Array<ComponentNode | null>) {
         if (child !== null && typeof child === "object") {
           stack.push({ node: child });
         }

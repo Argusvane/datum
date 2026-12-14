@@ -74,7 +74,7 @@ export function kernelCreateLog(threshold: unknown): KernelLog {
       if (data !== undefined) {
         let size: number;
         try {
-          const json = JSON.stringify(data);
+          const json = JSON.stringify(data) as string | undefined;
           size = json === undefined ? 0 : json.length;
         } catch {
           size = Infinity;

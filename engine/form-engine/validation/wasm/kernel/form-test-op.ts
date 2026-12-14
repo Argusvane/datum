@@ -597,8 +597,8 @@ export function kernelFormTestOpCatalogs(
       configurable: true
     });
     const pending: Array<{ node: ComponentNode; inherited: Record<string, string> | undefined }> = [];
-    const slots =
-      item.node.children !== undefined && item.node.children !== null ? Object.keys(item.node.children) : [];
+    const children: unknown = item.node.children;
+    const slots = children !== undefined && children !== null ? Object.keys(children) : [];
     for (let s = 0; s < slots.length; s += 1) {
       const list = (item.node.children as Record<string, ComponentNode[]>)[slots[s] as string];
       if (!Array.isArray(list)) {
@@ -955,7 +955,7 @@ export function kernelFormTestOpLayout(
 
 /** A JSON value as the wire carries it: keys in code-unit order, `undefined` dropped, as the ABI serialises a context and an outcome. */
 export function kernelFormTestOpWire(value: unknown): unknown {
-  const text = kernelStableStringify(value);
+  const text = kernelStableStringify(value) as string | undefined;
   return text === undefined ? undefined : JSON.parse(text);
 }
 
@@ -1058,8 +1058,9 @@ export function kernelFormTestOpRun(
     locale: state.locale,
     reportFold: true
   };
-  if (shared.definition.id !== undefined) {
-    context.formId = shared.definition.id;
+  const formId: unknown = shared.definition.id;
+  if (formId !== undefined) {
+    context.formId = formId;
   }
   if (shared.wireTranslations !== undefined) {
     context.translations = shared.wireTranslations;
@@ -1159,7 +1160,9 @@ export function kernelFormTestOpRowBounds(
   const id = kernelOwn(index.collections, collection);
   const node = id === undefined ? undefined : kernelOwn(index.nodeById, id);
   const rules =
-    node !== undefined && node.type === "dataGrid" ? (node.rules as Record<string, unknown> | undefined) : undefined;
+    node !== undefined && node.type === "dataGrid"
+      ? (node.rules as Record<string, unknown> | null | undefined)
+      : undefined;
   if (
     rules === undefined ||
     rules === null ||
@@ -1202,7 +1205,7 @@ export function kernelFormTestOpStart(
         hostContext = kernelRecord() as Record<string, unknown>;
       }
       kernelFormTestServerHostValue(hostContext, given.name, given.value);
-    } else if (given.key === "options") {
+    } else {
       const id = kernelFormTestServerComponentIdOf(shared.index, given.path);
       const node = id !== undefined ? kernelOwn(shared.index.nodeById, id) : undefined;
       const sourceId = node !== undefined ? kernelOptionSourceId(node.configuration) : undefined;

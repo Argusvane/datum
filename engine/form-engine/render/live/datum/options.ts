@@ -173,7 +173,8 @@ const FRAME_ID = /^[A-Za-z][A-Za-z0-9-]*$/;
 
 function framesOf(frames: DatumBindingOptions["frame"]): Record<string, DatumFrame> {
   const out: Record<string, DatumFrame> = {};
-  for (const [id, frame] of Object.entries(frames ?? {})) {
+  // A host's options are JavaScript: a frame may be `null`.
+  for (const [id, frame] of Object.entries<DatumFrame | null | undefined>(frames ?? {})) {
     if (FRAME_ID.test(id) && frame !== null && typeof frame === "object") {
       out[id] = frame;
     }

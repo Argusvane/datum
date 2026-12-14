@@ -664,7 +664,7 @@ export function kernelFormTestReadList(state: FormTestParserState, at: number, d
   if (i < state.end && state.text.charAt(i) === ")") {
     return { ok: true, value: items, end: i + 1 };
   }
-  while (true) {
+  for (;;) {
     const item = kernelFormTestReadLiteral(state, i, depth + 1);
     if (!item.ok) {
       if (item.code === "expectedValue" && item.start >= state.end) {
@@ -1070,7 +1070,7 @@ export function kernelFormTestParseAddRow(state: FormTestParserState): FormTestA
   }
   state.pos = more.end;
   const values: Record<string, FormTestValue> = Object.create(null) as Record<string, FormTestValue>;
-  while (true) {
+  for (;;) {
     const key = kernelFormTestTokenAt(state, state.pos);
     if (key.text === "" || !kernelFormTestIsPath(key.text)) {
       kernelFormTestFail(
@@ -1324,7 +1324,7 @@ export function kernelFormTestReadPageList(state: FormTestParserState, open: num
     state.pos = i + 1;
     return pages;
   }
-  while (true) {
+  for (;;) {
     state.pos = i;
     if (i >= state.end) {
       kernelFormTestFail(state, "unclosedList", open, state.end);

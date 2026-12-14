@@ -299,7 +299,7 @@ export function renameInTests(
   const byEntry = referencesByEntry(tests, signatures);
   // The entries as the definition's reader keeps them: a stored entry the reader would drop
   // (no id, a repeated id) is not the panel's, so it is not carried into the rewritten block.
-  let changed = false;
+  let changed = false as boolean;
   const scenarios = readFormTests({ tests }).map((entry, index) => {
     const source = renameInSource(entry.source, byEntry.get(index) ?? [], from, to, kind, options);
     if (source === undefined) {
@@ -335,7 +335,7 @@ export function moveValuePathsInTests(
     return undefined;
   }
   const byEntry = referencesByEntry(tests, signatures);
-  let changed = false;
+  let changed = false as boolean;
   const scenarios = readFormTests({ tests }).map((entry, index) => {
     const source = moveInSource(entry.source, byEntry.get(index) ?? [], real, pluckKeys);
     if (source === undefined) {
@@ -430,7 +430,7 @@ export function renameLocaleInTests(
     return undefined;
   }
   const givens = localeGivens(tests, from, signatures);
-  let changed = false;
+  let changed = false as boolean;
   const scenarios = readFormTests({ tests }).map((entry, index) => {
     const spans = givens.get(index);
     if (spans === undefined || spans.length === 0) {
