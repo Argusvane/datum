@@ -29,14 +29,7 @@ import type {
   BeforePageChangeHookContext
 } from "../../core/events/hooks.js";
 import { EventBus } from "../../core/events/event-bus.js";
-import {
-  FormEventType,
-  type SetValueOptions,
-  type ValidationCompletedEventData,
-  type ValidationFailedEventData,
-  type ValidationPendingChangedEventData,
-  type ValidationStartedEventData
-} from "../../core/events/event-types.js";
+import { FormEventType, type SetValueOptions } from "../../core/events/event-types.js";
 import { mergeFormHooks, runHookSeries, runValueTransforms } from "../../core/events/hooks.js";
 import { FormStateStore, ownValue, type FormState } from "../../core/state/form-state.js";
 import { declaredDefaultLocale, supportedLocaleCodes } from "../../core/localization/supported-locales.js";
@@ -49,6 +42,10 @@ import { parseComponentPath, stringifyComponentPath } from "../../core/tree/comp
 import { ComponentTree } from "../../core/tree/component-tree.js";
 import { buildRowKeys, collectionPathOf } from "../../core/tree/data-scope.js";
 import { CollectionRuntime } from "./collection-runtime.js";
+import { ServerErrors } from "./validation/server-errors.js";
+import { ValidationAttempts } from "./validation/validation-attempts.js";
+import { ValidationContexts } from "./validation/validation-context.js";
+import { FormValidation } from "./validation/form-validation.js";
 import type { JourneyActionOutcome, JourneyActionPage } from "../../core/journey/journey-action.js";
 import { readTypedMonth } from "../../core/localization/typed-answers.js";
 import type { CollectionOperations } from "../../core/schema/collection.js";
@@ -73,19 +70,15 @@ import type {
   ComponentDefinition,
   DataSourceResult,
   DataSourceRuntime,
-  TranslationCatalog,
-  ValidationContext,
-  ValidationResult
+  TranslationCatalog
 } from "../../core/schema/contracts.js";
 import type { FormError, HostError } from "../../core/errors/form-error.js";
 import type { ComponentNode, ComponentPath } from "../../core/schema/types.js";
 import type { FormDraft } from "../../persistence/core/draft-store.js";
 import { PluginLifecycle } from "../../plugins/lifecycle/plugin-lifecycle.js";
 import { type PluginPlatformResult } from "../../plugins/platform/plugin-platform.js";
-import { ValidationPipeline, type ValidationPipelineResult } from "../../validation/core/validation-pipeline.js";
-import { PathValidationRuns, type PathRunOutcome } from "./path-validation-runs.js";
-import { readValidateOnSetting } from "../../core/schema/validate-on-setting.js";
-import type { FieldConstraintsContext } from "../../validation/core/field-constraints.js";
+import { ValidationPipeline } from "../../validation/core/validation-pipeline.js";
+import { PathValidationRuns } from "./path-validation-runs.js";
 import { type FieldInputState } from "../../core/schema/answer-kinds.js";
 import { ErrorStore } from "../../validation/core/error-store.js";
 import {
@@ -133,6 +126,13 @@ import { AnswerShapes, entryKeyOf } from "./answer-shapes.js";
 import { SubmissionEnvelopes } from "./submission/submission-envelope.js";
 import { SubmissionHandlers } from "./submission/submission-handlers.js";
 import { SubmissionSigning, signatureParticipantsOf } from "./submission/submission-signing.js";
+import {
+  MAP_UNSETTLED_CODE,
+  isBlocking,
+  isFoldUnsettled,
+  normalizedValuePath,
+  toFormError
+} from "./validation/runtime-error-codes.js";
 
 export {
   FormulaError,
@@ -176,11 +176,6 @@ function sameSubmitRequest(a: unknown, b: unknown): boolean {
   return (
     keys.length === otherKeys.length && keys.every((key) => Object.hasOwn(b, key) && sameSubmitRequest(a[key], b[key]))
   );
-}
-
-/** Whether the value path `path` is an answer of the collection entry at `entryPath` (`items[1]`, not `items[10]`). */
-function inEntry(path: string, entryPath: string): boolean {
-  return path === entryPath || path.startsWith(`${entryPath}.`) || path.startsWith(`${entryPath}[`);
 }
 
 /**
@@ -249,20 +244,6 @@ interface WasmCheck {
 const DEFAULT_DATA_SOURCE_TIMEOUT_MS = 15000;
 
 /**
- * The form-level error for a fold that did not settle: rules feeding each other
- * through answers they hide, so there is no one submittable view to judge. Worded by the
- * message catalogs alone.
- */
-const FOLD_UNSETTLED_CODE = "fold.unsettled";
-
-/**
- * The form-level error for worked-out values that did not settle: which of their
- * sources show keeps changing with what they write, so there is no one value to submit.
- * Blocks like {@link FOLD_UNSETTLED_CODE}; worded by the message catalogs alone.
- */
-const MAP_UNSETTLED_CODE = "map.unsettled";
-
-/**
  * The stage the constraints of a presentation's own fields are reported under:
  * browser-only, run after the pipeline, never part of it — a host's hooks and the sandbox see
  * form values alone. Its errors go when the presentation is left.
@@ -295,101 +276,12 @@ const ANSWER_SHAPE_CODES: ReadonlySet<string> = new Set([
 ]);
 
 /**
- * Whether an error blocks: any severity but `warning` and `info`. An error with none is an
- * error, and so is one whose severity is none of the three words (a typo is not a pass).
- */
-function isBlocking(error: { severity?: string | undefined }): boolean {
-  return error.severity !== "warning" && error.severity !== "info";
-}
-
-/**
- * A rule that cannot run: a plugin function threw while a rule was evaluated,
- * under `formulaErrors: "fail"`. Blocks every page, like an unsettled fold, and is the same code
- * the kernel raises for a formula it cannot use.
- */
-const FORMULA_INVALID_CODE = "formula.invalid";
-
-/** Whether an error says the answers did not settle — the fold's rules, or a presentation's worked-out values — or that a rule could not run, which blocks every page. */
-function isFoldUnsettled(error: { code: string; componentId?: string | undefined }): boolean {
-  return (
-    (error.code === FOLD_UNSETTLED_CODE || error.code === MAP_UNSETTLED_CODE || error.code === FORMULA_INVALID_CODE) &&
-    error.componentId === undefined
-  );
-}
-
-/**
  * Normalizes a staged/wasm/server validation error into a canonical {@link FormError}.
  * The pipeline models `path` as a string; the error store and navigation model it as a
  * {@link ComponentPath}. Undefined optionals are omitted to satisfy
  * `exactOptionalPropertyTypes`.
  */
 /** What one check of a value path judged ({@link FormRuntime.checkPath}): the pipeline's result, the state and context it ran on, and the presentation's own-field errors when asked for. */
-interface PathCheck {
-  result: ValidationPipelineResult;
-  state: FormState;
-  context: ValidationContext;
-  own: ValidationResult["errors"];
-}
-
-/** What one validation run covers ({@link FormRuntime.runValidation}). */
-interface RunValidationOptions {
-  keep?: (componentId: string) => boolean;
-  within?: ReadonlySet<string>;
-  /**
-   * One collection entry's answers (`items[1]`): only the errors on its value paths are found,
-   * and they replace only the stored ones there that `keep` accepts.
-   */
-  entry?: string;
-  idPrefix?: string;
-  foldCheck?: boolean;
-  stale?: () => boolean;
-  /** The submission's own check: its hooks count as ones the submission waits on. */
-  forSubmit?: boolean;
-}
-
-/** A stage's error path in the engine's one spelling, or undefined for a path that does not parse. */
-function normalizedValuePath(path: string | undefined): string | undefined {
-  if (path === undefined) {
-    return undefined;
-  }
-  try {
-    return stringifyComponentPath(parseComponentPath(path));
-  } catch {
-    return undefined;
-  }
-}
-
-function toFormError(error: ValidationResult["errors"][number], id: string): FormError {
-  const formError: FormError = {
-    id,
-    code: error.code,
-    stage: error.stage,
-    source: error.source
-  };
-  if (error.componentId !== undefined) {
-    formError.componentId = error.componentId;
-  }
-  if (error.path !== undefined) {
-    formError.path = parseComponentPath(error.path);
-  }
-  if (error.severity !== undefined) {
-    formError.severity = error.severity;
-  }
-  if (error.parameters !== undefined) {
-    formError.parameters = error.parameters;
-    /*
-     * A stage that knows a better message than its code can carry says so in
-     * `parameters.message` — an author's own "Use a 6-digit code", for instance. A host
-     * `ValidationMessageCatalog` entry for the code still wins over it (see
-     * `resolveValidationMessage`), so this adds a fallback rather than taking control of the
-     * wording away from the host.
-     */
-    if (typeof error.parameters.message === "string") {
-      formError.message = error.parameters.message;
-    }
-  }
-  return formError;
-}
 
 export class FormRuntime {
   private readonly stateStore: FormStateStore;
@@ -461,14 +353,12 @@ export class FormRuntime {
   private readonly journeyNavigation: JourneyNavigation;
   /** The journey's checks against the host's server: the engine's, bound to this runtime once it is built. */
   private readonly journeyChecks: JourneyChecks;
-  /**
-   * Each stored server error (a host's `setErrors`, a page's check, the end check) -> its
-   * field's answers when it was stored. The error stands through the page's own re-validation
-   * until the answer changes: the server said it, and only the server unsays it.
-   */
-  private readonly serverErrorAnswers = new WeakMap<FormError, string>();
-  /** The form-level errors a page's check left, owned by that page: gone when the page changes. */
-  private readonly pageOwnedErrors = new WeakSet<FormError>();
+  /** What the host's server said, in the error store, and what each of its errors stands on. */
+  private readonly serverErrors: ServerErrors;
+  /** The context a validation run hands its stages and hooks. */
+  private readonly validationContexts: ValidationContexts;
+  /** The validation runs: a whole-form run and the check of one field as it is committed. */
+  private readonly validation: FormValidation;
   /** Each field of a repeating section's entries -> its key within an entry, read once when needed. */
   private rowKeys: Map<string, string> | undefined;
   /** What the controls know that the stored values cannot say, by value path ({@link setInputState}). */
@@ -478,26 +368,9 @@ export class FormRuntime {
    * older check of a path stale, the checks still out (a submit and a journey's Continue wait
    * for them), and `validation.pending` in the state, announced as `VALIDATION_PENDING_CHANGED`.
    */
-  private readonly pathRuns = new PathValidationRuns((path, pending) => this.pendingChanged(path, pending));
-  /** Whether a submission has begun checking the answers: every field then counts as one the person tried to go on from ({@link validatePath}). */
-  private submitAttempted = false;
-  /**
-   * The components a Continue (a journey page's, a steps container's scoped run) has checked:
-   * their fields count as ones the person tried to go on from, so {@link validatePath} checks
-   * them as they are committed even before an error shows.
-   */
-  private readonly attemptedComponents = new Set<string>();
-  /**
-   * The collection entries a Continue scoped to one entry has checked (`validate({ entry })`),
-   * each with the components of its scope: their answers there count as ones the person tried
-   * to go on from, and the same components' answers in the other entries do not.
-   */
-  private attemptedEntries: Array<{ entry: string; components?: ReadonlySet<string> }> = [];
-  /**
-   * After a journey draft is restored, the components of the pages it had already continued from
-   * (`completedPagesScope`): attempted too, as if those Continues had been pressed in this session.
-   */
-  private attemptedOnResume: ((componentId: string) => boolean) | undefined;
+  private readonly pathRuns = new PathValidationRuns((path, pending) => this.validation.pendingChanged(path, pending));
+  /** The answers the person already tried to go on from: {@link validatePath} checks those as they are committed. */
+  private readonly attempts = new ValidationAttempts();
   /**
    * The definition as the runtime reads it: the author's, compiled (every formula a tree, in a
    * copy: {@link compileFormDefinition}). The author's object ({@link authored}) is never
@@ -671,6 +544,27 @@ export class FormRuntime {
       // A running presentation's worked-out values and overlay are this engine's.
       journeyEngine: this.journeyEngine
     });
+    this.validationContexts = new ValidationContexts({
+      form,
+      orchestrator: this.orchestrator,
+      collectionRuntime: this.collectionRuntime,
+      rowsCapValue: this.rowsCapValue,
+      rowsCapGiven: this.rowsCapGiven,
+      inputStates: this.inputStates,
+      translationCatalog: () => this.translationCatalogValue
+    });
+    this.serverErrors = new ServerErrors({
+      errorStore: this.errorStore,
+      stateStore: this.stateStore,
+      tree: this.tree,
+      orchestrator: this.orchestrator,
+      collectionRuntime: this.collectionRuntime,
+      stableJson: (value) => this.journeyEngine.serverCheck.stableJson(value),
+      rowKeys: () => this.rowKeysOf(),
+      activeJourney: () => this.activeJourney(),
+      presentationValuePathOf: (id) => this.presentationValuePathOf(id),
+      publishStoredErrors: () => this.publishStoredErrors()
+    });
     // The journey's checks against the host's server, then its moves, which
     // hold them. What they change stays this runtime's — the state, the events, the hooks, the errors.
     this.journeyChecks = this.journeyEngine.checks({
@@ -688,9 +582,9 @@ export class FormRuntime {
       hasComponent: (componentId) => this.tree.find(componentId) !== undefined,
       componentIdForValuePath: (path) => this.componentIdForValuePath(path),
       fromHostErrors: (errors, idPrefix, stage) => this.fromHostErrors(errors, idPrefix, stage),
-      storePageCheck: (members, errors) => this.storePageCheck(members, errors),
-      showPageUnavailable: (error) => this.showPageUnavailable(error),
-      rememberServerErrors: (errors) => this.rememberServerErrors(errors)
+      storePageCheck: (members, errors) => this.serverErrors.storePageCheck(members, errors),
+      showPageUnavailable: (error) => this.serverErrors.showPageUnavailable(error),
+      rememberServerErrors: (errors) => this.serverErrors.rememberServerErrors(errors)
     });
     // The journey's moves, before the first recompute: it asks for the active journey.
     this.journeyNavigation = this.journeyEngine.navigation({
@@ -711,10 +605,32 @@ export class FormRuntime {
       clearInputStates: () => this.inputStates.clear(),
       pageHoldsBlockingError: (pageId, withServerErrors) => this.pageHoldsBlockingError(pageId, withServerErrors),
       dropErrorsOffPath: () => this.dropErrorsOffPath(),
-      dropPageOwnedErrors: () => this.dropPageOwnedErrors(),
+      dropPageOwnedErrors: () => this.serverErrors.dropPageOwnedErrors(),
       dropPresentationErrors: (left) => this.dropPresentationErrors(left),
-      inputStates: () => this.inputStatesContext(),
+      inputStates: () => this.validationContexts.inputStatesContext(),
       checks: this.journeyChecks
+    });
+    this.validation = new FormValidation({
+      form,
+      eventBus: this.eventBus,
+      stateStore: this.stateStore,
+      errorStore: this.errorStore,
+      orchestrator: this.orchestrator,
+      collectionRuntime: this.collectionRuntime,
+      journeyNavigation: this.journeyNavigation,
+      pathRuns: this.pathRuns,
+      attempts: this.attempts,
+      serverErrors: this.serverErrors,
+      validationContexts: this.validationContexts,
+      formulaPolicy: this.formulaPolicy,
+      rowsCapValue: this.rowsCapValue,
+      hooks: () => this.hooks,
+      validationPipeline: () => this.validationPipeline,
+      recompute: () => this.recompute(),
+      hostCallback: (counted, hooks, run) => this.hostCallback(counted, hooks, run),
+      errorPassesHiddenPolicy: (error) => this.errorPassesHiddenPolicy(error),
+      publishStoredErrors: () => this.publishStoredErrors(),
+      componentIdForValuePath: (path) => this.componentIdForValuePath(path)
     });
 
     // Seed the effective-state cache before any host interaction.
@@ -2375,17 +2291,19 @@ export class FormRuntime {
       return;
     }
     const run = this.revalidationRun;
-    this.runValidation({
-      keep: (componentId) => shown.has(componentId),
-      within: shown,
-      stale: () => run !== this.revalidationRun
-    }).catch((error: unknown) => {
-      // A hook or validator that rejected: said the way the runtime says what it cannot act on,
-      // since nobody awaits this run to be told.
-      console.error(
-        `[FormRuntime] Form "${this.form.id}": validation after switching to "${this.stateStore.snapshot().locale}" failed: ${error instanceof Error ? error.message : String(error)}`
-      );
-    });
+    this.validation
+      .runValidation({
+        keep: (componentId) => shown.has(componentId),
+        within: shown,
+        stale: () => run !== this.revalidationRun
+      })
+      .catch((error: unknown) => {
+        // A hook or validator that rejected: said the way the runtime says what it cannot act on,
+        // since nobody awaits this run to be told.
+        console.error(
+          `[FormRuntime] Form "${this.form.id}": validation after switching to "${this.stateStore.snapshot().locale}" failed: ${error instanceof Error ? error.message : String(error)}`
+        );
+      });
   }
 
   /**
@@ -2425,10 +2343,7 @@ export class FormRuntime {
     this.pathRuns.cancelWhere(() => true);
     // So is every go-on attempt: the draft's own session decides when its fields are checked
     // on commit (a journey's completed pages count as continued from, `validateCompletedPages`).
-    this.submitAttempted = false;
-    this.attemptedComponents.clear();
-    this.attemptedEntries = [];
-    this.attemptedOnResume = undefined;
+    this.attempts.reset();
     // The controls' states were about the answers being replaced.
     this.inputStates.clear();
     this.stateStore.hydrate({
@@ -2720,8 +2635,8 @@ export class FormRuntime {
     if (options.page !== undefined) {
       const within = this.pageComponentIds(options.page);
       // Continue on a journey page is the first submit attempt for the fields on that page.
-      within.forEach((componentId) => this.attemptedComponents.add(componentId));
-      return this.runValidation({
+      this.attempts.continuedFrom(within);
+      return this.validation.runValidation({
         keep: (componentId) => within.has(componentId),
         within,
         idPrefix: `${options.page}_`,
@@ -2731,330 +2646,19 @@ export class FormRuntime {
     const inScope = options.scope !== undefined ? this.scopedComponentIds(options.scope) : undefined;
     const entry = options.entry !== undefined ? (normalizedValuePath(options.entry) ?? options.entry) : undefined;
     if (entry !== undefined) {
-      this.attemptedEntries.push({ entry, ...(inScope ? { components: inScope } : {}) });
-      return this.runValidation({
+      this.attempts.continuedFromEntry(entry, inScope);
+      return this.validation.runValidation({
         ...(inScope ? { keep: (componentId: string) => inScope.has(componentId) } : {}),
         entry,
         idPrefix: `${options.scope ?? ""}_${entry}_`
       });
     }
-    inScope?.forEach((componentId) => this.attemptedComponents.add(componentId));
-    return this.runValidation(inScope ? { keep: (componentId) => inScope.has(componentId) } : { foldCheck: true });
-  }
-
-  /**
-   * One validation run: the whole pipeline over the current answers, the hidden-validation
-   * and hidden-required policy applied, then — with `keep` — narrowed to the components it
-   * accepts. The result replaces the stored errors, or with `within` only those on its
-   * components, bar the ones a server reported on answers not changed since.
-   *
-   * With `foldCheck` (a whole-form run, a journey page's), a fold that did not settle adds one
-   * blocking form-level `fold.unsettled`: with no one submittable view there is
-   * nothing to judge the answers by, and the kernel, handed the last pass's view, may well
-   * settle somewhere else — so a submit refuses before the sandbox and the envelope, and
-   * Continue refuses on every page. A steps container's scoped run is left as it was.
-   */
-  private async runValidation(options: RunValidationOptions): Promise<ReturnType<ErrorStore["listAll"]>> {
-    const progress = { started: false };
-    try {
-      return await this.runValidationOnce(options, progress);
-    } catch (thrown) {
-      // A run that threw after it started says so, so whatever marked the form busy can stop.
-      if (progress.started) {
-        this.publishValidationFailed(thrown);
-      }
-      throw thrown;
+    if (inScope) {
+      this.attempts.continuedFrom(inScope);
     }
-  }
-
-  /** `VALIDATION_FAILED` for a run that threw after its `VALIDATION_STARTED`. */
-  private publishValidationFailed(thrown: unknown, paths?: string[]): void {
-    this.eventBus.publish({
-      id: "validation_failed",
-      type: FormEventType.VALIDATION_FAILED,
-      timestamp: Date.now(),
-      source: "validation",
-      formId: this.form.id,
-      data: {
-        message: thrown instanceof Error ? thrown.message : String(thrown),
-        ...(paths ? { paths } : {})
-      } satisfies ValidationFailedEventData
-    });
-  }
-
-  private async runValidationOnce(
-    options: RunValidationOptions,
-    progress: { started: boolean }
-  ): Promise<ReturnType<ErrorStore["listAll"]>> {
-    // Ensure effective state reflects the latest values before enforcing hidden policy.
-    this.recompute();
-    const state = this.stateStore.snapshot();
-    const context = this.validationContext(state);
-    // A path checked on its own after this point (`validatePath`) is judged on newer answers than
-    // this run's: what such a check says stands, and this run leaves that path's errors alone.
-    const checkedMark = this.pathRuns.mark();
-
-    this.eventBus.publish({
-      id: "validation_started",
-      type: FormEventType.VALIDATION_STARTED,
-      timestamp: Date.now(),
-      source: "validation",
-      formId: this.form.id
-    });
-    progress.started = true;
-
-    // Hooks run before staged validators so hosts can inject/normalize context.
-    await this.hostCallback(options.forSubmit === true, this.hooks.beforeValidation, () =>
-      runHookSeries(this.hooks.beforeValidation ?? [], {
-        values: context.values,
-        validationContext: context
-      })
+    return this.validation.runValidation(
+      inScope ? { keep: (componentId) => inScope.has(componentId) } : { foldCheck: true }
     );
-
-    const filteredErrors = await this.validationErrors(context, state, { ...options, trackPending: true });
-    if (options.stale?.() === true) {
-      return this.errorStore.listAll();
-    }
-    const result: ValidationResult = { errors: filteredErrors };
-
-    // Error ids are runtime-scoped; canonical comparison uses code/path/stage.
-    const stored = result.errors.map((error, index) =>
-      toFormError(error, `${error.stage}_${options.idPrefix ?? ""}${index}`)
-    );
-    const newer = [...this.pathRuns.takenSince(checkedMark)];
-    const onNewer = (error: FormError): boolean => newer.some((key) => this.errorIsOnPath(error, key));
-    const written = newer.length > 0 ? stored.filter((error) => !onNewer(error)) : stored;
-    const within = options.within;
-    const entry = options.entry;
-    if (entry !== undefined) {
-      // One entry's run: its errors take the place of the ones stored on its paths, and every
-      // other error stands where it was, the same step's in the other entries among them.
-      const keep = options.keep;
-      this.errorStore.replaceAround(
-        (error) =>
-          !onNewer(error) &&
-          error.path !== undefined &&
-          inEntry(stringifyComponentPath(error.path), entry) &&
-          (keep === undefined || (error.componentId !== undefined && keep(error.componentId))) &&
-          !this.serverErrorStands(error, state.values),
-        written
-      );
-    } else if (within) {
-      this.errorStore.replaceWhere(
-        (error) =>
-          !onNewer(error) &&
-          (isFoldUnsettled(error) ||
-            (error.componentId !== undefined &&
-              within.has(error.componentId) &&
-              !this.serverErrorStands(error, state.values))),
-        written
-      );
-    } else if (newer.length > 0) {
-      // What the newer checks found keeps its field's place among the run's errors (form order).
-      this.errorStore.replaceAround((error) => !onNewer(error), written);
-    } else {
-      this.errorStore.setAll(stored);
-    }
-    const all = this.errorStore.listAll();
-    this.stateStore.setValidity(!all.some(isBlocking));
-    this.stateStore.markValidated();
-
-    await this.hostCallback(options.forSubmit === true, this.hooks.afterValidation, () =>
-      runHookSeries(this.hooks.afterValidation ?? [], {
-        values: context.values,
-        validationContext: context,
-        result
-      })
-    );
-
-    this.eventBus.publish({
-      id: "validation_completed",
-      type: FormEventType.VALIDATION_COMPLETED,
-      timestamp: Date.now(),
-      source: "validation",
-      formId: this.form.id,
-      data: { errorCount: result.errors.length }
-    });
-
-    this.eventBus.publish({
-      id: "errors_changed",
-      type: FormEventType.ERRORS_CHANGED,
-      timestamp: Date.now(),
-      source: "validation",
-      formId: this.form.id,
-      data: { errorCount: all.length }
-    });
-
-    if (options.forSubmit === true && newer.length > 0) {
-      // The submission decides on the answers it validated and sends, whatever a newer check
-      // left shown on the paths it judged after them.
-      return [...this.errorStore.listAll().filter((error) => !onNewer(error)), ...stored.filter(onNewer)];
-    }
-    return this.errorStore.listAll();
-  }
-
-  /** The context a validation run hands its stages and hooks: the answers as they stand in `state`. */
-  private validationContext(state: FormState): FieldConstraintsContext {
-    return {
-      formId: this.form.id,
-      // Form values only: no stage and no hook is handed a presentation's own answer.
-      values: this.orchestrator.formValues(state.values),
-      // What of them the submission leaves out: the stage judges a field by what a server is
-      // sent, so a hidden answer left out is held to no limit and is missing where required.
-      ...this.unsentContext(this.orchestrator.formValues(state.values)),
-      locale: state.locale,
-      // The definition's translations: the field-constraints stage words a pattern's
-      // own message from them, as the kernel does from the run context, and from the host's
-      // catalog too, which wins over the map under the same tag.
-      ...(this.form.translations !== undefined ? { translations: this.form.translations } : {}),
-      ...(isRecord(this.translationCatalogValue) ? { catalog: this.translationCatalogValue } : {}),
-      // The definition's `kinds` map: the field-constraints stage reads a plugin's or a binding's
-      // type as its base engine type, as the kernel does from the run context.
-      ...(this.form.kinds !== undefined ? { kinds: this.form.kinds } : {}),
-      // Required OR Required when, from the same recompute: the field-constraints
-      // stage holds a field to its `requiredWhen` as the kernel does. Never sent to the sandbox.
-      requiredComponents: Object.fromEntries(this.orchestrator.requiredComponents()),
-      // Each row's own requiredness of a cell whose requiredWhen is read per entry, by its key:
-      // what the stage holds that row's cell to in place of the column's.
-      requiredRowPaths: this.orchestrator.rowRequiredPaths(),
-      // The fields whose Validate rule does not hold, from the same recompute: the
-      // stage refuses their answers with `rule` as the kernel does. Never sent to the sandbox.
-      invalidComponents: this.orchestrator.invalidComponents(),
-      // Each row's cells whose Validate rule does not hold for that row, by key: the stage
-      // refuses that row's answer with `rule`, as the kernel does.
-      invalidRowPaths: this.orchestrator.rowInvalidPaths(),
-      // Each data grid's row-count bounds with its formulas laid over them, from the same
-      // recompute: the stage counts the rows against these. Never sent to the sandbox,
-      // which works the formulas out itself; absent on a form without a grid.
-      ...this.gridBoundsContext(),
-      // What the controls know beyond the values. Browser-only, like the above.
-      ...this.inputStatesContext()
-    };
-  }
-
-  /**
-   * What one validation run finds, before anything is stored: the pipeline over `context`, the
-   * running presentation's own fields, the hidden-validation / hidden-required policy, `keep`,
-   * and with `foldCheck` the form-level errors of a fold, a rule or a mapping that did not
-   * settle. Writes nothing and fires nothing: `runValidation` stores and announces it,
-   * `checkValues` only reports it.
-   */
-  private async validationErrors(
-    context: FieldConstraintsContext,
-    state: FormState,
-    options: { keep?: (componentId: string) => boolean; entry?: string; foldCheck?: boolean; trackPending?: boolean }
-  ): Promise<ValidationResult["errors"]> {
-    // A run that stores what it finds marks the paths its async stages declare pending while
-    // they run (`checkValues` only reports, and marks nothing).
-    const formRun = options.trackPending === true ? this.pathRuns.formRun() : undefined;
-    let raw: ValidationResult;
-    try {
-      raw = (await this.validationPipeline.run(context, formRun ? { onStage: formRun.onStage } : {})).merged;
-    } finally {
-      formRun?.end();
-    }
-    // The running presentation's own fields, after the pipeline and apart from it: the
-    // journey engine's own-field stage, nothing without a presentation.
-    // A journey page's own fields are worded from the definition's map too and from
-    // the host's catalog, as the form's own fields are.
-    const ownErrors = await this.journeyNavigation.ownFieldErrors({
-      ...state,
-      ...(context.translations !== undefined ? { translations: context.translations } : {}),
-      ...(context.catalog !== undefined ? { catalog: context.catalog } : {})
-    });
-    // Enforce hidden-validation / hidden-required policy from effective state.
-    const policed = [...raw.errors, ...ownErrors].filter((error) => this.errorPassesHiddenPolicy(error));
-    const keep = options.keep;
-    const entry = options.entry;
-    const filteredErrors = policed.filter((error) => {
-      if (keep && (error.componentId === undefined || !keep(error.componentId))) {
-        return false;
-      }
-      const path = entry !== undefined ? normalizedValuePath(error.path) : undefined;
-      return entry === undefined || (path !== undefined && inEntry(path, entry));
-    });
-    if (options.foldCheck === true && !this.orchestrator.lastFoldConverged()) {
-      // No componentId: nothing the hidden policy or a page's scope reads can drop it.
-      filteredErrors.push({ code: FOLD_UNSETTLED_CODE, stage: "state", source: "client", severity: "error" });
-    }
-    if (options.foldCheck === true && this.formulaPolicy === "fail") {
-      // A plugin function that threw while a rule was evaluated: the rule read nothing, which
-      // hides a field or drops a requirement. Under `fail` that refuses, naming the rule, as the
-      // sandbox's run does and as a formula that does not parse does at construction.
-      for (const failure of this.orchestrator.ruleFailures()) {
-        filteredErrors.push({
-          code: FORMULA_INVALID_CODE,
-          stage: "definition",
-          source: "client",
-          severity: "error",
-          parameters: {
-            where: failure.where,
-            message: `function "${failure.name}" threw${failure.message !== "" ? `: ${failure.message}` : ""}`,
-            function: failure.name
-          }
-        });
-      }
-    }
-    if (options.foldCheck === true && !this.orchestrator.lastMappingsSettled()) {
-      // The worked-out values did not settle: there is no one value to submit.
-      filteredErrors.push({ code: MAP_UNSETTLED_CODE, stage: "state", source: "client", severity: "error" });
-    }
-    return filteredErrors;
-  }
-
-  /**
-   * The data grids' bounds as a context's `dataGridRowBounds`, or nothing on a form without a
-   * grid; and the host's row cap as its `rowsCap`, when the host set one.
-   */
-  private gridBoundsContext(): Pick<FieldConstraintsContext, "dataGridRowBounds" | "rowsCap"> {
-    const bounds = this.orchestrator.dataGridRowBounds();
-    return {
-      ...(Object.keys(bounds).length > 0 ? { dataGridRowBounds: bounds } : {}),
-      ...(this.rowsCapGiven ? { rowsCap: this.rowsCapValue } : {})
-    };
-  }
-
-  /**
-   * What the submission leaves out of `values`, as of the last recompute, for the stage's
-   * `unsentPaths` and `rowsPosted`: each held answer the fold does not submit, and for a
-   * collection that does not submit (hidden and excluded, or cleared) how many rows are posted
-   * all the same, as {@link withRowsWhole} posts them. Nothing where every answer is sent.
-   */
-  private unsentContext(
-    values: Readonly<Record<string, unknown>>
-  ): Pick<FieldConstraintsContext, "unsentPaths" | "rowsPosted"> {
-    let unsent: Record<string, true> | undefined;
-    for (const key of Object.keys(values)) {
-      if (values[key] !== undefined && !this.orchestrator.submits(key)) {
-        unsent ??= Object.create(null) as Record<string, true>;
-        unsent[key] = true;
-      }
-    }
-    let posted: Record<string, number> | undefined;
-    for (const [collectionPath, entry] of this.collectionRuntime.collections) {
-      const state = this.orchestrator.effectiveStates().get(entry.componentId);
-      if (state === undefined || (state.submitValue && !state.clearValue)) {
-        continue;
-      }
-      let count = 0;
-      for (const key of Object.keys(values)) {
-        const at = entryKeyOf(key, collectionPath, this.rowsCapValue);
-        if (at !== undefined && at.index + 1 > count && this.orchestrator.submits(key)) {
-          count = at.index + 1;
-        }
-      }
-      posted ??= Object.create(null) as Record<string, number>;
-      posted[collectionPath] = count;
-    }
-    return {
-      ...(unsent !== undefined ? { unsentPaths: unsent } : {}),
-      ...(posted !== undefined ? { rowsPosted: posted } : {})
-    };
-  }
-
-  /** The recorded input states as a context's `inputStates`, or nothing when there are none. */
-  private inputStatesContext(): Pick<ValidationContext, "inputStates"> {
-    return this.inputStates.size > 0 ? { inputStates: Object.fromEntries(this.inputStates) } : {};
   }
 
   /** The value paths an async validation stage is judging right now (`state().validation.pending`), as a copy. */
@@ -3062,75 +2666,11 @@ export class FormRuntime {
     return new Set(this.stateStore.readView().validation.pending);
   }
 
-  /**
-   * One check of the value path `path` under the path's token — what a check of one field as it
-   * is left runs on: the current answers recomputed, the pipeline's `runFor` over them with the
-   * run's abort `signal` in the context, the path pending while an async stage declaring it runs.
-   * A newer check of the same path makes this one stale: its signal aborts, and `commit` is never
-   * called. Otherwise `commit` is handed the pipeline's result, the state it judged and the
-   * context, synchronously, while the run still holds the token; writing the errors is the
-   * commit's. The check stays in flight until it settles, so `submit()` and a journey's
-   * Continue wait for it. With `ownFields` (a path of the running presentation's own fields)
-   * the presentation's own-field errors are judged too, apart from the pipeline, as a
-   * whole-form run does; they come back as `own`.
-   *
-   * Answers written some other way while the check runs (a host's or an agent's `setValue`, a
-   * row removed or moved) take no token, so the check is also dropped — `commit` not called —
-   * when the answer at the path, or for a collection's entry the entry at that index, is no
-   * longer the one it judged: its verdict is about an answer that is not there any more.
-   */
-  private checkPath(
-    path: string,
-    commit: (outcome: PathCheck) => void,
-    options: { ownFields?: boolean } = {}
-  ): Promise<PathRunOutcome<PathCheck>> {
-    const key = stringifyComponentPath(parseComponentPath(path));
-    let judgedEntries: string[] = [];
-    return this.pathRuns.run(
-      key,
-      async (run): Promise<PathCheck> => {
-        this.recompute();
-        const state = this.stateStore.snapshot();
-        judgedEntries = this.entriesHolding(key);
-        const context: FieldConstraintsContext = { ...this.validationContext(state), signal: run.signal };
-        const result = await this.validationPipeline.runFor(context, key, { onStage: run.onStage });
-        const own =
-          options.ownFields === true
-            ? await this.journeyNavigation.ownFieldErrors({
-                ...state,
-                ...(context.translations !== undefined ? { translations: context.translations } : {}),
-                ...(context.catalog !== undefined ? { catalog: context.catalog } : {})
-              })
-            : [];
-        return { result, state, context, own };
-      },
-      (check) => {
-        const now = this.stateStore.readView().values;
-        if (
-          !sameAnswer(kernelOwn(now, key), kernelOwn(check.state.values, key)) ||
-          !sameAnswer(this.entriesHolding(key), judgedEntries)
-        ) {
-          return;
-        }
-        commit(check);
-      }
-    );
-  }
-
-  /**
-   * The entries a value path lies in, as `collection#entry key`: `items[1].sku` names
-   * whichever entry is second now, and its key tells it apart from the one that moved up into its
-   * place. Empty for a path in no collection.
-   */
-  private entriesHolding(key: string): string[] {
-    const out: string[] = [];
-    for (const collectionPath of this.collectionRuntime.collections.keys()) {
-      const entry = entryKeyOf(key, collectionPath, this.rowsCapValue);
-      if (entry !== undefined) {
-        out.push(`${collectionPath}#${this.collectionRuntime.rowKeys(collectionPath)[entry.index] ?? ""}`);
-      }
-    }
-    return out;
+  /** Calls off the checks of one field still out on the entries of `collectionPath`: its rows were removed, moved or replaced. */
+  private callOffEntryChecks(collectionPath: string): void {
+    this.pathRuns.cancelWhere((path) => entryKeyOf(path, collectionPath, this.rowsCapValue) !== undefined);
+    // An entry continued from names a row by its place, which no longer holds the same row.
+    this.attempts.dropEntriesOf(collectionPath);
   }
 
   /**
@@ -3157,117 +2697,7 @@ export class FormRuntime {
    * host's `setValue`): such a check writes nothing.
    */
   public async validatePath(path: string): Promise<ReturnType<ErrorStore["listAll"]>> {
-    const key = stringifyComponentPath(parseComponentPath(path));
-    if (!this.checksOnCommit(key)) {
-      return this.errorStore.listAll();
-    }
-    this.eventBus.publish({
-      id: "validation_started",
-      type: FormEventType.VALIDATION_STARTED,
-      timestamp: Date.now(),
-      source: "validation",
-      formId: this.form.id,
-      data: { paths: [key] } satisfies ValidationStartedEventData
-    });
-    try {
-      await this.checkPathAndStore(key);
-    } catch (thrown) {
-      this.publishValidationFailed(thrown, [key]);
-      throw thrown;
-    }
-    return this.errorStore.listAll();
-  }
-
-  /** {@link validatePath}'s check of `key` and, while it is current, its write. */
-  private async checkPathAndStore(key: string): Promise<void> {
-    await this.checkPath(
-      key,
-      ({ result, state, own }) => {
-        const found = [...result.merged.errors, ...own].filter(
-          (error) => normalizedValuePath(error.path) === key && this.errorPassesHiddenPolicy(error)
-        );
-        const stored = found.map((error, index) => toFormError(error, `${error.stage}_${key}_${index}`));
-        // In place: the field keeps its place in `errors()` and so in the summary (form order).
-        this.errorStore.replaceInPlace(
-          (error) => this.errorIsOnPath(error, key) && !this.serverErrorStands(error, state.values),
-          stored
-        );
-        this.eventBus.publish({
-          id: "validation_completed",
-          type: FormEventType.VALIDATION_COMPLETED,
-          timestamp: Date.now(),
-          source: "validation",
-          formId: this.form.id,
-          data: { errorCount: stored.length, paths: [key] } satisfies ValidationCompletedEventData
-        });
-        this.publishStoredErrors();
-      },
-      { ownFields: this.orchestrator.isPresentationKey(key) }
-    );
-  }
-
-  /** Whether a committed answer at `key` is checked now: the form's `validateOn`, then an error shown or a go-on attempted. */
-  private checksOnCommit(key: string): boolean {
-    if (readValidateOnSetting(this.form.root.configuration) === "submit") {
-      return false;
-    }
-    if (this.submitAttempted) {
-      return true;
-    }
-    const owner = this.componentIdForValuePath(key);
-    return (
-      (owner !== undefined && (this.attemptedComponents.has(owner) || this.attemptedOnResume?.(owner) === true)) ||
-      this.attemptedEntries.some(
-        (attempt) =>
-          inEntry(key, attempt.entry) &&
-          (attempt.components === undefined || (owner !== undefined && attempt.components.has(owner)))
-      ) ||
-      this.errorStore.listAll().some((error) => this.errorIsOnPath(error, key))
-    );
-  }
-
-  /** Calls off the checks of one field still out on the entries of `collectionPath`: its rows were removed, moved or replaced. */
-  private callOffEntryChecks(collectionPath: string): void {
-    this.pathRuns.cancelWhere((path) => entryKeyOf(path, collectionPath, this.rowsCapValue) !== undefined);
-    // An entry continued from names a row by its place, which no longer holds the same row.
-    this.attemptedEntries = this.attemptedEntries.filter((attempt) => !attempt.entry.startsWith(`${collectionPath}[`));
-  }
-
-  /**
-   * Whether the stored `error` is about the value path `key`: its own `path` is `key` — never
-   * the path of a row beside it, never a component's id. A server error that names a component
-   * and no path (`setErrors({ componentId })`) is on the path that component's answer is stored
-   * at, so a check of that path can take it back once the answer changed.
-   */
-  private errorIsOnPath(error: FormError, key: string): boolean {
-    if (error.path !== undefined) {
-      return stringifyComponentPath(error.path) === key;
-    }
-    return (
-      error.componentId !== undefined &&
-      this.serverErrorAnswers.has(error) &&
-      (this.presentationValuePathOf(error.componentId) ?? this.orchestrator.valuePathOf(error.componentId)) === key
-    );
-  }
-
-  /** A path's pending flag flipped: into the state, then announced. */
-  private pendingChanged(path: string, pending: boolean): void {
-    if (!this.stateStore.setPending(path, pending)) {
-      return;
-    }
-    const data: ValidationPendingChangedEventData = {
-      path,
-      pending,
-      paths: [...(this.stateStore.readView().validation.pending ?? [])]
-    };
-    this.eventBus.publish({
-      id: `validation_pending_changed_${path}`,
-      type: FormEventType.VALIDATION_PENDING_CHANGED,
-      timestamp: Date.now(),
-      source: "validation",
-      formId: this.form.id,
-      data
-    });
+    return this.validation.validatePath(path);
   }
 
   /**
@@ -3503,7 +2933,7 @@ export class FormRuntime {
         error.componentId !== undefined &&
         !this.errorPassesHiddenPolicy(error) &&
         !(
-          this.serverErrorAnswers.has(error) &&
+          this.serverErrors.isServerError(error) &&
           this.orchestrator.stateOf(error.componentId)?.effective.submitValue === true
         )
     );
@@ -3538,7 +2968,7 @@ export class FormRuntime {
           isBlocking(error) &&
           ((error.componentId !== undefined &&
             members.has(error.componentId) &&
-            (withServerErrors || !this.serverErrorAnswers.has(error))) ||
+            (withServerErrors || !this.serverErrors.isServerError(error))) ||
             isFoldUnsettled(error))
       );
   }
@@ -3590,7 +3020,7 @@ export class FormRuntime {
     if (!match) {
       return undefined;
     }
-    const rowKeys = (this.rowKeys ??= buildRowKeys(this.form.root));
+    const rowKeys = this.rowKeysOf();
     const fields = this.tree.descendantsOf(sectionId).map((node) => node.id);
     let key = match[1] as string;
     while (key.length > 0) {
@@ -3607,146 +3037,9 @@ export class FormRuntime {
     return undefined;
   }
 
-  // --- The error store's half of the host's server checks ----------------------
-  // The checks themselves are the journey engine's, bound to this runtime as
-  // `journeyChecks`; what they leave in the error store, and what a server error stands on, is here.
-
-  /**
-   * A page's check into the store. The page's slice becomes what its own validation
-   * just found, warnings included, plus the server's word; what the server said about the page
-   * before — on its components, or the form-level entries a page's check left — gives way.
-   * The reply's form-level entries are the page's, until the page changes. What the server said
-   * is known by where it came from, not by `source`: the errors a pipeline stage calling itself
-   * `"server"` just found are the page's own, and are merged with the reply, never wiped by it.
-   */
-  private storePageCheck(members: ReadonlySet<string>, errors: FormError[]): void {
-    this.errorStore.replaceWhere(
-      (error) =>
-        this.pageOwnedErrors.has(error) ||
-        (this.serverErrorAnswers.has(error) && error.componentId !== undefined && members.has(error.componentId)),
-      errors
-    );
-    this.rememberServerErrors(errors);
-    for (const error of errors) {
-      if (error.componentId === undefined) {
-        this.pageOwnedErrors.add(error);
-      }
-    }
-    this.publishStoredErrors();
-  }
-
-  /**
-   * The page's "could not check" error, in place of any before it (the one the page already
-   * shows with the same code). The page's earlier server errors stand: nothing unsaid them.
-   */
-  private showPageUnavailable(error: FormError): void {
-    this.errorStore.replaceWhere((stored) => this.pageOwnedErrors.has(stored) && stored.code === error.code, [error]);
-    this.pageOwnedErrors.add(error);
-    this.publishStoredErrors();
-  }
-
-  /** Drops the form-level errors a page's check left — the page they were about is no longer shown. */
-  private dropPageOwnedErrors(): void {
-    const before = this.errorStore.listAll().length;
-    this.errorStore.removeWhere((error) => this.pageOwnedErrors.has(error));
-    if (this.errorStore.listAll().length !== before) {
-      this.publishStoredErrors();
-    }
-  }
-
-  /**
-   * Records each server error's answers as they stand: the error then stands
-   * through the page's own re-validation until they change.
-   */
-  private rememberServerErrors(errors: readonly FormError[]): void {
-    const values = this.stateStore.snapshot().values;
-    for (const error of errors) {
-      if (error.source !== "server") {
-        continue;
-      }
-      const answers = this.answersOf(error, values);
-      if (answers !== undefined) {
-        this.serverErrorAnswers.set(error, answers);
-      }
-    }
-  }
-
-  /** Whether a server error's answers are the ones it was reported against. */
-  private serverErrorStands(error: FormError, values: Readonly<Record<string, unknown>>): boolean {
-    if (error.source !== "server") {
-      return false;
-    }
-    const then = this.serverErrorAnswers.get(error);
-    return then !== undefined && then === this.answersOf(error, values);
-  }
-
-  /**
-   * What an error's field holds, as text: the answer at its value path and everything under it
-   * (a container's fields, a repeating section's entries). An error naming a component takes in
-   * the answers of its whole subtree — a fieldset or a panel stores nothing of its own, its
-   * fields do — and, for a field of a repeating section, that field in every entry
-   * (`items[0].sku`), where its answers actually live. Otherwise such an error would read "{}"
-   * for good and never stop standing, whatever the person changed. `undefined` for an error
-   * naming no field.
-   */
-  private answersOf(error: FormError, values: Readonly<Record<string, unknown>>): string | undefined {
-    const roots: string[] = [];
-    const entryKeys: RegExp[] = [];
-    if (error.path !== undefined) {
-      roots.push(stringifyComponentPath(error.path));
-    } else if (error.componentId !== undefined) {
-      // A node the running presentation owns is read where its answer lives — an
-      // alias at the form field it fills, an own field at its `@` key — with what it holds.
-      const presentation = this.activeJourney()?.presentation;
-      const own = presentation !== undefined && kernelOwn(presentation.kindOf, error.componentId) !== undefined;
-      const tree = own ? (presentation as PresentationIndex).tree : this.tree;
-      const ids = [error.componentId, ...tree.descendantsOf(error.componentId).map((node) => node.id)];
-      for (const id of ids) {
-        roots.push(this.presentationValuePathOf(id) ?? this.orchestrator.valuePathOf(id));
-        for (const [collectionPath, entry] of this.collectionRuntime.collections) {
-          if (entry.componentId === id) {
-            roots.push(collectionPath);
-          }
-        }
-        const entryKey = this.entryKeyPattern(id);
-        if (entryKey !== undefined) {
-          entryKeys.push(entryKey);
-        }
-      }
-    } else {
-      return undefined;
-    }
-    const held: Record<string, unknown> = {};
-    for (const key of Object.keys(values)) {
-      if (
-        roots.some((root) => key === root || key.startsWith(`${root}.`) || key.startsWith(`${root}[`)) ||
-        entryKeys.some((pattern) => pattern.test(key))
-      ) {
-        held[key] = values[key];
-      }
-    }
-    return this.journeyEngine.serverCheck.stableJson(held);
-  }
-
-  /**
-   * The keys a field of a repeating section holds its answers at — `items[0].sku`,
-   * `items[1].sku`, and anything under them — as a pattern; `undefined` for a component in no
-   * section. The section is the nearest one above the field: a section nested in another keeps
-   * its entries at its own collection path, and its fields are keyed relative to it.
-   */
-  private entryKeyPattern(componentId: string): RegExp | undefined {
-    const rowKey = (this.rowKeys ??= buildRowKeys(this.form.root)).get(componentId);
-    if (rowKey === undefined) {
-      return undefined;
-    }
-    for (const ancestor of this.tree.ancestorsOf(componentId)) {
-      const collectionPath = collectionPathOf(ancestor);
-      if (collectionPath !== undefined) {
-        const escape = (text: string): string => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-        return new RegExp(`^${escape(collectionPath)}\\[\\d+\\]\\.${escape(rowKey)}(?=$|[.[])`);
-      }
-    }
-    return undefined;
+  /** Each field of a repeating section's entries -> its key within an entry, read once. */
+  private rowKeysOf(): Map<string, string> {
+    return (this.rowKeys ??= buildRowKeys(this.form.root));
   }
 
   /** Announces the store as it stands, after a journey check changed it outside a validation run. */
@@ -3830,8 +3123,8 @@ export class FormRuntime {
   private async validateCompletedPages(): Promise<void> {
     const keep = this.journeyNavigation.completedPagesScope();
     // Those pages were continued from: their fields are checked as they are committed.
-    this.attemptedOnResume = keep;
-    await this.runValidation({ keep });
+    this.attempts.resumedFrom(keep);
+    await this.validation.runValidation({ keep });
   }
 
   /**
@@ -3851,7 +3144,7 @@ export class FormRuntime {
     const stored = this.fromHostErrors(errors, "host_");
 
     this.errorStore.setAll(stored);
-    this.rememberServerErrors(stored);
+    this.serverErrors.rememberServerErrors(stored);
     const blocking = stored.some(isBlocking);
     this.stateStore.setValidity(!blocking);
 
@@ -3941,7 +3234,7 @@ export class FormRuntime {
     this.recompute();
     const state = this.stateStore.snapshot();
     const within = page !== undefined ? this.pageComponentIds(page) : undefined;
-    const found = await this.validationErrors(this.validationContext(state), state, {
+    const found = await this.validation.validationErrors(this.validationContexts.of(state), state, {
       ...(within !== undefined ? { keep: (componentId: string) => within.has(componentId) } : {}),
       foldCheck: true
     });
@@ -4320,10 +3613,10 @@ export class FormRuntime {
       // and one begun since (a field left during the hooks) is about answers newer than the ones
       // validated and sent below, so its verdict stands beside the submission's (`runValidation`).
       // From here a committed answer is checked at once, whichever field it is ({@link validatePath}).
-      this.submitAttempted = true;
+      this.attempts.submitBegan();
       // The whole-form run `validate()` makes, marked as the submission's own: a page's or an
       // agent's validate() meanwhile is not something the submission waits on.
-      const errors = await this.runValidation({ foldCheck: true, forSubmit: true });
+      const errors = await this.validation.runValidation({ foldCheck: true, forSubmit: true });
       const blockingErrors = errors.filter(isBlocking);
 
       if (blockingErrors.length > 0) {
