@@ -25,7 +25,7 @@ export function scan(root: ParentNode, hits: Hit[] = []): Hit[] {
       hits.push({ kind: "marker", origin: node.getAttribute("data-pwn")!, tag });
     }
     if (tag === "script") {
-      hits.push({ kind: "script", origin: node.textContent ?? "", tag });
+      hits.push({ kind: "script", origin: node.textContent, tag });
     }
     for (const attr of Array.from(node.attributes)) {
       const name = attr.name.toLowerCase();
@@ -55,7 +55,7 @@ export function scan(root: ParentNode, hits: Hit[] = []): Hit[] {
     for (const child of Array.from(node.children)) walk(child);
   };
   for (const child of Array.from((root as Element).shadowRoot?.children ?? [])) walk(child);
-  for (const child of Array.from(root.children ?? [])) walk(child);
+  for (const child of Array.from(root.children)) walk(child);
   return hits;
 }
 
@@ -208,12 +208,12 @@ export function coverage(root: ParentNode, seen: Set<string> = new Set()): Set<s
   const walk = (node: Element): void => {
     for (const attr of Array.from(node.attributes)) take(attr.value);
     for (const t of Array.from(node.childNodes)) if (t.nodeType === 3) take(t.nodeValue ?? "");
-    if (node.tagName === "TEXTAREA" || node.tagName === "INPUT") take((node as HTMLInputElement).value ?? "");
+    if (node.tagName === "TEXTAREA" || node.tagName === "INPUT") take((node as HTMLInputElement).value);
     if (node.shadowRoot) for (const c of Array.from(node.shadowRoot.children)) walk(c);
     for (const c of Array.from(node.children)) walk(c);
   };
   for (const c of Array.from((root as Element).shadowRoot?.children ?? [])) walk(c);
-  for (const c of Array.from(root.children ?? [])) walk(c);
+  for (const c of Array.from(root.children)) walk(c);
   return seen;
 }
 

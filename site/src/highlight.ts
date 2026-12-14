@@ -231,7 +231,7 @@ function tokenizeJson(src: string): Token[] {
 
 /** Colours one `pre.code[data-lang]` block from its text. */
 export function highlightBlock(block: HTMLPreElement): void {
-  const source = block.textContent ?? "";
+  const source = block.textContent;
   const lang = block.dataset.lang;
   let tokens: Token[];
   if (lang === "routes") tokens = tokenizeRoutes(source);

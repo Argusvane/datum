@@ -33,11 +33,13 @@ export async function mountBuilder(definition: FormDefinition): Promise<DatumFor
 
 export const shellOf = (element: DatumFormBuilderElement): ShadowRoot => element.builder!.shadowRoot!;
 export const canvasElOf = (element: DatumFormBuilderElement) =>
-  shellOf(element).querySelector("datum-builder-canvas")! as HTMLElement & {
-    previewing: boolean;
-    previewRoot(): ShadowRoot | undefined;
-  };
-export const canvasPanelOf = (element: DatumFormBuilderElement): ShadowRoot => canvasElOf(element).shadowRoot!;
+  shellOf(element).querySelector("datum-builder-canvas") as
+    | (HTMLElement & {
+        previewing: boolean;
+        previewRoot(): ShadowRoot | undefined;
+      })
+    | null;
+export const canvasPanelOf = (element: DatumFormBuilderElement): ShadowRoot => canvasElOf(element)!.shadowRoot!;
 /** The previewed form's own shadow root: the fields and the builder's chrome around them. */
 export const previewOf = (element: DatumFormBuilderElement): ShadowRoot | undefined =>
   canvasElOf(element)?.previewRoot();

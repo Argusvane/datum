@@ -183,9 +183,7 @@ describe("stale entries in the inspector", () => {
   const removeButton = (element: DatumFormBuilderElement): HTMLButtonElement | null =>
     properties(element).querySelector<HTMLButtonElement>("[data-value-map-stale]");
   const notes = (element: DatumFormBuilderElement): string[] =>
-    [...properties(element).querySelectorAll('[data-value-map] [data-note="values"]')].map(
-      (note) => note.textContent ?? ""
-    );
+    [...properties(element).querySelectorAll('[data-value-map] [data-note="values"]')].map((note) => note.textContent);
 
   it("draws no Remove stale entries button, and no stale note, for a map that matches", async () => {
     const element = await open({ improved: "1", unchanged: "2", worsened: "3" });

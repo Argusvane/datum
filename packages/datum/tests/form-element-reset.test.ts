@@ -120,7 +120,9 @@ describe("<datum-form> reset()", () => {
     await element.reset();
     expect(element.definition).toBe(definition);
     const form = await paintedForm(element);
-    await until(() => control<HTMLSelectElement>(form, "country")?.options.length > 1);
+    await until(
+      () => ((control<HTMLSelectElement>(form, "country") as HTMLSelectElement | null)?.options.length ?? 0) > 1
+    );
   });
 
   it("raises one datum-change, with no path and the cleared answers, before it resolves", async () => {

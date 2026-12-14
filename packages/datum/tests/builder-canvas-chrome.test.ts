@@ -27,7 +27,7 @@ afterEach(() => {
 interface Canvas extends HTMLElement {
   zoom: number;
   previewing: boolean;
-  previewRoot(): ShadowRoot | undefined;
+  previewRoot?(): ShadowRoot | undefined;
   zoomTo(value: number | "fit" | "fit-width"): void;
   measureFit: () => { sheetWidth: number; sheetHeight: number; roomWidth: number; roomHeight: number };
   fitIfOverflowing(): void;
@@ -212,7 +212,7 @@ describe("the auto-fit of a fixed sheet", () => {
     } as FormDefinition;
     element.pdfSupport = { provider: provider() };
     document.body.append(element);
-    await until(() => canvasOf(element)?.shadowRoot?.querySelector(".canvas-page"));
+    await until(() => (canvasOf(element) as Canvas | null)?.shadowRoot?.querySelector(".canvas-page"));
     const canvas = canvasOf(element);
     // Stubbed before the PDF controller is set: nothing here calls fitIfOverflowing by hand.
     canvas.measureFit = () => OVERFLOW;
@@ -301,7 +301,7 @@ describe("the auto-fit of a fixed sheet", () => {
     const element = document.createElement("datum-form-builder");
     element.definition = sampleDefinition();
     document.body.append(element);
-    await until(() => canvasOf(element)?.shadowRoot?.querySelector(".canvas-surface"));
+    await until(() => (canvasOf(element) as Canvas | null)?.shadowRoot?.querySelector(".canvas-surface"));
     const canvas = canvasOf(element);
     canvas.measureFit = () => OVERFLOW;
     canvas.fitIfOverflowing();

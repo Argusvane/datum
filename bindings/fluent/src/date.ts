@@ -28,13 +28,6 @@ const TEXT_KEYS = { day: "dateDay", month: "dateMonth", year: "dateYear" } as co
 const SIZES: Record<DatePartName, number> = { day: 2, month: 2, year: 4 };
 const DEFAULT_ORDER: readonly DatePartName[] = ["day", "month", "year"];
 
-const isoParts = (value: string): DateParts => {
-  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
-  return match
-    ? { year: match[1] as string, month: match[2] as string, day: match[3] as string }
-    : { year: "", month: "", day: "" };
-};
-
 /** The three boxes' values as they stand (the host's `value` of each part's text input). */
 const readParts = (group: Element): DateParts => {
   const read = (part: DatePartName): string =>
@@ -61,7 +54,7 @@ export function createDate(lit: Lit, datum: LiveBinding): { date: FieldAdapter<D
       hideLabel: "drawn"
     },
     template(s, on) {
-      const parts = s.parts ?? isoParts(s.value);
+      const parts = s.parts;
       const order = datum.dateOrder?.(s.locale) ?? DEFAULT_ORDER;
       const report = (event: Event, interim: boolean): void => {
         const group = (event.currentTarget as Element).closest("[data-date-parts]");

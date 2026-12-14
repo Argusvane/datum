@@ -94,7 +94,7 @@ describe("<datum-form> translatable data-source labels", () => {
     const { shadow, errors } = mountSource(() => {
       throw new Error("secret-host-detail 503");
     });
-    await until(() => box(shadow(), "country")?.getAttribute("data-source") === "error");
+    await until(() => (box(shadow(), "country") as HTMLElement | null)?.getAttribute("data-source") === "error");
     const note = box(shadow(), "country").querySelector("[data-source-note]")!;
     expect(note.textContent).toBe("The choices could not be loaded.");
     expect(note.textContent).not.toContain("secret-host-detail");

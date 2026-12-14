@@ -77,7 +77,7 @@ export function startScripts(
   const recorded: Recorded[] = [];
   const intervals: number[] = [];
   const errors: string[] = [];
-  const markerBefore = doc.body !== null && EXIT_MARKER in doc.body.dataset;
+  const markerBefore = (doc.body as HTMLElement | null) !== null && EXIT_MARKER in doc.body.dataset;
 
   const nativeWindowAdd = win.addEventListener;
   const nativeDocumentAdd = doc.addEventListener;
@@ -127,7 +127,7 @@ export function startScripts(
       for (const id of intervals.splice(0)) {
         win.clearInterval(id);
       }
-      if (!markerBefore && doc.body !== null) {
+      if (!markerBefore && (doc.body as HTMLElement | null) !== null) {
         delete doc.body.dataset[EXIT_MARKER];
       }
     }

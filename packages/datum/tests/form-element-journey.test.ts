@@ -684,7 +684,7 @@ describe("<datum-form> journeys: a Check answers page", () => {
     expect(changes[changes.length - 1]).not.toHaveProperty("returnPageId");
     expect(journeySubmit(root)).not.toBeNull();
     const row = root.getElementById("check__review-email")!;
-    expect(row.querySelector("dd")?.textContent?.trim()).toBe("ada@example.org");
+    expect(row.querySelector("dd")?.textContent.trim()).toBe("ada@example.org");
     row.querySelector<HTMLAnchorElement>("a[href]")!.click();
     await onPage(element, "How to reach you");
     expect(changes[changes.length - 1]).toMatchObject({
@@ -834,7 +834,7 @@ it("says so, politely, when `page` names a page the answers cannot reach, and re
   expect(element.page).toBe("about");
   const line = (): HTMLElement | null =>
     [...element.renderer!.shadowRoot!.querySelectorAll<HTMLElement>('[role="status"]')].find((region) =>
-      /not available yet/.test(region.textContent ?? "")
+      /not available yet/.test(region.textContent)
     ) ?? null;
   expect(line()?.getAttribute("role")).toBe("status");
   expect(line()?.textContent).toMatch(/not available yet/);
@@ -1089,7 +1089,7 @@ describe("<datum-form-host> journeys", () => {
     host.runtime = engineRuntime(eligibility());
     host.runtime = engineRuntime(eligibility());
     expect(warn).toHaveBeenCalledTimes(1);
-    expect(host.runtime?.journeyView?.()?.journeyId).toBe("apply");
+    expect(host.runtime.journeyView?.()?.journeyId).toBe("apply");
   });
 });
 
@@ -1472,7 +1472,9 @@ describe("<datum-form> presentations: what a worked-out value moves, and errors 
     // A review shows no summary; the errors stand on the form's own fields, and no own field or alias is drawn.
     expect(summaryOf(root)).toBeNull();
     expect(invalidIds(root)).toEqual(["email", "annual_income"]);
-    expect(["m1", "work_email", "income_total"].filter((id) => box(root, id) !== null)).toEqual([]);
+    expect(["m1", "work_email", "income_total"].filter((id) => (box(root, id) as HTMLElement | null) !== null)).toEqual(
+      []
+    );
 
     const printed: string[] = [];
     element.addEventListener("datum-print", (event) => {

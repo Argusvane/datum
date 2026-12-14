@@ -97,7 +97,8 @@ export function mergeChromeShorthand(
   return {
     ...chrome,
     ...(addSwitcher ? { header: [...(chrome.header ?? []), ...switcher] } : {}),
-    ...(shorthand.frame !== undefined && (chrome.frame === undefined || chrome.frame === null)
+    ...(shorthand.frame !== undefined &&
+    (chrome.frame === undefined || (chrome.frame as FormChromeConfiguration["frame"] | null) === null)
       ? { frame: shorthand.frame }
       : {})
   };

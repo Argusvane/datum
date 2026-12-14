@@ -176,7 +176,8 @@ export function noticeDraws(notice: FormNotice): boolean {
   return (
     noticeWords(notice.title) ||
     noticeWords(notice.message) ||
-    (Array.isArray(notice.details) && notice.details.some((detail) => detail !== null && typeof detail === "object"))
+    (Array.isArray(notice.details) &&
+      notice.details.some((detail: unknown) => detail !== null && typeof detail === "object"))
   );
 }
 

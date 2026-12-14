@@ -98,7 +98,7 @@ export function downloadFileName(definition: FormDefinition): string {
  */
 export function freshFormId(): string {
   const bytes = new Uint8Array(4);
-  if (typeof globalThis.crypto?.getRandomValues === "function") {
+  if (typeof (globalThis as { crypto?: Crypto }).crypto?.getRandomValues === "function") {
     globalThis.crypto.getRandomValues(bytes);
   } else {
     for (let index = 0; index < bytes.length; index += 1) {

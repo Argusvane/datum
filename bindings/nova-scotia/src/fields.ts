@@ -245,7 +245,7 @@ export function createFields(lit: Lit, datum: LiveBinding) {
 
   /** A number box already parses for us: a float is reported as a number, empty (cleared, or holding text the browser cannot read) as "" and flagged `badInput`. */
   const reported = (input: HTMLInputElement): { value: number | string; badInput?: boolean } => {
-    if (input.validity?.badInput === true) {
+    if (input.validity.badInput === true) {
       return { value: "", badInput: true };
     }
     return { value: input.value === "" ? "" : Number(input.value) };

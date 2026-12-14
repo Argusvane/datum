@@ -115,7 +115,7 @@ describe("the Journeys overview", () => {
       .click();
     await until(() => element.builder!.mode === "journeys");
     expect(element.builder!.workspace).toBe("journeys");
-    await until(() => shell(element).querySelector("[data-document-face]")?.textContent?.includes("Renewal"));
+    await until(() => shell(element).querySelector("[data-document-face]")?.textContent.includes("Renewal"));
   });
 });
 

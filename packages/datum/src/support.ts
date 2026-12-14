@@ -687,7 +687,7 @@ export async function fetchJson(
   if (!response.ok) {
     throw new DatumCodedError("definition.load", `${response.status} ${response.statusText}`.trim());
   }
-  const declared = Number(response.headers?.get("content-length") ?? Number.NaN);
+  const declared = Number((response.headers as Headers | undefined)?.get("content-length") ?? Number.NaN);
   const early = Number.isFinite(declared) ? definitionSizeProblem(declared, cap()) : undefined;
   if (early) {
     throw new DatumCodedError("definition.too-large", early);
@@ -830,7 +830,9 @@ export function attributeOriginProblem(
     return `The ${attribute} attribute was not used: it names a URL with a user name or password in it, and an attribute never carries credentials (the ${property} property may name any URL).`;
   }
   if (origin !== "null") {
-    const own = host.ownerDocument?.location?.origin ?? globalThis.location?.origin;
+    const own =
+      (host.ownerDocument.location as Location | null)?.origin ??
+      (globalThis as { location?: Location }).location?.origin;
     if (origin === own || allowedOrigins(host.getAttribute("allow-origins")).origins.has(origin)) {
       return undefined;
     }

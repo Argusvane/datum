@@ -49,7 +49,7 @@ async function mount(
   element.definition = sampleDefinition();
   setup?.(element);
   document.body.append(element);
-  await until(() => form(element)?.querySelector('[data-component-id="fullName"]'));
+  await until(() => (form(element) as ShadowRoot | null)?.querySelector('[data-component-id="fullName"]'));
   await settle();
   resizeTo(element, size[0], size[1]);
   return element;

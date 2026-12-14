@@ -48,13 +48,6 @@ export const ONTARIO_DATE_TYPE = "ontario-date";
 
 const TEXT_KEYS = { day: "dateDay", month: "dateMonth", year: "dateYear" } as const;
 
-const isoParts = (value: string): DateParts => {
-  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
-  return match
-    ? { year: match[1] as string, month: match[2] as string, day: match[3] as string }
-    : { year: "", month: "", day: "" };
-};
-
 /** The three boxes' values as they stand. */
 const readParts = (group: Element): DateParts => {
   const read = (part: PartName): string =>
@@ -125,7 +118,7 @@ export function createDate(
     // The worked-out line is drawn with the hint's styling, under the id the state names.
     capabilities: { notice: "drawn", pending: "degraded", tooltip: "degraded", workedOut: "drawn" },
     template(s, on) {
-      const parts = s.parts ?? isoParts(s.value);
+      const parts = s.parts;
       const invalidDate = s.invalid;
       const report = (event: Event, interim: boolean): void => {
         const group = (event.currentTarget as Element).closest("[data-date-parts]");
@@ -196,7 +189,7 @@ export function createDate(
     capabilities: { notice: "drawn", pending: "degraded", tooltip: "degraded", workedOut: "degraded" },
     idsWrittenBy: "component",
     template: (s, on) => {
-      const parts = s.parts ?? isoParts(s.value);
+      const parts = s.parts;
       const report = (event: Event) => {
         const host = event.currentTarget as Element;
         const detail = (event as CustomEvent<{ value: string; fieldType: PartName }>).detail;
@@ -222,7 +215,7 @@ export function createDate(
     after(field, s) {
       const host = field.querySelector("ontario-date-input");
       if (host) {
-        lastParts.set(host, { ...(s.parts ?? isoParts(s.value)) });
+        lastParts.set(host, { ...s.parts });
         // The invalid look, inside the component.
         const root = host.shadowRoot;
         if (root && !root.adoptedStyleSheets.includes(invalid())) {

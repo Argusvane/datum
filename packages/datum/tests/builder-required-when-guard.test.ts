@@ -108,7 +108,7 @@ const requiredWhenNotes = (
   [...inspector(element).querySelectorAll<HTMLElement>('[data-note="rules:requiredWhen"]')].map((note) => ({
     id: note.id,
     severity: note.dataset.severity,
-    text: note.textContent ?? ""
+    text: note.textContent
   }));
 
 describe("Required when on the Rules tab", () => {
@@ -185,9 +185,7 @@ describe("a data grid and Required when", () => {
 
 describe("Calculated value and Default value on the Rules tab", () => {
   const valueNotes = (element: DatumFormBuilderElement, key: string): string[] =>
-    [...inspector(element).querySelectorAll<HTMLElement>(`[data-note="rules:${key}"]`)].map(
-      (note) => note.textContent ?? ""
-    );
+    [...inspector(element).querySelectorAll<HTMLElement>(`[data-note="rules:${key}"]`)].map((note) => note.textContent);
 
   it("offers them to a field and a group that stores data, and leaves them out for static HTML, a button and a plain group", async () => {
     const element = await mount();

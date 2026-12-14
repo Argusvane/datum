@@ -24,7 +24,8 @@ vi.mock("../src/pdf-loader.js", async (original) => {
  * answer is pending, a PDF chunk that fails once, a large prefill.
  */
 const rejections: string[] = [];
-const onRejection = (reason: unknown) => rejections.push(String((reason as Error)?.message ?? reason));
+const onRejection = (reason: unknown) =>
+  rejections.push(String((reason as Partial<Error> | null | undefined)?.message ?? reason));
 
 afterEach(() => {
   document.body.innerHTML = "";

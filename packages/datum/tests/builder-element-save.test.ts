@@ -49,8 +49,7 @@ const saveItem = (element: DatumFormBuilderElement): HTMLButtonElement =>
   q<HTMLButtonElement>(element, "[data-file-save]");
 const saveLabel = (element: DatumFormBuilderElement): string =>
   saveItem(element).querySelector(".file-item-label")?.textContent ?? "";
-const fileError = (element: DatumFormBuilderElement): string =>
-  q(element, "[data-file-error-message]").textContent ?? "";
+const fileError = (element: DatumFormBuilderElement): string => q(element, "[data-file-error-message]").textContent;
 
 /** An edit that is in the form, so the definition differs from the saved one. */
 function edit(element: DatumFormBuilderElement, label = "Changed"): void {

@@ -52,7 +52,7 @@ export async function integrityProblem(
   if (wanted === undefined) {
     return `${what} was not loaded: its integrity "${integrity}" names no sha256, sha384 or sha512 digest`;
   }
-  const subtle = globalThis.crypto?.subtle;
+  const subtle = (globalThis as { crypto?: Partial<Crypto> }).crypto?.subtle;
   if (subtle === undefined) {
     return `${what} was not loaded: this page cannot compute a digest (Web Crypto needs a secure context, https or localhost)`;
   }

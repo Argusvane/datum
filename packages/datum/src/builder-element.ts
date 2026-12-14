@@ -597,7 +597,9 @@ export class DatumFormBuilderElement extends ElementBase {
       const root = definition.root;
       // The Submit button New seeds, untouched, is not work to lose: a New after a New asks nothing.
       if (
-        Object.values(root.children ?? {}).some((group) => (group ?? []).some((child) => !isStarterSubmitButton(child)))
+        Object.values<FormDefinition["root"][] | undefined>(root.children ?? {}).some((group) =>
+          (group ?? []).some((child) => !isStarterSubmitButton(child))
+        )
       ) {
         return false;
       }
@@ -1365,7 +1367,7 @@ export class DatumFormBuilderElement extends ElementBase {
       this.savedSignature !== undefined &&
       (JSON.stringify(this.definition) !== this.savedSignature || this.hasUnsavedChanges());
     // A phone's menu drawer says whether the form is saved.
-    const builder = this.root?.querySelector("datum-builder") as DatumBuilderElement | null;
+    const builder = this.root.querySelector("datum-builder") as DatumBuilderElement | null;
     if (builder) {
       if (this.savedSignature === undefined) {
         builder.saveState = undefined;
@@ -2235,7 +2237,7 @@ export class DatumFormBuilderElement extends ElementBase {
     return this.builderEl?.hiddenPanels ?? [...this.hiddenPanelsValue];
   }
 
-  public set hiddenPanels(value: string[]) {
+  public set hiddenPanels(value: string[] | null | undefined) {
     this.hiddenPanelsValue = [...(value ?? [])];
     if (this.builderEl) {
       this.builderEl.hiddenPanels = this.hiddenPanelsValue;
@@ -2252,7 +2254,7 @@ export class DatumFormBuilderElement extends ElementBase {
     return this.builderEl?.managedSettings ?? [...this.managedSettingsValue];
   }
 
-  public set managedSettings(value: string[]) {
+  public set managedSettings(value: string[] | null | undefined) {
     this.managedSettingsValue = [...(value ?? [])];
     if (this.builderEl) {
       this.builderEl.managedSettings = this.managedSettingsValue;
@@ -2959,7 +2961,9 @@ export class DatumFormBuilderElement extends ElementBase {
     this.modeStatusMarkup = "";
     // Retry on a failed side's card: the chunk is asked for again (the loaders forget a failed load).
     this.root.querySelector("[data-mode-status]")?.addEventListener("click", (event) => {
-      const side = (event.target as Element | null)?.closest?.("[data-mode-retry]")?.getAttribute("data-mode-retry");
+      const side = (event.target as Partial<Pick<Element, "closest">> | null)
+        ?.closest?.("[data-mode-retry]")
+        ?.getAttribute("data-mode-retry");
       if (side === "pdf" || side === "journeys") {
         // A second press while the chunk is coming does nothing (the busy button is aria-disabled).
         if (!this.retryingSides.has(side)) {
@@ -3297,7 +3301,7 @@ export class DatumFormBuilderElement extends ElementBase {
       } finally {
         this.reseeding = false;
       }
-      const held = this.heldInit;
+      const held = this.heldInit as DatumBuilderChangeDetail | undefined;
       this.heldInit = undefined;
       if (held) {
         this.emitFormChange(held);
@@ -3360,7 +3364,7 @@ export class DatumFormBuilderElement extends ElementBase {
       if (this.pdfModeValue) {
         // The layouts as edited stay in the definition, as the journeys do when they go off.
         const edited = this.pdfModeValue.pdfConfiguration;
-        if (edited && !this.featureEnabled("pdf")) {
+        if (!this.featureEnabled("pdf")) {
           this.seed = { ...this.seed, pdf: edited };
         }
         builder.removeMode(this.pdfModeValue.id);

@@ -82,9 +82,7 @@ describe("<datum-form> with the step-order controls", () => {
     await until(() => element.renderer?.shadowRoot?.querySelector("[data-step-container]"));
     const form = element.renderer!.shadowRoot!;
     const progress = (): Element =>
-      [...form.querySelectorAll('[aria-live="polite"]')].find((region) =>
-        /Step \d+ of 3/.test(region.textContent ?? "")
-      )!;
+      [...form.querySelectorAll('[aria-live="polite"]')].find((region) => /Step \d+ of 3/.test(region.textContent))!;
     const list = (): Element => form.querySelector("[data-step-status]")!;
     expect(before(progress(), list())).toBe(true);
 

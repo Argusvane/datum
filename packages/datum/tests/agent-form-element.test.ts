@@ -413,7 +413,7 @@ describe("sessions on the element", () => {
   it("a resumed begin_session redraws the banner with the new purpose, announces nothing new and moves no focus", async () => {
     const mounted = await mount();
     // Focus nowhere: the first begin takes it to Stop.
-    (document.activeElement as HTMLElement | null)?.blur?.();
+    (document.activeElement as Partial<Pick<HTMLElement, "blur">> | null)?.blur?.();
     await mounted.ok("begin_session", { purpose: "Filling your claim" });
     const stop = banner(mounted.element)!.querySelector<HTMLButtonElement>("[data-agent-stop]")!;
     expect(mounted.element.shadowRoot!.activeElement).toBe(stop);

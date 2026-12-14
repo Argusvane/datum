@@ -787,7 +787,7 @@ describe("the Print workspace by keyboard", () => {
     const option = (id: string): string | undefined =>
       [...root.querySelectorAll<HTMLOptionElement>("select[data-print-pick] option")]
         .find((entry) => entry.value === id)
-        ?.textContent?.trim();
+        ?.textContent.trim();
     expect(option("fullName")).toBe("Full name (text)");
     controller.setOptions({ locale: "fr-CA" });
     await until(() => option("fullName") === "Nom complet (text)");

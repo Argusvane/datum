@@ -63,14 +63,14 @@ const fieldFirst = (): LiveBinding => ({ ...createDatumBinding(), errorFocus: "f
 describe("<datum-form> accessibility.focusFirstError", () => {
   it("under a binding that sends focus to the field, takes it to the first field in error when left out", async () => {
     const { element, root } = await mount(undefined, fieldFirst());
-    await until(() => weekPanel(root)?.hidden);
+    await until(() => (weekPanel(root) as HTMLElement | null)?.hidden);
     await element.validate();
     await until(() => !weekPanel(root).hidden && root.activeElement === control(root, "weekNote"));
   });
 
   it("under the same binding, keeps focus on the summary and opens no tab when the definition says false", async () => {
     const { element, root } = await mount({ focusFirstError: false }, fieldFirst());
-    await until(() => weekPanel(root)?.hidden);
+    await until(() => (weekPanel(root) as HTMLElement | null)?.hidden);
     await element.validate();
     await until(
       () => summaryAlert(root) !== null && summaryAlert(root) !== undefined && root.activeElement === summaryAlert(root)
@@ -80,14 +80,14 @@ describe("<datum-form> accessibility.focusFirstError", () => {
 
   it("leaves Datum's own look going to the summary, opening the tab first, unless the definition says false", async () => {
     const standard = await mount(undefined);
-    await until(() => weekPanel(standard.root)?.hidden);
+    await until(() => (weekPanel(standard.root) as HTMLElement | null)?.hidden);
     await standard.element.validate();
     await until(() => onSummary(standard.root));
     expect(weekPanel(standard.root).hidden).toBe(false);
     document.body.innerHTML = "";
 
     const off = await mount({ focusFirstError: false });
-    await until(() => weekPanel(off.root)?.hidden);
+    await until(() => (weekPanel(off.root) as HTMLElement | null)?.hidden);
     await off.element.validate();
     await until(() => onSummary(off.root));
     expect(weekPanel(off.root).hidden).toBe(true);

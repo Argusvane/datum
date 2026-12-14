@@ -381,11 +381,10 @@ describe("the File menu offers no publishing line", () => {
 
 describe("one name for the preview in the minimal builder", () => {
   const barTry = (element: DatumBuilderElement): string =>
-    shell(element).querySelector("[data-try-it] [data-try-it-label]")!.textContent ?? "";
+    shell(element).querySelector("[data-try-it] [data-try-it-label]")!.textContent;
   const hiddenRow = (element: DatumBuilderElement): { label: string; note: string } => ({
-    label:
-      shell(element).querySelector('[data-show-hidden-field] [data-t^="view.showHidden.label"]')!.textContent ?? "",
-    note: shell(element).querySelector("#show-hidden-note")!.textContent ?? ""
+    label: shell(element).querySelector('[data-show-hidden-field] [data-t^="view.showHidden.label"]')!.textContent,
+    note: shell(element).querySelector("#show-hidden-note")!.textContent
   });
 
   it("says Preview, and speaks of no rules, where Try it and Logic are left out", async () => {

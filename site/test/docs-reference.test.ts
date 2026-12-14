@@ -91,7 +91,9 @@ describe("the docs site's pages", () => {
     const broken: string[] = [];
     for (const page of pages) {
       const name = page.replace(/\.md$/, "");
-      for (const [link, target, anchor] of prose(page).matchAll(/\]\((?:\/([\w-]+))?#([^)\s]+)\)/g)) {
+      for (const [link, target, anchor] of prose(page).matchAll(/\]\((?:\/([\w-]+))?#([^)\s]+)\)/g) as Iterable<
+        Array<string | undefined>
+      >) {
         if (!anchors.get(target ?? name)?.has(anchor!)) broken.push(`${page}: ${link}`);
       }
     }

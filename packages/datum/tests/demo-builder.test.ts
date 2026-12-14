@@ -54,7 +54,7 @@ async function runPage(): Promise<void> {
       continue;
     }
     // An inline module: what it imports is evaluated, top-level await and all, before its body.
-    const source = script.textContent ?? "";
+    const source = script.textContent;
     const imports = [...source.matchAll(STATIC_IMPORT)].map((match) => match[1]!);
     const body = source.replace(STATIC_IMPORT, "").replace(/\bimport\(/g, "load(");
     const AsyncFunction = Object.getPrototypeOf(async () => {}).constructor as new (

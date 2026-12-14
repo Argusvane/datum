@@ -141,9 +141,9 @@ export function reflectDescription(field: HTMLElement, box: HTMLElement | null |
   if (attribute) {
     // The component's own ids live in its goa-form-item's shadow root.
     const item = field.querySelector("goa-form-item");
-    const homes: Array<ShadowRoot | Document | undefined> = [
+    const homes: Array<Partial<NonElementParentNode> | undefined> = [
       item?.shadowRoot ?? undefined,
-      box.getRootNode() as ShadowRoot | Document
+      box.getRootNode() as Partial<NonElementParentNode>
     ];
     lastOwn.set(
       box,

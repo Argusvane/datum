@@ -44,14 +44,14 @@ function loadDemo(): DatumFormElement {
   return document.getElementById("form") as DatumFormElement;
 }
 
-const panel = (id: string): unknown => JSON.parse(document.getElementById(id)!.textContent ?? "{}");
+const panel = (id: string): unknown => JSON.parse(document.getElementById(id)!.textContent);
 
 /** The form as drawn: the renderer's shadow root. */
 const drawn = (form: DatumFormElement): ShadowRoot | null | undefined => form.renderer?.shadowRoot;
 
 /** The heading of the journey page shown, once it has painted ("Page 1 of 2: Your details" under a count). */
 const heading = (form: DatumFormElement): string | undefined =>
-  drawn(form)?.querySelector<HTMLElement>("[data-journey-heading]")?.textContent?.trim();
+  drawn(form)?.querySelector<HTMLElement>("[data-journey-heading]")?.textContent.trim();
 
 /** The page headed `title` has painted. */
 const shows = (form: DatumFormElement, title: string): boolean => heading(form)?.endsWith(title) === true;
@@ -174,6 +174,6 @@ describe("demo/presentation.html: a required field a presentation leaves out", (
     form.binding = WORDED_BINDING;
     await until(() => summary().includes("Annual income: Enter an answer"));
     expect(summary()).toEqual(["Annual income: Enter an answer", "Enter an answer"]);
-    expect(drawn(form)!.querySelector("a[href='#email']")?.textContent?.trim()).toBe("Enter an answer");
+    expect(drawn(form)!.querySelector("a[href='#email']")?.textContent.trim()).toBe("Enter an answer");
   });
 });

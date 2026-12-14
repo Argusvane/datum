@@ -24,9 +24,9 @@ export function hideConstructedSheets(): () => void {
  * what a root is styled with reads both.
  */
 export function rootCss(root: Document | ShadowRoot): string {
-  const elements = Array.from(root.querySelectorAll("style"), (style) => style.textContent ?? "");
-  const adopted = Array.from(root.adoptedStyleSheets ?? [], (sheet) =>
-    Array.from(sheet.cssRules, (rule) => rule.cssText).join("\n")
-  );
+  const elements = Array.from(root.querySelectorAll("style"), (style) => style.textContent);
+  // `hideConstructedSheets` removes the property, so it may be absent.
+  const sheets = (root as Partial<Pick<DocumentOrShadowRoot, "adoptedStyleSheets">>).adoptedStyleSheets;
+  const adopted = Array.from(sheets ?? [], (sheet) => Array.from(sheet.cssRules, (rule) => rule.cssText).join("\n"));
   return [...elements, ...adopted].join("\n");
 }

@@ -104,7 +104,7 @@ describe("the Variables panel", () => {
     expect(item.getAttribute("aria-selected")).toBe("true");
     expect(panel(element).hidden).toBe(false);
     // The panel's body is a chunk of its own, fetched on this first open.
-    await until(() => panelRoot(element)?.querySelector(".variables-head"));
+    await until(() => (panelRoot(element) as ShadowRoot | null)?.querySelector(".variables-head"));
     expect(panelRoot(element).querySelector(".variables-head")?.textContent).toBe("Variables");
 
     // The form's tab: the Rules tab's paths — a field is its id wherever it sits, a repeating

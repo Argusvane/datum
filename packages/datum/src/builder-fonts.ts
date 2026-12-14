@@ -36,6 +36,6 @@ export function loadBuilderFonts(doc: Document = document, base: string = import
   link.rel = "stylesheet";
   link.href = url;
   link.setAttribute(BUILDER_FONT_ATTRIBUTE, url);
-  (doc.head ?? doc.documentElement).append(link);
+  ((doc.head as HTMLHeadElement | null) ?? doc.documentElement).append(link);
   return [link];
 }

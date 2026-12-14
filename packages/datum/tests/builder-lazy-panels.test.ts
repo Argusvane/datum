@@ -208,7 +208,7 @@ describe("the lazy Header & footer and Variables panels", () => {
 
     formPanelRoot(element).querySelector<HTMLButtonElement>('[data-chrome-open="footer"]')!.click();
     expect(element.builder!.panel).toBe("chrome");
-    await until(() => (deepActive() as HTMLElement | null)?.closest?.('[data-chrome-region="footer"]'));
+    await until(() => (deepActive() as HTMLElement | null)?.closest('[data-chrome-region="footer"]'));
     expect(fetches.chrome).toBe(2);
     // The empty footer's Add picker is its first control, as when the panel was eager.
     expect((deepActive() as HTMLElement).dataset.chromeAddType).toBe("");

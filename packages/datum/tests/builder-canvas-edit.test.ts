@@ -66,7 +66,7 @@ async function mount(definition: FormDefinition = sampleDefinition()): Promise<D
   const element = document.createElement("datum-form-builder");
   element.definition = definition;
   document.body.append(element);
-  await until(() => form(element)?.querySelector('[data-component-id="fullName"]'));
+  await until(() => (form(element) as ShadowRoot | null)?.querySelector('[data-component-id="fullName"]'));
   await settle();
   return element;
 }

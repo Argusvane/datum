@@ -50,7 +50,7 @@ describe("a validation code is worded for the filler", () => {
     const form = await painted(element);
     await element.validate({ focus: false });
     await until(() => summaryOf(form));
-    const summary = summaryOf(form)!.textContent ?? "";
+    const summary = summaryOf(form)!.textContent;
     expect(summary).toContain("Full name: This field is required");
     expect(summary).not.toMatch(/Full name: required\b/);
     expect(describedBy(control(form, "fullName"))).toBe("This field is required");

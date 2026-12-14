@@ -232,7 +232,7 @@ export function createFields(lit: Lit): {
         ?required=${s.required && !s.disabled}
         error-message=${ifDefined(messageOf(s.errors))}
         language=${languageOf(s.locale)}
-        @change=${(event: CustomEvent<{ value?: string }>) => {
+        @change=${(event: CustomEvent<{ value?: string } | undefined>) => {
           on.input(String(event.detail?.value ?? valueOf(event)));
           on.commit();
         }}
@@ -271,7 +271,7 @@ export function createFields(lit: Lit): {
         ?required=${s.required && !s.disabled}
         error-message=${ifDefined(messageOf(s.errors))}
         language=${languageOf(s.locale)}
-        @change=${(event: CustomEvent<{ value?: string }>) => {
+        @change=${(event: CustomEvent<{ value?: string } | undefined>) => {
           on.input(String(event.detail?.value ?? valueOf(event)));
           on.commit();
         }}
@@ -309,7 +309,7 @@ export function createFields(lit: Lit): {
         ?required=${s.required && !s.disabled}
         error-message=${ifDefined(messageOf(s.errors))}
         language=${languageOf(s.locale)}
-        @change=${(event: CustomEvent<{ value?: string[] }>) => {
+        @change=${(event: CustomEvent<{ value?: string[] } | undefined>) => {
           on.input([...(event.detail?.value ?? [])]);
           on.commit();
         }}

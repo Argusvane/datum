@@ -295,7 +295,7 @@ describe("Try it's Journey card holds the journey's map", () => {
     const [about] = nodes(element);
     const map = mapOf(element)!;
     controller.setProperty(about!, "title", "Who you are");
-    await until(() => map.textContent?.includes("Who you are"));
+    await until(() => map.textContent.includes("Who you are"));
     expect(mapOf(element)).toBe(map);
     expect(marks(element).current).toEqual([about]);
   });

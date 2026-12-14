@@ -150,7 +150,7 @@ describe("a PDF module that is not there", () => {
     // The form text is the page's to reword.
     element.texts = { pdfUnavailable: "Pas de PDF pour l'instant." };
     element.renderer!.shadowRoot!.querySelector<HTMLElement>('[data-button-action="pdf"]')!.click();
-    await until(() => element.shadowRoot!.querySelector("[data-pdf-error]")?.textContent?.includes("Pas de PDF"));
+    await until(() => element.shadowRoot!.querySelector("[data-pdf-error]")?.textContent.includes("Pas de PDF"));
     await settle();
     expect(unhandled).toEqual([]);
   });

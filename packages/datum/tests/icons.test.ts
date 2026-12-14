@@ -93,7 +93,7 @@ describe("icon sets on <datum-form-builder>", () => {
     await until(() => renderer.querySelector(".db-handle"));
     expect(renderer.querySelector(`.db-handle svg.${ICON_FALLBACK_CLASS}`)).toBeTruthy();
     expect(
-      [...renderer.querySelectorAll("style")].some((style) => style.textContent?.includes("font-family: Acme"))
+      [...renderer.querySelectorAll("style")].some((style) => style.textContent.includes("font-family: Acme"))
     ).toBe(true);
   });
 

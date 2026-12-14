@@ -596,7 +596,7 @@ describe("<datum-form features>: translations", () => {
     const { element } = mount({ features: "translations", "language-switcher": "", locale: "fr-CA" });
     const root = await painted(element);
     expect(root.querySelector("[data-locale-switch]")).not.toBeNull();
-    await until(() => root.textContent?.includes("Nom complet"));
+    await until(() => root.textContent.includes("Nom complet"));
   });
 });
 

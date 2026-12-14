@@ -121,7 +121,7 @@ function renderEvidence(container: HTMLElement): void {
     matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth";
   /** One row: the first shown cell's height plus the rule between rows. */
   const row = (): number => {
-    const first = shown()[0];
+    const first = shown().at(0);
     return first ? first.offsetHeight + parseFloat(getComputedStyle(grid).borderTopWidth) : 0;
   };
   function update(): void {

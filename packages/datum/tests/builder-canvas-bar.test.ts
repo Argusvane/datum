@@ -37,7 +37,9 @@ async function mount(attributes: Record<string, string> = {}): Promise<DatumForm
   element.definition = sampleDefinition();
   document.body.append(element);
   await until(
-    () => shell(element)?.querySelector("[data-full-window]") && canvas(element)?.querySelector(".canvas-page")
+    () =>
+      (shell(element) as ShadowRoot | null)?.querySelector("[data-full-window]") &&
+      (canvas(element) as ShadowRoot | null)?.querySelector(".canvas-page")
   );
   return element;
 }

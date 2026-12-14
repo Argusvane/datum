@@ -92,7 +92,6 @@ async function typeName(element: DatumBuilderElement, value: string): Promise<vo
   input.dispatchEvent(new Event("change", { bubbles: true, composed: true }));
   await until(
     () =>
-      element.controller &&
       (canvasEl(element) as unknown as { previewRuntime(): { state(): { values: Record<string, unknown> } } })
         .previewRuntime()
         .state().values.fullName === value
@@ -270,7 +269,7 @@ describe("Submit in Try it", () => {
     await until(() =>
       renderer(element)
         .shadowRoot.querySelector("[data-datum-summary] [role=alert]")
-        ?.textContent?.includes("Not today.")
+        ?.textContent.includes("Not today.")
     );
     expect(panel.querySelector("[data-try-submit]")!.textContent).toContain("Refused");
 

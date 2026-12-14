@@ -87,7 +87,8 @@ describe("demo forms", () => {
       const labelled = labelledNodes(definition.root);
       expect(labelled.length, entry.id).toBeGreaterThan(0);
       for (const node of labelled) {
-        const components = french?.components as Record<string, Record<string, { text?: unknown }>> | undefined;
+        const components = french?.components as
+          Partial<Record<string, Partial<Record<string, { text?: unknown }>>>> | undefined;
         const text = components?.[node.id]?.label?.text;
         expect(typeof text === "string" && text !== "", `${entry.id}: ${node.id}`).toBe(true);
       }

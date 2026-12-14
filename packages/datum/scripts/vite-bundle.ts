@@ -70,7 +70,7 @@ export function legalCommentsSidecar(base: string): Plugin {
     apply: "build",
     async renderChunk(code) {
       const result = await transform(code, { loader: "js", legalComments: "external", charset: "utf8" });
-      for (const comment of (result.legalComments ?? "").split(/\n(?=\/[*/])/)) {
+      for (const comment of ((result.legalComments as string | undefined) ?? "").split(/\n(?=\/[*/])/)) {
         // The same header indented by another module's depth is the same comment.
         const text = comment
           .trim()

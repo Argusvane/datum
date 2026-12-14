@@ -200,7 +200,7 @@ export function journeyTitleOf(heading: Element | null | undefined): string | un
     return undefined;
   }
   const count = heading.querySelector(".datum-form__journey-progress")?.textContent ?? "";
-  const text = heading.textContent ?? "";
+  const text = heading.textContent;
   return (text.startsWith(count) ? text.slice(count.length) : text).trim();
 }
 export const journeyHeading = (el: DatumFormElement) =>
