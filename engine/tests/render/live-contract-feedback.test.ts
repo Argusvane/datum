@@ -272,7 +272,7 @@ describe("a binding's own kinds", () => {
 
   it("draws a form whose binding sets kinds to null, as one with no kinds", async () => {
     // A host's JavaScript can hand over any value; the types only say what a TypeScript host may.
-    const binding = createBinding(lit, { kinds: null as unknown as undefined });
+    const binding = createBinding(lit, { kinds: null } as never);
     const m = await mounted(definitionOf([{ id: "name", type: "text", configuration: { label: "Name" } }]), {
       binding,
       datum: DATUM,
