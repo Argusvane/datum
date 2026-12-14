@@ -71,7 +71,8 @@ import {
   type TestsSlot,
   type TestsSlotWord
 } from "./tests-completions.js";
-import type { MountTestsEditor, TestsCompletions, TestsEditorMark, TestsEditorProblem } from "./tests-model.js";
+import type { TestsCompletions, TestsEditorMark, TestsEditorProblem } from "./tests-model.js";
+import type { MountTestsEditor } from "./tests-editor-mount.js";
 import {
   MARK_KEYS,
   SHOWN_CLASS,

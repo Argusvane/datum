@@ -122,6 +122,8 @@ Every change the builder makes to a definition is a `BuilderCommand` with `execu
 
 `CommandHistory` keeps the done and undone stacks; running a new command clears what could be redone. `TreeEditor` publishes a mutation event for each execute, undo and redo, so undo history, audit and collaboration hang on one stream. The tree exposes location lookup and nested configuration path get, set and remove, and the builder has no other way to write to it, which keeps the behavior renderer-agnostic and testable without a DOM.
 
+A builder feature keeps its state and decisions in a model (`*-model.ts`) and draws it in a view (a `*-surface.ts`, a dialog, an editor) that a loader brings in. The models, and everything they import, are typechecked with no DOM library (`engine/tsconfig.builder-models.json`, part of `npm run typecheck`): a model that reaches for the page, or imports a view, fails the build.
+
 Whether an add or a move is valid comes from the component's own definition: `canAcceptInSlot` (`builder/tree-editor/slot-constraints.ts`) resolves the parent's slots through the component registry (`createParentConstraintsResolverFromRegistry`) and rejects a child that breaks `multiple`, `max` or `allowedTypes`, a child placed in a leaf, and a form placed inside another component. A type the registry does not know is unconstrained until it is registered.
 
 ### The property editor is composed from capabilities

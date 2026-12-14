@@ -14,7 +14,7 @@
  * Pure functions over plain data, so the surface stays a painter and this stays testable
  * without a DOM.
  */
-import type { TranslatableText } from "../controller/builder-controller.js";
+import type { TranslatableText } from "../controller/translatable-text.js";
 import type { LocalizationConfiguration } from "../../core/schema/types.js";
 import {
   TRANSLATION_KINDS,

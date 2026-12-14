@@ -48,7 +48,6 @@ import type {
   BuilderTestsOpenRuleDetail,
   BuilderTestsStatusDetail,
   CanvasScenarioShowing,
-  TestsEditor,
   TestsEditorMark,
   TestsEditorOptions,
   TestsEditorProblem,
@@ -63,6 +62,7 @@ import type {
   TestsShowingGivens,
   TestsWords
 } from "../form-tests/tests-model.js";
+import type { TestsEditor } from "../form-tests/tests-editor-mount.js";
 import type { FormulaFunctionSignature } from "../../core/expressions/formula-types.js";
 import { formulaFunctionSignatures } from "../../core/expressions/function-table.js";
 import { canDefineCustomElements } from "../../render/web-component/custom-element-base.js";

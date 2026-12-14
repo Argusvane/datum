@@ -139,6 +139,10 @@ The engine's tests sit in `engine/tests/<layer>/`, one folder per layer of `engi
 (`integration`, `form-tests`), the shared fixtures are in `fixtures`, and a helper that tests in several folders use
 sits in `engine/tests` itself.
 
+A builder feature keeps its state and decisions in a `*-model.ts` and draws them in a view. `npm run typecheck`
+compiles every `*-model.ts` under `engine/form-engine/builder`, and what it imports, with no DOM library
+(`engine/tsconfig.builder-models.json`), so a model that uses the page or imports a view fails there.
+
 ## Generated files
 
 Do not edit these by hand; change the source and regenerate. Each has a `--check` form that CI or a test runs.

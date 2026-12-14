@@ -286,24 +286,6 @@ export interface TestsEditorOptions {
   onSubmit?(): void;
 }
 
-export interface TestsEditor {
-  readonly element: HTMLElement;
-  getText(): string;
-  /** Replaces the text; the caret stays on its line when `keepCaret`, else goes to the end. */
-  setText(text: string, options?: { keepCaret?: boolean }): void;
-  /** Inserts a statement on its own line after the caret's line (or at the end), indented like its neighbours, and moves the caret to it. `afterLine` places it after that 1-based line instead; `focus: false` leaves the focus where it is (Record and Assert this write while the canvas holds it). */
-  insertLine(text: string, options?: { afterLine?: number; focus?: boolean }): void;
-  setMarks(marks: readonly TestsEditorMark[]): void;
-  setProblems(problems: readonly TestsEditorProblem[]): void;
-  /** Focuses the box; with `line`, puts the caret at that line's start and scrolls it into view. */
-  focus(line?: number): void;
-  /** The caret's 1-based line. */
-  caretLine(): number;
-  destroy(): void;
-}
-
-export type MountTestsEditor = (parent: HTMLElement, options: TestsEditorOptions) => TestsEditor;
-
 // --- the panel's events ------------------------------------------------------------------------
 
 /** Detail of `builder-tests-status`, raised by the panel after every run and parse: the strip's badge reads `failed`. */
