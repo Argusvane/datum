@@ -954,6 +954,8 @@ describe("editing a journey", () => {
     expect(errors.filter((message) => message.includes("cannot be saved as it stands"))).toHaveLength(1);
     expect(errors.some((message) => message.includes("could not be kept"))).toBe(false);
     // A title edit while the repeat stands says the same reason once more only if it differs.
+    controller.setProperty(pages(controller)[0]!.id, "title", "About us");
+    expect(errors.filter((message) => message.includes("cannot be saved as it stands"))).toHaveLength(1);
     controller.setProperty(more.id, "pageId", "more");
     expect(mode.journey?.pages.map((page) => page.id)).toEqual(["about", "more", "finish"]);
   });
