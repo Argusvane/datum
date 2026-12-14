@@ -1,6 +1,17 @@
-import type { CollectionCapability, RowContext } from "../../core/schema/collection.js";
+import type { CollectionCapability, CollectionOperations, RowContext } from "../../core/schema/collection.js";
+
+/** A collection as the runtime registered it from the definition. */
+export interface RegisteredCollection {
+  /** The repeating section's or data grid's component. */
+  componentId: string;
+  /** Which of add, remove and reorder its rows allow. */
+  operations: CollectionOperations;
+  /** The fields of one entry (`sku`, `address.city`): what an empty row holds a key for. */
+  itemFields: string[];
+}
 
 export class CollectionRuntime {
+  private readonly registered = new Map<string, RegisteredCollection>();
   private readonly rows = new Map<string, Record<string, unknown>[]>();
   /**
    * One key per entry, parallel to `rows`: an entry keeps its key while it is added, moved or
@@ -28,6 +39,19 @@ export class CollectionRuntime {
       this.keys.set(collectionPath, current);
     }
     return current;
+  }
+
+  /** Every collection registered, by its path. */
+  public get collections(): ReadonlyMap<string, RegisteredCollection> {
+    return this.registered;
+  }
+
+  /** Registers a collection of the definition, with no rows yet. */
+  public register(collectionPath: string, collection: RegisteredCollection): void {
+    this.registered.set(collectionPath, collection);
+    if (!this.rows.has(collectionPath)) {
+      this.rows.set(collectionPath, []);
+    }
   }
 
   public initialize(capability: CollectionCapability): void {
