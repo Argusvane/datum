@@ -2032,7 +2032,11 @@ export class DatumBuilderPropertiesElement extends BuilderPanelElement {
     });
 
     this.root.addEventListener("click", (event) => {
-      const target = event.target as Element;
+      // A click a script dispatches on the shadow root itself has no element to act on.
+      if (!(event.target instanceof Element)) {
+        return;
+      }
+      const target = event.target;
       if (target.closest("[data-panel-toggle]")) {
         this.toggleCollapsed();
         return;
