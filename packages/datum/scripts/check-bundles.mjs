@@ -346,7 +346,11 @@ for (const [name, budget] of Object.entries(BUDGETS_KB)) {
 // shares it once the PDF service reads the calendar day from the core, so the core chunk's rule leaves
 // it in the entry. A page loads the same modules; the two files, compressed apart, are 488 B larger
 // together (measured 579,844 B; gate set about 500 B above).
-const GZIP_GATE = { "datum-form.js": 235_150, "datum-builder.js": 580_350 };
+// Both raised when the runtime's answer-shape rules, its submission signing, envelopes and handlers
+// became classes of their own beside FormRuntime: the same code reached through a field, and each
+// class's constructor (measured datum-form.js 235,362 B, datum-builder.js 580,442 B; each gate set
+// about 500 B above).
+const GZIP_GATE = { "datum-form.js": 235_850, "datum-builder.js": 580_950 };
 const pairGzip = (name) =>
   [name, ...coreOf(name.replace(/\.js$/, ""))].reduce(
     (total, part) => total + gzipSync(readFileSync(join(dist, part)), { level: 9, mtime: 0 }).length,
