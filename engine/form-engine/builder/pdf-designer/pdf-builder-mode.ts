@@ -155,7 +155,8 @@ import { loadPdfDesigner, type PdfDesignerModule } from "./pdf-designer-loader.j
 import type { AddPopover, PreviewDialog } from "./pdf-designer-panels.js";
 import { PDF_DESIGNER_PANEL_STYLES } from "./pdf-panel-styles.js";
 import { MODAL_INSET, followModalBox } from "../web-component/shared/modal-place.js";
-import { holdRemotePdfImages, isRemoteContentConfirmed } from "../web-component/shared/remote-images.js";
+import { holdRemotePdfImages } from "../web-component/shared/remote-images.js";
+import { isRemoteContentConfirmed } from "../remote-content.js";
 import {
   embeddedTemplateProblem,
   sameTemplate,

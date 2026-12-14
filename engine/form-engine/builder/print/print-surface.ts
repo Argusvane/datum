@@ -69,13 +69,8 @@ import { defaultFormText } from "../../core/localization/form-texts.js";
 import { rendererSpellingOf } from "../../core/text/placeholders.js";
 import { loadTestsPanel } from "../form-tests/tests-panel-loader.js";
 import { missingSlotPaths, printValuePaths } from "./print-slot-bindings.js";
-import {
-  confirmRemoteContent,
-  holdRemoteImages,
-  isRemoteContentConfirmed,
-  onRemoteContentConfirmed,
-  pageOf
-} from "../web-component/shared/remote-images.js";
+import { holdRemoteImages, pageOf } from "../web-component/shared/remote-images.js";
+import { confirmRemoteContent, isRemoteContentConfirmed, onRemoteContentConfirmed } from "../remote-content.js";
 import {
   clearComponentPrintEdits,
   componentLabel,

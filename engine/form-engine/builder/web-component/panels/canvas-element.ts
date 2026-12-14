@@ -68,12 +68,8 @@ import {
 } from "../builder-shared.js";
 import { rovingToolbar } from "../shared/toolbar-roving.js";
 import { kernelJsonAnswers } from "../../../core/state/submittable-fold.js";
-import {
-  guardRemoteImages,
-  isRemoteContentConfirmed,
-  newRemoteLoadToken,
-  remoteImageCreationScope
-} from "../shared/remote-images.js";
+import { guardRemoteImages, remoteImageCreationScope } from "../shared/remote-images.js";
+import { isRemoteContentConfirmed, newRemoteLoadToken } from "../../remote-content.js";
 import { removesReferences, type FormulaFunctionsSource } from "./panel-shared.js";
 import { BuilderPanelElement } from "./panel-element.js";
 import {

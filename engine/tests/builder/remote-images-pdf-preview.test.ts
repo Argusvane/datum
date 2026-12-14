@@ -7,10 +7,7 @@ import {
   type PdfBuilderMode,
   type PdfBuilderModeOptions
 } from "../../form-engine/builder/pdf-designer/pdf-builder-mode.js";
-import {
-  confirmRemoteContent,
-  resetRemoteImageConfirmations
-} from "../../form-engine/builder/web-component/shared/remote-images.js";
+import { confirmRemoteContent, resetRemoteImageConfirmations } from "../../form-engine/builder/remote-content.js";
 import type { PdfConfiguration } from "../../form-engine/core/schema/pdf-layout.js";
 import type { ComponentNode } from "../../form-engine/core/schema/types.js";
 import type { FormState } from "../../form-engine/core/state/form-state.js";
