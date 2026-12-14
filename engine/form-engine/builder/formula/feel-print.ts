@@ -363,7 +363,7 @@ class Printer {
     }
   }
 
-  private printLiteral(value: string | number | boolean | null, path: string | undefined): void {
+  private printLiteral(value: unknown, path: string | undefined): void {
     if (typeof value === "string") {
       const label = path !== undefined ? this.options.optionLabelOf?.(path, value) : undefined;
       const shown = label ?? value;
@@ -379,7 +379,14 @@ class Printer {
       this.push("keyword", "null", { value: "null" });
       return;
     }
-    this.push("keyword", value ? "true" : "false", { value: value ? "true" : "false" });
+    if (typeof value === "boolean") {
+      this.push("keyword", value ? "true" : "false", { value: value ? "true" : "false" });
+      return;
+    }
+    // A list or a record (a choice's default, stored as JSON) has no formula spelling: shown as its
+    // JSON, which reads back as no formula rather than as some other value.
+    const text = JSON.stringify(value) as string | undefined;
+    this.push("value", text ?? "null", { value: text ?? "null" });
   }
 
   private printPath(path: string): void {
