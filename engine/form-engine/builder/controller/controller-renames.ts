@@ -186,7 +186,7 @@ export function renameWith(
       // The rules inside a row follow every key the step moved, the id's part included; a tree
       // whose owner follows the id itself still has the moves the id does not explain followed.
       const keyMoves: ValuePathMove[] = [];
-      if (controller.renameFollowsRulesOption === false) {
+      if (controller.modeHooks.renameFollowsRules === false) {
         keyMoves.push(...moves);
       } else {
         for (const [id, now] of buildDataPaths(tree.getRoot())) {
@@ -208,7 +208,7 @@ export function renameWith(
         })
       );
       const followedById =
-        controller.renameFollowsRulesOption === false
+        controller.modeHooks.renameFollowsRules === false
           ? { rules: [], unparsed: [] }
           : followRenameInRules(controller, tree, currentId, nextId);
       const followed = { rules: [...new Set([...followedById.rules, ...rowRules])], unparsed: followedById.unparsed };

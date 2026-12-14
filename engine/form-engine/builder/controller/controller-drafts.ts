@@ -327,10 +327,10 @@ export function commitDraft(
   // so a Save has none to commit and none to take translations away with.
   const isRoot = componentId === controller.rootId();
   const nextConfiguration = (() => {
-    const edited = controller.normalizeCommitHook ? controller.editedNode(componentId) : undefined;
+    const edited = controller.modeHooks.normalizeCommit ? controller.editedNode(componentId) : undefined;
     return (
       (edited &&
-        controller.normalizeCommitHook?.(
+        controller.modeHooks.normalizeCommit?.(
           { ...edited, configuration: draft.configuration },
           controller.editor.snapshot()
         )) ??
