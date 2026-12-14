@@ -238,24 +238,23 @@ export class SoftwareAuthenticator {
   public container(
     behaviour: { createError?: Error; getError?: Error; refuseUnknownAllowList?: boolean } = {}
   ): CredentialsContainer {
-    const self = this;
     return {
-      async create(options?: CredentialCreationOptions): Promise<Credential | null> {
+      create: async (options?: CredentialCreationOptions): Promise<Credential | null> => {
         const request = options?.publicKey;
         if (!request) {
           throw new TypeError("no publicKey options");
         }
-        self.calls.create.push(request);
+        this.calls.create.push(request);
         if (behaviour.createError) {
           throw behaviour.createError;
         }
-        self.userHandle = bytesToBase64Url(new Uint8Array(request.user.id as ArrayBuffer));
-        const authenticatorData = self.authenticatorData({}, true);
+        this.userHandle = bytesToBase64Url(new Uint8Array(request.user.id as ArrayBuffer));
+        const authenticatorData = this.authenticatorData({}, true);
         const clientDataJSON = new TextEncoder().encode(
           JSON.stringify({
             type: "webauthn.create",
             challenge: bytesToBase64Url(new Uint8Array(request.challenge as ArrayBuffer)),
-            origin: self.origin,
+            origin: this.origin,
             crossOrigin: false
           })
         );
@@ -267,27 +266,27 @@ export class SoftwareAuthenticator {
           ])
         );
         return {
-          id: self.id,
+          id: this.id,
           type: "public-key",
-          rawId: bufferOf(self.credentialId),
+          rawId: bufferOf(this.credentialId),
           authenticatorAttachment: "cross-platform",
           response: {
             clientDataJSON: bufferOf(clientDataJSON),
             attestationObject: bufferOf(attestationObject),
-            getPublicKey: () => bufferOf(self.publicKeySpki),
-            getPublicKeyAlgorithm: () => self.algorithm,
-            getTransports: () => self.options.transports ?? ["usb"],
+            getPublicKey: () => bufferOf(this.publicKeySpki),
+            getPublicKeyAlgorithm: () => this.algorithm,
+            getTransports: () => this.options.transports ?? ["usb"],
             getAuthenticatorData: () => bufferOf(authenticatorData)
           },
           getClientExtensionResults: () => ({})
         } as unknown as Credential;
       },
-      async get(options?: CredentialRequestOptions): Promise<Credential | null> {
+      get: async (options?: CredentialRequestOptions): Promise<Credential | null> => {
         const request = options?.publicKey;
         if (!request) {
           throw new TypeError("no publicKey options");
         }
-        self.calls.get.push(request);
+        this.calls.get.push(request);
         if (behaviour.getError) {
           throw behaviour.getError;
         }
@@ -295,17 +294,17 @@ export class SoftwareAuthenticator {
         if (
           behaviour.refuseUnknownAllowList !== false &&
           allowed.length > 0 &&
-          !allowed.some((entry) => bytesToBase64Url(new Uint8Array(entry.id as ArrayBuffer)) === self.id)
+          !allowed.some((entry) => bytesToBase64Url(new Uint8Array(entry.id as ArrayBuffer)) === this.id)
         ) {
           throw Object.assign(new Error("The operation either timed out or was not allowed."), {
             name: "NotAllowedError"
           });
         }
-        const assertion = await self.assert(new Uint8Array(request.challenge as ArrayBuffer));
+        const assertion = await this.assert(new Uint8Array(request.challenge as ArrayBuffer));
         return {
-          id: self.id,
+          id: this.id,
           type: "public-key",
-          rawId: bufferOf(self.credentialId),
+          rawId: bufferOf(this.credentialId),
           response: {
             clientDataJSON: bufferOf(base64UrlToBytes(assertion.clientDataJSON)),
             authenticatorData: bufferOf(base64UrlToBytes(assertion.authenticatorData)),

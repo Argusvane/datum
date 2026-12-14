@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import type { FormDefinition } from "@argusvane/datum-engine";
 import "../src/builder.js";
 import type { DatumFormBuilderElement } from "../src/builder.js";
 import { until } from "./helpers.js";
@@ -18,12 +19,13 @@ afterEach(() => {
  */
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
-const wrap = (children: unknown[]): any => ({
-  id: "guard",
-  version: "1.0.0",
-  schemaVersion: "1",
-  root: { id: "root", type: "form", configuration: {}, children: { content: children } }
-});
+const wrap = (children: unknown[]): FormDefinition =>
+  ({
+    id: "guard",
+    version: "1.0.0",
+    schemaVersion: "1",
+    root: { id: "root", type: "form", configuration: {}, children: { content: children } }
+  }) as unknown as FormDefinition;
 const field = (id: string, extra?: unknown) => ({
   id,
   type: "text",

@@ -451,7 +451,9 @@ export async function runBehaviour(binding, options = {}) {
   }
   const summary = { pass: 0, fail: 0, skip: 0, known: 0 };
   for (const r of results) summary[r.status] += 1;
-  const exit = summary.fail > 0 ? 1 : summary.pass === 0 ? 2 : 0;
+  let exit = 0;
+  if (summary.fail > 0) exit = 1;
+  else if (summary.pass === 0) exit = 2;
   log(
     `behaviour ${pkg.id}: ${summary.pass} pass, ${summary.fail} fail, ${summary.skip} skip${summary.known > 0 ? `, ${summary.known} known` : ""}`
   );

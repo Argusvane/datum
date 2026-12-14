@@ -7,7 +7,7 @@ import {
   kernelRegexRisky,
   kernelRegexTooDeep
 } from "../../form-engine/core/expressions/compile.js";
-import { kernelStructureCheck } from "../../form-engine/core/expressions/definition-structure.js";
+
 import {
   kernelFormulaClone,
   kernelFormulaMaxDepth,

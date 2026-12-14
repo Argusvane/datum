@@ -7,7 +7,6 @@ import {
   capabilityAnswers,
   fieldCapabilitiesOf,
   type LiveBinding,
-  type NumberFieldState,
   type TextFieldState
 } from "../../form-engine/render/live/contract.js";
 import { createFieldsFeature } from "../../form-engine/render/live/fields.js";

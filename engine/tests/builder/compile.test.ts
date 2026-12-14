@@ -1335,7 +1335,12 @@ describe("kernelConditionKind and the condition.notBoolean warning", () => {
 
   it("keeps kernelCallResultKind in step with the function table's return kinds", () => {
     for (const row of FORMULA_FUNCTION_TABLE) {
-      const expected = row.returns === "boolean" ? "boolean" : row.returns === "any" ? "unknown" : "other";
+      let expected = "other";
+      if (row.returns === "boolean") {
+        expected = "boolean";
+      } else if (row.returns === "any") {
+        expected = "unknown";
+      }
       expect(kernelCallResultKind(row.name), row.name).toBe(expected);
     }
     expect(kernelCallResultKind("somePluginFunction")).toBe("unknown");

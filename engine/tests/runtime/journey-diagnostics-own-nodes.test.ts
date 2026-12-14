@@ -558,20 +558,16 @@ describe("map.unknown-target, map.target-unusable, map.target-conflict: what an 
         (diagnostic) =>
           diagnostic.code.startsWith("map.") && diagnostic.ownNodeId === "sum" && diagnostic.rule !== undefined
       );
+      let refusal = "map.target-conflict";
+      if (target === "ghost") {
+        refusal = "map.unknown-target";
+      } else if (candidates.indexOf(target) < 7) {
+        refusal = "map.target-unusable";
+      }
       expect(
         found.map((diagnostic) => diagnostic.code),
         target
-      ).toEqual(
-        used
-          ? []
-          : [
-              target === "ghost"
-                ? "map.unknown-target"
-                : candidates.indexOf(target) < 7
-                  ? "map.target-unusable"
-                  : "map.target-conflict"
-            ]
-      );
+      ).toEqual(used ? [] : [refusal]);
       expect(runtimeOf(root, journey).presentationIndex()?.workedOutOf.sum?.targetId, target).toBe(
         used ? target : undefined
       );
@@ -954,12 +950,6 @@ describe("map.sources-conditional: a required field worked out only from fields 
 });
 
 describe("own.hides-form-field and map.target-hidden: visibility that is not the own node's to decide", () => {
-  const hiddenRoot = (): ComponentNode =>
-    rootWith(
-      field("secret", "text", { configuration: { label: "Secret", hidden: true } }),
-      field("maybe", "text", { rules: { visibleWhen: eq("name", "x") } })
-    );
-
   it("own.hides-form-field: an alias, a worked-out value or a layout holding a reference with a visibility rule or set hidden — and the runtime shows it all the same", () => {
     const journey = journeyOf(
       [

@@ -137,7 +137,10 @@ describe("builder remote image confirmation", () => {
     const el = document.createElement("datum-form-builder") as DatumFormBuilderElement;
     document.body.append(el);
     await until(() => el.builder?.shadowRoot?.querySelector("datum-builder-canvas"));
-    const canvas = el.builder!.shadowRoot!.querySelector("datum-builder-canvas") as any;
+    const canvas = el.builder!.shadowRoot!.querySelector("datum-builder-canvas") as HTMLElement & {
+      ctrl: unknown;
+      controller: unknown;
+    };
     const controller = canvas.ctrl;
     canvas.controller = undefined;
     canvas.controller = controller;

@@ -72,7 +72,6 @@ async function open() {
   return api;
 }
 const wrap = (id) => `__probe.root.querySelector('.datum-live-field[data-component-id="${id}"]')`;
-const deep = `(root, sel, out = []) => { for (const el of root.querySelectorAll('*')) { if (el.matches(sel)) out.push(el); if (el.shadowRoot) arguments.callee(el.shadowRoot, sel, out); } return out; }`;
 
 async function probe(id, run) {
   let p;
@@ -84,7 +83,9 @@ async function probe(id, run) {
   } finally {
     try {
       p?.close();
-    } catch {}
+    } catch {
+      // Closing only tidies up: a page that fails to close does not change the probe's result.
+    }
   }
 }
 
@@ -378,9 +379,7 @@ try {
       "DO-03",
       `the date state's missingParts (documented "in drawn order") for a year-only date drawn month, day, year: ${seen} (the renderer's date state builder is configured by the host's features with Datum's order, not the binding's)`
     );
-    const link = await p.ev(
-      `(() => { const a = [...__probe.root.querySelectorAll('.datum-live-summary a, .datum-live-summary gcds-error-summary')]; return a.length; })()`
-    );
+
     // The state the adapter receives: read through a throwaway adapter is not possible from here; ask the focus target instead.
     const dbg = await p.ev(
       `JSON.stringify({ has: !!__probe.root.querySelector('gcds-error-summary'), links: __probe.root.querySelector('gcds-error-summary')?.getAttribute('error-links'), anchors: __probe.root.querySelector('gcds-error-summary')?.shadowRoot?.querySelectorAll('a').length })`

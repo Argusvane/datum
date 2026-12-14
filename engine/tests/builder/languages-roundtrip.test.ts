@@ -58,7 +58,7 @@ describe("every format gives a translation and its fingerprint back", () => {
       const owner = `c${rnd(5)}`;
       const translation = word();
       const base: ExchangeText = {
-        address: addressOf.option(owner, word().replace(/\u0000/g, "") || "v", "label"),
+        address: addressOf.option(owner, word().replaceAll("\u0000", "") || "v", "label"),
         default: def,
         group: "options",
         where: word(),

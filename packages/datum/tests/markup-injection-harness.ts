@@ -39,6 +39,7 @@ export function scan(root: ParentNode, hits: Hit[] = []): Hit[] {
         });
       }
       if (
+        // eslint-disable-next-line no-control-regex -- drops the C0 controls and spaces a browser ignores in a URL's scheme
         /^\s*(javascript|vbscript):/i.test(attr.value.replace(/[\u0000- ]/g, "")) &&
         ["href", "src", "action", "formaction", "xlink:href", "data"].includes(name)
       ) {
@@ -67,7 +68,7 @@ export function summary(hits: Hit[]): string[] {
   ].sort();
 }
 
-import type { FormDefinition } from "@argusvane/datum-engine";
+import type { ComponentNode, FormDefinition } from "@argusvane/datum-engine";
 
 /** A tagged payload for every text-like configuration key, on every component type. */
 export function hostileConfig(origin: string, extra: Record<string, unknown> = {}): Record<string, unknown> {
@@ -220,16 +221,19 @@ export function coverage(root: ParentNode, seen: Set<string> = new Set()): Set<s
 export const raw = (origin: string): string => `<img data-pwn=${origin} src=x onerror=window.__pwn=1>`;
 
 export function hostileFull(): FormDefinition {
-  const def: any = hostileDefinition();
+  const def = hostileDefinition();
   const ids: string[] = [];
-  const walk = (n: any) => {
+  const walk = (n: ComponentNode) => {
     ids.push(n.id);
-    for (const g of Object.values(n.children ?? {})) for (const c of g as any[]) walk(c);
+    for (const g of Object.values(n.children ?? {})) for (const c of g) walk(c);
   };
   walk(def.root);
   const textIds = ids.filter((i) => /text\d+\.id|textarea\d/.test(i));
-  def.root.children.content[0].rules = { visibleWhen: `1 = 1 and "${raw("rule.str")}" != "x"`, requiredWhen: `true` };
-  def.root.children.content.push({
+  def.root.children!.content![0]!.rules = {
+    visibleWhen: `1 = 1 and "${raw("rule.str")}" != "x"`,
+    requiredWhen: `true`
+  };
+  def.root.children!.content!.push({
     id: "selSrc",
     type: "select",
     configuration: {
@@ -248,13 +252,13 @@ export function hostileFull(): FormDefinition {
             id: payload("page1.id"),
             title: payload("page1.title"),
             description: payload("page1.desc"),
-            components: [textIds[0], textIds[1]],
+            components: [textIds[0]!, textIds[1]!],
             routes: [{ to: payload("page2.id"), when: `1 = 1` }]
           },
           {
             id: payload("page2.id"),
             title: payload("page2.title"),
-            components: [textIds[2] ?? textIds[0]],
+            components: [(textIds[2] ?? textIds[0])!],
             routes: [{ to: "$end" }],
             texts: { continue: payload("page2.text.continue") }
           }
@@ -303,7 +307,7 @@ export function hostileFull(): FormDefinition {
         kind: "template",
         name: payload("layout2.name"),
         template: { storage: "base64", name: payload("tpl.name"), type: "application/pdf", size: 5, data: "JVBERi0=" },
-        fields: [{ pdfField: payload("tpl.pdfField"), source: { kind: "component", componentId: textIds[0] } }],
+        fields: [{ pdfField: payload("tpl.pdfField"), source: { kind: "component", componentId: textIds[0]! } }],
         areas: [
           {
             id: payload("area.id"),
@@ -317,7 +321,7 @@ export function hostileFull(): FormDefinition {
       }
     ]
   };
-  def.root.configuration.chrome = {
+  (def.root.configuration as Record<string, unknown>).chrome = {
     frame: "outlined",
     header: [
       { type: "heading", text: payload("chrome.heading") },

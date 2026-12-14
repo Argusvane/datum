@@ -6,9 +6,7 @@ import { FormStateStore } from "../../form-engine/core/state/form-state.js";
 import { ComponentTree } from "../../form-engine/core/tree/component-tree.js";
 import type { ValidationContext } from "../../form-engine/core/schema/contracts.js";
 import type { ComponentNode, FormDefinition } from "../../form-engine/core/schema/types.js";
-import type { Journey, JourneyPage } from "../../form-engine/core/schema/journey.js";
-import type { JourneyView } from "../../form-engine/core/journey/journey-types.js";
-import { journeyPageFormIds } from "../../form-engine/core/schema/journey.js";
+
 import type { FormError } from "../../form-engine/core/errors/form-error.js";
 import { EMAIL_PRESET_MESSAGE, EMAIL_PRESET_PATTERN } from "../../form-engine/core/schema/control-hints.js";
 import { DEFAULT_VALIDATION_MESSAGES } from "../../form-engine/core/localization/validation-messages.js";

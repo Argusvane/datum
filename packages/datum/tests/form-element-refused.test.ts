@@ -140,8 +140,9 @@ describe("<datum-form> definitions that repeat an id or loop", () => {
   });
 
   it("a definition with a component that is its own ancestor is refused with a message", () => {
-    const root: any = { id: "root", type: "form", configuration: {}, children: { content: [] } };
-    const section: any = { id: "s", type: "container", configuration: {}, children: { content: [] } };
+    type Node = { id: string; type: string; configuration: object; children: { content: unknown[] } };
+    const root: Node = { id: "root", type: "form", configuration: {}, children: { content: [] } };
+    const section: Node = { id: "s", type: "container", configuration: {}, children: { content: [] } };
     section.children.content.push({ id: "t", type: "text", configuration: { label: "t" } }, root);
     root.children.content.push(section);
     const definition = { id: "cyc", version: "1", schemaVersion: "1", root };

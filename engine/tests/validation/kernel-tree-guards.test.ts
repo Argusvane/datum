@@ -23,11 +23,7 @@ import {
   createInProcessWasmValidationHost
 } from "../../form-engine/validation/wasm/in-process-host.js";
 import { runInspect } from "../../form-engine/validation/wasm/portable-kernel.js";
-import {
-  JsonWasmAbi,
-  WASM_ABI_VERSION,
-  stableStringify
-} from "../../form-engine/validation/wasm/wasm-validation-host.js";
+import { JsonWasmAbi, WASM_ABI_VERSION } from "../../form-engine/validation/wasm/wasm-validation-host.js";
 
 /**
  * An expression tree is the compiled copy's shape, never an author's: a rule written as one,

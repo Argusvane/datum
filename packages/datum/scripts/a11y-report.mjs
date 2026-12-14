@@ -98,7 +98,10 @@ const esc = (text) =>
     .replace(/\n/g, " ");
 const anchor = (id) => `#${id.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`;
 const criterionLabel = (id) => (CRITERIA[id] ? `${id} ${CRITERIA[id][1]} (${CRITERIA[id][0]})` : id);
-const sortByString = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
+const sortByString = (a, b) => {
+  if (a < b) return -1;
+  return a > b ? 1 : 0;
+};
 
 /** Every finding of one variant, across the two layers, in the report's own shape. */
 function findingsFor(variant, markup, browser) {

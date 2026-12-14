@@ -30,13 +30,13 @@ export function createContainers(lit: Lit, datum?: LiveBinding): Record<string, 
   const { html, ifDefined, nothing } = lit;
 
   const datumEntry = datum?.components["fieldset"];
-  const datumGroup = (Array.isArray(datumEntry) ? datumEntry : datumEntry === undefined ? [] : [datumEntry]).find(
+  const datumGroup = (datumEntry === undefined ? [] : [datumEntry].flat()).find(
     (adapter): adapter is GroupAdapter => adapter.kind === "group"
   );
   const datumTabsEntry = datum?.components["tabs"];
-  const datumTabs = (
-    Array.isArray(datumTabsEntry) ? datumTabsEntry : datumTabsEntry === undefined ? [] : [datumTabsEntry]
-  ).find((adapter): adapter is TabsAdapter => adapter.kind === "tabs");
+  const datumTabs = (datumTabsEntry === undefined ? [] : [datumTabsEntry].flat()).find(
+    (adapter): adapter is TabsAdapter => adapter.kind === "tabs"
+  );
 
   const headingIn = createHeading(lit);
 

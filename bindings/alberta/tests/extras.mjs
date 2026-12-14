@@ -72,7 +72,9 @@ async function probe(id, run) {
   } finally {
     try {
       await p?.close();
-    } catch {}
+    } catch {
+      // Closing only tidies up: a page that fails to close does not change the probe's result.
+    }
   }
 }
 

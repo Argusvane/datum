@@ -207,7 +207,13 @@ export function stripComments(source) {
     if (/\s/.test(c)) {
       gap = true;
     } else {
-      word = /[\w$]/.test(c) ? (!gap && /[\w$]/.test(last) ? word + c : c) : "";
+      if (!/[\w$]/.test(c)) {
+        word = "";
+      } else if (!gap && /[\w$]/.test(last)) {
+        word += c;
+      } else {
+        word = c;
+      }
       last = c;
       gap = false;
     }

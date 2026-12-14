@@ -112,7 +112,12 @@ function snapshot(patch: Partial<FormTestSnapshot> = {}): FormTestSnapshot {
 
 const context = {
   componentIdOf: (path: string) => (Object.prototype.hasOwnProperty.call(ids, path) ? ids[path] : undefined),
-  typeOf: (id: string) => (id === "c_topics" ? "checkboxes" : id === "c_agree" ? "checkbox" : "text"),
+  typeOf: (id: string) => {
+    if (id === "c_topics") {
+      return "checkboxes";
+    }
+    return id === "c_agree" ? "checkbox" : "text";
+  },
   evaluate: (expression: Expression, values: Record<string, unknown>) => evaluateExpression(expression, { values })
 };
 

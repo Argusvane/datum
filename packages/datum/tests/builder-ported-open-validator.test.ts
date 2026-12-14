@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import type { FormDefinition } from "@argusvane/datum-engine";
 import "../src/builder.js";
 import type { DatumFormBuilderElement } from "../src/builder.js";
 import { formDefinitionProblem, toFormDefinition } from "../src/support.js";
@@ -19,13 +20,14 @@ afterEach(() => {
 const form = (
   extra: Record<string, unknown> = {},
   children: unknown = { content: [{ id: "fullName", type: "text", configuration: { label: "Full name" } }] }
-): any => ({
-  id: "f",
-  version: "1.0.0",
-  schemaVersion: "1",
-  root: { id: "root", type: "form", configuration: {}, children },
-  ...extra
-});
+): FormDefinition =>
+  ({
+    id: "f",
+    version: "1.0.0",
+    schemaVersion: "1",
+    root: { id: "root", type: "form", configuration: {}, children },
+    ...extra
+  }) as unknown as FormDefinition;
 
 const problem = (extra: Record<string, unknown>, children?: unknown): string | undefined =>
   formDefinitionProblem(form(extra, children));

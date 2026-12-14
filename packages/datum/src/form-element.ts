@@ -910,22 +910,20 @@ export class DatumFormElement extends ElementBase {
           break;
         case "signing-scope": {
           const { scope: _scope, ...rest } = this.signingValue ?? {};
-          this.signing =
-            value === null
-              ? Object.keys(rest).length > 0
-                ? rest
-                : undefined
-              : { ...rest, scope: oneOf("signing-scope", SUBMISSION_SIGNING_SCOPES, value) };
+          if (value === null) {
+            this.signing = Object.keys(rest).length > 0 ? rest : undefined;
+          } else {
+            this.signing = { ...rest, scope: oneOf("signing-scope", SUBMISSION_SIGNING_SCOPES, value) };
+          }
           break;
         }
         case "signing-placement": {
           const { placement: _placement, ...rest } = this.signingValue ?? {};
-          this.signing =
-            value === null
-              ? Object.keys(rest).length > 0
-                ? rest
-                : undefined
-              : { ...rest, placement: oneOf("signing-placement", SUBMISSION_SIGNING_PLACEMENTS, value) };
+          if (value === null) {
+            this.signing = Object.keys(rest).length > 0 ? rest : undefined;
+          } else {
+            this.signing = { ...rest, placement: oneOf("signing-placement", SUBMISSION_SIGNING_PLACEMENTS, value) };
+          }
           break;
         }
         case "sign-with":
@@ -1892,8 +1890,11 @@ export class DatumFormElement extends ElementBase {
   }
 
   public set dataSources(value: DatumFormDataSources | undefined) {
-    this.dataSourcesValue =
-      value === undefined || value === null ? undefined : isDataSourceSet(value) ? value : defineDataSources(value);
+    if (value === undefined || value === null) {
+      this.dataSourcesValue = undefined;
+    } else {
+      this.dataSourcesValue = isDataSourceSet(value) ? value : defineDataSources(value);
+    }
     this.request("runtime");
   }
 
@@ -3840,7 +3841,12 @@ export class DatumFormElement extends ElementBase {
     let asked: string | string[] = requested;
     if (requested.trim().toLowerCase() === "auto") {
       const nav = typeof navigator === "undefined" ? undefined : navigator;
-      const languages = nav?.languages?.length ? [...nav.languages] : nav?.language ? [nav.language] : [];
+      let languages: string[] = [];
+      if (nav?.languages?.length) {
+        languages = [...nav.languages];
+      } else if (nav?.language) {
+        languages = [nav.language];
+      }
       if (supported.length === 0) {
         return languages[0];
       }

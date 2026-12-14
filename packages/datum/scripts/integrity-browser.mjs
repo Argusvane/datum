@@ -207,12 +207,12 @@ const server = createServer((request, response) => {
     response.end(SCRIPTS[path]);
     return;
   }
-  const file =
-    path === "/pkg/integrity.json"
-      ? manifestPath
-      : path.startsWith("/pkg/dist/")
-        ? normalize(join(dist, path.slice("/pkg/dist/".length)))
-        : undefined;
+  let file;
+  if (path === "/pkg/integrity.json") {
+    file = manifestPath;
+  } else if (path.startsWith("/pkg/dist/")) {
+    file = normalize(join(dist, path.slice("/pkg/dist/".length)));
+  }
   if (
     !file ||
     (file !== manifestPath && !file.startsWith(dist + sep)) ||

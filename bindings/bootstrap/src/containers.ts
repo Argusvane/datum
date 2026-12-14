@@ -219,6 +219,10 @@ export function createContainers(lit: Lit) {
           </tr></thead>`
         : nothing;
 
+      const filled = stacked
+        ? rows
+        : html`<div class="table-responsive"><table class="table align-top datum-bs-grid">${head}<tbody>${rows}</tbody></table></div>`;
+
       const described = [
         s.legend !== undefined && s.hint !== undefined ? s.hintId : undefined,
         s.errors.length > 0 ? s.errorId : undefined
@@ -226,13 +230,7 @@ export function createContainers(lit: Lit) {
       return html`<fieldset id=${s.id} class=${cls("mb-3", ...s.classNames)} aria-describedby=${ifDefined(described.length > 0 ? described.join(" ") : undefined)}>
         ${s.legend !== undefined ? html`<legend id="${s.key}__group-label" class=${s.hideLegend ? "visually-hidden" : legendSize(s.level)}>${s.legend}${requiredOf(s)}</legend>` : nothing}
         ${s.legend !== undefined && s.hint !== undefined ? html`<div id=${ifDefined(s.hintId)} class="form-text mt-0 mb-3">${s.hint}</div>` : nothing}
-        ${
-          s.rows.length === 0
-            ? html`<p class="form-text">${s.captions.empty}</p>`
-            : stacked
-              ? rows
-              : html`<div class="table-responsive"><table class="table align-top datum-bs-grid">${head}<tbody>${rows}</tbody></table></div>`
-        }
+        ${s.rows.length === 0 ? html`<p class="form-text">${s.captions.empty}</p>` : filled}
         ${s.errors.length > 0 && s.errorId !== undefined ? html`<div id=${s.errorId} class="invalid-feedback d-block mb-2">${s.errors.join("; ")}</div>` : nothing}
         ${
           s.offers.add

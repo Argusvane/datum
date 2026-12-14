@@ -1,7 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import "../src/builder.js";
-import type { DatumFormBuilderElement } from "../src/builder.js";
 
 import { sampleDefinition, until } from "./helpers.js";
 

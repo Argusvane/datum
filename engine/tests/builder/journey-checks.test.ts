@@ -820,7 +820,14 @@ describe("the findings card's entries and the Form fields panel's rows", () => {
       new Set([questionNode(view.tree, 0, 0).id])
     );
     const severities = entries.map((entry) => entry.severity);
-    expect(severities).toEqual([...severities].sort((a, b) => (a === b ? 0 : a === "error" ? -1 : 1)));
+    expect(severities).toEqual(
+      [...severities].sort((a, b) => {
+        if (a === b) {
+          return 0;
+        }
+        return a === "error" ? -1 : 1;
+      })
+    );
     const email = entries.find((entry) => entry.message.startsWith("Email is required"));
     expect(email).toMatchObject({
       severity: "error",

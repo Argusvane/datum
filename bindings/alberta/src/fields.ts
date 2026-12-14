@@ -514,12 +514,12 @@ export function createFields(lit: Lit) {
   };
 
   // ── Button: goa-button ─────────────────────────────────────────────────────────────────────
-  const buttonType = (variant: string | undefined): "primary" | "secondary" | "tertiary" =>
-    variant === "secondary" || variant === "light" || variant === "dark"
-      ? "secondary"
-      : variant === "tertiary" || variant === "link"
-        ? "tertiary"
-        : "primary";
+  const buttonType = (variant: string | undefined): "primary" | "secondary" | "tertiary" => {
+    if (variant === "secondary" || variant === "light" || variant === "dark") {
+      return "secondary";
+    }
+    return variant === "tertiary" || variant === "link" ? "tertiary" : "primary";
+  };
   const button: FieldAdapter<ButtonFieldState> = {
     kind: "field",
     name: "goa-button",

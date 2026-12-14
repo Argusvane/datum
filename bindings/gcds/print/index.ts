@@ -286,14 +286,14 @@ body { animation: none !important; opacity: 1 !important; }
           html`<tr>${grid.showRowNumbers && html`<th scope="row" class="gp-rownum" title="${row.label}">${index + 1}</th>`}${row.cells.map((cell) => (blank ? html`<td class="gp-cell--blank"></td>` : html`<td class="datum-print__answer">${cellHtml(cell, context, filled)}</td>`))}</tr>`
       );
       // No rows given: words on an answers print, an empty box on a filled one.
-      const none =
-        grid.rows.length > 0
-          ? undefined
-          : filled
-            ? filledBox(context, 1, undefined)
-            : !blank
-              ? html`<p class="gp-empty">${model.words.notAnswered}</p>`
-              : undefined;
+      let none: ReturnType<typeof filledBox> | undefined;
+      if (grid.rows.length === 0) {
+        if (filled) {
+          none = filledBox(context, 1, undefined);
+        } else if (!blank) {
+          none = html`<p class="gp-empty">${model.words.notAnswered}</p>`;
+        }
+      }
       return html`<section class="gp-group">${grid.legend !== undefined && heading(grid.level, `gp-legend gp-legend--${n} datum-print__keep`, grid.legend)}${grid.hint !== undefined && html`<p class="gp-hint datum-print__keep">${grid.hint}</p>`}${grid.note !== undefined && html`<p class="gp-hint gp-note datum-print__keep">${grid.note}</p>`}${grid.rows.length > 0 && html`<table class="gp-table"><thead>${head}</thead><tbody>${rows}</tbody></table>`}${none}</section>`;
     },
     content: (node, { html }) => html`<div class="gp-content">${node.html}</div>`

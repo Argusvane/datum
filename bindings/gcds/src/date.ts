@@ -87,7 +87,12 @@ export function createDate(
       const hintId = `hint-${s.id}`;
       const errorId = `error-message-${s.id}`;
       const partDescribedBy = invalid ? errorId : undefined;
-      const describedBy = s.describedBy.map((id) => (id === s.hintId ? hintId : id === s.errorId ? errorId : id));
+      const describedBy = s.describedBy.map((id) => {
+        if (id === s.hintId) {
+          return hintId;
+        }
+        return id === s.errorId ? errorId : id;
+      });
       const report = (event: Event, interim: boolean): void => {
         const group = (event.currentTarget as Element).closest("[data-date-parts]");
         if (group) {

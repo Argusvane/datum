@@ -16,8 +16,15 @@ import {
  */
 
 const instance = new InProcessWasmHostAdapter().instantiate([], new JsonWasmAbi());
-const ask = (request: Record<string, unknown>): any =>
-  JSON.parse(instance.inspect!(stableStringify({ abi: WASM_ABI_VERSION, op: "test", ...request })) as string);
+/** The test op's answer as these tests read it: the steps of each scenario of the report. */
+interface TestAnswer {
+  report: { scenarios: Array<{ steps: unknown[] }> };
+}
+
+const ask = (request: Record<string, unknown>): TestAnswer =>
+  JSON.parse(
+    instance.inspect!(stableStringify({ abi: WASM_ABI_VERSION, op: "test", ...request })) as string
+  ) as TestAnswer;
 
 function definition(configuration: Record<string, unknown>): Record<string, unknown> {
   return {
@@ -61,7 +68,7 @@ describe("the test op: a set past the last row", () => {
     const started = Date.now();
     const answer = ask({ definition: definition(configuration), tests: scenario(index) });
     expect(Date.now() - started).toBeLessThan(2000);
-    expect(answer.report.scenarios[0].steps).toEqual([
+    expect(answer.report.scenarios[0]?.steps).toEqual([
       {
         code: "action.refused",
         line: 2,
@@ -79,7 +86,7 @@ describe("the test op: index spellings the row reader does not take", () => {
       const started = Date.now();
       const answer = ask({ definition: definition({ maxRows: 3 }), tests: `test "rows"\n  set ${path} = "x"\n` });
       expect(Date.now() - started).toBeLessThan(500);
-      expect(answer.report.scenarios[0].steps).toEqual([{ line: 2, status: "ran" }]);
+      expect(answer.report.scenarios[0]?.steps).toEqual([{ line: 2, status: "ran" }]);
     }
   );
 });

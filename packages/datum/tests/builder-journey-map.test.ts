@@ -137,12 +137,6 @@ function canvasRoot(element: DatumFormBuilderElement): ShadowRoot {
   return shell(element).querySelector("datum-builder-canvas")!.shadowRoot!;
 }
 
-function sheet(element: DatumFormBuilderElement): ShadowRoot | undefined {
-  const canvas = shell(element).querySelector("datum-builder-canvas") as
-    (HTMLElement & { previewRoot(): ShadowRoot | undefined }) | null;
-  return canvas?.previewRoot();
-}
-
 /** The journeys side, on the journey's map: a journey opens on it, whatever its number of steps. */
 async function openJourneys(element: DatumFormBuilderElement): Promise<void> {
   await until(() => element.builder?.shadowRoot?.querySelector("datum-builder-canvas"));

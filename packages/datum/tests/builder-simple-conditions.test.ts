@@ -86,12 +86,6 @@ const propertiesEl = (element: DatumFormBuilderElement): HTMLElement =>
   shell(element).querySelector("datum-builder-properties") as HTMLElement;
 const properties = (element: DatumFormBuilderElement): ShadowRoot => propertiesEl(element).shadowRoot!;
 
-function sheet(element: DatumFormBuilderElement): ShadowRoot | undefined {
-  const canvas = shell(element).querySelector("datum-builder-canvas") as
-    (HTMLElement & { previewRoot(): ShadowRoot | undefined }) | null;
-  return canvas?.previewRoot();
-}
-
 async function openRoute(element: DatumFormBuilderElement): Promise<string> {
   element.mode = "journeys";
   // The journey opens on its map: the route is selected through its controller, which needs no cards.

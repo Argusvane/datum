@@ -33,7 +33,12 @@ const dist = join(pkgRoot, "dist");
 const licencesDir = join(pkgRoot, "notices", "licenses");
 const mdFile = join(repo, "THIRD_PARTY_NOTICES.md");
 
-const mode = process.argv.includes("--write") ? "write" : process.argv.includes("--check") ? "check" : null;
+let mode = null;
+if (process.argv.includes("--write")) {
+  mode = "write";
+} else if (process.argv.includes("--check")) {
+  mode = "check";
+}
 if (mode === null) {
   console.error("usage: node scripts/notices.mjs --write | --check");
   process.exit(2);
@@ -208,7 +213,7 @@ for (const [id, body] of Object.entries(BLOCKS)) {
 }
 expected.set(mdFile, md);
 
-for (const [host, { file, modules, extra }] of Object.entries(HOSTS)) {
+for (const { file, modules, extra } of Object.values(HOSTS)) {
   const notices = readJson(file);
   for (const [module, spec] of Object.entries(modules)) {
     const hand = (notices.modules[module] ?? []).filter((row) => row.generated !== true);

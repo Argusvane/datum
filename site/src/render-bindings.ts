@@ -45,8 +45,6 @@ function link(href: string, text: string, className?: string): HTMLAnchorElement
   return anchor;
 }
 
-const plural = (n: number, one: string, many = `${one}s`): string => `${n} ${n === 1 ? one : many}`;
-
 /** The page of a binding, relative so the site works under any base. */
 export const pageOf = (id: string): string => `./binding-${id}.html`;
 

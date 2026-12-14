@@ -52,6 +52,13 @@ import {
  */
 const UNTITLED_LABEL = "Untitled field";
 
+/** The data grid's layout choices as the inspector names them. */
+const DATA_GRID_LAYOUT_LABELS: Record<(typeof DATA_GRID_LAYOUTS)[number], string> = {
+  auto: "Automatic",
+  table: "Table",
+  stacked: "Stacked"
+};
+
 /**
  * The two choices a new select, radio group or checkboxes starts with, so
  * the control draws something to pick and the author edits rather than creates. Only an add
@@ -534,7 +541,7 @@ function dataGridDefinition(): ComponentDefinition {
           defaultValue: "auto",
           choices: DATA_GRID_LAYOUTS.map((layout) => ({
             value: layout,
-            label: layout === "auto" ? "Automatic" : layout === "table" ? "Table" : "Stacked"
+            label: DATA_GRID_LAYOUT_LABELS[layout]
           }))
         },
         {

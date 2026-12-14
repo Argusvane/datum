@@ -2284,20 +2284,6 @@ describe("diagnoseJourney over pages holding nodes of their own", () => {
 
 describe("the pages every submittable path takes (journeyCertainWalk)", () => {
   const not = (name: string): string => `not(${name})`;
-  const form: ComponentNode = {
-    id: "root",
-    type: "form",
-    configuration: {},
-    children: {
-      content: [
-        { id: "fullName", type: "text", configuration: { required: true } },
-        { id: "eligible", type: "checkbox", configuration: {} },
-        { id: "partnerName", type: "text", configuration: { required: true } },
-        { id: "notes", type: "text", configuration: { required: true } },
-        { id: "remark", type: "text", configuration: {} }
-      ]
-    }
-  };
 
   it("reads which pages every path that can be submitted takes, and where a new page would be", () => {
     const walk = journeyCertainWalk({

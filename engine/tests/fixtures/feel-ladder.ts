@@ -169,21 +169,27 @@ export function wideFormula(fields: number): string {
   return `sum(${Array.from({ length: fields }, (_, i) => `f${String(i)}`).join(", ")})`;
 }
 
+/** A value for field `f<i>`, shaped to its kind. */
+function ladderValue(kind: (typeof KINDS)[number] | undefined, i: number): unknown {
+  switch (kind) {
+    case "number":
+      return i;
+    case "select":
+      return "a";
+    case "checkboxes":
+      return ["a", "b"];
+    case "date":
+      return "2026-03-01";
+    default:
+      return `text ${String(i)}`;
+  }
+}
+
 /** Values for ids f0..f(n-1), shaped to each field kind. */
 export function ladderValues(n: number): Record<string, unknown> {
   const values: Record<string, unknown> = {};
   for (let i = 0; i < n; i += 1) {
-    const kind = KINDS[i % KINDS.length];
-    values[`f${String(i)}`] =
-      kind === "number"
-        ? i
-        : kind === "select"
-          ? "a"
-          : kind === "checkboxes"
-            ? ["a", "b"]
-            : kind === "date"
-              ? "2026-03-01"
-              : `text ${String(i)}`;
+    values[`f${String(i)}`] = ladderValue(KINDS[i % KINDS.length], i);
   }
   return values;
 }

@@ -42,11 +42,15 @@ function tinyWoff(): { woff: Uint8Array<ArrayBuffer>; sfnt: Uint8Array<ArrayBuff
   return { woff, sfnt };
 }
 
+function urlOf(input: URL | Request): string {
+  return input instanceof URL ? input.href : input.url;
+}
+
 function fetchStub(): { calls: string[]; fetch: typeof fetch } {
   const calls: string[] = [];
   const { woff } = tinyWoff();
   const stub = vi.fn(async (input: RequestInfo | URL) => {
-    const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
+    const url = typeof input === "string" ? input : urlOf(input);
     calls.push(url);
     return new Response(url.endsWith(".woff") ? woff : TTF, { status: 200 });
   });

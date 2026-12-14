@@ -534,14 +534,20 @@ export function createFields(lit: Lit, datum: LiveBinding) {
   // ── Button ─────────────────────────────────────────────────────────────────────────────────
 
   /** Datum's variants in USWDS's: secondary is the outline button, danger USWDS's red `secondary`, dark and light its gray `base`. */
-  const buttonVariant = (variant: string | undefined): string | false =>
-    variant === "secondary" || variant === "light"
-      ? "usa-button--outline"
-      : variant === "danger" || variant === "warning"
-        ? "usa-button--secondary"
-        : variant === "dark"
-          ? "usa-button--base"
-          : false;
+  const buttonVariant = (variant: string | undefined): string | false => {
+    switch (variant) {
+      case "secondary":
+      case "light":
+        return "usa-button--outline";
+      case "danger":
+      case "warning":
+        return "usa-button--secondary";
+      case "dark":
+        return "usa-button--base";
+      default:
+        return false;
+    }
+  };
 
   const button: FieldAdapter<FieldState> = {
     kind: "field",

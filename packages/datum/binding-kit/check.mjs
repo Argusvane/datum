@@ -202,7 +202,7 @@ export async function runCheck(binding, options = {}) {
         const code = existsSync(file)
           ? await runScript(file, ["--port", String(await pickPort(options.port))], pkg.dir, log)
           : (log(`  FAIL ${script}: no such file`), 1);
-        const mapped = code === 0 ? 0 : code === 1 ? 1 : 4;
+        const mapped = code === 0 || code === 1 ? code : 4;
         log(`  ${script}: ${mapped === 0 ? "ok" : `exit ${code}`}`);
         if (RANK[mapped] > RANK[exit]) exit = mapped;
       }

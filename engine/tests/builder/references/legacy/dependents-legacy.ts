@@ -547,7 +547,13 @@ function pdfDependents(configuration: PdfConfiguration | undefined, ids: Readonl
       }
       for (const area of Array.isArray(layout.areas) ? layout.areas : []) {
         if (isRecord(area) && sourceReads(area.source, ids)) {
-          push("area", typeof area.label === "string" ? area.label : typeof area.id === "string" ? area.id : undefined);
+          let name: string | undefined;
+          if (typeof area.label === "string") {
+            name = area.label;
+          } else if (typeof area.id === "string") {
+            name = area.id;
+          }
+          push("area", name);
         }
       }
     }
@@ -664,7 +670,12 @@ function clearPage(page: Record<string, unknown>, ids: ReadonlySet<string>): Rec
   let next: Record<string, unknown> = page;
   if (Array.isArray(page.components)) {
     const kept = page.components
-      .map((entry) => (typeof entry === "string" ? (ids.has(entry) ? undefined : entry) : clearOwnedNode(entry, ids)))
+      .map((entry) => {
+        if (typeof entry === "string") {
+          return ids.has(entry) ? undefined : entry;
+        }
+        return clearOwnedNode(entry, ids);
+      })
       .filter((entry) => entry !== undefined);
     if (
       kept.length !== page.components.length ||

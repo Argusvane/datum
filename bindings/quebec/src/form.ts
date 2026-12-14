@@ -59,7 +59,13 @@ export function createForm(lit: Lit) {
       state.title !== undefined
         ? headingAt(lit, state.headingLevel, { className: "datum-qc-notice-heading" }, html`${kindWord}${state.title}`)
         : nothing;
-    const body = html`${title}${state.message !== undefined ? html`<p>${state.title !== undefined ? nothing : kindWord}${state.message}</p>` : state.title === undefined ? kindWord : nothing}${
+    let message: TemplateResult | typeof nothing = nothing;
+    if (state.message !== undefined) {
+      message = html`<p>${state.title !== undefined ? nothing : kindWord}${state.message}</p>`;
+    } else if (state.title === undefined) {
+      message = kindWord;
+    }
+    const body = html`${title}${message}${
       state.details.length > 0
         ? html`<dl class="datum-qc-receipt-details">${state.details.map((detail) => html`<div><dt>${detail.label}</dt><dd>${detail.value}</dd></div>`)}</dl>`
         : nothing

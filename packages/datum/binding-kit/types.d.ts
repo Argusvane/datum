@@ -31,7 +31,7 @@ declare module "@argusvane/datum-conformance-suite/binding-check" {
     playwright?: unknown;
   }): Promise<{
     server: { port: number };
-    browser: { newContext(options?: object): Promise<any>; version(): string };
+    browser: { newContext(options?: object): Promise<unknown>; version(): string };
     context: unknown;
     name: string;
     version: string;

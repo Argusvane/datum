@@ -140,7 +140,10 @@ function texts(start = rootEl) {
   const push = (text, f) => {
     const t = text.replace(/\s+/g, " ").trim();
     if (!t || (f.sr && f.ah)) return;
-    lines.push((f.lv ? "[live] " : "") + (f.ah ? "[visual] " : f.sr ? "[sr] " : "") + t);
+    let hidden = "";
+    if (f.ah) hidden = "[visual] ";
+    else if (f.sr) hidden = "[sr] ";
+    lines.push((f.lv ? "[live] " : "") + hidden + t);
   };
   const walk = (node, f) => {
     if (node.nodeType === 3) return push(node.textContent, f);

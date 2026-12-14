@@ -31,7 +31,7 @@ import { SubmissionModeRegistry } from "../../form-engine/core/submission/submis
 import { ValidationPipeline } from "../../form-engine/validation/core/validation-pipeline.js";
 import { createFieldConstraintsStage } from "../../form-engine/validation/core/field-constraints.js";
 import { FormRuntime } from "../../form-engine/runtime/browser/form-runtime.js";
-import { presentationForm, publicVariant } from "../fixtures/presentation-form.js";
+import { presentationForm } from "../fixtures/presentation-form.js";
 import { sourceHash, type FormTranslations } from "../../form-engine/core/localization/translations.js";
 
 const resolver: DataSourceResolver = { resolveDataSource: async () => undefined };
@@ -605,7 +605,7 @@ describe("journey pages with nodes of their own", () => {
     );
     expect(html).toContain('aria-describedby="income_total__worked-out"');
     // Worded by the page's texts like its neighbours.
-    const output = await buildRuntimeRenderOutput(runtime, "interactive");
+    await buildRuntimeRenderOutput(runtime, "interactive");
     unmountAll();
     const reworded = await drawDatum(
       definitionOf([]),

@@ -1178,7 +1178,7 @@ async function until(check: () => unknown): Promise<void> {
 
 /** The real PDF mode on a page (its overlays in a shadow root), activated, its first layout's designer built. */
 async function realPdfMode(pdf: PdfConfiguration): Promise<PdfBuilderMode> {
-  let mode: PdfBuilderMode | undefined;
+  let mode: PdfBuilderMode | undefined = undefined;
   const state: FormState = {
     values: {},
     touched: new Set(),

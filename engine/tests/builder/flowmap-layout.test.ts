@@ -57,13 +57,19 @@ function randomGraph(seed: number, maxNodes = 60): Pick<FlowLayoutInput, "nodes"
   const nodes: FlowNodeInput[] = [];
   for (let index = 0; index < count; index += 1) {
     const roll = next();
-    nodes.push(
-      roll < 0.2
-        ? { key: `n${index}`, order: index * 3, width: 28, height: 28, shape: "pill" }
-        : roll < 0.28
-          ? { key: `n${index}`, order: index * 3, width: 104, height: 30, shape: "pill" }
-          : { key: `n${index}`, order: index * 3, width: 208, height: 52 + 16 * Math.floor(next() * 4), shape: "box" }
-    );
+    if (roll < 0.2) {
+      nodes.push({ key: `n${index}`, order: index * 3, width: 28, height: 28, shape: "pill" });
+    } else if (roll < 0.28) {
+      nodes.push({ key: `n${index}`, order: index * 3, width: 104, height: 30, shape: "pill" });
+    } else {
+      nodes.push({
+        key: `n${index}`,
+        order: index * 3,
+        width: 208,
+        height: 52 + 16 * Math.floor(next() * 4),
+        shape: "box"
+      });
+    }
   }
   const pairs: Array<[number, number]> = [];
   for (let index = 1; index < count; index += 1) {

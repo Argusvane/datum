@@ -114,7 +114,7 @@ const NOT_AN_ID =
 // A fixture name that the same file defines as a string (bench-check-fixtures F1 to F10) is data.
 function definedInFile(id: string, file: FileContext, wholeString = false): boolean {
   // A quote that is part of a triple-quoted docstring opener ("""C1: ...) does not define the id.
-  return new RegExp(`(?<!["'\`]["'\`])["'\`]${id}${wholeString ? "[\"'\`]" : "\\b"}`).test(file.text);
+  return new RegExp(`(?<!["'\`]["'\`])["'\`]${id}${wholeString ? "[\"'`]" : "\\b"}`).test(file.text);
 }
 
 function reviewIdInParentheses(subject: string, file: FileContext): boolean {
@@ -383,7 +383,11 @@ function commentLines(path: string, lines: string[]): boolean[] {
     const opens = line.includes("<!--");
     const closes = line.includes("-->");
     const wasInside = inside;
-    inside = opens && !closes ? true : closes ? false : inside;
+    if (opens && !closes) {
+      inside = true;
+    } else if (closes) {
+      inside = false;
+    }
     return wasInside || opens;
   });
 }
@@ -568,11 +572,14 @@ function scanProcessReferences(path: string, text: string, hits: string[]): void
       }
       const comment = commentPart(line, path, wholeLines[index] === true);
       const title = titlePart(line, lines[index - 1] ?? "");
-      const subjects = rule.titleOnly
-        ? [title]
-        : rule.commentOrTitle
-          ? [comment, title]
-          : [rule.commentOnly ? comment : line];
+      let subjects: (string | undefined)[];
+      if (rule.titleOnly) {
+        subjects = [title];
+      } else if (rule.commentOrTitle) {
+        subjects = [comment, title];
+      } else {
+        subjects = [rule.commentOnly ? comment : line];
+      }
       const hit = subjects.some(
         (subject) => subject !== undefined && matches(rule, subject, file) && !rule.except?.test(subject)
       );

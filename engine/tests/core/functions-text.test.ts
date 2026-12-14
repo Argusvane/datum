@@ -226,6 +226,7 @@ describe("matches: compiled patterns kept on a context cache", () => {
     }
     // The anchored body compiles for these; the bare pattern does not.
     expect(() => new RegExp("^(?:a)|(b)$", "u")).not.toThrow();
+    // eslint-disable-next-line no-invalid-regexp -- the bare pattern is meant not to compile
     expect(() => new RegExp("a)|(b", "u")).toThrow();
   });
 

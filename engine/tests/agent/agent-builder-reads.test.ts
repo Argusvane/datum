@@ -462,7 +462,7 @@ describe("the revision and the stale details", () => {
   });
 
   it("follows a controller built after registration", async () => {
-    let controller: ReturnType<typeof contactRequestController> | undefined;
+    let controller: ReturnType<typeof contactRequestController> | undefined = undefined;
     const builder = agentBuilder({ host: { controller: () => controller, ready: () => controller !== undefined } });
     const refused = refusalOf(await builder.execute("get_form", {}));
     expect(refused).toMatchObject({ code: "builder-not-ready", retryable: true });

@@ -534,7 +534,6 @@ describe("the Print workspace's typed values", () => {
   it("takes the typing back in a component's On paper box on Ctrl+Z, and the box shows the form's value", async () => {
     const element = await mount();
     const { root } = await openPrint(element);
-    const controller = element.controller!;
     const picker = root.querySelector<HTMLSelectElement>("select[data-print-pick]")!;
     picker.value = "fullName";
     picker.dispatchEvent(new Event("change", { bubbles: true }));

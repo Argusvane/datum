@@ -35,11 +35,9 @@ import {
   describedBy,
   headingText,
   inSummary,
-  inputOf,
   invalidIds,
   noticeOf,
   receiptsTitled,
-  selectOf,
   standsBefore,
   statusLinesSaying,
   summaryCopies,
@@ -2102,9 +2100,9 @@ describe("<datum-form> a theme or html block loaded from data", () => {
         }
         if (["href", "src"].includes(attribute.name)) {
           // The DOM has decoded the attribute's character references already, as a click would.
-          const scheme = (
-            /^([a-z][a-z0-9+.-]*):/i.exec(attribute.value.replace(/[\u0000- ]/g, ""))?.[1] ?? ""
-          ).toLowerCase();
+          const scheme =
+            // eslint-disable-next-line no-control-regex -- drops the C0 controls and spaces a browser ignores in a URL's scheme
+            (/^([a-z][a-z0-9+.-]*):/i.exec(attribute.value.replace(/[\u0000- ]/g, ""))?.[1] ?? "").toLowerCase();
           if (scheme === "javascript" || scheme === "vbscript") {
             bad.push(`${element.localName}[${attribute.name}=${attribute.value.slice(0, 40)}]`);
           }

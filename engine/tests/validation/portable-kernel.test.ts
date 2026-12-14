@@ -645,12 +645,12 @@ describe("portable kernel: a data grid's rows are keys the schema defines", () =
       localization: { defaultLocale: "en" }
     };
     // No opening rows (a grid seeds `initialRows`, one by default): only the rows added below.
-    const opening = (node: ComponentNode): ComponentNode =>
-      node.type === "dataGrid"
-        ? { ...node, configuration: { ...(node.configuration as Record<string, unknown>), initialRows: 0 } }
-        : node.children
-          ? { ...node, children: { content: (node.children.content ?? []).map(opening) } }
-          : node;
+    const opening = (node: ComponentNode): ComponentNode => {
+      if (node.type === "dataGrid") {
+        return { ...node, configuration: { ...(node.configuration as Record<string, unknown>), initialRows: 0 } };
+      }
+      return node.children ? { ...node, children: { content: (node.children.content ?? []).map(opening) } } : node;
+    };
     definition.root = opening(gridShape);
     const runtime = new FormRuntime(definition, {
       submissionModes: modes,
@@ -4624,10 +4624,13 @@ describe("portable kernel: strict truthiness of rule verdicts", () => {
       const kernel = kernelResolveSemanticState(index.nodeById.x!, idValues, values, pathOf, index.parentOf);
       expect(kernel, rule).toEqual(browser);
       const holds = answer === true;
-      expect(
-        rule === "visibleWhen" ? kernel.visible : rule === "enabledWhen" ? !kernel.disabled : kernel.readonly,
-        rule
-      ).toBe(holds);
+      let reads = kernel.readonly;
+      if (rule === "visibleWhen") {
+        reads = kernel.visible;
+      } else if (rule === "enabledWhen") {
+        reads = !kernel.disabled;
+      }
+      expect(reads, rule).toBe(holds);
     }
   });
 
@@ -4720,7 +4723,12 @@ describe("kernelStableStringify as one writer", () => {
     if (input && typeof input === "object") {
       return Object.fromEntries(
         Object.entries(input as Record<string, unknown>)
-          .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
+          .sort(([a], [b]) => {
+            if (a < b) {
+              return -1;
+            }
+            return a > b ? 1 : 0;
+          })
           .map(([key, value]) => [key, oldSort(value)])
       );
     }
@@ -5086,12 +5094,12 @@ describe("portable kernel: a data grid's row count", () => {
         kept: 3
       }
     ];
-    const expectedOf = (filled: number, posted: number) =>
-      filled < 3
-        ? [["rows.min", { min: 3, count: filled }]]
-        : posted > 4
-          ? [["rows.max", { max: 4, count: posted }]]
-          : [];
+    const expectedOf = (filled: number, posted: number) => {
+      if (filled < 3) {
+        return [["rows.min", { min: 3, count: filled }]];
+      }
+      return posted > 4 ? [["rows.max", { max: 4, count: posted }]] : [];
+    };
     for (const { values, stored, kept } of cases) {
       const posted = (values.items as unknown[]).length;
       for (const unknownFields of ["strip", "keep", "reject"] as const) {

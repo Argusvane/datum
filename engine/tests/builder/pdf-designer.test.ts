@@ -896,7 +896,7 @@ async function modeOnPage(
   activate: "await" | "start" = "await"
 ) {
   const { provider = modeProvider(), ...rest } = options;
-  let mode: PdfBuilderMode | undefined;
+  let mode: PdfBuilderMode | undefined = undefined;
   const runtime = modeRuntime(() => mode?.pdfConfiguration);
   mode = createPdfBuilderMode({
     formRoot: () => structuredClone(MODE_FORM),
@@ -1188,7 +1188,7 @@ describe("previewReport: the preview dialog, reported", () => {
   });
 
   it("puts the dialog in the shell's root it is given when the mode is not on the page, and refuses when it has nowhere to show", async () => {
-    let mode: PdfBuilderMode | undefined;
+    let mode: PdfBuilderMode | undefined = undefined;
     const runtime = modeRuntime(() => mode?.pdfConfiguration);
     mode = createPdfBuilderMode({
       formRoot: () => MODE_FORM,

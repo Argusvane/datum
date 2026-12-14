@@ -47,7 +47,7 @@ import {
 const site = fileURLToPath(new URL("..", import.meta.url));
 const root = join(site, "..");
 const read = (path: string): string => readFileSync(join(site, path), "utf8");
-const json = (path: string): any => JSON.parse(readFileSync(path, "utf8"));
+const json = <T>(path: string): T => JSON.parse(readFileSync(path, "utf8")) as T;
 const ids: string[] = REFERENCE_BINDINGS;
 
 describe("binding pages", () => {
@@ -122,7 +122,9 @@ describe("the measured numbers", () => {
 
   it("agrees with each package: release and size budget", () => {
     for (const id of ids) {
-      const meta = json(join(root, "bindings", id, "package.json")).datumBinding;
+      const meta = json<{ datumBinding: { release: unknown; budgetKb: unknown } }>(
+        join(root, "bindings", id, "package.json")
+      ).datumBinding;
       expect(numbersOf(id).release, id).toBe(meta.release);
       expect(numbersOf(id).budgetKb, id).toBe(meta.budgetKb);
     }
@@ -206,7 +208,10 @@ describe("the design-system files the pages publish", () => {
 
   it("covers every file a binding's binding-check.json names, and every host file the page lists", () => {
     for (const binding of referenceBindings) {
-      const check = json(join(root, "bindings", binding.id, "binding-check.json"));
+      const check = json<{
+        stylesheets?: Array<string | { url: string }>;
+        scripts?: Array<string | { url: string; classic?: boolean; attributes?: Record<string, string> }>;
+      }>(join(root, "bindings", binding.id, "binding-check.json"));
       const named: string[] = [...(check.stylesheets ?? []), ...(check.scripts ?? [])].map(
         (item: string | { url: string }) => published(typeof item === "string" ? item : item.url)
       );
@@ -305,10 +310,9 @@ describe("the design-system files the pages publish", () => {
     // Every government mark the spec leaves out is absent.
     expect(files.filter((file) => /QUEBEC_(blanc|couleur)|ontario-logo|supergraphic|favicon/i.test(file))).toEqual([]);
     // The manifest points at files that exist.
-    const manifest = json(join(target, "manifest.json")) as Record<
-      string,
-      { script: string; stylesheets: Array<{ url: string }>; scripts: Array<{ url: string }> }
-    >;
+    const manifest = json<
+      Record<string, { script: string; stylesheets: Array<{ url: string }>; scripts: Array<{ url: string }> }>
+    >(join(target, "manifest.json"));
     for (const [id, entry] of Object.entries(manifest)) {
       for (const url of [
         entry.script,
@@ -438,7 +442,9 @@ describe("what a binding fetches, and whose it is", () => {
 
   it("lists what each binding's files fetch from a third party, from the binding's own check where it has one", () => {
     for (const binding of referenceBindings) {
-      const check = json(join(root, "bindings", binding.id, "binding-check.json"));
+      const check = json<{ network?: Array<{ host: string }> }>(
+        join(root, "bindings", binding.id, "binding-check.json")
+      );
       const named: string[] = (check.network ?? []).map((entry: { host: string }) => entry.host);
       for (const host of named)
         expect(
@@ -500,7 +506,7 @@ describe("what a binding fetches, and whose it is", () => {
   });
 
   it("holds the axe version in the accessibility line to the baseline's, and says the checks are automated only", () => {
-    const baseline = json(join(root, "packages", "datum", "a11y", "baseline", "browser.json"));
+    const baseline = json<{ axeVersion: string }>(join(root, "packages", "datum", "a11y", "baseline", "browser.json"));
     expect(AXE_VERSION).toBe(baseline.axeVersion);
     const code = read("src/render-bindings.ts");
     expect(code).toContain("No automated findings (axe ${AXE_VERSION})");

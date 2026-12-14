@@ -5,7 +5,7 @@ import {
   renameJourneyReferences,
   renameReferencesInConfiguration
 } from "../../../form-engine/builder/journey-designer/journey-config-rename.js";
-import { pluckKeyMovesOf, rowKeyMoveOf } from "../../../form-engine/builder/formula/rename.js";
+import { pluckKeyMovesOf, rowKeyMoveOf, type ValuePathMove } from "../../../form-engine/builder/formula/rename.js";
 import { renamePdfLayoutConditions } from "../../../form-engine/builder/pdf-designer/layout-conditions.js";
 import { moveRowKeysInRules, renameRules, ruleHolders } from "../../../form-engine/builder/references/rewrite-rules.js";
 import { moveReviewLabelReferences } from "../../../form-engine/builder/references/rewrite-translations.js";
@@ -160,7 +160,12 @@ describe(seeded("the rewriters on the reference index rewrite as before"), () =>
         if (!op) {
           break;
         }
-        const moves = op.kind === "rename" ? (op.dataPath ? [op.dataPath] : []) : op.moves;
+        let moves: ValuePathMove[] = [];
+        if (op.kind === "move") {
+          moves = op.moves;
+        } else if (op.dataPath) {
+          moves = [op.dataPath];
+        }
         const keysByCollection = new Map<string, Array<{ from: string; to: string }>>();
         for (const move of moves) {
           const row = rowKeyMoveOf(move);
@@ -247,7 +252,8 @@ describe(seeded("the rewriters on the reference index rewrite as before"), () =>
         let before;
         if (op.kind === "rename") {
           const pluckKeys = op.dataPath ? pluckKeyMovesOf(root, [op.dataPath]) : [];
-          const options = r.chance(0.3) ? { formulaReadsOnly: true } : pluckKeys.length > 0 ? { pluckKeys } : {};
+          const keyed = pluckKeys.length > 0 ? { pluckKeys } : {};
+          const options = r.chance(0.3) ? { formulaReadsOnly: true } : keyed;
           next = renameInTests(current, op.from, op.to, [], options);
           before = legacyRenameInTests(legacy, op.from, op.to, [], options);
         } else {

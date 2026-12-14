@@ -319,7 +319,7 @@ let different = 0;
 for (const name of names) {
   const path = join(here, `${name}.html`);
   if (check) {
-    let current = "";
+    let current;
     try {
       current = readFileSync(path, "utf8");
     } catch {

@@ -501,16 +501,21 @@ export function createFields(lit: Lit, datum: LiveBinding) {
   /** The start button's arrow, as GOV.UK's template draws it. */
   const startIcon = svg`<svg class="govuk-button__start-icon" xmlns="http://www.w3.org/2000/svg" width="17.5" height="19" viewBox="0 0 33 40" aria-hidden="true" focusable="false"><path fill="currentColor" d="M0 0h13l20 20-20 20H0l20-20z"/></svg>`;
 
-  const buttonVariant = (variant: string | undefined): string | false =>
-    variant === "secondary"
-      ? "govuk-button--secondary"
-      : variant === "danger" || variant === "warning"
-        ? "govuk-button--warning"
-        : variant === "light"
-          ? "govuk-button--inverse"
-          : variant === "start"
-            ? "govuk-button--start"
-            : false;
+  const buttonVariant = (variant: string | undefined): string | false => {
+    switch (variant) {
+      case "secondary":
+        return "govuk-button--secondary";
+      case "danger":
+      case "warning":
+        return "govuk-button--warning";
+      case "light":
+        return "govuk-button--inverse";
+      case "start":
+        return "govuk-button--start";
+      default:
+        return false;
+    }
+  };
 
   const button: FieldAdapter<FieldState> = {
     kind: "field",

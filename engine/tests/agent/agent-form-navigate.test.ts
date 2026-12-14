@@ -7,8 +7,7 @@ import {
   AGENT_SINGLE_FORM,
   AGENT_STEPS_FORM,
   PROVINCES,
-  agentSetup,
-  personTypes
+  agentSetup
 } from "../fixtures/agent-form.js";
 
 /**

@@ -21,8 +21,10 @@ export function wireTabs(root: ParentNode = document): void {
     tabs.forEach((tab, index) => {
       tab.addEventListener("click", () => select(tab, false));
       tab.addEventListener("keydown", (event) => {
-        const step = event.key === "ArrowRight" ? 1 : event.key === "ArrowLeft" ? -1 : 0;
-        if (step === 0) return;
+        let step: number;
+        if (event.key === "ArrowRight") step = 1;
+        else if (event.key === "ArrowLeft") step = -1;
+        else return;
         event.preventDefault();
         select(tabs[(index + step + tabs.length) % tabs.length], true);
       });

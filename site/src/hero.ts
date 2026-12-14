@@ -60,17 +60,23 @@ export function wireHero(): void {
       show(i);
     });
     tab.addEventListener("keydown", (event) => {
-      const to =
-        event.key === "ArrowRight"
-          ? current + 1
-          : event.key === "ArrowLeft"
-            ? current - 1
-            : event.key === "Home"
-              ? 0
-              : event.key === "End"
-                ? tabs.length - 1
-                : null;
-      if (to === null) return;
+      let to: number;
+      switch (event.key) {
+        case "ArrowRight":
+          to = current + 1;
+          break;
+        case "ArrowLeft":
+          to = current - 1;
+          break;
+        case "Home":
+          to = 0;
+          break;
+        case "End":
+          to = tabs.length - 1;
+          break;
+        default:
+          return;
+      }
       event.preventDefault();
       rotate(false);
       show(to);

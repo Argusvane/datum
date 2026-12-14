@@ -557,7 +557,7 @@ function mount(container: HTMLElement): void {
   // The button is off until the dialog has been called, so a second click cannot queue a print.
   printButton.addEventListener("click", () => {
     printButton.disabled = true;
-    form.print().finally(() => {
+    void form.print().finally(() => {
       printButton.disabled = false;
     });
   });

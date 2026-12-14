@@ -17,12 +17,12 @@ function isConditionTree(condition: unknown): boolean {
 
 /** Whether a journey condition's text spells a scoped read (`row.`, `ancestor.`). */
 function spellsScopedRead(condition: unknown): boolean {
-  const text =
-    typeof condition === "string"
-      ? condition
-      : isRecord(condition) && typeof condition.formula === "string"
-        ? condition.formula
-        : undefined;
+  let text: string | undefined;
+  if (typeof condition === "string") {
+    text = condition;
+  } else if (isRecord(condition) && typeof condition.formula === "string") {
+    text = condition.formula;
+  }
   return text !== undefined && /(^|[^A-Za-z0-9_.])(row|ancestor)\./.test(text);
 }
 

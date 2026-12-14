@@ -292,14 +292,13 @@ describe("a journey page: busy", () => {
     quiet();
     const runtime = journeyRuntime(apply());
     let release: (() => void) | undefined;
-    const original = runtime.journeyAction.bind(runtime);
     const calls: number[] = [];
-    vi.spyOn(runtime, "journeyAction").mockImplementation(async (page) => {
+    vi.spyOn(runtime, "journeyAction").mockImplementation(async () => {
       calls.push(1);
       await new Promise<void>((resolve) => {
         release = resolve;
       });
-      return { kind: "idle" } as Awaited<ReturnType<typeof original>>;
+      return { kind: "idle" } as Awaited<ReturnType<typeof runtime.journeyAction>>;
     });
     const m = await mounted(m0(), { runtime, features: features().list });
     const pressed = continueButton(m.root) as HTMLButtonElement;

@@ -59,13 +59,12 @@ describe("FormRuntime.submitWaitsOnHost()", () => {
     "afterSubmit"
   ] as const) {
     it(`is true while a submission waits on a ${hook} hook, and false before and after`, async () => {
-      let runtime!: FormRuntime;
       const seen: boolean[] = [];
       const call = async (values?: unknown): Promise<unknown> => {
         seen.push(runtime.submitWaitsOnHost());
         return values;
       };
-      runtime = build({ hooks: { [hook]: [call] } as unknown as Hooks });
+      const runtime: FormRuntime = build({ hooks: { [hook]: [call] } as unknown as Hooks });
       expect(runtime.submitWaitsOnHost()).toBe(false);
       const result = await runtime.submit("submit", VERSION);
       expect(result.accepted).toBe(true);
@@ -75,9 +74,8 @@ describe("FormRuntime.submitWaitsOnHost()", () => {
   }
 
   it("is false while a hook runs outside a submission (a page's own validate)", async () => {
-    let runtime!: FormRuntime;
     const seen: boolean[] = [];
-    runtime = build({
+    const runtime: FormRuntime = build({
       hooks: { beforeValidation: [async () => void seen.push(runtime.submitWaitsOnHost())] } as Hooks
     });
     await runtime.validate();
@@ -85,7 +83,6 @@ describe("FormRuntime.submitWaitsOnHost()", () => {
   });
 
   it("is false while the submission's handlers deliver it, where a double click joins", async () => {
-    let runtime!: FormRuntime;
     const seen: boolean[] = [];
     const handlers = new SubmissionHandlerRegistry();
     handlers.register({
@@ -95,7 +92,7 @@ describe("FormRuntime.submitWaitsOnHost()", () => {
         seen.push(runtime.submitWaitsOnHost());
       }
     } as Parameters<SubmissionHandlerRegistry["register"]>[0]);
-    runtime = build({ submissionHandlerRegistry: handlers });
+    const runtime: FormRuntime = build({ submissionHandlerRegistry: handlers });
     expect((await runtime.submit("submit", VERSION)).accepted).toBe(true);
     expect(seen).toEqual([false]);
   });
@@ -155,7 +152,6 @@ describe("FormRuntime.submitWaitsOnHost()", () => {
     let openHook!: () => void;
     const hookGate = new Promise<void>((resolve) => (openHook = resolve));
     let gateHook = false;
-    let runtime!: FormRuntime;
     const seen: boolean[] = [];
     const handlers = new SubmissionHandlerRegistry();
     let delivered = 0;
@@ -175,7 +171,7 @@ describe("FormRuntime.submitWaitsOnHost()", () => {
         }
       }
     } as Parameters<SubmissionHandlerRegistry["register"]>[0]);
-    runtime = build({
+    const runtime: FormRuntime = build({
       submissionHandlerRegistry: handlers,
       hooks: {
         beforeValidation: [
