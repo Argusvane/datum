@@ -101,8 +101,8 @@ export function copyOf(
 ): { node: ComponentNode; renames: ReadonlyMap<string, string> } | undefined {
   const taken = new Set([
     ...controller.allNodeIds(),
-    ...(controller.reservedIdsHook?.() ?? []),
-    ...(controller.claimedIdsHook?.() ?? [])
+    ...(controller.modeHooks.reservedIds?.() ?? []),
+    ...(controller.modeHooks.claimedIds?.() ?? [])
   ]);
   const renames = new Map<string, string>();
   for (const node of collectNodes(original)) {
@@ -145,7 +145,7 @@ export function copyOf(
     }
   };
   visit(copy, true);
-  controller.copiedHook?.(copy, renames);
+  controller.modeHooks.copied?.(copy, renames);
   return { node: copy, renames };
 }
 

@@ -116,7 +116,7 @@ export function acceptingCanvasRoot(
   controller: ControllerInternals,
   type: string
 ): { parentId: string; slotId: string } | undefined {
-  if (!controller.canvasViewHook) {
+  if (!controller.modeHooks.canvasView) {
     return undefined;
   }
   const node = controller.editor.componentTree().find(controller.canvasRootId());
@@ -251,7 +251,7 @@ export function moveTargetsIn(
     root,
     controller.resolver,
     controller.locale,
-    controller.nodeLabeler,
+    controller.modeHooks.nodeLabel,
     controller.labelSources()
   );
   const allowed = moveAllowance(controller, root, componentId);

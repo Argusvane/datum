@@ -54,11 +54,7 @@ import type { BuilderCommand } from "../history/command-history.js";
 import { RenameStep } from "../history/rename-step.js";
 import type { ValuePathMove } from "../formula/rename.js";
 import { canAcceptInSlot, type ParentConstraintsResolver } from "../tree-editor/slot-constraints.js";
-import {
-  buildNestedTreeView,
-  type NestedTreeNodeLabeler,
-  type NestedTreeNodeView
-} from "../tree-editor/nested-tree-view.js";
+import { buildNestedTreeView, type NestedTreeNodeView } from "../tree-editor/nested-tree-view.js";
 import type { JourneyView } from "../../core/journey/journey-types.js";
 import {
   buildInspectorModel,
@@ -262,6 +258,41 @@ const DATUM_OWN_CLASSES: Pick<LiveBinding, "cssClasses"> = { cssClasses: PANEL_L
  * A host can create one controller and hand it to any subset of panels, or lay them out
  * however it likes. The wrapper `<datum-builder>` element also uses this internally.
  */
+/** A mode's hooks that change what the panels draw: a new one repaints. */
+const REPAINTING_HOOKS = [
+  "nodeLabel",
+  "idRow",
+  "problems",
+  "fieldChoices",
+  "notes",
+  "foldedSections",
+  "fieldPlaceholder",
+  "inspectorFields",
+  "canvasTags",
+  "canvasRegionOwner",
+  "canvasSelectTarget",
+  "canvasStepper",
+  "canvasScheme"
+] as const;
+/** A mode's hooks that change what the canvas draws the tree as: a new one draws a new sheet. */
+const REDRAWING_HOOKS = ["canvasRoot", "canvasView", "canvasJourneyView"] as const;
+/** A mode's hooks that change nothing drawn. */
+const QUIET_HOOKS = [
+  "normalizeCommit",
+  "reservedIds",
+  "renameFollowsRules",
+  "ruleTargets",
+  "claimedIds",
+  "copied",
+  "claimedIdHolder",
+  "idPrefix",
+  "otherSlots",
+  "slotLimit"
+] as const;
+type ModeHookKey = (typeof REPAINTING_HOOKS)[number] | (typeof REDRAWING_HOOKS)[number] | (typeof QUIET_HOOKS)[number];
+/** The options a mode hands the controller to change what it draws and how it names: each kept as handed. */
+export type ModeHooks = Partial<Pick<BuilderControllerOptions, ModeHookKey>>;
+
 export class BuilderController {
   private editor: TreeEditor = new TreeEditor(defaultRoot());
   private resolver: ParentConstraintsResolver | undefined;
@@ -368,62 +399,12 @@ export class BuilderController {
   private translationsDroppedValue: DroppedTranslations = { count: 0, first: [] };
   /** The formulas the last rename left as written (see {@link renameNotes}); replaced by the next rename that re-seats a component. */
   private renameNotesValue: readonly BuilderRenameNote[] = [];
-  /** {@link BuilderControllerOptions.nodeLabel}. */
-  private nodeLabeler: NestedTreeNodeLabeler | undefined;
-  /** {@link BuilderControllerOptions.idRow}. */
-  private idRowResolver: BuilderControllerOptions["idRow"];
-  /** {@link BuilderControllerOptions.problems}. */
-  private problemsHook: BuilderControllerOptions["problems"];
-  /** {@link BuilderControllerOptions.fieldChoices}. */
-  private fieldChoicesHook: BuilderControllerOptions["fieldChoices"];
   /** The host's translation catalog, when the builder was lent one: frame labels resolve through it as the form does. */
   private translationCatalogValue: TranslationCatalog | (() => TranslationCatalog | undefined) | undefined;
-  /** {@link BuilderControllerOptions.notes}. */
-  private notesHook: BuilderControllerOptions["notes"];
-  /** {@link BuilderControllerOptions.normalizeCommit}. */
-  private normalizeCommitHook: BuilderControllerOptions["normalizeCommit"];
-  /** {@link BuilderControllerOptions.foldedSections}. */
-  private foldedSectionsHook: BuilderControllerOptions["foldedSections"];
-  /** {@link BuilderControllerOptions.fieldPlaceholder}. */
-  private fieldPlaceholderHook: BuilderControllerOptions["fieldPlaceholder"];
-  /** {@link BuilderControllerOptions.inspectorFields}. */
-  private inspectorFieldsHook: BuilderControllerOptions["inspectorFields"];
-  /** {@link BuilderControllerOptions.reservedIds}. */
-  private reservedIdsHook: BuilderControllerOptions["reservedIds"];
-  /** {@link BuilderControllerOptions.renameFollowsRules}; absent: true. */
-  private renameFollowsRulesOption: boolean | undefined;
-  /** {@link BuilderControllerOptions.ruleTargets}. */
-  private ruleTargetsOption: readonly string[] = [];
-  /** {@link BuilderControllerOptions.claimedIds}. */
-  private claimedIdsHook: BuilderControllerOptions["claimedIds"];
-  /** {@link BuilderControllerOptions.copied}. */
-  private copiedHook: BuilderControllerOptions["copied"];
-  /** {@link BuilderControllerOptions.claimedIdHolder}. */
-  private claimedIdHolderHook: BuilderControllerOptions["claimedIdHolder"];
-  /** {@link BuilderControllerOptions.slotLimit}. */
-  private slotLimitHook: BuilderControllerOptions["slotLimit"];
-  /** {@link BuilderControllerOptions.idPrefix}. */
-  private idPrefixHook: BuilderControllerOptions["idPrefix"];
-  /** {@link BuilderControllerOptions.canvasRoot}. */
-  private canvasRootHook: BuilderControllerOptions["canvasRoot"];
-  /** {@link BuilderControllerOptions.canvasView}. */
-  private canvasViewHook: BuilderControllerOptions["canvasView"];
-  /** {@link BuilderControllerOptions.canvasJourneyView}. */
-  private canvasJourneyViewHook: BuilderControllerOptions["canvasJourneyView"];
-  /** {@link BuilderControllerOptions.canvasTags}. */
-  private canvasTagsHook: BuilderControllerOptions["canvasTags"];
-  /** {@link BuilderControllerOptions.canvasRegionOwner}. */
-  private canvasRegionOwnerHook: BuilderControllerOptions["canvasRegionOwner"];
-  /** {@link BuilderControllerOptions.canvasSelectTarget}. */
-  private canvasSelectTargetHook: BuilderControllerOptions["canvasSelectTarget"];
-  /** {@link BuilderControllerOptions.canvasStepper}. */
-  private canvasStepperHook: BuilderControllerOptions["canvasStepper"];
-  /** {@link BuilderControllerOptions.canvasScheme}. */
-  private canvasSchemeHook: BuilderControllerOptions["canvasScheme"];
+  /** A mode's hooks, each as {@link setOptions} last took it ({@link BuilderControllerOptions}). */
+  private readonly modeHooks: ModeHooks = {};
   /** Bumped when what the canvas draws the tree as is swapped; see {@link canvasRevision}. */
   private canvasRevisionValue = 0;
-  /** {@link BuilderControllerOptions.otherSlots}, read by {@link resolver} each time. */
-  private otherSlotsHook: BuilderControllerOptions["otherSlots"];
   private showHidden = true;
   private previewWidthValue: number | undefined;
   /** The modes' blocks that carry default texts outside the tree (see {@link setOutsideDocuments}). */
@@ -719,107 +700,27 @@ export class BuilderController {
       this.hostValidationCodes = [...options.validationCodes];
       previewChanged = true;
     }
-    // A mode's hooks: each changes what the panels draw, never the tree.
-    if ("nodeLabel" in options && options.nodeLabel !== this.nodeLabeler) {
-      this.nodeLabeler = options.nodeLabel;
-      previewChanged = true;
+    // A mode's hooks. Most change what the panels draw, never the tree: a new one repaints.
+    for (const key of REPAINTING_HOOKS) {
+      if (key in options && options[key] !== this.modeHooks[key]) {
+        (this.modeHooks as Record<ModeHookKey, unknown>)[key] = options[key];
+        previewChanged = true;
+      }
     }
-    if ("idRow" in options && options.idRow !== this.idRowResolver) {
-      this.idRowResolver = options.idRow;
-      previewChanged = true;
-    }
-    if ("problems" in options && options.problems !== this.problemsHook) {
-      this.problemsHook = options.problems;
-      previewChanged = true;
-    }
-    if ("fieldChoices" in options && options.fieldChoices !== this.fieldChoicesHook) {
-      this.fieldChoicesHook = options.fieldChoices;
-      previewChanged = true;
-    }
-    if ("notes" in options && options.notes !== this.notesHook) {
-      this.notesHook = options.notes;
-      previewChanged = true;
-    }
-    if ("normalizeCommit" in options) {
-      this.normalizeCommitHook = options.normalizeCommit;
-    }
-    if ("foldedSections" in options && options.foldedSections !== this.foldedSectionsHook) {
-      this.foldedSectionsHook = options.foldedSections;
-      previewChanged = true;
-    }
-    if ("fieldPlaceholder" in options && options.fieldPlaceholder !== this.fieldPlaceholderHook) {
-      this.fieldPlaceholderHook = options.fieldPlaceholder;
-      previewChanged = true;
-    }
-    if ("inspectorFields" in options && options.inspectorFields !== this.inspectorFieldsHook) {
-      this.inspectorFieldsHook = options.inspectorFields;
-      previewChanged = true;
-    }
-    // Only what a new id is made from: nothing to repaint.
-    if ("reservedIds" in options) {
-      this.reservedIdsHook = options.reservedIds;
-    }
-    if ("renameFollowsRules" in options) {
-      this.renameFollowsRulesOption = options.renameFollowsRules;
-    }
-    if ("ruleTargets" in options) {
-      this.ruleTargetsOption = options.ruleTargets ?? [];
-    }
-    if ("claimedIds" in options) {
-      this.claimedIdsHook = options.claimedIds;
-    }
-    if ("copied" in options) {
-      this.copiedHook = options.copied;
-    }
-    if ("claimedIdHolder" in options) {
-      this.claimedIdHolderHook = options.claimedIdHolder;
-    }
-    if ("idPrefix" in options) {
-      this.idPrefixHook = options.idPrefix;
-    }
-    if ("otherSlots" in options) {
-      this.otherSlotsHook = options.otherSlots;
-    }
-    if ("slotLimit" in options) {
-      this.slotLimitHook = options.slotLimit;
-    }
-    // What the canvas draws the tree as: a swap of any of the three is a sheet of another kind,
+    // What the canvas draws the tree as: a swap of any of these is a sheet of another kind,
     // drawn once, whole (the canvas takes its renderer off the runtime for it; see canvasRevision).
-    if ("canvasRoot" in options && options.canvasRoot !== this.canvasRootHook) {
-      this.canvasRootHook = options.canvasRoot;
-      this.canvasRevisionValue += 1;
-      previewChanged = true;
+    for (const key of REDRAWING_HOOKS) {
+      if (key in options && options[key] !== this.modeHooks[key]) {
+        (this.modeHooks as Record<ModeHookKey, unknown>)[key] = options[key];
+        this.canvasRevisionValue += 1;
+        previewChanged = true;
+      }
     }
-    if ("canvasView" in options && options.canvasView !== this.canvasViewHook) {
-      this.canvasViewHook = options.canvasView;
-      this.canvasRevisionValue += 1;
-      previewChanged = true;
-    }
-    if ("canvasJourneyView" in options && options.canvasJourneyView !== this.canvasJourneyViewHook) {
-      this.canvasJourneyViewHook = options.canvasJourneyView;
-      this.canvasRevisionValue += 1;
-      previewChanged = true;
-    }
-    // How the canvas decorates what it draws: drawn again, on the same mount (no revision).
-    if ("canvasTags" in options && options.canvasTags !== this.canvasTagsHook) {
-      this.canvasTagsHook = options.canvasTags;
-      previewChanged = true;
-    }
-    if ("canvasRegionOwner" in options && options.canvasRegionOwner !== this.canvasRegionOwnerHook) {
-      this.canvasRegionOwnerHook = options.canvasRegionOwner;
-      previewChanged = true;
-    }
-    if ("canvasSelectTarget" in options && options.canvasSelectTarget !== this.canvasSelectTargetHook) {
-      this.canvasSelectTargetHook = options.canvasSelectTarget;
-      previewChanged = true;
-    }
-    if ("canvasStepper" in options && options.canvasStepper !== this.canvasStepperHook) {
-      this.canvasStepperHook = options.canvasStepper;
-      previewChanged = true;
-    }
-    if ("canvasScheme" in options && options.canvasScheme !== this.canvasSchemeHook) {
-      this.canvasSchemeHook = options.canvasScheme;
-      previewChanged = true;
+    // Only what a new id is made from, a commit's normalising, a copy's report: nothing to repaint.
+    for (const key of QUIET_HOOKS) {
+      if (key in options) {
+        (this.modeHooks as Record<ModeHookKey, unknown>)[key] = options[key];
+      }
     }
 
     const localeChanged = options.locale !== undefined && options.locale !== this.locale;
@@ -898,7 +799,7 @@ export class BuilderController {
     const limited = (type: string): ReturnType<ParentConstraintsResolver> => {
       const constraints = declared(type);
       const slots = constraints?.children?.slots;
-      if (!this.slotLimitHook || !constraints || !slots) {
+      if (!this.modeHooks.slotLimit || !constraints || !slots) {
         return constraints;
       }
       return {
@@ -906,7 +807,7 @@ export class BuilderController {
         children: {
           ...constraints.children,
           slots: slots.map((slot) => {
-            const limit = this.slotLimitHook?.(type, slot.id);
+            const limit = this.modeHooks.slotLimit?.(type, slot.id);
             return limit === undefined || (slot.max !== undefined && slot.max <= limit.max)
               ? slot
               : { ...slot, max: limit.max, maxMessage: limit.message };
@@ -915,7 +816,7 @@ export class BuilderController {
       };
     };
     this.resolver = (type) => {
-      const otherSlots = this.otherSlotsHook?.(type);
+      const otherSlots = this.modeHooks.otherSlots?.(type);
       return otherSlots ? { ...limited(type), otherSlots } : limited(type);
     };
     this.componentRegistry = registry;
@@ -1604,7 +1505,7 @@ export class BuilderController {
    * light for a binding that has no dark look, which shows as itself.
    */
   public canvasColorScheme(): "light" | "dark" {
-    const given = this.canvasSchemeHook?.();
+    const given = this.modeHooks.canvasScheme?.();
     if (given !== undefined) {
       return given;
     }
@@ -2185,7 +2086,7 @@ export class BuilderController {
    */
   public canvasSnapshot(): ComponentNode {
     const root = this.previewSnapshot();
-    return this.canvasRootHook ? this.canvasRootHook(root) : root;
+    return this.modeHooks.canvasRoot ? this.modeHooks.canvasRoot(root) : root;
   }
 
   /**
@@ -2195,20 +2096,20 @@ export class BuilderController {
    * the hook; without one, {@link treeView} itself.
    */
   public canvasTreeView(): NestedTreeNodeView {
-    const hook = this.canvasViewHook;
+    const hook = this.modeHooks.canvasView;
     if (!hook) {
       return this.treeView();
     }
     const root = this.previewSnapshot();
-    const drawn = this.canvasRootHook ? this.canvasRootHook(root) : root;
+    const drawn = this.modeHooks.canvasRoot ? this.modeHooks.canvasRoot(root) : root;
     const viewOf = (node: ComponentNode): NestedTreeNodeView =>
-      buildNestedTreeView(node, this.resolver, this.locale, this.nodeLabeler, this.labelSources());
+      buildNestedTreeView(node, this.resolver, this.locale, this.modeHooks.nodeLabel, this.labelSources());
     return hook(viewOf(drawn), { root, viewOf });
   }
 
   /** The id of the root the canvas draws: {@link canvasSnapshot}'s with a {@link BuilderControllerOptions.canvasView} hook, else {@link rootId}. */
   public canvasRootId(): string {
-    return this.canvasViewHook ? this.canvasSnapshot().id : this.rootId();
+    return this.modeHooks.canvasView ? this.canvasSnapshot().id : this.rootId();
   }
 
   /**
@@ -2223,30 +2124,30 @@ export class BuilderController {
 
   /** The journey page the canvas draws its tree as ({@link BuilderControllerOptions.canvasJourneyView}); `undefined`: the whole form. */
   public canvasJourneyView(): JourneyView | undefined {
-    const hook = this.canvasJourneyViewHook;
+    const hook = this.modeHooks.canvasJourneyView;
     return hook ? hook(this.previewSnapshot()) : undefined;
   }
 
   /** The words on drawn components' boxes ({@link BuilderControllerOptions.canvasTags}); `undefined`: none. */
   public canvasTags(): ReadonlyMap<string, string> | undefined {
-    const hook = this.canvasTagsHook;
+    const hook = this.modeHooks.canvasTags;
     return hook ? hook(this.previewSnapshot()) : undefined;
   }
 
   /** What the page's own chrome on the canvas selects ({@link BuilderControllerOptions.canvasRegionOwner}); `undefined`: nothing. */
   public canvasRegionOwner(): CanvasRegionOwner | undefined {
-    const hook = this.canvasRegionOwnerHook;
+    const hook = this.modeHooks.canvasRegionOwner;
     return hook ? hook(this.previewSnapshot()) : undefined;
   }
 
   /** The step picker the canvas bar shows ({@link BuilderControllerOptions.canvasStepper}); `undefined`: the tree's own steps container. */
   public canvasStepper(): CanvasStepper | undefined {
-    return this.canvasStepperHook?.();
+    return this.modeHooks.canvasStepper?.();
   }
 
   /** The drawn ids a click selects another for ({@link BuilderControllerOptions.canvasSelectTarget}); `undefined`: every id is its own. */
   public canvasSelectTargets(): ReadonlyMap<string, string> | undefined {
-    const hook = this.canvasSelectTargetHook;
+    const hook = this.modeHooks.canvasSelectTarget;
     return hook ? hook(this.previewSnapshot()) : undefined;
   }
 
@@ -2323,7 +2224,7 @@ export class BuilderController {
       this.previewSnapshot(),
       this.resolver,
       this.locale,
-      this.nodeLabeler,
+      this.modeHooks.nodeLabel,
       this.labelSources()
     );
   }
@@ -2333,7 +2234,7 @@ export class BuilderController {
    * {@link BuilderControllerOptions.idRow}); `undefined` for the builder's default.
    */
   public idRow(componentId: string | undefined): BuilderIdRow | undefined {
-    const resolve = this.idRowResolver;
+    const resolve = this.modeHooks.idRow;
     const node = resolve ? this.editedNode(componentId) : undefined;
     if (!resolve || !node) {
       return undefined;
@@ -2415,7 +2316,7 @@ export class BuilderController {
     node: ComponentNode,
     editor: PropertyEditorDefinition | undefined
   ): PropertyEditorDefinition | undefined {
-    const extra = this.inspectorFieldsHook?.(node);
+    const extra = this.modeHooks.inspectorFields?.(node);
     if (!editor || !extra || extra.length === 0) {
       return editor;
     }
@@ -2439,14 +2340,14 @@ export class BuilderController {
   private fieldChoicesFor(node: ComponentNode): {
     fieldChoices?: (field: PropertyEditorField) => InspectorChoice[] | undefined;
   } {
-    const hook = this.fieldChoicesHook;
+    const hook = this.modeHooks.fieldChoices;
     return hook ? { fieldChoices: (field) => hook(node, field) } : {};
   }
 
   /** The inspector model's folded sections and placeholders for `node`, when the tree's owner says. */
   private presentationFor(node: ComponentNode): Pick<InspectorModelOptions, "foldedSections" | "placeholder"> {
-    const folded = this.foldedSectionsHook?.(node);
-    const placeholder = this.fieldPlaceholderHook;
+    const folded = this.modeHooks.foldedSections?.(node);
+    const placeholder = this.modeHooks.fieldPlaceholder;
     return {
       ...(folded && folded.length > 0 ? { foldedSections: folded } : {}),
       ...(placeholder ? { placeholder: (field: PropertyEditorField) => placeholder(node, field) } : {})
@@ -2705,7 +2606,7 @@ export class BuilderController {
    * id would collide on the second add.
    */
   private newNodeForType(type: string): ComponentNode {
-    const id = this.nextId(this.idPrefixHook?.(type) ?? type);
+    const id = this.nextId(this.modeHooks.idPrefix?.(type) ?? type);
     let definition: ComponentDefinition | undefined;
     try {
       definition = this.componentRegistry?.resolve(type);
@@ -2750,14 +2651,14 @@ export class BuilderController {
    * "Create form fields" — takes them as taken, as {@link insertComponents} refuses them.
    */
   public claimedIds(): string[] {
-    return [...(this.claimedIdsHook?.() ?? [])];
+    return [...(this.modeHooks.claimedIds?.() ?? [])];
   }
 
   /** Why `id` cannot be taken although no node has it: something beside the tree owns it ({@link BuilderControllerOptions.claimedIds}). */
   public claimedIdError(id: string): string | undefined {
-    for (const claimed of this.claimedIdsHook?.() ?? []) {
+    for (const claimed of this.modeHooks.claimedIds?.() ?? []) {
       if (claimed === id) {
-        return `ID "${id}" is already used by ${this.claimedIdHolderHook?.(id) ?? "a page-only field of a journey"}.`;
+        return `ID "${id}" is already used by ${this.modeHooks.claimedIdHolder?.(id) ?? "a page-only field of a journey"}.`;
       }
     }
     return undefined;
@@ -2769,7 +2670,7 @@ export class BuilderController {
    * Read wherever an explicit id is taken (a rename, an insert, an add), as generated ids avoid it.
    */
   public reservedIdError(id: string): string | undefined {
-    for (const reserved of this.reservedIdsHook?.() ?? []) {
+    for (const reserved of this.modeHooks.reservedIds?.() ?? []) {
       if (reserved === id) {
         return `ID "${id}" is reserved: something may still name it (a deleted page a route goes to), so a component cannot take it.`;
       }
@@ -2780,7 +2681,7 @@ export class BuilderController {
   /** Every id a node, a reserved id or a claimed id holds. */
   private takenIds(): Set<string> {
     const existing = new Set(this.allNodeIds());
-    for (const id of [...(this.reservedIdsHook?.() ?? []), ...(this.claimedIdsHook?.() ?? [])]) {
+    for (const id of [...(this.modeHooks.reservedIds?.() ?? []), ...(this.modeHooks.claimedIds?.() ?? [])]) {
       existing.add(id);
     }
     return existing;
@@ -3136,7 +3037,7 @@ export class BuilderController {
 
   /** An id for `type` no node, reserved id or claimed id holds, read without moving the counter. */
   private unusedIdFor(type: string): string {
-    const prefix = this.idPrefixHook?.(type) ?? type;
+    const prefix = this.modeHooks.idPrefix?.(type) ?? type;
     const existing = this.takenIds();
     let n = this.counter;
     while (existing.has(`${prefix}_${n}`)) {

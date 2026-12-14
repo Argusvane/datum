@@ -414,7 +414,7 @@ export function ruleProblemsFor(controller: ControllerInternals, componentId: st
   const problems: BuilderProblem[] = [];
   const rules: Array<{ key: string; drafted: unknown; stored: unknown }> = [];
   // A tree owner's own rule properties (see ruleTargets): the draft's value against the stored one.
-  for (const path of controller.ruleTargetsOption) {
+  for (const path of controller.modeHooks.ruleTargets ?? []) {
     rules.push({
       key: path,
       drafted: readPropertyPath(draft.configuration, path),
@@ -448,7 +448,7 @@ export function ruleProblemsFor(controller: ControllerInternals, componentId: st
  * {@link BuilderControllerOptions.problems}), kept to those whose property the draft changes.
  */
 export function hookProblemsFor(controller: ControllerInternals, componentId: string): BuilderProblem[] {
-  const hook = controller.problemsHook;
+  const hook = controller.modeHooks.problems;
   const draft = controller.drafts.get(componentId);
   const node = controller.editor.componentTree().find(componentId);
   const edited = draft ? controller.editedNode(componentId) : undefined;
@@ -472,7 +472,7 @@ export function hookProblemsFor(controller: ControllerInternals, componentId: st
  * {@link commitDraft} counts it. Empty without either, or without the component.
  */
 export function notesOf(controller: ControllerInternals, componentId: string | undefined): BuilderNote[] {
-  const hook = controller.notesHook;
+  const hook = controller.modeHooks.notes;
   if (componentId === undefined) {
     return [];
   }
