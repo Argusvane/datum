@@ -140,7 +140,7 @@ import {
 } from "./shell/words-and-glyphs.js";
 import { type PhoneSheet, syncSaveCue, disposeSheetGestures } from "./shell/phone-tier.js";
 import { renderMenu, onMenuGo } from "./shell/phone-menu-drawer.js";
-import { buildDom } from "./shell/shell-dom.js";
+import { buildDom, drawnParts } from "./shell/shell-dom.js";
 import { unbindBar, pickBinding } from "./shell/bar-controls.js";
 import { setPanel, settlePalette, restorePanels, savePanels } from "./shell/strip-panel-state.js";
 import {
@@ -605,7 +605,7 @@ export class DatumBuilderElement extends HTMLElementBase {
     }
     if (name === "scheme" || name === "no-scheme-toggle") {
       // The page handing the choice back: the remembered dark comes back as at connect.
-      if (name === "scheme" && value === null && this.wrapEl) {
+      if (name === "scheme" && value === null && drawnParts(this.internals).wrapEl) {
         this.rememberedScheme = readSchemeMemory();
         if (this.rememberedScheme === "dark") {
           this.setAttribute("scheme", "dark");
@@ -633,7 +633,12 @@ export class DatumBuilderElement extends HTMLElementBase {
     }
     if (name === "workspace") {
       // Before connect: the workspace to open on (connectedCallback; a remembered one wins).
-      if (this.wrapEl && isWorkspace(value) && value !== this.workspaceValue && !this.setWorkspace(value)) {
+      if (
+        drawnParts(this.internals).wrapEl &&
+        isWorkspace(value) &&
+        value !== this.workspaceValue &&
+        !this.setWorkspace(value)
+      ) {
         reflectWorkspace(this.internals);
       }
       return;
@@ -642,14 +647,14 @@ export class DatumBuilderElement extends HTMLElementBase {
       // The key is kept whether or not the DOM is up: connectedCallback restores under it.
       this.persistKey = value === null ? undefined : value.trim() || "default";
       // On the page already: the layout comes back now, its workspace entered as setWorkspace enters one.
-      if (this.wrapEl && this.panelsReady) {
+      if (drawnParts(this.internals).wrapEl && this.panelsReady) {
         restorePanels(this.internals, true);
       }
       return;
     }
     // Before connect the DOM is not built yet; buildDom applies the layout itself, and
     // connectedCallback honours the mode.
-    if (!this.wrapEl) {
+    if (!drawnParts(this.internals).wrapEl) {
       return;
     }
     if (name === "layout") {
@@ -689,7 +694,7 @@ export class DatumBuilderElement extends HTMLElementBase {
    * value is nobody's answer), as kernel JSON; `{}` before the canvas is drawn.
    */
   public triedAnswers(): Record<string, unknown> {
-    const state = this.canvasEl?.previewRuntime()?.state();
+    const state = drawnParts(this.internals).canvasEl?.previewRuntime()?.state();
     if (!state) {
       return {};
     }
@@ -699,7 +704,7 @@ export class DatumBuilderElement extends HTMLElementBase {
 
   /** Empties the answers tried, as Try it's Clear answers does (the PDF preview dialog's Clear). */
   public clearTriedAnswers(): void {
-    this.canvasEl?.clearTriedAnswers();
+    drawnParts(this.internals).canvasEl?.clearTriedAnswers();
   }
 
   // --- modes and documents ------------------------
@@ -778,7 +783,7 @@ export class DatumBuilderElement extends HTMLElementBase {
 
   public set serverChecks(value: TryItServerChecksSource | undefined) {
     this.serverChecksValue = value;
-    if (this.canvasEl) {
+    if (drawnParts(this.internals).canvasEl) {
       this.canvasEl.serverChecks = value;
     }
   }
@@ -790,7 +795,7 @@ export class DatumBuilderElement extends HTMLElementBase {
 
   public set tryPdf(value: TryItPdfSource | undefined) {
     this.tryPdfValue = value;
-    if (this.canvasEl) {
+    if (drawnParts(this.internals).canvasEl) {
       this.canvasEl.tryPdf = value;
     }
   }
@@ -811,9 +816,9 @@ export class DatumBuilderElement extends HTMLElementBase {
     return [...this.hiddenWorkspacesValue];
   }
 
-  public set hiddenWorkspaces(value: BuilderWorkspace[]) {
+  public set hiddenWorkspaces(value: BuilderWorkspace[] | null | undefined) {
     this.hiddenWorkspacesValue = (value ?? []).filter(isWorkspace);
-    if (!this.wrapEl) {
+    if (!drawnParts(this.internals).wrapEl) {
       return;
     }
     const available = this.availableWorkspaces();
@@ -834,7 +839,7 @@ export class DatumBuilderElement extends HTMLElementBase {
     return { ...this.workspaceProblemsValue };
   }
 
-  public set workspaceProblems(value: Partial<Record<BuilderWorkspace, number>>) {
+  public set workspaceProblems(value: Partial<Record<BuilderWorkspace, number>> | null | undefined) {
     this.workspaceProblemsValue = { ...(value ?? {}) };
     applyWorkspaceCounts(this.internals);
   }
@@ -898,7 +903,7 @@ export class DatumBuilderElement extends HTMLElementBase {
     return [...this.hiddenPanelsValue];
   }
 
-  public set hiddenPanels(value: string[]) {
+  public set hiddenPanels(value: string[] | null | undefined) {
     this.hiddenPanelsValue = [...new Set((value ?? []).map((id) => String(id).trim()).filter((id) => id !== ""))];
     syncFeatures(this.internals);
   }
@@ -912,7 +917,7 @@ export class DatumBuilderElement extends HTMLElementBase {
     return [...this.managedSettingsValue];
   }
 
-  public set managedSettings(value: string[]) {
+  public set managedSettings(value: string[] | null | undefined) {
     this.managedSettingsValue = [
       ...new Set(
         (value ?? [])
@@ -921,7 +926,7 @@ export class DatumBuilderElement extends HTMLElementBase {
           .filter((id) => id !== "")
       )
     ];
-    if (this.wrapEl) {
+    if (drawnParts(this.internals).wrapEl) {
       this.propertiesEl.managedSettings = this.managedSettingsValue;
       this.formSettingsEl.managedSettings = this.managedSettingsValue;
     }
@@ -975,7 +980,7 @@ export class DatumBuilderElement extends HTMLElementBase {
    */
   public set printTheme(value: PrintTheme | undefined) {
     this.printThemeValue = value;
-    if (this.canvasEl) {
+    if (drawnParts(this.internals).canvasEl) {
       this.canvasEl.printTheme = value;
     }
     if (this.printEl) {
@@ -1091,7 +1096,7 @@ export class DatumBuilderElement extends HTMLElementBase {
   public set showModeSwitch(value: boolean) {
     this.showModeSwitchValue = value;
     renderDocuments(this.internals);
-    if (this.documentsEl) {
+    if (drawnParts(this.internals).documentsEl) {
       syncOverviewBack(this.internals);
     }
   }
@@ -1206,7 +1211,7 @@ export class DatumBuilderElement extends HTMLElementBase {
       this.autoPalette = false;
       setPanel(this.internals, value);
     };
-    const target = this.wrapEl ? this.panelWorkspaceTarget(value) : undefined;
+    const target = drawnParts(this.internals).wrapEl ? this.panelWorkspaceTarget(value) : undefined;
     if (target) {
       // Taken away while the prompt was up: the panel stays as it was, as after a Stay.
       this.activeController.requestLeave(
@@ -1270,7 +1275,7 @@ export class DatumBuilderElement extends HTMLElementBase {
   public set options(value: DatumBuilderOptions) {
     this.optionsState = { ...this.optionsState, ...value };
     this.ctrl.setOptions(value);
-    if (this.wrapEl) {
+    if (drawnParts(this.internals).wrapEl) {
       applyPanelControllers(this.internals);
       paintIcons(this.internals);
     }
@@ -1298,7 +1303,7 @@ export class DatumBuilderElement extends HTMLElementBase {
    */
   public set icons(value: IconSet | undefined) {
     this.optionsState = { ...this.optionsState, icons: value };
-    if (this.wrapEl) {
+    if (drawnParts(this.internals).wrapEl) {
       applyPanelIcons(this.internals);
       paintIcons(this.internals);
     }
@@ -1316,7 +1321,7 @@ export class DatumBuilderElement extends HTMLElementBase {
   public set theme(value: BuilderThemeDefinition | undefined) {
     const scheme = this.scheme;
     this.themeState = value;
-    if (this.wrapEl) {
+    if (drawnParts(this.internals).wrapEl) {
       this.applyTheme();
       // The dark builder theme is the dark scheme: the menus' switch follows it. The
       // host chose the theme, so no builder-scheme-change; the next toggle is measured from here.
@@ -1347,7 +1352,7 @@ export class DatumBuilderElement extends HTMLElementBase {
   ): void {
     this.optionsState = { ...this.optionsState, [key]: value };
     this.ctrl.setOptions({ [key]: value } as Pick<DatumBuilderOptions, K>);
-    if (this.wrapEl) {
+    if (drawnParts(this.internals).wrapEl) {
       applyPanelControllers(this.internals);
     }
   }
@@ -1579,7 +1584,8 @@ export class DatumBuilderElement extends HTMLElementBase {
   syncEmbedBudget(): void {
     // The same budget holds what a paste, a duplicate or a replace adds to the definition.
     this.ctrl.definitionBudget = this.embedBudgetValue;
-    for (const panel of [this.propertiesEl, this.formSettingsEl]) {
+    const parts = drawnParts(this.internals);
+    for (const panel of [parts.propertiesEl, parts.formSettingsEl]) {
       if (panel) {
         panel.embedBudget = this.embedBudgetValue;
       }
@@ -1742,7 +1748,8 @@ export class DatumBuilderElement extends HTMLElementBase {
    * nothing before the canvas has drawn a form.
    */
   public revealComponent(componentId: string): void {
-    const renderer = this.canvasEl?.previewRoot()?.host as Partial<{ revealComponent(id: string): void }> | undefined;
+    const renderer = drawnParts(this.internals).canvasEl?.previewRoot()?.host as
+      Partial<{ revealComponent(id: string): void }> | undefined;
     if (typeof renderer?.revealComponent === "function") {
       renderer.revealComponent(componentId);
     }
@@ -1757,7 +1764,7 @@ export class DatumBuilderElement extends HTMLElementBase {
    */
   public highlightComponents(ids: readonly string[], ms = 1500): void {
     this.endAgentHighlight();
-    const root = this.canvasEl?.previewRoot();
+    const root = drawnParts(this.internals).canvasEl?.previewRoot();
     if (!root || ids.length === 0) {
       return;
     }
@@ -1797,7 +1804,7 @@ export class DatumBuilderElement extends HTMLElementBase {
    * bar's own notion, so a canvas that cannot be tried on this workspace never reads as trying.
    */
   public get trying(): boolean {
-    return canvasTryable(this.internals) && (this.canvasEl?.previewing ?? false);
+    return canvasTryable(this.internals) && (drawnParts(this.internals).canvasEl?.previewing ?? false);
   }
 
   /**
@@ -2056,7 +2063,7 @@ export class DatumBuilderElement extends HTMLElementBase {
 
   /** The file menu goes on any click outside it, in the builder or on the page; heard only while it is open. */
   readonly onFileMenuOutside = (event: MouseEvent): void => {
-    const group = this.rootNode?.querySelector("[data-file-actions]");
+    const group = this.rootNode.querySelector("[data-file-actions]");
     if (!group || !event.composedPath().includes(group)) {
       closeFileMenu(this.internals);
     }
@@ -2118,7 +2125,7 @@ export class DatumBuilderElement extends HTMLElementBase {
     // The form on the canvas follows the builder's scheme when the binding that draws it has a dark look.
     this.ctrl.setPreviewScheme(this.scheme);
     // The canvas judges the sheet against the builder's scheme, which these vars just changed.
-    this.canvasEl?.syncSheetScheme?.();
+    this.canvasEl.syncSheetScheme();
   }
 
   /**

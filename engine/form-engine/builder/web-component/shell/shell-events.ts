@@ -24,7 +24,8 @@ import {
 import { menuItemsOf, rovingIndex } from "../shared/menu-keys.js";
 
 export function onChange(shell: ShellInternals, event: Event): void {
-  const target = event.target as HTMLSelectElement;
+  // A change dispatched on the shadow root itself has no element for a target.
+  const target = event.target as Partial<HTMLSelectElement> | null;
   const controller = shell.activeMode.controller;
   if (target?.closest?.("[data-preview-chrome]")) {
     readPreviewChrome(shell);
@@ -35,7 +36,7 @@ export function onChange(shell: ShellInternals, event: Event): void {
     return;
   }
   if (target?.closest?.("[data-settings-submit]")) {
-    readTrySubmission(shell, target);
+    readTrySubmission(shell, target as HTMLElement);
     return;
   }
   if (target?.dataset?.hostValues !== undefined) {
@@ -59,7 +60,9 @@ export function onChange(shell: ShellInternals, event: Event): void {
 
 export function onClick(shell: ShellInternals, event: Event): void {
   const path = event.composedPath() as HTMLElement[];
-  const has = (key: string): HTMLElement | undefined => path.find((el) => el?.dataset?.[key] !== undefined);
+  // The path ends at the shadow root, the document and the window, which have no dataset.
+  const marks = (el: HTMLElement): DOMStringMap | undefined => (el as Partial<HTMLElement>).dataset;
+  const has = (key: string): HTMLElement | undefined => path.find((el) => marks(el)?.[key] !== undefined);
   // A phone's own controls: the Menu button, the drawer, the sheets, the bottom bar's extras.
   if (onPhoneClick(shell, has)) {
     return;
@@ -94,8 +97,7 @@ export function onClick(shell: ShellInternals, event: Event): void {
    * a host's are slotted into it, so they answer for their slot instead.
    */
   const strip = path.find(
-    (el) =>
-      el?.dataset?.panel !== undefined && (el.closest?.("[data-strip]") !== null || el.assignedSlot?.name === "strip")
+    (el) => marks(el)?.panel !== undefined && (el.closest("[data-strip]") !== null || el.assignedSlot?.name === "strip")
   );
   if (strip) {
     const panel = strip.dataset.panel;
@@ -136,7 +138,8 @@ export function onKeyDown(shell: ShellInternals, event: KeyboardEvent): void {
   if (composingKey(event)) {
     return;
   }
-  const target = event.target as HTMLElement;
+  // A key dispatched on the shadow root itself has no element for a target.
+  const target = event.target as Partial<HTMLElement> | null;
   if (target?.dataset?.documentRename !== undefined) {
     if (event.key === "Enter") {
       event.preventDefault();
@@ -171,7 +174,7 @@ export function onKeyDown(shell: ShellInternals, event: KeyboardEvent): void {
     (event.key === "ArrowDown" || event.key === "ArrowUp" || event.key === "Home" || event.key === "End")
   ) {
     const items = menuItemsOf(documentMenuEl(shell));
-    const index = items.indexOf(target);
+    const index = items.indexOf(target as HTMLElement);
     const next = index >= 0 ? rovingIndex(event.key, index, items.length) : undefined;
     if (next !== undefined) {
       event.preventDefault();
@@ -192,7 +195,7 @@ export function onKeyDown(shell: ShellInternals, event: KeyboardEvent): void {
           !item.hasAttribute("hidden") && !item.hasAttribute("data-out-of-workspace") && !item.matches(":disabled")
       )
     ];
-    const index = buttons.indexOf(target);
+    const index = buttons.indexOf(target as HTMLElement);
     if (index >= 0) {
       event.preventDefault();
       buttons[(index + (event.key === "ArrowDown" ? 1 : buttons.length - 1)) % buttons.length]?.focus();
@@ -202,7 +205,8 @@ export function onKeyDown(shell: ShellInternals, event: KeyboardEvent): void {
 }
 
 export function onFocusOut(shell: ShellInternals, event: FocusEvent): void {
-  const target = event.target as HTMLElement;
+  // A focusout dispatched on the shadow root itself has no element for a target.
+  const target = event.target as Partial<HTMLElement> | null;
   if (target?.dataset?.documentRename !== undefined && shell.renaming) {
     // Leaving the box commits what was typed, like a spreadsheet cell.
     commitRename(shell, (target as HTMLInputElement).value);

@@ -46,7 +46,7 @@ export function markZones(canvas: CanvasInternals): void {
     return;
   }
   const prompt = canvas.root.querySelector<HTMLElement>("[data-canvas-empty-root]");
-  if (canvas.previewingValue || canvas.rendererEl?.canvasHooks === undefined) {
+  if (canvas.previewingValue || canvas.rendererEl.canvasHooks === undefined) {
     for (const element of root.querySelectorAll<HTMLElement>("[data-db-zone]")) {
       for (const name of [
         "data-dropzone",
@@ -95,7 +95,7 @@ export function markZones(canvas: CanvasInternals): void {
  * this is the only way to tell one of our drags from a file or a text selection during
  * `dragover`, and it keeps the canvas from swallowing drags that are not ours.
  */
-function isBuilderDrag(transfer: DataTransfer | null): boolean {
+function isBuilderDrag(transfer: Partial<DataTransfer> | null): boolean {
   if (!transfer) {
     return false;
   }
@@ -131,9 +131,9 @@ export function bindDragDrop(canvas: CanvasInternals): void {
   canvas.root.addEventListener("dragstart", (event) => {
     const dragEvent = event as DragEvent;
     const path = dragEvent.composedPath() as HTMLElement[];
-    const handle = path.find((el) => el?.dataset?.dbHandle !== undefined);
+    const handle = path.find((el) => (el as Partial<HTMLElement>).dataset?.dbHandle !== undefined);
     const componentId = handle?.dataset.dbHandle;
-    const node = path.find((el) => el?.classList?.contains?.("db-node"));
+    const node = path.find((el) => (el as Partial<HTMLElement>).classList?.contains("db-node"));
     if (!dragEvent.dataTransfer || !componentId || !canvas.ctrl) {
       return;
     }
@@ -182,10 +182,10 @@ export function bindDragDrop(canvas: CanvasInternals): void {
      */
     const overSurface = path.some(
       (el) =>
-        el?.classList?.contains?.("canvas-surface") === true ||
+        (el as Partial<HTMLElement>).classList?.contains("canvas-surface") === true ||
         // The page around the sheet counts too: a drop aimed just below the last field
         // lands on the page, and it plainly means "put it at the end of the form".
-        el?.classList?.contains?.("canvas-page") === true
+        (el as Partial<HTMLElement>).classList?.contains("canvas-page") === true
     );
     const zone = dropZoneOnPath(path) ?? (overSurface ? rootDropZone(canvas) : undefined);
     if (!zone) {

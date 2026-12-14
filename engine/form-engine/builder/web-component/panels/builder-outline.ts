@@ -98,7 +98,7 @@ export class DatumBuilderOutlineElement extends BuilderPanelElement {
     }
     this.bound = true;
     this.root.addEventListener("click", (event) => {
-      const id = (event.target as Element).closest?.<HTMLElement>("[data-tree-select]")?.dataset.treeSelect;
+      const id = (event.target as Partial<Element>).closest?.<HTMLElement>("[data-tree-select]")?.dataset.treeSelect;
       if (id !== undefined) {
         // Asks first when the selection has unsaved edits — the prompt shows in the
         // properties panel, where Save and Cancel live.

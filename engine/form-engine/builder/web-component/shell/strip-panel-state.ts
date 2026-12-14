@@ -24,7 +24,7 @@ import {
 import type { ShellInternals } from "./shell-internals.js";
 import { usablePanel, panelOff } from "./features.js";
 import { showScenarioOnCanvas, syncTestsPanelFeatures } from "./tests-wiring.js";
-import { hostPanels, hostStripItems } from "./shell-dom.js";
+import { drawnParts, hostPanels, hostStripItems } from "./shell-dom.js";
 import { syncPhone } from "./phone-tier.js";
 import { failedCard, reportFailure } from "./workspace-surfaces.js";
 import { feedVariablesFunctions } from "./words-and-glyphs.js";
@@ -80,7 +80,7 @@ export function setPanel(shell: ShellInternals, requested: DatumBuilderPanel | u
   if (panel !== undefined && panel !== "components") {
     shell.autoPalette = false;
   }
-  if (!shell.wrapEl) {
+  if (!drawnParts(shell).wrapEl) {
     return;
   }
   shell.wrapEl.toggleAttribute("data-side-collapsed", panel === undefined);
@@ -180,7 +180,7 @@ export function formHasNoComponents(shell: ShellInternals): boolean {
 export function settlePalette(shell: ShellInternals, quiet = false): void {
   if (
     !shell.autoPalette ||
-    !shell.wrapEl ||
+    !drawnParts(shell).wrapEl ||
     shell.workspaceValue !== "form" ||
     shell.activeMode.id !== PRIMARY_BUILDER_MODE
   ) {
@@ -452,7 +452,7 @@ export function adoptLazyPanel(shell: ShellInternals, id: LazyPanelId): void {
  * root) opens the Form panel instead, so form-level settings are edited in one place.
  */
 export function syncInspector(shell: ShellInternals): void {
-  if (!shell.wrapEl) {
+  if (!drawnParts(shell).wrapEl) {
     return;
   }
   const controller = shell.activeMode.controller;
@@ -521,7 +521,7 @@ export function foldInspector(shell: ShellInternals, collapsed: boolean): void {
  * unsaved-edits guard, drawn and reflected, so the property, the attribute and the page agree.
  */
 export function restorePanels(shell: ShellInternals, live = false): void {
-  if (!shell.persistKey || !shell.wrapEl) {
+  if (!shell.persistKey || !drawnParts(shell).wrapEl) {
     return;
   }
   const memory = readPanelMemory(shell.persistKey);
@@ -578,7 +578,7 @@ export function restorePanels(shell: ShellInternals, live = false): void {
 export function savePanels(shell: ShellInternals): void {
   if (
     !shell.persistKey ||
-    !shell.wrapEl ||
+    !drawnParts(shell).wrapEl ||
     !shell.panelsReady ||
     shell.narrow ||
     shell.restoring ||

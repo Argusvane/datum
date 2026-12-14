@@ -810,22 +810,22 @@ export function handleOptionsClick(panel: InspectorInternals, target: Element): 
   }
   // The discard question is modal over the dialog: its two answers are the only clicks.
   if (panel.optionsDiscard) {
-    if (target.closest?.("[data-options-discard-confirm]")) {
+    if (target.closest("[data-options-discard-confirm]")) {
       closeOptionsEditor(panel);
-    } else if (target.closest?.("[data-options-discard-keep]")) {
+    } else if (target.closest("[data-options-discard-keep]")) {
       keepEditingOptions(panel);
     }
     return true;
   }
-  if (target.closest?.("[data-options-close]") || target.closest?.("[data-options-cancel]")) {
+  if (target.closest("[data-options-close]") || target.closest("[data-options-cancel]")) {
     closeOptionsEditor(panel);
     return true;
   }
-  if (target.closest?.("[data-options-apply]")) {
+  if (target.closest("[data-options-apply]")) {
     applyOptionsEditor(panel);
     return true;
   }
-  if (target.closest?.("[data-options-add]")) {
+  if (target.closest("[data-options-add]")) {
     addOptionRow(panel);
     return true;
   }
@@ -840,19 +840,19 @@ export function handleOptionsClick(panel: InspectorInternals, target: Element): 
     }
     return true;
   }
-  if (target.closest?.("[data-options-export]")) {
+  if (target.closest("[data-options-export]")) {
     exportOptions(panel);
     return true;
   }
-  if (target.closest?.("[data-options-import]")) {
+  if (target.closest("[data-options-import]")) {
     panel.root.querySelector<HTMLInputElement>("[data-options-file]")?.click();
     return true;
   }
-  if (target.closest?.("[data-options-maximize]")) {
+  if (target.closest("[data-options-maximize]")) {
     toggleOptionsMaximized(panel);
     return true;
   }
-  if (target.closest?.("[data-options-descriptions]")) {
+  if (target.closest("[data-options-descriptions]")) {
     // The columns come and go; what was typed in them stays on the rows either way.
     captureOptionsFrame(panel);
     panel.optionsEditor.showDescriptions = !panel.optionsEditor.showDescriptions;
@@ -913,7 +913,7 @@ export function handleOptionsClick(panel: InspectorInternals, target: Element): 
     return true;
   }
   // Any other click inside the dialog (a cell, the hint) is the dialog's own.
-  return !!target.closest?.("dialog[data-options-dialog]");
+  return !!target.closest("dialog[data-options-dialog]");
 }
 
 /** Typing in the options editor edits the working copy in place — no repaint, so the caret stays. */

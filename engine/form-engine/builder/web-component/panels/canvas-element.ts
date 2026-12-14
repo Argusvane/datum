@@ -142,7 +142,7 @@ import { historyKeyStep } from "../shared/history-key.js";
 function pressedReviewRow(region: HTMLElement, path: readonly HTMLElement[], event: MouseEvent): string | undefined {
   const isRow = (id: unknown): id is string =>
     typeof id === "string" && id.includes("__review-") && !id.endsWith("__error");
-  const inPath = path.find((el) => isRow(el?.id));
+  const inPath = path.find((el) => isRow(el.id));
   if (inPath) {
     return inPath.id;
   }
@@ -609,7 +609,7 @@ export class DatumBuilderCanvasElement extends BuilderPanelElement implements Te
       }
       const box = nodeBox(this.internals, componentId);
       if (box) {
-        box.scrollIntoView?.({ block: "nearest", inline: "nearest" });
+        (box as Partial<HTMLElement>).scrollIntoView?.({ block: "nearest", inline: "nearest" });
         return;
       }
       if ((ticks += 1) < 40) {
@@ -1196,29 +1196,27 @@ export class DatumBuilderCanvasElement extends BuilderPanelElement implements Te
       // Another tree is drawn where the sheet sits centred.
       this.panX = 0;
       this.panY = 0;
-      if (otherTree) {
-        // Another tree is the author's to zoom afresh; a fixed sheet is fitted again below.
-        this.zoomChosen = false;
-        this.appliedFixedWidth = undefined;
-      }
+      // Another tree is the author's to zoom afresh; a fixed sheet is fitted again below.
+      this.zoomChosen = false;
+      this.appliedFixedWidth = undefined;
       const ownZoom = this.surfaceShown?.zoom;
-      if (otherTree && !trying && !ownZoom) {
+      if (!trying && !ownZoom) {
         // Try it ended with no such viewer left to give its zoom back to.
         this.trySurfaceZoom = undefined;
       }
-      if (otherTree && trying && ownZoom && this.trySurfaceZoom === undefined) {
+      if (trying && ownZoom && this.trySurfaceZoom === undefined) {
         // Try it over a page viewer that zooms itself: its zoom is kept for after, and
         // the form drawn at as near it as the sheet's own zoom goes.
         this.trySurfaceZoom = this.zoomValue;
         this.zoomValue = Math.min(this.zoomValue, CANVAS_ZOOM_MAX);
         applyZoom(this.internals);
-      } else if (otherTree && !trying && ownZoom && this.trySurfaceZoom !== undefined) {
+      } else if (!trying && ownZoom && this.trySurfaceZoom !== undefined) {
         // Back to editing: the viewer and the readout agree on the zoom it had.
         this.zoomValue = this.trySurfaceZoom;
         this.trySurfaceZoom = undefined;
         applyZoom(this.internals);
         ownZoom(this.zoomValue);
-      } else if (otherTree && this.zoomValue !== 1) {
+      } else if (this.zoomValue !== 1) {
         // At its own size too: a PDF page's zoom (a phone's Fit) never carries into the form,
         // whose phone canvas has no zoom to take it back with. A designer fits its
         // own page again once drawn.
@@ -1656,7 +1654,7 @@ export class DatumBuilderCanvasElement extends BuilderPanelElement implements Te
       surface?.selectionBar !== false;
     selectionZone.hidden = !showBar;
     canvasPane?.toggleAttribute("data-selection-shown", showBar);
-    if (!showBar || selected === undefined) {
+    if (!showBar) {
       return;
     }
     const node = readingOrder(controller.canvasTreeView()).find((entry) => entry.id === selected);
@@ -2217,7 +2215,7 @@ export class DatumBuilderCanvasElement extends BuilderPanelElement implements Te
       event.stopPropagation();
       const detail = (event as CustomEvent<DatumFormActionDetail>).detail;
       const panel = this.root.querySelector<HTMLElement>("[data-try-panel]");
-      if (this.previewingValue && detail?.action === "submit" && panel && !panel.hidden) {
+      if (this.previewingValue && detail.action === "submit" && panel && !panel.hidden) {
         // Pressed before the chunk is in (a click straight after Try it): it runs once it is.
         // Not if the author left Try it meanwhile: a Submit queued on the load dies with the panel.
         void startTry(this.internals).then((tryIt) => {
@@ -2233,7 +2231,7 @@ export class DatumBuilderCanvasElement extends BuilderPanelElement implements Te
     // select, so it goes the same way and the toolbar, inspector and canvas stay in step.
     renderer.addEventListener("datum-locale-applied", (event) => {
       event.stopPropagation();
-      const locale = (event as CustomEvent<{ locale: string }>).detail?.locale;
+      const locale = (event as CustomEvent<{ locale: string }>).detail.locale;
       // Not while the form is tried over a designer: the switch is the tried form's own.
       if (locale && !tryingForm(this.internals) && locale !== this.ctrl?.currentLocale()) {
         this.ctrl?.setOptions({ locale });
@@ -2292,29 +2290,29 @@ export class DatumBuilderCanvasElement extends BuilderPanelElement implements Te
       // A narrow canvas folds the width and zoom buttons behind one; a click
       // anywhere else puts them away again.
       const more = this.root.querySelector<HTMLElement>("[data-canvas-more]");
-      if (path.some((el) => el?.dataset?.canvasMore !== undefined)) {
+      if (path.some((el) => marks(el)?.canvasMore !== undefined)) {
         toggleCanvasMore(this.internals, more?.getAttribute("aria-expanded") !== "true");
         return;
       }
       if (more?.getAttribute("aria-expanded") === "true") {
         // A click outside the card puts it away; a mode's action run from it too, focus back on the button.
-        const action = path.some((el) => el?.dataset?.canvasActions !== undefined);
-        if (action || !path.some((el) => el?.dataset?.canvasMorePop !== undefined)) {
+        const action = path.some((el) => marks(el)?.canvasActions !== undefined);
+        if (action || !path.some((el) => marks(el)?.canvasMorePop !== undefined)) {
           toggleCanvasMore(this.internals, false, action);
         }
       }
       // The canvas bar and the selection bar.
-      const device = path.find((el) => el?.dataset?.deviceWidth !== undefined);
+      const device = path.find((el) => marks(el)?.deviceWidth !== undefined);
       if (device) {
         const width = Number(device.dataset.deviceWidth);
         this.ctrl?.setPreviewWidth(this.ctrl.previewWidth() === width ? undefined : width);
         return;
       }
-      if (path.some((el) => el?.dataset?.tryPanel !== undefined)) {
+      if (path.some((el) => marks(el)?.tryPanel !== undefined)) {
         onTryClick(this.internals, path);
         return;
       }
-      const zoomGo = path.find((el) => el?.dataset?.canvasZoomGo !== undefined);
+      const zoomGo = path.find((el) => marks(el)?.canvasZoomGo !== undefined);
       if (zoomGo) {
         const go = zoomGo.dataset.canvasZoomGo;
         let zoom: number | "fit" = 1;
@@ -2328,26 +2326,26 @@ export class DatumBuilderCanvasElement extends BuilderPanelElement implements Te
         this.zoomTo(zoom);
         return;
       }
-      const stepperGo = path.find((el) => el?.dataset?.stepperGo !== undefined);
+      const stepperGo = path.find((el) => marks(el)?.stepperGo !== undefined);
       if (stepperGo) {
         goStep(this.internals, Number(stepperGo.dataset.stepperGo));
         return;
       }
-      const action = path.find((el) => el?.dataset?.selectionAction !== undefined);
+      const action = path.find((el) => marks(el)?.selectionAction !== undefined);
       if (action) {
         runSelectionAction(this.internals, action.dataset.selectionAction!, action);
         return;
       }
       // A phone's Edit: the inspector's sheet, on the selection.
-      if (path.some((el) => el?.dataset?.selectionEdit !== undefined)) {
+      if (path.some((el) => marks(el)?.selectionEdit !== undefined)) {
         this.dispatchEvent(new CustomEvent("canvas-edit-selection", { bubbles: true, composed: true }));
         return;
       }
-      if (path.some((el) => el?.dataset?.confirmCancel !== undefined)) {
+      if (path.some((el) => marks(el)?.confirmCancel !== undefined)) {
         closeDeleteConfirm(this.internals);
         return;
       }
-      const confirmDelete = path.find((el) => el?.dataset?.confirmDelete !== undefined);
+      const confirmDelete = path.find((el) => marks(el)?.confirmDelete !== undefined);
       if (confirmDelete) {
         const id = confirmDelete.dataset.confirmDelete!;
         const cascade = removesReferences(confirmDelete.closest("dialog"));
@@ -2363,25 +2361,24 @@ export class DatumBuilderCanvasElement extends BuilderPanelElement implements Te
         return;
       }
       // The Move to... dialog.
-      if (path.some((el) => el?.dataset?.moveCancel !== undefined)) {
+      if (path.some((el) => marks(el)?.moveCancel !== undefined)) {
         this.mover?.closeDialog();
         return;
       }
-      if (path.some((el) => el?.dataset?.moveConfirm !== undefined)) {
+      if (path.some((el) => marks(el)?.moveConfirm !== undefined)) {
         this.mover?.confirmDialog();
         return;
       }
       if (
         path.some(
-          (el) =>
-            el?.dataset?.selectionBar !== undefined || el?.dataset?.canvasBar !== undefined || el?.tagName === "DIALOG"
+          (el) => marks(el)?.selectionBar !== undefined || marks(el)?.canvasBar !== undefined || el.tagName === "DIALOG"
         )
       ) {
         return;
       }
       // Preview: the form is the person's, clicks are theirs; nothing is selected.
       if (this.previewingValue) {
-        if (path.some((el) => el?.tagName === "A")) {
+        if (path.some((el) => el.tagName === "A")) {
           event.preventDefault();
         }
         return;
@@ -2389,18 +2386,18 @@ export class DatumBuilderCanvasElement extends BuilderPanelElement implements Te
 
       // The click a sheet-edge drag ends on is part of the resize, not a canvas click — it
       // must not clear the selection.
-      if (path.some((el) => el?.dataset?.sheetGrip !== undefined)) {
+      if (path.some((el) => marks(el)?.sheetGrip !== undefined)) {
         return;
       }
       // A mode's surface (a PDF's pages) selects for itself on pointer events; the
       // click that follows a drag on it is not a click on empty canvas, and must not put down
       // the area that drag just drew.
-      if (path.some((el) => el?.dataset?.canvasSurface !== undefined)) {
+      if (path.some((el) => marks(el)?.canvasSurface !== undefined)) {
         return;
       }
       // A journey step's heading, counter or buttons (the hooks' box around those regions,
       // whatever binding drew them): the step is selected, never the button pressed.
-      const region = path.find((el) => el?.dataset?.dbRegionOwner !== undefined);
+      const region = path.find((el) => marks(el)?.dbRegionOwner !== undefined);
       if (region) {
         event.preventDefault();
         const owner = region.dataset.dbRegionOwner!;
@@ -2429,10 +2426,10 @@ export class DatumBuilderCanvasElement extends BuilderPanelElement implements Te
       // not the container's; nor is the canvas's own chrome (a grip, "No options yet").
       const containerControl = path.find(
         (el) =>
-          el?.matches?.("button, a[href], summary, [role='tab']") === true &&
-          el.closest?.(".db-node") !== null &&
-          el.closest?.(".db-leaf, .db-handle") === null &&
-          el.dataset?.noOptions === undefined
+          (el as Partial<HTMLElement>).matches?.("button, a[href], summary, [role='tab']") === true &&
+          el.closest(".db-node") !== null &&
+          el.closest(".db-leaf, .db-handle") === null &&
+          marks(el)?.noOptions === undefined
       );
       if (containerControl) {
         return;
@@ -2441,19 +2438,15 @@ export class DatumBuilderCanvasElement extends BuilderPanelElement implements Te
       // A previewed link must not navigate the host page; clicking it falls through to
       // select its component instead — the anchor analogue of swallowing
       // `datum-form-action` below.
-      if (path.some((el) => el?.tagName === "A")) {
+      if (path.some((el) => el.tagName === "A")) {
         event.preventDefault();
       }
 
-      // Preview: the form is the person's, clicks are theirs; nothing is selected. In edit
-      // anywhere on a field selects it, its own controls included: a field
+      // In edit anywhere on a field selects it, its own controls included: a field
       // is one click target, and Try it is where the author exercises their rules. The CSS
       // keeps the pointer off the controls; a click that reaches one anyway (a script's, a
       // label's forwarded click) does not tick, open or submit it.
-      if (this.previewingValue) {
-        return;
-      }
-      const control = event.composedPath()[0] as HTMLElement | undefined;
+      const control = event.composedPath()[0] as Partial<HTMLElement> | undefined;
       if (control?.closest?.(".db-node") && control.matches?.(EDIT_INERT_CONTROLS)) {
         event.preventDefault();
       }
@@ -2468,12 +2461,12 @@ export class DatumBuilderCanvasElement extends BuilderPanelElement implements Te
        * first, the root's too, since the panel going away may be the Form panel.
        */
       // A choice field's "No options yet": its options editor, on it.
-      const noOptions = path.find((el) => el?.dataset?.noOptions !== undefined);
+      const noOptions = path.find((el) => marks(el)?.noOptions !== undefined);
       if (noOptions) {
         editOptionsOf(this.internals, noOptions.dataset.noOptions!);
         return;
       }
-      const node = path.find((el) => el?.classList?.contains?.("db-node"));
+      const node = path.find((el) => (el as Partial<HTMLElement>).classList?.contains("db-node"));
       if (node) {
         // A part of another's box (a field inside a placed form container) has no box of its
         // own, so the box found is the one around it; an id drawn as a part is still read as the
@@ -2521,7 +2514,7 @@ export class DatumBuilderCanvasElement extends BuilderPanelElement implements Te
       // A modal dialog over the canvas (the Delete prompt, Move to...) keeps Undo away from the
       // form under it, as Languages does: the dialog asks about the form as it stands. The quick
       // add's card too: undo in its filter is the filter's own.
-      if (historyStep && (keyEvent.target as HTMLElement | null)?.closest?.("dialog, [data-quick-add]")) {
+      if (historyStep && (keyEvent.target as Partial<HTMLElement> | null)?.closest?.("dialog, [data-quick-add]")) {
         return;
       }
       if (historyStep) {
@@ -2540,14 +2533,18 @@ export class DatumBuilderCanvasElement extends BuilderPanelElement implements Te
         return;
       }
       // The selection bar is one Tab stop, its arrows roved by rovingToolbar; Escape goes back to the canvas.
-      const inBar = (keyEvent.composedPath() as HTMLElement[]).some((el) => el?.dataset?.selectionBar !== undefined);
+      const inBar = (keyEvent.composedPath() as Partial<HTMLElement>[]).some(
+        (el) => el.dataset?.selectionBar !== undefined
+      );
       if (inBar && keyEvent.key === "Escape") {
         this.root.querySelector<HTMLElement>(".canvas-page")?.focus();
         return;
       }
       // The canvas's own keys, on the canvas itself, in edit mode.
       // The canvas's Tab stop is its scrolling page, so Page Up, Page Down and Space scroll it.
-      const onCanvas = (keyEvent.composedPath()[0] as HTMLElement | undefined)?.classList?.contains("canvas-page");
+      const onCanvas = (keyEvent.composedPath()[0] as Partial<HTMLElement> | undefined)?.classList?.contains(
+        "canvas-page"
+      );
       if (!onCanvas || this.previewingValue) {
         return;
       }
@@ -2617,12 +2614,12 @@ export class DatumBuilderCanvasElement extends BuilderPanelElement implements Te
       "cancel",
       (event) => {
         // Escape in the delete prompt: the browser closes the dialog; the canvas takes focus back.
-        if ((event.target as HTMLElement | null)?.dataset?.deletePrompt !== undefined) {
+        if ((event.target as Partial<HTMLElement> | null)?.dataset?.deletePrompt !== undefined) {
           event.preventDefault();
           closeDeleteConfirm(this.internals);
         }
         // Escape in the Move to... dialog: nothing moves, the canvas takes focus back.
-        if ((event.target as HTMLElement | null)?.dataset?.movePrompt !== undefined) {
+        if ((event.target as Partial<HTMLElement> | null)?.dataset?.movePrompt !== undefined) {
           event.preventDefault();
           this.mover?.closeDialog();
         }

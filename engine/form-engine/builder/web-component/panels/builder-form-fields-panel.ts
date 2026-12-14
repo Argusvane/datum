@@ -122,7 +122,7 @@ export class DatumBuilderFormFieldsElement extends BuilderPanelElement {
     }
     this.signature = signature;
     // Focus is on a row when it was pressed: the repaint puts it back on that field's row, which has moved groups.
-    const focused = (this.root.activeElement as HTMLElement | null)?.closest?.<HTMLElement>("[data-field-add]")?.dataset
+    const focused = (this.root.activeElement as HTMLElement | null)?.closest<HTMLElement>("[data-field-add]")?.dataset
       .fieldAdd;
     list.innerHTML = `${refusal !== undefined && rows.length > 0 ? `<p class="card fields-note" data-fields-refused>${esc(refusal)}</p>` : ""}${this.listHtml(rows, refusal !== undefined)}`;
     if (focused !== undefined) {
@@ -191,16 +191,16 @@ export class DatumBuilderFormFieldsElement extends BuilderPanelElement {
     }
     this.bound = true;
     this.root.addEventListener("input", (event) => {
-      const target = event.target as HTMLInputElement;
+      const target = event.target as Partial<HTMLElement> | null;
       if (target?.dataset?.fieldsFilter === undefined) {
         return;
       }
       // Only the list is drawn again, never the box being typed into.
-      this.filter = target.value;
+      this.filter = (target as HTMLInputElement).value;
       this.paint();
     });
     this.root.addEventListener("click", (event) => {
-      const row = (event.target as Element).closest?.<HTMLElement>("[data-field-add]");
+      const row = (event.target as Partial<Element>).closest?.<HTMLElement>("[data-field-add]");
       const id = row?.dataset.fieldAdd;
       if (!row || id === undefined || row.getAttribute("aria-disabled") === "true") {
         return;
@@ -216,7 +216,7 @@ export class DatumBuilderFormFieldsElement extends BuilderPanelElement {
     this.root.addEventListener("dragstart", (event) => {
       const dragEvent = event as DragEvent;
       const dt = dragEvent.dataTransfer;
-      const item = (dragEvent.target as Element).closest?.<HTMLElement>("[data-field-add]");
+      const item = (dragEvent.target as Partial<Element>).closest?.<HTMLElement>("[data-field-add]");
       const id = item?.dataset.fieldAdd;
       const drag = id !== undefined ? this.source?.drag(id) : undefined;
       if (!dt || !item || !drag || item.getAttribute("aria-disabled") === "true") {

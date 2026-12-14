@@ -8,6 +8,7 @@ import { setRootStyles } from "../../../render/web-component/root-styles.js";
 import { writeSchemeMemory, type BuilderScheme } from "./panel-memory.js";
 import { fullWindowGlyph } from "./glyphs-and-keys.js";
 import type { ShellInternals } from "./shell-internals.js";
+import { drawnParts } from "./shell-dom.js";
 import { syncFileActions } from "./file-actions.js";
 import { setPhone, syncPhone } from "./phone-tier.js";
 import { setPanel, foldInspector } from "./strip-panel-state.js";
@@ -44,7 +45,7 @@ export function schemeToggleOffered(shell: ShellInternals): boolean {
 
 /** The tokens, the menus' switches and the event, after `scheme` or `no-scheme-toggle` changes. */
 export function syncScheme(shell: ShellInternals): void {
-  if (!shell.wrapEl) {
+  if (!drawnParts(shell).wrapEl) {
     return;
   }
   shell.applyTheme();
@@ -76,7 +77,7 @@ export function toggleScheme(shell: ShellInternals): void {
 /** The bar's button, the window's scroll and the event, after `full-window` changes. */
 export function syncFullWindow(shell: ShellInternals): void {
   const on = shell.fullWindow;
-  const button = shell.rootNode?.querySelector<HTMLButtonElement>("[data-full-window]");
+  const button = shell.rootNode.querySelector<HTMLButtonElement>("[data-full-window]");
   if (button) {
     button.hidden = shell.hasAttribute("no-full-window") && !on;
     button.setAttribute("aria-pressed", String(on));
@@ -160,9 +161,6 @@ export function watchWidth(shell: ShellInternals): void {
 
 /** Reads the wrap's width and moves between the wide and the narrow layout when it crosses the line. */
 export function syncNarrow(shell: ShellInternals): void {
-  if (!shell.wrapEl) {
-    return;
-  }
   const box = shell.wrapEl.getBoundingClientRect();
   const width = box.width;
   // A phone on its side is wider than a phone but no taller than one: a short coarse-pointer viewport stays a phone.
@@ -197,9 +195,6 @@ export function syncNarrow(shell: ShellInternals): void {
 
 /** Sets `data-pointer` on the shell and `--db-hint-display`, which the panels' hint rules read. */
 export function setPointer(shell: ShellInternals, coarse: boolean): void {
-  if (!shell.wrapEl) {
-    return;
-  }
   shell.coarsePointer = coarse;
   shell.wrapEl.setAttribute("data-pointer", coarse ? "coarse" : "fine");
   if (coarse) {
@@ -244,15 +239,13 @@ export function applyShellWidth(shell: ShellInternals): void {
     return;
   }
   const value = `${shell.shellWidth}px`;
-  shell.wrapEl?.style.setProperty("--db-shell-w", value);
+  shell.wrapEl.style.setProperty("--db-shell-w", value);
   // Every overlay in the root, a mode's that is not on the page included (a PDF preview dialog
   // put up from the Form workspace); one added later inherits it from a `:host` rule
   // in the shadow root, never an inline style on the host (a framework may own the host's style).
-  if (shell.rootNode) {
-    setRootStyles(shell.rootNode, "shell-width", `:host { --db-shell-w: ${value}; }`, { varying: true });
-  }
-  const overlays = new Set<HTMLElement>(shell.activeMode?.overlays ?? []);
-  for (const child of shell.rootNode?.children ?? []) {
+  setRootStyles(shell.rootNode, "shell-width", `:host { --db-shell-w: ${value}; }`, { varying: true });
+  const overlays = new Set<HTMLElement>(shell.activeMode.overlays ?? []);
+  for (const child of shell.rootNode.children) {
     if (child instanceof HTMLDialogElement) {
       overlays.add(child);
     }

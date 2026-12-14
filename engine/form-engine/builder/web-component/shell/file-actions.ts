@@ -146,7 +146,7 @@ export function onFileMenuKeyDown(shell: ShellInternals, event: KeyboardEvent): 
   if (!menu) {
     return;
   }
-  if (target?.dataset?.fileMenu !== undefined) {
+  if (target?.dataset.fileMenu !== undefined) {
     if (event.key === "ArrowDown" || event.key === "ArrowUp") {
       event.preventDefault();
       openFileMenu(shell, event.key === "ArrowDown" ? "first" : "last");
@@ -318,10 +318,11 @@ export function wireFileActions(shell: ShellInternals): void {
     return;
   }
   dialog.addEventListener("click", (event) => {
-    const path = event.composedPath() as HTMLElement[];
-    if (path.some((el) => el?.dataset?.fileConfirmOk !== undefined)) {
+    // The path ends at the shadow root, the document and the window, which have no dataset.
+    const path = event.composedPath() as Partial<HTMLElement>[];
+    if (path.some((el) => el.dataset?.fileConfirmOk !== undefined)) {
       answerFileConfirm(shell, true);
-    } else if (path.some((el) => el?.dataset?.fileConfirmCancel !== undefined)) {
+    } else if (path.some((el) => el.dataset?.fileConfirmCancel !== undefined)) {
       answerFileConfirm(shell, false);
     }
   });
@@ -342,7 +343,9 @@ export function wireFileActions(shell: ShellInternals): void {
 /** A click in the file actions' group: a file button, or the message's Dismiss. Matched along the path, like the bar's other buttons. */
 export function onFileActionsClick(shell: ShellInternals, event: Event): void {
   const path = event.composedPath() as HTMLElement[];
-  const has = (key: string): HTMLElement | undefined => path.find((el) => el?.dataset?.[key] !== undefined);
+  // The path ends at the shadow root, the document and the window, which have no dataset.
+  const marks = (el: HTMLElement): DOMStringMap | undefined => (el as Partial<HTMLElement>).dataset;
+  const has = (key: string): HTMLElement | undefined => path.find((el) => marks(el)?.[key] !== undefined);
   if (has("fileMenu")) {
     if (fileMenuEl(shell)?.hidden === false) {
       closeFileMenu(shell);
@@ -353,7 +356,7 @@ export function onFileActionsClick(shell: ShellInternals, event: Event): void {
   }
   // An item puts the menu away first; focus goes back to the menu's button, where a
   // confirmation also hands it back.
-  if (path.some((el) => el?.getAttribute?.("role") === "menuitem")) {
+  if (path.some((el) => (el as Partial<HTMLElement>).getAttribute?.("role") === "menuitem")) {
     closeFileMenu(shell, true);
   }
   if (has("fileScheme")) {

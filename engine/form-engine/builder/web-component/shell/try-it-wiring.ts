@@ -12,13 +12,14 @@ import { PRIMARY_BUILDER_MODE, type BuilderMode } from "./builder-modes.js";
 import type { DatumBuilderCanvasElement } from "../builder-panels.js";
 import { isDesignerWorkspace } from "./workspace-ids.js";
 import type { ShellInternals } from "./shell-internals.js";
+import { drawnParts } from "./shell-dom.js";
 
 /**
  * Ends Try it at the start of a mode, document or workspace switch, so `data-trying`
  * and the form drawn in a designer's place never carry into what comes next.
  */
 export function endTrying(shell: ShellInternals): void {
-  if (shell.canvasEl?.previewing) {
+  if (drawnParts(shell).canvasEl?.previewing) {
     shell.canvasEl.previewing = false;
   }
 }

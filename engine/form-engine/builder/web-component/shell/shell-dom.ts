@@ -101,7 +101,7 @@ export const PREVIEW_WIDTHS: ReadonlyArray<{ value: string; label: string }> = [
 export function renderAddRail(shell: ShellInternals): void {
   // The canvas's quick add offers All components only where there is a Components panel to open.
   shell.canvasEl.toggleAttribute("data-quick-add-all-off", panelOff(shell, "components"));
-  const rail = shell.rootNode?.querySelector<HTMLElement>("[data-add-rail]");
+  const rail = shell.rootNode.querySelector<HTMLElement>("[data-add-rail]");
   if (!rail) {
     return;
   }
@@ -125,7 +125,7 @@ export function renderAddRail(shell: ShellInternals): void {
 
 /** Add's click: the palette panel, or put away when it is already open. */
 export function onRailClick(shell: ShellInternals, event: Event): void {
-  if (!(event.target as HTMLElement | null)?.closest?.("[data-rail-more]")) {
+  if (!(event.target as HTMLElement | null)?.closest("[data-rail-more]")) {
     return;
   }
   switchPanel(shell, shell.activePanel === "components" ? undefined : "components");
@@ -133,7 +133,7 @@ export function onRailClick(shell: ShellInternals, event: Event): void {
 
 /** The host's own panels in the side column, each naming the strip item that opens it. */
 export function hostPanels(shell: ShellInternals): HTMLElement[] {
-  const slot = shell.rootNode?.querySelector<HTMLSlotElement>('slot[name="panel"]');
+  const slot = shell.rootNode.querySelector<HTMLSlotElement>('slot[name="panel"]');
   // Flattened: a wrapper that forwards its own panel slot (datum-form-builder) hands on a slot, not the panels.
   return (slot?.assignedElements({ flatten: true }) ?? []).filter((el): el is HTMLElement => el instanceof HTMLElement);
 }
@@ -151,10 +151,24 @@ export function markHostStripItems(shell: ShellInternals): void {
 }
 
 export function hostStripItems(shell: ShellInternals): HTMLElement[] {
-  const slot = shell.rootNode?.querySelector<HTMLSlotElement>('[data-strip] slot[name="strip"]');
+  const slot = shell.rootNode.querySelector<HTMLSlotElement>('[data-strip] slot[name="strip"]');
   return (slot?.assignedElements({ flatten: true }) ?? []).filter(
     (el): el is HTMLElement => el instanceof HTMLElement && el.dataset.panel !== undefined
   );
+}
+
+/** The parts {@link buildDom} finds in the markup it draws. */
+export type DrawnParts = Partial<
+  Pick<ShellInternals, "wrapEl" | "canvasEl" | "propertiesEl" | "formSettingsEl" | "documentsEl" | "modeActionsEl">
+>;
+
+/**
+ * The shell's drawn parts as they may be. The element declares them definite for the code that
+ * runs once {@link buildDom} has drawn them; a property or attribute a page sets before the
+ * builder is first on the page arrives while each is still absent.
+ */
+export function drawnParts(shell: ShellInternals): DrawnParts {
+  return shell;
 }
 
 export function buildDom(shell: ShellInternals): void {
@@ -626,7 +640,7 @@ export function buildDom(shell: ShellInternals): void {
   listen(shell.rootNode, "focusout", (event) => onFocusOut(shell, event as FocusEvent));
   // The bar's locale switcher moves the form's locale; the event is composed, so it is heard here.
   listen(shell.rootNode, "locale-change", (event) => {
-    shell.followBarLocale((event as CustomEvent<{ locale: string }>).detail?.locale);
+    shell.followBarLocale((event as CustomEvent<{ locale: string }>).detail.locale);
   });
   // Languages: a text's component in Form, the Header & footer panel. Leaving goes
   // through the guard, so typed translations not applied are asked about first. The same event
@@ -634,13 +648,13 @@ export function buildDom(shell: ShellInternals): void {
   // component, and Languages opens filtered to it. The surface's own copy comes from the surface.
   listen(shell.rootNode, "builder-languages-goto", (event) => {
     const detail = (event as CustomEvent<BuilderLanguagesGotoDetail>).detail;
-    if (detail?.kind === "chrome") {
+    if (detail.kind === "chrome") {
       if (detail.partId) {
         openLanguagesFor(shell, { kind: "chrome", partId: detail.partId });
       }
       return;
     }
-    const id = detail?.componentId;
+    const id = detail.componentId;
     if (!id) {
       return;
     }
@@ -652,7 +666,7 @@ export function buildDom(shell: ShellInternals): void {
   });
   // A panel asks for a workspace by name.
   listen(shell.rootNode, "builder-open-workspace", (event) => {
-    const workspace = (event as CustomEvent<{ workspace: string }>).detail?.workspace;
+    const workspace = (event as CustomEvent<{ workspace: string }>).detail.workspace;
     if (isWorkspace(workspace)) {
       shell.setWorkspace(workspace);
     }
@@ -661,7 +675,7 @@ export function buildDom(shell: ShellInternals): void {
   // the event is composed, so it is heard here from the panel's own root.
   listen(shell.rootNode, "builder-open-panel", (event) => {
     const detail = (event as CustomEvent<BuilderOpenPanelDetail>).detail;
-    if (detail?.panel === "chrome" && !shell.chromeItemHidden()) {
+    if (detail.panel === "chrome" && !shell.chromeItemHidden()) {
       setPanel(shell, "chrome");
       // At once when the panel's chunk is on the page; else once it has loaded, if the panel is still the one open.
       const region = detail.region ?? "header";
@@ -678,7 +692,7 @@ export function buildDom(shell: ShellInternals): void {
           }
         });
       }
-    } else if (detail?.panel === "form") {
+    } else if (detail.panel === "form") {
       // The Header & footer panel's Save held back by a problem of the root's draft, whose box is here.
       setPanel(shell, "form");
       shell.formSettingsEl.showProblem(detail.problem);
@@ -687,7 +701,7 @@ export function buildDom(shell: ShellInternals): void {
   // A Form panel row's button opens the mode that owns the row; the event is composed.
   listen(shell.rootNode, "builder-open-mode", (event) => {
     const detail = (event as CustomEvent<BuilderOpenModeDetail>).detail;
-    if (!detail || !shell.modeMap.has(detail.mode)) {
+    if (!shell.modeMap.has(detail.mode)) {
       return;
     }
     if (detail.document !== undefined) {
@@ -699,13 +713,13 @@ export function buildDom(shell: ShellInternals): void {
 
   // The command palette: its bar button, and Ctrl+K / Cmd+K anywhere in the builder.
   listen(shell.rootNode, "click", (event) => {
-    if ((event.target as HTMLElement | null)?.closest?.("[data-palette-open]")) {
+    if ((event.target as Partial<HTMLElement> | null)?.closest?.("[data-palette-open]")) {
       void shell.openPalette();
     }
-    if ((event.target as HTMLElement | null)?.closest?.("[data-full-window]")) {
+    if ((event.target as Partial<HTMLElement> | null)?.closest?.("[data-full-window]")) {
       shell.fullWindow = !shell.fullWindow;
     }
-    if ((event.target as HTMLElement | null)?.closest?.("[data-try-it]")) {
+    if ((event.target as Partial<HTMLElement> | null)?.closest?.("[data-try-it]")) {
       toggleTryIt(shell);
     }
   });
@@ -737,21 +751,23 @@ export function buildDom(shell: ShellInternals): void {
   // Logic's read-only rules open their document's designer; its failure card retries.
   listen(shell.rootNode, "logic-open-document", (event) => {
     const detail = (event as CustomEvent<LogicOpenDocumentDetail>).detail;
-    if (detail && shell.modeMap.has(detail.mode)) {
+    if (shell.modeMap.has(detail.mode)) {
       shell.selectDocument(detail.mode, detail.documentId);
     }
   });
   // The rule editor's Pinned-by line asks for a test to open, or one to be written for the rule.
   listen(shell.rootNode, "builder-logic-open-test", (event) => {
     const detail = (event as CustomEvent<BuilderLogicOpenTestDetail>).detail;
-    if (detail && typeof detail.entryId === "string" && detail.entryId !== "") {
+    if (typeof detail.entryId === "string" && detail.entryId !== "") {
       void withTestsPanel(shell, (panel) => panel.openEntry?.(detail.entryId));
     }
   });
   // The Journeys mode tells the shell itself when a page or a journey takes another id, so a host that
   // wires the mode by hand needs no forwarding; it takes the path `followJourneyChange` takes.
   listen(shell.rootNode, "builder-journey-rename", (event) => {
-    const detail = (event as CustomEvent<{ kind?: unknown; journeyId?: unknown; from?: unknown; to?: unknown }>).detail;
+    // A mode a host wires by hand may announce with no detail at all.
+    const detail = (event as CustomEvent<{ kind?: unknown; journeyId?: unknown; from?: unknown; to?: unknown } | null>)
+      .detail;
     if (detail?.kind !== "page" && detail?.kind !== "journey") {
       return;
     }
@@ -764,42 +780,42 @@ export function buildDom(shell: ShellInternals): void {
   // once instead of at its next paint. `stopRecording` is idempotent, so the panel's own stop echoing back is harmless.
   listen(shell.rootNode, "canvas-record-change", (event) => {
     const detail = (event as CustomEvent<{ recording?: boolean; ready?: boolean }>).detail;
-    const recording = detail?.recording === true;
-    shell.wrapEl?.toggleAttribute("data-tests-recording", recording);
+    const recording = detail.recording === true;
+    shell.wrapEl.toggleAttribute("data-tests-recording", recording);
     const panel = shell.testsPanelHost as
       (HTMLElement & { stopRecording?: () => void; recordingReady?: () => void }) | undefined;
-    if (detail?.recording === false) {
+    if (detail.recording === false) {
       panel?.stopRecording?.();
-    } else if (recording && detail?.ready === true) {
+    } else if (recording && detail.ready === true) {
       // The Try it chunk arrived after Record started: the panel takes the form as it was before the first step.
       panel?.recordingReady?.();
     }
   });
   listen(shell.rootNode, "builder-logic-write-test", (event) => {
     const detail = (event as CustomEvent<BuilderLogicWriteTestDetail>).detail;
-    if (detail && typeof detail.ruleId === "string" && detail.ruleId !== "") {
+    if (typeof detail.ruleId === "string" && detail.ruleId !== "") {
       void withTestsPanel(shell, (panel) => panel.writeTestFor?.(detail.ruleId));
     }
   });
   listen(shell.rootNode, "click", (event) => {
-    if ((event.target as HTMLElement | null)?.closest?.("[data-logic-retry]")) {
+    if ((event.target as Partial<HTMLElement> | null)?.closest?.("[data-logic-retry]")) {
       syncLogic(shell);
     }
-    if ((event.target as HTMLElement | null)?.closest?.("[data-languages-retry]")) {
+    if ((event.target as Partial<HTMLElement> | null)?.closest?.("[data-languages-retry]")) {
       syncLanguages(shell);
     }
-    if ((event.target as HTMLElement | null)?.closest?.("[data-print-retry]")) {
+    if ((event.target as Partial<HTMLElement> | null)?.closest?.("[data-print-retry]")) {
       syncPrint(shell);
     }
-    if ((event.target as HTMLElement | null)?.closest?.("[data-data-retry]")) {
+    if ((event.target as Partial<HTMLElement> | null)?.closest?.("[data-data-retry]")) {
       syncData(shell);
     }
-    if ((event.target as HTMLElement | null)?.closest?.("[data-overview-retry]")) {
+    if ((event.target as Partial<HTMLElement> | null)?.closest?.("[data-overview-retry]")) {
       syncOverview(shell);
     }
     // A lazy strip panel's failure card.
-    const panelRetry = (event.target as HTMLElement | null)?.closest?.<HTMLElement>("[data-panel-retry]")?.dataset
-      .panelRetry;
+    const panelRetry = (event.target as Partial<HTMLElement> | null)?.closest?.<HTMLElement>("[data-panel-retry]")
+      ?.dataset.panelRetry;
     if (panelRetry === "chrome" || panelRetry === "variables") {
       void ensureLazyPanel(shell, panelRetry);
     }
@@ -807,9 +823,6 @@ export function buildDom(shell: ShellInternals): void {
   // An overview's cards: Open puts the document's designer on the page; New starts the mode's add flow.
   listen(shell.rootNode, "overview-open", (event) => {
     const detail = (event as CustomEvent<OverviewOpenDetail>).detail;
-    if (!detail) {
-      return;
-    }
     if (detail.documentId !== undefined && shell.modeMap.has(detail.mode)) {
       shell.selectDocument(detail.mode, detail.documentId);
     } else if (shell.modeMap.has(detail.mode)) {
@@ -818,7 +831,7 @@ export function buildDom(shell: ShellInternals): void {
   });
   listen(shell.rootNode, "overview-add", (event) => {
     const detail = (event as CustomEvent<OverviewAddDetail>).detail;
-    const mode = detail ? shell.modeMap.get(detail.mode) : undefined;
+    const mode = shell.modeMap.get(detail.mode);
     if (mode?.documents?.add) {
       // The popover opens under the overview's own New (the event comes from the overview element itself).
       const anchor =
@@ -828,7 +841,7 @@ export function buildDom(shell: ShellInternals): void {
   });
   // "‹ Journeys" / "‹ Layouts" on the bar in a designer: the form back on the page, the workspace kept, on its overview.
   listen(shell.rootNode, "click", (event) => {
-    if ((event.target as HTMLElement | null)?.closest?.("[data-overview-back]")) {
+    if ((event.target as Partial<HTMLElement> | null)?.closest?.("[data-overview-back]")) {
       backToOverview(shell);
     }
   });
@@ -841,13 +854,13 @@ export function buildDom(shell: ShellInternals): void {
   // Try it's panel takes the inspector's place: the drawer steps aside while the
   // canvas previews, the selection kept, so Back to editing brings the inspector back.
   listen(shell.rootNode, "canvas-preview-change", (event) => {
-    const trying = (event as CustomEvent<{ previewing: boolean }>).detail?.previewing === true;
-    shell.wrapEl?.toggleAttribute("data-trying", trying);
+    const trying = (event as CustomEvent<{ previewing: boolean }>).detail.previewing === true;
+    shell.wrapEl.toggleAttribute("data-trying", trying);
     syncBarTry(shell);
     // Try it in a designer's workspace tries the FORM: said before the canvas paints
     // (the setter dispatches this first), so its paint draws the form in the designer's place.
     // A host's own mode in the Form workspace tries its own tree.
-    if (shell.canvasEl && event.target === shell.canvasEl) {
+    if (event.target === shell.canvasEl) {
       const designer = isDesignerWorkspace(shell.workspaceValue) && shell.activeMode.id !== PRIMARY_BUILDER_MODE;
       shell.canvasEl.tryForm =
         trying && designer
@@ -860,7 +873,7 @@ export function buildDom(shell: ShellInternals): void {
       queueMicrotask(() => {
         // What was typed in Try it is not the form's: the answers go with it, so the
         // edit canvas draws the form's defaults and the next Try it starts empty. After the paint, which hands a session's answers back first.
-        if (shell.canvasEl && !shell.canvasEl.previewing && Object.keys(shell.triedAnswers()).length > 0) {
+        if (!shell.canvasEl.previewing && Object.keys(shell.triedAnswers()).length > 0) {
           shell.canvasEl.clearTriedAnswers();
         }
         for (const mode of shell.modeMap.values()) {
@@ -908,7 +921,7 @@ export function buildDom(shell: ShellInternals): void {
     if (!surface) {
       return;
     }
-    if ((event as CustomEvent<{ open: boolean }>).detail?.open === true) {
+    if ((event as CustomEvent<{ open: boolean }>).detail.open === true) {
       shell.surfaceSheets.add(surface);
     } else {
       shell.surfaceSheets.delete(surface);
@@ -952,7 +965,7 @@ export function buildDom(shell: ShellInternals): void {
 
   // The sheet's edge being dragged: the readout follows it live, before the width is committed.
   listen(shell.rootNode, "canvas-sheet-resize", (event) => {
-    const width = (event as CustomEvent<{ width: number }>).detail?.width;
+    const width = (event as CustomEvent<{ width: number }>).detail.width;
     const readout = shell.rootNode.querySelector<HTMLElement>("[data-width-readout]");
     if (readout && typeof width === "number") {
       readout.hidden = false;
@@ -962,7 +975,9 @@ export function buildDom(shell: ShellInternals): void {
 
   // Collapse state of the properties panel -> the wrapper.
   listen(shell.rootNode, "panel-toggle", (event) => {
-    const source = (event.composedPath()[0] as HTMLElement)?.closest?.(DATUM_BUILDER_PROPERTIES_TAG);
+    const source = (event.composedPath()[0] as Partial<HTMLElement> | undefined)?.closest?.(
+      DATUM_BUILDER_PROPERTIES_TAG
+    );
     if (source) {
       shell.wrapEl.toggleAttribute("data-props-collapsed", shell.propertiesEl.collapsed);
       // Narrow: the inspector opening as a drawer puts the side column's drawer away.
@@ -978,7 +993,7 @@ export function buildDom(shell: ShellInternals): void {
 
   // Resizers.
   listen(shell.rootNode, "mousedown", (event) => {
-    const target = event.target as HTMLElement;
+    const target = event.target as Partial<HTMLElement>;
     const kind = target.dataset?.resizer;
     if (kind !== "side" && kind !== "props") {
       return;
@@ -986,7 +1001,7 @@ export function buildDom(shell: ShellInternals): void {
     const varName = kind === "side" ? "--db-side-w" : "--db-props-w";
     const measured = (
       kind === "side" ? shell.rootNode.querySelector<HTMLElement>("[data-side]") : shell.propertiesEl
-    )?.getBoundingClientRect?.().width;
+    )?.getBoundingClientRect().width;
     const current =
       measured && measured > 0
         ? measured

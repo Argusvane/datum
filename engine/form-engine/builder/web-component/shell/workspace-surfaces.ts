@@ -22,6 +22,7 @@ import type { DatumBuilderPrintElement } from "../../print/print-surface.js";
 import type { DatumBuilderLogicElement } from "../../logic/logic-surface.js";
 import { DESIGNER_WORKSPACES, isDesignerWorkspace, workspaceForMode } from "./workspace-ids.js";
 import type { ShellInternals } from "./shell-internals.js";
+import { drawnParts } from "./shell-dom.js";
 import { feedTestsPins, flushPendingRuleOpen } from "./tests-wiring.js";
 import { applyFormulaFunctions, applyPanelTexts } from "./words-and-glyphs.js";
 import { activateMode } from "./modes-and-documents.js";
@@ -117,7 +118,7 @@ interface LazySurface<M, E extends HTMLElement> {
  * nowhere.
  */
 function syncSurface<M, E extends HTMLElement>(shell: ShellInternals, surface: LazySurface<M, E>): void {
-  const host = shell.rootNode?.querySelector<HTMLElement>(`[data-${surface.name}-host]`);
+  const host = shell.rootNode.querySelector<HTMLElement>(`[data-${surface.name}-host]`);
   if (!host) {
     return;
   }
@@ -307,7 +308,7 @@ export function rescueFocus(
   shell: ShellInternals,
   left: { modeId: string; documentId: string | undefined } | undefined
 ): void {
-  if (!shell.wrapEl || shownFocus(shell)) {
+  if (!drawnParts(shell).wrapEl || shownFocus(shell)) {
     return;
   }
   if (onOverview(shell)) {
@@ -319,7 +320,7 @@ export function rescueFocus(
     }
     return;
   }
-  const page = shell.canvasEl?.shadowRoot?.querySelector<HTMLElement>(".canvas-page");
+  const page = shell.canvasEl.shadowRoot?.querySelector<HTMLElement>(".canvas-page");
   if (shell.workspaceValue === "form" || shell.activeMode.id !== PRIMARY_BUILDER_MODE) {
     if (page && shownDeep(page)) {
       page.focus({ preventScroll: true });
@@ -356,7 +357,7 @@ export function syncOverview(shell: ShellInternals): void {
       if (overview && wasDesigner && shell.activePanel !== undefined) {
         setPanel(shell, undefined);
       }
-      shell.wrapEl?.toggleAttribute("data-overview", overview);
+      shell.wrapEl.toggleAttribute("data-overview", overview);
       syncOverviewBack(shell);
     },
     hidden: (shell) => {
@@ -512,13 +513,13 @@ export function feedPrint(shell: ShellInternals, element: DatumBuilderPrintEleme
   element.printTheme = shell.printThemeValue;
   element.historyStep = shell.surfaceHistoryStep;
   element.sources = shell.printSourcesValue ??= {
-    tryAnswers: () => shell.canvasEl?.previewRuntime()?.state().values,
+    tryAnswers: () => shell.canvasEl.previewRuntime()?.state().values,
     hasJourney: () =>
       Array.isArray(journeysBlock(shell)?.journeys) && (journeysBlock(shell)!.journeys as unknown[]).length > 0,
     // A print's own session, never Try it's: the journey Try it runs in Journeys is left as it is.
     journeySession: (answers) =>
       opensAsJourney(shell) ? shell.modeMap.get(DESIGNER_WORKSPACES.journeys)?.printSession?.(answers) : undefined,
-    configureRenderer: (renderer) => shell.canvasEl?.configurePrintRenderer(renderer)
+    configureRenderer: (renderer) => shell.canvasEl.configurePrintRenderer(renderer)
   };
   element.controller = formController(shell);
 }
@@ -599,7 +600,7 @@ export function feedLanguages(shell: ShellInternals, element: DatumBuilderLangua
 /** The other modes' texts Languages lists under Journeys (`BuilderMode.translatableTexts`). */
 export function languagesExtraTexts(shell: ShellInternals, words: BuilderTextOptions): TranslatableText[] {
   return [...shell.modeMap.values()].flatMap((mode) =>
-    mode.id !== PRIMARY_BUILDER_MODE && mode.translatableTexts ? (mode.translatableTexts?.(words) ?? []) : []
+    mode.id !== PRIMARY_BUILDER_MODE && mode.translatableTexts ? (mode.translatableTexts(words) ?? []) : []
   );
 }
 

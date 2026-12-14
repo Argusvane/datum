@@ -152,12 +152,13 @@ export function wireTestsPanelHost(shell: ShellInternals): void {
     return;
   }
   host.addEventListener("builder-tests-status", (event) => {
-    const failed = (event as CustomEvent<BuilderTestsStatusDetail>).detail?.failed;
+    // Anything can dispatch on the host: an event with no detail, or a detail missing its count.
+    const failed = (event as CustomEvent<Partial<BuilderTestsStatusDetail> | null>).detail?.failed;
     shell.testsFailing = typeof failed === "number" && failed > 0 ? Math.floor(failed) : 0;
     applyTestsCount(shell);
   });
   host.addEventListener("builder-tests-open-rule", (event) => {
-    const detail = (event as CustomEvent<BuilderTestsOpenRuleDetail>).detail;
+    const detail = (event as CustomEvent<Partial<BuilderTestsOpenRuleDetail> | null>).detail;
     if (detail && typeof detail.componentId === "string") {
       openRuleInLogic(shell, detail.componentId, typeof detail.kind === "string" ? detail.kind : undefined);
     }
@@ -177,7 +178,7 @@ export function wireTestsPanelHost(shell: ShellInternals): void {
  * put into the item's name in words) and gone at zero.
  */
 export function applyTestsCount(shell: ShellInternals): void {
-  const item = shell.rootNode?.querySelector<HTMLElement>("[data-tests-panel-item]");
+  const item = shell.rootNode.querySelector<HTMLElement>("[data-tests-panel-item]");
   if (!item) {
     return;
   }
@@ -611,7 +612,8 @@ export function followInStep(
   write: () => void,
   again: () => void
 ): void {
-  let wrote = false;
+  // Set by the write, which the controller may run before followRename returns.
+  let wrote = false as boolean;
   const joined = shell.ctrl.followRename(key, () => {
     wrote = true;
     write();

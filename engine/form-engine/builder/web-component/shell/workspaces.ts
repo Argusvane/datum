@@ -27,7 +27,7 @@ import {
   syncOverview,
   onOverview
 } from "./workspace-surfaces.js";
-import { hostPanels, renderAddRail, hostStripItems } from "./shell-dom.js";
+import { drawnParts, hostPanels, renderAddRail, hostStripItems } from "./shell-dom.js";
 import { setPanel, savePanels } from "./strip-panel-state.js";
 import { hold, offered, whileHeld } from "./held-facts.js";
 
@@ -38,7 +38,7 @@ export function workspaceLabel(shell: ShellInternals, id: BuilderWorkspace): str
 
 /** The count drawn on each tab: the reported problems, and for Data the form's data-key clashes. */
 export function applyWorkspaceCounts(shell: ShellInternals): void {
-  if (!shell.wrapEl) {
+  if (!drawnParts(shell).wrapEl) {
     return;
   }
   for (const tab of shell.rootNode.querySelectorAll<HTMLElement>("[data-workspace-tab]")) {
@@ -230,7 +230,7 @@ export function enterWorkspace(
   } else if (!offered) {
     setPanel(shell, shell.workspacePanels.has(id) ? shell.workspacePanels.get(id) : WORKSPACE_DEFAULT_PANEL[id]);
   }
-  if (shell.propertiesEl) {
+  if (drawnParts(shell).propertiesEl) {
     shell.propertiesEl.inspectorTab = id === "logic" ? "rules" : "properties";
   }
   reflectWorkspace(shell);
@@ -245,7 +245,7 @@ export function enterWorkspace(
 }
 
 export function applyWorkspace(shell: ShellInternals): void {
-  if (!shell.wrapEl) {
+  if (!drawnParts(shell).wrapEl) {
     return;
   }
   const id = shell.workspaceValue;
@@ -278,7 +278,7 @@ export function applyWorkspace(shell: ShellInternals): void {
   syncLanguages(shell);
   syncPrint(shell);
   syncOverview(shell);
-  if (shell.propertiesEl) {
+  if (drawnParts(shell).propertiesEl) {
     // The surfaces in the canvas's place draw the inspector's prompt themselves.
     shell.propertiesEl.promptsElsewhere =
       id === "logic" || id === "data" || id === "languages" || id === "print" || onOverview(shell);
