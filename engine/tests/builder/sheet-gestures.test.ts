@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   attachSheetGestures,
   type SheetGestureOptions
-} from "../../form-engine/builder/web-component/sheet-gestures.js";
+} from "../../form-engine/builder/web-component/shell/sheet-gestures.js";
 
 /**
  * The phone sheets' gestures. jsdom has no touch and no
@@ -572,7 +572,7 @@ describe("sheet gestures: a body swiped down with touch events", () => {
 describe("the phone styles the gestures rely on", () => {
   it("keeps the page from taking the touch of a scrim or a handle", async () => {
     const { PHONE_SHELL_STYLES, RESULTS_SHEET_STYLES } =
-      await import("../../form-engine/builder/web-component/phone-styles.js");
+      await import("../../form-engine/builder/web-component/shell/phone-styles.js");
     expect(PHONE_SHELL_STYLES).toMatch(/\.db-scrim \{[^}]*touch-action: none/);
     expect(PHONE_SHELL_STYLES).toMatch(/\.sheet-grab \{[^}]*touch-action: none/);
     expect(PHONE_SHELL_STYLES).toMatch(/\.sheet-head \{ touch-action: none/);

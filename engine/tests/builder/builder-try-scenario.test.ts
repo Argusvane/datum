@@ -8,7 +8,7 @@ import {
   defineBuilderPanels,
   type DatumBuilderCanvasElement
 } from "../../form-engine/builder/web-component/builder-panels.js";
-import type { BuilderMode } from "../../form-engine/builder/web-component/builder-modes.js";
+import type { BuilderMode } from "../../form-engine/builder/web-component/shell/builder-modes.js";
 import type { ComponentNode } from "../../form-engine/core/schema/types.js";
 
 /**

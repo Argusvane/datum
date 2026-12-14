@@ -22,7 +22,7 @@
 //   pictures outside the page, through the PDF support's image resolver: that resolver is wrapped
 //   ({@link holdRemotePdfImages}), so a remote picture is left out of the PDF until confirmed.
 
-import type { PdfImageResolver } from "../../render/pdf/pdf-provider.js";
+import type { PdfImageResolver } from "../../../render/pdf/pdf-provider.js";
 
 /** Load tokens whose remote content the author has agreed to load this session. */
 const confirmedDocuments = new Set<string>();

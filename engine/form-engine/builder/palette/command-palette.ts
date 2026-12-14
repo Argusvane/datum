@@ -11,7 +11,13 @@ import { rankCommands, type BuilderCommand, type BuilderCommandGroup, type Ranke
 import type { BuilderTextCatalog, BuilderTextKey } from "../logic/builder-texts.js";
 import { areaWords } from "./palette-texts-en.js";
 import { composingKey } from "../composing-key.js";
-import { MODAL_BACKDROP_CLIP, MODAL_H, MODAL_INSET, MODAL_W, showBuilderModal } from "../web-component/modal-place.js";
+import {
+  MODAL_BACKDROP_CLIP,
+  MODAL_H,
+  MODAL_INSET,
+  MODAL_W,
+  showBuilderModal
+} from "../web-component/shared/modal-place.js";
 import { SR_ONLY } from "../web-component/shared/sr-only.js";
 
 export const DATUM_BUILDER_PALETTE_TAG = "datum-builder-palette";

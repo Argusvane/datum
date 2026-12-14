@@ -1895,7 +1895,7 @@ a missing glyph becomes `?` (see [Conformance](#conformance-pdfa)). CJK is not i
 | render-mode adapter registry, the pipeline's registration | `render/core/render-orchestrator.ts`, `render/pdf/pdf-render-mode.ts` |
 | designer: builder options, the builder mode, its model and dialogs, template mode, the page viewer for areas | `engine/form-engine/builder/pdf-designer/` (`pdf-designer.ts`, `pdf-builder-mode.ts`, `pdf-mode-model.ts`, `pdf-designer-panels.ts`, `template-mode.ts`, `template-pages.ts`) |
 | template areas: the seam for page imagery, the kernel's drawing | `render/pdf/pdf-pages.ts`; `packages/pdf-kernel/src/kernel/areas.ts` |
-| builder modes (the PDF-agnostic facility) | `engine/form-engine/builder/web-component/builder-modes.ts`, `default-builder-element.ts` |
+| builder modes (the PDF-agnostic facility) | `engine/form-engine/builder/web-component/shell/builder-modes.ts`, `default-builder-element.ts` |
 | kernel, program, providers, fonts | `packages/pdf-kernel/` |
 | tagging: structure tree, marked content, artifacts, widget `OBJR`s (guide: [`pdf-tagging.md`](pdf-tagging.md)) | `packages/pdf-kernel/src/kernel/tagging.ts`, `writer.ts`; roles set in `render/pdf/pdf-render-model.ts` |
 | PDF/A: the setting, the conformance pass, strict fonts, the fill's claim, veraPDF ([ADR 0059](adr/0059-pdf-a-conformance.md)) | `core/schema/pdf-layout.ts` (`resolvePdfConformance`); `packages/pdf-kernel/src/kernel/pdfa.ts`, `fonts.ts` (`strict`), `template.ts` (`fillClaim`); `tests/kernel-pdfa.test.ts`, `tests/verapdf.test.ts` |

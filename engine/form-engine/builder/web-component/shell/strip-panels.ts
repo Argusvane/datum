@@ -22,7 +22,7 @@ import {
   loadTestsPanel,
   testsPanelLoaded
 } from "../../form-tests/tests-panel-loader.js";
-import type { RememberedPanel } from "../panel-memory.js";
+import type { RememberedPanel } from "./panel-memory.js";
 import type { DatumBuilderPanel } from "./element-types.js";
 import type { BuilderWorkspace } from "./workspace-ids.js";
 import { glyphSlot } from "./glyphs-and-keys.js";

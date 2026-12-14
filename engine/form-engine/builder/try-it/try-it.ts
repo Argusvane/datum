@@ -31,7 +31,7 @@ import { FormEventType, type PageBlockedEventData, type PageChangedEventData } f
 import type { FormEvent } from "../../core/events/event-bus.js";
 import { TRY_SUBMISSION_FAILED_MESSAGE, trySubmissionReference } from "../controller/try-submission.js";
 import { esc } from "../web-component/builder-shared.js";
-import { hasSubmitButton, starterSubmitButton } from "../web-component/starter-submit.js";
+import { hasSubmitButton, starterSubmitButton } from "../starter-submit.js";
 import type { BuilderWords } from "../logic/builder-texts.js";
 import type {
   CanvasScenarioShowing,

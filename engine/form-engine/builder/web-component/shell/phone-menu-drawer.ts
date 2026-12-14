@@ -2,8 +2,8 @@
  * The phone's menu drawer: opening and closing it, the sections it lists for the page as it
  * stands (drawn by phone-menu.ts) and what each row runs. Functions over the builder element.
  */
-import { PRIMARY_BUILDER_MODE } from "../builder-modes.js";
-import { PHONE_MENU_ICONS, phoneMenuSectionsHtml, type PhoneMenuRow, type PhoneMenuSection } from "../phone-menu.js";
+import { PRIMARY_BUILDER_MODE } from "./builder-modes.js";
+import { PHONE_MENU_ICONS, phoneMenuSectionsHtml, type PhoneMenuRow, type PhoneMenuSection } from "./phone-menu.js";
 import type { DatumBuilderPanel } from "./element-types.js";
 import { DESIGNER_WORKSPACES, isDesignerWorkspace, isWorkspace } from "./workspace-ids.js";
 import { isApplePlatform } from "./glyphs-and-keys.js";

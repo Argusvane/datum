@@ -50,7 +50,7 @@ import {
   prototypeRefusal
 } from "./properties.js";
 import { badInput, tooLarge, type InputProblem } from "./refusals.js";
-import { isStarterSubmitButton } from "../../builder/web-component/starter-submit.js";
+import { isStarterSubmitButton } from "../../builder/starter-submit.js";
 import type { FormulaProblem, MoveTargetRef } from "./types.js";
 import { NESTING_MAX, nestsPast } from "../../core/tree/nesting.js";
 import { ensureSlot, slotChildren } from "../../core/tree/slots.js";

@@ -10,8 +10,8 @@
  * with `builder-sheet-change` from the surface, whether the editor is up: a phone draws it as a
  * sheet over the shell's bars, and the shell dims and stills them.
  */
-import { composingKey } from "./builder-shared.js";
-import { attachSheetGestures } from "./sheet-gestures.js";
+import { composingKey } from "../builder-shared.js";
+import { attachSheetGestures } from "../shell/sheet-gestures.js";
 
 export interface SurfaceSheetOptions {
   /** The surface element: the shell sets data-phone on it. */

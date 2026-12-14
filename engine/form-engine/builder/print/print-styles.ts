@@ -4,7 +4,7 @@
  * frame around the document redeclare the on-sheet tokens from the light list
  * (`studioLightValue`), so no colour is typed here; the document in the frame draws its own white.
  */
-import { studioLightValue } from "../web-component/studio-tokens.js";
+import { studioLightValue } from "../web-component/shared/studio-tokens.js";
 import { SR_ONLY } from "../web-component/shared/sr-only.js";
 
 /** The tokens the sheet's own chrome reads, pinned to their light values. */

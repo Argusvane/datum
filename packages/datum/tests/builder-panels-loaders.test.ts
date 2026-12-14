@@ -9,7 +9,7 @@ const B = "../../../engine/form-engine/builder";
 afterEach(() => {
   document.body.innerHTML = "";
   vi.doUnmock(`${B}/palette/command-palette.js`);
-  vi.doUnmock(`${B}/web-component/json-viewer.js`);
+  vi.doUnmock(`${B}/web-component/shared/json-viewer.js`);
   vi.resetModules();
 });
 
@@ -88,12 +88,13 @@ describe("the number box in the inspector (a cleared or half-typed box is unset,
 describe("lazy chunk failures in the builder", () => {
   it("the JSON viewer loader forgets a failed load, so the next call imports again", async () => {
     vi.resetModules();
-    vi.doMock(`${B}/web-component/json-viewer.js`, () => {
+    vi.doMock(`${B}/web-component/shared/json-viewer.js`, () => {
       throw new Error("chunk missing");
     });
-    const { loadJsonViewer } = await import("../../../engine/form-engine/builder/web-component/json-viewer-loader.js");
+    const { loadJsonViewer } =
+      await import("../../../engine/form-engine/builder/web-component/shared/json-viewer-loader.js");
     await expect(loadJsonViewer()).rejects.toThrow();
-    vi.doUnmock(`${B}/web-component/json-viewer.js`);
+    vi.doUnmock(`${B}/web-component/shared/json-viewer.js`);
     await new Promise((r) => setTimeout(r, 50));
     await expect(loadJsonViewer()).resolves.toBeDefined();
   }, 60_000);

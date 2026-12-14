@@ -37,7 +37,7 @@
 import { rootStyleMarkup } from "../../render/web-component/root-styles.js";
 import type { BuilderChangeEvent, BuilderController } from "../controller/builder-controller.js";
 import type { BuilderTextKey } from "../logic/builder-texts.js";
-import type { BuilderPrintSession } from "../web-component/builder-modes.js";
+import type { BuilderPrintSession } from "../web-component/shell/builder-modes.js";
 import type { FormulaFunctionsSource } from "../web-component/builder-panels.js";
 import type { FormDefinition, ComponentNode } from "../../core/schema/types.js";
 import type { PrintTheme } from "../../render/print/theme.js";
@@ -46,7 +46,7 @@ import type { TestsEntryModel, TestsRunner } from "../form-tests/tests-model.js"
 import { areaWords } from "./print-texts-en.js";
 import { printStyles } from "./print-styles.js";
 import { builderTokens, esc, inspectorSectionRowsHtml } from "../web-component/builder-shared.js";
-import { rovingToolbar } from "../web-component/toolbar-roving.js";
+import { rovingToolbar } from "../web-component/shared/toolbar-roving.js";
 import { canDefineCustomElements } from "../../render/web-component/custom-element-base.js";
 import { BuilderControllerElement } from "../web-component/controller-element.js";
 import {
@@ -75,7 +75,7 @@ import {
   isRemoteContentConfirmed,
   onRemoteContentConfirmed,
   pageOf
-} from "../web-component/remote-images.js";
+} from "../web-component/shared/remote-images.js";
 import {
   clearComponentPrintEdits,
   componentLabel,

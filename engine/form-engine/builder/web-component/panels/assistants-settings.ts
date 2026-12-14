@@ -19,9 +19,9 @@ import {
   AGENT_TOOLS_SETTINGS,
   readAgentToolsSetting,
   type AgentToolsSetting
-} from "../../core/schema/agent-tools-setting.js";
-import { builderText, type BuilderTextOptions } from "../logic/builder-texts.js";
-import { escapeHtml } from "../../render/core/escape-html.js";
+} from "../../../core/schema/agent-tools-setting.js";
+import { builderText, type BuilderTextOptions } from "../../logic/builder-texts.js";
+import { escapeHtml } from "../../../render/core/escape-html.js";
 
 export const ASSISTANTS_CHOICES = ["unset", "allowed", "off"] as const;
 export type AssistantsChoice = (typeof ASSISTANTS_CHOICES)[number];

@@ -8,7 +8,7 @@ import {
   defineBuilderPanels,
   type DatumBuilderCanvasElement
 } from "../../form-engine/builder/web-component/builder-panels.js";
-import { buildCanvasHooks } from "../../form-engine/builder/web-component/canvas-hooks.js";
+import { buildCanvasHooks } from "../../form-engine/builder/web-component/panels/canvas-hooks.js";
 import {
   dropZoneOnPath,
   markDropZones,

@@ -21,8 +21,8 @@ import type { BuilderController } from "../../builder/controller/builder-control
 import { dependentLines } from "../../builder/controller/dependents.js";
 import type { InspectorField, InspectorModel } from "../../builder/property-editor/inspector-model.js";
 import { ruleRun, ruleText } from "../../builder/property-editor/rule-source.js";
-import { isStarterSubmitButton } from "../../builder/web-component/starter-submit.js";
-import { BUILDER_FEATURES, type BuilderFeature } from "../../builder/web-component/builder-features.js";
+import { isStarterSubmitButton } from "../../builder/starter-submit.js";
+import { BUILDER_FEATURES, type BuilderFeature } from "../../builder/web-component/shell/builder-features.js";
 import { AGENT_TOOLSET_VERSION, ToolRefusal, type AgentTool, type ToolContext } from "../tool-types.js";
 import { RESULT_BYTE_LIMIT, cutString, jsonByteLength, pageOf } from "../result-caps.js";
 import type { BuilderCallScope, BuilderToolsShared } from "./context.js";

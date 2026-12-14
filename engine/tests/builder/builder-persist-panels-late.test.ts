@@ -5,7 +5,7 @@ import {
   defineDatumBuilderElement,
   type DatumBuilderElement
 } from "../../form-engine/builder/web-component/default-builder-element.js";
-import { clearPanelMemory, writePanelMemory } from "../../form-engine/builder/web-component/panel-memory.js";
+import { clearPanelMemory, writePanelMemory } from "../../form-engine/builder/web-component/shell/panel-memory.js";
 import type { ComponentNode } from "../../form-engine/core/schema/types.js";
 
 /*

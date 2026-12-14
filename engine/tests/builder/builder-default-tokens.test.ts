@@ -10,23 +10,23 @@ import {
 import {
   DATUM_DARK_BUILDER_THEME,
   STUDIO_DARK_TOKENS
-} from "../../form-engine/builder/web-component/studio-dark-theme.js";
+} from "../../form-engine/builder/web-component/shared/studio-dark-theme.js";
 import {
   PUBLIC_STUDIO_TOKENS,
   STUDIO_TOKENS,
   studioTokenDeclarations,
   studioTokenRules
-} from "../../form-engine/builder/web-component/studio-tokens.js";
+} from "../../form-engine/builder/web-component/shared/studio-tokens.js";
 
 /** The builder's own styles: the panels' tokens and rules, the shell, the JSON viewer, the outline panel. */
 const BUILDER_SOURCES = [
   "web-component/builder-shared.ts",
   "web-component/shell/shell-styles.ts",
-  "web-component/json-viewer.ts",
-  "web-component/builder-outline.ts",
+  "web-component/shared/json-viewer.ts",
+  "web-component/panels/builder-outline.ts",
   "chrome/builder-chrome-panel.ts",
   "variables/builder-variables-panel.ts",
-  "web-component/phone-styles.ts"
+  "web-component/shell/phone-styles.ts"
 ].map((name) => fileURLToPath(new URL(`../../form-engine/builder/${name}`, import.meta.url)));
 /** The modules under shared/ that builder-shared.ts re-exports, where the panels' tokens and rules are written. */
 const SHARED_DIR = fileURLToPath(new URL("../../form-engine/builder/web-component/shared/", import.meta.url));

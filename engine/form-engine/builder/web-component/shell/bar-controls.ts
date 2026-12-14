@@ -9,7 +9,7 @@ import type { BuilderController, BuilderLocaleOption } from "../../controller/bu
 import { escapeHtml } from "../../../render/core/escape-html.js";
 import { plainHostContext } from "../../../core/state/host-context.js";
 import type { DatumLocaleSelectElement } from "../../../render/web-component/locale-select-element.js";
-import { PRIMARY_BUILDER_MODE } from "../builder-modes.js";
+import { PRIMARY_BUILDER_MODE } from "./builder-modes.js";
 import { declaredDefaultLocale, localeDisplayName } from "../../../core/localization/supported-locales.js";
 import type { ShellInternals } from "./shell-internals.js";
 import { syncInspection } from "./inspection.js";

@@ -11,7 +11,7 @@ import {
   TIP_STYLES,
   builderTokens
 } from "../../form-engine/builder/web-component/builder-shared.js";
-import { STUDIO_TOKENS } from "../../form-engine/builder/web-component/studio-tokens.js";
+import { STUDIO_TOKENS } from "../../form-engine/builder/web-component/shared/studio-tokens.js";
 
 const SHELL_SOURCE = readFileSync(
   fileURLToPath(new URL("../../form-engine/builder/web-component/shell/shell-styles.ts", import.meta.url)),

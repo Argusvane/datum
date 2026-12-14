@@ -39,7 +39,13 @@ import type { ExchangeScope, ExchangeText, ImportMode, ImportPreview, ImportProb
 import { LANGUAGES_EXCHANGE_EN } from "./languages-exchange-texts-en.js";
 import { effectiveDefaultLocale, languageEntries, languagesGroupsOf, rowKey } from "./languages-model.js";
 import type { LanguageEntry, LanguagesGroupId, LanguagesRow } from "./languages-model.js";
-import { MODAL_BACKDROP_CLIP, MODAL_H, MODAL_INSET, MODAL_W, showBuilderModal } from "../web-component/modal-place.js";
+import {
+  MODAL_BACKDROP_CLIP,
+  MODAL_H,
+  MODAL_INSET,
+  MODAL_W,
+  showBuilderModal
+} from "../web-component/shared/modal-place.js";
 import { SR_ONLY } from "../web-component/shared/sr-only.js";
 
 type ExchangeKey = keyof typeof LANGUAGES_EXCHANGE_EN;

@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from "vitest";
 
-import { applyDialogFrame } from "../../form-engine/builder/web-component/dialog-frame.js";
+import { applyDialogFrame } from "../../form-engine/builder/web-component/shared/dialog-frame.js";
 import { buildInspectorModel } from "../../form-engine/builder/property-editor/inspector-model.js";
 import {
   optionsEditorHtml,

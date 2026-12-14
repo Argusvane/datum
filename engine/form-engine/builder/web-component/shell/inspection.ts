@@ -5,7 +5,7 @@
  * which keeps what is inspected.
  */
 import type { BuilderController, LeaveGuard } from "../../controller/builder-controller.js";
-import { PRIMARY_BUILDER_MODE, type BuilderMode, type BuilderModeInspection } from "../builder-modes.js";
+import { PRIMARY_BUILDER_MODE, type BuilderMode, type BuilderModeInspection } from "./builder-modes.js";
 import type { DatumBuilderCanvasElement } from "../builder-panels.js";
 import { DESIGNER_WORKSPACES } from "./workspace-ids.js";
 import type { ShellInternals } from "./shell-internals.js";

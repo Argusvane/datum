@@ -859,7 +859,7 @@
       "count": 13
     }
   },
-  "engine/form-engine/builder/web-component/builder-form-fields-panel.ts": {
+  "engine/form-engine/builder/web-component/panels/builder-form-fields-panel.ts": {
     "@typescript-eslint/no-unnecessary-condition": {
       "count": 5
     },
@@ -867,7 +867,7 @@
       "count": 1
     }
   },
-  "engine/form-engine/builder/web-component/builder-outline.ts": {
+  "engine/form-engine/builder/web-component/panels/builder-outline.ts": {
     "@typescript-eslint/no-unnecessary-condition": {
       "count": 1
     }
@@ -888,7 +888,7 @@
       "count": 2
     }
   },
-  "engine/form-engine/builder/web-component/canvas-hooks.ts": {
+  "engine/form-engine/builder/web-component/panels/canvas-hooks.ts": {
     "no-nested-ternary": {
       "count": 1
     }
@@ -901,17 +901,17 @@
       "count": 1
     }
   },
-  "engine/form-engine/builder/web-component/host-control-styles.ts": {
+  "engine/form-engine/builder/web-component/shell/host-control-styles.ts": {
     "@typescript-eslint/no-unnecessary-condition": {
       "count": 2
     }
   },
-  "engine/form-engine/builder/web-component/json-viewer-loader.ts": {
+  "engine/form-engine/builder/web-component/shared/json-viewer-loader.ts": {
     "@typescript-eslint/no-unnecessary-condition": {
       "count": 1
     }
   },
-  "engine/form-engine/builder/web-component/modal-place.ts": {
+  "engine/form-engine/builder/web-component/shared/modal-place.ts": {
     "@typescript-eslint/no-unnecessary-condition": {
       "count": 2
     }
@@ -991,7 +991,7 @@
       "count": 10
     }
   },
-  "engine/form-engine/builder/web-component/remote-images.ts": {
+  "engine/form-engine/builder/web-component/shared/remote-images.ts": {
     "@typescript-eslint/no-unnecessary-condition": {
       "count": 7
     }
@@ -1019,7 +1019,7 @@
       "count": 4
     }
   },
-  "engine/form-engine/builder/web-component/sheet-gestures.ts": {
+  "engine/form-engine/builder/web-component/shell/sheet-gestures.ts": {
     "@typescript-eslint/no-unnecessary-condition": {
       "count": 1
     },
@@ -1136,17 +1136,17 @@
       "count": 4
     }
   },
-  "engine/form-engine/builder/web-component/starter-submit.ts": {
+  "engine/form-engine/builder/starter-submit.ts": {
     "@typescript-eslint/no-unnecessary-condition": {
       "count": 3
     }
   },
-  "engine/form-engine/builder/web-component/surface-sheet.ts": {
+  "engine/form-engine/builder/web-component/shared/surface-sheet.ts": {
     "@typescript-eslint/no-unnecessary-condition": {
       "count": 2
     }
   },
-  "engine/form-engine/builder/web-component/toolbar-roving.ts": {
+  "engine/form-engine/builder/web-component/shared/toolbar-roving.ts": {
     "@typescript-eslint/no-unnecessary-condition": {
       "count": 1
     },

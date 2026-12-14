@@ -11,9 +11,9 @@ import {
   SHARED_PATTERN_STYLES,
   TIP_STYLES
 } from "../builder-shared.js";
-import { PANEL_DRAWER_WIDTHS } from "../panel-memory.js";
-import { studioTokenDeclarations, studioTokenRules } from "../studio-tokens.js";
-import { PHONE_SHELL_STYLES } from "../phone-styles.js";
+import { PANEL_DRAWER_WIDTHS } from "./panel-memory.js";
+import { studioTokenDeclarations, studioTokenRules } from "../shared/studio-tokens.js";
+import { PHONE_SHELL_STYLES } from "./phone-styles.js";
 import { SR_ONLY } from "../shared/sr-only.js";
 
 export function wrapperStyles(): string {

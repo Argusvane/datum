@@ -1,4 +1,4 @@
-import type { BuilderThemeDefinition } from "../../registry/builder-theme-registry.js";
+import type { BuilderThemeDefinition } from "../../../registry/builder-theme-registry.js";
 
 /*
  * A module of its own, apart from the studio token list (studio-tokens.ts): the renderer bundle

@@ -12,7 +12,7 @@ import {
   type BuilderChangeReason,
   type CanvasRegionOwner
 } from "../../controller/builder-controller.js";
-import type { BuilderMode, BuilderTrySession, CanvasSurfaceOptions } from "../builder-modes.js";
+import type { BuilderMode, BuilderTrySession, CanvasSurfaceOptions } from "../shell/builder-modes.js";
 import type { PdfConfiguration } from "../../../core/schema/pdf-layout.js";
 import type { ComponentNode } from "../../../core/schema/types.js";
 import type { BuilderTextKey, BuilderTextOptions } from "../../logic/builder-texts.js";
@@ -37,7 +37,7 @@ import { withComponentDrawing, type ComponentDrawing } from "../../../plugins/co
 import { lit } from "../../../render/live/lit.js";
 import { bindingById } from "../../../render/live/binding-registry.js";
 import { createDatumBinding } from "../../../render/live/datum/options.js";
-import { buildCanvasHooks, CANVAS_HOOK_STYLES } from "../canvas-hooks.js";
+import { buildCanvasHooks, CANVAS_HOOK_STYLES } from "./canvas-hooks.js";
 import { BuilderPreviewRuntime } from "../../preview/builder-preview-runtime.js";
 // A type only: a value import from under form-tests/ would put the Tests chunk in the entry.
 import type {
@@ -66,14 +66,14 @@ import {
   CANVAS_PANEL_STYLES,
   CANVAS_CHROME_STYLES
 } from "../builder-shared.js";
-import { rovingToolbar } from "../toolbar-roving.js";
+import { rovingToolbar } from "../shared/toolbar-roving.js";
 import { kernelJsonAnswers } from "../../../core/state/submittable-fold.js";
 import {
   guardRemoteImages,
   isRemoteContentConfirmed,
   newRemoteLoadToken,
   remoteImageCreationScope
-} from "../remote-images.js";
+} from "../shared/remote-images.js";
 import { removesReferences, type FormulaFunctionsSource } from "./panel-shared.js";
 import { BuilderPanelElement } from "./panel-element.js";
 import {

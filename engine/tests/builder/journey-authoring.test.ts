@@ -24,7 +24,10 @@ import {
   JOURNEY_PAGES_SLOT
 } from "../../form-engine/builder/journey-designer/journey-mode-model.js";
 import { journeyFromTree, treeFromJourney } from "../../form-engine/builder/journey-designer/journey-tree.js";
-import type { BuilderModeContext, BuilderModeRules } from "../../form-engine/builder/web-component/builder-modes.js";
+import type {
+  BuilderModeContext,
+  BuilderModeRules
+} from "../../form-engine/builder/web-component/shell/builder-modes.js";
 import { createDataSourceCapability } from "../../form-engine/core/schema/data-source-capability.js";
 import { createInlineOptionsCapability } from "../../form-engine/core/schema/inline-options.js";
 import type { ComponentDefinition } from "../../form-engine/core/schema/contracts.js";

@@ -8,9 +8,9 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vite
 import { Annotation, EditorState, type Extension } from "@codemirror/state";
 import { EditorView } from "@codemirror/view";
 
-import { snapshotHistory } from "../../form-engine/builder/web-component/editor-history.js";
-import { skipString } from "../../form-engine/builder/web-component/editor-stream.js";
-import { mountJsonViewer, type JsonViewer } from "../../form-engine/builder/web-component/json-viewer.js";
+import { snapshotHistory } from "../../form-engine/builder/web-component/shared/editor-history.js";
+import { skipString } from "../../form-engine/builder/web-component/shared/editor-stream.js";
+import { mountJsonViewer, type JsonViewer } from "../../form-engine/builder/web-component/shared/json-viewer.js";
 
 const key = (target: HTMLElement, name: string, init: KeyboardEventInit = {}): boolean =>
   !target.dispatchEvent(new KeyboardEvent("keydown", { key: name, bubbles: true, cancelable: true, ...init }));

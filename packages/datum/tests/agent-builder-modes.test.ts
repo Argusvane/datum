@@ -23,7 +23,7 @@ import {
   createPdfBuilderMode,
   type PdfBuilderMode
 } from "../../../engine/form-engine/builder/pdf-designer/pdf-builder-mode.js";
-import type { BuilderModeContext } from "../../../engine/form-engine/builder/web-component/builder-modes.js";
+import type { BuilderModeContext } from "../../../engine/form-engine/builder/web-component/shell/builder-modes.js";
 import type { JourneyConfiguration } from "../../../engine/form-engine/core/schema/journey.js";
 import type { PdfConfiguration, PdfGeneratedLayout } from "../../../engine/form-engine/core/schema/pdf-layout.js";
 import type { FormState } from "../../../engine/form-engine/core/state/form-state.js";

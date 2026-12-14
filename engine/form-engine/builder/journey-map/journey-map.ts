@@ -88,7 +88,7 @@ import {
 } from "./journey-map-model.js";
 import { normalizeJourneyMapLayout, type JourneyMapLayout } from "./journey-map-preferences.js";
 import { journeyMapSvg } from "./journey-map-svg.js";
-import { rovingToolbar } from "../web-component/toolbar-roving.js";
+import { rovingToolbar } from "../web-component/shared/toolbar-roving.js";
 import { JOURNEY_MAP_ROOT_CLASS, JOURNEY_MAP_STYLES, journeyMapStylesInto } from "./journey-map-styles.js";
 import { holdsFocus } from "../web-component/shared/focus-key.js";
 import { attrSelector } from "../web-component/shared/selectors.js";

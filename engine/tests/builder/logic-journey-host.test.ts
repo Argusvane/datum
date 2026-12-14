@@ -16,7 +16,7 @@ import {
   type LogicJourneyHost,
   type LogicOpenRequest
 } from "../../form-engine/builder/logic/logic-journey-host.js";
-import type { BuilderModeContext } from "../../form-engine/builder/web-component/builder-modes.js";
+import type { BuilderModeContext } from "../../form-engine/builder/web-component/shell/builder-modes.js";
 import type { Expression } from "../../form-engine/core/expressions/expression.js";
 import type { JourneyConfiguration } from "../../form-engine/core/schema/journey.js";
 import type { ComponentNode } from "../../form-engine/core/schema/types.js";

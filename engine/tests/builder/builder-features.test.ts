@@ -13,7 +13,7 @@ import {
   resetBuilderFeatureWarnings,
   workspaceAllowed,
   type BuilderFeature
-} from "../../form-engine/builder/web-component/builder-features.js";
+} from "../../form-engine/builder/web-component/shell/builder-features.js";
 
 /*
  * The builder's `features` list as a pure model: tokens, presets, normalisation, what

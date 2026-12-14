@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { SurfaceSheet } from "../../form-engine/builder/web-component/surface-sheet.js";
+import { SurfaceSheet } from "../../form-engine/builder/web-component/shared/surface-sheet.js";
 
 /**
  * The phone sheet the Logic and Data surfaces share. The surfaces repaint and call `sync` after

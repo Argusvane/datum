@@ -8,8 +8,8 @@
  * The words come from the builder's catalog (`settings.formulaErrors.*`), English where it has
  * none, so a catalog that lacks the keys, or a host that sets none, still draws the section.
  */
-import { builderText, type BuilderTextOptions } from "../logic/builder-texts.js";
-import { escapeHtml } from "../../render/core/escape-html.js";
+import { builderText, type BuilderTextOptions } from "../../logic/builder-texts.js";
+import { escapeHtml } from "../../../render/core/escape-html.js";
 
 export type FormulaErrorsChoice = "fail" | "warn";
 

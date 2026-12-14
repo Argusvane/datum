@@ -14,7 +14,7 @@ import {
   slotPlaces,
   zoneInsertion
 } from "../builder-shared.js";
-import { isStarterSubmitButton } from "../starter-submit.js";
+import { isStarterSubmitButton } from "../../starter-submit.js";
 import { writeText, type CanvasInternals } from "./canvas-shared.js";
 import { attrSelector } from "../shared/selectors.js";
 

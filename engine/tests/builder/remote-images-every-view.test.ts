@@ -21,7 +21,7 @@ import {
   pageOf,
   remoteImageCreationScope,
   resetRemoteImageConfirmations
-} from "../../form-engine/builder/web-component/remote-images.js";
+} from "../../form-engine/builder/web-component/shared/remote-images.js";
 import {
   PDF_DOCUMENT_COMPONENT_TYPE,
   PDF_FIELD_COMPONENT_TYPE,

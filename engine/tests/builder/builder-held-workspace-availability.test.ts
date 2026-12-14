@@ -6,7 +6,7 @@ import {
   defineDatumBuilderElement,
   type DatumBuilderElement
 } from "../../form-engine/builder/web-component/default-builder-element.js";
-import type { BuilderMode } from "../../form-engine/builder/web-component/builder-modes.js";
+import type { BuilderMode } from "../../form-engine/builder/web-component/shell/builder-modes.js";
 import type { BuilderCommand } from "../../form-engine/builder/palette/palette-filter.js";
 import type { ComponentNode } from "../../form-engine/core/schema/types.js";
 

@@ -10,7 +10,7 @@ import {
 import {
   confirmRemoteContent,
   resetRemoteImageConfirmations
-} from "../../form-engine/builder/web-component/remote-images.js";
+} from "../../form-engine/builder/web-component/shared/remote-images.js";
 import type { PdfConfiguration } from "../../form-engine/core/schema/pdf-layout.js";
 import type { ComponentNode } from "../../form-engine/core/schema/types.js";
 import type { FormState } from "../../form-engine/core/state/form-state.js";

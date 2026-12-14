@@ -11,13 +11,13 @@ export type {
 export * from "./render/index.js";
 // The studio look's dark palette as a builder theme: a small module with no side
 // effects, so the renderer bundle can register it without the builder's code or the token list.
-export * from "./builder/web-component/studio-dark-theme.js";
+export * from "./builder/web-component/shared/studio-dark-theme.js";
 // The builder-shell theme type and its registry: a leaf module, for the same reason.
 export * from "./registry/builder-theme-registry.js";
 // The size sentence for a definition past its cap, shared by the builder's Open and the elements: pure, so it adds nothing to a bundle.
-export { bytesInWords, definitionSizeProblem } from "./builder/web-component/definition-size.js";
+export { bytesInWords, definitionSizeProblem } from "./builder/web-component/shared/definition-size.js";
 // The Submit button a new form starts with, and the test for a button that submits, shared by the builder element and Try it: pure, so it adds nothing to a bundle.
-export { hasSubmitButton, isStarterSubmitButton, starterSubmitButton } from "./builder/web-component/starter-submit.js";
+export { hasSubmitButton, isStarterSubmitButton, starterSubmitButton } from "./builder/starter-submit.js";
 export * from "./registry/index.js";
 export * from "./validation/core/validation-pipeline.js";
 export * from "./validation/core/field-constraints.js";

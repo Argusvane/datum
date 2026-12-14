@@ -9,7 +9,7 @@ import {
   modalBox,
   placeModal,
   showBuilderModal
-} from "../../form-engine/builder/web-component/modal-place.js";
+} from "../../form-engine/builder/web-component/shared/modal-place.js";
 
 /**
  * The builder's modal dialogs sit over the builder's own box, not the window (modal-place.ts):

@@ -22,7 +22,7 @@ import {
   defineDatumFormRendererElement,
   type DatumFormRendererElement
 } from "../../form-engine/render/web-component/form-renderer-element.js";
-import { buildCanvasHooks } from "../../form-engine/builder/web-component/canvas-hooks.js";
+import { buildCanvasHooks } from "../../form-engine/builder/web-component/panels/canvas-hooks.js";
 
 /**
  * A component drawn on paper only (`print.on: "paper"`, plan C): a screen fold leaves out static

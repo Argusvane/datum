@@ -18,7 +18,7 @@
  */
 import type { BuilderController } from "../../builder/controller/builder-controller.js";
 import { ToolRefusal, type AgentActionPartial, type SessionEndReason, type SessionHooks } from "../tool-types.js";
-import { agentWords } from "../../builder/web-component/agent-texts-en.js";
+import { agentWords } from "../../builder/web-component/shared/agent-texts-en.js";
 import {
   historyStepper,
   openDocumentOf,

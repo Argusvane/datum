@@ -13,7 +13,7 @@
  * protects the person's work. A step the controller cannot take stops the loop: `undo-failed`
  * when nothing ran, `stoppedBecause` when some did.
  */
-import { panelFeature, workspaceFeature } from "../../builder/web-component/builder-features.js";
+import { panelFeature, workspaceFeature } from "../../builder/web-component/shell/builder-features.js";
 import type { BuilderWorkspace } from "../../builder/web-component/default-builder-element.js";
 import { ToolRefusal, type AgentTool, type ToolContext } from "../tool-types.js";
 import { cutString } from "../result-caps.js";

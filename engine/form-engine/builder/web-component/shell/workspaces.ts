@@ -4,7 +4,7 @@
  * the Languages workspace's hand-off and how the wrap and the attribute follow the workspace on
  * the page. Functions over the builder element, which keeps the workspace state.
  */
-import { PRIMARY_BUILDER_MODE } from "../builder-modes.js";
+import { PRIMARY_BUILDER_MODE } from "./builder-modes.js";
 import type { BuilderLanguagesGotoDetail } from "../../languages/languages-surface.js";
 import {
   type BuilderWorkspace,

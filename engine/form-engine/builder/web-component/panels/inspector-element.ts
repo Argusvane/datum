@@ -28,7 +28,7 @@ import type {
   BuilderModeFinding,
   BuilderModeRules,
   BuilderOpenModeDetail
-} from "../builder-modes.js";
+} from "../shell/builder-modes.js";
 import {
   inspectorHints,
   PATTERN_PRESET_PATH,
@@ -62,12 +62,12 @@ import {
   type OptionsEditorView,
   unsavedAnswerOf
 } from "../builder-shared.js";
-import type { JsonViewer } from "../json-viewer.js";
+import type { JsonViewer } from "../shared/json-viewer.js";
 import type { FormulaEditorModule } from "../../formula/formula-editor-loader.js";
 import { DATA_KEY_PROPERTY } from "../../../core/tree/data-scope.js";
-import { DEFAULT_FORMULA_ERRORS, formulaErrorsHint, formulaErrorsOf } from "../formula-settings.js";
-import { assistantsChoiceOf, assistantsDraftValue, assistantsHint } from "../assistants-settings.js";
-import { showBuilderModal } from "../modal-place.js";
+import { DEFAULT_FORMULA_ERRORS, formulaErrorsHint, formulaErrorsOf } from "./formula-settings.js";
+import { assistantsChoiceOf, assistantsDraftValue, assistantsHint } from "./assistants-settings.js";
+import { showBuilderModal } from "../shared/modal-place.js";
 import {
   findTreeNode,
   describeDelete,

@@ -2,9 +2,9 @@
 import { afterEach, describe, expect, it } from "vitest";
 
 import { BuilderController } from "../../form-engine/builder/controller/builder-controller.js";
-import type { DatumBuilderFormFieldsElement } from "../../form-engine/builder/web-component/builder-form-fields-panel.js";
-import type { BuilderModeFormFields } from "../../form-engine/builder/web-component/builder-modes.js";
-import type { DatumBuilderOutlineElement } from "../../form-engine/builder/web-component/builder-outline.js";
+import type { DatumBuilderFormFieldsElement } from "../../form-engine/builder/web-component/panels/builder-form-fields-panel.js";
+import type { BuilderModeFormFields } from "../../form-engine/builder/web-component/shell/builder-modes.js";
+import type { DatumBuilderOutlineElement } from "../../form-engine/builder/web-component/panels/builder-outline.js";
 import type { DatumBuilderCanvasElement } from "../../form-engine/builder/web-component/builder-panels.js";
 import {
   defineDatumBuilderElement,

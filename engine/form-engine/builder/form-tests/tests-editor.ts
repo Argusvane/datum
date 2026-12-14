@@ -59,8 +59,8 @@ import { Decoration, type DecorationSet, EditorView, GutterMarker, gutter, keyma
 import { tags } from "@lezer/highlight";
 
 import type { BuilderTextOptions } from "../logic/builder-texts.js";
-import { snapshotHistory } from "../web-component/editor-history.js";
-import { skipString } from "../web-component/editor-stream.js";
+import { snapshotHistory } from "../web-component/shared/editor-history.js";
+import { skipString } from "../web-component/shared/editor-stream.js";
 import { builderText } from "./tests-editor-texts-en.js";
 import type { TESTS_EDITOR_EN } from "./tests-editor-texts-en.js";
 import {

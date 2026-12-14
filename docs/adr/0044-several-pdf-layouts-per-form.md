@@ -265,7 +265,7 @@ side of it under "Conditions in the builder").
     back, nor twice.
 
 24. **The preview dialog is a shell dialog.** It is the builder's shared dialog frame
-    (`builder/web-component/dialog-frame.ts`: drag, resize, maximize, Escape), with Download and
+    (`builder/web-component/shared/dialog-frame.ts`: drag, resize, maximize, Escape), with Download and
     Open in a new tab. A side column holds the pages, the answers tried, the layout line from
     `layoutChoice` (decision 9) and the warnings, with the fill report for a populated form.
     The dialog sizes from the shell's box and takes a full sheet on a phone (ADR 0141 decision

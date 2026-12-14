@@ -29,7 +29,7 @@ import type {
   BuilderFormSettingRow,
   BuilderModeContext,
   BuilderModeRules
-} from "../../form-engine/builder/web-component/builder-modes.js";
+} from "../../form-engine/builder/web-component/shell/builder-modes.js";
 import type { TryPanelView } from "../../form-engine/builder/try-it/try-it-types.js";
 import type { ComponentDefinition } from "../../form-engine/core/schema/contracts.js";
 import type { ComponentNode } from "../../form-engine/core/schema/types.js";

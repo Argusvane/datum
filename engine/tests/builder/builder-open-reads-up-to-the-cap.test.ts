@@ -7,7 +7,7 @@ import {
   type DatumBuilderElement
 } from "../../form-engine/builder/web-component/default-builder-element.js";
 import type { ComponentNode } from "../../form-engine/core/schema/types.js";
-import { definitionSizeProblem } from "../../form-engine/builder/web-component/definition-size.js";
+import { definitionSizeProblem } from "../../form-engine/builder/web-component/shared/definition-size.js";
 
 /*
  * The bar's Open reads a chosen file only up to the builder's `maxDefinitionBytes` (2 MiB unless

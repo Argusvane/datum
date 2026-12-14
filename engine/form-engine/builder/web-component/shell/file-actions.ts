@@ -4,10 +4,10 @@
  * shows for them. Functions over the builder element, apart from it because they are one concern
  * the rest of the shell only starts.
  */
-import { definitionSizeProblem } from "../definition-size.js";
+import { definitionSizeProblem } from "../shared/definition-size.js";
 import { hold, newest, whileHeld } from "../../held.js";
-import { showBuilderModal } from "../modal-place.js";
-import { isStarterSubmitButton } from "../starter-submit.js";
+import { showBuilderModal } from "../shared/modal-place.js";
+import { isStarterSubmitButton } from "../../starter-submit.js";
 import type { BuilderFileActionDetail, BuilderSaveOutcome } from "./element-types.js";
 import { isApplePlatform } from "./glyphs-and-keys.js";
 import type { ShellInternals } from "./shell-internals.js";

@@ -4,7 +4,7 @@ import { fileURLToPath } from "node:url";
 
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { AGENT_EN } from "../../form-engine/builder/web-component/agent-texts-en.js";
+import { AGENT_EN } from "../../form-engine/builder/web-component/shared/agent-texts-en.js";
 import type { BuilderCallScope } from "../../form-engine/agent/builder/context.js";
 import { fakePage } from "../fixtures/agent-builder-adapters.js";
 import type { BuilderSessionUi } from "../../form-engine/agent/builder/host.js";

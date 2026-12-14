@@ -12,7 +12,7 @@ The builder has many bars, prompts and editors. Built one at a time, each would 
 
 ### 1. A toolbar is one Tab stop
 
-Every bar of tools (`role="toolbar"`: the canvas's row, the selection bar, the journey map's bar and its selected step's bar, Print's toolbar) follows the ARIA toolbar pattern, horizontally, through one helper, `rovingToolbar(bar, selector?, watchSize?)` in `web-component/toolbar-roving.ts`.
+Every bar of tools (`role="toolbar"`: the canvas's row, the selection bar, the journey map's bar and its selected step's bar, Print's toolbar) follows the ARIA toolbar pattern, horizontally, through one helper, `rovingToolbar(bar, selector?, watchSize?)` in `web-component/shared/toolbar-roving.ts`.
 
 - **Keys.** Left and Right move between the tools in the direction the bar reads, wrapping, and Home and End go to the ends. Keys typed in a text box inside a bar are left to the box.
 - **Skipped tools.** A tool that is hidden (by an attribute or by CSS, as in a folded card or behind a container query) or disabled is skipped. An `aria-disabled` tool stays reachable.

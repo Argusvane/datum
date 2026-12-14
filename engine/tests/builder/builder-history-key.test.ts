@@ -5,11 +5,11 @@ import { BuilderController } from "../../form-engine/builder/controller/builder-
 import {
   DATUM_BUILDER_FORM_FIELDS_TAG,
   defineBuilderFormFields
-} from "../../form-engine/builder/web-component/builder-form-fields-panel.js";
+} from "../../form-engine/builder/web-component/panels/builder-form-fields-panel.js";
 import {
   DATUM_BUILDER_OUTLINE_TAG,
   defineBuilderOutline
-} from "../../form-engine/builder/web-component/builder-outline.js";
+} from "../../form-engine/builder/web-component/panels/builder-outline.js";
 import { defineBuilderPanels } from "../../form-engine/builder/web-component/builder-panels.js";
 import { historyKeyStep } from "../../form-engine/builder/web-component/shared/history-key.js";
 

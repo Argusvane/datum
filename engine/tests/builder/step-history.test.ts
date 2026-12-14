@@ -16,7 +16,7 @@ import {
   type StepHistory
 } from "../../form-engine/builder/journey-designer/step-history.js";
 import { logicJourneyHostOf } from "../../form-engine/builder/logic/logic-journey-host.js";
-import type { BuilderModeContext } from "../../form-engine/builder/web-component/builder-modes.js";
+import type { BuilderModeContext } from "../../form-engine/builder/web-component/shell/builder-modes.js";
 import { sourceHash } from "../../form-engine/core/localization/translations.js";
 import type { JourneyConfiguration } from "../../form-engine/core/schema/journey.js";
 import type { ComponentNode } from "../../form-engine/core/schema/types.js";

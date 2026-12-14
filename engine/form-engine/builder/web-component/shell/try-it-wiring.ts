@@ -8,7 +8,7 @@ import type { PdfConfiguration } from "../../../core/schema/pdf-layout.js";
 import { readPropertyPath } from "../../../core/tree/property-path.js";
 import type { TrySubmissionUpdate } from "../../controller/try-submission.js";
 import { escapeHtml } from "../../../render/core/escape-html.js";
-import { PRIMARY_BUILDER_MODE, type BuilderMode } from "../builder-modes.js";
+import { PRIMARY_BUILDER_MODE, type BuilderMode } from "./builder-modes.js";
 import type { DatumBuilderCanvasElement } from "../builder-panels.js";
 import { isDesignerWorkspace } from "./workspace-ids.js";
 import type { ShellInternals } from "./shell-internals.js";

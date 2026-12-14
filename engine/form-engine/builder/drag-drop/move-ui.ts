@@ -5,7 +5,7 @@ import { findTreeView } from "../tree-editor/nested-tree-view.js";
 import { drawnComponentId, zoneItems } from "../web-component/builder-shared.js";
 import { escapeHtml as esc } from "../../render/core/escape-html.js";
 import { areaWords } from "./move-texts-en.js";
-import { showBuilderModal } from "../web-component/modal-place.js";
+import { showBuilderModal } from "../web-component/shared/modal-place.js";
 import { formLoad, hold, type Ticket } from "../held.js";
 
 /**

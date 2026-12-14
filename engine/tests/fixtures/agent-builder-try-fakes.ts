@@ -12,7 +12,7 @@
  */
 import { BuilderController } from "../../form-engine/builder/controller/builder-controller.js";
 import type { BuilderToolUi } from "../../form-engine/agent/builder/host.js";
-import type { BuilderFeature } from "../../form-engine/builder/web-component/builder-features.js";
+import type { BuilderFeature } from "../../form-engine/builder/web-component/shell/builder-features.js";
 import type { ComponentNode, FormDefinition } from "../../form-engine/core/schema/types.js";
 import type { FormRuntime } from "../../form-engine/runtime/browser/form-runtime.js";
 import { DATA_GRID_COMPONENT_TYPE } from "../../form-engine/core/schema/data-grid.js";

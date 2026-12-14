@@ -12,7 +12,7 @@ import {
   readPanelMemory,
   writePanelMemory,
   type PanelMemoryStore
-} from "../../form-engine/builder/web-component/panel-memory.js";
+} from "../../form-engine/builder/web-component/shell/panel-memory.js";
 
 function memoryStore(): PanelMemoryStore & { entries: Map<string, string> } {
   const entries = new Map<string, string>();

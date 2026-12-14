@@ -27,7 +27,7 @@ import type { ComponentNode } from "../../core/schema/types.js";
 import type { AgentCatalogue, AgentTool } from "../tool-types.js";
 import { lazyTool } from "../lazy-tool.js";
 import { checkTools, committedFindings } from "./checks.js";
-import { agentWords } from "../../builder/web-component/agent-texts-en.js";
+import { agentWords } from "../../builder/web-component/shared/agent-texts-en.js";
 import {
   createBuilderShared,
   createMemory,

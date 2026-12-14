@@ -33,7 +33,7 @@ import type { BuilderController } from "../controller/builder-controller.js";
 import type { BuilderCommand } from "./command-history.js";
 import type { BuilderMutationEvent } from "../tree-editor/tree-editor.js";
 import { sameData } from "../../core/localization/locale-documents.js";
-import type { BuilderModeHistory } from "../web-component/builder-modes.js";
+import type { BuilderModeHistory } from "../web-component/shell/builder-modes.js";
 
 type FormHistory = Pick<BuilderController, "undoMark" | "redoMark" | "undo" | "redo" | "recordStep"> &
   Partial<Pick<BuilderController, "joinSteps" | "dropRedo">>;

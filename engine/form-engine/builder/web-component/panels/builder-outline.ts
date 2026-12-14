@@ -9,12 +9,12 @@
  * repaints only when what it shows changed: the tree's shape and labels, the hidden set, the
  * selection.
  */
-import { walkTreeView, type NestedTreeNodeView } from "../tree-editor/nested-tree-view.js";
-import { canDefineCustomElements } from "../../render/web-component/custom-element-base.js";
-import { BuilderPanelElement } from "./builder-panels.js";
-import { applyTreeIndents, builderTokens, esc, treeTabHtml, TREE_STYLES } from "./builder-shared.js";
-import { rootStyleMarkup } from "../../render/web-component/root-styles.js";
-import { historyKeyStep } from "./shared/history-key.js";
+import { walkTreeView, type NestedTreeNodeView } from "../../tree-editor/nested-tree-view.js";
+import { canDefineCustomElements } from "../../../render/web-component/custom-element-base.js";
+import { BuilderPanelElement } from "../builder-panels.js";
+import { applyTreeIndents, builderTokens, esc, treeTabHtml, TREE_STYLES } from "../builder-shared.js";
+import { rootStyleMarkup } from "../../../render/web-component/root-styles.js";
+import { historyKeyStep } from "../shared/history-key.js";
 
 export const DATUM_BUILDER_OUTLINE_TAG = "datum-builder-outline";
 

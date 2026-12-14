@@ -7,7 +7,7 @@ import { holds, type HeldFact } from "../../held.js";
 // The helper itself, for the shell's modules: imported through this one module, an unminified
 // bundle (the conformance CLI's) starts it once here rather than once per shell module.
 export { hold, holds, newest, whileHeld } from "../../held.js";
-import type { BuilderMode } from "../builder-modes.js";
+import type { BuilderMode } from "./builder-modes.js";
 import type { BuilderWorkspace } from "./workspace-ids.js";
 import type { ShellInternals } from "./shell-internals.js";
 

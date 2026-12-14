@@ -4,7 +4,7 @@ import {
   phoneMenuButtonName,
   phoneMenuRowHtml,
   phoneMenuSectionsHtml
-} from "../../form-engine/builder/web-component/phone-menu.js";
+} from "../../form-engine/builder/web-component/shell/phone-menu.js";
 
 /** The phone tier's menu drawer: what its rows say to a screen reader and draw. */
 describe("the phone's menu drawer rows", () => {

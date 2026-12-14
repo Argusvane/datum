@@ -11,7 +11,7 @@ import type { ComponentNode } from "../../form-engine/core/schema/types.js";
 import { BuilderController } from "../../form-engine/builder/controller/builder-controller.js";
 import { renameInTests } from "../../form-engine/builder/form-tests/tests-rename.js";
 import { formulaFunctionSignatures } from "../../form-engine/core/expressions/function-table.js";
-import type { BuilderMode } from "../../form-engine/builder/web-component/builder-modes.js";
+import type { BuilderMode } from "../../form-engine/builder/web-component/shell/builder-modes.js";
 import {
   PANEL_DRAWER_WIDTHS,
   clearPanelMemory,
@@ -19,7 +19,7 @@ import {
   panelMemoryStore,
   readPanelMemory,
   writePanelMemory
-} from "../../form-engine/builder/web-component/panel-memory.js";
+} from "../../form-engine/builder/web-component/shell/panel-memory.js";
 
 /*
  * The Tests panel's place in the shell: a strip item behind the `tests`

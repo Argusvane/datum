@@ -7,7 +7,7 @@ import {
   defineBuilderChromePanel,
   type DatumBuilderChromePanelElement
 } from "../../form-engine/builder/chrome/builder-chrome-panel.js";
-import type { JsonViewer } from "../../form-engine/builder/web-component/json-viewer.js";
+import type { JsonViewer } from "../../form-engine/builder/web-component/shared/json-viewer.js";
 import type { ComponentNode } from "../../form-engine/core/schema/types.js";
 
 /*
@@ -20,7 +20,7 @@ import type { ComponentNode } from "../../form-engine/core/schema/types.js";
 
 const mounted: Array<{ viewer: JsonViewer; destroy: ReturnType<typeof vi.fn> }> = [];
 
-vi.mock("../../form-engine/builder/web-component/json-viewer-loader.js", () => ({
+vi.mock("../../form-engine/builder/web-component/shared/json-viewer-loader.js", () => ({
   mountJsonViewerAfter: (source: HTMLElement, _options: unknown, done: (viewer: JsonViewer) => void) => {
     const destroy = vi.fn();
     const viewer = { scrollTop: 0, destroy } as unknown as JsonViewer;

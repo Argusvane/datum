@@ -5,10 +5,10 @@
  */
 import { deepActiveElement as deepActiveIn } from "../../deep-active-element.js";
 import { escapeHtml } from "../../../render/core/escape-html.js";
-import { PRIMARY_BUILDER_MODE } from "../builder-modes.js";
-import { PHONE_BOTTOM_BAR_MAX, PHONE_BOTTOM_ORDER, RESULTS_SHEET_STYLES } from "../phone-styles.js";
-import { attachSheetGestures, sheetBodyScrolled } from "../sheet-gestures.js";
-import { phoneMenuButtonName } from "../phone-menu.js";
+import { PRIMARY_BUILDER_MODE } from "./builder-modes.js";
+import { PHONE_BOTTOM_BAR_MAX, PHONE_BOTTOM_ORDER, RESULTS_SHEET_STYLES } from "./phone-styles.js";
+import { attachSheetGestures, sheetBodyScrolled } from "./sheet-gestures.js";
+import { phoneMenuButtonName } from "./phone-menu.js";
 import { type BuilderWorkspace, isDesignerWorkspace } from "./workspace-ids.js";
 import { documentKind } from "./document-words.js";
 import { SHELL_PANELS, panelLabel } from "./strip-panels.js";

@@ -49,7 +49,7 @@ avoid a given library must be able to leave it out.
 
    The form's bundle carries that set and
    never draws a palette, so the drawing per palette name is the builder's own
-   (`builder/web-component/palette-glyphs.ts`): the palette draws it for any name the page's
+   (`builder/web-component/shared/palette-glyphs.ts`): the palette draws it for any name the page's
    set leaves out, so a rail of fields reads as different fields with no icon library on the page. No library, no webfont, no dependency.
 
 4. **The default is registered, per page, or given per element.** `setDefaultIconSet(set)` /
