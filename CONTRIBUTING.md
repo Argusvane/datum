@@ -23,6 +23,11 @@ Questions go to GitHub Discussions, bugs to Issues, and vulnerabilities to the p
 
 There is no root build. Each package has its own `package.json` and lockfile, and the root `package.json` only
 forwards to them (`npm run engine:test`, `npm run site:build`, and so on).
+The units are installed apart on purpose, not as npm workspaces. A published bundle's licence notices are
+checked against the lockfile of the unit that installed each package it carries (`packages/datum/scripts/notices-lib.mjs`);
+each reference binding pins its design system in its own package and installs it there alone; and the release refreshes
+every unit's lockfile in turn ([docs/releasing.md](docs/releasing.md)). `npm run setup` installs the units in the order
+one depends on another.
 
 ## Where the documentation lives
 
