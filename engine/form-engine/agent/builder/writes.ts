@@ -1058,7 +1058,7 @@ export function writeTools(shared: BuilderToolsShared): AgentTool<Record<string,
         throw badInput(missing);
       }
       raw.forEach((edit, index) => {
-        let bytes = 0;
+        let bytes: number;
         try {
           bytes = new TextEncoder().encode(JSON.stringify((edit as Record<string, unknown>).value) ?? "null").length;
         } catch {
@@ -1261,11 +1261,14 @@ export function writeTools(shared: BuilderToolsShared): AgentTool<Record<string,
             ]);
           }
           const removes = value === null || (typeof value === "string" && value.trim() === "");
-          const stored = removes
-            ? undefined
-            : isRecord(value)
-              ? { formula: value.formula, ...(value.run !== undefined ? { run: value.run } : {}) }
-              : value;
+          let stored: unknown;
+          if (removes) {
+            stored = undefined;
+          } else if (isRecord(value)) {
+            stored = { formula: value.formula, ...(value.run !== undefined ? { run: value.run } : {}) };
+          } else {
+            stored = value;
+          }
           const found: FormulaProblem[] = [];
           if (stored !== undefined) {
             const check = shared.formulas.parseRule(scope, {
@@ -1316,11 +1319,14 @@ export function writeTools(shared: BuilderToolsShared): AgentTool<Record<string,
         const path = editPath.path;
         const printSetting = edit.componentId === rootId && isRootPrintPath(path);
         const printKind = printSetting ? rootPrintControl(path) : undefined;
-        const kind = printSetting
-          ? printKind !== undefined
-            ? { known: true, kind: printKind }
-            : { known: true }
-          : pathKind(controller, edit.componentId, committedNode.type, editPath.segments);
+        let kind: ReturnType<typeof pathKind>;
+        if (!printSetting) {
+          kind = pathKind(controller, edit.componentId, committedNode.type, editPath.segments);
+        } else if (printKind !== undefined) {
+          kind = { known: true, kind: printKind };
+        } else {
+          kind = { known: true };
+        }
         if (!kind.known) {
           warnings.push(
             `unknown-property: ${committedNode.type} has no inspector property named ${path}; written anyway.`
@@ -1636,25 +1642,28 @@ export function writeTools(shared: BuilderToolsShared): AgentTool<Record<string,
       scope.cache.clear();
       const first = touched[0];
       const journaled = identityFields.length > 0;
+      // A call that changes both says both: the new id is what a site stores the form under.
+      let announce: string;
+      if (first === undefined) {
+        announce = scope.words.text("agent.did.identity");
+      } else if (identityFields.length > 0) {
+        announce = scope.words.text("agent.did.setAndIdentity", {
+          set: scope.words.plural("agent.did.set", written.length, {
+            count: written.length,
+            label: labelOf(scope, first)
+          }),
+          identity: scope.words.text("agent.did.identity")
+        });
+      } else {
+        announce = scope.words.plural("agent.did.set", written.length, {
+          count: written.length,
+          label: labelOf(scope, first)
+        });
+      }
       const shown = shared.show(scope, {
         ...(first !== undefined ? { select: first } : {}),
         ids: touched,
-        // A call that changes both says both: the new id is what a site stores the form under.
-        announce:
-          first !== undefined
-            ? identityFields.length > 0
-              ? scope.words.text("agent.did.setAndIdentity", {
-                  set: scope.words.plural("agent.did.set", written.length, {
-                    count: written.length,
-                    label: labelOf(scope, first)
-                  }),
-                  identity: scope.words.text("agent.did.identity")
-                })
-              : scope.words.plural("agent.did.set", written.length, {
-                  count: written.length,
-                  label: labelOf(scope, first)
-                })
-            : scope.words.text("agent.did.identity"),
+        announce,
         undoSteps: steps,
         ...(journaled ? { journaled: { call: scope.call } } : {})
       });
@@ -1787,7 +1796,7 @@ export function writeTools(shared: BuilderToolsShared): AgentTool<Record<string,
           renamed = { ...(event.renamed.rules !== undefined ? { rules: [...event.renamed.rules] } : {}) };
         }
       });
-      let steps = 0;
+      let steps: number;
       try {
         steps = shared.write(scope, () => controller.renameId(componentId, newId)).steps;
       } finally {

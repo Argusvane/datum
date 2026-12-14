@@ -151,12 +151,12 @@ export function bindingClassChoices(
 
 /** The class tokens in a `cssClass` value (string or list), in order and once each. */
 export function cssClassTokens(value: unknown): string[] {
-  const parts =
-    typeof value === "string"
-      ? value.split(/\s+/)
-      : Array.isArray(value)
-        ? value.filter((entry): entry is string => typeof entry === "string")
-        : [];
+  let parts: string[] = [];
+  if (typeof value === "string") {
+    parts = value.split(/\s+/);
+  } else if (Array.isArray(value)) {
+    parts = value.filter((entry): entry is string => typeof entry === "string");
+  }
   const out: string[] = [];
   for (const part of parts) {
     const token = part.trim();

@@ -545,16 +545,16 @@ export function buildDom(shell: ShellInternals): void {
     if (at < 0) {
       return;
     }
-    const next =
-      event.key === "ArrowRight"
-        ? tabs[(at + 1) % tabs.length]
-        : event.key === "ArrowLeft"
-          ? tabs[(at - 1 + tabs.length) % tabs.length]
-          : event.key === "Home"
-            ? tabs[0]
-            : event.key === "End"
-              ? tabs[tabs.length - 1]
-              : undefined;
+    let next: HTMLElement | undefined;
+    if (event.key === "ArrowRight") {
+      next = tabs[(at + 1) % tabs.length];
+    } else if (event.key === "ArrowLeft") {
+      next = tabs[(at - 1 + tabs.length) % tabs.length];
+    } else if (event.key === "Home") {
+      next = tabs[0];
+    } else if (event.key === "End") {
+      next = tabs[tabs.length - 1];
+    }
     if (next) {
       event.preventDefault();
       for (const tab of tabs) tab.tabIndex = tab === next ? 0 : -1;

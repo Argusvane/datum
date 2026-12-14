@@ -494,6 +494,7 @@ export class DatumFormRendererElement extends HTMLElementBase {
         feature.id === "form-notices" && typeof (feature as Partial<FormNoticesFeature>).focusNotice === "function"
     );
     this.journeyPage = journeyPage;
+    // eslint-disable-next-line @typescript-eslint/no-this-alias -- the getters below read the element, and a getter's own `this` is the options object.
     const element = this;
     const options: LiveMountOptions = {
       runtime: this.drawnRuntime(runtime),

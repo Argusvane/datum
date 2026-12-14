@@ -149,7 +149,12 @@ export function setProperties(
     }
     // A rule sits one level under `rules`, a children map is the node's own `children`, a
     // setting as deep under `configuration` as its path goes.
-    const levels = edit.target === "rules" ? 1 : edit.target === "children" ? 0 : edit.propertyPath.split(".").length;
+    let levels = edit.propertyPath.split(".").length;
+    if (edit.target === "rules") {
+      levels = 1;
+    } else if (edit.target === "children") {
+      levels = 0;
+    }
     assertFitsAt(controller, edit.componentId, levels, edit.value, `The value for "${edit.propertyPath}"`);
     if (edit.target === "rules") {
       if (isPrototypeName(edit.propertyPath)) {
@@ -280,11 +285,14 @@ export function setProperties(
   if (clash) {
     throw new Error(clash);
   }
-  const moved = options.unrecorded
-    ? (controller.editor.executeUnrecorded(command), undefined)
-    : moving
-      ? executeMovingData(controller, command)
-      : (controller.editor.execute(command), undefined);
+  let moved: ReturnType<typeof executeMovingData> | undefined;
+  if (options.unrecorded) {
+    controller.editor.executeUnrecorded(command);
+  } else if (moving) {
+    moved = executeMovingData(controller, command);
+  } else {
+    controller.editor.execute(command);
+  }
   controller.announceRenames(renamedTexts);
   keepDraftsInStep(controller, edits);
   controller.idError = undefined;

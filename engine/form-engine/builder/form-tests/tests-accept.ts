@@ -28,12 +28,19 @@ import type {
 import type { TestsAcceptOutcome } from "./tests-model.js";
 import { testsValueCheckPath } from "./tests-names.js";
 
+const STRING_ESCAPES: ReadonlyMap<string, string> = new Map([
+  ["\\", "\\\\"],
+  ['"', '\\"'],
+  ["\n", "\\n"],
+  ["\r", "\\r"],
+  ["\t", "\\t"]
+]);
+
 /** A string as the language writes it: straight quotes, the escapes the parser resolves, one line. */
 export function testsStringLiteral(value: string): string {
   let out = '"';
   for (const ch of value) {
-    out +=
-      ch === "\\" ? "\\\\" : ch === '"' ? '\\"' : ch === "\n" ? "\\n" : ch === "\r" ? "\\r" : ch === "\t" ? "\\t" : ch;
+    out += STRING_ESCAPES.get(ch) ?? ch;
   }
   return `${out}"`;
 }
@@ -140,12 +147,12 @@ function errorEntry(entry: unknown): { path?: string; code: string } | undefined
   if (typeof code !== "string") {
     return undefined;
   }
-  const where =
-    typeof record["path"] === "string"
-      ? record["path"]
-      : typeof record["componentId"] === "string"
-        ? record["componentId"]
-        : undefined;
+  let where: string | undefined;
+  if (typeof record["path"] === "string") {
+    where = record["path"];
+  } else if (typeof record["componentId"] === "string") {
+    where = record["componentId"];
+  }
   return where === undefined ? { code } : { path: where, code };
 }
 

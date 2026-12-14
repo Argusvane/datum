@@ -37,12 +37,12 @@ export function readComponentClassNames(configuration: unknown): string[] {
     return [];
   }
   const raw = (configuration as { cssClass?: unknown }).cssClass;
-  const parts =
-    typeof raw === "string"
-      ? raw.split(/\s+/)
-      : Array.isArray(raw)
-        ? raw.filter((entry): entry is string => typeof entry === "string")
-        : [];
+  let parts: string[] = [];
+  if (typeof raw === "string") {
+    parts = raw.split(/\s+/);
+  } else if (Array.isArray(raw)) {
+    parts = raw.filter((entry): entry is string => typeof entry === "string");
+  }
   const out: string[] = [];
   for (const part of parts) {
     const token = part.trim();

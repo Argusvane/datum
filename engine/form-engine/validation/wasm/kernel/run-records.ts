@@ -72,11 +72,11 @@ export function kernelCreateLog(threshold: unknown): KernelLog {
       }
       let kept: unknown = data;
       if (data !== undefined) {
-        let size = 0;
+        let size: number;
         try {
           const json = JSON.stringify(data);
           size = json === undefined ? 0 : json.length;
-        } catch (failure) {
+        } catch {
           size = Infinity;
         }
         if (size > 8192) {

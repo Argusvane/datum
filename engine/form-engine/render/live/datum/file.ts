@@ -93,12 +93,12 @@ export function createDatumFileAdapter(input?: DatumFieldOptionsInput): FieldAda
       };
       // Keyed by the file's id: a removed file's row leaves with its Remove button, and no other
       // row takes over its elements.
-      const list =
-        files.length > 0
-          ? html`<ul class="datum-form__file-list">${repeat(files, (item) => item.id, row)}</ul>`
-          : state.readOnly
-            ? html`<span class="datum-form__file-empty">${state.words("fileNone")}</span>`
-            : nothing;
+      let list: TemplateResult | typeof nothing = nothing;
+      if (files.length > 0) {
+        list = html`<ul class="datum-form__file-list">${repeat(files, (item) => item.id, row)}</ul>`;
+      } else if (state.readOnly) {
+        list = html`<span class="datum-form__file-empty">${state.words("fileNone")}</span>`;
+      }
       const aria = ariaStates(state, options);
       const picker = state.readOnly
         ? nothing

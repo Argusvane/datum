@@ -187,7 +187,7 @@ function kernelTextCompile(other: string): RegExp | null {
   try {
     new RegExp(other, "u");
     return new RegExp("^(?:" + other + ")$", "u");
-  } catch (error) {
+  } catch {
     return null;
   }
 }
@@ -292,7 +292,7 @@ export function kernelTextCall(
       try {
         const found = anchored.exec(text);
         return found !== null && found.index === 0 && found[0].length === text.length;
-      } catch (error) {
+      } catch {
         return undefined;
       }
     }

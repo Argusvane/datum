@@ -418,7 +418,13 @@ function normalizedValidation(value: unknown): unknown {
     if (key === "continue" || key === "onUnavailable" || key === "end") {
       item = selected(raw);
     } else if (key === "server") {
-      item = raw === "true" ? true : raw === "false" ? false : selected(raw);
+      if (raw === "true") {
+        item = true;
+      } else if (raw === "false") {
+        item = false;
+      } else {
+        item = selected(raw);
+      }
     }
     if (item !== undefined) {
       define(out, key, clone(item));
@@ -464,7 +470,13 @@ function normalizedReview(value: unknown): unknown {
     if (key === "emptyOptional") {
       item = selected(raw);
     } else if (key === "change") {
-      item = raw === "true" ? true : raw === "false" ? false : selected(raw);
+      if (raw === "true") {
+        item = true;
+      } else if (raw === "false") {
+        item = false;
+      } else {
+        item = selected(raw);
+      }
     } else if (key === "labels") {
       item = normalizedTexts(raw);
     }
@@ -541,11 +553,15 @@ function writtenReference(
   const out: Record<string, unknown> = {};
   const read = references?.get(node.id);
   for (const key of read ? Object.keys(read) : ["type", "configuration"]) {
-    define(
-      out,
-      key,
-      key === "type" ? JOURNEY_FIELD_TYPE : key === "configuration" ? clone(node.configuration) : clone(read?.[key])
-    );
+    let item: unknown;
+    if (key === "type") {
+      item = JOURNEY_FIELD_TYPE;
+    } else if (key === "configuration") {
+      item = clone(node.configuration);
+    } else {
+      item = clone(read?.[key]);
+    }
+    define(out, key, item);
   }
   if (!("configuration" in out)) {
     define(out, "configuration", clone(node.configuration));
@@ -617,18 +633,18 @@ function writtenEntries(
       if (unfinishedWorkedOut(child as unknown as Record<string, unknown>)) {
         return [];
       }
-      const written = copyNodes(child as unknown as Record<string, unknown>, (held) =>
-        held.type === JOURNEY_FIELD_TYPE
-          ? (writtenReference(held as unknown as ComponentNode, references) ?? null)
-          : isFrameType(held.type as string)
-            ? (misplaced.push(
-                `${held.id as string} (${held.type as string}) is inside ${child.id}; pages and routes go on the journey`
-              ),
-              null)
-            : unfinishedWorkedOut(held)
-              ? null
-              : undefined
-      );
+      const written = copyNodes(child as unknown as Record<string, unknown>, (held) => {
+        if (held.type === JOURNEY_FIELD_TYPE) {
+          return writtenReference(held as unknown as ComponentNode, references) ?? null;
+        }
+        if (isFrameType(held.type as string)) {
+          misplaced.push(
+            `${held.id as string} (${held.type as string}) is inside ${child.id}; pages and routes go on the journey`
+          );
+          return null;
+        }
+        return unfinishedWorkedOut(held) ? null : undefined;
+      });
       return [withoutBlankFills(written) as NonNullable<JourneyPage["components"]>[number]];
     }
   );

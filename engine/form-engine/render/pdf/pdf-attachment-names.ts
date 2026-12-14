@@ -32,6 +32,7 @@ const ATTACHMENT_NAME_MAX = 255;
  * Indic scripts, emoji sequences).
  */
 const ATTACHMENT_NAME_STRIP =
+  // eslint-disable-next-line no-control-regex -- the C0 and C1 controls are among the characters a name drops.
   /[\u0000-\u001F\u007F-\u009F\u00AD\u061C\u115F\u1160\u180E\u200B\u200E\u200F\u2028\u2029\u202A-\u202E\u2060-\u2064\u2066-\u206F\u3164\uFEFF\uFFA0\uD800-\uDFFF]/gu;
 /** The characters a file system reads as more than a name: `:` opens a stream on NTFS and macOS, the rest are wildcards and redirects. */
 const ATTACHMENT_NAME_RESERVED_CHARS = /[:<>"|?*]/g;

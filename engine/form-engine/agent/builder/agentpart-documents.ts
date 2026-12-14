@@ -1507,7 +1507,7 @@ export function removePartBody(shared: BuilderToolsShared): ToolBody<Input, Buil
     const next = localizationWithout(config, code);
     const newDefault = defaultAfterRemoving(config, code);
     let ran = false;
-    let steps = 0;
+    let steps: number;
     try {
       steps = shared.write(scope, () => {
         ran = controller.localizationActions.removeLocale(code);

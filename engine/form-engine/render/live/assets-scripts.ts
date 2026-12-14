@@ -47,7 +47,7 @@ function scriptSourceOf(address: string, doc: Document): unknown {
   let made = scriptPoliciesByWindow.get(win);
   if (!made) {
     const listed = new Set<string>();
-    let policy: ScriptUrlPolicy | null = null;
+    let policy: ScriptUrlPolicy | null;
     try {
       policy = factory.createPolicy(ASSETS_TRUSTED_TYPES_POLICY, {
         createScriptURL: (input) => {

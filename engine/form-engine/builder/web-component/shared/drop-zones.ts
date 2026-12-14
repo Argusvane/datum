@@ -340,7 +340,10 @@ export function zoneInsertion(
   const anchor = before ?? after;
   const anchorId = anchor ? drawnComponentId(anchor) : undefined;
   const place = anchorId !== undefined ? placeOf(anchorId) : undefined;
-  const index = place === undefined ? at : before ? place : place + 1;
+  let index = at;
+  if (place !== undefined) {
+    index = before ? place : place + 1;
+  }
   return { index, before, after, axis };
 }
 

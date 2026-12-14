@@ -33,6 +33,7 @@ export function htmlWith(render: (slots: Record<string, string>) => string, html
   for (const name of Object.keys(html)) {
     marks[name] = `\u0001${name}\u0001`;
   }
+  // eslint-disable-next-line no-control-regex -- U+0001 brackets each slot's stand-in because no catalog text holds it.
   return esc(render(marks)).replace(/\u0001(\w+)\u0001/g, (whole, name: string) => html[name] ?? whole);
 }
 
@@ -145,12 +146,13 @@ export function unsavedChangesPromptHtml(
     return "";
   }
   const problems = prompt.problems ?? [];
-  const note = prompt.blocked
-    ? problems.length > 0
-      ? `<p class="db-confirm-note">${esc(builderPlural("confirm.unsaved.blocked", problems.length, undefined, words))}</p>
-        <ul class="db-confirm-problems">${problems.map((problem) => `<li>${esc(problem)}</li>`).join("")}</ul>`
-      : `<p class="db-confirm-note">${esc(builderText("confirm.unsaved.blockedPanel", undefined, words))}</p>`
-    : "";
+  let note = "";
+  if (prompt.blocked && problems.length > 0) {
+    note = `<p class="db-confirm-note">${esc(builderPlural("confirm.unsaved.blocked", problems.length, undefined, words))}</p>
+        <ul class="db-confirm-problems">${problems.map((problem) => `<li>${esc(problem)}</li>`).join("")}</ul>`;
+  } else if (prompt.blocked) {
+    note = `<p class="db-confirm-note">${esc(builderText("confirm.unsaved.blockedPanel", undefined, words))}</p>`;
+  }
   const action = heldActionPhrase(prompt.action, words);
   const bodyText = prompt.isRoot
     ? esc(builderText("confirm.unsaved.bodyForm", { action }, words))
@@ -503,12 +505,15 @@ function suggestionGroupsHtml(view: OptionsEditorView): string {
       taken ? " disabled" : ""
     }>${esc(entry.value)}</button>`;
   };
-  const body = (group: OptionsEditorSuggestionGroup): string =>
-    group.suggestions.length > 0
-      ? group.suggestions.map(chip).join("")
-      : group.emptyText
-        ? `<span class="db-options-suggest__none">${esc(group.emptyText)}</span>`
-        : "";
+  const body = (group: OptionsEditorSuggestionGroup): string => {
+    if (group.suggestions.length > 0) {
+      return group.suggestions.map(chip).join("");
+    }
+    if (group.emptyText) {
+      return `<span class="db-options-suggest__none">${esc(group.emptyText)}</span>`;
+    }
+    return "";
+  };
   const html = groups
     .filter((group) => group.suggestions.length > 0 || group.emptyText)
     .map((group) =>
@@ -575,11 +580,14 @@ function optionsEditorRowHtml(
     fallback && !optionsRowHasText(row)
       ? `<button type="button" class="btn" data-options-default="${index}" aria-label="${esc(builderText("optionsEditor.useDefaultLabel", { noun, n: index + 1 }, words))}" title="${esc(builderText("optionsEditor.useDefaultTitle", undefined, words))}">${esc(builderText("optionsEditor.useDefault", undefined, words))}</button>`
       : "";
-  const action = seeded
-    ? optionsRowHasText(row)
-      ? `<button type="button" class="btn" data-options-clear="${index}" aria-label="${esc(builderText("optionsEditor.clearLabel", { noun, n: index + 1 }, words))}" title="${esc(builderText("optionsEditor.clearTitle", undefined, words))}">${esc(builderText("common.clear", undefined, words))}</button>`
-      : useDefault
-    : `${useDefault}<button type="button" class="btn" data-options-remove="${index}" aria-label="${esc(builderText("optionsEditor.removeLabel", { noun, n: index + 1 }, words))}">${esc(builderText("common.remove", undefined, words))}</button>`;
+  let action: string;
+  if (!seeded) {
+    action = `${useDefault}<button type="button" class="btn" data-options-remove="${index}" aria-label="${esc(builderText("optionsEditor.removeLabel", { noun, n: index + 1 }, words))}">${esc(builderText("common.remove", undefined, words))}</button>`;
+  } else if (optionsRowHasText(row)) {
+    action = `<button type="button" class="btn" data-options-clear="${index}" aria-label="${esc(builderText("optionsEditor.clearLabel", { noun, n: index + 1 }, words))}" title="${esc(builderText("optionsEditor.clearTitle", undefined, words))}">${esc(builderText("common.clear", undefined, words))}</button>`;
+  } else {
+    action = useDefault;
+  }
   return `<tr data-options-row="${index}"${messages ? ` data-option-code="${esc(row.value)}"` : ""}>
       ${keyCell}${meaningCell}
       ${cell("label", textLabel(), row.label, textPlaceholder)}

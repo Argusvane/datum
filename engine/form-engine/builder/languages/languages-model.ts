@@ -209,7 +209,10 @@ function groupOf(address: TextAddress, fromMode: boolean): LanguagesGroupId {
     // The printed form's running header and footer slots.
     return "print";
   }
-  return head === "options" ? "options" : head === "messages" ? "messages" : "fields";
+  if (head === "options") {
+    return "options";
+  }
+  return head === "messages" ? "messages" : "fields";
 }
 
 /**
@@ -229,7 +232,12 @@ function labelOf(text: TranslatableText, groupId: LanguagesGroupId, fromMode: bo
   if (groupId === "chrome" && address.owner !== undefined) {
     // The region is not part of the address; the builder's name for the property has it.
     const region = /^chrome\.(header|footer)\./.exec(text.propertyPath)?.[1];
-    const where = region === "header" ? "Header" : region === "footer" ? "Footer" : "Header & footer";
+    let where = "Header & footer";
+    if (region === "header") {
+      where = "Header";
+    } else if (region === "footer") {
+      where = "Footer";
+    }
     const property = address.path[0] ?? "text";
     const name = `${where} › ${address.owner}`;
     return property === "text" ? name : `${name} · ${property.charAt(0).toUpperCase()}${property.slice(1)}`;

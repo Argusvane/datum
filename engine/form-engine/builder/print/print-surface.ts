@@ -544,12 +544,15 @@ export class DatumBuilderPrintElement extends BuilderControllerElement {
       measure: () => this.measurer,
       words: {
         estimated: (page) => this.t("printing.break.estimated", { page }),
-        forced: (_page, id, sectionTitle) =>
-          sectionTitle === undefined
-            ? this.t("printing.break.forced", { label: this.labelOf(id) })
-            : sectionTitle === ""
-              ? this.t("printing.break.forcedUnnamed")
-              : this.t("printing.break.forced", { label: sectionTitle }),
+        forced: (_page, id, sectionTitle) => {
+          if (sectionTitle === undefined) {
+            return this.t("printing.break.forced", { label: this.labelOf(id) });
+          }
+          if (sectionTitle === "") {
+            return this.t("printing.break.forcedUnnamed");
+          }
+          return this.t("printing.break.forced", { label: sectionTitle });
+        },
         frameTitle: () => this.t("printing.frame")
       },
       prepare: (parsed) => this.holdPictures(parsed)
@@ -917,23 +920,26 @@ export class DatumBuilderPrintElement extends BuilderControllerElement {
     const entries = this.ctrl
       ? componentPrintEntries(this.ctrl.snapshot(), this.ctrl.currentLocale(), labelSourcesOf(this.ctrl))
       : [];
-    const entryWords = (entry: (typeof entries)[number]): string =>
-      [
-        entry.settings.breakBefore ? this.t("printing.breaks.breakBefore") : undefined,
-        entry.settings.keepTogether ? this.t("printing.breaks.keepTogether") : undefined,
-        entry.settings.on === "screen"
-          ? this.t("printing.breaks.on.screen")
-          : entry.settings.on === "paper"
-            ? this.t("printing.breaks.on.paper")
-            : undefined,
-        entry.settings.show === "always"
-          ? this.t("printing.breaks.show.always")
-          : entry.settings.show === "answered"
-            ? this.t("printing.breaks.show.answered")
-            : undefined
-      ]
-        .filter((word): word is string => word !== undefined)
-        .join(" · ");
+    const entryWords = (entry: (typeof entries)[number]): string => {
+      const words: string[] = [];
+      if (entry.settings.breakBefore) {
+        words.push(this.t("printing.breaks.breakBefore"));
+      }
+      if (entry.settings.keepTogether) {
+        words.push(this.t("printing.breaks.keepTogether"));
+      }
+      if (entry.settings.on === "screen") {
+        words.push(this.t("printing.breaks.on.screen"));
+      } else if (entry.settings.on === "paper") {
+        words.push(this.t("printing.breaks.on.paper"));
+      }
+      if (entry.settings.show === "always") {
+        words.push(this.t("printing.breaks.show.always"));
+      } else if (entry.settings.show === "answered") {
+        words.push(this.t("printing.breaks.show.answered"));
+      }
+      return words.join(" · ");
+    };
     const list =
       entries.length === 0
         ? `<p class="muted small" data-print-breaks-none tabindex="-1">${esc(this.t("printing.breaks.none"))}</p>`
@@ -1262,13 +1268,15 @@ export class DatumBuilderPrintElement extends BuilderControllerElement {
       (prepared?.fellBack !== undefined && prepared.fellBack.length > 0) || (selfCheckProblems?.length ?? 0) > 0;
     const failed = this.problem !== undefined;
     notice.hidden = !fell && !failed;
-    notice.textContent = failed
-      ? (this.problem ?? "")
-      : fell
-        ? this.t("printing.fallback", {
-            theme: this.printThemeValue?.label ?? this.printThemeValue?.id ?? prepared?.theme ?? ""
-          })
-        : "";
+    if (failed) {
+      notice.textContent = this.problem ?? "";
+    } else if (fell) {
+      notice.textContent = this.t("printing.fallback", {
+        theme: this.printThemeValue?.label ?? this.printThemeValue?.id ?? prepared?.theme ?? ""
+      });
+    } else {
+      notice.textContent = "";
+    }
   }
 
   private applyZoom(): void {
@@ -1864,7 +1872,7 @@ export class DatumBuilderPrintElement extends BuilderControllerElement {
             signatures: () => this.functionsSource?.signatures(),
             dataSources: () => controller.dataSources()
           });
-          let entries: TestsEntryModel[] = [];
+          let entries: TestsEntryModel[];
           try {
             entries = runner.parse(controller.tests());
           } catch {

@@ -449,8 +449,13 @@ export function writeTextInConfiguration(
   }
   let cursor: unknown = configuration;
   for (const part of parts) {
-    cursor =
-      Array.isArray(cursor) && /^\d+$/.test(part) ? cursor[Number(part)] : isRecord(cursor) ? cursor[part] : undefined;
+    if (Array.isArray(cursor) && /^\d+$/.test(part)) {
+      cursor = cursor[Number(part)];
+    } else if (isRecord(cursor)) {
+      cursor = cursor[part];
+    } else {
+      cursor = undefined;
+    }
     if (cursor === undefined || cursor === null || typeof cursor !== "object") {
       return configuration;
     }

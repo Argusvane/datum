@@ -318,14 +318,15 @@ export function resolveDataGridRowBounds(
   settings: Pick<DataGridSettings, "minRows" | "maxRows">,
   formula: { min?: unknown; max?: unknown }
 ): { minRows: number; maxRows: number | undefined } {
-  const read = (value: unknown): number | undefined =>
-    typeof value === "number" && Number.isInteger(value) && value >= 0
-      ? value > DATA_GRID_ROWS_CAP
-        ? DATA_GRID_ROWS_CAP
-        : value === 0
-          ? 0
-          : value
-      : undefined;
+  const read = (value: unknown): number | undefined => {
+    if (!(typeof value === "number" && Number.isInteger(value) && value >= 0)) {
+      return undefined;
+    }
+    if (value > DATA_GRID_ROWS_CAP) {
+      return DATA_GRID_ROWS_CAP;
+    }
+    return value === 0 ? 0 : value;
+  };
   const minRows = read(formula.min) ?? settings.minRows;
   const max = read(formula.max) ?? settings.maxRows;
   return { minRows, maxRows: max === undefined ? undefined : Math.max(max, minRows) };

@@ -229,17 +229,20 @@ export class DatumBuilderOverviewElement extends BuilderControllerElement {
     const errors = this.journeyErrors?.byJourney;
     const total = errors ? [...errors.values()].reduce((sum, count) => sum + count, 0) : undefined;
     const w = this.words;
-    const sectionStatus =
-      journeys.length === 0
-        ? ""
-        : total === 0
-          ? this.status("ok", w.text("overview.noProblems"))
-          : total === undefined
-            ? this.diagnoseFailed !== undefined &&
-              this.diagnoseFailed === JSON.stringify([definition.root, definition.journey])
-              ? this.status("problems", w.text("overview.checkFailed"))
-              : this.status("pending", w.text("overview.pending"))
-            : this.status("problems", this.problemsText(total));
+    let sectionStatus: string;
+    if (journeys.length === 0) {
+      sectionStatus = "";
+    } else if (total === 0) {
+      sectionStatus = this.status("ok", w.text("overview.noProblems"));
+    } else if (total === undefined) {
+      sectionStatus =
+        this.diagnoseFailed !== undefined &&
+        this.diagnoseFailed === JSON.stringify([definition.root, definition.journey])
+          ? this.status("problems", w.text("overview.checkFailed"))
+          : this.status("pending", w.text("overview.pending"));
+    } else {
+      sectionStatus = this.status("problems", this.problemsText(total));
+    }
     const cards = journeys
       .map((journey) => {
         const name = journeyLabel(journey, locale, {
@@ -284,12 +287,14 @@ export class DatumBuilderOverviewElement extends BuilderControllerElement {
     const defaultId = definition.pdf?.defaultLayoutId ?? layouts[0]?.id;
     const w = this.words;
     const problemCount = findings.length + missing.length;
-    const status =
-      layouts.length === 0
-        ? ""
-        : problemCount === 0
-          ? this.status("ok", w.text("overview.noProblems"))
-          : this.status("problems", this.problemsText(problemCount));
+    let status: string;
+    if (layouts.length === 0) {
+      status = "";
+    } else if (problemCount === 0) {
+      status = this.status("ok", w.text("overview.noProblems"));
+    } else {
+      status = this.status("problems", this.problemsText(problemCount));
+    }
     const cards = layouts
       .map((layout, index) => {
         const name = pdfLayoutLabel(layout, locale, {
@@ -341,15 +346,15 @@ export class DatumBuilderOverviewElement extends BuilderControllerElement {
     const add = this.modeIds.includes("pdf")
       ? `<li><button type="button" class="add" data-overview-add="pdf">${esc(w.text("overview.new.layout"))}</button></li>`
       : "";
+    let lead = "";
+    if (layouts.length > 1) {
+      lead = `<p class="card-lead">${esc(w.text("overview.pdf.order"))}</p>`;
+    } else if (layouts.length === 0) {
+      lead = `<div class="empty-state" data-overview-pdf-none><p>${esc(w.text("overview.pdf.none"))}</p></div>`;
+    }
     return `<section class="section card" aria-labelledby="overview-heading">
         <header class="section-head"><h2 class="card-title" id="overview-heading" tabindex="-1">${esc(w.text("overview.pdf.title"))}</h2>${status}</header>
-        ${
-          layouts.length > 1
-            ? `<p class="card-lead">${esc(w.text("overview.pdf.order"))}</p>`
-            : layouts.length === 0
-              ? `<div class="empty-state" data-overview-pdf-none><p>${esc(w.text("overview.pdf.none"))}</p></div>`
-              : ""
-        }
+        ${lead}
         <ol class="cards${layouts.length > 1 ? " cards--numbered" : ""}">${cards}${add}</ol>
       </section>`;
   }

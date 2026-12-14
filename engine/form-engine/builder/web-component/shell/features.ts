@@ -38,7 +38,10 @@ export function textKey(shell: ShellInternals, key: BuilderTextKey): BuilderText
     case "view.showHidden.label":
       return noRules ? "view.showHidden.label.noLogic" : key;
     case "view.showHidden.note":
-      return noRules ? "view.showHidden.note.noLogic" : previewOnly ? "view.showHidden.note.preview" : key;
+      if (noRules) {
+        return "view.showHidden.note.noLogic";
+      }
+      return previewOnly ? "view.showHidden.note.preview" : key;
     default:
       return key;
   }

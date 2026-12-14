@@ -53,8 +53,12 @@ export function describeDelete(
   // Named as the inspector names it: by the id its ID row shows, or by its label alone where
   // that row shows none (a mode's own node ids).
   const row = controller.idRow(componentId);
-  const idShown =
-    row?.mode === "hidden" ? false : row?.mode === "static" && row.text !== undefined ? row.text : undefined;
+  let idShown: string | false | undefined;
+  if (row?.mode === "hidden") {
+    idShown = false;
+  } else if (row?.mode === "static" && row.text !== undefined) {
+    idShown = row.text;
+  }
   // What else names it: listed, with the box that clears them in the same undo step (never a test).
   const dependents = controller.dependentsOf(componentId);
   return {

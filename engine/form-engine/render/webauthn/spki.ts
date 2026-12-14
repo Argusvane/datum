@@ -165,7 +165,10 @@ export function readSpki(spki: Uint8Array): SpkiKey | undefined {
 /** The COSE algorithm a key's type implies: RS256 for RSA, ES256 for EC; `undefined` for any other key or bytes that are not an SPKI. */
 export function coseAlgorithmOfSpki(spki: Uint8Array): number | undefined {
   const key = readSpki(spki);
-  return key?.type === "rsa" ? COSE_ALGORITHM.RS256 : key?.type === "ec" ? COSE_ALGORITHM.ES256 : undefined;
+  if (key?.type === "rsa") {
+    return COSE_ALGORITHM.RS256;
+  }
+  return key?.type === "ec" ? COSE_ALGORITHM.ES256 : undefined;
 }
 
 /**

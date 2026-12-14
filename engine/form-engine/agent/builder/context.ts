@@ -662,7 +662,12 @@ export function createBuilderShared(host: BuilderToolHost, deps: SharedDeps): Bu
         // controller: the one named when it is not the form's (the call passes
         // `{ controller: form }`), else the active one while a designer is open. The form's root
         // draft and its own leave guards are not what inserting form fields walks past.
-        const layout = document !== undefined && document !== form ? document : active !== form ? active : undefined;
+        let layout: typeof document;
+        if (document !== undefined && document !== form) {
+          layout = document;
+        } else if (active !== form) {
+          layout = active;
+        }
         const selected = form.selectedComponentId();
         first(
           () =>
@@ -894,7 +899,7 @@ export function createBuilderShared(host: BuilderToolHost, deps: SharedDeps): Bu
       const start = memory.callSteps;
       memory.writing = true;
       let value: ReturnType<typeof run>;
-      let steps = 0;
+      let steps: number;
       try {
         value = run();
       } finally {
@@ -976,7 +981,12 @@ export function createBuilderShared(host: BuilderToolHost, deps: SharedDeps): Bu
         // A journaled change is reversed through the outside journal, whose kept
         // checks leave anything the person changed since as theirs.
         const shownAt = memory.mutations;
-        const label = touched.journaled?.restore === true ? "agent.restore" : redo ? "agent.redo" : "agent.undo";
+        let label: "agent.restore" | "agent.redo" | "agent.undo" = "agent.undo";
+        if (touched.journaled?.restore === true) {
+          label = "agent.restore";
+        } else if (redo) {
+          label = "agent.redo";
+        }
         ui.notice(touched.announce, {
           label: scope.words.text(label),
           run: () => {

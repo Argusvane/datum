@@ -40,6 +40,7 @@ function cssString(value: string): string {
     .replace(/\\/g, "\\\\")
     .replace(/"/g, '\\"')
     .replace(/\r\n|[\n\r\f]/g, "\\a ")
+    // eslint-disable-next-line no-control-regex -- each control character is written as a CSS escape.
     .replace(/[\u0000-\u001f\u007f]/g, (control) => `\\${control.charCodeAt(0).toString(16)} `)
     .replace(/</g, "\\3c ");
   return `"${escaped}"`;

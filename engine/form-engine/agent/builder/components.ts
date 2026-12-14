@@ -796,12 +796,12 @@ export function planComponents(
       delete configuration.required;
       warnings.push(`required-not-offered: ${type} does not offer required; dropped.`);
     }
-    const options =
-      spec.options !== undefined
-        ? spec.options
-        : Array.isArray(isRecord(spec.configuration) ? spec.configuration.options : undefined)
-          ? (spec.configuration as Record<string, unknown>).options
-          : undefined;
+    let options: unknown;
+    if (spec.options !== undefined) {
+      options = spec.options;
+    } else if (Array.isArray(isRecord(spec.configuration) ? spec.configuration.options : undefined)) {
+      options = (spec.configuration as Record<string, unknown>).options;
+    }
     if (options !== undefined) {
       const normalised = normaliseOptions(
         options,

@@ -90,10 +90,12 @@ function snapshotRegistry(registry: object): Array<[Held, Held]> {
       out.push([
         value,
         new Map(
-          [...value].map(([key, entry]) => [
-            key,
-            Array.isArray(entry) ? [...entry] : entry instanceof Map ? new Map(entry) : entry
-          ])
+          [...value].map(([key, entry]) => {
+            if (Array.isArray(entry)) {
+              return [key, [...entry]];
+            }
+            return [key, entry instanceof Map ? new Map(entry) : entry];
+          })
         )
       ]);
     } else if (value instanceof Set) {

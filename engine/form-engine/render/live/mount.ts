@@ -538,12 +538,12 @@ export function mountLive(root: ShadowRoot, options: LiveMountOptions): LiveForm
     }
     trace("focus", key);
     const adapter = current.adapter;
-    const named =
-      adapter?.focusTarget !== undefined
-        ? () => adapter.focusTarget?.(wrapper, current.state)
-        : binding.focusTarget !== undefined
-          ? () => binding.focusTarget?.(wrapper, current.state)
-          : undefined;
+    let named: (() => HTMLElement | null | undefined) | undefined;
+    if (adapter?.focusTarget !== undefined) {
+      named = () => adapter.focusTarget?.(wrapper, current.state);
+    } else if (binding.focusTarget !== undefined) {
+      named = () => binding.focusTarget?.(wrapper, current.state);
+    }
     const target = (named ? call("focus", key, named) : undefined) ?? defaultFocusTarget(root, wrapper, current.state);
     if (target && focusElement(target, wrapper)) {
       return true;
@@ -805,13 +805,14 @@ export function mountLive(root: ShadowRoot, options: LiveMountOptions): LiveForm
         return Promise.resolve();
       }
       trace("ready", field.key);
-      const ready = field.adapter?.ready
-        ? Promise.resolve().then(() =>
-            mounted && instances.get(field.key) === instance ? field.adapter?.ready?.(instance.wrapper) : undefined
-          )
-        : field.adapter
-          ? bindingReady()
-          : Promise.resolve();
+      let ready: Promise<unknown>;
+      if (field.adapter?.ready) {
+        ready = Promise.resolve().then(() =>
+          mounted && instances.get(field.key) === instance ? field.adapter?.ready?.(instance.wrapper) : undefined
+        );
+      } else {
+        ready = field.adapter ? bindingReady() : Promise.resolve();
+      }
       let timer: ReturnType<typeof setTimeout> | undefined;
       const budget = new Promise<"late">((done) => {
         if (budgetMs !== undefined) {
@@ -1539,8 +1540,10 @@ export function mountLive(root: ShadowRoot, options: LiveMountOptions): LiveForm
         }
       }
     }
-    const from: AdapterSource | "renderer" =
-      resolved && drawn !== undefined ? (fromFallback ? "datum" : resolved.from) : "renderer";
+    let from: AdapterSource | "renderer" = "renderer";
+    if (resolved && drawn !== undefined) {
+      from = fromFallback ? "datum" : resolved.from;
+    }
     drawnBy.set(
       node.key,
       resolved && drawn !== undefined

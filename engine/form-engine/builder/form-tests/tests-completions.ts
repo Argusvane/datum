@@ -53,12 +53,12 @@ function nameOf(node: ComponentNode, locale: string): string {
   if (isRecord(node.configuration)) {
     for (const key of ["label", "title"]) {
       const raw = node.configuration[key];
-      const text =
-        typeof raw === "string"
-          ? raw
-          : isRecord(raw)
-            ? resolveLocalizedText(raw as Parameters<typeof resolveLocalizedText>[0], locale)
-            : undefined;
+      let text: string | undefined;
+      if (typeof raw === "string") {
+        text = raw;
+      } else if (isRecord(raw)) {
+        text = resolveLocalizedText(raw as Parameters<typeof resolveLocalizedText>[0], locale);
+      }
       if (text !== undefined && text.trim() !== "") {
         return text;
       }
@@ -398,7 +398,10 @@ function lexBefore(before: string): Lexed {
 
 /** A token's comparable form: a word lower-cased, any other kind as written. */
 function norm(token: Tok | undefined): string {
-  return token === undefined ? "" : token.kind === "word" ? lower(token.text) : token.text;
+  if (token === undefined) {
+    return "";
+  }
+  return token.kind === "word" ? lower(token.text) : token.text;
 }
 
 const STATEMENTS: readonly TestsSlotWord[] = [

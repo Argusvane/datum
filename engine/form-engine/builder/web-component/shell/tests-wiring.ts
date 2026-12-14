@@ -452,7 +452,12 @@ export function followDataMovedInTests(
     return;
   }
   const [first] = moves;
-  const key = renamed ? { from: renamed.from, to: renamed.to } : first ? { from: first.from, to: first.to } : undefined;
+  let key: { from: string; to: string } | undefined;
+  if (renamed) {
+    key = { from: renamed.from, to: renamed.to };
+  } else if (first) {
+    key = { from: first.from, to: first.to };
+  }
   if (!key) {
     return;
   }
@@ -513,7 +518,12 @@ export function followJourneyChange(
   shell: ShellInternals,
   detail: { reason?: string; renamed?: { journeyId?: unknown; from?: unknown; to?: unknown } | undefined } | undefined
 ): void {
-  const kind = detail?.reason === "page-rename" ? "page" : detail?.reason === "journey-rename" ? "journey" : undefined;
+  let kind: "page" | "journey" | undefined;
+  if (detail?.reason === "page-rename") {
+    kind = "page";
+  } else if (detail?.reason === "journey-rename") {
+    kind = "journey";
+  }
   const from = detail?.renamed?.from;
   const to = detail?.renamed?.to;
   if (kind === undefined || typeof from !== "string" || typeof to !== "string" || from === to) {
@@ -552,22 +562,24 @@ export function queueTestsRename(
     // The journey a scenario with no `given journey` runs, as coverage and the kernel pick it.
     const whole = journeyId !== undefined ? shell.logicDefinitionSource?.() : undefined;
     const defaultJourneyId = whole !== undefined ? (findJourney(whole) ?? readJourneys(whole)[0])?.id : undefined;
-    const next =
-      kind === undefined
-        ? formulaReadsOnly
-          ? module.renameInTests(current, renamed.from, renamed.to, signatures, { formulaReadsOnly })
-          : module.renameInTests(
-              current,
-              renamed.from,
-              renamed.to,
-              signatures,
-              pluckKeys.length > 0 ? { pluckKeys } : {}
-            )
-        : module.renameInTests(current, renamed.from, renamed.to, signatures, {
-            kind,
-            ...(journeyId !== undefined ? { journeyId } : {}),
-            ...(defaultJourneyId !== undefined ? { defaultJourneyId } : {})
-          });
+    let next: ReturnType<typeof module.renameInTests>;
+    if (kind !== undefined) {
+      next = module.renameInTests(current, renamed.from, renamed.to, signatures, {
+        kind,
+        ...(journeyId !== undefined ? { journeyId } : {}),
+        ...(defaultJourneyId !== undefined ? { defaultJourneyId } : {})
+      });
+    } else if (formulaReadsOnly) {
+      next = module.renameInTests(current, renamed.from, renamed.to, signatures, { formulaReadsOnly });
+    } else {
+      next = module.renameInTests(
+        current,
+        renamed.from,
+        renamed.to,
+        signatures,
+        pluckKeys.length > 0 ? { pluckKeys } : {}
+      );
+    }
     if (next === undefined) {
       return;
     }

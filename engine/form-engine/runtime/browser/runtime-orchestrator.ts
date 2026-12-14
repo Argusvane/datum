@@ -855,11 +855,11 @@ export class RuntimeOrchestrator {
 
   /** The running presentation's worked-out values and overlay, bound to this orchestrator when first asked for. */
   private presentationOverlay(): PresentationOverlay {
-    const orchestrator = this;
+    const hostContextOf = (): Record<string, unknown> => this.hostContext;
     this.overlayRunner ??= this.journeyEngine.presentationOverlay({
       // Read on every use, so a host context the page replaces reaches the overlay too.
       get hostContext(): Record<string, unknown> {
-        return orchestrator.hostContext;
+        return hostContextOf();
       },
       functions: this.functions,
       regexCache: this.regexCache,

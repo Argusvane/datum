@@ -292,13 +292,19 @@ export function startMessagesEditor(panel: InspectorInternals, path: string): vo
       .map((code) => rowFor(code, false))
   ];
   panel.optionsDiscard = undefined;
+  let name: string;
+  if (isRoot) {
+    name = panel.words.text("shell.panel.form.short");
+  } else if (label && label.length > 0) {
+    name = label;
+  } else {
+    name = nodeId;
+  }
   panel.optionsEditor = {
     nodeId,
     kind: "messages",
     path,
-    title: panel.words.text("optionsEditor.titleMessages", {
-      name: isRoot ? panel.words.text("shell.panel.form.short") : label && label.length > 0 ? label : nodeId
-    }),
+    title: panel.words.text("optionsEditor.titleMessages", { name }),
     rows,
     opened: structuredClone(rows),
     held: hold(
@@ -719,11 +725,12 @@ export function importOptions(panel: InspectorInternals, files: FileList | null)
       panel.paint();
       return;
     }
-    const count = Array.isArray(parsed)
-      ? parsed.length
-      : parsed && typeof parsed === "object"
-        ? Object.keys(parsed).length
-        : 0;
+    let count = 0;
+    if (Array.isArray(parsed)) {
+      count = parsed.length;
+    } else if (parsed && typeof parsed === "object") {
+      count = Object.keys(parsed).length;
+    }
     if (count > MAX_IMPORTED_OPTIONS) {
       tooLarge();
       return;

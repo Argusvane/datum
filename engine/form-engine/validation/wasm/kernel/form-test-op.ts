@@ -825,12 +825,12 @@ export function kernelFormTestOpEvaluable(expression: unknown, builtins: string[
       case "binary":
       case "logical":
       case "arithmetic": {
-        const operators =
-          node.kind === "binary"
-            ? ["eq", "neq", "gt", "gte", "lt", "lte"]
-            : node.kind === "logical"
-              ? ["and", "or"]
-              : ["add", "subtract", "multiply", "divide"];
+        let operators = ["add", "subtract", "multiply", "divide"];
+        if (node.kind === "binary") {
+          operators = ["eq", "neq", "gt", "gte", "lt", "lte"];
+        } else if (node.kind === "logical") {
+          operators = ["and", "or"];
+        }
         if (typeof node.operator !== "string" || operators.indexOf(node.operator) < 0) {
           return false;
         }
@@ -927,10 +927,10 @@ export function kernelFormTestOpLayout(
     if (shared.functions !== undefined) {
       context.functions = shared.functions;
     }
-    let holds = false;
+    let holds: boolean;
     try {
       holds = kernelEvaluateExpression(expression, context) === true;
-    } catch (_error) {
+    } catch {
       holds = false;
     }
     if (holds) {
@@ -1479,8 +1479,10 @@ export function kernelFormTestOpSnapshot(state: FormTestOpState, builtins: strin
   const outcome = judged.outcome;
   const folded = kernelFormTestOpFold(state, judged.values);
   const effective = kernelFormTestServerEffective(folded, outcome.effectiveState);
-  const byPath =
-    outcome.values !== undefined ? outcome.values : outcome.submittable !== undefined ? outcome.submittable : {};
+  let byPath = outcome.values;
+  if (byPath === undefined) {
+    byPath = outcome.submittable !== undefined ? outcome.submittable : {};
+  }
   const reasons = kernelFormTestServerUnreplayable(index, outcome, state.today, state.hostContext !== undefined);
   const errors: FormTestSnapshotError[] = [];
   for (let e = 0; e < state.shown.length; e += 1) {
@@ -1613,7 +1615,7 @@ export function kernelFormTestOpScenario(
       }
       return failed;
     }
-  } catch (_error) {
+  } catch {
     return { name: scenario.name, status: "error", reason: "action.failed", steps: [] };
   }
   const steps: FormTestStepResult[] = [];

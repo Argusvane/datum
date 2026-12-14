@@ -1371,7 +1371,7 @@ export function builderPlural(
   params?: Record<string, string | number>,
   options?: BuilderTextOptions
 ): string {
-  let category = "other";
+  let category: string;
   try {
     category = new Intl.PluralRules(options?.locale ?? "en").select(count);
   } catch {

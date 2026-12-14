@@ -379,7 +379,15 @@ export function kernelFormulaStringValue(text: string, start: number, end: numbe
     const ch = text.charAt(i);
     if (ch === "\\" && i + 1 < end - 1) {
       const next = text.charAt(i + 1);
-      value += next === "n" ? "\n" : next === "t" ? "\t" : next === "r" ? "\r" : next;
+      if (next === "n") {
+        value += "\n";
+      } else if (next === "t") {
+        value += "\t";
+      } else if (next === "r") {
+        value += "\r";
+      } else {
+        value += next;
+      }
       i += 2;
       continue;
     }

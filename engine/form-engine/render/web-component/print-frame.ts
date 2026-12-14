@@ -117,7 +117,7 @@ function printPolicy(win: Window): TrustedHtmlPolicy | null {
     // No Trusted Types in this browser: nothing enforces them either.
     return null;
   }
-  let policy: TrustedHtmlPolicy | null = null;
+  let policy: TrustedHtmlPolicy | null;
   try {
     // The input is the print document: static markup whose every value `printHtml` escaped.
     policy = factory.createPolicy(PRINT_TRUSTED_TYPES_POLICY, { createHTML: (input) => input });

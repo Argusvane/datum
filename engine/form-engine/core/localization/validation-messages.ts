@@ -388,10 +388,13 @@ export function resolveValidationMessage(
   // The exception is a field's declared limits (`HOST_WORDED_CODES`): a message one of those
   // carries was written for it (a pattern's, a host's `setErrors`), so it outranks the built-in.
   const engineFits = engine !== undefined && !/\{[A-Za-z_][A-Za-z0-9_]*\}/.test(interpolate(engine, error.parameters));
-  const text = HOST_WORDED_CODES.has(error.code)
-    ? (resolved ?? error.message ?? (engineFits ? engine : parameterless(error.code)) ?? error.code)
-    : ENGINE_CODE_SET.has(error.code)
-      ? (resolved ?? (engineFits ? engine : undefined) ?? error.message ?? engine ?? error.code)
-      : (resolved ?? error.message ?? engine ?? error.code);
+  let text: string;
+  if (HOST_WORDED_CODES.has(error.code)) {
+    text = resolved ?? error.message ?? (engineFits ? engine : parameterless(error.code)) ?? error.code;
+  } else if (ENGINE_CODE_SET.has(error.code)) {
+    text = resolved ?? (engineFits ? engine : undefined) ?? error.message ?? engine ?? error.code;
+  } else {
+    text = resolved ?? error.message ?? engine ?? error.code;
+  }
   return interpolate(text, error.parameters);
 }

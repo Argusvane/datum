@@ -570,7 +570,15 @@ export function kernelFormTestStringValue(text: string, start: number, end: numb
     const ch = text.charAt(i);
     if (ch === "\\" && i + 1 < end - 1) {
       const next = text.charAt(i + 1);
-      value += next === "n" ? "\n" : next === "t" ? "\t" : next === "r" ? "\r" : next;
+      if (next === "n") {
+        value += "\n";
+      } else if (next === "t") {
+        value += "\t";
+      } else if (next === "r") {
+        value += "\r";
+      } else {
+        value += next;
+      }
       i += 2;
       continue;
     }
@@ -887,7 +895,7 @@ export function kernelFormTestParseGiven(state: FormTestParserState, keyword: Fo
   const word = kernelFormTestLower(target.text);
   const line = state.line;
   let given: FormTestGiven | undefined;
-  let key = "";
+  let key: string;
   if (word === "today" || word === "locale") {
     state.pos = target.end;
     if (!kernelFormTestExpectEquals(state)) {

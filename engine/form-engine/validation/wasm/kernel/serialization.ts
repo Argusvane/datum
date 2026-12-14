@@ -21,7 +21,12 @@ export function kernelSortKeys(input: unknown): unknown {
   if (input && typeof input === "object") {
     return Object.fromEntries(
       Object.entries(input as Record<string, unknown>)
-        .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
+        .sort(([a], [b]) => {
+          if (a < b) {
+            return -1;
+          }
+          return a > b ? 1 : 0;
+        })
         .map(([key, value]) => [key, kernelSortKeys(value)])
     );
   }
@@ -144,7 +149,6 @@ export function kernelStableWriteDeep(input: unknown): string | undefined {
           top.out += (top.first ? "" : ",") + JSON.stringify(top.keys[top.at - 1]) + ":" + written;
           top.first = false;
         }
-        leaf = false;
       }
       if (top.list !== undefined && top.at < top.list.length) {
         value = top.list[top.at];
@@ -176,7 +180,7 @@ export function kernelStableWriteDeep(input: unknown): string | undefined {
 export function kernelUtf8Binary(text: string): string {
   try {
     return unescape(encodeURIComponent(text));
-  } catch (_error) {
+  } catch {
     return unescape(
       encodeURIComponent(
         text.replace(/[\ud800-\udbff](?![\udc00-\udfff])|(?<![\ud800-\udbff])[\udc00-\udfff]/g, "\ufffd")

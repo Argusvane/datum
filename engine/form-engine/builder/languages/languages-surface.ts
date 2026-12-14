@@ -124,15 +124,15 @@ function switchersIn(parts: unknown): RawPart[] {
   if (!Array.isArray(parts)) {
     return [];
   }
-  return parts.flatMap((part) =>
-    !isRecord(part)
-      ? []
-      : part.type === LANGUAGE_SWITCHER_PART_TYPE
-        ? [part]
-        : part.type === "group"
-          ? switchersIn(part.parts)
-          : []
-  );
+  return parts.flatMap((part) => {
+    if (!isRecord(part)) {
+      return [];
+    }
+    if (part.type === LANGUAGE_SWITCHER_PART_TYPE) {
+      return [part];
+    }
+    return part.type === "group" ? switchersIn(part.parts) : [];
+  });
 }
 
 /** The region's parts without any switcher; a group that held nothing else goes with it. */
@@ -183,14 +183,14 @@ export function switcherState(chrome: unknown): { place: SwitcherPlace; label: s
   const footer = isRecord(chrome) ? switchersIn(chrome.footer) : [];
   const label =
     [...header, ...footer].map((part) => part.label).find((value): value is string => typeof value === "string") ?? "";
-  const place: SwitcherPlace =
-    header.length > 0 && footer.length > 0
-      ? "both"
-      : header.length > 0
-        ? "header"
-        : footer.length > 0
-          ? "footer"
-          : "none";
+  let place: SwitcherPlace = "none";
+  if (header.length > 0 && footer.length > 0) {
+    place = "both";
+  } else if (header.length > 0) {
+    place = "header";
+  } else if (footer.length > 0) {
+    place = "footer";
+  }
   return { place, label };
 }
 
@@ -953,14 +953,17 @@ export class DatumBuilderLanguagesElement extends BuilderControllerElement {
       nextCode !== undefined ? languageEntries(config).find((candidate) => candidate.code === nextCode) : undefined;
     const promoted = nextCode !== undefined ? promotedTextCount(this.texts.rows, nextCode) : 0;
     const typedNext = nextCode !== undefined ? this.typedCount(nextCode) : 0;
+    let promotedPart = "";
+    if (next) {
+      promotedPart =
+        promoted === 0
+          ? this.t("languages.remove.default.none", { next: next.label })
+          : this.words.plural("languages.remove.default.some", promoted, { next: next.label });
+    }
     const parts = [
       inline === 0 ? this.t("languages.remove.none") : this.words.plural("languages.remove.some", inline),
       typed > 0 ? this.t("languages.remove.typed", { count: typed }) : "",
-      next
-        ? promoted === 0
-          ? this.t("languages.remove.default.none", { next: next.label })
-          : this.words.plural("languages.remove.default.some", promoted, { next: next.label })
-        : "",
+      promotedPart,
       next && typedNext > 0 ? this.words.plural("languages.remove.default.typed", typedNext, { next: next.label }) : ""
     ].filter(Boolean);
     return `<div class="confirm note" data-tone="warning" role="group" aria-labelledby="languages-remove-title" data-languages-confirm>
@@ -1032,12 +1035,12 @@ export class DatumBuilderLanguagesElement extends BuilderControllerElement {
   private textsHtml(config: LocalizationConfiguration | undefined, columns: LanguageEntry[]): string {
     const rows = this.texts.rows;
     const groups = languagesGroupsOf(rows);
-    const lead =
-      languageEntries(config).length === 0
-        ? `<p class="muted">${esc(this.t("languages.texts.addFirst"))}</p>`
-        : columns.length === 0
-          ? `<p class="muted">${esc(this.t("languages.texts.onlyDefault"))}</p>`
-          : "";
+    let lead = "";
+    if (languageEntries(config).length === 0) {
+      lead = `<p class="muted">${esc(this.t("languages.texts.addFirst"))}</p>`;
+    } else if (columns.length === 0) {
+      lead = `<p class="muted">${esc(this.t("languages.texts.onlyDefault"))}</p>`;
+    }
     const rail = [
       `<li><button type="button" class="rail-btn" data-languages-group="all" aria-pressed="${this.filter.group === "all"}">${esc(this.t("languages.texts.group.all"))} <span class="muted">${rows.length}</span></button></li>`,
       ...groups.map(
@@ -1219,12 +1222,14 @@ export class DatumBuilderLanguagesElement extends BuilderControllerElement {
       // The region is not part of the address; the builder's name for the property has it.
       const region = /^chrome\.(header|footer)\./.exec(row.propertyPath ?? "")?.[1];
       const part = address.owner;
-      const name =
-        region === "header"
-          ? this.t("languages.texts.row.header", { part })
-          : region === "footer"
-            ? this.t("languages.texts.row.footer", { part })
-            : this.t("languages.texts.row.chromePart", { part });
+      let name: string;
+      if (region === "header") {
+        name = this.t("languages.texts.row.header", { part });
+      } else if (region === "footer") {
+        name = this.t("languages.texts.row.footer", { part });
+      } else {
+        name = this.t("languages.texts.row.chromePart", { part });
+      }
       const property = address.path[0] ?? "text";
       if (property === "text") {
         return name;
@@ -1613,15 +1618,13 @@ export class DatumBuilderLanguagesElement extends BuilderControllerElement {
       this.languageProblem = this.t("languages.refused");
     }
     this.paint();
-    this.root
-      .querySelector<HTMLElement>(
-        this.rootBlocked
-          ? "[data-languages-root-discard]"
-          : into === "rename"
-            ? "[data-languages-rename-code]"
-            : "[data-languages-add-code]"
-      )
-      ?.focus();
+    let selector = "[data-languages-add-code]";
+    if (this.rootBlocked) {
+      selector = "[data-languages-root-discard]";
+    } else if (into === "rename") {
+      selector = "[data-languages-rename-code]";
+    }
+    this.root.querySelector<HTMLElement>(selector)?.focus();
   }
 
   private addLanguage(): void {
@@ -1765,8 +1768,12 @@ export class DatumBuilderLanguagesElement extends BuilderControllerElement {
     }
     const to = this.renameCode.trim();
     const issue = to === from ? undefined : languageRenameIssue(from, to, this.config());
-    const problem =
-      to === from ? this.t("languages.rename.problem.same") : issue ? this.codeIssueText(issue) : undefined;
+    let problem: string | undefined;
+    if (to === from) {
+      problem = this.t("languages.rename.problem.same");
+    } else if (issue) {
+      problem = this.codeIssueText(issue);
+    }
     if (problem) {
       this.renameProblem = problem;
       this.paint();
@@ -2155,7 +2162,13 @@ export class DatumBuilderLanguagesElement extends BuilderControllerElement {
       return;
     }
     this.askingImport = false;
-    const settled = decision === "save" ? this.apply() : decision === "discard" ? (this.discard(), true) : false;
+    let settled = false;
+    if (decision === "save") {
+      settled = this.apply();
+    } else if (decision === "discard") {
+      this.discard();
+      settled = true;
+    }
     if (!settled) {
       // Stay, or an Apply the controller refused: the cells stay typed and Import stays shut.
       this.paint();

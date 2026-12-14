@@ -91,8 +91,12 @@ function isDisabled(element: HTMLElement): boolean {
 function widthOf(column: PresentationGrid["columns"][number]): string | undefined {
   const configuration = column.model.node.configuration;
   const width = isRecord(configuration) ? configuration["width"] : undefined;
-  const text =
-    typeof width === "string" ? width.trim() : typeof width === "number" && Number.isFinite(width) ? `${width}px` : "";
+  let text = "";
+  if (typeof width === "string") {
+    text = width.trim();
+  } else if (typeof width === "number" && Number.isFinite(width)) {
+    text = `${width}px`;
+  }
   // Only a length or a fraction: the hint ends up in a style attribute.
   return /^\d+(\.\d+)?(px|em|rem|%|ch|fr|vw)$/.test(text) ? text : undefined;
 }

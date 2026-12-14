@@ -710,6 +710,12 @@ function pageStubs(
       }
     }
     const fullText = tx(words, "journey.map.stub.full", { number, short });
+    let severity: "error" | "warning" | "note" = "note";
+    if (ignored.reason !== "exit" && ignored.reason !== "review" && ignored.reason !== "shadowed") {
+      severity = "error";
+    } else if (ignored.reasons.includes("shadowed")) {
+      severity = "warning";
+    }
     stubs.push({
       at: (routeNode !== undefined ? treeOrder.get(routeNode) : undefined) ?? treeRoutes.length + ignored.routeIndex,
       stub: {
@@ -718,12 +724,7 @@ function pageStubs(
         // As the findings about it: route.unknown-target and route.backward are errors,
         // route.shadowed a warning; nothing is said of a route only on an exit page, or on a
         // Check answers page, which leaves only for the end.
-        severity:
-          ignored.reason !== "exit" && ignored.reason !== "review" && ignored.reason !== "shadowed"
-            ? "error"
-            : ignored.reasons.includes("shadowed")
-              ? "warning"
-              : "note",
+        severity,
         number,
         text: cut(
           fullText,
@@ -880,21 +881,25 @@ function fullGraph(
       // The one way out of a step with no condition needs no words on its line: only a small
       // handle to click. A number, a finding or any second way brings the words back.
       const bare = !numbered && !edge.conditional && !edge.otherwise && badge.badge === undefined;
+      const chipOf = () => {
+        if (edge.conditional) {
+          return conditionChip(
+            `${prefix}${tx(words, "journey.map.if")} `,
+            words.condition(route?.when),
+            "",
+            badge.badge,
+            words.text
+          );
+        }
+        return bare
+          ? handleChip(tx(words, "journey.map.chip.always"))
+          : chip(
+              `${prefix}${tx(words, edge.otherwise ? "journey.map.chip.otherwise" : "journey.map.chip.always")}`,
+              badge.badge
+            );
+      };
       const label: JourneyMapLabel = {
-        ...(edge.conditional
-          ? conditionChip(
-              `${prefix}${tx(words, "journey.map.if")} `,
-              words.condition(route?.when),
-              "",
-              badge.badge,
-              words.text
-            )
-          : bare
-            ? handleChip(tx(words, "journey.map.chip.always"))
-            : chip(
-                `${prefix}${tx(words, edge.otherwise ? "journey.map.chip.otherwise" : "journey.map.chip.always")}`,
-                badge.badge
-              )),
+        ...chipOf(),
         ...badge,
         ...(routeNode !== undefined
           ? {
@@ -965,22 +970,29 @@ function fullGraph(
     const titleLines = wrapText(page.name, m.titleWidth, m.titlePx, 2);
     const reserve = badge.badge !== undefined ? estimateTextWidth(badge.badge, m.metaPx) + 6 : 0;
     const review = facts.review === true ? reviewWhat(view, words) : undefined;
-    const what = facts.exit
-      ? tx(words, "journey.map.exitPage")
-      : review
-        ? review.card
-        : countOf(words, "journey.map.questions", content.questions);
+    let what: string;
+    if (facts.exit) {
+      what = tx(words, "journey.map.exitPage");
+    } else {
+      what = review ? review.card : countOf(words, "journey.map.questions", content.questions);
+    }
     const meta = `${written.id} · ${what}`;
     const metaLines = metaLinesOf(meta, reserve);
     const { rows, height } = cardRows(titleLines.length, metaLines.length, notes.length, shown + (hidden > 0 ? 1 : 0));
 
+    let sentenceWhat = what;
+    if (facts.exit) {
+      sentenceWhat = tx(words, "journey.map.exitPage.an");
+    } else if (review) {
+      sentenceWhat = review.sentence;
+    }
     const sentences: string[] = [
       tx(words, "journey.map.sentence.page", {
         number: page.number,
         count,
         name: page.name,
         id: written.id,
-        what: facts.exit ? tx(words, "journey.map.exitPage.an") : review ? review.sentence : what,
+        what: sentenceWhat,
         said: content.said
       })
     ];
@@ -1060,6 +1072,12 @@ function fullGraph(
   });
 
   const failing = !flow.ends;
+  let endAria: string;
+  if (count === 0) {
+    endAria = tx(words, "journey.map.end.aria.empty");
+  } else {
+    endAria = failing ? tx(words, "journey.map.end.aria.failing") : tx(words, "journey.map.end.aria.submits");
+  }
   nodes.push({
     kind: "end",
     key: END,
@@ -1070,12 +1088,7 @@ function fullGraph(
     select: rootId,
     text: tx(words, failing ? "journey.map.end.failing" : "journey.map.end"),
     failing,
-    ariaLabel:
-      count === 0
-        ? tx(words, "journey.map.end.aria.empty")
-        : failing
-          ? tx(words, "journey.map.end.aria.failing")
-          : tx(words, "journey.map.end.aria.submits")
+    ariaLabel: endAria
   });
   readingOrder.push(END);
 
@@ -1185,15 +1198,22 @@ function pagesOnlyGraph(
       ...content.notes,
       ...(exit ? [tx(words, "journey.map.note.exit")] : [])
     ];
-    const what = exit
-      ? tx(words, "journey.map.exitPage")
-      : review
-        ? review.card
-        : countOf(words, "journey.map.questions", content.questions);
+    let what: string;
+    if (exit) {
+      what = tx(words, "journey.map.exitPage");
+    } else {
+      what = review ? review.card : countOf(words, "journey.map.questions", content.questions);
+    }
     const reserve = badge.badge !== undefined ? estimateTextWidth(badge.badge, m.metaPx) + 6 : 0;
     const meta = `${entry.pageId} · ${what}`;
     const metaLines = metaLinesOf(meta, reserve);
     const { rows, height } = cardRows(titleLines.length, metaLines.length, notes.length, 0);
+    let sentenceWhat = what;
+    if (exit) {
+      sentenceWhat = tx(words, "journey.map.exitPage.an");
+    } else if (review) {
+      sentenceWhat = review.sentence;
+    }
     nodes.push({
       kind: "page",
       key: `page:${entry.nodeId}`,
@@ -1222,7 +1242,7 @@ function pagesOnlyGraph(
           count: total,
           name,
           id: entry.pageId,
-          what: exit ? tx(words, "journey.map.exitPage.an") : review ? review.sentence : what,
+          what: sentenceWhat,
           said: content.said
         }),
         ...(noFields ? [tx(words, "journey.map.sentence.nothing")] : [])

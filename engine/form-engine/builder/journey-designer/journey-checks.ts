@@ -370,12 +370,12 @@ export function placeJourneyFindings(
    */
   const ownNodeFor = (diagnostic: PlaceableDiagnostic, pageNodeId: string | undefined): string | undefined => {
     const named = diagnostic.ownNodeId;
-    const nodeId =
-      named !== undefined && named !== ""
-        ? named
-        : diagnostic.code === "presentation.entry-unusable"
-          ? diagnostic.entryId
-          : undefined;
+    let nodeId: string | undefined;
+    if (named !== undefined && named !== "") {
+      nodeId = named;
+    } else if (diagnostic.code === "presentation.entry-unusable") {
+      nodeId = diagnostic.entryId;
+    }
     if (nodeId === undefined) {
       return undefined;
     }

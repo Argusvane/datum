@@ -250,7 +250,7 @@ export function pdfKernelEnv(environment: PdfEnvironment = DEFAULT_PDF_ENVIRONME
 export { base64ToBytes, bytesToBase64 };
 
 const SCRIPT_RANGES: Array<[string, RegExp]> = [
-  ["Arab", /[؀-ۿݐ-ݿࢠ-ࣿﭐ-﷿ﹰ-﻿]/],
+  ["Arab", /[؀-ۿݐ-ݿࢠ-ࣿﭐ-﷿ﹰ-\ufeff]/],
   ["Hebr", /[֐-׿יִ-ﭏ]/],
   ["Cyrl", /[Ѐ-ӿԀ-ԯ]/],
   ["Grek", /[Ͱ-Ͽἀ-῿]/],
@@ -319,7 +319,11 @@ export function pdfFontNeed(document: PdfDocument): PdfFontNeed {
       if (block.kind === "widget") {
         scan(block.label ?? "");
         const value = block.field.value;
-        scan(typeof value === "string" ? value : Array.isArray(value) ? value.join("") : "");
+        if (typeof value === "string") {
+          scan(value);
+        } else {
+          scan(Array.isArray(value) ? value.join("") : "");
+        }
         for (const option of block.field.options ?? []) {
           scan(option.label);
         }

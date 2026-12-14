@@ -117,12 +117,13 @@ export function decidingRuleOf(
       const record = entry as Record<string, unknown> | null;
       if (record !== null && typeof record === "object" && record["code"] === "rule") {
         errorCode = "rule";
-        path ??=
-          typeof record["path"] === "string"
-            ? record["path"]
-            : typeof record["componentId"] === "string"
-              ? record["componentId"]
-              : undefined;
+        if (path === undefined) {
+          if (typeof record["path"] === "string") {
+            path = record["path"];
+          } else if (typeof record["componentId"] === "string") {
+            path = record["componentId"];
+          }
+        }
         break;
       }
     }

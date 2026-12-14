@@ -298,34 +298,37 @@ export function deriveDefaultPdfLayout(
       style: noSpacing
     }
   };
-  const footer: ComponentNode[] = options.noFooter
-    ? []
-    : title !== undefined
-      ? [
-          {
-            id: unique("footer"),
-            type: PDF_TABLE_COMPONENT_TYPE,
-            // No flow spacing inside a band: the table sits flush in the footer's box.
-            configuration: {
-              rows: 1,
-              columns: 2,
-              header: false,
-              borders: "none",
-              style: { spacingBefore: 0, spacingAfter: 0 }
-            },
-            children: {
-              [pdfTableSlotId(1, 1)]: [
-                {
-                  id: unique("footer-title"),
-                  type: PDF_TEXT_COMPONENT_TYPE,
-                  configuration: { ...titleText(title), variant: "muted", style: noSpacing }
-                }
-              ],
-              [pdfTableSlotId(1, 2)]: [pages]
+  let footer: ComponentNode[];
+  if (options.noFooter) {
+    footer = [];
+  } else if (title !== undefined) {
+    footer = [
+      {
+        id: unique("footer"),
+        type: PDF_TABLE_COMPONENT_TYPE,
+        // No flow spacing inside a band: the table sits flush in the footer's box.
+        configuration: {
+          rows: 1,
+          columns: 2,
+          header: false,
+          borders: "none",
+          style: { spacingBefore: 0, spacingAfter: 0 }
+        },
+        children: {
+          [pdfTableSlotId(1, 1)]: [
+            {
+              id: unique("footer-title"),
+              type: PDF_TEXT_COMPONENT_TYPE,
+              configuration: { ...titleText(title), variant: "muted", style: noSpacing }
             }
-          }
-        ]
-      : [pages];
+          ],
+          [pdfTableSlotId(1, 2)]: [pages]
+        }
+      }
+    ];
+  } else {
+    footer = [pages];
+  }
 
   return {
     id: options.id ?? DEFAULT_PDF_LAYOUT_ID,

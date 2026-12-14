@@ -1097,12 +1097,15 @@ function countPlaces(node: { kind: string; children?: unknown[]; items?: unknown
     kind: string;
     children?: unknown[];
     items?: unknown;
-  }): Array<{ key: string; kind: string; format?: string }> =>
-    (input.kind === "object"
-      ? (input.children ?? [])
-      : input.kind === "array" && input.items !== undefined
-        ? [input.items]
-        : []) as Array<{ key: string; kind: string; format?: string }>;
+  }): Array<{ key: string; kind: string; format?: string }> => {
+    let list: unknown[] = [];
+    if (input.kind === "object") {
+      list = input.children ?? [];
+    } else if (input.kind === "array" && input.items !== undefined) {
+      list = [input.items];
+    }
+    return list as Array<{ key: string; kind: string; format?: string }>;
+  };
   const walk = (parent: { kind: string; children?: unknown[]; items?: unknown }): number => {
     let count = 0;
     for (const child of kids(parent)) {
@@ -1128,13 +1131,12 @@ function collectNotes(node: {
   items?: unknown;
 }): Array<{ message: string }> {
   const out: Array<{ message: string }> = [...(node.notes ?? [])];
-  const kids = (
-    node.kind === "object"
-      ? (node.children ?? [])
-      : node.kind === "array" && node.items !== undefined
-        ? [node.items]
-        : []
-  ) as Array<typeof node>;
+  let kids: Array<typeof node> = [];
+  if (node.kind === "object") {
+    kids = (node.children ?? []) as Array<typeof node>;
+  } else if (node.kind === "array" && node.items !== undefined) {
+    kids = [node.items] as Array<typeof node>;
+  }
   for (const child of kids) {
     out.push(...collectNotes(child));
   }

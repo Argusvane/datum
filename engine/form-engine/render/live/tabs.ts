@@ -197,16 +197,16 @@ function drawTabs(node: PresentationTabs, draw: DrawContext): ReturnType<DrawCon
           return;
         }
         const rtl = draw.form.dir === "rtl";
-        const next =
-          event.key === (rtl ? "ArrowLeft" : "ArrowRight")
-            ? (at + 1) % tabs.length
-            : event.key === (rtl ? "ArrowRight" : "ArrowLeft")
-              ? (at - 1 + tabs.length) % tabs.length
-              : event.key === "Home"
-                ? 0
-                : event.key === "End"
-                  ? tabs.length - 1
-                  : -1;
+        let next = -1;
+        if (event.key === (rtl ? "ArrowLeft" : "ArrowRight")) {
+          next = (at + 1) % tabs.length;
+        } else if (event.key === (rtl ? "ArrowRight" : "ArrowLeft")) {
+          next = (at - 1 + tabs.length) % tabs.length;
+        } else if (event.key === "Home") {
+          next = 0;
+        } else if (event.key === "End") {
+          next = tabs.length - 1;
+        }
         if (next < 0) {
           return;
         }

@@ -222,20 +222,22 @@ export function dataModelRowHtml(
     ? `<button type="button" class="dm-key" data-model-select="${esc(node.componentId!)}" title="${esc(words.text("dataModel.select", { id: node.componentId! }))}">${esc(node.key)}</button>`
     : `<code class="dm-key">${esc(node.key)}</code>`;
   const problem = node.notes?.some(isDataModelProblem) ?? false;
-  const required = node.required
-    ? `<span class="dm-required">${esc(words.text("dataModel.required"))}</span>`
-    : node.requiredWhen
-      ? `<span class="dm-required">${esc(words.text("dataModel.requiredWhen"))}</span>`
-      : "";
+  let required = "";
+  if (node.required) {
+    required = `<span class="dm-required">${esc(words.text("dataModel.required"))}</span>`;
+  } else if (node.requiredWhen) {
+    required = `<span class="dm-required">${esc(words.text("dataModel.requiredWhen"))}</span>`;
+  }
   const id =
     node.componentId !== undefined && node.componentId !== node.key
       ? `<span class="dm-text">${words.html("dataModel.idLabel", { id: `<code>${esc(node.componentId)}</code>` })}</span>`
       : "";
-  const type = node.componentType
-    ? `<span class="dm-text">${esc(node.componentType)}</span>`
-    : node.implicit
-      ? `<span class="dm-text">${esc(words.text("dataModel.noContainer"))}</span>`
-      : "";
+  let type = "";
+  if (node.componentType) {
+    type = `<span class="dm-text">${esc(node.componentType)}</span>`;
+  } else if (node.implicit) {
+    type = `<span class="dm-text">${esc(words.text("dataModel.noContainer"))}</span>`;
+  }
   return `<li class="dm-row" data-model-row="${esc(node.path)}" data-model-search="${esc(dataModelSearchText(node, words))}" data-dm-depth="${depth}"${node.componentId !== undefined && node.componentId === selected ? ' aria-current="true"' : ""}>
       <div class="dm-line">${key}<span class="dm-chip${problem ? " dm-chip--problem" : ""}">${esc(dataModelKindText(node, words))}</span>${required}${node.label ? `<span class="dm-text">${esc(node.label)}</span>` : ""}${id}${type}</div>
       ${dataModelNotesHtml(node.notes)}
@@ -518,18 +520,20 @@ export class DataModelImporter {
   private rowHtml(controller: BuilderController, entry: DataModelComparisonEntry): string {
     const node = entry.incoming!;
     const w = this.words;
-    const statusChip =
-      entry.status === "new"
-        ? `<span class="dm-chip dm-chip--new" data-model-status-chip="new">${esc(w.text("data.import.chip.new"))}</span>`
-        : entry.status === "present"
-          ? `<span class="dm-chip" data-model-status-chip="present">${esc(w.text("data.import.chip.onForm"))}</span>`
-          : `<span class="dm-chip dm-chip--differs" data-model-status-chip="kind-differs">${esc(w.text("data.import.chip.held", { kind: dataModelKindText(entry.form!, w) }))}</span>`;
-    const fit =
-      entry.status === "new" && entry.fit === "unsupported"
-        ? `<span class="dm-chip dm-chip--differs">${esc(w.text("data.import.chip.notBuilt"))}</span>`
-        : entry.status === "new" && entry.fit === "approximate"
-          ? `<span class="dm-chip dm-chip--approx" title="${esc(w.text("data.import.chip.approxTitle"))}">${esc(w.text("data.import.chip.approx"))}</span>`
-          : "";
+    let statusChip: string;
+    if (entry.status === "new") {
+      statusChip = `<span class="dm-chip dm-chip--new" data-model-status-chip="new">${esc(w.text("data.import.chip.new"))}</span>`;
+    } else if (entry.status === "present") {
+      statusChip = `<span class="dm-chip" data-model-status-chip="present">${esc(w.text("data.import.chip.onForm"))}</span>`;
+    } else {
+      statusChip = `<span class="dm-chip dm-chip--differs" data-model-status-chip="kind-differs">${esc(w.text("data.import.chip.held", { kind: dataModelKindText(entry.form!, w) }))}</span>`;
+    }
+    let fit = "";
+    if (entry.status === "new" && entry.fit === "unsupported") {
+      fit = `<span class="dm-chip dm-chip--differs">${esc(w.text("data.import.chip.notBuilt"))}</span>`;
+    } else if (entry.status === "new" && entry.fit === "approximate") {
+      fit = `<span class="dm-chip dm-chip--approx" title="${esc(w.text("data.import.chip.approxTitle"))}">${esc(w.text("data.import.chip.approx"))}</span>`;
+    }
     const required = node.required ? `<span class="dm-required">${esc(w.text("dataModel.required"))}</span>` : "";
     const hidden = entry.hidden
       ? `<span class="dm-text">${esc(w.plural("dataModel.hidden", entry.hidden))}</span>`
@@ -701,16 +705,16 @@ export class DataModelImporter {
     const read = this.result();
     // Read out, not shown: the counts line under the box already says it.
     const w = this.words;
-    this.host.announce(
-      read?.ok
-        ? w.text("data.import.read.announce", {
-            kind: read.readAs === "schema" ? w.text("data.import.schema") : w.text("data.import.sampleKind"),
-            places: w.plural("dataModel.places", [...dataModelPlaces(read.model)].length)
-          })
-        : read && !read.empty
-          ? w.text("data.import.read.failed")
-          : ""
-    );
+    let announcement = "";
+    if (read?.ok) {
+      announcement = w.text("data.import.read.announce", {
+        kind: read.readAs === "schema" ? w.text("data.import.schema") : w.text("data.import.sampleKind"),
+        places: w.plural("dataModel.places", [...dataModelPlaces(read.model)].length)
+      });
+    } else if (read && !read.empty) {
+      announcement = w.text("data.import.read.failed");
+    }
+    this.host.announce(announcement);
     this.host.paint();
   }
 
@@ -774,12 +778,13 @@ export class DataModelImporter {
         const placed = result.ids.length;
         const count = w.plural("dataModel.components", placed);
         const left = skipped.length > 0 ? w.text("data.import.leftOut", { count: skipped.length }) : "";
-        this.statusText =
-          placed === 0
-            ? w.text("data.import.nothingToAdd")
-            : action === "replace"
-              ? w.text("data.import.replaced", { count, left })
-              : w.text("data.import.added", { count, left });
+        if (placed === 0) {
+          this.statusText = w.text("data.import.nothingToAdd");
+        } else if (action === "replace") {
+          this.statusText = w.text("data.import.replaced", { count, left });
+        } else {
+          this.statusText = w.text("data.import.added", { count, left });
+        }
         this.host.announce(this.statusText);
         this.host.built({ action, source: read.readAs, ids: result.ids, skipped }, this.statusText);
       } else {

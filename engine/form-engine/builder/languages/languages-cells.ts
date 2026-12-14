@@ -131,7 +131,10 @@ export function cellStatusOf(cell: LanguagesCell | undefined, typed?: string): C
   }
   const served = cell?.pageText !== undefined || cell?.fallbackText !== undefined;
   if (typed !== undefined) {
-    return typed.trim() === "" ? (served ? "present" : "missing") : "present";
+    if (typed.trim() !== "") {
+      return "present";
+    }
+    return served ? "present" : "missing";
   }
   if (cell?.text === undefined) {
     return served ? "present" : "missing";

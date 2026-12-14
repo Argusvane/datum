@@ -925,8 +925,18 @@ class Registrar implements AgentRegistrar {
     }
     const names: string[] = [];
     let reason: BindingState["reason"];
-    const severity = (value: BindingState["reason"]): number =>
-      value === "not-allowed" ? 3 : value === "error" ? 2 : value === "duplicate" ? 1 : 0;
+    const severity = (value: BindingState["reason"]): number => {
+      switch (value) {
+        case "not-allowed":
+          return 3;
+        case "error":
+          return 2;
+        case "duplicate":
+          return 1;
+        default:
+          return 0;
+      }
+    };
     for (const set of this.sets.values()) {
       names.push(...set.names);
       if (severity(set.reason) > severity(reason)) {
@@ -1594,12 +1604,12 @@ class Registrar implements AgentRegistrar {
     if (readiness.message !== undefined) {
       details.message = readiness.message;
     }
-    const what =
-      readiness.state === "loading"
-        ? `The ${kind} is still loading.`
-        : readiness.state === "failed"
-          ? `The ${kind} failed to load.`
-          : `The ${kind} has left the page.`;
+    let what = `The ${kind} has left the page.`;
+    if (readiness.state === "loading") {
+      what = `The ${kind} is still loading.`;
+    } else if (readiness.state === "failed") {
+      what = `The ${kind} failed to load.`;
+    }
     return refusalOf(`${kind}-not-ready`, what, notReadyHint(kind, readiness.state, readiness.message), details);
   }
 
@@ -2199,8 +2209,14 @@ class Registrar implements AgentRegistrar {
       console.error("[datum-agent] sessionHooks.end", error);
     }
     target.pendingEnded = { reason, undone };
-    const phase: AgentSessionDetail["phase"] =
-      reason === "idle" ? "idle" : reason === "stopped" ? "stop" : reason === "cancelled" ? "cancel" : "end";
+    let phase: AgentSessionDetail["phase"] = "end";
+    if (reason === "idle") {
+      phase = "idle";
+    } else if (reason === "stopped") {
+      phase = "stop";
+    } else if (reason === "cancelled") {
+      phase = "cancel";
+    }
     this.emitSession(target, { phase, sessionId: session.id, reason, undone });
   }
 

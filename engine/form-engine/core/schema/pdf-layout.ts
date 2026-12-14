@@ -419,11 +419,12 @@ export function resolvePdfAttachmentPolicy(
   const layout = isRecord(layoutSetting) ? layoutSetting : {};
   const positive = (value: unknown): value is number =>
     typeof value === "number" && Number.isFinite(value) && value >= 0;
-  const budgetBytes = positive(call?.budgetBytes)
-    ? call!.budgetBytes!
-    : positive(layout.budgetMb)
-      ? Math.round(layout.budgetMb * 1024 * 1024)
-      : DEFAULT_PDF_ATTACHMENT_POLICY.budgetBytes;
+  let budgetBytes = DEFAULT_PDF_ATTACHMENT_POLICY.budgetBytes;
+  if (positive(call?.budgetBytes)) {
+    budgetBytes = call!.budgetBytes!;
+  } else if (positive(layout.budgetMb)) {
+    budgetBytes = Math.round(layout.budgetMb * 1024 * 1024);
+  }
   const onExceeded =
     overflowPolicyOf(call?.onExceeded) ??
     overflowPolicyOf(layout.onExceeded) ??
@@ -657,12 +658,12 @@ export function readPdfBoxAnchor(configuration: unknown): PdfBoxAnchor | undefin
     return undefined;
   }
   const rawPage = anchor.page;
-  const page: PdfBoxAnchor["page"] =
-    rawPage === "first" || rawPage === "last" || rawPage === "every"
-      ? rawPage
-      : typeof rawPage === "number" && Number.isFinite(rawPage) && rawPage >= 1
-        ? Math.floor(rawPage)
-        : "first";
+  let page: PdfBoxAnchor["page"] = "first";
+  if (rawPage === "first" || rawPage === "last" || rawPage === "every") {
+    page = rawPage;
+  } else if (typeof rawPage === "number" && Number.isFinite(rawPage) && rawPage >= 1) {
+    page = Math.floor(rawPage);
+  }
   return { page, x, y, width, height };
 }
 

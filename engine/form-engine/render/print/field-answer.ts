@@ -46,8 +46,14 @@ function isBlankAnswer(value: unknown): boolean {
  * French: "1250,5 $").
  */
 function withAffixes(text: string, signGap: string, prefix?: string, suffix?: string): string {
-  const before = prefix ? (/\p{L}$/u.test(prefix) ? `${prefix} ` : `${prefix}${signGap}`) : "";
-  const after = suffix ? (/^\p{L}/u.test(suffix) ? ` ${suffix}` : `${signGap}${suffix}`) : "";
+  let before = "";
+  if (prefix) {
+    before = /\p{L}$/u.test(prefix) ? `${prefix} ` : `${prefix}${signGap}`;
+  }
+  let after = "";
+  if (suffix) {
+    after = /^\p{L}/u.test(suffix) ? ` ${suffix}` : `${signGap}${suffix}`;
+  }
   return `${before}${text}${after}`;
 }
 
@@ -163,6 +169,14 @@ function calendarDateOf(value: string): Date | undefined {
   return date;
 }
 
+/** The text key of a date part's label. */
+function datePartLabel(part: "day" | "month" | "year"): "dateDay" | "dateMonth" | "dateYear" {
+  if (part === "day") {
+    return "dateDay";
+  }
+  return part === "month" ? "dateMonth" : "dateYear";
+}
+
 /** The order a locale writes a date's parts in, read from Intl (en-US: month day year; fr: day month year), in the Gregorian calendar the stored date is in. */
 function datePartOrder(locale: string): Array<"day" | "month" | "year"> {
   try {
@@ -215,11 +229,10 @@ function storedText(value: unknown): string {
   if (value === undefined || value === null) {
     return "";
   }
-  return typeof value === "string"
-    ? value
-    : typeof value === "number" || typeof value === "boolean"
-      ? String(value)
-      : "";
+  if (typeof value === "string") {
+    return value;
+  }
+  return typeof value === "number" || typeof value === "boolean" ? String(value) : "";
 }
 
 export interface FieldContext {
@@ -286,12 +299,17 @@ export function fieldOf(
       };
       break;
     case "checkboxes": {
-      const picked = Array.isArray(value)
-        ? // An entry that is not text (a hostile record with its own `toString`) is no pick, never a throw.
-          new Set(value.flatMap((entry) => (typeof entry === "string" ? [entry] : scalarOrNothing(entry))))
-        : value && typeof value === "object"
-          ? new Set(Object.entries(value as Record<string, unknown>).flatMap(([key, on]) => (on === true ? [key] : [])))
-          : new Set<string>();
+      let picked: Set<string>;
+      if (Array.isArray(value)) {
+        // An entry that is not text (a hostile record with its own `toString`) is no pick, never a throw.
+        picked = new Set(value.flatMap((entry) => (typeof entry === "string" ? [entry] : scalarOrNothing(entry))));
+      } else if (value && typeof value === "object") {
+        picked = new Set(
+          Object.entries(value as Record<string, unknown>).flatMap(([key, on]) => (on === true ? [key] : []))
+        );
+      } else {
+        picked = new Set<string>();
+      }
       answer = {
         shape: "choices",
         multiple: true,
@@ -314,24 +332,26 @@ export function fieldOf(
       empty = blank || value !== true;
       break;
     case "select":
-      answer = blank
-        ? { shape: "choices", multiple: false, single: false, options: options(() => false) }
-        : filled
-          ? {
-              shape: "choices",
-              multiple: false,
-              single: false,
-              options: withStored(
-                options((option) => option === stored),
-                [stored]
-              )
-            }
-          : {
-              shape: "text",
-              text: model.optionState.items.find((item) => item.value === stored)?.label ?? stored,
-              lines: 1,
-              multiline: false
-            };
+      if (blank) {
+        answer = { shape: "choices", multiple: false, single: false, options: options(() => false) };
+      } else if (filled) {
+        answer = {
+          shape: "choices",
+          multiple: false,
+          single: false,
+          options: withStored(
+            options((option) => option === stored),
+            [stored]
+          )
+        };
+      } else {
+        answer = {
+          shape: "text",
+          text: model.optionState.items.find((item) => item.value === stored)?.label ?? stored,
+          lines: 1,
+          multiline: false
+        };
+      }
       break;
     case "date": {
       if (blank || filled) {
@@ -340,7 +360,7 @@ export function fieldOf(
           shape: "date-parts",
           parts: datePartOrder(context.locale).map((part) => ({
             part,
-            label: context.text(part === "day" ? "dateDay" : part === "month" ? "dateMonth" : "dateYear"),
+            label: context.text(datePartLabel(part)),
             size: part === "year" ? 4 : 2,
             ...(values ? { value: values[part] } : {})
           })),
@@ -369,29 +389,31 @@ export function fieldOf(
       break;
     }
     case "text":
-    case "number":
+    case "number": {
+      // A filled box keeps its affixes beside it, as the blank box does: the text is the value alone.
+      let text: string;
+      if (stored === "") {
+        text = "";
+      } else if (filled) {
+        text = base === "number" ? formatPrintNumber(stored, context.locale) : stored;
+      } else {
+        text = withAffixes(
+          base === "number" ? formatPrintNumber(stored, context.locale) : stored,
+          context.signGap,
+          model.prefix,
+          model.suffix
+        );
+      }
       answer = {
         shape: "text",
-        // A filled box keeps its affixes beside it, as the blank box does: the text is the value alone.
-        text:
-          stored === ""
-            ? ""
-            : filled
-              ? base === "number"
-                ? formatPrintNumber(stored, context.locale)
-                : stored
-              : withAffixes(
-                  base === "number" ? formatPrintNumber(stored, context.locale) : stored,
-                  context.signGap,
-                  model.prefix,
-                  model.suffix
-                ),
+        text,
         lines: 1,
         multiline: false,
         ...(model.prefix ? { prefix: model.prefix } : {}),
         ...(model.suffix ? { suffix: model.suffix } : {})
       };
       break;
+    }
     default:
       // A type print does not know (a plugin's, which may hold no answer at all): its answer as
       // text when it holds a plain one, and nothing on a blank form.

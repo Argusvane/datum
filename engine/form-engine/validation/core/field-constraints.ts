@@ -275,11 +275,10 @@ function readFileConstraint(node: ComponentNode, base: string, shapeChecks: bool
     return undefined;
   }
   const declared = configurationOf(node).maxFiles;
-  const maxFiles = !configuration.multiple
-    ? 1
-    : typeof declared === "number" && Number.isFinite(declared) && declared >= 1
-      ? Math.floor(declared)
-      : 100;
+  let maxFiles = 1;
+  if (configuration.multiple) {
+    maxFiles = typeof declared === "number" && Number.isFinite(declared) && declared >= 1 ? Math.floor(declared) : 100;
+  }
   return {
     storage: configuration.storage,
     ...(configuration.maxFileSize !== undefined ? { maxFileSize: configuration.maxFileSize } : {}),

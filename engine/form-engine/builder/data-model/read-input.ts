@@ -178,7 +178,11 @@ export function jsonErrorOffset(text: string): number | undefined {
       return;
     }
     if (char === "t" || char === "f" || char === "n") {
-      word(char === "t" ? "true" : char === "f" ? "false" : "null");
+      if (char === "t") {
+        word("true");
+      } else {
+        word(char === "f" ? "false" : "null");
+      }
       return;
     }
     JSON_NUMBER.lastIndex = index;
@@ -205,13 +209,14 @@ function parseFailure(text: string, error: unknown, words: BuilderWords): ReadDa
   const lineColumn = /line (\d+) column (\d+)/i.exec(message);
   const position = /position (\d+)/i.exec(message);
   const scanned = lineColumn || position ? undefined : jsonErrorOffset(text);
-  const where = lineColumn
-    ? { line: Number(lineColumn[1]), column: Number(lineColumn[2]) }
-    : position
-      ? lineColumnAt(text, Number(position[1]))
-      : scanned !== undefined
-        ? lineColumnAt(text, scanned)
-        : undefined;
+  let where: { line: number; column: number } | undefined;
+  if (lineColumn) {
+    where = { line: Number(lineColumn[1]), column: Number(lineColumn[2]) };
+  } else if (position) {
+    where = lineColumnAt(text, Number(position[1]));
+  } else if (scanned !== undefined) {
+    where = lineColumnAt(text, scanned);
+  }
   return { ok: false, error: words.text("dataModel.input.notJson", { message }), ...(where ?? {}) };
 }
 

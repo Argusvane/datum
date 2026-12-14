@@ -868,12 +868,13 @@ export function createJourneyPreviewSession(options: JourneyPreviewSessionOption
       : JOURNEY_PREVIEW_SERVER_NOTE;
     const returning = view?.returning && shown && options.formIndex ? returningNote(view, shown) : "";
     // The last version that could run is running only when there was one.
-    const problemText =
-      problem === undefined
-        ? ""
-        : configuration !== undefined
+    let problemText = "";
+    if (problem !== undefined) {
+      problemText =
+        configuration !== undefined
           ? words("journey.preview.problem.cannotRun", { problem })
           : words("journey.preview.problem.couldNotStart", { problem });
+    }
     return `
     <section class="try-card" aria-labelledby="try-journey-title" data-try-journey ${TRY_SESSION_MARK}>
       <div class="try-head"><h3 class="try-title" id="try-journey-title">${esc(words("journey.preview.title"))}</h3><button type="button" class="btn" data-try-mode-action="restart" data-try-journey-restart title="${esc(words("journey.preview.restart.title"))}"${shown ? "" : " disabled"}>${esc(words("journey.preview.restart"))}</button></div>
@@ -909,7 +910,12 @@ export function createJourneyPreviewSession(options: JourneyPreviewSessionOption
       if (next !== subject || !runtime) {
         // Another journey, or another designer over it: the answers carry over — a journey's own
         // answers only to itself — the page does not. The first runtime starts from the seed.
-        const from = runtime ? typedOf(runtime) : seed ? typedValues(seed, options.typed) : undefined;
+        let from: ReturnType<typeof typedOf> | undefined;
+        if (runtime) {
+          from = typedOf(runtime);
+        } else if (seed) {
+          from = typedValues(seed, options.typed);
+        }
         const carry = from ? carried(from, next.journeyId) : undefined;
         subject = next;
         build(carry);

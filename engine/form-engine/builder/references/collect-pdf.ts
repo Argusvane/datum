@@ -56,13 +56,16 @@ export function pdfSourceSite(kind: unknown): (typeof PDF_SOURCE_SITES)[string] 
 }
 
 function sourceTarget(kind: (typeof PDF_SOURCE_SITES)[string]["kind"], value: unknown): Reference["target"] {
-  return kind === "pdf-source-component"
-    ? { type: "component", id: value as string }
-    : kind === "pdf-source-path"
-      ? { type: "value-path", path: value as string }
-      : kind === "pdf-source-template"
-        ? { type: "template", text: value }
-        : { type: "formula", source: value };
+  if (kind === "pdf-source-component") {
+    return { type: "component", id: value as string };
+  }
+  if (kind === "pdf-source-path") {
+    return { type: "value-path", path: value as string };
+  }
+  if (kind === "pdf-source-template") {
+    return { type: "template", text: value };
+  }
+  return { type: "formula", source: value };
 }
 
 /** Every reference of the layouts' block, appended to `out`. */
@@ -112,16 +115,16 @@ export function collectPdfReferences(configuration: PdfConfiguration | undefined
         if (!isRecord(binding) || !isRecord(binding.source)) {
           return;
         }
-        const name =
-          list === "fields"
-            ? typeof binding.pdfField === "string"
-              ? binding.pdfField
-              : undefined
-            : typeof binding.label === "string"
-              ? binding.label
-              : typeof binding.id === "string"
-                ? binding.id
-                : undefined;
+        let name: string | undefined;
+        if (list === "fields") {
+          if (typeof binding.pdfField === "string") {
+            name = binding.pdfField;
+          }
+        } else if (typeof binding.label === "string") {
+          name = binding.label;
+        } else if (typeof binding.id === "string") {
+          name = binding.id;
+        }
         const path = [...base, list, at, "source"];
         const extra = { binding: { list, index: at, name } };
         const source = binding.source;

@@ -782,12 +782,12 @@ export function unparsedFormulaNaming(
   from: string,
   signatures: readonly FormulaFunctionSignature[] = formulaFunctionSignatures()
 ): string | undefined {
-  const text =
-    typeof source === "string"
-      ? source
-      : isRecord(source) && typeof source.formula === "string"
-        ? source.formula
-        : undefined;
+  let text: string | undefined;
+  if (typeof source === "string") {
+    text = source;
+  } else if (isRecord(source) && typeof source.formula === "string") {
+    text = source.formula;
+  }
   if (text === undefined || text === "" || from === "" || !formulaMentionsField(text, from)) {
     return undefined;
   }

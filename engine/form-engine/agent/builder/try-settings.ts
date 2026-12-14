@@ -89,9 +89,15 @@ export function sourcesState(controller: BuilderController): NonNullable<TryItRe
     .slice(0, SOURCES_LISTED_CAP)
     .map((sourceId) => {
       const items = simulated.get(sourceId);
+      let state: "simulated" | "host" | "missing" = "missing";
+      if (items !== undefined) {
+        state = "simulated";
+      } else if (host.has(sourceId)) {
+        state = "host";
+      }
       const entry: NonNullable<TryItResult["settings"]>["sources"][number] = {
         sourceId,
-        state: items !== undefined ? "simulated" : host.has(sourceId) ? "host" : "missing",
+        state,
         usedBy: (readers.get(sourceId) ?? []).slice(0, USED_BY_CAP)
       };
       if (items !== undefined) {

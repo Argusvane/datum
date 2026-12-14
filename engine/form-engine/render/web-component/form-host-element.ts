@@ -342,8 +342,11 @@ export class DatumFormHostElement extends HTMLElementBase {
    * without `journeys`. The `features` attribute.
    */
   public set features(value: string | string[] | undefined) {
-    this.featuresValue =
-      value === undefined || value === null ? undefined : Array.isArray(value) ? value.join(" ") : value;
+    if (value === undefined || value === null) {
+      this.featuresValue = undefined;
+    } else {
+      this.featuresValue = Array.isArray(value) ? value.join(" ") : value;
+    }
     this.featureSet =
       this.featuresValue === undefined ? undefined : new Set(parseFormFeatures(this.featuresValue).features);
     this.warnedJourneysLeftOut = false;

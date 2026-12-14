@@ -57,7 +57,7 @@ function replaceOutsideQuotes(
 }
 
 /** "Page" and "page", "pages", as words: not a hyphened or dotted part of an id, and not a quoted value (`"page"`). */
-const PAGE_WORD = /(?<![\w\-.“"])(Page|page)(s?)(?![\w\-]|\.\w|["”])/g;
+const PAGE_WORD = /(?<![\w\-.“"])(Page|page)(s?)(?![\w-]|\.\w|["”])/g;
 
 /** The words the diagnostics' own sentences are made of that a component could also be called: left as words. */
 const MESSAGE_WORDS: ReadonlySet<string> = new Set([

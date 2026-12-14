@@ -582,11 +582,13 @@ export function renderDocuments(shell: ShellInternals): void {
     .map((badge) => `<span class="document-face-badge" title="${escapeHtml(badge)}">${escapeHtml(badge)}</span>`)
     .join("")}`;
   const open = shell.documentMenuOpener === "menu" && !documentMenuEl(shell).hidden;
-  wrap.innerHTML = renaming
-    ? `<input class="document-rename" data-document-rename value="${escapeHtml(activeLabel)}" aria-label="${escapeHtml(shell.words.text("shell.doc.name", { noun: activeNoun }))}" />`
-    : hasOptions
-      ? `<button type="button" class="document-face" data-document-face data-document-menu aria-haspopup="menu" aria-expanded="${open}" title="${escapeHtml(shell.words.text("shell.doc.options", { noun: activeNoun }))}">${inner}</button>`
-      : `<span class="document-face" data-document-face title="${escapeHtml(activeLabel)}">${inner}</span>`;
+  if (renaming) {
+    wrap.innerHTML = `<input class="document-rename" data-document-rename value="${escapeHtml(activeLabel)}" aria-label="${escapeHtml(shell.words.text("shell.doc.name", { noun: activeNoun }))}" />`;
+  } else if (hasOptions) {
+    wrap.innerHTML = `<button type="button" class="document-face" data-document-face data-document-menu aria-haspopup="menu" aria-expanded="${open}" title="${escapeHtml(shell.words.text("shell.doc.options", { noun: activeNoun }))}">${inner}</button>`;
+  } else {
+    wrap.innerHTML = `<span class="document-face" data-document-face title="${escapeHtml(activeLabel)}">${inner}</span>`;
+  }
   if (renaming) {
     const box = wrap.querySelector<HTMLInputElement>("[data-document-rename]");
     box?.focus();

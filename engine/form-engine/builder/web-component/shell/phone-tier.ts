@@ -10,6 +10,7 @@ import { PHONE_BOTTOM_BAR_MAX, PHONE_BOTTOM_ORDER, RESULTS_SHEET_STYLES } from "
 import { attachSheetGestures, sheetBodyScrolled } from "./sheet-gestures.js";
 import { phoneMenuButtonName } from "./phone-menu.js";
 import { type BuilderWorkspace, isDesignerWorkspace } from "./workspace-ids.js";
+import type { BuilderTextKey } from "../../logic/builder-texts.js";
 import { documentKind } from "./document-words.js";
 import { SHELL_PANELS, panelLabel } from "./strip-panels.js";
 import type { ShellInternals } from "./shell-internals.js";
@@ -257,13 +258,11 @@ export function syncTopRow(shell: ShellInternals): void {
   ]
     .filter(Boolean)
     .join(" · ");
-  const overview = shell.words.text(
-    isDesignerWorkspace(id)
-      ? id === "pdf"
-        ? "shell.phone.place.layouts"
-        : "shell.phone.place.journeys"
-      : "shell.phone.place.overview"
-  );
+  let place: BuilderTextKey = "shell.phone.place.overview";
+  if (isDesignerWorkspace(id)) {
+    place = id === "pdf" ? "shell.phone.place.layouts" : "shell.phone.place.journeys";
+  }
+  const overview = shell.words.text(place);
   back.querySelector<HTMLElement>("[data-document-back-name]")!.textContent = name;
   back.querySelector<HTMLElement>("[data-document-back-kind]")!.textContent = kind;
   // The name is the visible title, then the hidden "Back to ..." (WCAG 2.5.3, Label in Name: the

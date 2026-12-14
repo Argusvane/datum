@@ -159,14 +159,14 @@ const drawers: PrintDrawers = {
         )}</tr>`
     );
     // No rows given: words on an answers print, an empty box on a filled one.
-    const none =
-      grid.rows.length > 0
-        ? undefined
-        : filled
-          ? filledBox(1, undefined)
-          : !blank
-            ? printHtml`<p class="dp-empty">${model.words.notAnswered}</p>`
-            : undefined;
+    let none: SafeHtml | undefined;
+    if (grid.rows.length === 0) {
+      if (filled) {
+        none = filledBox(1, undefined);
+      } else if (!blank) {
+        none = printHtml`<p class="dp-empty">${model.words.notAnswered}</p>`;
+      }
+    }
     return printHtml`<div class="dp-grid">${grid.legend !== undefined && heading(grid.level, "dp-heading dp-grid-title datum-print__keep", grid.legend)}${
       grid.hint !== undefined && printHtml`<p class="dp-hint datum-print__keep">${grid.hint}</p>`
     }${grid.note !== undefined && printHtml`<p class="dp-hint dp-note datum-print__keep">${grid.note}</p>`}${grid.rows.length > 0 && printHtml`<table><thead>${head}</thead><tbody>${body}</tbody></table>`}${none}</div>`;

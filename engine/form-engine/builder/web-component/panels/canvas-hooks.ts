@@ -123,11 +123,12 @@ function nodeChrome(
     : nothing;
   // A rule hiding it says Hidden, whatever else holds; one a screen leaves out for paper (kept
   // only while hidden ones are shown, the fold's own mark) says Paper only.
-  const hidden = !model.visible
-    ? html`<span class="db-tag db-tag--hidden" title=${builderText("canvas.hiddenTitle", undefined, words)}>${builderText("canvas.hidden", undefined, words)}</span>`
-    : paperOnly
-      ? html`<span class="db-tag db-tag--hidden" data-db-paper-only title=${builderText("canvas.paperOnlyTitle", undefined, words)}>${builderText("canvas.paperOnly", undefined, words)}</span>`
-      : nothing;
+  let hidden: TemplateResult | typeof nothing = nothing;
+  if (!model.visible) {
+    hidden = html`<span class="db-tag db-tag--hidden" title=${builderText("canvas.hiddenTitle", undefined, words)}>${builderText("canvas.hidden", undefined, words)}</span>`;
+  } else if (paperOnly) {
+    hidden = html`<span class="db-tag db-tag--hidden" data-db-paper-only title=${builderText("canvas.paperOnlyTitle", undefined, words)}>${builderText("canvas.paperOnly", undefined, words)}</span>`;
+  }
   // The quick add's + after the box (canvas-quick-add.ts), and before it for the first in its slot: a
   // pointer's way in, so out of the Tab order, as the grip is. The icon set's markup is trusted like the builder's own.
   // Each names its place, as the card's foot does: a container's + and its last field's both show at once.

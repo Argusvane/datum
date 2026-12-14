@@ -252,6 +252,14 @@ export function paletteEntriesOf(definitions: readonly ComponentDefinition[]): B
 /** Datum's own binding, when the builder holds no object for it: the classes `createDatumBinding()` declares by default. */
 const DATUM_OWN_CLASSES: Pick<LiveBinding, "cssClasses"> = { cssClasses: PANEL_LOOK_CLASSES };
 
+/** A binding's id: a name as given, an object's `id`, and Datum's when there is none. */
+function bindingIdOf(value: LiveBinding | string | undefined): string {
+  if (value === undefined) {
+    return "datum";
+  }
+  return typeof value === "string" ? value : value.id;
+}
+
 /**
  * Framework-neutral state + operations shared by the builder panels
  * (`<datum-builder-toolbar>`, `<datum-builder-canvas>`, `<datum-builder-properties>`).
@@ -869,7 +877,7 @@ export class BuilderController {
       return this.types;
     }
     const chosen = this.chosenBinding();
-    const active = chosen === undefined ? "datum" : typeof chosen === "string" ? chosen : chosen.id;
+    const active = bindingIdOf(chosen);
     // The same list while neither the types nor the binding moved: a panel tells a new list by identity.
     const memo = this.offeredMemo;
     if (memo && memo.types === this.types && memo.active === active) {
@@ -1417,7 +1425,7 @@ export class BuilderController {
       return this.bindingIdValue;
     }
     const host = this.hostBinding;
-    const id = host === undefined ? "datum" : typeof host === "string" ? host : host.id;
+    const id = bindingIdOf(host);
     const offered = this.bindingOptions.find((option) =>
       typeof host === "object" && option.binding !== undefined ? option.binding === host : option.id === id
     );
@@ -1482,11 +1490,12 @@ export class BuilderController {
     }
     const offered = this.bindingOptions.find((option) => option.id === variantId);
     // A registered variant by its id, as the form element resolves one: a later registration under it draws.
-    const variant = offered
-      ? (offered.binding ?? offered.id)
-      : bindingById(variantId) !== undefined
-        ? variantId
-        : undefined;
+    let variant: LiveBinding | string | undefined;
+    if (offered) {
+      variant = offered.binding ?? offered.id;
+    } else if (bindingById(variantId) !== undefined) {
+      variant = variantId;
+    }
     return variant === undefined ? { binding: value, varied: false } : { binding: variant, varied: true };
   }
 
@@ -1523,18 +1532,16 @@ export class BuilderController {
    * Datum's or another design system's binding never draws with the host's files.
    */
   public canvasAssets(): LiveAssets | undefined {
-    const idOf = (value: LiveBinding | string | undefined): string =>
-      value === undefined ? "datum" : typeof value === "string" ? value : value.id;
-    const drawn = this.bindingOptions.find((option) => option.id === idOf(this.canvasBinding()));
+    const drawn = this.bindingOptions.find((option) => option.id === bindingIdOf(this.canvasBinding()));
     if (drawn?.assets) {
       return drawn.assets;
     }
-    const chosen = idOf(this.chosenBinding());
+    const chosen = bindingIdOf(this.chosenBinding());
     const picked = this.bindingOptions.find((option) => option.id === chosen);
     if (picked?.assets) {
       return picked.assets;
     }
-    return chosen === idOf(this.hostBinding) ? this.assetsValue : undefined;
+    return chosen === bindingIdOf(this.hostBinding) ? this.assetsValue : undefined;
   }
 
   /** Adapters laid over the canvas's binding for this tree's own types (a designer's); `undefined` for none. */
@@ -1639,10 +1646,8 @@ export class BuilderController {
    */
   public bindingChoices(): BuilderBindingChoice[] {
     const offered = this.bindingOptions;
-    const idOf = (value: LiveBinding | string | undefined): string =>
-      value === undefined ? "datum" : typeof value === "string" ? value : value.id;
     const drawn = offered.map((option) =>
-      idOf(this.underScheme(option.binding ?? (option.id === "datum" ? undefined : option.id)).binding)
+      bindingIdOf(this.underScheme(option.binding ?? (option.id === "datum" ? undefined : option.id)).binding)
     );
     const choices: BuilderBindingChoice[] = [];
     offered.forEach((option, index) => {
@@ -1658,7 +1663,7 @@ export class BuilderController {
       choices.push({ id: option.id, label, selected: false });
     });
     const picked = this.bindingId();
-    const canvas = idOf(this.canvasBinding());
+    const canvas = bindingIdOf(this.canvasBinding());
     const selected =
       choices.find((choice) => choice.id === picked) ??
       // The pick has no entry of its own (a dark variant, in a dark builder): the entry that draws the same form stands for it.
@@ -2993,7 +2998,12 @@ export class BuilderController {
    */
   public typeInfo(type?: string): readonly BuilderTypeInfo[] {
     const known = this.componentRegistry ? this.registeredTypes : this.types.map((entry) => entry.type);
-    const types = type === undefined ? [...new Set(known)] : known.includes(type) ? [type] : [];
+    let types: string[] = [];
+    if (type === undefined) {
+      types = [...new Set(known)];
+    } else if (known.includes(type)) {
+      types = [type];
+    }
     return types.map((name) => this.typeInfoOf(name));
   }
 
@@ -3007,15 +3017,16 @@ export class BuilderController {
     // newNodeForType's generic shape when the type has no default of its own.
     const template = this.componentTemplate(type) ?? { id: type, type, configuration: { label: "Untitled field" } };
     const listed = this.types.find((entry) => entry.type === type);
-    const palette: ComponentPaletteEntry | undefined = listed
-      ? {
-          label: listed.label,
-          ...(listed.group !== undefined ? { group: listed.group } : {}),
-          ...(listed.icon !== undefined ? { icon: listed.icon } : {})
-        }
-      : definition?.palette
-        ? { ...definition.palette }
-        : undefined;
+    let palette: ComponentPaletteEntry | undefined;
+    if (listed) {
+      palette = {
+        label: listed.label,
+        ...(listed.group !== undefined ? { group: listed.group } : {}),
+        ...(listed.icon !== undefined ? { icon: listed.icon } : {})
+      };
+    } else if (definition?.palette) {
+      palette = { ...definition.palette };
+    }
     // The model is composed over a copy of the template under an id no node holds, the way a
     // new node would be, without taking an id from the counter (nextId moves it).
     const probe: ComponentNode = { ...structuredClone(template), type, id: this.unusedIdFor(type) };

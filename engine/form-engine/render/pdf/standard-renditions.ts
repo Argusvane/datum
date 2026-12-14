@@ -499,12 +499,12 @@ const signatureFieldRendition: Renderer = (_node, context) => [widget(context, f
 /** A signature image when the value carries one (a host's capture component), else the line. */
 const signatureImageRendition: Renderer = (node, context) => {
   const value = context.model.value;
-  const data =
-    typeof value === "string"
-      ? DATA_URL.exec(value)
-      : value && typeof value === "object" && typeof (value as { image?: unknown }).image === "string"
-        ? DATA_URL.exec((value as { image: string }).image)
-        : null;
+  let data: RegExpExecArray | null = null;
+  if (typeof value === "string") {
+    data = DATA_URL.exec(value);
+  } else if (value && typeof value === "object" && typeof (value as { image?: unknown }).image === "string") {
+    data = DATA_URL.exec((value as { image: string }).image);
+  }
   if (!data) {
     return signatureLineRendition(node, context);
   }
@@ -645,12 +645,14 @@ const tabsRendition: Renderer = (node, context) => {
       lone && loneLabel !== undefined
         ? resolveText(loneLabel, addressOf.component(lone.id, "label"), context.locale, sources)
         : undefined;
-    const caption =
-      label !== undefined && label !== ""
-        ? label
-        : own !== undefined && own !== ""
-          ? own
-          : formTextOf(context)("tabFallback", { n: index + 1 });
+    let caption: string;
+    if (label !== undefined && label !== "") {
+      caption = label;
+    } else if (own !== undefined && own !== "") {
+      caption = own;
+    } else {
+      caption = formTextOf(context)("tabFallback", { n: index + 1 });
+    }
     const children = context.children(slotId);
     blocks.push({
       id: context.nextId("tab"),

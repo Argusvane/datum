@@ -600,14 +600,14 @@ export function withJourneyAuthoring(
         return found;
       }
       const id = edited.id.trim();
-      const why =
-        id === form().rootId || form().components.has(id)
-          ? `“${id}” is the id of a component of the form; a page-only field needs one of its own.`
-          : (tree.children?.[JOURNEY_PAGES_SLOT] ?? []).map(writtenPageId).includes(id)
-            ? `“${id}” is the id of a page of this journey; give the field another.`
-            : id === "journey" || id.startsWith("journey-")
-              ? builderText("journey.designer.own.reservedId", undefined, text())
-              : undefined;
+      let why: string | undefined;
+      if (id === form().rootId || form().components.has(id)) {
+        why = `“${id}” is the id of a component of the form; a page-only field needs one of its own.`;
+      } else if ((tree.children?.[JOURNEY_PAGES_SLOT] ?? []).map(writtenPageId).includes(id)) {
+        why = `“${id}” is the id of a page of this journey; give the field another.`;
+      } else if (id === "journey" || id.startsWith("journey-")) {
+        why = builderText("journey.designer.own.reservedId", undefined, text());
+      }
       return why !== undefined ? [...found, { target: "id", message: why }] : found;
     },
     // A page-only field dropped in takes no form component's id and no page's.

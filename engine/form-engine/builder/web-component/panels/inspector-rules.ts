@@ -124,7 +124,10 @@ function loadLogicModel(): Promise<LogicModelModule> {
 
 /** A token of a rule's sentence or printed formula as the "Reads as" line draws it. */
 function readsToken(kind: string, text: string): RuleReadsToken {
-  return { kind: kind === "field" ? "field" : kind === "value" ? "value" : "word", text };
+  if (kind === "field" || kind === "value") {
+    return { kind, text };
+  }
+  return { kind: "word", text };
 }
 
 /**

@@ -53,12 +53,14 @@ export function journeyPagePrintMembers(entries: readonly unknown[] | undefined)
       node.configuration && typeof node.configuration === "object"
         ? (node.configuration as Record<string, unknown>)
         : {};
-    const named =
-      node.type === PRESENTATION_REFERENCE_TYPE
-        ? configuration["componentId"]
-        : node.type === PRESENTATION_VALUE_TYPE
-          ? configuration["to"]
-          : configuration["fills"];
+    let named: unknown;
+    if (node.type === PRESENTATION_REFERENCE_TYPE) {
+      named = configuration["componentId"];
+    } else if (node.type === PRESENTATION_VALUE_TYPE) {
+      named = configuration["to"];
+    } else {
+      named = configuration["fills"];
+    }
     if (typeof named === "string" && named !== "") {
       out.push(named);
     }

@@ -294,7 +294,10 @@ export function kernelResolveDataGridRowBounds(
     if (typeof value !== "number" || !Number.isInteger(value) || value < 0) {
       return undefined;
     }
-    return value > cap ? cap : value === 0 ? 0 : value;
+    if (value > cap) {
+      return cap;
+    }
+    return value === 0 ? 0 : value;
   }
   const fromMin = formula !== undefined ? read(formula.min) : undefined;
   const fromMax = formula !== undefined ? read(formula.max) : undefined;

@@ -127,15 +127,16 @@ export function emptyGridChildren(configuration: unknown): Record<string, Compon
  */
 export function parseGridColumnWidths(raw: unknown): number[] | undefined {
   // Only the first GRID_MAX_COLUMNS entries are read, so a list of any length costs the same.
-  const entries: unknown[] | undefined = Array.isArray(raw)
-    ? raw.slice(0, GRID_MAX_COLUMNS)
-    : typeof raw === "string"
-      ? raw
-          .split(/[\s,/]+/)
-          .filter((part) => part.length > 0)
-          .slice(0, GRID_MAX_COLUMNS)
-          .map((part) => Number(part))
-      : undefined;
+  let entries: unknown[] | undefined;
+  if (Array.isArray(raw)) {
+    entries = raw.slice(0, GRID_MAX_COLUMNS);
+  } else if (typeof raw === "string") {
+    entries = raw
+      .split(/[\s,/]+/)
+      .filter((part) => part.length > 0)
+      .slice(0, GRID_MAX_COLUMNS)
+      .map((part) => Number(part));
+  }
   if (!entries || entries.length === 0) {
     return undefined;
   }

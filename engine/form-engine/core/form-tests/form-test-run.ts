@@ -419,7 +419,7 @@ function kernelFormTestJudgeState(
   if (effective === undefined) {
     return kernelFormTestJudgeFail(line, "expect.unknownField", undefined, undefined, params);
   }
-  let holds = false;
+  let holds: boolean;
   switch (statement.state) {
     case "visible":
       holds = effective.visible === true;

@@ -896,11 +896,14 @@ export class DatumBuilderPropertiesElement extends BuilderPanelElement {
     const type = !isRoot && controller && subjectId !== undefined ? controller.editedNode(subjectId)?.type : undefined;
     const kind =
       type !== undefined ? controller?.componentTypes().find((entry) => entry.type === type)?.inspectorTab : undefined;
-    const first: BuilderTextKey = isRoot
-      ? "inspector.tab.settings"
-      : kind === "step"
-        ? "inspector.tab.step"
-        : "inspector.tab.properties";
+    let first: BuilderTextKey;
+    if (isRoot) {
+      first = "inspector.tab.settings";
+    } else if (kind === "step") {
+      first = "inspector.tab.step";
+    } else {
+      first = "inspector.tab.properties";
+    }
     return INSPECTOR_TABS.filter((tab) => (tab.id !== "rules" || rules) && (tab.id !== "style" || style)).map(
       (tab) => ({
         id: tab.id,
@@ -1348,17 +1351,18 @@ export class DatumBuilderPropertiesElement extends BuilderPanelElement {
     // builder one to edit; otherwise the identity is the host's alone.
     const draftIdentity = controller && isRoot && this.primaryValue ? controller.draftIdentity() : undefined;
 
+    let head = "";
+    if (isRootPanel) {
+      head = `<div class="panel-head inspector-head"><h2 class="panel-title"><strong>${esc(this.settingsLabel)}</strong></h2></div>`;
+    } else if (node) {
+      head = `<div class="inspector-title" data-inspector-title><strong>${esc(this.nodeLabel(node, treeView()))}</strong><span>${esc(this.typeLabel(node.type))}</span></div>`;
+    }
+
     const markup = `
       ${rootStyleMarkup(this.root, "panel", `${builderTokens()}${PROPERTIES_STYLES}${OPTIONS_EDITOR_STYLES}${PANEL_TITLE_STYLES}${this.modeActionsValue.length > 0 ? INSPECTOR_MODE_ACTION_STYLES : ""}${this.modeFindingsValue.length > 0 ? MODE_FINDINGS_STYLES : ""}${this.modeChoicesValue.length > 0 ? MODE_CHOICE_STYLES : ""}`)}
       <div class="panel">
         <div class="inspector-top">
-        ${
-          isRootPanel
-            ? `<div class="panel-head inspector-head"><h2 class="panel-title"><strong>${esc(this.settingsLabel)}</strong></h2></div>`
-            : node
-              ? `<div class="inspector-title" data-inspector-title><strong>${esc(this.nodeLabel(node, treeView()))}</strong><span>${esc(this.typeLabel(node.type))}</span></div>`
-              : ""
-        }
+        ${head}
         <div class="inspector-tabs">
           <div class="inspector-tablist" role="tablist" aria-label="${esc(this.words.text("inspector.tabs"))}">
           ${this.inspectorTabs()
@@ -1715,7 +1719,12 @@ export class DatumBuilderPropertiesElement extends BuilderPanelElement {
     }
     this.problemListOpen = false;
     const rule = target.startsWith("rules:") ? target.slice("rules:".length) : undefined;
-    const tab: InspectorTab = target === "json" ? "json" : rule !== undefined ? "rules" : "properties";
+    let tab: InspectorTab = "properties";
+    if (target === "json") {
+      tab = "json";
+    } else if (rule !== undefined) {
+      tab = "rules";
+    }
     const model = controller.inspectorModel(nodeId);
     // A box on the Style tab is found there.
     const onStyle =
@@ -2394,8 +2403,14 @@ export class DatumBuilderPropertiesElement extends BuilderPanelElement {
         }
         return;
       }
-      const value =
-        control === "checkbox" ? input.checked : control === "number" ? numberBoxValue(input.value) : input.value;
+      let value: boolean | number | string | undefined;
+      if (control === "checkbox") {
+        value = input.checked;
+      } else if (control === "number") {
+        value = numberBoxValue(input.value);
+      } else {
+        value = input.value;
+      }
       if (
         control === "checkbox" ||
         (control === "select" && this.ctrl?.inspectorModel(nodeId)?.shapeDependsOn?.includes(path))

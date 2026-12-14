@@ -218,12 +218,18 @@ export function dismissAutoPalette(shell: ShellInternals): void {
 }
 
 export function lazyPanelHost(shell: ShellInternals, id: LazyPanelId): HTMLElement | undefined {
-  return id === "chrome" ? shell.chromePanelHost : id === "variables" ? shell.variablesPanelHost : shell.testsPanelHost;
+  if (id === "chrome") {
+    return shell.chromePanelHost;
+  }
+  return id === "variables" ? shell.variablesPanelHost : shell.testsPanelHost;
 }
 
 /** The upgraded element of a lazy panel, once its chunk is wired. */
 export function lazyPanelElement(shell: ShellInternals, id: LazyPanelId): HTMLElement | undefined {
-  return id === "chrome" ? shell.chromePanelEl : id === "variables" ? shell.variablesPanelEl : shell.testsPanelEl;
+  if (id === "chrome") {
+    return shell.chromePanelEl;
+  }
+  return id === "variables" ? shell.variablesPanelEl : shell.testsPanelEl;
 }
 
 /**

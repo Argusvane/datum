@@ -137,7 +137,7 @@ function takesOptions(scope: BuilderCallScope, type: string): boolean {
   if (typeof cached === "boolean") {
     return cached;
   }
-  let answer = false;
+  let answer: boolean;
   try {
     const info = scope.controller.typeInfo(type)[0];
     const template = info?.template.configuration;
@@ -445,7 +445,7 @@ export function committedFindings(shared: BuilderToolsShared, scope: BuilderCall
         }
       }
       // The controller's own advice reads its tree; a node it cannot find gives none.
-      let notes: ReturnType<typeof controller.notesOf> = [];
+      let notes: ReturnType<typeof controller.notesOf>;
       let css: string | undefined;
       try {
         notes = controller.notesOf(node.id);

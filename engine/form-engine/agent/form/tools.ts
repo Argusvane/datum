@@ -79,7 +79,6 @@ import {
   type Field,
   type FieldContext,
   type MemoStore,
-  type Page,
   type PageContext,
   type PageRef,
   type RenderMemo,
@@ -1168,7 +1167,13 @@ export function createFormAgentTools(host: FormAgentHost): AgentCatalogue<FormAg
       answer.value = `${stored.slice(0, 1_997)}…`;
       answer.valueTruncated = true;
     } else if (kind === "file") {
-      answer.value = (Array.isArray(stored) ? stored : stored === null ? [] : [stored])
+      let files: unknown[] = [stored];
+      if (Array.isArray(stored)) {
+        files = stored;
+      } else if (stored === null) {
+        files = [];
+      }
+      answer.value = files
         .filter((item): item is Record<string, unknown> => typeof item === "object" && item !== null)
         .map((item) => ({ name: item.name ?? "", type: item.type ?? "", size: item.size ?? 0 }));
     } else {
@@ -1404,11 +1409,17 @@ export function createFormAgentTools(host: FormAgentHost): AgentCatalogue<FormAg
                   catalog: runtime.translationCatalog()
                 })
               : id;
+          let display = "";
+          if (typeof value === "string") {
+            display = value;
+          } else if (value !== undefined && value !== null) {
+            display = String(value);
+          }
           const entry: Record<string, unknown> = {
             id,
             label,
             value: value === undefined ? null : value,
-            display: typeof value === "string" ? value : value === undefined || value === null ? "" : String(value)
+            display
           };
           const page = index?.pageOf[id];
           if (page !== undefined) {
@@ -2019,12 +2030,12 @@ export function createFormAgentTools(host: FormAgentHost): AgentCatalogue<FormAg
       if (workedOut.length > 0) {
         result.workedOut = workedOut.map(({ path, from, value }) => {
           const model = fresh.modelByPath.get(path);
-          const display =
-            model !== undefined
-              ? displayOf(model, kindOf(model, fresh.kinds), value, reading.locale, reading.texts)
-              : value === undefined || value === null
-                ? ""
-                : String(value);
+          let display = "";
+          if (model !== undefined) {
+            display = displayOf(model, kindOf(model, fresh.kinds), value, reading.locale, reading.texts);
+          } else if (value !== undefined && value !== null) {
+            display = String(value);
+          }
           return { path, display, from };
         });
       }
@@ -2149,7 +2160,7 @@ export function createFormAgentTools(host: FormAgentHost): AgentCatalogue<FormAg
       store.journal.nextCall += 1;
       checkSignal(ctx);
       const sessionKey = ctx.session !== undefined ? { session: ctx.session.id } : {};
-      let indexes: number[] = [];
+      let indexes: number[];
       const result: ToolData = { collection: { path: collection, id: model.id, label }, action };
       if (action === "add") {
         const count = (input.count as number | undefined) ?? 1;
@@ -2343,12 +2354,14 @@ export function createFormAgentTools(host: FormAgentHost): AgentCatalogue<FormAg
   };
 
   const blocked = (reason: string, message: string | undefined, errors: WordedError[], pageTitle: string): never => {
-    const hint =
-      reason === "validation"
-        ? "Fix the listed problems with set_answers, then call navigate again."
-        : reason === "server" || reason === "server-unavailable"
-          ? `The server refused or did not answer; tell the person: ${message ?? "no details"}.`
-          : `The form does not allow this move yet: ${message ?? reason}.`;
+    let hint: string;
+    if (reason === "validation") {
+      hint = "Fix the listed problems with set_answers, then call navigate again.";
+    } else if (reason === "server" || reason === "server-unavailable") {
+      hint = `The server refused or did not answer; tell the person: ${message ?? "no details"}.`;
+    } else {
+      hint = `The form does not allow this move yet: ${message ?? reason}.`;
+    }
     const details: Record<string, unknown> = { reason, errors };
     if (message !== undefined) {
       details.message = message;
@@ -2395,7 +2408,7 @@ export function createFormAgentTools(host: FormAgentHost): AgentCatalogue<FormAg
         }
       }
       const reading = await read(ctx);
-      const { runtime, memo, pages } = reading;
+      const { runtime, pages } = reading;
       const from = pages.current;
       let moved = false;
       if (to !== undefined) {
@@ -2429,17 +2442,18 @@ export function createFormAgentTools(host: FormAgentHost): AgentCatalogue<FormAg
         pages: freshPages,
         fields: { ...reading.fields, memo: fresh, pages: freshPages }
       };
+      let final = true;
+      if (freshPages.view !== undefined) {
+        final = freshPages.view.final;
+      } else if (freshPages.structure === "steps") {
+        final = freshPages.pages.find((page) => page.current)?.final === true;
+      }
       const result: ToolData = {
         moved,
         page: freshPages.current ?? { id: "", title: titleOf(runtime, fresh, reading.locale) },
         pages: freshPages.pages,
         fields: outlineOfPage(freshReading),
-        final:
-          freshPages.view !== undefined
-            ? freshPages.view.final
-            : freshPages.structure === "steps"
-              ? freshPages.pages.find((page) => page.current)?.final === true
-              : true
+        final
       };
       if (from !== undefined && moved) {
         result.from = from;
@@ -2554,9 +2568,12 @@ export function createFormAgentTools(host: FormAgentHost): AgentCatalogue<FormAg
         // From a Check answers page a move to an earlier page is its Change link: Continue then
         // comes back to the review page rather than walking the journey again.
         const options = view.kind === "review" ? { direction: "change" as const } : {};
-        return writing(() =>
-          to === "next" ? runtime.nextPage() : to === "back" ? runtime.previousPage() : runtime.goToPage(to, options)
-        );
+        return writing(() => {
+          if (to === "next") {
+            return runtime.nextPage();
+          }
+          return to === "back" ? runtime.previousPage() : runtime.goToPage(to, options);
+        });
       } catch (error) {
         release?.();
         throw error;
@@ -3209,11 +3226,12 @@ export function createFormAgentTools(host: FormAgentHost): AgentCatalogue<FormAg
           ? new Set(
               refs.map((ref) => {
                 const resolved = resolveRef(ref as string, memo, runtime);
-                return resolved !== undefined
-                  ? resolved.row !== undefined && kindOf(resolved.model, memo.kinds) === "collection"
-                    ? resolved.row.collection
-                    : resolved.path
-                  : (ref as string);
+                if (resolved === undefined) {
+                  return ref as string;
+                }
+                return resolved.row !== undefined && kindOf(resolved.model, memo.kinds) === "collection"
+                  ? resolved.row.collection
+                  : resolved.path;
               })
             )
           : undefined;
@@ -3381,8 +3399,12 @@ export function createFormAgentTools(host: FormAgentHost): AgentCatalogue<FormAg
       );
     }
     if (code === "draft.formMismatch" || code === "draft.incompatible" || code === "draft.malformed") {
-      const reason =
-        code === "draft.formMismatch" ? "other-form" : code === "draft.malformed" ? "damaged" : "form-changed";
+      let reason: "other-form" | "damaged" | "form-changed" = "form-changed";
+      if (code === "draft.formMismatch") {
+        reason = "other-form";
+      } else if (code === "draft.malformed") {
+        reason = "damaged";
+      }
       // A malformed draft has no answers to give; the engine's text ("Draft is malformed: ...") stays out of the result.
       const message = {
         "other-form": "The saved draft belongs to another form; nothing was restored.",
@@ -3495,13 +3517,24 @@ export function createFormAgentTools(host: FormAgentHost): AgentCatalogue<FormAg
         }
       }
       checkSignal(ctx);
-      const what = action === "save" ? "save" : action === "restore" ? "load" : "delete";
+      let what: "save" | "load" | "delete" = "delete";
+      if (action === "save") {
+        what = "save";
+      } else if (action === "restore") {
+        what = "load";
+      }
       // A journey resume publishes PAGE_CHANGED: the restore moves no focus while the person's
       // focus is elsewhere (the quiet, released once the restore settles).
       const release = action === "restore" ? host.quietPageFocus?.() : undefined;
       let work: Promise<unknown>;
       try {
-        work = action === "save" ? seam.save() : action === "restore" ? seam.restore() : seam.clear();
+        if (action === "save") {
+          work = seam.save();
+        } else if (action === "restore") {
+          work = seam.restore();
+        } else {
+          work = seam.clear();
+        }
       } catch (error) {
         release?.();
         return draftRefusal(error, what, seam.store);
@@ -3826,12 +3859,12 @@ export function createFormAgentTools(host: FormAgentHost): AgentCatalogue<FormAg
         layoutId: printed,
         at: Date.now()
       };
-      const choice =
-        made.layoutChoice === undefined || made.layoutChoice === "given"
-          ? layoutId !== undefined
-            ? "asked"
-            : "default"
-          : made.layoutChoice;
+      let choice: DownloadPdfToolResult["layoutChoice"];
+      if (made.layoutChoice === undefined || made.layoutChoice === "given") {
+        choice = layoutId !== undefined ? "asked" : "default";
+      } else {
+        choice = made.layoutChoice;
+      }
       const label = layouts.find((layout) => layout.id === printed)?.label;
       const fileName = made.fileName;
       const result: ToolData = {

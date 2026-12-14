@@ -85,7 +85,10 @@ const OWN_TOUCH = "input, textarea, select, [contenteditable]:not([contenteditab
 
 function pathOf(event: Event): EventTarget[] {
   const path = event.composedPath();
-  return path.length > 0 ? path : event.target ? [event.target] : [];
+  if (path.length > 0) {
+    return path;
+  }
+  return event.target ? [event.target] : [];
 }
 
 /** Whether something under the finger is a box scrolled away from its top, or draws its own touch. */
@@ -108,12 +111,17 @@ export function attachSheetGestures(sheet: HTMLElement, options: SheetGestureOpt
   const handle = options.handle;
   const direction = options.direction ?? "down";
   const vertical = direction === "down";
-  const sign = direction === "right" ? 1 : direction === "left" ? -1 : 1;
+  const sign = direction === "left" ? -1 : 1;
   const input = options.input ?? "pointer";
   const moved = (): readonly HTMLElement[] =>
     options.elements ? options.elements() : [sheet, ...(options.follow ?? [])];
   const now = options.now ?? ((): number => performance.now());
-  const grab = options.grab !== undefined ? options.grab : handle instanceof HTMLButtonElement ? handle : null;
+  let grab: HTMLElement | null = null;
+  if (options.grab !== undefined) {
+    grab = options.grab;
+  } else if (handle instanceof HTMLButtonElement) {
+    grab = handle;
+  }
   const velocityLimit = options.flingVelocity ?? 0.5;
   const reduced =
     options.reducedMotion ??
@@ -206,12 +214,9 @@ export function attachSheetGestures(sheet: HTMLElement, options: SheetGestureOpt
   const armClickGuard = (): void => {
     guardOff?.();
     const doc = handle.ownerDocument;
-    let timer: ReturnType<typeof setTimeout> | undefined;
     const off = (): void => {
       doc.removeEventListener("click", swallow, true);
-      if (timer !== undefined) {
-        clearTimeout(timer);
-      }
+      clearTimeout(timer);
       if (guardOff === off) {
         guardOff = undefined;
       }
@@ -225,7 +230,7 @@ export function attachSheetGestures(sheet: HTMLElement, options: SheetGestureOpt
       event.preventDefault();
     };
     doc.addEventListener("click", swallow, true);
-    timer = setTimeout(off, CLICK_SWALLOW_MS);
+    const timer = setTimeout(off, CLICK_SWALLOW_MS);
     guardOff = off;
   };
 

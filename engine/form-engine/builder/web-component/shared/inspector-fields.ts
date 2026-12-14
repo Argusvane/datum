@@ -17,7 +17,7 @@ import {
   type RuleEditorState,
   type RuleRunControl
 } from "../../property-editor/rules-model.js";
-import { builderPlural, builderText, type BuilderTextOptions } from "../../logic/builder-texts.js";
+import { builderPlural, builderText, type BuilderTextKey, type BuilderTextOptions } from "../../logic/builder-texts.js";
 import { walkTreeView, type NestedTreeNodeView } from "../../tree-editor/nested-tree-view.js";
 import type { BuilderModeWays } from "../shell/builder-modes.js";
 import type { ComponentNode } from "../../../core/schema/types.js";
@@ -121,14 +121,16 @@ export function idHelpText(
     return builderText("idHelp.formRoot", undefined, words);
   }
   const name = builderText("idHelp.name", undefined, words);
-  const rest =
-    node.collection !== undefined
-      ? "idHelp.collection"
-      : isDataScopeContainer(node)
-        ? "idHelp.scope"
-        : holdsData(node)
-          ? "idHelp.data"
-          : "idHelp.none";
+  let rest: BuilderTextKey;
+  if (node.collection !== undefined) {
+    rest = "idHelp.collection";
+  } else if (isDataScopeContainer(node)) {
+    rest = "idHelp.scope";
+  } else if (holdsData(node)) {
+    rest = "idHelp.data";
+  } else {
+    rest = "idHelp.none";
+  }
   return `${name} ${builderText(rest, undefined, words)}`;
 }
 
@@ -405,14 +407,14 @@ function formulaFieldHtml(field: InspectorField, context: FieldRenderContext): s
  */
 function expressionFieldHtml(field: InspectorField, attrs: string, context: FieldRenderContext): string {
   const draft = context.expressionDrafts.get(field.propertyPath);
-  const text =
-    draft !== undefined
-      ? draft
-      : isExpression(field.value)
-        ? formatExpressionJson(field.value)
-        : typeof field.value === "string"
-          ? field.value
-          : "";
+  let text = "";
+  if (draft !== undefined) {
+    text = draft;
+  } else if (isExpression(field.value)) {
+    text = formatExpressionJson(field.value);
+  } else if (typeof field.value === "string") {
+    text = field.value;
+  }
   const error = context.problems.get(field.propertyPath) ?? context.expressionErrors.get(field.propertyPath);
   const description = field.description ? `${esc(field.description)} ` : "";
   const invalid = error ? ` aria-invalid="true" aria-describedby="${problemDomId(field.propertyPath)}"` : "";
@@ -511,13 +513,16 @@ function fileFieldHtml(field: InspectorField, context: FieldRenderContext): stri
   const value = field.value;
   const choices = field.assetChoices ?? [];
   const chosen = assetChoiceOf(value, choices);
-  const summary = chosen
-    ? `${chosen.label}${chosen.group ? ` · ${chosen.group.toLowerCase()}` : ""}`
-    : isBase64FileAttachment(value)
-      ? builderText("inspector.file.inline", { name: value.name, size: formatFileSize(value.size) }, words)
-      : isFileAttachment(value)
-        ? builderText("inspector.file.host", { name: value.name, storage: value.storage }, words)
-        : builderText("inspector.file.none", undefined, words);
+  let summary: string;
+  if (chosen) {
+    summary = `${chosen.label}${chosen.group ? ` · ${chosen.group.toLowerCase()}` : ""}`;
+  } else if (isBase64FileAttachment(value)) {
+    summary = builderText("inspector.file.inline", { name: value.name, size: formatFileSize(value.size) }, words);
+  } else if (isFileAttachment(value)) {
+    summary = builderText("inspector.file.host", { name: value.name, storage: value.storage }, words);
+  } else {
+    summary = builderText("inspector.file.none", undefined, words);
+  }
   const attrs = `data-prop="${esc(field.propertyPath)}" data-control="file"`;
   const accept = field.accept ? ` accept="${esc(field.accept)}"` : "";
   const error = context.fileErrors.get(field.propertyPath);
@@ -527,7 +532,14 @@ function fileFieldHtml(field: InspectorField, context: FieldRenderContext): stri
     for (const choice of choices) {
       groups.set(choice.group, [...(groups.get(choice.group) ?? []), choice]);
     }
-    const selected = chosen ? chosen.id : isFileAttachment(value) ? FILE_CHOICE_CUSTOM : FILE_CHOICE_NONE;
+    let selected: string;
+    if (chosen) {
+      selected = chosen.id;
+    } else if (isFileAttachment(value)) {
+      selected = FILE_CHOICE_CUSTOM;
+    } else {
+      selected = FILE_CHOICE_NONE;
+    }
     const option = (id: string, label: string, extra = ""): string =>
       `<option value="${esc(id)}"${id === selected ? " selected" : ""}${extra}>${esc(label)}</option>`;
     const grouped = [...groups.entries()]
@@ -776,13 +788,16 @@ const RULE_MODE_LABELS: ReadonlyArray<{ value: RuleEditorMode; key: "rules.off" 
 const RUN_SCOPES = ["both", "browser", "server", "server-secret"] as const;
 
 function runLabelKey(run: string): "run.both" | "run.browser" | "run.server" | "run.secret" {
-  return run === "browser"
-    ? "run.browser"
-    : run === "server"
-      ? "run.server"
-      : run === "server-secret"
-        ? "run.secret"
-        : "run.both";
+  if (run === "browser") {
+    return "run.browser";
+  }
+  if (run === "server") {
+    return "run.server";
+  }
+  if (run === "server-secret") {
+    return "run.secret";
+  }
+  return "run.both";
 }
 
 /** The Runs control: a select-looking button opening the four scopes, each with its one-line consequence. */
@@ -812,13 +827,15 @@ function runControlHtml(state: RuleView, words: BuilderTextOptions | undefined):
 
 function readsHtml(tokens: readonly RuleReadsToken[], words: BuilderTextOptions | undefined): string {
   const parts = tokens
-    .map((token) =>
-      token.kind === "field"
-        ? `<span class="ref-chip">${esc(token.text)}</span>`
-        : token.kind === "value"
-          ? `<span class="ref-chip val">${esc(token.text)}</span>`
-          : `<span>${esc(token.text)}</span>`
-    )
+    .map((token) => {
+      if (token.kind === "field") {
+        return `<span class="ref-chip">${esc(token.text)}</span>`;
+      }
+      if (token.kind === "value") {
+        return `<span class="ref-chip val">${esc(token.text)}</span>`;
+      }
+      return `<span>${esc(token.text)}</span>`;
+    })
     .join("");
   return `<p class="rule-reads" data-rule-reads><span class="rule-reads-label">${esc(builderText("editor.readsAs", undefined, words))}</span>${parts}</p>`;
 }

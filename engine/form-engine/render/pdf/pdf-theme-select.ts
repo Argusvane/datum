@@ -52,7 +52,10 @@ function blankId(id: string | undefined): boolean {
 
 /** The engine's built-in PDF themes by id: `datum-pdf` and `datum-plain`. */
 function builtInPdfTheme(id: string): PdfThemeDefinition | undefined {
-  return id === DEFAULT_PDF_THEME_ID ? DEFAULT_PDF_THEME : id === PLAIN_PDF_THEME_ID ? PLAIN_PDF_THEME : undefined;
+  if (id === DEFAULT_PDF_THEME_ID) {
+    return DEFAULT_PDF_THEME;
+  }
+  return id === PLAIN_PDF_THEME_ID ? PLAIN_PDF_THEME : undefined;
 }
 
 /**
@@ -115,12 +118,12 @@ export function selectPdfTheme(options: PdfThemeSelectionOptions): PdfThemeSelec
   const suggested = options.binding?.pdfTheme;
   if (suggested !== undefined) {
     const asked = `binding "${options.binding!.id}"`;
-    const theme =
-      typeof suggested === "string"
-        ? blankId(suggested)
-          ? undefined
-          : lookUp(suggested, asked)
-        : accept(suggested, asked);
+    let theme: PdfThemeDefinition | undefined;
+    if (typeof suggested === "string") {
+      theme = blankId(suggested) ? undefined : lookUp(suggested, asked);
+    } else {
+      theme = accept(suggested, asked);
+    }
     if (theme) {
       return { theme, source: "binding", warnings };
     }

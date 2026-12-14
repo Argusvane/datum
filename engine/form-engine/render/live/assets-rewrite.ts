@@ -100,7 +100,7 @@ function compoundLength(text: string): number {
   return i;
 }
 
-const NAME_CHAR = /[-_a-zA-Z0-9 -￿\\]/;
+const NAME_CHAR = /[-_a-zA-Z0-9\u00a0-\uffff\\]/;
 
 /** The page element a compound opens with (`html`, `body`, `:root`), and what follows it in the compound. */
 function pageElementOf(compound: string): { element: string; rest: string } | undefined {

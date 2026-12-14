@@ -146,6 +146,22 @@ interface InShape {
  */
 const RUN_LEFTS = new WeakMap<object, Expression | null>();
 
+/** The symbol of each comparison operator but `lte`, which is the fallback. */
+const COMPARISON_SYMBOLS: ReadonlyMap<string, string> = new Map([
+  ["eq", "="],
+  ["neq", "!="],
+  ["gt", ">"],
+  ["gte", ">="],
+  ["lt", "<"]
+]);
+
+/** The symbol of each arithmetic operator but `divide`, which is the fallback. */
+const ARITHMETIC_SYMBOLS: ReadonlyMap<string, string> = new Map([
+  ["add", "+"],
+  ["subtract", "-"],
+  ["multiply", "*"]
+]);
+
 /** A left-folded `or` whose every leaf is `eq` on one left operand, two leaves or more: `in (…)`. */
 function inRunOf(node: Expression): InShape | undefined {
   if (node.kind !== "logical" || node.operator !== "or") {
@@ -381,18 +397,7 @@ class Printer {
   }
 
   private printBinary(operator: string, left: Expression, right: Expression): void {
-    const symbol =
-      operator === "eq"
-        ? "="
-        : operator === "neq"
-          ? "!="
-          : operator === "gt"
-            ? ">"
-            : operator === "gte"
-              ? ">="
-              : operator === "lt"
-                ? "<"
-                : "<=";
+    const symbol = COMPARISON_SYMBOLS.get(operator) ?? "<=";
     this.at(left, 4);
     this.space();
     this.operator(symbol);
@@ -523,15 +528,7 @@ class Printer {
         negatedOf(entry) === undefined,
       (entry) => this.at(entry, additive ? 4 : 5),
       (entry) =>
-        this.operator(
-          (entry as Extract<Expression, { kind: "arithmetic" }>).operator === "add"
-            ? "+"
-            : (entry as Extract<Expression, { kind: "arithmetic" }>).operator === "subtract"
-              ? "-"
-              : (entry as Extract<Expression, { kind: "arithmetic" }>).operator === "multiply"
-                ? "*"
-                : "/"
-        ),
+        this.operator(ARITHMETIC_SYMBOLS.get((entry as Extract<Expression, { kind: "arithmetic" }>).operator) ?? "/"),
       (entry) => this.at(entry, additive ? 5 : 6)
     );
   }

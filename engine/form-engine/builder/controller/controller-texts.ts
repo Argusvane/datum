@@ -127,8 +127,13 @@ export function textsOf(
             sources
           )
         : "";
-    const componentLabel =
-      options.groupLabel ?? (own.length > 0 ? own : formRoot ? words.text("controller.formLabel") : node.id);
+    const ownLabel = (): string => {
+      if (own.length > 0) {
+        return own;
+      }
+      return formRoot ? words.text("controller.formLabel") : node.id;
+    };
+    const componentLabel = options.groupLabel ?? ownLabel();
     const componentId = options.group ?? node.id;
     const listed = new Set<string>();
     const add = (
@@ -170,12 +175,10 @@ export function textsOf(
           sectionOf.set(id, title);
         }
       }
-      const declared =
-        composed.fields.length > 0
-          ? composed.fields
-          : node.type === FORM_ROOT_COMPONENT_TYPE
-            ? ROOT_TEXT_FIELDS
-            : FIELD_TEXT_FIELDS;
+      let declared = composed.fields;
+      if (composed.fields.length === 0) {
+        declared = node.type === FORM_ROOT_COMPONENT_TYPE ? ROOT_TEXT_FIELDS : FIELD_TEXT_FIELDS;
+      }
       for (const field of declared) {
         if (field.type !== "localized-text") {
           continue;

@@ -154,10 +154,12 @@ export function indexJourneyForm(root: ComponentNode, locale: string, sources?: 
   const children = (node: ComponentNode): ComponentNode[] => Object.values(node.children ?? {}).flat();
   // The leaves that hold an answer: a group counts what is in it, not itself.
   const countQuestions = (node: ComponentNode): number =>
-    children(node).reduce(
-      (sum, child) => sum + (children(child).length === 0 ? (holdsData(child) ? 1 : 0) : countQuestions(child)),
-      0
-    );
+    children(node).reduce((sum, child) => {
+      if (children(child).length === 0) {
+        return sum + (holdsData(child) ? 1 : 0);
+      }
+      return sum + countQuestions(child);
+    }, 0);
   const visit = (node: ComponentNode, inEntries: boolean, parentId: string | undefined): void => {
     const container = children(node).length > 0;
     const component: JourneyFormComponent = {
@@ -236,12 +238,12 @@ function borrowedLabel(
     return undefined;
   }
   const configuration = asRecord(first.configuration);
-  const target =
-    first.type === JOURNEY_FIELD_TYPE
-      ? configuration.componentId
-      : first.type === PRESENTATION_VALUE_TYPE && configuration.label === undefined
-        ? configuration.to
-        : undefined;
+  let target: unknown;
+  if (first.type === JOURNEY_FIELD_TYPE) {
+    target = configuration.componentId;
+  } else if (first.type === PRESENTATION_VALUE_TYPE && configuration.label === undefined) {
+    target = configuration.to;
+  }
   return target !== undefined
     ? form.components.get(stringOrEmpty(target))?.label
     : words(configuration.label, locale, sources, addressOf.component(first.id, "label"));
@@ -925,15 +927,18 @@ export function journeyFieldChoices(
           wordsOf(context)
         )
       : undefined;
+    let emptyLabel: string;
+    if (to === "" && kept !== undefined) {
+      emptyLabel = kept;
+    } else if (missingTo !== "") {
+      emptyLabel = builderText("journey.designer.route.missingKept", { page: missingTo }, wordsOf(context));
+    } else {
+      emptyLabel = builderText("journey.designer.choose", undefined, wordsOf(context));
+    }
     const choices: InspectorChoice[] = [
       {
         value: "",
-        label:
-          to === "" && kept !== undefined
-            ? kept
-            : missingTo !== ""
-              ? builderText("journey.designer.route.missingKept", { page: missingTo }, wordsOf(context))
-              : builderText("journey.designer.choose", undefined, wordsOf(context))
+        label: emptyLabel
       },
       ...view.index.pages.map((page) => {
         const reference = pageReference(
@@ -1160,16 +1165,16 @@ export function journeyNotes(context: JourneyFacesContext, node: ComponentNode, 
   return found.map((finding) => {
     // A route's condition findings name no box: its condition is edited in the Logic workspace,
     // not on a Rules tab, so the note stands above the inspector's sections.
-    const target =
-      node.type === JOURNEY_ROUTE_TYPE && finding.code.startsWith("condition.")
-        ? undefined
-        : node.type === JOURNEY_PAGE_TYPE
-          ? PAGE_FINDING_BOXES[finding.code]
-          : node.type === JOURNEY_FIELD_TYPE
-            ? "componentId"
-            : node.type === JOURNEY_ROUTE_TYPE
-              ? "to"
-              : undefined;
+    let target: string | undefined;
+    if (node.type === JOURNEY_ROUTE_TYPE && finding.code.startsWith("condition.")) {
+      target = undefined;
+    } else if (node.type === JOURNEY_PAGE_TYPE) {
+      target = PAGE_FINDING_BOXES[finding.code];
+    } else if (node.type === JOURNEY_FIELD_TYPE) {
+      target = "componentId";
+    } else if (node.type === JOURNEY_ROUTE_TYPE) {
+      target = "to";
+    }
     return { ...(target !== undefined ? { target } : {}), message: finding.message, severity: finding.severity };
   });
 }

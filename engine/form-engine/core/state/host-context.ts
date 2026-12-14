@@ -68,11 +68,13 @@ export function readHostContext(value: unknown): {
     return { context: undefined, issues };
   }
   if (typeof value !== "object" || Array.isArray(value) || !isPlainObject(value)) {
-    problem(
-      "not-a-record",
-      "",
-      `hostContext must be a plain object of JSON values, not ${Array.isArray(value) ? "a list" : typeof value === "object" ? "an object of another kind" : `a ${typeof value}`}`
-    );
+    let given = `a ${typeof value}`;
+    if (Array.isArray(value)) {
+      given = "a list";
+    } else if (typeof value === "object") {
+      given = "an object of another kind";
+    }
+    problem("not-a-record", "", `hostContext must be a plain object of JSON values, not ${given}`);
     return { context: undefined, issues };
   }
   let count = 0;

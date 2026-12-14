@@ -127,6 +127,26 @@ export function renameComponentSource(id: string, from: string, to: string): str
   return from !== to && id === from ? to : id;
 }
 
+/** The value a reference's target holds: an id, a path, a template's text, an expression or a formula. */
+function targetValue(target: Reference["target"]): unknown {
+  if (target.type === "component") {
+    return target.id;
+  }
+  if (target.type === "value-path") {
+    return target.path;
+  }
+  if (target.type === "template") {
+    return target.text;
+  }
+  if (target.type === "expression") {
+    return target.tree;
+  }
+  if (target.type === "formula") {
+    return target.source;
+  }
+  return undefined;
+}
+
 /**
  * What one reference of a layout holds once `from` is renamed `to` (and the data moved as
  * `dataPath` says): the value itself when nothing in it changes. `report` hears a formula that
@@ -200,18 +220,7 @@ export function renamePdfReferences(
     }
     const where =
       reference.site.binding === undefined ? "when" : `${reference.site.binding.list}[${reference.site.binding.index}]`;
-    const current =
-      reference.target.type === "component"
-        ? reference.target.id
-        : reference.target.type === "value-path"
-          ? reference.target.path
-          : reference.target.type === "template"
-            ? reference.target.text
-            : reference.target.type === "expression"
-              ? reference.target.tree
-              : reference.target.type === "formula"
-                ? reference.target.source
-                : undefined;
+    const current = targetValue(reference.target);
     const next = renamedValue(
       reference,
       from,

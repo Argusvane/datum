@@ -258,12 +258,12 @@ const EXPRESSION_KINDS = new Set(["literal", "path", "unary", "binary", "logical
  * only.
  */
 export function isExpression(value: unknown, knownFunctions?: Iterable<string>): value is Expression {
-  const known =
-    knownFunctions === undefined
-      ? undefined
-      : knownFunctions instanceof Set
-        ? (knownFunctions as ReadonlySet<string>)
-        : new Set(knownFunctions);
+  let known: ReadonlySet<string> | undefined;
+  if (knownFunctions instanceof Set) {
+    known = knownFunctions as ReadonlySet<string>;
+  } else if (knownFunctions !== undefined) {
+    known = new Set(knownFunctions);
+  }
   return expressionShape(value, known);
 }
 

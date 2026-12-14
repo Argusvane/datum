@@ -71,12 +71,12 @@ export function normalizeValidationReply(reply: unknown, resolve?: JourneyPathRe
       }
       error.path = entry.path;
     }
-    const named =
-      typeof entry.componentId === "string" && entry.componentId !== ""
-        ? entry.componentId
-        : typeof entry.field === "string" && entry.field !== ""
-          ? entry.field
-          : undefined;
+    let named: string | undefined;
+    if (typeof entry.componentId === "string" && entry.componentId !== "") {
+      named = entry.componentId;
+    } else if (typeof entry.field === "string" && entry.field !== "") {
+      named = entry.field;
+    }
     const componentId = named ?? (error.path !== undefined ? resolve?.(error.path) : undefined);
     if (componentId !== undefined) {
       error.componentId = componentId;

@@ -381,7 +381,7 @@ const ORDINAL_KEYS: Record<string, BuilderTextKey> = {
 
 /** "1st", "2nd", "3rd", "4th", "11th", "22nd": the locale's ordinal category picks the form. */
 function ordinal(n: number, text: BuilderTextOptions): string {
-  let category = "other";
+  let category: string;
   try {
     category = new Intl.PluralRules(text.locale ?? "en", { type: "ordinal" }).select(n);
   } catch {

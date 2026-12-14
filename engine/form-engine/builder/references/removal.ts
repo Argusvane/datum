@@ -242,12 +242,12 @@ export function conditionReads(condition: unknown, ids: ReadonlySet<string>): bo
     return false;
   }
   const text = typeof condition === "string" ? condition : JSON.stringify(condition);
-  const formula =
-    typeof condition === "string"
-      ? condition
-      : isRecord(condition) && condition.kind === undefined && typeof condition.formula === "string"
-        ? condition.formula
-        : undefined;
+  let formula: string | undefined;
+  if (typeof condition === "string") {
+    formula = condition;
+  } else if (isRecord(condition) && condition.kind === undefined && typeof condition.formula === "string") {
+    formula = condition.formula;
+  }
   if (formula !== undefined && plucksRemoval(formula, ids)) {
     return true;
   }

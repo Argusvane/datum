@@ -125,12 +125,12 @@ const MIME_TOKEN = /^[a-z0-9][a-z0-9!#$&^_.+-]*\/(\*|[a-z0-9][a-z0-9!#$&^_.+-]*)
  * misread.
  */
 export function readAcceptTokens(raw: unknown): string[] {
-  const parts =
-    typeof raw === "string"
-      ? raw.split(",")
-      : Array.isArray(raw)
-        ? raw.filter((entry): entry is string => typeof entry === "string")
-        : [];
+  let parts: string[] = [];
+  if (typeof raw === "string") {
+    parts = raw.split(",");
+  } else if (Array.isArray(raw)) {
+    parts = raw.filter((entry): entry is string => typeof entry === "string");
+  }
   const out: string[] = [];
   for (const part of parts) {
     const token = part.trim().toLowerCase();

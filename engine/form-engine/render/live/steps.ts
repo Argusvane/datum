@@ -310,7 +310,11 @@ function drawSteps(node: PresentationSteps, draw: DrawContext) {
     // A row's container keeps its own record: the runtime's is the form's one sequence.
     let status = stepStatus(step.id, active, row === undefined ? navigation : undefined);
     if (!moves && status !== "active") {
-      status = completed?.has(step.id) ? "completed" : visited?.has(step.id) ? "visited" : status;
+      if (completed?.has(step.id)) {
+        status = "completed";
+      } else if (visited?.has(step.id)) {
+        status = "visited";
+      }
     }
     const headingId = step.model.accessibility.labelId;
     // Each of the step's components names this instance when it asks for the step to open.
@@ -326,12 +330,17 @@ function drawSteps(node: PresentationSteps, draw: DrawContext) {
       !flat && step.id !== active && (authoring || (reached && step.visible))
         ? () => void goTo(live, own, step.id)
         : undefined;
+    let statusText: string;
+    if (status === "completed") {
+      statusText = words("stepCompleted");
+    } else {
+      statusText = status === "active" ? "" : words("stepNotCompleted");
+    }
     return {
       id: step.id,
       label: step.label,
       status,
-      statusText:
-        status === "completed" ? words("stepCompleted") : status === "active" ? "" : words("stepNotCompleted"),
+      statusText,
       tag: step.tag,
       shown: flat || step.id === active,
       hideLabel: step.hideLabel,

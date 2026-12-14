@@ -258,11 +258,14 @@ function repeatFace(options: PdfCanvasOptions, t: PdfComponentText): GroupAdapte
       typeof config.collectionPath === "string" && config.collectionPath.trim() !== ""
         ? config.collectionPath
         : undefined;
-    const chip = path
-      ? collectionMissing(options, path)
-        ? html`<span class="datum-pdf-chip datum-pdf-field__chip--unbound">${t("pdfComponent.face.repeatUnbound", { path })}</span>`
-        : html`<span class="datum-pdf-chip">${t("pdfComponent.face.repeatEach", { path })}</span>`
-      : html`<span class="datum-pdf-chip datum-pdf-field__chip--unbound">${t("pdfComponent.face.repeatNone")}</span>`;
+    let chip: TemplateResult;
+    if (!path) {
+      chip = html`<span class="datum-pdf-chip datum-pdf-field__chip--unbound">${t("pdfComponent.face.repeatNone")}</span>`;
+    } else if (collectionMissing(options, path)) {
+      chip = html`<span class="datum-pdf-chip datum-pdf-field__chip--unbound">${t("pdfComponent.face.repeatUnbound", { path })}</span>`;
+    } else {
+      chip = html`<span class="datum-pdf-chip">${t("pdfComponent.face.repeatEach", { path })}</span>`;
+    }
     return html`<div class="datum-pdf-repeat">${chip}${slotOf(state, "row")}</div>`;
   });
 }
@@ -356,12 +359,14 @@ function textFace(t: PdfComponentText, words: NodeWords): FieldAdapter {
     const align = config.align === "center" || config.align === "end" ? ` datum-pdf-text--${config.align}` : "";
     const className = `datum-pdf-text datum-pdf-text--${variant}${align}`;
     const written = words(node, "text") ?? "";
-    const body =
-      config.expression && typeof config.expression === "object"
-        ? html`<span class="datum-pdf-token" title=${JSON.stringify(config.expression)}>${t("pdfComponent.face.expression")}</span>`
-        : written !== ""
-          ? templateText(written)
-          : " ";
+    let body: TemplateResult | string;
+    if (config.expression && typeof config.expression === "object") {
+      body = html`<span class="datum-pdf-token" title=${JSON.stringify(config.expression)}>${t("pdfComponent.face.expression")}</span>`;
+    } else if (written !== "") {
+      body = templateText(written);
+    } else {
+      body = " ";
+    }
     switch (variant) {
       case "h1":
         return html`<h1 class=${className}>${body}</h1>`;

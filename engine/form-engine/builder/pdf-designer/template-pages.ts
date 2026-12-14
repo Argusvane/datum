@@ -159,6 +159,27 @@ function sameRect(a: PdfAreaRect, b: PdfAreaRect): boolean {
   return a.x === b.x && a.y === b.y && a.width === b.width && a.height === b.height;
 }
 
+/** The centre of a resize handle: on the west, east or middle of the rectangle across, and the north, south or middle down. */
+function handleCentre(handle: string, rect: PdfAreaRect): { cx: number; cy: number } {
+  let cx: number;
+  if (handle.includes("w")) {
+    cx = rect.x;
+  } else if (handle.includes("e")) {
+    cx = rect.x + rect.width;
+  } else {
+    cx = rect.x + rect.width / 2;
+  }
+  let cy: number;
+  if (handle.includes("n")) {
+    cy = rect.y;
+  } else if (handle.includes("s")) {
+    cy = rect.y + rect.height;
+  } else {
+    cy = rect.y + rect.height / 2;
+  }
+  return { cx, cy };
+}
+
 function setAttributes(element: Element, attributes: Record<string, string | number>): void {
   for (const [name, value] of Object.entries(attributes)) {
     element.setAttribute(name, String(value));
@@ -253,23 +274,20 @@ export function createTemplatePageViewer(options: TemplatePageViewerOptions): Te
     const handles = isSelected
       ? HANDLES.map((handle) => {
           const size = handleSize();
-          const cx = handle.includes("w")
-            ? rect.x
-            : handle.includes("e")
-              ? rect.x + rect.width
-              : rect.x + rect.width / 2;
-          const cy = handle.includes("n")
-            ? rect.y
-            : handle.includes("s")
-              ? rect.y + rect.height
-              : rect.y + rect.height / 2;
+          const { cx, cy } = handleCentre(handle, rect);
           return `<rect class="dpd-area__handle" data-handle="${handle}" x="${(cx - size / 2).toFixed(2)}" y="${(cy - size / 2).toFixed(2)}" width="${size.toFixed(2)}" height="${size.toFixed(2)}" vector-effect="non-scaling-stroke"></rect>`;
         }).join("")
       : "";
     const title = fillable ? builderText("pdf.area.field", { label, name: area.field?.name ?? label }, words()) : label;
+    let shown = label;
+    if (check) {
+      shown = "✓";
+    } else if (fillable) {
+      shown = `⌨ ${label}`;
+    }
     return `<g class="dpd-area${isSelected ? " is-selected" : ""}${check ? " dpd-area--check" : ""}${fillable ? " dpd-area--field" : ""}" data-area="${esc(area.id)}" role="button" aria-label="${esc(title)}">
       <rect class="dpd-area__box" x="${rect.x}" y="${rect.y}" width="${rect.width}" height="${rect.height}" vector-effect="non-scaling-stroke"><title>${esc(title)}</title></rect>
-      <text class="dpd-area__label" x="${(rect.x + 1.5).toFixed(2)}" y="${(rect.y + fontSize + 1).toFixed(2)}" font-size="${fontSize.toFixed(2)}">${esc(check ? "✓" : fillable ? `⌨ ${label}` : label)}</text>
+      <text class="dpd-area__label" x="${(rect.x + 1.5).toFixed(2)}" y="${(rect.y + fontSize + 1).toFixed(2)}" font-size="${fontSize.toFixed(2)}">${esc(shown)}</text>
       ${handles}
     </g>`;
   };
@@ -676,8 +694,7 @@ export function createTemplatePageViewer(options: TemplatePageViewerOptions): Te
       const handleSide = handleSize();
       for (const handle of group.querySelectorAll<SVGRectElement>("[data-handle]")) {
         const kind = handle.getAttribute("data-handle") ?? "";
-        const cx = kind.includes("w") ? rect.x : kind.includes("e") ? rect.x + rect.width : rect.x + rect.width / 2;
-        const cy = kind.includes("n") ? rect.y : kind.includes("s") ? rect.y + rect.height : rect.y + rect.height / 2;
+        const { cx, cy } = handleCentre(kind, rect);
         setAttributes(handle, { x: (cx - handleSide / 2).toFixed(2), y: (cy - handleSide / 2).toFixed(2) });
       }
     }

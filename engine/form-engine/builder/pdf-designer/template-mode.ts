@@ -363,9 +363,7 @@ function placeFor(field: PdfTemplateFieldInfo, key: string): DataModelNode {
     path: key,
     sourceKey: field.name,
     kind: field.kind === "checkbox" ? "boolean" : "string",
-    label:
-      (tooltip !== undefined ? (long ? labelFromLongTooltip(tooltip) : tooltip) : undefined) ??
-      humanizeKey(pdfFieldOwnName(field.name)),
+    label: (long ? labelFromLongTooltip(tooltip) : tooltip) ?? humanizeKey(pdfFieldOwnName(field.name)),
     ...(long ? { description: tooltip } : {}),
     ...(field.required ? { required: true } : {})
   };
@@ -445,12 +443,12 @@ export function planTemplateFormFields(
     );
     keys.add(key);
     const node = placeFor(field, key);
-    const radioMax =
-      field.kind === "radio"
-        ? Number.POSITIVE_INFINITY
-        : field.kind === "dropdown" || field.kind === "listbox"
-          ? 0
-          : undefined;
+    let radioMax: number | undefined;
+    if (field.kind === "radio") {
+      radioMax = Number.POSITIVE_INFINITY;
+    } else if (field.kind === "dropdown" || field.kind === "listbox") {
+      radioMax = 0;
+    }
     const built = generateComponents([node], {
       ...options,
       takenIds: ids,
@@ -731,12 +729,12 @@ export function templateFieldBoxesHtml(
     .map((field) => {
       const rect = field.rect!;
       const missing = options.unresolved?.get(field.name);
-      const mapped =
-        missing !== undefined
-          ? " datum-pdf-schematic__field--unresolved"
-          : options.mapped?.has(field.name)
-            ? " datum-pdf-schematic__field--mapped"
-            : "";
+      let mapped = "";
+      if (missing !== undefined) {
+        mapped = " datum-pdf-schematic__field--unresolved";
+      } else if (options.mapped?.has(field.name)) {
+        mapped = " datum-pdf-schematic__field--mapped";
+      }
       const title =
         missing !== undefined
           ? builderText("pdf.field.unresolved", { name: field.name, kind: field.kind, source: missing }, options.text)

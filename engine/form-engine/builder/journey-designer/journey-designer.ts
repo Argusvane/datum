@@ -894,12 +894,12 @@ export function createJourneyDesigner(context: JourneyDesignerContext): JourneyD
     // A review page is never one a question goes onto, whatever the walk says: it places no form field.
     const alwaysTaken = (page: { nodeId: string; node: ComponentNode }): boolean =>
       !isReviewPage(page.node) && (certain ? certainNodes.has(page.nodeId) : !isExitPage(page.node));
-    let target =
-      place === "last"
-        ? [...index.pages].reverse().find(alwaysTaken)
-        : selectedPage && alwaysTaken(selectedPage)
-          ? selectedPage
-          : undefined;
+    let target: (typeof index.pages)[number] | undefined;
+    if (place === "last") {
+      target = [...index.pages].reverse().find(alwaysTaken);
+    } else if (selectedPage && alwaysTaken(selectedPage)) {
+      target = selectedPage;
+    }
     // With no page chosen they get a page of their own, ahead of the page with the form's Submit
     // (below): after it, they would come after the Submit. When that page is the first, they go
     // onto it instead, before its Submit, so the journey still starts where it did.
@@ -1013,11 +1013,10 @@ export function createJourneyDesigner(context: JourneyDesignerContext): JourneyD
     if (!page) {
       return undefined;
     }
-    return isReviewPage(page)
-      ? builderText("journey.step.fields.review", undefined, textOptionsOf(context))
-      : isExitPage(page)
-        ? builderText("journey.step.fields.exit", undefined, textOptionsOf(context))
-        : undefined;
+    if (isReviewPage(page)) {
+      return builderText("journey.step.fields.review", undefined, textOptionsOf(context));
+    }
+    return isExitPage(page) ? builderText("journey.step.fields.exit", undefined, textOptionsOf(context)) : undefined;
   };
 
   const stepRules = (view: JourneyDesignView, stepNodeId: string, journeyId: string): JourneyStepRules | undefined => {
@@ -1031,11 +1030,10 @@ export function createJourneyDesigner(context: JourneyDesignerContext): JourneyD
       builderText(key, values, textOptionsOf(context));
     const named = (to: string): string => {
       const entry = view.index.pages.find((candidate) => candidate.pageId === to);
-      return to === JOURNEY_END
-        ? say("journey.rules.end")
-        : entry
-          ? pageName(entry, form(), context.locale(), context.sources?.(), journeyId)
-          : `“${to}”`;
+      if (to === JOURNEY_END) {
+        return say("journey.rules.end");
+      }
+      return entry ? pageName(entry, form(), context.locale(), context.sources?.(), journeyId) : `“${to}”`;
     };
     // A rule with no condition to a later step (or the end) always holds: nothing after it is
     // tried, so nothing falls through. The walk ignores a rule to an unknown, the same or an
