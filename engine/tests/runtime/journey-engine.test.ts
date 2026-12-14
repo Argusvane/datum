@@ -679,7 +679,7 @@ describe("the journey's checks against the host's server are the engine's", () =
 
   it("the checker spells the runtime's blocking rule alike", () => {
     const rule = /function isBlocking\(error: \{ severity\?: string \| undefined \}\): boolean \{\n([^}]*)\n\}/;
-    const own = rule.exec(sourceOf("../../form-engine/runtime/browser/form-runtime.ts"));
+    const own = rule.exec(sourceOf("../../form-engine/runtime/browser/validation/runtime-error-codes.ts"));
     const spelt = rule.exec(sourceOf("../../form-engine/runtime/browser/journey/journey-server-checks.ts"));
     expect(own).not.toBeNull();
     expect(spelt?.[1]).toBe(own?.[1]);

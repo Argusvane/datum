@@ -25,6 +25,11 @@ import { kernelOptionChoiceOf, kernelOptionPicked } from "../../validation/wasm/
 import { NonScalarAnswerError, WrongShapeAnswerError } from "./runtime-errors.js";
 import type { DraftRestoreResult } from "./form-runtime-types.js";
 
+/** Whether the value path `path` is an answer of the collection entry at `entryPath` (`items[1]`, not `items[10]`). */
+export function inEntry(path: string, entryPath: string): boolean {
+  return path === entryPath || path.startsWith(`${entryPath}.`) || path.startsWith(`${entryPath}[`);
+}
+
 /**
  * A key as one field of a collection's entry (`items[2].sku` -> entry 2, field `sku`), as
  * `kernelEntryKeyParts` reads an entry's key and below the most rows a collection may hold

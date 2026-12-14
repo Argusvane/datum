@@ -85,7 +85,9 @@ const KERNEL = "PDFAcroForm"; // pdf-lib (check-bundles.mjs KERNEL)
 // Raised to 347 when the runtime's answer-shape rules, its submission signing, envelopes and handlers
 // became classes of their own beside FormRuntime: the same code reached through a field, and each
 // class's constructor (351,750 B, 343.5 KB measured), plus 3 KB, rounded up.
-export const budgets = { "datum-engine.js": 347 };
+// Raised to 351 when FormRuntime's validation became classes of their own, each reading the runtime
+// through a host object (347.3 KB measured), plus 3 KB, rounded up.
+export const budgets = { "datum-engine.js": 351 };
 
 export default function guard({ files, read, expect, sourcesOf }) {
   const name = "datum-engine.js";

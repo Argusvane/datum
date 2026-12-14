@@ -350,7 +350,11 @@ for (const [name, budget] of Object.entries(BUDGETS_KB)) {
 // became classes of their own beside FormRuntime: the same code reached through a field, and each
 // class's constructor (measured datum-form.js 235,362 B, datum-builder.js 580,442 B; each gate set
 // about 500 B above).
-const GZIP_GATE = { "datum-form.js": 235_850, "datum-builder.js": 580_950 };
+// Both raised when FormRuntime's validation became classes of their own in runtime/browser/validation:
+// the runs, the go-on attempts, the server's errors and the run's context, each reading the runtime
+// through a host object (measured datum-form.js 236,398 B, datum-builder.js 581,379 B; each gate set
+// about 500 B above).
+const GZIP_GATE = { "datum-form.js": 236_900, "datum-builder.js": 581_900 };
 const pairGzip = (name) =>
   [name, ...coreOf(name.replace(/\.js$/, ""))].reduce(
     (total, part) => total + gzipSync(readFileSync(join(dist, part)), { level: 9, mtime: 0 }).length,
