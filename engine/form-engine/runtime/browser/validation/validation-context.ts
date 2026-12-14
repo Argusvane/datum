@@ -90,7 +90,7 @@ export class ValidationContexts {
    * What the submission leaves out of `values`, as of the last recompute, for the stage's
    * `unsentPaths` and `rowsPosted`: each held answer the fold does not submit, and for a
    * collection that does not submit (hidden and excluded, or cleared) how many rows are posted
-   * all the same, as {@link withRowsWhole} posts them. Nothing where every answer is sent.
+   * all the same, as `CollectionRows.withRowsWhole` posts them. Nothing where every answer is sent.
    */
   private unsentContext(
     values: Readonly<Record<string, unknown>>

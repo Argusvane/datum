@@ -40,23 +40,19 @@ import { applyHiddenValuePolicy } from "../../core/state/hidden-value-policy.js"
 import { sameAnswer } from "../../core/state/answer-shape.js";
 import { parseComponentPath, stringifyComponentPath } from "../../core/tree/component-path.js";
 import { ComponentTree } from "../../core/tree/component-tree.js";
-import { buildRowKeys, collectionPathOf } from "../../core/tree/data-scope.js";
+import { buildRowKeys } from "../../core/tree/data-scope.js";
 import { CollectionRuntime } from "./collection-runtime.js";
+import { CollectionRows, isRowList } from "./collection-rows.js";
 import { ServerErrors } from "./validation/server-errors.js";
 import { ValidationAttempts } from "./validation/validation-attempts.js";
 import { ValidationContexts } from "./validation/validation-context.js";
+import { readWasmOutcome, wasmExecutionFailure, type WasmCheck } from "./validation/wasm-check.js";
 import { FormValidation } from "./validation/form-validation.js";
 import type { JourneyActionOutcome, JourneyActionPage } from "../../core/journey/journey-action.js";
 import { readTypedMonth } from "../../core/localization/typed-answers.js";
 import type { CollectionOperations } from "../../core/schema/collection.js";
-import {
-  rowsCapOf,
-  dataGridSettingsOf,
-  isDataGrid,
-  normalizeDataGrids,
-  rowOperationsOf
-} from "../../core/schema/data-grid.js";
-import { kernelRowFields, kernelUnownedRuleReads } from "../../validation/wasm/portable-kernel.js";
+import { rowsCapOf, normalizeDataGrids } from "../../core/schema/data-grid.js";
+import { kernelUnownedRuleReads } from "../../validation/wasm/portable-kernel.js";
 import { RuntimeOrchestrator } from "./runtime-orchestrator.js";
 import { type DraftStore, type FormDraftSummary } from "../../persistence/core/draft-store.js";
 import { type DraftCompatibilityPolicy } from "../../persistence/core/draft-compatibility.js";
@@ -179,24 +175,6 @@ function sameSubmitRequest(a: unknown, b: unknown): boolean {
 }
 
 /**
- * A sandbox outcome as the ABI shapes it: a list of error records, the values (when sent) as one
- * record, and the run log (when sent) as a list.
- */
-function isWasmOutcomeShape(value: unknown): value is WasmSubmissionOutcome {
-  if (!isRecord(value) || !Array.isArray(value.errors) || !value.errors.every(isRecord)) {
-    return false;
-  }
-  return (
-    (value.values === undefined || isRecord(value.values)) && (value.logs === undefined || Array.isArray(value.logs))
-  );
-}
-
-/** A list of plain objects: rows posted whole at a collection's path (`items: [{ sku: "A" }, {}]`). */
-function isRowList(value: unknown): value is Record<string, unknown>[] {
-  return Array.isArray(value) && value.every((row) => row !== null && typeof row === "object" && !Array.isArray(row));
-}
-
-/**
  * A deep copy of the provenance the element handed `submit`, frozen with its two lists: the hook contexts share it, so one hook pushing a path, or the caller changing
  * its own object after the call, can never change what another hook reads.
  */
@@ -223,21 +201,6 @@ function withProvenance<T extends { agent?: Readonly<AgentProvenance> }>(
     Object.defineProperty(context, "agent", { value: agent, enumerable: true, writable: false, configurable: false });
   }
   return context;
-}
-
-/** One run of the sandbox's check, as `submit` and `checkValues` both make it. */
-interface WasmCheck {
-  /** Its errors after the browser's hidden policy, with `wasm.values-missing` or `wasm.execution_error` as the run came to. */
-  errors: FormError[];
-  sanitizedValues: Record<string, unknown> | undefined;
-  outcome: WasmSubmissionOutcome | undefined;
-  executionError: string | undefined;
-  externalData: Record<string, unknown> | undefined;
-  /** The values it was sent: the hidden-value policy applied, every row drawn whole. */
-  requestValues: Record<string, unknown>;
-  unknownFields: WasmUnknownFieldsMode | undefined;
-  logLevel: WasmLogLevel | undefined;
-  startedAt: number;
 }
 
 /** Absent `dataSourceTimeoutMs`: fifteen seconds. */
@@ -359,6 +322,8 @@ export class FormRuntime {
   private readonly validationContexts: ValidationContexts;
   /** The validation runs: a whole-form run and the check of one field as it is committed. */
   private readonly validation: FormValidation;
+  /** The collections' rows, kept in step with the state's entry keys, and the rows as sent. */
+  private readonly collectionRows: CollectionRows;
   /** Each field of a repeating section's entries -> its key within an entry, read once when needed. */
   private rowKeys: Map<string, string> | undefined;
   /** What the controls know that the stored values cannot say, by value path ({@link setInputState}). */
@@ -522,9 +487,18 @@ export class FormRuntime {
       installedPlugins: () => this.installedPluginsResult
     });
     this.errorStore.setTree(this.tree);
-    this.registerCollections();
+    this.collectionRows = new CollectionRows({
+      form,
+      tree: this.tree,
+      collectionRuntime: this.collectionRuntime,
+      rowsCapValue: this.rowsCapValue,
+      answerShapes: this.answerShapes,
+      stateStore: this.stateStore,
+      orchestrator: () => this.orchestrator
+    });
+    this.collectionRows.registerCollections();
     // A data grid opens with its starting rows, before the first recompute reads them.
-    this.seedInitialRows();
+    this.collectionRows.seedInitialRows();
     this.orchestrator = new RuntimeOrchestrator(this.tree, {
       eventBus: this.eventBus,
       formId: form.id,
@@ -1250,127 +1224,6 @@ export class FormRuntime {
     this.journeyNavigation.reconcile();
   }
 
-  private registerCollections(): void {
-    // Each collection's fields within an entry (`sku`, `address.city`), for a binding that lists
-    // none: what an empty row holds a key for.
-    const rowFields = kernelRowFields(this.form.root);
-    for (const node of [this.form.root, ...this.tree.descendantsOf(this.form.root.id)]) {
-      const binding = node.collection;
-      const collectionPath = collectionPathOf(node);
-      if (binding && collectionPath !== undefined) {
-        // The one reader of row operations: a grid's from its configuration,
-        // a repeating section's from its binding, add and remove but not reorder by default.
-        const operations = rowOperationsOf(node);
-        const listed =
-          Array.isArray(binding.itemFields) && binding.itemFields.length > 0 ? binding.itemFields : undefined;
-        const itemFields =
-          listed ??
-          Object.keys(rowFields)
-            .map((id) => rowFields[id] as { collection: string; suffix: string })
-            .filter((field) => field.collection === collectionPath)
-            .map((field) => field.suffix.slice(1));
-        this.collectionRuntime.register(collectionPath, { componentId: node.id, operations, itemFields });
-      }
-    }
-  }
-
-  /**
-   * Opens every data grid with its starting rows (`initialRows`) when the answers
-   * hold none of its entries: empty rows, each holding a key per field so the row is drawn,
-   * counted toward the grid's most and checked as one (see {@link writeEntryKeys}); it counts
-   * toward the grid's least once it holds an answer. Not marked dirty: nobody typed anything.
-   */
-  private seedInitialRows(): void {
-    for (const [collectionPath, entry] of this.collectionRuntime.collections) {
-      const node = this.tree.find(entry.componentId);
-      if (!node || !isDataGrid(node) || this.collectionRuntime.count(collectionPath) > 0) {
-        continue;
-      }
-      // No more than the collection may hold: a host's cap below the grid's starting rows wins.
-      const initial = Math.min(dataGridSettingsOf(node).initialRows, this.rowsCapValue);
-      for (let index = 0; index < initial; index += 1) {
-        this.collectionRuntime.addRow(collectionPath, this.answerShapes.emptyRow(collectionPath));
-      }
-      if (initial > 0) {
-        this.writeEntryKeys(collectionPath);
-      }
-    }
-  }
-
-  /**
-   * Gives every entry of a collection a key for each of its fields, `undefined` where it holds
-   * no answer: an empty row is then a row to everything that reads the answers by
-   * key — the renderer's row count, the field constraints' per-entry checks and row count, the
-   * per-row calculations — as it is to the kernel, which is sent the row whole
-   * ({@link withRowsWhole}). An undefined answer is left out of everything that crosses JSON.
-   * From entry `from` on: the entries before it already hold their keys.
-   */
-  private writeEntryKeys(collectionPath: string, from = 0): void {
-    const values = this.stateStore.readView().values;
-    const fields = this.collectionRuntime.collections.get(collectionPath)?.itemFields ?? [];
-    const count = this.collectionRuntime.count(collectionPath);
-    for (let index = from; index < count; index += 1) {
-      for (const field of fields) {
-        const key = `${collectionPath}[${index}].${field}`;
-        if (!Object.prototype.hasOwnProperty.call(values, key)) {
-          this.stateStore.setComputedValue(parseComponentPath(key), undefined);
-        }
-      }
-    }
-  }
-
-  /**
-   * Seeds the collection runtime from the entries the answers hold (a draft put back):
-   * each collection's rows rebuilt from its `collection[i].field` keys, then a grid with none
-   * opened with its starting rows again.
-   */
-  private reseedCollections(): void {
-    const values = this.stateStore.readView().values;
-    for (const collectionPath of this.collectionRuntime.collections.keys()) {
-      const rows: Record<string, unknown>[] = [];
-      for (const key of Object.keys(values)) {
-        const entry = entryKeyOf(key, collectionPath, this.rowsCapValue);
-        if (entry === undefined) {
-          continue;
-        }
-        while (rows.length <= entry.index) {
-          rows.push({});
-        }
-        (rows[entry.index] as Record<string, unknown>)[entry.field] = values[key];
-      }
-      this.collectionRuntime.setRows(
-        collectionPath,
-        rows.map((row) => this.answerShapes.emptyRow(collectionPath, row)),
-        { freshKeys: true }
-      );
-      this.writeEntryKeys(collectionPath);
-    }
-    this.seedInitialRows();
-  }
-
-  /**
-   * A collection's rows as the answers hold them: one object per entry the
-   * collection runtime counts, each with a key per field of the entry and every
-   * `collection[i].field` answer the state holds for it — the per-row calculations' values
-   * included, which the orchestrator writes into the state alone. What {@link rows} and the
-   * settled change after a row operation report.
-   */
-  private rowsFromState(collectionPath: string): Record<string, unknown>[] {
-    const count = this.collectionRuntime.count(collectionPath);
-    const rows: Record<string, unknown>[] = [];
-    for (let index = 0; index < count; index += 1) {
-      rows.push(this.answerShapes.emptyRow(collectionPath));
-    }
-    const values = this.stateStore.readView().values;
-    for (const key of Object.keys(values)) {
-      const entry = entryKeyOf(key, collectionPath, this.rowsCapValue);
-      if (entry !== undefined && entry.index < count) {
-        (rows[entry.index] as Record<string, unknown>)[entry.field] = values[key];
-      }
-    }
-    return rows;
-  }
-
   /**
    * A collection's rows written whole at its path (`setValues({ items: [{ sku: "A" }, {}] })`,
    * a prefill or a host's record): they become its entries — in the collection
@@ -1384,7 +1237,7 @@ export class FormRuntime {
     this.collectionRuntime.setRows(collectionPath, rows, { freshKeys: true });
     this.callOffEntryChecks(collectionPath);
     this.stateStore.replaceCollectionValues(collectionPath, rows);
-    this.writeEntryKeys(collectionPath);
+    this.collectionRows.writeEntryKeys(collectionPath);
     // What the controls of the rows replaced said is about answers no longer there.
     for (const key of [...this.inputStates.keys()]) {
       if (entryKeyOf(key, collectionPath, this.rowsCapValue) !== undefined) {
@@ -1392,130 +1245,6 @@ export class FormRuntime {
       }
     }
     this.publishCollectionChanged(collectionPath, "replace");
-  }
-
-  /**
-   * Answers about to be put in wholesale (a draft) with every collection's rows posted whole
-   * (`items: [...]`) read as the entries' keys, as {@link replaceRows} reads them; a
-   * list beside flat keys of its own is dropped, the flat keys winning as in the kernel.
-   */
-  private withRowListsAsKeys(values: Readonly<Record<string, unknown>>): Record<string, unknown> {
-    let out: Record<string, unknown> | undefined;
-    for (const collectionPath of this.collectionRuntime.collections.keys()) {
-      if (!Object.prototype.hasOwnProperty.call(values, collectionPath)) {
-        continue;
-      }
-      const list = values[collectionPath];
-      if (!isRowList(list)) {
-        continue;
-      }
-      out ??= { ...values };
-      delete out[collectionPath];
-      if (Object.keys(values).some((key) => entryKeyOf(key, collectionPath, this.rowsCapValue) !== undefined)) {
-        continue;
-      }
-      list.forEach((row, index) => {
-        const flat = this.answerShapes.flattenRow(collectionPath, row);
-        for (const field of Object.keys(flat)) {
-          (out as Record<string, unknown>)[`${collectionPath}[${index}].${field}`] = flat[field];
-        }
-      });
-    }
-    return out ?? { ...values };
-  }
-
-  /**
-   * The answers as sent to a server, every collection's entries posted as one list at its path:
-   * `items: [{ sku: "A" }, {}]` in place of its `items[i].…` keys, an
-   * empty row as `{}` and no row as `[]`, so the sandbox kernel reads every row the person saw
-   * and counts what the browser drew. `drawn` is the answers as stored with the hidden-value
-   * policy applied: the rows the person saw, which `values` (the sandbox's sanitized answers,
-   * a transform's) may hold no key for when a row is empty. A collection that does not submit
-   * (hidden and excluded, or cleared) is posted only if `values` still holds an answer of it,
-   * and then as a list too. Flat entry keys are never posted; a form without a collection gets
-   * `values` back as it is.
-   */
-  private withRowsWhole(
-    values: Record<string, unknown>,
-    drawn: Readonly<Record<string, unknown>>
-  ): Record<string, unknown> {
-    let out: Record<string, unknown> | undefined;
-    for (const [collectionPath, entry] of this.collectionRuntime.collections) {
-      const state = this.orchestrator.effectiveStates().get(entry.componentId);
-      const submits = state === undefined || (state.submitValue && !state.clearValue);
-      // Every row the person has, even one whose answers the hidden-value policy all withheld:
-      // the browser counts it (`rows.max`, a required cell's rows), so the kernel is sent it as `{}`.
-      let count = submits
-        ? Math.max(this.drawnEntryCount(drawn, collectionPath), this.collectionRuntime.count(collectionPath))
-        : 0;
-      const found: Array<{ key: string; index: number; field: string }> = [];
-      for (const key of Object.keys(values)) {
-        const at = entryKeyOf(key, collectionPath, this.rowsCapValue);
-        if (at === undefined) {
-          continue;
-        }
-        found.push({ key, index: at.index, field: at.field });
-        if (values[key] !== undefined && at.index + 1 > count) {
-          count = at.index + 1;
-        }
-      }
-      if (found.length === 0 && Object.prototype.hasOwnProperty.call(values, collectionPath)) {
-        // Posted whole already (a transform's): left as it is.
-        continue;
-      }
-      if (!submits && count === 0) {
-        if (found.length > 0) {
-          out ??= { ...values };
-          for (const at of found) {
-            delete out[at.key];
-          }
-        }
-        continue;
-      }
-      const rows: Record<string, unknown>[] = [];
-      for (let index = 0; index < count; index += 1) {
-        rows.push({});
-      }
-      for (const at of found) {
-        if (at.index < count && values[at.key] !== undefined) {
-          (rows[at.index] as Record<string, unknown>)[at.field] = values[at.key];
-        }
-      }
-      out ??= { ...values };
-      for (const at of found) {
-        delete out[at.key];
-      }
-      out[collectionPath] = rows;
-    }
-    return out ?? values;
-  }
-
-  /**
-   * The rows the person saw: the answers as stored, form values only, with
-   * the hidden-value policy applied. Read once per submission, for the sandbox's context, a
-   * server check and the envelope alike.
-   */
-  private drawnRowsView(): Record<string, unknown> {
-    return applyHiddenValuePolicy(
-      this.orchestrator.formValues(this.stateStore.readView().values),
-      this.orchestrator.effectiveStates(),
-      (path) => this.orchestrator.componentIdForPath(path),
-      (key) => this.orchestrator.collectionOwnerOf(key),
-      (key) => this.orchestrator.rowFieldOf(key),
-      (key) => this.orchestrator.rowStateOf(key)
-    );
-  }
-
-  /** How many entries of a collection the answers hold a key for (an empty row's keys included). */
-  private drawnEntryCount(values: Readonly<Record<string, unknown>>, collectionPath: string): number {
-    let count = 0;
-    for (const key of Object.keys(values)) {
-      const entry = entryKeyOf(key, collectionPath, this.rowsCapValue);
-      if (entry !== undefined && entry.index + 1 > count) {
-        count = entry.index + 1;
-      }
-    }
-    return count;
   }
 
   private syncCollectionValuesToState(collectionPath: string): void {
@@ -1547,7 +1276,7 @@ export class FormRuntime {
       formId: this.form.id,
       path: parseComponentPath(collectionPath),
       // Read from the state, so each row's calculated values are in it.
-      data: { value: this.rowsFromState(collectionPath) }
+      data: { value: this.collectionRows.rowsFromState(collectionPath) }
     });
   }
 
@@ -1567,7 +1296,7 @@ export class FormRuntime {
    */
   public rows(collectionPath: string): Record<string, unknown>[] {
     return this.collectionRuntime.collections.has(collectionPath)
-      ? this.rowsFromState(collectionPath)
+      ? this.collectionRows.rowsFromState(collectionPath)
       : this.collectionRuntime.list(collectionPath);
   }
 
@@ -1707,7 +1436,7 @@ export class FormRuntime {
       throw new Error(`Collection ${collectionPath} does not allow removing rows`);
     }
     // The rows moved as the answers hold them, calculated values included.
-    this.collectionRuntime.setRows(collectionPath, this.rowsFromState(collectionPath));
+    this.collectionRuntime.setRows(collectionPath, this.collectionRows.rowsFromState(collectionPath));
     const before = this.entryKeys(collectionPath);
     this.collectionRuntime.removeRow(collectionPath, rowIndex);
     this.syncCollectionValuesToState(collectionPath);
@@ -1724,7 +1453,7 @@ export class FormRuntime {
     if (operations.reorder === false) {
       throw new Error(`Collection ${collectionPath} does not allow reordering rows`);
     }
-    this.collectionRuntime.setRows(collectionPath, this.rowsFromState(collectionPath));
+    this.collectionRuntime.setRows(collectionPath, this.collectionRows.rowsFromState(collectionPath));
     const before = this.entryKeys(collectionPath);
     this.collectionRuntime.reorderRow(collectionPath, fromIndex, toIndex);
     this.syncCollectionValuesToState(collectionPath);
@@ -2027,7 +1756,7 @@ export class FormRuntime {
         return false;
       }
       this.replaceRows(key, rows);
-      value = this.rowsFromState(key);
+      value = this.collectionRows.rowsFromState(key);
     } else {
       this.answerShapes.assertScalarAnswer(key, value);
       value = this.answerShapes.storedAnswer(key, value);
@@ -2087,7 +1816,7 @@ export class FormRuntime {
     const next = rows.map((row) =>
       this.answerShapes.emptyRow(collectionPath, this.answerShapes.flattenRow(collectionPath, row))
     );
-    return sameAnswer(this.rowsFromState(collectionPath), next);
+    return sameAnswer(this.collectionRows.rowsFromState(collectionPath), next);
   }
 
   /** One answer written at its key, mirrored into its collection when it is an entry's field. */
@@ -2142,7 +1871,7 @@ export class FormRuntime {
           this.collectionRuntime.rewriteRowsFrom(collectionPath, before, (row) =>
             this.answerShapes.emptyRow(collectionPath, row)
           );
-          this.writeEntryKeys(collectionPath, before);
+          this.collectionRows.writeEntryKeys(collectionPath, before);
         }
       }
     }
@@ -2337,7 +2066,9 @@ export class FormRuntime {
     const currentStep = read.currentStep;
     // Rows a draft holds whole (`items: [...]`) are put back as the entries' keys; typed text of
     // the wrong shape is restored for now, and kept only where its field is on screen.
-    const { values, dropped, typed } = this.answerShapes.draftAnswers(this.withRowListsAsKeys(read.values));
+    const { values, dropped, typed } = this.answerShapes.draftAnswers(
+      this.collectionRows.withRowListsAsKeys(read.values)
+    );
     this.journeyChecks.callOff("cancelled");
     // Every check of one field still out is about answers the draft replaces.
     this.pathRuns.cancelWhere(() => true);
@@ -2362,7 +2093,7 @@ export class FormRuntime {
     // worked out again from the draft's answers, never carried over from the ones before it.
     this.orchestrator.forgetReadable();
     // The rows the draft holds are the rows the form draws.
-    this.reseedCollections();
+    this.collectionRows.reseedCollections();
 
     // Restored state must be recomputed and transiently revalidated. A journey
     // resumes where the draft left it, and only the pages already continued from
@@ -2412,7 +2143,7 @@ export class FormRuntime {
 
   /**
    * Clears the answer at `key` without publishing it: an entry's field keeps its key, unanswered
-   * (as {@link writeEntryKeys} gives one), and is cleared in its collection too; any other key goes.
+   * (as `CollectionRows.writeEntryKeys` gives one), and is cleared in its collection too; any other key goes.
    */
   private clearStoredAnswer(key: string): void {
     for (const collectionPath of this.collectionRuntime.collections.keys()) {
@@ -3251,7 +2982,7 @@ export class FormRuntime {
     const check = await this.runWasmCheck(
       this.wasmValidationHost,
       this.orchestrator.formValues(state.values),
-      () => this.drawnRowsView(),
+      () => this.collectionRows.drawnRowsView(),
       options
     );
     const wasmErrors =
@@ -3307,7 +3038,7 @@ export class FormRuntime {
     // Every row drawn is sent as one list per collection, an empty one included, so the
     // kernel counts what the browser did; the rows drawn are
     // read once, for this and the envelope alike.
-    const wasmValues = this.withRowsWhole(policed, drawn());
+    const wasmValues = this.collectionRows.withRowsWhole(policed, drawn());
     const wasmJourney = this.authoredJourney(this.activeJourney()?.journey.id);
     try {
       const locale = this.stateStore.snapshot().locale;
@@ -3366,47 +3097,16 @@ export class FormRuntime {
         context: wasmContext,
         policy: this.wasmPolicy ?? WasmValidationHost.STRICT_POLICY
       });
-      // The outcome crossed a boundary (a program, a page-assigned host): read as the contract
-      // says it is or not at all. Values as a string or a list would otherwise become the
-      // submission key by key, and null would throw past the gate. A refused outcome is never
-      // kept, so it is not published as the run's response either.
-      if (!isWasmOutcomeShape(returned)) {
-        throw new Error("The sandbox returned an outcome that is not { errors: [...], values?: {...}, logs?: [...] }.");
-      }
-      wasmOutcome = returned;
-      // The browser's hidden-validation policy has the last word on what the sandbox
-      // reports, as it has on the pipeline's: a plugin validator flagging a field the
-      // person cannot see does not block.
-      const kept = wasmOutcome.errors.filter((error) => this.errorPassesHiddenPolicy(error));
-      wasmErrors = kept.map((error, index) => toFormError(error, `wasm_${index}`));
-      sanitizedValues = wasmOutcome.values;
-      if (sanitizedValues === undefined && !wasmErrors.some(isBlocking)) {
-        // The sandbox withholds its sanitized values when it blocked; once that block is
-        // filtered away there is nothing sanitized to submit. Fail closed rather than
-        // deliver the unsanitized answers.
-        wasmErrors.push(
-          toFormError(
-            { code: "wasm.values-missing", stage: "wasm", source: "wasm", severity: "error" },
-            "wasm_values_missing"
-          )
-        );
-      }
+      ({
+        outcome: wasmOutcome,
+        errors: wasmErrors,
+        sanitizedValues
+      } = readWasmOutcome(returned, (error) => this.errorPassesHiddenPolicy(error)));
     } catch (error) {
       // Fail closed: a sandbox or host failure blocks the submission with one
       // deterministic error rather than rejecting the submit() promise.
       wasmExecutionError = error instanceof Error ? error.message : String(error);
-      wasmErrors = [
-        toFormError(
-          {
-            code: "wasm.execution_error",
-            stage: "wasm",
-            source: "wasm",
-            severity: "error",
-            parameters: { message: wasmExecutionError }
-          },
-          "wasm_execution"
-        )
-      ];
+      wasmErrors = [wasmExecutionFailure(wasmExecutionError)];
     }
     return {
       errors: wasmErrors,
@@ -3597,7 +3297,7 @@ export class FormRuntime {
     // after validation has written whatever a transform changed: the sandbox's context, a
     // server check and the envelope all post these rows.
     let drawnRows: Record<string, unknown> | undefined;
-    const drawn = (): Record<string, unknown> => (drawnRows ??= this.drawnRowsView());
+    const drawn = (): Record<string, unknown> => (drawnRows ??= this.collectionRows.drawnRowsView());
 
     if (mode.validate) {
       // Validate the transformed snapshot that is about to be submitted. Only what a transform
@@ -3702,7 +3402,7 @@ export class FormRuntime {
 
     if (mode.serverValidation && this.serverValidationRunner) {
       // The rows as the envelope will post them, an empty one included.
-      const serverValues = this.withRowsWhole(transformedValues, drawn());
+      const serverValues = this.collectionRows.withRowsWhole(transformedValues, drawn());
       const serverResult = await this.serverValidationRunner.run({
         values: serverValues,
         formId: this.form.id,
@@ -3749,7 +3449,7 @@ export class FormRuntime {
     // with no answer, so the rows drawn are read from the answers as stored (`drawn`).
     const submissionValues: Record<string, unknown> = {
       ...kernelJsonAnswers(
-        this.withRowsWhole(
+        this.collectionRows.withRowsWhole(
           applyHiddenValuePolicy(
             transformedValues,
             this.orchestrator.effectiveStates(),

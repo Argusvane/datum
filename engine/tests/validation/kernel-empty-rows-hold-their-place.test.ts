@@ -17,6 +17,7 @@ import { createInProcessWasmValidationHost } from "../../form-engine/validation/
 import { runKernel } from "../../form-engine/validation/wasm/portable-kernel.js";
 import { stringifyComponentPath } from "../../form-engine/core/tree/component-path.js";
 import { runtimeOf, unmountAll } from "../live-chrome-harness.js";
+import type { CollectionRows } from "../../form-engine/runtime/browser/collection-rows.js";
 
 afterEach(unmountAll);
 
@@ -49,11 +50,8 @@ const browserCodes = (runtime: FormRuntime): string[] =>
 
 /** The values the browser posts: rows whole, an empty row as `{}` (what `submit` sends). */
 function envelopeOf(runtime: FormRuntime): Record<string, unknown> {
-  const inner = runtime as unknown as {
-    withRowsWhole(values: Record<string, unknown>, drawn: Record<string, unknown>): Record<string, unknown>;
-    drawnRowsView(): Record<string, unknown>;
-  };
-  return inner.withRowsWhole(runtime.submittableValues(), inner.drawnRowsView());
+  const rows = (runtime as unknown as { collectionRows: CollectionRows }).collectionRows;
+  return rows.withRowsWhole(runtime.submittableValues(), rows.drawnRowsView());
 }
 
 const SUBMIT_CONTEXT = {
