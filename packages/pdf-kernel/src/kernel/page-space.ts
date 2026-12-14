@@ -59,7 +59,7 @@ function visibleBox(page: PDFPage): PageRect {
 export function pageSpace(page: PDFPage): PageSpace {
   const media = page.getMediaBox();
   const box = visibleBox(page);
-  let rotation: 0 | 90 | 180 | 270 = 0;
+  let rotation: 0 | 90 | 180 | 270;
   try {
     rotation = quarterTurn(page.getRotation().angle);
   } catch {
@@ -67,14 +67,16 @@ export function pageSpace(page: PDFPage): PageSpace {
   }
   const { x: cx, y: cy, width: cw, height: ch } = box;
   const turned = rotation === 90 || rotation === 270;
-  const matrix: Matrix =
-    rotation === 90
-      ? [0, 1, -1, 0, cx + cw, cy]
-      : rotation === 180
-        ? [-1, 0, 0, -1, cx + cw, cy + ch]
-        : rotation === 270
-          ? [0, -1, 1, 0, cx, cy + ch]
-          : [1, 0, 0, 1, cx, cy];
+  let matrix: Matrix;
+  if (rotation === 90) {
+    matrix = [0, 1, -1, 0, cx + cw, cy];
+  } else if (rotation === 180) {
+    matrix = [-1, 0, 0, -1, cx + cw, cy + ch];
+  } else if (rotation === 270) {
+    matrix = [0, -1, 1, 0, cx, cy + ch];
+  } else {
+    matrix = [1, 0, 0, 1, cx, cy];
+  }
   return {
     width: turned ? ch : cw,
     height: turned ? cw : ch,

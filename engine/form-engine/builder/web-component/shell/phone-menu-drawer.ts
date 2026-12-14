@@ -50,12 +50,12 @@ export function renderMenu(shell: ShellInternals): void {
     return;
   }
   title.textContent = modeTabLabel(shell, shell.modeMap.get(PRIMARY_BUILDER_MODE)!);
-  const saved =
-    shell.saveStateValue === "unsaved"
-      ? shell.words.text("shell.menu.unsaved")
-      : shell.saveStateValue === "saved"
-        ? shell.words.text("shell.menu.saved")
-        : "";
+  let saved = "";
+  if (shell.saveStateValue === "unsaved") {
+    saved = shell.words.text("shell.menu.unsaved");
+  } else if (shell.saveStateValue === "saved") {
+    saved = shell.words.text("shell.menu.saved");
+  }
   state.textContent = saved;
   state.hidden = saved === "";
   sections.innerHTML = phoneMenuSectionsHtml(phoneMenuSections(shell), shell.words);
@@ -110,18 +110,20 @@ export function phoneMenuSections(shell: ShellInternals): PhoneMenuSection[] {
       const list = documents.list();
       const place = list.findIndex((document) => document.id === active.document!.id);
       const actions: PhoneMenuRow[] = [];
-      if (documents.rename)
+      if (documents.rename) {
         actions.push({
           go: "docaction:rename",
           label: shell.words.text("shell.doc.rename"),
           icon: PHONE_MENU_ICONS.rename
         });
-      if (documents.duplicate)
+      }
+      if (documents.duplicate) {
         actions.push({
           go: "docaction:duplicate",
           label: shell.words.text("shell.doc.duplicate"),
           icon: PHONE_MENU_ICONS.duplicate
         });
+      }
       if (documents.move) {
         actions.push({
           go: "docaction:move-up",
@@ -136,20 +138,22 @@ export function phoneMenuSections(shell: ShellInternals): PhoneMenuSection[] {
           disabled: place < 0 || place >= list.length - 1
         });
       }
-      if (documents.setDefault)
+      if (documents.setDefault) {
         actions.push({
           go: "docaction:default",
           label: shell.words.text("shell.doc.setDefault"),
           icon: PHONE_MENU_ICONS.star,
           disabled: active.document.isDefault === true
         });
-      if (documents.remove)
+      }
+      if (documents.remove) {
         actions.push({
           go: "docaction:remove",
           label: shell.words.text("shell.doc.delete"),
           icon: PHONE_MENU_ICONS.delete,
           danger: true
         });
+      }
       sections.push({ id: "document", heading: shell.words.text("shell.menu.thisDocument", { noun }), rows: actions });
     }
   }
@@ -314,7 +318,13 @@ export function onMenuGo(shell: ShellInternals, row: HTMLElement): void {
       return;
     case "zoom": {
       const zoom = shell.canvasEl.zoom;
-      shell.canvasEl.zoomTo(argument === "in" ? zoom * 1.25 : argument === "out" ? zoom / 1.25 : "fit-width");
+      if (argument === "in") {
+        shell.canvasEl.zoomTo(zoom * 1.25);
+      } else if (argument === "out") {
+        shell.canvasEl.zoomTo(zoom / 1.25);
+      } else {
+        shell.canvasEl.zoomTo("fit-width");
+      }
       return;
     }
     case "file":

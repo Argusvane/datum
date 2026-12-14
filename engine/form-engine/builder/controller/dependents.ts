@@ -260,15 +260,13 @@ export function dependentsOf(source: DependentsSource, componentId: string): Dep
         layouts.set(layoutSite.index, layout);
       }
       const where = PDF_WHERE[reference.kind] ?? (site.binding!.list === "fields" ? "field" : "area");
-      layout.found.push({
-        where,
-        detail:
-          where === "when"
-            ? undefined
-            : where === "node" || where === "text" || where === "expression"
-              ? site.nodeId
-              : site.binding!.name
-      });
+      let detail: string | undefined;
+      if (where === "node" || where === "text" || where === "expression") {
+        detail = site.nodeId;
+      } else if (where !== "when") {
+        detail = site.binding!.name;
+      }
+      layout.found.push({ where, detail });
     }
   }
   // The header and footer, once each, before the journeys: they are the form's own.

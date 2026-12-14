@@ -450,15 +450,16 @@ describe("conditions on PDF layouts in the builder", () => {
     await until(() => element.pdfMode!.ready);
     const canvasRoot = shell(element).querySelector("datum-builder-canvas")!.shadowRoot!;
     const actions = [...canvasRoot.querySelectorAll<HTMLElement>("[data-canvas-bar] button")];
-    const keys = actions.map((button) =>
-      button.hasAttribute("data-suggest-mappings")
-        ? "suggest"
-        : button.hasAttribute("data-create-form-fields")
-          ? "create"
-          : button.hasAttribute("data-preview-pdf")
-            ? "preview"
-            : "other"
-    );
+    const keyOf = (button: HTMLElement): string => {
+      if (button.hasAttribute("data-suggest-mappings")) {
+        return "suggest";
+      }
+      if (button.hasAttribute("data-create-form-fields")) {
+        return "create";
+      }
+      return button.hasAttribute("data-preview-pdf") ? "preview" : "other";
+    };
+    const keys = actions.map(keyOf);
     expect(keys.filter((key) => key !== "other")).toEqual(["suggest", "create"]);
     expect(shell(element).querySelector(".bar-end > [data-preview-pdf]")).not.toBeNull();
     // Offered on a populated form with fields only: a custom layout leaves it hidden.
@@ -479,7 +480,7 @@ describe("conditions on PDF layouts in the builder", () => {
     );
 
     // Letter: a condition typed as a formula, and saved.
-    let panel = await rulesTab(element);
+    await rulesTab(element);
     await typeCondition(element, "subscribe");
     // The default with a condition is advised on, and the box names the advice.
     await until(() => formPanel(element).querySelector('[data-note="rules:when"]'));
@@ -492,7 +493,7 @@ describe("conditions on PDF layouts in the builder", () => {
     // A4: its own condition — none — and nothing of Letter's.
     await element.pdfMode!.selectLayout("a4");
     await until(() => element.layoutId === "a4" && element.pdfMode!.ready);
-    panel = await rulesTab(element);
+    const panel = await rulesTab(element);
     expect(panel.querySelector('[data-rule-section="when"] .rule-state')!.textContent).toBe("off");
     expect(panel.querySelector('[data-rule="when"][data-rule-mode="off"]')!.getAttribute("aria-pressed")).toBe("true");
     expect(panel.querySelector('[data-rule="when"][data-rule-formula]')).toBeNull();

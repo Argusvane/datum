@@ -32,9 +32,12 @@ export function claimedMediaType(claimed: unknown): string {
   const semicolon = claimed.indexOf(";");
   // Every space and invisible character goes, as `attachmentMimeType`'s trim drops them: a type
   // padded with a no-break space or a byte order mark is still the type it names.
-  return (semicolon < 0 ? claimed : claimed.slice(0, semicolon))
-    .replace(/[\u0000-\u0020\u007f-\u00a0\u00ad\s\u180e\u200b-\u200f\u2028-\u202e\u2060-\u206f\ufeff]/gu, "")
-    .toLowerCase();
+  return (
+    (semicolon < 0 ? claimed : claimed.slice(0, semicolon))
+      // eslint-disable-next-line no-control-regex -- the control characters are among what the trim drops.
+      .replace(/[\u0000-\u0020\u007f-\u00a0\u00ad\s\u180e\u200b-\u200f\u2028-\u202e\u2060-\u206f\ufeff]/gu, "")
+      .toLowerCase()
+  );
 }
 
 /** HTML elements a document may open with (a lead of one of these is a page, whatever the claim). */
@@ -323,7 +326,7 @@ export function refusedAttachmentType(claimed: unknown, data?: string, name?: un
   }
   // Markup: look at the document opening only when the first thing is a tag (UTF-16 and a byte order mark read through).
   const probe = sniffText(head.subarray(0, 64));
-  if (!/^[\sï»¿﻿]*</.test(probe)) {
+  if (!/^[\sï»¿\ufeff]*</.test(probe)) {
     return undefined;
   }
   let bytes = head;

@@ -182,8 +182,14 @@ function randomJourney(seed: number, repeatIds = false): Journey {
       const routeCount = Math.floor(next() * 3.4);
       for (let n = 0; n < routeCount; n += 1) {
         const roll = next();
-        const to =
-          roll < 0.12 ? "$end" : roll < 0.2 ? "missing" : pick(Array.from({ length: count }, (_value, at) => `p${at}`));
+        let to: string;
+        if (roll < 0.12) {
+          to = "$end";
+        } else if (roll < 0.2) {
+          to = "missing";
+        } else {
+          to = pick(Array.from({ length: count }, (_value, at) => `p${at}`));
+        }
         routes.push(next() < 0.6 ? { when: cond(), to } : { to });
       }
       if (routes.length > 0) {

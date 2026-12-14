@@ -5,6 +5,8 @@
 import { describe, expect, it } from "vitest";
 
 import { kernelRegexRisky } from "../../form-engine/core/expressions/compile.js";
+import type { Journey } from "../../form-engine/core/schema/journey.js";
+import type { ComponentNode, FormDefinition } from "../../form-engine/core/schema/types.js";
 import { EagerJourneyEngine } from "../../form-engine/runtime/browser/journey-engine-eager.js";
 import { FormRuntime } from "../../form-engine/runtime/browser/form-runtime.js";
 import { SubmissionModeRegistry } from "../../form-engine/core/submission/submission-modes.js";
@@ -15,7 +17,7 @@ import { createInProcessWasmValidationHost } from "../../form-engine/validation/
 function journeyRuntime(riskyPatterns?: "allow" | "refuse") {
   // The pattern is put together as the condition runs, so no literal of it is there to check.
   const when = 'matches(t, concat("(a+", ")+$"))';
-  const root: any = {
+  const root: ComponentNode = {
     id: "form",
     type: "form",
     configuration: {},
@@ -26,14 +28,20 @@ function journeyRuntime(riskyPatterns?: "allow" | "refuse") {
       ]
     }
   };
-  const journey: any = {
+  const journey: Journey = {
     id: "j",
     pages: [
       { id: "p1", components: ["t"], routes: [{ when, to: "$end" }] },
       { id: "p2", components: ["u"] }
     ]
   };
-  const definition: any = { id: "f", version: "1", schemaVersion: "1", root, journey: { journeys: [journey] } };
+  const definition: FormDefinition = {
+    id: "f",
+    version: "1",
+    schemaVersion: "1",
+    root,
+    journey: { journeys: [journey] }
+  };
   const modes = new SubmissionModeRegistry();
   modes.register({ id: "submit", validate: true, sign: false, serverValidation: false });
   return new FormRuntime(definition, {
@@ -42,7 +50,7 @@ function journeyRuntime(riskyPatterns?: "allow" | "refuse") {
     journeyEngine: EagerJourneyEngine,
     wasmValidationHost: createInProcessWasmValidationHost([]),
     ...(riskyPatterns ? { riskyPatterns } : {})
-  } as any);
+  });
 }
 
 describe("a journey route condition refuses a risky pattern built at run time", () => {

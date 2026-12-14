@@ -7,7 +7,7 @@
 // and the page prints to a PDF. Pictures of the first page of each case go to --shots.
 //   node tests/print-check.mjs [--port 5304] [--shots dir]            (ports 5300-5319)
 import { createServer } from "node:http";
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";

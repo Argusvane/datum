@@ -577,25 +577,32 @@ const NOT_WRITABLE_HINTS: Readonly<Record<WhyNotWritable, string>> = {
     "This field belongs to another page of the journey; move there with try_it { action: 'navigate' }, then fill it."
 };
 
+/** What a refused field is, as the refusal's message says it. */
+function notWritableWhat(why: WhyNotWritable, unfillableKind: UnfillableKind | undefined): string {
+  switch (why) {
+    case "hidden":
+      return "is hidden right now";
+    case "disabled":
+      return "is disabled";
+    case "readonly":
+      return "is read-only";
+    case "calculated":
+      return "is worked out by the form";
+    case "group":
+      return "is a container";
+    case "presentation":
+      return "belongs to another page of the journey";
+    default:
+      return `cannot be filled by an assistant (${unfillableKind ?? "unfillable"})`;
+  }
+}
+
 export function notWritableRefusal(path: string, why: WhyNotWritable, unfillableKind?: UnfillableKind): ItemRefusal {
   const details: Record<string, unknown> = { path, reason: why };
   if (unfillableKind !== undefined) {
     details.unfillableKind = unfillableKind;
   }
-  const what =
-    why === "hidden"
-      ? "is hidden right now"
-      : why === "disabled"
-        ? "is disabled"
-        : why === "readonly"
-          ? "is read-only"
-          : why === "calculated"
-            ? "is worked out by the form"
-            : why === "group"
-              ? "is a container"
-              : why === "presentation"
-                ? "belongs to another page of the journey"
-                : `cannot be filled by an assistant (${unfillableKind ?? "unfillable"})`;
+  const what = notWritableWhat(why, unfillableKind);
   return {
     code: "not-writable",
     message: `The tried field '${path}' ${what}.`,
@@ -686,7 +693,12 @@ export function noSuchRowRefusal(collection: string, index: number, rows: number
 }
 
 export function rowsLockedRefusal(collection: string, operation: "add" | "remove" | "replace"): ItemRefusal {
-  const done = operation === "add" ? "added" : operation === "remove" ? "removed" : "replaced";
+  let done = "replaced";
+  if (operation === "add") {
+    done = "added";
+  } else if (operation === "remove") {
+    done = "removed";
+  }
   return {
     code: "rows-locked",
     message: `Rows of '${collection}' cannot be ${done}.`,
@@ -767,13 +779,14 @@ export function displayOf(model: RenderComponentModel, kind: FieldKind, value: u
   if (kind === "choice") {
     return typeof value === "string" && value !== "" ? cutString(labelOf(value), LABEL_CAP) : undefined;
   }
-  const picked = Array.isArray(value)
-    ? value.map(String)
-    : typeof value === "object" && value !== null
-      ? Object.entries(value as Record<string, unknown>)
-          .filter(([, on]) => on === true)
-          .map(([key]) => key)
-      : [];
+  let picked: string[] = [];
+  if (Array.isArray(value)) {
+    picked = value.map(String);
+  } else if (typeof value === "object" && value !== null) {
+    picked = Object.entries(value as Record<string, unknown>)
+      .filter(([, on]) => on === true)
+      .map(([key]) => key);
+  }
   return picked.length > 0 ? cutString(picked.map(labelOf).join(", "), VALUE_CAP) : undefined;
 }
 

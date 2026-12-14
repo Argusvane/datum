@@ -120,7 +120,13 @@ export function kernelNumberCall(name: string, args: unknown[]): unknown {
       } else if (name === "roundTo") {
         return undefined;
       }
-      return kernelNumberRound(n, scale, name === "roundTo" ? 0 : name === "roundUp" ? 1 : 2);
+      let mode = 2;
+      if (name === "roundTo") {
+        mode = 0;
+      } else if (name === "roundUp") {
+        mode = 1;
+      }
+      return kernelNumberRound(n, scale, mode);
     }
     case "modulo": {
       const a = kernelNumberRead(args[0]);

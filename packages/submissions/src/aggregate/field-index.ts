@@ -89,13 +89,14 @@ function optionsOf(node: ComponentNode): string[] | undefined {
     return undefined;
   }
   const values = options
-    .map((option) =>
-      typeof option === "string"
-        ? option
-        : option && typeof option === "object" && "value" in option
-          ? String((option as { value: unknown }).value)
-          : undefined
-    )
+    .map((option) => {
+      if (typeof option === "string") {
+        return option;
+      }
+      return option && typeof option === "object" && "value" in option
+        ? String((option as { value: unknown }).value)
+        : undefined;
+    })
     .filter((value): value is string => value !== undefined);
   return values.length > 0 ? values : undefined;
 }

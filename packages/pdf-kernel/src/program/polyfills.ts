@@ -52,12 +52,14 @@ export function installPdfProgramPolyfills(
         if (!input) {
           return "";
         }
-        const bytes =
-          input instanceof Uint8Array
-            ? input
-            : ArrayBuffer.isView(input)
-              ? new Uint8Array(input.buffer, input.byteOffset, input.byteLength)
-              : new Uint8Array(input);
+        let bytes: Uint8Array;
+        if (input instanceof Uint8Array) {
+          bytes = input;
+        } else if (ArrayBuffer.isView(input)) {
+          bytes = new Uint8Array(input.buffer, input.byteOffset, input.byteLength);
+        } else {
+          bytes = new Uint8Array(input);
+        }
         const encoding = this.encoding;
         if (encoding === "utf-16be" || encoding === "utf-16le" || encoding === "utf-16" || encoding === "ucs-2") {
           const little = encoding === "utf-16le";
@@ -128,7 +130,7 @@ export function installPdfProgramPolyfills(
   }
   if (typeof scope.setTimeout === "undefined") {
     scope.setTimeout = (callback: (...args: unknown[]) => void, _delay?: number, ...args: unknown[]): number => {
-      Promise.resolve().then(() => callback(...args));
+      void Promise.resolve().then(() => callback(...args));
       return 0;
     };
     scope.clearTimeout = (): void => undefined;

@@ -42,12 +42,12 @@ const env = (values: object) => ({
 });
 
 it("a page check's hook sees the checked page's answers and the pages before it, not the pages after", async () => {
-  const seen: Array<{ page?: string; values: Record<string, unknown> }> = [];
+  const seen: Array<{ page?: string | undefined; values: Record<string, unknown> }> = [];
   const runner = new ServerValidationRunner([
     {
       id: "h",
       version: "1",
-      async validate(ctx: any) {
+      async validate(ctx) {
         seen.push({ page: ctx.scope?.pageId, values: { ...ctx.values } });
         return {
           errors: [

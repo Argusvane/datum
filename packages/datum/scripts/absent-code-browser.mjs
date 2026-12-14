@@ -429,7 +429,9 @@ async function scenario(feature, kind, run, timeoutMs = SCENARIO_TIMEOUT_MS) {
           for (const cleanup of scope.cleanups) {
             try {
               cleanup();
-            } catch {}
+            } catch {
+              // A cleanup that throws does not stop the others, or the timeout's resolve.
+            }
           }
           resolve();
         }, timeoutMs);

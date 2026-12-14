@@ -89,7 +89,10 @@ function pdfTemplatedTexts(pdf: PdfConfiguration | undefined): Set<string> {
     }
     for (const list of ["fields", "areas"] as const) {
       for (const binding of Array.isArray(layout[list]) ? (layout[list] as unknown[]) : []) {
-        const key = isRecord(binding) ? (list === "fields" ? binding.pdfField : binding.id) : undefined;
+        let key: unknown;
+        if (isRecord(binding)) {
+          key = list === "fields" ? binding.pdfField : binding.id;
+        }
         if (
           typeof key === "string" &&
           isRecord(binding) &&

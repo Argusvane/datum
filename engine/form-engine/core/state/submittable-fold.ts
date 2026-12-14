@@ -348,9 +348,10 @@ export interface KernelFoldResult {
  * submitted keys. QuickJS gives records built with the same sequence of new keys one shared
  * shape chain, and inserting a second dictionary's worth of the same ten thousand keys is
  * quadratic; a unique non-enumerable symbol first makes each record's chain its own. The symbol is invisible to `Object.keys`, spread, `JSON` and `in`-free
- * reads, so no output byte changes.
+ * reads, so no output byte changes. `T` is the record the caller fills, read from its cast or the
+ * slot the record goes into.
  */
-export function kernelRecord(): any {
+export function kernelRecord<T extends object = Record<string, never>>(): T {
   const record = Object.create(null);
   Object.defineProperty(record, Symbol(), { value: 0, enumerable: false });
   return record;
@@ -374,7 +375,10 @@ export function kernelOwn<T>(record: Record<string, T>, key: string): T | undefi
  */
 export function kernelJsonValue(value: unknown): unknown {
   if (typeof value === "number") {
-    return Number.isFinite(value) ? (value === 0 ? 0 : value) : null;
+    if (!Number.isFinite(value)) {
+      return null;
+    }
+    return value === 0 ? 0 : value;
   }
   if (value === null || typeof value !== "object") {
     return value;

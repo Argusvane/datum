@@ -135,6 +135,12 @@ function explain(options: CliOptions, io: CliIo): ExitCode {
   return EXIT.pass;
 }
 
+function runsOn(vector: Vector, runner: "program" | "endpoint" | "builder" | "parity"): boolean {
+  if (runner === "endpoint") return runsOnEndpoint(vector);
+  if (runner === "builder") return runsOnBuilder(vector);
+  return vector.applies[runner] !== false;
+}
+
 function explainText(vector: Vector): string {
   const lines = [
     `${vector.id}  ${vector.title}`,
@@ -143,13 +149,7 @@ function explainText(vector: Vector): string {
     `  expects: ${vector.predicate ?? describeExpectation(vector.expect, CUSTOM_PREDICATES)}`,
     `  runs on: ${
       (["program", "endpoint", "builder", "parity"] as const)
-        .filter((runner) =>
-          runner === "endpoint"
-            ? runsOnEndpoint(vector)
-            : runner === "builder"
-              ? runsOnBuilder(vector)
-              : vector.applies[runner] !== false
-        )
+        .filter((runner) => runsOn(vector, runner))
         .map(String)
         .concat(vector.class === "output" ? ["pdf"] : [])
         .join(", ") || "nothing yet"
@@ -238,6 +238,9 @@ async function run(options: CliOptions, io: CliIo, hooks: CliHooks): Promise<Exi
   const manifestAbi = options.manifest !== undefined ? manifestAbiOf(options.manifest) : undefined;
   const golden = options.golden !== undefined ? goldenFrom(options.golden) : undefined;
   const plugins = options.plugins.map(pluginFrom);
+  let modes: ("program" | "parity")[] = ["program"];
+  if (options.all) modes = ["program", "parity"];
+  else if (options.parity) modes = ["parity"];
 
   let report: Report | undefined =
     program === undefined
@@ -254,7 +257,7 @@ async function run(options: CliOptions, io: CliIo, hooks: CliHooks): Promise<Exi
           gate: options.gate,
           failOn: options.failOn,
           heavy: options.heavy,
-          modes: options.all ? ["program", "parity"] : options.parity ? ["parity"] : ["program"],
+          modes,
           ...(engine !== undefined ? { engine } : {}),
           argv: options.argv
         });

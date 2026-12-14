@@ -39,6 +39,7 @@ export const CUSTOM_PREDICATES: Record<string, CustomPredicate> = {
         for (const entry of list) {
           const where =
             entry !== null && typeof entry === "object" ? (entry as Record<string, unknown>)["where"] : undefined;
+          // eslint-disable-next-line no-control-regex -- a control character in a where is what this check refuses.
           if (typeof where === "string" && (where.length > 80 || /[\u0000-\u001f\u007f\u2028\u2029]/.test(where))) {
             return {
               pass: false,

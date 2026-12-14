@@ -224,7 +224,12 @@ export function remapCellMarks(
 
 /** The index map after the row at `removed` left: rows above it move down by one. */
 export function afterRowRemoved(removed: number): (index: number) => number | undefined {
-  return (index) => (index === removed ? undefined : index > removed ? index - 1 : index);
+  return (index) => {
+    if (index === removed) {
+      return undefined;
+    }
+    return index > removed ? index - 1 : index;
+  };
 }
 
 /** The index map after the row at `from` moved to `to` (the runtime's `reorderRow`). */

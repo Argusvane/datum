@@ -147,9 +147,12 @@ export function withLanguageLabel(
   const current = config ?? {};
   return {
     ...current,
-    supportedLocales: supportedLocaleEntries(current).map((entry) =>
-      entry.code === code ? (label.trim() ? { code, label: label.trim() } : { code }) : entry
-    )
+    supportedLocales: supportedLocaleEntries(current).map((entry) => {
+      if (entry.code !== code) {
+        return entry;
+      }
+      return label.trim() ? { code, label: label.trim() } : { code };
+    })
   };
 }
 

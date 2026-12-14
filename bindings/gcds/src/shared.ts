@@ -34,6 +34,7 @@ export const valueOf = (event: Event): string =>
  * never accepting what that one refuses.
  */
 export function isSafeAddress(value: string): boolean {
+  // eslint-disable-next-line no-control-regex -- drops the control characters and spaces a browser ignores in a URL's scheme
   const normalized = value.replace(/[\u0000-\u0020\u007f-\u009f]/g, "");
   const scheme = /^([a-z][a-z0-9+.-]*):/i.exec(normalized);
   if (scheme) {

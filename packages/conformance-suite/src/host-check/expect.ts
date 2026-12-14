@@ -51,6 +51,12 @@ export function expectCode(reply: Reply, expected: string | readonly string[], w
   );
 }
 
+/** What a header test expects, as the failure message words it. */
+function describeTest(test: string | RegExp | ((value: string) => boolean)): string {
+  if (typeof test === "string") return JSON.stringify(test);
+  return test instanceof RegExp ? String(test) : "another value";
+}
+
 /**
  * The header is present (and, when `test` is given, its first value equals the string, matches the
  * whole pattern, or passes the function). Returns the value.
@@ -68,12 +74,14 @@ export function expectHeader(
       `${what !== undefined ? `${what}: ` : ""}no ${name} header on ${reply.describe()} (headers: ${reply.headerNames().join(", ")})`
   );
   if (test !== undefined) {
-    const ok =
-      typeof test === "string" ? value === test : test instanceof RegExp ? wholeMatch(test, value) : test(value);
+    let ok: boolean;
+    if (typeof test === "string") ok = value === test;
+    else if (test instanceof RegExp) ok = wholeMatch(test, value);
+    else ok = test(value);
     check(
       ok,
       () =>
-        `${what !== undefined ? `${what}: ` : ""}${name} is ${JSON.stringify(value)}, expected ${typeof test === "string" ? JSON.stringify(test) : test instanceof RegExp ? String(test) : "another value"}`
+        `${what !== undefined ? `${what}: ` : ""}${name} is ${JSON.stringify(value)}, expected ${describeTest(test)}`
     );
   }
   return value;

@@ -46,7 +46,10 @@ function familyOf(node: DataModelNode): Family {
     case "object":
       return node.format === "flags" ? "flags" : "object";
     case "array":
-      return node.items?.kind === "object" ? "list-of-objects" : node.items?.kind === "file" ? "files" : "list";
+      if (node.items?.kind === "object") {
+        return "list-of-objects";
+      }
+      return node.items?.kind === "file" ? "files" : "list";
     case "file":
       return "file";
     default:

@@ -122,18 +122,17 @@ describe("form chrome schema — reading the form's authored block", () => {
 
   it("names every part type once", () => {
     expect(new Set(FORM_CHROME_PART_TYPES).size).toBe(FORM_CHROME_PART_TYPES.length);
+    // What each part type needs beside its id and type.
+    const needs: Record<string, Record<string, unknown>> = {
+      image: { src: "/x.png" },
+      heading: { text: "x" },
+      text: { text: "x" },
+      html: { html: "<p>x</p>" },
+      group: { parts: [] }
+    };
     for (const type of FORM_CHROME_PART_TYPES) {
       const id = `part_${type}`;
-      const sample =
-        type === "image"
-          ? { id, type, src: "/x.png" }
-          : type === "heading" || type === "text"
-            ? { id, type, text: "x" }
-            : type === "html"
-              ? { id, type, html: "<p>x</p>" }
-              : type === "group"
-                ? { id, type, parts: [] }
-                : { id, type };
+      const sample = { id, type, ...needs[type] };
       expect(readFormChromePart(sample)?.type).toBe(type);
     }
   });

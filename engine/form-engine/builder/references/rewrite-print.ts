@@ -121,7 +121,12 @@ export function clearPrintSlotReferences(
     const before = reference.target.text as string;
     const [, , band, slot] = reference.site.path as [string, string, "header" | "footer", "start" | "end"];
     const stripped = strip(before);
-    const after = stripped === before ? before : hasPlaceholder(stripped) ? stripped : undefined;
+    let after: string | undefined;
+    if (stripped === before) {
+      after = before;
+    } else if (hasPlaceholder(stripped)) {
+      after = stripped;
+    }
     slots.set(reference.site.property!, { band, slot, before, after });
     if (after !== before) {
       nextPrint ??= structuredClone(print!);

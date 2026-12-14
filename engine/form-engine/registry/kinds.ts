@@ -226,12 +226,12 @@ export function definitionKindsFor(
     const fromOffer =
       offered !== undefined && Object.prototype.hasOwnProperty.call(offered, type) ? offered[type] : undefined;
     const fromCurrent = held !== undefined && Object.prototype.hasOwnProperty.call(held, type) ? held[type] : undefined;
-    const base =
-      typeof fromOffer === "string" && kernelIsKindBase(fromOffer)
-        ? fromOffer
-        : typeof fromCurrent === "string" && kernelIsKindBase(fromCurrent)
-          ? fromCurrent
-          : undefined;
+    let base: string | undefined;
+    if (typeof fromOffer === "string" && kernelIsKindBase(fromOffer)) {
+      base = fromOffer;
+    } else if (typeof fromCurrent === "string" && kernelIsKindBase(fromCurrent)) {
+      base = fromCurrent;
+    }
     if (base !== undefined) {
       Object.defineProperty(out, type, { value: base, enumerable: true, writable: true, configurable: true });
     }

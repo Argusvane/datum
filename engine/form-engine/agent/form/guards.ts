@@ -254,25 +254,32 @@ const NOT_WRITABLE_HINTS: Readonly<Record<WhyNotWritable, string>> = {
   presentation: "This field belongs to the page's presentation and cannot be written by an assistant."
 };
 
+/** What a refused field is, as the refusal's message says it. */
+function notWritableWhat(reason: WhyNotWritable, unfillableKind: UnfillableKind | undefined): string {
+  switch (reason) {
+    case "hidden":
+      return "is hidden right now";
+    case "disabled":
+      return "is disabled";
+    case "readonly":
+      return "is read-only";
+    case "calculated":
+      return "is worked out by the form";
+    case "group":
+      return "is a container";
+    case "presentation":
+      return "belongs to the page's presentation";
+    default:
+      return `cannot be filled by an assistant (${unfillableKind ?? "unfillable"})`;
+  }
+}
+
 export function notWritable(path: string, reason: WhyNotWritable, unfillableKind?: UnfillableKind): Refusal {
   const details: Record<string, unknown> = { path, reason };
   if (unfillableKind !== undefined) {
     details.unfillableKind = unfillableKind;
   }
-  const what =
-    reason === "hidden"
-      ? "is hidden right now"
-      : reason === "disabled"
-        ? "is disabled"
-        : reason === "readonly"
-          ? "is read-only"
-          : reason === "calculated"
-            ? "is worked out by the form"
-            : reason === "group"
-              ? "is a container"
-              : reason === "presentation"
-                ? "belongs to the page's presentation"
-                : `cannot be filled by an assistant (${unfillableKind ?? "unfillable"})`;
+  const what = notWritableWhat(reason, unfillableKind);
   return { code: "not-writable", message: `The field '${path}' ${what}.`, hint: NOT_WRITABLE_HINTS[reason], details };
 }
 
@@ -295,7 +302,12 @@ export function noSuchRow(collection: string, index: number, rows: number): Refu
 }
 
 export function rowsLocked(collection: string, operation: "add" | "remove" | "replace"): Refusal {
-  const done = operation === "add" ? "added" : operation === "remove" ? "removed" : "replaced";
+  let done = "replaced";
+  if (operation === "add") {
+    done = "added";
+  } else if (operation === "remove") {
+    done = "removed";
+  }
   return {
     code: "rows-locked",
     message: `Rows of '${collection}' cannot be ${done}.`,

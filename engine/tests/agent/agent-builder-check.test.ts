@@ -224,7 +224,7 @@ describe("check_form: limits that contradict each other", () => {
 
 describe("check_form: what the page holds", () => {
   it("runs the lint once the editor's chunk is on the page, at the same revision", async () => {
-    let module: FormulaEditorModule | undefined;
+    let module: FormulaEditorModule | undefined = undefined;
     const builder = agentBuilder({ host: { formulaEditorLoaded: () => module } });
     const before = okOf(await builder.execute("check_form", {}));
     expect(before.skipped).toContainEqual({ area: "lint", reason: "chunk-unavailable" });
@@ -291,7 +291,7 @@ describe("check_form: what the page holds", () => {
 
   it("skips the journey area until its chunk is on the page, then reports its diagnostics", async () => {
     const controller = contactRequestController();
-    let diagnostics: JourneyDiagnostic[] | undefined;
+    let diagnostics: JourneyDiagnostic[] | undefined = undefined;
     const stub = uiStub();
     const ui = { ...stub.ui, journeyDiagnostics: () => diagnostics, workspaceProblems: () => ({ journeys: 2 }) };
     const builder = agentBuilder({ controller, ui, host: { definition: withJourney(controller) } });

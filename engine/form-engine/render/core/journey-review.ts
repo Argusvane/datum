@@ -289,9 +289,20 @@ export function buildReviewModel(input: ReviewModelInput): ReviewModel | undefin
     const label = labelOf(question);
     const errors = asked !== undefined ? [...new Set([...blocking(asked), ...blocking(model)])] : blocking(model);
     const required = question.accessibility.required || model.accessibility.required;
-    const status: ReviewRowStatus = !answer.empty ? "answered" : required ? "missing" : "notProvided";
+    let status: ReviewRowStatus;
+    if (!answer.empty) {
+      status = "answered";
+    } else {
+      status = required ? "missing" : "notProvided";
+    }
     if (status === "notProvided" && settings.emptyOptional === "omit" && errors.length === 0) {
       return undefined;
+    }
+    let value: string;
+    if (status === "answered") {
+      value = answer.text;
+    } else {
+      value = status === "notProvided" ? text("notProvided") : "";
     }
     const row: ReviewRow = {
       kind: "row",
@@ -300,7 +311,7 @@ export function buildReviewModel(input: ReviewModelInput): ReviewModel | undefin
       valuePath: model.valuePath,
       pageId,
       label,
-      value: status === "answered" ? answer.text : status === "notProvided" ? text("notProvided") : "",
+      value,
       status,
       errors
     };
@@ -454,12 +465,14 @@ export function buildReviewModel(input: ReviewModelInput): ReviewModel | undefin
         ? resolveText(page.title, addressOf.journeyPage(view.journeyId, pageId, "title"), locale, sources)
         : undefined;
     const first = items[0] as ReviewItem;
-    const title =
-      authored !== undefined && authored.trim() !== ""
-        ? authored
-        : first.kind === "row"
-          ? first.label
-          : (byId.get(first.componentId)?.label ?? "");
+    let title: string;
+    if (authored !== undefined && authored.trim() !== "") {
+      title = authored;
+    } else if (first.kind === "row") {
+      title = first.label;
+    } else {
+      title = byId.get(first.componentId)?.label ?? "";
+    }
     sections.push({ pageId, title, items });
   }
   return { journeyId: view.journeyId, pageId: view.pageId, sections };

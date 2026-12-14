@@ -8,7 +8,6 @@
 // error is listed with no link.
 
 const LINKS = "[data-datum-summary] a[href]";
-const ids = (list) => list.map((d) => d.id);
 
 async function follow(t, hasText) {
   await t.page.locator(LINKS, { hasText }).first().click();

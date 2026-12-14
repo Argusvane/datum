@@ -48,9 +48,9 @@ describe("journeys in the element: moves, change reports and draft stores", () =
   });
 
   it("what was typed on a page is reported before the page change is", async () => {
-    const saved: any[] = [];
+    const saved: { values: Record<string, unknown> }[] = [];
     const store = {
-      async save(d: any) {
+      async save(d: unknown) {
         saved.push(JSON.parse(JSON.stringify(d)));
       },
       async load() {

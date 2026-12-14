@@ -93,7 +93,12 @@ export function syncSettingsSources(shell: ShellInternals): void {
   }
   host.innerHTML = `<ul class="source-list">${ids
     .map((id) => {
-      const state = simulated.has(id) ? "simulated" : provided.has(id) ? "host" : "missing";
+      let state: "simulated" | "host" | "missing" = "missing";
+      if (simulated.has(id)) {
+        state = "simulated";
+      } else if (provided.has(id)) {
+        state = "host";
+      }
       const word = shell.words.text(`settings.sources.state.${state}` as BuilderTextKey);
       const box =
         editing?.id === id

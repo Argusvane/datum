@@ -318,7 +318,10 @@ function isBlankBranch(value: unknown): boolean {
 
 /** How many entries a keyword's value holds, for the expansion budget. */
 function sizeOf(value: unknown): number {
-  return isRecord(value) ? Object.keys(value).length : Array.isArray(value) ? value.length : 0;
+  if (isRecord(value)) {
+    return Object.keys(value).length;
+  }
+  return Array.isArray(value) ? value.length : 0;
 }
 
 /** Charges `work` to the read's expansion budget, and throws past `MAX_SCHEMA_EXPANSION`. */
@@ -348,7 +351,10 @@ const SINGLE_VALUED: ReadonlySet<string> = new Set(["pattern", "format"]);
 
 /** The values a schema allows, when it lists them (`const` or `enum`). */
 function allowedValues(schema: Record<string, unknown>): readonly unknown[] | undefined {
-  return "const" in schema ? [schema.const] : Array.isArray(schema.enum) ? schema.enum : undefined;
+  if ("const" in schema) {
+    return [schema.const];
+  }
+  return Array.isArray(schema.enum) ? schema.enum : undefined;
 }
 
 /**
@@ -631,7 +637,10 @@ function allOfParts(schemas: ReadonlySet<unknown>): unknown {
     return false;
   }
   const parts = [...schemas].filter(isRecord);
-  return parts.length === 0 ? true : parts.length === 1 ? parts[0] : { allOf: parts };
+  if (parts.length === 0) {
+    return true;
+  }
+  return parts.length === 1 ? parts[0] : { allOf: parts };
 }
 
 /** Whether an object schema is the attachment a file field stores (`{ storage, name, type, size }`). */
@@ -747,11 +756,12 @@ function read(
   }
 
   // The type, stated or implied.
-  const types = Array.isArray(schema.type)
-    ? schema.type.filter((type): type is string => typeof type === "string")
-    : typeof schema.type === "string"
-      ? [schema.type]
-      : [];
+  let types: string[] = [];
+  if (Array.isArray(schema.type)) {
+    types = schema.type.filter((type): type is string => typeof type === "string");
+  } else if (typeof schema.type === "string") {
+    types = [schema.type];
+  }
   nullable ||= types.includes("null");
   const nonNull = types.filter((type) => type !== "null");
   let kind: DataModelKind;

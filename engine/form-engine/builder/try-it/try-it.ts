@@ -403,16 +403,18 @@ function wasmHtml(server: TryPanelView["server"], words: BuilderWords): string {
   const status = server.status;
   const checked = server.on || status === "loading";
   const disabled = status === "none" || status === "loading";
-  const said =
-    status === "none"
-      ? words.text("try.wasm.none")
-      : status === "idle"
-        ? words.text("try.wasm.idle")
-        : status === "loading"
-          ? words.text("try.wasm.loading")
-          : status === "ready"
-            ? words.text("try.wasm.ready", { label: server.label })
-            : words.text("try.wasm.failed", { reason: server.reason ?? words.text("try.wasm.didNotLoad") });
+  let said: string;
+  if (status === "none") {
+    said = words.text("try.wasm.none");
+  } else if (status === "idle") {
+    said = words.text("try.wasm.idle");
+  } else if (status === "loading") {
+    said = words.text("try.wasm.loading");
+  } else if (status === "ready") {
+    said = words.text("try.wasm.ready", { label: server.label });
+  } else {
+    said = words.text("try.wasm.failed", { reason: server.reason ?? words.text("try.wasm.didNotLoad") });
+  }
   return `
       <div class="try-wasm" role="group" aria-labelledby="try-wasm-title" data-try-wasm="${status}">
         <p class="try-subtitle" id="try-wasm-title">${esc(words.text("try.wasm.title"))}</p>
@@ -487,6 +489,16 @@ export function tryPanelHtml(view: TryPanelDrawn, given: BuilderWords = ENGLISH_
   const server = view.server;
   // With a PDF card, Preview PDF and Clear answers are its own; Show the form keeps Print.
   const pdfCard = view.pdfCard !== undefined && view.pdf;
+  let serverResults = "";
+  if (server.on) {
+    if (server.busy) {
+      serverResults = `<p class="try-subtitle">${esc(words.text("try.server"))}</p><p class="try-note">${esc(words.text("try.server.checking"))}</p>`;
+    } else if (server.failure) {
+      serverResults = `<p class="try-subtitle">${esc(words.text("try.server"))}</p><p class="try-error">${esc(server.failure)}</p>`;
+    } else if (server.problems !== undefined) {
+      serverResults = `<p class="try-subtitle">${esc(words.text("try.server"))}</p>${problemsHtml(server.problems, words.text("try.server.ok"))}`;
+    }
+  }
   return `
     <div class="try-sheet-head">
       <h2 class="try-sheet-title" tabindex="-1" data-try-sheet-title>${esc(words.text("try.title"))}</h2>
@@ -518,17 +530,7 @@ export function tryPanelHtml(view: TryPanelDrawn, given: BuilderWords = ENGLISH_
       ${wasmHtml(server, words)}
       <div class="try-results" aria-live="polite" data-try-results>
         ${view.problems !== undefined ? `<p class="try-subtitle">${esc(words.text("try.browser"))}</p>${problemsHtml(view.problems, words.text("try.noProblems"))}` : ""}
-        ${
-          server.on
-            ? server.busy
-              ? `<p class="try-subtitle">${esc(words.text("try.server"))}</p><p class="try-note">${esc(words.text("try.server.checking"))}</p>`
-              : server.failure
-                ? `<p class="try-subtitle">${esc(words.text("try.server"))}</p><p class="try-error">${esc(server.failure)}</p>`
-                : server.problems !== undefined
-                  ? `<p class="try-subtitle">${esc(words.text("try.server"))}</p>${problemsHtml(server.problems, words.text("try.server.ok"))}`
-                  : ""
-            : ""
-        }
+        ${serverResults}
       </div>
     </section>
     <section class="try-card try-card--data" aria-labelledby="try-data-title">
@@ -725,11 +727,13 @@ export function createTryIt(options: TryItOptions & TryItWordsOptions): TryItCon
 
   function startingWasm(): TryWasmState {
     const value = options.serverChecks();
-    return value === undefined
-      ? { status: "none" }
-      : typeof value === "function"
-        ? { status: "idle" }
-        : { status: "ready", checks: value };
+    if (value === undefined) {
+      return { status: "none" };
+    }
+    if (typeof value === "function") {
+      return { status: "idle" };
+    }
+    return { status: "ready", checks: value };
   }
 
   /** The answers as a submission carries them: what the Try it panel shows and checks. */
@@ -925,7 +929,13 @@ export function createTryIt(options: TryItOptions & TryItWordsOptions): TryItCon
     } else if (active === forward && forward.disabled) {
       (back.disabled ? stop : back).focus();
     } else if (starting) {
-      (!forward.disabled ? forward : !back.disabled ? back : stop).focus();
+      if (!forward.disabled) {
+        forward.focus();
+      } else if (!back.disabled) {
+        back.focus();
+      } else {
+        stop.focus();
+      }
     }
   }
 
@@ -1458,12 +1468,12 @@ export function createTryIt(options: TryItOptions & TryItWordsOptions): TryItCon
       }
     }
     const view = (runtime as { journeyView?: () => { pageId?: string } | undefined }).journeyView?.();
-    const verdict =
-      submitStatus.state === "accepted"
-        ? "accepted"
-        : submitStatus.state === "refused" || submitStatus.state === "invalid"
-          ? "refused"
-          : undefined;
+    let verdict: "accepted" | "refused" | undefined;
+    if (submitStatus.state === "accepted") {
+      verdict = "accepted";
+    } else if (submitStatus.state === "refused" || submitStatus.state === "invalid") {
+      verdict = "refused";
+    }
     // The day the rules read, for Record's `given today` lead line: the preview's, when
     // one is set; a mode's session keeps a clock of its own, and a preview with no day reads none.
     const day = options.session?.()?.runtime === undefined ? options.preview()?.today() : undefined;
@@ -1640,17 +1650,18 @@ export function createTryIt(options: TryItOptions & TryItWordsOptions): TryItCon
         : [];
     render();
     const said = new Set(found.map((problem) => `${problem.componentId ?? ""}|${problem.message}`));
+    let ran: TryCheckOutcome["server"] = "off";
+    if (serverErrors !== undefined) {
+      ran = "ran";
+    } else if (serverWasOn && (server.failure !== undefined || wasm.status === "failed")) {
+      ran = "failed";
+    }
     return {
       problems: [
         ...found,
         ...serverFound.filter((problem) => !said.has(`${problem.componentId ?? ""}|${problem.message}`))
       ],
-      server:
-        serverErrors !== undefined
-          ? "ran"
-          : serverWasOn && (server.failure !== undefined || wasm.status === "failed")
-            ? "failed"
-            : "off"
+      server: ran
     };
   }
 
@@ -2260,7 +2271,12 @@ export function createTryIt(options: TryItOptions & TryItWordsOptions): TryItCon
     const step = hit("tryStep") as HTMLButtonElement | undefined;
     if (step) {
       const showing = options.showing?.();
-      const delta = step.dataset.tryStep === "-1" ? -1 : step.dataset.tryStep === "1" ? 1 : undefined;
+      let delta: -1 | 1 | undefined;
+      if (step.dataset.tryStep === "-1") {
+        delta = -1;
+      } else if (step.dataset.tryStep === "1") {
+        delta = 1;
+      }
       if (
         showing &&
         delta !== undefined &&

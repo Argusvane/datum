@@ -323,7 +323,7 @@ describe("already-submitted holds until an answer changes", () => {
 
 describe("attribution during the agent's submit", () => {
   it("a value the person's form commits while the submission is out stays the person's", async () => {
-    let live: ReturnType<typeof agentSetup>["runtime"] | undefined;
+    let live: ReturnType<typeof agentSetup>["runtime"] | undefined = undefined;
     const setup = agentSetup(AGENT_SINGLE_FORM, {
       hooks: {
         beforeSubmit: [

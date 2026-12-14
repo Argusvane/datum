@@ -71,11 +71,10 @@ export function kindOfNode(
     return "group";
   }
   if (model.optionState.items.length > 0) {
-    return model.value !== null && typeof model.value === "object" && !Array.isArray(model.value)
-      ? "multichoice"
-      : Array.isArray(model.value)
-        ? "multichoice"
-        : "choice";
+    if (model.value !== null && typeof model.value === "object" && !Array.isArray(model.value)) {
+      return "multichoice";
+    }
+    return Array.isArray(model.value) ? "multichoice" : "choice";
   }
   if (model.file !== undefined) {
     return "file";

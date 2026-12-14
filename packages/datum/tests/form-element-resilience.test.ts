@@ -75,7 +75,7 @@ describe("<datum-form> property setters", () => {
     silence();
     const { element } = await mount(sampleDefinition());
     expect(() => {
-      (element as any).dataSources = null;
+      element.dataSources = null as never;
     }).not.toThrow();
     expect(element.dataSources).toBeUndefined();
   });
@@ -85,8 +85,8 @@ describe("<datum-form> property setters", () => {
     process.on("unhandledRejection", onRejection);
     const { element, errors, shadow } = await mount(sampleDefinition());
     await until(() => shadow().querySelector("form"));
-    (element as any).mode = null;
-    (element as any).mode = "bogus";
+    element.mode = null as never;
+    element.mode = "bogus" as never;
     await tick(50);
     expect(errors.filter((message) => message.startsWith("mode must be")).length).toBe(2);
     expect(element.mode).toBe("interactive");
@@ -100,7 +100,7 @@ describe("<datum-form> prefill", () => {
     silence();
     const { element, shadow } = await mount(sampleDefinition());
     await until(() => shadow().querySelector("form"));
-    const runtime = element.runtime as any;
+    const runtime = element.runtime as unknown as { orchestrator: { recompute(): void } };
     const recompute = vi.spyOn(runtime.orchestrator, "recompute");
     const record: Record<string, number> = {};
     for (let i = 0; i < 200; i += 1) record[`k${i}`] = i;

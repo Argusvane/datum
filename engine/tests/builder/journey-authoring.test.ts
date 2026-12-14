@@ -195,14 +195,6 @@ function pageNodes(controller: BuilderController): ComponentNode[] {
   return controller.snapshot().children?.[JOURNEY_PAGES_SLOT] ?? [];
 }
 
-/** `apply` with `m1` shown only when `m2` is answered: a rule the canvas would hide it by. */
-function applyWithRule(): Journey {
-  const journey = applyJourney();
-  const m1 = journey.pages[1]!.components![0] as unknown as ComponentNode;
-  m1.rules = { visibleWhen: "m2 > 0" };
-  return journey;
-}
-
 describe("the palette's page-only fields", () => {
   it("offers the Journey group, then the form's own palette group by group, less what a presentation cannot hold", async () => {
     const { controller } = await designFor(applyJourney());

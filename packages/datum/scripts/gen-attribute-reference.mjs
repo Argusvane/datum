@@ -96,7 +96,8 @@ export function rowsFor(observed, metadata = { form: FORM_ATTRIBUTES, builder: B
 }
 
 function stripPending(row) {
-  const { pending: _pending, ...rest } = row;
+  const rest = { ...row };
+  delete rest.pending;
   return rest;
 }
 

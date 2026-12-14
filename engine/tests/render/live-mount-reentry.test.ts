@@ -71,7 +71,7 @@ describe("an unmount from a listener of an event raised mid-draw", () => {
         }
       }
     };
-    let form: { unmount(): void } | undefined;
+    let form: { unmount(): void } | undefined = undefined;
     let formInRootAtEvent: boolean | undefined;
     host.addEventListener("datum-binding-error", () => {
       if (!unmounted && form) {
@@ -113,7 +113,7 @@ describe("an unmount from a listener of an event raised mid-draw", () => {
       }
     } as unknown as FieldAdapter;
     const heard: string[] = [];
-    let form: { unmount(): void } | undefined;
+    let form: { unmount(): void } | undefined = undefined;
     host.addEventListener("datum-binding-error", (event) => {
       const detail = (event as CustomEvent<{ hook: string; id?: string }>).detail;
       heard.push(`${detail.hook}:${detail.id ?? ""}`);
@@ -134,7 +134,7 @@ describe("an unmount from a listener of an event raised mid-draw", () => {
     const runtime = runtimeOf(definitionOf([text("first"), text("second")]));
     const { root } = shadowHost();
     const base = textAdapter(lit);
-    let form: { unmount(): void } | undefined;
+    let form: { unmount(): void } | undefined = undefined;
     const calls: string[] = [];
     const adapter = {
       ...base,

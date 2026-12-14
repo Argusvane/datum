@@ -22,6 +22,7 @@ function fromBits(hex: string): number {
 describe("canonicalizeJcs (RFC 8785)", () => {
   it("writes the RFC's §3.2.4 example", () => {
     const input = {
+      // eslint-disable-next-line no-loss-of-precision -- the RFC's example input, written as the RFC writes it
       numbers: [333333333.33333329, 1e30, 4.5, 2e-3, 0.000000000000000000000000001],
       string: "€$\u000F\u000aA'B\x22\x5c\\\"/",
       literals: [null, true, false]

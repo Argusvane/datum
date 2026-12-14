@@ -252,16 +252,18 @@ function schemaAccepts(
     const target = s.$ref.replace("#/$defs/", "");
     return schemaAccepts((root.$defs as Record<string, unknown>)[target], value, root);
   }
-  const kindOf = (v: unknown): string[] =>
-    v === null
-      ? ["null"]
-      : Array.isArray(v)
-        ? ["array"]
-        : typeof v === "number"
-          ? Number.isInteger(v)
-            ? ["number", "integer"]
-            : ["number"]
-          : [typeof v];
+  const kindOf = (v: unknown): string[] => {
+    if (v === null) {
+      return ["null"];
+    }
+    if (Array.isArray(v)) {
+      return ["array"];
+    }
+    if (typeof v === "number") {
+      return Number.isInteger(v) ? ["number", "integer"] : ["number"];
+    }
+    return [typeof v];
+  };
   if (
     s.type !== undefined &&
     !(Array.isArray(s.type) ? s.type : [s.type]).some((type) => kindOf(value).includes(type as string))

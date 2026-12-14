@@ -134,7 +134,7 @@ export const adversarialValueVectors: ParityVector[] = [
   { id: "adv-boundary-120", context: { formId: "f", values: { email: "a@b.co", age: 120 } } },
   { id: "adv-just-below-18", context: { formId: "f", values: { email: "a@b.co", age: 17.999 } } },
   { id: "adv-just-above-120", context: { formId: "f", values: { email: "a@b.co", age: 120.001 } } },
-  { id: "adv-unsafe-integer-age", context: { formId: "f", values: { email: "a@b.co", age: 9007199254740993 } } },
+  { id: "adv-unsafe-integer-age", context: { formId: "f", values: { email: "a@b.co", age: 9007199254740992 } } },
   { id: "adv-email-with-nul", context: { formId: "f", values: { email: "a@b.co\u0000", age: 30 } } },
   { id: "adv-email-10k", context: { formId: "f", values: { email: `${"a".repeat(10_000)}@b.co`, age: 30 } } }
 ];

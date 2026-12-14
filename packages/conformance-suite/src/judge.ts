@@ -30,9 +30,11 @@ export function judge(
 export function statusFor(judgement: Pick<Judgement, "pass" | "warn">, gate: Gate): ResultStatus {
   switch (gate.status) {
     case "enforced":
-      return judgement.pass ? (judgement.warn ? "WARN" : "PASS") : "FAIL";
+      if (!judgement.pass) return "FAIL";
+      return judgement.warn ? "WARN" : "PASS";
     case "advisory":
-      return judgement.pass ? (judgement.warn ? "WARN" : "PASS") : "WARN";
+      if (!judgement.pass) return "WARN";
+      return judgement.warn ? "WARN" : "PASS";
     case "pending":
       return judgement.pass ? "XPASS" : "XFAIL";
   }

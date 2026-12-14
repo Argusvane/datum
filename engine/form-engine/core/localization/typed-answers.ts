@@ -11,7 +11,7 @@
  *   in the form's language or English, as GOV.UK's date input asks services to accept.
  */
 
-const SPACES = /[\s  ]/g;
+const SPACES = /[\s\u00a0\u202f]/g;
 
 /** The locale's grouping and decimal marks ("," and "." for English), from Intl; English when unknown. */
 function numberMarks(locale: string): { group: string; decimal: string } {

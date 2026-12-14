@@ -368,8 +368,10 @@ function coversRuleIndexed(
   defaultJourneyId: string | undefined
 ): boolean {
   const filed = index.byTarget.get(rule.target.id);
-  const candidates =
-    filed === undefined ? index.everyTarget : index.everyTarget.length === 0 ? filed : [...filed, ...index.everyTarget];
+  let candidates = index.everyTarget;
+  if (filed !== undefined) {
+    candidates = index.everyTarget.length === 0 ? filed : [...filed, ...index.everyTarget];
+  }
   return coversRuleAmong(rule, index.scenario, candidates, read, defaultJourneyId);
 }
 

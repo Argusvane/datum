@@ -438,7 +438,13 @@ export function composeDatumOptions(
       set("id", next.id ?? acc.id);
       set("label", next.label ?? acc.label);
       set("tokens", acc.tokens || next.tokens ? { ...acc.tokens, ...next.tokens } : undefined);
-      set("dark", next.dark === false ? false : next.dark ? { ...(acc.dark || {}), ...next.dark } : acc.dark);
+      let dark: DatumBindingOptions["dark"];
+      if (next.dark === false) {
+        dark = false;
+      } else {
+        dark = next.dark ? { ...(acc.dark || {}), ...next.dark } : acc.dark;
+      }
+      set("dark", dark);
       set(
         "responsiveTokens",
         acc.responsiveTokens || next.responsiveTokens
@@ -478,14 +484,15 @@ export function composeDatumOptions(
             }
           : undefined
       );
-      set(
-        "fieldOrder",
-        next.fieldOrder === undefined
-          ? acc.fieldOrder
-          : Array.isArray(next.fieldOrder)
-            ? { ...orderOf(acc.fieldOrder), parts: next.fieldOrder }
-            : { ...orderOf(acc.fieldOrder), ...(next.fieldOrder as DatumFieldOrder) }
-      );
+      let fieldOrder: DatumBindingOptions["fieldOrder"];
+      if (next.fieldOrder === undefined) {
+        fieldOrder = acc.fieldOrder;
+      } else if (Array.isArray(next.fieldOrder)) {
+        fieldOrder = { ...orderOf(acc.fieldOrder), parts: next.fieldOrder };
+      } else {
+        fieldOrder = { ...orderOf(acc.fieldOrder), ...(next.fieldOrder as DatumFieldOrder) };
+      }
+      set("fieldOrder", fieldOrder);
       set("texts", mergePacks(acc.texts, next.texts));
       set("messages", mergePacks(acc.messages, next.messages));
       set(

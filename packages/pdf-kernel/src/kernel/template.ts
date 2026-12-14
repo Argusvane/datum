@@ -104,7 +104,10 @@ function kindOf(field: PDFField): PdfTemplateFieldInfo["kind"] {
   }
   const type = field.acroField.dict.lookup(PDFName.of("FT"));
   const name = type instanceof PDFName ? type.decodeText() : "";
-  return name === "Sig" ? "signature" : name === "Btn" ? "button" : "unknown";
+  if (name === "Sig") {
+    return "signature";
+  }
+  return name === "Btn" ? "button" : "unknown";
 }
 
 /** How far two widget rectangles may differ, in points, and still be the same box. */
@@ -181,7 +184,12 @@ function indexPageWidgets(pdf: PDFDocument): PageWidgets[] {
     for (let position = 0; annots && position < annots.size(); position += 1) {
       const raw = annots.get(position);
       const ref = raw instanceof PDFRef ? raw : undefined;
-      const dict = ref ? pdf.context.lookupMaybe(ref, PDFDict) : raw instanceof PDFDict ? raw : undefined;
+      let dict: PDFDict | undefined;
+      if (ref) {
+        dict = pdf.context.lookupMaybe(ref, PDFDict);
+      } else if (raw instanceof PDFDict) {
+        dict = raw;
+      }
       if (!dict || dict.get(PDFName.of("Subtype")) !== PDFName.of("Widget")) {
         continue;
       }
@@ -260,11 +268,12 @@ class WidgetPlacer {
         if (!entry.rect || !sameRect(entry.rect, rect) || (entry.ref && this.owned.has(entry.ref.toString()))) {
           continue;
         }
-        const named = entry.parent
-          ? entry.parent.toString() === fieldRef
-          : entry.name !== undefined
-            ? entry.name === name
-            : true;
+        let named = true;
+        if (entry.parent) {
+          named = entry.parent.toString() === fieldRef;
+        } else if (entry.name !== undefined) {
+          named = entry.name === name;
+        }
         if (named) {
           return { page, entry };
         }
@@ -672,11 +681,21 @@ function cryptFilterOf(dict: PDFDict): { identity: boolean; strip(): void } | un
   const filter = dict.lookup(PDFName.of("Filter"));
   const parms = dict.lookup(PDFName.of("DecodeParms"));
   const isCrypt = (entry: PDFObject | undefined): boolean => dict.context.lookup(entry) === PDFName.of("Crypt");
-  const at = filter instanceof PDFArray ? filter.asArray().findIndex(isCrypt) : isCrypt(filter) ? 0 : -1;
+  let at: number;
+  if (filter instanceof PDFArray) {
+    at = filter.asArray().findIndex(isCrypt);
+  } else {
+    at = isCrypt(filter) ? 0 : -1;
+  }
   if (at < 0) {
     return undefined;
   }
-  const own = parms instanceof PDFArray ? parms.lookupMaybe(at, PDFDict) : parms instanceof PDFDict ? parms : undefined;
+  let own: PDFDict | undefined;
+  if (parms instanceof PDFArray) {
+    own = parms.lookupMaybe(at, PDFDict);
+  } else if (parms instanceof PDFDict) {
+    own = parms;
+  }
   const name = own?.lookupMaybe(PDFName.of("Name"), PDFName);
   return {
     identity: name === undefined || name === PDFName.of("Identity"),
@@ -946,6 +965,14 @@ function withPlainAppearanceText(form: PDFForm, work: () => void): void {
   }
 }
 
+/** The one option a radio group or dropdown answer names: a non-empty text, or a list's first entry. */
+function singleOption(value: PdfFillValue): string | undefined {
+  if (typeof value === "string" && value !== "") {
+    return value;
+  }
+  return Array.isArray(value) ? value[0] : undefined;
+}
+
 /** Sets the mapped values on the template's own fields, reporting each. */
 function setFieldValues(
   form: PDFForm,
@@ -995,7 +1022,7 @@ function setFieldValues(
         }
       } else if (field instanceof PDFRadioGroup) {
         // An empty answer clears the group, as an absent one does.
-        const option = typeof value === "string" && value !== "" ? value : Array.isArray(value) ? value[0] : undefined;
+        const option = singleOption(value);
         if (option !== undefined && field.getOptions().includes(option)) {
           field.select(option);
           reports.push({ pdfField: name, status: "filled", kind });
@@ -1009,7 +1036,7 @@ function setFieldValues(
           });
         }
       } else if (field instanceof PDFDropdown) {
-        const option = typeof value === "string" && value !== "" ? value : Array.isArray(value) ? value[0] : undefined;
+        const option = singleOption(value);
         if (option !== undefined && field.getOptions().includes(option)) {
           field.select(option);
           reports.push({ pdfField: name, status: "filled", kind });
@@ -1026,7 +1053,12 @@ function setFieldValues(
           });
         }
       } else if (field instanceof PDFOptionList) {
-        const picked = Array.isArray(value) ? value : typeof value === "string" ? [value] : [];
+        let picked: string[] = [];
+        if (Array.isArray(value)) {
+          picked = value;
+        } else if (typeof value === "string") {
+          picked = [value];
+        }
         const available = field.getOptions();
         const selected = picked.filter((option) => available.includes(option));
         if (selected.length > 0) {

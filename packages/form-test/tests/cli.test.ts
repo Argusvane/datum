@@ -107,11 +107,11 @@ describe("the command line in process", () => {
     );
     // A `given host.` is the kernel's host context too, so both role-note scenarios are judged on both sides.
     expect(
-      lines.some((line) => /^PASS  .* › an admin sees the role note \(runtime: passed, kernel: passed\)$/.test(line))
+      lines.some((line) => /^PASS {2}.* › an admin sees the role note \(runtime: passed, kernel: passed\)$/.test(line))
     ).toBe(true);
     expect(
       lines.some((line) =>
-        /^PASS  .* › anyone else does not see the role note \(runtime: passed, kernel: passed\)$/.test(line)
+        /^PASS {2}.* › anyone else does not see the role note \(runtime: passed, kernel: passed\)$/.test(line)
       )
     ).toBe(true);
     expect(lines.at(-2)).toBe(

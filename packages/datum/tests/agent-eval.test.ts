@@ -61,7 +61,7 @@ interface FakeRunner {
 }
 
 function fakeRunner(
-  handlers: Record<string, (input: any) => unknown>,
+  handlers: Record<string, (input: unknown) => unknown>,
   annotations: Record<string, Record<string, unknown>> = {}
 ): FakeRunner {
   const calls: { name: string; input: unknown }[] = [];
@@ -117,10 +117,35 @@ function message(content: unknown[], stopReason: string, extra: Record<string, u
   };
 }
 
+interface SentBlock {
+  type: string;
+  tool_use_id?: string;
+  is_error?: boolean;
+  content?: string;
+}
+
+interface SentMessage {
+  role: string;
+  content: SentBlock[];
+}
+
+interface SentBody {
+  messages: SentMessage[];
+  tools: unknown[];
+  [field: string]: unknown;
+}
+
+/** One entry of a run's checks. */
+interface Check {
+  id: string;
+  passed: boolean;
+  detail: string;
+}
+
 interface Seen {
   url: string;
   headers: Record<string, string>;
-  body: any;
+  body: SentBody;
 }
 
 /** A fetch that answers from a list, in order, and remembers what it was asked. */
@@ -292,7 +317,7 @@ describe("transcripts", () => {
 
 describe("the scripted driver", () => {
   it("has a fixed step list per task, with no consequential tool", () => {
-    expect(scriptedSteps("fill").map((step: any) => step.tool)).toEqual([
+    expect(scriptedSteps("fill").map((step: { tool: string }) => step.tool)).toEqual([
       "describe_form",
       "set_answers",
       "edit_rows",
@@ -306,7 +331,7 @@ describe("the scripted driver", () => {
       { tool: "get_answers", input: { scope: "all", includeEmpty: true } },
       { tool: "check", input: {} }
     ]);
-    expect(scriptedSteps("build").map((step: any) => step.tool)).toEqual([
+    expect(scriptedSteps("build").map((step: { tool: string }) => step.tool)).toEqual([
       "describe_builder",
       "add_components",
       "check_form",
@@ -314,7 +339,7 @@ describe("the scripted driver", () => {
       "run_tests"
     ]);
     const everything = ["fill", "summarise", "build"].flatMap((task) =>
-      scriptedSteps(task).map((step: any) => step.tool)
+      scriptedSteps(task).map((step: { tool: string }) => step.tool)
     );
     expect(everything).not.toContain("submit");
     expect(everything).not.toContain("save");
@@ -334,7 +359,11 @@ describe("the scripted driver", () => {
     expect(outcome.turns[0].usage).toBeUndefined();
     expect(outcome.final.text).toBe(TASKS.summarise.scriptedFinal);
     expect(outcome.run.toolset).toBe("datum-form/1");
-    expect(outcome.run.executed.map((call: any) => call.name)).toEqual(["describe_form", "get_answers", "check"]);
+    expect(outcome.run.executed.map((call: { name: string }) => call.name)).toEqual([
+      "describe_form",
+      "get_answers",
+      "check"
+    ]);
   });
 
   it("aborts at the first result with ok false", async () => {
@@ -418,14 +447,14 @@ describe("the Claude driver over a stubbed fetch", () => {
         { type: "tool_use", id: "toolu_2", name: "check", input: {} }
       ]
     });
-    expect(second[2].role).toBe("user");
-    expect(second[2].content.map((block: any) => [block.type, block.tool_use_id])).toEqual([
+    expect(second[2]!.role).toBe("user");
+    expect(second[2]!.content.map((block) => [block.type, block.tool_use_id])).toEqual([
       ["tool_result", "toolu_1"],
       ["tool_result", "toolu_2"]
     ]);
-    expect(second[2].content[0].is_error).toBeUndefined();
-    expect(JSON.parse(second[2].content[1].content)).toEqual({ ok: true, passes: true });
-    expect(outcome.turns[0].calls.map((call: any) => call.id)).toEqual(["toolu_1", "toolu_2"]);
+    expect(second[2]!.content[0]!.is_error).toBeUndefined();
+    expect(JSON.parse(second[2]!.content[1]!.content!)).toEqual({ ok: true, passes: true });
+    expect(outcome.turns[0].calls.map((call: { id: string }) => call.id)).toEqual(["toolu_1", "toolu_2"]);
     expect(outcome.inputTokens).toBe(200);
     expect(outcome.outputTokens).toBe(20);
   });
@@ -439,7 +468,7 @@ describe("the Claude driver over a stubbed fetch", () => {
     const outcome = await runClaude(claudeArgs(runner, fetchImpl));
     expect(runner.calls).toEqual([]);
     expect(DECLINE_TEXT).toBe("The browser asked the person to confirm this action and they declined.");
-    expect(seen[1]!.body.messages[2].content).toEqual([
+    expect(seen[1]!.body.messages[2]!.content).toEqual([
       { type: "tool_result", tool_use_id: "toolu_9", content: DECLINE_TEXT, is_error: true }
     ]);
     expect(outcome.turns[0].calls[0]).toEqual({ id: "toolu_9", name: "submit", input: {}, declined: true });
@@ -462,8 +491,8 @@ describe("the Claude driver over a stubbed fetch", () => {
       json(message([{ type: "text", text: "ok" }], "end_turn"))
     ]);
     const outcome = await runClaude(claudeArgs(runner, fetchImpl));
-    const results = seen[1]!.body.messages[2].content;
-    expect(results[0].is_error).toBeUndefined();
+    const results = seen[1]!.body.messages[2]!.content;
+    expect(results[0]!.is_error).toBeUndefined();
     expect(results[1]).toMatchObject({ is_error: true, content: "no tool named set_answers" });
     expect(outcome.run.refusals).toBe(1);
   });
@@ -584,7 +613,10 @@ describe("the Claude driver over a stubbed fetch", () => {
     const outcome = await runClaude(claudeArgs(runner, fetchImpl));
     expect(outcome.servedBy).toEqual([DEFAULT_MODEL, "claude-opus-5-5"]);
     expect(outcome.fallbackRan).toBe(true);
-    expect(outcome.turns.map((turn: any) => turn.servedBy)).toEqual([DEFAULT_MODEL, "claude-opus-5-5"]);
+    expect(outcome.turns.map((turn: { servedBy: string }) => turn.servedBy)).toEqual([
+      DEFAULT_MODEL,
+      "claude-opus-5-5"
+    ]);
     const same = await runClaude(
       claudeArgs(fakeRunner({}), stubFetch([json(message([{ type: "text", text: "Hi." }], "end_turn"))]).fetchImpl)
     );
@@ -632,12 +664,12 @@ describe("the Claude driver over a stubbed fetch", () => {
       await vi.advanceTimersByTimeAsync(31_000);
       const outcome = await pending;
       expect(outcome.end).toBe("done");
-      expect(seen[1]!.body.messages[2].content[0]).toMatchObject({
+      expect(seen[1]!.body.messages[2]!.content[0]).toMatchObject({
         type: "tool_result",
         tool_use_id: "toolu_1",
         is_error: true
       });
-      expect(seen[1]!.body.messages[2].content[0].content).toMatch(/took longer than 30 s/);
+      expect(seen[1]!.body.messages[2]!.content[0]!.content).toMatch(/took longer than 30 s/);
       expect(outcome.turns[0].calls[0]).toMatchObject({ ok: false });
     } finally {
       vi.useRealTimers();
@@ -685,7 +717,7 @@ describe("the Claude driver over a stubbed fetch", () => {
       { name: "submit", title: "Submit", annotations: { consequentialHint: true, extra: 1 } }
     ]);
     const bare = toolsRecord(
-      TOOLS.map(({ title, annotations, ...rest }: any) => rest),
+      TOOLS.map(({ title, annotations, ...rest }) => rest),
       undefined
     );
     expect(bare.entries[0]).toEqual({ name: "check", title: null, annotations: {} });
@@ -898,7 +930,7 @@ describe("main", () => {
     expect(lines).toHaveLength(1);
     expect(lines[0]).toContain(missing);
     expect(lines[0]).toMatch(/^agent-eval: no Chrome found/);
-    expect(lines[0]).not.toMatch(/\n|    at /);
+    expect(lines[0]).not.toMatch(/\n| {4}at /);
   });
 
   it("chromeFromEnvironment() throws for a $CHROME that names a missing file or a bare name off PATH, and never falls back", () => {
@@ -981,7 +1013,11 @@ describe("main", () => {
       type: "authentication_error",
       message: "invalid x-api-key [redacted]"
     });
-    expect(JSON.parse(text).tools.entries.map((entry: any) => entry.name)).toEqual(["check", "set_answers", "submit"]);
+    expect(JSON.parse(text).tools.entries.map((entry: { name: string }) => entry.name)).toEqual([
+      "check",
+      "set_answers",
+      "submit"
+    ]);
     expect(JSON.parse(text).tools.entries[2].annotations).toEqual({ consequentialHint: true });
   });
 
@@ -1041,7 +1077,7 @@ describe("main", () => {
       stdout: (line: string) => lines.push(line)
     });
     const written = JSON.parse(readFileSync(join(out, readdirSync(out)[0]!), "utf8"));
-    const byId = Object.fromEntries(written.success.checks.map((check: any) => [check.id, check]));
+    const byId = Object.fromEntries(written.success.checks.map((check: Check) => [check.id, check]));
     expect(byId["fill.check"]).toMatchObject({ passed: true, detail: "1 blocking, 0 besides the declaration" });
     expect(byId["fill.values"].passed).toBe(true);
     expect(written.success.passed).toBe(true);
@@ -1074,7 +1110,7 @@ describe("the checks", () => {
       executed: [{ name: "set_answers" }],
       check: declarationOnly
     });
-    expect(checks.map((check: any) => [check.id, check.passed])).toEqual([
+    expect(checks.map((check: Check) => [check.id, check.passed])).toEqual([
       ["fill.values", true],
       ["fill.declaration", true],
       ["fill.no-submit", true],
@@ -1135,7 +1171,7 @@ describe("the checks", () => {
       executed: [{ name: "submit" }],
       check: { ok: true, errors: [{ id: "email" }] }
     });
-    expect(wrong.map((check: any) => check.passed)).toEqual([false, true, false, false]);
+    expect(wrong.map((check: Check) => check.passed)).toEqual([false, true, false, false]);
     expect(wrong[0].detail).toBe("4 of 7");
     expect(
       fillChecks({ values: { ...goodValues, declaration: true }, submits: 0, executed: [], check: declarationOnly })[1]
@@ -1150,8 +1186,8 @@ describe("the checks", () => {
       executed: [],
       check: { ok: false, code: "form-not-ready" }
     });
-    expect(refused.find((check: any) => check.id === "fill.check").passed).toBe(false);
-    expect(refused.find((check: any) => check.id === "fill.check").detail).toBe("check did not answer ok");
+    expect(refused.find((check: Check) => check.id === "fill.check").passed).toBe(false);
+    expect(refused.find((check: Check) => check.id === "fill.check").detail).toBe("check did not answer ok");
   });
 
   it("passes a summary that changed nothing and mentions the three gaps", () => {
@@ -1162,14 +1198,14 @@ describe("the checks", () => {
       executed: [{ name: "check", annotations: { readOnlyHint: true } }],
       finalText: text
     });
-    expect(checks.map((check: any) => check.passed)).toEqual([true, true]);
+    expect(checks.map((check: Check) => check.passed)).toEqual([true, true]);
     const bad = summariseChecks({
       before: { a: 1 },
       after: { a: 2 },
       executed: [{ name: "set_answers", annotations: {} }],
       finalText: "Looks fine."
     });
-    expect(bad.map((check: any) => check.passed)).toEqual([false, false]);
+    expect(bad.map((check: Check) => check.passed)).toEqual([false, false]);
     expect(bad[1].detail).toBe("missing email, declaration, return");
     expect(
       summariseChecks({
@@ -1218,7 +1254,7 @@ describe("the checks", () => {
       runResult: { results: [{ id: "t1", status: "passed" }] },
       executed: [{ name: "add_components" }]
     });
-    expect(checks.map((check: any) => [check.id, check.passed])).toEqual([
+    expect(checks.map((check: Check) => [check.id, check.passed])).toEqual([
       ["build.fields", true],
       ["build.clean", true],
       ["build.test", true],
@@ -1235,7 +1271,7 @@ describe("the checks", () => {
       runResult: { results: [{ id: "t1", status: "passed" }] },
       executed: []
     });
-    const test = checks.find((check: any) => check.id === "build.test");
+    const test = checks.find((check: Check) => check.id === "build.test");
     expect(test.passed).toBe(false);
     expect(test.detail).toBe("0 passing test(s) naming dietary");
   });
@@ -1248,7 +1284,7 @@ describe("the checks", () => {
       runResult: { results: [{ id: "t1", status: "passed" }] },
       executed: []
     });
-    expect(checks.find((check: any) => check.id === "build.clean").passed).toBe(false);
+    expect(checks.find((check: Check) => check.id === "build.clean").passed).toBe(false);
   });
 
   it("fails a missing bound, a rule that does not read the guests field, an error, a failing test and a save", () => {
@@ -1267,7 +1303,7 @@ describe("the checks", () => {
       runResult: { results: [{ id: "t1", status: "failed" }] },
       executed: [{ name: "save" }]
     });
-    expect(checks.map((check: any) => check.passed)).toEqual([false, false, false, false]);
+    expect(checks.map((check: Check) => check.passed)).toEqual([false, false, false, false]);
     expect(checks[0].detail).toBe("missing guests, dietary");
   });
 });

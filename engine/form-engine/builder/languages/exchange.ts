@@ -254,6 +254,7 @@ export function textsInScope(
  */
 function escapeSegment(segment: string): string {
   return segment.replace(
+    // eslint-disable-next-line no-control-regex -- control characters are what a segment escapes.
     /[%/\u0000- \u007f]/g,
     (c) => `%${c.charCodeAt(0).toString(16).toUpperCase().padStart(2, "0")}`
   );
@@ -469,6 +470,7 @@ export function exportCsv(
 }
 
 /** Characters XML 1.0 cannot carry in any form: C0 controls but tab, LF and CR, and U+FFFE and U+FFFF. */
+// eslint-disable-next-line no-control-regex -- the C0 controls XML 1.0 forbids are what this matches.
 const XML_FORBIDDEN = /[\u0000-\u0008\u000b\u000c\u000e-\u001f\ufffe\uffff]/g;
 
 /**
@@ -1296,7 +1298,14 @@ export function previewImport(
 
   const format = detectFormat(raw);
   preview.format = format;
-  const parsed = format === "json" ? parseJson(raw) : format === "xliff" ? parseXliff(raw) : parseCsv(raw);
+  let parsed: ReturnType<typeof parseJson> | ReturnType<typeof parseXliff> | ReturnType<typeof parseCsv>;
+  if (format === "json") {
+    parsed = parseJson(raw);
+  } else if (format === "xliff") {
+    parsed = parseXliff(raw);
+  } else {
+    parsed = parseCsv(raw);
+  }
   if ("refusal" in parsed) {
     note(parsed.refusal);
     return preview;
@@ -1411,9 +1420,14 @@ export function previewImport(
       // to be written that would show: it is skipped, each for its own reason. A language the
       // form lacks has no cell to judge yet, so its engine words are judged by address.
       const skip = target === undefined ? undefined : skipReason(target, column);
-      const status: ImportStatus = !target
-        ? "unknown"
-        : (skip ?? (!current ? "new" : sameWording(current, text) ? "unchanged" : "changed"));
+      let status: ImportStatus;
+      if (!target) {
+        status = "unknown";
+      } else if (!current) {
+        status = skip ?? "new";
+      } else {
+        status = skip ?? (sameWording(current, text) ? "unchanged" : "changed");
+      }
       if (!target) {
         unknownAddresses.add(key);
       }

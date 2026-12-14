@@ -16,7 +16,7 @@ import {
   type FormTranslations
 } from "../../form-engine/core/localization/translations.js";
 import type { ComponentDefinition } from "../../form-engine/core/schema/contracts.js";
-import type { ComponentNode, FormDefinition } from "../../form-engine/core/schema/types.js";
+import type { ComponentNode } from "../../form-engine/core/schema/types.js";
 import type { FormNotice } from "../../form-engine/core/submission/form-notice.js";
 import {
   componentDrawingOf,

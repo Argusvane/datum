@@ -160,7 +160,11 @@ function stripComments(source: string): string {
     if (/\s/.test(c)) {
       gap = true;
     } else {
-      word = /[\w$]/.test(c) ? (!gap && /[\w$]/.test(last) ? word + c : c) : "";
+      if (/[\w$]/.test(c)) {
+        word = !gap && /[\w$]/.test(last) ? word + c : c;
+      } else {
+        word = "";
+      }
       last = c;
       gap = false;
     }
@@ -237,7 +241,10 @@ function chainToLit(start: string): string[] | undefined {
 function sourcesUnder(dir: string): string[] {
   return readdirSync(dir).flatMap((name) => {
     const full = join(dir, name);
-    return statSync(full).isDirectory() ? sourcesUnder(full) : full.endsWith(".ts") ? [full] : [];
+    if (statSync(full).isDirectory()) {
+      return sourcesUnder(full);
+    }
+    return full.endsWith(".ts") ? [full] : [];
   });
 }
 

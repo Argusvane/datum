@@ -37,7 +37,7 @@ export function createContainers(
 
   /** Datum's generic group: its layouts (stack, row, columns) around the children. */
   const datumEntry = datum.components["fieldset"];
-  const datumGroup = (Array.isArray(datumEntry) ? datumEntry : datumEntry === undefined ? [] : [datumEntry]).find(
+  const datumGroup = (datumEntry === undefined ? [] : [datumEntry].flat()).find(
     (adapter): adapter is GroupAdapter => adapter.kind === "group"
   );
 

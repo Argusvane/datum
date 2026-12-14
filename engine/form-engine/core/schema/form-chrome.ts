@@ -413,16 +413,18 @@ function readPart(value: unknown, mode: ReadMode, depth: number): ChromePart | u
   switch (value.type) {
     case LANGUAGE_SWITCHER_PART_TYPE: {
       const label = readText(value.label);
+      // A host's `false` is kept: it shows the label of an author's switcher it words
+      // (see resolveRegionParts), where absent it would leave the author's `true`.
+      let hide: { hideLabel?: boolean } = {};
+      if (value.hideLabel === true) {
+        hide = { hideLabel: true };
+      } else if (host && value.hideLabel === false) {
+        hide = { hideLabel: false };
+      }
       return finish({
         type: LANGUAGE_SWITCHER_PART_TYPE,
         ...(label !== undefined ? { label } : {}),
-        // A host's `false` is kept: it shows the label of an author's switcher it words
-        // (see resolveRegionParts), where absent it would leave the author's `true`.
-        ...(value.hideLabel === true
-          ? { hideLabel: true }
-          : host && value.hideLabel === false
-            ? { hideLabel: false }
-            : {})
+        ...hide
       });
     }
     case "image": {

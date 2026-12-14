@@ -43,11 +43,10 @@ export const WEBAUTHN_SIGNING_PROVIDER_ID = "webauthn";
 
 /** `webauthn-es256` / `webauthn-rs256`: what a `SignatureResult.algorithm` says for a WebAuthn signature. */
 export function webAuthnAlgorithmName(algorithm: number): string {
-  return algorithm === COSE_ALGORITHM.RS256
-    ? "webauthn-rs256"
-    : algorithm === COSE_ALGORITHM.ES256
-      ? "webauthn-es256"
-      : `webauthn-cose${algorithm}`;
+  if (algorithm === COSE_ALGORITHM.RS256) {
+    return "webauthn-rs256";
+  }
+  return algorithm === COSE_ALGORITHM.ES256 ? "webauthn-es256" : `webauthn-cose${algorithm}`;
 }
 
 export interface WebAuthnSigningProviderOptions {
@@ -250,19 +249,26 @@ export async function verifyWebAuthnSubmission(
     const format = signatureFormatOf(document, signature);
     const canonical = signedCanonicalForSignature(document, signature);
     const known = options.publicKeyFor?.(signature.webauthn.credentialId);
-    const key = known
-      ? "registered"
-      : options.publicKeyFor === undefined && signature.webauthn.publicKey
-        ? "archived"
-        : undefined;
+    let key: "registered" | "archived" | undefined;
+    if (known) {
+      key = "registered";
+    } else if (options.publicKeyFor === undefined && signature.webauthn.publicKey) {
+      key = "archived";
+    }
     let checked: AssertionVerdict;
+    // A lookup that knows no key for the credential leaves it unregistered; the archived key never stands in.
+    let lookedUp: { publicKey?: string | null } = {};
+    if (known) {
+      lookedUp = { publicKey: known.publicKey };
+    } else if (options.publicKeyFor) {
+      lookedUp = { publicKey: null };
+    }
     try {
       checked = await verifyAssertion(signature.webauthn, {
         expectedChallenge: canonical === undefined ? new Uint8Array(0) : sha256(new TextEncoder().encode(canonical)),
         expectedOrigins: options.expectedOrigins,
         rpId: options.rpId,
-        // A lookup that knows no key for the credential leaves it unregistered; the archived key never stands in.
-        ...(known ? { publicKey: known.publicKey } : options.publicKeyFor ? { publicKey: null } : {}),
+        ...lookedUp,
         ...(known?.algorithm !== undefined ? { algorithm: known.algorithm } : {}),
         ...(options.requireUserVerification !== undefined
           ? { requireUserVerification: options.requireUserVerification }

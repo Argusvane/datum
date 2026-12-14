@@ -682,12 +682,12 @@ export class DatumBuilderLogicElement extends BuilderControllerElement {
   public openRuleFor(componentId: string, kind?: string): void {
     const own =
       this.model?.rules.filter((entry) => entry.source.mode === "form" && entry.target.id === componentId) ?? [];
-    const wanted =
-      kind === undefined
-        ? undefined
-        : Object.prototype.hasOwnProperty.call(RULE_KEY_KINDS, kind)
-          ? RULE_KEY_KINDS[kind]
-          : [kind as LogicRuleKind];
+    let wanted: readonly LogicRuleKind[] | undefined;
+    if (kind !== undefined) {
+      wanted = Object.prototype.hasOwnProperty.call(RULE_KEY_KINDS, kind)
+        ? RULE_KEY_KINDS[kind]
+        : [kind as LogicRuleKind];
+    }
     const rule = (wanted ? own.find((entry) => wanted.includes(entry.kind)) : undefined) ?? own[0];
     if (rule) {
       this.requestOpen(() => this.open(rule));
@@ -1000,9 +1000,12 @@ export class DatumBuilderLogicElement extends BuilderControllerElement {
     const routes =
       this.journeyHost()?.ready() === true &&
       model.journeys.some((journey) => journey.pages.some((page) => page.firstOfId && !page.stops));
-    const kinds = NEW_RULE_KINDS.filter((kind) =>
-      kind === "show-step" ? model.steps.length > 0 : kind === "route" ? routes : true
-    );
+    const kinds = NEW_RULE_KINDS.filter((kind) => {
+      if (kind === "show-step") {
+        return model.steps.length > 0;
+      }
+      return kind === "route" ? routes : true;
+    });
     return `<nav class="logic-filters card" aria-label="${esc(this.text("logic.filters.aria"))}">
         <div class="filter-list">${buttons}</div>
         <div class="new-rule">
@@ -1313,7 +1316,7 @@ export class DatumBuilderLogicElement extends BuilderControllerElement {
 
   /** 1 as "1st", 2 as "2nd", by the surface's own plural rules for ordinals; a language the catalog has no ordinals for reads the number alone. */
   private ordinal(n: number): string {
-    let category = "other";
+    let category: string;
     try {
       category = new Intl.PluralRules(this.words.locale ?? "en", { type: "ordinal" }).select(n);
     } catch {
@@ -1844,12 +1847,14 @@ export class DatumBuilderLogicElement extends BuilderControllerElement {
     if (outcome === undefined) {
       return "";
     }
-    const side =
-      working.run === "server" || working.run === "server-secret"
-        ? this.text("try.serverOnly")
-        : working.run === "browser"
-          ? this.text("try.browserOnly")
-          : this.text("try.bothSides");
+    let side: string;
+    if (working.run === "server" || working.run === "server-secret") {
+      side = this.text("try.serverOnly");
+    } else if (working.run === "browser") {
+      side = this.text("try.browserOnly");
+    } else {
+      side = this.text("try.bothSides");
+    }
     return `${TICK_SVG}<span>${esc(outcome)}</span><span class="word side">${esc(side)}</span>`;
   }
 
@@ -2398,12 +2403,13 @@ export class DatumBuilderLogicElement extends BuilderControllerElement {
       return false;
     }
     const stored = this.storedText(working);
-    const value: unknown =
-      stored === ""
-        ? undefined
-        : working.run === "both" || BROWSER_ONLY_KEYS.has(working.ruleKey)
+    let value: unknown;
+    if (stored !== "") {
+      value =
+        working.run === "both" || BROWSER_ONLY_KEYS.has(working.ruleKey)
           ? stored
           : { formula: stored, run: working.run };
+    }
     const edits: Array<{ componentId: string; propertyPath: string; value: unknown; target?: "rules" }> = [];
     // The rule itself is written only when its text or run scope changed (or it is new): an
     // untouched rule stays byte-for-byte.

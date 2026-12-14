@@ -256,7 +256,6 @@ describe("a submit asked from inside the run it would join", () => {
     "afterSubmit"
   ] as const) {
     it(`is refused from a ${hook} hook, and the run still ends`, async () => {
-      let runtime!: FormRuntime;
       let nested: unknown = "not called";
       const call = async (values?: unknown): Promise<unknown> => {
         // After a turn, so the run's promise is already held: a join would wait on itself.
@@ -267,7 +266,7 @@ describe("a submit asked from inside the run it would join", () => {
         );
         return values;
       };
-      runtime = build({ hooks: { [hook]: [call] } as unknown as Hooks });
+      const runtime: FormRuntime = build({ hooks: { [hook]: [call] } as unknown as Hooks });
       const first = await within(runtime.submit("submit", VERSION), 2000);
       expect(first).not.toBe("TIMEOUT");
       expect(nested).toBeInstanceOf(SubmitBusyError);

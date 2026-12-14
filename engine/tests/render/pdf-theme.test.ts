@@ -161,7 +161,12 @@ describe("selectPdfTheme", () => {
       target: "builder",
       tokens: { "color-accent": "#123456" }
     } as unknown as PdfThemeDefinition;
-    const byId = (id: string) => (id === "acme" ? shell : id === "corp" ? corp : undefined);
+    const byId = (id: string) => {
+      if (id === "acme") {
+        return shell;
+      }
+      return id === "corp" ? corp : undefined;
+    };
     const call = selectPdfTheme({ themeId: "acme", layoutThemeId: "corp", resolveTheme: byId });
     expect(call).toMatchObject({ theme: corp, source: "layout" });
     expect(call.warnings).toEqual([

@@ -76,12 +76,12 @@ function guardReadOnly(wrapper: HTMLElement): () => void {
       return;
     }
     const key = event.type === "keydown" ? (event as KeyboardEvent).key : undefined;
-    const stop =
-      key === undefined
-        ? event.type === "click"
-        : tags.includes("fluent-dropdown")
-          ? !PASS_KEYS.has(key)
-          : CHOICE_KEYS.has(key);
+    let stop: boolean;
+    if (key === undefined) {
+      stop = event.type === "click";
+    } else {
+      stop = tags.includes("fluent-dropdown") ? !PASS_KEYS.has(key) : CHOICE_KEYS.has(key);
+    }
     if (stop) {
       event.preventDefault();
       event.stopPropagation();
@@ -347,12 +347,12 @@ export function createFields(lit: Lit, datum: LiveBinding): Record<string, Adapt
    * at Fluent's status tokens (css.ts), so a destructive action does not look like the main call to
    * action; the others (`warning`, `success`, `info`, `start`) stay the brand colour.
    */
-  const appearanceOf = (variant: string | undefined): "primary" | "outline" | "subtle" =>
-    variant === "secondary" || variant === "light" || variant === "dark"
-      ? "outline"
-      : variant === "link"
-        ? "subtle"
-        : "primary";
+  const appearanceOf = (variant: string | undefined): "primary" | "outline" | "subtle" => {
+    if (variant === "secondary" || variant === "light" || variant === "dark") {
+      return "outline";
+    }
+    return variant === "link" ? "subtle" : "primary";
+  };
 
   const button: FieldAdapter<ButtonFieldState> = {
     kind: "field",
@@ -364,11 +364,17 @@ export function createFields(lit: Lit, datum: LiveBinding): Record<string, Adapt
       const working = action !== undefined && (s.busy === "submitting" || s.busy === "navigating");
       const size = s.size ?? s.model.buttonSize;
       const variant = s.variant ?? s.model.buttonVariant;
+      let fluentSize = "medium";
+      if (size === "sm") {
+        fluentSize = "small";
+      } else if (size === "lg") {
+        fluentSize = "large";
+      }
       return html`<fluent-button
         type="button"
         appearance=${appearanceOf(variant)}
         class=${variant === "danger" ? "datum-fluent-button--danger" : nothing}
-        size=${size === "sm" ? "small" : size === "lg" ? "large" : "medium"}
+        size=${fluentSize}
         data-button-action=${ifDefined(action)}
         data-button-signature=${ifDefined(s.model.buttonSignature)}
         ?disabled=${s.disabled || s.readOnly}

@@ -9,7 +9,6 @@ import type {
 } from "../src/builder.js";
 import { sourceHash, type FormDefinition, type Journey, type JourneyConfiguration } from "@argusvane/datum-engine";
 
-import { presentationForm } from "@argusvane/datum-engine/tests/fixtures/presentation-form";
 import { modesReady, sampleDefinition, until, pdfAlone } from "./helpers.js";
 import { control, journeySubmit } from "./live-dom.js";
 
@@ -3213,7 +3212,13 @@ describe("the Journey panel's findings card, the blank start and the settings", 
     await until(() => card(element));
     const listed = findings(element);
     const severities = listed.map((entry) => entry.severity);
-    expect(severities).toEqual([...severities].sort((a, b) => (a === b ? 0 : a === "error" ? -1 : 1)));
+    const errorsFirst = (a: string, b: string): number => {
+      if (a === b) {
+        return 0;
+      }
+      return a === "error" ? -1 : 1;
+    };
+    expect(severities).toEqual([...severities].sort(errorsFirst));
     expect(listed[0]).toEqual({
       severity: "error",
       text: "Full name is required and is not asked in this journey. A submission is refused.",

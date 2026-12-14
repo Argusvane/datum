@@ -20,9 +20,11 @@ export function yesNoTexts(texts: FormTextResolver, locale: string): { yes: stri
   const french = /^fr(?:[-_]|$)/iu.test(locale);
   const yes = texts("yes");
   const no = texts("no");
+  const engineYes = french ? "Oui" : "Yes";
+  const engineNo = french ? "Non" : "No";
   return {
-    yes: yes === "yes" ? (french ? "Oui" : "Yes") : yes,
-    no: no === "no" ? (french ? "Non" : "No") : no
+    yes: yes === "yes" ? engineYes : yes,
+    no: no === "no" ? engineNo : no
   };
 }
 
@@ -83,7 +85,10 @@ export function displayOf(
     return typeof value === "string" ? value : "";
   }
   if (kind === "date") {
-    return typeof value === "string" ? (kernelIsDateAnswer(value) ? formatDate(value, locale) : value) : "";
+    if (typeof value !== "string") {
+      return "";
+    }
+    return kernelIsDateAnswer(value) ? formatDate(value, locale) : value;
   }
   if (typeof value === "string") {
     return cutString(value, DISPLAY_CAP);

@@ -112,7 +112,10 @@ export function findSignatureFields(pdf: PDFDocument, onProblem?: (message: stri
       return;
     }
     const partial = textOf(dict, "T");
-    const name = partial !== undefined ? (prefix ? `${prefix}.${partial}` : partial) : prefix;
+    let name = prefix;
+    if (partial !== undefined) {
+      name = prefix ? `${prefix}.${partial}` : partial;
+    }
     const kids = maybe(() => dict.lookupMaybe(PDFName.of("Kids"), PDFArray));
     if (!kids && dict.has(PDFName.of("Kids"))) {
       problem(`The field "${name}" has a /Kids that is not an array; it is read as if it had none.`);

@@ -51,11 +51,12 @@ function attributesTable(rows) {
     "| Attribute and property | What it does |",
     rows.map((row) => {
       // An attribute and property of one spelling are named once.
-      const property = /^\(/.test(row.prop)
-        ? "<br>attribute only"
-        : row.prop === row.attribute
-          ? ""
-          : `<br>${code(row.prop)}`;
+      let property = "";
+      if (/^\(/.test(row.prop)) {
+        property = "<br>attribute only";
+      } else if (row.prop !== row.attribute) {
+        property = `<br>${code(row.prop)}`;
+      }
       return `| ${code(row.attribute)}${property} | ${siteText(row.notes)}<br>**Takes** ${siteText(row.values)}. **Default** ${siteText(row.default)}. |`;
     })
   );

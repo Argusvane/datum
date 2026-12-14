@@ -24,18 +24,20 @@ const root: ComponentNode = {
   }
 };
 
-const resolver: ParentConstraintsResolver = (type) =>
-  type === "container"
-    ? { children: { slots: [{ id: "body", multiple: true, allowedTypes: ["text"] }] } }
-    : type === "form"
-      ? { children: { slots: [{ id: "content", multiple: true }] } }
-      : undefined;
+const resolver: ParentConstraintsResolver = (type) => {
+  if (type === "container") {
+    return { children: { slots: [{ id: "body", multiple: true, allowedTypes: ["text"] }] } };
+  }
+  return type === "form" ? { children: { slots: [{ id: "content", multiple: true }] } } : undefined;
+};
 
 describe("buildNestedTreeView", () => {
   it("names a node by the labeler it is given, falling back to its label, then its id", () => {
-    const view = buildNestedTreeView(root, resolver, "en", (node) =>
-      node.id === "section" ? "Address" : node.id === "name" ? "  " : undefined
-    );
+    const labels = new Map([
+      ["section", "Address"],
+      ["name", "  "]
+    ]);
+    const view = buildNestedTreeView(root, resolver, "en", (node) => labels.get(node.id));
     const [name, section] = view.slots[0]!.children;
     expect(view.label).toBe("Intake");
     expect(name?.label).toBe("Name");

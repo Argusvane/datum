@@ -502,12 +502,15 @@ test("the step-0 guards report every refusal together", () => {
     git(work, "tag", "v1.0.0");
     git(work, "remote", "set-url", "origin", "https://github.com/argusvane/datum.git");
     writeFileSync(changelog, "# Changelog\n\n## [1.0.0] - 2026-12-01\n");
-    const ok = (args) =>
-      args[0] === "auth"
-        ? { status: 0, stdout: "", stderr: "" }
-        : /ci\.yml/.test(args[1])
-          ? { status: 0, stdout: "7\n", stderr: "" }
-          : { status: 0, stdout: "success\n", stderr: "" };
+    const ok = (args) => {
+      if (args[0] === "auth") {
+        return { status: 0, stdout: "", stderr: "" };
+      }
+      if (/ci\.yml/.test(args[1])) {
+        return { status: 0, stdout: "7\n", stderr: "" };
+      }
+      return { status: 0, stdout: "success\n", stderr: "" };
+    };
     assert.deepEqual(releaseGuardProblems("v1.0.0", "1.0.0", { cwd: work, gh: ok, changelog }), [], sha);
   } finally {
     rmSync(root, { recursive: true, force: true });
@@ -533,7 +536,7 @@ test("a real run checks the commit before it builds anything, and a dry run only
   const guard = body.indexOf("releaseGuardProblems(tag, version)");
   assert.ok(guard > -1 && guard < body.indexOf('run("npm", ["run", "datum:build"])'));
   assert.match(body, /commitProblems\.length > 0 && !dryRun/);
-  assert.match(body, /if \(!checkOnly\) \{\n    const commitProblems/);
+  assert.match(body, /if \(!checkOnly\) \{\n {4}const commitProblems/);
   // --check-only builds nothing for Central, so it reaches neither git nor gh.
   assert.ok(body.lastIndexOf("if (!checkOnly) {\n    const commitProblems", guard) > -1);
 });

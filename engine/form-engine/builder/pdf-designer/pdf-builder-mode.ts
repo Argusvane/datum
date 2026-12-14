@@ -2067,12 +2067,12 @@ class PdfBuilderModeImpl implements PdfBuilderMode {
   ): Promise<RenderFormPdfResult> {
     // By the answers (Try it from another workspace) names no layout, so renderFormPdf
     // chooses: the first whose condition holds, else the declared default.
-    const layout =
-      options.layoutId !== undefined
-        ? this.model.require(options.layoutId)
-        : options.byAnswers
-          ? undefined
-          : this.currentLayout();
+    let layout: PdfLayoutDocument | undefined;
+    if (options.layoutId !== undefined) {
+      layout = this.model.require(options.layoutId);
+    } else if (!options.byAnswers) {
+      layout = this.currentLayout();
+    }
     if (!layout && !options.byAnswers && this.model.layouts.length > 0) {
       throw new Error("The designer has no layout yet");
     }
@@ -3335,9 +3335,15 @@ class PdfBuilderModeImpl implements PdfBuilderMode {
     this.createFieldsButtonEl.title = this.text("pdf.bar.createFields.title");
     this.previewButtonEl.disabled = !canExecute || this.previewBusy;
     this.previewButtonEl.textContent = this.text(this.previewBusy ? "pdf.bar.rendering" : "pdf.bar.preview");
-    this.previewButtonEl.title = this.text(
-      !canExecute ? "pdf.bar.preview.noExecutor" : selected ? "pdf.bar.preview.layout" : "pdf.bar.preview.derived"
-    );
+    let previewTitle: BuilderTextKey;
+    if (!canExecute) {
+      previewTitle = "pdf.bar.preview.noExecutor";
+    } else if (selected) {
+      previewTitle = "pdf.bar.preview.layout";
+    } else {
+      previewTitle = "pdf.bar.preview.derived";
+    }
+    this.previewButtonEl.title = this.text(previewTitle);
     this.notifyDocuments();
     // The Form panel's PDF group redraws when what it says in words moved.
     const settings = this.conditionsSignature();

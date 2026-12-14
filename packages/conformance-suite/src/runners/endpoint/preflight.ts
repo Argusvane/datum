@@ -88,8 +88,9 @@ export async function runPreflight(runtime: Runtime): Promise<PreflightOutcome> 
       if (error instanceof RateLimitedOut || error instanceof BudgetExhausted) {
         throw error;
       }
-      const message =
-        error instanceof TransportError ? error.message : error instanceof Error ? error.message : String(error);
+      let message: string;
+      if (error instanceof TransportError || error instanceof Error) message = error.message;
+      else message = String(error);
       checks.push({
         id: step.id,
         ok: false,

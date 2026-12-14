@@ -878,12 +878,12 @@ function formRuleTokens(
     );
   }
   if (expression === undefined) {
-    const raw: LogicToken[] =
-      text !== undefined && text.trim() !== ""
-        ? [{ kind: "expression", text: text.trim() }]
-        : unreadable
-          ? [{ kind: "expression", text: builderText("cond.custom", undefined, context.text) }]
-          : [];
+    let raw: LogicToken[] = [];
+    if (text !== undefined && text.trim() !== "") {
+      raw = [{ kind: "expression", text: text.trim() }];
+    } else if (unreadable) {
+      raw = [{ kind: "expression", text: builderText("cond.custom", undefined, context.text) }];
+    }
     return ruleSentence(KIND_TEMPLATES[kind], target, isValueRule ? { expression: raw } : { condition: raw }, context);
   }
   if (isValueRule) {
@@ -1071,7 +1071,11 @@ function ruleKindOf(
     const parent = parentId !== undefined ? context.index.nodeById.get(parentId) : undefined;
     const step = node !== undefined && isStepOfSteps(node, parent);
     const hide = isHideRule(ruleKey, expression);
-    kind = step ? (hide ? "hide-step" : "show-step") : hide ? "hide" : "show";
+    if (step) {
+      kind = hide ? "hide-step" : "show-step";
+    } else {
+      kind = hide ? "hide" : "show";
+    }
     const authored =
       node !== undefined && stored !== undefined ? context.authoredKinds?.get(`form:${node.id}:${ruleKey}`) : undefined;
     if (
@@ -1171,7 +1175,12 @@ function formRule(node: ComponentNode, ruleKey: string, source: unknown, context
   const kind = ruleKindOf(node, ruleKey, expression, context, text);
   const step = context.index.stepOf.get(node.id);
   const isStepRule = kind === "show-step" || kind === "hide-step" || kind === "gate";
-  const groupId = isStepRule ? "steps" : step !== undefined ? `step:${step}` : "form";
+  let groupId = "form";
+  if (isStepRule) {
+    groupId = "steps";
+  } else if (step !== undefined) {
+    groupId = `step:${step}`;
+  }
   const label = context.labelOf(node.id);
   const target: LogicToken = { kind: "field", text: label, componentId: node.id };
   const rule: LogicRule = {

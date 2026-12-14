@@ -273,12 +273,12 @@ export function kernelCountCharacters(value: string): number {
 /** Mirrors `readAcceptTokens` (core/schema/file-upload.ts): lower-cased, de-duplicated,
  * extension or MIME tokens only. */
 export function kernelReadAcceptTokens(raw: unknown): string[] {
-  const parts =
-    typeof raw === "string"
-      ? raw.split(",")
-      : Array.isArray(raw)
-        ? raw.filter((entry): entry is string => typeof entry === "string")
-        : [];
+  let parts: string[] = [];
+  if (typeof raw === "string") {
+    parts = raw.split(",");
+  } else if (Array.isArray(raw)) {
+    parts = raw.filter((entry): entry is string => typeof entry === "string");
+  }
   const out: string[] = [];
   for (const part of parts) {
     const token = part.trim().toLowerCase();
@@ -312,12 +312,10 @@ export function kernelReadFileLimits(configuration: Record<string, unknown>): {
   const bytes =
     typeof megabytes === "number" && Number.isFinite(megabytes) && megabytes > 0 ? Math.floor(megabytes * 1048576) : 0;
   const declared = configuration.maxFiles;
-  const maxFiles =
-    configuration.multiple !== true
-      ? 1
-      : typeof declared === "number" && Number.isFinite(declared) && declared >= 1
-        ? Math.floor(declared)
-        : 100;
+  let maxFiles = 1;
+  if (configuration.multiple === true) {
+    maxFiles = typeof declared === "number" && Number.isFinite(declared) && declared >= 1 ? Math.floor(declared) : 100;
+  }
   return {
     storage,
     maxFileSize: bytes >= 1 ? bytes : null,

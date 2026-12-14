@@ -3,15 +3,15 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { FormDefinition } from "../../form-engine/core/schema/types.js";
 import { FormEventType } from "../../form-engine/core/events/event-types.js";
-import { FormStateStore } from "../../form-engine/core/state/form-state.js";
+
 import { SubmissionModeRegistry } from "../../form-engine/core/submission/submission-modes.js";
 import { ValidationPipeline } from "../../form-engine/validation/core/validation-pipeline.js";
 import { FormRuntime } from "../../form-engine/runtime/browser/form-runtime.js";
-import { buildRuntimeRenderOutput } from "../../form-engine/render/core/runtime-render-bridge.js";
+
 import { scalarText } from "../../form-engine/render/core/scalar-text.js";
 import { printPageCss } from "../../form-engine/render/print/document.js";
 import type { PrintModel } from "../../form-engine/render/print/model.js";
-import { bodyHtml, definitionOf, drawDatum, markupOf, unmountAll } from "../live-datum-parts-kit.js";
+import { bodyHtml, definitionOf, drawDatum, unmountAll } from "../live-datum-parts-kit.js";
 import {
   defineDatumFormRendererElement,
   DATUM_FORM_RENDERER_TAG,
@@ -171,6 +171,7 @@ describe("the print page's running title", () => {
     const inString = /content: "((?:[^"\\]|\\.)*)"/.exec(css)?.[0] ?? "";
     expect(inString).not.toBe("");
     // No raw control character is left in the string, and the injected rule is only text in it.
+    // eslint-disable-next-line no-control-regex -- the test looks for raw control characters
     expect(/[\u0000-\u001f\u007f]/.test(inString)).toBe(false);
     expect(css.replace(inString, "").match(/@page/g)).toHaveLength(1);
   });

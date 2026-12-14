@@ -108,7 +108,10 @@ function valueOf(field: PdfTemplateFieldInfo, checkedValue: string | undefined):
       }
       return field.value === true;
     case "listbox":
-      return Array.isArray(field.value) ? field.value : field.value !== undefined ? [field.value] : undefined;
+      if (Array.isArray(field.value)) {
+        return field.value;
+      }
+      return field.value !== undefined ? [field.value] : undefined;
     case "signature":
     case "button":
       return undefined;
@@ -132,12 +135,12 @@ function labelToValue(node: ComponentNode | undefined): Map<string, string> {
       continue;
     }
     const { value, label } = option as { value: string; label?: unknown };
-    const text =
-      typeof label === "string"
-        ? label
-        : label && typeof label === "object" && typeof (label as { default?: unknown }).default === "string"
-          ? (label as { default: string }).default
-          : undefined;
+    let text: string | undefined;
+    if (typeof label === "string") {
+      text = label;
+    } else if (label && typeof label === "object" && typeof (label as { default?: unknown }).default === "string") {
+      text = (label as { default: string }).default;
+    }
     if (text !== undefined) {
       map.set(text, value);
     }
@@ -214,9 +217,15 @@ export function extractFromTemplateFields(
       continue;
     }
     if (mapping.source.kind !== "component") {
-      notes.push(
-        `"${mapping.pdfField}" is filled from ${mapping.source.kind === "literal" ? "a literal" : mapping.source.kind === "template" ? "a text template" : mapping.source.kind === "expression" ? "an expression" : "a value path"}, not a component; skipped`
-      );
+      let from = "a value path";
+      if (mapping.source.kind === "literal") {
+        from = "a literal";
+      } else if (mapping.source.kind === "template") {
+        from = "a text template";
+      } else if (mapping.source.kind === "expression") {
+        from = "an expression";
+      }
+      notes.push(`"${mapping.pdfField}" is filled from ${from}, not a component; skipped`);
       continue;
     }
     const raw = valueOf(field, mapping.checkedValue);

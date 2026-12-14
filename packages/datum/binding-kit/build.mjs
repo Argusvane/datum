@@ -9,9 +9,9 @@
 // Engine code a binding imports for a value (readTypedNumber) is bundled in and reported.
 //
 //   node binding-kit/build.mjs --binding govuk        (npm run build in the package, kit:build)
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
-import { dirname, join, resolve } from "node:path";
+import { dirname, join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { gzipSync } from "node:zlib";
 import { resolveBinding } from "./lib/binding-package.mjs";

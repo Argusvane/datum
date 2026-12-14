@@ -92,7 +92,12 @@ export function kernelListCall(name: string, args: unknown[]): unknown {
     if (numbers === list.length) {
       return copy.sort((a: number, b: number) => a - b);
     }
-    return copy.sort((a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0));
+    return copy.sort((a: string, b: string) => {
+      if (a < b) {
+        return -1;
+      }
+      return a > b ? 1 : 0;
+    });
   }
   if (name === "pluck") {
     const key = args[1];

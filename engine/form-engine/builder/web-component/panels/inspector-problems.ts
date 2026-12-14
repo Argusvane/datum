@@ -53,8 +53,18 @@ export function panelProblems(
   const local = localProblems(panel, nodeId, model).filter(
     (problem) => !own.some((entry) => entry.target === problem.target)
   );
-  const rank = (target: string): number =>
-    target === "id" ? -1 : target === "json" ? 2e6 : target.startsWith("rules:") ? 1e6 : (order.get(target) ?? 1e5);
+  const rank = (target: string): number => {
+    if (target === "id") {
+      return -1;
+    }
+    if (target === "json") {
+      return 2e6;
+    }
+    if (target.startsWith("rules:")) {
+      return 1e6;
+    }
+    return order.get(target) ?? 1e5;
+  };
   return [...own, ...local]
     .sort((a, b) => rank(a.target) - rank(b.target))
     .map((problem) => ({ ...problem, label: problemLabel(panel, problem.target, model) }));

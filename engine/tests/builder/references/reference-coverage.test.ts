@@ -109,6 +109,22 @@ function sources(): string[] {
   ];
 }
 
+/** How a character moves the brace depth: one in at `{`, one out at `}`. */
+function braceStep(ch: string | undefined): number {
+  if (ch === "{") {
+    return 1;
+  }
+  return ch === "}" ? -1 : 0;
+}
+
+/** How a character moves the bracket depth, over braces, parentheses and angle brackets. */
+function bracketStep(ch: string | undefined): number {
+  if (ch === "{" || ch === "(" || ch === "<") {
+    return 1;
+  }
+  return ch === "}" || ch === ")" || ch === ">" ? -1 : 0;
+}
+
 /** The exported interfaces and type aliases of the schema's sources, by name. */
 function declarations(): Map<string, Declaration> {
   const found = new Map<string, Declaration>();
@@ -125,7 +141,7 @@ function declarations(): Map<string, Declaration> {
       let end = start;
       if (match[6] === "{") {
         for (let depth = 1; end < text.length; end += 1) {
-          depth += bare[end] === "{" ? 1 : bare[end] === "}" ? -1 : 0;
+          depth += braceStep(bare[end]);
           if (depth === 0) {
             break;
           }
@@ -133,7 +149,7 @@ function declarations(): Map<string, Declaration> {
       } else {
         for (let depth = 0; end < text.length; end += 1) {
           const ch = bare[end];
-          depth += ch === "{" || ch === "(" || ch === "<" ? 1 : ch === "}" || ch === ")" || ch === ">" ? -1 : 0;
+          depth += bracketStep(ch);
           if (ch === ";" && depth <= 0) {
             break;
           }
@@ -153,7 +169,7 @@ function members(body: string): Array<{ name: string; type: string; doc: string 
   for (const line of body.split("\n")) {
     const before = depth;
     for (const ch of line) {
-      depth += ch === "{" ? 1 : ch === "}" ? -1 : 0;
+      depth += braceStep(ch);
     }
     if (/^\s*(\/\*\*|\*)/.test(line)) {
       doc += line;

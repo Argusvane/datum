@@ -167,13 +167,15 @@ export function uiTools(shared: BuilderToolsShared): Tool[] {
         !ui.panelOff(panel) &&
         (controller.hasPendingChanges() || controller.hasPendingLeaveGuard())
       ) {
-        throw draftRefusal(
-          controller.hasPendingChanges()
-            ? selected !== undefined && controller.hasPendingChanges(selected)
-              ? selected
-              : controller.rootId()
-            : (controller.leaveGuardSubject() ?? "tests-panel")
-        );
+        let subject: string;
+        if (!controller.hasPendingChanges()) {
+          subject = controller.leaveGuardSubject() ?? "tests-panel";
+        } else if (selected !== undefined && controller.hasPendingChanges(selected)) {
+          subject = selected;
+        } else {
+          subject = controller.rootId();
+        }
+        throw draftRefusal(subject);
       }
 
       const notDone: NotDone[] = [];
@@ -410,7 +412,7 @@ export function uiTools(shared: BuilderToolsShared): Tool[] {
       let refusedAt: number | undefined;
       let reversed = true;
       memory.collect = new Set();
-      let touched: string[] = [];
+      let touched: string[];
       try {
         shared.write(scope, () => {
           while (done < requested && can()) {

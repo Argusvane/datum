@@ -154,22 +154,28 @@ interface Built {
   memo: RenderMemo;
 }
 
+function dataSourcesOf(kind: Scenario["dataSources"]): false | ReturnType<typeof defineDataSources> {
+  if (kind === "none") {
+    return false;
+  }
+  if (kind === "pending") {
+    return defineDataSources({ provinces: () => new Promise(() => undefined) });
+  }
+  if (kind === "failing") {
+    return defineDataSources({
+      provinces: () => {
+        throw new Error("backend secret");
+      }
+    });
+  }
+  return defineDataSources({ provinces: PROVINCES });
+}
+
 async function build(
   scenario: Scenario,
   definition = fromJson(golden.definitions[scenario.definition]) as FormDefinition
 ): Promise<Built> {
-  const dataSources =
-    scenario.dataSources === "none"
-      ? false
-      : scenario.dataSources === "pending"
-        ? defineDataSources({ provinces: () => new Promise(() => undefined) })
-        : scenario.dataSources === "failing"
-          ? defineDataSources({
-              provinces: () => {
-                throw new Error("backend secret");
-              }
-            })
-          : defineDataSources({ provinces: PROVINCES });
+  const dataSources = dataSourcesOf(scenario.dataSources);
   const runtime = agentRuntime(definition, {
     dataSources,
     ...(scenario.journey !== undefined ? { journey: scenario.journey } : {})

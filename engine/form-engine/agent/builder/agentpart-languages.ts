@@ -191,7 +191,10 @@ function groupOf(address: TextAddress): LanguagesGroup {
     return address.kind;
   }
   const first = address.path[0];
-  return first === "options" ? "options" : first === "messages" ? "messages" : "fields";
+  if (first === "options") {
+    return "options";
+  }
+  return first === "messages" ? "messages" : "fields";
 }
 
 /**
@@ -290,12 +293,12 @@ export function languagesBody(shared: BuilderToolsShared): ToolBody<Input, Build
         continue;
       }
       seen.add(id);
-      const what =
-        group === "options"
-          ? `Option ${text.label}`
-          : group === "chrome"
-            ? `Header or footer ${text.label}`
-            : text.label;
+      let what = text.label;
+      if (group === "options") {
+        what = `Option ${text.label}`;
+      } else if (group === "chrome") {
+        what = `Header or footer ${text.label}`;
+      }
       rows.push({
         id,
         group,
@@ -323,8 +326,12 @@ export function languagesBody(shared: BuilderToolsShared): ToolBody<Input, Build
     } catch {
       definition = undefined;
     }
-    const state = (side: "journeys" | "pdf", has: boolean): Outside["journeys"] =>
-      notLoaded.includes(side) ? "not-loaded" : has || rows.some((row) => row.group === side) ? "included" : "none";
+    const state = (side: "journeys" | "pdf", has: boolean): Outside["journeys"] => {
+      if (notLoaded.includes(side)) {
+        return "not-loaded";
+      }
+      return has || rows.some((row) => row.group === side) ? "included" : "none";
+    };
     return {
       journeys: state("journeys", (definition?.journey?.journeys?.length ?? 0) > 0),
       pdf: state("pdf", (definition?.pdf?.layouts?.length ?? 0) > 0)
@@ -430,6 +437,12 @@ export function languagesBody(shared: BuilderToolsShared): ToolBody<Input, Build
     for (; at < matching.length && page.length < limit; at += 1) {
       const row = matching[at] as TextRow;
       const stale = language !== undefined ? row.stale.filter((code) => code === language) : row.stale;
+      let translations: Record<string, string>;
+      if (language === undefined) {
+        translations = { ...row.stored };
+      } else {
+        translations = Object.hasOwn(row.stored, language) ? { [language]: row.stored[language] as string } : {};
+      }
       const entry: LanguagesTextEntry = {
         textId: row.id,
         group: row.group,
@@ -437,12 +450,7 @@ export function languagesBody(shared: BuilderToolsShared): ToolBody<Input, Build
         component: row.component,
         what: row.what,
         source: row.default,
-        translations:
-          language !== undefined
-            ? Object.hasOwn(row.stored, language)
-              ? { [language]: row.stored[language] as string }
-              : {}
-            : { ...row.stored },
+        translations,
         ...(stale.length > 0 ? { stale } : {}),
         ...(row.catalog.length > 0 ? { catalog: [...row.catalog] } : {}),
         writable: true
@@ -503,7 +511,7 @@ export function languagesBody(shared: BuilderToolsShared): ToolBody<Input, Build
     failure: string
   ): number => {
     let ran = false;
-    let steps = 0;
+    let steps: number;
     try {
       steps = shared.write(scope, () => {
         ran = run(scope.controller.localizationActions);
@@ -796,7 +804,12 @@ export function languagesBody(shared: BuilderToolsShared): ToolBody<Input, Build
       const { textId, language } = raw;
       const row = byId.get(textId);
       if (row === undefined) {
-        const side = textId.startsWith("journeys|") ? "journeys" : textId.startsWith("pdf|") ? "pdf" : undefined;
+        let side: "journeys" | "pdf" | undefined;
+        if (textId.startsWith("journeys|")) {
+          side = "journeys";
+        } else if (textId.startsWith("pdf|")) {
+          side = "pdf";
+        }
         if (side !== undefined && known.notLoaded.includes(side)) {
           // The side's own state passes through: "off" and "hidden" never load, so they are
           // not told to retry; anything else that is not "failed" (or ready) is still loading.
@@ -804,6 +817,14 @@ export function languagesBody(shared: BuilderToolsShared): ToolBody<Input, Build
           const state = reported === "failed" || reported === "off" || reported === "hidden" ? reported : "loading";
           const never = state === "off" || state === "hidden";
           const noun = side === "journeys" ? "journeys" : "PDF layouts";
+          let hint: string;
+          if (never) {
+            hint = `This page does not show the ${noun}; tell the person.`;
+          } else if (state === "failed") {
+            hint = "Try once more; if it fails again the host removed that file: tell the person.";
+          } else {
+            hint = "That part of the builder is still loading; call again in a moment.";
+          }
           refuse(
             textId,
             language,
@@ -811,11 +832,7 @@ export function languagesBody(shared: BuilderToolsShared): ToolBody<Input, Build
             never
               ? `This page does not show the ${noun}, so their texts cannot be written.`
               : `The ${side === "journeys" ? "journey" : "PDF layout"} designer is not loaded, so its texts cannot be written yet.`,
-            never
-              ? `This page does not show the ${noun}; tell the person.`
-              : state === "failed"
-                ? "Try once more; if it fails again the host removed that file: tell the person."
-                : "That part of the builder is still loading; call again in a moment.",
+            hint,
             { what: side, state }
           );
           continue;
@@ -905,7 +922,7 @@ export function languagesBody(shared: BuilderToolsShared): ToolBody<Input, Build
     }
     // Catalog values are never written. One `setTranslations`: the form's texts and the designers'
     // in one entry, as the workspace's own Apply writes them.
-    let steps = 0;
+    let steps: number;
     try {
       // An entry that answers an older wording carries that wording's fingerprint, so it is stored flagged stale.
       steps = shared.write(scope, () =>

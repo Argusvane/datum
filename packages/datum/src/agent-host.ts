@@ -363,9 +363,15 @@ export function elementAgentHost(form: DatumFormElement): FormAgentHost & { rese
       if (!allows("drafts") || !form.draft) {
         return undefined;
       }
+      // Truthy, as the element tests it: a page that cleared the property with `null` saves elsewhere.
+      let store: "page" | "server" | "browser" = "browser";
+      if (form.draftStore) {
+        store = "page";
+      } else if (form.agentDraftsOnServer) {
+        store = "server";
+      }
       return {
-        // Truthy, as the element tests it: a page that cleared the property with `null` saves elsewhere.
-        store: form.draftStore ? "page" : form.agentDraftsOnServer ? "server" : "browser",
+        store,
         save: () => form.saveDraft(),
         restore: () => form.restoreDraft(),
         clear: () => form.clearDraft()

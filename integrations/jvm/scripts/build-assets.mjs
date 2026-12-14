@@ -107,8 +107,10 @@ if (staleArg !== undefined && !["--allow-stale", "--allow-stale=true", "--allow-
 const allowStale = staleArg !== undefined && staleArg !== "--allow-stale=false";
 const dryRun = argv.includes("--dry-run");
 const outAt = argv.findIndex((arg) => arg === "--out" || arg.startsWith("--out="));
-const outArg =
-  outAt < 0 ? undefined : argv[outAt].startsWith("--out=") ? argv[outAt].slice("--out=".length) : argv[outAt + 1];
+let outArg;
+if (outAt >= 0) {
+  outArg = argv[outAt].startsWith("--out=") ? argv[outAt].slice("--out=".length) : argv[outAt + 1];
+}
 if (outAt >= 0 && !outArg) {
   fail(`${LABEL}: --out takes a directory.`);
 }
@@ -340,17 +342,21 @@ for (const [name, dir] of Object.entries(noticeDirs)) {
   const rows = notices.modules?.[name] ?? [];
   // A row of kind "dependency" is a Maven dependency the jar declares and does not repackage; every other row is a file the jar carries.
   const bundled = rows.filter((entry) => entry.kind !== "dependency");
+  let statement =
+    'This artifact bundles the third-party components whose heading ends in "— bundled" inside its files; the others are Maven dependencies it declares and does not repackage, each under its own licence.';
+  if (rows.length === 0) {
+    statement = "This artifact bundles no third-party components.";
+  } else if (bundled.length === 0) {
+    statement =
+      "This artifact bundles no third-party files; the components below are Maven dependencies it declares, each under its own licence.";
+  } else if (bundled.length === rows.length) {
+    statement = "This artifact bundles the third-party components below, each under its own licence.";
+  }
   const lines = [
     `Datum for the JVM: ${name}`,
     `${copyright}. Licensed under the MIT License (see LICENSE).`,
     "",
-    rows.length === 0
-      ? "This artifact bundles no third-party components."
-      : bundled.length === 0
-        ? "This artifact bundles no third-party files; the components below are Maven dependencies it declares, each under its own licence."
-        : bundled.length === rows.length
-          ? "This artifact bundles the third-party components below, each under its own licence."
-          : 'This artifact bundles the third-party components whose heading ends in "— bundled" inside its files; the others are Maven dependencies it declares and does not repackage, each under its own licence.',
+    statement,
     ""
   ];
   for (const entry of rows) {
@@ -494,7 +500,6 @@ for (const [from, name] of [
 // library's <out>/<module>/datum/..., which the parent pom's copy-legal executions lay into META-INF/datum/... so the
 // jars carry the classpath paths (META-INF/datum/web/datum-host.js, META-INF/datum/db/migration/
 // <dialect>/V*.sql). A migration belongs to the module named by its file name (V100__datum_forms.sql -> datum-forms).
-const sharedRoot = join(repo, "integrations", "shared");
 const copyShared = (from, module, to) => {
   const target = join(moduleOut(module), "datum", to);
   mkdirSync(dirname(target), { recursive: true });

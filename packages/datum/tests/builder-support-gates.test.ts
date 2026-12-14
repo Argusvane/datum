@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { kernelStructureLocaleMax } from "@argusvane/datum-engine";
+import { kernelStructureLocaleMax, type FormDefinition } from "@argusvane/datum-engine";
 
 import {
   chromePartProblem,
@@ -9,13 +9,14 @@ import {
   pdfConfigurationProblem
 } from "../src/support.js";
 
-const form = (configuration: Record<string, unknown> = {}, extra: Record<string, unknown> = {}): any => ({
-  id: "f",
-  version: "1.0.0",
-  schemaVersion: "1",
-  ...extra,
-  root: { id: "root", type: "form", configuration, children: { content: [] } }
-});
+const form = (configuration: Record<string, unknown> = {}, extra: Record<string, unknown> = {}): FormDefinition =>
+  ({
+    id: "f",
+    version: "1.0.0",
+    schemaVersion: "1",
+    ...extra,
+    root: { id: "root", type: "form", configuration, children: { content: [] } }
+  }) as unknown as FormDefinition;
 
 describe("the side blocks a setter takes as a whole", () => {
   it("reads null as dropping the side, as undefined does, not as a shape to refuse", () => {
@@ -73,9 +74,9 @@ describe("chrome part ids at load", () => {
 });
 
 describe("tab ids at load", () => {
-  const withTabs = (tabs: unknown[]): any => {
+  const withTabs = (tabs: unknown[]): FormDefinition => {
     const definition = form();
-    definition.root.children.content.push({ id: "sections", type: "tabs", configuration: { tabs }, children: {} });
+    definition.root.children!.content!.push({ id: "sections", type: "tabs", configuration: { tabs }, children: {} });
     return definition;
   };
 

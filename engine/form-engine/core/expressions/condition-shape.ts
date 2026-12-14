@@ -22,12 +22,14 @@ const ARITHMETIC_OPERATORS: ReadonlySet<string> = new Set(["add", "subtract", "m
  * host wired, as the parser's signatures name them); with none given, built-ins only.
  */
 export function isEvaluableExpression(value: unknown, knownFunctions?: Iterable<string>): value is Expression {
-  const known =
-    knownFunctions === undefined
-      ? undefined
-      : knownFunctions instanceof Set
-        ? (knownFunctions as ReadonlySet<string>)
-        : new Set(knownFunctions);
+  let known: ReadonlySet<string> | undefined;
+  if (knownFunctions === undefined) {
+    known = undefined;
+  } else if (knownFunctions instanceof Set) {
+    known = knownFunctions as ReadonlySet<string>;
+  } else {
+    known = new Set(knownFunctions);
+  }
   return evaluable(value, known);
 }
 
@@ -66,12 +68,12 @@ function evaluable(value: unknown, known: ReadonlySet<string> | undefined): bool
       case "binary":
       case "logical":
       case "arithmetic": {
-        const operators =
-          node.kind === "binary"
-            ? BINARY_OPERATORS
-            : node.kind === "logical"
-              ? LOGICAL_OPERATORS
-              : ARITHMETIC_OPERATORS;
+        let operators = ARITHMETIC_OPERATORS;
+        if (node.kind === "binary") {
+          operators = BINARY_OPERATORS;
+        } else if (node.kind === "logical") {
+          operators = LOGICAL_OPERATORS;
+        }
         if (!(typeof node.operator === "string" && operators.has(node.operator))) {
           return false;
         }

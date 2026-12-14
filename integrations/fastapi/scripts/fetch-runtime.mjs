@@ -80,7 +80,7 @@ export const fetchRuntime = async ({ pin = loadPin(), out = WASM_PATH, file, tim
       bytes = Buffer.from(await response.arrayBuffer());
     } catch (error) {
       if (signal.aborted) {
-        throw new Error(`fetch-runtime: ${pin.url} timed out after ${timeoutMs} ms.`);
+        throw new Error(`fetch-runtime: ${pin.url} timed out after ${timeoutMs} ms.`, { cause: error });
       }
       throw error;
     }

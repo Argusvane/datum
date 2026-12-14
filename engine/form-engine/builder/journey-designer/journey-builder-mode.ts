@@ -890,23 +890,24 @@ class JourneyBuilderModeImpl implements JourneyBuilderMode {
     const rules: BuilderModeRules = {
       // A page has no condition of its own (branching is a route's), and a route's condition is
       // edited in the Logic workspace's Go to rule, so neither has a Rules tab.
-      descriptors: (nodeType) =>
-        nodeType === PRESENTATION_VALUE_TYPE
-          ? WORKED_OUT_RULES
-          : isOwnType(nodeType)
-            ? this.ownRules(nodeType)
-            : NO_RULES,
+      descriptors: (nodeType) => {
+        if (nodeType === PRESENTATION_VALUE_TYPE) {
+          return WORKED_OUT_RULES;
+        }
+        return isOwnType(nodeType) ? this.ownRules(nodeType) : NO_RULES;
+      },
       fieldOptions: (nodeId) => this.ruleFieldOptions(nodeId),
       formulaFields: (nodeId) => this.ruleFormulaFields(nodeId),
       // A step's Logic tab lists its Go to rules, each opened in the Logic editor.
       ways: (nodeId) => this.stepWays(nodeId),
       note: (nodeId) => {
         const type = this.builtEntry()?.controller.editedNode(nodeId)?.type;
-        return type === PRESENTATION_VALUE_TYPE
-          ? "A worked-out value reads the own fields of its page by their ids; the form's fields and other pages' are not available to it."
-          : type !== undefined && isOwnType(type)
-            ? "A page-only field's rule runs in the browser alone; it reads the form's answers and this journey's own fields by id."
-            : "A journey's condition reads the form's answers by component id; row., ancestor. and host. paths are not available to it.";
+        if (type === PRESENTATION_VALUE_TYPE) {
+          return "A worked-out value reads the own fields of its page by their ids; the form's fields and other pages' are not available to it.";
+        }
+        return type !== undefined && isOwnType(type)
+          ? "A page-only field's rule runs in the browser alone; it reads the form's answers and this journey's own fields by id."
+          : "A journey's condition reads the form's answers by component id; row., ancestor. and host. paths are not available to it.";
       }
     };
     this.inspector = { rules, settingsLabel: "Journey" };
@@ -916,7 +917,10 @@ class JourneyBuilderModeImpl implements JourneyBuilderMode {
       session: (answers) => this.startTry(answers),
       cards: () => {
         const run = this.trying;
-        return run?.journey ? run.journey.card() : run?.pending ? TRY_LOADING_CARD : "";
+        if (run?.journey) {
+          return run.journey.card();
+        }
+        return run?.pending ? TRY_LOADING_CARD : "";
       },
       onTryClick: (action) => this.onTryClick(action),
       // The Journey card's map is made once and kept: the panel rewrites its markup on every draw.
@@ -1760,7 +1764,12 @@ class JourneyBuilderModeImpl implements JourneyBuilderMode {
   }
 
   public setOpensAs(value: JourneyOpensAs): void {
-    const written = value === "form" ? "form" : this.seedOpensAsJourney ? "journey" : undefined;
+    let written: "form" | "journey" | undefined;
+    if (value === "form") {
+      written = "form";
+    } else if (this.seedOpensAsJourney) {
+      written = "journey";
+    }
     if (this.model.configuration?.opensAs !== written) {
       this.formSteps.stepped(() =>
         this.applyConfiguration(setOpensAs(this.model.configuration, written), undefined, "journeys")
@@ -2323,11 +2332,10 @@ class JourneyBuilderModeImpl implements JourneyBuilderMode {
   private ruleFieldOptions(nodeId: string): InspectorChoice[] {
     const entry = this.builtEntry();
     const own = entry ? this.designer?.ownRuleFields(entry.controller.previewSnapshot(), nodeId) : undefined;
-    return own === undefined
-      ? this.conditionFieldOptions()
-      : own.alone
-        ? own.choices
-        : [...this.conditionFieldOptions(), ...own.choices];
+    if (own === undefined) {
+      return this.conditionFieldOptions();
+    }
+    return own.alone ? own.choices : [...this.conditionFieldOptions(), ...own.choices];
   }
 
   /**

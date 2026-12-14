@@ -105,7 +105,12 @@ export async function woffToSfnt(bytes: Uint8Array): Promise<Uint8Array> {
     }
     tables.push({ tag, data });
   }
-  tables.sort((a, b) => (a.tag < b.tag ? -1 : a.tag > b.tag ? 1 : 0));
+  tables.sort((a, b) => {
+    if (a.tag < b.tag) {
+      return -1;
+    }
+    return a.tag > b.tag ? 1 : 0;
+  });
   let offset = SFNT_HEADER + tables.length * 16;
   const placed = tables.map((table) => {
     const at = offset;

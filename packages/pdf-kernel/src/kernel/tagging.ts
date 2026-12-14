@@ -324,12 +324,12 @@ export class ExistingTagging {
     this.root = root;
     // The document element: the root's first kid, made when the root has none.
     const kids = root.get(PDFName.of("K"));
-    let documentRef =
-      kids instanceof PDFRef
-        ? kids
-        : kids instanceof PDFArray
-          ? kids.asArray().find((kid): kid is PDFRef => kid instanceof PDFRef)
-          : undefined;
+    let documentRef: PDFRef | undefined;
+    if (kids instanceof PDFRef) {
+      documentRef = kids;
+    } else if (kids instanceof PDFArray) {
+      documentRef = kids.asArray().find((kid): kid is PDFRef => kid instanceof PDFRef);
+    }
     if (!documentRef) {
       documentRef = context.register(
         context.obj({ Type: "StructElem", S: "Document", P: rootRef, K: context.obj([]) })
@@ -406,12 +406,12 @@ export class ExistingTagging {
     let parents: PageParents | undefined;
     if (declared !== undefined) {
       const entry = this.numsEntry(declared);
-      const array =
-        entry?.value instanceof PDFRef
-          ? context.lookupMaybe(entry.value, PDFArray)
-          : entry?.value instanceof PDFArray
-            ? entry.value
-            : undefined;
+      let array: PDFArray | undefined;
+      if (entry?.value instanceof PDFRef) {
+        array = context.lookupMaybe(entry.value, PDFArray);
+      } else if (entry?.value instanceof PDFArray) {
+        array = entry.value;
+      }
       if (array) {
         parents = { key: declared, array };
       } else if (entry) {

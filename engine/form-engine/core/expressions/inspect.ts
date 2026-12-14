@@ -864,7 +864,12 @@ export function kernelInspectDefinition(
       misplacedSecret
     );
     const policy = kernelFormulaPolicy(form.root.configuration, request.formulaErrors);
-    let verdict: InspectVerdict = problems.length === 0 ? "ok" : policy === "fail" ? "fail" : "warn";
+    let verdict: InspectVerdict = "warn";
+    if (problems.length === 0) {
+      verdict = "ok";
+    } else if (policy === "fail") {
+      verdict = "fail";
+    }
     if (verdict === "warn") {
       // The kernel refuses, under every word, an unknown function on a rule the server runs,
       // so check says "fail" for that case too.

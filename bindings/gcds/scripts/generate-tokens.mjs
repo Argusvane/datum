@@ -22,13 +22,10 @@ const alias = Object.keys(manifest.devDependencies).find(
 if (!alias) throw new Error("package.json pins no alias for the tokens release");
 
 const css = (dir) =>
-  readdirSync(dir).flatMap((name) =>
-    statSync(join(dir, name)).isDirectory()
-      ? css(join(dir, name))
-      : name.endsWith(".css")
-        ? [readFileSync(join(dir, name), "utf8")]
-        : []
-  );
+  readdirSync(dir).flatMap((name) => {
+    if (statSync(join(dir, name)).isDirectory()) return css(join(dir, name));
+    return name.endsWith(".css") ? [readFileSync(join(dir, name), "utf8")] : [];
+  });
 const declared = {};
 for (const text of css(join(root, "node_modules", alias))) Object.assign(declared, declarationsOf(text));
 

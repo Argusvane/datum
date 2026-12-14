@@ -10,17 +10,30 @@ import {
   jsonByteLength
 } from "../../form-engine/agent/result-caps.js";
 
+/** A capped result as these tests read it: the envelope, its warnings, and a refusal's details. */
+interface CappedResult {
+  ok: boolean;
+  code: string;
+  retryable?: boolean;
+  hint?: string;
+  revision?: number;
+  warnings?: string[];
+  details: { problems: Array<{ key: string }>; truncated?: boolean; totalProblems?: number };
+}
+
 describe("refusals and warnings stay under the result cap", () => {
   it("a bad-input refusal keeps its code and the first problems, counts the rest", async () => {
     const builder = agentBuilder();
-    const result: any = await builder.execute("set_properties", { edits: Array.from({ length: 20_000 }, (_, i) => i) });
+    const result = (await builder.execute("set_properties", {
+      edits: Array.from({ length: 20_000 }, (_, i) => i)
+    })) as unknown as CappedResult;
     expect(result.ok).toBe(false);
     expect(result.code).toBe("bad-input");
     expect(result.retryable).toBe(false);
     expect(typeof result.hint).toBe("string");
     expect(typeof result.revision).toBe("number");
     expect(result.details.problems).toHaveLength(PROBLEM_CAP);
-    expect(result.details.problems[0].key).toBe("edits[0]");
+    expect(result.details.problems[0]?.key).toBe("edits[0]");
     expect(result.details.truncated).toBe(true);
     expect(result.details.totalProblems).toBe(20_000);
     expect(jsonByteLength(result)).toBeLessThanOrEqual(RESULT_BYTE_LIMIT);
@@ -32,10 +45,10 @@ describe("refusals and warnings stay under the result cap", () => {
     for (let i = 0; i < 3_000; i += 1) {
       input[`stray_${i}_${"x".repeat(100)}`] = 1;
     }
-    const result: any = await builder.execute("set_properties", input);
+    const result = (await builder.execute("set_properties", input)) as unknown as CappedResult;
     expect(result.code).toBe("bad-input");
     expect(result.warnings).toHaveLength(WARNING_CAP + 1);
-    expect(result.warnings[WARNING_CAP]).toContain("2980 more warnings");
+    expect(result.warnings?.[WARNING_CAP]).toContain("2980 more warnings");
     expect(jsonByteLength(result)).toBeLessThanOrEqual(RESULT_BYTE_LIMIT);
   });
 
@@ -45,7 +58,7 @@ describe("refusals and warnings stay under the result cap", () => {
     for (let i = 0; i < 3_000; i += 1) {
       input[`stray_${i}_${"x".repeat(100)}`] = 1;
     }
-    const result: any = await builder.execute("describe_builder", input);
+    const result = (await builder.execute("describe_builder", input)) as unknown as CappedResult;
     expect(jsonByteLength(result)).toBeLessThanOrEqual(RESULT_BYTE_LIMIT);
     expect((result.warnings ?? []).length).toBeLessThanOrEqual(WARNING_CAP + 1);
   });
@@ -70,7 +83,7 @@ describe("refusals and warnings stay under the result cap", () => {
 
   it("capRefusal cuts long strings, then drops details, but never the code", () => {
     const long = "k".repeat(200_000);
-    const cut: any = capRefusal({
+    const cut = capRefusal({
       ok: false,
       code: "unknown-field",
       message: long,
@@ -80,13 +93,13 @@ describe("refusals and warnings stay under the result cap", () => {
     });
     expect(cut.code).toBe("unknown-field");
     expect(jsonByteLength(cut)).toBeLessThanOrEqual(RESULT_BYTE_LIMIT);
-    const wide: any = capRefusal({
+    const wide = capRefusal({
       ok: false,
       code: "x",
       hint: "h",
       retryable: false,
       details: { rows: Array.from({ length: 5_000 }, (_, i) => `row ${i} ${"y".repeat(100)}`) }
-    });
+    }) as unknown as CappedResult;
     expect(wide.code).toBe("x");
     expect(wide.details.truncated).toBe(true);
     expect(jsonByteLength(wide)).toBeLessThanOrEqual(RESULT_BYTE_LIMIT);

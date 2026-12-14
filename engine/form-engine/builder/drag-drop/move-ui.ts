@@ -353,9 +353,13 @@ export class CanvasMove {
       n: stop.index + 1,
       total: stop.target.siblings.length + 1
     });
-    this.host.announce(
-      first ? this.text("move.start", { name: moving.name, at }) : edge ? this.text("move.edge", { at }) : at
-    );
+    let announcement = at;
+    if (first) {
+      announcement = this.text("move.start", { name: moving.name, at });
+    } else if (edge) {
+      announcement = this.text("move.edge", { at });
+    }
+    this.host.announce(announcement);
   }
 
   /** Ends the mode with nothing moved; `cancelled` says so in the live region. */

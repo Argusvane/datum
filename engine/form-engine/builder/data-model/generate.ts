@@ -180,7 +180,8 @@ class Generator {
     }
     const notes = [...mapping.notes];
     if (isList && type === DATA_GRID_COMPONENT_TYPE) {
-      let { minItems, maxItems } = node;
+      const { minItems } = node;
+      let { maxItems } = node;
       if (minItems !== undefined && maxItems !== undefined && maxItems < minItems) {
         // A grid whose most rows is below its fewest uses the fewest, so only that is written.
         notes.push(this.note("rows-disagree", "dataModel.map.rowsDisagree", { min: minItems, max: maxItems }));

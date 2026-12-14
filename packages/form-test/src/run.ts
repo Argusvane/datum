@@ -112,7 +112,9 @@ export function verdictOf(report: Omit<Report, "verdict">): Verdict {
 }
 
 export function exitCodeOf(report: Report): ExitCode {
-  return report.verdict === "passed" ? EXIT.passed : report.verdict === "failed" ? EXIT.failed : EXIT.inconclusive;
+  if (report.verdict === "passed") return EXIT.passed;
+  if (report.verdict === "failed") return EXIT.failed;
+  return EXIT.inconclusive;
 }
 
 function worded(problem: FormTestProblem): ProblemReport {

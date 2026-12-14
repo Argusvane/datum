@@ -575,7 +575,7 @@ export class DatumFormBuilderElement extends ElementBase {
       try {
         json = JSON.parse(file.text) as unknown;
       } catch (error) {
-        throw new Error(`it is not JSON: ${error instanceof Error ? error.message : String(error)}`);
+        throw new Error(`it is not JSON: ${error instanceof Error ? error.message : String(error)}`, { cause: error });
       }
       const definition = toFormDefinition(json);
       const problem = formDefinitionProblem(definition);
@@ -1367,7 +1367,11 @@ export class DatumFormBuilderElement extends ElementBase {
     // A phone's menu drawer says whether the form is saved.
     const builder = this.root?.querySelector("datum-builder") as DatumBuilderElement | null;
     if (builder) {
-      builder.saveState = this.savedSignature === undefined ? undefined : dirty ? "unsaved" : "saved";
+      if (this.savedSignature === undefined) {
+        builder.saveState = undefined;
+      } else {
+        builder.saveState = dirty ? "unsaved" : "saved";
+      }
     }
     if (dirty === this.dirtyValue) {
       return;
@@ -1590,7 +1594,11 @@ export class DatumFormBuilderElement extends ElementBase {
   }
 
   public set dataSources(value: DatumFormDataSources | undefined) {
-    this.dataSourcesValue = value === undefined ? undefined : isDataSourceSet(value) ? value : defineDataSources(value);
+    if (value === undefined) {
+      this.dataSourcesValue = undefined;
+    } else {
+      this.dataSourcesValue = isDataSourceSet(value) ? value : defineDataSources(value);
+    }
     this.request("preview");
   }
 
@@ -2035,11 +2043,12 @@ export class DatumFormBuilderElement extends ElementBase {
       }
     }
     for (const name of names) {
-      const value = dark
-        ? name === "color-scheme"
-          ? "dark"
-          : builder!.style.getPropertyValue(name)
-        : (this.heldSchemeLook.get(name) ?? "");
+      let value: string;
+      if (dark) {
+        value = name === "color-scheme" ? "dark" : builder!.style.getPropertyValue(name);
+      } else {
+        value = this.heldSchemeLook.get(name) ?? "";
+      }
       if (value) {
         this.style.setProperty(name, value);
       } else {
@@ -2438,8 +2447,8 @@ export class DatumFormBuilderElement extends ElementBase {
     // Save is there only when the page asks for one, whatever `file-actions` names:
     // the element has nowhere of its own to keep a form. The page's function comes first; else
     // the element's own Save, which the `save` attribute turns on (see {@link ownSave}).
-    const save =
-      typeof override.save === "function" ? override.save : this.saveValue !== false ? this.ownSave : undefined;
+    const ownSave = this.saveValue !== false ? this.ownSave : undefined;
+    const save = typeof override.save === "function" ? override.save : ownSave;
     if (save) {
       actions.save = save;
       const label = typeof override.saveLabel === "string" ? override.saveLabel : this.saveLabelValue;
@@ -2564,7 +2573,8 @@ export class DatumFormBuilderElement extends ElementBase {
       throw new Error(
         (error as { name?: string } | null)?.name === "TimeoutError"
           ? "the server took too long to answer"
-          : "the server could not be reached"
+          : "the server could not be reached",
+        { cause: error }
       );
     }
     if (!response.ok) {
@@ -3508,7 +3518,13 @@ export class DatumFormBuilderElement extends ElementBase {
   /** Whether a side's mode is loading, failed or registered . */
   private modeLoadState(side: DesignerSide): "loading" | "failed" | "ready" | "none" {
     const { loading, failed } = this.sideLoads[side];
-    return this.modeOf(side) ? "ready" : failed ? "failed" : loading ? "loading" : "none";
+    if (this.modeOf(side)) {
+      return "ready";
+    }
+    if (failed) {
+      return "failed";
+    }
+    return loading ? "loading" : "none";
   }
 
   /**
@@ -3599,9 +3615,9 @@ export class DatumFormBuilderElement extends ElementBase {
       const first = undone ? `${real.to}>${real.from}` : `${real.from}>${real.to}`;
       renameKeys.push(`rename ${first}`);
       if (renamed) {
-        own.push(
-          ...(renamed.dataPath === undefined ? [] : "from" in renamed.dataPath ? [renamed.dataPath] : renamed.dataPath)
-        );
+        if (renamed.dataPath !== undefined) {
+          own.push(...("from" in renamed.dataPath ? [renamed.dataPath] : renamed.dataPath));
+        }
         this.seededDataPaths.set(first, [...own]);
       } else {
         // The rename's own data path was told once, with the rename; its Undo's is that, turned round.
@@ -3748,7 +3764,12 @@ export class DatumFormBuilderElement extends ElementBase {
 
   /** Whether `id` names the PDF or Journeys side while its mode's chunk is still coming. */
   private designerLoading(id: string): boolean {
-    const side = id === "pdf" ? "pdf" : id === JOURNEY_BUILDER_MODE ? "journeys" : undefined;
+    let side: DesignerSide | undefined;
+    if (id === "pdf") {
+      side = "pdf";
+    } else if (id === JOURNEY_BUILDER_MODE) {
+      side = "journeys";
+    }
     return side !== undefined && this.sideLoads[side].loading && !this.modeOf(side);
   }
 
@@ -4097,13 +4118,13 @@ export class DatumFormBuilderElement extends ElementBase {
    * `<datum-form>` passes it. A loader is wrapped so the theme lands when it resolves.
    */
   private themedSupport(source: PdfBuilderModeSupportSource): PdfBuilderModeSupportSource {
-    const element = this;
+    const suggestion = (): PdfBuilderModeSupport["binding"] => this.canvasPdfSuggestion();
     const dress = (support: PdfBuilderModeSupport): PdfBuilderModeSupport => ({
       ...support,
       theme: resolveElementPdfTheme(this, this.themesValue, this.pdfThemeValue, this.unresolvedThemes) ?? support.theme,
       themes: support.themes ?? this.themesValue.pdfLookup,
       get binding() {
-        return element.canvasPdfSuggestion() ?? support.binding;
+        return suggestion() ?? support.binding;
       }
     });
     return typeof source === "function" ? () => source().then(dress) : dress(source);

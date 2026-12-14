@@ -60,12 +60,10 @@ export function readDraft(draft: FormDraft, supported: readonly string[], curren
     );
   }
   const requested = typeof raw.locale === "string" && raw.locale !== "" ? raw.locale : undefined;
-  const locale =
-    requested === undefined
-      ? current
-      : supported.length === 0
-        ? requested
-        : (negotiateLocale(requested, supported) ?? current);
+  let locale = current;
+  if (requested !== undefined) {
+    locale = supported.length === 0 ? requested : (negotiateLocale(requested, supported) ?? current);
+  }
   const currentStep = typeof state.currentStep === "string" && state.currentStep !== "" ? state.currentStep : undefined;
   return {
     values: raw.values as FormValues,

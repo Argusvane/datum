@@ -349,12 +349,12 @@ export function computeFeatureFiles(dist, options = {}) {
     const kinds = new Set(
       files.map((file) => (CHUNK.test(file) && chunkInfo(file).bundle !== "pdf" ? chunkInfo(file).bundle : "both"))
     );
-    const declared =
-      tokens.form.includes(token) && !tokens.builder.includes(token)
-        ? "form"
-        : tokens.builder.includes(token) && !tokens.form.includes(token)
-          ? "builder"
-          : "both";
+    let declared = "both";
+    if (tokens.form.includes(token) && !tokens.builder.includes(token)) {
+      declared = "form";
+    } else if (tokens.builder.includes(token) && !tokens.form.includes(token)) {
+      declared = "builder";
+    }
     const contents = files.map((file) => readFileSync(join(dist, file)));
     features[token] = {
       bundle: kinds.size === 1 ? [...kinds][0] : declared,
@@ -391,11 +391,12 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   const manifest = computeFeatureFiles(dist);
   writeFileSync(join(dist, "feature-files.json"), `${JSON.stringify(manifest, null, 2)}\n`);
   for (const [token, feature] of Object.entries(manifest.features)) {
-    const note = feature.aliasOf
-      ? ` (same files as ${feature.aliasOf})`
-      : feature.files.length === 0
-        ? " (a behaviour gate; no files)"
-        : "";
+    let note = "";
+    if (feature.aliasOf) {
+      note = ` (same files as ${feature.aliasOf})`;
+    } else if (feature.files.length === 0) {
+      note = " (a behaviour gate; no files)";
+    }
     console.log(
       `feature-files: ${token.padEnd(16)} ${String(feature.files.length).padStart(3)} files ${String(feature.bytes).padStart(9)} B ${String(feature.gzipBytes).padStart(8)} B gz${note}`
     );

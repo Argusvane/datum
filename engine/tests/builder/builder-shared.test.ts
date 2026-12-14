@@ -27,7 +27,6 @@ import {
   savedAsHelpText,
   slotEmptyHintsByComponent,
   treeTabHtml,
-  unsavedChangesPromptHtml,
   type PropertiesPanelOptions
 } from "../../form-engine/builder/web-component/builder-shared.js";
 import type { InspectorModel } from "../../form-engine/builder/property-editor/inspector-model.js";
@@ -627,7 +626,7 @@ describe("rules tab", () => {
     const html = tab('opt_in = true  or  email = "x"');
     expect(html).toContain('data-rule-section="visibleWhen" open');
     expect(html).toMatch(
-      /<textarea class="rule-formula-box" data-rule="visibleWhen" data-rule-formula rows="1"[^>]*>opt_in = true  or  email = &quot;x&quot;<\/textarea>/
+      /<textarea class="rule-formula-box" data-rule="visibleWhen" data-rule-formula rows="1"[^>]*>opt_in = true {2}or {2}email = &quot;x&quot;<\/textarea>/
     );
     expect(html).toMatch(/class="seg-btn" aria-pressed="true"\s+data-rule="visibleWhen" data-rule-mode="formula"/);
     // A condition is one line; a value rule's cases go one per line.

@@ -588,12 +588,14 @@ export function findDataKeyProblems(
     );
     if (found) {
       const { parentPath, clash } = found;
-      const why =
-        clash.kind === "value"
-          ? `${clash.componentId} stores a single answer at ${parentPath}`
-          : clash.kind === "array"
-            ? `${clash.componentId} stores a list of entries at ${parentPath}`
-            : `${clash.componentId} stores an object at ${parentPath}`;
+      let why: string;
+      if (clash.kind === "value") {
+        why = `${clash.componentId} stores a single answer at ${parentPath}`;
+      } else if (clash.kind === "array") {
+        why = `${clash.componentId} stores a list of entries at ${parentPath}`;
+      } else {
+        why = `${clash.componentId} stores an object at ${parentPath}`;
+      }
       problems.push({
         code: "path-conflict",
         path: slot.path,
@@ -716,7 +718,10 @@ export function dataMoveCheck(
       const at = (path: string): DataSlot[] | undefined => {
         const theirs = restAt.get(path);
         const ours = added.get(path);
-        return ours === undefined ? theirs : theirs === undefined ? ours : [...theirs, ...ours];
+        if (ours === undefined) {
+          return theirs;
+        }
+        return theirs === undefined ? ours : [...theirs, ...ours];
       };
       const shared = (path: string): boolean => (added.has(path) ? sharedBadly(at(path)) : restShared.has(path));
       const clashes = (slot: DataSlot): boolean =>

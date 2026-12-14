@@ -91,7 +91,7 @@ function journeys(): { set: DocumentsBuilder; mode: JourneyBuilderMode } {
 /** The real PDF mode wired to the agent builder's form, on a page, its first layout's designer built. */
 async function layouts(pdf: PdfConfiguration = LAYOUTS): Promise<{ set: DocumentsBuilder; mode: PdfBuilderMode }> {
   const set = documentsBuilder({ stub: { mode: "pdf", workspace: "pdf" } });
-  let mode: PdfBuilderMode | undefined;
+  let mode: PdfBuilderMode | undefined = undefined;
   const state: FormState = {
     values: {},
     touched: new Set(),

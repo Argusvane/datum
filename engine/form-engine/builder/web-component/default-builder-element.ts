@@ -1487,11 +1487,14 @@ export class DatumBuilderElement extends HTMLElementBase {
     const history = mode.history?.();
     if (history) {
       const newest = controller === mode.controller && options.own !== true;
-      const taken = newest
-        ? direction === "undo"
-          ? history.undo()
-          : history.redo()
-        : (history.stepOn?.(controller, direction) ?? false);
+      let taken: boolean;
+      if (!newest) {
+        taken = history.stepOn?.(controller, direction) ?? false;
+      } else if (direction === "undo") {
+        taken = history.undo();
+      } else {
+        taken = history.redo();
+      }
       if (taken) {
         return;
       }

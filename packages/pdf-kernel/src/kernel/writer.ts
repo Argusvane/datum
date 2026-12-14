@@ -664,7 +664,12 @@ function drawWidget(
           fields.set(spec.name, field);
           field.addOptions(labels);
           field.enableMultiselect();
-          const values = Array.isArray(spec.value) ? spec.value : typeof spec.value === "string" ? [spec.value] : [];
+          let values: string[] = [];
+          if (Array.isArray(spec.value)) {
+            values = spec.value;
+          } else if (typeof spec.value === "string") {
+            values = [spec.value];
+          }
           const selected = values
             .map((value) => labelFor(value) ?? unlisted(field, value))
             .filter((label): label is string => label !== undefined);

@@ -238,12 +238,12 @@ export function createTestsWords(options: TestsWordsOptions): TestsWords {
       if (typeof entry === "string") {
         items.push(entry);
       } else if (isRecord(entry) && typeof entry["code"] === "string") {
-        const where =
-          typeof entry["path"] === "string"
-            ? entry["path"]
-            : typeof entry["componentId"] === "string"
-              ? entry["componentId"]
-              : undefined;
+        let where: string | undefined;
+        if (typeof entry["path"] === "string") {
+          where = entry["path"];
+        } else if (typeof entry["componentId"] === "string") {
+          where = entry["componentId"];
+        }
         items.push(
           where === undefined
             ? entry["code"]
@@ -326,12 +326,13 @@ export function createTestsWords(options: TestsWordsOptions): TestsWords {
     switch (step.code) {
       case "action.refused": {
         const why = param(step, "reason");
-        reason =
-          why === undefined
-            ? text("tests.reason.refused.plain")
-            : has(REFUSAL_OF, why)
-              ? text(REFUSAL_OF[why] as BuilderTextKey)
-              : text("tests.reason.refused.other", { reason: why });
+        if (why === undefined) {
+          reason = text("tests.reason.refused.plain");
+        } else if (has(REFUSAL_OF, why)) {
+          reason = text(REFUSAL_OF[why] as BuilderTextKey);
+        } else {
+          reason = text("tests.reason.refused.other", { reason: why });
+        }
         break;
       }
       case "snapshot.failed":
@@ -545,12 +546,12 @@ export function createTestsWords(options: TestsWordsOptions): TestsWords {
     }
   };
 
-  const verdictWord = (verdict: unknown): string =>
-    verdict === "accepted"
-      ? text("tests.word.verdict.accepted")
-      : verdict === "refused"
-        ? text("tests.word.verdict.refused")
-        : literal(verdict);
+  const verdictWord = (verdict: unknown): string => {
+    if (verdict === "accepted") {
+      return text("tests.word.verdict.accepted");
+    }
+    return verdict === "refused" ? text("tests.word.verdict.refused") : literal(verdict);
+  };
   const rowsWord = (count: unknown): string =>
     typeof count === "number" ? plural("tests.word.rows", count) : literal(count);
 

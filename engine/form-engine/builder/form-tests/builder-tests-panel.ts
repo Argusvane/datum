@@ -1479,12 +1479,12 @@ export class DatumBuilderTestsPanelElement extends BuilderPanelElement {
 
   private rowHtml(entry: TestsEntryModel, words: TestsWords): string {
     const tone = toneOf(entry.status);
-    const summaryTone =
-      entry.status === "failed" || entry.status === "error" || entry.status === "invalid"
-        ? "bad"
-        : entry.status === "skipped"
-          ? "warn"
-          : "";
+    let summaryTone = "";
+    if (entry.status === "failed" || entry.status === "error" || entry.status === "invalid") {
+      summaryTone = "bad";
+    } else if (entry.status === "skipped") {
+      summaryTone = "warn";
+    }
     return `<li data-tests-row="${esc(entry.id)}"><button type="button" class="tests-entry" data-tests-entry="${esc(entry.id)}" data-status="${entry.status}"${entry.status === "stale" ? " data-stale" : ""}>
             <span class="d" data-tone="${tone}" role="img" aria-label="${esc(words.status(entry.status))}"></span>
             <span class="tests-entry-text"><span class="tests-entry-name">${esc(this.entryName(entry))}</span><span class="tests-entry-summary"${summaryTone ? ` data-tone="${summaryTone}"` : ""}>${esc(words.summary(entry))}</span></span>

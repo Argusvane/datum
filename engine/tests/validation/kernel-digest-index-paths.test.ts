@@ -53,13 +53,21 @@ function nodeSha(bytes: Uint8Array | string): string {
   return createHash("sha256").update(bytes).digest("hex");
 }
 
+/** Orders two strings by their UTF-16 code units. */
+function byCodeUnits(a: string, b: string): number {
+  if (a < b) {
+    return -1;
+  }
+  return a > b ? 1 : 0;
+}
+
 /** Recursive code-unit key sort, written apart from the kernel's, for the cross-check. */
 function codeUnitSorted(value: unknown): unknown {
   if (Array.isArray(value)) {
     return value.map(codeUnitSorted);
   }
   if (value !== null && typeof value === "object") {
-    const keys = Object.keys(value as Record<string, unknown>).sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
+    const keys = Object.keys(value as Record<string, unknown>).sort(byCodeUnits);
     return Object.fromEntries(keys.map((key) => [key, codeUnitSorted((value as Record<string, unknown>)[key])]));
   }
   return value;

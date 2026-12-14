@@ -113,32 +113,6 @@ type EntryMode = keyof typeof ENTRIES;
 
 // The modules a page has on load, for the module build's core chunk: scripts/vite-bundle.ts (coreModules).
 
-/**
- * The entry's static closure: the modules a page has as soon as the bundle has loaded. Read once
- * the module graph is complete, for the `core` chunk group below (Rolldown asks a group's `test`
- * while it lays out chunks, after the build phase). The bundler's own runtime helpers count too.
- */
-function entryClosure(): { plugin: Plugin; has: (id: string) => boolean } {
-  const parsed = new Map<string, { isEntry: boolean; importedIds: readonly string[] }>();
-  const closure = new Set<string>();
-  const plugin: Plugin = {
-    name: "datum:entry-closure",
-    apply: "build",
-    moduleParsed(info) {
-      parsed.set(info.id, { isEntry: info.isEntry, importedIds: info.importedIds });
-    },
-    buildEnd() {
-      const queue = [...parsed].filter(([, info]) => info.isEntry).map(([id]) => id);
-      for (let id = queue.pop(); id !== undefined; id = queue.pop()) {
-        if (closure.has(id)) continue;
-        closure.add(id);
-        queue.push(...(parsed.get(id)?.importedIds ?? []));
-      }
-    }
-  };
-  return { plugin, has: (id) => closure.has(id) || id.includes("rolldown:runtime") };
-}
-
 function isEntryMode(mode: string): mode is EntryMode {
   return Object.prototype.hasOwnProperty.call(ENTRIES, mode);
 }
@@ -163,6 +137,15 @@ export default defineConfig(({ command, mode }) => {
   }
   const moduleBuild = formats.length === 1 && formats[0] === "es";
   const core = coreModules();
+  // The sandbox module is one file: the QuickJS host reaches its binary through a
+  // dynamic import, which would otherwise become chunks of its own beside it. Elsewhere the
+  // module build gets one `core` chunk beside the entry (scripts/vite-bundle.ts, coreChunk).
+  // The engine and WebAuthn modules are one file too: a server or a worker copies it alone. So are
+  // the two PDF modules, so `pdf-integrity` and `pdf-pages-integrity` can import them from a
+  // `blob:` URL of the bytes checked, where a relative import of a chunk has nothing to resolve
+  // against (src/integrity.ts); their dynamic imports (the integrity check, a Node stub) are inlined.
+  const oneFile = mode === "wasm" || mode === "engine" || mode === "webauthn" || mode === "pdf" || mode === "pdf-pages";
+  const moduleSplitting = moduleBuild ? { codeSplitting: coreChunk(core) } : {};
   // The settings every bundle shares, a plugin package's included: scripts/vite-bundle.ts.
   return libraryBuild({
     entry: fileURLToPath(new URL(target.entry, import.meta.url)),
@@ -172,17 +155,6 @@ export default defineConfig(({ command, mode }) => {
     target: ecmaTarget,
     outDir: "dist",
     plugins: mode === "builder" || mode === "form" ? [retryableChunkImports()] : [],
-    // The sandbox module is one file: the QuickJS host reaches its binary through a
-    // dynamic import, which would otherwise become chunks of its own beside it. Elsewhere the
-    // module build gets one `core` chunk beside the entry (scripts/vite-bundle.ts, coreChunk).
-    // The engine and WebAuthn modules are one file too: a server or a worker copies it alone. So are
-    // the two PDF modules, so `pdf-integrity` and `pdf-pages-integrity` can import them from a
-    // `blob:` URL of the bytes checked, where a relative import of a chunk has nothing to resolve
-    // against (src/integrity.ts); their dynamic imports (the integrity check, a Node stub) are inlined.
-    ...(mode === "wasm" || mode === "engine" || mode === "webauthn" || mode === "pdf" || mode === "pdf-pages"
-      ? { codeSplitting: false as const }
-      : moduleBuild
-        ? { codeSplitting: coreChunk(core) }
-        : {})
+    ...(oneFile ? { codeSplitting: false as const } : moduleSplitting)
   });
 });

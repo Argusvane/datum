@@ -540,7 +540,12 @@ function timestampSignerOf(token: Uint8Array, signerInfo: Tlv): ParsedTimestampS
   const contentType = attributes.get(OID.contentType);
   const essV2 = attributes.get(OID.signingCertificateV2);
   const essV1 = attributes.get(OID.signingCertificate);
-  const essCertId = essV2 ? essCertIdOf(token, essV2, true) : essV1 ? essCertIdOf(token, essV1, false) : undefined;
+  let essCertId: ParsedTimestampSigner["essCertId"] | undefined;
+  if (essV2) {
+    essCertId = essCertIdOf(token, essV2, true);
+  } else if (essV1) {
+    essCertId = essCertIdOf(token, essV1, false);
+  }
   const toBeVerified = new Uint8Array(raw(token, signedAttrs));
   toBeVerified[0] = TAG.set;
   return {

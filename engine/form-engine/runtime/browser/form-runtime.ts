@@ -422,8 +422,13 @@ export class FormRuntime {
     this.rowsCapGiven = deps.rowsCap !== undefined;
     this.rowsCapValue = rowsCapOf(deps.rowsCap);
     const dayDep = deps.today;
-    this.todayOf =
-      typeof dayDep === "function" ? dayDep : dayDep !== undefined ? () => dayDep : () => localCalendarDate(new Date());
+    if (typeof dayDep === "function") {
+      this.todayOf = dayDep;
+    } else if (dayDep !== undefined) {
+      this.todayOf = () => dayDep;
+    } else {
+      this.todayOf = () => localCalendarDate(new Date());
+    }
 
     // The plugins first: their formula functions must be known before the definition is
     // compiled, since the parser checks every call against the functions it knows.
@@ -1966,14 +1971,13 @@ export class FormRuntime {
       this.setValue(path, composed, options);
     }
     const missing = (["day", "month", "year"] as const).filter((part) => (parts[part] ?? "").trim() === "");
-    this.setInputState(
-      path,
-      missing.length > 0 && missing.length < 3
-        ? { incomplete: { missing } }
-        : missing.length === 0 && shortYear
-          ? { shortYear: true }
-          : undefined
-    );
+    let inputState: FieldInputState | undefined;
+    if (missing.length > 0 && missing.length < 3) {
+      inputState = { incomplete: { missing } };
+    } else if (missing.length === 0 && shortYear) {
+      inputState = { shortYear: true };
+    }
+    this.setInputState(path, inputState);
     return composed;
   }
 

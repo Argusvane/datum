@@ -47,11 +47,14 @@ const bottomBar = (element: DatumFormBuilderElement): string[] =>
         item.style.order !== ""
     )
     .sort((a, b) => Number(a.style.order) - Number(b.style.order))
-    .map(
-      (item) =>
-        item.dataset.panel ??
-        (item.dataset.railMore !== undefined ? "add" : item.dataset.bottomResults !== undefined ? "results" : "more")
-    );
+    .map((item) => item.dataset.panel ?? bottomSlot(item));
+/** The bottom bar's own items, which name no panel. */
+function bottomSlot(item: HTMLElement): string {
+  if (item.dataset.railMore !== undefined) {
+    return "add";
+  }
+  return item.dataset.bottomResults !== undefined ? "results" : "more";
+}
 
 /** Pretends the shell's wrap is `width` px wide, the way a real layout would, and tells the shell. */
 function resizeTo(element: DatumFormBuilderElement, width: number): void {

@@ -31,7 +31,12 @@ export interface PdfTableSpec {
 }
 
 function clampCount(value: unknown, fallback: number, max: number): number {
-  const number = typeof value === "number" ? value : typeof value === "string" ? Number(value) : Number.NaN;
+  let number = Number.NaN;
+  if (typeof value === "number") {
+    number = value;
+  } else if (typeof value === "string") {
+    number = Number(value);
+  }
   if (!Number.isFinite(number)) {
     return fallback;
   }

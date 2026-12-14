@@ -330,11 +330,12 @@ function install(): void {
     Object.defineProperty(prototype, name, {
       configurable: true,
       writable: true,
-      value: function (this: Node, selector: string): unknown {
-        const list = typeof selector === "string" && arguments.length === 1 ? parse(selector) : null;
+      value: function (this: Node, ...args: [selector: string, ...rest: unknown[]]): unknown {
+        const [selector] = args;
+        const list = typeof selector === "string" && args.length === 1 ? parse(selector) : null;
         const impl = list === null ? undefined : implOf(this);
         if (list === null || impl === undefined) {
-          return original.apply(this, arguments as unknown as [string]);
+          return original.apply(this, args as unknown as [string]);
         }
         const fast = answer(impl, list);
         if (check) {

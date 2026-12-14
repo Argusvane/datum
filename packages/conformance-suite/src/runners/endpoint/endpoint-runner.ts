@@ -93,12 +93,6 @@ interface PlannedRow {
   skip?: string;
 }
 
-interface Plan {
-  rows: PlannedRow[];
-  heavy: boolean;
-  note?: string;
-}
-
 /** The endpoint rows of a vector: an entry of the spec tables, else the vector's own `values` inputs when it declares `applies.endpoint`. */
 function specFor(vector: Vector): EndpointSpec | undefined {
   const known =
@@ -326,12 +320,10 @@ export async function runEndpoint(config: EndpointConfig): Promise<EndpointRun> 
     if (!DERIVED_VECTOR_IDS.includes(vector.id)) {
       continue;
     }
-    const result =
-      vector.id === "SEC-05"
-        ? judgeHygiene(vector, client.exchanges, profileName)
-        : vector.id === "REC-16"
-          ? judgeUnavailable(vector, client.exchanges)
-          : judgeFlood(vector, client.exchanges);
+    let result: VectorResult;
+    if (vector.id === "SEC-05") result = judgeHygiene(vector, client.exchanges, profileName);
+    else if (vector.id === "REC-16") result = judgeUnavailable(vector, client.exchanges);
+    else result = judgeFlood(vector, client.exchanges);
     slots[at] = result;
     config.onResult?.(result);
   }
@@ -575,11 +567,7 @@ async function runVector(
     if (spec.rows.length > 1 || row.id !== "(base)") {
       variants.push({
         id: row.id,
-        status: pass
-          ? judgement.warn
-            ? statusFor({ pass: true, warn: true }, vector.gate)
-            : statusFor({ pass: true, warn: false }, vector.gate)
-          : statusFor({ pass: false, warn: false }, vector.gate),
+        status: statusFor({ pass, warn: pass && judgement.warn }, vector.gate),
         expected: describeExpectation(expect, CUSTOM_PREDICATES),
         observed: run.observation,
         ...(rowExchange.requests > 0 ? { exchange: rowExchange } : {}),

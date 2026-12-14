@@ -24,7 +24,8 @@ import {
   type FormDefinition,
   type FormulaErrorPolicy,
   type Journey,
-  type WasmPlugin
+  type WasmPlugin,
+  type WasmPluginModule
 } from "@argusvane/datum-engine";
 
 import { WASM_ABI_VERSION, kernelIsJourney, validateJourneyShape } from "@argusvane/datum-engine";
@@ -3028,10 +3029,13 @@ describe("QuickJS vs in-process kernel parity: fail closed on the gate", () => {
   ) {
     const abi = new JsonWasmAbi();
     const inProcess = new InProcessWasmHostAdapter().instantiate(plugin !== undefined ? [plugin] : [], abi);
-    const quick = await new QuickJsWasmHostAdapter().instantiate(
-      source !== undefined ? [source] : plugin !== undefined ? [toSourcePlugin(plugin)] : [],
-      abi
-    );
+    let quickPlugins: WasmPluginModule[] = [];
+    if (source !== undefined) {
+      quickPlugins = [source];
+    } else if (plugin !== undefined) {
+      quickPlugins = [toSourcePlugin(plugin)];
+    }
+    const quick = await new QuickJsWasmHostAdapter().instantiate(quickPlugins, abi);
     try {
       const payload = abi.serializeContext(
         { formId: "fc", values, locale: "en", form: root, logLevel: "debug", ...context },

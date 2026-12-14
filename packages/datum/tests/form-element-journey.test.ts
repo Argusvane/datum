@@ -719,7 +719,7 @@ describe("<datum-form> journeys: which journey opens", () => {
     const asForm = mount((el) => {
       el.definition = eligibility({ journeys: [applyJourney(), shortJourney()], opensAs: "form" });
     });
-    await until(() => control(asForm.renderer?.shadowRoot!, "email"));
+    await until(() => control(asForm.renderer?.shadowRoot as ShadowRoot, "email"));
     expect(heading(asForm)).toBeUndefined();
     expect(asForm.page).toBeUndefined();
     // Every question of the form, on one page.
@@ -742,7 +742,7 @@ describe("<datum-form> journeys: which journey opens", () => {
       el.setAttribute("journey", "form");
       el.definition = eligibility();
     });
-    await until(() => control(whole.renderer?.shadowRoot!, "email"));
+    await until(() => control(whole.renderer?.shadowRoot as ShadowRoot, "email"));
     expect(heading(whole)).toBeUndefined();
 
     const forced = mount((el) => {
@@ -1300,7 +1300,6 @@ describe("<datum-form> presentations: what a worked-out value moves, and errors 
 
   const reported = (changes: DatumFormChangeDetail[]): unknown[] =>
     changes.splice(0).map((change) => [change.path, change.value]);
-  const valuePathOf = (root: ShadowRoot, id: string): string | undefined => box(root, id).dataset.valuePath;
 
   it("reports the worked-out value an own field, an alias or a form answer moves — once, as the form field — and nothing for an own field that feeds none", async () => {
     const { element, changes } = await onIncome();

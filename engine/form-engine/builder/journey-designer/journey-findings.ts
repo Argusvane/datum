@@ -103,11 +103,12 @@ export function journeyFindingEntries(
     const type = typeOf.get(nodeId);
     // A Check answers step is the last the walk takes: a step after it is the step moved, a route out of it is never taken.
     if (finding.code === "page.review-not-last") {
-      return type === JOURNEY_PAGE_TYPE
-        ? [{ kind: "move-end", label: builderText("journey.designer.fix.moveEnd", undefined, text), nodeId }]
-        : type === JOURNEY_ROUTE_TYPE
-          ? [{ kind: "remove", label: builderText("journey.designer.fix.remove", undefined, text), nodeId }]
-          : [];
+      if (type === JOURNEY_PAGE_TYPE) {
+        return [{ kind: "move-end", label: builderText("journey.designer.fix.moveEnd", undefined, text), nodeId }];
+      }
+      return type === JOURNEY_ROUTE_TYPE
+        ? [{ kind: "remove", label: builderText("journey.designer.fix.remove", undefined, text), nodeId }]
+        : [];
     }
     // The journey has one Check answers step: a second is a questions step again, as the finding says.
     if (finding.code === "page.review-repeated" && type === JOURNEY_PAGE_TYPE) {
@@ -217,12 +218,16 @@ export function journeyFieldRows(context: JourneyFieldRowsContext): JourneyField
       continue;
     }
     const pages = numbers.flatMap((number) => view.index.pages[number - 1] ?? []);
+    let where: JourneyFieldRow["where"] = "none";
+    if (pages.length > 0) {
+      where = pages.some((page) => page.nodeId === context.shown) ? "here" : "other";
+    }
     rows.push({
       id: component.id,
       label: component.label,
       type: component.type,
       required: required.has(component.id),
-      where: pages.length === 0 ? "none" : pages.some((page) => page.nodeId === context.shown) ? "here" : "other",
+      where,
       steps: pages.map((page) => context.pageName(page.nodeId))
     });
   }

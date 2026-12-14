@@ -175,7 +175,12 @@ function attachFiles(
     af.push(spec);
     written.push(name);
   }
-  entries.sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
+  entries.sort(([a], [b]) => {
+    if (a < b) {
+      return -1;
+    }
+    return a > b ? 1 : 0;
+  });
   while (list.size() > 0) {
     list.remove(list.size() - 1);
   }

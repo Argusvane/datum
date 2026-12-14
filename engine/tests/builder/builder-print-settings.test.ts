@@ -335,9 +335,9 @@ describe("a translated slot prints in its locale", () => {
 });
 
 describe("the agent writes the form's print settings", () => {
-  const configOf = (builder: ReturnType<typeof agentBuilder>): Record<string, any> =>
-    (builder.controller.snapshot().configuration ?? {}) as Record<string, any>;
-  const set = (builder: ReturnType<typeof agentBuilder>, propertyPath: string, value: unknown): Promise<any> =>
+  const configOf = (builder: ReturnType<typeof agentBuilder>): Record<string, unknown> =>
+    (builder.controller.snapshot().configuration ?? {}) as Record<string, unknown>;
+  const set = (builder: ReturnType<typeof agentBuilder>, propertyPath: string, value: unknown) =>
     builder.execute("set_properties", { edits: [{ componentId: builder.controller.rootId(), propertyPath, value }] });
 
   it("accepts every print path without an unknown-property warning, coercing a switch and a number", async () => {
@@ -408,7 +408,12 @@ describe("the agent writes the form's print settings", () => {
   it("lists the form's print settings when it reads the root, with what each does while unset", async () => {
     const builder = agentBuilder();
     const read = async (): Promise<Array<Record<string, unknown>>> => {
-      const result: any = await builder.execute("get_component", { componentId: builder.controller.rootId() });
+      type Properties = Array<Record<string, unknown>>;
+      const result = (await builder.execute("get_component", { componentId: builder.controller.rootId() })) as {
+        ok: boolean;
+        component?: { properties?: Properties };
+        properties?: Properties;
+      };
       expect(result.ok).toBe(true);
       return (result.component?.properties ?? result.properties ?? []).filter(
         (property: Record<string, unknown>) => property.section === "print"

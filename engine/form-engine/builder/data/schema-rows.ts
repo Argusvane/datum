@@ -66,6 +66,24 @@ function rulesOf(node: ComponentNode | undefined): Record<string, unknown> {
   return (node?.rules as Record<string, unknown> | undefined) ?? {};
 }
 
+/** A text place's kind in words, by its format. */
+function stringTypeText(format: DataModelNode["format"], words: BuilderWords): string {
+  switch (format) {
+    case "date":
+      return words.text("schemaRows.type.date");
+    case "date-time":
+      return words.text("schemaRows.type.dateTime");
+    case "time":
+      return words.text("schemaRows.type.time");
+    case "email":
+      return words.text("schemaRows.type.email");
+    case "multiline":
+      return words.text("schemaRows.type.longText");
+    default:
+      return words.text("schemaRows.type.text");
+  }
+}
+
 /** The value's kind in words, as the table's Type column says it. */
 export function schemaTypeText(node: DataModelNode, repeating: boolean, words: BuilderWords = areaWords()): string {
   let base: string;
@@ -78,19 +96,7 @@ export function schemaTypeText(node: DataModelNode, repeating: boolean, words: B
   } else {
     switch (node.kind) {
       case "string":
-        base = words.text(
-          node.format === "date"
-            ? "schemaRows.type.date"
-            : node.format === "date-time"
-              ? "schemaRows.type.dateTime"
-              : node.format === "time"
-                ? "schemaRows.type.time"
-                : node.format === "email"
-                  ? "schemaRows.type.email"
-                  : node.format === "multiline"
-                    ? "schemaRows.type.longText"
-                    : "schemaRows.type.text"
-        );
+        base = stringTypeText(node.format, words);
         break;
       case "number":
         base = words.text("schemaRows.type.number");
@@ -219,21 +225,24 @@ export function buildSchemaTable(root: ComponentNode, options: SchemaTableOption
     const calculated = own.value !== undefined;
     const ruleShown = chain.some((id) => rulesOf(nodeById.get(id)).visibleWhen !== undefined);
     const requiredWhen = ruleExpression(own.requiredWhen);
-    const required: SchemaRequired = calculated
-      ? "calculated"
-      : node.required
-        ? "yes"
-        : requiredWhen !== undefined
-          ? "when"
-          : "no";
-    const requiredText =
-      required === "calculated"
-        ? "—"
-        : required === "yes"
-          ? words.text("schemaRows.required.yes")
-          : required === "when" && requiredWhen
-            ? words.text("schemaRows.required.when", { expression: expressionText(requiredWhen, labelOfPath) })
-            : words.text("schemaRows.required.no");
+    let required: SchemaRequired = "no";
+    if (calculated) {
+      required = "calculated";
+    } else if (node.required) {
+      required = "yes";
+    } else if (requiredWhen !== undefined) {
+      required = "when";
+    }
+    let requiredText: string;
+    if (required === "calculated") {
+      requiredText = "—";
+    } else if (required === "yes") {
+      requiredText = words.text("schemaRows.required.yes");
+    } else if (required === "when" && requiredWhen) {
+      requiredText = words.text("schemaRows.required.when", { expression: expressionText(requiredWhen, labelOfPath) });
+    } else {
+      requiredText = words.text("schemaRows.required.no");
+    }
     const badges: SchemaRow["badges"] = [];
     if (ruleShown) {
       badges.push({ kind: "rule", text: words.text("schemaRows.badge.rule") });

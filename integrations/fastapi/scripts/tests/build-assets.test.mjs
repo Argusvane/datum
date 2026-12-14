@@ -87,12 +87,12 @@ test(
         .find((line) => line.startsWith("Copyright (c)"));
       assert.equal(lines[1], `${copyright}. Licensed under the MIT License (see LICENSE).`);
       const vendored = rows.filter((row) => row.kind === "vendored");
-      const statement =
-        vendored.length > 0
-          ? /ships the third-party components marked \(vendored\)/
-          : rows.length > 0
-            ? /ships no third-party files/
-            : /bundles no third-party components/;
+      let statement = /bundles no third-party components/;
+      if (vendored.length > 0) {
+        statement = /ships the third-party components marked \(vendored\)/;
+      } else if (rows.length > 0) {
+        statement = /ships no third-party files/;
+      }
       assert.match(lines[3], statement, name);
       const headers = lines.filter((line) => line.startsWith("== ") && line.endsWith(" =="));
       assert.equal(headers.length, rows.length, name);

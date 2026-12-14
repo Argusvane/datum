@@ -1,12 +1,27 @@
 import { describe, expect, it } from "vitest";
 import { agentBuilder } from "../fixtures/agent-builder.js";
 
-function nodeOf(builder: ReturnType<typeof agentBuilder>, id: string): any {
-  const walk = (node: any): any => {
+/** A node of the snapshot as the walk reads it. */
+interface TreeNode {
+  id: string;
+  configuration?: Record<string, unknown>;
+  children?: Record<string, TreeNode[]>;
+}
+
+/** An add_components or replace_form result as these tests read it. */
+interface AddResult {
+  ok: boolean;
+  code?: string;
+  warnings?: string[];
+  details: { problems: Array<{ key: string }> };
+}
+
+function nodeOf(builder: ReturnType<typeof agentBuilder>, id: string): TreeNode | undefined {
+  const walk = (node: TreeNode): TreeNode | undefined => {
     if (node.id === id) {
       return node;
     }
-    for (const child of Object.values(node.children ?? {}).flat() as any[]) {
+    for (const child of Object.values(node.children ?? {}).flat()) {
       const found = walk(child);
       if (found !== undefined) {
         return found;
@@ -14,7 +29,7 @@ function nodeOf(builder: ReturnType<typeof agentBuilder>, id: string): any {
     }
     return undefined;
   };
-  return walk(builder.controller.snapshot());
+  return walk(builder.controller.snapshot() as unknown as TreeNode);
 }
 
 const ROUTES: Array<[string, (components: unknown[]) => Record<string, unknown>]> = [
@@ -28,13 +43,13 @@ describe.each(ROUTES)("%s refuses a configuration value of the wrong shape for i
     async (value) => {
       const builder = agentBuilder();
       const before = JSON.stringify(builder.controller.snapshot());
-      const result: any = await builder.execute(
+      const result = (await builder.execute(
         tool,
         input([{ type: "text", id: "fresh", label: "Fresh", configuration: { required: value } }])
-      );
+      )) as unknown as AddResult;
       expect(result.ok).toBe(false);
       expect(result.code).toBe("bad-input");
-      expect(result.details.problems[0].key).toBe("components[0].configuration.required");
+      expect(result.details.problems[0]?.key).toBe("components[0].configuration.required");
       expect(JSON.stringify(builder.controller.snapshot())).toBe(before);
     }
   );
@@ -45,35 +60,35 @@ describe.each(ROUTES)("%s refuses a configuration value of the wrong shape for i
     ["max", "1e999"]
   ])("a number's configuration.%s <- %j is bad-input", async (key, value) => {
     const builder = agentBuilder();
-    const result: any = await builder.execute(
+    const result = (await builder.execute(
       tool,
       input([{ type: "number", id: "qty", label: "Qty", configuration: { [key]: value } }])
-    );
+    )) as unknown as AddResult;
     expect(result.ok).toBe(false);
     expect(result.code).toBe("bad-input");
-    expect(result.details.problems[0].key).toBe(`components[0].configuration.${key}`);
+    expect(result.details.problems[0]?.key).toBe(`components[0].configuration.${key}`);
   });
 
   it("the documented coercions still land, with the same warning", async () => {
     const builder = agentBuilder();
-    const result: any = await builder.execute(
+    const result = (await builder.execute(
       tool,
       input([{ type: "number", id: "qty", label: "Qty", configuration: { required: "TRUE", min: "3" } }])
-    );
+    )) as unknown as AddResult;
     expect(result.ok).toBe(true);
-    expect(nodeOf(builder, "qty").configuration.required).toBe(true);
-    expect(nodeOf(builder, "qty").configuration.min).toBe(3);
+    expect(nodeOf(builder, "qty")?.configuration?.required).toBe(true);
+    expect(nodeOf(builder, "qty")?.configuration?.min).toBe(3);
     expect(result.warnings).toContain('coerced: qty.required "TRUE" was written as true.');
     expect(result.warnings).toContain('coerced: qty.min "3" was written as 3.');
   });
 
   it("a right-shaped configuration passes unchanged", async () => {
     const builder = agentBuilder();
-    const result: any = await builder.execute(
+    const result = (await builder.execute(
       tool,
       input([{ type: "number", id: "qty", label: "Qty", configuration: { required: true, min: 1, max: 9 } }])
-    );
+    )) as unknown as AddResult;
     expect(result.ok).toBe(true);
-    expect(nodeOf(builder, "qty").configuration).toMatchObject({ required: true, min: 1, max: 9 });
+    expect(nodeOf(builder, "qty")?.configuration).toMatchObject({ required: true, min: 1, max: 9 });
   });
 });

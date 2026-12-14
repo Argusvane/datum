@@ -3616,7 +3616,14 @@ describe("a blank journey, its findings card and the Form fields panel", () => {
     const { mode } = await blank();
     const found = mode.findings?.() ?? [];
     const severities = found.map((entry) => entry.severity);
-    expect(severities).toEqual([...severities].sort((a, b) => (a === b ? 0 : a === "error" ? -1 : 1)));
+    expect(severities).toEqual(
+      [...severities].sort((a, b) => {
+        if (a === b) {
+          return 0;
+        }
+        return a === "error" ? -1 : 1;
+      })
+    );
     const consent = found.find((entry) => entry.message.includes("I agree") && entry.severity === "error")!;
     expect(consent.message).toBe("I agree is required and is not asked in this journey. A submission is refused.");
     expect(consent.fixes.map((fix) => fix.label)).toEqual(["Ask it here", "Make it optional on the form"]);
@@ -3630,7 +3637,9 @@ describe("a blank journey, its findings card and the Form fields panel", () => {
   it("asks a required field on the step from its finding, in one undo, and the finding goes", async () => {
     const { mode, journey } = await blank();
     const before = mode.findings?.().length ?? 0;
-    const consent = mode.findings?.().find((entry) => entry.message.includes("I agree") && entry.severity === "error")!;
+    const consent = (mode.findings?.() ?? []).find(
+      (entry) => entry.message.includes("I agree") && entry.severity === "error"
+    )!;
     consent.fixes.find((fix) => fix.label === "Ask it here")!.run();
     await new Promise((resolve) => setTimeout(resolve, 0));
     expect(mode.journey?.pages[0]?.components).toEqual(["consent"]);

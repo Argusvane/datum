@@ -81,11 +81,7 @@ import {
   type KernelPrepared,
   type KernelSubmissionFold
 } from "../../validation/wasm/portable-kernel.js";
-import {
-  kernelOptionChoiceOf,
-  kernelOptionSourceId,
-  type KernelOptionSnapshot
-} from "../../validation/wasm/portable-options.js";
+import { kernelOptionSourceId, type KernelOptionSnapshot } from "../../validation/wasm/portable-options.js";
 import {
   WasmValidationHost,
   type WasmSandboxPolicy,

@@ -43,11 +43,10 @@ function config(model: { node: { configuration?: unknown } } | undefined): Recor
 
 /** A configuration text in the form's language: a plain string, or a localized one. */
 function text(value: unknown, locale: string): string {
-  return typeof value === "string"
-    ? value
-    : value && typeof value === "object"
-      ? (resolveLocalizedText(value as LocalizedText, locale) ?? "")
-      : "";
+  if (typeof value === "string") {
+    return value;
+  }
+  return value && typeof value === "object" ? (resolveLocalizedText(value as LocalizedText, locale) ?? "") : "";
 }
 
 function safeHref(value: unknown): string {

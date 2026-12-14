@@ -1756,7 +1756,7 @@ export function kernelProblemRunsOnServer(index: { nodeById: Record<string, Comp
 export function kernelRegexQuantifier(source: string, at: number): { min: number; max: number; next: number } | null {
   const ch = source.charAt(at);
   let min = 0;
-  let max = 0;
+  let max: number;
   let next = at + 1;
   if (ch === "*") {
     max = Infinity;
@@ -2013,7 +2013,7 @@ export function kernelRegexClass(source: string, at: number): { node: KernelRege
     if (source.charAt(j) === "]") {
       return { node, next: j + 1 };
     }
-    let lo = 0;
+    let lo: number;
     if (source.charAt(j) === "\\") {
       const escape = kernelRegexEscape(source, j, true);
       if (escape === null) {
@@ -2034,7 +2034,7 @@ export function kernelRegexClass(source: string, at: number): { node: KernelRege
       j += lo > 0xffff ? 2 : 1;
     }
     if (source.charAt(j) === "-" && j + 1 < size && source.charAt(j + 1) !== "]") {
-      let hi = 0;
+      let hi: number;
       let k = j + 1;
       if (source.charAt(k) === "\\") {
         const escape = kernelRegexEscape(source, k, true);
@@ -2186,7 +2186,7 @@ export function kernelRegexBuiltin(letter: string, cp: number): boolean {
     return true;
   }
   const lower = letter.toLowerCase();
-  let inside = false;
+  let inside: boolean;
   if (lower === "d") {
     inside = cp >= 48 && cp <= 57;
   } else if (lower === "w") {

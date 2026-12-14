@@ -42,14 +42,17 @@ function toHostError(entry: unknown, note: boolean): HostError | undefined {
   if (!isRecord(entry) || typeof entry.code !== "string" || entry.code === "") {
     return undefined;
   }
-  const field =
-    typeof entry.componentId === "string"
-      ? entry.componentId
-      : typeof entry.field === "string"
-        ? entry.field
-        : undefined;
+  let field: string | undefined;
+  if (typeof entry.componentId === "string") {
+    field = entry.componentId;
+  } else if (typeof entry.field === "string") {
+    field = entry.field;
+  }
   const given = (SEVERITIES as unknown[]).includes(entry.severity) ? (entry.severity as ErrorSeverity) : undefined;
-  const severity = note ? (given === "info" ? "info" : "warning") : given;
+  let severity: ErrorSeverity | undefined = given;
+  if (note) {
+    severity = given === "info" ? "info" : "warning";
+  }
   return {
     code: entry.code,
     ...(field !== undefined && field !== "" ? { componentId: field } : {}),

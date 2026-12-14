@@ -1247,8 +1247,12 @@ export function createJourneyMap(options: JourneyMapOptions): JourneyMap {
     zoomTimer = setTimeout(() => {
       zoomTimer = undefined;
       if (visible && !disposed) {
-        const end =
-          scale >= ZOOM_MAX ? say("journey.map.zoom.max") : scale <= ZOOM_MIN ? say("journey.map.zoom.min") : "";
+        let end = "";
+        if (scale >= ZOOM_MAX) {
+          end = say("journey.map.zoom.max");
+        } else if (scale <= ZOOM_MIN) {
+          end = say("journey.map.zoom.min");
+        }
         announceEl.textContent = say("journey.map.zoom.announce", { percent: Math.round(scale * 100), end });
       }
     }, ZOOM_ANNOUNCE_DELAY_MS);
@@ -1266,7 +1270,12 @@ export function createJourneyMap(options: JourneyMapOptions): JourneyMap {
     const order = graph.readingOrder.filter((item) => drawn.has(item));
     const step = (delta: number): void => {
       const at = from !== undefined ? order.indexOf(from) : -1;
-      const next = at < 0 ? (delta > 0 ? 0 : order.length - 1) : Math.min(order.length - 1, Math.max(0, at + delta));
+      let next: number;
+      if (at < 0) {
+        next = delta > 0 ? 0 : order.length - 1;
+      } else {
+        next = Math.min(order.length - 1, Math.max(0, at + delta));
+      }
       moveTo(order[next]);
     };
     let handled = true;
@@ -1441,15 +1450,15 @@ export function createJourneyMap(options: JourneyMapOptions): JourneyMap {
       }
       if (mapZoom !== undefined) {
         if (button.getAttribute("aria-disabled") !== "true") {
-          zoomBy(
-            mapZoom === "in"
-              ? scale * ZOOM_STEP
-              : mapZoom === "out"
-                ? scale / ZOOM_STEP
-                : mapZoom === "actual"
-                  ? 1
-                  : "fit"
-          );
+          let value: number | "fit" = "fit";
+          if (mapZoom === "in") {
+            value = scale * ZOOM_STEP;
+          } else if (mapZoom === "out") {
+            value = scale / ZOOM_STEP;
+          } else if (mapZoom === "actual") {
+            value = 1;
+          }
+          zoomBy(value);
         }
         return;
       }

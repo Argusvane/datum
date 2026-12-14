@@ -101,12 +101,12 @@ export function createFields(lit: Lit, datum: LiveBinding) {
     s.errors.length === 0 && s.notices.some((notice) => notice.severity === "warning");
 
   /** The glyph beside a control: the library draws one for an error and for a warning. */
-  const glyph = (s: FieldState): View =>
-    s.errors.length > 0
-      ? html` <i class="fa fa-exclamation-circle" aria-hidden="true"></i>`
-      : warned(s)
-        ? html` <i class="fa fa-exclamation-triangle" aria-hidden="true"></i>`
-        : nothing;
+  const glyph = (s: FieldState): View => {
+    if (s.errors.length > 0) {
+      return html` <i class="fa fa-exclamation-circle" aria-hidden="true"></i>`;
+    }
+    return warned(s) ? html` <i class="fa fa-exclamation-triangle" aria-hidden="true"></i>` : nothing;
+  };
 
   /**
    * Warnings and info, in the library's own pieces and never in its error styling: a warning is its
@@ -535,14 +535,15 @@ export function createFields(lit: Lit, datum: LiveBinding) {
         return "btn-default";
     }
   };
-  const buttonSize = (size: string | undefined, variant: string | undefined): string | false =>
-    size === "lg" || size === "large" || variant === "start"
-      ? "btn-lg"
-      : size === "sm" || size === "small"
-        ? "btn-sm"
-        : size === "xs"
-          ? "btn-xs"
-          : false;
+  const buttonSize = (size: string | undefined, variant: string | undefined): string | false => {
+    if (size === "lg" || size === "large" || variant === "start") {
+      return "btn-lg";
+    }
+    if (size === "sm" || size === "small") {
+      return "btn-sm";
+    }
+    return size === "xs" ? "btn-xs" : false;
+  };
 
   const button: FieldAdapter<FieldState> = {
     kind: "field",

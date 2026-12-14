@@ -217,8 +217,12 @@ export function rewriteTranslations(
   if (!command) {
     return false;
   }
-  const extra: readonly BuilderCommand[] =
-    alongside === undefined ? [] : Array.isArray(alongside) ? alongside : [alongside as BuilderCommand];
+  let extra: readonly BuilderCommand[] = [];
+  if (Array.isArray(alongside)) {
+    extra = alongside;
+  } else if (alongside !== undefined) {
+    extra = [alongside as BuilderCommand];
+  }
   controller.executeJoining(extra.length === 0 ? command : new CompositeCommand(command.id, [command, ...extra]));
   controller.announceRenames(renamed);
   controller.emitChange("edit");

@@ -855,16 +855,18 @@ export function diagnoseJourney(
    * field not its visibility, which would hide it; a worked-out value, ignored or not, and a
    * reference none. What `checkOwnRules` judges, and the only rules that count as reading a field.
    */
-  const ownRulesRead = (node: OwnNode): readonly string[] =>
-    node.kind === "field"
-      ? ["visibleWhen", "enabledWhen", "readonlyWhen", "requiredWhen"]
-      : node.kind === "alias"
-        ? ["requiredWhen"]
-        : node.kind === "layout" || node.kind === "content"
-          ? node.mapped
-            ? ["enabledWhen", "readonlyWhen"]
-            : ["visibleWhen", "enabledWhen", "readonlyWhen"]
-          : [];
+  const ownRulesRead = (node: OwnNode): readonly string[] => {
+    if (node.kind === "field") {
+      return ["visibleWhen", "enabledWhen", "readonlyWhen", "requiredWhen"];
+    }
+    if (node.kind === "alias") {
+      return ["requiredWhen"];
+    }
+    if (node.kind === "layout" || node.kind === "content") {
+      return node.mapped ? ["enabledWhen", "readonlyWhen"] : ["visibleWhen", "enabledWhen", "readonlyWhen"];
+    }
+    return [];
+  };
   {
     const seenOwn = Object.create(null) as Record<string, true>;
     pages.forEach((page, at) => {
@@ -931,27 +933,26 @@ export function diagnoseJourney(
           if (ownId !== undefined && !index.nodeById.has(ownId) && !ownIds.has(ownId)) {
             const filled = journeyOwn(aliasOf, ownId);
             const worked = journeyOwn(workedOutOf, ownId);
-            ownIds.set(
-              ownId,
-              filled !== undefined
-                ? `${filled}, the form field it fills,`
-                : worked !== undefined
-                  ? `${worked}, the form field it works out,`
-                  : undefined
-            );
+            let formField: string | undefined;
+            if (filled !== undefined) {
+              formField = `${filled}, the form field it fills,`;
+            } else if (worked !== undefined) {
+              formField = `${worked}, the form field it works out,`;
+            }
+            ownIds.set(ownId, formField);
           }
-          const kind: OwnKind =
-            record.type === PRESENTATION_VALUE_TYPE
-              ? ownId !== undefined && journeyOwn(workedOutOf, ownId) !== undefined
-                ? "worked-out"
-                : "ignored"
-              : record.children !== undefined
-                ? "layout"
-                : ownId !== undefined && journeyOwn(aliasOf, ownId) !== undefined
-                  ? "alias"
-                  : journeyHoldsOwnAnswer(record as { type: string })
-                    ? "field"
-                    : "content";
+          let kind: OwnKind;
+          if (record.type === PRESENTATION_VALUE_TYPE) {
+            kind = ownId !== undefined && journeyOwn(workedOutOf, ownId) !== undefined ? "worked-out" : "ignored";
+          } else if (record.children !== undefined) {
+            kind = "layout";
+          } else if (ownId !== undefined && journeyOwn(aliasOf, ownId) !== undefined) {
+            kind = "alias";
+          } else if (journeyHoldsOwnAnswer(record as { type: string })) {
+            kind = "field";
+          } else {
+            kind = "content";
+          }
           let placeRepeat = parent?.placeRepeat ?? 0;
           if (ownId !== undefined) {
             placeRepeat = journeyOwn(onPage, ownId) ?? 0;
@@ -1294,12 +1295,12 @@ export function diagnoseJourney(
 
   // Whether the form requires a node's answer (Required, or a Required-when rule,
   // read by truthiness as the fold reads it — `requiredWhen: null` is no rule).
-  const requiresOwnAnswer = (node: ComponentNode): "static" | "rule" | undefined =>
-    kernelReadFlag(node.configuration, "required")
-      ? "static"
-      : node.rules && node.rules.requiredWhen
-        ? "rule"
-        : undefined;
+  const requiresOwnAnswer = (node: ComponentNode): "static" | "rule" | undefined => {
+    if (kernelReadFlag(node.configuration, "required")) {
+      return "static";
+    }
+    return node.rules && node.rules.requiredWhen ? "rule" : undefined;
+  };
   // How a required field's `rules.defaultValue` answers it. A literal that is not empty for the
   // node's type answers it outright: the browser seeds the default and submits it unchanged, so
   // the form's rule is met without asking. A default worked out from other answers (a path, a
@@ -1509,13 +1510,13 @@ export function diagnoseJourney(
   ): "text" | "list" | "number" | "boolean" | undefined => {
     switch (expression.kind) {
       case "literal":
-        return typeof expression.value === "number"
-          ? "number"
-          : typeof expression.value === "string"
-            ? "text"
-            : typeof expression.value === "boolean"
-              ? "boolean"
-              : undefined;
+        if (typeof expression.value === "number") {
+          return "number";
+        }
+        if (typeof expression.value === "string") {
+          return "text";
+        }
+        return typeof expression.value === "boolean" ? "boolean" : undefined;
       case "path": {
         const shape = isScopedPath(expression.path) ? undefined : sourceShape(expression.path);
         return shape !== undefined ? jsonShape(shape) : undefined;
@@ -1692,6 +1693,12 @@ export function diagnoseJourney(
     // unrelated one is answered on a page with some, unless one of those is sure to be.
     if (said.size === 0 && !sources.some(sourceAnswered)) {
       const until = sources.length === 0 ? "" : "until then ";
+      let required = "";
+      if (need === "static") {
+        required = `, and the form requires it, so ${until}no submission through the journey can pass`;
+      } else if (need === "rule") {
+        required = `, and the form requires it when its rule holds, so while that rule holds ${until}no submission through the journey can pass`;
+      }
       report(
         need === "static" ? "error" : "warning",
         "map.reads-no-source",
@@ -1699,13 +1706,7 @@ export function diagnoseJourney(
           sources.length === 0
             ? `this page has none, so ${target} is never worked out`
             : `here ${quotedList(sources)}, which it does not read and which may be left unanswered, so ${target} is not worked out until one of them is`
-        }${
-          need === "static"
-            ? `, and the form requires it, so ${until}no submission through the journey can pass`
-            : need === "rule"
-              ? `, and the form requires it when its rule holds, so while that rule holds ${until}no submission through the journey can pass`
-              : ""
-        }. Work it out from a field the page asks, or ask ${target} on the page.`,
+        }${required}. Work it out from a field the page asks, or ask ${target} on the page.`,
         at
       );
     }
@@ -1762,12 +1763,12 @@ export function diagnoseJourney(
     }
     const earlier = Object.keys(workedOutOf).find((nodeId) => workedOutOf[nodeId] === to);
     const alias = earlier === undefined ? Object.keys(aliasOf).find((nodeId) => aliasOf[nodeId] === to) : undefined;
-    const taken =
-      earlier !== undefined
-        ? `${earlier} already works out`
-        : alias !== undefined
-          ? `${alias} already fills`
-          : "the journey already asks or shows on a page";
+    let taken = "the journey already asks or shows on a page";
+    if (earlier !== undefined) {
+      taken = `${earlier} already works out`;
+    } else if (alias !== undefined) {
+      taken = `${alias} already fills`;
+    }
     report(
       "error",
       "map.target-conflict",
@@ -1814,17 +1815,22 @@ export function diagnoseJourney(
     });
     switch (node.rule) {
       case "A":
-        return typeof id !== "string" || !isValidComponentId(id)
-          ? said(
-              "presentation.entry-unusable",
-              "has an id a component cannot have (a letter first, then letters, digits, _ or -)"
-            )
-          : node.repeated
-            ? said("field.id-clash", "has the id of an earlier node of the journey's own; each needs an id of its own")
-            : said(
-                "field.id-clash",
-                "has the id of a component of the form; a node of the journey's own needs an id of its own"
-              );
+        if (typeof id !== "string" || !isValidComponentId(id)) {
+          return said(
+            "presentation.entry-unusable",
+            "has an id a component cannot have (a letter first, then letters, digits, _ or -)"
+          );
+        }
+        if (node.repeated) {
+          return said(
+            "field.id-clash",
+            "has the id of an earlier node of the journey's own; each needs an id of its own"
+          );
+        }
+        return said(
+          "field.id-clash",
+          "has the id of a component of the form; a node of the journey's own needs an id of its own"
+        );
       case "B":
         return said(
           "field.unsupported-type",
@@ -1855,12 +1861,14 @@ export function diagnoseJourney(
    * said — every node that drops it, rule H once.
    */
   /** Where a finding about an own node is drawn: on the node it names, told apart from others on its page sharing its id. */
-  const ownPlace = (node: OwnNode): DiagnosticPlace =>
-    node.placeOn === undefined
-      ? {}
-      : node.placeRepeat > 0
-        ? { ownNodeId: node.placeOn, ownNodeRepeat: node.placeRepeat }
-        : { ownNodeId: node.placeOn };
+  const ownPlace = (node: OwnNode): DiagnosticPlace => {
+    if (node.placeOn === undefined) {
+      return {};
+    }
+    return node.placeRepeat > 0
+      ? { ownNodeId: node.placeOn, ownNodeRepeat: node.placeRepeat }
+      : { ownNodeId: node.placeOn };
+  };
 
   const reportOwnEntry = (entry: OwnEntry): void => {
     const pageId = entry.pageId;
@@ -2112,13 +2120,15 @@ export function diagnoseJourney(
       ) {
         continue;
       }
-      const words = list.map((placement) =>
-        placement.kind === "alias"
-          ? `filled by ${placement.via}`
-          : placement.kind === "reference"
-            ? `shown by a reference in ${placement.holder as string}${placement.via === node.id ? "" : ` (inside ${placement.via})`}`
-            : `listed on the page${placement.via === node.id ? "" : ` (inside ${placement.via})`}`
-      );
+      const words = list.map((placement) => {
+        if (placement.kind === "alias") {
+          return `filled by ${placement.via}`;
+        }
+        if (placement.kind === "reference") {
+          return `shown by a reference in ${placement.holder as string}${placement.via === node.id ? "" : ` (inside ${placement.via})`}`;
+        }
+        return `listed on the page${placement.via === node.id ? "" : ` (inside ${placement.via})`}`;
+      });
       const said =
         words.length <= 1
           ? words.join("")
@@ -2173,11 +2183,10 @@ export function diagnoseJourney(
         reportOwnEntry(entry);
         return;
       }
-      const named: unknown = isRecord(listed)
-        ? isRecord(listed.configuration)
-          ? listed.configuration.componentId
-          : undefined
-        : listed;
+      let named: unknown = listed;
+      if (isRecord(listed)) {
+        named = isRecord(listed.configuration) ? listed.configuration.componentId : undefined;
+      }
       if (typeof named !== "string") {
         // Neither an id nor a node: nothing the shape check lets through, and nothing to judge.
         return;
@@ -2587,13 +2596,18 @@ export function diagnoseJourney(
           // the rule only when it comes to one.
           const by = required === node ? "" : ` (${required.id} in it is)`;
           const hiddenToo = within.blocking === undefined;
-          const holds = hiddenToo
-            ? "so no submission through the journey can pass unless the host or a default fills it — hidden on the form, no page can ask it"
-            : defaultAnswer(required) === "derived"
-              ? "so its default, worked out from other answers, must come to one, or no submission through the journey can pass until it is asked"
-              : requiresOwnAnswer(required) === "rule"
-                ? "so no submission through the journey can pass while that rule holds, until it is asked"
-                : "so no submission through the journey can pass until it is asked";
+          let holds: string;
+          if (hiddenToo) {
+            holds =
+              "so no submission through the journey can pass unless the host or a default fills it — hidden on the form, no page can ask it";
+          } else if (defaultAnswer(required) === "derived") {
+            holds =
+              "so its default, worked out from other answers, must come to one, or no submission through the journey can pass until it is asked";
+          } else if (requiresOwnAnswer(required) === "rule") {
+            holds = "so no submission through the journey can pass while that rule holds, until it is asked";
+          } else {
+            holds = "so no submission through the journey can pass until it is asked";
+          }
           report(
             "error",
             "component.unassigned",

@@ -24,7 +24,7 @@ import {
 
 afterEach(unmountAll);
 
-const gridForm = (configuration: Record<string, unknown> = {}, extra: { collection?: boolean } = {}) =>
+const gridForm = (configuration: Record<string, unknown> = {}) =>
   definitionOf([
     {
       id: "items",

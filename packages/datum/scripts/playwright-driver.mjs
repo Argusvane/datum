@@ -29,7 +29,9 @@ function whichBinary(name) {
 export function chromeFromEnvironment(who = "playwright-driver", env = process.env) {
   const chosen = env.CHROME;
   if (!chosen) return undefined;
-  const found = chosen.includes("/") ? (existsSync(chosen) ? chosen : undefined) : whichBinary(chosen);
+  let found;
+  if (!chosen.includes("/")) found = whichBinary(chosen);
+  else if (existsSync(chosen)) found = chosen;
   if (!found)
     throw new Error(
       `${who}: no Chrome found — $CHROME is set to "${chosen}", which names no binary; point it at a Chrome or Chromium binary, or unset it`
@@ -58,7 +60,9 @@ export async function waitFor(
     try {
       const value = await check();
       if (value) return value;
-    } catch {}
+    } catch {
+      // A check that throws is not ready yet: ask again until the time runs out.
+    }
     if (Date.now() - started > timeoutMs) throw new Error(`${who}: timed out waiting for ${what}`);
     await new Promise((resolve) => setTimeout(resolve, every));
   }
@@ -157,7 +161,8 @@ export async function launch({
       const message = error instanceof Error ? error.message : String(error);
       if (/Executable doesn't exist|playwright install/i.test(message)) {
         throw new Error(
-          `${who}: no Chromium found — run \`npx playwright install chromium\` in packages/datum, or set $CHROME to a Chrome or Chromium binary`
+          `${who}: no Chromium found — run \`npx playwright install chromium\` in packages/datum, or set $CHROME to a Chrome or Chromium binary`,
+          { cause: error }
         );
       }
       throw error;

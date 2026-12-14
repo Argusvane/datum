@@ -102,7 +102,12 @@ describe("createFaceFontProvider", () => {
     const ttf = await dejavu("DejaVuSansMono.ttf");
     const reads: string[] = [];
     const provider = createFaceFontProvider({
-      baseUrl: (themeId) => (themeId === "gcds" ? "/fonts/gcds" : themeId === "other" ? "/fonts/other" : undefined),
+      baseUrl: (themeId) => {
+        if (themeId === "gcds") {
+          return "/fonts/gcds";
+        }
+        return themeId === "other" ? "/fonts/other" : undefined;
+      },
       read: async (location) => {
         reads.push(location);
         return ttf;

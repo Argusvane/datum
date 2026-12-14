@@ -183,15 +183,23 @@ describe("the PDF layouts' texts", () => {
       { address: { kind: "pdf", owner: "paper", path: ["areas", "a1", "text"] }, default: "Texte" },
       { address: { kind: "pdf", owner: "paper", path: ["accessibility", "title"] }, default: "Form" }
     ]);
-    const layouts = next.layouts as unknown as [Record<string, any>, Record<string, any>];
+    type Sourced = { source: { text?: string } };
+    const layouts = next.layouts as unknown as [
+      {
+        name?: string;
+        conformance?: unknown;
+        root: { children: { body: Array<{ configuration: { label?: string } }> } };
+      },
+      { fields: Sourced[]; areas: Sourced[]; accessibility?: unknown }
+    ];
     expect(layouts[0].name).toBe("Copie");
     expect(layouts[0].conformance).toEqual({ pdfa: "3b", attachment: { name: "data.json", description: "Données" } });
-    expect(layouts[0].root.children.body[1].configuration.label).toBe("Demandeur");
-    expect(layouts[1].fields[1].source.text).toBe("Cher {{name}}");
-    expect(layouts[1].areas[0].source.text).toBe("Texte");
+    expect(layouts[0].root.children.body[1]?.configuration.label).toBe("Demandeur");
+    expect(layouts[1].fields[1]?.source.text).toBe("Cher {{name}}");
+    expect(layouts[1].areas[0]?.source.text).toBe("Texte");
     expect(layouts[1].accessibility).toEqual({ title: "Form" });
     // The input is untouched; an address whose layout, node or mapping is gone lands nowhere and the input comes back.
-    expect((PDF.layouts as unknown as [Record<string, any>])[0].name).toBe("Applicant copy");
+    expect((PDF.layouts as [PdfGeneratedLayout])[0].name).toBe("Applicant copy");
     expect(
       setPdfLayoutDefaults(PDF, [
         { address: { kind: "pdf", owner: "gone", path: ["name"] }, default: "x" },

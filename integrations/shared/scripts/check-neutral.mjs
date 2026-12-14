@@ -15,9 +15,10 @@ const SKIP_DIRS = new Set(["node_modules", ".git"]);
 const BINARY = /\.(gz|zip|wasm|png|jpg|jpeg|gif|woff2?|ttf|otf|pdf|ico)$/i; // binary fixtures are not prose
 
 const files = (dir) =>
-  readdirSync(dir, { withFileTypes: true }).flatMap((e) =>
-    e.isDirectory() ? (SKIP_DIRS.has(e.name) ? [] : files(join(dir, e.name))) : [join(dir, e.name)]
-  );
+  readdirSync(dir, { withFileTypes: true }).flatMap((e) => {
+    if (!e.isDirectory()) return [join(dir, e.name)];
+    return SKIP_DIRS.has(e.name) ? [] : files(join(dir, e.name));
+  });
 
 const hits = [];
 for (const file of files(root)) {

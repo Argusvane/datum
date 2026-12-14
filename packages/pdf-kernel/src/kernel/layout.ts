@@ -1119,7 +1119,14 @@ async function layoutList(
   const inner: Region = { x: region.x + list.indent, width: Math.max(1, region.width - list.indent) };
   for (const [index, item] of block.items.entries()) {
     const ids = listItemIds(block.id, index);
-    const marker = block.ordered ? `${index + 1}.` : depth > 0 ? "–" : list.bullet;
+    let marker: string;
+    if (block.ordered) {
+      marker = `${index + 1}.`;
+    } else if (depth > 0) {
+      marker = "–";
+    } else {
+      marker = list.bullet;
+    }
     const [shapedMarker] = await resolveRuns([{ text: marker }], style, ctx.fonts);
     if (item.runs.length > 0) {
       await placeText(item.runs, style, flow, inner, ctx, {
@@ -1703,13 +1710,12 @@ async function layoutWidget(block: PdfWidgetBlock, flow: Flow, region: Region, c
 
 function resolveColumnWidths(block: PdfTableBlock, available: number): number[] {
   const columns = block.columns.length > 0 ? block.columns : [{}];
-  const fixed = columns.map((column) =>
-    typeof column.width === "number"
-      ? column.width
-      : column.width && typeof column.width === "object"
-        ? column.width.fraction * available
-        : undefined
-  );
+  const fixed = columns.map((column) => {
+    if (typeof column.width === "number") {
+      return column.width;
+    }
+    return column.width && typeof column.width === "object" ? column.width.fraction * available : undefined;
+  });
   const used = fixed.reduce<number>((sum, width) => sum + (width ?? 0), 0);
   const flexible = fixed.filter((width) => width === undefined).length;
   const share = flexible > 0 ? Math.max(0, available - used) / flexible : 0;

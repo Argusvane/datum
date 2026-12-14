@@ -280,14 +280,18 @@ function componentValue(
     // is ticked by it, a radio group selects the option of that name; off is off whatever
     // the field, a box unticked or a group cleared. A ticked checkbox answer is on; any other
     // answer is on when it is, or contains, the checked value.
-    const on = boolean
-      ? raw === true || raw === "true"
-      : (Array.isArray(raw)
-          ? raw.map(scalarText)
-          : raw === undefined || raw === null
-            ? []
-            : [scalarText(raw)]
-        ).includes(mapping.checkedValue);
+    let on: boolean;
+    if (boolean) {
+      on = raw === true || raw === "true";
+    } else {
+      let answers: string[];
+      if (Array.isArray(raw)) {
+        answers = raw.map(scalarText);
+      } else {
+        answers = raw === undefined || raw === null ? [] : [scalarText(raw)];
+      }
+      on = answers.includes(mapping.checkedValue);
+    }
     return on ? mapping.checkedValue : false;
   }
   // An answer's text never carries the direction controls of `stripAnswerBidi`, in a list, a
@@ -373,9 +377,13 @@ function resolveBinding(
       if (model.node.collection !== undefined || model.rowKey !== undefined) {
         // A repeating section or a component inside one has no single value: rows map one
         // path source (items[0].sku) per cell, so this prints blank.
+        let mapped = "a component inside a repeating section or data grid";
+        if (model.node.collection !== undefined) {
+          mapped = isDataGrid(model.node) ? "the data grid" : "the repeating section";
+        }
         warnings.push({
           code: "mapping.collection",
-          message: `${subject} maps to ${model.node.collection !== undefined ? (isDataGrid(model.node) ? "the data grid" : "the repeating section") : "a component inside a repeating section or data grid"} "${source.componentId}", which has no single value; it prints blank. Map each row cell with a path source such as "items[0].${model.rowKey ?? "field"}".`,
+          message: `${subject} maps to ${mapped} "${source.componentId}", which has no single value; it prints blank. Map each row cell with a path source such as "items[0].${model.rowKey ?? "field"}".`,
           componentId: source.componentId
         });
         break;
@@ -388,14 +396,15 @@ function resolveBinding(
       // A path naming a file field (`applicant.doc`, `items[0].receipt`) writes the files' names
       // and sizes, as a component source does, never the envelope and its bytes.
       const model = modelIndexOf(context).at(source.path);
-      value =
-        raw === undefined || raw === null
-          ? null
-          : model?.type === FILE_COMPONENT_TYPE
-            ? nullIfEmpty(formatPdfValue(model, context.texts, raw))
-            : Array.isArray(raw)
-              ? raw.map((entry) => stripAnswerBidi(scalarText(entry)))
-              : formatPdfPlainValue(raw);
+      if (raw === undefined || raw === null) {
+        value = null;
+      } else if (model?.type === FILE_COMPONENT_TYPE) {
+        value = nullIfEmpty(formatPdfValue(model, context.texts, raw));
+      } else if (Array.isArray(raw)) {
+        value = raw.map((entry) => stripAnswerBidi(scalarText(entry)));
+      } else {
+        value = formatPdfPlainValue(raw);
+      }
       break;
     }
     case "template": {
@@ -452,8 +461,11 @@ function resolveBinding(
       break;
     }
     case "literal": {
-      value =
-        source.value === null ? null : typeof source.value === "boolean" ? source.value : scalarText(source.value);
+      if (source.value === null) {
+        value = null;
+      } else {
+        value = typeof source.value === "boolean" ? source.value : scalarText(source.value);
+      }
       break;
     }
     default:

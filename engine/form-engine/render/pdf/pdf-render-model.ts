@@ -75,6 +75,7 @@ import type {
   PdfBoxBlock,
   PdfDocument,
   PdfDocumentAttachment,
+  PdfHeadingBlock,
   PdfImageResource,
   PdfTableCell,
   PdfTableRow,
@@ -427,12 +428,12 @@ class LayoutRenderer {
   private markSectionHeadings(blocks: readonly PdfBlock[], tag: string | undefined): void {
     let first = true;
     for (const block of blocks) {
-      const headings =
-        block.kind === "heading"
-          ? [block]
-          : block.kind === "box" && block.header
-            ? block.header.blocks.filter((inner) => inner.kind === "heading")
-            : [];
+      let headings: PdfHeadingBlock[] = [];
+      if (block.kind === "heading") {
+        headings = [block];
+      } else if (block.kind === "box" && block.header) {
+        headings = block.header.blocks.filter((inner) => inner.kind === "heading");
+      }
       for (const heading of headings) {
         this.sectionHeadingIds.add(heading.id);
         if (first && tag !== undefined && heading.kind === "heading") {
@@ -527,25 +528,27 @@ class LayoutRenderer {
   }
 
   private ruleContext(scope: RowScope | undefined): RuleEvaluationContext {
+    let scoped: Pick<RuleEvaluationContext, "rowValues" | "ancestorValues" | "hostContext"> = {};
+    if (scope) {
+      scoped = {
+        rowValues: scope.rowValues,
+        ancestorValues: scope.ancestorValues,
+        hostContext: {
+          ...(this.hostContext ?? {}),
+          rowIndex: scope.rowIndex,
+          rowNumber: scope.rowIndex + 1,
+          rowCount: scope.rowCount
+        }
+      };
+    } else if (this.hostContext) {
+      scoped = { hostContext: this.hostContext };
+    }
     return {
       values: this.state.values,
       regexCache: this.regexCache,
       ...(this.today !== undefined ? { today: this.today } : {}),
       ...(this.functions ? { functions: this.functions } : {}),
-      ...(scope
-        ? {
-            rowValues: scope.rowValues,
-            ancestorValues: scope.ancestorValues,
-            hostContext: {
-              ...(this.hostContext ?? {}),
-              rowIndex: scope.rowIndex,
-              rowNumber: scope.rowIndex + 1,
-              rowCount: scope.rowCount
-            }
-          }
-        : this.hostContext
-          ? { hostContext: this.hostContext }
-          : {})
+      ...scoped
     };
   }
 
@@ -636,11 +639,12 @@ class LayoutRenderer {
 
   /** The generic set a node falls to when its type offers nothing: by what the node is, not its type. */
   private genericRenditionsFor(node: ComponentNode) {
-    return node.collection
-      ? COLLECTION_PDF_RENDITIONS
-      : node.children && Object.keys(node.children).length > 0
-        ? GENERIC_CONTAINER_PDF_RENDITIONS
-        : GENERIC_LEAF_PDF_RENDITIONS;
+    if (node.collection) {
+      return COLLECTION_PDF_RENDITIONS;
+    }
+    return node.children && Object.keys(node.children).length > 0
+      ? GENERIC_CONTAINER_PDF_RENDITIONS
+      : GENERIC_LEAF_PDF_RENDITIONS;
   }
 
   /**
@@ -783,23 +787,23 @@ class LayoutRenderer {
     // key outside the collection. A field outside any collection reads the entry's answer at its
     // id when the entry has one, else its own.
     const rowKey = model.rowKey ?? model.id;
-    const rowValue =
-      scope && model.rowKey !== undefined
-        ? Object.prototype.hasOwnProperty.call(scope.rowValues, rowKey)
-          ? scope.rowValues[rowKey]
-          : undefined
-        : scope && Object.prototype.hasOwnProperty.call(scope.rowValues, rowKey)
-          ? scope.rowValues[rowKey]
-          : model.value;
+    let rowValue: unknown;
+    if (scope && model.rowKey !== undefined) {
+      rowValue = Object.prototype.hasOwnProperty.call(scope.rowValues, rowKey) ? scope.rowValues[rowKey] : undefined;
+    } else if (scope && Object.prototype.hasOwnProperty.call(scope.rowValues, rowKey)) {
+      rowValue = scope.rowValues[rowKey];
+    } else {
+      rowValue = model.value;
+    }
     const value = this.format(model, rowValue);
-    const label =
-      binding.label === false
-        ? undefined
-        : binding.label !== undefined
-          ? binding.label
-          : model.hideLabel
-            ? undefined
-            : model.label;
+    let label: string | undefined;
+    if (binding.label === false) {
+      label = undefined;
+    } else if (binding.label !== undefined) {
+      label = binding.label;
+    } else {
+      label = model.hideLabel ? undefined : model.label;
+    }
     const fieldName =
       binding.widgetName ??
       (scope ? `${scope.collectionPath}[${scope.rowIndex}].${model.rowKey ?? model.valuePath}` : model.valuePath);

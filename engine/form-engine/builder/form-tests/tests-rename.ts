@@ -359,7 +359,7 @@ function moveInSource(
   for (const reference of references) {
     const { start, end } = reference.site.span!;
     const current = source.slice(start, end);
-    let next = current;
+    let next: string;
     switch (reference.kind) {
       case "test-path":
       case "test-collection":

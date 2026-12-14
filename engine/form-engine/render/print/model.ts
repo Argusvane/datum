@@ -552,14 +552,16 @@ function noticeOf(notice: FormNotice | undefined, locale: string, text: FormText
   if (title === undefined && message === undefined && details.length === 0) {
     return undefined;
   }
-  const kindKey =
-    kind === "success"
-      ? "noticeSuccess"
-      : kind === "info"
-        ? "noticeInfo"
-        : kind === "warning"
-          ? "noticeWarning"
-          : "noticeError";
+  let kindKey: "noticeSuccess" | "noticeInfo" | "noticeWarning" | "noticeError";
+  if (kind === "success") {
+    kindKey = "noticeSuccess";
+  } else if (kind === "info") {
+    kindKey = "noticeInfo";
+  } else if (kind === "warning") {
+    kindKey = "noticeWarning";
+  } else {
+    kindKey = "noticeError";
+  }
   return {
     kind,
     kindWord: text(kindKey),

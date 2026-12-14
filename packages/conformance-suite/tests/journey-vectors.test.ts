@@ -1,14 +1,8 @@
-import { existsSync, readFileSync } from "node:fs";
-import { join } from "node:path";
-
 import { describe, expect, it } from "vitest";
 
 import { programFromText } from "../src/runners/program/load-program.js";
 import type { Report, VectorResult } from "../src/report/model.js";
 import { runSuite } from "../src/run.js";
-import { REPO_ROOT } from "./helpers/paths.js";
-import { baseRoot } from "../src/fixtures/base-form.js";
-import { ProgramSession } from "../src/runners/program/session.js";
 import { builtProgramText } from "./helpers/programs.js";
 
 /**

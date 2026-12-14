@@ -48,11 +48,12 @@ export async function loadPdfProgram(location?: string): Promise<string> {
     const fs = await import("node:fs/promises");
     const { fileURLToPath } = await import("node:url");
     // The href, not the URL object: under a DOM test environment `URL` is the DOM's class, which Node's path conversion refuses.
-    const path = location
-      ? location.startsWith("file:")
-        ? fileURLToPath(location)
-        : location
-      : fileURLToPath(new URL("../dist/datum-pdf.program.js", import.meta.url).href);
+    let path: string;
+    if (!location) {
+      path = fileURLToPath(new URL("../dist/datum-pdf.program.js", import.meta.url).href);
+    } else {
+      path = location.startsWith("file:") ? fileURLToPath(location) : location;
+    }
     return fs.readFile(path, "utf8");
   }
   const url = location ?? new URL("../dist/datum-pdf.program.js", import.meta.url).href;

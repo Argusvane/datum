@@ -281,18 +281,20 @@ export function formStepsOnPage<T>(
       }
     },
     // `own` alone while it does whatever the two would (a Step view's history keeps its own members then).
-    after: (own) =>
-      (!steps.canUndo() || own?.canUndo()) && (!steps.canRedo() || own?.canRedo())
-        ? own
-        : own
-          ? {
-              canUndo: () => own.canUndo() || steps.canUndo(),
-              canRedo: () => own.canRedo() || steps.canRedo(),
-              undo: () => own.undo() || steps.undo(),
-              redo: () => own.redo() || steps.redo(),
-              stepOn: (controller, direction) => own.stepOn?.(controller, direction) ?? false
-            }
-          : steps,
+    after: (own) => {
+      if ((!steps.canUndo() || own?.canUndo()) && (!steps.canRedo() || own?.canRedo())) {
+        return own;
+      }
+      return own
+        ? {
+            canUndo: () => own.canUndo() || steps.canUndo(),
+            canRedo: () => own.canRedo() || steps.canRedo(),
+            undo: () => own.undo() || steps.undo(),
+            redo: () => own.redo() || steps.redo(),
+            stepOn: (controller, direction) => own.stepOn?.(controller, direction) ?? false
+          }
+        : steps;
+    },
     canUndo: () => live("undo") !== undefined,
     canRedo: () => live("redo") !== undefined,
     undo: () => step("undo"),

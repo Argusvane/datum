@@ -191,8 +191,12 @@ export function numericSummary(
   const numbers: number[] = [];
   for (const record of records) {
     const value = valueAt(recordValuesOf(record), field.valuePath);
-    const number =
-      typeof value === "number" ? value : typeof value === "string" && value.trim() !== "" ? Number(value) : Number.NaN;
+    let number = Number.NaN;
+    if (typeof value === "number") {
+      number = value;
+    } else if (typeof value === "string" && value.trim() !== "") {
+      number = Number(value);
+    }
     if (Number.isFinite(number)) {
       numbers.push(number);
     }

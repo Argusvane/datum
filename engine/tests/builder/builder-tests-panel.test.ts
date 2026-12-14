@@ -382,13 +382,12 @@ describe("the editor view", () => {
     const note = q(shadow, ".note.confirm[data-tone='warning']");
     expect(note.querySelector("p")!.textContent).toBe(TESTS_PANEL_EN["tests.panel.remove.confirm"]);
     expect(
-      [...note.querySelectorAll(".confirm-actions > button")].map((button) =>
-        button.hasAttribute("data-tests-remove-cancel")
-          ? "cancel"
-          : button.hasAttribute("data-tests-remove-confirm")
-            ? "remove"
-            : "?"
-      )
+      [...note.querySelectorAll(".confirm-actions > button")].map((button) => {
+        if (button.hasAttribute("data-tests-remove-cancel")) {
+          return "cancel";
+        }
+        return button.hasAttribute("data-tests-remove-confirm") ? "remove" : "?";
+      })
     ).toEqual(["cancel", "remove"]);
     expect(q(shadow, "[data-tests-remove-confirm]").textContent).toBe(TESTS_PANEL_EN["tests.panel.remove"]);
     expect(shadow.activeElement).toBe(q(shadow, "[data-tests-remove-cancel]"));

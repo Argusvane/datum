@@ -20,14 +20,14 @@ describe("move_component and the depth limit", () => {
       }
     }
     const revision = builder.controller.snapshot();
-    const refused: any = await builder.execute("move_component", { componentId: "x0", parentId: "y19" });
+    const refused = await builder.execute("move_component", { componentId: "x0", parentId: "y19" });
     expect(refused.ok).toBe(false);
     expect(refused.code).toBe("structure-limit");
     expect(refused.message).toContain("32 levels");
     expect(JSON.stringify(builder.controller.snapshot())).toBe(JSON.stringify(revision));
 
     // A shallower destination takes the same subtree.
-    const allowed: any = await builder.execute("move_component", { componentId: "x0", parentId: "y2" });
+    const allowed = await builder.execute("move_component", { componentId: "x0", parentId: "y2" });
     expect(allowed.ok).toBe(true);
     expect(builder.controller.parentOf("x0")?.parentId).toBe("y2");
   });

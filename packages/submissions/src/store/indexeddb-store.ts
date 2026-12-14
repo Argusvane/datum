@@ -113,9 +113,12 @@ export class IndexedDbSubmissionStore implements SubmissionStore {
 
   public async listCatalog(): Promise<FormCatalogEntry[]> {
     const entries = (await this.read(CATALOG, (store) => store.getAll())) as FormCatalogEntry[];
-    return entries.sort((a, b) =>
-      a.registeredAt < b.registeredAt ? 1 : a.registeredAt > b.registeredAt ? -1 : a.key.localeCompare(b.key)
-    );
+    return entries.sort((a, b) => {
+      if (a.registeredAt < b.registeredAt) {
+        return 1;
+      }
+      return a.registeredAt > b.registeredAt ? -1 : a.key.localeCompare(b.key);
+    });
   }
 
   public async deleteCatalogEntry(key: CatalogKey, options: { cascade?: boolean } = {}): Promise<void> {

@@ -39,13 +39,12 @@ export function referenceClearing(controller: ControllerInternals, componentId: 
   if (cleared.print) {
     commands.push(new SetPropertyCommand(tree, tree.rootId(), "print", cleared.print));
   }
-  const outside = outsideCommand(controller, (document, value) =>
-    document.id === "journeys" && cleared.journey !== undefined
-      ? cleared.journey
-      : document.id === "pdf" && cleared.pdf !== undefined
-        ? cleared.pdf
-        : value
-  );
+  const outside = outsideCommand(controller, (document, value) => {
+    if (document.id === "journeys" && cleared.journey !== undefined) {
+      return cleared.journey;
+    }
+    return document.id === "pdf" && cleared.pdf !== undefined ? cleared.pdf : value;
+  });
   if (outside) {
     commands.push(outside);
   }

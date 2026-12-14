@@ -104,6 +104,12 @@ export function createText(lit: Lit): { text: TextAdapter; number: NumberAdapter
 
   const textInput = (s: TextFieldState, on: Parameters<TextAdapter["template"]>[1], kind: "text" | "number") => {
     const leave = leaving(on);
+    let spellcheck: string | undefined;
+    if (s.spellcheck !== undefined) {
+      spellcheck = String(s.spellcheck);
+    } else if (kind === "number") {
+      spellcheck = "false";
+    }
     return html`<fluent-field label-position="above">
       ${label(s)}
       <fluent-text-input
@@ -116,7 +122,7 @@ export function createText(lit: Lit): { text: TextAdapter; number: NumberAdapter
         autocomplete=${ifDefined(s.autocomplete)}
         minlength=${ifDefined(kind === "text" ? s.minLength : undefined)}
         pattern=${ifDefined(kind === "text" ? s.pattern : undefined)}
-        spellcheck=${ifDefined(s.spellcheck === undefined ? (kind === "number" ? "false" : undefined) : String(s.spellcheck))}
+        spellcheck=${ifDefined(spellcheck)}
         ?required=${s.required}
         ?disabled=${s.disabled}
         ?readonly=${s.readOnly}

@@ -139,7 +139,7 @@ function tokenizeHtml(src: string): Token[] {
           i++;
           continue;
         }
-        const attr = /^[^\s=\/>"']+/.exec(src.slice(i));
+        const attr = /^[^\s=/>"']+/.exec(src.slice(i));
         if (attr) {
           out.push(["attr", attr[0]]);
           i += attr[0].length;

@@ -367,8 +367,12 @@ export function kernelOptionChoiceOf(
   const sourceId = kernelOptionSourceId(configuration);
   // A named source wins: the inline list is dead data then.
   const options = sourceId !== undefined ? [] : kernelOptionInlineValues(configuration);
-  const kind: KernelOptionKind =
-    type === "select" || type === "radio" ? "one" : type === "checkboxes" ? "several" : "plugin";
+  let kind: KernelOptionKind = "plugin";
+  if (type === "select" || type === "radio") {
+    kind = "one";
+  } else if (type === "checkboxes") {
+    kind = "several";
+  }
   // A plugin type with no source and no usable option is no choice: its answer is its own. A
   // `select`, `radio` or `checkboxes` with neither is an open choice: a host may fill its options
   // when it draws the form, and its answer is held to options the host gives for it, else only

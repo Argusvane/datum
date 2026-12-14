@@ -291,8 +291,14 @@ function zoomWith(canvas: CanvasInternals, value: number | "fit", widthOnly: boo
   }
   centerSheetScroll(canvas);
   if (changed) {
-    const said =
-      next >= zoomMax(canvas) ? "canvas.zoomMax" : next <= CANVAS_ZOOM_MIN ? "canvas.zoomMin" : "canvas.zoomSaid";
+    let said: "canvas.zoomMax" | "canvas.zoomMin" | "canvas.zoomSaid";
+    if (next >= zoomMax(canvas)) {
+      said = "canvas.zoomMax";
+    } else if (next <= CANVAS_ZOOM_MIN) {
+      said = "canvas.zoomMin";
+    } else {
+      said = "canvas.zoomSaid";
+    }
     canvas.announce(canvas.words.text(said, { percent: Math.round(next * 100) }));
   }
 }

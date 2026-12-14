@@ -299,14 +299,15 @@ export function stepSelection(
       return;
     }
   } else {
-    index =
-      to === "first"
-        ? 0
-        : to === "last"
-          ? order.length - 1
-          : at < 0
-            ? 0
-            : Math.min(order.length - 1, Math.max(0, at + (to === "next" ? 1 : -1)));
+    if (to === "first") {
+      index = 0;
+    } else if (to === "last") {
+      index = order.length - 1;
+    } else if (at < 0) {
+      index = 0;
+    } else {
+      index = Math.min(order.length - 1, Math.max(0, at + (to === "next" ? 1 : -1)));
+    }
   }
   const target = order[index]!;
   const go = (): void => {

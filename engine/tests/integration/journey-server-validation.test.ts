@@ -30,7 +30,7 @@ import { WASM_ABI_VERSION } from "../../form-engine/validation/wasm/wasm-validat
  */
 
 const literal = (value: string | number | boolean | null): string => JSON.stringify(value);
-const eq = (name: string, value: string | number | boolean): string => `${name} = ${literal(value)}`;
+
 const neq = (name: string, value: string | number | boolean): string => `${name} != ${literal(value)}`;
 
 function root(): ComponentNode {

@@ -159,13 +159,10 @@ export class DatumBuilderFormFieldsElement extends BuilderPanelElement {
       row.where === "none"
         ? ""
         : `<span class="field-tag">${esc(here ? this.words.text("shell.fields.here") : row.steps.join(", "))}</span>`;
-    return `<li><button type="button" class="field-row" data-field-add="${esc(row.id)}" data-where="${row.where}"${offered ? ' draggable="true"' : ' aria-disabled="true"'}${
-      here
-        ? ` title="${esc(this.words.text("shell.fields.here"))}"`
-        : offered
-          ? ` title="${esc(this.words.text("shell.fields.add", { field: row.label }))}"`
-          : ""
-    }>${FIELD_GLYPH}<span class="field-label">${label}</span>${tag}</button></li>`;
+    let title = "";
+    if (here) title = ` title="${esc(this.words.text("shell.fields.here"))}"`;
+    else if (offered) title = ` title="${esc(this.words.text("shell.fields.add", { field: row.label }))}"`;
+    return `<li><button type="button" class="field-row" data-field-add="${esc(row.id)}" data-where="${row.where}"${offered ? ' draggable="true"' : ' aria-disabled="true"'}${title}>${FIELD_GLYPH}<span class="field-label">${label}</span>${tag}</button></li>`;
   }
 
   private listHtml(rows: readonly BuilderModeFormFieldRow[], refused: boolean): string {

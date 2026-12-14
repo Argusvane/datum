@@ -67,19 +67,21 @@ export function characterCountOf(state: FieldState): CharacterCount | undefined 
   const left = max - count;
   const params = { max, count, n: Math.abs(left) };
   const leftWords = words.plural("countLeft", Math.abs(left), params);
+  const limit = words("countUpTo", params);
+  let status: string;
+  if (count === 0) {
+    status = words("countEmpty", params) || leftWords;
+  } else {
+    status = left < 0 ? words.plural("countOver", Math.abs(left), params) : leftWords;
+  }
   return {
     max,
     count,
     left,
     over: left < 0,
-    limit: words("countUpTo", params),
+    limit,
     limitId: model.accessibility.countId ?? `${state.id}__count`,
-    status:
-      count === 0
-        ? words("countEmpty", params) || leftWords
-        : left < 0
-          ? words.plural("countOver", Math.abs(left), params)
-          : leftWords
+    status
   };
 }
 

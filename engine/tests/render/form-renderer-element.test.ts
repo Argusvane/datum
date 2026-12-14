@@ -13,7 +13,7 @@ import {
   DATUM_FORM_RENDERER_TAG,
   type DatumFormRendererElement
 } from "../../form-engine/render/web-component/form-renderer-element.js";
-import { extendBinding, type FieldAdapter, type LiveBinding } from "../../form-engine/render/live/contract.js";
+import type { FieldAdapter, LiveBinding } from "../../form-engine/render/live/contract.js";
 import {
   bindingById,
   onBindingsChanged,

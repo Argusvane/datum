@@ -115,7 +115,7 @@ describe("two maps on one page", () => {
   it("keep apart: a read-only map with the way taken marked, beside a map that selects", () => {
     const selectedA: string[] = [];
     const selectedB: string[] = [];
-    let selection: string | undefined;
+    let selection: string | undefined = undefined;
     const a = mounted({ onSelect: (id) => selectedA.push(id), onOpen: () => undefined });
     const b = mounted({
       readOnly: true,
@@ -463,7 +463,7 @@ describe("a flow map in a host page", () => {
       looking.dispose();
 
       // Given a scroller, a map that selects keeps to it as well: a selection made elsewhere.
-      let selection: string | undefined;
+      let selection: string | undefined = undefined;
       const { map } = mounted();
       const other = subjectOf(DEMO, () => selection).subject;
       map.show(other);

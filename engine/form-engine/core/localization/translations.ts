@@ -526,8 +526,12 @@ export function listTranslations(
   if (!map) {
     return out;
   }
-  const locales =
-    locale === undefined ? Object.keys(map) : Object.prototype.hasOwnProperty.call(map, locale) ? [locale] : [];
+  let locales: string[];
+  if (locale === undefined) {
+    locales = Object.keys(map);
+  } else {
+    locales = Object.prototype.hasOwnProperty.call(map, locale) ? [locale] : [];
+  }
   for (const code of locales) {
     const byKind = map[code];
     if (!isSafeSegment(code) || !isRecord(byKind)) {

@@ -622,12 +622,10 @@ export function kernelFormTestServerRevealPage(
     if (!kernelFormTestServerBlocking(error)) {
       continue;
     }
-    const id =
-      error.componentId !== undefined
-        ? error.componentId
-        : error.path !== undefined
-          ? kernelFormTestServerComponentIdOf(index, error.path)
-          : undefined;
+    let id = error.componentId;
+    if (id === undefined && error.path !== undefined) {
+      id = kernelFormTestServerComponentIdOf(index, error.path);
+    }
     const owners = id === undefined ? undefined : kernelOwn(pagesOf, id);
     if (owners === undefined) {
       continue;

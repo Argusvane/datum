@@ -72,6 +72,17 @@ function defaultOf(address: TextAddress): string {
   return String(value ?? "");
 }
 
+/** The group the workspace files a text of the fixture under. */
+function groupOf(address: TextAddress): string {
+  if (address.kind === "chrome") {
+    return "Header & footer";
+  }
+  if (address.path[0] === "messages") {
+    return "Messages";
+  }
+  return address.path[0] === "options" ? "Options" : "Fields";
+}
+
 function fixtureTexts(): ExchangeText[] {
   const byKey = new Map<string, ExchangeText>();
   for (const { locale, address, entry } of listTranslations(fixture.translations)) {
@@ -81,14 +92,7 @@ function fixtureTexts(): ExchangeText[] {
       text = {
         address,
         default: defaultOf(address),
-        group:
-          address.kind === "chrome"
-            ? "Header & footer"
-            : address.path[0] === "messages"
-              ? "Messages"
-              : address.path[0] === "options"
-                ? "Options"
-                : "Fields",
+        group: groupOf(address),
         where: address.owner ?? "Form",
         texts: {},
         sources: {}
@@ -373,7 +377,7 @@ describe("round trips from the canonical fixture", () => {
     const csv = exportCsv(TEXTS, LOCALES, "all");
     expect(preview(csv).format).toBe("csv");
     expectUnchanged(csv);
-    expectUnchanged(`﻿${csv}`);
+    expectUnchanged(`\uFEFF${csv}`);
     // A spreadsheet in a French locale writes `;`.
     const semicolons = csv
       .split("\r\n")

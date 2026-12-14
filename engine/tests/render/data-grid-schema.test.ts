@@ -307,9 +307,13 @@ describe("the kernel's mirror of the normalizer (kernelNormalizeDataGrids)", () 
       return value.map(shapeOf);
     }
     const prototype = Object.getPrototypeOf(value) as unknown;
-    const pairs: unknown[] = [
-      ["<prototype>", prototype === Object.prototype ? "Object" : prototype === null ? "null" : shapeOf(prototype)]
-    ];
+    let prototypeShape: unknown;
+    if (prototype === Object.prototype) {
+      prototypeShape = "Object";
+    } else {
+      prototypeShape = prototype === null ? "null" : shapeOf(prototype);
+    }
+    const pairs: unknown[] = [["<prototype>", prototypeShape]];
     for (const key of Object.keys(value)) {
       pairs.push([key, shapeOf((value as Record<string, unknown>)[key])]);
     }

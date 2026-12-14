@@ -502,8 +502,17 @@ function wordInsertion(entry: TestsSlotWord): string {
 function stringBody(value: string, close: string): string {
   let out = "";
   for (const ch of value) {
-    out +=
-      ch === "\\" || ch === close ? `\\${ch}` : ch === "\n" ? "\\n" : ch === "\r" ? "\\r" : ch === "\t" ? "\\t" : ch;
+    if (ch === "\\" || ch === close) {
+      out += `\\${ch}`;
+    } else if (ch === "\n") {
+      out += "\\n";
+    } else if (ch === "\r") {
+      out += "\\r";
+    } else if (ch === "\t") {
+      out += "\\t";
+    } else {
+      out += ch;
+    }
   }
   return out;
 }
@@ -558,16 +567,19 @@ export function testsCompletionSource(env: TestsCompletionEnv): CompletionSource
   };
 
   const valueOptions = (slot: TestsSlot, lists: TestsCompletionLists): Completion[] => {
-    const kind =
-      slot.given === "today"
-        ? "date"
-        : slot.given === "locale"
-          ? "text"
-          : slot.given === "options"
-            ? "list"
-            : slot.field === undefined
-              ? "other"
-              : (lists.kindOf(slot.field) ?? "other");
+    const slotKind = () => {
+      if (slot.given === "today") {
+        return "date";
+      }
+      if (slot.given === "locale") {
+        return "text";
+      }
+      if (slot.given === "options") {
+        return "list";
+      }
+      return slot.field === undefined ? "other" : (lists.kindOf(slot.field) ?? "other");
+    };
+    const kind = slotKind();
     const choices = slot.field === undefined ? [] : lists.optionsOf(slot.field);
     const section = sections.values;
     const out: Completion[] = [];
@@ -919,12 +931,10 @@ export const mountTestsEditor: MountTestsEditor = (parent, options) => {
             const number = target.state.doc.lineAt(line.from).number;
             const state = target.state.field(markField);
             const mark = state.marks.get(number);
-            const title =
-              mark === undefined
-                ? ""
-                : mark.message !== undefined && mark.message !== ""
-                  ? mark.message
-                  : text(MARK_KEYS[mark.status]);
+            let title = "";
+            if (mark !== undefined) {
+              title = mark.message !== undefined && mark.message !== "" ? mark.message : text(MARK_KEYS[mark.status]);
+            }
             return new LineMarker(number, mark?.status, title, state.problems.get(number), mark?.shown === true);
           },
           lineMarkerChange: (update) =>

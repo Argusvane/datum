@@ -558,16 +558,18 @@ describe("the signed text in RFC 8785, and the signing statement", () => {
     });
     const options = { expectedOrigins: [ORIGIN], rpId: RP };
     // The text a localeCompare key order gives, signed by a real passkey: its assertion holds on its own.
-    const sortedText = (value: unknown): unknown =>
-      Array.isArray(value)
-        ? value.map(sortedText)
-        : value && typeof value === "object"
-          ? Object.fromEntries(
-              Object.entries(value as Record<string, unknown>)
-                .sort(([a], [b]) => a.localeCompare(b))
-                .map(([key, inner]) => [key, sortedText(inner)])
-            )
-          : value;
+    const sortedText = (value: unknown): unknown => {
+      if (Array.isArray(value)) {
+        return value.map(sortedText);
+      }
+      return value && typeof value === "object"
+        ? Object.fromEntries(
+            Object.entries(value as Record<string, unknown>)
+              .sort(([a], [b]) => a.localeCompare(b))
+              .map(([key, inner]) => [key, sortedText(inner)])
+          )
+        : value;
+    };
     const { signatures: _none, ...unsigned } = envelope;
     const stableText = JSON.stringify(sortedText(unsigned));
     expect(stableText).not.toBe(signedCanonicalOf(envelope));

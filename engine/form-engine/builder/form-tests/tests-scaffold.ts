@@ -228,6 +228,20 @@ function collect(expression: Expression, want: boolean, out: Constraint[]): bool
   }
 }
 
+/** `value` against `bound` by `op`; an operator other than `lt`, `lte` and `gt` compares as `gte`. */
+function ordered<T extends number | string>(op: Operator, value: T, bound: T): boolean {
+  if (op === "lt") {
+    return value < bound;
+  }
+  if (op === "lte") {
+    return value <= bound;
+  }
+  if (op === "gt") {
+    return value > bound;
+  }
+  return value >= bound;
+}
+
 function satisfies(value: Scalar, constraint: Constraint): boolean {
   const bound = constraint.value;
   switch (constraint.op) {
@@ -239,13 +253,7 @@ function satisfies(value: Scalar, constraint: Constraint): boolean {
       break;
   }
   if (typeof value === "number" && typeof bound === "number") {
-    return constraint.op === "lt"
-      ? value < bound
-      : constraint.op === "lte"
-        ? value <= bound
-        : constraint.op === "gt"
-          ? value > bound
-          : value >= bound;
+    return ordered(constraint.op, value, bound);
   }
   if (
     typeof value === "string" &&
@@ -253,13 +261,7 @@ function satisfies(value: Scalar, constraint: Constraint): boolean {
     kernelFormTestIsIsoDay(value) &&
     kernelFormTestIsIsoDay(bound)
   ) {
-    return constraint.op === "lt"
-      ? value < bound
-      : constraint.op === "lte"
-        ? value <= bound
-        : constraint.op === "gt"
-          ? value > bound
-          : value >= bound;
+    return ordered(constraint.op, value, bound);
   }
   return false;
 }
@@ -326,8 +328,14 @@ function sampleAnswer(node: ComponentNode): Scalar | undefined {
   if (typeof first === "string" || typeof first === "number" || typeof first === "boolean") {
     return first;
   }
-  const value: Scalar =
-    node.type === "number" ? 1 : node.type === "checkbox" ? true : node.type === "date" ? SCAFFOLD_DAY : "x";
+  let value: Scalar = "x";
+  if (node.type === "number") {
+    value = 1;
+  } else if (node.type === "checkbox") {
+    value = true;
+  } else if (node.type === "date") {
+    value = SCAFFOLD_DAY;
+  }
   return testsLiteral(value) !== undefined ? value : undefined;
 }
 

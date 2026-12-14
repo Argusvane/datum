@@ -9,7 +9,6 @@
  * The frame is loaded from a blob address with a base of this site's origin, so the page has a real
  * origin and its root-relative addresses resolve as they would on a site.
  */
-import { BUNDLE_BASE } from "./page";
 
 /** Messages from the frame to the docs page. */
 export type FrameMessage =
@@ -39,9 +38,12 @@ function bridge(frameId: string, paths: string[], nested: boolean): void {
   // anything unreadable named.
   const plain = (value: unknown): unknown => {
     try {
-      const text = JSON.stringify(value, (key, entry) =>
-        typeof entry === "function" || key === "runtime" ? undefined : entry instanceof Error ? String(entry) : entry
-      );
+      const text = JSON.stringify(value, (key, entry: unknown) => {
+        if (typeof entry === "function" || key === "runtime") {
+          return undefined;
+        }
+        return entry instanceof Error ? String(entry) : entry;
+      });
       // A detail that carries the element's whole runtime is not for a log line.
       return text === undefined || text.length > 40000 ? undefined : JSON.parse(text);
     } catch {

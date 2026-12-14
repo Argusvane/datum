@@ -911,8 +911,12 @@ export function createPdfTemplateDesigner(options: PdfTemplateDesignerOptions): 
     if (source.kind === "template") {
       return missingPlaceholders(source.text, ids).map((placeholder) => `{{${placeholder.path}}}`);
     }
-    const paths =
-      source.kind === "path" ? [source.path] : source.kind === "expression" ? formulaPaths(source.expression) : [];
+    let paths: string[] = [];
+    if (source.kind === "path") {
+      paths = [source.path];
+    } else if (source.kind === "expression") {
+      paths = formulaPaths(source.expression);
+    }
     const missing = new Set<string>();
     for (const path of paths) {
       const leading = journeyLeadingSegment(path);

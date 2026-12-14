@@ -223,7 +223,10 @@ interface CanonicalEdge {
 }
 
 function compareText(a: string, b: string): number {
-  return a < b ? -1 : a > b ? 1 : 0;
+  if (a < b) {
+    return -1;
+  }
+  return a > b ? 1 : 0;
 }
 
 function finite(value: number, fallback: number): number {
@@ -336,7 +339,6 @@ export function wrapText(text: string, maxWidth: number, px: number, maxLines: n
     }
     if (current !== "") {
       lines.push(current);
-      current = "";
     }
     if (estimateTextWidth(word, px) <= maxWidth) {
       current = word;
@@ -592,14 +594,20 @@ export function layoutFlow(input: FlowLayoutInput, work?: FlowLayoutWork): FlowL
       const isLabel = rank === low + 1 && edge.input.label !== undefined;
       const labelWidth = isLabel ? Math.max(0, finite(edge.input.label!.width, 0)) : 0;
       const labelHeight = isLabel ? Math.max(0, finite(edge.input.label!.height, 0)) : 0;
+      let across = LANE_ACROSS;
+      let along = 0;
+      if (isLabel) {
+        across = down ? labelWidth : labelHeight;
+        along = down ? labelHeight : labelWidth;
+      }
       chain.push(vertices.length);
       vertices.push({
         key: undefined,
         label: isLabel,
         edge: edgeIndex,
         rank,
-        across: isLabel ? (down ? labelWidth : labelHeight) : LANE_ACROSS,
-        along: isLabel ? (down ? labelHeight : labelWidth) : 0,
+        across,
+        along,
         initial: [edge.from, 1, edgeIndex],
         ups: [],
         downs: []
@@ -998,8 +1006,14 @@ export function layoutFlow(input: FlowLayoutInput, work?: FlowLayoutWork): FlowL
     const y = vertices[b]!;
     const xNode = x.key !== undefined;
     const yNode = y.key !== undefined;
-    const gap =
-      xNode && yNode ? GAP_NODES : x.label || y.label ? GAP_LABEL : !xNode && !yNode ? GAP_LANES : GAP_NODE_LANE;
+    let gap = GAP_NODE_LANE;
+    if (xNode && yNode) {
+      gap = GAP_NODES;
+    } else if (x.label || y.label) {
+      gap = GAP_LABEL;
+    } else if (!xNode && !yNode) {
+      gap = GAP_LANES;
+    }
     return (x.across + y.across) / 2 + gap;
   };
 

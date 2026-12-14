@@ -622,7 +622,7 @@ export function kernelStructurePatternCompiles(source: string): boolean {
     new RegExp(source, "u");
     new RegExp("^(?:" + source + ")$", "u");
     return true;
-  } catch (_error) {
+  } catch {
     return false;
   }
 }
@@ -825,7 +825,7 @@ export function kernelStructureWhere(entries: StructureEntries, index: number): 
  * million children costs `budget` steps.
  */
 export function kernelStructureCountTree(root: unknown, budget: number): number {
-  let count = 0;
+  let count: number;
   if (!kernelIsPlainRecord(root)) {
     return 0;
   }

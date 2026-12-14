@@ -8,7 +8,7 @@ export function waitFor<T>(
 export class Page {
   console: string[];
   pw: import("playwright").Page;
-  evaluate(expression: string): Promise<any>;
+  evaluate(expression: string): Promise<unknown>;
   cdp(): Promise<import("playwright").CDPSession>;
   close(): Promise<void>;
 }
@@ -21,7 +21,7 @@ export function launch(options: {
   pointer?: "platform" | "mouse";
   chromeArgs?: string[];
   headless?: boolean;
-  browserType?: { launch(options: object): Promise<any> };
+  browserType?: { launch(options: object): Promise<unknown> };
 }): Promise<{
   origin: string;
   version: string;

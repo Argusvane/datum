@@ -6,7 +6,7 @@
 //
 // Ports 5200-5219. The server builds the binding from source at start; restart it after an edit.
 import { readFileSync } from "node:fs";
-import { dirname, join, resolve } from "node:path";
+import { dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { buildRun, loadEsbuild, RUN_PREFIX, startServer } from "@argusvane/datum-conformance-suite/binding-check";
 import { assetsOf } from "./lib/session.mjs";

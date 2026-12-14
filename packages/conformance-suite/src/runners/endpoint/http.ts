@@ -327,7 +327,7 @@ export class HttpClient {
     }
     const firstByteMs = performance.now() - started;
     let bytes: Uint8Array;
-    let truncated = false;
+    let truncated: boolean;
     try {
       ({ bytes, truncated } = await readBounded(response));
     } catch (error) {

@@ -28,7 +28,7 @@ async function mount(id?: string): Promise<DatumFormElement> {
 describe("form agent results stay under the cap", () => {
   it("an unknown answers key of 200 000 characters answers a refusal under the cap", async () => {
     const element = await mount();
-    const result: any = await element.executeAgentTool("set_answers", { answers: { ["k".repeat(200_000)]: 1 } });
+    const result = await element.executeAgentTool("set_answers", { answers: { ["k".repeat(200_000)]: 1 } });
     expect(result.ok).toBe(false);
     expect(typeof result.code).toBe("string");
     expect(bytesOf(result)).toBeLessThanOrEqual(LIMIT);
@@ -37,14 +37,14 @@ describe("form agent results stay under the cap", () => {
   it("an element id of 70 000 characters is not taken as a handle, so the listing stays under the cap", async () => {
     const first = await mount();
     const second = await mount("x".repeat(70_000));
-    const listing: any = await first.executeAgentTool("describe_form", {});
+    const listing = (await first.executeAgentTool("describe_form", {})) as unknown as { forms: { form: string }[] };
     expect(Array.isArray(listing.forms)).toBe(true);
     expect(listing.forms).toHaveLength(2);
     expect(bytesOf(listing)).toBeLessThanOrEqual(LIMIT);
     const handles: string[] = listing.forms.map((row: { form: string }) => row.form);
     expect(handles.every((handle) => handle.length <= 128)).toBe(true);
     expect(new Set(handles).size).toBe(2);
-    const routed: any = await second.executeAgentTool("describe_form", { form: handles[1] });
+    const routed = await second.executeAgentTool("describe_form", { form: handles[1] });
     expect(routed.ok).toBe(true);
   });
 });

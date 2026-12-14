@@ -55,7 +55,12 @@ function stableObject(input: unknown): unknown {
     // the sandbox kernel's (`kernelSortKeys`): the browser, the sandbox program, the PHP port
     // and the Data tab must all digest the same bytes, and ICU collation (`localeCompare`)
     // orders upper and lower case, punctuation and astral-plane keys differently from it.
-    const entries = Object.entries(input as Record<string, unknown>).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
+    const entries = Object.entries(input as Record<string, unknown>).sort(([a], [b]) => {
+      if (a < b) {
+        return -1;
+      }
+      return a > b ? 1 : 0;
+    });
 
     return Object.fromEntries(entries.map(([key, value]) => [key, stableObject(value)]));
   }
@@ -93,8 +98,12 @@ export function signedCanonicalOf(
 ): string {
   const envelope = "payload" in document ? document.payload : document;
   const { signatures: _signatures, ...unsigned } = envelope;
-  const part =
-    scope === "values" ? unsigned.submission.values : scope === "submission" ? unsigned.submission : unsigned;
+  let part: unknown = unsigned;
+  if (scope === "values") {
+    part = unsigned.submission.values;
+  } else if (scope === "submission") {
+    part = unsigned.submission;
+  }
   const words = signingStatementOf(statement);
   return canonicalizeJcs({ document: part, statement: words ?? null });
 }

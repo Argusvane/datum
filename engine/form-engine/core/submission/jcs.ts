@@ -41,7 +41,7 @@ function write(value: unknown, out: string[], seen: Set<object>): boolean {
       out.push(JSON.stringify(value));
       return true;
     case "bigint":
-      fail("a bigint has no JSON form");
+      return fail("a bigint has no JSON form");
     case "undefined":
     case "function":
     case "symbol":
@@ -68,7 +68,12 @@ function write(value: unknown, out: string[], seen: Set<object>): boolean {
   } else {
     const record = object as Record<string, unknown>;
     // Code-unit order: the default comparison of JavaScript strings.
-    const keys = Object.keys(record).sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
+    const keys = Object.keys(record).sort((a, b) => {
+      if (a < b) {
+        return -1;
+      }
+      return a > b ? 1 : 0;
+    });
     out.push("{");
     let first = true;
     for (const key of keys) {

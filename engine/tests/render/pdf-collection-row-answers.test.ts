@@ -86,9 +86,12 @@ describe("a collection entry with no answer at a field's key", () => {
     for (const rendition of ["table", "sections"]) {
       const model = await buildPdfRenderModel(root({ pdf: { rendition } }), state(answers), resolver);
       const printed = JSON.stringify(
-        blocks(model.document).map((block) =>
-          "runs" in block ? runsText(block.runs) : block.kind === "labelValue" ? runsText(block.value) : ""
-        )
+        blocks(model.document).map((block) => {
+          if ("runs" in block) {
+            return runsText(block.runs);
+          }
+          return block.kind === "labelValue" ? runsText(block.value) : "";
+        })
       );
       expect(printed).toContain("ann@x.test");
       expect(printed.match(/boss@corp\.test/g)?.length).toBe(1);

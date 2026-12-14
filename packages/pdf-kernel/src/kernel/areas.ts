@@ -339,11 +339,22 @@ export async function drawAreas(
       const extent = lineExtent(drawables);
       overflow = overflow || extent > inner.width + EPSILON;
       const slack = inner.width - extent;
-      const shift = style.align === "center" ? slack / 2 : style.align === "end" ? slack : 0;
+      let shift = 0;
+      if (style.align === "center") {
+        shift = slack / 2;
+      } else if (style.align === "end") {
+        shift = slack;
+      }
       drawables = shift === 0 ? drawables : translate(drawables, shift, 0);
     }
     const free = Math.max(0, inner.height - glyphHeight);
-    const dy = -lead + (style.valign === "middle" ? free / 2 : style.valign === "bottom" ? free : 0);
+    let valignOffset = 0;
+    if (style.valign === "middle") {
+      valignOffset = free / 2;
+    } else if (style.valign === "bottom") {
+      valignOffset = free;
+    }
+    const dy = -lead + valignOffset;
     // The marked-content sequence encloses the clip's `q … Q`, so the two nest.
     tagging?.markContent(page, "P");
     drawDrawables(page, translate(drawables, rect.x + padding, rect.y + padding + dy), draw, rect);

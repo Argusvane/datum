@@ -366,15 +366,18 @@ export function foldPresentation(output: PresentationFoldInput, options: Present
         models.length === 1 && models[0]?.type === "tab" && hasConfiguredLabel(models[0].node)
           ? models[0].label
           : undefined;
+      // An untitled tab is named by its place, never its id.
+      let named: string;
+      if (label !== undefined && label.length > 0) {
+        named = label;
+      } else if (own !== undefined && own.length > 0) {
+        named = own;
+      } else {
+        named = text("tabFallback", { n: index + 1 });
+      }
       return {
         slotId,
-        // An untitled tab is named by its place, never its id.
-        label:
-          label !== undefined && label.length > 0
-            ? label
-            : own !== undefined && own.length > 0
-              ? own
-              : text("tabFallback", { n: index + 1 }),
+        label: named,
         errorCount: blockingCount(children),
         children
       };
@@ -435,13 +438,18 @@ export function foldPresentation(output: PresentationFoldInput, options: Present
         };
         const slots = shown(child) || includeHidden ? foldSlots(child, scope, inner) : [];
         const status = stepStatus(child.id, active, navigation);
+        let statusText: string;
+        if (status === "completed") {
+          statusText = text("stepCompleted");
+        } else {
+          statusText = status === "active" ? "" : text("stepNotCompleted");
+        }
         steps.push({
           id: child.id,
           model: child,
           label: hasConfiguredLabel(child.node) ? child.label : text("stepFallback", { n: index + 1 }),
           status,
-          statusText:
-            status === "completed" ? text("stepCompleted") : status === "active" ? "" : text("stepNotCompleted"),
+          statusText,
           tag: text("stepOf", { n: index + 1, total }),
           visible: shown(child),
           ...(paperOnly(child) ? { paperOnly: true as const } : {}),
@@ -664,12 +672,14 @@ export function foldPresentation(output: PresentationFoldInput, options: Present
       return [field];
     }
     const type = drawnBaseOf(model.node, options.kinds);
-    const folded =
-      type === "tabs"
-        ? foldTabs(model, scope)
-        : type === STEPS_COMPONENT_TYPE
-          ? foldSteps(model, scope)
-          : foldGroup(model, scope);
+    let folded: PresentationTabs | PresentationSteps | PresentationGroup | undefined;
+    if (type === "tabs") {
+      folded = foldTabs(model, scope);
+    } else if (type === STEPS_COMPONENT_TYPE) {
+      folded = foldSteps(model, scope);
+    } else {
+      folded = foldGroup(model, scope);
+    }
     return folded ? [folded] : [];
   };
 
@@ -754,6 +764,12 @@ export function foldPresentation(output: PresentationFoldInput, options: Present
   } else if (journey) {
     // A questions page or a Check answers page (`kind: "review"`): both count and both have an action.
     const questions = journey.kind !== "exit";
+    let action: { action?: { kind: "continue" | "submit"; label: string } } = {};
+    if (questions && !journey.final) {
+      action = { action: { kind: "continue" as const, label: text("continue") } };
+    } else if (questions && !journey.hasOwnSubmit) {
+      action = { action: { kind: "submit" as const, label: text("submit") } };
+    }
     page = {
       kind: "page",
       id: journey.pageId,
@@ -768,11 +784,7 @@ export function foldPresentation(output: PresentationFoldInput, options: Present
         : {}),
       heading: journey.heading,
       ...(journey.backPageId !== undefined ? { back: { pageId: journey.backPageId, label: text("back") } } : {}),
-      ...(questions && !journey.final
-        ? { action: { kind: "continue" as const, label: text("continue") } }
-        : questions && !journey.hasOwnSubmit
-          ? { action: { kind: "submit" as const, label: text("submit") } }
-          : {}),
+      ...action,
       ...(journey.pending !== undefined ? { checking: text("checking") } : {}),
       journey,
       children: foldRoot(kit.pageComponents(output.components, journey), formLevel)

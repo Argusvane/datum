@@ -87,12 +87,14 @@ export function rovingToolbar(bar: HTMLElement, selector = "button", watchSize =
       return;
     }
     const forward = (event.key === "ArrowRight") !== (getComputedStyle(bar).direction === "rtl");
-    const next =
-      event.key === "Home"
-        ? 0
-        : event.key === "End"
-          ? shown.length - 1
-          : (at + (forward ? 1 : -1) + shown.length) % shown.length;
+    let next: number;
+    if (event.key === "Home") {
+      next = 0;
+    } else if (event.key === "End") {
+      next = shown.length - 1;
+    } else {
+      next = (at + (forward ? 1 : -1) + shown.length) % shown.length;
+    }
     event.preventDefault();
     last = shown[next];
     sync();

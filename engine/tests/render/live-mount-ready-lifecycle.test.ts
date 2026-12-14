@@ -133,7 +133,7 @@ describe("a field's ready hook", () => {
   it("is not run once the form is unmounted before it would run", async () => {
     quiet();
     const seen: boolean[] = [];
-    let form: LiveForm | undefined;
+    let form: LiveForm | undefined = undefined;
     const adapter = {
       ...textAdapter(lit),
       ready: async (w: HTMLElement) => {
@@ -153,7 +153,7 @@ describe("a field's ready hook", () => {
 
   it("of the binding is not run once the form is unmounted before it would run", async () => {
     quiet();
-    let form: LiveForm | undefined;
+    let form: LiveForm | undefined = undefined;
     const killer: LiveFeature = { id: "kit-killer", afterDraw: () => form?.unmount() };
     const bindingReady = vi.fn();
     form = mount({

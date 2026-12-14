@@ -35,12 +35,14 @@ export function createChrome(
   const { html, nothing, ifDefined, ref } = lit;
 
   // The renderer hears the press by `data-button-action` on the element it lands on, a custom element included.
-  const buttonType = (variant: string | undefined): "primary" | "secondary" | "tertiary" =>
-    variant === "link" || variant === "tertiary"
-      ? "tertiary"
-      : variant === "secondary" || variant === "light" || variant === "dark" || variant === "danger"
-        ? "secondary"
-        : "primary";
+  const buttonType = (variant: string | undefined): "primary" | "secondary" | "tertiary" => {
+    if (variant === "link" || variant === "tertiary") {
+      return "tertiary";
+    }
+    return variant === "secondary" || variant === "light" || variant === "dark" || variant === "danger"
+      ? "secondary"
+      : "primary";
+  };
 
   const button: FieldAdapter<ButtonFieldState> = {
     kind: "field",
@@ -102,8 +104,12 @@ export function createChrome(
   const NOTICE_TYPES = { success: "success", info: "informational", warning: "warning", error: "error" } as const;
   const notice: Hook<"notice"> = (n: FormNoticeState) => {
     const word = n.kindWord.replace(/\s*:?\s*$/, "");
-    const heading =
-      n.title !== undefined ? `${n.kindWord.trimEnd()} ${n.title}`.trim() : word !== "" ? word : (n.message ?? "");
+    let heading: string;
+    if (n.title !== undefined) {
+      heading = `${n.kindWord.trimEnd()} ${n.title}`.trim();
+    } else {
+      heading = word !== "" ? word : (n.message ?? "");
+    }
     const body = html`${n.message !== undefined && heading !== n.message ? html`<p>${n.message}</p>` : nothing}${
       n.details.length > 0
         ? html`<dl class="datum-ontario-receipt__details">${n.details.map((detail) => html`<div><dt>${detail.label}</dt><dd>${detail.value}</dd></div>`)}</dl>`

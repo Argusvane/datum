@@ -111,6 +111,8 @@ export function dryRunReport(
 ): Record<string, unknown> {
   const rejected = errors.length > 0;
   const document = JSON.stringify({ values });
+  let reportedValues: unknown = rejected ? null : values;
+  if ("values" in extra) reportedValues = extra.values;
   return {
     outcome: rejected ? "rejected" : "accepted",
     stage: rejected ? "sandbox" : null,
@@ -123,7 +125,7 @@ export function dryRunReport(
       source: null
     })),
     sent: values,
-    values: "values" in extra ? extra.values : rejected ? null : values,
+    values: reportedValues,
     clientDerived: [],
     clockDependent: [],
     serverRules: [],

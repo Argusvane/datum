@@ -54,7 +54,12 @@ export function featureStatuses(checklist, records, scenarios = records, everySc
       if (covering.length === 0)
         return { id: row.id, title: row.title, status: "uncovered", scenarios: [], reason: "no scenario covers it" };
       const statuses = covering.map((r) => r.status);
-      const status = statuses.includes("fail") ? "fail" : statuses.every((s) => s === "pending") ? "pending" : "pass";
+      let status = "pass";
+      if (statuses.includes("fail")) {
+        status = "fail";
+      } else if (statuses.every((s) => s === "pending")) {
+        status = "pending";
+      }
       return { id: row.id, title: row.title, status, scenarios: covering.map((r) => r.id) };
     });
 }
@@ -88,7 +93,7 @@ const failing = (list) => list.filter((c) => !c.ok);
 export function printReport(report, { verbose = false } = {}) {
   const lines = [];
   for (const r of report.scenarios) {
-    const mark = r.status === "pass" ? "PASS" : r.status === "fail" ? "FAIL" : "PEND";
+    const mark = { pass: "PASS", fail: "FAIL" }[r.status] ?? "PEND";
     lines.push(`${mark} ${r.id}  ${r.title}  [${r.features.join(", ")}]  ${r.durationMs} ms`);
     if (r.status === "pending")
       lines.push(`     pending: ${r.pending}${r.passesNow ? " (passes now: drop the mark)" : ""}`);

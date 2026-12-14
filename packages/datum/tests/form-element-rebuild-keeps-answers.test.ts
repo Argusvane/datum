@@ -150,7 +150,11 @@ describe("<datum-form> starts afresh for a definition the page puts in place", (
 
   it("drops them when the same definition object is assigned again, and when it comes with another setting", async () => {
     const { element, ready } = await typedForm();
-    element.definition = element.definition;
+    const assignAgain = (): void => {
+      const same = element.definition;
+      element.definition = same;
+    };
+    assignAgain();
     await until(() => ready.length === 2);
     expect(element.values.fullName).toBeUndefined();
 
@@ -158,7 +162,7 @@ describe("<datum-form> starts afresh for a definition the page puts in place", (
     type(control(form, "fullName"), "Ada Lovelace");
     await until(() => element.values.fullName === "Ada Lovelace");
     element.dataSources = { countries: [...COUNTRIES] };
-    element.definition = element.definition;
+    assignAgain();
     await until(() => ready.length === 3);
     expect(element.values.fullName).toBeUndefined();
   });

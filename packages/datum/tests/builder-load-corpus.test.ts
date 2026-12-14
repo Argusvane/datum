@@ -2,10 +2,11 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
+import type { FormDefinition } from "@argusvane/datum-engine";
 import { definitionLoadProblem, definitionTreeProblem, formDefinitionProblem } from "../src/support.js";
 
 const repo = resolve(__dirname, "../../..");
-const corpus: Array<[string, any]> = [];
+const corpus: Array<[string, FormDefinition]> = [];
 for (const f of [
   "packages/datum/a11y/form.json",
   "packages/datum/demo/intake-form.json",

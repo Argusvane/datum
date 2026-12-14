@@ -77,9 +77,21 @@ export function cursorOf(record: SubmissionRecord): string {
 
 /** Newest first by default; the id breaks ties so the order is total. */
 export function compareRecords(a: SubmissionRecord, b: SubmissionRecord, order: "desc" | "asc"): number {
-  const byTime =
-    a.receivedAt < b.receivedAt ? -1 : a.receivedAt > b.receivedAt ? 1 : a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
+  const byTime = ascendingByTime(a, b);
   return order === "asc" ? byTime : -byTime;
+}
+
+function ascendingByTime(a: SubmissionRecord, b: SubmissionRecord): number {
+  if (a.receivedAt < b.receivedAt) {
+    return -1;
+  }
+  if (a.receivedAt > b.receivedAt) {
+    return 1;
+  }
+  if (a.id < b.id) {
+    return -1;
+  }
+  return a.id > b.id ? 1 : 0;
 }
 
 /** Filters, orders and pages a whole list in memory — what the `Map` store does, and what the IndexedDB store does after its index narrowed the set. */

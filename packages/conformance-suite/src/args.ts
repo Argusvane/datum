@@ -369,15 +369,11 @@ export function parseArgs(argv: readonly string[]): CliOptions {
         if (!Number.isInteger(number) || number < least) {
           throw new UsageError(`${flag} is a whole number of at least ${least}, not "${value}"`);
         }
-        options[
-          flag === "--body-limit"
-            ? "bodyLimit"
-            : flag === "--max-requests"
-              ? "maxRequests"
-              : flag === "--delay-ms"
-                ? "delayMs"
-                : "timeoutMs"
-        ] = number;
+        let key: "bodyLimit" | "maxRequests" | "delayMs" | "timeoutMs" = "timeoutMs";
+        if (flag === "--body-limit") key = "bodyLimit";
+        else if (flag === "--max-requests") key = "maxRequests";
+        else if (flag === "--delay-ms") key = "delayMs";
+        options[key] = number;
         break;
       }
       case "--builder":

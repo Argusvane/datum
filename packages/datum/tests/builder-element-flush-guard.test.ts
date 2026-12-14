@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import type { FormDefinition } from "@argusvane/datum-engine";
 import "../src/builder.js";
 import type { DatumFormBuilderElement } from "../src/builder.js";
 import { DEFAULT_FORM_IDENTITY } from "../src/support.js";
@@ -11,13 +12,14 @@ afterEach(() => {
 });
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
-const wrap = (children: unknown[], extra: Record<string, unknown> = {}): any => ({
-  id: "guard",
-  version: "1.0.0",
-  schemaVersion: "1",
-  ...extra,
-  root: { id: "root", type: "form", configuration: {}, children: { content: children } }
-});
+const wrap = (children: unknown[], extra: Record<string, unknown> = {}): FormDefinition =>
+  ({
+    id: "guard",
+    version: "1.0.0",
+    schemaVersion: "1",
+    ...extra,
+    root: { id: "root", type: "form", configuration: {}, children: { content: children } }
+  }) as unknown as FormDefinition;
 const field = (id: string) => ({ id, type: "text", configuration: { label: id } });
 const ids = (el: DatumFormBuilderElement) => el.controller?.snapshot().children?.content?.map((child) => child.id);
 

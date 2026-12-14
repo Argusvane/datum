@@ -2007,12 +2007,14 @@ export class DatumBuilderCanvasElement extends BuilderPanelElement implements Te
     if (!components && !drawing) {
       return chosen;
     }
-    const base =
-      chosen === undefined
-        ? canvasDatumBinding()
-        : typeof chosen === "string"
-          ? (bindingById(chosen) ?? canvasDatumBinding())
-          : chosen;
+    let base: LiveBinding;
+    if (chosen === undefined) {
+      base = canvasDatumBinding();
+    } else if (typeof chosen === "string") {
+      base = bindingById(chosen) ?? canvasDatumBinding();
+    } else {
+      base = chosen;
+    }
     const memo = this.extendedBinding;
     if (memo && memo.base === base && memo.components === components && memo.drawing === drawing) {
       return memo.binding;
@@ -2315,15 +2317,15 @@ export class DatumBuilderCanvasElement extends BuilderPanelElement implements Te
       const zoomGo = path.find((el) => el?.dataset?.canvasZoomGo !== undefined);
       if (zoomGo) {
         const go = zoomGo.dataset.canvasZoomGo;
-        this.zoomTo(
-          go === "in"
-            ? this.zoomValue * CANVAS_ZOOM_STEP
-            : go === "out"
-              ? this.zoomValue / CANVAS_ZOOM_STEP
-              : go === "fit"
-                ? "fit"
-                : 1
-        );
+        let zoom: number | "fit" = 1;
+        if (go === "in") {
+          zoom = this.zoomValue * CANVAS_ZOOM_STEP;
+        } else if (go === "out") {
+          zoom = this.zoomValue / CANVAS_ZOOM_STEP;
+        } else if (go === "fit") {
+          zoom = "fit";
+        }
+        this.zoomTo(zoom);
         return;
       }
       const stepperGo = path.find((el) => el?.dataset?.stepperGo !== undefined);
@@ -2553,13 +2555,15 @@ export class DatumBuilderCanvasElement extends BuilderPanelElement implements Te
       // Zoom, as on the journey map: + and - step, 0 fits the whole form.
       if (!keyEvent.altKey && !keyEvent.metaKey && !keyEvent.ctrlKey && ["+", "=", "-", "_", "0"].includes(key)) {
         keyEvent.preventDefault();
-        this.zoomTo(
-          key === "0"
-            ? "fit"
-            : key === "-" || key === "_"
-              ? this.zoomValue / CANVAS_ZOOM_STEP
-              : this.zoomValue * CANVAS_ZOOM_STEP
-        );
+        let zoom: number | "fit";
+        if (key === "0") {
+          zoom = "fit";
+        } else if (key === "-" || key === "_") {
+          zoom = this.zoomValue / CANVAS_ZOOM_STEP;
+        } else {
+          zoom = this.zoomValue * CANVAS_ZOOM_STEP;
+        }
+        this.zoomTo(zoom);
         return;
       }
       // Shift with an arrow moves the sheet, as a drag on empty canvas does; 0 (Fit) centres it again.

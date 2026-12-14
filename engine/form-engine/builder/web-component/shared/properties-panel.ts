@@ -560,24 +560,26 @@ export function propertiesPanelHtml(
       : [...shownSections]
           .reverse()
           .find((section) => section.fields.some((field) => field.control === "localized-text"));
-  const sections =
-    model.mode === "none"
-      ? `<p class="empty">${esc(builderText("inspector.noProperties", undefined, words))}</p>`
-      : styleTab && shownSections.length === 0
-        ? `<p class="empty">${esc(builderText("inspector.noStyle", undefined, words))}</p>`
-        : shownSections
-            .map(
-              (section) => `<details class="inspector-section" data-inspector-section="${esc(
-                section.id
-              )}"${section.folded === true ? " data-folded" : ""}${sectionOpen(section) ? " open" : ""}>
+  let sections: string;
+  if (model.mode === "none") {
+    sections = `<p class="empty">${esc(builderText("inspector.noProperties", undefined, words))}</p>`;
+  } else if (styleTab && shownSections.length === 0) {
+    sections = `<p class="empty">${esc(builderText("inspector.noStyle", undefined, words))}</p>`;
+  } else {
+    sections = shownSections
+      .map(
+        (section) => `<details class="inspector-section" data-inspector-section="${esc(
+          section.id
+        )}"${section.folded === true ? " data-folded" : ""}${sectionOpen(section) ? " open" : ""}>
               <summary>${esc(section.title ?? builderText("inspector.properties", undefined, words))}</summary>
               <div class="inspector-section-body">
               ${section.fields.map((field) => inspectorFieldHtml(field, fieldContext)).join("\n")}
               ${section === pointerSection ? translationPointerHtml(options.translationCoverage ?? [], words, options.openInLanguages !== false) : ""}
               </div>
             </details>`
-            )
-            .join("\n");
+      )
+      .join("\n");
+  }
   const idProblem = problems.get("id");
   // The ID and Saved as rows are the panel's own, not fields of the model, but they explain
   // themselves like one: a "?" beside the name.
@@ -599,27 +601,29 @@ export function propertiesPanelHtml(
   );
   // A tree whose ids are the builder's own bookkeeping (a journey's) may show a
   // name of its choosing read-only, or no row at all.
-  const idMode =
-    options.idRow?.mode === "hidden"
-      ? "hidden"
-      : options.idEditable && options.idRow?.mode !== "static"
-        ? "edit"
-        : "static";
+  let idMode: "hidden" | "edit" | "static";
+  if (options.idRow?.mode === "hidden") {
+    idMode = "hidden";
+  } else if (options.idEditable && options.idRow?.mode !== "static") {
+    idMode = "edit";
+  } else {
+    idMode = "static";
+  }
   // The id's problem sits under the id box, where the author typed it, not after every section.
-  const idRow =
-    idMode === "hidden"
-      ? ""
-      : idMode === "edit"
-        ? `<div class="property-row property-row--help"><span class="property-label"><label for="prop-id"><strong>${esc(idLabel)}</strong></label>
+  let idRow = "";
+  if (idMode === "edit") {
+    idRow = `<div class="property-row property-row--help"><span class="property-label"><label for="prop-id"><strong>${esc(idLabel)}</strong></label>
         ${idHelp.toggle}</span>
         <input id="prop-id" data-prop="id" type="text" value="${esc(selectedNode.id)}"${
           idProblem !== undefined ? ' aria-invalid="true"' : ""
         } aria-describedby="${idHelp.id}${idProblem !== undefined ? ` ${problemDomId("id")}` : ""}" />
         ${idHelp.text}
-        ${idProblem !== undefined ? fieldErrorHtml("id", idProblem) : ""}</div>`
-        : `<div class="property-row property-row--help"><span class="property-label"><strong>${esc(idLabel)}</strong>
+        ${idProblem !== undefined ? fieldErrorHtml("id", idProblem) : ""}</div>`;
+  } else if (idMode === "static") {
+    idRow = `<div class="property-row property-row--help"><span class="property-label"><strong>${esc(idLabel)}</strong>
         ${idHelp.toggle}</span><span class="property-static">${esc(options.idRow?.text ?? selectedNode.id)}</span>
         ${idHelp.text}</div>`;
+  }
   // "Saves to" always: where the answer lands, even when the path is the id itself.
   // A PDF layout's tree stores no answers, and the root is the whole record.
   const savedAsPath =
@@ -857,12 +861,12 @@ export function inspectorFooterHtml(options: InspectorFooterOptions): string {
   const listed = problems.length > 1 && options.problemsOpen === true;
   // One problem: its message, which goes straight to its box. Several: their count, which opens their list.
   const first = problems[0];
-  const summary =
-    problems.length === 0 || !first
-      ? ""
-      : problems.length === 1
-        ? `<button type="button" class="problem-summary" data-inspector-problems title="${esc(builderText("problem.goTo", undefined, words))}"><span class="problem-summary__count">${esc(problemCountText(1, words))}:</span> ${problemTextHtml(first)}</button>`
-        : `<button type="button" class="problem-summary" data-inspector-problems aria-expanded="${listed ? "true" : "false"}" aria-controls="inspector-problem-list"><span class="problem-summary__count">${esc(problemCountText(problems.length, words))}</span></button>`;
+  let summary = "";
+  if (problems.length === 1 && first) {
+    summary = `<button type="button" class="problem-summary" data-inspector-problems title="${esc(builderText("problem.goTo", undefined, words))}"><span class="problem-summary__count">${esc(problemCountText(1, words))}:</span> ${problemTextHtml(first)}</button>`;
+  } else if (problems.length > 1 && first) {
+    summary = `<button type="button" class="problem-summary" data-inspector-problems aria-expanded="${listed ? "true" : "false"}" aria-controls="inspector-problem-list"><span class="problem-summary__count">${esc(problemCountText(problems.length, words))}</span></button>`;
+  }
   const list = listed
     ? `<ul class="problem-list" id="inspector-problem-list" data-inspector-problem-list>${problems
         .map(

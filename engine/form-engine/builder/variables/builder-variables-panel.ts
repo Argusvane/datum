@@ -290,14 +290,18 @@ function dataModel(view: NestedTreeNodeView, options: VariablesModelOptions): Va
     }
     const path = paths.get(node.id) ?? node.id;
     const key = dataKeyOf(node.node);
+    let note: string;
+    if (isSection) {
+      note = builderText("variables.data.section", undefined, text);
+    } else if (key === node.id) {
+      note = builderText("variables.data.note.plain", { type: node.type }, text);
+    } else {
+      note = builderText("variables.data.note.key", { type: node.type, id: node.id, key }, text);
+    }
     entries.push({
       reference: path,
       label: node.label,
-      note: isSection
-        ? builderText("variables.data.section", undefined, text)
-        : key === node.id
-          ? builderText("variables.data.note.plain", { type: node.type }, text)
-          : builderText("variables.data.note.key", { type: node.type, id: node.id, key }, text)
+      note
     });
   }
   return {
@@ -582,12 +586,12 @@ const VARIABLES_STYLES = `
 function treeSignature(view: NestedTreeNodeView): string {
   const parts: string[] = [];
   walkTreeView(view, (node, depth) => {
-    const scope =
-      node.node.collection !== undefined
-        ? `@${collectionPathOf(node.node)}`
-        : node.type === "container"
-          ? `#${String((node.node.configuration as { scopeData?: unknown } | undefined)?.scopeData)}`
-          : "";
+    let scope = "";
+    if (node.node.collection !== undefined) {
+      scope = `@${collectionPathOf(node.node)}`;
+    } else if (node.type === "container") {
+      scope = `#${String((node.node.configuration as { scopeData?: unknown } | undefined)?.scopeData)}`;
+    }
     // A data key moves a field's value path, which the placeholders list.
     const key = dataKeyOf(node.node);
     const own = asRecord(node.node.configuration);

@@ -21,7 +21,9 @@ export function parseSubmissionDocument(text: string): ParsedSubmissionDocument 
     // A repeated key is malformed JSON here, as on every host.
     parsed = parseStrictJson(text);
   } catch (error) {
-    throw new Error(`the file is not valid JSON (${error instanceof Error ? error.message : String(error)})`);
+    throw new Error(`the file is not valid JSON (${error instanceof Error ? error.message : String(error)})`, {
+      cause: error
+    });
   }
   if (!isRecord(parsed)) {
     throw new Error("the file must hold a submission object");

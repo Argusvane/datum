@@ -61,18 +61,17 @@ const WITH_UNKNOWN_KEYS = {
   "x-owner": { team: "intake", reviewed: "2026-09-27" },
   validation: { end: "server", onUnavailable: "continue", "x-audit": true },
   texts: { ...DEMO_JOURNEY.texts, gcdsNextStep: "Next step" },
-  pages: DEMO_JOURNEY.pages.map((page) =>
-    page.id === "contact"
-      ? {
-          ...page,
-          "x-analytics": "contact-page",
-          texts: { continue: "Next", themeHint: "Tap to continue" },
-          routes: [{ when: contactMethodIs("phone"), to: "details", "x-note": "phone callers skip the newsletter" }]
-        }
-      : page.id === "updates"
-        ? { ...page, validation: { server: true, "x-retry": 2 } }
-        : page
-  )
+  pages: DEMO_JOURNEY.pages.map((page) => {
+    if (page.id === "contact") {
+      return {
+        ...page,
+        "x-analytics": "contact-page",
+        texts: { continue: "Next", themeHint: "Tap to continue" },
+        routes: [{ when: contactMethodIs("phone"), to: "details", "x-note": "phone callers skip the newsletter" }]
+      };
+    }
+    return page.id === "updates" ? { ...page, validation: { server: true, "x-retry": 2 } } : page;
+  })
 } as unknown as Journey;
 
 function slot(node: ComponentNode, slotId: string): ComponentNode[] {

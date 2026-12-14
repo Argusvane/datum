@@ -1,9 +1,10 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import type { FormDefinition } from "@argusvane/datum-engine";
 import "../src/builder.js";
 import { acmeComponentsPlugin } from "./fixtures/acme-components.js";
 import type { DatumFormBuilderElement } from "../src/builder.js";
-import type { LiveBinding } from "../src/form.js";
+import type { DatumFormElement, LiveBinding } from "../src/form.js";
 import { modesReady, sampleDefinition, until } from "./helpers.js";
 import { payload, scan, txt } from "./markup-injection-harness.js";
 
@@ -17,13 +18,14 @@ afterEach(() => {
 });
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
-const wrap = (children: unknown[], extra: Record<string, unknown> = {}): any => ({
-  id: "shared",
-  version: "1.0.0",
-  schemaVersion: "1",
-  ...extra,
-  root: { id: "root", type: "form", configuration: {}, children: { content: children } }
-});
+const wrap = (children: unknown[], extra: Record<string, unknown> = {}): FormDefinition =>
+  ({
+    id: "shared",
+    version: "1.0.0",
+    schemaVersion: "1",
+    ...extra,
+    root: { id: "root", type: "form", configuration: {}, children: { content: children } }
+  }) as unknown as FormDefinition;
 const builderWith = async (definition: unknown): Promise<DatumFormBuilderElement> => {
   const el = document.createElement("datum-form-builder") as DatumFormBuilderElement;
   el.definition = definition as never;
@@ -70,7 +72,7 @@ describe("a definition's javascript: href never reaches a live anchor", () => {
       chrome: { header: [{ type: "image", src: "/logo.png", alt: "Logo", href: JS }] }
     };
     for (const drawWith of [undefined, binding]) {
-      const el = document.createElement("datum-form") as any;
+      const el = document.createElement("datum-form") as DatumFormElement;
       el.plugins = [acmeComponentsPlugin];
       if (drawWith) {
         el.binding = drawWith;
@@ -91,7 +93,7 @@ describe("a definition's javascript: href never reaches a live anchor", () => {
   });
 
   it("the builder canvas draws none either", async () => {
-    const el = document.createElement("datum-form-builder") as any;
+    const el = document.createElement("datum-form-builder") as DatumFormBuilderElement;
     el.plugins = [acmeComponentsPlugin];
     el.definition = pluginDefinition();
     document.body.append(el);
@@ -114,18 +116,20 @@ describe("builder textCatalog values are text", () => {
     for (const key of keys) {
       en[key] = `${txt("T:" + key)} {translated} {total}`;
     }
-    const definition: any = sampleDefinition();
-    definition.root.children.content[1].rules = { visibleWhen: "true" };
-    const el = document.createElement("datum-form-builder") as any;
+    const definition = sampleDefinition();
+    definition.root.children!.content![1]!.rules = { visibleWhen: "true" };
+    const el = document.createElement("datum-form-builder") as DatumFormBuilderElement;
     el.definition = definition;
     el.textCatalog = { en };
     document.body.append(el);
     await until(() => el.builder?.shadowRoot?.querySelector("datum-builder-canvas"), 10000);
     await modesReady(el, 8000).catch(() => undefined);
-    (el.builder.shadowRoot as ShadowRoot).querySelector<HTMLButtonElement>('[data-strip] [data-panel="form"]')?.click();
-    el.controller.select("country");
+    (el.builder!.shadowRoot as ShadowRoot)
+      .querySelector<HTMLButtonElement>('[data-strip] [data-panel="form"]')
+      ?.click();
+    el.controller!.select("country");
     await sleep(300);
-    el.controller.select("root");
+    el.controller!.select("root");
     await sleep(300);
     el.workspace = "languages";
     await sleep(1500);
@@ -148,8 +152,8 @@ const SENTINEL = { id: "__nested__", type: "text", configuration: {} };
 const textWith = (definition: unknown, nestedText: string): string =>
   JSON.stringify(definition).replace(JSON.stringify(SENTINEL), nestedText);
 
-const deep = (depth: number): any => {
-  let node: any = { id: "leaf", type: "text", configuration: {} };
+const deep = (depth: number): FormDefinition => {
+  let node: unknown = { id: "leaf", type: "text", configuration: {} };
   for (let i = 0; i < depth; i += 1) {
     node = { id: "f" + i, type: "fieldset", configuration: {}, children: { content: [node] } };
   }
@@ -316,14 +320,15 @@ describe("every load path runs the structure check", () => {
 
   it("a journey page entry nested 3,000 deep is refused on every route, as the server counts it", async () => {
     const el = await builderWith(wrap([{ id: "keep", type: "text", configuration: {} }]));
-    let entry: any = { id: "leaf", type: "text", configuration: {} };
+    let entry: unknown = { id: "leaf", type: "text", configuration: {} };
     for (let i = 0; i < 3000; i += 1) {
       entry = { id: "e" + i, type: "fieldset", configuration: {}, children: { content: [entry] } };
     }
-    const withEntry = (nested: unknown): any => ({
-      ...wrap([{ id: "a", type: "text", configuration: {} }]),
-      journey: { journeys: [{ id: "j", pages: [{ id: "p", components: ["a", nested] }] }] }
-    });
+    const withEntry = (nested: unknown): FormDefinition =>
+      ({
+        ...wrap([{ id: "a", type: "text", configuration: {} }]),
+        journey: { journeys: [{ id: "j", pages: [{ id: "p", components: ["a", nested] }] }] }
+      }) as unknown as FormDefinition;
     const entryText = textWith(withEntry(SENTINEL), deepText(3000));
     const heard: string[] = [];
     el.addEventListener("datum-error", (event) =>

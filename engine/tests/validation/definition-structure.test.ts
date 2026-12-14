@@ -1,6 +1,3 @@
-import { readFileSync } from "node:fs";
-import { dirname, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 
 import { kernelFoldHoldsOwnAnswer } from "../../form-engine/core/state/submittable-fold.js";
@@ -51,7 +48,7 @@ const signatures = formulaFunctionSignatures();
 const builtins = [...FORMULA_FUNCTION_NAMES];
 
 type Check = Extract<DefinitionInspectResponse, { op: "check" }>;
-type Json = Record<string, any>;
+type Json = Record<string, unknown>;
 
 function run(definition: unknown, extra: Record<string, unknown> = {}): DefinitionInspectResponse {
   return runInspect({ abi: WASM_ABI_VERSION, op: "check", definition, ...extra }, signatures, builtins);
@@ -171,7 +168,7 @@ describe("rules 1 to 8: the envelope", () => {
   it("an unknown validateOn word warns once and refuses nothing; the two words and an absent setting are silent", () => {
     const withValidateOn = (validateOn: unknown): Json => ({
       ...form(),
-      root: { ...form().root, configuration: { validateOn } }
+      root: { ...(form().root as Json), configuration: { validateOn } }
     });
     const answer = check(withValidateOn("blur"));
     expect(tokens(answer.structureWarnings)).toEqual(["validateOn.invalid@root.configuration.validateOn"]);
@@ -772,7 +769,7 @@ describe("rule 40: size caps, at N and N + 1", () => {
 
   it("10,000 components are fine, 10,001 are refused with the formulas left uncompiled", () => {
     expect(check(flat(10000)).structure).toEqual([]);
-    const answer = check({ ...flat(10001), root: { ...flat(10001).root } });
+    const answer = check({ ...flat(10001), root: { ...(flat(10001).root as Json) } });
     expect(answer.structure).toEqual([
       expect.objectContaining({ code: "definition.tooManyComponents", where: "definition", limit: 10000 })
     ]);
@@ -782,11 +779,13 @@ describe("rule 40: size caps, at N and N + 1", () => {
   });
 
   it("the size gate skips the formula compile: a broken formula is not reported past a cap", () => {
+    const firstField = (definition: Json): Json =>
+      (definition.root as { children: { content: Json[] } }).children.content[0]!;
     const definition = flat(10001);
-    definition.root.children.content[0].rules = { visibleWhen: "((" };
+    firstField(definition).rules = { visibleWhen: "((" };
     expect(check(definition).problems).toEqual([]);
     const small = flat(3);
-    small.root.children.content[0].rules = { visibleWhen: "((" };
+    firstField(small).rules = { visibleWhen: "((" };
     expect(check(small).problems.length).toBe(1);
   });
 

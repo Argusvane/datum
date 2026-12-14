@@ -23,12 +23,12 @@ export function createChrome(lit: Lit): {
   const { html, nothing, ifDefined, ref } = lit;
 
   // The renderer hears the press by `data-button-action` on the element it lands on, a custom element included.
-  const buttonRole = (variant: string | undefined): string =>
-    variant === "danger"
-      ? "danger"
-      : variant === "secondary" || variant === "light" || variant === "dark"
-        ? "secondary"
-        : "primary";
+  const buttonRole = (variant: string | undefined): string => {
+    if (variant === "danger") {
+      return "danger";
+    }
+    return variant === "secondary" || variant === "light" || variant === "dark" ? "secondary" : "primary";
+  };
 
   const button: FieldAdapter<ButtonFieldState> = {
     kind: "field",

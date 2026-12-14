@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 
 import type { FormDefinition, ComponentNode } from "../../form-engine/core/schema/types.js";
+import type { DeepReadonlyState } from "../../form-engine/core/state/form-state.js";
 import { SubmissionModeRegistry } from "../../form-engine/core/submission/submission-modes.js";
 import { ValidationPipeline } from "../../form-engine/validation/core/validation-pipeline.js";
 import { createFieldConstraintsStage } from "../../form-engine/validation/core/field-constraints.js";
@@ -1733,6 +1734,14 @@ describe("form runtime: formulas, the policy, the day and the run scopes", () =>
     client: { runtimeVersion: "0.1.0", rendererVersion: "0.1.0", schemaVersion: "1" }
   };
 
+  // `flag` is a checkbox group's answer, so a list is one it may hold (a text field refuses one).
+  const typeOf = (id: string): string => {
+    if (id === "dob") {
+      return "date";
+    }
+    return id === "flag" ? "checkboxes" : "text";
+  };
+
   function definition(
     rules: Record<string, ComponentNode["rules"]>,
     configuration: Record<string, unknown> = {}
@@ -1746,10 +1755,9 @@ describe("form runtime: formulas, the policy, the day and the run scopes", () =>
         type: "form",
         configuration,
         children: {
-          // `flag` is a checkbox group's answer, so a list is one it may hold (a text field refuses one).
           content: Object.entries(rules).map(([id, own]) => ({
             id,
-            type: id === "dob" ? "date" : id === "flag" ? "checkboxes" : "text",
+            type: typeOf(id),
             configuration: {},
             ...(own !== undefined ? { rules: own } : {})
           }))
@@ -2692,7 +2700,7 @@ describe("recompute reads the live store without copying", () => {
       submissionModes: new SubmissionModeRegistry()
     });
     runtime.setValue("firstName", "Ada");
-    const store = (runtime as unknown as { stateStore: { readView(): any } }).stateStore;
+    const store = (runtime as unknown as { stateStore: { readView(): DeepReadonlyState } }).stateStore;
     const live = store.readView();
     const trap = (): never => {
       throw new Error("recompute wrote the store");

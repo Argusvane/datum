@@ -156,6 +156,7 @@ export type UrlContext = "image" | "link";
 
 /** `value` without the C0 and C1 control characters and spaces a browser drops from a URL. */
 function stripControls(value: string): string {
+  // eslint-disable-next-line no-control-regex -- the control characters are what this strips.
   return value.replace(/[\u0000- \u007f-\u009f]/g, "");
 }
 
@@ -760,7 +761,6 @@ export function sanitizeStaticHtml(html: string, options: StaticHtmlOptions = {}
       // capital I), and the index found would no longer be an index into it.
       const closeIndex = indexOfClose(html, tag.name, tag.end);
       if (closeIndex === -1) {
-        i = html.length;
         break;
       }
       const closeEnd = html.indexOf(">", closeIndex);

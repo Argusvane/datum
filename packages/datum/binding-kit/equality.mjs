@@ -233,10 +233,13 @@ async function runTier1(session, entry, update, keep) {
     const failed = known ? reasons.length === 0 : reasons.length > 0;
     if (known && reasons.length === 0)
       reasons.push(`known difference no longer differs: remove "known" from the case (${known})`);
+    let status = "pass";
+    if (failed) status = "fail";
+    else if (known) status = "known";
     const result = {
       id,
       tier: 1,
-      status: failed ? "fail" : known ? "known" : "pass",
+      status,
       known,
       reasons,
       pixels: {
@@ -405,12 +408,12 @@ export async function runEquality(binding, options = {}) {
     const manifest = readManifest(baselineDir(pkg));
     // The baseline is a Chromium picture: Firefox and WebKit draw text and form controls their own way, so
     // their runs assert tier 1 (boxes and words) and behaviour, and compare no tier-2 picture.
-    const environmentMismatch =
-      session.browserName !== "chromium"
-        ? `the baseline is a Chromium picture; ${session.browserName} draws text and controls its own way, so this run does not compare it`
-        : manifest.environment?.platform && manifest.environment.platform !== process.platform
-          ? `the baseline was recorded on ${manifest.environment.platform} (${manifest.environment.browser ?? "?"}); sub-pixel text differs across platforms, so this ${process.platform} run does not compare it`
-          : undefined;
+    let environmentMismatch;
+    if (session.browserName !== "chromium") {
+      environmentMismatch = `the baseline is a Chromium picture; ${session.browserName} draws text and controls its own way, so this run does not compare it`;
+    } else if (manifest.environment?.platform && manifest.environment.platform !== process.platform) {
+      environmentMismatch = `the baseline was recorded on ${manifest.environment.platform} (${manifest.environment.browser ?? "?"}); sub-pixel text differs across platforms, so this ${process.platform} run does not compare it`;
+    }
     for (const raw of t2) {
       const result = judgeTier2(pkg, raw, manifest, environmentMismatch);
       results.push(result);
@@ -431,7 +434,9 @@ export async function runEquality(binding, options = {}) {
   const summary = { pass: 0, fail: 0, skip: 0, known: 0 };
   for (const r of results) summary[r.status] += 1;
   const asserted = summary.pass + summary.fail;
-  const exit = summary.fail > 0 ? 1 : asserted === 0 ? 2 : 0;
+  let exit = 0;
+  if (summary.fail > 0) exit = 1;
+  else if (asserted === 0) exit = 2;
   log(
     `equality ${pkg.id}: ${summary.pass} pass, ${summary.fail} fail, ${summary.skip} skip${summary.known ? `, ${summary.known} known difference(s)` : ""}`
   );
@@ -441,7 +446,14 @@ export async function runEquality(binding, options = {}) {
 
 function writeReport(dir, pkg, session, results) {
   mkdirSync(dir, { recursive: true });
-  const slim = results.map(({ pictures, picture, drawn, diff, ...rest }) => rest);
+  const slim = results.map((result) => {
+    const rest = { ...result };
+    delete rest.pictures;
+    delete rest.picture;
+    delete rest.drawn;
+    delete rest.diff;
+    return rest;
+  });
   writeFileSync(
     join(dir, "equality.json"),
     JSON.stringify(

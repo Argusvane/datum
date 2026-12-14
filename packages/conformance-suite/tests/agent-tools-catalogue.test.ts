@@ -107,16 +107,22 @@ describe("golden/agent-tools.json", () => {
   it("is the file the script writes: keys sorted, two-space JSON, a trailing newline", () => {
     const text = readFileSync(join(PACKAGE_ROOT, "golden", "agent-tools.json"), "utf8");
     expect(text.endsWith("}\n")).toBe(true);
-    const sort = (value: unknown): unknown =>
-      Array.isArray(value)
-        ? value.map(sort)
-        : value !== null && typeof value === "object"
-          ? Object.fromEntries(
-              Object.entries(value)
-                .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
-                .map(([key, entry]) => [key, sort(entry)])
-            )
-          : value;
+    const compareKeys = (a: string, b: string): number => {
+      if (a < b) return -1;
+      if (a > b) return 1;
+      return 0;
+    };
+    const sort = (value: unknown): unknown => {
+      if (Array.isArray(value)) return value.map(sort);
+      if (value !== null && typeof value === "object") {
+        return Object.fromEntries(
+          Object.entries(value)
+            .sort(([a], [b]) => compareKeys(a, b))
+            .map(([key, entry]) => [key, sort(entry)])
+        );
+      }
+      return value;
+    };
     expect(text).toBe(`${JSON.stringify(sort(golden), null, 2)}\n`);
   });
 

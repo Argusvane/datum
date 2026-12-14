@@ -32,9 +32,12 @@ export class InMemorySubmissionStore implements SubmissionStore {
   public async listCatalog(): Promise<FormCatalogEntry[]> {
     return [...this.catalog.values()]
       .map((entry) => structuredClone(entry))
-      .sort((a, b) =>
-        a.registeredAt < b.registeredAt ? 1 : a.registeredAt > b.registeredAt ? -1 : a.key.localeCompare(b.key)
-      );
+      .sort((a, b) => {
+        if (a.registeredAt < b.registeredAt) {
+          return 1;
+        }
+        return a.registeredAt > b.registeredAt ? -1 : a.key.localeCompare(b.key);
+      });
   }
 
   public async deleteCatalogEntry(key: CatalogKey, options: { cascade?: boolean } = {}): Promise<void> {

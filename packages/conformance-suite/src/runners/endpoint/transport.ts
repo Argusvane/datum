@@ -81,16 +81,18 @@ export class TransportFailure extends Error {
  */
 export function exchangeOverHttp(request: TransportRequest): Promise<TransportResponse> {
   const url = new URL(request.url);
-  const send = url.protocol === "https:" ? httpsRequest : url.protocol === "http:" ? httpRequest : undefined;
+  let send: typeof httpsRequest | typeof httpRequest | undefined;
+  if (url.protocol === "https:") send = httpsRequest;
+  else if (url.protocol === "http:") send = httpRequest;
   if (send === undefined) {
     return Promise.reject(new TransportFailure(`unsupported protocol ${url.protocol}`, false, "request"));
   }
-  const body =
-    request.body === undefined
-      ? undefined
-      : typeof request.body === "string"
-        ? Buffer.from(request.body, "utf8")
-        : Buffer.from(request.body.buffer, request.body.byteOffset, request.body.byteLength);
+  let body: Buffer | undefined;
+  if (typeof request.body === "string") {
+    body = Buffer.from(request.body, "utf8");
+  } else if (request.body !== undefined) {
+    body = Buffer.from(request.body.buffer, request.body.byteOffset, request.body.byteLength);
+  }
   const headers: Record<string, string> = {};
   for (const [name, value] of Object.entries(request.headers)) {
     headers[name.toLowerCase()] = value;

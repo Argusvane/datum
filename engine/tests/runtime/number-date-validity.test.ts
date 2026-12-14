@@ -204,13 +204,15 @@ describe("the number and date predicates", () => {
       expect(clientCodes(values), label).toEqual(kernelCodes(values));
       // An empty list is of the wrong shape for a number (`kernelAnswerIsWrongShape`), not empty.
       const empty = value === "" || value === "  " || (typeof value === "number" && !Number.isFinite(value));
-      expect(clientCodes(values), label).toEqual(passes ? [] : empty ? ["amount:required"] : ["amount:number"]);
+      const refused = empty ? ["amount:required"] : ["amount:number"];
+      expect(clientCodes(values), label).toEqual(passes ? [] : refused);
     }
     for (const [value, passes] of DATES) {
       const values = { amount: 1, when: value };
       const label = `date ${JSON.stringify(value)}`;
       expect(clientCodes(values), label).toEqual(kernelCodes(values));
-      expect(clientCodes(values), label).toEqual(passes ? [] : value === null ? ["when:required"] : ["when:date"]);
+      const refused = value === null ? ["when:required"] : ["when:date"];
+      expect(clientCodes(values), label).toEqual(passes ? [] : refused);
     }
   });
 

@@ -791,7 +791,7 @@ describe("<datum-form> ready", () => {
     });
     const wait = element.ready;
     let eventsWhenReady = -1;
-    wait.then(() => {
+    void wait.then(() => {
       eventsWhenReady = readyEvents;
     });
     document.body.append(element);
