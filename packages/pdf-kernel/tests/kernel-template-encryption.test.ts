@@ -1,4 +1,5 @@
 import {
+  PDFArray,
   PDFDict,
   PDFDocument,
   PDFName,
@@ -208,6 +209,17 @@ describe("encrypted templates", () => {
     encrypt.set(PDFName.of("Filter"), PDFName.of("Adobe.PubSec"));
     const foreign = await pdf.save({ useObjectStreams: false });
     await expect(inspectTemplate(foreign)).rejects.toMatchObject({
+      code: "template",
+      message: expect.stringMatching(/security handler.*unencrypted copy/)
+    });
+  });
+
+  it("refuses an /Encrypt entry that is no dictionary as an unsupported security handler", async () => {
+    const bytes = await template(FILL_ONLY);
+    const pdf = await PDFDocument.load(bytes, { ignoreEncryption: true, updateMetadata: false });
+    pdf.context.trailerInfo.Encrypt = pdf.context.register(PDFArray.withContext(pdf.context));
+    const broken = await pdf.save({ useObjectStreams: false });
+    await expect(inspectTemplate(broken)).rejects.toMatchObject({
       code: "template",
       message: expect.stringMatching(/security handler.*unencrypted copy/)
     });
