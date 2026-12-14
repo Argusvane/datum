@@ -192,7 +192,7 @@ export function formStepsOnPage<T>(
       run();
       return;
     }
-    const mark = controller.undoMark?.();
+    const mark = controller.undoMark();
     const whole = (): void => {
       running += 1;
       try {
@@ -202,7 +202,7 @@ export function formStepsOnPage<T>(
         try {
           record(controller);
         } finally {
-          if (controller.undoMark?.() !== mark) {
+          if (controller.undoMark() !== mark) {
             share(controller);
           }
         }
@@ -226,7 +226,7 @@ export function formStepsOnPage<T>(
         const after = block();
         // Inside the join: the step the run made already (its translations rewrite) takes this in.
         if (!sameData(before, after)) {
-          controller.recordStep?.(command(before, after));
+          controller.recordStep(command(before, after));
         }
       });
     },
@@ -249,10 +249,9 @@ export function formStepsOnPage<T>(
           return;
         }
       }
-      // A form with no history of its own (a host's stand-in) has nothing to pair.
-      const mark = controller?.undoMark?.();
+      const mark = controller?.undoMark();
       write();
-      const made = controller?.undoMark?.();
+      const made = controller?.undoMark();
       const edit = page.undoMark();
       // An Undo's follow-up written afresh belongs to no entry the page keeps on its undo side.
       if (direction !== "undo" && made !== undefined && made !== mark && edit !== undefined) {
