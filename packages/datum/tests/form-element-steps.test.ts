@@ -84,7 +84,7 @@ const statuses = (form: ShadowRoot) =>
   Array.from(form.querySelectorAll<HTMLElement>("[data-step-status]")).map((entry) => entry.dataset.stepStatus);
 /** The progress line: the polite region that says which step of how many is showing. */
 const progress = (form: ShadowRoot): string =>
-  [...form.querySelectorAll('[aria-live="polite"]')].find((region) => /Step \d+ of \d+/.test(region.textContent ?? ""))
+  [...form.querySelectorAll('[aria-live="polite"]')].find((region) => /Step \d+ of \d+/.test(region.textContent))
     ?.textContent ?? "";
 /** The fields the form reports invalid (the state hook), by component id. */
 const invalidIds = (form: ShadowRoot): string[] =>

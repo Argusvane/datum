@@ -362,7 +362,7 @@ describe("the Import dialog when the host takes Import away", () => {
     const before = contentIds(element);
     openImport(element);
     element.builder!.features = "data";
-    expect(importDialog(element)?.open ?? false).toBe(false);
+    expect((importDialog(element) as HTMLDialogElement | null)?.open ?? false).toBe(false);
     expect(contentIds(element)).toEqual(before);
   });
 });

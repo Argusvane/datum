@@ -107,7 +107,7 @@ export function reflectDescription(field: HTMLElement, box: HTMLElement | null |
     return;
   }
   const attribute = box.getAttribute("aria-describedby");
-  const home = box.getRootNode() as ShadowRoot | Document;
+  const home = box.getRootNode() as Partial<NonElementParentNode>;
   if (attribute) {
     lastOwn.set(
       box,

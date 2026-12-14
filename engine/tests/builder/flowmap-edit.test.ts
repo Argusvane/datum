@@ -278,7 +278,7 @@ describe("the map's bar when it can edit", () => {
       "Delete"
     ]);
     for (const button of map.element.querySelectorAll("[data-map-bar] button, [data-map-sel]")) {
-      expect((button.getAttribute("aria-label") ?? button.textContent ?? "").trim()).not.toBe("");
+      expect((button.getAttribute("aria-label") ?? button.textContent).trim()).not.toBe("");
     }
     expect(el(map, "[data-map-selbar]")!.getAttribute("role")).toBe("toolbar");
     const stops = (): string[] =>

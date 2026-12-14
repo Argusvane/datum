@@ -789,7 +789,7 @@ describe("builder envelope", () => {
       ] as const) {
         for (const name of ALL_NAMES) {
           for (const input of fuzzSet()) {
-            const where = `${page}: ${name} ${JSON.stringify(input)?.slice(0, 120)}`;
+            const where = `${page}: ${name} ${(JSON.stringify(input) as string | undefined)?.slice(0, 120)}`;
             // The registrar itself, not the fixture's `execute`, whose `input = {}` default would turn
             // the omitted-input (`undefined`) case into a second `{}`.
             const result = (await builder.registrar.execute(name, input)) as Row;

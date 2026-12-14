@@ -68,7 +68,7 @@ async function mount(setup?: (element: DatumFormBuilderElement) => void): Promis
   element.definition = sampleDefinition();
   setup?.(element);
   document.body.append(element);
-  await until(() => form(element)?.querySelector('[data-component-id="fullName"]'));
+  await until(() => (form(element) as ShadowRoot | null)?.querySelector('[data-component-id="fullName"]'));
   await settle();
   resizeTo(element, 390);
   return element;
@@ -164,7 +164,7 @@ describe("the phone tier", () => {
     expect(more.getAttribute("aria-expanded")).toBe("true");
     const rows = [...shell(element).querySelectorAll<HTMLElement>("[data-more-list] [data-more-go]")];
     // Form settings is on the bottom bar itself now that Try it is on the top row.
-    expect(rows.map((row) => row.textContent?.trim())).toEqual(["Header and footer", "View", "Settings", "Tests"]);
+    expect(rows.map((row) => row.textContent.trim())).toEqual(["Header and footer", "View", "Settings", "Tests"]);
     expect(q(element, "[data-shell=bar]").hasAttribute("inert")).toBe(true);
 
     rows[1]!.click();
@@ -420,7 +420,7 @@ describe("the phone tier", () => {
     const openTests = async (): Promise<HTMLElement> => {
       q(element, "[data-bottom-more]").click();
       const row = [...shell(element).querySelectorAll<HTMLElement>("[data-more-list] [data-more-go]")].find(
-        (candidate) => candidate.textContent?.trim() === "Tests"
+        (candidate) => candidate.textContent.trim() === "Tests"
       )!;
       row.click();
       expect(element.builder!.panel).toBe("tests");
@@ -437,7 +437,7 @@ describe("the phone tier", () => {
 
     let panel = await openTests();
     panel.shadowRoot!.querySelector<HTMLElement>('[data-tests-entry="test-1"]')!.click();
-    await until(() => record(panel) && !record(panel).hasAttribute("disabled"));
+    await until(() => (record(panel) as HTMLElement | null) && !record(panel).hasAttribute("disabled"));
     expect(record(panel).textContent).not.toMatch(/stop/i);
     record(panel).click();
     await until(() => (panel as HTMLElement & { recording?: boolean }).recording === true);

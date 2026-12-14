@@ -86,7 +86,7 @@ export class SurfaceSheet {
       }
       sheet.toggleAttribute("data-tall", active && this.tall);
     }
-    if (active && sheet) {
+    if (active) {
       this.draw(sheet);
     }
     const was = this.active;
@@ -107,7 +107,7 @@ export class SurfaceSheet {
     if (!this.active || event.key !== "Escape" || event.defaultPrevented || composingKey(event)) {
       return false;
     }
-    const target = event.target as HTMLElement | null;
+    const target = event.target as Partial<HTMLElement> | null;
     if (target?.closest?.("dialog, [data-import-dialog]")) {
       return false;
     }

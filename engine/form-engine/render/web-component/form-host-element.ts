@@ -238,7 +238,9 @@ export class DatumFormHostElement extends HTMLElementBase {
 
   private followLocale(): void {
     this.stopFollowingLocale();
-    const events = this.isConnected ? this.runtimeRef?.events?.() : undefined;
+    // A page sets `runtime` from JavaScript: a stand-in may lack any method.
+    const runtime: Partial<DatumFormHostRuntime> | undefined = this.runtimeRef;
+    const events = this.isConnected ? runtime?.events?.() : undefined;
     if (events) {
       // The layout picker's names are the layouts' own, worded in the locale too.
       this.unsubLocale.push(
@@ -283,7 +285,8 @@ export class DatumFormHostElement extends HTMLElementBase {
       menu.setAttribute("aria-label", text("printLabel"));
       for (const option of menu.querySelectorAll<HTMLElement>("[data-print-rendition]")) {
         const rendition = option.dataset.printRendition as PrintRendition;
-        const key = PRINT_RENDITION_TEXT[rendition];
+        // The attribute is the DOM's: a name the table lacks reads as no entry.
+        const key = PRINT_RENDITION_TEXT[rendition] as (typeof PRINT_RENDITION_TEXT)[PrintRendition] | undefined;
         if (key !== undefined) {
           option.textContent = text(key);
         }
@@ -295,7 +298,8 @@ export class DatumFormHostElement extends HTMLElementBase {
 
   /** The form texts in the form's current locale, with the page's catalog, the form's translations and the binding's pack. */
   private toolbarText(): ReturnType<typeof createFormTextResolver> {
-    const runtime = this.runtimeRef;
+    // A page sets `runtime` from JavaScript: a stand-in may lack any method.
+    const runtime: Partial<DatumFormHostRuntime> | undefined = this.runtimeRef;
     return createFormTextResolver(runtime?.state?.().locale ?? "en", this.textsValue, undefined, {
       translations: runtime?.translations?.(),
       catalog: runtime?.translationCatalog?.(),
@@ -341,7 +345,7 @@ export class DatumFormHostElement extends HTMLElementBase {
    * Print button without `print`, no PDF controls without `pdf`, and no `journey` choice
    * without `journeys`. The `features` attribute.
    */
-  public set features(value: string | string[] | undefined) {
+  public set features(value: string | string[] | null | undefined) {
     if (value === undefined || value === null) {
       this.featuresValue = undefined;
     } else {
@@ -1120,7 +1124,7 @@ export class DatumFormHostElement extends HTMLElementBase {
 
     this.root.addEventListener("click", (event) => {
       // Resolved up to the button: the click usually lands on its icon or label.
-      const target = (event.target as Element | null)?.closest?.<HTMLElement>(
+      const target = (event.target as Partial<Pick<Element, "closest">> | null)?.closest?.<HTMLElement>(
         "[data-validate], [data-print], [data-print-rendition], [data-pdf]"
       );
       if (!target) {

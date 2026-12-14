@@ -488,7 +488,7 @@ const resolveAgainst = (base: string, value: string): string =>
  */
 async function registerBinding(id: string): Promise<void> {
   const manifestUrl = new URL(`${DEMO}bindings/manifest.json`, location.href).href;
-  const manifest = (await (await fetch(manifestUrl)).json()) as Record<string, ManifestEntry>;
+  const manifest = (await (await fetch(manifestUrl)).json()) as Partial<Record<string, ManifestEntry>>;
   const entry = manifest[id];
   if (entry === undefined) throw new Error(`the demo files have no binding "${id}"`);
   const form = await importModule(new URL(`${DEMO}datum-form.js`, location.href).href);

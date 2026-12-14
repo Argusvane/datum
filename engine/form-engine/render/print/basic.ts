@@ -93,11 +93,8 @@ function answerHtml(field: PrintField, context: PrintContext): SafeHtml {
       );
     }
     // An affix stays beside the box, as on the blank form; a long value never squeezes it.
-    const box = filledBox(
-      answer.shape === "text" ? answer.lines : 1,
-      answer.shape === "text" ? answer.text : undefined
-    );
-    return answer.shape === "text" && (answer.prefix || answer.suffix)
+    const box = filledBox(answer.lines, answer.text);
+    return answer.prefix || answer.suffix
       ? printHtml`<div class="dp-affixed">${answer.prefix && printHtml`<span>${answer.prefix}</span>`}${box}${answer.suffix && printHtml`<span>${answer.suffix}</span>`}</div>`
       : box;
   }

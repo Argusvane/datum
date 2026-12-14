@@ -58,7 +58,7 @@ function expectNoProvenance(value: unknown, where: string): void {
     expect(keys.has(key), `${where} carries "${key}"`).toBe(false);
   }
   // The marker path below is a key the form does not have, so it can only come from the provenance.
-  expect(JSON.stringify(value) ?? "", where).not.toContain("agent-only-marker");
+  expect((JSON.stringify(value) as string | undefined) ?? "", where).not.toContain("agent-only-marker");
 }
 
 function form(): FormDefinition {

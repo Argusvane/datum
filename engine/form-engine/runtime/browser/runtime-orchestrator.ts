@@ -112,7 +112,8 @@ function browserRule(
   if (context.rule !== undefined) {
     return context.rule(rules, key);
   }
-  const source = rules[key];
+  // The rules are the definition's, read from JSON: an entry may be anything.
+  const source: unknown = rules[key];
   return source !== null && typeof source === "object" && typeof (source as { kind?: unknown }).kind === "string"
     ? (source as Expression)
     : undefined;

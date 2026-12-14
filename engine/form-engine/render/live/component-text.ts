@@ -26,7 +26,7 @@ const NO_TEXT: ComponentText = () => undefined;
  * catalog) for `locale`. Anything else at the property (a number, a list, an object) is no text.
  */
 export function componentTextOf(
-  node: ComponentNode | undefined,
+  node: ComponentNode | null | undefined,
   locale: string,
   sources: TextSources | undefined
 ): ComponentText {

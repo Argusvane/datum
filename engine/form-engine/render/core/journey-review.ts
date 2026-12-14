@@ -256,7 +256,7 @@ export function buildReviewModel(input: ReviewModelInput): ReviewModel | undefin
         locale,
         sources
       );
-      if (worded !== undefined && worded.trim() !== "") {
+      if (worded.trim() !== "") {
         return worded;
       }
     }

@@ -30,7 +30,7 @@ function askDataSourceSet(
   }
   const { locale, values } = context();
   return Promise.resolve(dataSources.load(sourceId, request.query, { locale, values: { ...values } })).then(
-    (result) => {
+    (result: DataSourceResult | null | undefined) => {
       // A source that ran and answered nothing has failed; `undefined` would read as "no
       // source here" and bring the author's inline list back.
       if (result === undefined || result === null) {

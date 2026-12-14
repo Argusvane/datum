@@ -346,7 +346,8 @@ export async function buildRenderOutput(request: RenderOrchestratorRequest): Pro
     return withSummary(model);
   }
 
-  if (request.mode === "pdf") {
+  // A host may ask for a mode the engine does not know.
+  if ((request.mode as string) === "pdf") {
     throw new Error('Render mode "pdf" is not available: load the PDF pipeline (render/pdf) first');
   }
   throw new Error(`Render mode not implemented: ${request.mode as string}`);

@@ -279,7 +279,7 @@ export function viewPicker(form: ViewForm, builder: Pick<HTMLElement, "addEventL
 
 /** A JSON view: the value pretty-printed into a code block and coloured. */
 function renderJson(block: HTMLPreElement, value: unknown): void {
-  block.textContent = JSON.stringify(value, null, 2) ?? "";
+  block.textContent = (JSON.stringify(value, null, 2) as string | undefined) ?? "";
   highlightBlock(block);
 }
 

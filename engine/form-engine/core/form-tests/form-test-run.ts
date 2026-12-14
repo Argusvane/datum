@@ -774,7 +774,7 @@ function messageOf(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
 
-async function perform(driver: FormTestDriver, action: FormTestAction): Promise<void | FormTestRefusal> {
+async function perform(driver: FormTestDriver, action: FormTestAction): Promise<void | FormTestRefusal | null> {
   switch (action.kind) {
     case "set":
       return driver.set(action.path, action.value);
@@ -862,7 +862,8 @@ export async function runFormTestScenario(
       return settled;
     }
     try {
-      const started = await driver.start(scenario.givens);
+      // A host's driver may answer `null` as well.
+      const started = (await driver.start(scenario.givens)) as Awaited<ReturnType<FormTestDriver["start"]>> | null;
       if (started !== undefined && started !== null && typeof started === "object") {
         if ("skip" in started) {
           // A scenario this side cannot replay at all: skipped, no step run.

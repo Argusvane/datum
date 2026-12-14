@@ -1423,7 +1423,7 @@ export class DatumBuilderPrintElement extends BuilderControllerElement {
   }
 
   private onClick(event: Event): void {
-    const target = event.target as HTMLElement | null;
+    const target = event.target as Partial<HTMLElement> | null;
     const hit = (selector: string): HTMLElement | null => target?.closest?.(selector) ?? null;
     const controller = this.ctrl;
     const insertButton = hit("[data-print-insert]");

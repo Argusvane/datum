@@ -33,7 +33,7 @@ describe("release gates with the PDF providers", () => {
         true
       );
     } finally {
-      provider.dispose?.();
+      provider.dispose();
     }
   }, 120_000);
 

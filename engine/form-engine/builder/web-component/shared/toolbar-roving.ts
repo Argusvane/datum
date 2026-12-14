@@ -64,7 +64,7 @@ export function rovingToolbar(bar: HTMLElement, selector = "button", watchSize =
     }
   };
   bar.addEventListener("focusin", (event) => {
-    const tool = (event.target as HTMLElement).closest?.<HTMLElement>(selector);
+    const tool = (event.target as Partial<HTMLElement>).closest?.<HTMLElement>(selector);
     if (tool && bar.contains(tool) && tool !== last) {
       last = tool;
       sync();

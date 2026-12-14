@@ -78,7 +78,7 @@ afterEach(() => {
   mounted = undefined;
 });
 
-const bodyText = (preview: PrintPreview): string => preview.frame.contentDocument?.body.textContent?.trim() ?? "";
+const bodyText = (preview: PrintPreview): string => preview.frame.contentDocument?.body.textContent.trim() ?? "";
 
 describe("the sheet's self-check", () => {
   it("shows the basic theme and says why, when the chosen theme's check finds problems", async () => {

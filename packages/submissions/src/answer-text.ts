@@ -16,7 +16,7 @@ export function answerText(value: unknown): string {
   }
   if (value !== null && typeof value === "object") {
     try {
-      return JSON.stringify(value) ?? "";
+      return (JSON.stringify(value) as string | undefined) ?? "";
     } catch {
       return "";
     }

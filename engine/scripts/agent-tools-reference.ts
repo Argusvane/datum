@@ -54,7 +54,7 @@ function formTools(): CatalogueTool[] {
   return [
     ...catalogue.tools.map((tool) => ({
       name: tool.name,
-      title: tool.title ?? "",
+      title: tool.title,
       description: tool.description,
       inputSchema: tool.inputSchema,
       annotations: tool.annotations
@@ -72,7 +72,7 @@ function formTools(): CatalogueTool[] {
 function builderTools(): CatalogueTool[] {
   return agentBuilder().catalogue.tools.map((tool) => ({
     name: tool.name,
-    title: tool.title ?? "",
+    title: tool.title,
     description: tool.description,
     inputSchema: tool.inputSchema,
     annotations: tool.annotations

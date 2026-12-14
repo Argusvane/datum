@@ -219,7 +219,7 @@ function testStreamParser(): StreamParser<LineState> {
       }
       const found = stream.match(/^[A-Za-z0-9_][A-Za-z0-9_-]*(?:\[\d+\])?(?:\.[A-Za-z0-9_-]+(?:\[\d+\])?)*/);
       if (found !== null && found !== false) {
-        const text = typeof found === "boolean" ? "" : (found[0] ?? "");
+        const text = typeof found === "boolean" ? "" : found[0];
         const lc = text.toLowerCase();
         const called = Boolean(stream.match(/^\(/, false));
         let result: string;

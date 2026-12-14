@@ -128,7 +128,7 @@ describe("the number and date predicates", () => {
   it("reads a number answer by the number rule", () => {
     expect(MIDPOINT).toHaveLength(309);
     for (const [value, passes] of NUMBERS) {
-      expect(kernelIsNumberAnswer(value), JSON.stringify(value) ?? String(value)).toBe(passes);
+      expect(kernelIsNumberAnswer(value), JSON.stringify(value)).toBe(passes);
     }
   });
 
@@ -200,7 +200,7 @@ describe("the number and date predicates", () => {
       kernelRunFieldConstraints(root, values, "en").map((error) => `${error.componentId}:${error.code}`);
     for (const [value, passes] of NUMBERS) {
       const values = { amount: value, when: "2026-02-03" };
-      const label = `number ${JSON.stringify(value) ?? String(value)}`;
+      const label = `number ${JSON.stringify(value)}`;
       expect(clientCodes(values), label).toEqual(kernelCodes(values));
       // An empty list is of the wrong shape for a number (`kernelAnswerIsWrongShape`), not empty.
       const empty = value === "" || value === "  " || (typeof value === "number" && !Number.isFinite(value));

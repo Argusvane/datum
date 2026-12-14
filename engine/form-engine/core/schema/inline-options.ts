@@ -78,7 +78,8 @@ export function parseInlineOptions(value: unknown): InlineOption[] {
     const description = entry.description === "" ? undefined : entry.description;
     out.push({
       value: entry.value,
-      label: entry.label ?? entry.value,
+      // `isInlineOption` lets through an option with no label.
+      label: (entry.label as string | undefined) ?? entry.value,
       ...(description !== undefined ? { description } : {})
     });
   }

@@ -375,12 +375,14 @@ function valueKey(value: unknown, context: ReadContext): string {
   if (value !== null && typeof value === "object") {
     let key = objects.get(value);
     if (key === undefined) {
-      key = JSON.stringify(value) ?? "undefined";
+      // `JSON.stringify` gives `undefined` for what it cannot write (an object whose `toJSON` gives nothing).
+      key = (JSON.stringify(value) as string | undefined) ?? "undefined";
       objects.set(value, key);
     }
     return key;
   }
-  return JSON.stringify(value) ?? "undefined";
+  // `JSON.stringify` gives `undefined` for `undefined`, a function or a symbol.
+  return (JSON.stringify(value) as string | undefined) ?? "undefined";
 }
 
 /** The most of a value a note shows. */

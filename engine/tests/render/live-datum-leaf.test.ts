@@ -46,7 +46,7 @@ describe("Datum buttons", () => {
       expect.arrayContaining(["datum-form__button--secondary", "datum-form__button--sm"])
     );
     expect(classes("medium")).toEqual(expect.arrayContaining(["datum-form__button--link"]));
-    expect(one(wrapper(m.root, "plain"), "button").textContent?.trim()).toBe("plain");
+    expect(one(wrapper(m.root, "plain"), "button").textContent.trim()).toBe("plain");
     expect(one(wrapper(m.root, "off"), "button").hasAttribute("disabled")).toBe(true);
     // The wrapper owns the component id and the state hooks; the button carries the action marks the renderer hears.
     expect(wrapper(m.root, "primary").dataset.kind).toBe("button");
@@ -188,7 +188,7 @@ describe("Datum static content", () => {
 
   it("words the empty frame from the form's texts", async () => {
     const m = await mounted(definitionOf([image("none", {})]), { texts: { imageEmpty: "Pas d'adresse d'image" } });
-    expect(wrapper(m.root, "none").textContent?.trim()).toBe("Pas d'adresse d'image");
+    expect(wrapper(m.root, "none").textContent.trim()).toBe("Pas d'adresse d'image");
   });
 
   it("answers no capability: neither holds an answer or a label", () => {

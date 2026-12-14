@@ -152,7 +152,9 @@ export function createDatumDateAdapter(
     year: options.sizes?.year ?? 4
   };
   const orderFor = (locale: string): readonly DatePartName[] => drawnOrder(options, locale);
-  const partsOf = (s: DateFieldState): DateParts => s.parts ?? parseIsoDateParts(s.value);
+  // A state no date state builder made has no `parts`.
+  const partsOf = (s: Pick<DateFieldState, "value"> & Partial<Pick<DateFieldState, "parts">>): DateParts =>
+    s.parts ?? parseIsoDateParts(s.value);
   const controls = field.controls;
 
   if (options.control === "native") {
@@ -336,7 +338,7 @@ const unread = new WeakSet<HTMLInputElement>();
  * answer with `badInput`, so validation says the date is not one rather than "required".
  */
 function reportNative(input: HTMLInputElement, on: FieldEvents): void {
-  if (input.validity?.badInput === true) {
+  if ((input.validity as ValidityState | undefined)?.badInput === true) {
     unread.add(input);
     on.input("", { interim: true, badInput: true });
     return;
@@ -351,7 +353,7 @@ function reportNative(input: HTMLInputElement, on: FieldEvents): void {
  * emptied part by part (no `input` either) is reported empty, which forgets what it said.
  */
 function reportUnread(input: HTMLInputElement, on: FieldEvents): void {
-  if (input.validity?.badInput === true || unread.has(input)) {
+  if ((input.validity as ValidityState | undefined)?.badInput === true || unread.has(input)) {
     reportNative(input, on);
   }
 }

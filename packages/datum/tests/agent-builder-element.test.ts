@@ -1284,9 +1284,9 @@ describe("the shell's seams on the page", () => {
     );
     const shellRoot = element.builder!.shadowRoot!;
     const saving = mounted.element.executeAgentTool("save", {});
-    const item = (): HTMLButtonElement => shellRoot.querySelector<HTMLButtonElement>("[data-file-save]")!;
+    const item = (): HTMLButtonElement | null => shellRoot.querySelector<HTMLButtonElement>("[data-file-save]");
     await until(() => item()?.hasAttribute("aria-busy"));
-    expect(item().querySelector(".file-item-label")?.textContent).toBe("Saving…");
+    expect(item()!.querySelector(".file-item-label")?.textContent).toBe("Saving…");
     // The person's Ctrl+S meanwhile meets the same latch: no second save reaches the host.
     const key = new KeyboardEvent("keydown", {
       key: "s",
@@ -1301,7 +1301,7 @@ describe("the shell's seams on the page", () => {
     release();
     const result = await saving;
     expect(result.ok).toBe(true);
-    expect(item().hasAttribute("aria-busy")).toBe(false);
+    expect(item()!.hasAttribute("aria-busy")).toBe(false);
     expect(fileActions.filter((detail) => detail.action === "save")).toHaveLength(1);
     expect(fileActions[0]).toMatchObject({ action: "save", trigger: "agent" });
     expect(fileActions[0]!.definition).toBeDefined();

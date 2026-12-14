@@ -349,7 +349,8 @@ export class DataModelImporter {
     return this.readAsValue;
   }
 
-  public set readAs(value: DataModelReadAs) {
+  /** Any string: the Read as box's value arrives as the page has it. */
+  public set readAs(value: string) {
     if (value === this.readAsValue || (value !== "auto" && value !== "sample" && value !== "schema")) {
       return;
     }
@@ -628,7 +629,7 @@ export class DataModelImporter {
 
   /** Typing in the text box: read after a pause. */
   public input(target: HTMLElement): boolean {
-    if (!target.hasAttribute?.("data-model-input")) {
+    if (!target.hasAttribute("data-model-input")) {
       return false;
     }
     this.text = (target as HTMLTextAreaElement).value;
@@ -638,12 +639,12 @@ export class DataModelImporter {
 
   /** A change: the text box left (read now), Read as, a file chosen. */
   public change(target: HTMLElement): boolean {
-    if (target.hasAttribute?.("data-model-input")) {
+    if (target.hasAttribute("data-model-input")) {
       this.text = (target as HTMLTextAreaElement).value;
       this.readNow();
-    } else if (target.hasAttribute?.("data-model-read-as")) {
-      this.readAs = (target as HTMLSelectElement).value as DataModelReadAs;
-    } else if (target.hasAttribute?.("data-model-file")) {
+    } else if (target.hasAttribute("data-model-read-as")) {
+      this.readAs = (target as HTMLSelectElement).value;
+    } else if (target.hasAttribute("data-model-file")) {
       this.openFile(target as HTMLInputElement);
     } else {
       return false;
@@ -653,7 +654,7 @@ export class DataModelImporter {
 
   /** Escape inside Replace's confirm takes the confirm back; false when there was none to take back. */
   public escape(target: Element | null): boolean {
-    if (!this.confirmingReplace || !target?.closest?.("[data-model-confirm]")) {
+    if (!this.confirmingReplace || !target?.closest("[data-model-confirm]")) {
       return false;
     }
     this.cancelReplace();

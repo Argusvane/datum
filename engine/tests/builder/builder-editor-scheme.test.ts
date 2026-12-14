@@ -25,7 +25,7 @@ import { studioLightValue, studioTokenRules } from "../../form-engine/builder/we
 function mountedCss(): string {
   const parts: string[] = [];
   for (const style of document.querySelectorAll("style")) {
-    parts.push(style.textContent ?? "");
+    parts.push(style.textContent);
   }
   for (const sheet of (document as unknown as { adoptedStyleSheets?: CSSStyleSheet[] }).adoptedStyleSheets ?? []) {
     for (const rule of sheet.cssRules) {

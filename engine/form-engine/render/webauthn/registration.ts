@@ -94,11 +94,13 @@ function bytesOf(value: Uint8Array | string): Uint8Array {
   return typeof value === "string" ? base64UrlToBytes(value) : value;
 }
 
+/** What an older browser, or a host's own `credentials` container, may leave out of the attestation response. */
 interface AttestationExtras {
   getPublicKey?: () => ArrayBuffer | null;
   getPublicKeyAlgorithm?: () => number;
   getTransports?: () => string[];
   getAuthenticatorData?: () => ArrayBuffer;
+  attestationObject?: ArrayBuffer;
 }
 
 /** Runs `navigator.credentials.create()` and returns the record a relying party keeps, with the ceremony's raw outputs. */
@@ -156,7 +158,8 @@ export async function registerCredential(options: RegisterCredentialOptions): Pr
     throw new WebAuthnError("cancelled", "No credential was created.");
   }
   const created = credential as PublicKeyCredential;
-  const response = created.response as AuthenticatorAttestationResponse & AttestationExtras;
+  const response = created.response as Omit<AuthenticatorAttestationResponse, keyof AttestationExtras> &
+    AttestationExtras;
   const spki = response.getPublicKey?.();
   if (!spki) {
     throw new WebAuthnError(

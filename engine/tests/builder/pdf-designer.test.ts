@@ -1686,7 +1686,7 @@ describe("an executor the host assigns while the last one still loads", () => {
   it("is the one every later preview renders with", async () => {
     const first = modeProvider();
     const second = modeProvider();
-    let arrive!: () => void;
+    let arrive = undefined as (() => void) | undefined;
     const loader = () =>
       new Promise<{ provider: PdfRenderProvider }>((resolve) => (arrive = () => resolve({ provider: first })));
     const { mode } = await modeOnPage({ pdf: { layouts: [modeLayout("a", "Summary")] }, support: loader });
@@ -1694,7 +1694,7 @@ describe("an executor the host assigns while the last one still loads", () => {
     const waiting = mode.previewPdf();
     await untilTrue(() => arrive !== undefined);
     mode.support = { provider: second };
-    arrive();
+    arrive!();
     await waiting;
     const before = first.requests.length;
     await mode.previewPdf();

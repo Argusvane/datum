@@ -54,8 +54,8 @@ function viewportBox(): ModalBox {
   return {
     left: 0,
     top: 0,
-    width: root?.clientWidth || window.innerWidth || 0,
-    height: root?.clientHeight || window.innerHeight || 0
+    width: root.clientWidth || window.innerWidth || 0,
+    height: root.clientHeight || window.innerHeight || 0
   };
 }
 

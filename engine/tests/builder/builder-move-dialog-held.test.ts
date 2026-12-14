@@ -52,7 +52,7 @@ async function dialogOpen(): Promise<DatumBuilderElement> {
   const element = document.createElement("datum-builder") as DatumBuilderElement;
   element.options = { initialRoot: form("A", ["a", "b", "c"]), componentTypes: [{ type: "text", label: "Text" }] };
   document.body.append(element);
-  await until(() => canvasRoot(element)?.querySelector('[data-selection-action="move"]'));
+  await until(() => canvasRoot(element).querySelector('[data-selection-action="move"]'));
   element.controller.select("a");
   canvasRoot(element).querySelector<HTMLElement>('[data-selection-action="move"]')!.click();
   await until(() => dialog(element));

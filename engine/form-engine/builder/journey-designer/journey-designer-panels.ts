@@ -245,7 +245,7 @@ export function createJourneyAddPopover(host: HTMLElement, context: JourneyAddPo
       return;
     }
     // Enter in the name box starts the empty journey, the one start there is.
-    if (key === "Enter" && (event.target as HTMLElement | null)?.matches?.("[data-journey-add-name]")) {
+    if (key === "Enter" && (event.target as Partial<HTMLElement> | null)?.matches?.("[data-journey-add-name]")) {
       event.preventDefault();
       choose("blank");
     }

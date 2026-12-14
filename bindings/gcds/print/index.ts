@@ -114,13 +114,9 @@ function answerHtml(field: PrintField, context: PrintContext) {
           : undefined
       );
     }
-    const box = filledBox(
-      context,
-      answer.shape === "text" ? answer.lines : 1,
-      answer.shape === "text" ? answer.text : undefined
-    );
+    const box = filledBox(context, answer.lines, answer.text);
     // A sign or a unit beside the box, as the blank form draws it; a long value never squeezes it.
-    return answer.shape === "text" && (answer.prefix || answer.suffix)
+    return answer.prefix || answer.suffix
       ? html`<div class="gp-affixed">${answer.prefix && html`<span class="gp-affix">${answer.prefix}</span>`}${box}${answer.suffix && html`<span class="gp-affix">${answer.suffix}</span>`}</div>`
       : box;
   }
@@ -312,7 +308,7 @@ body { animation: none !important; opacity: 1 !important; }
     }
     // Fonts are a warning, not a fallback: the look holds in the fallback faces, only the type changes.
     for (const face of ['600 15px "Noto Sans"', '700 15px "Lato"']) {
-      if (doc.fonts && !doc.fonts.check(face)) {
+      if ((doc.fonts as FontFaceSet | undefined) && !doc.fonts.check(face)) {
         console.warn(`[gcds-print] ${face} did not load; printing in a fallback face.`);
       }
     }

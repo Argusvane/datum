@@ -154,7 +154,7 @@ function readTextConfiguration(configuration: unknown, key: string): string | un
 
 export function buildComponentModels(
   root: ComponentNode,
-  state: FormState,
+  state: Omit<FormState, "validation"> & Partial<Pick<FormState, "validation">>,
   optionStates: Record<string, ComponentOptionState>,
   context: RenderModelContext
 ): RenderComponentModel[] {

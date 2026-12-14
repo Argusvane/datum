@@ -75,7 +75,7 @@ function plain(value: unknown): unknown {
     return undefined;
   }
   try {
-    const text = JSON.stringify(value);
+    const text = JSON.stringify(value) as string | undefined;
     return text === undefined ? undefined : (JSON.parse(text) as unknown);
   } catch {
     return undefined;
@@ -790,7 +790,7 @@ function reportRun(
         if (row.failures.length < FAILURES_CAP) {
           row.failures.push(failureOf(step, scenario, lines, words));
         }
-      } else if (step.status === "skipped") {
+      } else {
         row.steps.skipped += 1;
       }
     }

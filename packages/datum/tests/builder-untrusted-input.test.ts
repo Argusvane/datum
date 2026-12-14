@@ -287,7 +287,9 @@ describe("every load path runs the structure check", () => {
       heard.length = 0;
       el.journeyConfiguration = bad as never;
       expect(heard.length, JSON.stringify(bad).slice(0, 60)).toBe(1);
-      expect(JSON.stringify(el.journeyConfiguration ?? null)).toBe(journeyBefore);
+      expect(JSON.stringify((el.journeyConfiguration as DatumFormBuilderElement["journeyConfiguration"]) ?? null)).toBe(
+        journeyBefore
+      );
       expect("journey" in el.definition).toBe(false);
     }
     const layout = (id: string) => ({
@@ -305,7 +307,9 @@ describe("every load path runs the structure check", () => {
       heard.length = 0;
       el.pdfConfiguration = bad as never;
       expect(heard.length, JSON.stringify(bad).slice(0, 60)).toBe(1);
-      expect(JSON.stringify(el.pdfConfiguration ?? null)).toBe(pdfBefore);
+      expect(JSON.stringify((el.pdfConfiguration as DatumFormBuilderElement["pdfConfiguration"]) ?? null)).toBe(
+        pdfBefore
+      );
     }
     // A good block still goes in.
     heard.length = 0;

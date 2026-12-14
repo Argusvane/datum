@@ -27,8 +27,8 @@ describe("builder properties set before the element upgrades", () => {
     for (const name of ["definition", "fileActions", "features"]) {
       expect(Object.prototype.hasOwnProperty.call(builder, name)).toBe(false);
     }
-    expect(builder.definition?.id).toBe(sampleDefinition().id);
-    expect(builder.fileActions?.new).toBe(fileActions.new);
+    expect(builder.definition.id).toBe(sampleDefinition().id);
+    expect(builder.fileActions.new).toBe(fileActions.new);
     expect(builder.features).toBe("pdf");
     expect(errors).toEqual([]);
   });

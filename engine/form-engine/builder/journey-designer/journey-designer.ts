@@ -1038,7 +1038,7 @@ export function createJourneyDesigner(context: JourneyDesignerContext): JourneyD
     // A rule with no condition to a later step (or the end) always holds: nothing after it is
     // tried, so nothing falls through. The walk ignores a rule to an unknown, the same or an
     // earlier step (`journeyPath`), so such a rule leaves the Otherwise row in place.
-    let always = false;
+    let always = false as boolean;
     const rows: JourneyStepRules["rows"] = (page.routes ?? []).map((route, routeIndex) => {
       const target = named(route.to);
       const blank = route.when === undefined || (typeof route.when === "string" && route.when.trim() === "");

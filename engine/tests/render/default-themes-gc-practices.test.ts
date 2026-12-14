@@ -259,7 +259,7 @@ describe("the help bubble in a real element", () => {
     const input = await until(() => controlOf(root, "name"));
     const described = (input.getAttribute("aria-describedby") ?? "")
       .split(/\s+/)
-      .map((id) => root.getElementById(id)?.textContent?.trim());
+      .map((id) => root.getElementById(id)?.textContent.trim());
     expect(described).toEqual(["As on your ID", "Use the name on your card"]);
     expect(input.hasAttribute("title")).toBe(false);
     const mark = markOf(root, "name")!;

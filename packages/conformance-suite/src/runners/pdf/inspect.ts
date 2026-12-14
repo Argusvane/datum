@@ -111,7 +111,7 @@ export async function pdfjsAttachments(bytes: Uint8Array): Promise<string[]> {
   try {
     // pdf.js 6 answers a Map; older versions an object.
     const found = (await doc.getAttachments()) as
-      Map<string, { filename?: string }> | Record<string, { filename?: string }> | null;
+      Map<string, { filename?: string }> | Record<string, { filename?: string }> | null | undefined;
     if (found === null || found === undefined) {
       return [];
     }

@@ -334,7 +334,7 @@ export { rowOperationsOf };
 export function columnsOf(model: RenderComponentModel, index: TriedIndex): FieldColumn[] {
   const columns: FieldColumn[] = [];
   const walk = (node: ComponentNode): void => {
-    for (const children of Object.values(node.children ?? {})) {
+    for (const children of Object.values<ComponentNode[] | null | undefined>(node.children ?? {})) {
       for (const child of children ?? []) {
         const key = index.rowKeys.get(child.id);
         const template = index.modelById.get(child.id);
@@ -914,7 +914,7 @@ function errorWords(root: ComponentNode, locale: string): (error: FormError) => 
   const walk = (node: ComponentNode, inherited?: ValidationMessageCatalog): void => {
     const layered = layerValidationMessages(readValidationMessages(node.configuration), inherited);
     catalogs.set(node.id, layered);
-    for (const children of Object.values(node.children ?? {})) {
+    for (const children of Object.values<ComponentNode[] | null | undefined>(node.children ?? {})) {
       for (const child of children ?? []) {
         walk(child, layered);
       }

@@ -49,7 +49,7 @@ const q = <T extends HTMLElement = HTMLElement>(element: DatumFormBuilderElement
 const wrap = (element: DatumFormBuilderElement): HTMLElement => element.builder!;
 /** The shell's own stylesheet text, as the page ships it (shadow <style> elements). */
 const shellCss = (element: DatumFormBuilderElement): string =>
-  [...shell(element).querySelectorAll("style")].map((style) => style.textContent ?? "").join("\n");
+  [...shell(element).querySelectorAll("style")].map((style) => style.textContent).join("\n");
 const surfaceVar = (el: HTMLElement): string => el.style.getPropertyValue("--db-surface");
 
 describe("the builder's dark mode", () => {

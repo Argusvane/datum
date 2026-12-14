@@ -143,8 +143,8 @@ export function wireHeroVideo(): void {
       }
       // The button that was pressed is now hidden: the shown version's own switch takes the focus.
       const shown = next === "classic" ? classicVariant : videoVariant;
-      shown?.querySelector<HTMLButtonElement>("[data-hero-switch]")?.focus();
-      shown?.scrollIntoView({ block: "start", behavior: "instant" });
+      shown.querySelector<HTMLButtonElement>("[data-hero-switch]")?.focus();
+      shown.scrollIntoView({ block: "start", behavior: "instant" });
     });
   });
 }

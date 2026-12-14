@@ -412,7 +412,7 @@ describe("the count announcer", () => {
   };
   const countingBinding = () => {
     const base = createBinding(lit);
-    const text = base.components?.text as FieldAdapter<TextFieldState>;
+    const text = base.components.text as FieldAdapter<TextFieldState>;
     return {
       ...base,
       components: {
@@ -434,7 +434,7 @@ describe("the count announcer", () => {
     });
     const region = () => m.root.querySelector<HTMLElement>("[data-count-announcer]") as HTMLElement;
     const writes: string[] = [];
-    new MutationObserver(() => writes.push(region().textContent ?? "")).observe(region(), {
+    new MutationObserver(() => writes.push(region().textContent)).observe(region(), {
       childList: true,
       characterData: true,
       subtree: true
@@ -485,7 +485,7 @@ describe("the redirect line of a journey page", () => {
     await settled(m.form);
     const line = m.root.querySelector(".datum-form__journey-redirect");
     expect(line?.getAttribute("role")).toBe("status");
-    expect(line?.textContent?.trim()).not.toBe("");
+    expect(line?.textContent.trim()).not.toBe("");
     await runtime.journeyAction({
       journeyId: "apply",
       pageId: "one",

@@ -177,7 +177,11 @@ export function adoptBuilderHostControlStyles(root: Document | ShadowRoot): void
       const style = doc.createElement("style");
       style.setAttribute(STYLE_MARKER, "");
       style.textContent = BUILDER_HOST_CONTROL_STYLES;
-      const parent = root.nodeType === 9 ? (doc.head ?? doc.documentElement) : root;
+      // A document can have no head, and no element at all.
+      const parent =
+        root.nodeType === 9
+          ? ((doc.head as HTMLHeadElement | null) ?? (doc.documentElement as HTMLElement | null))
+          : root;
       parent?.append(style);
     }
     installed.add(root);

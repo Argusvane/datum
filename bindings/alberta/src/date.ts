@@ -32,13 +32,6 @@ export const albertaDateOrder = (): readonly PartName[] => ["month", "day", "yea
 
 const TEXT_KEYS = { day: "dateDay", month: "dateMonth", year: "dateYear" } as const;
 
-const isoParts = (value: string): DateParts => {
-  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
-  return match
-    ? { year: match[1] as string, month: match[2] as string, day: match[3] as string }
-    : { year: "", month: "", day: "" };
-};
-
 /** The control inside one part of the date: the native box (or select) a goa-input / goa-dropdown draws. */
 const controlOf = (field: HTMLElement, part: PartName): HTMLInputElement | HTMLSelectElement | null =>
   field
@@ -79,7 +72,7 @@ export function createDate(lit: Lit): { date: FieldAdapter<DateFieldState>; date
     // The worked-out line is drawn with the help text's face, under the id the state names.
     capabilities: { notice: "drawn", pending: "degraded", tooltip: "degraded", workedOut: "drawn", hideLabel: "drawn" },
     template(s, on) {
-      const parts = s.parts ?? isoParts(s.value);
+      const parts = s.parts;
       const invalid = s.errors.length > 0;
       const report =
         (interim: boolean) =>
@@ -154,7 +147,7 @@ export function createDate(lit: Lit): { date: FieldAdapter<DateFieldState>; date
     // The first part the date still lacks, in the order drawn, else the first: read from the boxes, which hold what was typed even before a draw.
     focusTarget(field, s) {
       const order = albertaDateOrder();
-      const lacking = s.missingParts?.[0];
+      const lacking = s.missingParts[0];
       const part =
         lacking !== undefined
           ? lacking

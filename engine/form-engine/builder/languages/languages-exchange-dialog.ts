@@ -443,7 +443,7 @@ class ExportDialog extends ExchangeDialog {
 
   protected onChange(event: Event): void {
     const target = event.target as HTMLInputElement | HTMLSelectElement;
-    const data = target.dataset ?? {};
+    const data = (target as Partial<HTMLElement>).dataset ?? {};
     if (data.exchangeFormat !== undefined) {
       this.format = data.exchangeFormat as ExportFormat;
     } else if (data.exchangeScope !== undefined) {
@@ -501,7 +501,10 @@ class ExportDialog extends ExchangeDialog {
     const text = promptText(this.picked(this.all(), locales), locales, "all", this.header());
     let copied = false;
     try {
-      const clipboard = (this.host.root.ownerDocument.defaultView?.navigator ?? globalThis.navigator)?.clipboard;
+      // Either navigator may be missing (no window), and its clipboard is (an insecure page).
+      const clipboard: Clipboard | undefined = (
+        this.host.root.ownerDocument.defaultView?.navigator ?? (globalThis as { navigator?: Navigator }).navigator
+      )?.clipboard;
       if (clipboard && typeof clipboard.writeText === "function") {
         await clipboard.writeText(text);
         copied = true;
@@ -757,7 +760,7 @@ class ImportDialog extends ExchangeDialog {
 
   protected onChange(event: Event): void {
     const target = event.target as HTMLInputElement;
-    const data = target.dataset ?? {};
+    const data = (target as Partial<HTMLElement>).dataset ?? {};
     if (data.exchangeFile !== undefined) {
       const file = target.files?.[0];
       if (file) {
@@ -811,7 +814,7 @@ class ImportDialog extends ExchangeDialog {
       }
       event.preventDefault();
       this.dragging = false;
-      const file = (event as DragEvent).dataTransfer?.files?.[0];
+      const file = (event as DragEvent).dataTransfer?.files[0];
       if (file) {
         void this.load(file);
       } else {

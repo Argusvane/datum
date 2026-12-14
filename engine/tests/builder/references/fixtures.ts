@@ -90,7 +90,7 @@ function walk(dir: string, out: string[]): void {
 }
 
 function isDefinition(value: unknown): value is FormDefinition {
-  const record = value as { root?: { id?: unknown; type?: unknown } } | null;
+  const record = value as { root?: { id?: unknown; type?: unknown } | null } | null;
   return (
     typeof value === "object" &&
     value !== null &&
@@ -623,7 +623,7 @@ function makeTranslations(r: Rng, made: Made, definition: FormDefinition): unkno
           if (node.type === "pdf-signature") {
             nodes[node.id as string] = { label: entry(placeholders(r, made)) };
           }
-          for (const group of Object.values((node.children as Record<string, unknown[]>) ?? {})) {
+          for (const group of Object.values((node.children as Record<string, unknown[]> | undefined) ?? {})) {
             stack.push(...(group as Array<Record<string, unknown>>));
           }
         }

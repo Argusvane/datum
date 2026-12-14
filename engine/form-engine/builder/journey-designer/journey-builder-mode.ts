@@ -691,7 +691,7 @@ interface JourneyTryRun extends BuilderTrySession {
  */
 function writtenPages(tree: ComponentNode, journey: Journey): Array<readonly [string, string]> {
   const nodes = (tree.children?.[JOURNEY_PAGES_SLOT] ?? []).filter((node) => node.type === JOURNEY_PAGE_TYPE);
-  const pages = journey.pages ?? [];
+  const pages = journey.pages;
   return nodes.length === pages.length
     ? nodes.map((node, at) => [node.id, (pages[at] as { id: string }).id] as const)
     : [];
@@ -1014,7 +1014,7 @@ class JourneyBuilderModeImpl implements JourneyBuilderMode {
     this.readMapLayout(context);
     // While Try it runs the journey a link in the form is held, and its click composes out of the
     // renderer's shadow root: it is heard on the shell's.
-    if (this.clickRoot !== context.root && typeof context.root?.addEventListener === "function") {
+    if (this.clickRoot !== context.root && typeof context.root.addEventListener === "function") {
       this.unlistenClicks();
       this.clickRoot = context.root;
       this.clickRoot.addEventListener("click", this.onLinkClick);
@@ -1371,7 +1371,7 @@ class JourneyBuilderModeImpl implements JourneyBuilderMode {
       const nodeId = fix.nodeId;
       if (entry.controller.requestSelect(nodeId)) {
         this.followFocus(
-          (active) => active === null || active?.closest?.("[data-mode-findings]") != null,
+          (active) => active === null || active.closest("[data-mode-findings]") != null,
           () => this.fillsBox()
         );
       }
@@ -1738,10 +1738,7 @@ class JourneyBuilderModeImpl implements JourneyBuilderMode {
       id: "journeys",
       read: () => this.model.configuration,
       write: (value) => this.rewriteDefaults(value as JourneyConfiguration | undefined),
-      texts: () =>
-        this.translatableTexts().flatMap((row) =>
-          row.address ? [{ address: row.address, default: row.default }] : []
-        ),
+      texts: () => this.translatableTexts().map((row) => ({ address: row.address, default: row.default })),
       setDefaults: (value, edits) => setJourneyDefaults(value as JourneyConfiguration | undefined, edits)
     };
   }
@@ -2072,8 +2069,8 @@ class JourneyBuilderModeImpl implements JourneyBuilderMode {
     const run = this.trying;
     if (
       run &&
-      (event.composedPath() as HTMLElement[]).some(
-        (element) => element?.tagName === "A" && element.hasAttribute?.("href")
+      (event.composedPath() as Array<Partial<HTMLElement>>).some(
+        (element) => element.tagName === "A" && element.hasAttribute?.("href")
       )
     ) {
       run.journey?.linkHeld();
@@ -2097,7 +2094,7 @@ class JourneyBuilderModeImpl implements JourneyBuilderMode {
 
   /** The "Fills form field" box of whichever inspector shows it now (the docked one, or the strip's). */
   private fillsBox(): HTMLElement | undefined {
-    const panels = [...(this.context?.root?.querySelectorAll?.("datum-builder-properties") ?? [])];
+    const panels = [...(this.context?.root.querySelectorAll?.("datum-builder-properties") ?? [])];
     for (const panel of panels) {
       const box = panel.shadowRoot?.querySelector<HTMLElement>('[data-prop="fills"]');
       if (box) {
@@ -2109,7 +2106,7 @@ class JourneyBuilderModeImpl implements JourneyBuilderMode {
 
   /** The shell's canvas panel: the cards it draws, and Try it. */
   private canvas(): TryCanvas | undefined {
-    return (this.context?.root?.querySelector?.("datum-builder-canvas") as TryCanvas | null | undefined) ?? undefined;
+    return (this.context?.root.querySelector?.("datum-builder-canvas") as TryCanvas | null | undefined) ?? undefined;
   }
 
   /**
@@ -2541,8 +2538,8 @@ class JourneyBuilderModeImpl implements JourneyBuilderMode {
       } else if (before && !after) {
         prune.push(whole(before.id));
       } else if (before && after) {
-        const was = new Set((before.pages ?? []).map((entry) => entry.id));
-        const now = new Set((after.pages ?? []).map((entry) => entry.id));
+        const was = new Set(before.pages.map((entry) => entry.id));
+        const now = new Set(after.pages.map((entry) => entry.id));
         const movedFrom = new Set((renames.pages ?? []).map((entry) => entry.from));
         const movedTo = new Set((renames.pages ?? []).map((entry) => entry.to));
         for (const rename of renames.pages ?? []) {
@@ -2602,9 +2599,7 @@ class JourneyBuilderModeImpl implements JourneyBuilderMode {
       if (back.length > 0) {
         // Fingerprinted against the default the text has now: an entry that was source-changed when it went comes back current.
         const defaults = new Map(
-          this.translatableTexts().flatMap((row) =>
-            row.address ? [[addressKey(row.address), row.default] as const] : []
-          )
+          this.translatableTexts().map((row) => [addressKey(row.address), row.default] as const)
         );
         for (const item of back) {
           const text = defaults.get(addressKey(item.address));

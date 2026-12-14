@@ -325,7 +325,7 @@ export class DatumBuilderLanguagesElement extends BuilderControllerElement {
     // The shell's copy of the goto event (a panel's "Open in Languages") reaches the surface itself
     // and does not bubble; the surface's own raise (show it in Form) bubbles and is not for it.
     this.addEventListener("builder-languages-goto", (event) =>
-      this.onGoto(event as CustomEvent<BuilderLanguagesGotoDetail>)
+      this.onGoto(event as CustomEvent<BuilderLanguagesGotoDetail | null>)
     );
   }
 
@@ -1989,7 +1989,7 @@ export class DatumBuilderLanguagesElement extends BuilderControllerElement {
       if (!box.readOnly && (status === "missing" || status === "stale")) {
         box.focus();
         box.select();
-        box.scrollIntoView?.({ block: "nearest" });
+        (box as Partial<HTMLInputElement>).scrollIntoView?.({ block: "nearest" });
         return;
       }
     }
@@ -2001,8 +2001,11 @@ export class DatumBuilderLanguagesElement extends BuilderControllerElement {
     this.say(this.t(unpainted ? "languages.view.moreLeft" : "languages.view.done"));
   }
 
-  /** The shell's copy of `builder-languages-goto`: the Texts narrowed to the component, every other filter cleared. */
-  private onGoto(event: CustomEvent<BuilderLanguagesGotoDetail>): void {
+  /**
+   * The shell's copy of `builder-languages-goto`: the Texts narrowed to the component, every other
+   * filter cleared. The event is the element's own, so a page may send one with no detail.
+   */
+  private onGoto(event: CustomEvent<BuilderLanguagesGotoDetail | null>): void {
     if (event.bubbles) {
       return;
     }
@@ -2035,20 +2038,20 @@ export class DatumBuilderLanguagesElement extends BuilderControllerElement {
     this.root.addEventListener("input", (event) => this.onInput(event));
     this.root.addEventListener("change", (event) => this.onChangeEvent(event));
     this.root.addEventListener("focusout", (event) => {
-      if ((event.target as HTMLElement | null)?.hasAttribute?.("data-languages-search")) {
+      if ((event.target as Partial<HTMLElement> | null)?.hasAttribute?.("data-languages-search")) {
         this.flushSearchPaint();
       }
       this.closeMenuOnLeave(event as FocusEvent);
     });
     this.root.addEventListener("keydown", (event) => {
       const keyboard = event as KeyboardEvent;
-      const target = keyboard.target as HTMLElement | null;
+      const target = keyboard.target as Partial<HTMLElement> | null;
       // Undo and Redo are the form's, never a box's own (as on the canvas and in the inspector);
       // a modal dialog over the page (an exchange dialog, the Apply or Discard question) keeps them.
       const step = historyKeyStep(keyboard);
       if (step && !target?.closest?.("dialog")) {
         keyboard.preventDefault();
-        this.flushTyped(target);
+        this.flushTyped(keyboard.target);
         this.stepHistory(step);
         return;
       }
@@ -2111,7 +2114,7 @@ export class DatumBuilderLanguagesElement extends BuilderControllerElement {
     this.root.addEventListener(
       "cancel",
       (event) => {
-        if ((event.target as HTMLElement | null)?.dataset?.prompt !== undefined) {
+        if ((event.target as Partial<HTMLElement> | null)?.dataset?.prompt !== undefined) {
           event.preventDefault();
           this.answerPrompt("stay");
         }
@@ -2127,7 +2130,7 @@ export class DatumBuilderLanguagesElement extends BuilderControllerElement {
    */
   private closeMenuOnLeave(event: FocusEvent): void {
     const code = this.menuOpen;
-    const wrap = (event.target as HTMLElement | null)?.closest?.("[data-languages-menu-wrap]");
+    const wrap = (event.target as Partial<HTMLElement> | null)?.closest?.("[data-languages-menu-wrap]");
     const to = event.relatedTarget as Node | null;
     if (code === undefined || !wrap || to === null || wrap.contains(to)) {
       return;
@@ -2185,7 +2188,7 @@ export class DatumBuilderLanguagesElement extends BuilderControllerElement {
    * written now, before an Undo key: the Undo then takes that typing back, as the inspector's does.
    * Typed cells are not writes: they wait for Apply and stay as they are.
    */
-  private flushTyped(target: HTMLElement | null): void {
+  private flushTyped(target: EventTarget | null): void {
     if (!(target instanceof HTMLInputElement)) {
       return;
     }
@@ -2361,7 +2364,7 @@ export class DatumBuilderLanguagesElement extends BuilderControllerElement {
 
   private onInput(event: Event): void {
     const target = event.target as HTMLInputElement;
-    const data = target.dataset ?? {};
+    const data = (target as Partial<HTMLElement>).dataset ?? {};
     if (data.languagesCell !== undefined && data.languagesLocale !== undefined) {
       const row = this.texts.rows.find((entry) => rowKey(entry.address) === data.languagesCell);
       if (!row || !cellEditable(row, data.languagesLocale) || cellStatus(row, data.languagesLocale) === "overridden") {
@@ -2396,7 +2399,7 @@ export class DatumBuilderLanguagesElement extends BuilderControllerElement {
 
   private onChangeEvent(event: Event): void {
     const target = event.target as HTMLInputElement | HTMLSelectElement;
-    const data = target.dataset ?? {};
+    const data = (target as Partial<HTMLElement>).dataset ?? {};
     if (data.languagesStatus !== undefined) {
       this.filterChanged();
       this.filter.status = (target.value || "all") as "all" | CellStatus;

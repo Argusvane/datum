@@ -165,7 +165,7 @@ export class CanvasMove {
   }
 
   /** A `change` in the canvas: another place lists its positions; a position turns Move on or off. */
-  public changed(target: HTMLElement | null): void {
+  public changed(target: Partial<HTMLElement> | null): void {
     if (target?.dataset?.moveTarget !== undefined) {
       this.syncPositions();
     } else if (target?.dataset?.movePosition !== undefined) {
@@ -344,7 +344,8 @@ export class CanvasMove {
       const marker = this.host.showMarker(zone, before);
       // The tab or step the place is on opens (the renderer's reveal).
       this.host.revealComponent(stop.target.parentId);
-      marker.scrollIntoView?.({ block: "nearest", inline: "nearest" });
+      // A DOM with no layout (jsdom) has no `scrollIntoView`.
+      (marker as Partial<HTMLElement>).scrollIntoView?.({ block: "nearest", inline: "nearest" });
     } else {
       this.host.clearMarker();
     }

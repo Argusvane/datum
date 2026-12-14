@@ -140,7 +140,7 @@ async function mount(
   if (options.ready) {
     canvas.addEventListener("canvas-record-change", (event) => {
       const detail = (event as CustomEvent<{ recording?: boolean; ready?: boolean }>).detail;
-      if (detail?.recording === true && detail.ready === true) {
+      if (detail.recording === true && detail.ready === true) {
         panel.recordingReady();
       }
     });

@@ -216,9 +216,6 @@ function isThenable(value: unknown): value is PromiseLike<unknown> {
 /** A source's state as a field's hook: loading, failed, or cut to the cap; nothing when it answered plainly. */
 function sourceOf(model: RenderComponentModel): FieldSource | undefined {
   const state = model.optionState;
-  if (state === undefined) {
-    return undefined;
-  }
   if (state.status === "loading" || state.status === "error") {
     return state.status;
   }
@@ -255,9 +252,9 @@ export function mountLive(root: ShadowRoot, options: LiveMountOptions): LiveForm
   const litOptions = options.creationScope !== undefined ? { creationScope: options.creationScope } : undefined;
 
   // ── State the draws share ──
-  let mounted = true;
+  let mounted = true as boolean;
   /** The form could not be drawn: no draw happens any more. */
-  let failed = false;
+  let failed = false as boolean;
   let draws = 0;
   /** The slot each build is held in: a newer build supersedes the one in flight. */
   const builds = {};
@@ -284,7 +281,7 @@ export function mountLive(root: ShadowRoot, options: LiveMountOptions): LiveForm
   /** The draw running now is a provisional one. */
   let provisionalDraw = false;
   /** The first draw was a provisional one: `ready` waits for it alone, not for the sources. */
-  let firstProvisional = false;
+  let firstProvisional = false as boolean;
   let markFirstDrawn: () => void = () => undefined;
   const firstDrawn = new Promise<void>((done) => {
     markFirstDrawn = done;

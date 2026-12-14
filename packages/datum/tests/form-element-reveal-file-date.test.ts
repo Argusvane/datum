@@ -38,7 +38,7 @@ async function mount(
 
 /** The summary's link to a field: the one whose text names it. */
 function summaryLink(root: ShadowRoot, label: string): HTMLAnchorElement | undefined {
-  return [...(summaryOf(root)?.querySelectorAll("a") ?? [])].find((link) => link.textContent?.includes(label));
+  return [...(summaryOf(root)?.querySelectorAll("a") ?? [])].find((link) => link.textContent.includes(label));
 }
 
 /** Waits for the draw the last write caused. */
@@ -111,7 +111,7 @@ describe("<datum-form> focus on a field the form is not showing", () => {
   it("opens the tab a summary link's field is on, then focuses it", async () => {
     const { element, root } = await mount(TABS);
     const panel = (slot: string) => root.querySelector<HTMLElement>(`[data-tab-panel="${slot}"]`)!;
-    await until(() => panel("week")?.hidden);
+    await until(() => (panel("week") as HTMLElement | null)?.hidden);
     element.setErrors([{ componentId: "weekNote", code: "required" }]);
     await until(() => summaryLink(root, "Week note"));
     summaryLink(root, "Week note")!.click();

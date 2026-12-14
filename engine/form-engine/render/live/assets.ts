@@ -144,7 +144,7 @@ export async function adoptInto(root: ShadowRoot, assets: LiveAssets, options: A
   const fonts = acquireFontSheet(doc, options.bindingId);
   const holds: Array<ReturnType<typeof acquireSheet>> = [];
   let unplace: () => void = () => undefined;
-  let released = false;
+  let released = false as boolean;
   const release = (): void => {
     if (released) {
       return;

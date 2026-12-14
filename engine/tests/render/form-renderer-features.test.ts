@@ -148,11 +148,11 @@ async function painted(root: ShadowRoot): Promise<void> {
 
 /** The first heading the form draws (a journey page's own, here: these forms have no title). */
 const heading = (root: ShadowRoot): string | undefined =>
-  root.querySelector("h1, h2, h3, h4, h5, h6")?.textContent?.trim();
+  root.querySelector("h1, h2, h3, h4, h5, h6")?.textContent.trim();
 
 /** A button by its accessible name. */
 const button = (root: ShadowRoot, name: string): HTMLButtonElement | undefined =>
-  Array.from(root.querySelectorAll("button")).find((candidate) => candidate.textContent?.trim() === name);
+  Array.from(root.querySelectorAll("button")).find((candidate) => candidate.textContent.trim() === name);
 
 /** The language switcher: the one select that is no field's. */
 const switcher = (root: ShadowRoot): HTMLSelectElement | undefined =>

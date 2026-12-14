@@ -12,6 +12,7 @@ import type { DatumLocaleSelectElement } from "../../../render/web-component/loc
 import { PRIMARY_BUILDER_MODE } from "./builder-modes.js";
 import { declaredDefaultLocale, localeDisplayName } from "../../../core/localization/supported-locales.js";
 import type { ShellInternals } from "./shell-internals.js";
+import { drawnParts } from "./shell-dom.js";
 import { syncInspection } from "./inspection.js";
 import { syncInspector } from "./strip-panel-state.js";
 import { renderDocuments } from "./modes-and-documents.js";
@@ -281,7 +282,7 @@ export function listenModeHistory(shell: ShellInternals): void {
   shell.historySubscription?.off();
   shell.historySubscription = undefined;
   const off = mode.subscribeHistory?.(() => {
-    if (shell.activeMode === mode && shell.wrapEl) {
+    if (shell.activeMode === mode && drawnParts(shell).wrapEl) {
       syncHistoryButtons(shell);
     }
   });
@@ -292,7 +293,7 @@ export function listenModeHistory(shell: ShellInternals): void {
 
 export function syncBar(shell: ShellInternals): void {
   const root = shell.rootNode;
-  if (!shell.wrapEl) {
+  if (!drawnParts(shell).wrapEl) {
     return;
   }
   const controller = shell.activeMode.controller;

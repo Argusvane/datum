@@ -88,7 +88,7 @@ describe("<datum-form-builder> with the page's data sources", () => {
       Array.from(
         canvasRenderer(element)?.querySelectorAll<HTMLOptionElement>('[data-component-id="country"] select option') ??
           []
-      ).map((option) => option.textContent ?? "");
+      ).map((option) => option.textContent);
     await until(() => options().includes("Canada"));
     expect(options()).not.toContain("Ontario");
 

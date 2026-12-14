@@ -24,7 +24,9 @@ async function mount(): Promise<DatumFormBuilderElement> {
   element.definition = sampleDefinition();
   document.body.append(element);
   await until(
-    () => shell(element)?.querySelector("[data-document-face]") && canvas(element)?.querySelector(".canvas-page")
+    () =>
+      (shell(element) as ShadowRoot | null)?.querySelector("[data-document-face]") &&
+      (canvas(element) as ShadowRoot | null)?.querySelector(".canvas-page")
   );
   return element;
 }

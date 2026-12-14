@@ -68,6 +68,12 @@ export const DATUM_BUILDER_CHROME_PANEL_TAG = "datum-builder-chrome-panel";
 /** The two regions, in the order the panel lists them: the header above the fields, the footer below. */
 export const CHROME_PANEL_REGIONS: readonly FormChromeRegion[] = ["header", "footer"];
 
+/**
+ * An event's target as the panel reads it: usually an element, but an event dispatched on a node
+ * that is not one (the shadow root, a text node) has no `closest`.
+ */
+type EventTargetLike = Partial<Pick<Element, "closest">>;
+
 /** English words, for the editor's pure functions when no panel hands its own. */
 const ENGLISH_WORDS = new BuilderWords();
 
@@ -740,7 +746,7 @@ export class DatumBuilderChromePanelElement extends BuilderPanelElement {
    * item. True when the key was the menu's.
    */
   private handleMenuKey(event: KeyboardEvent): boolean {
-    const target = event.target as Element | null;
+    const target = event.target as EventTargetLike | null;
     const onButton = Boolean(target?.closest?.("[data-chrome-more]"));
     if (!this.menuOpen) {
       if (onButton && (event.key === "ArrowDown" || event.key === "ArrowUp")) {
@@ -816,7 +822,7 @@ export class DatumBuilderChromePanelElement extends BuilderPanelElement {
   }
 
   /** The region a control sits in, from the section around it. */
-  private regionOf(target: Element): FormChromeRegion | undefined {
+  private regionOf(target: EventTargetLike): FormChromeRegion | undefined {
     const region = target.closest?.<HTMLElement>("[data-chrome-region]")?.dataset.chromeRegion;
     return region === "header" || region === "footer" ? region : undefined;
   }
@@ -942,7 +948,7 @@ export class DatumBuilderChromePanelElement extends BuilderPanelElement {
   // --- focus across a repaint ---------------------------------------------------
 
   private focusKeyFor(element: HTMLElement): string | undefined {
-    const region = element.closest?.<HTMLElement>("[data-chrome-region]")?.dataset.chromeRegion ?? "";
+    const region = element.closest<HTMLElement>("[data-chrome-region]")?.dataset.chromeRegion ?? "";
     const parts = FOCUS_KEY_ATTRIBUTES.filter((name) => element.dataset[name] !== undefined).map(
       (name) => `${name}=${element.dataset[name]}`
     );
@@ -1002,9 +1008,9 @@ export class DatumBuilderChromePanelElement extends BuilderPanelElement {
     this.bound = true;
 
     this.root.addEventListener("click", (event) => {
-      const target = event.target as Element;
+      const target = event.target as EventTargetLike;
       // A prompt is modal while it is up, so its buttons are the only clicks that can arrive.
-      const answer = unsavedAnswerOf(target);
+      const answer = unsavedAnswerOf(event.target);
       if (answer) {
         this.ctrl?.answerUnsavedChangesPrompt(answer);
         return;
@@ -1120,7 +1126,7 @@ export class DatumBuilderChromePanelElement extends BuilderPanelElement {
   }
 
   /** Add, move and remove, each landing focus where the author goes next. */
-  private handleRegionClick(target: Element): void {
+  private handleRegionClick(target: EventTargetLike): void {
     const region = this.ctrl ? this.regionOf(target) : undefined;
     if (!region) {
       return;

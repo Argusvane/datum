@@ -240,7 +240,6 @@ export async function runBuilder(config: BuilderConfig): Promise<BuilderRun> {
   let original: StoredForm | undefined;
   let created = false;
   let fatal: unknown;
-  let setupDone: boolean;
   let modified = false;
 
   const checkpoint = (): void => {
@@ -300,7 +299,6 @@ export async function runBuilder(config: BuilderConfig): Promise<BuilderRun> {
         `the base fixture was saved but a valid submission is not accepted by the form's check (${check.observation.kind === "refusal" ? `${check.observation.refusal}: ${check.observation.detail.slice(0, 240)}` : "the verdict refused a valid submission"}): open the form to the suite's account, switch anti-spam off, make sure the journey "main" exists`
       );
     }
-    setupDone = true;
 
     // The vectors.
     const selected = selectedVectors(catalogue, config);
@@ -330,10 +328,10 @@ export async function runBuilder(config: BuilderConfig): Promise<BuilderRun> {
     }
 
     // The restored base fixture must still judge (the final proof that no hostile save left the form unusable).
-    if (setupDone && ctx.dirty) {
+    if (ctx.dirty) {
       await restoreBase(ctx);
     }
-    if (setupDone && selected.some((vector) => BUILDER_SPECS[vector.id] !== undefined)) {
+    if (selected.some((vector) => BUILDER_SPECS[vector.id] !== undefined)) {
       const final = await host.submit(ctx, "final/submit");
       ctx.chained.push({ row: "restored-base-submit", observation: final.observation, status: final.response.status });
       if (final.observation.kind !== "verdict" || !final.observation.accepted) {
@@ -563,7 +561,7 @@ async function runRow(ctx: BuilderCtx, vector: Vector, row: BuilderRow): Promise
     if (ctx.saves >= ctx.config.maxSaves && (spec.method ?? "POST") === "POST") {
       throw new SaveBudgetExhausted(ctx.config.maxSaves);
     }
-    if (ctx.host.name === "submissions" && ctx.stored === undefined) {
+    if (ctx.stored === undefined) {
       ctx.stored = await ctx.host.readBack(ctx, `page ${label} baseline`);
     }
     const before = ctx.stored;

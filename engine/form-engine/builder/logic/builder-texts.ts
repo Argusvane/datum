@@ -1288,7 +1288,7 @@ export function builderTemplateParts(key: BuilderTextKey, options?: BuilderTextO
   const parts: BuilderTemplatePart[] = [];
   let last = 0;
   for (const match of template.matchAll(SLOT_PATTERN)) {
-    const at = match.index ?? 0;
+    const at = match.index;
     if (at > last) {
       parts.push({ text: template.slice(last, at) });
     }

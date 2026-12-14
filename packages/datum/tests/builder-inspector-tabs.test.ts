@@ -383,7 +383,7 @@ describe("inspector JSON editing", () => {
     expect(root.querySelector('[data-problem="json"]')!.textContent).toContain("The type cannot change");
     typeJson(root, JSON.stringify({ ...json, children: { content: [] } }, null, 2));
     await until(() =>
-      root.querySelector('[data-problem="json"]')?.textContent?.includes("children are edited on the canvas")
+      root.querySelector('[data-problem="json"]')?.textContent.includes("children are edited on the canvas")
     );
     expect(controller(element).hasPendingChanges("fullName")).toBe(false);
   });
@@ -451,9 +451,7 @@ describe("inspector JSON editing", () => {
     expect(controller(element).draftProperty("root", "title")).toBe("Renamed");
     // The root's id stays: the form's id is its identity's, not this node's to change.
     typeJson(form(), JSON.stringify({ ...renamed, id: "other" }));
-    await until(() =>
-      form().querySelector('[data-problem="json"]')?.textContent?.includes("The ID cannot change here")
-    );
+    await until(() => form().querySelector('[data-problem="json"]')?.textContent.includes("The ID cannot change here"));
     expect(controller(element).draftId("root")).toBe("root");
   });
 });

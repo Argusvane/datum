@@ -60,7 +60,9 @@ async function mount(): Promise<DatumBuilderElement> {
   const element = document.createElement("datum-builder") as DatumBuilderElement;
   element.options = { initialRoot: formRoot() };
   document.body.append(element);
-  await until(() => renderer(element)?.shadowRoot?.querySelector('[data-component-id="fullName"]'));
+  await until(() =>
+    (renderer(element) as HTMLElement | null)?.shadowRoot?.querySelector('[data-component-id="fullName"]')
+  );
   canvasEl(element).previewing = true;
   await until(() => !canvasEl(element).shadowRoot!.querySelector<HTMLElement>("[data-try-panel]")!.hidden);
   return element;
@@ -91,7 +93,9 @@ describe("Host values in Try it's Settings", () => {
       }
     };
     document.body.append(element);
-    await until(() => renderer(element)?.shadowRoot?.querySelector('[data-component-id="fullName"]'));
+    await until(() =>
+      (renderer(element) as HTMLElement | null)?.shadowRoot?.querySelector('[data-component-id="fullName"]')
+    );
     expect(section(element).querySelector<HTMLElement>("[data-settings-host-reads]")!.hidden).toBe(true);
   });
 

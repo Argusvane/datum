@@ -22,6 +22,7 @@ import { resolveLocalizedText } from "../../core/localization/localized-text.js"
 import { ENGINE_VALIDATION_CODES } from "../../core/localization/validation-messages.js";
 import { readInlineOptions } from "../../core/schema/inline-options.js";
 import { DATA_GRID_COMPONENT_TYPE } from "../../core/schema/data-grid.js";
+import type { Journey } from "../../core/schema/journey.js";
 import type { ComponentNode, FormDefinition } from "../../core/schema/types.js";
 import { buildRowKeys, buildValuePaths, collectionPathOf, holdsData } from "../../core/tree/data-scope.js";
 import { formulaFieldKind, type FormulaFieldKind } from "../formula/formula-fields.js";
@@ -138,7 +139,8 @@ export function createTestsCompletions(
   const entriesOf = (): FieldEntry[] => fieldEntries(root(), localeOf());
   const entryOf = (path: string): FieldEntry | undefined => entriesOf().find((entry) => entry.path === path);
 
-  const journeys = (): NonNullable<NonNullable<FormDefinition["journey"]>["journeys"]> =>
+  // Read as the author's file holds it: a journey there may have no `pages` yet.
+  const journeys = (): ReadonlyArray<Omit<Journey, "pages"> & Partial<Pick<Journey, "pages">>> =>
     definition()?.journey?.journeys ?? [];
 
   return {
@@ -574,7 +576,7 @@ function statementSlot(tokens: readonly Tok[], none: TestsSlot): TestsSlot {
 /** `add row to c with key = value, key = value`: the part after `with`. */
 function rowWithSlot(rest: readonly Tok[], collection: string, none: TestsSlot): TestsSlot {
   let i = 0;
-  while (true) {
+  for (;;) {
     if (i >= rest.length) {
       return { ...none, wants: ["rowKey"], collection };
     }

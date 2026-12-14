@@ -89,9 +89,7 @@ describe("<datum-form> under Trusted Types", () => {
         await until(() => element.renderer?.shadowRoot?.querySelector("form"));
         const root = element.shadowRoot as ShadowRoot;
         expect(root.querySelector("style")).toBeNull();
-        const rules = (root.adoptedStyleSheets ?? []).flatMap((sheet) =>
-          Array.from(sheet.cssRules, (rule) => rule.cssText)
-        );
+        const rules = root.adoptedStyleSheets.flatMap((sheet) => Array.from(sheet.cssRules, (rule) => rule.cssText));
         expect(rules.some((rule) => rule.startsWith(":host") && rule.includes("display: block"))).toBe(true);
       }
     );

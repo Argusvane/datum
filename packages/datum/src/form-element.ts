@@ -1027,7 +1027,7 @@ export class DatumFormElement extends ElementBase {
     return this.featuresValue ? [...this.featuresValue] : undefined;
   }
 
-  public set features(value: FormFeaturesInput | undefined) {
+  public set features(value: FormFeaturesInput | null | undefined) {
     const previous = this.featuresValue;
     if (value === undefined || value === null) {
       this.featuresValue = undefined;
@@ -1064,7 +1064,7 @@ export class DatumFormElement extends ElementBase {
     return this.agentAccessValue;
   }
 
-  public set agentAccess(value: AgentAccess | undefined) {
+  public set agentAccess(value: AgentAccess | null | undefined) {
     if (value !== undefined && value !== null && !(AGENT_ACCESS_VALUES as readonly unknown[]).includes(value)) {
       throw new TypeError(agentAccessError(value));
     }
@@ -1685,7 +1685,7 @@ export class DatumFormElement extends ElementBase {
   }
 
   public set mode(value: DatumFormMode) {
-    if (value !== "interactive" && value !== "readonly") {
+    if (value !== "interactive" && (value as string) !== "readonly") {
       // The attribute refuses the same values; the form keeps the mode it has.
       reportError(this, "mode.invalid", `mode must be "interactive" or "readonly", not "${String(value)}"`);
       return;
@@ -1889,7 +1889,7 @@ export class DatumFormElement extends ElementBase {
     return this.dataSourcesValue;
   }
 
-  public set dataSources(value: DatumFormDataSources | undefined) {
+  public set dataSources(value: DatumFormDataSources | null | undefined) {
     if (value === undefined || value === null) {
       this.dataSourcesValue = undefined;
     } else {
@@ -2458,7 +2458,7 @@ export class DatumFormElement extends ElementBase {
       const ask = this.inFlightAsk;
       return ask !== undefined &&
         !this.dispatchingSubmit &&
-        ask.runtime?.submitWaitsOnHost?.() !== true &&
+        ask.runtime?.submitWaitsOnHost() !== true &&
         sameSubmitAsk(ask, this.submitAsk(options))
         ? this.inFlight
         : Promise.reject(
@@ -2731,7 +2731,7 @@ export class DatumFormElement extends ElementBase {
    * page offering a choice.
    */
   public get printRenditions(): PrintRenditionsOffered {
-    const print = readPrintConfiguration(this.definitionValue?.root?.configuration);
+    const print = readPrintConfiguration(this.definitionValue?.root.configuration);
     return { offered: [...print.renditions], default: print.defaultRendition };
   }
 
@@ -3783,10 +3783,13 @@ export class DatumFormElement extends ElementBase {
       this.reportChunkLoadFailure(error);
       throw error;
     }
-    if (!this.pdfSupportValue) {
-      this.pdfSupportValue = support;
-      this.applyPdfSupport();
+    // A pdfSupport the page assigned while the module loaded is kept.
+    const assigned = this.pdfSupportValue as DatumPdfSupport | undefined;
+    if (assigned) {
+      return assigned;
     }
+    this.pdfSupportValue = support;
+    this.applyPdfSupport();
     return this.pdfSupportValue;
   }
 
@@ -3840,7 +3843,7 @@ export class DatumFormElement extends ElementBase {
     const supported = supportedLocaleCodes(localization);
     let asked: string | string[] = requested;
     if (requested.trim().toLowerCase() === "auto") {
-      const nav = typeof navigator === "undefined" ? undefined : navigator;
+      const nav = typeof navigator === "undefined" ? undefined : (navigator as Partial<Navigator>);
       let languages: string[] = [];
       if (nav?.languages?.length) {
         languages = [...nav.languages];

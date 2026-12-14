@@ -230,7 +230,7 @@ describe("the design-system files the pages publish", () => {
         const url = typeof item === "string" ? item : item.url;
         const listed = binding.host.scripts.find((script) => scriptFile(script) === url.split("/").pop());
         const classic = typeof item === "object" && item.classic === true;
-        expect(typeof listed === "object" && listed.classic === true, `${binding.id}: ${url} classic`).toBe(classic);
+        expect(typeof listed === "object", `${binding.id}: ${url} classic`).toBe(classic);
         expect(
           Object.keys((typeof listed === "object" && listed.attributes) || {}).sort(),
           `${binding.id}: ${url} attributes`
@@ -395,7 +395,7 @@ describe("the words keep the scope", () => {
     // The words a visitor reads: string literals of the sources (not addresses), the text of the pages and the docs.
     const literals = (source: string): string[] =>
       [...source.matchAll(/"((?:[^"\\\n]|\\.)*)"|`((?:[^`\\]|\\.)*)`/g)]
-        .map((match) => match[1] ?? match[2] ?? "")
+        .map((match: Array<string | undefined>) => match[1] ?? match[2] ?? "")
         .filter((text) => !/^https?:/.test(text));
     const words = (html: string): string => html.replace(/<[^>]*>/g, " ");
     const sources = [

@@ -64,7 +64,6 @@ export function createButtonsFeature(): LiveFeature {
         const busy = live.busy();
         if (
           wrapper === null ||
-          wrapper === undefined ||
           componentId === undefined ||
           action === "" ||
           disabled(target) ||

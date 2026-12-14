@@ -436,7 +436,7 @@ describe("<datum-form-builder> file actions", () => {
       el.definition = sampleDefinition();
     });
     await ready(element);
-    const message = (): string => q(element, "[data-file-error-message]").textContent ?? "";
+    const message = (): string => q(element, "[data-file-error-message]").textContent;
     const alert = q(element, "[data-file-error]");
 
     chooseFile(element, new File(["these are my notes"], "notes.txt"));

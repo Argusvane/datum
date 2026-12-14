@@ -203,7 +203,7 @@ describe("<datum-form> when the Check answers chunk cannot be imported", () => {
     await until(() => list(element));
     watch.stop();
     expect(heading(element)).toContain("Check your answers");
-    expect(shadow(element)!.getElementById("check__review-name")?.querySelector("dd")?.textContent?.trim()).toBe("Ada");
+    expect(shadow(element)!.getElementById("check__review-name")?.querySelector("dd")?.textContent.trim()).toBe("Ada");
     // The Check answers heading was never drawn without its list.
     expect(watch.emptyDraws).toBe(0);
     expect(errors).toHaveLength(1);

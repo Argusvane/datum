@@ -53,7 +53,9 @@ export type BuilderDropIntent = MoveExistingIntent | InsertTemplateIntent;
  * window: two builders' forms can hold the same ids.
  */
 export function newDragSource(): string {
-  const random = globalThis.crypto?.randomUUID?.();
+  // Missing in an older or a non-secure page.
+  const crypto = globalThis.crypto as Partial<Crypto> | undefined;
+  const random = crypto?.randomUUID?.();
   return random ?? `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
 }
 
@@ -73,7 +75,13 @@ export function deserializeDragPayload(raw: string): BuilderDragPayload | undefi
     return undefined;
   }
   try {
-    const parsed = JSON.parse(raw) as Partial<BuilderDragPayload> | null;
+    // Another page can set this MIME type: any field may hold anything.
+    const parsed = JSON.parse(raw) as {
+      kind?: unknown;
+      componentId?: unknown;
+      source?: unknown;
+      component?: unknown;
+    } | null;
     if (
       parsed !== null &&
       typeof parsed === "object" &&

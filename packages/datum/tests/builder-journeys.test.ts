@@ -520,7 +520,7 @@ describe("<datum-form-builder> journeys", () => {
     // New journey, as the palette starts it, from the form's page: the Journeys overview comes
     // up and the popover opens over it, the form still the page's mode.
     expect(element.builder!.newDocument("journeys", "journey")).toBe(true);
-    await until(() => popover() && !popover().hidden);
+    await until(() => (popover() as HTMLElement | null) && !popover().hidden);
     expect(element.builder!.mode).toBe("form");
     expect(element.builder!.workspace).toBe("journeys");
     // The dialog says what it makes, and offers the one start: an empty step, none of the form's shapes.
@@ -577,7 +577,7 @@ describe("<datum-form-builder> journeys", () => {
     await until(() => element.journeyMode !== undefined);
     const popover = (): HTMLElement => shell(element).querySelector<HTMLElement>("[data-journey-add-popover]")!;
     expect(element.builder!.newDocument("journeys", "journey")).toBe(true);
-    await until(() => popover() && !popover().hidden);
+    await until(() => (popover() as HTMLElement | null) && !popover().hidden);
     popover().querySelector<HTMLElement>('[data-journey-add="blank"]')!.click();
     await until(() => element.journeyMode!.journeys.length === 1 && element.journeyMode!.ready);
     const canvasRoot = shell(element).querySelector("datum-builder-canvas")!.shadowRoot!;
@@ -777,7 +777,7 @@ describe("<datum-form-builder> journeys", () => {
     element.builder!.setWorkspace("journeys");
     expect(element.builder!.newDocument("journeys", "journey")).toBe(true);
     const popover = (): HTMLElement => shell(element).querySelector<HTMLElement>("[data-journey-add-popover]")!;
-    await until(() => popover() && !popover().hidden);
+    await until(() => (popover() as HTMLElement | null) && !popover().hidden);
     // Focus starts in the Name box, which goes down with the popover.
     expect(deepActive()).toBe(popover().querySelector("[data-journey-add-name]"));
     popover().querySelector<HTMLElement>('[data-journey-add="blank"]')!.click();
@@ -1048,7 +1048,7 @@ describe("<datum-form-builder> journeys", () => {
     document.addEventListener("datum-form-action", listen);
     try {
       journeySubmit(tryFormRoot(element)!)!.click();
-      await until(() => tryJourneyCard(element)?.textContent?.includes("would submit"));
+      await until(() => tryJourneyCard(element)?.textContent.includes("would submit"));
       expect(heard).toEqual([]);
     } finally {
       document.removeEventListener("datum-form-action", listen);
@@ -1090,7 +1090,7 @@ describe("<datum-form-builder> journeys", () => {
     expect(runtime.journeyView()!.pageId).toBe(news);
 
     journeySubmit(tryFormRoot(element)!)!.click();
-    await until(() => tryJourneyCard(element)?.textContent?.includes("needs attention"));
+    await until(() => tryJourneyCard(element)?.textContent.includes("needs attention"));
     expect(runtime.journeyView()!.pageId).toBe(start);
     await until(() => tryHeading(element).includes("Start"));
   });
@@ -1585,7 +1585,7 @@ describe("<datum-form-builder> journeys", () => {
     element.builder!.setWorkspace("journeys");
     expect(element.builder!.newDocument("journeys")).toBe(true);
     const popover = (): HTMLElement => shell(element).querySelector<HTMLElement>("[data-journey-add-popover]")!;
-    await until(() => popover() && !popover().hidden);
+    await until(() => (popover() as HTMLElement | null) && !popover().hidden);
     // One popover, one start, named "Journey" whatever the pointer rests on.
     expect(popover().getAttribute("aria-label")).toBe("New journey");
     const nameBox = (): HTMLInputElement => popover().querySelector<HTMLInputElement>("[data-journey-add-name]")!;
@@ -1623,7 +1623,7 @@ describe("<datum-form-builder> journeys", () => {
 
     // Enter in the Name box starts the same journey.
     element.builder!.newDocument("journeys");
-    await until(() => popover() && !popover().hidden);
+    await until(() => (popover() as HTMLElement | null) && !popover().hidden);
     const before = element.journeyMode!.journeys.length;
     nameBox().dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
     await until(() => element.journeyMode!.journeys.length === before + 1 && element.journeyMode!.ready);
@@ -1807,7 +1807,7 @@ describe("<datum-form-builder> journeys", () => {
     type("back");
     expect(section("wording").open).toBe(true);
     const backRow = [...section("wording").querySelectorAll<HTMLElement>(".property-row")].find((row) =>
-      row.textContent?.includes("Back button")
+      row.textContent.includes("Back button")
     );
     expect(backRow?.hidden).toBe(false);
     await new Promise((resolve) => setTimeout(resolve, 0));
@@ -2319,7 +2319,7 @@ describe("panels on a journey", () => {
     const root = element.builder!.shadowRoot!.querySelector<HTMLElement>(".outline")!.shadowRoot!;
     expect(root.querySelector(".tree-note")!.textContent).toContain("journey");
     expect(root.querySelector(".tree-note")!.textContent).not.toContain("canvas");
-    const metas = [...root.querySelectorAll(".tree-meta")].map((el) => el.textContent ?? "");
+    const metas = [...root.querySelectorAll(".tree-meta")].map((el) => el.textContent);
     expect(metas.length).toBeGreaterThan(0);
     for (const meta of metas) {
       const [type, id] = meta.split(" · ");
@@ -2653,7 +2653,9 @@ describe("the Step view's inspector (forms and steps)", () => {
     rig.journey().requestSelect(rig.page.id);
     expect(propsEl(rig.element).controller).toBe(rig.form);
     expect(prompt(rig.element)).toBeTruthy();
-    expect(labelBox(rig.element)?.value ?? rig.form.draftProperty("fullName", "label")).toBe("Your full name");
+    expect(
+      (labelBox(rig.element) as HTMLInputElement | null)?.value ?? rig.form.draftProperty("fullName", "label")
+    ).toBe("Your full name");
     // Keep editing puts the journey's selection back on the placement.
     answer(rig.element, "stay");
     expect(rig.journey().selectedComponentId()).toBe(rig.placementId);
@@ -3369,7 +3371,9 @@ describe("the Journey panel's findings card, the blank start and the settings", 
     mode.controller.setDraftProperty(first, "title", "About you, once more");
     await Promise.resolve();
     expect(
-      watcher.takeRecords().filter((record) => (record.target as Element).closest?.("[data-mode-findings]"))
+      watcher
+        .takeRecords()
+        .filter((record) => (record.target as Partial<Pick<Element, "closest">>).closest?.("[data-mode-findings]"))
     ).toHaveLength(0);
     watcher.disconnect();
   });

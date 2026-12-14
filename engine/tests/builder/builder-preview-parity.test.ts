@@ -235,7 +235,7 @@ describe("BuilderPreviewRuntime", () => {
     const preview = new BuilderPreviewRuntime(ROOT, { dataSourceResolver: emptyResolver });
     const { root } = await drawn(preview);
     const options = [...(field(root, "country")?.querySelectorAll("option") ?? [])].map((option) =>
-      option.textContent?.trim()
+      option.textContent.trim()
     );
     expect(options).toEqual(["Select…"]);
   });

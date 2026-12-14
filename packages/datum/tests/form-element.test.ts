@@ -111,7 +111,7 @@ describe("<datum-form>", () => {
 
     // A binding that draws the native number box keeps it, bounds and all (Datum draws text).
     element.binding = createDatumBinding({ controls: { number: "number" } });
-    await until(() => control(form, "age")?.type === "number");
+    await until(() => (control(form, "age") as HTMLInputElement | null)?.type === "number");
     expect(age().getAttribute("min")).toBe("0");
     type(age(), "7");
     await until(() => element.values.age === 7);
@@ -347,7 +347,7 @@ describe("<datum-form>", () => {
     const formError = () =>
       [...(summaryOf(form)?.querySelectorAll("li") ?? [])].find((item) => item.querySelector("a") === null);
     await until(() => formError());
-    expect(formError()!.textContent?.trim()).toBe("The form could not be sent.");
+    expect(formError()!.textContent.trim()).toBe("The form could not be sent.");
     expect(control(form, "fullName")!.getAttribute("aria-invalid")).toBe("false");
     await until(() => inSummary(form));
 
@@ -408,7 +408,7 @@ describe("<datum-form>", () => {
       el.definition = sampleDefinition();
     });
     const form = await paintedForm(element);
-    await until(() => form.textContent?.includes("Nom complet"));
+    await until(() => form.textContent.includes("Nom complet"));
     expect(element.runtime!.state().locale).toBe("fr-CA");
     expect(form.querySelector("[data-locale-switch]")).toBeTruthy();
   });
@@ -671,7 +671,11 @@ describe("<datum-form>", () => {
     const own = { id: "wc-switch", label: "Switch", components: {} } as LiveBinding;
     element.binding = own;
     element.setAttribute("mode", "readonly");
-    await until(() => element.renderer!.drawnBinding === own && box(form, "fullName")?.hasAttribute("data-readonly"));
+    await until(
+      () =>
+        element.renderer!.drawnBinding === own &&
+        (box(form, "fullName") as HTMLElement | null)?.hasAttribute("data-readonly")
+    );
     expect(element.renderer!.mode).toBe("readonly");
     expect(element.runtime).toBe(runtime);
     expect(element.values.fullName).toBe("Ada");
@@ -1732,7 +1736,7 @@ describe("<datum-form> a submission in flight", () => {
 
     // And a page clears one itself.
     element.setNotice({ kind: "info", message: "Saved for later." });
-    await until(() => noticeOf(form)?.textContent?.includes("Saved for later."));
+    await until(() => noticeOf(form)?.textContent.includes("Saved for later."));
     element.setNotice(undefined);
     expect(noticeOf(form)).toBeNull();
   });
@@ -2014,7 +2018,7 @@ describe("<datum-form heading-level>", () => {
     });
     const form = await paintedForm(element);
     const levelOf = (text: string): string | undefined =>
-      [...form.querySelectorAll("h1, h2, h3, h4, h5, h6")].find((heading) => heading.textContent?.trim() === text)
+      [...form.querySelectorAll("h1, h2, h3, h4, h5, h6")].find((heading) => heading.textContent.trim() === text)
         ?.tagName;
     // The form's title sits at the level the page says. (A panel's title stays at the renderer's
     // default level for now: nested group levels do not follow heading-level yet.)
@@ -2174,13 +2178,13 @@ describe("<datum-form> a theme or html block loaded from data", () => {
     // The host's extras (the builder canvas's chrome styles) are the renderer's own property.
     element.renderer!.extraStyles = ".x { color: red } </style><img src=x onerror=window.AUDIT_XSS=1>";
     await until(() =>
-      Array.from(form.querySelectorAll("style")).some((style) => style.textContent?.includes(".x { color: red }"))
+      Array.from(form.querySelectorAll("style")).some((style) => style.textContent.includes(".x { color: red }"))
     );
     expect(danger(form)).toEqual([]);
     expect(form.querySelectorAll("img, script")).toHaveLength(0);
     expect((window as unknown as Record<string, unknown>).AUDIT_XSS).toBeUndefined();
     // The sheets are text in a sheet (set as text, never parsed as markup), so a closing tag cannot end one.
-    const sheets = Array.from(form.querySelectorAll("style")).map((style) => style.textContent ?? "");
+    const sheets = Array.from(form.querySelectorAll("style")).map((style) => style.textContent);
     expect(sheets.some((text) => text.includes(".x { color: red }"))).toBe(true);
     // A token with markup in it never reached the root's style attribute.
     expect(form.querySelector("form")!.getAttribute("style") ?? "").not.toContain("onerror");
@@ -2302,7 +2306,7 @@ describe("<datum-form> data sources: paint first, time out, surface", () => {
     expect(box(shadow(), "country").getAttribute("data-source")).toBe("error");
     const note = box(shadow(), "country").querySelector("[data-source-note]")!;
     expect(note.textContent).toContain("The choices could not be loaded");
-    expect(control(shadow(), "country")?.getAttribute("aria-describedby")).toContain(note.id);
+    expect((control(shadow(), "country") as HTMLElement | null)?.getAttribute("aria-describedby")).toContain(note.id);
     expect(shadow().querySelector("[aria-busy]")).toBeNull();
     expect(optionLabels(shadow())).toEqual(["Select…"]);
     expect(control(shadow(), "name")).not.toBeNull();
@@ -2349,7 +2353,7 @@ describe("<datum-form> data sources: paint first, time out, surface", () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
     const total = MAX_DATA_SOURCE_ITEMS + 25;
     const { shadow } = mountSource(Array.from({ length: total }, (_, i) => ({ value: `v${i}`, label: `Label ${i}` })));
-    await until(() => box(shadow(), "country")?.getAttribute("data-source") === "truncated");
+    await until(() => (box(shadow(), "country") as HTMLElement | null)?.getAttribute("data-source") === "truncated");
     expect(shadow().querySelectorAll("select option").length).toBe(MAX_DATA_SOURCE_ITEMS + 1);
     expect(box(shadow(), "country").querySelector("[data-source-note]")?.textContent).toBe(
       `Showing the first ${MAX_DATA_SOURCE_ITEMS} of ${total} choices.`

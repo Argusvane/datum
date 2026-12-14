@@ -205,9 +205,7 @@ export function editOptionsOf(canvas: CanvasInternals, componentId: string): voi
 export function openOptionsEditorOn(canvas: CanvasInternals, componentId: string): void {
   canvas.dispatchEvent(new CustomEvent("canvas-edit-selection", { bubbles: true, composed: true }));
   const scope = canvas.getRootNode() as ParentNode;
-  (
-    scope.querySelector?.(DATUM_BUILDER_PROPERTIES_TAG) as DatumBuilderPropertiesElement | null | undefined
-  )?.editOptions(componentId);
+  (scope.querySelector(DATUM_BUILDER_PROPERTIES_TAG) as DatumBuilderPropertiesElement | null)?.editOptions(componentId);
 }
 
 // --- Move to... and the keyboard move mode ----------------------------------------

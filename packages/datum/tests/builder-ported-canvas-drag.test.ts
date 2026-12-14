@@ -248,6 +248,6 @@ describe("what the canvas panel says and the element re-emits", () => {
     toggle.click();
     await until(() => gated());
     await settle();
-    expect(canvasElOf(element).previewing).toBe(false);
+    expect(canvasElOf(element)!.previewing).toBe(false);
   });
 });

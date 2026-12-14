@@ -64,11 +64,12 @@ export function decidingRuleKind(code: string, params?: Record<string, unknown>)
  * the whole model for a yes or no and cannot disagree with it.
  */
 export function decidingRule(root: ComponentNode, componentId: string, kind: TestsRuleKind): boolean {
-  const node = findNode(root, componentId);
-  if (node === undefined || node.rules === undefined || node.rules === null) {
+  // Read as the author's file holds it: `rules` there may be `null`.
+  const rules = findNode(root, componentId)?.rules as ComponentNode["rules"] | null;
+  if (rules === undefined || rules === null) {
     return false;
   }
-  const source = (node.rules as Record<string, unknown>)[RULE_KEY[kind]];
+  const source = (rules as Record<string, unknown>)[RULE_KEY[kind]];
   return source !== undefined && source !== null;
 }
 

@@ -15,7 +15,7 @@ import { textKey } from "./features.js";
 import { syncOverviewBack } from "./workspace-surfaces.js";
 import { applyTestsCount } from "./tests-wiring.js";
 import { syncSheets, syncSaveCue, syncTopRow } from "./phone-tier.js";
-import { renderAddRail } from "./shell-dom.js";
+import { drawnParts, renderAddRail } from "./shell-dom.js";
 import { syncBar } from "./bar-controls.js";
 import { placeModeActions, renderDocuments } from "./modes-and-documents.js";
 import { applyWorkspaceCounts } from "./workspaces.js";
@@ -52,9 +52,6 @@ export const SHELL_GLYPHS: ReadonlyArray<DatumIconName> = [
  */
 export function applyShellTexts(shell: ShellInternals): void {
   const root = shell.rootNode;
-  if (!root) {
-    return;
-  }
   for (const panel of SHELL_PANELS) {
     const item = root.querySelector<HTMLElement>(`[data-strip] [data-panel="${panel.id}"]`);
     if (!item) {
@@ -90,27 +87,25 @@ export function applyShellTexts(shell: ShellInternals): void {
   if (shell.modeMap.size > 0) {
     renderAddRail(shell);
   }
-  if (shell.ctrl) {
-    // The sources list and the width and theme tooltips are built from the controller's state.
-    shell.sourcesSignature = undefined;
-    syncBar(shell);
-    placeModeActions(shell);
-    // What the code (not a data-t key) writes: the tabs' problem names, the file menu, the full-window button, the document label, the drawer.
-    applyWorkspaceCounts(shell);
-    syncFileActions(shell);
-    syncSaveCue(shell);
-    syncFullWindow(shell);
-    renderDocuments(shell);
-    syncTopRow(shell);
-    if (shell.menuOpen) {
-      shell.renderMenu();
-    }
+  // The sources list and the width and theme tooltips are built from the controller's state.
+  shell.sourcesSignature = undefined;
+  syncBar(shell);
+  placeModeActions(shell);
+  // What the code (not a data-t key) writes: the tabs' problem names, the file menu, the full-window button, the document label, the drawer.
+  applyWorkspaceCounts(shell);
+  syncFileActions(shell);
+  syncSaveCue(shell);
+  syncFullWindow(shell);
+  renderDocuments(shell);
+  syncTopRow(shell);
+  if (shell.menuOpen) {
+    shell.renderMenu();
   }
 }
 
 /** The form's controller words its own messages (class-name checks, catalog row labels) in the builder's locale and catalog. */
 export function syncControllerWords(shell: ShellInternals): void {
-  shell.ctrl?.setTextWords({ locale: shell.textLocaleValue, catalog: () => shell.textCatalogValue });
+  shell.ctrl.setTextWords({ locale: shell.textLocaleValue, catalog: () => shell.textCatalogValue });
 }
 
 /** Hands the builder's locale and catalog to the panels and surfaces that draw their own words. */
@@ -141,7 +136,8 @@ export function applyPanelTexts(shell: ShellInternals): void {
 /** Hands the wired functions and the reference link to every panel that writes or lists formulas. */
 export function applyFormulaFunctions(shell: ShellInternals): void {
   const source = shell.formulaFunctionsValue;
-  if (shell.canvasEl) {
+  const parts = drawnParts(shell);
+  if (parts.canvasEl) {
     // The canvas preview parses and evaluates a rule calling a plugin function.
     shell.canvasEl.formulaFunctions = source;
   }
@@ -155,13 +151,13 @@ export function applyFormulaFunctions(shell: ShellInternals): void {
     shell.logicEl.locale = shell.textLocaleValue;
     shell.logicEl.catalog = shell.textCatalogValue;
   }
-  if (shell.propertiesEl) {
+  if (parts.propertiesEl) {
     shell.propertiesEl.formulaFunctions = source;
     shell.propertiesEl.formulaReferenceHref = shell.formulaReferenceHrefValue;
     shell.propertiesEl.textLocale = shell.textLocaleValue;
     shell.propertiesEl.textCatalog = shell.textCatalogValue;
   }
-  if (shell.formSettingsEl) {
+  if (parts.formSettingsEl) {
     shell.formSettingsEl.formulaFunctions = source;
     shell.formSettingsEl.formulaReferenceHref = shell.formulaReferenceHrefValue;
     shell.formSettingsEl.textLocale = shell.textLocaleValue;

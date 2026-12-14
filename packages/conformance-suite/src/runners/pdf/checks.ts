@@ -604,7 +604,7 @@ export async function checkSealedSignature(ctx: CheckContext): Promise<Outcome> 
 
 const LONG_FORM = formWith([{ id: "ta", type: "textarea", configuration: { label: "Story" } }]);
 const errorText = (error: unknown): string =>
-  `${(error as { code?: string })?.code ?? ""} ${error instanceof Error ? error.message : String(error)}`;
+  `${(error as { code?: string } | null | undefined)?.code ?? ""} ${error instanceof Error ? error.message : String(error)}`;
 
 /** OUT-13: an answer past the layout's character cap is cut with a marker and a warning; a document past the page cap is refused, not rendered. */
 export async function checkRenderCaps(ctx: CheckContext): Promise<Outcome> {

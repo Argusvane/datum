@@ -556,7 +556,7 @@ describe("conditions on PDF layouts in the builder", () => {
     // The formula follows the rename in place, the author's spelling kept.
     expect(layout.draftProperty(layout.rootId(), "when")).toBe('wantsNews = "yes"');
     // The box shows the new id, and the next edit keeps it rather than writing the old one back.
-    await until(() => conditionBox(element)?.value === 'wantsNews = "yes"');
+    await until(() => (conditionBox(element) as HTMLTextAreaElement | null)?.value === 'wantsNews = "yes"');
     const box = conditionBox(element);
     box.value = 'wantsNews = "no"';
     box.dispatchEvent(new Event("input", { bubbles: true }));
@@ -653,7 +653,7 @@ describe("conditions on PDF layouts in the builder", () => {
       previewing: boolean;
       previewRuntime(): { setValue(path: string, value: unknown): void };
     };
-    await until(() => canvas.previewRuntime?.());
+    await until(() => (canvas as { previewRuntime?(): unknown }).previewRuntime?.());
     canvas.previewing = true;
     canvas.previewRuntime().setValue("subscribe", true);
     const button = () => canvas.shadowRoot!.querySelector<HTMLElement>("[data-try-pdf]");

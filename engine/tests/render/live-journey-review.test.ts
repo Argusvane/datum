@@ -109,7 +109,7 @@ describe("a Check answers page: Datum's drawing", () => {
     quiet();
     const m = await onCheck();
     const css = (): string =>
-      Array.from((m.root.adoptedStyleSheets ?? []) as Iterable<CSSStyleSheet>)
+      Array.from(m.root.adoptedStyleSheets)
         .flatMap((sheet) => [...sheet.cssRules].map((rule) => rule.cssText))
         .join("\n") + [...m.root.querySelectorAll("style")].map((s) => s.textContent).join("\n");
     expect(css()).toContain(".datum-form__review-row");
@@ -407,9 +407,7 @@ describe("a Check answers page with no Check answers kit", () => {
     expect(m.root.querySelector('[data-component-id="declare"]')).not.toBeNull();
     expect(text(m.root.querySelector("[data-journey-continue]"))).toBe("Submit");
     expect(
-      [...m.root.querySelectorAll("style")].some((style) =>
-        (style.textContent ?? "").includes(".datum-form__review-list")
-      )
+      [...m.root.querySelectorAll("style")].some((style) => style.textContent.includes(".datum-form__review-list"))
     ).toBe(false);
     expect(m.errors).toEqual([]);
   });

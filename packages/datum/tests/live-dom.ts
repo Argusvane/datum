@@ -7,9 +7,14 @@
 
 const esc = (id: string): string => id.replace(/"/g, '\\"');
 
+/** The field's wrapper, or null where the form draws no such field. */
+function boxOrNull(root: ParentNode, id: string): HTMLElement | null {
+  return root.querySelector<HTMLElement>(`[data-component-id="${esc(id)}"]`);
+}
+
 /** The field's wrapper: the element that carries its state hooks. */
 export function box(root: ParentNode, id: string): HTMLElement {
-  return root.querySelector<HTMLElement>(`[data-component-id="${esc(id)}"]`) as HTMLElement;
+  return boxOrNull(root, id) as HTMLElement;
 }
 
 export function boxes(root: ParentNode, id: string): HTMLElement[] {
@@ -18,17 +23,17 @@ export function boxes(root: ParentNode, id: string): HTMLElement[] {
 
 /** The field's text, number, date or other single control (the first form control inside its box). */
 export function control<T extends HTMLElement = HTMLInputElement>(root: ParentNode, id: string): T {
-  return (box(root, id)?.querySelector<T>("input, select, textarea") ?? null) as T;
+  return (boxOrNull(root, id)?.querySelector<T>("input, select, textarea") ?? null) as T;
 }
 
 /** The field's `<input>` of the given type (a radio or a checkbox of a group is picked with `value`). */
 export function inputOf(root: ParentNode, id: string, type: string, value?: string): HTMLInputElement {
   const selector = value === undefined ? `input[type="${type}"]` : `input[type="${type}"][value="${value}"]`;
-  return (box(root, id)?.querySelector<HTMLInputElement>(selector) ?? null) as HTMLInputElement;
+  return (boxOrNull(root, id)?.querySelector<HTMLInputElement>(selector) ?? null) as HTMLInputElement;
 }
 
 export function selectOf(root: ParentNode, id: string): HTMLSelectElement {
-  return (box(root, id)?.querySelector("select") ?? null) as HTMLSelectElement;
+  return (boxOrNull(root, id)?.querySelector("select") ?? null) as HTMLSelectElement;
 }
 
 export function container(root: ParentNode, id: string): HTMLElement {
@@ -37,7 +42,7 @@ export function container(root: ParentNode, id: string): HTMLElement {
 
 /** Whether the field's box says it is invalid (the state hook, not a class). */
 export function invalid(root: ParentNode, id: string): boolean {
-  return box(root, id)?.hasAttribute("data-invalid") ?? false;
+  return boxOrNull(root, id)?.hasAttribute("data-invalid") ?? false;
 }
 
 /** The words a control's `aria-describedby` points at, joined (what a screen reader reads after its name). */
@@ -46,7 +51,7 @@ export function describedBy(element: Element): string {
   return (element.getAttribute("aria-describedby") ?? "")
     .split(/\s+/)
     .filter(Boolean)
-    .map((id) => root.getElementById(id)?.textContent?.trim() ?? "")
+    .map((id) => root.getElementById(id)?.textContent.trim() ?? "")
     .join(" ")
     .trim();
 }
@@ -58,7 +63,7 @@ export function nameOf(element: Element): string {
   if (labelled) {
     return labelled
       .split(/\s+/)
-      .map((id) => root.getElementById(id)?.textContent?.replace(/\s+/g, " ").trim() ?? "")
+      .map((id) => root.getElementById(id)?.textContent.replace(/\s+/g, " ").trim() ?? "")
       .join(" ")
       .trim();
   }
@@ -101,7 +106,7 @@ export function noticeOf(root: ParentNode): HTMLElement | null {
 
 /** The text of the first heading inside `scope`. */
 export function headingText(scope: ParentNode | null): string | undefined {
-  return scope?.querySelector("h1, h2, h3, h4, h5, h6")?.textContent?.trim();
+  return scope?.querySelector("h1, h2, h3, h4, h5, h6")?.textContent.trim();
 }
 
 /**
@@ -111,7 +116,7 @@ export function headingText(scope: ParentNode | null): string | undefined {
 function journeyForward(root: ParentNode, name: string): HTMLElement | null {
   return (
     [...root.querySelectorAll<HTMLElement>("[data-journey-continue]")].find(
-      (button) => button.textContent?.trim() === name
+      (button) => button.textContent.trim() === name
     ) ?? null
   );
 }
@@ -147,7 +152,7 @@ export function summaryLinks(root: ParentNode): HTMLAnchorElement[] {
  */
 export function statusLinesSaying(root: ParentNode, text: string): HTMLElement[] {
   return [...root.querySelectorAll<HTMLElement>('[role="status"]:not([tabindex]), [aria-hidden="true"]')].filter(
-    (element) => element.textContent?.trim() === text && !element.parentElement?.closest(`[aria-hidden="true"]`)
+    (element) => element.textContent.trim() === text && !element.parentElement?.closest(`[aria-hidden="true"]`)
   );
 }
 
@@ -159,7 +164,7 @@ export function receiptsTitled(root: ParentNode, title: string): HTMLElement[] {
   const heading = (element: Element): string | undefined =>
     element
       .querySelector("h1, h2, h3, h4, h5, h6")
-      ?.textContent?.replace(/^\w+: /, "")
+      ?.textContent.replace(/^\w+: /, "")
       .trim();
   return [...root.querySelectorAll<HTMLElement>('[role][tabindex="-1"], [aria-hidden="true"]')].filter(
     (element) => element.closest("[data-datum-summary]") === null && heading(element) === title

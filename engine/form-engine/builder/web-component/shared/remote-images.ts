@@ -65,7 +65,8 @@ export function holdRemotePdfImages(
 
 /** The page a document's pictures are read against: its base address and its origin. */
 export function pageOf(doc: Document): { href: string; origin: string } {
-  return { href: doc.baseURI ?? "", origin: doc.location?.origin ?? "" };
+  // A document with no browsing context (a parsed one) has no location.
+  return { href: doc.baseURI, origin: (doc.location as Location | null)?.origin ?? "" };
 }
 
 /** The remote pictures with an address under `root` (`root` itself when it is one). */
@@ -150,11 +151,11 @@ export function remoteImageCreationScope(
 export function guardRemoteImages(root: ParentNode & Node, options: RemoteImageGuardOptions): () => void {
   const page = (): { href: string; origin: string } => ({
     href: root.ownerDocument?.baseURI ?? "",
-    origin: root.ownerDocument?.location?.origin ?? ""
+    origin: (root.ownerDocument?.location as Location | null | undefined)?.origin ?? ""
   });
 
   const loadButton = (image: Element): HTMLButtonElement => {
-    const button = (image.ownerDocument ?? document).createElement("button");
+    const button = image.ownerDocument.createElement("button");
     button.type = "button";
     button.setAttribute("data-remote-load", "");
     button.textContent = options.words().load;
@@ -178,7 +179,7 @@ export function guardRemoteImages(root: ParentNode & Node, options: RemoteImageG
   // carries the same text with its remote urls emptied. A repaint that rewrites the text is held again.
   const holdCss = (): void => {
     root.querySelectorAll<HTMLElement>("style").forEach((style) => {
-      const text = style.textContent ?? "";
+      const text = style.textContent;
       const parked = style.getAttribute("data-remote-css");
       if (parked !== null && text === withoutRemoteCssUrls(parked)) {
         return;
@@ -244,7 +245,7 @@ export function guardRemoteImages(root: ParentNode & Node, options: RemoteImageG
   };
 
   const onClick = (event: Event): void => {
-    const target = event.target as Element | null;
+    const target = event.target as Partial<Element> | null;
     if (!target?.closest?.("[data-remote-load]")) {
       return;
     }

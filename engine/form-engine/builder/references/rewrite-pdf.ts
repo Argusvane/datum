@@ -51,7 +51,8 @@ export function renameInExpressionTree(value: unknown, from: string, to: string)
     const path = renameFormulaPath(value.path, from, to);
     return path === value.path ? value : { ...value, path };
   }
-  let changed = false;
+  // Set inside the callback below, which the narrowing from this assignment cannot see.
+  let changed = false as boolean;
   const entries = Object.entries(value).map(([key, item]) => {
     const renamed = renameInExpressionTree(item, from, to);
     changed ||= renamed !== item;
@@ -78,7 +79,8 @@ export function renamePlaceholdersIn(
   if (!isRecord(value)) {
     return value;
   }
-  let changed = false;
+  // Set inside the callback below, which the narrowing from this assignment cannot see.
+  let changed = false as boolean;
   const next = Object.fromEntries(
     Object.entries(value).map(([locale, text]) => {
       const renamed = typeof text === "string" ? renamePlaceholderPaths(text, from, to, dataPath, rowCollection) : text;

@@ -21,7 +21,7 @@ import { canvasTryable, syncBarTry } from "./try-it-wiring.js";
 import { syncDocumentLock } from "./layout-and-scheme.js";
 import { shownDeep, backToOverview } from "./workspace-surfaces.js";
 import { textKey } from "./features.js";
-import { hostPanels, hostStripItems } from "./shell-dom.js";
+import { drawnParts, hostPanels, hostStripItems } from "./shell-dom.js";
 import { closeMenu, openMenu } from "./phone-menu-drawer.js";
 
 /** The sheet up on a phone: one at a time. */
@@ -43,14 +43,15 @@ export function putPhoneSheetsAway(shell: ShellInternals): void {
   shell.rootNode.querySelector<HTMLElement>("[data-menu-drawer]")?.toggleAttribute("hidden", true);
   shell.moreOpen = false;
   shell.rootNode.querySelector<HTMLElement>("[data-more-sheet]")?.toggleAttribute("hidden", true);
+  const parts = drawnParts(shell);
   if (shell.resultsOpen) {
     shell.resultsOpen = false;
-    shell.canvasEl?.removeAttribute("data-results-open");
+    parts.canvasEl?.removeAttribute("data-results-open");
   }
-  if (shell.canvasEl?.previewing) {
+  if (parts.canvasEl?.previewing) {
     shell.canvasEl.previewing = false;
   }
-  if (shell.propertiesEl && !shell.propertiesEl.collapsed) {
+  if (parts.propertiesEl && !shell.propertiesEl.collapsed) {
     foldInspector(shell, true);
   }
 }
@@ -62,7 +63,7 @@ export function putPhoneSheetsAway(shell: ShellInternals): void {
  * "From the page"). Shown only while the state is `"unsaved"`.
  */
 export function syncSaveCue(shell: ShellInternals): void {
-  const cue = shell.rootNode?.querySelector<HTMLElement>("[data-save-cue]");
+  const cue = shell.rootNode.querySelector<HTMLElement>("[data-save-cue]");
   if (!cue) {
     return;
   }
@@ -83,7 +84,7 @@ export function syncSaveCue(shell: ShellInternals): void {
 
 /** Turns the phone tier on or off: the parts are told, the host's bar slots move, the sheets put away. */
 export function setPhone(shell: ShellInternals, on: boolean): void {
-  if (on === shell.phone || !shell.wrapEl) {
+  if (on === shell.phone) {
     return;
   }
   shell.phone = on;
@@ -99,7 +100,7 @@ export function setPhone(shell: ShellInternals, on: boolean): void {
     shell.menuOpen = false;
     shell.moreOpen = false;
     shell.resultsOpen = false;
-    shell.canvasEl?.removeAttribute("data-results-open");
+    shell.canvasEl.removeAttribute("data-results-open");
     shell.rootNode.querySelector<HTMLElement>("[data-menu-drawer]")?.toggleAttribute("hidden", true);
     shell.rootNode.querySelector<HTMLElement>("[data-more-sheet]")?.toggleAttribute("hidden", true);
   }
@@ -157,7 +158,7 @@ export function moveHostSlots(shell: ShellInternals, on: boolean): void {
       ...PHONE_HOST_SLOTS.map((name) => shell.rootNode.querySelector<HTMLElement>(`.bar-end slot[name="${name}"]`))
         .filter((slot): slot is HTMLElement => slot !== null)
         .map((slot): [HTMLElement, HTMLElement] => [slot, host]),
-      ...(shell.modeActionsEl ? [[shell.modeActionsEl, modeHost] as [HTMLElement, HTMLElement]] : [])
+      [shell.modeActionsEl, modeHost]
     ];
     for (const [part, into] of parts) {
       const marker = document.createComment("phone");
@@ -191,7 +192,8 @@ export function syncMenuHostSection(shell: ShellInternals): void {
   const heading = shell.rootNode.querySelector<HTMLElement>("[data-menu-mode-heading]");
   if (modeSection && heading) {
     const mode = shell.activeMode;
-    const shown = shell.phone && mode.id !== PRIMARY_BUILDER_MODE && (shell.modeActionsEl?.childElementCount ?? 0) > 0;
+    const shown =
+      shell.phone && mode.id !== PRIMARY_BUILDER_MODE && (drawnParts(shell).modeActionsEl?.childElementCount ?? 0) > 0;
     modeSection.hidden = !shown;
     const label = modeLabel(shell, mode);
     if (heading.textContent !== label) {
@@ -209,7 +211,7 @@ export function workspaceCount(shell: ShellInternals, id: BuilderWorkspace): num
 export function syncPhone(shell: ShellInternals): void {
   // Try it on the bar follows the same changes (the workspace, the mode, a surface, the features) at every width.
   syncBarTry(shell);
-  if (!shell.wrapEl || (!shell.phone && !shell.phoneTouched)) {
+  if (!drawnParts(shell).wrapEl || (!shell.phone && !shell.phoneTouched)) {
     return;
   }
   syncTopRow(shell);
@@ -222,7 +224,7 @@ export function syncPhone(shell: ShellInternals): void {
 
 /** The top row (spec 3.1): Menu named by the workspace and its problems, or a designer's back title. */
 export function syncTopRow(shell: ShellInternals): void {
-  if (!shell.phone || !shell.wrapEl) {
+  if (!shell.phone || !drawnParts(shell).wrapEl) {
     return;
   }
   const id = shell.workspaceValue;
@@ -331,7 +333,7 @@ export function syncBottomBar(shell: ShellInternals): void {
     return;
   }
   // Try it is on the top row, on every canvas that has it: the Form's and a designer's open document.
-  const trying = canvasTryable(shell) && shell.canvasEl?.previewing === true;
+  const trying = canvasTryable(shell) && shell.canvasEl.previewing;
   // Results are the Try it panel's phone form: no panel (the `try-it` feature left out), no Results.
   results.hidden = !trying || !shell.featureEnabled("try-it");
   results.setAttribute("aria-expanded", String(shell.resultsOpen));
@@ -404,7 +406,7 @@ function arrangeStrip(shell: ShellInternals, shown: readonly HTMLElement[] | und
 
 /** The sheet up on a phone, if any; one at a time, in this order of precedence. */
 export function currentSheet(shell: ShellInternals): PhoneSheet | undefined {
-  if (!shell.phone || !shell.wrapEl) {
+  if (!shell.phone || !drawnParts(shell).wrapEl) {
     return undefined;
   }
   if (shell.menuOpen) {
@@ -463,7 +465,7 @@ export function sheetKey(shell: ShellInternals, kind: PhoneSheet | undefined): s
  * semantics, everything behind it inert, and focus into it and back to what opened it.
  */
 export function syncSheets(shell: ShellInternals): void {
-  const wrap = shell.wrapEl;
+  const wrap = drawnParts(shell).wrapEl;
   if (!wrap) {
     return;
   }
@@ -506,7 +508,7 @@ export function syncSheets(shell: ShellInternals): void {
       side.removeAttribute("aria-label");
     }
   }
-  const props = shell.propertiesEl;
+  const props = drawnParts(shell).propertiesEl;
   if (props) {
     if (kind === "props") {
       props.setAttribute("role", "dialog");
@@ -585,7 +587,7 @@ export function returnFocus(shell: ShellInternals, opener: HTMLElement | undefin
 
 /** The Try it results sheet's own panel, in the canvas's shadow root (it is redrawn there, so asked for each time). */
 export function resultsPanel(shell: ShellInternals): HTMLElement | undefined {
-  return shell.canvasEl?.shadowRoot?.querySelector<HTMLElement>("[data-try-panel]") ?? undefined;
+  return drawnParts(shell).canvasEl?.shadowRoot?.querySelector<HTMLElement>("[data-try-panel]") ?? undefined;
 }
 
 /** Moves focus into the results sheet, to its title (the same place Try again sends it). */
@@ -611,7 +613,7 @@ export function focusResultsSheet(shell: ShellInternals): void {
  * into the canvas's shadow root, which the shell cannot style from outside.
  */
 export function syncResultsSheet(shell: ShellInternals, on: boolean): void {
-  const canvas = shell.canvasEl;
+  const canvas = drawnParts(shell).canvasEl;
   if (canvas) {
     // The grabber is drawn by the canvas, from these (it redraws the panel): height and words.
     canvas.toggleAttribute("data-results-tall", on && shell.resultsTall);
@@ -889,7 +891,7 @@ export function setResults(shell: ShellInternals, open: boolean): void {
     return;
   }
   shell.resultsOpen = next;
-  shell.canvasEl?.toggleAttribute("data-results-open", next);
+  shell.canvasEl.toggleAttribute("data-results-open", next);
   syncPhone(shell);
 }
 
@@ -899,7 +901,7 @@ export function fitDesignerSoon(shell: ShellInternals): void {
     if (shell.phone && shell.activeMode.id !== PRIMARY_BUILDER_MODE) {
       // The canvas fits a fixed sheet wider than itself on its own; this is the
       // phone's nudge once the designer has drawn.
-      shell.canvasEl?.fitIfOverflowing();
+      shell.canvasEl.fitIfOverflowing();
     }
   }, 0);
 }
@@ -912,7 +914,7 @@ export function openMore(shell: ShellInternals): void {
   }
   list.innerHTML = shell.moreItems
     .map((item, index) => {
-      const label = item.getAttribute("aria-label") ?? item.getAttribute("title") ?? item.textContent?.trim() ?? "";
+      const label = item.getAttribute("aria-label") ?? item.getAttribute("title") ?? item.textContent.trim();
       const glyph =
         item.getRootNode() === shell.rootNode
           ? (item.querySelector(".glyph")?.innerHTML ?? "")

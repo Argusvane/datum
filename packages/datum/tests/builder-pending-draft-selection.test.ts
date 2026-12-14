@@ -96,7 +96,7 @@ describe("selecting another component with unapplied edits", () => {
     expect(inspector(element).activeElement).toBe(prompt(element)!.querySelector("[data-unsaved-save]"));
     expect(prompt(element)!.textContent).toContain("moving on");
     // The canvas has caught up with the text once the press was over.
-    await until(() => sheet(element).textContent?.includes("Changed name"));
+    await until(() => sheet(element).textContent.includes("Changed name"));
   });
 
   it("Apply commits the edit, then selects what was pressed", async () => {
@@ -125,7 +125,7 @@ describe("selecting another component with unapplied edits", () => {
     await until(() => controller.selectedComponentId() === "subscribe");
     expect(controller.getProperty("fullName", "label")).toBe("Full name");
     expect(controller.hasPendingChanges()).toBe(false);
-    await until(() => !sheet(element).textContent?.includes("Changed name"));
+    await until(() => !sheet(element).textContent.includes("Changed name"));
   });
 
   it("Keep editing stays on the component and puts the author back in the box, caret where it was", async () => {

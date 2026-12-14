@@ -47,7 +47,7 @@ export function mountJsonViewerAfter(
       source.insertAdjacentElement("afterend", host);
       const box = source.tagName === "TEXTAREA" ? (source as HTMLTextAreaElement) : undefined;
       const focused = box !== undefined && (box.getRootNode() as Document | ShadowRoot).activeElement === box;
-      const viewer = mountJsonViewer(host, box ? box.value : (source.textContent ?? ""), options);
+      const viewer = mountJsonViewer(host, box ? box.value : source.textContent, options);
       source.hidden = true;
       if (focused) {
         viewer.focus(box.selectionStart);

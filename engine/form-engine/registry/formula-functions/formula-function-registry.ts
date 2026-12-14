@@ -35,7 +35,8 @@ export class FormulaFunctionRegistry {
   private readonly byName = new Map<string, { contribution: FormulaFunctionContribution; plugin: string }>();
 
   public register(contribution: FormulaFunctionContribution, pluginId: string): void {
-    const name = contribution?.name;
+    // A plugin's list is JavaScript: an entry may be missing.
+    const name = (contribution as FormulaFunctionContribution | null | undefined)?.name;
     if (typeof name !== "string" || !NAME.test(name)) {
       throw new Error(`Formula function from plugin "${pluginId}" needs a name of letters, digits and underscores`);
     }

@@ -593,7 +593,9 @@ export function createTemplatePageViewer(options: TemplatePageViewerOptions): Te
   };
 
   const onPointerDown = (page: PageEntry, event: PointerEvent): void => {
-    if (event.button !== undefined && event.button !== 0) {
+    // An event made as a plain `Event` (a DOM with no `PointerEvent`) has no button.
+    const button = (event as Partial<PointerEvent>).button;
+    if (button !== undefined && button !== 0) {
       return;
     }
     const target = event.target as Element | null;
@@ -651,7 +653,7 @@ export function createTemplatePageViewer(options: TemplatePageViewerOptions): Te
         // No capture in this environment; the overlay's own move/up events still arrive.
       }
     }
-    page.overlay.focus?.();
+    page.overlay.focus();
   };
 
   const onPointerMove = (page: PageEntry, event: PointerEvent): void => {
@@ -819,7 +821,8 @@ export function createTemplatePageViewer(options: TemplatePageViewerOptions): Te
       drawAreas();
       const area = id === undefined ? undefined : areas.find((entry) => entry.id === id);
       if (area) {
-        areaBox(area)?.scrollIntoView?.({ block: "nearest" });
+        // A DOM with no layout (jsdom) has no `scrollIntoView`.
+        (areaBox(area) as Partial<SVGGElement> | null)?.scrollIntoView?.({ block: "nearest" });
       }
     },
     zoom,

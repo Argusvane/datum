@@ -255,7 +255,7 @@ export function buildPresentationIndex(
     if (level >= journeyMaxDepth()) {
       continue;
     }
-    for (const group of Object.values(node.children ?? {})) {
+    for (const group of Object.values<ComponentNode[] | null | undefined>(node.children ?? {})) {
       for (const child of group ?? []) {
         formStack.push(child);
         formLevels.push(level + 1);
@@ -304,7 +304,7 @@ export function buildPresentationIndex(
       if (level >= journeyMaxDepth()) {
         continue;
       }
-      for (const group of Object.values(node.children ?? {})) {
+      for (const group of Object.values<ComponentNode[] | null | undefined>(node.children ?? {})) {
         for (const child of group ?? []) {
           stack.push(child);
           levels.push(level + 1);
@@ -351,7 +351,7 @@ export function buildPresentationIndex(
    * left open ({@link OPENED}): {@link synthesize} walks its children.
    */
   const visit = (
-    held: PresentationNode | PresentationReference,
+    held: PresentationNode | PresentationReference | null,
     pageId: string,
     parentId: string | undefined
   ): { node: ComponentNode; mapped: boolean } | typeof OPENED | undefined => {
@@ -520,7 +520,9 @@ export function buildPresentationIndex(
     // A review page places no form component (`journeyOwnership`): nothing of the form is drawn
     // on it, and an own entry that would place one is dropped whole.
     const review = page.kind === "review";
-    for (const entry of page.components ?? []) {
+    const pageEntries: ReadonlyArray<NonNullable<Journey["pages"][number]["components"]>[number] | null> =
+      page.components ?? [];
+    for (const entry of pageEntries) {
       if (typeof entry === "string") {
         if (!review && formById[entry] !== undefined && entry !== root.id) {
           markDrawn(page.id, entry);

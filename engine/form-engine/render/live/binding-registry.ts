@@ -40,10 +40,10 @@ export interface BindingRegistration {
    * and by the builder's canvas when the binding is picked. Left out, the binding has none
    * registered (a registration replaces what an earlier one under the id said).
    */
-  assets?: LiveAssets | undefined;
+  assets?: LiveAssets | null | undefined;
 }
 
-type RegistryHolder = { [REGISTRY_KEY]?: Registry };
+type RegistryHolder = { [REGISTRY_KEY]?: Registry | undefined };
 
 function registry(): Registry {
   const holder = globalThis as RegistryHolder;
@@ -54,7 +54,7 @@ function isBinding(value: unknown): value is LiveBinding {
   if (value === null || typeof value !== "object") {
     return false;
   }
-  const candidate = value as Partial<LiveBinding>;
+  const candidate = value as { id?: unknown; components?: unknown };
   return (
     typeof candidate.id === "string" &&
     candidate.id.trim() !== "" &&
@@ -71,7 +71,7 @@ function isBinding(value: unknown): value is LiveBinding {
  */
 export function registerBinding(
   input: LiveBinding | readonly LiveBinding[],
-  registration: BindingRegistration = {}
+  registration: BindingRegistration | null = {}
 ): void {
   const list: readonly unknown[] = Array.isArray(input) ? input : [input];
   const { bindings, assets, listeners } = registry();

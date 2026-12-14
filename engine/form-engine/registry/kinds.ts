@@ -88,16 +88,21 @@ export function drawnBaseOf(
  * `gcds-tabs` holding children as tabs. The tree handed in is never changed, and comes back as
  * it is when the map renames nothing in it.
  */
-export function withBaseTypes(root: ComponentNode, kinds: Readonly<Record<string, string>> | undefined): ComponentNode {
+export function withBaseTypes(
+  root: ComponentNode,
+  kinds: Readonly<Record<string, string>> | null | undefined
+): ComponentNode {
   if (kinds === undefined || kinds === null || typeof kinds !== "object" || Object.keys(kinds).length === 0) {
     return root;
   }
   const rewrite = (node: ComponentNode): ComponentNode => {
     const base = typeof node.type === "string" ? drawnBaseOf(node, kinds) : node.type;
     let children: Record<string, ComponentNode[]> | undefined;
-    if (node.children !== undefined && node.children !== null && typeof node.children === "object") {
-      for (const slot of Object.keys(node.children)) {
-        const group = node.children[slot];
+    // A tree read from JSON may hold `null` for a slot map, a slot or a child.
+    const slots = node.children as Readonly<Record<string, unknown>> | null | undefined;
+    if (slots !== undefined && slots !== null && typeof slots === "object") {
+      for (const slot of Object.keys(slots)) {
+        const group = slots[slot];
         if (!Array.isArray(group)) {
           continue;
         }
@@ -123,7 +128,7 @@ export function withBaseTypes(root: ComponentNode, kinds: Readonly<Record<string
  * may not hold (`kernelIsKindBase`) are left out.
  */
 export function offeredKinds(
-  ...sources: ReadonlyArray<Readonly<Record<string, unknown>> | undefined>
+  ...sources: ReadonlyArray<Readonly<Record<string, unknown>> | null | undefined>
 ): Record<string, string> {
   const out: Record<string, string> = {};
   for (const source of sources) {
@@ -152,7 +157,7 @@ export function offeredKinds(
  * string `base` gives no entry, and the first definition of a type wins.
  */
 export function basesOf(
-  definitions: ReadonlyArray<{ readonly type: string; readonly base?: unknown }> | undefined
+  definitions: ReadonlyArray<{ readonly type: string; readonly base?: unknown } | null> | undefined
 ): Record<string, unknown> {
   const out: Record<string, unknown> = {};
   for (const definition of definitions ?? []) {
@@ -178,14 +183,15 @@ export function basesOf(
 /** Every type `root`'s tree uses, in tree order, each once. */
 function typesUsed(root: ComponentNode): string[] {
   const seen = new Set<string>();
-  const visit = (node: ComponentNode, depth: number): void => {
+  const visit = (node: ComponentNode | null, depth: number): void => {
     if (node === null || typeof node !== "object" || depth > 256) {
       return;
     }
     if (typeof node.type === "string") {
       seen.add(node.type);
     }
-    const children = node.children;
+    // A tree read from JSON may hold `null` for a slot map, a slot or a child.
+    const children = node.children as Readonly<Record<string, unknown>> | null | undefined;
     if (children !== undefined && children !== null && typeof children === "object") {
       for (const slot of Object.keys(children)) {
         const group = children[slot];
@@ -212,7 +218,7 @@ function typesUsed(root: ComponentNode): string[] {
 export function definitionKindsFor(
   root: ComponentNode,
   offered: Readonly<Record<string, string>> | undefined,
-  current?: Readonly<Record<string, string>> | undefined
+  current?: Readonly<Record<string, string>> | null | undefined
 ): Record<string, string> | undefined {
   const out: Record<string, string> = {};
   const held =

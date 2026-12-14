@@ -193,7 +193,7 @@ describe("the Pinned-by line", () => {
     openCard(surface, SHOW_EMAIL);
     surface.testsPins = () => [];
     element.textCatalog = { en: { "logic.pins.none": "Nothing checks this.", "logic.pins.write": "Add a check" } };
-    await until(() => pinsLine(surface)?.textContent?.includes("Nothing checks this."));
+    await until(() => pinsLine(surface)?.textContent.includes("Nothing checks this."));
     expect(pinsLine(surface)!.querySelector("[data-logic-write-test]")!.textContent).toBe("Add a check");
   });
 });

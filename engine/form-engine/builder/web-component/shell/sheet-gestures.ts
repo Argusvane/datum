@@ -325,7 +325,8 @@ export function attachSheetGestures(sheet: HTMLElement, options: SheetGestureOpt
 
   const capture = (event: PointerEvent): void => {
     try {
-      handle.setPointerCapture?.(event.pointerId);
+      // jsdom has no pointer capture.
+      (handle as Partial<HTMLElement>).setPointerCapture?.(event.pointerId);
     } catch {
       // A pointer that is already gone cannot be captured: the drag simply ends where it is.
     }

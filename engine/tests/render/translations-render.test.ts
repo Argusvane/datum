@@ -71,7 +71,7 @@ const labelOf = (root: ShadowRoot, componentId: string): string | undefined => {
   const control = root.querySelector<HTMLInputElement>(
     `[data-component-id="${componentId}"] :is(input, select, textarea)`
   );
-  return control?.labels?.[0]?.textContent?.replace(/\s+/g, " ").trim();
+  return control?.labels?.[0]?.textContent.replace(/\s+/g, " ").trim();
 };
 
 /** What describes the field's control (its hint, its error), by the ids it names. */
@@ -80,14 +80,14 @@ const describedOf = (root: ShadowRoot, componentId: string): string => {
   return (control?.getAttribute("aria-describedby") ?? "")
     .split(/\s+/)
     .filter((id) => id !== "")
-    .map((id) => root.getElementById(id)?.textContent?.trim() ?? "")
+    .map((id) => root.getElementById(id)?.textContent.trim() ?? "")
     .join(" ");
 };
 
 /** Every heading the form draws, in order. */
 const headings = (root: ShadowRoot): string[] =>
-  Array.from(root.querySelectorAll("h1, h2, h3, h4, h5, h6, [role=heading]")).map(
-    (heading) => heading.textContent?.trim() ?? ""
+  Array.from(root.querySelectorAll("h1, h2, h3, h4, h5, h6, [role=heading]")).map((heading) =>
+    heading.textContent.trim()
   );
 
 /** The language switcher: the one select that is no field's. */
@@ -102,13 +102,13 @@ describe("the renderer element words every text from the definition's map", () =
     const { root } = await mount(runtime);
     expect(labelOf(root, "fullName")).toContain("Full name");
     expect(headings(root)).toContain("Apply for a benefit");
-    expect(switcher(root)?.labels?.[0]?.textContent?.trim()).toBe("Language");
+    expect(switcher(root)?.labels[0]?.textContent.trim()).toBe("Language");
 
     runtime.setLocale("fr-CA");
     await wait(30);
     expect(labelOf(root, "fullName")).toContain("Nom complet");
     expect(headings(root)).toContain("Demander une prestation");
-    expect(switcher(root)?.labels?.[0]?.textContent?.trim()).toBe("Langue");
+    expect(switcher(root)?.labels[0]?.textContent.trim()).toBe("Langue");
     // The footer part has no French either.
     expect(words(root)).toContain("Need help? Call us.");
 
@@ -123,14 +123,14 @@ describe("the renderer element words every text from the definition's map", () =
   it("words an inline option by its value, and leaves one with no entry in the default language", async () => {
     const runtime = runtimeFor(intake);
     const { root } = await mount(runtime);
-    expect(root.querySelector('option[value="email"]')?.textContent?.trim()).toBe("Email");
+    expect(root.querySelector('option[value="email"]')?.textContent.trim()).toBe("Email");
     runtime.setLocale("fr-CA");
     await wait(30);
-    expect(root.querySelector('option[value="email"]')?.textContent?.trim()).toBe("Courriel");
-    expect(root.querySelector('option[value="sms"]')?.textContent?.trim()).toBe("Text message");
+    expect(root.querySelector('option[value="email"]')?.textContent.trim()).toBe("Courriel");
+    expect(root.querySelector('option[value="sms"]')?.textContent.trim()).toBe("Text message");
     runtime.setLocale("es");
     await wait(30);
-    expect(root.querySelector('option[value="email"]')?.textContent?.trim()).toBe("Correo electrónico");
+    expect(root.querySelector('option[value="email"]')?.textContent.trim()).toBe("Correo electrónico");
   });
 
   it("re-words a shown error when the locale switches, the form's own message and the field's own", async () => {

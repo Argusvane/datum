@@ -40,7 +40,7 @@ export function attachBuilderAgent(wrapper: DatumFormBuilderElement, signal: Abo
   let seenReady = wrapper.agentBuildState === "ready";
   const onChange = (event: Event): void => {
     // The form side's seed only: a designer's own document reports under its mode (pdf, journeys).
-    const detail = (event as CustomEvent<{ reason?: string; mode?: string }>).detail;
+    const detail = (event as CustomEvent<{ reason?: string; mode?: string } | undefined>).detail;
     if (detail?.reason !== "init" || (detail.mode !== undefined && detail.mode !== "form")) {
       return;
     }

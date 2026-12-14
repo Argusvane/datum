@@ -302,7 +302,7 @@ describe("a container on the canvas", () => {
 
   it("keeps its tabs live: a tab shows its panel and selects nothing", async () => {
     const { form, controller, renderer } = await mount();
-    const tab = [...form.querySelectorAll<HTMLElement>('[role="tab"]')].find((el) => el.textContent?.trim() === "B")!;
+    const tab = [...form.querySelectorAll<HTMLElement>('[role="tab"]')].find((el) => el.textContent.trim() === "B")!;
     tab.click();
     await settled(renderer);
     expect(controller.selectedComponentId()).toBeUndefined();
@@ -362,7 +362,7 @@ describe("steps on the canvas", () => {
     expect(node(form, "pages").classList.contains("db-node--container")).toBe(true);
     expect(node(form, "about").classList.contains("db-node--container")).toBe(true);
     expect(zoneItems(zone(form, "about", "content")!).map((item) => item.dataset.componentId)).toEqual(["first"]);
-    const text = (): string => canvas.shadowRoot!.querySelector("[data-stepper-text]")!.textContent ?? "";
+    const text = (): string => canvas.shadowRoot!.querySelector("[data-stepper-text]")!.textContent;
     expect(text()).toContain("About you");
     canvas.shadowRoot!.querySelector<HTMLButtonElement>('[data-stepper-go="1"]')!.click();
     await settled(renderer);

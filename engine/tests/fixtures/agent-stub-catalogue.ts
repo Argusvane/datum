@@ -219,7 +219,6 @@ function phaseTwoSeams(host: StubHost): Pick<AgentCatalogue<StubHost>, "link" | 
 }
 
 export function stubFormCatalogue(host: StubHost): AgentCatalogue<StubHost> {
-  let writing = false;
   let report: ((change: { paths: string[]; by: "agent" | "other" }) => void) | undefined;
   let gate: Promise<void> = Promise.resolve();
   let open: (() => void) | undefined;
@@ -240,13 +239,8 @@ export function stubFormCatalogue(host: StubHost): AgentCatalogue<StubHost> {
     host.lastSession = ctx.session;
   };
   const write = (path: string, value: unknown): void => {
-    writing = true;
-    try {
-      host.values[path] = value;
-      report?.({ paths: [path], by: writing ? "agent" : "other" });
-    } finally {
-      writing = false;
-    }
+    host.values[path] = value;
+    report?.({ paths: [path], by: "agent" });
   };
 
   const tools: AgentTool<Record<string, unknown>, StubHost>[] = [

@@ -37,7 +37,7 @@ function renameInExpressionTree(value: unknown, from: string, to: string): unkno
     const path = renameFormulaPath(value.path, from, to);
     return path === value.path ? value : { ...value, path };
   }
-  let changed = false;
+  let changed = false as boolean;
   const entries = Object.entries(value).map(([key, item]) => {
     const renamed = renameInExpressionTree(item, from, to);
     changed ||= renamed !== item;

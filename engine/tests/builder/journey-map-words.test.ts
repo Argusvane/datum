@@ -55,7 +55,7 @@ describe("the flow map's words", () => {
       pageName: (page) => pageName(page, index, "fr", { translations }, id)
     }));
     map.show(subjectOf(JOURNEY));
-    const text = map.element.textContent ?? "";
+    const text = map.element.textContent;
     expect(text).toContain("Vos coordonnées");
     // A page with no translation keeps its default-language title.
     expect(text).toContain("Your income");

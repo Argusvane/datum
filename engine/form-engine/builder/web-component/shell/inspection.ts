@@ -15,7 +15,7 @@ import { watchFormFields, watchFindings, panelOff } from "./features.js";
 import { modeSettingsGroups, modeLabel } from "./modes-and-documents.js";
 import { workspaceLabel } from "./workspaces.js";
 import { applyPanelIcons } from "./words-and-glyphs.js";
-import { renderAddRail } from "./shell-dom.js";
+import { drawnParts, renderAddRail } from "./shell-dom.js";
 import { hold, whileHeld } from "./held-facts.js";
 
 /**
@@ -93,7 +93,8 @@ export function listenModeInspect(shell: ShellInternals): void {
  * this (the form, the PDF designer) is left exactly as it was.
  */
 export function syncInspection(shell: ShellInternals): void {
-  if (!shell.propertiesEl || !shell.canvasEl) {
+  const parts = drawnParts(shell);
+  if (!parts.propertiesEl || !parts.canvasEl) {
     return;
   }
   const mode = shell.activeMode;

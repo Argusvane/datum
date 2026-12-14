@@ -806,7 +806,7 @@ const fc = {
   /** The element's "loading" line while it has no form to show (the element host only): its text, else null. */
   loadingLine(): string | null {
     const line = deepAll(need().host.shadowRoot as ShadowRoot, "[data-datum-loading]")[0];
-    return line ? (line.textContent ?? "") : null;
+    return line ? line.textContent : null;
   },
   composedHtml(): string {
     return serialize(need().host.shadowRoot as ShadowRoot);
@@ -846,7 +846,7 @@ const fc = {
         problems.push({ rule: "contract", message: `field ${field.key}: no wrapper in the DOM` });
         continue;
       }
-      const expectedPath = field.node.model.valuePath ?? field.state.valuePath;
+      const expectedPath = field.node.model.valuePath;
       if (wrapper.getAttribute("data-component-id") !== field.node.model.id) {
         problems.push({
           rule: "contract",

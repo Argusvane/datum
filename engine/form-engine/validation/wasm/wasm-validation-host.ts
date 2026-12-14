@@ -774,7 +774,10 @@ export class WasmValidationHost {
     this.instance.dispose?.();
   }
 
-  private assertStrictPolicy(policy: WasmSandboxPolicy): void {
+  // A plain-JS host can pass any policy: its flags are read as unknown.
+  private assertStrictPolicy(
+    policy: Readonly<Record<Exclude<keyof WasmSandboxPolicy, "allowedExternalDataKeys">, unknown>>
+  ): void {
     if (policy.allowNetwork || policy.allowFilesystem || policy.allowProcess || policy.allowEnvironment) {
       throw new Error("WASM validation policy must remain fully restricted.");
     }

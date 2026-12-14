@@ -138,7 +138,11 @@ export function normaliseOptions(raw: unknown, key: string): NormalisedOptions {
     if (prototype !== undefined) {
       throw prototypeRefusal(prototype);
     }
-    const option: NormalisedOptions["options"][number] = { value: entry.value, label: entry.label ?? entry.value };
+    // `isInlineOption` lets through an option with no label.
+    const option: NormalisedOptions["options"][number] = {
+      value: entry.value,
+      label: (entry.label as string | undefined) ?? entry.value
+    };
     if (entry.description !== undefined) {
       option.description = entry.description;
     }

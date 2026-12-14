@@ -221,7 +221,7 @@ export function journeyOwnNodeRule(
   ) {
     return "B";
   }
-  const configuration = node.configuration;
+  const configuration = node.configuration as PresentationNode["configuration"] | null;
   const settings: Record<string, unknown> =
     configuration !== null && typeof configuration === "object" && !Array.isArray(configuration) ? configuration : {};
   if (
@@ -507,7 +507,9 @@ export function journeyOwnership(root: ComponentNode, journey: Journey): Journey
   for (const page of journey.pages) {
     const members: string[] = [];
     const review = page.kind === "review";
-    for (const listedEntry of page.components ?? []) {
+    const listedEntries: ReadonlyArray<NonNullable<Journey["pages"][number]["components"]>[number] | null> =
+      page.components ?? [];
+    for (const listedEntry of listedEntries) {
       if (typeof listedEntry !== "string" && (listedEntry === null || typeof listedEntry !== "object")) {
         // Neither an id nor a node: nothing the shape check lets through, and nothing to place.
         continue;
@@ -550,9 +552,9 @@ export function journeyOwnership(root: ComponentNode, journey: Journey): Journey
         continue;
       }
       members.push(entry.id);
-      const nodes: Array<PresentationNode | PresentationReference> = [entry];
+      const nodes: Array<PresentationNode | PresentationReference | null> = [entry];
       while (nodes.length > 0) {
-        const node = nodes.pop() as PresentationNode | PresentationReference;
+        const node = nodes.pop() as PresentationNode | PresentationReference | null;
         if (node === null || typeof node !== "object") {
           continue;
         }
@@ -579,19 +581,19 @@ export function journeyOwnership(root: ComponentNode, journey: Journey): Journey
         const children: unknown = own.children;
         if (children !== undefined) {
           // A layout of the presentation's own: what it holds is placed, in document order.
-          const held: Array<PresentationNode | PresentationReference> = [];
+          const held: Array<PresentationNode | PresentationReference | null> = [];
           if (children !== null && typeof children === "object") {
             for (const slot of Object.keys(children)) {
               const group: unknown = (children as Record<string, unknown>)[slot];
               if (Array.isArray(group)) {
                 for (const child of group) {
-                  held.push(child as PresentationNode | PresentationReference);
+                  held.push(child as PresentationNode | PresentationReference | null);
                 }
               }
             }
           }
           for (let index = held.length - 1; index >= 0; index -= 1) {
-            nodes.push(held[index] as PresentationNode | PresentationReference);
+            nodes.push(held[index] as PresentationNode | PresentationReference | null);
           }
           continue;
         }
@@ -849,7 +851,7 @@ export function journeyStaticGraph(journey: Journey): {
       return;
     }
     const routes = page.routes ?? [];
-    let unconditional = false;
+    let unconditional = false as boolean;
     routes.forEach((route, routeIndex) => {
       const target = route.to === "$end" ? pages.length : indexOf[route.to];
       if (target === undefined || target <= index || unconditional) {

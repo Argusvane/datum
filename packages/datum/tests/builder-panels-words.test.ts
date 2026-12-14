@@ -309,9 +309,9 @@ describe("the hint clicked under the unsaved prompt", () => {
 describe("the canvas's preview toggle without Try it", () => {
   it("is named Preview, with no aria-label saying Try it", async () => {
     const element = await mount(definition(), (el) => el.setAttribute("features", "logic"));
-    const toggle = (): HTMLElement => shell(element).querySelector<HTMLElement>("[data-try-it]")!;
+    const toggle = (): HTMLElement | null => shell(element).querySelector<HTMLElement>("[data-try-it]");
     await until(() => toggle()?.textContent === "Preview");
-    expect(toggle().hasAttribute("aria-label")).toBe(false);
+    expect(toggle()!.hasAttribute("aria-label")).toBe(false);
     expect(canvas(element).querySelector("[data-try-panel]")!.hasAttribute("hidden")).toBe(true);
   });
 });

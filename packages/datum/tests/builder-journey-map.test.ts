@@ -311,7 +311,7 @@ describe("<datum-form-builder> journeys: the Map view", () => {
     // The bar says plain counts; the announcement says the longer line. No list of the journey in words stands
     // under the map: the items' names (each step's whole sentence) are its text alternative.
     expect(map.querySelector("[data-map-status]")!.textContent).toBe("3 steps");
-    await until(() => /3 steps · \d+ branch points?/.test(map.querySelector("[data-map-announce]")!.textContent ?? ""));
+    await until(() => /3 steps · \d+ branch points?/.test(map.querySelector("[data-map-announce]")!.textContent));
     expect(map.querySelector("[data-map-words], [data-map-list], .jm-alt, .jm-foot")).toBeNull();
     // Route 2 always matches, so nothing falls through the first step: no way of the next order leaves it.
     expect(map.querySelector(`[data-edge="next:${pages[0]!.id}"]`)).toBeNull();
@@ -671,7 +671,7 @@ describe("<datum-form-builder> journeys: the Map view", () => {
     expect(
       writes.map(
         (record) =>
-          `${record.type} ${record.attributeName ?? ""} ${(record.target as Element).getAttribute?.("data-map-item") ?? ""}`
+          `${record.type} ${record.attributeName ?? ""} ${(record.target as Partial<Pick<Element, "getAttribute">>).getAttribute?.("data-map-item") ?? ""}`
       )
     ).toEqual([]);
     expect(item(element, pages[1]!.id)!.classList.contains("is-selected")).toBe(true);

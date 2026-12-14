@@ -158,7 +158,7 @@ export function kernelClientDerived(
   const names = kernelRecord() as Record<string, true>;
   // The entries' keys taken on trust, in the order they were found.
   const entryOrder: string[] = [];
-  let found = false;
+  let found = false as boolean;
   function submitted(path: string): boolean {
     const value = kernelOwn(fold.submittable, path);
     return value !== undefined && value !== null;

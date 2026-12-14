@@ -1520,7 +1520,8 @@ export class FormRuntime {
         locale: request.locale ?? state.locale,
         values: this.orchestrator.formValues(state.values)
       });
-      const answer = await this.withinDataSourceTimeout(pending, sourceId);
+      // A provider is the host's: it may answer nothing.
+      const answer = await this.withinDataSourceTimeout<DataSourceResult | null | undefined>(pending, sourceId);
       // Ran and answered nothing: a failure, not "no source here".
       if (answer === undefined || answer === null) {
         throw new Error(`The data source "${sourceId}" answered nothing`);
@@ -1617,7 +1618,7 @@ export class FormRuntime {
             return undefined;
           }
           try {
-            const result = await this.withinDataSourceTimeout(
+            const result = await this.withinDataSourceTimeout<DataSourceResult | null | undefined>(
               Promise.resolve(sources.load(sourceId, undefined, context)),
               sourceId
             );

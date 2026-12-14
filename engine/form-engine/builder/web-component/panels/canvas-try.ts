@@ -32,7 +32,7 @@ function showingSourceIds(root: ComponentNode): Map<string, string> {
   const paths = buildValuePaths(root);
   const sources = new Map<string, string>();
   walkNodes(root, (node) => {
-    const data = (node.configuration as { data?: { sourceId?: unknown } } | undefined)?.data;
+    const data = (node.configuration as { data?: { sourceId?: unknown } | null } | undefined)?.data;
     const sourceId = data !== null && typeof data === "object" ? data.sourceId : undefined;
     const path = paths.get(node.id);
     if (typeof sourceId === "string" && sourceId !== "" && path !== undefined) {
@@ -177,7 +177,7 @@ function focusTryPanel(canvas: CanvasInternals): void {
  * it…", the journey map's shape), or after a failed load the failure with Try again.
  */
 export function renderTryPanel(canvas: CanvasInternals): void {
-  const panel = canvas.root?.querySelector<HTMLElement>("[data-try-panel]");
+  const panel = canvas.root.querySelector<HTMLElement>("[data-try-panel]");
   if (!panel || panel.hidden) {
     return;
   }
@@ -206,7 +206,7 @@ function trySettingsSource(canvas: CanvasInternals): BuilderController | undefin
 }
 
 export function onTryClick(canvas: CanvasInternals, path: HTMLElement[]): void {
-  if (path.some((el) => el?.dataset?.tryLoadRetry !== undefined)) {
+  if (path.some((el) => (el as Partial<HTMLElement>).dataset?.tryLoadRetry !== undefined)) {
     canvas.tryLoadFailed = false;
     canvas.tryRetried = true;
     renderTryPanel(canvas);
@@ -259,7 +259,7 @@ export async function agentTryIt(canvas: CanvasInternals, what: "check" | "Submi
   if (!tryIt) {
     throw new Error("The Try it panel could not be loaded.");
   }
-  const panel = canvas.root?.querySelector<HTMLElement>("[data-try-panel]");
+  const panel = canvas.root.querySelector<HTMLElement>("[data-try-panel]");
   if (!canvas.previewingValue || !panel || panel.hidden) {
     throw new Error(`Try it is not on, or ended before the ${what} ran.`);
   }

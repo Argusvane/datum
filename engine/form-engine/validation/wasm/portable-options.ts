@@ -353,7 +353,7 @@ export function kernelOptionSourceFree(configuration: unknown): boolean {
  * a choice of one, one with base `date` offers no options.
  */
 export function kernelOptionChoiceOf(
-  node: ComponentNode,
+  node: ComponentNode | null,
   baseOf?: (type: string) => string
 ): { kind: KernelOptionKind; sourceId?: string; free?: boolean; open?: true; options: string[] } | undefined {
   if (node === null || typeof node !== "object" || typeof node.type !== "string" || !kernelOptionHoldsOwnAnswer(node)) {
@@ -408,7 +408,10 @@ export function kernelOptionIsPlainText(node: unknown, baseOf?: (type: string) =
  * malformed tree: a children group that is not a list, or an entry that is not an object, is
  * passed over where the kernel would fail.
  */
-export function kernelOptionQuestions(root: ComponentNode, baseOf?: (type: string) => string): KernelOptionQuestions {
+export function kernelOptionQuestions(
+  root: ComponentNode | null,
+  baseOf?: (type: string) => string
+): KernelOptionQuestions {
   const questions: KernelOptionQuestion[] = [];
   const byShape = Object.create(null) as Record<string, number[]>;
   const byPath = Object.create(null) as Record<string, number[]>;
@@ -454,7 +457,7 @@ export function kernelOptionQuestions(root: ComponentNode, baseOf?: (type: strin
   }
 
   function walkChildren(node: ComponentNode, prefix: string): void {
-    const children = node.children;
+    const children: unknown = node.children;
     if (children === null || typeof children !== "object") {
       return;
     }
@@ -654,11 +657,11 @@ export function kernelOptionSnapshotValues(snapshot: unknown, sourceId: string):
  * at `info` which of them took a value unchecked.
  */
 export function kernelCheckOptions(
-  root: ComponentNode,
-  values: Record<string, unknown>,
+  root: ComponentNode | null,
+  values: Record<string, unknown> | null,
   snapshot: KernelOptionSnapshot | undefined,
-  log?: KernelOptionLog,
-  questions?: KernelOptionQuestions,
+  log?: KernelOptionLog | null,
+  questions?: KernelOptionQuestions | null,
   baseOf?: (type: string) => string,
   judged?: (componentId: string, key: string) => boolean,
   given?: unknown

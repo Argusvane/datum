@@ -58,7 +58,7 @@ export function hasPlaceholders(text: string): boolean {
  * nothing changes.
  */
 export function rewritePlaceholders(template: string, rewrite: (path: string) => string | null): string {
-  let changed = false;
+  let changed = false as boolean;
   const next = template.replace(PLACEHOLDER, (whole: string, inner: string) => {
     const path = inner.trim();
     const rewritten = rewrite(path);

@@ -45,13 +45,6 @@ export const GCDS_DATE_TYPE = "gcds-date";
 
 const TEXT_KEYS = { day: "dateDay", month: "dateMonth", year: "dateYear" } as const;
 
-const isoParts = (value: string): DateParts => {
-  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
-  return match
-    ? { year: match[1] as string, month: match[2] as string, day: match[3] as string }
-    : { year: "", month: "", day: "" };
-};
-
 /** The three boxes' values as they stand. */
 const readParts = (group: Element): DateParts => {
   const read = (part: PartName): string =>
@@ -80,7 +73,7 @@ export function createDate(
       hideLabel: "drawn"
     },
     template(s, on) {
-      const parts = s.parts ?? isoParts(s.value);
+      const parts = s.parts;
       const hint = hintOf(s);
       const invalid = s.invalid;
       // gcds-hint and gcds-error-message write their own ids (`hint-<id>`, `error-message-<id>`) in this same tree.
@@ -193,7 +186,7 @@ export function createDate(
     template: (s, on) => {
       // gcds-date-input's own format: two-digit month and day ("2026-05-14"), each part as typed otherwise.
       const pad = (part: string) => (/^\d$/.test(part) ? part.padStart(2, "0") : part);
-      const parts = s.parts ?? isoParts(s.value);
+      const parts = s.parts;
       const month = pad(parts.month);
       const day = pad(parts.day);
       const value = parts.year || month || day ? `${parts.year}-${month}-${day}` : "";

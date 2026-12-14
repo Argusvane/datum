@@ -186,7 +186,8 @@ export class DatumBuilderPaletteElement extends HTMLElementBase {
       const on = Number(option.dataset.paletteOption) === this.active;
       option.setAttribute("aria-selected", String(on));
       if (on) {
-        option.scrollIntoView?.({ block: "nearest" });
+        // A DOM with no layout (jsdom) has no `scrollIntoView`.
+        (option as Partial<HTMLElement>).scrollIntoView?.({ block: "nearest" });
       }
     }
     if (input) {
@@ -243,7 +244,7 @@ export class DatumBuilderPaletteElement extends HTMLElementBase {
     }
     this.bound = true;
     this.root.addEventListener("input", (event) => {
-      if ((event.target as HTMLElement).dataset?.paletteInput !== undefined) {
+      if ((event.target as Partial<HTMLElement>).dataset?.paletteInput !== undefined) {
         this.filter((event.target as HTMLInputElement).value);
       }
     });
@@ -259,7 +260,7 @@ export class DatumBuilderPaletteElement extends HTMLElementBase {
         this.move(key === "ArrowDown" ? 1 : -1);
       } else if (key === "Home" || key === "End") {
         if (
-          (event.target as HTMLElement).dataset?.paletteInput !== undefined &&
+          (event.target as Partial<HTMLElement>).dataset?.paletteInput !== undefined &&
           (event as KeyboardEvent).ctrlKey !== true
         ) {
           event.preventDefault();
@@ -282,7 +283,7 @@ export class DatumBuilderPaletteElement extends HTMLElementBase {
         return;
       }
       // A click on the backdrop (the dialog itself, outside its box) closes it.
-      if ((event.target as HTMLElement).dataset?.palette !== undefined) {
+      if ((event.target as Partial<HTMLElement>).dataset?.palette !== undefined) {
         this.close();
       }
     });

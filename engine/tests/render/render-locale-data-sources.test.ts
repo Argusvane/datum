@@ -44,7 +44,7 @@ function runtimeWith(dataSources?: DataSourceRuntime): FormRuntime {
 }
 
 const labelOf = (output: Awaited<ReturnType<typeof buildRuntimeRenderOutput>>): string | undefined =>
-  output.components.find((component) => component.id === "country")?.optionState?.items[0]?.label;
+  output.components.find((component) => component.id === "country")?.optionState.items[0]?.label;
 
 describe("a render in another locale than the runtime's", () => {
   it("asks the host's data sources in the render's locale, and keeps the answer under it", async () => {

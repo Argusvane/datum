@@ -5,7 +5,7 @@ const MAX_LOGS = 40;
 const MAX_TEXT = 2000;
 const MAX_JSON = 8192;
 
-const sizeOf = (value: unknown): number => JSON.stringify(value ?? null)?.length ?? 0;
+const sizeOf = (value: unknown): number => (JSON.stringify(value ?? null) as string | undefined)?.length ?? 0;
 
 /**
  * An observation as the report keeps it. A vector may legitimately provoke a 70,000-entry error

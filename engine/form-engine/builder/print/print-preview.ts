@@ -72,7 +72,8 @@ export function cssLengthPx(value: string | undefined): number {
 
 /** The measure a browser gives: each block's box against the top of the body's content. */
 export const measurePrintDocument: PrintMeasurer = (doc, margin) => {
-  const body = doc.body;
+  // A document still loading has no body yet.
+  const body = doc.body as HTMLElement | null;
   if (!body) {
     return { height: 0, blocks: [] };
   }
@@ -106,7 +107,7 @@ export const measurePrintDocument: PrintMeasurer = (doc, margin) => {
       }
     }
   }
-  const height = Math.max(doc.documentElement?.scrollHeight ?? 0, body.scrollHeight ?? 0);
+  const height = Math.max(doc.documentElement.scrollHeight, body.scrollHeight);
   return { height, blocks };
 };
 
@@ -169,7 +170,7 @@ export function selectableId(id: string | null | undefined): string | undefined 
  * component, walking out past a page's section. One reading for the click and the hover ring, so
  * the ring outlines exactly what a click would select.
  */
-export function selectableTarget(target: Element | null | undefined): string | undefined {
+export function selectableTarget(target: Partial<Element> | null | undefined): string | undefined {
   let element: Element | null = target?.closest?.("[data-component-id]") ?? null;
   while (element) {
     const id = selectableId(element.getAttribute("data-component-id"));
@@ -420,7 +421,7 @@ export class PrintPreview {
   private readonly clickListener = (event: Event): void => this.onClick(event);
 
   private onClick(event: Event): void {
-    const target = event.target as Element | null;
+    const target = event.target as Partial<Element> | null;
     // Nothing on the sheet is followed or worked: a link in static content included.
     event.preventDefault();
     const id = selectableTarget(target);
@@ -430,7 +431,7 @@ export class PrintPreview {
   }
 
   private readonly hoverListener = (event: Event): void => {
-    const target = event.target as Element | null;
+    const target = event.target as Partial<Element> | null;
     this.markHovered(selectableTarget(target));
   };
 

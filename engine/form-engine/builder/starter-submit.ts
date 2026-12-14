@@ -26,8 +26,9 @@ export function isStarterSubmitButton(node: ComponentNode): boolean {
     set.length === 2 &&
     label === "Submit" &&
     action === "submit" &&
-    Object.values(children ?? {}).every((group) => (group?.length ?? 0) === 0) &&
-    Object.values(rest).every((value) => value === undefined)
+    // A key written as `undefined` (a spread copy, a cast) counts as not set.
+    Object.values(children ?? {}).every((group: ComponentNode[] | undefined) => (group?.length ?? 0) === 0) &&
+    Object.values(rest).every((value: unknown) => value === undefined)
   );
 }
 

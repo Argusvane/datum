@@ -124,7 +124,9 @@ describe(seeded("the rewriters on the reference index rewrite as before"), () =>
         expect(JSON.stringify(next), `${name} step ${step}`).toBe(JSON.stringify(before));
         expect(next === current, `${name} step ${step}`).toBe(before === legacy);
         // Every journey and every entry on its own, whether or not the reader would accept it.
-        for (const journey of ((current as { journeys?: unknown[] } | undefined)?.journeys ?? []) as Journey[]) {
+        for (const journey of ((current as { journeys?: unknown[] } | undefined)?.journeys ?? []) as Array<
+          Journey | null | undefined
+        >) {
           if (!Array.isArray(journey?.pages)) {
             continue;
           }

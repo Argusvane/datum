@@ -164,7 +164,8 @@ export function drawingKindsOf(
   binding: Pick<LiveBinding, "kinds"> | undefined,
   definitionKinds: Readonly<Record<string, string>> | undefined
 ): Readonly<Record<string, string>> | undefined {
-  const own = binding?.kinds;
+  // A binding is a host's JavaScript object: its `kinds` may be anything.
+  const own = binding?.kinds as Readonly<Record<string, string>> | null | undefined;
   if (own === undefined || own === null || typeof own !== "object" || Object.keys(own).length === 0) {
     return definitionKinds;
   }

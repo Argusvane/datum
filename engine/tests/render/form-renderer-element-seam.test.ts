@@ -79,7 +79,7 @@ const typeInto = (box: HTMLInputElement, value: string): void => {
 /** Every heading drawn, as `h<level>:<text>`, in document order. */
 const headings = (root: ShadowRoot): string[] =>
   Array.from(root.querySelectorAll("h1, h2, h3, h4, h5, h6")).map(
-    (heading) => `${heading.localName}:${(heading.textContent ?? "").replace(/\s+/g, " ").trim()}`
+    (heading) => `${heading.localName}:${heading.textContent.replace(/\s+/g, " ").trim()}`
   );
 
 const fields = (): ComponentNode[] => [

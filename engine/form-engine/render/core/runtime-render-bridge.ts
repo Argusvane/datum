@@ -158,11 +158,12 @@ function presentationRender(runtime: RenderableRuntime): PresentationRender | un
       valuePathOverrides.set(node.id, path);
     }
     const configuration = node.configuration as Record<string, unknown> | undefined;
-    const marker = configuration?.presentation as { kind?: unknown } | undefined;
+    const marker = configuration?.presentation as { kind?: unknown } | null | undefined;
     if (marker !== null && typeof marker === "object" && marker.kind === "worked-out") {
       workedOutComponents.add(node.id);
     }
-    for (const group of Object.values(node.children ?? {})) {
+    // A tree read from JSON may hold `null` for a slot.
+    for (const group of Object.values<ComponentNode[] | null | undefined>(node.children ?? {})) {
       stack.push(...(group ?? []));
     }
   }

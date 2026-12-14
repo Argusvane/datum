@@ -30,7 +30,7 @@ export function renameLayoutLanguage(block: unknown, from: string, to: string): 
   if (!isRecord(block) || !Array.isArray(block.layouts)) {
     return block;
   }
-  let touched = false;
+  let touched = false as boolean;
   const layouts = block.layouts.map((layout: unknown) => {
     if (!isRecord(layout) || !isRecord(layout.accessibility) || layout.accessibility.lang !== from) {
       return layout;

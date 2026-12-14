@@ -422,7 +422,7 @@ export interface DatumTheme {
   numbers: TestNumbers;
 }
 
-const measured = facts as unknown as Record<string, TestNumbers & Partial<BindingNumbers>>;
+const measured = facts as unknown as Partial<Record<string, TestNumbers & Partial<BindingNumbers>>>;
 
 /** What `kit:check --binding datum` measured for Datum's own binding. */
 export const datumNumbers: TestNumbers = measured.datum!;

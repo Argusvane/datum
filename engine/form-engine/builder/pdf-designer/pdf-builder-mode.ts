@@ -816,7 +816,10 @@ class PdfBuilderModeImpl implements PdfBuilderMode {
     if (form !== this.heardForm) {
       this.formMutationOff?.();
       this.heardForm = form;
-      this.formMutationOff = form?.on?.("mutation", (event) => this.formSteps.heard(event));
+      // A host's stand-in for the form may hear nothing.
+      this.formMutationOff = (form as Partial<BuilderController> | undefined)?.on?.("mutation", (event) =>
+        this.formSteps.heard(event)
+      );
     }
     await this.ensureFresh();
     // As the Journeys mode: a designer that cannot load refuses the activation, the shell says so and stays where it was.
@@ -1372,7 +1375,8 @@ class PdfBuilderModeImpl implements PdfBuilderMode {
     // Opened as the person's click on its tab opens it — which reads a PDF whose read failed
     // again — unless a build is already under way, which would only be started over.
     let opened = (this.entries.get(id)?.builds ?? 0) > 0 ? undefined : false;
-    let threw = false;
+    // Set in the rejection handler below, which the narrowing from this assignment cannot see.
+    let threw = false as boolean;
     if (opened === false) {
       const opening = this.selectLayout(id).then(
         () => {
@@ -1802,9 +1806,11 @@ class PdfBuilderModeImpl implements PdfBuilderMode {
     // The layout the fields are made for: its designer disposed or rebuilt across the waits below gets no mappings.
     const ticket = hold(() => entry.token);
     let plan: TemplateFormFieldsPlan | undefined;
-    let held = false;
+    // Set in the callback below, which the narrowing from this assignment cannot see.
+    let held = false as boolean;
     const inserted = await new Promise<InsertComponentsResult>((resolve) => {
-      let ran = false;
+      // Set in the callback below, which the narrowing from this assignment cannot see.
+      let ran = false as boolean;
       run(() => {
         ran = form.requestInsertComponents(
           () => {
@@ -3325,7 +3331,7 @@ class PdfBuilderModeImpl implements PdfBuilderMode {
     const populated =
       selected?.kind === "template" && entry?.kind === "template" && entry.template?.inspection !== undefined;
     // A PDF with no fields has nothing to suggest for or to create from; its summary line already says so.
-    const hasFields = populated && (entry?.template?.inspection?.fields.length ?? 0) > 0;
+    const hasFields = populated && (entry.template?.inspection?.fields.length ?? 0) > 0;
     this.suggestButtonEl.hidden = !hasFields;
     this.createFieldsButtonEl.hidden = !(hasFields && this.options.form?.() !== undefined);
     // Worded on every sync, so a builder language switched since reads in the next state change.

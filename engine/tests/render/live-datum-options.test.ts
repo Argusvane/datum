@@ -77,7 +77,7 @@ const one = (scope: ParentNode, selector: string): HTMLElement => {
 };
 const cssOf = (root: ShadowRoot): string =>
   Array.from(root.querySelectorAll("style[data-datum-live]"))
-    .map((style) => style.textContent ?? "")
+    .map((style) => style.textContent)
     .join("\n");
 const formOf = (root: ShadowRoot): HTMLFormElement => one(root, "form") as HTMLFormElement;
 const text = (node: Element | null | undefined): string => (node?.textContent ?? "").replace(/\s+/g, " ").trim();

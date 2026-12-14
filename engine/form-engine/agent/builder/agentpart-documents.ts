@@ -768,7 +768,7 @@ export function documentsBody(shared: BuilderToolsShared): ToolBody<Input, Build
       // The designer's chunk loads first, outside the writing flag; only the catalog
       // write runs through `around`. A journey the mode makes after the call timed out is still
       // journaled, so Undo all reaches it.
-      let stepped = false;
+      let stepped = false as boolean;
       // The form steps the make wrote (a journey added is one).
       let steps = 0;
       const around = (step: () => void): void => {
@@ -1141,7 +1141,7 @@ export function documentsBody(shared: BuilderToolsShared): ToolBody<Input, Build
         throw chunkUnavailable("pdf-template", "loading");
       }
     }
-    const fields = state.template?.fields ?? 0;
+    const fields = state.template.fields;
     if (fields === 0) {
       throw notATemplate(id, 0);
     }
@@ -1506,7 +1506,7 @@ export function removePartBody(shared: BuilderToolsShared): ToolBody<Input, Buil
     const name = supportedLocaleOptions(config).find((option) => option.code === code)?.label ?? code;
     const next = localizationWithout(config, code);
     const newDefault = defaultAfterRemoving(config, code);
-    let ran = false;
+    let ran = false as boolean;
     let steps: number;
     try {
       steps = shared.write(scope, () => {
@@ -1594,7 +1594,7 @@ export function removePartBody(shared: BuilderToolsShared): ToolBody<Input, Buil
       designer.kind === "journey"
         ? {
             journey: {
-              pages: (capture.json as Journey).pages?.length ?? 0,
+              pages: (capture.json as Partial<Journey>).pages?.length ?? 0,
               opensAs: designer.actions.opensAs(),
               ...(newDefault !== undefined ? { newDefault } : {})
             }

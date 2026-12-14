@@ -68,8 +68,8 @@ describe("template areas under a theme", () => {
     const themedContent = pageContent(await reload(themed.bytes), 0);
     expect(themedContent).toContain("1 0 0 rg");
     expect(plainContent).not.toContain("1 0 0 rg");
-    expect(plain.areas?.[0]?.status).toBe("filled");
-    expect(themed.areas?.[0]?.status).toBe("filled");
+    expect(plain.areas[0]?.status).toBe("filled");
+    expect(themed.areas[0]?.status).toBe("filled");
   });
 
   it("refuses areas without the plan's type and colours", async () => {

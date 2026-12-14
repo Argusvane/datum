@@ -72,7 +72,7 @@ const NAVIGABLE_BASES: ReadonlySet<string> = new Set(["steps", "step", "tabs"]);
  * container) is read as one that may carry an answer.
  */
 export function paperOnlyApplies(
-  node: Pick<ComponentNode, "type" | "children" | "collection">,
+  node: Pick<ComponentNode, "type" | "children" | "collection"> | null,
   kinds?: Readonly<Record<string, string>> | undefined
 ): boolean {
   if (node === null || typeof node !== "object" || typeof node.type !== "string") {
@@ -92,7 +92,8 @@ export function paperOnlyApplies(
   ) {
     return false;
   }
-  const children = node.children;
+  // A tree read from JSON may hold `null` for a slot map, a slot or a child.
+  const children = node.children as Readonly<Record<string, unknown>> | null | undefined;
   if (children === undefined || children === null || typeof children !== "object") {
     return true;
   }
@@ -108,7 +109,7 @@ export function paperOnlyApplies(
  * keeps itself together. The inspector offers the box only where this holds; print reads it the same.
  */
 export function keepTogetherApplies(
-  node: Pick<ComponentNode, "type" | "children"> | undefined,
+  node: Pick<ComponentNode, "type" | "children"> | null | undefined,
   kinds?: Readonly<Record<string, string>> | undefined
 ): boolean {
   if (node === null || typeof node !== "object" || typeof node.type !== "string") {
@@ -133,7 +134,7 @@ export function leftOffScreen(
   node: Pick<ComponentNode, "type" | "children" | "collection" | "configuration">,
   kinds?: Readonly<Record<string, string>> | undefined
 ): boolean {
-  return readComponentPrintSettings(node?.configuration).on === "paper" && paperOnlyApplies(node, kinds);
+  return readComponentPrintSettings(node.configuration).on === "paper" && paperOnlyApplies(node, kinds);
 }
 
 /**

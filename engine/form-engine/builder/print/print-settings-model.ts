@@ -85,9 +85,7 @@ export function defaultSlotText(region: PrintRegion, slot: PrintSlotName, words:
   if (region === "footer" && slot === "end") {
     return words.pageNumber;
   }
-  return region === "header"
-    ? DEFAULT_PRINT_CONFIGURATION.header[slot]
-    : (DEFAULT_PRINT_CONFIGURATION.footer.start ?? PRINT_TITLE_SLOT);
+  return region === "header" ? DEFAULT_PRINT_CONFIGURATION.header[slot] : DEFAULT_PRINT_CONFIGURATION.footer.start;
 }
 
 /** The card's view of the form root's configuration. Never throws. */
@@ -327,17 +325,15 @@ export function componentPrintEntries(
   sources: TextSources = {}
 ): ComponentPrintEntry[] {
   const out: ComponentPrintEntry[] = [];
-  if (root) {
-    walkNodes(root, (node) => {
-      if (node === root) {
-        return;
-      }
-      const settings = readComponentPrintSettings(node.configuration);
-      if (settings.on !== "both" || settings.breakBefore || settings.keepTogether || settings.show !== "auto") {
-        out.push({ id: node.id, type: node.type, label: componentLabel(node, locale, sources), settings });
-      }
-    });
-  }
+  walkNodes(root, (node) => {
+    if (node === root) {
+      return;
+    }
+    const settings = readComponentPrintSettings(node.configuration);
+    if (settings.on !== "both" || settings.breakBefore || settings.keepTogether || settings.show !== "auto") {
+      out.push({ id: node.id, type: node.type, label: componentLabel(node, locale, sources), settings });
+    }
+  });
   return out;
 }
 
@@ -376,9 +372,7 @@ export function printPickerEntries(
       }
     }
   };
-  if (root && typeof root === "object") {
-    walk(root, 0);
-  }
+  walk(root, 0);
   return out;
 }
 
@@ -399,9 +393,9 @@ export interface PrintFieldOption {
   label: string;
 }
 
-/** The form's answers a slot can print, by value path: fields that hold an answer, outside a repeating section. */
+/** The form's answers a slot can print, by value path: fields that hold an answer, outside a repeating section. None without a tree. */
 export function printFieldOptions(
-  root: ComponentNode,
+  root: ComponentNode | undefined,
   locale: string,
   kinds?: Readonly<Record<string, string>>,
   sources: TextSources = {}

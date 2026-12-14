@@ -818,7 +818,7 @@ export class DatumBuilderVariablesPanelElement extends BuilderPanelElement {
     for (const group of this.root.querySelectorAll<HTMLElement>("[data-variables-group]")) {
       let inGroup = 0;
       for (const row of group.querySelectorAll<HTMLLIElement>(".variables-rows li")) {
-        const match = needle === "" || (row.textContent ?? "").toLowerCase().includes(needle);
+        const match = needle === "" || row.textContent.toLowerCase().includes(needle);
         row.hidden = !match;
         if (match) {
           inGroup += 1;
@@ -882,14 +882,16 @@ export class DatumBuilderVariablesPanelElement extends BuilderPanelElement {
     }
     this.bound = true;
     this.root.addEventListener("click", (event) => {
-      const button = (event.target as Element).closest?.<HTMLButtonElement>("[data-variable]");
+      // Whatever the event was dispatched on: not always an element.
+      const button = (event.target as Partial<Element>).closest?.<HTMLButtonElement>("[data-variable]");
       if (button) {
         this.pick(button);
       }
     });
     this.root.addEventListener("input", (event) => {
       const target = event.target as HTMLInputElement;
-      if (target?.hasAttribute?.("data-variables-filter")) {
+      // Whatever the event was dispatched on: not always an element.
+      if ((target as Partial<HTMLInputElement>).hasAttribute?.("data-variables-filter")) {
         this.filter = target.value;
         this.applyFilter();
       }

@@ -382,7 +382,7 @@ describe("the File menu's Save", () => {
     });
     const item = q<HTMLButtonElement>(element, "[data-file-save]");
     const alert = q(element, "[data-file-error]");
-    const message = (): string => q(element, "[data-file-error-message]").textContent ?? "";
+    const message = (): string => q(element, "[data-file-error-message]").textContent;
 
     item.click();
     pending.reject(new Error("you are signed out"));

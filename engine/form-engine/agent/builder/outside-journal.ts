@@ -293,7 +293,7 @@ export function createOutsideJournal(host: BuilderToolHost, memory: BuilderMemor
     if (actions === undefined) {
       return undefined;
     }
-    const configuration = copyOf(actions.configuration() ?? {}) as Record<string, unknown>;
+    const configuration = copyOf(actions.configuration()) as Record<string, unknown>;
     return { docs: (configuration.layouts as PdfLayoutDocument[] | undefined) ?? [], configuration };
   };
 
@@ -443,7 +443,7 @@ export function createOutsideJournal(host: BuilderToolHost, memory: BuilderMemor
         if (controller === undefined) {
           return "unavailable";
         }
-        let kept = false;
+        let kept = false as boolean;
         asAgent(() => {
           // Each part comes back when it still holds what the agent set; a part the person
           // changed since stays theirs (the entry is then reported kept).

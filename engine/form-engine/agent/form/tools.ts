@@ -1047,7 +1047,7 @@ export function createFormAgentTools(host: FormAgentHost): AgentCatalogue<FormAg
         title: titleOf(runtime, memo, locale),
         formId: runtime.formId(),
         // The design system the page draws the form with ("datum" for Datum's own); absent on a host that draws nothing.
-        ...(host.bindingId?.() !== undefined ? { binding: host.bindingId?.() } : {}),
+        ...(host.bindingId?.() !== undefined ? { binding: host.bindingId() } : {}),
         locale,
         locales,
         canSetLocale: host.allows("translations") && locales.length > 1,
@@ -1785,7 +1785,7 @@ export function createFormAgentTools(host: FormAgentHost): AgentCatalogue<FormAg
               return template !== undefined && acceptsFreeText(template.node);
             }
           });
-          if ("refusal" in rows && rows.refusal !== undefined) {
+          if ("refusal" in rows) {
             refused.push(refusedOf(resolved.path, rows.refusal));
             continue;
           }
@@ -3878,7 +3878,8 @@ export function createFormAgentTools(host: FormAgentHost): AgentCatalogue<FormAg
         pageCount: made.pageCount,
         locale
       };
-      const warnings = made.warnings ?? [];
+      // A host's stand-in may answer no warnings.
+      const warnings = (made.warnings as typeof made.warnings | undefined) ?? [];
       if (warnings.length > 0) {
         // Codes and component ids only, never the kernel's message.
         result.pdfWarnings = warnings

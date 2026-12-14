@@ -83,10 +83,10 @@ export function printPageCss(model: PrintModel, marginBox: string): string {
     const textOnly = pieces.every((piece) => !("counter" in piece));
     boxes.push(`@${at} { content: ${slotContent(pieces)}; ${box}${textOnly ? " white-space: nowrap;" : ""} }`);
   };
-  marginBoxRule(`top-${start}`, model.page.header?.start);
-  marginBoxRule(`top-${end}`, model.page.header?.end);
-  marginBoxRule(`bottom-${start}`, model.page.footer?.start);
-  marginBoxRule(`bottom-${end}`, model.page.footer?.end);
+  marginBoxRule(`top-${start}`, model.page.header.start);
+  marginBoxRule(`top-${end}`, model.page.header.end);
+  marginBoxRule(`bottom-${start}`, model.page.footer.start);
+  marginBoxRule(`bottom-${end}`, model.page.footer.end);
   const size = model.page.size === "auto" ? "" : `size: ${model.page.size}; `;
   const scale =
     Number.isFinite(model.page.scale) && model.page.scale > 0 && model.page.scale !== 1
@@ -146,7 +146,7 @@ export function drawPrintBody(theme: PrintTheme, model: PrintModel): SafeHtml {
   };
   // The breaks go on the wrapper, which every theme draws inside, so every theme honours them.
   const wrap = (kind: string, node: PrintNode, inner: SafeHtml): SafeHtml => {
-    const breaks = `${node.breakBefore ? " datum-print__break-before" : ""}${"keepTogether" in node && node.keepTogether ? " datum-print__keep-together" : ""}`;
+    const breaks = `${node.breakBefore ? " datum-print__break-before" : ""}${"keepTogether" in node ? " datum-print__keep-together" : ""}`;
     return printHtml`<div class="datum-print__${kind}${breaks}" data-component-id="${node.id}">${inner}</div>`;
   };
   const context: PrintContext = {
@@ -202,7 +202,11 @@ function absoluteUrl(url: string, base: string | undefined): string | undefined 
 }
 
 function linksFor(assets: PrintAssets | undefined, base: string | undefined): string {
-  const sources = [...(assets?.fonts ?? []), ...(assets?.stylesheets ?? [])];
+  // A host's asset lists are JavaScript: an entry may be anything.
+  const sources: ReadonlyArray<{ url?: unknown; integrity?: unknown } | null | undefined> = [
+    ...(assets?.fonts ?? []),
+    ...(assets?.stylesheets ?? [])
+  ];
   return sources
     .flatMap((source) => {
       const href = typeof source?.url === "string" ? absoluteUrl(source.url, base) : undefined;
@@ -210,7 +214,7 @@ function linksFor(assets: PrintAssets | undefined, base: string | undefined): st
         return [];
       }
       const integrity =
-        typeof source.integrity === "string" && source.integrity !== ""
+        typeof source?.integrity === "string" && source.integrity !== ""
           ? ` integrity="${escapePrintText(source.integrity)}" crossorigin="anonymous"`
           : "";
       return [`<link rel="stylesheet" href="${escapePrintText(href)}"${integrity}>`];

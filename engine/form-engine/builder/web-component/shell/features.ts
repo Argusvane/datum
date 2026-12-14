@@ -12,7 +12,7 @@ import type { ShellInternals } from "./shell-internals.js";
 import { setPanel } from "./strip-panel-state.js";
 import { syncPhone } from "./phone-tier.js";
 import { leaveRemovedWorkspace } from "./workspaces.js";
-import { renderAddRail } from "./shell-dom.js";
+import { drawnParts, renderAddRail } from "./shell-dom.js";
 import { syncTestsPanelFeatures, feedTestsPins } from "./tests-wiring.js";
 
 /** The markup keys whose words depend on the `features` list (see textKey); read again as the list changes. */
@@ -102,7 +102,7 @@ export function watchFindings(shell: ShellInternals): void {
 }
 
 export function syncFindings(shell: ShellInternals): void {
-  if (shell.formSettingsEl) {
+  if (drawnParts(shell).formSettingsEl) {
     shell.formSettingsEl.modeFindings = shell.activeMode.findings?.() ?? [];
     shell.formSettingsEl.modeChoices = shell.activeMode.rootChoices?.() ?? [];
   }
@@ -131,7 +131,7 @@ export function watchFormFields(shell: ShellInternals): void {
 }
 
 export function syncFieldsOffer(shell: ShellInternals): void {
-  if (!shell.wrapEl) {
+  if (!drawnParts(shell).wrapEl) {
     return;
   }
   syncStripItems(shell);
@@ -144,7 +144,7 @@ export function syncFieldsOffer(shell: ShellInternals): void {
 
 export function syncStripItems(shell: ShellInternals): void {
   for (const panel of SHELL_PANELS) {
-    const item = shell.rootNode?.querySelector<HTMLElement>(`[data-strip] [data-panel="${panel.id}"]`);
+    const item = shell.rootNode.querySelector<HTMLElement>(`[data-strip] [data-panel="${panel.id}"]`);
     if (item) {
       item.hidden = stripItemHidden(shell, panel);
     }
@@ -159,7 +159,7 @@ export function syncStripItems(shell: ShellInternals): void {
  * fetched for any of it.
  */
 export function syncFeatures(shell: ShellInternals): void {
-  if (!shell.wrapEl) {
+  if (!drawnParts(shell).wrapEl) {
     return;
   }
   const available = shell.availableWorkspaces();
@@ -182,7 +182,7 @@ export function syncFeatures(shell: ShellInternals): void {
 
 /** The parts of the bar, the canvas, the inspector and the surfaces that a feature owns; idempotent, so any repaint may call it. */
 export function syncFeatureParts(shell: ShellInternals): void {
-  if (!shell.wrapEl) {
+  if (!drawnParts(shell).wrapEl) {
     return;
   }
   const on = (feature: BuilderFeature): boolean => featureOn(shell.featuresValue, feature);

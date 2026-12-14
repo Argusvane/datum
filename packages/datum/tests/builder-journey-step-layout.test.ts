@@ -61,7 +61,7 @@ const sheet = (element: DatumFormBuilderElement): ShadowRoot | null | undefined 
 const inspector = (element: DatumFormBuilderElement): ShadowRoot =>
   shell(element).querySelector(".body > datum-builder-properties")!.shadowRoot!;
 const firstTab = (element: DatumFormBuilderElement): string | undefined =>
-  inspector(element).querySelector<HTMLElement>('[data-inspector-tab="properties"]')?.textContent?.trim();
+  inspector(element).querySelector<HTMLElement>('[data-inspector-tab="properties"]')?.textContent.trim();
 
 function viewButton(element: DatumFormBuilderElement, view: "map" | "step"): HTMLElement {
   return shell(element).querySelector<HTMLElement>(
@@ -95,7 +95,7 @@ describe("the Journeys workspace's Step view and shell", () => {
     // The rules are read back as <style> text: roots that take no constructed sheets.
     onTestFinished(hideConstructedSheets());
     const element = await onJourneys();
-    const styles = [...shell(element).querySelectorAll("style")].map((style) => style.textContent ?? "").join("\n");
+    const styles = [...shell(element).querySelectorAll("style")].map((style) => style.textContent).join("\n");
     // The rule the geometry rests on: the room is worked out on the body from each drawer's reach, the canvas takes it as its margins.
     expect(styles).toContain(
       '.wrap[data-workspace="journeys"][data-drawer-open]:not([data-surface]):not([data-overview]):not([data-trying]):not([data-narrow]):not([data-phone]) .body'

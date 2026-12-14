@@ -77,7 +77,9 @@ export function lastLookOnly(tokens: readonly string[]): string[] {
   return tokens.filter((token, index) => !names.has(token) || index === last);
 }
 
-const nameOf = (entry: CssClassEntry): string | undefined => (typeof entry === "string" ? entry : entry?.name);
+// A host's class list is JavaScript: an entry may be `null`.
+const nameOf = (entry: CssClassEntry | null | undefined): string | undefined =>
+  typeof entry === "string" ? entry : entry?.name;
 
 /**
  * Class lists joined into one, a name once: a later declaration object for a name replaces the

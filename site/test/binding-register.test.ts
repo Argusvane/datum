@@ -32,7 +32,7 @@ const root = join(fileURLToPath(new URL("..", import.meta.url)), "..");
 const ids: string[] = REFERENCE_BINDINGS;
 
 /** The packages that ship a FormPlugin beside the binding, and the export it is under. */
-const PLUGIN_EXPORTS: Readonly<Record<string, string>> = {
+const PLUGIN_EXPORTS: Readonly<Partial<Record<string, string>>> = {
   gcds: "gcdsPlugin",
   alberta: "albertaPlugin",
   ontario: "ontarioPlugin",

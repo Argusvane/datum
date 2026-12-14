@@ -34,7 +34,7 @@ export function localeDisplayName(code: string): string {
  * so trimming here would eat the space an author has just typed before the next word. The
  * builder trims on Save.
  */
-export function normalizeSupportedLocale(entry: SupportedLocale): SupportedLocale {
+export function normalizeSupportedLocale(entry: SupportedLocale | null): SupportedLocale {
   // A definition is data from anywhere: an entry that is not a record, or whose code is not
   // text, names no language. It reads as a blank code, which the lists drop.
   if (typeof entry !== "object" || entry === null || Array.isArray(entry) || typeof entry.code !== "string") {

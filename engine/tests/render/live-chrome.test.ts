@@ -346,9 +346,7 @@ describe("live chrome: the form's title", () => {
       translated.runtime.setLocale("fr");
       await settled(translated.form);
       expect(
-        [...translated.root.querySelectorAll("h1, h2, h3")].filter(
-          (heading) => (heading.textContent ?? "").trim() === ""
-        )
+        [...translated.root.querySelectorAll("h1, h2, h3")].filter((heading) => heading.textContent.trim() === "")
       ).toHaveLength(0);
     }
   );

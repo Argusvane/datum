@@ -255,9 +255,8 @@ function ranJourney(rule: LogicRule, scenario: FormTestScenario, defaultJourneyI
   if (rule.source.mode !== "journeys") {
     return true;
   }
-  const given = scenario.givens.find((entry) => entry.kind === "given" && entry.key === "journey");
-  const used =
-    given !== undefined && given.kind === "given" && given.key === "journey" ? given.value : defaultJourneyId;
+  const given = scenario.givens.find((entry) => entry.key === "journey");
+  const used = given !== undefined ? given.value : defaultJourneyId;
   return used === undefined || used === rule.source.journeyId;
 }
 

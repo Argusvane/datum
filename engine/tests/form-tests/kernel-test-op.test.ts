@@ -847,8 +847,7 @@ describe("the test op: the copies the kernel carries match their originals", () 
       }
       for (const error of errors) {
         const catalog =
-          (error.componentId !== undefined ? expected.get(error.componentId) : undefined) ??
-          readValidationMessages(form.configuration, { locale, sources });
+          expected.get(error.componentId) ?? readValidationMessages(form.configuration, { locale, sources });
         const owned = catalogs[error.componentId];
         expect(
           kernelFormTestOpMessage(error as never, owned !== undefined ? owned : catalogs.form, locale, translations),

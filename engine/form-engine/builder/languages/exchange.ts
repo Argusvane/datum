@@ -264,7 +264,7 @@ function unescapeSegment(segment: string): string | undefined {
   if (/%(?![0-9A-Fa-f]{2})/.test(segment)) {
     return undefined;
   }
-  let bad = false;
+  let bad = false as boolean;
   const out = segment.replace(/%([0-9A-Fa-f]{2})/g, (_match, hex: string) => {
     const code = parseInt(hex, 16);
     if (code > 0x7f) {
@@ -1157,7 +1157,7 @@ function parseXliff(text: string): Parsed {
   const parsed = parseXml(text.replace(/\r\n?/g, "\n"));
   if ("error" in parsed) {
     return {
-      refusal: { code: parsed.error, ...("unit" in parsed && parsed.unit !== undefined ? { detail: parsed.unit } : {}) }
+      refusal: { code: parsed.error, ...("unit" in parsed ? { detail: parsed.unit } : {}) }
     };
   }
   if (localName(parsed.root.name) !== "xliff") {

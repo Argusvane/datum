@@ -636,9 +636,7 @@ describe("data keys: the PDF", () => {
     };
     const model = await buildPdfRenderModel(keyedForm(), pdfState(values), noSources, {}, { layout });
     const all = blocksOf(model.document!.blocks);
-    const texts = all
-      .filter((block) => block.kind === "paragraph")
-      .map((block) => (block.kind === "paragraph" ? runsText(block.runs) : ""));
+    const texts = all.filter((block) => block.kind === "paragraph").map((block) => runsText(block.runs));
     expect(texts).toContain("1. Widget x 2");
     expect(texts).toContain("2. Gadget x 5");
     expect(texts).toContain("For Ada at Main");

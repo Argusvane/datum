@@ -22,11 +22,11 @@ describe("data source capability", () => {
   it("offers the free-answers switch beside the source, at the default path only", () => {
     const fields = createDataSourceCapability().configureEditor?.({
       component: { id: "c", type: "select", configuration: {} }
-    })?.fields;
+    }).fields;
     expect(fields?.[1]).toMatchObject({ id: "data-answers-free", type: "boolean", propertyPath: "data.answersFree" });
     const custom = createDataSourceCapability({ sourcePropertyPath: "lookup.source" }).configureEditor?.({
       component: { id: "c", type: "select", configuration: {} }
-    })?.fields;
+    }).fields;
     expect(custom).toHaveLength(1);
   });
 

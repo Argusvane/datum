@@ -138,7 +138,7 @@ describe("the journey page markup", () => {
 
     element.runtime!.setValue("fullName", "Ada Lovelace");
     await element.nextPage();
-    await until(() => root.querySelector("[data-journey-heading]")?.textContent?.includes("How to reach you"));
+    await until(() => root.querySelector("[data-journey-heading]")?.textContent.includes("How to reach you"));
     // The last page: a described heading, Submit as the one action, Back as a button of its own.
     const back = root.querySelector<HTMLElement>("[data-journey-back]")!;
     expect(back.tagName).toBe("BUTTON");

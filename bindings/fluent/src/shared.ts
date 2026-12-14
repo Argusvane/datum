@@ -76,9 +76,7 @@ export const leaving = (on: FieldEvents) => ({
     if (event.composedPath()[0] !== event.currentTarget) {
       return;
     }
-    if (event.currentTarget) {
-      settled.add(event.currentTarget);
-    }
+    settled.add(event.currentTarget);
     on.commit();
   },
   blur: (event: Event): void => {
@@ -178,7 +176,7 @@ export function describe(
   if (!box) {
     return;
   }
-  const home = field.getRootNode() as ShadowRoot | Document;
+  const home = field.getRootNode() as Partial<NonElementParentNode>;
   const byId = (id: string): Element | null => home.getElementById?.(id) ?? null;
   if ("ariaLabelledByElements" in box) {
     const reflecting = box as unknown as Reflecting;

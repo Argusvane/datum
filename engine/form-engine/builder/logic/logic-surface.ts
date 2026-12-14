@@ -991,7 +991,7 @@ export class DatumBuilderLogicElement extends BuilderControllerElement {
     const buttons = shown
       .map((id) => {
         const label = this.text(keyOf[id]);
-        const count = model.counts[id] ?? 0;
+        const count = model.counts[id];
         const pressed = this.filter === id && !this.spotlight;
         return `<button type="button" class="filter" data-logic-filter="${id}" aria-pressed="${pressed}"><span>${esc(label)}</span><span class="filter-count" aria-label="${esc(this.plural(count))}">${count}</span></button>`;
       })
@@ -2825,7 +2825,8 @@ export class DatumBuilderLogicElement extends BuilderControllerElement {
     this.root.addEventListener(
       "cancel",
       (event) => {
-        if ((event.target as HTMLElement | null)?.dataset?.prompt !== undefined) {
+        // Whatever the event was dispatched on: not always an element.
+        if ((event.target as Partial<HTMLElement> | null)?.dataset?.prompt !== undefined) {
           event.preventDefault();
           this.answerPrompt("stay");
         }
@@ -3007,7 +3008,8 @@ export class DatumBuilderLogicElement extends BuilderControllerElement {
 
   private onEdit(event: Event, type: "input" | "change"): void {
     const target = event.target as HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement;
-    const data = target.dataset ?? {};
+    // An element with no `dataset` (one outside HTML and SVG) is read as one with no data.
+    const data = (target as Partial<HTMLElement>).dataset ?? {};
     const working = this.working;
     if (data.logicTry !== undefined) {
       const value = target instanceof HTMLInputElement && target.type === "checkbox" ? target.checked : target.value;

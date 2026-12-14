@@ -43,8 +43,8 @@ export function panTo(canvas: CanvasInternals, x: number, y: number): void {
  * off an edge. `undefined` where nothing is measured (no layout yet), when any offset goes.
  */
 function panRange(canvas: CanvasInternals): PanRange | undefined {
-  const surface = canvas.root?.querySelector<HTMLElement>(".canvas-surface");
-  const page = canvas.root?.querySelector<HTMLElement>(".canvas-page");
+  const surface = canvas.root.querySelector<HTMLElement>(".canvas-surface");
+  const page = canvas.root.querySelector<HTMLElement>(".canvas-page");
   if (!surface || !page) {
     return undefined;
   }
@@ -69,7 +69,7 @@ function panRange(canvas: CanvasInternals): PanRange | undefined {
 
 /** The offset on the sheet: a translate the zoom would scale, so given in the sheet's own pixels. */
 export function applyPan(canvas: CanvasInternals): void {
-  const surface = canvas.root?.querySelector<HTMLElement>(".canvas-surface");
+  const surface = canvas.root.querySelector<HTMLElement>(".canvas-surface");
   if (surface) {
     const translate =
       canvas.panX === 0 && canvas.panY === 0
@@ -125,7 +125,7 @@ export function endPan(canvas: CanvasInternals): void {
   window.removeEventListener("pointerup", canvas.onPanEnd);
   window.removeEventListener("pointercancel", canvas.onPanEnd);
   canvas.panDrag = undefined;
-  canvas.root?.querySelector<HTMLElement>(".canvas-page")?.removeAttribute("data-panning");
+  canvas.root.querySelector<HTMLElement>(".canvas-page")?.removeAttribute("data-panning");
 }
 
 /**
@@ -391,7 +391,7 @@ export function bindGestures(canvas: CanvasInternals): void {
   canvas.root.addEventListener("pointerdown", (event) => {
     const pointer = event as PointerEvent;
     const page = canvas.root.querySelector<HTMLElement>(".canvas-page");
-    const path = pointer.composedPath() as HTMLElement[];
+    const path = pointer.composedPath() as Partial<HTMLElement>[];
     if (!page || !path.includes(page) || page.hasAttribute("data-surface") || canvas.panDrag) {
       return;
     }
@@ -402,12 +402,12 @@ export function bindGestures(canvas: CanvasInternals): void {
     if (pointer.button === 0) {
       const busy = path.some(
         (el) =>
-          el?.classList?.contains?.("db-node") ||
-          el?.dataset?.dbRegionOwner !== undefined ||
-          el?.dataset?.sheetGrip !== undefined ||
-          el?.dataset?.canvasSurface !== undefined ||
-          el?.dataset?.dropError !== undefined ||
-          (canvas.previewingValue && el?.classList?.contains?.("canvas-surface"))
+          el.classList?.contains("db-node") ||
+          el.dataset?.dbRegionOwner !== undefined ||
+          el.dataset?.sheetGrip !== undefined ||
+          el.dataset?.canvasSurface !== undefined ||
+          el.dataset?.dropError !== undefined ||
+          (canvas.previewingValue && el.classList?.contains("canvas-surface"))
       );
       if (busy) {
         return;
@@ -477,7 +477,7 @@ export function bindGestures(canvas: CanvasInternals): void {
   // Custom preview width: drag either edge of the sheet. Window-level move/up listeners
   // are attached only for the drag's duration.
   canvas.root.addEventListener("mousedown", (event) => {
-    const grip = (event.target as HTMLElement)?.dataset?.sheetGrip;
+    const grip = (event.target as Partial<HTMLElement> | null)?.dataset?.sheetGrip;
     if (grip !== "left" && grip !== "right") {
       return;
     }

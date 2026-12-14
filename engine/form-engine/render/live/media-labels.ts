@@ -16,7 +16,11 @@ import type { LiveContext, LiveFeature } from "./mount.js";
 export const LABEL_MEDIA_ATTRIBUTE = "data-label-media";
 
 export function createMediaLabelsFeature(): LiveFeature {
-  const queries = new Map<string, MediaQueryList>();
+  // An old browser's `MediaQueryList` (or a test's stand-in) may lack the listener methods.
+  const queries = new Map<
+    string,
+    Pick<MediaQueryList, "matches"> & Partial<Pick<MediaQueryList, "addEventListener" | "removeEventListener">>
+  >();
   let current: LiveContext | undefined;
 
   const apply = (live: LiveContext): void => {

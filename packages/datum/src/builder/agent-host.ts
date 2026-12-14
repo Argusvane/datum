@@ -485,7 +485,7 @@ export function elementBuilderHost(wrapper: DatumFormBuilderElement): BuilderToo
     },
     onOutsideChange(listener) {
       const heard = (event: Event): void => {
-        const mode = (event as CustomEvent<{ mode?: string }>).detail?.mode;
+        const mode = (event as CustomEvent<{ mode?: string } | undefined>).detail?.mode;
         if (mode === "pdf" || mode === "journeys") {
           listener();
         }
@@ -746,7 +746,7 @@ export function elementBuilderHost(wrapper: DatumFormBuilderElement): BuilderToo
         }
       };
       const failed = (event: Event): void => {
-        const detail = (event as CustomEvent<{ mode?: string; error?: unknown }>).detail;
+        const detail = (event as CustomEvent<{ mode?: string; error?: unknown } | undefined>).detail;
         if (detail?.mode === side) {
           finish({
             status: "failed",

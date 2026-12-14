@@ -63,7 +63,7 @@ describe("a missing Logic model chunk under the Reads as line", () => {
     expect(errors.filter((entry) => entry.message.includes("plain-words"))).toHaveLength(1);
     // Another selection is a fresh start: it asks again.
     element.builder!.controller.select("email");
-    await until(() => inspector(element).querySelector("[data-inspector-title]")?.textContent?.length);
+    await until(() => inspector(element).querySelector("[data-inspector-title]")?.textContent.length);
     inspector(element).querySelector<HTMLButtonElement>('[data-inspector-tab="rules"]')!.click();
     await until(() => inspector(element).querySelector('[data-rule="defaultValue"][data-rule-mode="formula"]'));
     inspector(element)

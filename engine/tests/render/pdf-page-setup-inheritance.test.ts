@@ -59,7 +59,7 @@ describe("a page break with a page setup of its own", () => {
     };
     const model = await buildPdfRenderModel(root, state({ a: "x" }), resolver, {}, { layout });
     const pageBreak = model.document!.blocks.find((block) => block.kind === "pageBreak");
-    expect(pageBreak && pageBreak.kind === "pageBreak" ? pageBreak.page : undefined).toEqual({
+    expect(pageBreak?.page).toEqual({
       size: "A4",
       orientation: "landscape",
       margins: { top: 36, right: 36, bottom: 36, left: 72 },

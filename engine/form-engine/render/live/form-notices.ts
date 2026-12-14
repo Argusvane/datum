@@ -92,7 +92,7 @@ function noticeState(
     return undefined;
   }
   const locale = draw.form.locale;
-  const text = (value: LocalizedText | undefined): string | undefined => {
+  const text = (value: LocalizedText | null | undefined): string | undefined => {
     const resolved = value === null || value === undefined ? undefined : resolveLocalizedText(value, locale);
     return typeof resolved === "string" ? resolved : undefined;
   };

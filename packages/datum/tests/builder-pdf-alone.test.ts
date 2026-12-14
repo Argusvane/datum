@@ -649,7 +649,7 @@ describe('the PDF layouts alone: <datum-form-builder workspaces="pdf">', () => {
       path: "nowhere.at.all"
     });
     controller().select("widget_subscribe");
-    await until(() => properties(element).textContent?.includes('The form saves nothing at "nowhere"'));
+    await until(() => properties(element).textContent.includes('The form saves nothing at "nowhere"'));
     setValue(prop(element, "source.path"), "fullName.first", "input");
     save(element);
     expect(paper().fields.find((mapping) => mapping.pdfField === "Subscribe")?.source).toEqual({
@@ -659,7 +659,7 @@ describe('the PDF layouts alone: <datum-form-builder workspaces="pdf">', () => {
 
     // Formula: the Rules tab's box, a keystroke reaches the draft without repainting the panel, Save stores the string.
     controller().select("widget_subscribe");
-    await until(() => prop<HTMLSelectElement>(element, "source.kind")?.value === "path");
+    await until(() => (prop<HTMLSelectElement>(element, "source.kind") as HTMLSelectElement | null)?.value === "path");
     const kindBox = prop<HTMLSelectElement>(element, "source.kind");
     setValue(kindBox, "expression", "change");
     await until(() => properties(element).querySelector("textarea[data-rule-formula]"));
@@ -841,7 +841,7 @@ describe('the PDF layouts alone: <datum-form-builder workspaces="pdf">', () => {
       previewing: boolean;
       previewRuntime(): { setValue(path: string, value: unknown): void };
     };
-    await until(() => canvas.previewRuntime?.());
+    await until(() => (canvas as { previewRuntime?(): unknown }).previewRuntime?.());
     const spy = vi.spyOn(element.pdfMode!, "renderPdf");
     canvas.previewing = true;
     canvas.previewRuntime().setValue("fullName", "Ada Lovelace");
@@ -1259,7 +1259,7 @@ describe('the PDF layouts alone: <datum-form-builder workspaces="pdf">', () => {
     expect(summary()).toBe("None");
     // One with the wrong type or extension does not even get read.
     pick(new File([new TextEncoder().encode("hello")], "notes.txt", { type: "text/plain" }));
-    await until(() => formPanel(element).querySelector("[data-file-error]")?.textContent?.includes("notes.txt"));
+    await until(() => formPanel(element).querySelector("[data-file-error]")?.textContent.includes("notes.txt"));
     expect(formPanel(element).querySelector("[data-file-error]")?.textContent).toContain(
       "is not a file this property takes"
     );

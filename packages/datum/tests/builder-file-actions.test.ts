@@ -418,7 +418,7 @@ describe("<datum-builder> file actions on the bar", () => {
     expect(confirmDialog(element).hasAttribute("open")).toBe(false);
 
     chooseFile(element, new File(["{}"], "worse.json"));
-    await until(() => q(element, "[data-file-error-message]").textContent?.includes("worse.json"));
+    await until(() => q(element, "[data-file-error-message]").textContent.includes("worse.json"));
     expect(q(element, "[data-file-error-message]").textContent).toBe(
       'Could not open "worse.json": the root must be a form.'
     );

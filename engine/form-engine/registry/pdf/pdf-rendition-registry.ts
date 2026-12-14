@@ -10,7 +10,9 @@ export class PdfRenditionRegistry {
   private readonly byType = new Map<string, Map<string, PdfRenditionDeclaration>>();
 
   public register(contribution: PdfRenditionContribution): void {
-    const { componentType, rendition } = contribution;
+    const { componentType } = contribution;
+    // A plugin's contribution is JavaScript: its rendition may be missing.
+    const rendition = contribution.rendition as PdfRenditionDeclaration | null | undefined;
     if (typeof componentType !== "string" || componentType === "") {
       throw new Error("PDF rendition contribution needs a componentType");
     }

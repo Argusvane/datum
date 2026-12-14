@@ -103,7 +103,7 @@ describe("form frames — markup and styles", () => {
     const notepad = await formFor("notepad", { frame: FRAMES });
     expect(notepad.classList.contains("datum-form--frame-notepad")).toBe(true);
     const css = Array.from((notepad.getRootNode() as ShadowRoot).querySelectorAll("style[data-datum-live]"))
-      .map((style) => style.textContent ?? "")
+      .map((style) => style.textContent)
       .join("\n");
     expect(css).toContain(".datum-form--frame-notepad { border: 2px dashed currentColor; }");
     expect(css).toContain(".datum-form--frame-paper { border-width: 2px; }");

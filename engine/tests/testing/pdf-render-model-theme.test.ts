@@ -114,7 +114,7 @@ describe("the render model under a theme", () => {
     // The theme's faces travel with the model, for the host's font provider.
     expect(model.fontFaces).toEqual([{ family: "Noto Sans", weight: 400, file: "gc-fonts/pdf/noto-sans-400.ttf" }]);
     expect(document.controls).toMatchObject({ valueFrame: "box", textareaRows: 5 });
-    expect(document.fields?.hints).toBe("shown");
+    expect(document.fields.hints).toBe("shown");
   });
 
   it("words the marker and the step line in the document's language", async () => {
@@ -276,7 +276,7 @@ describe("the render model under a theme", () => {
     // A checklist always says which mark it wants; a square is what every document drew before.
     expect(byComponent(document, "interests", "checklist").marker).toBe("check");
     expect(model.fontFaces).toEqual([]);
-    expect(document.controls?.valueFrame).toBe("none");
+    expect(document.controls.valueFrame).toBe("none");
   });
 });
 

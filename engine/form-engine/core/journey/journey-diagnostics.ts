@@ -400,7 +400,7 @@ function indexTree(root: ComponentNode): TreeIndex {
   const walk = (node: ComponentNode): void => {
     order.push(node);
     nodeById.set(node.id, node);
-    for (const group of Object.values(node.children ?? {})) {
+    for (const group of Object.values<ComponentNode[] | null | undefined>(node.children ?? {})) {
       for (const child of group ?? []) {
         parentOf.set(child.id, node.id);
         walk(child);
@@ -2055,14 +2055,14 @@ export function diagnoseJourney(
           list.push(placement);
         }
         placements.set(node.id, list);
-        for (const group of Object.values(node.children ?? {})) {
+        for (const group of Object.values<ComponentNode[] | null | undefined>(node.children ?? {})) {
           for (const child of group ?? []) {
             subtree.push(child);
           }
         }
       }
     };
-    let ownPlaced = false;
+    let ownPlaced = false as boolean;
     (page.components ?? []).forEach((listed: unknown, entryAt) => {
       if (typeof listed === "string" || (isRecord(listed) && listed.type === PRESENTATION_REFERENCE_TYPE)) {
         const componentId =
@@ -2384,7 +2384,7 @@ export function diagnoseJourney(
     const reviewId = (pages[reviewAt] as JourneyPage).id;
     const around = exploreWalks(graph, { avoid: new Set([reviewAt]) });
     if (around.ends) {
-      let named = false;
+      let named = false as boolean;
       pages.forEach((page, at) => {
         if (at >= reviewAt || !around.onPath[at] || graph.exit[at] === true) {
           return;
@@ -2489,7 +2489,7 @@ export function diagnoseJourney(
     if (collectionPathOf(node) !== undefined) {
       return found;
     }
-    for (const group of Object.values(node.children ?? {})) {
+    for (const group of Object.values<ComponentNode[] | null | undefined>(node.children ?? {})) {
       for (const child of group ?? []) {
         requiredWithin(child, hidden || alwaysHidden(child), hostHere, found);
       }

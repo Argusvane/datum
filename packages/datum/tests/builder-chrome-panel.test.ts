@@ -117,7 +117,7 @@ describe("the Header & footer panel", () => {
     expect(item.getAttribute("aria-selected")).toBe("true");
     expect(panel(element).hidden).toBe(false);
     // The panel's body is a chunk of its own, fetched on this first open.
-    await until(() => panelRoot(element)?.querySelector(".chrome-head"));
+    await until(() => (panelRoot(element) as ShadowRoot | null)?.querySelector(".chrome-head"));
     expect(panelRoot(element).querySelector(".chrome-head")?.textContent).toBe("Header & footer");
     // The header's two parts, keyed within their region; the footer empty.
     expect(
@@ -189,7 +189,7 @@ describe("the Header & footer panel", () => {
     };
     await until(() =>
       [...(canvas.previewRoot()?.querySelectorAll('[data-chrome-part="text"]') ?? [])].some((part) =>
-        part.textContent?.includes("Contact us")
+        part.textContent.includes("Contact us")
       )
     );
 
@@ -472,7 +472,7 @@ describe("the Header & footer panel", () => {
     expect(root.querySelector('[data-chrome-tab="parts"]')?.getAttribute("aria-selected")).toBe("false");
     expect(root.querySelector("[data-chrome-region]")).toBeNull();
     const source = (): HTMLElement => root.querySelector<HTMLElement>("[data-json-view]")!;
-    expect(JSON.parse(source().textContent ?? "")).toEqual({
+    expect(JSON.parse(source().textContent)).toEqual({
       header: [
         { id: "title", type: "form-title" },
         { id: "welcome", type: "text", text: "Welcome" }
@@ -497,7 +497,7 @@ describe("the Header & footer panel", () => {
     );
     element.builder!.activeController.setDraftProperty("root", "chrome.frame", "outlined");
     root.querySelector<HTMLButtonElement>('[data-chrome-tab="json"]')!.click();
-    expect(JSON.parse(source().textContent ?? "")).toEqual({
+    expect(JSON.parse(source().textContent)).toEqual({
       header: [
         { id: "title", type: "form-title" },
         { id: "welcome", type: "text", text: "Welcome back" }
@@ -598,7 +598,7 @@ describe("a chrome part with no usable id", () => {
   it("is listed with the others, and the first edit gives each a fresh id instead of dropping it", async () => {
     const element = await mount(withIdlessParts());
     stripItem(element, "chrome").click();
-    await until(() => panelRoot(element)?.querySelector(".chrome-head"));
+    await until(() => (panelRoot(element) as ShadowRoot | null)?.querySelector(".chrome-head"));
     expect(region(element, "header").querySelectorAll("[data-chrome-part-row]")).toHaveLength(3);
     expect(region(element, "footer").querySelectorAll("[data-chrome-part-row]")).toHaveLength(1);
     // Nothing is written until an edit.

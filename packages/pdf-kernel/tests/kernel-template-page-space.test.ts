@@ -112,7 +112,7 @@ describe("template pages as shown (cropped, turned)", () => {
       undefined,
       PLAN_THEME
     );
-    expect(filled.areas?.map((report) => report.status)).toEqual(areas.map(() => "filled"));
+    expect(filled.areas.map((report) => report.status)).toEqual(areas.map(() => "filled"));
     const { pdf, pdfjs, task } = await pdfjsDocument(filled.bytes);
     for (const pageIndex of [1, 2, 3, 4]) {
       const page = await pdf.getPage(pageIndex);

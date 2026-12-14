@@ -44,7 +44,7 @@ const zone = (element: DatumFormBuilderElement): HTMLElement =>
 const action = (element: DatumFormBuilderElement, id: string): HTMLButtonElement =>
   canvas(element).querySelector<HTMLButtonElement>(`[data-selection-action="${id}"]`)!;
 const said = (element: DatumFormBuilderElement): string =>
-  canvas(element).querySelector<HTMLElement>("[data-canvas-announce]")!.textContent ?? "";
+  canvas(element).querySelector<HTMLElement>("[data-canvas-announce]")!.textContent;
 const childIds = (element: DatumFormBuilderElement, parentId = "root"): string[] => {
   const find = (node: {
     id: string;
@@ -89,7 +89,7 @@ async function mount(definition: FormDefinition = withGroup()): Promise<DatumFor
   const element = document.createElement("datum-form-builder");
   element.definition = definition;
   document.body.append(element);
-  await until(() => form(element)?.querySelector('[data-component-id="fullName"]'));
+  await until(() => (form(element) as ShadowRoot | null)?.querySelector('[data-component-id="fullName"]'));
   await settle();
   return element;
 }
@@ -295,7 +295,7 @@ describe("the keyboard move mode", () => {
     const element = document.createElement("datum-form-builder");
     element.definition = definition;
     document.body.append(element);
-    await until(() => form(element)?.querySelector('[data-component-id="only"]'));
+    await until(() => (form(element) as ShadowRoot | null)?.querySelector('[data-component-id="only"]'));
     await settle();
     element.builder!.controller.select("root");
     await settle();
@@ -369,7 +369,7 @@ describe("moving a question between journey pages", () => {
     const after = controller.snapshot().children!.pages!;
     expect(after.map((page) => page.id)).toEqual(pageIds);
     expect(after[1]!.children!.content!.map((node) => node.id)).toContain(country.id);
-    await until(() => element.definition.journey?.journeys?.[0]?.pages?.[1]?.components?.length === 2);
+    await until(() => element.definition.journey?.journeys?.[0]?.pages[1]?.components?.length === 2);
     const written = element.definition.journey!.journeys![0]!;
     expect(written.pages.map((page) => [page.id, page.components])).toEqual([
       ["about", ["fullName"]],

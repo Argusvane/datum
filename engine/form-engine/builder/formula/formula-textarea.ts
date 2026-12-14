@@ -296,7 +296,7 @@ export function snippetInsertion(
   let text = "";
   let last = 0;
   for (const match of snippet.insert.matchAll(BLANK)) {
-    const at = match.index ?? 0;
+    const at = match.index;
     text += snippet.insert.slice(last, at);
     const index = Number(match[1]) - 1;
     const blank = snippet.blanks[index];

@@ -100,7 +100,7 @@ async function mount(definition: FormDefinition = withJourneys(), width?: number
   const element = document.createElement("datum-form-builder");
   element.definition = definition;
   document.body.append(element);
-  await until(() => form(element)?.querySelector('[data-component-id="fullName"]'));
+  await until(() => (form(element) as ShadowRoot | null)?.querySelector('[data-component-id="fullName"]'));
   await settle();
   if (width !== undefined) {
     resizeTo(element, width);

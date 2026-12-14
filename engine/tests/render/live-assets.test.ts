@@ -111,7 +111,10 @@ function shadowRoot(): ShadowRoot {
 }
 
 const selectorsOf = (sheet: CSSStyleSheet): string[] =>
-  Array.from(sheet.cssRules, (rule) => (rule as CSSStyleRule).selectorText ?? rule.cssText.split("{")[0]?.trim() ?? "");
+  Array.from(
+    sheet.cssRules,
+    (rule) => (rule as Partial<CSSStyleRule>).selectorText ?? rule.cssText.split("{")[0]?.trim() ?? ""
+  );
 
 // ── The selector rewrite ───────────────────────────────────────────────────────────────────
 
@@ -204,7 +207,9 @@ describe("live assets: a sheet parsed and rewritten", () => {
     ).sheet;
     expect((scaled.cssRules[0] as CSSStyleRule).style.cssText).toContain("calc(1 * var(--datum-rem))");
     // Media queries read the initial font size, not the root's: they stay as written.
-    expect((scaled.cssRules[1] as CSSMediaRule).conditionText ?? scaled.cssRules[1]?.cssText).toContain("40rem");
+    expect((scaled.cssRules[1] as Partial<CSSMediaRule>).conditionText ?? scaled.cssRules[1]?.cssText).toContain(
+      "40rem"
+    );
     expect(((scaled.cssRules[1] as CSSMediaRule).cssRules[0] as CSSStyleRule).style.cssText).toContain(
       "calc(-1.25 * var(--datum-rem))"
     );

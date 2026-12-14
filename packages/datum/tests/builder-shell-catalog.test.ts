@@ -72,7 +72,7 @@ describe("the shell chrome and the builder text catalog", () => {
     expect(panelRoot(element, ".outline").querySelector(".card-title")!.textContent).toBe("Outline");
     element.builder!.panel = "variables";
     // The panel's body is a chunk of its own, fetched on its first open.
-    await until(() => panelRoot(element, ".variables")?.querySelector(".variables-head"));
+    await until(() => (panelRoot(element, ".variables") as ShadowRoot | null)?.querySelector(".variables-head"));
     expect(panelRoot(element, ".variables").querySelector(".variables-head")!.textContent).toBe("Variables");
     element.builder!.panel = "components";
     expect(panelRoot(element, ".toolbar").querySelector(".panel-title")!.textContent).toBe("Components");
@@ -134,7 +134,7 @@ describe("the shell chrome and the builder text catalog", () => {
       "Filtrer les composants…"
     );
     element.builder!.panel = "variables";
-    await until(() => panelRoot(element, ".variables")?.querySelector(".variables-head"));
+    await until(() => (panelRoot(element, ".variables") as ShadowRoot | null)?.querySelector(".variables-head"));
     expect(panelRoot(element, ".variables").querySelector(".variables-head")!.textContent).toBe(
       "Variables du formulaire"
     );
@@ -158,7 +158,7 @@ describe("the shell chrome and the builder text catalog", () => {
     const element = await mount(true);
     element.builder!.panel = "chrome";
     // The panel's body is a chunk of its own, fetched on its first open.
-    await until(() => panelRoot(element, ".chrome-settings")?.querySelector(".panel-title"));
+    await until(() => (panelRoot(element, ".chrome-settings") as ShadowRoot | null)?.querySelector(".panel-title"));
     const root = panelRoot(element, ".chrome-settings");
     expect(root.querySelector(".panel-title")!.textContent).toBe("En-tête et pied de page");
     expect(root.querySelector("[data-chrome-tab=parts]")!.textContent).toBe("Éléments");

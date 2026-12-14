@@ -649,7 +649,7 @@ describe("the Logic workspace", () => {
     const select = logic(element).querySelector<HTMLSelectElement>("[data-logic-target]")!;
     select.value = "email";
     fire(select, "change");
-    await until(() => box(element)?.value === 'email != ""');
+    await until(() => (box(element) as HTMLTextAreaElement | null)?.value === 'email != ""');
     expect(box(element).value).toBe('email != ""');
   });
 

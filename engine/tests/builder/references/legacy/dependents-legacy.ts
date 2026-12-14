@@ -468,7 +468,7 @@ function textWithout(value: unknown, ids: ReadonlySet<string>): unknown {
   if (!isRecord(value)) {
     return value;
   }
-  let changed = false;
+  let changed = false as boolean;
   const next = Object.fromEntries(
     Object.entries(value).map(([locale, text]) => {
       const kept = typeof text === "string" ? strip(text) : text;
@@ -648,7 +648,7 @@ function clearOwnedNode(node: unknown, ids: ReadonlySet<string>): unknown {
   }
   if (isRecord(next.children)) {
     const children = next.children;
-    let changed = false;
+    let changed = false as boolean;
     const rewritten = Object.fromEntries(
       Object.entries(children).map(([slot, held]) => {
         if (!Array.isArray(held)) {
@@ -698,7 +698,7 @@ function clearJourneys(
   if (!Array.isArray(declared)) {
     return configuration;
   }
-  let changed = false;
+  let changed = false as boolean;
   const journeys = declared.map((journey: unknown) => {
     if (!isRecord(journey) || !Array.isArray(journey.pages)) {
       return journey;
@@ -729,7 +729,7 @@ function clearGeneratedTree(node: ComponentNode, ids: ReadonlySet<string>): Comp
   if (!node.children) {
     return next;
   }
-  let changed = false;
+  let changed = false as boolean;
   const children = Object.fromEntries(
     Object.entries(node.children).map(([slot, group]) => {
       const kept = group.filter((child) => !bindsTo(child, ids)).map((child) => clearGeneratedTree(child, ids));
@@ -746,7 +746,7 @@ function clearGeneratedTree(node: ComponentNode, ids: ReadonlySet<string>): Comp
  * other source that reads it is unmapped (the entry goes). The array itself when nothing changes.
  */
 function clearBindings(bindings: unknown[], ids: ReadonlySet<string>): unknown[] {
-  let changed = false;
+  let changed = false as boolean;
   const kept = bindings.flatMap((binding) => {
     if (!isRecord(binding) || !sourceReads(binding.source, ids)) {
       return [binding];
@@ -771,7 +771,7 @@ function clearLayouts(
   if (!Array.isArray(declared)) {
     return configuration;
   }
-  let changed = false;
+  let changed = false as boolean;
   const layouts = declared.map((layout: unknown) => {
     if (!isRecord(layout)) {
       return layout;

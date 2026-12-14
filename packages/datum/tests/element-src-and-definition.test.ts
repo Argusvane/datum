@@ -79,7 +79,7 @@ describe("<datum-form>: src and an assigned definition", () => {
     gate.release();
     await until(() => el.definition?.id === "from-src");
     await sleep(20);
-    expect(el.definition?.id).toBe("from-src");
+    expect((el.definition as DatumFormElement["definition"])?.id).toBe("from-src");
     expect(heard).toHaveLength(1);
   });
 
@@ -110,7 +110,7 @@ describe("<datum-form>: src and an assigned definition", () => {
     expect(gate.calls).toEqual([]);
     gate.release();
     await sleep(20);
-    expect(el.definition?.id).toBe("assigned");
+    expect((el.definition as DatumFormElement["definition"])?.id).toBe("assigned");
   });
 
   it("lets src load once the assigned definition is cleared, and a definition be assigned once src is cleared", async () => {
@@ -130,7 +130,7 @@ describe("<datum-form>: src and an assigned definition", () => {
     el.definition = form("assigned-again") as unknown as FormDefinition;
     gate.release();
     await sleep(20);
-    expect(el.definition?.id).toBe("assigned-again");
+    expect((el.definition as DatumFormElement["definition"])?.id).toBe("assigned-again");
     expect(heard).toEqual([]);
   });
 });

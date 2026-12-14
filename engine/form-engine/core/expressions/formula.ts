@@ -942,7 +942,9 @@ export function kernelFormulaArityOf(signature: FormulaFunctionSignature): numbe
 export function kernelFormulaParseCall(state: FormulaParserState): Expression | undefined {
   const name = kernelFormulaNext(state);
   let signature: FormulaFunctionSignature | undefined;
-  for (const candidate of state.signatures) {
+  // The host's list may hold anything: an entry is read as possibly `null`.
+  const declared: ReadonlyArray<FormulaFunctionSignature | null> = state.signatures;
+  for (const candidate of declared) {
     if (
       candidate !== null &&
       typeof candidate === "object" &&

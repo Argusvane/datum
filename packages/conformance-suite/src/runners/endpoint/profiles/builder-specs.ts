@@ -112,7 +112,7 @@ async function readBackIdIs(
   if (outcome.observation.kind !== "answer") {
     return undefined;
   }
-  const stored = await ctx.host?.readBack(ctx, "page build after duplicate keys");
+  const stored = await ctx.host.readBack(ctx, "page build after duplicate keys");
   const id = (stored?.definition as { id?: unknown } | undefined)?.id;
   return id === expected
     ? undefined

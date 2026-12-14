@@ -57,7 +57,8 @@ export function applyDocumentEdits<T>(document: T, edits: readonly DocumentEdit[
 function rebuild(value: unknown, tree: EditTree): unknown {
   let next = value;
   if (Array.isArray(value) && tree.below.size > 0) {
-    let changed = false;
+    // Set inside the callback below, which the narrowing from this assignment cannot see.
+    let changed = false as boolean;
     const out: unknown[] = [];
     value.forEach((item, index) => {
       const below = tree.below.get(index);

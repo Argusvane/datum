@@ -350,7 +350,7 @@ describe("the page the form sits on", () => {
     expect(sheet.querySelector("datum-form-renderer")).toBeTruthy();
 
     // Centred, bounded by the sheet width, and the page is the horizontal scroller for an over-wide sheet.
-    const css = panel.querySelector("style")!.textContent ?? "";
+    const css = panel.querySelector("style")!.textContent;
     expect(css).toContain("max-width: var(--db-sheet-w, 860px)");
     expect(css).toContain("margin: 0 auto");
     expect(css).toContain("overflow: auto");
@@ -360,7 +360,7 @@ describe("the page the form sits on", () => {
     // The rules are read back as <style> text: roots that take no constructed sheets.
     onTestFinished(hideConstructedSheets());
     const element = await mountBare({ initialRoot: emptyRoot() as never });
-    const css = element.shadowRoot!.querySelector("style")!.textContent ?? "";
+    const css = element.shadowRoot!.querySelector("style")!.textContent;
     expect(css).toContain("top: var(--db-shell-top, 0px); left: 0; right: 0; bottom: 0;");
     const wrap = element.shadowRoot!.querySelector<HTMLElement>(".wrap")!;
     expect(wrap.dataset.layout).toBeUndefined();

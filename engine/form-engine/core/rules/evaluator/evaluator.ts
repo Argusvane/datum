@@ -61,7 +61,7 @@ export interface RuleEvaluationContext {
    * A plain object the host makes once per runtime or run, where `matches` keeps the patterns it
    * compiled. Absent, every call compiles its pattern; present or not, the results are the same.
    */
-  regexCache?: Record<string, unknown>;
+  regexCache?: Record<string, unknown> | null;
 }
 
 export function kernelExprReadNested(source: unknown, path: string): unknown {

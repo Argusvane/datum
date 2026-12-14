@@ -156,7 +156,7 @@ function tryAnswer(surface: LogicSurface, componentId: string, value: string): s
   )!;
   field.value = value;
   field.dispatchEvent(new Event(field instanceof HTMLSelectElement ? "change" : "input", { bubbles: true }));
-  return inside(surface).querySelector("[data-logic-try-result]")!.textContent ?? "";
+  return inside(surface).querySelector("[data-logic-try-result]")!.textContent;
 }
 
 describe("a hide rule's box", () => {

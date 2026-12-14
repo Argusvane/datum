@@ -42,8 +42,8 @@ export function placePopover(host: HTMLElement, anchor: HTMLElement | undefined)
 
 /** The builder the popover is mounted in: the element whose shadow root holds it. */
 function builderFrame(host: HTMLElement): DOMRect | undefined {
-  const root = host.getRootNode?.();
-  const shell = root && "host" in root ? (root as ShadowRoot).host : undefined;
+  const root = host.getRootNode();
+  const shell = "host" in root ? (root as ShadowRoot).host : undefined;
   const rect = shell?.getBoundingClientRect();
   return rect && rect.width > 0 ? rect : undefined;
 }

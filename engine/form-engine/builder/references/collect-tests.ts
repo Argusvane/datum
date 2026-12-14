@@ -63,11 +63,11 @@ export function collectTestReferences(
       return;
     }
     for (const scenario of parsed.scenarios) {
-      const given = scenario.givens.find((entry) => entry.kind === "given" && entry.key === "journey");
+      const given = scenario.givens.find((entry) => entry.key === "journey");
       const scenarioSite = {
         index,
         id: entry.id,
-        ...(given !== undefined && given.kind === "given" && given.key === "journey" ? { journey: given.value } : {}),
+        ...(given !== undefined ? { journey: given.value } : {}),
         name: scenario.name
       };
       const statements = new Map<number, string>();
@@ -148,7 +148,7 @@ export function collectTestReferences(
         }
       }
       for (const given of scenario.givens) {
-        if (given.kind !== "given" || given.key !== "locale") {
+        if (given.key !== "locale") {
           continue;
         }
         const span = localeSpan(source, given.line, given.value);

@@ -50,7 +50,7 @@ describe("the summary", () => {
       `#${inputOf(m.root, "name").id}`,
       `#${inputOf(m.root, "email").id}`
     ]);
-    expect(anchors.map((a) => a.textContent?.trim())).toEqual([
+    expect(anchors.map((a) => a.textContent.trim())).toEqual([
       "Name: This field is required",
       "Email: This field is required"
     ]);
@@ -201,7 +201,7 @@ describe("the summary", () => {
     const m = await mounted(twoFields(), { binding, features: [createSummaryFeature()] });
     await m.runtime.validate();
     await settled(m.form);
-    expect(links(m.root).map((a) => a.textContent?.trim())).toEqual([
+    expect(links(m.root).map((a) => a.textContent.trim())).toEqual([
       "This field is required",
       "This field is required"
     ]);

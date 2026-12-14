@@ -267,7 +267,7 @@ function catalogAddresses(catalog: TranslationCatalog | undefined): TextAddress[
       }
     }
   };
-  for (const byKind of Object.values(catalog)) {
+  for (const byKind of Object.values<unknown>(catalog)) {
     if (!byKind || typeof byKind !== "object") {
       continue;
     }
@@ -338,7 +338,7 @@ export function languagesTexts(input: LanguagesRowsInput): LanguagesTexts {
   if (input.engineTexts !== undefined && input.engineTexts.length > 0) {
     const defaultLocale = effectiveDefaultLocale(input.localization);
     const engineLocales = [
-      ...(defaultLocale !== undefined && !isEnglish(defaultLocale) ? [defaultLocale] : []),
+      ...(!isEnglish(defaultLocale) ? [defaultLocale] : []),
       ...locales.filter((locale) => !isEnglish(locale))
     ];
     // A form written only in English has nothing to translate them into.

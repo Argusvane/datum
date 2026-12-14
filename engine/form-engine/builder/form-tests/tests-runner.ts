@@ -367,7 +367,7 @@ export function createTestsRunner(options: TestsRunnerOptions): TestsRunner {
           out.page = snapshot.page;
         }
         // An added row with no answer yet has no key in the values: the canvas is told the counts.
-        if (snapshot.rows !== undefined && Object.keys(snapshot.rows).length > 0) {
+        if (Object.keys(snapshot.rows).length > 0) {
           out.rows = { ...snapshot.rows };
         }
       } catch {

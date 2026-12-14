@@ -138,7 +138,7 @@ function summaryText(root: ShadowRoot): string {
 
 /** What the form's status regions say, one string each. */
 function statusLines(root: ShadowRoot): string[] {
-  return [...root.querySelectorAll('[role="status"]')].map((region) => region.textContent?.trim() ?? "");
+  return [...root.querySelectorAll('[role="status"]')].map((region) => region.textContent.trim());
 }
 
 describe("<datum-form> journey checks through validate-url", () => {
@@ -165,7 +165,7 @@ describe("<datum-form> journey checks through validate-url", () => {
     const root = await atOverseas(element);
 
     continueOn(root);
-    await until(() => control(root, "country")?.getAttribute("aria-invalid") === "true");
+    await until(() => (control(root, "country") as HTMLElement | null)?.getAttribute("aria-invalid") === "true");
     expect(heading(element)).toBe("Where you live abroad");
     expect(root.textContent).toContain("We do not recognise that country.");
 
@@ -190,7 +190,7 @@ describe("<datum-form> journey checks through validate-url", () => {
     // A different answer, a different verdict (a 422 carries one too).
     element.runtime!.setValue("country", "Narnia");
     continueOn(root);
-    await until(() => root.textContent?.includes("Applications from there are closed."));
+    await until(() => root.textContent.includes("Applications from there are closed."));
     expect(heading(element)).toBe("Where you live abroad");
 
     element.runtime!.setValue("country", "France");
@@ -245,7 +245,7 @@ describe("<datum-form> journey checks through validate-url", () => {
     });
     const root = await atOverseas(element);
     continueOn(root);
-    await until(() => root.textContent?.includes("Checks from there take longer."));
+    await until(() => root.textContent.includes("Checks from there take longer."));
     expect(heading(element)).toBe("Where you live abroad");
     continueOn(root);
     await onPage(element, "How to reach you");
@@ -324,7 +324,7 @@ describe("<datum-form> serverValidator", () => {
       return { errors: [{ componentId: "country", code: "country.unknown", message: "Unknown to us." }] };
     };
     continueOn(root);
-    await until(() => root.textContent?.includes("Unknown to us."));
+    await until(() => root.textContent.includes("Unknown to us."));
     // The page's function keeps its request, and is handed the envelope beside it.
     expect(seen).toEqual([
       {

@@ -152,9 +152,7 @@ export class DatumBuilderToolbarElement extends BuilderPanelElement {
   /** Moves focus to the canvas, the palette's "Skip to canvas". */
   private skipToCanvas(): void {
     const scope = this.getRootNode() as ParentNode;
-    (
-      scope.querySelector?.(DATUM_BUILDER_CANVAS_TAG) as DatumBuilderCanvasElement | null | undefined
-    )?.focusCanvasRegion();
+    (scope.querySelector(DATUM_BUILDER_CANVAS_TAG) as DatumBuilderCanvasElement | null)?.focusCanvasRegion();
   }
 
   protected render(): void {
@@ -200,7 +198,7 @@ export class DatumBuilderToolbarElement extends BuilderPanelElement {
     // the walk wraps, since Tab is what leaves the list. Typing a letter to jump is not offered.
     this.root.addEventListener("keydown", (event) => {
       const key = (event as KeyboardEvent).key;
-      const stop = (event.target as Element).closest?.<HTMLElement>(PALETTE_STOP);
+      const stop = (event.target as Partial<Element>).closest?.<HTMLElement>(PALETTE_STOP);
       if (
         !stop ||
         (event as KeyboardEvent).altKey ||
@@ -220,7 +218,7 @@ export class DatumBuilderToolbarElement extends BuilderPanelElement {
     });
     // Landing on a stop, by key, click or Shift+Tab from further on, is where the list rests next.
     this.root.addEventListener("focusin", (event) => {
-      const stop = (event.target as Element).closest?.<HTMLElement>(PALETTE_STOP);
+      const stop = (event.target as Partial<Element>).closest?.<HTMLElement>(PALETTE_STOP);
       if (stop) {
         this.rovingKey = paletteKeyOf(stop);
         this.applyRoving();
@@ -232,7 +230,7 @@ export class DatumBuilderToolbarElement extends BuilderPanelElement {
       "toggle",
       (event) => {
         const target = event.target as HTMLDetailsElement;
-        const group = target.dataset?.paletteGroup;
+        const group = target.dataset.paletteGroup;
         if (group === undefined) {
           return;
         }
@@ -249,7 +247,7 @@ export class DatumBuilderToolbarElement extends BuilderPanelElement {
     this.root.addEventListener("click", (event) => {
       // Palette items now carry an icon, so the click can land on a child element. Every
       // lookup here resolves through `closest` rather than trusting `event.target` directly.
-      const target = event.target as Element;
+      const target = event.target as Partial<Element>;
       if (target.closest?.("[data-palette-skip]")) {
         this.skipToCanvas();
         return;
@@ -267,11 +265,11 @@ export class DatumBuilderToolbarElement extends BuilderPanelElement {
     // Typing repaints only the listing, never the whole panel, so the box keeps its focus
     // and caret through every keystroke.
     this.root.addEventListener("input", (event) => {
-      const target = event.target as HTMLInputElement;
+      const target = event.target as Partial<HTMLElement> | null;
       if (target?.dataset?.paletteFilter === undefined) {
         return;
       }
-      this.paletteFilter = target.value;
+      this.paletteFilter = (target as HTMLInputElement).value;
       const list = this.root.querySelector(".palette-list");
       if (list) {
         list.innerHTML = this.paletteListHtml();
@@ -281,7 +279,7 @@ export class DatumBuilderToolbarElement extends BuilderPanelElement {
     this.root.addEventListener("dragstart", (event) => {
       const dragEvent = event as DragEvent;
       const dt = dragEvent.dataTransfer;
-      const item = (dragEvent.target as Element).closest?.<HTMLElement>("[data-palette-type]");
+      const item = (dragEvent.target as Partial<Element>).closest?.<HTMLElement>("[data-palette-type]");
       const type = item?.dataset.paletteType;
       if (!dt || !type || !this.ctrl) {
         return;

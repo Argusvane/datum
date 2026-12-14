@@ -138,7 +138,7 @@ describe("live announcer", () => {
     const writes: string[] = [];
     await typed(again.root, again.form, "bio", "abc");
     const target = region(again.root);
-    new MutationObserver((records) => records.forEach(() => writes.push(target.textContent ?? ""))).observe(target, {
+    new MutationObserver((records) => records.forEach(() => writes.push(target.textContent))).observe(target, {
       childList: true,
       characterData: true
     });

@@ -21,6 +21,7 @@ import { addressOf, resolveText } from "../../../core/localization/translations.
 import { isDesignerWorkspace, workspaceForMode } from "./workspace-ids.js";
 import { documentNoun, documentKind, capitalized } from "./document-words.js";
 import type { ShellInternals } from "./shell-internals.js";
+import { drawnParts } from "./shell-dom.js";
 import { deepActiveElement, syncTopRow, fitDesignerSoon, syncPhone } from "./phone-tier.js";
 import { rescueFocus, onOverview, shownDeep, shownFocus } from "./workspace-surfaces.js";
 import { applyPanelControllers, holdInspected } from "./inspection.js";
@@ -107,8 +108,8 @@ export function addMode(shell: ShellInternals, mode: BuilderMode, options: { bef
   renderDocuments(shell);
   shell.applyWorkspace();
   // A PDF mode arriving takes over Try it's Preview PDF: an open panel says so.
-  shell.canvasEl?.tryRefresh();
-  if (shell.wrapEl && shell.getAttribute("mode") === mode.id) {
+  drawnParts(shell).canvasEl?.tryRefresh();
+  if (drawnParts(shell).wrapEl && shell.getAttribute("mode") === mode.id) {
     shell.setMode(mode.id);
   }
 }
@@ -146,7 +147,7 @@ export function removeMode(shell: ShellInternals, id: string): void {
   renderDocuments(shell);
   shell.applyWorkspace();
   // The PDF mode going takes its Preview PDF out of an open Try it panel.
-  shell.canvasEl?.tryRefresh();
+  drawnParts(shell).canvasEl?.tryRefresh();
 }
 
 /**
@@ -164,7 +165,7 @@ export function returnToForm(shell: ShellInternals, mode: BuilderMode): void {
   detachModeChrome(shell, mode);
   shell.activeMode = shell.modeMap.get(PRIMARY_BUILDER_MODE)!;
   takeDownSuperseded(shell, superseded);
-  if (shell.wrapEl) {
+  if (drawnParts(shell).wrapEl) {
     applyPanelControllers(shell);
     applySurface(shell, undefined);
     delete shell.wrapEl.dataset.mode;
@@ -198,7 +199,7 @@ export function modeSettingsGroups(shell: ShellInternals): FormPanelModeSettings
 
 /** Hands the Form panel the modes' rows as they stand; it draws them on the form's own tab. */
 export function applyModeSettings(shell: ShellInternals): void {
-  if (shell.formSettingsEl) {
+  if (drawnParts(shell).formSettingsEl) {
     shell.formSettingsEl.modeSettings = modeSettingsGroups(shell);
   }
 }
@@ -508,7 +509,7 @@ export function isTabSelected(shell: ShellInternals, tab: { mode: BuilderMode; d
 }
 
 export function renderDocuments(shell: ShellInternals): void {
-  const container = shell.documentsEl;
+  const container = drawnParts(shell).documentsEl;
   if (!container) {
     return;
   }
@@ -599,7 +600,7 @@ export function renderDocuments(shell: ShellInternals): void {
 
 /** Marks the label busy while a switch is under way; the repaint that follows a success clears it. */
 export function setDocumentFaceBusy(shell: ShellInternals, busy: boolean): void {
-  const face = shell.rootNode?.querySelector<HTMLElement>("[data-document-face]");
+  const face = shell.rootNode.querySelector<HTMLElement>("[data-document-face]");
   if (busy) {
     face?.setAttribute("aria-busy", "true");
   } else {
@@ -675,7 +676,7 @@ export function toggleDocumentMenu(shell: ShellInternals): void {
 
 export function closeDocumentMenu(shell: ShellInternals): void {
   const menu = documentMenuEl(shell);
-  if (!menu || menu.hidden) {
+  if (menu.hidden) {
     return;
   }
   menu.hidden = true;
@@ -987,8 +988,8 @@ export function emitDocumentChange(shell: ShellInternals): void {
  * in the bar's group, which the menu drawer takes.
  */
 export function placeModeActions(shell: ShellInternals, mode: BuilderMode | undefined = shell.activeMode): void {
-  const host = shell.modeActionsEl;
-  if (!host || !mode) {
+  const host = drawnParts(shell).modeActionsEl;
+  if (!host) {
     return;
   }
   const toCanvas: HTMLElement[] = [];
@@ -1017,12 +1018,12 @@ export function placeModeActions(shell: ShellInternals, mode: BuilderMode | unde
       host.append(control);
     }
   }
-  shell.canvasEl?.setModeActions(toCanvas, modeLabel(shell, mode));
+  shell.canvasEl.setModeActions(toCanvas, modeLabel(shell, mode));
 }
 
 /** Puts the mode's controls away again, from the bar and the canvas's row. */
 export function detachModeActions(shell: ShellInternals, mode: BuilderMode): void {
-  shell.canvasEl?.setModeActions([]);
+  drawnParts(shell).canvasEl?.setModeActions([]);
   for (const control of mode.barActions ?? []) {
     control.remove();
   }
@@ -1049,7 +1050,7 @@ export function detachModeChrome(shell: ShellInternals, mode: BuilderMode): void
 
 /** Shows a mode's surface on the canvas in the sheet's place, or the sheet again. */
 export function applySurface(shell: ShellInternals, surface: HTMLElement | undefined): void {
-  if (!shell.canvasEl) {
+  if (!drawnParts(shell).canvasEl) {
     return;
   }
   // The mode's stylesheet goes with the surface: the canvas panel's shadow root is not

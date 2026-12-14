@@ -80,7 +80,7 @@ function mount(
 
 /** Lets fake time pass until the panel's run settles. */
 async function idle(el: DatumBuilderTestsPanelElement): Promise<void> {
-  let done = false;
+  let done = false as boolean;
   void el.whenIdle().then(() => {
     done = true;
   });
@@ -349,7 +349,7 @@ describe("the editor view", () => {
   it("says Not run yet once on a scenario that never ran, with its step count", () => {
     const { shadow } = mount();
     click(shadow, "[data-tests-new]");
-    const status = q(shadow, "[data-tests-editor-status]").textContent ?? "";
+    const status = q(shadow, "[data-tests-editor-status]").textContent;
     expect(status.startsWith(`${TESTS_PANEL_EN["tests.panel.notRun"]} · `)).toBe(true);
     expect(status.toLowerCase().split("not run yet")).toHaveLength(2);
     expect(status).toMatch(/steps?$/);
@@ -742,7 +742,7 @@ describe("Show me while a replay is on its way", () => {
     };
     shown[0]!.onStep(1);
     await until(() => shown.length === 2);
-    const status = q(shadow, "[data-tests-status]").textContent ?? "";
+    const status = q(shadow, "[data-tests-status]").textContent;
     expect(status).toMatch(/^Step 3 could not be shown: /);
     expect(status).not.toContain("scenario.driverFailed");
     // The state on show is the step-2 one, with the bar's note.
@@ -1002,7 +1002,7 @@ function recordingPanel(
   return { ...mounted, canvas };
 }
 
-const status = (shadow: ShadowRoot): string => q(shadow, "[data-tests-status]").textContent ?? "";
+const status = (shadow: ShadowRoot): string => q(shadow, "[data-tests-status]").textContent;
 
 describe("Record", () => {
   it("writes each settled event as a line after the test's last line, in order, in the language's literals", () => {
@@ -1546,7 +1546,7 @@ describe("the rules and their tests", () => {
     expect(expected.tested).toBeGreaterThan(0);
     expect(expected.untested).toBeGreaterThan(0);
     expect(expected.rules.length).toBeGreaterThan(0);
-    const line = q(shadow, "[data-tests-untested]").textContent ?? "";
+    const line = q(shadow, "[data-tests-untested]").textContent;
     expect(line).toBe(`${expected.untested} of ${expected.rules.length} rules untested · Show`);
     click(shadow, "[data-tests-untested]");
     const rows = [...shadow.querySelectorAll<HTMLElement>("[data-tests-rule]")];
@@ -1578,7 +1578,7 @@ describe("the rules and their tests", () => {
 
   it("recounts after a committed change of the block", () => {
     const { ctrl, shadow } = mount({ scenarios: [] });
-    const line = (): string => q(shadow, "[data-tests-untested]").textContent ?? "";
+    const line = (): string => q(shadow, "[data-tests-untested]").textContent;
     const before = line();
     ctrl.setTests({ scenarios: [{ id: "p", source: PHONE_PIN }] });
     expect(line()).not.toBe(before);
@@ -1951,7 +1951,7 @@ describe("a run in flight when another form loads", () => {
     for (const index of MAIN.keys()) {
       expect(q(shadow, `[data-tests-entry="main-${index + 1}"]`).dataset.status).toBe("unrun");
     }
-    expect(q(shadow, "[data-tests-summary]")?.textContent ?? "").not.toMatch(/^Ran /);
+    expect(shadow.querySelector("[data-tests-summary]")?.textContent ?? "").not.toMatch(/^Ran /);
     expect(statuses.slice(heard).some((status) => status.failed > 0)).toBe(false);
     expect(el.runsStarted).toBe(1);
   });

@@ -94,7 +94,7 @@ export function mountJsonViewer(
   if (lifted && source && lifted.nodeId === nodeId && lifted.viewer.editable === editable) {
     source.insertAdjacentElement("afterend", lifted.host);
     source.hidden = true;
-    lifted.viewer.setText(editable ? (source as HTMLTextAreaElement).value : (source.textContent ?? ""));
+    lifted.viewer.setText(editable ? (source as HTMLTextAreaElement).value : source.textContent);
     lifted.viewer.scrollTop = lifted.scrollTop;
     describeJsonViewer(source, lifted.viewer);
     panel.jsonViewer = { viewer: lifted.viewer, nodeId, host: lifted.host };

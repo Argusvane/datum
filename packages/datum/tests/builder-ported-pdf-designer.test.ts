@@ -61,8 +61,10 @@ async function mountWithLayouts(): Promise<DatumFormBuilderElement> {
 const openDocument = (element: DatumFormBuilderElement, id: string): boolean =>
   id === "form" ? element.builder!.setMode("form") : element.builder!.selectDocument("pdf", id);
 
-const previewRoot = (element: DatumFormBuilderElement): ShadowRoot =>
-  (shellOf(element).querySelector("datum-builder-canvas") as unknown as { previewRoot(): ShadowRoot }).previewRoot();
+const previewRoot = (element: DatumFormBuilderElement): ShadowRoot | undefined =>
+  (
+    shellOf(element).querySelector("datum-builder-canvas") as unknown as { previewRoot(): ShadowRoot | undefined }
+  ).previewRoot();
 
 const face = (element: DatumFormBuilderElement): string =>
   shellOf(element).querySelector("[data-document-face] [data-document-picker-name]")!.textContent!.trim();
@@ -81,8 +83,8 @@ describe("a drop on the PDF sheet", () => {
   it("takes a drop on a band's own label into that band, and one on blank paper into the body, never the header for being drawn first", async () => {
     const element = await mountWithLayouts();
     await openLayout(element, "letter");
-    await until(() => previewRoot(element).querySelector(".datum-pdf-page__band--footer"));
-    const sheet = previewRoot(element);
+    await until(() => previewRoot(element)!.querySelector(".datum-pdf-page__band--footer"));
+    const sheet = previewRoot(element)!;
     const zoneOf = (slot: string): HTMLElement =>
       sheet.querySelector<HTMLElement>(`[data-dropzone][data-parent-id="document"][data-slot-id="${slot}"]`)!;
     const payload = {
@@ -146,7 +148,7 @@ describe("moving between documents with an unsaved edit", () => {
     )!;
     expect(letter.configuration).toMatchObject({ text: "Reviewed by nobody" });
     await openLayout(element, "letter");
-    await until(() => previewRoot(element).textContent!.includes("Reviewed by nobody"));
+    await until(() => previewRoot(element)!.textContent!.includes("Reviewed by nobody"));
   });
 
   it("holds a form draft's move to a layout, and Discard lets the move go through", async () => {
