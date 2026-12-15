@@ -91,13 +91,7 @@ import {
   type TextAddress,
   type TextSources
 } from "../../core/localization/translations.js";
-import {
-  PRESENTATION_REFERENCE_TYPE,
-  PRESENTATION_VALUE_TYPE,
-  findJourney,
-  type Journey,
-  type JourneyConfiguration
-} from "../../core/schema/journey.js";
+import { findJourney, type Journey, type JourneyConfiguration } from "../../core/schema/journey.js";
 import type { ComponentNode, LocalizationConfiguration } from "../../core/schema/types.js";
 import type { RenderHostRuntime } from "../../render/web-component/form-renderer-element.js";
 import {
@@ -108,7 +102,6 @@ import {
   type OutsideDocument
 } from "../../core/localization/locale-documents.js";
 import type { BuilderCommand } from "../history/command-history.js";
-import { collectionPathOf, holdsData } from "../../core/tree/data-scope.js";
 import { kernelStructureLimits, kernelStructureMessage } from "../../core/expressions/definition-structure.js";
 import { journeyOwnership } from "../../core/journey/journey-path.js";
 import {
@@ -117,10 +110,7 @@ import {
   type BuilderChangeReason,
   type TranslatableText
 } from "../controller/builder-controller.js";
-import { formulaFieldsOf, type FormulaField } from "../formula/formula-fields.js";
-import { treeViewLabels } from "../tree-editor/nested-tree-view.js";
 import type { InspectorChoice } from "../property-editor/inspector-model.js";
-import { applicableRuleDescriptors, type RuleDescriptor } from "../property-editor/rules-model.js";
 import type {
   BuilderDocument,
   BuilderDocuments,
@@ -139,7 +129,6 @@ import type {
   BuilderModeTryIt,
   BuilderPrintSession
 } from "../web-component/shell/builder-modes.js";
-import { ruleFieldOptions } from "../web-component/builder-shared.js";
 import { holdsFocus } from "../web-component/shared/focus-key.js";
 import {
   builderText,
@@ -187,11 +176,8 @@ import type {
   JourneyStepView
 } from "./journey-designer.js";
 import {
-  JOURNEY_FIELD_TYPE,
   JOURNEY_PAGE_TYPE,
   JOURNEY_PAGES_SLOT,
-  JOURNEY_ROOT_TYPE,
-  JOURNEY_ROUTE_TYPE,
   JourneyModeModel,
   journeyChange,
   journeyHasOnePage,
@@ -208,6 +194,7 @@ import { hold, holds, whileHeld } from "../held.js";
 import { Listeners } from "../listeners.js";
 import { idleRoot, journeyNodeAfterRemoval, writtenPages, pageRenames } from "./journey-mode-entry.js";
 import type { JourneyEntry } from "./journey-mode-entry.js";
+import { JourneyRulesTab } from "./journey-rules-tab.js";
 import { JourneyRenameAnnouncer } from "./journey-rename-announcer.js";
 import { JourneyModePanels } from "./journey-mode-panels.js";
 import { JourneyModeTranslations, titleCarry } from "./journey-mode-translations.js";
@@ -520,31 +507,6 @@ export const JOURNEY_BUILDER_MODE_STYLES = `
 /** The id of the Step view inspector's "Ask differently here…" (`data-inspector-mode-action`). */
 export const ASK_DIFFERENTLY_ACTION = "ask-differently";
 
-/** A worked-out value's expression, on the Rules tab: stored as the node's `value`. */
-const WORKED_OUT_RULES: readonly RuleDescriptor[] = [
-  {
-    key: "value",
-    label: "Worked out as",
-    description:
-      "Worked out in the browser from this page's own fields, whenever one changes, into the form field the value names; the server checks the result with that field's own rules.",
-    kind: "value",
-    target: { propertyPath: "value" }
-  }
-];
-
-const NO_RULES: readonly RuleDescriptor[] = [];
-
-/** The designer's own node types and a reference: everything else on a journey's tree is a node of the journey's own. */
-function isOwnType(type: string): boolean {
-  return (
-    type !== JOURNEY_ROOT_TYPE &&
-    type !== JOURNEY_PAGE_TYPE &&
-    type !== JOURNEY_ROUTE_TYPE &&
-    type !== JOURNEY_FIELD_TYPE &&
-    type !== PRESENTATION_REFERENCE_TYPE
-  );
-}
-
 /**
  * `journey` with its page heading hidden, the key where the builder's tree writes it
  * (after `progress`, before `offPathValues`; unknown keys, then `pages`, last), so the journey
@@ -604,13 +566,13 @@ class JourneyBuilderModeImpl implements JourneyBuilderMode {
   private syncing = false;
   /** The form's committed tree, read once per form change. */
   private formRootMemo: ComponentNode | undefined;
-  /** Which form components a condition may read, per form change. */
-  private readableMemo: Set<string> | undefined;
   private documentsSignature = "";
   private settingsSignature = "";
   private readonly formOff: () => void;
   /** The Logic workspace's way to edit this mode's Go to rules (`logic-journey-host.ts`), registered under the form's controller. */
   private readonly logicOff: () => void;
+  /** The inspector's Rules tab for a journey's nodes. */
+  private readonly rulesTab: JourneyRulesTab;
   /** Tells the shell of page and journey renames, for the form's tests to follow. */
   private readonly renames: JourneyRenameAnnouncer;
   /** The findings card and the Form fields panel. */
@@ -666,8 +628,6 @@ class JourneyBuilderModeImpl implements JourneyBuilderMode {
   private authoringReady = false;
   /** The try at the page-only fields' chunk under way, if any. */
   private authoringLoad: Promise<void> | undefined;
-  /** The Rules tab's descriptors for each page-only type, kept so the tab never sees a new list for the same type. */
-  private readonly ownRulesMemo = new Map<string, readonly RuleDescriptor[]>();
   private disposed = false;
 
   public textCatalog: (() => BuilderTextCatalog | undefined) | undefined;
@@ -728,31 +688,15 @@ class JourneyBuilderModeImpl implements JourneyBuilderMode {
       printSubject: (designer) => this.printSubject(designer)
     });
 
-    // Kept as one object: the inspector drops its rule edits in progress when it changes.
-    const rules: BuilderModeRules = {
-      // A page has no condition of its own (branching is a route's), and a route's condition is
-      // edited in the Logic workspace's Go to rule, so neither has a Rules tab.
-      descriptors: (nodeType) => {
-        if (nodeType === PRESENTATION_VALUE_TYPE) {
-          return WORKED_OUT_RULES;
-        }
-        return isOwnType(nodeType) ? this.ownRules(nodeType) : NO_RULES;
-      },
-      fieldOptions: (nodeId) => this.ruleFieldOptions(nodeId),
-      formulaFields: (nodeId) => this.ruleFormulaFields(nodeId),
-      // A step's Logic tab lists its Go to rules, each opened in the Logic editor.
-      ways: (nodeId) => this.logic.stepWays(nodeId),
-      note: (nodeId) => {
-        const type = this.builtEntry()?.controller.editedNode(nodeId)?.type;
-        if (type === PRESENTATION_VALUE_TYPE) {
-          return "A worked-out value reads the own fields of its page by their ids; the form's fields and other pages' are not available to it.";
-        }
-        return type !== undefined && isOwnType(type)
-          ? "A page-only field's rule runs in the browser alone; it reads the form's answers and this journey's own fields by id."
-          : "A journey's condition reads the form's answers by component id; row., ancestor. and host. paths are not available to it.";
-      }
-    };
-    this.inspector = { rules, settingsLabel: "Journey" };
+    this.rulesTab = new JourneyRulesTab({
+      options,
+      designer: () => this.designer,
+      builtEntry: () => this.builtEntry(),
+      formRoot: () => this.formRoot(),
+      locale: () => this.locale(),
+      ways: (nodeId) => this.logic.stepWays(nodeId)
+    });
+    this.inspector = { rules: this.rulesTab.rules, settingsLabel: "Journey" };
 
     // Try it runs the journey on the page; the Journey card leads the panel.
     this.tryIt = {
@@ -1881,61 +1825,6 @@ class JourneyBuilderModeImpl implements JourneyBuilderMode {
     return this.translations.translatableTexts(words);
   }
 
-  // --- internals ---------------------------------------------------------------
-
-  /**
-   * The Rules tab of a page-only field: the conditions its type takes on the form —
-   * shown, required (where the type offers Required), enabled, read-only — never a calculation,
-   * a default or an option filter, which a presentation's own fields do not have (v1).
-   */
-  private ownRules(type: string): readonly RuleDescriptor[] {
-    let found = this.ownRulesMemo.get(type);
-    if (!found) {
-      found = applicableRuleDescriptors(type, {
-        offersRequired: this.options.form.typeOffersRequired(type),
-        holdsData: false
-      }).filter(
-        (descriptor) =>
-          descriptor.kind === "condition" && descriptor.key !== "filter" && descriptor.key !== "navigationGating"
-      );
-      this.ownRulesMemo.set(type, found);
-    }
-    return found;
-  }
-
-  /**
-   * What a rule's field box offers for the node being edited: a route's condition reads the
-   * form's fields; a worked-out value the own fields of its page; a
-   * page-only field's rule the form's fields and the journey's own (the designer's to list).
-   */
-  private ruleFieldOptions(nodeId: string): InspectorChoice[] {
-    const entry = this.builtEntry();
-    const own = entry ? this.designer?.ownRuleFields(entry.controller.previewSnapshot(), nodeId) : undefined;
-    if (own === undefined) {
-      return this.conditionFieldOptions();
-    }
-    return own.alone ? own.choices : [...this.conditionFieldOptions(), ...own.choices];
-  }
-
-  /**
-   * The same fields as {@link ruleFieldOptions}, for the formula editor: the form's with their
-   * kinds and options (`formulaFieldsOf` over the committed form, labelled as the outline
-   * labels them), a designer's own fields as fields of no particular kind.
-   */
-  private ruleFormulaFields(nodeId: string): FormulaField[] {
-    const choices = this.ruleFieldOptions(nodeId);
-    const labels = treeViewLabels(this.options.form.treeView());
-    const known = new Map(
-      formulaFieldsOf(this.formRoot(), {
-        labelOf: (componentId) => labels.get(componentId),
-        locale: this.locale()
-      }).map((field) => [field.path, field])
-    );
-    return choices.map(
-      (choice) => known.get(choice.value) ?? { path: choice.value, label: choice.label, kind: "other", options: [] }
-    );
-  }
-
   private locale(): string {
     return this.options.form.currentLocale();
   }
@@ -2133,32 +2022,6 @@ class JourneyBuilderModeImpl implements JourneyBuilderMode {
           })
       }
     ];
-  }
-
-  /** The form components a condition may read (Rules tab): answer-holding, outside every repeating section. */
-  private conditionFieldOptions(): InspectorChoice[] {
-    if (!this.readableMemo) {
-      const readable = new Set<string>();
-      const visit = (node: ComponentNode, inEntries: boolean): void => {
-        const entries = inEntries || collectionPathOf(node) !== undefined;
-        if (!entries && holdsData(node, this.options.isValueless ? { isValueless: this.options.isValueless } : {})) {
-          readable.add(node.id);
-        }
-        for (const group of Object.values(node.children ?? {})) {
-          for (const child of group) {
-            visit(child, entries);
-          }
-        }
-      };
-      for (const group of Object.values(this.formRoot().children ?? {})) {
-        for (const child of group) {
-          visit(child, false);
-        }
-      }
-      this.readableMemo = readable;
-    }
-    const readable = this.readableMemo;
-    return ruleFieldOptions(this.options.form.treeView(), undefined).filter((choice) => readable.has(choice.value));
   }
 
   private signatureOfDocuments(): string {
@@ -2647,7 +2510,7 @@ class JourneyBuilderModeImpl implements JourneyBuilderMode {
       return;
     }
     this.formRootMemo = undefined;
-    this.readableMemo = undefined;
+    this.rulesTab.formChanged();
     this.designer?.invalidateForm();
     if (event.renamed) {
       this.followRename(event.renamed.from, event.renamed.to);
