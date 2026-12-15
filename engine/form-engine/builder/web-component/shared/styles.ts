@@ -930,7 +930,9 @@ function sheetSchemeRules(): string {
  *
  * - `.db-add-after`, `.db-add-line`: The quick add's + (canvas-quick-add.ts): round, on the box's
  *   bottom edge, centred over the gap below it, with the accent line across the gap while it is
- *   pointed at. It overlaps the box by 4px, so the pointer reaches it without leaving the box's
+ *   pointed at. A soft tint with an accent + at rest, filled with the accent only while pointed at
+ *   or open, so a selected field's +s do not outshout the field; the transparent border is the
+ *   circle's edge in forced colours, where the tint and the ring are dropped. It overlaps the box by 4px, so the pointer reaches it without leaving the box's
  *   hover. Hidden by display, not opacity or visibility: a hidden + takes no click, so it never
  *   covers the top of the field below, and no room, so it never makes a scroll box (a data grid's)
  *   scrollable. A container's own + is at the start of its bottom edge, not centred, and shows while
@@ -1043,10 +1045,11 @@ export const CANVAS_CHROME_STYLES = `
   .db-dragging .db-handle, .db-dragging .db-tag { display: none !important; }
   .db-add-after {
     position: absolute; top: calc(100% + 8px); left: 50%; translate: -50% -50%; z-index: 3;
-    width: 24px; height: 24px; padding: 0; border: 0; border-radius: 50%; background-color: var(--db-accent); color: var(--db-accent-ink);
+    width: 24px; height: 24px; padding: 0; box-sizing: border-box; border: 1px solid transparent; border-radius: 50%;
+    background-color: var(--db-accent-soft); color: var(--db-accent-text);
     box-shadow: 0 0 0 3px var(--db-surface); cursor: pointer; display: none;
     background-image: linear-gradient(currentColor, currentColor), linear-gradient(currentColor, currentColor);
-    background-size: 12px 2px, 2px 12px; background-position: center; background-repeat: no-repeat;
+    background-size: 10px 2px, 2px 10px; background-position: center; background-repeat: no-repeat;
   }
   .db-add-line {
     position: absolute; top: calc(100% + 7px); left: 0; right: 0; height: 2px; border-radius: 2px;
@@ -1056,7 +1059,7 @@ export const CANVAS_CHROME_STYLES = `
   .db-node--container:hover > .db-add-after:where(:not(.db-add-before)),
   .db-add-after[aria-expanded="true"],
   .db-add-after:is(:hover, [aria-expanded="true"]) + .db-add-line { display: block; }
-  .db-add-after:hover { background-color: var(--db-accent-hover); }
+  .db-add-after:is(:hover, [aria-expanded="true"]) { background-color: var(--db-accent); color: var(--db-accent-ink); }
   .db-add-after:focus-visible { outline: 2px solid var(--db-focus); outline-offset: 2px; }
   .db-add-before { top: -8px; }
   /* A container's own + at its bottom edge's start, clear of its last field's, which is centred. */

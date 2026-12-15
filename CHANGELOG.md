@@ -54,6 +54,8 @@ release across npm, Maven Central and PyPI. 0.1.0, 0.2.0 and 0.3.0 are published
 
 ### Fixed
 
+- The quick add card's component icons are drawn at their size, in the middle of their tinted tile: they were
+  stretched across the whole tile, nearly twice as large, so they read heavy and covered the tint.
 - On a narrow canvas, the sheet's row no longer draws its middle (Try it's "Stop recording", the steps) over the
   zoom: the row's ends take the room they need and the middle the rest. Under 400px of row the zoom keeps zoom out
   and in, Fit having its key (0).
@@ -209,6 +211,10 @@ release across npm, Maven Central and PyPI. 0.1.0, 0.2.0 and 0.3.0 are published
 
 ### Changed
 
+- The canvas's quick add + is a soft accent tint with an accent + at rest, and fills with the accent only while it is
+  pointed at or its card is open, so a selected component's +s no longer outweigh the component.
+- The home page's live demo draws the builder with its own icons, as a page that registers no icon set does, instead
+  of loading the Font Awesome set. The set is still published beside the demo's bundles for the docs' icon-set example.
 - The builder's selection toolbar is attached to the selected component, over its top end corner, at one size
   whatever the zoom, instead of fixed at the bottom of the canvas. It holds to the canvas's top or bottom edge when the
   component is out of view, and goes while a component is dragged. It has a seventh button, Add after. The phone keeps

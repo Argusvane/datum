@@ -5,8 +5,8 @@
 // elements) with its lazy chunks (the PDF executor the designer's preview and test fill run,
 // the pdf.js page imagery for template areas, the Journeys mode and the journey engine, with feature-files.json), its companion sheet, the renderer module (the demo form's browser-assistant tools, requested only where the browser has WebMCP) with its lazy chunks, the PDF module the form's
 // Preview PDF loads beside it, the fonts that module embeds, the pdf.js data the page imagery
-// reads, and the one opt-in bundle the demo adds: Font Awesome for the builder's chrome, loaded
-// before the builder. The licence file of each bundle published here (<bundle>.LICENSE.txt, the third-party packages and licence
+// reads, and the one opt-in bundle published beside them: Font Awesome for the builder's chrome, which
+// the home page's demo does not load (it shows the builder's own glyphs) and the docs' icon-set example does. The licence file of each bundle published here (<bundle>.LICENSE.txt, the third-party packages and licence
 // texts it carries; the pdf.js data folder's LICENSE rides inside the pdfjs folder) and the Font Awesome plugin's licence files are copied beside the bundles they cover, and a
 // missing one stops the copy. The binding pages' files (the design systems' own, the bindings' bundles) are
 // copy-binding-assets.mjs's, in public/demo/bindings/, run after this one. Every lazy resource resolves against the
@@ -24,7 +24,7 @@ const source = join(root, "packages", "datum", "dist");
 const target = join(site, "public", "demo");
 const ifPresent = process.argv.includes("--if-present");
 
-/** The plugin bundles the demo adds, from plugins/<id>/dist: the Font Awesome icons. */
+/** The plugin bundles published in demo/, from plugins/<id>/dist: the Font Awesome icons the docs' icon-set example loads. */
 export const PLUGIN_PACKAGES = ["icons-fontawesome"];
 const readPlugin = (id) => JSON.parse(readFileSync(join(root, "plugins", id, "package.json"), "utf8")).datumPlugin;
 

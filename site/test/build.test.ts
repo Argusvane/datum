@@ -492,8 +492,7 @@ describe("site build", () => {
     const code = scripts
       .map((name) => readFileSync(new URL(`../${outDir}/assets/${name}`, import.meta.url), "utf8"))
       .join("\n");
-    // The module URLs are built from import.meta.env.BASE_URL, so they carry the base: the
-    // builder, and the icons module before it.
+    // The module URLs are built from import.meta.env.BASE_URL, so they carry the base.
     expect(code).toMatch(/\/datum\/demo\/datum-builder\.js/);
     // The renderer bundle is requested before the builder's, and only behind the WebMCP feature
     // detect, so a visitor without it downloads what they download today. The URLs live in the
@@ -507,7 +506,9 @@ describe("site build", () => {
     // the two literals where they are used, so their order in the text says nothing.
     // Any quote: the minifier is free to write the literal with backticks.
     expect(code).toMatch(/["'`]modelContext["'`]\s*in\s*document/);
-    expect(code).toMatch(/\/datum\/demo\/datum-icons-fontawesome\.js/);
+    // The demo draws with the builder's own glyphs: the Font Awesome bundle is published (the docs'
+    // icon-set example loads it) but the home page never asks for it.
+    expect(code).not.toMatch(/datum-icons-fontawesome\.js/);
     expect(code).not.toMatch(/["'`]\/demo\/datum-builder\.js/);
   });
 });
