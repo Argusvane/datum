@@ -1,8 +1,8 @@
 package com.argusvane.datum.webauthn.spring;
 
 import com.argusvane.datum.springweb.autoconfigure.DatumOpenApiAutoConfiguration;
-import com.argusvane.datum.springweb.spring.DatumOpenApi;
-import com.argusvane.datum.springweb.spring.DatumOpenApiSupport;
+import com.argusvane.datum.springweb.support.DatumOpenApi;
+import com.argusvane.datum.springweb.support.DatumOpenApiSupport;
 import com.argusvane.datum.webauthn.web.PasskeysRoutes;
 import java.util.List;
 import org.springdoc.core.models.GroupedOpenApi;

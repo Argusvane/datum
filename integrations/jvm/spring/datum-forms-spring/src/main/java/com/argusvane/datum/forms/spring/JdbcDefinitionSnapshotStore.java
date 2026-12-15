@@ -3,7 +3,7 @@ package com.argusvane.datum.forms.spring;
 import com.argusvane.datum.core.canonical.CanonicalJson;
 import com.argusvane.datum.core.contracts.DatumJson;
 import com.argusvane.datum.forms.snapshot.DefinitionSnapshotStore;
-import com.argusvane.datum.springweb.spring.DatumStoreJdbc;
+import com.argusvane.datum.springweb.jdbc.DatumStoreJdbc;
 import java.time.Clock;
 import java.util.List;
 import java.util.Objects;

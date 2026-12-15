@@ -3,7 +3,7 @@ package com.argusvane.datum.webauthn.spring;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.argusvane.datum.springweb.autoconfigure.DatumJdbcAutoConfiguration;
-import com.argusvane.datum.springweb.spring.DatumDataSource;
+import com.argusvane.datum.springweb.jdbc.DatumDataSource;
 import com.argusvane.datum.webauthn.store.ChallengeClaims;
 import com.argusvane.datum.webauthn.store.PasskeyRepository;
 import com.argusvane.datum.webauthn.store.PasskeyUseStore;

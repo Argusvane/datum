@@ -3,7 +3,7 @@ package com.argusvane.datum.submissions.spring;
 import com.argusvane.datum.forms.DefinitionService;
 import com.argusvane.datum.sandbox.protocol.Sandbox;
 import com.argusvane.datum.sandbox.runtime.DatumSandbox;
-import com.argusvane.datum.springweb.spring.DatumProperties;
+import com.argusvane.datum.springweb.support.DatumProperties;
 import com.argusvane.datum.springweb.webflux.DatumMethodRules;
 import com.argusvane.datum.springweb.webflux.DatumRouteRegistry;
 import com.argusvane.datum.submissions.receiver.SubmissionReceiver;

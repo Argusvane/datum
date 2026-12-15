@@ -5,7 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.argusvane.datum.core.DatumStartupCheck;
 import com.argusvane.datum.springweb.mvc.DatumRequestMatchers;
 import com.argusvane.datum.springweb.mvc.DatumSecurityResponses;
-import com.argusvane.datum.springweb.spring.DatumRouteBase;
+import com.argusvane.datum.springweb.support.DatumRouteBase;
 import com.argusvane.datum.springweb.webflux.DatumExchangeMatchers;
 import com.argusvane.datum.springweb.webflux.DatumServerSecurityResponses;
 import com.argusvane.datum.web.openapi.DatumEndpointCatalog.Base;

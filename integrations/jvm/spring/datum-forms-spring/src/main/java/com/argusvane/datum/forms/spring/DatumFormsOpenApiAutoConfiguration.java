@@ -2,8 +2,8 @@ package com.argusvane.datum.forms.spring;
 
 import com.argusvane.datum.forms.web.FormsRoutes;
 import com.argusvane.datum.springweb.autoconfigure.DatumOpenApiAutoConfiguration;
-import com.argusvane.datum.springweb.spring.DatumOpenApi;
-import com.argusvane.datum.springweb.spring.DatumOpenApiSupport;
+import com.argusvane.datum.springweb.support.DatumOpenApi;
+import com.argusvane.datum.springweb.support.DatumOpenApiSupport;
 import org.springdoc.core.models.GroupedOpenApi;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnBean;

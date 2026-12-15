@@ -1,7 +1,7 @@
 package com.argusvane.datum.pdf.spring;
 
 import com.argusvane.datum.pdf.config.PdfSettings;
-import com.argusvane.datum.springweb.spring.SpringResources;
+import com.argusvane.datum.springweb.support.SpringResources;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;

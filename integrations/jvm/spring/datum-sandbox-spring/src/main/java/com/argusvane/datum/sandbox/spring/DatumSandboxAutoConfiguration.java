@@ -24,7 +24,7 @@ import com.argusvane.datum.sandbox.wasi.GuestRuntime;
 import com.argusvane.datum.sandbox.wasi.GuestRuntimeProvider;
 import com.argusvane.datum.sandbox.wasi.GuestRuntimes;
 import com.argusvane.datum.springweb.autoconfigure.DatumWebAutoConfiguration;
-import com.argusvane.datum.springweb.spring.SpringEventPublisher;
+import com.argusvane.datum.springweb.support.SpringEventPublisher;
 import com.argusvane.datum.web.WebSettings;
 import com.argusvane.datum.web.monitoring.DatumHealthCheck;
 import com.argusvane.datum.web.monitoring.DatumHealthContributors;

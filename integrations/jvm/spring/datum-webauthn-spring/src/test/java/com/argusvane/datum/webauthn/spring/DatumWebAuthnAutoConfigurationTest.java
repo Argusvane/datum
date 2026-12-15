@@ -2,7 +2,7 @@ package com.argusvane.datum.webauthn.spring;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.argusvane.datum.springweb.spring.DatumStoreJdbc;
+import com.argusvane.datum.springweb.jdbc.DatumStoreJdbc;
 import com.argusvane.datum.submissions.spi.SubmissionSignatureCheck;
 import com.argusvane.datum.submissions.spi.SubmissionThrottle;
 import com.argusvane.datum.submissions.spi.ThrottleDecision;

@@ -2,8 +2,8 @@ package com.argusvane.datum.web.error;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.argusvane.datum.springweb.spring.SpringFrameworkErrors;
 import com.argusvane.datum.springweb.support.Failures;
+import com.argusvane.datum.springweb.support.SpringFrameworkErrors;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.MediaType;

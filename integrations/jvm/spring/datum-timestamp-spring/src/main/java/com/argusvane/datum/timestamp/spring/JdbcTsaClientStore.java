@@ -1,6 +1,6 @@
 package com.argusvane.datum.timestamp.spring;
 
-import com.argusvane.datum.springweb.spring.DatumStoreJdbc;
+import com.argusvane.datum.springweb.jdbc.DatumStoreJdbc;
 import com.argusvane.datum.timestamp.store.TsaClient;
 import com.argusvane.datum.timestamp.store.TsaClientKeys;
 import com.argusvane.datum.timestamp.store.TsaClientStore;

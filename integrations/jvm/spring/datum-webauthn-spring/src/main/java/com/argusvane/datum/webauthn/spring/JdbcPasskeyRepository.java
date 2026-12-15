@@ -1,6 +1,6 @@
 package com.argusvane.datum.webauthn.spring;
 
-import com.argusvane.datum.springweb.spring.DatumStoreJdbc;
+import com.argusvane.datum.springweb.jdbc.DatumStoreJdbc;
 import com.argusvane.datum.webauthn.PasskeyRecord;
 import com.argusvane.datum.webauthn.store.DuplicatePasskeyException;
 import com.argusvane.datum.webauthn.store.PasskeyRepository;

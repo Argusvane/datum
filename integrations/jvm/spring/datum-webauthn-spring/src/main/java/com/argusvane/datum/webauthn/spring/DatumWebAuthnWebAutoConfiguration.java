@@ -1,8 +1,8 @@
 package com.argusvane.datum.webauthn.spring;
 
 import com.argusvane.datum.core.DatumEventPublisher;
-import com.argusvane.datum.springweb.spring.DatumRouteBase;
-import com.argusvane.datum.springweb.spring.SpringEventPublisher;
+import com.argusvane.datum.springweb.support.DatumRouteBase;
+import com.argusvane.datum.springweb.support.SpringEventPublisher;
 import com.argusvane.datum.springweb.webflux.DatumRouteRegistry;
 import com.argusvane.datum.web.json.DatumJsonMapper;
 import com.argusvane.datum.web.openapi.DatumEndpointCatalog;

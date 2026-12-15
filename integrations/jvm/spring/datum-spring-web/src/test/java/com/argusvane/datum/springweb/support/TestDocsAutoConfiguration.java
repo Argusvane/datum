@@ -1,8 +1,6 @@
 package com.argusvane.datum.springweb.support;
 
 import com.argusvane.datum.springweb.autoconfigure.DatumOpenApiAutoConfiguration;
-import com.argusvane.datum.springweb.spring.DatumOpenApi;
-import com.argusvane.datum.springweb.spring.DatumOpenApiSupport;
 import java.util.List;
 import org.springdoc.core.models.GroupedOpenApi;
 import org.springframework.boot.autoconfigure.AutoConfiguration;

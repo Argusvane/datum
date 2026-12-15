@@ -98,8 +98,8 @@ class DatumFormsAutoConfigurationTest {
                 .withBean(org.springframework.transaction.PlatformTransactionManager.class, () -> application)
                 .run(context -> {
                     assertThat(context).hasNotFailed();
-                    com.argusvane.datum.springweb.spring.DatumStoreJdbc jdbc =
-                            (com.argusvane.datum.springweb.spring.DatumStoreJdbc)
+                    com.argusvane.datum.springweb.jdbc.DatumStoreJdbc jdbc =
+                            (com.argusvane.datum.springweb.jdbc.DatumStoreJdbc)
                                     org.springframework.test.util.ReflectionTestUtils.getField(
                                             context.getBean(DefinitionSnapshotStore.class), "jdbc");
                     assertThat(jdbc.transactionManager()).isSameAs(application);

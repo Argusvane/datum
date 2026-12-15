@@ -112,7 +112,7 @@ class JdbcStoresTest {
         org.springframework.transaction.PlatformTransactionManager application =
                 new org.springframework.jdbc.support.JdbcTransactionManager(source);
         JdbcTsaSerialAllocator allocator = new JdbcTsaSerialAllocator(
-                com.argusvane.datum.springweb.spring.DatumStoreJdbc.of(source, application), CLOCK);
+                com.argusvane.datum.springweb.jdbc.DatumStoreJdbc.of(source, application), CLOCK);
         long[] taken = new long[1];
 
         new org.springframework.transaction.support.TransactionTemplate(application).executeWithoutResult(status -> {

@@ -20,8 +20,8 @@ import org.junit.jupiter.api.Test;
  *
  * <p>The library packages of a module name no framework (integrations/jvm/README.md "Libraries and bindings"; the timestamp module's test generalised): no Spring, Quarkus, Jakarta REST, CDI, Vert.x,
  * servlet, Reactor, springdoc, SmallRye or MicroProfile type, imported or written out in full, and no class of a binding package of any
- * Datum module. A binding package is one with a {@code spring}, {@code mvc}, {@code webflux} or
- * {@code autoconfigure} segment: the Spring adapters, in the {@code -spring} modules.
+ * Datum module. A binding package is one with a {@code spring}, {@code springweb}, {@code mvc}, {@code webflux} or
+ * {@code autoconfigure} segment: the Spring adapters, in the {@code -spring} modules and datum-spring-web.
  * Everything else in {@code src/main/java} is library and must work on any host.
  */
 public abstract class LibraryBoundaryRules {
@@ -48,7 +48,8 @@ public abstract class LibraryBoundaryRules {
             "io.smallrye.",
             "org.eclipse.microprofile.");
 
-    private static final Set<String> BINDING_SEGMENTS = Set.of("spring", "mvc", "webflux", "autoconfigure");
+    private static final Set<String> BINDING_SEGMENTS =
+            Set.of("spring", "springweb", "mvc", "webflux", "autoconfigure");
 
     private static final Pattern DATUM_TYPE = Pattern.compile("com\\.argusvane\\.datum\\.[a-z0-9_.]+");
 
@@ -221,6 +222,7 @@ public abstract class LibraryBoundaryRules {
         assertThat(binding("com.argusvane.datum.forms.web.mvc.DefinitionMvcController"))
                 .isTrue();
         assertThat(binding("com.argusvane.datum.springweb.autoconfigure")).isTrue();
+        assertThat(binding("com.argusvane.datum.springweb.jdbc.DatumStoreJdbc")).isTrue();
         assertThat(binding("com.argusvane.datum.web.error.ErrorMapper")).isFalse();
         assertThat(binding("com.argusvane.datum.forms.web.FormsApi")).isFalse();
         assertThat(code("import org.springframework.x; // org.springdoc\n/* reactor. */ String s = \"io.quarkus.y\";"))

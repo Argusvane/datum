@@ -1,7 +1,7 @@
 package com.argusvane.datum.springweb.autoconfigure;
 
-import com.argusvane.datum.springweb.spring.DatumHealthContributor;
-import com.argusvane.datum.springweb.spring.DatumInfoContributor;
+import com.argusvane.datum.springweb.support.DatumHealthContributor;
+import com.argusvane.datum.springweb.support.DatumInfoContributor;
 import com.argusvane.datum.web.assets.DatumAssets;
 import com.argusvane.datum.web.monitoring.DatumCapabilities;
 import com.argusvane.datum.web.monitoring.DatumHealthContributors;

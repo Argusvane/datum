@@ -1,7 +1,7 @@
 package com.argusvane.datum.springweb.autoconfigure;
 
-import com.argusvane.datum.springweb.spring.DatumJdbcProperties;
-import com.argusvane.datum.springweb.spring.JdbcSchemaInitializer;
+import com.argusvane.datum.springweb.jdbc.DatumJdbcProperties;
+import com.argusvane.datum.springweb.jdbc.JdbcSchemaInitializer;
 import javax.sql.DataSource;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;

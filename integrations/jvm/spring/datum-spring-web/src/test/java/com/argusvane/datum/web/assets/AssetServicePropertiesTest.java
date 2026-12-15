@@ -3,7 +3,7 @@ package com.argusvane.datum.web.assets;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.argusvane.datum.core.assets.AssetManifestLoader;
-import com.argusvane.datum.springweb.spring.DatumProperties;
+import com.argusvane.datum.springweb.support.DatumProperties;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
