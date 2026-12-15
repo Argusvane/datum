@@ -33,10 +33,14 @@
  * chunk of their own (`pdf-designer-chunk.ts`, loaded by `pdf-designer-loader.ts`) that the first
  * layout to open, Preview PDF or Add asks for, as the Journeys designer's is. Whatever must answer
  * at once — history, a language removed, Save, the catalog's own edits — stays here and never waits for it.
+ *
+ * Beside it, in this chunk: the contract (`pdf-builder-mode-types.ts`), the executor and its
+ * readings of PDFs (`pdf-mode-executor.ts`), the Preview dialog (`pdf-mode-preview.ts`), a form
+ * rename followed into the layouts (`pdf-rename-follow.ts`), one layout's editing state and a
+ * populated form's canvas surface (`pdf-layout-entry.ts`), and Suggest mappings and Create form
+ * fields (`pdf-template-fill.ts`).
  */
-import { setRootStyles } from "../../render/web-component/root-styles.js";
 import { asRecord } from "../../core/util/values.js";
-import type { DataSourceSet, TranslationCatalog } from "../../core/schema/contracts.js";
 import {
   addressKey,
   copyTranslations,
@@ -56,12 +60,10 @@ import {
   type OutsideDocument
 } from "../../core/localization/locale-documents.js";
 import type { BuilderCommand } from "../history/command-history.js";
-import { deepActiveElement } from "../deep-active-element.js";
-import type { ValuePathMove, ValuePathMoves } from "../formula/rename.js";
+import type { ValuePathMove } from "../formula/rename.js";
 import {
   builderPlural,
   builderText,
-  formatListText,
   type BuilderTextCatalog,
   type BuilderTextKey,
   type BuilderTextOptions
@@ -71,43 +73,26 @@ import {
   layoutTextChanges,
   pdfLayoutTexts,
   pdfOutsideTexts,
-  recordFormStep,
   rewriteFormTranslations,
   setPdfLayoutDefaults
 } from "./pdf-layout-texts.js";
 import {
   readPdfLayoutCondition,
-  resolvePdfPageSetup,
   type PdfConfiguration,
   type PdfLayoutDocument,
   type PdfTemplateLayout,
   type PdfTemplateSource
 } from "../../core/schema/pdf-layout.js";
-import type { ComponentNode, LocalizationConfiguration } from "../../core/schema/types.js";
-import type { DataSourceResolver } from "../../render/core/component-options.js";
+import type { ComponentNode } from "../../core/schema/types.js";
 import type { RenderableRuntime } from "../../render/core/runtime-render-bridge.js";
 import { escapeHtml } from "../../render/core/escape-html.js";
-import type { PdfTemplateFieldInfo, PdfTemplateInfo } from "../../render/pdf/pdf-abi.js";
-import type { PdfThemeOption } from "../../render/pdf/pdf-components.js";
-import type { PdfPageRasterizer } from "../../render/pdf/pdf-pages.js";
-import type { PdfBindingSuggestion, PdfThemeDefinition, PdfThemeSource } from "../../render/pdf/pdf-theme.js";
-import {
-  BASE64_TEMPLATE_RESOLVER,
-  buildPdfInspectRequest,
-  type PdfFontProvider,
-  type PdfImageResolver,
-  type PdfRenderProvider,
-  type PdfProfileOption,
-  type PdfTemplateOption,
-  type PdfTemplateResolver
-} from "../../render/pdf/pdf-provider.js";
+import type { PdfTemplateInfo } from "../../render/pdf/pdf-abi.js";
+import type { PdfProfileOption, PdfTemplateOption } from "../../render/pdf/pdf-provider.js";
 import { renderFormPdf, type RenderFormPdfResult } from "../../render/pdf/pdf-service.js";
 import {
   BuilderController,
   type BuilderChangeReason,
-  type BuilderControllerOptions,
   type BuilderNote,
-  type InsertComponentsResult,
   type TranslatableText
 } from "../controller/builder-controller.js";
 import { collectIds } from "../controller/controller-tree-shape.js";
@@ -116,7 +101,6 @@ import type {
   BuilderDocuments,
   BuilderFormSettingReadOnlyRow,
   BuilderFormSettings,
-  BuilderMode,
   BuilderModeAddOptions,
   BuilderModeContext,
   BuilderModeHistory,
@@ -138,389 +122,73 @@ import {
   type DuplicatePdfLayoutOptions
 } from "./layout-catalog.js";
 import {
-  followRenameInLayoutTree,
   pdfConditionFieldOptions,
   pdfConditionFormulaFields,
   pdfLayoutConditionFindings,
   pdfLayoutOrderInWords,
   pdfLayoutRuleDescriptors,
   pdfLayoutRulesNote,
-  renamePdfLayoutConditions,
   withPdfLayoutCondition,
   type PdfLayoutConditionContext
 } from "./layout-conditions.js";
 import type { FormulaFunctionsSource } from "../web-component/builder-panels.js";
 import type { PdfDesigner } from "./pdf-designer.js";
 import { loadPdfDesigner, type PdfDesignerModule } from "./pdf-designer-loader.js";
-import type { AddPopover, PreviewDialog } from "./pdf-designer-panels.js";
-import { PDF_DESIGNER_PANEL_STYLES } from "./pdf-panel-styles.js";
-import { MODAL_INSET, followModalBox } from "../web-component/shared/modal-place.js";
+import type { AddPopover } from "./pdf-designer-panels.js";
 import { holdRemotePdfImages } from "../web-component/shared/remote-images.js";
 import { isRemoteContentConfirmed } from "../remote-content.js";
-import {
-  embeddedTemplateProblem,
-  sameTemplate,
-  templateProvenance,
-  type DefinitionBudget
-} from "./pdf-template-source.js";
+import { embeddedTemplateProblem, sameTemplate, templateProvenance } from "./pdf-template-source.js";
 import { PdfModeModel, type PdfModeSeed } from "./pdf-mode-model.js";
 import type { PdfTemplateDesigner } from "./pdf-template-designer.js";
-import type { TemplateFormFieldsPlan } from "./template-mode.js";
-import type { TemplatePageViewer } from "./template-pages.js";
-import { hold, holds, whileHeld } from "../held.js";
+import { hold, whileHeld } from "../held.js";
 import { Listeners } from "../listeners.js";
 import { PRUNED_KEPT, PrunedTranslations, underPrefix } from "../pruned-translations.js";
+import { PdfModeExecutor } from "./pdf-mode-executor.js";
+import { PDF_BUILDER_MODE_STYLES, PdfModePreview, paperName, runtimeWithLayouts } from "./pdf-mode-preview.js";
+import { LayoutRenameFollow } from "./pdf-rename-follow.js";
+import {
+  ensureTemplateSurface,
+  inspectionSummary,
+  refreshReported,
+  setStatus,
+  syncTemplateViewer,
+  type LayoutEntry
+} from "./pdf-layout-entry.js";
+import { createFormFields, suggestMappings, type TemplateFillHost } from "./pdf-template-fill.js";
+import type {
+  PdfBuilderModeSupportSource,
+  PdfBuilderModeChangeDetail,
+  PdfBuilderModeOptions,
+  NewPdfLayoutOptions,
+  PdfBuilderMode,
+  SuggestMappingsOptions,
+  CreateFormFieldsOptions,
+  CreateFormFieldsResult,
+  PdfPreviewReportOptions,
+  PdfPreviewReport,
+  PdfOpenState
+} from "./pdf-builder-mode-types.js";
+
+export type {
+  PdfBuilderModeSupport,
+  PdfBuilderModeSupportSource,
+  PdfBuilderModeChangeDetail,
+  PdfBuilderModeSelectDetail,
+  PdfBuilderModeReadyDetail,
+  PdfBuilderModeOptions,
+  NewPdfLayoutOptions,
+  PdfBuilderMode,
+  SuggestMappingsOptions,
+  CreateFormFieldsOptions,
+  CreateFormFieldsResult,
+  PdfPreviewReportOptions,
+  PdfPreviewReport,
+  PdfOpenState
+} from "./pdf-builder-mode-types.js";
+
+export { PDF_BUILDER_MODE_STYLES } from "./pdf-mode-preview.js";
 
 export const PDF_BUILDER_MODE = "pdf";
-
-/** The PDF executor: what renders bytes, fills templates and inspects PDFs. */
-export interface PdfBuilderModeSupport {
-  provider: PdfRenderProvider;
-  fonts?: PdfFontProvider | undefined;
-  images?: PdfImageResolver | undefined;
-  /** The host's default PDF theme, for a layout that names none. */
-  theme?: PdfThemeDefinition | undefined;
-  /**
-   * The binding the form is drawn by and the PDF theme it suggests. A layout that names no theme,
-   * under a host that names none either, previews under the suggestion.
-   */
-  binding?: PdfBindingSuggestion | undefined;
-  /** Where a layout's `theme` id is looked up: the host's theme registry, or a lookup. */
-  themes?: PdfThemeSource | undefined;
-  /** Draws a template's pages for the area editor. Absent: blank sheets of the right size. */
-  pages?: PdfPageRasterizer | undefined;
-}
-
-export type PdfBuilderModeSupportSource = PdfBuilderModeSupport | (() => Promise<PdfBuilderModeSupport>);
-
-/** A change to the definition's PDF layouts. */
-export interface PdfBuilderModeChangeDetail {
-  /** The layout the change concerns: the one designed, or the one added, renamed, copied, removed or given a mapping. */
-  layout: PdfLayoutDocument;
-  /** The definition's `pdf` block as it stands. */
-  pdf: PdfConfiguration;
-  /**
-   * A builder reason for an edit on the canvas or in the inspector; `"layouts"` for the list —
-   * and for a form rename followed into a layout's condition, one change per layout
-   * rewritten; `"template"` for a template edit landed.
-   */
-  reason: BuilderChangeReason | "layouts" | "template";
-  /** The layout the page moved to with this change, when it moved. */
-  select?: string | undefined;
-}
-
-/** The page moved to another of the form's layouts. Nothing in the definition changed. */
-export interface PdfBuilderModeSelectDetail {
-  layoutId: string;
-  layout: PdfLayoutDocument;
-}
-
-/** A layout is up: its designer built over it, its pages on the canvas for a populated form. */
-export interface PdfBuilderModeReadyDetail {
-  layout: PdfLayoutDocument;
-}
-
-export interface PdfBuilderModeOptions {
-  /** The executor, or a loader for it (the kernel module, fetched on first use). Absent: `support` may be assigned later. */
-  support?: PdfBuilderModeSupportSource | undefined;
-  /** The form the layouts print — read whenever the mode activates, so the designer follows the form's edits. */
-  formRoot(): ComponentNode;
-  /**
-   * The form's own controller, for a populated form's "Create form fields": the
-   * fields the template needs go into the form there, as one undoable insert on the Form tab.
-   * Absent, the button is not offered. Its load token (`remoteLoadToken`) also says whether the
-   * author agreed to load the form's remote pictures, which the PDF previews wait for.
-   */
-  form?(): BuilderController | undefined;
-  /**
-   * The host's registered PDF themes, for the document's "PDF theme" select — read when a
-   * layout's designer is built (a list that changes afterwards shows on the next `reseed`).
-   * Kept apart from `support`, so listing themes never loads the executor. Absent: a free id.
-   */
-  pdfThemes?(): readonly PdfThemeOption[] | undefined;
-  /** Sample answers the previews show; absent, fields preview empty. */
-  values?(): Record<string, unknown>;
-  locale?(): string | undefined;
-  /** The host's translation catalog (host data; an entry there wins over the definition's own). */
-  translations?(): TranslationCatalog | undefined;
-  /**
-   * The definition's own translations (`FormDefinition.translations`), read live. The
-   * layouts' texts are strings in the form's default language; their translations are this map's
-   * `pdf` kind, which the Languages workspace edits through the form's controller. The mode reads
-   * it to word the canvas and the layout names, and rewrites it only to prune or move what a
-   * deleted or renamed layout, node or mapping leaves behind (through `form()`'s
-   * `rewriteTranslations`). Absent: read from `form()`, else none.
-   */
-  formTranslations?(): FormTranslations | undefined;
-  /**
-   * The host's builder texts per locale (`BuilderTextCatalog`), read live: the bar's words, the
-   * panels', the findings' and the layouts' rows in Languages come from it in the builder's
-   * `locale`. Absent, English.
-   */
-  textCatalog?(): BuilderTextCatalog | undefined;
-  /**
-   * The form's `FormDefinition.localization` — its supported locales. A layout's own text (its
-   * name, the document title, headings, static text) is a string in the default language, and
-   * the Languages workspace holds its translations; the mode declares the locales on
-   * its controllers all the same, for the inspector's coverage line. The list itself is edited on
-   * the Form side only. Read whenever the mode activates, so a locale the form gains is offered
-   * on the next visit. Absent: single-language.
-   */
-  localization?(): LocalizationConfiguration | undefined;
-  dataSources?(): DataSourceSet | undefined;
-  dataSourceResolver?: DataSourceResolver | undefined;
-  /** A runtime over the form and the sample answers, for previews and test fills: the host's live one, or one it builds. */
-  runtime(): RenderableRuntime;
-  /**
-   * A runtime over the form and the answers tried in Try it laid over the sample ones,
-   * for the bar's Preview PDF. Absent or returning undefined: `runtime` is used. The shell's
-   * wrapper returns one only when Try it holds an answer, so a host's own runtime keeps its
-   * precedence otherwise.
-   */
-  triedRuntime?(): RenderableRuntime | undefined;
-  /**
-   * How many answers `triedRuntime` carries that were typed in Try it: its runtime also holds
-   * the host's sample values, which are not the author's. Absent: the runtime's dirty keys.
-   */
-  triedCount?(): number;
-  /**
-   * Empties the answers tried in Try it, for the preview dialog's Clear answers. Absent: the
-   * dialog offers no such button.
-   */
-  clearTried?(): void;
-  /** The host's template resolver: a populated form's PDF from the source it names, the PDFs the host offers authors, and the ICC profiles it offers as output conditions. */
-  templates?(): PdfTemplateResolver | undefined;
-  /**
-   * What the whole definition would weigh with `pdf` as its block, and the most a load accepts:
-   * UTF-8 bytes of its JSON, as the load path (`src`, Open) counts them. An uploaded template is
-   * stored inside the definition as base64, so the mode asks before it embeds one and refuses
-   * the layout that would make the form unloadable. Absent: nothing is refused, as for a host
-   * that does not load definitions back through a limit. A template from the host's own store
-   * keeps its bytes out of the definition and is never asked about.
-   */
-  definitionBytes?(pdf: PdfConfiguration): DefinitionBudget | undefined;
-  /** The form's title, for a derived layout's heading. Absent: the root's `configuration.title`. */
-  title?(): string | undefined;
-  /** The definition's `pdf` block to start from; none gets the layout derived from the form. */
-  pdf?: PdfConfiguration | undefined;
-  /**
-   * Whether `pdf` came on its own (a host's `pdfConfiguration`) rather than with the form's load:
-   * then an agreement the author gave the form's remote pictures before the mode was made does not
-   * cover the layouts' pictures, as it does not when they are assigned to a mode already made.
-   */
-  pdfAssigned?: boolean | undefined;
-  /** Which layout to put on the page first; absent, the default. */
-  layoutId?: string | undefined;
-  onChange?(detail: PdfBuilderModeChangeDetail): void;
-  onSelect?(detail: PdfBuilderModeSelectDetail): void;
-  onReady?(detail: PdfBuilderModeReadyDetail): void;
-  /** A declared layout was unusable and left out, the executor could not load, an edit could not be kept. */
-  onError?(message: string, cause?: unknown): void;
-}
-
-export interface NewPdfLayoutOptions {
-  name: string;
-  /** The layout the engine derives from the form, a blank page, or a copy of the layout on the page. */
-  from: "form" | "blank" | "copy";
-  /** Put the new layout on the page. Default `true`. */
-  select?: boolean | undefined;
-}
-
-export interface PdfBuilderMode extends BuilderMode {
-  /**
-   * The layouts' block as a document the form's history rewrites when a language is made the
-   * default (the layouts' default strings change with the map, in one undo step) and when the
-   * Languages workspace applies (`BuilderController.setOutsideDocuments`). It lists every text
-   * with its default and writes defaults; the translations are the definition's map, never the
-   * layouts'.
-   */
-  localeDocument(): OutsideDocument;
-  /**
-   * Every layout's words for the Languages workspace: names, document titles, headings and
-   * static text, attachment descriptions, signature reasons, template fill texts — each the
-   * default string and the `pdf › <layoutId> › …` address its translations live at.
-   */
-  languageTexts(words?: BuilderTextOptions): TranslatableText[];
-  /** The executor. Assigning one (or a loader) enables the controls that need it. */
-  support: PdfBuilderModeSupportSource | undefined;
-  /** The definition's `pdf` block as edited. Assigning replaces the layouts. */
-  pdfConfiguration: PdfConfiguration;
-  /** Every layout's path sources follow the form's moves of data (`BuilderChangeEvent.dataMoved`), in the edit's step of the history. */
-  formDataMoved(moves: readonly ValuePathMove[]): void;
-  /** Starts over on another form's layouts (the form itself changed underneath the mode). */
-  reseed(seed: PdfModeSeed): void;
-  readonly layouts: PdfLayoutDocument[];
-  /** The layout on the page; assigning puts another one there. */
-  layoutId: string | undefined;
-  /** The layout on the page as it stands — as designed so far, unsaved inspector drafts aside. */
-  readonly pdfLayout: PdfLayoutDocument | undefined;
-  /**
-   * The declared layouts the last seed — the first one included — left out as unusable, each as
-   * "id: problems". The mode reports them through `onError` when it seeds; a definition read
-   * back from here no longer has them, so a host's saved baseline should still count them.
-   */
-  readonly unusableLayouts: readonly string[];
-  /** Whether the layout on the page is up: its designer built over it. */
-  readonly ready: boolean;
-  /** The designer over a custom layout on the page; `undefined` over a populated form. */
-  readonly designer: PdfDesigner | undefined;
-  /** The designer over a populated form on the page; `undefined` over a custom layout. */
-  readonly templateDesigner: PdfTemplateDesigner | undefined;
-  /** The kernel's reading of the populated form on the page, once it has one. */
-  readonly templateInspection: PdfTemplateInfo | undefined;
-  /** Puts the layout on the page; resolves once its designer is up. */
-  selectLayout(id: string): Promise<void>;
-  /**
-   * Maps every unmapped field of the populated form on the page whose name matches a form
-   * component's id or label; returns how many it mapped. The bar's button passes no options:
-   * one undo step per field. `batch` (the browser-assistant tools) lands every
-   * mapping as one step; `around` runs each write.
-   */
-  suggestMappings(options?: SuggestMappingsOptions): number;
-  newLayout(options: NewPdfLayoutOptions): PdfLayoutDocument;
-  addLayout(layout: PdfLayoutDocument, options?: { select?: boolean | undefined }): void;
-  /** A populated form over `source`: the layout is added under a name (the file's, say) and put on the page. */
-  addTemplateLayout(source: PdfTemplateSource, name: string): PdfTemplateLayout;
-  replaceLayout(id: string, layout: PdfLayoutDocument): void;
-  renameLayout(id: string, name: string): void;
-  duplicateLayout(
-    id: string,
-    options?: DuplicatePdfLayoutOptions & { select?: boolean | undefined }
-  ): PdfLayoutDocument;
-  removeLayout(id: string): void;
-  setDefaultLayout(id: string): void;
-  /**
-   * Moves the layout to `toIndex` among the others (clamped to the list): where its condition is
-   * tried. The default is written down first when none is declared, so a move never
-   * changes what prints when no condition holds; the page and its undo history stay.
-   */
-  moveLayout(id: string, toIndex: number): void;
-  /** Opens the Add popover (what an overview's New does), under `anchor` when given; `options` as the shell's add passes them. */
-  openAdd(anchor?: HTMLElement, options?: BuilderModeAddOptions): void;
-  previewPdf(): Promise<void>;
-  /**
-   * `runtime` replaces the host's (Try it's); `byAnswers` renders no layout by name, so
-   * the answers choose it or the declared default does.
-   */
-  renderPdf(options?: {
-    layoutId?: string | undefined;
-    runtime?: RenderableRuntime | undefined;
-    byAnswers?: boolean | undefined;
-  }): Promise<RenderFormPdfResult>;
-  /** The answers the previews show changed (Back to editing after Try it): the layout on the page repaints with them. */
-  valuesChanged(): void;
-  /**
-   * On a populated form: a form field for every template field nothing fills, each filled from
-   * it — or from the form's own field of that name. Needs the `form` option. `around`
-   * (the browser-assistant tools) runs the form's insert and the layout's write.
-   */
-  createFormFields(options?: CreateFormFieldsOptions): Promise<CreateFormFieldsResult>;
-  /**
-   * Renders the PDF and shows it in the preview dialog, as Preview PDF does, and says what it
-   * rendered: the facts, never the file or a kernel message. `{ error, busy: true }` while
-   * another preview renders. A preview the browser-assistant tools ask for
-   * takes no focus while the person's focus is elsewhere.
-   *
-   * @internal
-   */
-  previewReport(options?: PdfPreviewReportOptions): Promise<PdfPreviewReport | { error: string; busy?: true }>;
-  /**
-   * Puts `next` in the catalog's place as the mode's own catalog actions do (a move, a default,
-   * a layout added): designers follow it and keep their undo histories, the person's included,
-   * where the `pdfConfiguration` setter would start every designer over. The exact inverse of
-   * an assistant's catalog action; `subjectId` names the layout it concerns. No step
-   * of the form's history, unless translations move with it (a layout taken away or brought
-   * back): then one step holds the change and its wording.
-   *
-   * @internal
-   */
-  applyCatalogForAgent(next: PdfConfiguration, subjectId: string): void;
-  /**
-   * The layout on the page: its id, whether its designer is up, and for a populated form whose
-   * PDF has been read, how many fields it has. No id when the form has no layout.
-   *
-   * @internal
-   */
-  openState(): PdfOpenState;
-  /**
-   * Waits up to `timeoutMs` for the layout on the page to be up, and for a populated form's PDF
-   * to be read: `"ready"`, `"failed"` (the designer's chunk, the build or the read failed, or a
-   * populated form's PDF has no executor to read it) or `"loading"` when the time ran out first,
-   * or when the person put another layout on the page meanwhile (the caller asks again). Opens
-   * it as the person's click on its tab does (a read that failed is tried again) unless a build
-   * is already under way.
-   *
-   * @internal
-   */
-  whenOpenReady(timeoutMs: number): Promise<"ready" | "loading" | "failed">;
-}
-
-/** How {@link PdfBuilderMode.suggestMappings} writes. */
-export interface SuggestMappingsOptions {
-  /** Every mapping as one step on the layout's undo history; absent, one step per field. */
-  batch?: boolean | undefined;
-  /** Runs each write: the browser-assistant tools mark their own steps by it. Absent, the write runs as it is. */
-  around?: ((step: () => void) => void) | undefined;
-}
-
-/** How {@link PdfBuilderMode.createFormFields} writes. */
-export interface CreateFormFieldsOptions {
-  /** Runs the form's insert and the layout's write, never anything across a wait. Absent, each runs as it is. */
-  around?: ((step: () => void) => void) | undefined;
-}
-
-/** What "Create form fields" did. */
-export interface CreateFormFieldsResult {
-  /** The components inserted into the form, by id. */
-  added: string[];
-  /** The template fields it filled: from the new components and from the ones the form had. */
-  mapped: number;
-  /** How many of those it filled from a component the form already had. */
-  matched: number;
-  /** The template fields nothing was built for, and why. */
-  skipped: Array<{ pdfField: string; reason: string }>;
-  /** Why it did nothing, when it did nothing. */
-  error?: string;
-  /**
-   * Which refusal `error` words, for a caller that must not read the words:
-   * no populated form on the page or no form to add to (`no-form`), the form's or the layout's
-   * unsaved edits (`form-unsaved`, `layout-unsaved`), a prompt the form held the insert for
-   * (`holding`), or the insert refused (`refused`).
-   */
-  errorCode?: "no-form" | "form-unsaved" | "layout-unsaved" | "holding" | "refused";
-}
-
-/** Where {@link PdfBuilderMode.previewReport} renders from, and where its dialog goes. */
-export interface PdfPreviewReportOptions {
-  /** The layout to print; absent, the answers choose, as a download that names none. */
-  layoutId?: string | undefined;
-  /** The answers to print with (Try it's, or the host's sample ones); absent, the mode's own runtime. */
-  runtime?: RenderableRuntime | undefined;
-  /** Where the dialog goes while the mode is not on the page: the shell's shadow root. Absent, the root the mode was last given. */
-  root?: ShadowRoot | undefined;
-}
-
-/** What a preview rendered: what the dialog says about it, without the file or any kernel text. */
-export interface PdfPreviewReport {
-  layoutId: string;
-  /** How the layout was chosen. */
-  layoutChoice: RenderFormPdfResult["layoutChoice"];
-  layoutKind: RenderFormPdfResult["layoutKind"];
-  pageCount: number;
-  /** The render's warnings by code (and component), never their message. */
-  warnings: Array<{ code: string; componentId?: string }>;
-  /** A populated form's fields: how many the answers filled, how many stayed empty. */
-  fields?: { filled: number; empty: number };
-}
-
-/** The layout on the page, as {@link PdfBuilderMode.openState} reports it. */
-export interface PdfOpenState {
-  id?: string;
-  /** Its designer is up. */
-  ready: boolean;
-  /** A populated form whose PDF has been read: how many fields the PDF has. */
-  template?: { fields: number };
-}
 
 function readTitle(root: ComponentNode): string | undefined {
   const title = (root.configuration as { title?: unknown } | undefined)?.title;
@@ -532,53 +200,6 @@ function nameText(name: string | undefined): string {
 }
 
 const esc = escapeHtml;
-
-/** The mode's own chrome: the Preview button on the bar, the template surface, the dialogs. */
-export const PDF_BUILDER_MODE_STYLES = `
-  ${PDF_DESIGNER_PANEL_STYLES}
-  /*
-   * The preview a browser assistant opened while the person was busy elsewhere:
-   * not modal, so it takes no focus and leaves the page live, yet sits where the modal one does,
-   * over the shell, not in the flow of the shadow root it was appended to.
-   */
-  dialog.dpd[data-preview-quiet] { position: fixed; inset: ${MODAL_INSET}; z-index: var(--db-z-popover); }
-`;
-
-/** What the kernel said about one PDF, kept so a tab visited again is not read again. */
-interface Inspected {
-  source: PdfTemplateSource;
-  bytes: Uint8Array;
-  info: PdfTemplateInfo;
-}
-
-/** One layout's editing state: its controller, the designer over it, and what it was built over. */
-interface LayoutEntry {
-  id: string;
-  controller: BuilderController;
-  kind?: PdfLayoutDocument["kind"] | undefined;
-  designer?: PdfDesigner | undefined;
-  template?: PdfTemplateDesigner | undefined;
-  /** What the designer was built over; a change to any of it rebuilds or refreshes. */
-  built?: { rootJson: string; valuesJson: string; template?: PdfTemplateSource | undefined } | undefined;
-  token: number;
-  /** Builds of its designer under way (`whenOpenReady` waits for them rather than starting another). */
-  builds: number;
-  /** The last build of its designer, or the last read of its PDF, failed; cleared when the next one starts. */
-  failed?: boolean | undefined;
-  /** The layout as last reported to the host, so a repaint that changed nothing (a draft keystroke) is not reported again. */
-  reportedJson?: string | undefined;
-  /** A populated form's canvas surface: a status line over the page viewer. */
-  surface?: HTMLElement | undefined;
-  statusEl?: HTMLElement | undefined;
-  /** The line under the status naming the widgets whose value map holds entries that match nothing; hidden when none. */
-  staleEl?: HTMLElement | undefined;
-  /** The note Suggest mappings leaves (what is mapped, placed and matched), with its Dismiss; hidden until a suggestion ran. */
-  noteEl?: HTMLElement | undefined;
-  viewer?: TemplatePageViewer | undefined;
-  /** What the root's inspector notes about the layout's condition: the controller's `notes` hook, one per entry. */
-  notes: NonNullable<BuilderControllerOptions["notes"]>;
-  unsubscribe: () => void;
-}
 
 class PdfBuilderModeImpl implements PdfBuilderMode {
   public readonly id = PDF_BUILDER_MODE;
@@ -608,9 +229,17 @@ class PdfBuilderModeImpl implements PdfBuilderMode {
   private active = false;
   /** Set once the mode is disposed (the host removed it): work that was waiting lands nothing. */
   private disposed = false;
-  /** Where focus goes when the preview dialog closes: Try it's Preview PDF, or the bar's. */
-  private previewOrigin: "bar" | "try" = "bar";
   private readonly entries = new Map<string, LayoutEntry>();
+  /** The PDF executor and what it has read of the populated forms' PDFs. */
+  private readonly executor = new PdfModeExecutor({
+    syncControls: () => this.syncControls(),
+    onError: (message, cause) => this.options.onError?.(message, cause),
+    templates: () => this.options.templates?.()
+  });
+  /** The Preview dialog the bar, Try it and the browser-assistant tools share. */
+  private readonly preview: PdfModePreview;
+  /** The form's renames and moves of data, followed into the layouts. */
+  private readonly renames: LayoutRenameFollow;
   /**
    * Translations pruned with a layout, node, mapping or area, by the prefix they lived under,
    * kept until the edit is taken back: the designer's Undo and an agent's catalog
@@ -646,15 +275,10 @@ class PdfBuilderModeImpl implements PdfBuilderMode {
   /** Set when the designer's chunk failed to load and the layout on the page needs it; cleared by the next try (Retry). */
   private chunkFailure: unknown;
   private failedEl: HTMLElement | undefined;
-  private readonly inspections: Inspected[] = [];
   private readonly listeners = new Listeners();
   private readonly settingsListeners = new Listeners();
   /** What the conditions, the order and the default were when the Form panel's group was last told (see {@link conditionsSignature}). */
   private settingsSignature = "";
-  private supportValue: PdfBuilderModeSupport | undefined;
-  private supportLoader: (() => Promise<PdfBuilderModeSupport>) | undefined;
-  private supportPromise: Promise<PdfBuilderModeSupport> | undefined;
-  private previewBusy = false;
   private formulaFunctionsValue: FormulaFunctionsSource | undefined;
   /**
    * The form's load whose agreement to load remote pictures covers the layouts too (the form
@@ -670,20 +294,11 @@ class PdfBuilderModeImpl implements PdfBuilderMode {
    * rename followed into its condition — so the controller's own change is not reported twice.
    */
   private syncingName = false;
-  /**
-   * Set while an Undo or a Redo of a form rename's follow-up writes what the built trees did
-   * not already carry into the catalog (`followFormStep`), so no designer is built again over a
-   * tree that followed the step in place.
-   */
-  private carryingFollow = false;
 
   private readonly suggestButtonEl: HTMLButtonElement;
   private readonly createFieldsButtonEl: HTMLButtonElement;
   private readonly previewButtonEl: HTMLButtonElement;
-  private readonly previewDialogEl: HTMLDialogElement;
   private readonly addEl: HTMLElement;
-  /** The Preview dialog and the Add popover over their elements, once the designer's chunk is in (`mountPanels`). */
-  private previewDialog: PreviewDialog | undefined;
   private addPopover: AddPopover | undefined;
   /** The designer's chunk once it is in: whatever holds a designer or an open layout's viewer was made by it. */
   private chunk: PdfDesignerModule | undefined;
@@ -700,6 +315,17 @@ class PdfBuilderModeImpl implements PdfBuilderMode {
     this.pairLayouts(options.pdfAssigned === true);
     // The first seed is told like every later one: a definition saved from here drops them.
     this.reportUnusable();
+    this.renames = new LayoutRenameFollow({
+      model: this.model,
+      entries: this.entries,
+      options,
+      chunk: () => this.chunk,
+      formIds: () => this.formIds(),
+      syncControls: () => this.syncControls(),
+      blockCommand: (before, after) => this.blockCommand(before, after),
+      words: () => this.words(),
+      quietly: (run) => this.quietly(run)
+    });
 
     const suggest = document.createElement("button");
     suggest.type = "button";
@@ -722,17 +348,31 @@ class PdfBuilderModeImpl implements PdfBuilderMode {
     this.previewButtonEl = preview;
     this.barActions = [suggest, create, preview];
 
-    const previewDialogEl = document.createElement("dialog");
-    previewDialogEl.setAttribute("data-preview-dialog", "");
-    // A preview an assistant opened without focus (`showWithoutFocus`) is an ordinary one once closed.
-    previewDialogEl.addEventListener("close", () => previewDialogEl.removeAttribute("data-preview-quiet"));
+    this.preview = new PdfModePreview({
+      modeId: this.id,
+      model: this.model,
+      syncControls: () => this.syncControls(),
+      ensureChunk: () => this.ensureChunk(),
+      renderPdf: (request) => this.renderPdf(request),
+      currentLayout: () => this.currentLayout(),
+      layoutName: (layout) => this.layoutName(layout),
+      words: () => this.words(),
+      root: () => this.context?.root,
+      chunkFailed: (error, message) => {
+        this.chunkFailure = error ?? new Error(message);
+        this.options.onError?.(this.text("shell.load.failed.layouts"), error);
+        if (this.active) {
+          this.applyView();
+        }
+      },
+      previewButton: preview
+    });
     const addEl = document.createElement("div");
     addEl.setAttribute("data-add-popover", "");
     // Hidden until the popover is drawn into it (the chunk's): an empty element takes no room meanwhile.
     addEl.hidden = true;
-    this.previewDialogEl = previewDialogEl;
     this.addEl = addEl;
-    this.overlays = [previewDialogEl, addEl];
+    this.overlays = [this.preview.element, addEl];
 
     this.documents = {
       // The shell's words for a document here: "Add a layout", "Layout options".
@@ -845,74 +485,29 @@ class PdfBuilderModeImpl implements PdfBuilderMode {
       this.disposeEntry(entry);
     }
     this.entries.clear();
-    this.previewDialog?.close();
+    this.preview.close();
     this.addPopover?.close();
     // An add flow still waiting for the chunk ends with nothing made: the shell takes its overlays down.
     this.endAdd(undefined);
     this.context = undefined;
     this.active = false;
     // Mounted into the shell's root by a Preview PDF from another workspace: taken away with the mode.
-    const root = this.overlays[0]?.getRootNode();
-    this.overlays[0]?.remove();
-    if (root instanceof ShadowRoot) {
-      setRootStyles(root, `mode-preview:${this.id}`, undefined);
-    }
+    this.preview.detach();
   }
 
   // --- executor -------------------------------------------------------------
 
   public get support(): PdfBuilderModeSupportSource | undefined {
-    return this.supportValue ?? this.supportLoader;
+    return this.executor.source;
   }
 
   public set support(value: PdfBuilderModeSupportSource | undefined) {
-    if (typeof value === "function") {
-      this.supportValue = undefined;
-      this.supportLoader = value;
-    } else {
-      this.supportValue = value;
-      this.supportLoader = undefined;
-    }
-    this.supportPromise = undefined;
+    this.executor.assign(value);
     this.syncControls();
     // A populated form waiting for its fields reads them now that there is something to read them with.
-    if (this.context && this.canExecute() && this.model.selected()?.kind === "template") {
+    if (this.context && this.executor.canExecute() && this.model.selected()?.kind === "template") {
       void this.ensureFresh().then(() => this.applyView());
     }
-  }
-
-  private canExecute(): boolean {
-    return this.supportValue !== undefined || this.supportLoader !== undefined;
-  }
-
-  private ensureSupport(): Promise<PdfBuilderModeSupport> {
-    if (this.supportValue) {
-      return Promise.resolve(this.supportValue);
-    }
-    const loader = this.supportLoader;
-    if (!loader) {
-      return Promise.reject(new Error("No PDF executor: assign the mode's support"));
-    }
-    // The host may assign another executor while this one loads: the newer one is kept, and a
-    // failure of this one is no longer the mode's to report.
-    const ticket = hold(() => this.supportLoader);
-    this.supportPromise ??= loader().then(
-      (support) => {
-        if (ticket()) {
-          this.supportValue = support;
-          this.syncControls();
-        }
-        return support;
-      },
-      (error: unknown) => {
-        if (ticket()) {
-          this.supportPromise = undefined;
-          this.options.onError?.("The PDF executor could not load", error);
-        }
-        throw error;
-      }
-    );
-    return this.supportPromise;
   }
 
   // --- the catalog ------------------------------------------------------------
@@ -942,8 +537,7 @@ class PdfBuilderModeImpl implements PdfBuilderMode {
         runtime: RenderableRuntime,
         context?: { workspace: string; root?: ShadowRoot }
       ): Promise<void> => {
-        this.previewOrigin = "try";
-        await this.showPreview({
+        await this.preview.open("try", {
           runtime,
           byAnswers: context !== undefined && context.workspace !== "pdf",
           root: context?.root
@@ -1432,7 +1026,11 @@ class PdfBuilderModeImpl implements PdfBuilderMode {
     // A populated form's PDF is read by the PDF executor: with none assigned and no earlier
     // reading to build from, its designer only says it is waiting, so waiting is no use. A
     // host that assigns one later gets the read then (the `support` setter), and a call again.
-    if (selected.kind === "template" && !this.canExecute() && !this.inspectionFor(selected.template)) {
+    if (
+      selected.kind === "template" &&
+      !this.executor.canExecute() &&
+      !this.executor.inspectionFor(selected.template)
+    ) {
       return "failed";
     }
     const entry = this.entries.get(selected.id);
@@ -1453,13 +1051,13 @@ class PdfBuilderModeImpl implements PdfBuilderMode {
    * block's change and the trees' are one command of the form's history, which joins the
    * rename's own entry: one Undo of the rename points the conditions and
    * sources at the old id again, in the catalog and in every built tree, and Redo renames them
-   * all again ({@link followFormStep}). Each layout rewritten is reported as a `"layouts"`
+   * all again (`pdf-rename-follow.ts`). Each layout rewritten is reported as a `"layouts"`
    * change. PDF bindings follow too: a component binding by id, a collection or path source by
    * the move of the data when the rename carries one (`dataPath`: `applicant.email` to
    * `applicant.mail`), else by its leading name.
    */
   public formRenamed(rename: { from: string; to: string; dataPath?: ValuePathMove }): void {
-    this.followForm(rename.from, rename.to, rename.dataPath);
+    this.renames.follow(rename.from, rename.to, rename.dataPath);
   }
 
   /**
@@ -1473,184 +1071,13 @@ class PdfBuilderModeImpl implements PdfBuilderMode {
   public formDataMoved(moves: readonly ValuePathMove[]): void {
     const real = moves.filter((move) => move.from !== "" && move.from !== move.to);
     if (real.length > 0) {
-      this.followForm("", "", real);
+      this.renames.follow("", "", real);
     }
-  }
-
-  /** {@link formRenamed} and {@link formDataMoved}: the ids `from` → `to` (or none), and where data went. */
-  private followForm(from: string, to: string, dataPath: ValuePathMoves | undefined): void {
-    // A move of data alone (no id changed) still moves the path sources.
-    if ((from === "" || from === to) && dataPath === undefined) {
-      return;
-    }
-    const blockBefore = this.model.configuration;
-    const followed = renamePdfLayoutConditions(this.model.configuration, from, to, dataPath, this.formIds());
-    const rewritten: string[] = [];
-    for (const id of followed.renamed) {
-      const layout = pdfLayoutsOf(followed.configuration).find((entry) => entry.id === id);
-      if (!layout) {
-        continue;
-      }
-      try {
-        this.model.replaceQuietly(id, layout);
-        rewritten.push(id);
-      } catch (error) {
-        this.options.onError?.("A layout's condition could not follow the rename", error);
-      }
-    }
-    // Formulas that spell the old id but do not parse stay as written: say so, per layout.
-    for (const note of followed.unparsed) {
-      const tree = this.entries.get(note.layoutId)?.template !== undefined;
-      if (!tree || (!note.where.startsWith("fields[") && !note.where.startsWith("areas["))) {
-        this.reportRenameUnparsed(note.layoutId, note.where, note.formula, from, to);
-      }
-    }
-    // With a form history to hold it, the trees' follow-up is the form's step, not the trees':
-    // written with no entry, and carried by the step's Undo and Redo. A mode with no form
-    // history (a host's own wiring) leaves it a step of each tree's, as nothing else could undo it.
-    const form = this.options.form?.();
-    const recorded = typeof (form as { recordStep?: unknown } | undefined)?.recordStep === "function";
-    const treesChanged = this.followInTrees(from, to, dataPath, { unrecorded: recorded, report: true }).length > 0;
-    // The block and the trees as one command of the form's history: heard with the rename, it
-    // joins the rename's own entry, so an Undo of the rename takes the conditions and sources
-    // back with it, in the catalog and in every built tree.
-    if (recorded && (rewritten.length > 0 || treesChanged)) {
-      recordFormStep(form, this.followFormStep(blockBefore, this.model.configuration, from, to, dataPath));
-    }
-    this.syncControls();
-    for (const id of rewritten) {
-      const layout = this.model.layouts.find((entry) => entry.id === id);
-      if (layout) {
-        this.options.onChange?.({ layout, pdf: this.model.configuration, reason: "layouts" });
-      }
-    }
-  }
-
-  /**
-   * The rename `from` → `to` (and the moves of data, `dataPath`) followed into every built
-   * tree: the committed conditions, bindings and sources in place, an unsaved one in a draft
-   * renamed rather than overwritten; `unrecorded`, with no entry of the tree's ({@link
-   * followFormStep} holds it). `report` says what a formula that does not parse kept. The
-   * entries whose tree changed.
-   */
-  private followInTrees(
-    from: string,
-    to: string,
-    dataPath: ValuePathMoves | undefined,
-    options: { unrecorded: boolean; report: boolean }
-  ): LayoutEntry[] {
-    const changed: LayoutEntry[] = [];
-    const formIds = this.formIds();
-    this.syncingName = true;
-    try {
-      for (const entry of [...this.entries.values()]) {
-        if (!entry.built || !(entry.designer ?? entry.template)) {
-          continue;
-        }
-        // The committed condition in place, and the Rules tab's unsaved one renamed with it.
-        let moved = followRenameInLayoutTree(entry.controller, from, to, dataPath, {
-          unrecorded: options.unrecorded,
-          formIds
-        });
-        // An open template designer's fields and areas hold their formulas in the tree too (it was made by the chunk, which is in).
-        if (entry.template && this.chunk) {
-          const followedTree = this.chunk.followRenameInTemplateTree(entry.controller, from, to, dataPath, {
-            unrecorded: options.unrecorded
-          });
-          moved = followedTree.changed || moved;
-          if (options.report) {
-            for (const note of followedTree.unparsed) {
-              this.reportRenameUnparsed(entry.id, note.nodeId, note.formula, from, to);
-            }
-          }
-        }
-        if (moved) {
-          this.refreshReported(entry);
-          changed.push(entry);
-        }
-      }
-    } finally {
-      this.syncingName = false;
-    }
-    return changed;
-  }
-
-  /**
-   * A form rename's follow-up in the layouts (or a move of data's) as one command of the form's
-   * history: the block's change ({@link blockCommand}) and every built tree's, made once both
-   * are written, so its first run leaves things as they are. Undo and Redo follow the rename
-   * the way the step goes in every tree built by then, with no entry of the tree's (the old id
-   * back, or the new one again), as the form rename's journeys are followed: each tree writes
-   * its layout into the catalog as it hears its edit, so the block's own Undo or Redo, carried
-   * onto the catalog as it then stands, is left only the layouts no tree holds (one never
-   * opened) and never rebuilds a designer, nor takes its history, over a change it already has.
-   */
-  private followFormStep(
-    before: PdfConfiguration,
-    after: PdfConfiguration,
-    from: string,
-    to: string,
-    dataPath: ValuePathMoves | undefined
-  ): BuilderCommand {
-    const block = this.blockCommand(before, after);
-    let first = true;
-    const follow = (back: boolean): LayoutEntry[] =>
-      this.followInTrees(back ? to : from, back ? from : to, back ? reversedMoves(dataPath) : dataPath, {
-        unrecorded: true,
-        report: false
-      });
-    const carry = (back: boolean, run: () => void): void => {
-      const was = this.model.configuration;
-      const moved = follow(back);
-      const written = this.model.configuration;
-      this.carryingFollow = true;
-      try {
-        run();
-      } catch (error) {
-        // A step that fails (a host's change listener throws) leaves the form as it stood: the trees and the catalog go back with it.
-        follow(!back);
-        this.model.apply(was);
-        throw error;
-      } finally {
-        this.carryingFollow = false;
-      }
-      // The trees wrote every layout the step changed: the block's put, which says the change, had nothing left to do.
-      const layout =
-        moved.length > 0 && this.model.configuration === written
-          ? this.model.layouts.find((entry) => entry.id === moved[0]!.id)
-          : undefined;
-      if (layout) {
-        this.syncControls();
-        this.options.onChange?.({ layout, pdf: this.model.configuration, reason: "layouts" });
-      }
-    };
-    return {
-      id: "PDF_LAYOUTS",
-      execute: () => {
-        if (first) {
-          first = false;
-          block.execute();
-          return;
-        }
-        carry(false, () => block.execute());
-      },
-      undo: () => carry(true, () => block.undo())
-    };
   }
 
   /** The form's ids, which tell a field bound by a bare data key from one bound by an id (`renameBinding`). */
   private formIds(): Set<string> {
     return new Set(collectIds(this.options.formRoot()));
-  }
-
-  /** A formula a rename could not follow, said on the layout's status line and through `onError`. */
-  private reportRenameUnparsed(layoutId: string, where: string, formula: string, from: string, to: string): void {
-    const message = this.text("pdf.rename.unparsed", { layout: layoutId, where, from, to, formula });
-    const entry = this.entries.get(layoutId);
-    if (entry) {
-      this.setStatus(entry, message, "error");
-    }
-    this.options.onError?.(message);
   }
 
   public openAdd(anchor?: HTMLElement, options: BuilderModeAddOptions = {}): void {
@@ -1689,57 +1116,7 @@ class PdfBuilderModeImpl implements PdfBuilderMode {
    * fills, so the assistant's suggestion is one step the person or Undo all takes back whole.
    */
   public suggestMappings(options: SuggestMappingsOptions = {}): number {
-    const selected = this.model.selected();
-    const entry = selected ? this.entries.get(selected.id) : undefined;
-    const designer = entry?.template;
-    const kit = this.chunk;
-    if (!entry || !designer?.inspection || !kit) {
-      return 0;
-    }
-    const run = options.around ?? ((step: () => void): void => step());
-    // The form as it stands now: a field added, or one removed, since the designer was built.
-    const formRoot = this.options.formRoot();
-    const unmapped = this.unmappedTemplateFields(entry, designer, formRoot);
-    const edits: Array<{ componentId: string; propertyPath: string; value: unknown }> = [];
-    let count = 0;
-    for (const mapping of kit.suggestFieldMappings(
-      unmapped,
-      kit.bindableComponents(formRoot, this.locale(), this.textSources())
-    )) {
-      const id = designer.widgetIdFor(mapping.pdfField);
-      if (!id) {
-        continue;
-      }
-      // A checkbox's source and checked value are one guess, so one edit.
-      const pair = [
-        { componentId: id, propertyPath: "source", value: { ...mapping.source } },
-        ...(mapping.checkedValue !== undefined
-          ? [{ componentId: id, propertyPath: "checkedValue", value: mapping.checkedValue }]
-          : [])
-      ];
-      if (options.batch) {
-        edits.push(...pair);
-      } else {
-        run(() => entry.controller.setProperties(pair));
-      }
-      count += 1;
-    }
-    if (edits.length > 0) {
-      run(() => entry.controller.setProperties(edits));
-    }
-    // Said, not silent: the click gave no sign it had done anything, nor which
-    // form fields the PDF leaves out. Counted from the tree as the suggestions left it.
-    if (entry.noteEl) {
-      const coverage = designer.coverageOf(entry.controller.snapshot(), formRoot);
-      const textEl = entry.noteEl.querySelector<HTMLElement>("[data-template-summary-text]");
-      const dismiss = entry.noteEl.querySelector<HTMLElement>("[data-template-summary-dismiss]");
-      if (textEl && dismiss) {
-        textEl.textContent = kit.mappingSummary(coverage, count, this.words());
-        dismiss.textContent = this.text("shell.file.dismiss");
-        entry.noteEl.hidden = false;
-      }
-    }
-    return count;
+    return suggestMappings(this.fillHost(), options);
   }
 
   /**
@@ -1754,310 +1131,39 @@ class PdfBuilderModeImpl implements PdfBuilderMode {
    * assistant's steps are told from an edit the person makes meanwhile. A refusal carries an
    * `errorCode` beside its words.
    */
-  public async createFormFields(options: CreateFormFieldsOptions = {}): Promise<CreateFormFieldsResult> {
-    const form = this.options.form?.();
+  /** What Suggest mappings and Create form fields read of the mode: the layout on the page, as it is now. */
+  private fillHost(): TemplateFillHost {
     const selected = this.model.selected();
-    const entry = selected ? this.entries.get(selected.id) : undefined;
-    const designer = entry?.template;
-    const kit = this.chunk;
-    const run = options.around ?? ((step: () => void): void => step());
-    const refuse = (
-      error: string,
-      errorCode: NonNullable<CreateFormFieldsResult["errorCode"]>
-    ): CreateFormFieldsResult => {
-      if (entry) {
-        this.setStatus(entry, error, "error");
-      }
-      return { added: [], mapped: 0, matched: 0, skipped: [], error, errorCode };
+    return {
+      entry: selected ? this.entries.get(selected.id) : undefined,
+      kit: this.chunk,
+      form: () => this.options.form?.(),
+      formRoot: () => this.options.formRoot(),
+      locale: () => this.locale(),
+      textSources: () => this.textSources(),
+      words: () => this.words(),
+      refreshTemplateComponents: (entry, root) => this.refreshTemplateComponents(entry, root)
     };
-    if (!form || !entry || !designer?.inspection || !kit) {
-      return {
-        added: [],
-        mapped: 0,
-        matched: 0,
-        skipped: [],
-        error: this.text("pdf.fill.noForm"),
-        errorCode: "no-form"
-      };
-    }
-    // A PDF with no fields at all has nothing to build from (the bar hides the button then): not "every field is filled already".
-    if (designer.inspection.fields.length === 0) {
-      this.setStatus(entry, kit.noFillableFieldsText(this.words()));
-      return { added: [], mapped: 0, matched: 0, skipped: [] };
-    }
-    const editing = form.selectedComponentId();
-    if (editing !== undefined && form.hasPendingChanges(editing)) {
-      return refuse(this.text("pdf.fill.formUnsaved", { id: editing }), "form-unsaved");
-    }
-    // This layout's own unsaved edits too: a source chosen and not saved is the author's
-    // answer for that field, which the fill must neither overwrite nor build a field beside.
-    if (entry.controller.hasPendingChanges()) {
-      const open = entry.controller.selectedComponentId();
-      return refuse(
-        open !== undefined && entry.controller.hasPendingChanges(open)
-          ? this.text("pdf.fill.layoutUnsavedNamed", { id: open })
-          : this.text("pdf.fill.layoutUnsaved"),
-        "layout-unsaved"
-      );
-    }
-    // A field filled from a component the form no longer has (an undo on the Form tab, say)
-    // prints nothing: it is built for again like a field nothing fills.
-    const unmapped = this.unmappedTemplateFields(entry, designer, form.snapshot());
-    // The layout the fields are made for: its designer disposed or rebuilt across the waits below gets no mappings.
-    const ticket = hold(() => entry.token);
-    let plan: TemplateFormFieldsPlan | undefined;
-    // Set in the callback below, which the narrowing from this assignment cannot see.
-    let held = false as boolean;
-    const inserted = await new Promise<InsertComponentsResult>((resolve) => {
-      // Set in the callback below, which the narrowing from this assignment cannot see.
-      let ran = false as boolean;
-      run(() => {
-        ran = form.requestInsertComponents(
-          () => {
-            const root = form.snapshot();
-            plan = kit.planTemplateFormFields(
-              unmapped,
-              root,
-              kit.bindableComponents(root, this.locale(), this.textSources()),
-              {
-                // What a journey's page-only fields hold: no field built takes it.
-                takenIds: form.claimedIds(),
-                hasType: (type) => form.hasComponentType(type),
-                template: (type) => form.componentTemplate(type)
-              },
-              this.words()
-            );
-            return plan.entries;
-          },
-          // The author stays on the layout, watching its fields fill; the Form tab's selection stays put.
-          { select: "none", onResult: resolve }
-        );
-      });
-      if (!ran) {
-        // Held for a prompt the Form tab would show: let it go, so nothing lands unmapped later.
-        held = true;
-        form.answerUnsavedChangesPrompt("stay");
-        resolve({ ok: false, ids: [], error: this.text("pdf.fill.holding") });
-      }
-    });
-    if (!inserted.ok || !plan) {
-      return refuse(
-        this.text("pdf.fill.refused", { reason: inserted.error ?? this.text("pdf.fill.refusedDefault") }),
-        held ? "holding" : "refused"
-      );
-    }
-    // The pickers a widget is filled from list the fields just added before any names one.
-    if (ticket()) {
-      await this.refreshTemplateComponents(entry, form.snapshot());
-    }
-    if (!ticket()) {
-      // The layout's designer went meanwhile (the mode removed, the layout replaced): the fields
-      // are in the form, and nothing on this layout is filled from them.
-      return { added: inserted.ids, mapped: 0, matched: 0, skipped: plan.skipped };
-    }
-    const current = entry.template ?? designer;
-    const tree = entry.controller.snapshot();
-    const edits: Array<{ componentId: string; propertyPath: string; value: unknown }> = [];
-    const treeIds = new Set(collectIds(tree));
-    let filled = 0;
-    for (const mapping of plan.mappings) {
-      const id = current.widgetIdFor(mapping.pdfField);
-      if (!id || !treeIds.has(id)) {
-        continue;
-      }
-      edits.push({ componentId: id, propertyPath: "source", value: { ...mapping.source } });
-      if (mapping.checkedValue !== undefined) {
-        edits.push({ componentId: id, propertyPath: "checkedValue", value: mapping.checkedValue });
-      }
-      filled += 1;
-    }
-    run(() => entry.controller.setProperties(edits));
-    const result: CreateFormFieldsResult = {
-      added: inserted.ids,
-      mapped: filled,
-      matched: plan.matched,
-      skipped: plan.skipped
-    };
-    this.setStatus(entry, createFieldsSummary(result, kit.pdfFieldOwnName, this.words()));
-    return result;
+  }
+
+  public async createFormFields(options: CreateFormFieldsOptions = {}): Promise<CreateFormFieldsResult> {
+    return createFormFields(this.fillHost(), options);
   }
 
   public async previewPdf(): Promise<void> {
     // The answers tried in Try it fill the preview; the host's own runtime when none are.
     const tried = this.options.triedRuntime?.();
-    this.previewOrigin = "bar";
-    await this.showPreview({ runtime: tried, byAnswers: false, typed: tried ? this.options.triedCount?.() : 0 });
+    await this.preview.open("bar", {
+      runtime: tried,
+      byAnswers: false,
+      typed: tried ? this.options.triedCount?.() : 0
+    });
   }
 
   public async previewReport(
     options: PdfPreviewReportOptions = {}
   ): Promise<PdfPreviewReport | { error: string; busy?: true }> {
-    if (this.previewBusy) {
-      return { error: "A preview is being made already.", busy: true };
-    }
-    // A preview already open (Try it's, say) is refilled: closing it still goes back where the person opened it.
-    if (!(this.previewDialogEl.open || this.previewDialogEl.hasAttribute("open"))) {
-      this.previewOrigin = "bar";
-    }
-    const root = options.root ?? this.context?.root;
-    return this.showPreview({
-      runtime: options.runtime,
-      // No layout named: the answers choose, as a download that names none.
-      byAnswers: options.layoutId === undefined,
-      ...(options.layoutId !== undefined ? { layoutId: options.layoutId } : {}),
-      ...(root ? { root } : {}),
-      quietFocus: true
-    });
-  }
-
-  /**
-   * Renders and shows the preview dialog, and says what it rendered; one at a time, shared by the
-   * bar's button, Try it's Preview PDF and the browser-assistant tools' (`previewReport`).
-   * `quietFocus`: while the person's focus is elsewhere, or the shell is inert, the dialog opens
-   * without taking it (`opensQuietly`).
-   */
-  private async showPreview(request: {
-    runtime: RenderableRuntime | undefined;
-    byAnswers: boolean;
-    layoutId?: string | undefined;
-    root?: ShadowRoot | undefined;
-    typed?: number | undefined;
-    quietFocus?: boolean | undefined;
-  }): Promise<PdfPreviewReport | { error: string; busy?: true }> {
-    if (this.previewBusy) {
-      return { error: "A preview is being made already.", busy: true };
-    }
-    const { runtime, byAnswers, layoutId, root, typed } = request;
-    // From another workspace this mode is not on the page and its overlays are not mounted: the
-    // dialog (and the styles it needs) go into the shell's root the caller names, and stay there
-    // closed until the mode is activated, when the shell moves them into place.
-    const dialogEl = this.overlays[0];
-    if (root && dialogEl && !dialogEl.isConnected) {
-      setRootStyles(root, `mode-preview:${this.id}`, PDF_BUILDER_MODE_STYLES);
-      root.append(dialogEl);
-    }
-    if (request.quietFocus && !this.previewDialogEl.isConnected) {
-      // A preview the person would not see is no preview: the caller is told, nothing renders.
-      return { error: "The preview dialog is not on the page." };
-    }
-    this.previewBusy = true;
-    this.syncControls();
-    // The dialog shows the preview where it was asked for: taken off the page meanwhile (the
-    // workspace left, the mode removed), it shows nothing, and the preview is dropped.
-    const shown = hold(holds(() => this.previewDialogEl.isConnected));
-    try {
-      // The dialog is the chunk's: a Preview before any layout opened brings it in first.
-      await this.ensureChunk();
-      const result = await this.renderPdf({ runtime, byAnswers, ...(layoutId !== undefined ? { layoutId } : {}) });
-      if (!shown()) {
-        return { error: "The preview dialog is not on the page." };
-      }
-      // Named by the layout rendered: the page may have opened another while it rendered.
-      const current = byAnswers || layoutId !== undefined ? undefined : this.currentLayout();
-      const layout =
-        current?.id === result.layoutId
-          ? current
-          : this.model.layouts.find((candidate) => candidate.id === result.layoutId);
-      const show = (): void =>
-        this.previewDialog?.show(result, {
-          layoutName: layout ? this.layoutName(layout) : undefined,
-          paper: layout?.kind === "generated" ? paperName(layout, this.words()) : undefined,
-          // Typed answers only: the host's sample values and calculated ones are not the author's.
-          answers: typed ?? (runtime ? typedAnswers(runtime) : 0),
-          // A layout named that is not the open one is said by its name, as one the answers chose.
-          byAnswers: byAnswers || result.layoutId !== this.model.selected()?.id
-        });
-      if (this.opensQuietly(request.quietFocus)) {
-        this.showWithoutFocus(show);
-      } else {
-        this.showModally(show);
-      }
-      return previewReportOf(result);
-    } catch (error) {
-      const message = error instanceof Error ? error.message : String(error);
-      if (this.previewDialog) {
-        if (!shown()) {
-          return { error: message };
-        }
-        if (this.opensQuietly(request.quietFocus)) {
-          this.showWithoutFocus(() => this.previewDialog?.showError(message));
-        } else {
-          this.showModally(() => this.previewDialog?.showError(message));
-        }
-      } else {
-        // The dialog is the chunk's and the chunk is not in: said where the author is looking, with Retry on the canvas.
-        this.chunkFailure = error ?? new Error(message);
-        this.options.onError?.(this.text("shell.load.failed.layouts"), error);
-        if (this.active) {
-          this.applyView();
-        }
-      }
-      return { error: message };
-    } finally {
-      this.previewBusy = false;
-      this.syncControls();
-    }
-  }
-
-  /**
-   * Whether an assistant's preview (`quietFocus`) opens without focus: while the
-   * person's focus is elsewhere, and while the shell is inert (an assistant session) — a modal
-   * dialog there would make the whole page inert under it, the session banner's Stop included,
-   * whoever had focus. The person's own previews always open modal.
-   */
-  private opensQuietly(quietFocus: boolean | undefined): boolean {
-    return quietFocus === true && (focusIsElsewhere(this.previewDialogEl) || underInert(this.previewDialogEl));
-  }
-
-  /**
-   * The dialog opened as the person's Preview opens it: modal, taking focus. One the assistant
-   * opened quietly is closed first, so it opens modal now.
-   */
-  private showModally(show: () => void): void {
-    const dialogEl = this.previewDialogEl;
-    if (dialogEl.hasAttribute("data-preview-quiet")) {
-      dialogEl.removeAttribute("data-preview-quiet");
-      if (dialogEl.open || dialogEl.hasAttribute("open")) {
-        if (typeof dialogEl.close === "function") {
-          dialogEl.close();
-        } else {
-          dialogEl.removeAttribute("open");
-        }
-      }
-    }
-    show();
-  }
-
-  /**
-   * The dialog opened for the browser-assistant tools while the person's focus is elsewhere
-   *: not modal, so nothing on the page goes inert under the person,
-   * placed where the modal one sits (`data-preview-quiet`), and focus left where it was. It is
-   * opened by its `open` attribute, never `show()`: a browser's `show()` runs the dialog focusing
-   * steps, and focus taken and given back still blurs the person's control (a rename box or an
-   * inspector box commits on that blur, a composition ends). The chunk's `openDialog` then sees
-   * it open and leaves it so. A dialog already open stays as it is.
-   */
-  private showWithoutFocus(show: () => void): void {
-    const dialogEl = this.previewDialogEl;
-    const before = deepActiveElement();
-    if (!(dialogEl.open || dialogEl.hasAttribute("open"))) {
-      dialogEl.setAttribute("data-preview-quiet", "");
-      dialogEl.setAttribute("open", "");
-      // Not modal, yet over the builder's box as the modal one is.
-      followModalBox(dialogEl);
-    }
-    // Open already: the chunk's show() fills it and leaves it open as it is.
-    show();
-    // Nothing above moves focus; should anything do so, it goes back.
-    const after = deepActiveElement();
-    if (after === before) {
-      return;
-    }
-    if (before instanceof HTMLElement && before !== document.body && before.isConnected) {
-      before.focus({ preventScroll: true });
-    } else if (after instanceof HTMLElement && dialogEl.contains(after)) {
-      after.blur();
-    }
+    return this.preview.report(options);
   }
 
   /**
@@ -2082,9 +1188,11 @@ class PdfBuilderModeImpl implements PdfBuilderMode {
     if (!layout && !options.byAnswers && this.model.layouts.length > 0) {
       throw new Error("The designer has no layout yet");
     }
-    const support = await this.ensureSupport();
+    const support = await this.executor.ensure();
     return renderFormPdf(
-      options.runtime ? this.withLayouts(options.runtime) : this.options.runtime(),
+      options.runtime
+        ? runtimeWithLayouts(options.runtime, this.model.configuration, () => this.options.runtime())
+        : this.options.runtime(),
       {
         provider: support.provider,
         fonts: support.fonts,
@@ -2093,7 +1201,7 @@ class PdfBuilderModeImpl implements PdfBuilderMode {
         theme: support.theme,
         binding: support.binding,
         themes: support.themes,
-        templates: this.templateResolver()
+        templates: this.executor.templateResolver()
       },
       // A designer preview prints whatever the author has typed so far.
       { layout, formulaErrors: "warn" }
@@ -2257,21 +1365,21 @@ class PdfBuilderModeImpl implements PdfBuilderMode {
 
   /** The Preview dialog and the Add popover over the elements the shell mounted, made once the chunk that draws them is in. */
   private mountPanels(module: PdfDesignerModule): void {
-    if (this.previewDialog) {
+    if (this.preview.dialog) {
       return;
     }
     const options = this.options;
-    this.previewDialog = module.createPreviewDialog(this.previewDialogEl, {
+    this.preview.dialog = module.createPreviewDialog(this.preview.element, {
       locale: () => this.locale(),
       textCatalog: () => this.textCatalog?.(),
-      onClose: () => this.restoreFocus(),
+      onClose: () => this.preview.restoreFocus(),
       ...(options.clearTried ? { clearAnswers: () => options.clearTried!() } : {})
     });
     this.addPopover = module.createAddPopover(this.addEl, {
       locale: () => this.locale(),
       textCatalog: () => this.textCatalog?.(),
       templates: () => this.hostTemplates(),
-      canPopulate: () => this.canExecute(),
+      canPopulate: () => this.executor.canExecute(),
       // An upload that would make the form unloadable is refused before it is named.
       templateProblem: (source) => {
         const layout = this.templateLayoutFor(source, "");
@@ -2487,7 +1595,7 @@ class PdfBuilderModeImpl implements PdfBuilderMode {
     // A rename's follow-up carried by an Undo or a Redo (`followFormStep`) has brought every
     // built tree along already: the page is only brought up to date when the layout on it must
     // be built again, so a designer the form's step left as it stood keeps its history.
-    if (result.rebuild || (result.after !== result.before && !this.carryingFollow)) {
+    if (result.rebuild || (result.after !== result.before && !this.renames.carrying)) {
       void this.ensureFresh().then(() => this.applyView());
     }
   }
@@ -2533,10 +1641,17 @@ class PdfBuilderModeImpl implements PdfBuilderMode {
    */
   private pushName(entry: LayoutEntry, name: string | undefined): void {
     const controller = entry.controller;
+    this.quietly(() => {
+      controller.setPropertyUnrecorded(controller.rootId(), "name", name ?? "");
+      refreshReported(entry);
+    });
+  }
+
+  /** Runs `run` as the mode's own push into an open tree ({@link syncingName}). */
+  private quietly<T>(run: () => T): T {
     this.syncingName = true;
     try {
-      controller.setPropertyUnrecorded(controller.rootId(), "name", name ?? "");
-      this.refreshReported(entry);
+      return run();
     } finally {
       this.syncingName = false;
     }
@@ -2564,7 +1679,7 @@ class PdfBuilderModeImpl implements PdfBuilderMode {
     const offChange = controller.on("change", (event) =>
       this.onEntryChange(created, event.reason, event.root, event.historyStep)
     );
-    const offSelection = controller.on("selection", () => this.syncViewer(created));
+    const offSelection = controller.on("selection", () => syncTemplateViewer(created, () => this.formIds()));
     created.unsubscribe = () => {
       offChange();
       offSelection();
@@ -2572,12 +1687,6 @@ class PdfBuilderModeImpl implements PdfBuilderMode {
     entry = created;
     this.entries.set(id, entry);
     return entry;
-  }
-
-  /** The layout as the tree stands, as the baseline the next change is measured against. */
-  private refreshReported(entry: LayoutEntry): void {
-    const designer = entry.designer ?? entry.template;
-    entry.reportedJson = designer ? JSON.stringify(designer.layoutFrom(entry.controller.snapshot())) : undefined;
   }
 
   private disposeEntry(entry: LayoutEntry): void {
@@ -2600,7 +1709,7 @@ class PdfBuilderModeImpl implements PdfBuilderMode {
     // `init` is the designer's own seeding; `preview` and `select` leave the layout as it was.
     if (reason === "init" || reason === "preview" || reason === "select") {
       if (entry.kind === "template") {
-        this.syncViewer(entry);
+        syncTemplateViewer(entry, () => this.formIds());
       }
       return;
     }
@@ -2617,7 +1726,7 @@ class PdfBuilderModeImpl implements PdfBuilderMode {
     const nextJson = JSON.stringify(next);
     if (entry.kind === "template") {
       // The viewer follows drafts too: an unsaved rectangle or mapping shows on the pages.
-      this.syncViewer(entry);
+      syncTemplateViewer(entry, () => this.formIds());
     }
     if (nextJson === entry.reportedJson) {
       // A draft keystroke, or an edit that left the layout as it was: nothing to keep or report.
@@ -2749,7 +1858,8 @@ class PdfBuilderModeImpl implements PdfBuilderMode {
       return;
     }
     const built = entry.built;
-    const waiting = entry.template !== undefined && entry.template.inspection === undefined && this.canExecute();
+    const waiting =
+      entry.template !== undefined && entry.template.inspection === undefined && this.executor.canExecute();
     if (
       !built ||
       entry.kind !== "template" ||
@@ -2765,18 +1875,6 @@ class PdfBuilderModeImpl implements PdfBuilderMode {
     if (built.rootJson !== rootJson) {
       await this.refreshTemplateComponents(entry, this.options.formRoot());
     }
-  }
-
-  /** The template's fields nothing fills on this layout: unmapped, or filled from a component `formRoot` does not hold. */
-  private unmappedTemplateFields(
-    entry: LayoutEntry,
-    designer: PdfTemplateDesigner,
-    formRoot: ComponentNode
-  ): PdfTemplateFieldInfo[] {
-    const tree = entry.controller.snapshot();
-    const mapped = designer.mappedFieldsOf(tree);
-    const unresolved = designer.unresolvedFieldsOf(tree, new Set(collectIds(formRoot)));
-    return (designer.inspection?.fields ?? []).filter((field) => !mapped.has(field.name) || unresolved.has(field.name));
   }
 
   /**
@@ -2818,7 +1916,7 @@ class PdfBuilderModeImpl implements PdfBuilderMode {
       entry.built.rootJson = JSON.stringify(root);
     }
     // The answers an option list offers moved with the form: the layout's stale-map line follows.
-    this.syncViewer(entry);
+    syncTemplateViewer(entry, () => this.formIds());
   }
 
   /**
@@ -2889,7 +1987,7 @@ class PdfBuilderModeImpl implements PdfBuilderMode {
         localization: this.options.localization?.(),
         notes: entry.notes
       });
-      this.refreshReported(entry);
+      refreshReported(entry);
       entry.built = { rootJson, valuesJson };
       this.syncControls();
       this.options.onReady?.({ layout: designer.layout });
@@ -2901,27 +1999,6 @@ class PdfBuilderModeImpl implements PdfBuilderMode {
     } finally {
       entry.builds -= 1;
     }
-  }
-
-  private inspectionFor(source: PdfTemplateSource): Inspected | undefined {
-    return this.inspections.find((entry) => sameTemplate(entry.source, source));
-  }
-
-  /** The kernel's reading of a PDF, once per PDF: its bytes are kept for the pages and the preview. */
-  private async inspect(source: PdfTemplateSource): Promise<Inspected> {
-    const cached = this.inspectionFor(source);
-    if (cached) {
-      return cached;
-    }
-    const support = await this.ensureSupport();
-    if (!support.provider.inspect) {
-      throw new Error("This PDF provider cannot inspect templates");
-    }
-    const bytes = await (this.options.templates?.() ?? BASE64_TEMPLATE_RESOLVER).resolve(source);
-    const info = await support.provider.inspect(buildPdfInspectRequest(bytes));
-    const inspected = { source, bytes, info };
-    this.inspections.push(inspected);
-    return inspected;
   }
 
   /** {@link buildTemplate}, counted while it runs and marked when it fails, for {@link whenOpenReady}. */
@@ -2953,13 +2030,18 @@ class PdfBuilderModeImpl implements PdfBuilderMode {
     if (!ticket()) {
       return;
     }
-    this.ensureSurface(entry, kit);
-    let inspected = this.inspectionFor(layout.template);
+    ensureTemplateSurface(entry, kit, {
+      pages: async () => (await this.executor.ensure()).pages,
+      locale: () => this.locale(),
+      textCatalog: () => this.textCatalog?.(),
+      suggestButton: this.suggestButtonEl
+    });
+    let inspected = this.executor.inspectionFor(layout.template);
     let problem: string | undefined;
-    if (!inspected && this.canExecute()) {
-      this.setStatus(entry, this.text("pdf.status.inspecting"));
+    if (!inspected && this.executor.canExecute()) {
+      setStatus(entry, this.text("pdf.status.inspecting"));
       try {
-        inspected = await this.inspect(layout.template);
+        inspected = await this.executor.inspect(layout.template);
       } catch (error) {
         problem = error instanceof Error ? error.message : String(error);
       }
@@ -3004,11 +2086,11 @@ class PdfBuilderModeImpl implements PdfBuilderMode {
           : (entry.template?.notesFor(edited, tree, componentId) ?? []),
       problems: (edited, tree, componentId) => entry.template?.problemsFor(edited, tree, componentId) ?? []
     });
-    this.refreshReported(entry);
+    refreshReported(entry);
     entry.viewer?.setDocument(inspected?.info, inspected?.bytes);
     if (problem) {
       entry.failed = true;
-      this.setStatus(
+      setStatus(
         entry,
         this.text("pdf.status.failed", {
           name: layout.template.name,
@@ -3018,9 +2100,9 @@ class PdfBuilderModeImpl implements PdfBuilderMode {
         "error"
       );
     } else if (inspected) {
-      this.setStatus(entry, this.inspectionSummary(inspected.info, layout.template));
+      setStatus(entry, inspectionSummary(inspected.info, layout.template, this.words()));
     } else {
-      this.setStatus(
+      setStatus(
         entry,
         this.text("pdf.status.waiting", {
           name: layout.template.name,
@@ -3028,155 +2110,9 @@ class PdfBuilderModeImpl implements PdfBuilderMode {
         })
       );
     }
-    this.syncViewer(entry);
+    syncTemplateViewer(entry, () => this.formIds());
     this.syncControls();
     this.options.onReady?.({ layout: designer.layout });
-  }
-
-  private inspectionSummary(info: PdfTemplateInfo, source: PdfTemplateSource): string {
-    const words = this.words();
-    const pages = builderPlural("pdf.summary.pages", info.pageCount, undefined, words);
-    // A field the kernel could not put on a page has no box on the viewer: say so rather than leave the author looking for it.
-    const unplaced = info.fields.filter((field) => field.page === undefined).length;
-    return (
-      builderText("pdf.summary.lead", { name: source.name, provenance: templateProvenance(source, words) }, words) +
-      (info.fields.length === 0
-        ? builderText("pdf.summary.noFields", { pages }, words)
-        : builderPlural("pdf.summary.fields", info.fields.length, { pages }, words)) +
-      (unplaced > 0 ? builderPlural("pdf.summary.unplaced", unplaced, undefined, words) : "") +
-      (info.hasXfa ? builderText("pdf.summary.xfa", undefined, words) : "") +
-      (info.encrypted ? builderText("pdf.summary.encrypted", undefined, words) : "") +
-      // Scripts are kept through a fill and run only in a viewer: the author is told, not stopped.
-      (info.warnings?.some((warning) => warning.code.startsWith("template.javascript"))
-        ? builderText("pdf.summary.scripts", undefined, words)
-        : "") +
-      (info.pdfa
-        ? builderText("pdf.summary.pdfa", { level: info.pdfa }, words)
-        : builderText("pdf.summary.notPdfa", undefined, words))
-    );
-  }
-
-  private setStatus(entry: LayoutEntry, text: string, tone: "info" | "error" = "info"): void {
-    if (entry.statusEl) {
-      entry.statusEl.textContent = text;
-      entry.statusEl.dataset.tone = tone;
-    }
-  }
-
-  /** The surface a populated form shows on the canvas: a status line over the page viewer, built once per layout. */
-  private ensureSurface(entry: LayoutEntry, kit: PdfDesignerModule): void {
-    if (entry.surface && entry.viewer) {
-      return;
-    }
-    const surface = document.createElement("div");
-    surface.className = "dpd-template-surface";
-    surface.setAttribute("data-template-surface", "");
-    const status = document.createElement("p");
-    status.className = "dpd-template-status";
-    status.setAttribute("data-template-status", "");
-    const controller = entry.controller;
-    const viewer = kit.createTemplatePageViewer({
-      rasterizer: async () => (await this.ensureSupport()).pages,
-      escape: esc,
-      locale: () => this.locale(),
-      textCatalog: () => this.textCatalog?.(),
-      // A box on a page is a node in the tree: picking it selects the node, through the
-      // inspector's unsaved-edits guard like a click on the canvas.
-      onSelect: (id) => {
-        controller.requestSelect(id);
-      },
-      onFieldClick: (name) => {
-        const id = entry.template?.widgetIdFor(name);
-        if (id) {
-          controller.requestSelect(id);
-        }
-      },
-      // A rectangle drawn on empty paper is a new area: one undo entry, page and rectangle included.
-      onAreaCreate: ({ page, rect }) => {
-        controller.requestAdd(kit.PDF_AREA_COMPONENT_TYPE, controller.rootId(), kit.PDF_TEMPLATE_AREAS_SLOT, {
-          configuration: { page, rect }
-        });
-      },
-      // Moved, resized or nudged: while the area's own draft is open the rectangle joins it
-      // (landed by Save, with the rest), otherwise it lands at once as one undo entry.
-      onAreaChange: (id, rect) => {
-        if (controller.selectedComponentId() === id && controller.hasPendingChanges(id)) {
-          controller.setDraftProperty(id, "rect", rect);
-        } else {
-          controller.setProperty(id, "rect", rect);
-        }
-      },
-      onAreaRemove: (id) => {
-        controller.remove(id);
-      }
-    });
-    // Beside the status, not in it: the status is replaced by each message (a fill's summary, a
-    // rename's warning), and a stale map is a standing condition of the layout, said until mended.
-    const stale = document.createElement("p");
-    stale.className = "dpd-template-status";
-    stale.setAttribute("data-template-stale", "");
-    stale.dataset.tone = "warn";
-    stale.hidden = true;
-    // What Suggest mappings found: a standing note the author reads and dismisses, in a live
-    // region so a screen reader hears it arrive. The status line is replaced by every message, so it is no place for it.
-    const note = document.createElement("div");
-    note.className = "dpd-template-note note";
-    note.setAttribute("data-template-summary", "");
-    note.setAttribute("role", "status");
-    note.hidden = true;
-    const noteText = document.createElement("span");
-    noteText.setAttribute("data-template-summary-text", "");
-    const dismiss = document.createElement("button");
-    dismiss.type = "button";
-    dismiss.className = "btn small";
-    dismiss.setAttribute("data-template-summary-dismiss", "");
-    dismiss.addEventListener("click", () => {
-      note.hidden = true;
-      noteText.textContent = "";
-      // The note came of the bar's Suggest mappings: focus goes back to it rather than to nowhere.
-      if (!this.suggestButtonEl.hidden) {
-        this.suggestButtonEl.focus();
-      }
-    });
-    note.append(noteText, dismiss);
-    surface.append(status, stale, note, viewer.element);
-    entry.surface = surface;
-    entry.statusEl = status;
-    entry.staleEl = stale;
-    entry.noteEl = note;
-    entry.viewer = viewer;
-  }
-
-  /** The page viewer over the tree as it stands (drafts laid over): the areas, and which fields are filled. */
-  private syncViewer(entry: LayoutEntry): void {
-    const designer = entry.template;
-    const viewer = entry.viewer;
-    if (!designer || !viewer || entry.kind !== "template") {
-      return;
-    }
-    const root = entry.controller.previewSnapshot();
-    const selected = entry.controller.selectedComponentId();
-    const areas = designer.areasOf(root);
-    viewer.setAreas(areas, selected !== undefined && areas.some((area) => area.id === selected) ? selected : undefined);
-    // A field whose component the form lost is not filled: drawn as a warning, not as mapped.
-    const unresolved = designer.missingSourcesOf(root, this.formIds());
-    const mapped = designer.mappedFieldsOf(root);
-    for (const name of unresolved.keys()) {
-      mapped.delete(name);
-    }
-    viewer.setMapped(mapped, selected !== undefined ? designer.fieldNameOf(selected) : undefined, unresolved);
-    // Value-map entries the form or the PDF has left behind: named for the whole layout, so
-    // an author finds them without opening each widget. Advisory; the Values section has the button.
-    if (entry.staleEl) {
-      const said = designer.staleSummary(root);
-      // Most edits leave the summary as it was: leave the DOM alone then.
-      if (entry.staleEl.textContent !== (said ?? "")) {
-        entry.staleEl.textContent = said ?? "";
-      }
-      if (entry.staleEl.hidden !== (said === undefined)) {
-        entry.staleEl.hidden = said === undefined;
-      }
-    }
   }
 
   /**
@@ -3207,75 +2143,8 @@ class PdfBuilderModeImpl implements PdfBuilderMode {
     );
   }
 
-  /**
-   * A runtime handed in by Try it is the canvas's preview runtime, which holds no
-   * layouts while this mode is registered (it is the one that edits them): it is read through a
-   * view that answers `pdfConfiguration` with the layouts as edited here, so the answers choose
-   * among them. A runtime that already names a configuration is left alone.
-   */
-  private withLayouts(runtime: RenderableRuntime): RenderableRuntime {
-    if (runtime.pdfConfiguration?.() !== undefined) {
-      return runtime;
-    }
-    const configuration = this.model.configuration;
-    // The canvas's runtime lacks what the host's carries (the translations, the renditions, the
-    // form id): the PDF it prints should match the bar's Preview PDF, so those come from there.
-    const host = this.options.runtime() as unknown as Record<string, unknown>;
-    return new Proxy(runtime, {
-      get: (target, property) => {
-        if (property === "pdfConfiguration") {
-          return () => configuration;
-        }
-        const value = Reflect.get(target, property, target) as unknown;
-        if (
-          value === undefined &&
-          (property === "translationCatalog" ||
-            property === "translations" ||
-            property === "pdfRenditionSources" ||
-            property === "formId")
-        ) {
-          const fromHost = host[property];
-          return typeof fromHost === "function" ? (fromHost as (...args: unknown[]) => unknown).bind(host) : fromHost;
-        }
-        return typeof value === "function" ? (value as (...args: unknown[]) => unknown).bind(target) : value;
-      }
-    });
-  }
-
   private layoutName(layout: PdfLayoutDocument): string {
     return pdfLayoutLabel(layout, this.locale(), this.textSources());
-  }
-
-  /**
-   * The templates a render resolves from: a PDF the kernel has already read is handed over as
-   * bytes (an upload not yet saved by the host resolves nowhere else), whichever layout the
-   * render turns out to print — a render by the answers cannot know it beforehand — and anything
-   * else, such as a hosted upload the fill attaches, goes to the host's resolver.
-   */
-  private templateResolver(): PdfTemplateResolver | undefined {
-    const host = this.options.templates?.();
-    if (this.inspections.length === 0) {
-      return host;
-    }
-    const fallback: PdfTemplateResolver = host ?? BASE64_TEMPLATE_RESOLVER;
-    return {
-      ...fallback,
-      resolve: (source) => {
-        const held = this.inspectionFor(source);
-        return held ? Promise.resolve(held.bytes) : fallback.resolve(source);
-      }
-    };
-  }
-
-  /** Focus returns to what opened the preview (the Try panel re-renders, so it is looked up afresh). */
-  private restoreFocus(): void {
-    this.syncControls();
-    const root = this.overlays[0]?.getRootNode();
-    const tryButton =
-      this.previewOrigin === "try" && root instanceof ShadowRoot
-        ? root.querySelector("datum-builder-canvas")?.shadowRoot?.querySelector<HTMLElement>("[data-try-pdf]")
-        : undefined;
-    (tryButton ?? this.previewButtonEl).focus();
   }
 
   /** The card a layout shows when the designer's chunk would not load: the shell's failed card, with Retry. */
@@ -3325,7 +2194,7 @@ class PdfBuilderModeImpl implements PdfBuilderMode {
   }
 
   private syncControls(): void {
-    const canExecute = this.canExecute();
+    const canExecute = this.executor.canExecute();
     const selected = this.model.selected();
     const entry = selected ? this.entries.get(selected.id) : undefined;
     const populated =
@@ -3339,8 +2208,8 @@ class PdfBuilderModeImpl implements PdfBuilderMode {
     this.suggestButtonEl.title = this.text("pdf.bar.suggest.title");
     this.createFieldsButtonEl.textContent = this.text("pdf.bar.createFields");
     this.createFieldsButtonEl.title = this.text("pdf.bar.createFields.title");
-    this.previewButtonEl.disabled = !canExecute || this.previewBusy;
-    this.previewButtonEl.textContent = this.text(this.previewBusy ? "pdf.bar.rendering" : "pdf.bar.preview");
+    this.previewButtonEl.disabled = !canExecute || this.preview.busy;
+    this.previewButtonEl.textContent = this.text(this.preview.busy ? "pdf.bar.rendering" : "pdf.bar.preview");
     let previewTitle: BuilderTextKey;
     if (!canExecute) {
       previewTitle = "pdf.bar.preview.noExecutor";
@@ -3360,114 +2229,9 @@ class PdfBuilderModeImpl implements PdfBuilderMode {
   }
 }
 
-/** The status line after "Create form fields": what was added and filled, and which fields were left out. */
-function createFieldsSummary(
-  result: CreateFormFieldsResult,
-  ownName: (name: string) => string,
-  words: BuilderTextOptions
-): string {
-  const names = result.skipped.map((entry) => ownName(entry.pdfField));
-  // Signature, button and read-only fields, mostly; each one's reason is in the result. Three are named, the rest counted.
-  const list = formatListText(
-    names.length > 3 ? [...names.slice(0, 3), builderText("pdf.fill.more", { count: names.length - 3 }, words)] : names,
-    { ...words, type: "conjunction" }
-  );
-  if (result.added.length === 0 && result.mapped === 0) {
-    return names.length > 0
-      ? builderText("pdf.fill.nothingLeft", { list }, words)
-      : builderText("pdf.fill.nothingAll", undefined, words);
-  }
-  return builderText(
-    "pdf.fill.done",
-    {
-      added: builderPlural("pdf.fill.formFields", result.added.length, undefined, words),
-      filled: builderPlural("pdf.fill.pdfFields", result.mapped, undefined, words),
-      had: result.matched > 0 ? builderText("pdf.fill.had", { count: result.matched }, words) : "",
-      left: names.length > 0 ? builderText("pdf.fill.left", { list }, words) : ""
-    },
-    words
-  );
-}
-
 /** The PDF designer as a builder mode: register it with `<datum-builder>.addMode()`. */
 export function createPdfBuilderMode(options: PdfBuilderModeOptions): PdfBuilderMode {
   return new PdfBuilderModeImpl(options);
-}
-
-/** The paper of a custom layout in words ("Letter", "A4 landscape"); a custom size reads as such. */
-function paperName(layout: PdfLayoutDocument, words: BuilderTextOptions): string | undefined {
-  if (layout.kind !== "generated") {
-    return undefined;
-  }
-  const setup = resolvePdfPageSetup((layout.root.configuration as { page?: unknown } | undefined)?.page);
-  const size = typeof setup.size === "string" ? setup.size : builderText("pdf.paper.custom", undefined, words);
-  return setup.orientation === "landscape" ? builderText("pdf.paper.landscape", { size }, words) : size;
-}
-
-/** What a preview rendered, as {@link PdfPreviewReport} says it: no bytes, no kernel message. */
-function previewReportOf(result: RenderFormPdfResult): PdfPreviewReport {
-  const report: PdfPreviewReport = {
-    layoutId: result.layoutId,
-    layoutChoice: result.layoutChoice,
-    layoutKind: result.layoutKind,
-    pageCount: result.pageCount,
-    warnings: result.warnings.map((warning) =>
-      warning.componentId !== undefined
-        ? { code: warning.code, componentId: warning.componentId }
-        : { code: warning.code }
-    )
-  };
-  if (result.fields) {
-    const filled = result.fields.filter((field) => field.status === "filled").length;
-    report.fields = { filled, empty: result.fields.length - filled };
-  }
-  return report;
-}
-
-/**
- * Whether the person's focus is somewhere opening a dialog would take it from: the
- * browser's own panels or another window (the page lacks focus), or an element on the page other
- * than the dialog itself. Nothing focused on a focused page is not elsewhere.
- */
-function focusIsElsewhere(dialog: HTMLElement): boolean {
-  if (typeof document.hasFocus === "function" && !document.hasFocus()) {
-    return true;
-  }
-  const active = deepActiveElement();
-  return active !== null && active !== document.body && active !== document.documentElement && !dialog.contains(active);
-}
-
-/**
- * Whether an element sits in an inert subtree: an ancestor with `inert`, looked for across the
- * shadow roots it is in (the session's `inert` is on the builder element, the dialog in its shadow).
- */
-function underInert(element: Element): boolean {
-  for (let node: Element | null = element; node;) {
-    if (node.hasAttribute("inert")) {
-      return true;
-    }
-    const parent: Node | null = node.parentNode;
-    node = parent instanceof ShadowRoot ? parent.host : node.parentElement;
-  }
-  return false;
-}
-
-/** How many answers were typed (not calculated, not the host's samples) into a runtime: its dirty keys. */
-function typedAnswers(runtime: RenderableRuntime): number {
-  const dirty = runtime.state().dirty as Iterable<string> | undefined;
-  return dirty ? Array.from(dirty).filter((key) => !key.startsWith("@")).length : 0;
-}
-
-/** The moves of data the other way round: where an Undo of the step that made them sends the data. */
-function reversedMoves(moves: ValuePathMoves | undefined): ValuePathMoves | undefined {
-  if (moves === undefined) {
-    return undefined;
-  }
-  const list: readonly ValuePathMove[] = Array.isArray(moves)
-    ? (moves as readonly ValuePathMove[])
-    : [moves as ValuePathMove];
-  const back = list.map((move) => ({ from: move.to, to: move.from }));
-  return Array.isArray(moves) ? back : back[0];
 }
 
 /**
