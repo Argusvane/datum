@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pytest
 
-from datum_core.jcs import format_number, jcs_bytes, jcs_digest
+from datum_core.canonical.jcs import format_number, jcs_bytes, jcs_digest
 from datum_sandbox.json import BadDocumentError, read
 
 FIXTURES = Path(__file__).resolve().parents[4].parent / "shared" / "fixtures"

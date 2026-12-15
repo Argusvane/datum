@@ -6,7 +6,7 @@ import struct
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
-from datum_core.jcs import format_number
+from datum_core.canonical.jcs import format_number
 
 
 @given(st.floats(allow_nan=False, allow_infinity=False))

@@ -13,7 +13,7 @@ import pytest
 import datum_core
 
 ROOT = Path(datum_core.__file__).resolve().parent
-OBSERVE = ROOT / "observe.py"
+OBSERVE = ROOT / "observe" / "__init__.py"
 TESTING_SDK = ROOT / "testing" / "otel.py"
 BANNED_IMPORT_PREFIXES = (
     "opentelemetry.sdk",

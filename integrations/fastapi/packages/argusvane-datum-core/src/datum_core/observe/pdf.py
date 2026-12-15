@@ -1,8 +1,8 @@
 """`ObservedPdfService`: the PDF service with a `datum.pdf` span and the output-size histogram around each call.
 
-It lives beside `datum_core.observe`, not in it: the service needs `argusvane-datum-core[pdf]` (cryptography), and
-`observe` is imported by every deployment. `Datum` imports this module only while `datum.pdf.enabled`, in the same lazy
-step that builds the service.
+It is a submodule of `datum_core.observe` that the package never imports: the service needs `argusvane-datum-core[pdf]`
+(cryptography), and `observe` is imported by every deployment. `Datum` imports this module only while
+`datum.pdf.enabled`, in the same lazy step that builds the service.
 
 Built on: `opentelemetry` (through `datum_core.observe`'s tracer and meter) is the instrument; the standard
 library's `functools.partial` binds each parent call. The one class exists because `PdfService` is a plain class with

@@ -2,14 +2,14 @@
 
 Differs from RFC 8785 only for integer-like keys. Numbers are ECMAScript `Number::toString`; an integer beyond 2^53 is
 written as the double; `-0` as `0`. Non-finite numbers, lone surrogates and non-string keys are refused with
-`BadDocumentError`. Libraries and the reasons: see `datum_core.jcs`.
+`BadDocumentError`. Libraries and the reasons: see `datum_core.canonical.jcs`.
 """
 
 import hashlib
 import re
 from collections.abc import Iterable
 
-from datum_core.jcs import code_unit_order, render
+from datum_core.canonical.jcs import code_unit_order, render
 
 __all__ = ["canonical_bytes", "canonical_digest"]
 

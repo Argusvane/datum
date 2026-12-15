@@ -9,7 +9,7 @@ from pathlib import Path
 import pytest
 
 from datum_core.canonical import canonical_bytes
-from datum_core.jcs import format_number
+from datum_core.canonical.jcs import format_number
 from datum_sandbox.json import read
 
 ORACLE = Path(__file__).resolve().parents[4].parent / "shared" / "fixtures" / "number-oracle.json.gz"

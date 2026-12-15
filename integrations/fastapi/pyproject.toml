@@ -249,7 +249,7 @@ layers = [
   "(throttle)",
   "(config) | (health) | (stores)",
   "(checks)",
-  "(canonical) : (jcs)",
+  "(canonical)",
   "(semver)",
 ]
 

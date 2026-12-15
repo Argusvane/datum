@@ -5,7 +5,7 @@ import threading
 
 import pytest
 
-from datum_core.jcs import jcs_bytes
+from datum_core.canonical.jcs import jcs_bytes
 from datum_sandbox.json import BadDocumentError, RefusalReason, json_size, read
 from datum_sandbox.json import _reader as reader_module  # pyright: ignore[reportPrivateUsage]
 
