@@ -92,6 +92,9 @@ markers = [
   "openssl: needs the openssl binary (the timestamp cross-check); skipped with a reason when absent",
 ]
 testpaths = ["tests"]
+# The tests sit in one folder per subpackage; the shared helpers (`*_support.py`, `*_fakes.py`, ...) stay in tests/ and
+# are imported by bare name, so tests/ is on the path.
+pythonpath = ["tests"]
 # timeout: no value decided yet
 
 [tool.coverage.run]

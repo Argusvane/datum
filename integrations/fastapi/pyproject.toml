@@ -147,6 +147,9 @@ extraPaths = [
   "packages/argusvane-datum-assets-pdf/src",
   "packages/argusvane-datum-sandbox-wasmtime/src",
   "packages/argusvane-datum-fastapi/src",
+  # the shared test helpers, imported by bare name from the tests in the subfolders
+  "packages/argusvane-datum-core/tests",
+  "packages/argusvane-datum-fastapi/tests",
 ]
 exclude = ["**/resources", "**/assets", "**/.venv", "build", "dist"]
 venvPath = "."
@@ -325,6 +328,8 @@ forbidden_modules = ["datum_core", "datum_sandbox", "datum_sandbox_wasmtime", "d
 # ---------------------------------------------------------------------------------------------------------------------
 [tool.pytest.ini_options]
 addopts = ["--strict-markers", "--strict-config"]
+# The members whose tests sit in one folder per subpackage keep their shared helpers in tests/, imported by bare name.
+pythonpath = ["packages/argusvane-datum-core/tests", "packages/argusvane-datum-fastapi/tests"]
 timeout = 120
 timeout_method = "thread"
 xfail_strict = true
