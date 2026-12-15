@@ -38,10 +38,10 @@
 // 08 and 12, which hold the same numbers.
 
 const SENTINELS = {
-  "datum-form": "describe_form", // engine/form-engine/agent/form/tools.ts: the renderer catalogue's first tool
+  "datum-form": "describe_form", // engine/form-engine/agent/form/reads.ts: the renderer catalogue's first tool
   "datum-builder": "describe_builder" // engine/form-engine/agent/builder/reads.ts: the builder catalogue's first tool
 };
-const RENDERER_CATALOGUE = "set_answers"; // engine/form-engine/agent/form/tools.ts only: never in a datum-builder-* file
+const RENDERER_CATALOGUE = "set_answers"; // engine/form-engine/agent/form/ only: never in a datum-builder-* file
 const BUILDER_CATALOGUE = "list_component_types"; // engine/form-engine/agent/builder/ only: never in a datum-form-* file
 // Each bundle's own catalogue, which its agent chunk (and classic script) must carry.
 const CATALOGUES = { "datum-form": RENDERER_CATALOGUE, "datum-builder": BUILDER_CATALOGUE };
@@ -81,7 +81,7 @@ export const CHUNK_BUDGETS_KB = [
   // journey page code (it reads the page through the host's JourneyRenderKit) and no builder code (no agent/builder/
   // source in its map). It also carries the registrar's access gate and accessChanged, the sealed listing row, the
   // agent-off messages, the dispose loop and core/schema/agent-tools-setting.ts (the setting reader; forms import it
-  // only from form/tools.ts, so it sits here and not in datum-form.js; the builder entry carries its own copy).
+  // only from form/context.ts, so it sits here and not in datum-form.js; the builder entry carries its own copy).
   // Measured 154,707 B (151.1 KB; 50,789 B gzip), plus 3 KB, rounded up. Largest sources: form/tools.ts 70.1 KB,
   // registrar.ts 25.9 KB, form/describe.ts 13.0 KB, src/agent-host.ts 6.7 KB.
   // Raised to 157 for the registrar's refusal of an input nested past the levels a form may hold, before anything
