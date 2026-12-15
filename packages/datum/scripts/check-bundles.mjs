@@ -356,7 +356,9 @@ for (const [name, budget] of Object.entries(BUDGETS_KB)) {
 // about 500 B above).
 // Both raised when the form and builder elements' private features became collaborator classes in
 // src/form/ and src/builder/, each reading its element through a host object (measured datum-form.js
-// 237,252 B, datum-builder.js 582,455 B; each gate set about 500 B above).
+// 237,252 B, datum-builder.js 582,455 B; each gate set about 500 B above). Kept where they were when
+// the last minify pass moved from esbuild to Oxc (scripts/vite-bundle.ts), which took the pairs to
+// 228,502 B and 561,944 B: the room that left is for the features to come, not a gate to lower.
 const GZIP_GATE = { "datum-form.js": 237_750, "datum-builder.js": 582_950 };
 const pairGzip = (name) =>
   [name, ...coreOf(name.replace(/\.js$/, ""))].reduce(

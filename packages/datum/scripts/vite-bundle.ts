@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 
 import { transform } from "esbuild";
-import type { Plugin, UserConfig } from "vite";
+import { minify, type Plugin, type UserConfig } from "vite";
 
 import { stripCssLiteralsPlugin } from "./strip-css-literals.js";
 
@@ -24,6 +24,11 @@ import { stripCssLiteralsPlugin } from "./strip-css-literals.js";
  * `datum-form.js` shipped as indented code, about a sixth of it whitespace. The pass hands its
  * source map back to Rollup, which composes it with the chunk's own, so the shipped map still
  * leads to every module's source.
+ *
+ * The pass minifies with Oxc (Vite's own `minify`, Rolldown's minifier) rather than esbuild:
+ * on the same chunks it came out about 3.5% smaller gzipped (datum-form.js and its core
+ * 8 KB, datum-builder.js and its core 18 KB). Oxc prints non-ASCII characters as they are
+ * (`asciiOnly` is off by default), as esbuild's `charset: "utf8"` did.
  */
 export function minifyEsOutput(target: string, keepLegalComments = false): Plugin {
   return {
@@ -31,21 +36,23 @@ export function minifyEsOutput(target: string, keepLegalComments = false): Plugi
     apply: "build",
     renderChunk: {
       order: "post",
-      async handler(code, _chunk, options) {
+      async handler(code, chunk, options) {
         if (options.format !== "es") {
           return null;
         }
-        // charset utf8, as Vite's own pass prints: esbuild's default escapes every non-ASCII
-        // character, which bloats the text a bundle carries (the sandbox's most of all).
-        const result = await transform(code, {
-          minify: true,
-          format: "esm",
-          target,
-          legalComments: keepLegalComments ? "inline" : "none",
-          sourcemap: true,
-          charset: "utf8"
+        const result = await minify(chunk.fileName, code, {
+          module: true,
+          compress: { target },
+          mangle: { toplevel: true },
+          codegen: { legalComments: keepLegalComments ? "inline" : "none" },
+          sourcemap: true
         });
-        return { code: result.code, map: result.map };
+        if (result.errors.length > 0) {
+          throw new Error(
+            `${chunk.fileName}: the minifier refused the chunk: ${result.errors.map((error) => error.message).join("; ")}`
+          );
+        }
+        return { code: result.code, map: result.map ?? null };
       }
     }
   };

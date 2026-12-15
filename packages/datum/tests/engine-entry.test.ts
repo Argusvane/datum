@@ -62,7 +62,7 @@ describe("datum-engine.js", () => {
     expect(text).not.toMatch(/\bimport\s*\(/);
     expect(text).not.toMatch(/^\s*import\s/m);
     for (const global of ["document", "window", "customElements", "HTMLElement"]) {
-      expect(text, global).not.toMatch(new RegExp(`(?<![A-Za-z0-9_$."'])${global}(?![A-Za-z0-9_$"':])`));
+      expect(text, global).not.toMatch(new RegExp(`(?<![A-Za-z0-9_$."'\`])${global}(?![A-Za-z0-9_$"'\`:])`));
     }
   });
 

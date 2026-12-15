@@ -181,12 +181,16 @@ function walk(dir, base = dir) {
   return out;
 }
 
-/** Every `"./datum-*.js"` string in a built file, with whether it is an import statement (static) rather than a call or a URL (lazy). */
+/**
+ * Every `"./datum-*.js"` string in a built file, with whether it is an import statement (static)
+ * rather than a call or a URL (lazy). A lazy one may be printed in any quotes: the minifier
+ * prints a call's string argument as a template literal.
+ */
 function references(text) {
   const statics = new Set(
     [...text.matchAll(/\b(?:from|import)\s*["']\.\/(datum-[A-Za-z0-9_.-]+?\.js)["']/g)].map((match) => match[1])
   );
-  return [...new Set([...text.matchAll(/["']\.\/(datum-[A-Za-z0-9_.-]+?\.js)["']/g)].map((match) => match[1]))].map(
+  return [...new Set([...text.matchAll(/["'`]\.\/(datum-[A-Za-z0-9_.-]+?\.js)["'`]/g)].map((match) => match[1]))].map(
     (target) => ({ target, static: statics.has(target) })
   );
 }
