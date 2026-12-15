@@ -107,7 +107,7 @@ export default function guard({ files, read, expect, sourcesOf }) {
   );
   for (const global of DOM_GLOBALS) {
     expect(
-      !new RegExp(`(?<![A-Za-z0-9_$."'])${global}(?![A-Za-z0-9_$"':])`).test(text),
+      !new RegExp(`(?<![A-Za-z0-9_$."'\`])${global}(?![A-Za-z0-9_$"'\`:])`).test(text),
       `datum-engine.js names the DOM global ${global}; the entry must load and run with no DOM`
     );
   }

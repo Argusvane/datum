@@ -46,7 +46,7 @@ export default function guard({ files, read, expect }) {
   );
   for (const global of DOM_GLOBALS) {
     expect(
-      !new RegExp(`(?<![A-Za-z0-9_$."'])${global}(?![A-Za-z0-9_$"':])`).test(text),
+      !new RegExp(`(?<![A-Za-z0-9_$."'\`])${global}(?![A-Za-z0-9_$"'\`:])`).test(text),
       `datum-webauthn.js names the DOM global ${global}; the entry must load with no DOM`
     );
   }

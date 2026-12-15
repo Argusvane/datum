@@ -11,12 +11,13 @@ const WEBAUTHN_SIGNING = "No passkey or security key is registered to sign with.
 const WEBAUTHN_CEREMONY = "The challenge or the user handle is not base64url.";
 // The class and the error wording stay in the bundle (an instanceof target, a sync helper); the
 // chunk imports them rather than carrying a second copy.
-const WEBAUTHN_ERROR_CLASS = '"WebAuthnError"';
+// Matched in any quotes: the minifier may print a string literal as a template literal.
+const WEBAUTHN_ERROR_CLASS = /["'`]WebAuthnError["'`]/;
 // server-validator.ts: the reply reader's message, which the bundle's wrapper never spells.
 const VALIDATOR = "without an errors array";
 // The error class the validator throws stays in the bundle too: `error instanceof
 // JourneyValidationHttpError` must name one class on both sides of the chunk boundary.
-const VALIDATOR_ERROR_CLASS = '"JourneyValidationHttpError"';
+const VALIDATOR_ERROR_CLASS = /["'`]JourneyValidationHttpError["'`]/;
 
 // Budgets: the two chunks split out of the entry are held below,
 // with a tenth of room. datum-form.js (with its core chunk) is held to the gzip gate in check-bundles.mjs.
@@ -54,24 +55,24 @@ export default function guard({ entryText, files, read, chunksOf, expect, sizeKb
       );
     }
     expect(
-      text.includes(WEBAUTHN_ERROR_CLASS),
+      WEBAUTHN_ERROR_CLASS.test(text),
       `${entry} (with its core chunk) should keep WebAuthnError (an instanceof target) in the bundle`
     );
     for (const name of chunksOf(bundle).filter(
       (name) => name.endsWith(".js") && read(name).includes(WEBAUTHN_SIGNING)
     )) {
       expect(
-        !read(name).includes(WEBAUTHN_ERROR_CLASS),
+        !WEBAUTHN_ERROR_CLASS.test(read(name)),
         `${name} carries a second WebAuthnError class; it imports the bundle's`
       );
     }
     expect(
-      text.includes(VALIDATOR_ERROR_CLASS),
+      VALIDATOR_ERROR_CLASS.test(text),
       `${entry} (with its core chunk) should keep JourneyValidationHttpError (an instanceof target) in the bundle`
     );
     for (const name of chunksOf(bundle).filter((name) => name.endsWith(".js") && read(name).includes(VALIDATOR))) {
       expect(
-        !read(name).includes(VALIDATOR_ERROR_CLASS),
+        !VALIDATOR_ERROR_CLASS.test(read(name)),
         `${name} carries a second JourneyValidationHttpError class; it imports the bundle's`
       );
     }

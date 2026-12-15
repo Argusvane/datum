@@ -86,7 +86,7 @@ export default function guard({ entryText, read, chunksOf, expect, sizeKb, sourc
   );
   for (const id of EAGER) {
     expect(
-      entry.includes(`"${id}"`),
+      [`"${id}"`, `'${id}'`, `\`${id}\``].some((quoted) => entry.includes(quoted)),
       `datum-form.js (with its core chunk) lost the shipped PDF theme id "${id}"; the theme registry registers it at load`
     );
   }
