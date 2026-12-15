@@ -389,7 +389,8 @@ describe("the formula box when the surface leaves the page", () => {
     const { surface } = await mountInLogic();
     openCard(surface, "form:x:visibleWhen");
     type(surface, 'a = "7"');
-    const held = surface as unknown as { editor: { destroy(): void } | undefined };
+    // The box is the surface's formula box's (`logic-formula-box.ts`).
+    const held = (surface as unknown as { formulaBox: { editor: { destroy(): void } | undefined } }).formulaBox;
     const editor = held.editor!;
     let destroyed = 0;
     const destroy = editor.destroy.bind(editor);

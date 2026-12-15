@@ -109,10 +109,11 @@ describe("plugin formula functions in the builder", () => {
     await until(() =>
       shell(element).querySelector("datum-builder-logic")?.shadowRoot?.querySelector("[data-logic-rule]")
     );
+    // The rows the formula box lists (`logic-formula-box.ts`).
     const logic = shell(element).querySelector("datum-builder-logic") as unknown as {
-      functionRows(): Array<{ name: string; plugin?: string }>;
+      formulaBox: { functionRows(): Array<{ name: string; plugin?: string }> };
     };
-    const row = logic.functionRows().find((entry) => entry.name === "shout");
+    const row = logic.formulaBox.functionRows().find((entry) => entry.name === "shout");
     expect(row?.plugin).toBe("shout-plugin");
   });
 
