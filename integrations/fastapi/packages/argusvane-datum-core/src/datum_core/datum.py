@@ -47,13 +47,13 @@ from datum_core._datum.pdf import (
     pdf_health,
     pdf_on,
     pdf_reported,
-    pdf_timestamp_word,
 )
+from datum_core._datum.report import capabilities, forms_health, store_health, throttle_health
 from datum_core._datum.running import Running
 from datum_core._datum.services import asset_catalog, build_services, form_locations
 from datum_core._datum.start_checks import start_checks
 from datum_core._datum.state import LIFESPAN_NOT_RUN, Phase
-from datum_core._datum.tsa import tsa_health, tsa_info, tsa_on
+from datum_core._datum.tsa import tsa_health, tsa_on
 from datum_core.bindings import HostBindings
 from datum_core.builder import (
     BuilderSaveCustomizer,
@@ -115,7 +115,7 @@ from datum_core.submissions import (
     SubmissionValidator,
     log_submission,
 )
-from datum_core.throttle import AsyncSubmissionThrottle, LimitsThrottle, LimitsThrottleBase, SubmissionThrottle
+from datum_core.throttle import AsyncSubmissionThrottle, LimitsThrottle, SubmissionThrottle
 from datum_core.throttle.limits_throttle import HEALTH_NAME as THROTTLE_HEALTH
 from datum_core.timestamp.protocols import (
     Timestamper,
@@ -406,10 +406,10 @@ class Datum:
         self.health_registry = HealthRegistry()
         self.health_registry.register("runtime", self._runtime_health)
         if self.config.enabled and self.config.builder.enabled:  # the forms store is a concern of the writes
-            self.health_registry.register(FORMS_HEALTH, self._forms_health)
-        self.health_registry.register("stores.snapshots", lambda: _store_health(self.snapshot_store))
-        self.health_registry.register("stores.translations", lambda: _store_health(self.translation_store))
-        self.health_registry.register(THROTTLE_HEALTH, lambda: _throttle_health(self.throttle))
+            self.health_registry.register(FORMS_HEALTH, lambda: forms_health(self.form_repository))
+        self.health_registry.register("stores.snapshots", lambda: store_health(self.snapshot_store))
+        self.health_registry.register("stores.translations", lambda: store_health(self.translation_store))
+        self.health_registry.register(THROTTLE_HEALTH, lambda: throttle_health(self.throttle))
         if tsa_on(self.config):
             self.health_registry.register(TSA_HEALTH, self._tsa_health)
         if pdf_reported(self.config):
@@ -772,12 +772,6 @@ class Datum:
     def _observe_pdf(self, kernel: PdfKernel) -> PdfKernel:
         return observe_pdf(kernel, self.events, lambda: self._engine_info().mode)
 
-    def _forms_health(self) -> ComponentHealth:
-        repository = self.form_repository
-        if isinstance(repository, MemoryFormDefinitionRepository):
-            return ComponentHealth.up(**repository.details())
-        return ComponentHealth.up(store=_repository_kind(repository))
-
     # -- health and info ---------------------------------------------------------------------------------------------
     def health(self) -> HealthReport:
         """Run every registered health contributor and return the flat report."""
@@ -831,25 +825,7 @@ class Datum:
             "engineMode": engine.mode if engine else None,
             "pdfCapable": self._pdf_runnable() if engine else False,
             "engineNotes": [without_paths(note) for note in engine.notes] if engine else [],  # no host path
-            "capabilities": {
-                "forms": {
-                    "snapshots": _store_kind(self.snapshot_store),
-                    "translations": _store_kind(self.translation_store),
-                    "dataSources": len(self.data_sources),
-                    "definitionCustomizers": len(self.definition_customizers),
-                },
-                "builder": {
-                    "enabled": self.config.enabled and self.config.builder.enabled,
-                    "repository": _repository_kind(self.form_repository),
-                    "customizers": len(self.builder_save_customizers),
-                    "validators": len(self.builder_save_validators),
-                },
-                "assets": {"enabled": self.config.enabled and self.config.web.assets.enabled},
-                "throttle": _throttle_kind(self.throttle),
-                "throttleDegraded": _throttle_degraded(self.throttle),
-                "tsa": tsa_info(self),
-                "timestamp": pdf_timestamp_word(self, self._running),
-            },
+            "capabilities": capabilities(self, self._running),
         }
 
 
@@ -872,13 +848,6 @@ def core_version() -> str:
     return CORE_VERSION
 
 
-def _repository_kind(repository: object) -> str:
-    """Name the form repository as `info()` does: `memory`, `files` (Datum's own, the default) or `custom`."""
-    if repository is None or isinstance(repository, FileFormDefinitionRepository):
-        return "files"
-    return "memory" if isinstance(repository, MemoryFormDefinitionRepository) else "custom"
-
-
 def _hook_sequence[T](name: str, value: Sequence[T]) -> tuple[T, ...]:
     """Keep a hook sequence in list order; a string, a dict, a bare iterable or a non-callable item is a `TypeError`."""
     given: object = value
@@ -889,31 +858,3 @@ def _hook_sequence[T](name: str, value: Sequence[T]) -> tuple[T, ...]:
         if not callable(item):
             raise TypeError(f"{name} holds callables, not {type(item).__name__}")
     return items
-
-
-def _throttle_kind(throttle: object) -> str:
-    """Name the throttle's counter store as `info()` does: `memory`, the limits scheme (`redis`...) or `custom`."""
-    if isinstance(throttle, LimitsThrottleBase):
-        return str(throttle.details().get("store", "custom"))
-    return "custom"
-
-
-def _throttle_degraded(throttle: object) -> bool:
-    """Whether the throttle's counter storage failed on its last call (it fails open; the status stays up)."""
-    return isinstance(throttle, LimitsThrottleBase) and throttle.details().get("degraded") is True
-
-
-def _throttle_health(throttle: object) -> ComponentHealth:
-    if isinstance(throttle, LimitsThrottleBase):
-        return ComponentHealth.up(**throttle.details())
-    return ComponentHealth.up(store="custom")
-
-
-def _store_kind(store: object) -> str:
-    return "memory" if isinstance(store, MemoryDefinitionSnapshotStore | MemoryTranslationCatalogStore) else "custom"
-
-
-def _store_health(store: object) -> ComponentHealth:
-    if isinstance(store, MemoryDefinitionSnapshotStore | MemoryTranslationCatalogStore):
-        return ComponentHealth.up(**store.details())
-    return ComponentHealth.up(store="custom")
