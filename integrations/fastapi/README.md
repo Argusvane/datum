@@ -45,6 +45,12 @@ process; the observation tests share that process's one OpenTelemetry SDK throug
 the member's `pyproject.toml` and run `uv lock` once, never concurrently with another uv command. The Python version pinned
 in `.python-version` is the one CI uses; the distributions support Python 3.12 and later.
 
+argusvane-datum-core's and argusvane-datum-fastapi's tests sit in one folder per subpackage or topic (`tests/pdf/`,
+`tests/timestamp/`, `tests/routes/`, `tests/wire/`, ...); a test of a top-level module with no folder of its own stays in
+`tests/`. Their shared helpers (`*_support.py`, `*_fakes.py`, ...) stay in `tests/` and are imported by bare name: the
+pytest tables (the member's and this directory's) put `tests/` on the path, and pyright's `extraPaths` does the same. A
+test module never imports another test module from a different folder; what two folders share goes in a helper.
+
 Static checks run from this directory: `uv run --frozen --no-sync ruff check .`, `mypy packages`, `pyright`, `lint-imports`,
 and `deptry .` from inside each member directory.
 

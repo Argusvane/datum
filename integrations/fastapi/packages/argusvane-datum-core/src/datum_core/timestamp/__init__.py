@@ -38,7 +38,7 @@ if TYPE_CHECKING:
     from datum_core.timestamp.token import TimestampToken
     from datum_core.timestamp.transport import HttpTsaTransport, ReplyTooLargeError
 
-    # Each submodule adds its names here; tests/test_timestamp_facade.py fails until it does.
+    # Each submodule adds its names here; tests/timestamp/test_timestamp_facade.py fails until it does.
 
 _SOURCES: dict[str, str] = {
     "TimestampQuery": "query",

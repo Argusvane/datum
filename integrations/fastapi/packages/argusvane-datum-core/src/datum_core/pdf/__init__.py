@@ -52,7 +52,7 @@ if TYPE_CHECKING:
     from datum_core.pdf.trust import PdfTrustPolicy, PdfTrustPolicySummary
     from datum_core.pdf.verify import PdfVerifyReport, SignatureVerdict
 
-    # Each submodule adds its names here; tests/test_pdf_facade.py fails until it does.
+    # Each submodule adds its names here; tests/pdf/test_pdf_facade.py fails until it does.
 
 _SOURCES: dict[str, str] = {
     "KeyFilePdfSigner": "signer",

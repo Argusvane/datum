@@ -1027,7 +1027,7 @@ class Datum:
         *,
         bindings: HostBindings,
     ) -> "PdfService":
-        from datum_core.observe_pdf import ObservedPdfService  # noqa: PLC0415 - needs the extra
+        from datum_core.observe.pdf import ObservedPdfService  # noqa: PLC0415 - needs the extra
         from datum_core.pdf.outcomes import PdfUnavailableError  # noqa: PLC0415
 
         def kernel() -> PdfKernel:
