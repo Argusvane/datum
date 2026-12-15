@@ -33,10 +33,8 @@
  * While the copy differs from the tree the surface is the controller's leave guard, so a
  * workspace switch or the host's Save asks first, with the same prompt as the inspector's.
  */
-import { authorCalendarDay } from "../author-day.js";
 import { rootStyleMarkup } from "../../render/web-component/root-styles.js";
 import type { BuilderController, BuilderChangeReason } from "../controller/builder-controller.js";
-import { BuilderPreviewRuntime, type BuilderPreviewRuntimeOptions } from "../preview/builder-preview-runtime.js";
 import {
   builderTokens,
   composingKey,
@@ -47,54 +45,19 @@ import {
 import { SURFACE_SHEET_STYLES, SurfaceSheet } from "../web-component/shared/surface-sheet.js";
 import { canDefineCustomElements } from "../../render/web-component/custom-element-base.js";
 import { BuilderControllerElement } from "../web-component/controller-element.js";
-import { isEmptyValue } from "../../validation/core/field-constraints.js";
-import { kernelFoldHoldsOwnAnswer } from "../../core/state/submittable-fold.js";
-import { kernelRowFields } from "../../validation/wasm/kernel/field-constraints.js";
-import type { EffectiveNodeState } from "../../core/state/effective-state.js";
-import { ownValue } from "../../core/state/form-state.js";
 import { defaultValidationMessage } from "../../core/localization/validation-messages.js";
-import { kernelExprReadsClock } from "../../core/rules/evaluator/evaluator.js";
-import type { Expression, RunScope } from "../../core/expressions/expression.js";
-import {
-  DEFAULT_HIDDEN_VALUE_BEHAVIOR,
-  defaultHiddenValueBehaviorFor,
-  type HiddenValueBehavior
-} from "../../core/state/effective-state.js";
-import { DATA_GRID_COMPONENT_TYPE, normalizeDataGrids } from "../../core/schema/data-grid.js";
-import type { ComponentNode, FormDefinition } from "../../core/schema/types.js";
-import { collectNodes } from "../../core/tree/walk.js";
-import {
-  FORMULA_SNIPPETS,
-  feelName,
-  formulaFunctionRows,
-  formulaSignatures,
-  formulaSignaturesKey,
-  pluginSnippets,
-  type FormulaFunctionRow,
-  type FormulaFunctionTableSource,
-  type FormulaSnippet
-} from "../formula/feel-functions.js";
-import { printFormula } from "../formula/feel-print.js";
+import type { RunScope } from "../../core/expressions/expression.js";
+import { DEFAULT_HIDDEN_VALUE_BEHAVIOR, type HiddenValueBehavior } from "../../core/state/effective-state.js";
+import type { FormDefinition } from "../../core/schema/types.js";
+import { feelName, formulaSignaturesKey, type FormulaFunctionTableSource } from "../formula/feel-functions.js";
 import { FORMULA_EDITOR_STYLES } from "../formula/formula-editor-styles.js";
 import { loadFormulaEditor, type FormulaEditorModule } from "../formula/formula-editor-loader.js";
-import { formulaFieldKind, formulaFieldsOf, type FormulaField } from "../formula/formula-fields.js";
-import { baseTypeOf } from "../../registry/kinds.js";
-import {
-  formulaEditorState,
-  mountFormulaTextarea,
-  type FormulaEditor,
-  type FormulaEditorOptions,
-  type FormulaEditorState
-} from "../formula/formula-textarea.js";
-import type { FormulaFunctionSignature } from "../../core/expressions/formula-types.js";
 import type { BuilderTextCatalog, BuilderTextKey, BuilderTextOptions } from "./builder-texts.js";
 import { LOGIC_EN, areaWords, builderPlural, builderText } from "./logic-texts-en.js";
 import {
   buildLogicModelAndWords,
   createLogicWords,
-  expressionReads,
   failedLogicModel,
-  withNodeCopy,
   rulesForFilter,
   type LogicWords
 } from "./logic-model.js";
@@ -105,15 +68,7 @@ import {
   type LogicOpenRequest,
   type LogicRouteRef
 } from "./logic-journey-host.js";
-import type {
-  LogicFilterId,
-  LogicJourneySummary,
-  LogicModel,
-  LogicRule,
-  LogicRuleKind,
-  LogicToken
-} from "./logic-types.js";
-import { JOURNEY_END } from "../../core/schema/journey.js";
+import type { LogicFilterId, LogicJourneySummary, LogicModel, LogicRule, LogicRuleKind } from "./logic-types.js";
 import type {
   BuilderLogicOpenTestDetail,
   BuilderLogicWriteTestDetail,
@@ -127,7 +82,40 @@ import {
   restoreFocusSnapshot,
   type FocusSnapshot
 } from "../web-component/shared/focus-snapshot.js";
-import { SR_ONLY } from "../web-component/shared/sr-only.js";
+import { LogicFormReads } from "./logic-form-reads.js";
+import { LogicFormulaBox, signaturesOf } from "./logic-formula-box.js";
+import {
+  journeyOf,
+  ordinalText,
+  parseRouteKey,
+  routeFromLabel,
+  routeKey,
+  routeRuleId,
+  routeTargets,
+  routeToLabel,
+  type LogicText
+} from "./logic-routes.js";
+import {
+  BROWSER_ONLY_KEYS,
+  EDITABLE_KINDS,
+  KIND_KEY_STEMS,
+  NEGATED_KINDS,
+  NEW_RULE_KINDS,
+  RULE_KEY_KINDS,
+  UNPINNABLE_KINDS,
+  VALUE_KINDS
+} from "./logic-rule-kinds.js";
+import { sentenceHtml, sentenceText } from "./logic-sentence-html.js";
+import { LOGIC_STYLES } from "./logic-styles.js";
+import { LogicTryIt } from "./logic-try-it.js";
+import {
+  openedTextOf,
+  serializeWorking,
+  storedTextOf,
+  type Working,
+  type WorkingExpression,
+  type WorkingRoute
+} from "./logic-working-copy.js";
 
 export const DATUM_BUILDER_LOGIC_TAG = "datum-builder-logic";
 
@@ -142,147 +130,6 @@ export interface LogicOpenDocumentDetail {
 export const GUARD_ID = "logic-rule";
 
 const FILTERS: readonly LogicFilterId[] = ["all", "show", "require", "calculate", "steps", "journeys", "pdf"];
-
-/** The kinds the editor writes, each with the rule key it stores under. */
-const EDITABLE_KINDS: Readonly<Partial<Record<LogicRuleKind, string>>> = {
-  show: "visibleWhen",
-  hide: "visibleWhen",
-  require: "requiredWhen",
-  validate: "validWhen",
-  enable: "enabledWhen",
-  readonly: "readonlyWhen",
-  calculate: "value",
-  default: "defaultValue",
-  "min-rows": "minRows",
-  "max-rows": "maxRows",
-  filter: "filter",
-  gate: "navigationGating",
-  "show-step": "visibleWhen",
-  "hide-step": "visibleWhen"
-};
-
-/**
- * The Logic kinds a rule key stands for when the Tests panel names the rule an expectation reads
- * (`expect x visible` reads `visibleWhen`, which a Show or a Hide rule stores).
- */
-const RULE_KEY_KINDS: Readonly<Record<string, readonly LogicRuleKind[]>> = {
-  visibleWhen: ["show", "hide"],
-  requiredWhen: ["require"],
-  enabledWhen: ["enable"],
-  readonlyWhen: ["readonly"],
-  validWhen: ["validate"],
-  calculate: ["calculate"]
-};
-
-/** The kinds no test can pin yet (a test has no expectation for them): their editors draw no "Pinned by" line. */
-const UNPINNABLE_KINDS: ReadonlySet<LogicRuleKind> = new Set(["default", "filter", "gate"]);
-
-/** The rule keys that run in the browser by nature (defaults, option filters, step gates): their Runs control is fixed. */
-const BROWSER_ONLY_KEYS: ReadonlySet<string> = new Set(["defaultValue", "filter", "navigationGating"]);
-
-/** The kinds that store `not(…)` around what the box holds. */
-const NEGATED_KINDS: ReadonlySet<LogicRuleKind> = new Set(["hide", "hide-step"]);
-
-const VALUE_KINDS: ReadonlySet<LogicRuleKind> = new Set(["calculate", "default", "min-rows", "max-rows"]);
-
-/** The kinds a cell of a section's entries is tried for row by row, as the runtime reads them per entry. */
-const TRY_ROW_KINDS: ReadonlySet<LogicRuleKind> = new Set([
-  "show",
-  "hide",
-  "require",
-  "validate",
-  "enable",
-  "readonly",
-  "calculate",
-  "default"
-]);
-
-/**
- * The `row.` paths a formula reads, in reading order, each once: the cells of its own entry a
- * rule on a cell reads (`row.qty`). A literal is no read.
- */
-function rowReadsOf(expression: unknown): string[] {
-  const out: string[] = [];
-  const stack: unknown[] = [expression];
-  while (stack.length > 0) {
-    const node = stack.pop();
-    if (Array.isArray(node)) {
-      for (let at = node.length - 1; at >= 0; at -= 1) {
-        stack.push(node[at]);
-      }
-      continue;
-    }
-    if (node === null || typeof node !== "object") {
-      continue;
-    }
-    const record = node as Record<string, unknown>;
-    if (record.kind === "literal") {
-      continue;
-    }
-    if (record.kind === "path") {
-      const path = record.path;
-      if (typeof path === "string" && path.startsWith("row.") && !out.includes(path)) {
-        out.push(path);
-      }
-      continue;
-    }
-    const keys = Object.keys(record);
-    for (let at = keys.length - 1; at >= 0; at -= 1) {
-      stack.push(record[keys[at] as string]);
-    }
-  }
-  return out;
-}
-
-/** How many rows Try it offers a cell of a section's entries. */
-const TRY_ROWS = 2;
-
-/** What the fields a rule reads come to in Try it: the form's answers, the day, and a cell's rows. */
-interface TrySignature {
-  signature: string;
-  read: FormulaField[];
-  clock: boolean;
-  /** For a cell of a section's entries: its own box and the cells its rule reads through `row.`, per row. */
-  rowRead: Array<{ field: FormulaField; suffix: string }>;
-  /** The cell's section's collection path, when it is one. */
-  collection?: string;
-}
-
-/** What "New rule" offers, in order (each kind's words are `logic.kind.<stem>` in the catalog). */
-const NEW_RULE_KINDS: readonly LogicRuleKind[] = [
-  "show",
-  "hide",
-  "require",
-  "validate",
-  "calculate",
-  "default",
-  "show-step",
-  "route"
-];
-
-/**
- * The catalog key stem of each kind's words: `logic.kind.<stem>` is the editor's head and the New
- * rule menu's label, `.hint` the one-line description, `.lead` the words above the box ("Show
- * {field} when", "{field} is"); a kind set elsewhere (a journey page, a PDF layout) has no lead.
- */
-const KIND_KEY_STEMS: Readonly<Partial<Record<LogicRuleKind, string>>> = {
-  show: "show",
-  hide: "hide",
-  require: "require",
-  validate: "validate",
-  enable: "enable",
-  readonly: "readonly",
-  calculate: "calculate",
-  default: "default",
-  "min-rows": "minRows",
-  "max-rows": "maxRows",
-  filter: "filter",
-  gate: "gate",
-  "show-step": "showStep",
-  "hide-step": "hideStep",
-  route: "route",
-  "pdf-layout": "pdfLayout"
-};
 
 const HIDDEN_CHOICES: ReadonlyArray<{ value: HiddenValueBehavior; key: BuilderTextKey }> = [
   { value: "exclude-from-submission", key: "logic.hidden.exclude" },
@@ -309,57 +156,11 @@ const RUN_LABELS: Record<RunScope, BuilderTextKey> = {
 const PROBLEM_SVG =
   '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true" class="problem-mark"><circle cx="12" cy="12" r="9"></circle><path d="M12 8v5M12 16h.01"></path></svg>';
 
-/** The component Try it adds to a copy of the tree to read a Go to rule's condition (see `tryRouteResultHtml`). */
-const ROUTE_PROBE_ID = "datum-route-probe";
-
 /** The lock glyph on a secret rule's chip. */
 const LOCK_SVG =
   '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"></rect><path d="M8 11V7a4 4 0 018 0v4"></path></svg>';
 const CHEVRON_SVG =
   '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 9l6 6 6-6"></path></svg>';
-const TICK_SVG =
-  '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M5 12l5 5 9-10"></path></svg>';
-
-/**
- * A Go to rule's own parts (kind `route`): the journey and the step it leaves, by page id, and
- * where it goes (a page id of the journey, or `$end`). `openedTo` is where it went when opened;
- * `routeIndex` its written position once it is saved, which is how the host names it.
- */
-interface WorkingRoute {
-  journeyId: string;
-  pageId: string;
-  to: string;
-  openedTo: string;
-  routeIndex: number | undefined;
-}
-
-/** The rule the editor is working on: a copy, written by Apply. */
-interface Working {
-  /** The rule's id when it exists; a new rule has none until applied. */
-  ruleId: string | undefined;
-  kind: LogicRuleKind;
-  componentId: string | undefined;
-  ruleKey: string;
-  /** The formula as typed. For a hide rule: the condition inside the `not(…)` the rule stores. */
-  text: string;
-  run: RunScope;
-  /** The text and run scope as opened: a rule neither has changed is not written back (a tree stays a tree). */
-  openedText: string;
-  openedRun: RunScope;
-  hidden: HiddenValueBehavior;
-  /** For a show rule: printed from the live form with a note while hidden (`print.show: "always"`). */
-  paper: boolean;
-  /**
-   * For a validate rule: the source text of the field's `messages.rule` as typed, and
-   * as opened. Written only when it changed, into the stored text's `default`, its translations kept.
-   */
-  message: string;
-  openedMessage: string;
-  /** The copy as it was opened, for "Not applied". */
-  baseline: string;
-  /** For a Go to rule: where it leaves and goes (the journey's own controller is written, never the form's). */
-  route?: WorkingRoute | undefined;
-}
 
 export class DatumBuilderLogicElement extends BuilderControllerElement {
   /** Listening to the Journeys mode's host (a journey changed, the map asks for a rule), while the surface is on the page. */
@@ -370,17 +171,10 @@ export class DatumBuilderLogicElement extends BuilderControllerElement {
   private movingRoute = false;
   private definitionSource: (() => FormDefinition | undefined) | undefined;
   private functionSource: FormulaFunctionTableSource | undefined;
-  private referenceHrefValue: string | undefined;
   private filter: LogicFilterId = "all";
   /** "Show them" on a diagnostic: the rules it names, until the filter changes. */
   private spotlight: Set<string> | undefined;
   private working: Working | undefined;
-  /** The answers typed into Try it, by component id; `$today` is the day the clock reads. */
-  private tryValues = new Map<string, unknown>();
-  /** The day Try it's clock reads, fixed when the rule opens, shown in a date box when the formula reads today(). */
-  private tryToday = authorCalendarDay(new Date());
-  /** The Try it boxes as last drawn: the fields read, so a keystroke that changes none keeps the boxes. */
-  private trySignature = "";
   private newMenuOpen = false;
   private runMenuOpen = false;
   /** A switch to another rule held behind the surface's own prompt while the copy is not applied. */
@@ -407,25 +201,38 @@ export class DatumBuilderLogicElement extends BuilderControllerElement {
         words: LogicWords;
       }
     | undefined;
-  private fieldsMemo: { stamp: number; ctrl: BuilderController; locale: string; fields: FormulaField[] } | undefined;
-  private labelsMemo:
-    { stamp: number; ctrl: BuilderController; locale: string; labels: Map<string, string> } | undefined;
-  /** The cells of every section's entries (`kernelRowFields`), read once per edit of the tree. */
-  private rowFieldsMemo:
-    | { stamp: number; ctrl: BuilderController; fields: Record<string, { collection: string; suffix: string }> }
-    | undefined;
   private model: LogicModel | undefined;
   /** The rules' sentences as the model last worded them (`buildLogicModelAndWords`). */
   private logicWords: LogicWords | undefined;
   private bound = false;
-  /** The formula box, kept across repaints; `undefined` until an editable rule is open. */
-  private editor: FormulaEditor | undefined;
-  /** The box's parse state as of its last callback; computed from the text when the box has not spoken yet. */
-  private editorState: FormulaEditorState | undefined;
-  /** Whether the CodeMirror chunk failed to load for the open box: the textarea stays, with Retry. */
-  private editorFailed = false;
   /** How the CodeMirror editor is loaded; a test swaps in a rejecting loader to see the fallback. */
   public formulaEditorLoader: () => Promise<FormulaEditorModule> = loadFormulaEditor;
+  /** A catalog key's words in the surface's locale and catalog. */
+  private readonly text: LogicText = (key, params) => builderText(key, params, this.textOptions());
+  /** The form's tree as the surface reads it: fields, labels, a section's cells, a component's stored keys. */
+  private readonly reads = new LogicFormReads({ controller: () => this.ctrl, stamp: () => this.changeStamp });
+  /** The open rule's formula box. */
+  private readonly formulaBox = new LogicFormulaBox({
+    root: this.root,
+    working: () => this.working,
+    textOptions: () => this.textOptions(),
+    fields: () => this.reads.formulaFields(),
+    functionSource: () => this.functionSource,
+    loader: () => this.formulaEditorLoader(),
+    edited: () => this.refreshLive()
+  });
+  /** Try it, beside the open rule. */
+  private readonly tryIt = new LogicTryIt({
+    root: this.root,
+    controller: () => this.ctrl,
+    working: () => this.working,
+    expression: () => this.workingExpression(),
+    textOptions: () => this.textOptions(),
+    reads: this.reads,
+    model: () => this.model,
+    journeyHost: () => this.journeyHost(),
+    functionSource: () => this.functionSource
+  });
 
   /** The surface's words read the Logic area's English as well as the core's. */
   public constructor() {
@@ -453,7 +260,7 @@ export class DatumBuilderLogicElement extends BuilderControllerElement {
     this.sheet.dispose();
     // The formula editor's window and document listeners go with it; a return to the page
     // mounts a new one from the working copy.
-    this.dropEditor();
+    this.formulaBox.drop();
   }
 
   /** The surface hears the controller's changes. */
@@ -591,7 +398,7 @@ export class DatumBuilderLogicElement extends BuilderControllerElement {
     // A switch held behind the old copy's question goes with the copy.
     this.heldSwitch = undefined;
     this.forgetAuthoredKinds();
-    this.dropEditor();
+    this.formulaBox.drop();
     if (this.isConnected) {
       this.subscribe();
     }
@@ -663,13 +470,13 @@ export class DatumBuilderLogicElement extends BuilderControllerElement {
 
   /** Where the "Formula reference" link goes; absent, the repository's `docs/formulas.md`. */
   public set referenceHref(value: string | undefined) {
-    this.referenceHrefValue = value;
+    this.formulaBox.referenceHref = value;
   }
 
   /** Whether the editor holds a copy that Apply has not written. */
   public get dirty(): boolean {
     const working = this.working;
-    return working !== undefined && this.serialize(working) !== working.baseline;
+    return working !== undefined && serializeWorking(working) !== working.baseline;
   }
 
   /**
@@ -739,8 +546,8 @@ export class DatumBuilderLogicElement extends BuilderControllerElement {
       // its drafts do, so an Apply never writes them into the form loaded since.
       this.heldSwitch = undefined;
       this.working = undefined;
-      this.dropEditor();
-      this.tryValues.clear();
+      this.formulaBox.drop();
+      this.tryIt.clear();
     }
     this.changeStamp += 1;
     // Hidden behind another workspace (the shell hides the host it sits in), nobody sees a paint:
@@ -765,10 +572,6 @@ export class DatumBuilderLogicElement extends BuilderControllerElement {
       ...(this.words.locale ? { locale: this.words.locale } : {}),
       ...(this.words.catalog ? { catalog: this.words.catalog } : {})
     };
-  }
-
-  private text(key: BuilderTextKey, params?: Record<string, string | number>): string {
-    return builderText(key, params, this.textOptions());
   }
 
   /** The count's words ("1 rule", "3 rules") in the surface's locale. */
@@ -806,7 +609,7 @@ export class DatumBuilderLogicElement extends BuilderControllerElement {
     const host = this.journeyHost();
     const hostStamp = host ? `${host.version()}:${host.ready()}` : "";
     // By what the registry holds now, not by the registry: a plugin registered later keeps the object.
-    const signatures = this.signatures();
+    const signatures = signaturesOf(this.functionSource);
     const functions = formulaSignaturesKey(signatures);
     if (
       memo !== undefined &&
@@ -883,13 +686,13 @@ export class DatumBuilderLogicElement extends BuilderControllerElement {
       const stored = model.rules.find((rule) => rule.id === this.working!.ruleId);
       if (!stored) {
         this.working = undefined;
-        this.dropEditor();
+        this.formulaBox.drop();
       } else {
         this.followStored(this.working, stored);
       }
     }
     const focus = this.captureFocus();
-    const boxHadFocus = this.editor?.hasFocus === true;
+    const boxHadFocus = this.formulaBox.hasFocus;
     const prompt = this.promptHtml(controller);
     this.root.innerHTML = `${rootStyleMarkup(this.root, "surface", `${builderTokens()}${LOGIC_STYLES}${SURFACE_SHEET_STYLES}${FORMULA_EDITOR_STYLES}`)}
       <div class="logic" data-logic${this.working ? " data-editing" : ""}>
@@ -903,9 +706,9 @@ export class DatumBuilderLogicElement extends BuilderControllerElement {
         ${this.editorHtml(model)}
         ${prompt}
       </div>`;
-    this.mountEditor();
+    this.formulaBox.mount();
     if (boxHadFocus) {
-      this.editor?.focus();
+      this.formulaBox.focus();
     } else {
       this.restoreFocus(focus);
     }
@@ -933,18 +736,18 @@ export class DatumBuilderLogicElement extends BuilderControllerElement {
     // What a hidden answer does, whether it prints on paper and a check's words are the
     // component's keys, which the inspector writes too: a clean copy shows what is stored now.
     // Apply compares "On paper" with the live `print.show`, so a stale tick would write it again.
-    const hidden = rule.hiddenValueBehavior ?? this.hiddenDefaultOf(working.componentId);
+    const hidden = rule.hiddenValueBehavior ?? this.reads.hiddenDefaultOf(working.componentId);
     if ((working.kind === "show" || working.kind === "hide") && hidden !== working.hidden) {
       working.hidden = hidden;
-      working.baseline = this.serialize(working);
+      working.baseline = serializeWorking(working);
     }
-    const paper = working.componentId !== undefined && this.printShowOf(working.componentId) === "always";
+    const paper = working.componentId !== undefined && this.reads.printShowOf(working.componentId) === "always";
     const message = typeof rule.message === "string" ? rule.message : "";
     if (paper !== working.paper || message !== working.openedMessage) {
       working.paper = paper;
       working.message = message;
       working.openedMessage = message;
-      working.baseline = this.serialize(working);
+      working.baseline = serializeWorking(working);
     }
     const text = openedTextOf(rule);
     if (text === working.openedText && rule.run === working.openedRun && rule.kind === working.kind) {
@@ -955,10 +758,9 @@ export class DatumBuilderLogicElement extends BuilderControllerElement {
     working.run = rule.run;
     working.openedRun = rule.run;
     working.kind = rule.kind;
-    working.hidden = rule.hiddenValueBehavior ?? this.hiddenDefaultOf(working.componentId);
-    working.baseline = this.serialize(working);
-    this.editorState = undefined;
-    this.editor?.setText(text);
+    working.hidden = rule.hiddenValueBehavior ?? this.reads.hiddenDefaultOf(working.componentId);
+    working.baseline = serializeWorking(working);
+    this.formulaBox.setText(text);
   }
 
   /** A clean Go to rule takes the stored text and target when they moved under it (an undo on the journey, an edit on the map). */
@@ -971,9 +773,8 @@ export class DatumBuilderLogicElement extends BuilderControllerElement {
     working.openedText = text;
     route.to = rule.target.id;
     route.openedTo = rule.target.id;
-    working.baseline = this.serialize(working);
-    this.editorState = undefined;
-    this.editor?.setText(text);
+    working.baseline = serializeWorking(working);
+    this.formulaBox.setText(text);
   }
 
   private filtersHtml(model: LogicModel): string {
@@ -1084,7 +885,7 @@ export class DatumBuilderLogicElement extends BuilderControllerElement {
     const chips: string[] = [];
     const hiddenSent =
       rule.hiddenValueBehavior ??
-      (rule.source.mode === "form" ? this.hiddenDefaultOf(rule.target.id) : DEFAULT_HIDDEN_VALUE_BEHAVIOR);
+      (rule.source.mode === "form" ? this.reads.hiddenDefaultOf(rule.target.id) : DEFAULT_HIDDEN_VALUE_BEHAVIOR);
     if ((rule.kind === "show" || rule.kind === "hide") && hiddenSent !== "exclude-from-submission") {
       chips.push(
         `<span class="chip">${esc(this.text(hiddenSent === "clear" ? "logic.hidden.chip.clear" : "logic.hidden.chip.retain"))}</span>`
@@ -1125,7 +926,7 @@ export class DatumBuilderLogicElement extends BuilderControllerElement {
       return "";
     }
     const rule = working.ruleId ? model.rules.find((entry) => entry.id === working.ruleId) : undefined;
-    const fieldLabel = working.componentId ? this.labelOf(working.componentId) : "";
+    const fieldLabel = working.componentId ? this.reads.labelOf(working.componentId) : "";
     const head = this.kindWords(working.kind, fieldLabel || undefined);
     const editable = rule ? rule.editable : true;
     if (!editable && rule) {
@@ -1147,7 +948,7 @@ export class DatumBuilderLogicElement extends BuilderControllerElement {
     if (working.route) {
       return this.routeEditorHtml(model, working, working.route);
     }
-    const targets = this.targetChoices(working.kind);
+    const targets = this.reads.targetChoices(working.kind);
     const isValue = VALUE_KINDS.has(working.kind);
     const isStep = working.kind === "show-step" || working.kind === "hide-step";
     const dirty = this.dirty;
@@ -1208,7 +1009,7 @@ export class DatumBuilderLogicElement extends BuilderControllerElement {
           <p class="reads" data-logic-reads>${this.readsHtml()}</p>
         </div>
         ${options === "" ? "" : `<div class="card editor-section">${options}</div>`}
-        <div class="card editor-section try-host" data-logic-try>${isValue && !working.componentId ? "" : this.tryItHtml(working)}</div>
+        <div class="card editor-section try-host" data-logic-try>${isValue && !working.componentId ? "" : this.tryIt.html(working)}</div>
         ${working.ruleId !== undefined ? this.pinsLineHtml(working.ruleId, working.kind) : ""}
         <div class="card editor-foot">
           ${working.ruleId !== undefined ? `<button type="button" class="btn danger" data-logic-remove>${esc(this.text("logic.editor.remove"))}</button>` : ""}
@@ -1221,57 +1022,6 @@ export class DatumBuilderLogicElement extends BuilderControllerElement {
   }
 
   // --- a Go to rule's editor ---------------------------------
-
-  private journeyOf(model: LogicModel, route: WorkingRoute): LogicJourneySummary | undefined {
-    return model.journeys.find((journey) => journey.id === route.journeyId);
-  }
-
-  /** The name of the step the rule leaves, with its journey's when the form holds several. */
-  private routeFromLabel(model: LogicModel, route: WorkingRoute): string {
-    const journey = this.journeyOf(model, route);
-    const page = journey?.pages.find((candidate) => candidate.id === route.pageId);
-    if (!journey || !page) {
-      return route.pageId;
-    }
-    return model.journeys.length > 1 ? `${journey.label} · ${page.label}` : page.label;
-  }
-
-  /** Where the rule goes, as the sentences name it; "…" before one is chosen. */
-  private routeToLabel(model: LogicModel, route: WorkingRoute): string | undefined {
-    if (route.to === "") {
-      return undefined;
-    }
-    if (route.to === JOURNEY_END) {
-      return this.text("logic.route.end");
-    }
-    return this.journeyOf(model, route)?.pages.find((page) => page.id === route.to)?.label ?? route.to;
-  }
-
-  /**
-   * What the rule may go to, as the path accepts it: the steps after the one it leaves (the
-   * first written under each id, since a route finds the first), then the end. A target the rule
-   * already holds that the path would ignore stays listed, so the box says what is stored.
-   */
-  private routeTargets(model: LogicModel, route: WorkingRoute): Array<{ value: string; label: string }> {
-    const journey = this.journeyOf(model, route);
-    const from = journey ? journey.pages.findIndex((page) => page.id === route.pageId) : -1;
-    const choices: Array<{ value: string; label: string }> = [];
-    if (journey && from >= 0) {
-      for (const page of journey.pages.slice(from + 1)) {
-        if (page.firstOfId) {
-          choices.push({
-            value: page.id,
-            label: page.exit ? this.text("logic.editor.exitStep", { step: page.label }) : page.label
-          });
-        }
-      }
-    }
-    choices.push({ value: JOURNEY_END, label: this.text("logic.route.end") });
-    if (route.to !== "" && !choices.some((choice) => choice.value === route.to)) {
-      choices.unshift({ value: route.to, label: this.routeToLabel(model, route) ?? route.to });
-    }
-    return choices;
-  }
 
   /** The steps a new Go to rule may leave: every journey's, a step that stops the path (an exit or a review step) excepted, the first written under each id. */
   private routeFromChoices(model: LogicModel): string {
@@ -1294,13 +1044,13 @@ export class DatumBuilderLogicElement extends BuilderControllerElement {
 
   /** "Tried 1st of 2 from this step", with Move up and Move down: the order the step's rules are tried in (a saved rule's). */
   private routeOrderHtml(model: LogicModel, working: Working, route: WorkingRoute): string {
-    const journey = this.journeyOf(model, route);
+    const journey = journeyOf(model, route);
     const page = journey?.pages.find((candidate) => candidate.id === route.pageId);
     if (working.ruleId === undefined || route.routeIndex === undefined || !page || page.routes < 2) {
       return "";
     }
     const position = route.routeIndex + 1;
-    const ordinal = this.ordinal(position);
+    const ordinal = ordinalText(position, this.words.locale, this.text);
     // A rule with no condition always applies, so the rules after it are never tried.
     const shadows = working.text.trim() === "" && route.routeIndex < page.routes - 1;
     // A rule after one with no condition is never tried, whatever its own condition says.
@@ -1314,31 +1064,16 @@ export class DatumBuilderLogicElement extends BuilderControllerElement {
         </div>`;
   }
 
-  /** 1 as "1st", 2 as "2nd", by the surface's own plural rules for ordinals; a language the catalog has no ordinals for reads the number alone. */
-  private ordinal(n: number): string {
-    let category: string;
-    try {
-      category = new Intl.PluralRules(this.words.locale ?? "en", { type: "ordinal" }).select(n);
-    } catch {
-      category = "other";
-    }
-    const key = `logic.order.ordinal.${category}`;
-    return this.text(
-      (Object.prototype.hasOwnProperty.call(LOGIC_EN, key) ? key : "logic.order.ordinal.other") as BuilderTextKey,
-      { n }
-    );
-  }
-
   private routeEditorHtml(model: LogicModel, working: Working, route: WorkingRoute): string {
-    const head = this.kindWords("route", this.routeToLabel(model, route));
+    const head = this.kindWords("route", routeToLabel(model, route, this.text));
     const dirty = this.dirty;
     const fromWord = this.text("logic.editor.from");
     const toWord = this.text("logic.editor.goTo");
     const saved = working.ruleId !== undefined;
     const fromControl = saved
-      ? `<span class="ref-chip token--field field-pick" data-logic-from-fixed>${esc(this.routeFromLabel(model, route))}</span>`
+      ? `<span class="ref-chip token--field field-pick" data-logic-from-fixed>${esc(routeFromLabel(model, route))}</span>`
       : `<select data-logic-from aria-label="${esc(fromWord)}"><option value="">${esc(this.text("logic.editor.choose"))}</option>${this.routeFromChoices(model)}</select>`;
-    const targets = route.pageId === "" ? [] : this.routeTargets(model, route);
+    const targets = route.pageId === "" ? [] : routeTargets(model, route, this.text);
     const toControl = `<select data-logic-to aria-label="${esc(toWord)}"${route.pageId === "" ? " disabled" : ""}><option value="">${esc(this.text("logic.editor.choose"))}</option>${targets
       .map(
         (entry) =>
@@ -1364,7 +1099,7 @@ export class DatumBuilderLogicElement extends BuilderControllerElement {
           <h3 class="card-heading">${esc(this.text("editor.readsAs"))}</h3>
           <p class="reads" data-logic-reads>${this.readsHtml()}</p>
         </div>
-        <div class="card editor-section try-host" data-logic-try>${this.tryItHtml(working)}</div>
+        <div class="card editor-section try-host" data-logic-try>${this.tryIt.html(working)}</div>
         ${saved ? this.pinsLineHtml(working.ruleId!, "route") : ""}
         <div class="card editor-foot">
           ${saved ? `<button type="button" class="btn danger" data-logic-remove>${esc(this.text("logic.editor.remove"))}</button>` : ""}
@@ -1450,7 +1185,7 @@ export class DatumBuilderLogicElement extends BuilderControllerElement {
     if (working.text.trim() !== "") {
       return "";
     }
-    const fields = this.formulaFields().filter((field) => field.componentId !== working.componentId);
+    const fields = this.reads.formulaFields().filter((field) => field.componentId !== working.componentId);
     const examples: string[] = [];
     // A Calculate or Start-at rule makes a value, not a yes/no: its chips are values.
     if (VALUE_KINDS.has(working.kind)) {
@@ -1508,7 +1243,7 @@ export class DatumBuilderLogicElement extends BuilderControllerElement {
     }
     const expression = this.workingExpression();
     if (working.route) {
-      const destination = this.model ? this.routeToLabel(this.model, working.route) : undefined;
+      const destination = this.model ? routeToLabel(this.model, working.route, this.text) : undefined;
       return sentenceHtml(
         words.routeSentence(destination, expression.ok ? expression.expression : undefined, working.text)
       );
@@ -1517,399 +1252,11 @@ export class DatumBuilderLogicElement extends BuilderControllerElement {
       componentId: working.componentId,
       ruleKey: working.ruleKey,
       expression: expression.ok ? expression.expression : undefined,
-      text: this.storedText(working),
+      text: storedTextOf(working),
       run: working.run,
       kind: working.kind
     });
     return sentenceHtml(tokens);
-  }
-
-  /**
-   * Try it, beside the rule: a box for each answer the formula
-   * reads, the day its clock reads when it reads one, and what the rule makes of them, worked
-   * out by the preview runtime (the same fold the form runs, never the evaluator on its own).
-   */
-  private trySignatureOf(working: Working): TrySignature | undefined {
-    const expression = this.workingExpression();
-    // A Go to rule reads the form's answers but is about no field of its own.
-    if (!expression.ok || !expression.expression || (!working.componentId && !working.route)) {
-      return undefined;
-    }
-    if (working.kind === "filter" || working.kind === "gate") {
-      return undefined;
-    }
-    const read = this.tryFields(expression.expression);
-    // A check is about its field's own answer, which `component` reads without naming it: its box comes first.
-    if (working.kind === "validate") {
-      const own = this.formulaFields().find((field) => field.componentId === working.componentId);
-      if (own && !read.includes(own)) {
-        read.unshift(own);
-      }
-    }
-    const clock = kernelExprReadsClock(expression.expression);
-    // A cell of a section's entries is tried row by row: its own box and those of the cells its
-    // rule reads through `row.`, once per row, beside the form's answers it reads.
-    const cell = working.componentId !== undefined ? this.rowCellOf(working.componentId) : undefined;
-    if (cell === undefined || !TRY_ROW_KINDS.has(working.kind)) {
-      return { signature: `${read.map((field) => field.path).join("|")}|${clock}`, read, clock, rowRead: [] };
-    }
-    const fields = this.formulaFields();
-    const cells = this.rowFieldsAll();
-    const ids: string[] = [working.componentId as string];
-    for (const path of rowReadsOf(expression.expression)) {
-      const within = path.slice("row.".length);
-      const sibling = Object.keys(cells).find((id) => {
-        const field = cells[id] as { collection: string; suffix: string };
-        const key = field.suffix.slice(1);
-        return field.collection === cell.collection && (within === key || within.startsWith(key + "."));
-      });
-      if (sibling !== undefined && !ids.includes(sibling)) {
-        ids.push(sibling);
-      }
-    }
-    const rowRead = ids
-      .map((id) => {
-        const field = fields.find((entry) => entry.componentId === id);
-        const at = cells[id];
-        return field !== undefined && at !== undefined ? { field, suffix: at.suffix } : undefined;
-      })
-      .filter((entry): entry is { field: FormulaField; suffix: string } => entry !== undefined);
-    const formRead = read.filter((field) => !ids.includes(field.componentId ?? ""));
-    return {
-      signature: `${formRead.map((field) => field.path).join("|")}|${clock}|rows:${ids.join("|")}`,
-      read: formRead,
-      clock,
-      rowRead,
-      collection: cell.collection
-    };
-  }
-
-  private tryItHtml(working: Working, known?: TrySignature | undefined): string {
-    const computed = known ?? this.trySignatureOf(working);
-    if (!computed) {
-      this.trySignature = "";
-      return "";
-    }
-    const { read, clock, rowRead, collection } = computed;
-    this.trySignature = computed.signature;
-    if (read.length === 0 && !clock && rowRead.length === 0) {
-      return "";
-    }
-    const formBoxes = read.map((field) => this.tryBoxHtml(field, field.componentId ?? field.path)).join("");
-    // Each row's boxes, at that row's keys (`items[0].qty`), under the row's name.
-    let rowBoxes = "";
-    if (collection !== undefined && rowRead.length > 0) {
-      for (let at = 0; at < TRY_ROWS; at += 1) {
-        rowBoxes += `<fieldset class="field try-row-boxes" data-logic-try-row="${at + 1}"><legend class="field-label">${esc(
-          this.text("try.rowName", { row: String(at + 1) })
-        )}</legend>${rowRead
-          .map(({ field, suffix }) => this.tryBoxHtml(field, `${collection}[${at}]${suffix}`))
-          .join("")}</fieldset>`;
-      }
-    }
-    const today = clock
-      ? `<label class="field"><span class="field-label">${esc(this.text("try.today"))}</span><input type="date" data-logic-try-today value="${esc(this.tryToday)}"></label>`
-      : "";
-    // The label is a row label above the box (the "Try it" heading), never a legend
-    // over the box's border, so it cannot straddle the edge of the sunken panel.
-    return `<div class="try-row"><h3 class="card-heading" id="logic-try-title">${esc(this.text("try.title"))}</h3><div class="try card-inset" role="group" aria-labelledby="logic-try-title"><div class="try-boxes">${formBoxes}${rowBoxes}${today}</div><p class="try-result" role="status" data-logic-try-result>${this.tryResultHtml()}</p></div></div>`;
-  }
-
-  /** One Try it box for `field`, its answer stored under `id` (a field's id, or a row's key for a cell). */
-  private tryBoxHtml(field: FormulaField, id: string): string {
-    const value = this.tryValues.get(id);
-    if (field.kind === "boolean") {
-      return `<label class="choice"><input type="checkbox" data-logic-try="${esc(id)}"${value === true ? " checked" : ""}> ${esc(field.label)}</label>`;
-    }
-    if (field.kind === "flags" && field.options.length > 0) {
-      const flags = (value as Record<string, boolean> | undefined) ?? {};
-      return `<fieldset class="field try-flags"><legend class="field-label">${esc(field.label)}</legend>${field.options
-        .map(
-          (option) =>
-            `<label class="choice"><input type="checkbox" data-logic-try-flag="${esc(id)}" value="${esc(option.value)}"${flags[option.value] === true ? " checked" : ""}> ${esc(option.label)}</label>`
-        )
-        .join("")}</fieldset>`;
-    }
-    if (field.options.length > 0) {
-      return `<label class="field"><span class="field-label">${esc(field.label)}</span><select data-logic-try="${esc(id)}"><option value=""></option>${field.options
-        .map(
-          (option) =>
-            `<option value="${esc(option.value)}"${value === option.value ? " selected" : ""}>${esc(option.label)}</option>`
-        )
-        .join("")}</select></label>`;
-    }
-    const type = field.kind === "date" ? "date" : "text";
-    return `<label class="field"><span class="field-label">${esc(field.label)}</span><input type="${type}" data-logic-try="${esc(id)}" value="${esc(value === undefined ? "" : String(value))}"></label>`;
-  }
-
-  /** A cell of a section's entries: where its answer sits in an entry; `undefined` for any other node. */
-  private rowCellOf(id: string): { collection: string; suffix: string } | undefined {
-    const cells = this.rowFieldsAll();
-    return Object.prototype.hasOwnProperty.call(cells, id) ? cells[id] : undefined;
-  }
-
-  /** The cells of every section's entries, as the runtime and the kernel place them (`kernelRowFields`). */
-  private rowFieldsAll(): Record<string, { collection: string; suffix: string }> {
-    const controller = this.ctrl;
-    if (!controller) {
-      return {};
-    }
-    const memo = this.rowFieldsMemo;
-    if (memo !== undefined && memo.stamp === this.changeStamp && memo.ctrl === controller) {
-      return memo.fields;
-    }
-    const fields = kernelRowFields(normalizeDataGrids(controller.snapshot()));
-    this.rowFieldsMemo = { stamp: this.changeStamp, ctrl: controller, fields };
-    return fields;
-  }
-
-  /** The cell a row's key (`items[0].qty`) is the answer of; `undefined` for any other key. */
-  private rowCellIdOfKey(key: string): string | undefined {
-    const at = /^(.+)\[(0|[1-9]\d*)\](\..+)$/.exec(key);
-    if (!at) {
-      return undefined;
-    }
-    const cells = this.rowFieldsAll();
-    return Object.keys(cells).find((id) => cells[id]?.collection === at[1] && cells[id]?.suffix === at[3]);
-  }
-
-  /**
-   * A Try it answer as the form stores it: digits typed for a number field as a number; a
-   * choice's value and a text field's digits (a postal code, an id) stay text, as the form keeps them.
-   * A plugin's or a binding's type (`gcds-number`) is read as the base the form's `kinds` map gives it.
-   */
-  private tryAnswerOf(id: string, value: unknown): unknown {
-    if (typeof value !== "string" || value.trim() === "" || !Number.isFinite(Number(value))) {
-      return value;
-    }
-    // A row's key reads as its cell.
-    const owner = this.rowCellIdOfKey(id) ?? id;
-    const field = this.formulaFields().find((entry) => (entry.componentId ?? entry.path) === owner);
-    let kind = field?.kind;
-    const controller = this.ctrl;
-    if (kind === "other" && field?.componentId !== undefined && controller) {
-      const type = controller.snapshotNode(field.componentId)?.type;
-      if (type !== undefined) {
-        kind = formulaFieldKind(baseTypeOf(type, controller.definitionKinds(controller.openedKinds?.())));
-      }
-    }
-    return kind === "number" ? Number(value) : value;
-  }
-
-  /** The fields a formula reads, in reading order, each once; a path into a field's value names the field. */
-  private tryFields(expression: Expression): FormulaField[] {
-    const fields = this.formulaFields();
-    const out: FormulaField[] = [];
-    for (const path of expressionReads(expression)) {
-      const field = fields.find(
-        (entry) =>
-          entry.path === path ||
-          entry.componentId === path ||
-          path.startsWith(entry.path + ".") ||
-          (entry.componentId !== undefined && path.startsWith(entry.componentId + "."))
-      );
-      if (field && !out.includes(field)) {
-        out.push(field);
-      }
-    }
-    return out;
-  }
-
-  /** What the working rule makes of the Try it answers, in words, with the side it runs on. */
-  private tryResultHtml(): string {
-    const working = this.working;
-    const controller = this.ctrl;
-    const expression = this.workingExpression();
-    if (working?.route && controller && expression.ok && expression.expression) {
-      return this.tryRouteResultHtml(working.route, controller, expression.expression);
-    }
-    if (!working?.componentId || !controller || !expression.ok || !expression.expression) {
-      return "";
-    }
-    const spine = withNodeCopy(controller.snapshot(), working.componentId);
-    if (!spine) {
-      return "";
-    }
-    const root = spine.root;
-    const node = spine.node;
-    // The tree itself, whatever its run scope: Try it shows the rule's result, which for a
-    // server-only rule is the server's (the browser side would skip it). A default is tried as
-    // a calculation: it seeds an empty answer once, so only the value it works out is of interest.
-    const rules = { ...((node.rules as Record<string, unknown> | undefined) ?? {}) };
-    if (working.kind === "default") {
-      delete rules.defaultValue;
-      rules.value = expression.expression;
-    } else {
-      rules[working.ruleKey] = expression.expression;
-    }
-    node.rules = rules as NonNullable<ComponentNode["rules"]>;
-    const functions = this.pluginFunctions();
-    const options: BuilderPreviewRuntimeOptions = {
-      locale: controller.currentLocale(),
-      ...(controller.translations() !== undefined ? { translations: controller.translations() } : {}),
-      ...(controller.translationCatalog() !== undefined ? { translationCatalog: controller.translationCatalog() } : {}),
-      today: this.tryToday,
-      signatures: this.signatures(),
-      ...(functions !== undefined ? { functions } : {})
-    };
-    let runtime: BuilderPreviewRuntime;
-    try {
-      runtime = new BuilderPreviewRuntime(root, options);
-    } catch {
-      return "";
-    }
-    for (const [id, value] of this.tryValues) {
-      runtime.setValue(id, this.tryAnswerOf(id, value));
-    }
-    const componentId = working.componentId;
-    const label = this.labelOf(componentId);
-    const states = runtime.effectiveStatesMap();
-    const type = controller.snapshotNode(componentId)?.type ?? "";
-    /** What the rule makes of one reading: the field's state, requiredness, answer key and verdict there. */
-    const outcomeOf = (reading: {
-      state: EffectiveNodeState | undefined;
-      required: boolean;
-      key: string;
-      invalid: boolean;
-    }): string | undefined => {
-      const state = reading.state;
-      switch (working.kind) {
-        case "show":
-        case "hide":
-        case "show-step":
-        case "hide-step":
-          return this.text(state?.visible === false ? "try.hidden" : "try.shown", { field: label });
-        case "require":
-          return this.text(reading.required ? "try.required" : "try.notRequired", { field: label });
-        case "validate": {
-          // As the form judges it: an empty answer is never checked; otherwise the fold's verdict.
-          const value = ownValue(runtime.state().values, reading.key);
-          // The stage's own test, so a checkbox answered false is empty here as it is to the form.
-          if (isEmptyValue(value, type)) {
-            return this.text("try.unchecked", { field: label });
-          }
-          if (reading.invalid) {
-            const message =
-              working.message.trim() ||
-              defaultValidationMessage("rule", controller.currentLocale(), {
-                translations: controller.translations()
-              }) ||
-              "";
-            return this.text("try.refused", { field: label, message });
-          }
-          return this.text("try.accepted", { field: label });
-        }
-        case "enable":
-          return this.text(state?.disabled ? "try.disabled" : "try.enabled", { field: label });
-        case "readonly":
-          return this.text(state?.readonly ? "try.readonly" : "try.editable", { field: label });
-        case "calculate":
-        case "default": {
-          const value = ownValue(runtime.state().values, reading.key);
-          return value === undefined || value === null || value === ""
-            ? this.text("try.empty", { field: label })
-            : this.text("try.value", { field: label, value: tryValueText(value, this.text("tryValue.sep")) });
-        }
-        default:
-          return undefined;
-      }
-    };
-    // A cell of a section's entries is read per row, as the runtime reads it: `row.`,
-    // `rowIndex()` and `rowCount()` bound to that row, its state, requiredness and check there.
-    const cell = TRY_ROW_KINDS.has(working.kind) ? this.rowCellOf(componentId) : undefined;
-    let outcome: string | undefined;
-    if (cell !== undefined) {
-      const failing = runtime.invalidRowMap();
-      const parts: string[] = [];
-      for (let at = 0; at < TRY_ROWS; at += 1) {
-        const entry = `${cell.collection}[${at}]`;
-        const key = entry + cell.suffix;
-        const read = outcomeOf({
-          state: runtime.rowState(entry, componentId) ?? states.get(componentId),
-          required: runtime.rowRequired(entry, componentId) ?? runtime.requiredMap().get(componentId) === true,
-          key,
-          invalid: failing[key] === true
-        });
-        if (read === undefined) {
-          return "";
-        }
-        parts.push(this.text("try.row", { row: String(at + 1), outcome: read }));
-      }
-      outcome = parts.join(this.text("try.rowSep"));
-    } else {
-      outcome = outcomeOf({
-        state: states.get(componentId),
-        required: runtime.requiredMap().get(componentId) === true,
-        key: componentId,
-        invalid: runtime.invalidMap()[componentId] === true
-      });
-    }
-    if (outcome === undefined) {
-      return "";
-    }
-    let side: string;
-    if (working.run === "server" || working.run === "server-secret") {
-      side = this.text("try.serverOnly");
-    } else if (working.run === "browser") {
-      side = this.text("try.browserOnly");
-    } else {
-      side = this.text("try.bothSides");
-    }
-    return `${TICK_SVG}<span>${esc(outcome)}</span><span class="word side">${esc(side)}</span>`;
-  }
-
-  /**
-   * What the condition of a Go to rule makes of the Try it answers: taken or not. Worked out by
-   * the same fold the form runs, through a probe the preview runtime holds for the occasion (a
-   * component whose visibility is the condition), so a clock and the plugin functions behave as
-   * they do everywhere else. The probe is never in the form.
-   */
-  private tryRouteResultHtml(route: WorkingRoute, controller: BuilderController, expression: Expression): string {
-    const root = withNodeCopy(controller.snapshot(), controller.rootId())?.root;
-    if (!root) {
-      return "";
-    }
-    const slot = Object.keys(root.children ?? {})[0] ?? "content";
-    const probe: ComponentNode = {
-      id: ROUTE_PROBE_ID,
-      type: "text",
-      rules: { visibleWhen: expression }
-    } as unknown as ComponentNode;
-    root.children = { ...(root.children ?? {}), [slot]: [...(root.children?.[slot] ?? []), probe] };
-    const functions = this.pluginFunctions();
-    let runtime: BuilderPreviewRuntime;
-    try {
-      runtime = new BuilderPreviewRuntime(root, {
-        locale: controller.currentLocale(),
-        ...(controller.translations() !== undefined ? { translations: controller.translations() } : {}),
-        ...(controller.translationCatalog() !== undefined
-          ? { translationCatalog: controller.translationCatalog() }
-          : {}),
-        today: this.tryToday,
-        signatures: this.signatures(),
-        ...(functions !== undefined ? { functions } : {})
-      });
-    } catch {
-      return "";
-    }
-    // The path tries a step's rules over the answers of the steps it has reached, this one's among them: an
-    // answer asked on a later step is not there yet, so Try it leaves it out as the path does.
-    const asked = this.journeyHost()?.askedThrough(route.journeyId, route.pageId);
-    const reads = (id: string): boolean => asked === undefined || asked.includes(id);
-    for (const [id, value] of this.tryValues) {
-      if (reads(id)) {
-        runtime.setValue(id, this.tryAnswerOf(id, value));
-      }
-    }
-    // Taken only when the condition holds: a probe the runtime gives no state is not a yes.
-    const taken = runtime.effectiveStatesMap().get(ROUTE_PROBE_ID)?.visible === true;
-    const target = (this.model ? this.routeToLabel(this.model, route) : undefined) ?? "…";
-    const later = this.tryFields(expression).filter((field) => !reads(field.componentId ?? field.path));
-    const note =
-      later.length > 0
-        ? `<span class="muted small" data-logic-try-later>${esc(this.text("try.route.later", { fields: later.map((field) => field.label).join(", ") }))}</span>`
-        : "";
-    return `${TICK_SVG}<span>${esc(this.text(taken ? "try.route.taken" : "try.route.notTaken", { target }))}</span><span class="word side">${esc(this.text("try.bothSides"))}</span>${note}`;
   }
 
   private promptHtml(controller: BuilderController): string {
@@ -1941,195 +1288,6 @@ export class DatumBuilderLogicElement extends BuilderControllerElement {
     return "";
   }
 
-  // --- the formula box --------------------------------------------------------------
-
-  /** The fields a formula may read: every component holding an answer, by id, with the labels the tree shows. */
-  private formulaFields(): FormulaField[] {
-    const controller = this.ctrl;
-    if (!controller) {
-      return [];
-    }
-    const locale = controller.currentLocale();
-    const memo = this.fieldsMemo;
-    if (memo !== undefined && memo.stamp === this.changeStamp && memo.ctrl === controller && memo.locale === locale) {
-      return memo.fields;
-    }
-    const labels = this.treeLabels();
-    const fields = formulaFieldsOf(controller.snapshot(), {
-      labelOf: (id) => labels.get(id),
-      locale,
-      translations: controller.translations(),
-      translationCatalog: controller.translationCatalog()
-    });
-    this.fieldsMemo = { stamp: this.changeStamp, ctrl: controller, locale, fields };
-    return fields;
-  }
-
-  private functionRows(): FormulaFunctionRow[] {
-    return formulaFunctionRows(this.functionSource);
-  }
-
-  /**
-   * The plugin functions' evaluators, when the source is a registry (its `functions()`): what
-   * Try it evaluates a call to a plugin function with. A table of rows alone lists and parses
-   * the names, and Try it then reads a call to one as empty.
-   */
-  private pluginFunctions(): Record<string, (args: unknown[]) => unknown> | undefined {
-    const source = this.functionSource;
-    if (source === undefined || Array.isArray(source)) {
-      return undefined;
-    }
-    const registry = source as { functions?: () => Record<string, (args: unknown[]) => unknown> };
-    return typeof registry.functions === "function" ? registry.functions() : undefined;
-  }
-
-  private signatures(): FormulaFunctionSignature[] {
-    const source = this.functionSource;
-    return formulaSignatures(
-      source !== undefined && !Array.isArray(source) && "signatures" in source
-        ? (source as { signatures(): FormulaFunctionSignature[] })
-        : undefined
-    );
-  }
-
-  private snippets(): FormulaSnippet[] {
-    return [...FORMULA_SNIPPETS, ...pluginSnippets(this.functionRows())];
-  }
-
-  private editorOptions(working: Working): FormulaEditorOptions {
-    const options: FormulaEditorOptions = {
-      text: working.text,
-      label: this.text("logic.editor.formula"),
-      fields: this.formulaFields(),
-      functions: this.functionRows(),
-      signatures: this.signatures(),
-      multiline: VALUE_KINDS.has(working.kind),
-      snippets: this.snippets(),
-      onChange: (text, state) => this.onFormulaEdit(text, state),
-      onCommit: (text, state) => this.onFormulaEdit(text, state)
-    };
-    if (this.words.locale) {
-      options.locale = this.words.locale;
-    }
-    if (this.words.catalog) {
-      options.catalog = this.words.catalog;
-    }
-    return options;
-  }
-
-  /** The box's state for the text it holds, computed when the box has not reported yet. */
-  private currentState(): FormulaEditorState | undefined {
-    const working = this.working;
-    if (!working) {
-      return undefined;
-    }
-    if (this.editorState !== undefined) {
-      return this.editorState;
-    }
-    this.editorState = formulaEditorState(working.text, {
-      fields: this.formulaFields(),
-      signatures: this.signatures(),
-      ...(this.words.locale ? { locale: this.words.locale } : {}),
-      ...(this.words.catalog ? { catalog: this.words.catalog } : {})
-    });
-    return this.editorState;
-  }
-
-  /** A keystroke in the box: the copy and the live parts follow; no repaint (the box keeps its caret). */
-  private onFormulaEdit(text: string, state: FormulaEditorState): void {
-    const working = this.working;
-    if (!working) {
-      return;
-    }
-    working.text = text;
-    this.editorState = state;
-    this.refreshLive();
-  }
-
-  /**
-   * Puts the formula box into the slot the paint drew: the box kept from before, moved, or a
-   * new one, the textarea first and the CodeMirror editor once its chunk lands.
-   */
-  private mountEditor(): void {
-    const slot = this.root.querySelector<HTMLElement>("[data-logic-formula-slot]");
-    const working = this.working;
-    if (!slot || !working) {
-      this.dropEditor();
-      return;
-    }
-    if (this.editor) {
-      slot.replaceChildren(this.editor.dom);
-      this.editor.setFields(this.formulaFields());
-      this.drawEditorFailed(slot);
-      return;
-    }
-    const textarea = mountFormulaTextarea(slot, this.editorOptions(working));
-    this.editor = textarea;
-    this.editorFailed = false;
-    this.loadEditor(textarea);
-  }
-
-  /** Swaps the CodeMirror editor in for `textarea` when its chunk lands, keeping text and focus; keeps the textarea on failure. */
-  private loadEditor(textarea: FormulaEditor): void {
-    this.formulaEditorLoader().then(
-      (module) => {
-        const working = this.working;
-        const parent = textarea.dom.parentElement;
-        if (this.editor !== textarea || !working || !parent || !textarea.dom.isConnected) {
-          return;
-        }
-        const box = textarea.contentDom as HTMLTextAreaElement;
-        const focused = textarea.hasFocus;
-        const caret = box.selectionStart;
-        const options = {
-          ...this.editorOptions(working),
-          text: textarea.getText(),
-          condition: !VALUE_KINDS.has(working.kind)
-        };
-        if (this.referenceHrefValue !== undefined) {
-          (options as { referenceHref?: string }).referenceHref = this.referenceHrefValue;
-        }
-        const editor = module.mountFormulaEditor(parent, options);
-        textarea.destroy();
-        this.editor = editor;
-        if (focused) {
-          editor.focus(caret);
-        }
-      },
-      () => {
-        if (this.editor !== textarea) {
-          return;
-        }
-        this.editorFailed = true;
-        const parent = textarea.dom.parentElement;
-        if (parent) {
-          this.drawEditorFailed(parent);
-        }
-      }
-    );
-  }
-
-  /** The note under the textarea when the editor's chunk failed: the plain box still works, with Retry. */
-  private drawEditorFailed(slot: HTMLElement): void {
-    slot.querySelector("[data-logic-editor-failed]")?.remove();
-    if (!this.editorFailed) {
-      return;
-    }
-    const note = document.createElement("p");
-    note.className = "note editor-failed";
-    note.dataset.tone = "warning";
-    note.dataset.logicEditorFailed = "";
-    note.innerHTML = `${esc(this.text("editor.failed"))} <button type="button" class="link-btn" data-logic-editor-retry>${esc(this.text("editor.retry"))}</button>`;
-    slot.append(note);
-  }
-
-  private dropEditor(): void {
-    this.editor?.destroy();
-    this.editor = undefined;
-    this.editorState = undefined;
-    this.editorFailed = false;
-  }
-
   // --- the working copy -------------------------------------------------------------
 
   private open(rule: LogicRule): void {
@@ -2154,19 +1312,18 @@ export class DatumBuilderLogicElement extends BuilderControllerElement {
       run: rule.run,
       openedText: openedTextOf(rule),
       openedRun: rule.run,
-      hidden: rule.hiddenValueBehavior ?? this.hiddenDefaultOf(target),
-      paper: target !== undefined && this.printShowOf(target) === "always",
+      hidden: rule.hiddenValueBehavior ?? this.reads.hiddenDefaultOf(target),
+      paper: target !== undefined && this.reads.printShowOf(target) === "always",
       message: typeof rule.message === "string" ? rule.message : "",
       openedMessage: typeof rule.message === "string" ? rule.message : "",
       baseline: "",
       ...(route ? { route } : {})
     };
-    working.baseline = this.serialize(working);
+    working.baseline = serializeWorking(working);
     this.working = working;
-    this.dropEditor();
+    this.formulaBox.drop();
     this.runMenuOpen = false;
-    this.tryValues.clear();
-    this.tryToday = authorCalendarDay(new Date());
+    this.tryIt.reset();
     // The selection follows the rule: Form opens on the same field; a Go to rule
     // selects its route on the journey, so the map marks the rule being edited.
     if (route && route.routeIndex !== undefined) {
@@ -2223,17 +1380,16 @@ export class DatumBuilderLogicElement extends BuilderControllerElement {
       ...(route ? { route } : {})
     };
     // A new Go to rule from the map arrives with its step and target chosen: that is unsaved work, so the baseline is the blank rule.
-    working.baseline = this.serialize({
+    working.baseline = serializeWorking({
       ...working,
       kind,
       componentId: undefined,
       ...(route ? { route: { ...route, journeyId: only, pageId: "", to: "" } } : {})
     });
     this.working = working;
-    this.dropEditor();
+    this.formulaBox.drop();
     this.runMenuOpen = false;
-    this.tryValues.clear();
-    this.tryToday = authorCalendarDay(new Date());
+    this.tryIt.reset();
     this.newMenuOpen = false;
     this.paint();
     this.root.querySelector<HTMLElement>("[data-logic-target], [data-logic-from]")?.focus();
@@ -2249,32 +1405,10 @@ export class DatumBuilderLogicElement extends BuilderControllerElement {
     this.paint();
   }
 
-  private serialize(working: Working): string {
-    return JSON.stringify([
-      working.kind,
-      working.componentId ?? null,
-      working.text.trim(),
-      working.run,
-      working.hidden,
-      working.paper,
-      working.message.trim(),
-      working.route ? [working.route.journeyId, working.route.pageId, working.route.to] : null
-    ]);
-  }
-
-  /** What the rule stores for the text in the box: the text, inside `not(…)` for a hide rule. */
-  private storedText(working: Working): string {
-    const text = working.text.trim();
-    if (text === "") {
-      return "";
-    }
-    return NEGATED_KINDS.has(working.kind) ? `not(${text})` : text;
-  }
-
   /** The tree the box's text stands for (inside `not(…)` for a hide rule), or the parse problem. */
-  private workingExpression(): { ok: true; expression: Expression | undefined } | { ok: false; error: string } {
+  private workingExpression(): WorkingExpression {
     const working = this.working;
-    const state = this.currentState();
+    const state = this.formulaBox.state();
     if (!working || !state) {
       return { ok: true, expression: undefined };
     }
@@ -2348,7 +1482,7 @@ export class DatumBuilderLogicElement extends BuilderControllerElement {
         })
       };
     }
-    const warning = this.currentState()?.problems.find((entry) => entry.kind === "unknownField");
+    const warning = this.formulaBox.state()?.problems.find((entry) => entry.kind === "unknownField");
     return warning ? { severity: "warning", text: warning.message } : undefined;
   }
 
@@ -2376,11 +1510,9 @@ export class DatumBuilderLogicElement extends BuilderControllerElement {
     }
     const head = this.kindWords(working.kind).label;
     if (working.route) {
-      return working.route.pageId !== "" && this.model
-        ? `${head}: ${this.routeFromLabel(this.model, working.route)}`
-        : head;
+      return working.route.pageId !== "" && this.model ? `${head}: ${routeFromLabel(this.model, working.route)}` : head;
     }
-    return working.componentId ? `${head}: ${this.labelOf(working.componentId)}` : head;
+    return working.componentId ? `${head}: ${this.reads.labelOf(working.componentId)}` : head;
   }
 
   /** Writes the copy as one undo step, as text; `false` when a problem holds it back. */
@@ -2402,7 +1534,7 @@ export class DatumBuilderLogicElement extends BuilderControllerElement {
     if (!expression.ok) {
       return false;
     }
-    const stored = this.storedText(working);
+    const stored = storedTextOf(working);
     let value: unknown;
     if (stored !== "") {
       value =
@@ -2434,7 +1566,7 @@ export class DatumBuilderLogicElement extends BuilderControllerElement {
     } else if (
       working.kind === "validate" &&
       value === undefined &&
-      this.storedRuleMessage(working.componentId) !== undefined
+      this.reads.storedRuleMessage(working.componentId) !== undefined
     ) {
       // An emptied check is removed, and its words go with it, as Remove takes them.
       edits.push({ componentId: working.componentId, propertyPath: "messages.rule", value: undefined });
@@ -2444,7 +1576,7 @@ export class DatumBuilderLogicElement extends BuilderControllerElement {
         controller.snapshotNode(working.componentId)?.configuration as Record<string, unknown> | undefined
       )?.hiddenValueBehavior;
       // The same key the inspector's "When hidden" writes, and like it only for a choice other than the default.
-      const next = working.hidden === this.hiddenDefaultOf(working.componentId) ? undefined : working.hidden;
+      const next = working.hidden === this.reads.hiddenDefaultOf(working.componentId) ? undefined : working.hidden;
       if (storedBehavior !== next) {
         edits.push({ componentId: working.componentId, propertyPath: "hiddenValueBehavior", value: next });
       }
@@ -2457,7 +1589,7 @@ export class DatumBuilderLogicElement extends BuilderControllerElement {
       working.kind === "show-step" ||
       working.kind === "hide-step"
     ) {
-      const wasPaper = this.printShowOf(working.componentId) === "always";
+      const wasPaper = this.reads.printShowOf(working.componentId) === "always";
       if (working.paper && !wasPaper) {
         edits.push({ componentId: working.componentId, propertyPath: "print.show", value: "always" });
         const configuration = controller.snapshotNode(working.componentId)?.configuration as
@@ -2482,7 +1614,7 @@ export class DatumBuilderLogicElement extends BuilderControllerElement {
       working.openedText = working.text;
       working.openedRun = working.run;
       working.openedMessage = working.message;
-      working.baseline = this.serialize(working);
+      working.baseline = serializeWorking(working);
       if (
         working.kind === "show" ||
         working.kind === "hide" ||
@@ -2494,7 +1626,7 @@ export class DatumBuilderLogicElement extends BuilderControllerElement {
       }
     } else {
       this.working = undefined;
-      this.dropEditor();
+      this.formulaBox.drop();
     }
     controller.setProperties(edits);
     this.announce(this.text("logic.announce.applied"));
@@ -2516,7 +1648,7 @@ export class DatumBuilderLogicElement extends BuilderControllerElement {
     if (!host?.ready()) {
       return refuse(this.text("logic.problem.notWritten"));
     }
-    const stored = this.storedText(working);
+    const stored = storedTextOf(working);
     if (working.ruleId === undefined) {
       const ref = host.create({
         journeyId: route.journeyId,
@@ -2531,7 +1663,7 @@ export class DatumBuilderLogicElement extends BuilderControllerElement {
       route.routeIndex = ref.routeIndex;
       route.openedTo = route.to;
       working.openedText = working.text;
-      working.baseline = this.serialize(working);
+      working.baseline = serializeWorking(working);
       this.announce(this.text("logic.announce.applied"));
       this.paint();
       return true;
@@ -2553,7 +1685,7 @@ export class DatumBuilderLogicElement extends BuilderControllerElement {
     const was = { to: route.openedTo, text: working.openedText, baseline: working.baseline };
     route.openedTo = route.to;
     working.openedText = working.text;
-    working.baseline = this.serialize(working);
+    working.baseline = serializeWorking(working);
     if (!host.update({ journeyId: route.journeyId, pageId: route.pageId, routeIndex: route.routeIndex }, change)) {
       route.openedTo = was.to;
       working.openedText = was.text;
@@ -2607,7 +1739,7 @@ export class DatumBuilderLogicElement extends BuilderControllerElement {
     this.changeStamp += 1;
     this.announce(
       this.text("logic.announce.moved", {
-        position: this.ordinal(moved.routeIndex + 1),
+        position: ordinalText(moved.routeIndex + 1, this.words.locale, this.text),
         total:
           this.model?.journeys
             .find((journey) => journey.id === route.journeyId)
@@ -2634,8 +1766,8 @@ export class DatumBuilderLogicElement extends BuilderControllerElement {
 
   private discard(): void {
     this.working = undefined;
-    this.dropEditor();
-    this.tryValues.clear();
+    this.formulaBox.drop();
+    this.tryIt.clear();
     this.paint();
   }
 
@@ -2650,7 +1782,7 @@ export class DatumBuilderLogicElement extends BuilderControllerElement {
       // The editor closes before the write, so the repaint the journey's change brings draws the list; a rule that
       // was not removed (a stale position, a refusal) keeps its copy and says so rather than announcing a removal.
       this.working = undefined;
-      this.dropEditor();
+      this.formulaBox.drop();
       if (!host.remove({ journeyId: route.journeyId, pageId: route.pageId, routeIndex: route.routeIndex })) {
         this.working = working;
         this.refuseRoute(this.text("logic.problem.notWritten"));
@@ -2664,12 +1796,12 @@ export class DatumBuilderLogicElement extends BuilderControllerElement {
     }
     const componentId = working.componentId;
     this.working = undefined;
-    this.dropEditor();
+    this.formulaBox.drop();
     const edits: Array<{ componentId: string; propertyPath: string; value: unknown; target?: "rules" }> = [
       { componentId, propertyPath: working.ruleKey, value: undefined, target: "rules" }
     ];
     // A check's words go with it, in the same undo step.
-    if (working.kind === "validate" && this.storedRuleMessage(componentId) !== undefined) {
+    if (working.kind === "validate" && this.reads.storedRuleMessage(componentId) !== undefined) {
       edits.push({ componentId, propertyPath: "messages.rule", value: undefined });
     }
     this.ctrl?.setProperties(edits);
@@ -2693,102 +1825,6 @@ export class DatumBuilderLogicElement extends BuilderControllerElement {
     region.dataset.logicLive = "";
     this.root.append(region);
     return region;
-  }
-
-  // --- the form's fields ------------------------------------------------------------
-
-  private labelOf(componentId: string | undefined): string {
-    if (!componentId) {
-      return "";
-    }
-    return this.treeLabels().get(componentId) ?? componentId;
-  }
-
-  /** Every component's label as the tree shows it (the controller's view, resolved for its locale). */
-  private treeLabels(): Map<string, string> {
-    const labels = new Map<string, string>();
-    const controller = this.ctrl;
-    if (!controller) {
-      return labels;
-    }
-    // Asked on every keystroke in the box (Try it's result) and more than once a paint: built once per change.
-    const locale = controller.currentLocale();
-    const memo = this.labelsMemo;
-    if (memo !== undefined && memo.stamp === this.changeStamp && memo.ctrl === controller && memo.locale === locale) {
-      return memo.labels;
-    }
-    this.labelsMemo = { stamp: this.changeStamp, ctrl: controller, locale, labels };
-    const walkView = (view: ReturnType<BuilderController["treeView"]>): void => {
-      labels.set(view.id, view.label || view.id);
-      for (const slot of view.slots) {
-        for (const child of slot.children) {
-          walkView(child);
-        }
-      }
-    };
-    walkView(controller.treeView());
-    return labels;
-  }
-
-  private allNodes(): Array<{ node: ComponentNode; label: string }> {
-    const controller = this.ctrl;
-    if (!controller) {
-      return [];
-    }
-    const labels = this.treeLabels();
-    return collectNodes(controller.snapshot()).map((node) => ({ node, label: labels.get(node.id) ?? node.id }));
-  }
-
-  /** A component's `messages.rule` as stored: a check's words. */
-  private storedRuleMessage(componentId: string): unknown {
-    const messages = this.ctrl
-      ? (this.ctrl.snapshotNode(componentId)?.configuration as Record<string, unknown> | undefined)?.messages
-      : undefined;
-    return messages && typeof messages === "object" ? (messages as Record<string, unknown>).rule : undefined;
-  }
-
-  /** A component's `print.show` as stored. */
-  /**
-   * What `componentId`'s hidden answer does while its configuration names nothing: left out of the
-   * submission, unless it asks to be required or validated while hidden (`defaultHiddenValueBehaviorFor`,
-   * the rule the inspector's "When hidden" row and the runtime read too).
-   */
-  private hiddenDefaultOf(componentId: string | undefined): HiddenValueBehavior {
-    const node = componentId !== undefined && this.ctrl ? this.ctrl.snapshotNode(componentId) : undefined;
-    return node ? defaultHiddenValueBehaviorFor(node.configuration) : DEFAULT_HIDDEN_VALUE_BEHAVIOR;
-  }
-
-  private printShowOf(componentId: string): string | undefined {
-    const configuration = this.ctrl
-      ? (this.ctrl.snapshotNode(componentId)?.configuration as Record<string, unknown> | undefined)
-      : undefined;
-    const show = (configuration?.print as Record<string, unknown> | undefined)?.show;
-    return typeof show === "string" ? show : undefined;
-  }
-
-  /** What a new rule of `kind` can be for. */
-  private targetChoices(kind: LogicRuleKind): Array<{ id: string; label: string }> {
-    const controller = this.ctrl;
-    if (!controller) {
-      return [];
-    }
-    const nodes = this.allNodes().filter(({ node }) => node.id !== controller.rootId());
-    // A row-count bound is a grid's alone.
-    if (kind === "min-rows" || kind === "max-rows") {
-      return nodes
-        .filter(({ node }) => node.type === DATA_GRID_COMPONENT_TYPE)
-        .map(({ node, label }) => ({ id: node.id, label }));
-    }
-    if (kind === "show-step" || kind === "hide-step") {
-      return nodes.filter(({ node }) => node.type === "step").map(({ node, label }) => ({ id: node.id, label }));
-    }
-    if (kind === "show" || kind === "hide") {
-      return nodes.filter(({ node }) => node.type !== "step").map(({ node, label }) => ({ id: node.id, label }));
-    }
-    // A field inside a repeating section is offered too: Require and Validate are read per row.
-    return nodes
-      .filter(({ node }) => kernelFoldHoldsOwnAnswer(node))
-      .map(({ node, label }) => ({ id: node.id, label }));
   }
 
   // --- events -----------------------------------------------------------------------
@@ -2960,19 +1996,13 @@ export class DatumBuilderLogicElement extends BuilderControllerElement {
     if (tryOne) {
       const formula = tryOne.dataset.logicTryOne ?? "";
       working.text = formula;
-      this.editorState = undefined;
-      this.editor?.setText(formula);
-      this.editor?.focus();
+      this.formulaBox.setText(formula);
+      this.formulaBox.focus();
       this.refreshLive();
       return;
     }
     if (hit("[data-logic-editor-retry]")) {
-      const editor = this.editor;
-      if (editor) {
-        this.editorFailed = false;
-        editor.dom.parentElement?.querySelector("[data-logic-editor-failed]")?.remove();
-        this.loadEditor(editor);
-      }
+      this.formulaBox.retry();
       return;
     }
     if (this.runMenuOpen && !hit(".run-pick")) {
@@ -2998,7 +2028,7 @@ export class DatumBuilderLogicElement extends BuilderControllerElement {
     }
     if (decision === "discard") {
       this.working = undefined;
-      this.dropEditor();
+      this.formulaBox.drop();
     }
     next?.();
     if (!next) {
@@ -3011,36 +2041,7 @@ export class DatumBuilderLogicElement extends BuilderControllerElement {
     // An element with no `dataset` (one outside HTML and SVG) is read as one with no data.
     const data = (target as Partial<HTMLElement>).dataset ?? {};
     const working = this.working;
-    if (data.logicTry !== undefined) {
-      const value = target instanceof HTMLInputElement && target.type === "checkbox" ? target.checked : target.value;
-      if (value === "" || value === false) {
-        this.tryValues.delete(data.logicTry);
-      } else {
-        this.tryValues.set(data.logicTry, value);
-      }
-      this.refreshTryResult();
-      return;
-    }
-    if (data.logicTryFlag !== undefined) {
-      const flags = { ...((this.tryValues.get(data.logicTryFlag) as Record<string, boolean> | undefined) ?? {}) };
-      if ((target as HTMLInputElement).checked) {
-        flags[target.value] = true;
-      } else {
-        delete flags[target.value];
-      }
-      if (Object.keys(flags).length === 0) {
-        this.tryValues.delete(data.logicTryFlag);
-      } else {
-        this.tryValues.set(data.logicTryFlag, flags);
-      }
-      this.refreshTryResult();
-      return;
-    }
-    if (data.logicTryToday !== undefined) {
-      if (/^\d{4}-\d{2}-\d{2}$/.test(target.value)) {
-        this.tryToday = target.value;
-        this.refreshTryResult();
-      }
+    if (this.tryIt.onEdit(data, target)) {
       return;
     }
     if (!working) {
@@ -3058,7 +2059,7 @@ export class DatumBuilderLogicElement extends BuilderControllerElement {
         route.journeyId = picked?.journeyId ?? "";
         route.pageId = picked?.pageId ?? "";
         // Where the step goes by default: the next step in order, else the end; a target the new step cannot name is dropped first.
-        const targets = route.pageId === "" ? [] : this.routeTargets(this.model, { ...route, to: "" });
+        const targets = route.pageId === "" ? [] : routeTargets(this.model, { ...route, to: "" }, this.text);
         if (!targets.some((choice) => choice.value === route.to)) {
           route.to = targets[0]?.value ?? "";
         }
@@ -3081,10 +2082,10 @@ export class DatumBuilderLogicElement extends BuilderControllerElement {
       if (componentId) {
         const stored = (this.ctrl!.snapshotNode(componentId)?.configuration as Record<string, unknown> | undefined)
           ?.hiddenValueBehavior;
-        working.hidden = (stored as HiddenValueBehavior | undefined) ?? this.hiddenDefaultOf(componentId);
+        working.hidden = (stored as HiddenValueBehavior | undefined) ?? this.reads.hiddenDefaultOf(componentId);
         // "On paper" starts from the field as stored: Apply compares it with the live `print.show`,
         // so an unticked box would clear an "Always printed" the Print workspace set.
-        working.paper = this.printShowOf(componentId) === "always";
+        working.paper = this.reads.printShowOf(componentId) === "always";
         if (working.kind === "validate" && working.message.trim() === working.openedMessage.trim()) {
           // The field's stored words are what a save would replace, so the box starts from them.
           // Words the author already typed are theirs: only an untouched box is seeded.
@@ -3101,7 +2102,7 @@ export class DatumBuilderLogicElement extends BuilderControllerElement {
           if (cleanBefore) {
             // The seeded words are the copy's starting point, not an edit: the baseline moves with them,
             // so a later target switch still opens the other field's rule.
-            working.baseline = this.serialize({ ...working, componentId: undefined });
+            working.baseline = serializeWorking({ ...working, componentId: undefined });
           }
         }
       }
@@ -3131,7 +2132,7 @@ export class DatumBuilderLogicElement extends BuilderControllerElement {
     if (!working) {
       return false;
     }
-    return this.serialize({ ...working, componentId: undefined }) !== working.baseline;
+    return serializeWorking({ ...working, componentId: undefined }) !== working.baseline;
   }
 
   /**
@@ -3177,23 +2178,8 @@ export class DatumBuilderLogicElement extends BuilderControllerElement {
     if (tryOne && working) {
       tryOne.innerHTML = this.tryOneHtml(working);
     }
-    const host = this.root.querySelector<HTMLElement>("[data-logic-try]");
-    if (host && working) {
-      // The boxes' html (which embeds the result) is built only when the fields read changed:
-      // otherwise the result alone is refreshed, so one preview runtime runs per keystroke, not two.
-      const next = this.trySignatureOf(working);
-      if ((next?.signature ?? "") !== this.trySignature || host.innerHTML === "") {
-        host.innerHTML = this.tryItHtml(working, next);
-      } else {
-        this.refreshTryResult();
-      }
-    }
-  }
-
-  private refreshTryResult(): void {
-    const result = this.root.querySelector<HTMLElement>("[data-logic-try-result]");
-    if (result) {
-      result.innerHTML = this.tryResultHtml();
+    if (working) {
+      this.tryIt.refresh(working);
     }
   }
 
@@ -3213,355 +2199,6 @@ export class DatumBuilderLogicElement extends BuilderControllerElement {
     restoreFocusSnapshot(this.root, snapshot);
   }
 }
-
-// --- helpers ----------------------------------------------------------------------
-
-/** The id the Logic model gives a Go to rule (`logic-model.ts`), from the route as the host names it. */
-function routeRuleId(ref: LogicRouteRef): string {
-  return `journeys:${ref.journeyId}:${ref.pageId}:route:${ref.routeIndex}`;
-}
-
-/** A journey and a step as one option value, and back. */
-function routeKey(journeyId: string, pageId: string): string {
-  return `${encodeURIComponent(journeyId)}/${encodeURIComponent(pageId)}`;
-}
-
-function parseRouteKey(value: string): { journeyId: string; pageId: string } | undefined {
-  const at = value.indexOf("/");
-  if (at < 0) {
-    return undefined;
-  }
-  try {
-    return { journeyId: decodeURIComponent(value.slice(0, at)), pageId: decodeURIComponent(value.slice(at + 1)) };
-  } catch {
-    return undefined;
-  }
-}
-
-/** A worked-out value in Try it's words: a list or flags object as its items, text as is. */
-function tryValueText(value: unknown, separator: string): string {
-  if (Array.isArray(value)) {
-    return value.map((item) => tryValueText(item, separator)).join(separator);
-  }
-  if (typeof value === "object" && value !== null) {
-    return Object.entries(value as Record<string, unknown>)
-      .filter(([, flag]) => flag === true)
-      .map(([key]) => key)
-      .join(separator);
-  }
-  return String(value);
-}
-
-/** The text the box opens for a rule: its formula, or for a hide rule the condition inside its `not(…)`. */
-function openedTextOf(rule: LogicRule): string {
-  return NEGATED_KINDS.has(rule.kind) ? innerOfNot(rule) : rule.formula;
-}
-
-/**
- * The condition inside a hide rule's `not(…)`: the stored text with its outer `not(` and `)`
- * taken off when the text is exactly that shape, else the inner tree printed with ids.
- */
-function innerOfNot(rule: LogicRule): string {
-  const text = rule.formula.trim();
-  const match = /^not\s*\(([\s\S]*)\)$/.exec(text);
-  if (match && balanced(match[1] as string)) {
-    return (match[1] as string).trim();
-  }
-  const expression = rule.expression;
-  if (expression !== undefined && expression.kind === "unary") {
-    return printFormula(expression.operand);
-  }
-  return text;
-}
-
-/**
- * Whether every parenthesis in `text` closes inside it (so `not(a) or not(b)` is not read as one
- * `not(…)`). A backslash in a quoted text escapes the character after it, as the parser reads
- * it, so `"say \"("` holds its bracket.
- */
-function balanced(text: string): boolean {
-  let depth = 0;
-  let quote: string | undefined;
-  let escaped = false;
-  for (const char of text) {
-    if (quote !== undefined) {
-      if (escaped) {
-        escaped = false;
-      } else if (char === "\\") {
-        escaped = true;
-      } else if (char === quote) {
-        quote = undefined;
-      }
-      continue;
-    }
-    if (char === '"' || char === "'") {
-      quote = char;
-    } else if (char === "(") {
-      depth += 1;
-    } else if (char === ")") {
-      depth -= 1;
-      if (depth < 0) {
-        return false;
-      }
-    }
-  }
-  return depth === 0;
-}
-
-/** The sentence as one string: the tokens carry their own spaces (logic-model.ts). */
-function sentenceText(tokens: readonly LogicToken[]): string {
-  return tokens
-    .map((token) => token.text)
-    .join("")
-    .replace(/\s+/g, " ")
-    .trim();
-}
-
-/**
- * Each token its own piece, trimmed: the card lays them out with a gap of its own. A comma or
- * semicolon that opens a token (the cases' ", otherwise" and "; ") attaches to the piece before
- * it, so the gap never comes before the mark: inside a word, or wrapped with a chip.
- */
-function sentenceHtml(tokens: readonly LogicToken[], separator = ""): string {
-  const pieces: string[] = [];
-  for (const token of tokens) {
-    const text = token.text.trim();
-    if (text === "") {
-      continue;
-    }
-    const mark = /^[,;]/.exec(text)?.[0];
-    if (mark !== undefined && pieces.length > 0) {
-      pieces[pieces.length - 1] = withMark(pieces[pieces.length - 1]!, mark);
-      const rest = text.slice(mark.length).trim();
-      if (rest !== "") {
-        pieces.push(tokenHtml({ ...token, text: rest }));
-      }
-      continue;
-    }
-    pieces.push(tokenHtml({ ...token, text }));
-  }
-  return pieces.join(separator);
-}
-
-function tokenHtml(token: LogicToken): string {
-  switch (token.kind) {
-    case "verb":
-      return `<span class="verb">${esc(token.text)}</span>`;
-    case "word":
-      return `<span class="word">${esc(token.text)}</span>`;
-    case "expression":
-      return `<code class="ref-chip token--expr">${esc(token.text)}</code>`;
-    case "field":
-      return `<span class="ref-chip token--field${token.unknown ? " token--unknown" : ""}"${token.unknown ? ` title="${esc(token.text)}"` : ""}>${esc(token.text)}</span>`;
-    default:
-      return `<span class="ref-chip token--${token.kind}">${esc(token.text)}</span>`;
-  }
-}
-
-/** `piece` with a punctuation mark attached: inside a plain word, or wrapped with a chip. */
-function withMark(piece: string, mark: string): string {
-  if (piece.startsWith('<span class="word">') || piece.startsWith('<span class="verb">')) {
-    return `${piece.slice(0, -"</span>".length)}${esc(mark)}</span>`;
-  }
-  return `<span class="with-mark">${piece}${esc(mark)}</span>`;
-}
-
-/**
- * The surface's look, on the studio tokens: the filters, the list and the editor as
- * three cards over the backdrop, the editor folding over the list under 900px of surface. The
- * formula box's own rules come from `formula-editor-styles.ts`, appended after these.
- */
-const LOGIC_STYLES = `
-  :host { display: block; height: 100%; min-height: 0; container-type: inline-size; }
-  .logic {
-    box-sizing: border-box; height: 100%; min-height: 0; padding: var(--db-gap, 12px);
-    display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: var(--db-gap, 12px);
-    font-family: var(--db-font); font-size: var(--db-text-md); color: var(--db-ink);
-  }
-  .logic[data-editing] { grid-template-columns: 220px minmax(0, 1fr) minmax(var(--db-editor-min), var(--db-editor-max)); }
-  .sr-only { ${SR_ONLY} }
-  .muted { color: var(--db-ink-muted); }
-  .small { font-size: var(--db-text-sm); }
-  .logic-filters { align-self: start; padding: var(--db-space-2); display: grid; gap: var(--db-space-2); }
-  .filter-list { display: grid; gap: 2px; }
-  .filter {
-    display: flex; justify-content: space-between; align-items: center; gap: var(--db-space-2);
-    min-block-size: 36px; padding: 0 var(--db-space-3); border: 0; border-radius: var(--db-radius-md);
-    background: transparent; color: var(--db-ink); font: inherit; font-weight: 500; cursor: pointer; text-align: start;
-  }
-  .filter:hover { background: var(--db-surface-hover); }
-  .filter[aria-pressed="true"] { background: var(--db-selected); color: var(--db-selected-ink); }
-  .filter-count { font-size: var(--db-text-sm); opacity: .85; font-variant-numeric: tabular-nums; }
-  .filter:focus-visible, .rule:focus-visible { outline: 2px solid var(--db-focus); outline-offset: 2px; }
-  .new-rule { position: relative; }
-  .new-rule-btn { width: 100%; }
-  /* The shared menu (.menu, .menu-item), dropped from its button; each item is a name over its hint. */
-  .new-menu, .run-menu { position: absolute; inset-inline: 0; top: calc(100% + var(--db-space-1)); }
-  .new-menu .menu-item, .run-menu .menu-item { display: grid; gap: 2px; justify-content: stretch; padding-block: var(--db-space-2); }
-  .new-menu .menu-item span, .run-menu .menu-item span { color: var(--db-ink-muted); font-size: var(--db-text-sm); }
-  .run-menu .menu-item[aria-checked="true"] { background: var(--db-surface-sunken); }
-  .logic-list { min-height: 0; overflow: auto; display: grid; align-content: start; gap: var(--db-space-4); padding-inline-end: 2px; }
-  .flow { padding: var(--db-space-3) var(--db-space-4); }
-  .flow-title { margin: 0 0 var(--db-space-2); font-weight: 600; }
-  .flow-steps { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: var(--db-space-2); }
-  .flow-step {
-    display: inline-flex; align-items: center; gap: var(--db-space-2); padding: var(--db-space-1) var(--db-space-3) var(--db-space-1) var(--db-space-1);
-    border: var(--db-border-w) solid var(--db-line-input); border-radius: var(--db-radius-pill); background: var(--db-surface);
-  }
-  .flow-step--conditional { border-style: dashed; }
-  .flow-index { display: grid; place-items: center; inline-size: 22px; block-size: 22px; border-radius: 50%; background: var(--db-surface-sunken); font-size: var(--db-text-sm); font-weight: 600; }
-  /* A diagnostic is the shared note (.note, its tone) laid out as a row: a mark, the words, Show them. */
-  .diagnostic { display: flex; align-items: center; gap: var(--db-space-3); padding: var(--db-space-3) var(--db-space-4); }
-  .diagnostic p { margin: 0; flex: 1; }
-  .diag-mark { display: grid; place-items: center; inline-size: 22px; block-size: 22px; border-radius: 50%; background: var(--db-warn); color: var(--db-surface); font-weight: 700; flex: none; }
-  .diagnostic[data-tone="error"] .diag-mark { background: var(--db-danger); }
-  .spot-note { margin: 0; }
-  .rule-group h3 { margin: 0 0 var(--db-space-2); font-size: var(--db-text-sm); font-weight: 600; color: var(--db-ink-muted); }
-  .rules { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--db-space-2); }
-  .rule-row { display: flex; align-items: center; gap: var(--db-space-2); flex-wrap: wrap; }
-  .rule {
-    position: relative; flex: 1 1 320px; min-width: 0; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; text-align: start;
-    padding: var(--db-space-3) var(--db-space-4); border: var(--db-border-w) solid var(--db-line-card); border-radius: var(--db-radius-lg);
-    background: var(--db-surface); color: var(--db-ink); font: inherit; cursor: pointer;
-  }
-  .rule:hover { border-color: var(--db-line-input); }
-  .rule--selected { border-color: var(--db-selected); box-shadow: 0 0 0 1px var(--db-selected); }
-  .rule--readonly { background: var(--db-surface-sunken); }
-  .rule--secret .word:last-child { font-style: italic; }
-  .verb { font-weight: 600; }
-  .word { color: var(--db-ink-muted); }
-  /* A field in a sentence is the shared .ref-chip; a value, a document and a formula are the same chip in another fill. */
-  .token--value { background: var(--db-surface-sunken); color: var(--db-ink); }
-  .token--unknown { background: var(--db-danger-soft); color: var(--db-danger); text-decoration: underline wavy; text-underline-offset: 3px; }
-  .with-mark { display: inline-flex; align-items: center; }
-  .token--document { background: var(--db-surface-sunken); color: var(--db-ink); border: var(--db-border-w) solid var(--db-line-input); }
-  .token--expr { font-family: var(--db-font-mono); border-radius: var(--db-radius-sm); background: var(--db-surface-sunken); color: var(--db-ink); }
-  .chip { display: inline-flex; align-items: center; gap: 6px; min-block-size: 24px; padding: 0 var(--db-space-2); border-radius: var(--db-radius-pill); background: var(--db-surface-sunken); font-size: var(--db-text-sm); white-space: nowrap; }
-  .chip--secret { background: var(--db-ink); color: var(--db-surface); }
-  .chip--fixed { justify-self: start; min-block-size: 36px; padding: 0 var(--db-space-3); }
-  /* The Pinned-by line: the tests that read this rule as buttons, or a way to write one. */
-  .pins-line { display: flex; flex-wrap: wrap; align-items: center; gap: var(--db-space-2); margin: 0; font-size: var(--db-text-sm); }
-  .pins-line .row-label { font-weight: 500; }
-  .chip--pin { min-block-size: 30px; border: var(--db-border-w) solid var(--db-line-card); background: var(--db-surface); font: inherit; font-size: var(--db-text-sm); cursor: pointer; color: var(--db-ink); }
-  .chip--pin:hover { background: var(--db-surface-hover); }
-  .chip--pin:focus-visible, .pins-line .btn:focus-visible { outline: 2px solid var(--db-focus); outline-offset: 2px; }
-  /*
-   * The rule editor is a stack of cards (.card-stack scrolls, .card draws): the title and the
-   * boxes that say what the rule is about, then a card for each part, then Apply and Discard,
-   * pinned to the bottom of the stack so they stay in reach however far it is scrolled.
-   */
-  .logic-editor { gap: var(--db-space-2); }
-  .logic-editor > .card { padding: var(--db-space-3) var(--db-space-4); }
-  .logic-editor > .pins-line { padding-block: var(--db-space-2); }
-  /* A field focused under the pinned buttons scrolls clear of them. */
-  .logic-editor { scroll-padding-block-end: 80px; }
-  .editor-section { display: grid; gap: var(--db-space-3); align-content: start; }
-  .editor-head > header { display: grid; gap: var(--db-space-1); }
-  .sentence { margin: 0; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
-  .head-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--db-space-3); }
-  /* A group of choices is a fieldset: no frame of its own, the shared field layout and label. */
-  fieldset.field { border: 0; margin: 0; padding: 0; }
-  .field-pick { justify-self: start; min-block-size: 36px; }
-  /* A Go to rule's order: "Tried 1st of 2 from this step" with Move up and Move down beside it. */
-  .order-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--db-space-2); }
-  .order-text { font-size: var(--db-text-sm); color: var(--db-ink-muted); margin-inline-end: auto; }
-  .order-note { flex: 1 0 100%; margin: 0; }
-  .run-pick { position: relative; }
-  .run-btn { width: 100%; justify-content: space-between; min-block-size: 36px; font-size: var(--db-text-sm); }
-  .formula-lead { display: flex; align-items: center; justify-content: space-between; gap: var(--db-space-2); }
-  .formula-slot { display: grid; gap: var(--db-space-2); }
-  .formula-slot .formula-fallback { display: grid; gap: var(--db-space-1); }
-  .formula-slot .formula-textarea { min-block-size: 44px; padding: 8px 10px; font-family: var(--db-font); font-size: var(--db-text-md); line-height: 28px; }
-  .formula-slot .formula-fallback .problem { margin: 0; font-size: var(--db-text-sm); }
-  .formula-slot .formula-problems { display: none; }
-  .problem-line { margin: 0; display: flex; align-items: flex-start; gap: var(--db-space-2); font-size: var(--db-text-sm); line-height: 1.4; }
-  .problem-line .problem-mark { flex: none; margin-block-start: 1px; }
-  .problem-line[data-severity="error"] { color: var(--db-danger); }
-  .problem-line[data-severity="warning"] { color: var(--db-warn); }
-  .problem-line[hidden] { display: none; }
-  .editor-failed { margin: 0; }
-  .try-one { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
-  .try-one:empty { display: none; }
-  .reads { margin: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; font-size: var(--db-text-sm); color: var(--db-ink-muted); line-height: 26px; }
-  .reads:empty::before { content: "…"; }
-  /* The boxes are the shared ones; here they never outgrow their card, and a textarea reads in the code face. */
-  select, input[type="text"], input[type="date"], textarea { max-width: 100%; }
-  textarea { font-family: var(--db-font-mono); resize: vertical; width: 100%; }
-  .choice { display: inline-flex; align-items: center; gap: var(--db-space-2); min-block-size: 24px; cursor: pointer; }
-  .hidden-choice { gap: var(--db-space-1); }
-  .try-host:empty { display: none; }
-  .try-row { display: grid; gap: 6px; }
-  .try { border-radius: var(--db-radius-lg); padding: var(--db-space-3); display: grid; gap: var(--db-space-2); margin: 0; background: var(--db-surface-sunken); }
-  .try-boxes { display: flex; flex-wrap: wrap; gap: var(--db-space-2); }
-  .try-boxes > .field, .try-boxes > .choice { flex: 1 1 140px; min-width: 0; }
-  .try-flags { flex: 1 1 100%; display: flex; flex-wrap: wrap; gap: var(--db-space-1) var(--db-space-3); }
-  .try-result { margin: 0; display: flex; align-items: center; gap: var(--db-space-2); font-weight: 500; color: var(--db-ok, var(--db-ink)); font-size: var(--db-text-sm); }
-  .try-result:empty { display: none; }
-  .try-result .side { margin-inline-start: auto; font-weight: 400; }
-  /* Apply and Discard are the stack's last card, pinned to its bottom edge at every width, as the inspector's footer is. */
-  .editor-foot { position: sticky; bottom: 0; z-index: 1; display: flex; flex-wrap: wrap; align-items: center; gap: var(--db-space-2); padding: var(--db-space-3) var(--db-space-4); }
-  .editor-foot .spacer { flex: 1; }
-  /* Apply and Discard keep their words on one line and their width. */
-  .editor-foot .btn { white-space: nowrap; flex: none; }
-  .editor-foot .btn.primary { background: var(--db-selected); border-color: var(--db-selected); color: var(--db-selected-ink); }
-  .editor-foot .btn.primary:hover:not(:disabled) { background: color-mix(in oklab, var(--db-selected) 84%, var(--db-surface)); border-color: var(--db-selected); }
-  .dirty-flag { display: inline-flex; align-items: center; gap: var(--db-space-1); font-size: var(--db-text-sm); font-weight: 500; color: var(--db-warn); }
-  .dirty-flag::before { content: ""; inline-size: 8px; block-size: 8px; border-radius: 50%; background: currentColor; }
-  .dirty-flag[hidden] { display: none; }
-  /* Under 900px of surface the editor folds over the list, and the filters become a row. */
-  @container (max-width: 899px) {
-    .logic, .logic[data-editing] { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
-    .logic-filters { grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
-    .filter-list { display: flex; overflow-x: auto; gap: 2px; }
-    .filter { white-space: nowrap; }
-    .new-rule-btn { width: auto; }
-    .new-menu { inset-inline: auto 0; min-inline-size: 240px; }
-    .logic-editor {
-      position: absolute; inset-block: var(--db-gap, 12px); inset-inline-end: var(--db-gap, 12px);
-      inline-size: min(var(--db-editor-max), calc(100% - 2 * var(--db-gap, 12px))); z-index: var(--db-z-drawer);
-      /* Over the list the gaps between the cards are filled, so no row shows through them. */
-      background: var(--db-backdrop); border-radius: var(--db-radius-lg); box-shadow: var(--db-shadow-overlay);
-    }
-    .logic { position: relative; }
-  }
-  @media (pointer: coarse) {
-    .filter, .rule { min-block-size: 44px; }
-  }
-  /*
-   * The phone tier: the shell sets data-phone. The editor rises as a tall sheet over
-   * a scrim of the surface's own (the shell dims its bars), its Apply and Discard pinned.
-   */
-  :host([data-phone]) .logic-editor {
-    position: absolute; inset: max(var(--db-space-2), 10%) 0 0 0; inline-size: auto; z-index: 30;
-    gap: var(--db-space-2); border-radius: 22px 22px 0 0; background: var(--db-surface-sunken); box-shadow: var(--db-shadow-drawer);
-    overscroll-behavior: contain;
-  }
-  :host([data-phone]) .logic-editor > .card { margin-inline: var(--db-space-2); box-shadow: none; }
-  :host([data-phone]) .logic-editor > .editor-foot { margin-block-end: 0; padding-bottom: calc(var(--db-space-3) + env(safe-area-inset-bottom, 0px)); }
-  :host([data-phone]) :is(select, input[type="text"], input[type="date"], textarea) { min-block-size: 44px; font-size: var(--db-text-lg); }
-  :host([data-phone]) .btn { min-block-size: 44px; }
-  :host([data-phone]) .choice { min-block-size: 44px; align-items: center; }
-  .sheet-close-btn { display: none; }
-  @container (max-width: 899px) { .sheet-close-btn { display: inline-flex; } }
-  :host([data-phone]) .sheet-close-btn { display: inline-flex; }
-  /* Narrow surfaces: the chips wrap in their own row and New rule takes the row under them. */
-  @container (max-width: 599px) {
-    .logic-filters { grid-template-columns: minmax(0, 1fr); }
-    .filter-list { flex-wrap: wrap; overflow-x: visible; }
-    .new-rule-btn { width: 100%; }
-  }
-  :host([data-phone]) .logic-filters { grid-template-columns: minmax(0, 1fr); }
-  :host([data-phone]) .filter-list { flex-wrap: wrap; overflow-x: visible; }
-  :host([data-phone]) .new-rule-btn { width: 100%; }
-  :host([data-phone]) .logic { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); padding: var(--db-gap, 8px); position: relative; }
-  :host([data-phone]) .head-row { grid-template-columns: minmax(0, 1fr); }
-  :host([data-phone]) :is(.filter, .rule) { min-block-size: 44px; }
-
-  @media (forced-colors: active) {
-    .filter[aria-pressed="true"], .rule--selected { outline: 2px solid Highlight; }
-    .flow-step--conditional { border-color: CanvasText; }
-  }
-`;
 
 export function defineBuilderLogic(): void {
   if (!canDefineCustomElements()) {
