@@ -531,10 +531,8 @@ def test_a_failed_pdf_recheck_swaps_the_old_kernel_out() -> None:
 
 def test_info_says_none_for_the_timestamp_when_no_service_was_built(monkeypatch: pytest.MonkeyPatch) -> None:
     """The extra absent and nothing asked of PDFs: no service, so no source, whatever `tsa.url` says."""
-    from datum_core import Datum  # noqa: PLC0415 - one use
-
     config = {"pdf": {"seal": {"enabled": False}, "signing": {"tsa": {"url": "https://tsa.example.invalid/ts"}}}}
-    monkeypatch.setattr(Datum, "_pdf_extra_installed", lambda _self: False)
+    monkeypatch.setattr("datum_core._datum.pdf.pdf_extra_installed", lambda: False)
     with started_pdf(config) as rig:
         assert rig.datum.pdf_service is None
         assert rig.datum.info()["capabilities"]["timestamp"] == "none"  # type: ignore[index]

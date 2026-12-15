@@ -31,51 +31,35 @@ whatever `datum.runtime.fail_fast` says. Any other failure to bring the runtime 
 default), or else leaves the start done with the `runtime` health component down and its reason, so the routes answer
 503 until `recheck()` succeeds. Either way a failed start undoes what it built (the runtime is closed, no thread is
 left).
+
+The capability-specific parts of a start (its checks, its services, the run observation, the health components and
+`info()`'s capabilities) live in `datum_core._datum`, one module per capability, each reading this class through a
+narrow protocol of its public seams.
 """
 
-import importlib.util
 import logging
-import os
 import threading
 import time
 from collections.abc import Callable, Iterator, Mapping, Sequence
 from contextlib import ExitStack, contextmanager
-from dataclasses import dataclass
 from datetime import datetime
-from typing import TYPE_CHECKING, Final, Literal, TypedDict, cast
+from typing import TYPE_CHECKING, Final, TypedDict
 from zoneinfo import ZoneInfo
 
+from datum_core._datum.observation import ObservedSandbox, observe_pdf
+from datum_core._datum.pdf import pdf_health, pdf_on, pdf_reported
+from datum_core._datum.report import capabilities, forms_health, store_health, throttle_health
+from datum_core._datum.running import Running
+from datum_core._datum.services import asset_catalog, build_services, form_locations
+from datum_core._datum.start_checks import start_checks
+from datum_core._datum.state import LIFESPAN_NOT_RUN, Phase
+from datum_core._datum.tsa import tsa_health, tsa_on
 from datum_core.bindings import HostBindings
-from datum_core.builder import (
-    BuilderSaveCustomizer,
-    BuilderSaveValidator,
-    BuilderService,
-    known_component_types,
-)
-from datum_core.checks import (
-    E002,
-    I001,
-    W001,
-    default_handler_in_use,
-    log_checks,
-    pdf_seal_without_key,
-    pdf_timestamp_without_source,
-    pdf_tsa_client_unused,
-    pdf_tsa_policy_unused,
-    silence,
-    startup_memory_check,
-    trust_store_acknowledged,
-    trust_store_refused,
-)
-from datum_core.config import DatumConfig, process_zone
+from datum_core.builder import BuilderSaveCustomizer, BuilderSaveValidator, BuilderService
+from datum_core.checks import log_checks, silence
+from datum_core.config import DatumConfig
 from datum_core.config.sandbox import sandbox_settings
-from datum_core.events import (
-    DatumRuntimeReadyEvent,
-    EventDispatcher,
-    InterruptReason,
-    ListenerEntry,
-    SandboxRunInterruptedEvent,
-)
+from datum_core.events import DatumRuntimeReadyEvent, EventDispatcher, ListenerEntry
 from datum_core.forms import (
     DataSourceProvider,
     DataSourceService,
@@ -92,24 +76,15 @@ from datum_core.hooks import Awaiter
 from datum_core.http import HttpAnswer
 from datum_core.http.assets import RESOURCE_PACKAGES, AssetCatalog, AssetSource, WithheldAssets
 from datum_core.http.assets import agree_build_ids as agree_resource_build_ids
-from datum_core.observe import (
-    CORE_VERSION,
-    ObservedPdfKernel,
-    ObservedSubmissionService,
-    observed_repository,
-    quiet,
-    run_observed,
-    watch_slots,
-)
+from datum_core.observe import CORE_VERSION, quiet, watch_slots
 from datum_core.stores.memory import (
-    InMemoryTsaFlood,
     MemoryDefinitionSnapshotStore,
     MemoryFormDefinitionRepository,
     MemoryTranslationCatalogStore,
     MemoryTsaLog,
     MemoryTsaSerialAllocator,
 )
-from datum_core.stores.tsa import SettingsTsaClientStore, TsaClientStore, TsaLog, TsaSerialAllocator
+from datum_core.stores.tsa import TsaClientStore, TsaLog, TsaSerialAllocator
 from datum_core.submissions import (
     ChoiceOptionsProvider,
     ContextContributor,
@@ -125,7 +100,7 @@ from datum_core.submissions import (
     SubmissionValidator,
     log_submission,
 )
-from datum_core.throttle import AsyncSubmissionThrottle, LimitsThrottle, LimitsThrottleBase, SubmissionThrottle
+from datum_core.throttle import AsyncSubmissionThrottle, LimitsThrottle, SubmissionThrottle
 from datum_core.throttle.limits_throttle import HEALTH_NAME as THROTTLE_HEALTH
 from datum_core.timestamp.protocols import (
     Timestamper,
@@ -135,25 +110,17 @@ from datum_core.timestamp.protocols import (
     TsaTimeSource,
     TsaTransport,
 )
-from datum_sandbox.checks import CheckLevel, DatumCheck, DatumConfigurationError, raise_errors, startup_over_budget
+from datum_sandbox.checks import DatumConfigurationError, raise_errors, startup_over_budget
 from datum_sandbox.diagnostics import RunCaptureSink, RunTrace, SettingsReport, without_paths
-from datum_sandbox.json import JsonValue
 from datum_sandbox.loggers import RUNTIME
 from datum_sandbox.protocol import (
     AbiProbe,
     PdfKernel,
-    Program,
-    ProgramKind,
     ProgramLimits,
     ProgramUnavailableError,
-    RuleModule,
     RunLog,
     Sandbox,
-    SandboxError,
-    SandboxFailure,
     SandboxMiddleware,
-    SandboxResult,
-    Smoke,
     declared_abis,
 )
 from datum_sandbox.runtime import DatumSandbox, SandboxReady, SandboxSettings, SandboxState
@@ -162,7 +129,6 @@ from datum_sandbox.wasi import EngineInfo, EngineSettings, GuestRuntime
 if TYPE_CHECKING:
     from datum_core.http.timestamp import TimestampGate
     from datum_core.pdf.protocols import PdfKernelMiddleware, PdfRequestCustomizer, PdfResultValidator, PdfSigner
-    from datum_core.pdf.seal import PdfSeal, TimestampSource
     from datum_core.pdf.service import PdfService
     from datum_core.pdf.trust import PdfTrustPolicy
     from datum_core.timestamp.authority import TimestampAuthority
@@ -190,7 +156,6 @@ type ErrorTranslator = Callable[[Exception], HttpAnswer | None]
 CORE_PACKAGE: Final = ("datum_core", "argusvane-datum-core")
 """argusvane-datum-core's own build marker, held to the same build id."""
 
-_LIFESPAN_NOT_RUN: Final = "lifespan not run"
 FORMS_HEALTH: Final = MemoryFormDefinitionRepository.health_name
 """The health component of the form repository, `stores.forms`, flat like its siblings.
 
@@ -202,27 +167,6 @@ PDF_HEALTH: Final = "pdf"
 """The health component of the PDF capability, registered only while `datum.pdf.enabled`; it never fails `readyz`."""
 TSA_HEALTH: Final = "tsa"
 """The health component of the timestamp server, registered only while `datum.tsa.enabled`; it never fails `readyz`."""
-_TSA: Final = "datum.tsa"
-_TSA_EXTRA_MODULES: Final = ("asn1crypto", "cryptography")
-_PDF: Final = "datum.pdf"
-_PDF_EXTRA_MODULES: Final = ("asn1crypto", "cryptography")
-_TSA_TABLE: Final = "datum_tsa_log"
-_TSA_FLAG: Final = "datum.tsa.allow_memory_stores"
-_TSA_SERIALS_CONSEQUENCE: Final = (
-    "serials are seeded from the clock and unique only within this process, so a second instance, a restart after the"
-    " clock was set back or more than 1000 tokens a millisecond could repeat one (RFC 3161 section 2.4.2)."
-)
-_TSA_LOG_CONSEQUENCE: Final = (
-    "it keeps only the last 1000 tokens of this process, so a restart loses the record of what was issued and a second"
-    " instance keeps a record of its own."
-)
-_INTERRUPTS: Final[Mapping[SandboxFailure, InterruptReason]] = {
-    SandboxFailure.BUDGET: "budget",
-    SandboxFailure.MEMORY: "memory",
-    SandboxFailure.TRAP: "trap",
-    SandboxFailure.OUTPUT_CAP: "output-cap",
-    SandboxFailure.INTERRUPTED: "interrupted",
-}
 
 
 class DatumNotStartedError(RuntimeError):
@@ -275,45 +219,6 @@ class DatumOptions(TypedDict, total=False):
     pdf_trust_policy: PdfTrustPolicy | None
     trace: RunTrace | None
     capture_sink: RunCaptureSink | None
-
-
-type _Phase = Literal["new", "starting", "ready", "down", "failed", "stopped"]
-
-
-@dataclass(slots=True)
-class _Timestamps:
-    """The timestamp server one start built: the authority, the flood counters and client store the gate reads."""
-
-    authority: "TimestampAuthority"
-    flood: InMemoryTsaFlood
-    clients: TsaClientStore
-    gate: "TimestampGate | None" = None
-
-
-@dataclass(frozen=True, slots=True)
-class _PdfParts:
-    """What the PDF service needs that is read or chosen before the other services: the seal, the policy, the chain."""
-
-    seal: "PdfSeal"
-    policy: "PdfTrustPolicy"
-    known: tuple[bytes, ...]
-
-
-@dataclass(frozen=True, slots=True)
-class _Running:
-    """The services one start built; `stop()` closes `resources` before the runtime."""
-
-    resources: ExitStack
-    repository: FormDefinitionRepository
-    definitions: DefinitionService
-    translations: TranslationService
-    data_sources: DataSourceService
-    submissions: SubmissionService
-    asset_catalog: AssetCatalog | None
-    builder: BuilderService | DatumConfigurationError  # the error when the UI manifest cannot be read (builder off)
-    timestamps: _Timestamps | None = None  # None while datum.tsa.enabled is off
-    pdf: "PdfService | None" = None  # None while datum.pdf.enabled is off
-    bindings: HostBindings | None = None  # which binding each form route is drawn by (datum.bindings)
 
 
 class Datum:
@@ -473,12 +378,12 @@ class Datum:
         self._lock = threading.RLock()
         self._routers: dict[str, dict[str, bool]] = {}
         self._endpoints: dict[str, str] = {}
-        self._phase: _Phase = "new"
+        self._phase: Phase = "new"
         self._reason: str | None = None
         self._started = False
         self._awaiter: Awaiter | None = None
         self._build_id: str | None = None
-        self._running: _Running | None = None
+        self._running: Running | None = None
         self._runtime_resources: ExitStack | None = None
         self._phases: list[tuple[str, float]] = []
         self._open_phase: tuple[str, float] | None = None
@@ -486,13 +391,13 @@ class Datum:
         self.health_registry = HealthRegistry()
         self.health_registry.register("runtime", self._runtime_health)
         if self.config.enabled and self.config.builder.enabled:  # the forms store is a concern of the writes
-            self.health_registry.register(FORMS_HEALTH, self._forms_health)
-        self.health_registry.register("stores.snapshots", lambda: _store_health(self.snapshot_store))
-        self.health_registry.register("stores.translations", lambda: _store_health(self.translation_store))
-        self.health_registry.register(THROTTLE_HEALTH, lambda: _throttle_health(self.throttle))
-        if self._tsa_on():
+            self.health_registry.register(FORMS_HEALTH, lambda: forms_health(self.form_repository))
+        self.health_registry.register("stores.snapshots", lambda: store_health(self.snapshot_store))
+        self.health_registry.register("stores.translations", lambda: store_health(self.translation_store))
+        self.health_registry.register(THROTTLE_HEALTH, lambda: throttle_health(self.throttle))
+        if tsa_on(self.config):
             self.health_registry.register(TSA_HEALTH, self._tsa_health)
-        if self._pdf_on() and self._pdf_extra_installed():
+        if pdf_reported(self.config):
             self.health_registry.register(PDF_HEALTH, self._pdf_health)
 
     # -- state -------------------------------------------------------------------------------------------------------
@@ -631,11 +536,11 @@ class Datum:
     @property
     def pdf_service(self) -> "PdfService | None":
         """The PDF service of the running start, built only while `datum.pdf.enabled`; `None` while it is off."""
-        if not self._pdf_on():
+        if not pdf_on(self.config):
             return None
         return self._services().pdf
 
-    def _services(self) -> _Running:
+    def _services(self) -> Running:
         running = self._running
         if running is None:
             raise DatumNotStartedError("Datum has not started: run its lifespan (or call start()) first")
@@ -762,18 +667,19 @@ class Datum:
         with self._timed("checks"):
             settings = sandbox_settings(self.config)
             limits = settings.limits
-            found = silence([*settings.checks, *self._start_checks(limits)], self.config.silenced_checks)
+            own = start_checks(self, limits, given_repository=self._given_repository, routers=self._routers)
+            found = silence([*settings.checks, *own], self.config.silenced_checks)
             raise_errors(found)
             self.events.bind(awaiter)
             self.events.validate()
             log_checks(found)
         with self._timed("forms and assets"):
-            repository = self._given_repository or FileFormDefinitionRepository(self._form_locations())
-            catalog = self._asset_catalog()
+            repository = self._given_repository or FileFormDefinitionRepository(form_locations(self.config))
+            catalog = asset_catalog(self.config, self.withheld_assets)
             self._awaiter = awaiter
             self._settings = settings
             self._build_id = build_id
-            self._running = self._services_for(repository, catalog, awaiter)
+            self._running = build_services(self, repository, catalog, awaiter, ready=lambda: self._phase == "ready")
         runtime = self._sandbox_for(settings)
         self._sandbox_runtime = runtime
         self._runtime_resources = ExitStack()
@@ -844,523 +750,12 @@ class Datum:
             )
         )
 
-    def _services_for(
-        self, repository: FormDefinitionRepository, catalog: AssetCatalog | None, awaiter: Awaiter | None
-    ) -> _Running:
-        forms = self.config.forms
-        events = self.events.scoped()  # closed at stop: a call the grace abandons publishes nothing further
-        timestamps = self._timestamps(events, awaiter)  # first: a key that cannot be read leaves nothing half-built
-        pdf_parts = self._pdf_parts(timestamps)  # the PDF key and anchors are read here, for the same reason
-        bindings = HostBindings.build(self.config.bindings)  # a binding or PDF theme that cannot work stops the start
-        definitions = DefinitionService(
-            repository=repository,
-            snapshots=self.snapshot_store,
-            sandbox=lambda: self.sandbox,
-            customizers=self.definition_customizers,
-            cache_size=forms.snapshots.public_copy_cache_size,
-            awaiter=awaiter,
-        )
-        translations = TranslationService(repository=repository, store=self.translation_store)
-        data_sources = DataSourceService(
-            self.data_sources,
-            timeout=forms.data_sources.timeout.total_seconds(),
-            max_threads=forms.data_sources.max_threads,
-            awaiter=awaiter,
-        )
-        submissions = ObservedSubmissionService(
-            repository=observed_repository(repository),
-            sandbox=lambda: self.sandbox,  # read once per call: the runtime may be down
-            events=events,
-            max_document_bytes=int(self.config.web.api.max_body_size),
-            handler=self.handler,
-            # An async throttle answers an awaitable, which the service resolves through the start's awaiter.
-            throttle=cast("SubmissionThrottle", self.throttle),
-            data_sources=data_sources,
-            pre_checks=self.pre_checks,
-            context_contributors=self.context_contributors,
-            host_options_customizers=self.host_options_customizers,
-            rules_providers=self.rules_providers,
-            validators=self.validators,
-            signature_check=self.signature_check,
-            unknown_fields=self.config.host.unknown_fields,
-            log_level=self.config.host.log_level,
-            locked_answers=self.config.host.locked_answers,
-            awaiter=awaiter,
-            translation_store=self.translation_store,
-            host_context=self.host_context,
-            choice_options_provider=self.choice_options_provider,
-        )
-        builder: BuilderService | DatumConfigurationError
-        try:
-            types = known_component_types()
-        except DatumConfigurationError as error:
-            if self.config.enabled and self.config.builder.enabled:
-                raise
-            types = None
-            builder = error  # never a service over an empty type list: every component would warn
-        if types is not None:
-            builder = BuilderService(
-                repository=repository,
-                snapshots=self.snapshot_store,
-                translations=self.translation_store,
-                sandbox=lambda: self.sandbox,
-                types=types,
-                events=events,
-                max_definition_bytes=int(self.config.builder.max_definition_size),
-                now=self.now,
-                customizers=self.builder_save_customizers,
-                validators=self.builder_save_validators,
-                awaiter=awaiter,
-            )
-        pdf = (
-            None
-            if pdf_parts is None
-            else self._pdf_service_for(pdf_parts, repository, submissions, events, awaiter, bindings=bindings)
-        )
-        resources = ExitStack()
-        resources.callback(events.close)
-        resources.callback(data_sources.close)
-        return _Running(
-            resources,
-            repository,
-            definitions,
-            translations,
-            data_sources,
-            submissions,
-            catalog,
-            builder,
-            timestamps,
-            pdf,
-            bindings,
-        )
-
-    # -- the PDF service ------------------------------------------------------------------------
-    def _pdf_on(self) -> bool:
-        return self.config.enabled and self.config.pdf.enabled
-
-    def _pdf_extra_installed(self) -> bool:
-        """Whether `argusvane-datum-core[pdf]` is installed (found, not imported: the modules need it)."""
-        return all(importlib.util.find_spec(name) is not None for name in _PDF_EXTRA_MODULES)
-
-    def _pdf_demanded(self) -> bool:
-        """Whether the configuration asks something of the PDF capability: the seal, a key, a PDF route or a seam."""
-        config = self.config
-        signing = config.pdf.signing
-        endpoints = config.web.api.endpoints
-        routes = any(getattr(endpoints, name) is True for name in ("pdf", "fill", "sign", "verify", "certificate"))
-        key = bool(signing.pkcs12_file or signing.key_file or signing.cert_file)
-        return config.pdf.seal.enabled or routes or key or self.pdf_signer is not None
-
-    def _pdf_timestamp_source(self) -> "TimestampSource":
-        """Name where the seal's tokens come from, in the order the seal chooses (it builds nothing to say so)."""
-        if not self._pdf_on():
-            return "none"
-        if self.timestamper is not None:
-            return "custom"
-        if self.config.pdf.signing.tsa.url is not None:
-            return "server"
-        return "site" if self._tsa_on() else "none"
-
-    def _pdf_timestamp_word(self) -> "TimestampSource":
-        """Name the timestamp source of the PDF service that was built; `none` when there is none (nothing asked).
-
-        Before a start there is no service to ask, so the configuration answers; once started the built service does (a
-        deployment without `argusvane-datum-core[pdf]` that asks nothing of PDFs has no source whatever its settings
-        say).
-        """
-        running = self._running
-        if running is None:
-            return self._pdf_timestamp_source()
-        return "none" if running.pdf is None else running.pdf.timestamp_source
-
-    def _pdf_parts(self, timestamps: _Timestamps | None) -> "_PdfParts | None":
-        """Read the signer and the anchors once and choose the timestamper; `None` while the capability is off.
-
-        The PDF modules are imported here, not at the top of the module: `argusvane-datum-core[pdf]` brings
-        cryptography, and a deployment with the capability off never imports it. A key or an anchor file that cannot be
-        read stops the start naming its setting.
-        """
-        if not self._pdf_on():
-            return None
-        if not (self._pdf_extra_installed() or self._pdf_demanded()):
-            return None  # the capability is on by default; a deployment that asks nothing of it needs no extra
-        try:
-            from datum_core.pdf.seal import PdfSeal, choose_timestamper  # noqa: PLC0415 - needs the extra
-            from datum_core.pdf.signer import KeyFilePdfSigner  # noqa: PLC0415
-            from datum_core.pdf.trust import PdfTrustPolicy  # noqa: PLC0415
-        except ModuleNotFoundError as error:
-            if (error.name or "").partition(".")[0] not in _PDF_EXTRA_MODULES:
-                raise
-            missing = (error.name or "").partition(".")[0]
-            raise DatumConfigurationError(
-                f"{_PDF} is enabled but the pdf extra is not installed "
-                f"({missing} is missing): install argusvane-datum-core[pdf]",
-                hint="install argusvane-datum-core[pdf], or set datum.pdf.enabled to false",
-            ) from error
-        signing = self.config.pdf.signing
-        signer = self.pdf_signer
-        if signer is None and (signing.pkcs12_file or signing.key_file or signing.cert_file):
-            signer = KeyFilePdfSigner.from_settings(signing)
-        authority = None if timestamps is None else timestamps.authority
-        timestamper, source = choose_timestamper(
-            self.timestamper, options=signing.tsa, transport=self.tsa_transport, authority=authority
-        )
-        seal = PdfSeal(
-            self.config.pdf.seal, signer=signer, timestamper=timestamper, timestamp_source=source, now=self.now
-        )
-        site: list[bytes] = []
-        if seal.server_signer is not None:
-            site.append(seal.server_signer.certificates()[0])
-        if authority is not None:
-            site.append(authority.certificate_chain_der[0])
-        policy = self.pdf_trust_policy or PdfTrustPolicy.standard(signing, site_certificates=site)
-        known = () if authority is None else tuple(authority.certificate_chain_der)
-        return _PdfParts(seal, policy, known)
-
-    def _pdf_service_for(
-        self,
-        parts: "_PdfParts",
-        repository: FormDefinitionRepository,
-        submissions: SubmissionService,
-        events: EventDispatcher,
-        awaiter: Awaiter | None,
-        *,
-        bindings: HostBindings,
-    ) -> "PdfService":
-        from datum_core.observe.pdf import ObservedPdfService  # noqa: PLC0415 - needs the extra
-        from datum_core.pdf.outcomes import PdfUnavailableError  # noqa: PLC0415
-
-        def kernel() -> PdfKernel:
-            runtime = self._sandbox_runtime
-            current = runtime.pdf_kernel if runtime is not None else None
-            if self._phase != "ready" or current is None or runtime is None:
-                down = (runtime.pdf_down or runtime.pdf_absent) if runtime is not None else None
-                raise PdfUnavailableError(down or "the PDF program is not running")
-            return current
-
-        return ObservedPdfService(
-            kernel=kernel,
-            submissions=submissions,
-            repository=observed_repository(repository),
-            seal=parts.seal,
-            trust_policy=parts.policy,
-            events=events,
-            now=self.now,
-            verify_max_bytes=self.limits.verify_max_bytes,  # the clamped value, as the verify route reads it
-            fonts=self.config.pdf.fonts,
-            throttle=cast("SubmissionThrottle", self.throttle),
-            customizers=self.pdf_request_customizers,
-            validators=self.pdf_result_validators,
-            known_certificates=parts.known,
-            awaiter=awaiter,
-            translation_store=self.translation_store,
-            bindings=bindings,
-        )
+    # -- the observation (the innermost sandbox and PDF kernel layers) -----------------------------------------------
+    def _observe(self, sandbox: Sandbox) -> Sandbox:
+        return ObservedSandbox(sandbox, self.events, lambda: self._engine_info().mode)
 
     def _observe_pdf(self, kernel: PdfKernel) -> PdfKernel:
-        return ObservedPdfKernel(kernel, lambda: self._engine_info().mode, self._pdf_interrupted)
-
-    def _pdf_interrupted(self, error: SandboxError, elapsed: float) -> None:
-        reason = _INTERRUPTS.get(error.reason)
-        if reason is not None:
-            self.events.publish(
-                SandboxRunInterruptedEvent(program=ProgramKind.PDF.value, reason=reason, elapsed=elapsed)
-            )
-
-    # -- the timestamp authority ------------------------------------------------------------------
-    def _tsa_on(self) -> bool:
-        return self.config.enabled and self.config.tsa.enabled
-
-    def _timestamps(self, events: EventDispatcher, awaiter: Awaiter | None) -> _Timestamps | None:
-        """Build the authority from the seams and the settings, once per start; `None` while the server is off.
-
-        The authority is imported here, not at the top of the module: `argusvane-datum-core[timestamp]` brings
-        asn1crypto and cryptography, and a deployment without the server never imports either. Its events go to the
-        start's scoped dispatcher, which `stop()` closes: after that no serial is allocated and nothing is signed.
-        """
-        if not self._tsa_on():
-            return None
-        tsa = self.config.tsa
-        try:
-            from datum_core.timestamp.authority import TimestampAuthority  # noqa: PLC0415 - needs the extra
-            from datum_core.timestamp.certificate import read_retired_certificates  # noqa: PLC0415
-            from datum_core.timestamp.query import policy_problem  # noqa: PLC0415
-        except ModuleNotFoundError as error:
-            if (error.name or "").partition(".")[0] not in _TSA_EXTRA_MODULES:
-                raise
-            missing = (error.name or "").partition(".")[0]
-            raise DatumConfigurationError(
-                f"{_TSA} is enabled but the timestamp extra is not installed ({missing} is missing)",
-                hint="install argusvane-datum-core[timestamp], or set datum.tsa.enabled to false",
-            ) from error
-        if tsa.policy is None:
-            raise DatumConfigurationError(
-                f"{_TSA}.policy is not set; the timestamp server issues under one policy OID",
-                hint="set datum.tsa.policy to an OID your organisation owns",
-            )
-        for setting, policy in (
-            (f"{_TSA}.policy", tsa.policy),
-            *((f"{_TSA}.accepted_policies", accepted) for accepted in tsa.accepted_policies),
-        ):
-            problem = policy_problem(policy)
-            if problem is not None:
-                raise DatumConfigurationError(f"{setting} is refused: {problem}", hint=f"fix {setting}")
-        key = self.tsa_key_material if self.tsa_key_material is not None else self._tsa_signing_key()
-        try:
-            authority = TimestampAuthority(
-                key,
-                self.tsa_serial_allocator,
-                policy=tsa.policy,
-                accepted_policies=tsa.accepted_policies,
-                accuracy=tsa.accuracy.total_seconds(),
-                time_source=self.tsa_time_source,
-                now=self.now,
-                customizers=self.timestamp_request_customizers,
-                log=self.tsa_log,
-                events=events,
-                awaiter=awaiter,
-                retired_certificates=read_retired_certificates(tsa.retired_certificates),
-            )
-        except ValueError as error:
-            if isinstance(error, DatumConfigurationError):
-                raise
-            raise DatumConfigurationError(f"{_TSA} cannot be set up: {error}", hint=f"fix {_TSA}") from error
-        return _Timestamps(authority, InMemoryTsaFlood(), self._tsa_clients())
-
-    def _tsa_signing_key(self) -> TsaKeyMaterial:
-        """Read the key `datum.tsa.signer` names (once), or make the throwaway one `self_signed` asks for."""
-        from datum_core.timestamp.certificate import SelfSignedTsaCertificate  # noqa: PLC0415 - needs the extra
-        from datum_core.timestamp.keys import KeyFileTsaKeyMaterial  # noqa: PLC0415
-
-        signer = self.config.tsa.signer
-        if not signer.self_signed:
-            return KeyFileTsaKeyMaterial.from_settings(signer)
-        if signer.pkcs12_file or signer.key_file or signer.cert_file:
-            raise DatumConfigurationError(
-                f"{_TSA}.signer.self_signed is true and a key file is named as well",
-                hint="name a key (pkcs12_file, or key_file and cert_file) or set self_signed, not both",
-            )
-        return SelfSignedTsaCertificate.generate(self.now())
-
-    def _tsa_clients(self) -> TsaClientStore:
-        tsa = self.config.tsa
-        if self.tsa_client_store is not None:
-            return self.tsa_client_store
-        if tsa.client_store.value == "sql" and tsa.access.value == "clients":
-            raise DatumConfigurationError(
-                f"{_TSA}.client_store is sql but Datum was given no tsa_client_store",
-                hint="pass tsa_client_store=..., or set datum.tsa.client_store to settings",
-            )
-        return SettingsTsaClientStore.from_settings(tsa)
-
-    # -- the observation (innermost sandbox layer) -------------------------------------------------------------------
-    def _observe(self, sandbox: Sandbox) -> Sandbox:
-        return _Observed(sandbox, self.events, lambda: self._engine_info().mode)
-
-    def _forms_reachable(self) -> bool:
-        return self.config.enabled and (self.config.web.api.endpoints.definition or self.config.builder.enabled)
-
-    def _forms_resolved(self) -> bool:
-        """Whether a route that looks a form up by its id is on (`inspect` looks nothing up)."""
-        config = self.config
-        endpoints = config.web.api.endpoints
-        names = ("definition", "submissions", "validate", "test", "pdf", "fill", "sign")
-        return config.enabled and (config.builder.enabled or any(getattr(endpoints, name) is True for name in names))
-
-    def _form_locations(self) -> tuple[str, ...]:
-        # The file repository loads eagerly and warns about a location matching nothing: only when a form route is on,
-        # so an application with none does not hear about the default location.
-        return self.config.forms.locations if self._forms_resolved() else ()
-
-    def _asset_catalog(self) -> AssetCatalog | None:
-        config = self.config
-        if not (config.enabled and config.web.assets.enabled):
-            return None
-        return AssetCatalog.installed(
-            builder_enabled=config.builder.enabled,
-            omit_features=config.web.assets.omit_features,
-            withheld=self.withheld_assets,
-        )
-
-    # -- checks ----------------------------------------------------------------------------------------
-    def _start_checks(self, limits: ProgramLimits) -> list[DatumCheck]:
-        found = [
-            *self._builder_store_checks(),
-            *self._memory_store_checks(),
-            *self._submission_checks(),
-            *self._tsa_store_checks(),
-            *self._pdf_checks(),
-        ]
-        memory = startup_memory_check(limits, expected_workers(self.config))
-        if memory is not None:
-            found.append(memory)
-        found.extend(self._router_checks())
-        zone = process_zone()
-        if zone.check is not None and self.config.host.time_zone == zone.name:
-            found.append(zone.check)
-        found.append(self._routes_on())
-        return found
-
-    def _memory_stores(self) -> Iterator[tuple[str, MemoryDefinitionSnapshotStore | MemoryTranslationCatalogStore]]:
-        for store in (self.snapshot_store, self.translation_store):
-            if isinstance(store, MemoryDefinitionSnapshotStore | MemoryTranslationCatalogStore):
-                yield store.health_name, store
-
-    def _memory_repository(self) -> MemoryFormDefinitionRepository | None:
-        """Return the in-memory form repository the application gave, else None (the file repository is read-only)."""
-        given = self._given_repository
-        return given if isinstance(given, MemoryFormDefinitionRepository) else None
-
-    def _memory_store_checks(self) -> list[DatumCheck]:
-        if not self._forms_reachable():
-            return []
-        found = [store.check() for _, store in self._memory_stores()]
-        repository = self._memory_repository()
-        if repository is not None and self.config.enabled and self.config.builder.enabled:
-            found.append(repository.check())
-        return found
-
-    def _submissions_reachable(self) -> bool:
-        endpoints = self.config.web.api.endpoints
-        return self.config.enabled and any(
-            getattr(endpoints, name) is True for name in ("submissions", "validate", "test", "inspect")
-        )
-
-    def _submission_checks(self) -> list[DatumCheck]:
-        """`datum.W003` and the per-process `datum.W004` notices, for a deployment whose routes serve submissions."""
-        if not self._submissions_reachable():
-            return []
-        found: list[DatumCheck] = []
-        if self.default_handler:
-            found.append(default_handler_in_use())
-        if isinstance(self.throttle, LimitsThrottleBase):
-            found.extend(
-                check
-                for check in (self.throttle.storage_check(), self.throttle.check_key_salt(), self.throttle.check_w004())
-                if check is not None
-            )
-        return found
-
-    def _tsa_memory_stores(self) -> list[tuple[str, str, str]]:
-        """Name the TSA trust-state stores kept in memory: the store, the protocol that replaces it, the consequence."""
-        stores: list[tuple[str, str, str]] = []
-        if isinstance(self.tsa_serial_allocator, MemoryTsaSerialAllocator):
-            stores.append(("its serial allocator", "TsaSerialAllocator", _TSA_SERIALS_CONSEQUENCE))
-        if isinstance(self.tsa_log, MemoryTsaLog):
-            stores.append(("its issue log", "TsaLog", _TSA_LOG_CONSEQUENCE))
-        return stores
-
-    def _tsa_store_checks(self) -> list[DatumCheck]:
-        """`datum.E001` for each TSA store in memory, or `datum.W009` for each once the flag acknowledges it."""
-        if not self._tsa_on():
-            return []
-        acknowledged = self.config.tsa.allow_memory_stores
-        found: list[DatumCheck] = []
-        for store, protocol, consequence in self._tsa_memory_stores():
-            if acknowledged:
-                found.append(trust_store_acknowledged(_TSA, store=store, flag=_TSA_FLAG))
-            else:
-                found.append(
-                    trust_store_refused(
-                        _TSA,
-                        store=store,
-                        table=_TSA_TABLE,
-                        consequence=consequence,
-                        protocol=protocol,
-                        flag=_TSA_FLAG,
-                    )
-                )
-        return found
-
-    def _pdf_checks(self) -> list[DatumCheck]:
-        """`datum.W013` (no signing key), `datum.W011` (timestamps asked, a server key, no source), `W012`, `I002`.
-
-        W013 only while the PDF capability and its seal are on; the other three while the capability is on and the seal
-        or the `sign` route is (`sign` seals with the server key and asks a token whatever the seal switch says). The
-        in-process authority is a source of its own and is never counted as the application's `timestamper`, so it
-        raises neither unused-setting notice.
-        """
-        seal_on = self.config.pdf.seal.enabled
-        if not (self._pdf_on() and (seal_on or self.config.web.api.endpoints.sign is True)):
-            return []
-        found: list[DatumCheck] = []
-        signing = self.config.pdf.signing
-        named = bool(signing.pkcs12_file or signing.key_file or signing.cert_file)
-        if seal_on and not named and not self._pdf_server_signer_given():
-            found.append(pdf_seal_without_key())
-        server_key = named or self._pdf_server_signer_given()
-        if self.config.pdf.seal.timestamp and server_key and self._pdf_timestamp_source() == "none":
-            found.append(pdf_timestamp_without_source())
-        if self.timestamper is not None:
-            tsa = signing.tsa
-            if tsa.policy is not None:
-                found.append(pdf_tsa_policy_unused())
-            if tsa.url is not None or tsa.bearer_token is not None or tsa.basic_user or tsa.basic_password is not None:
-                found.append(pdf_tsa_client_unused())
-        return found
-
-    def _pdf_server_signer_given(self) -> bool:
-        """Whether the application gave a signer that is the server's own key (the test seal is not)."""
-        signer = self.pdf_signer
-        if signer is None:
-            return False
-        if not self._pdf_extra_installed():
-            return True  # counts as the server's; _pdf_parts then names argusvane-datum-core[pdf]
-        from datum_core.pdf.signer import TestSealSigner  # noqa: PLC0415 - a signer was given, so the extra is there
-
-        return not isinstance(signer, TestSealSigner)
-
-    def _builder_store_checks(self) -> list[DatumCheck]:
-        config = self.config
-        workers = expected_workers(config)
-        memory = [name for name, _ in self._memory_stores()]
-        if self._memory_repository() is not None:
-            memory.insert(0, MemoryFormDefinitionRepository.health_name)
-        if not (config.enabled and config.builder.enabled and workers > 1 and memory):
-            return []
-        return [
-            DatumCheck(
-                CheckLevel.ERROR,
-                E002,
-                f"the builder is on with in-memory stores ({', '.join(memory)}) and {workers} workers expected;"
-                " a save on one worker is invisible on the others",
-                "give Datum shared stores (a SQL engine or your own), or set datum.workers_expected to 1",
-            )
-        ]
-
-    def _forms_health(self) -> ComponentHealth:
-        repository = self.form_repository
-        if isinstance(repository, MemoryFormDefinitionRepository):
-            return ComponentHealth.up(**repository.details())
-        return ComponentHealth.up(store=_repository_kind(repository))
-
-    def _router_checks(self) -> list[DatumCheck]:
-        found: list[DatumCheck] = []
-        for capability, switches in sorted(self._routers.items()):
-            if self.config.enabled and any(switches.values()):
-                continue
-            names = ["datum.enabled"] if not self.config.enabled else sorted(switches)
-            found.append(
-                DatumCheck(
-                    CheckLevel.WARNING,
-                    W001,
-                    f"the Datum router {capability} was included but every switch it reads is off, so it serves no"
-                    " route",
-                    f"set {' or '.join(names)} to true, or do not include the router",
-                )
-            )
-        return found
-
-    def _routes_on(self) -> DatumCheck:
-        config = self.config
-        on: list[str] = []
-        if config.enabled:
-            endpoints = config.web.api.endpoints
-            on = [name for name in type(endpoints).model_fields if getattr(endpoints, name) is True]
-            if config.web.assets.enabled:
-                on.append("assets")
-        listing = ", ".join(on) if on else "none (set datum.web.api.endpoints.* or datum.web.assets.enabled)"
-        return DatumCheck(CheckLevel.INFO, I001, f"Datum routes on: {listing}")
+        return observe_pdf(kernel, self.events, lambda: self._engine_info().mode)
 
     # -- health and info ---------------------------------------------------------------------------------------------
     def health(self) -> HealthReport:
@@ -1378,7 +773,7 @@ class Datum:
     def _runtime_health(self) -> ComponentHealth:
         phase = self._phase
         if phase == "new":
-            return ComponentHealth.down(_LIFESPAN_NOT_RUN)
+            return ComponentHealth.down(LIFESPAN_NOT_RUN)
         if phase == "starting":
             return ComponentHealth.down("starting")
         if phase == "stopped":
@@ -1391,70 +786,11 @@ class Datum:
         return ComponentHealth.up(**status.details)
 
     def _pdf_health(self) -> ComponentHealth:
-        """Report the PDF capability: the engine and its mode.
-
-        Down with the reason when the PDF program failed its proof; up with `unavailable` when the engine simply cannot
-        run it (the `runtime` component says so too). Never a path, a key or a certificate. It never fails `readyz`,
-        which reads the `runtime` component alone.
-        """
-        if self._running is None or self._running.pdf is None:
-            return ComponentHealth.down(_LIFESPAN_NOT_RUN if self._phase == "new" else self._phase)
-        info = self._engine_info()
-        runtime = self._sandbox_runtime
-        if self._phase != "ready" or runtime is None:
-            return ComponentHealth.down(self._reason or self._phase, engine=info.id, engineMode=info.mode)
-        kernel = runtime.pdf_kernel
-        if kernel is None and runtime.pdf_absent is not None:  # the engine's choice, not a failure
-            return ComponentHealth.up(engine=info.id, engineMode=info.mode, unavailable=runtime.pdf_absent)
-        if kernel is None:
-            reason = runtime.pdf_down or "the PDF program is not running"
-            return ComponentHealth.down(reason, engine=info.id, engineMode=info.mode)
-        return ComponentHealth.up(engine=info.id, engineMode=info.mode)
+        return pdf_health(self._running, self._phase, self._reason, self._sandbox_runtime, self._engine_info)
 
     def _tsa_health(self) -> ComponentHealth:
-        """Report the timestamp server: how its serials are kept, whether the time can be vouched for, the flood.
-
-        Down only for the time source (`time: unavailable (<reason>)`); never a path, a password or a key id. It
-        reports the outcome of the authority's LAST time read (`not read yet` before the first token) and never calls
-        the time source: `health()` runs on the event loop, where an async source cannot be awaited and a slow one
-        would block every request. The reason is the source's own words, which carry no host or address; a source
-        that raises reads as "the time source failed" and its message goes to the `datum.tsa` log. It never fails
-        `readyz`.
-        """
-        if self._running is None or self._running.timestamps is None:
-            return ComponentHealth.down(_LIFESPAN_NOT_RUN if self._phase == "new" else self._phase)
-        details: dict[str, object] = {"serials": self._tsa_serials_word(), "flood": "memory (per process)"}
-        authority = self._running.timestamps.authority
-        if not authority.time_read:
-            return ComponentHealth.up(time="not read yet", **details)
-        reason = authority.last_time_problem
-        if reason is None:
-            return ComponentHealth.up(time="available", **details)
-        return ComponentHealth.down(f"time: unavailable ({reason})", time=f"unavailable ({reason})", **details)
-
-    def _tsa_serials_word(self) -> str:
-        """How the trust-state stores are kept: `memory`, `custom`, or each store named when the pair is mixed.
-
-        A memory store reads `memory`, and `memory (acknowledged)` once `datum.tsa.allow_memory_stores` is set. Two
-        memory stores or two supplied ones read as one word; a mixed pair names each, for example
-        `allocator: custom, log: memory (acknowledged)`. Health and `info` share this helper.
-        """
-        memory = "memory (acknowledged)" if self.config.tsa.allow_memory_stores else "memory"
-        allocator = memory if isinstance(self.tsa_serial_allocator, MemoryTsaSerialAllocator) else "custom"
-        log = memory if isinstance(self.tsa_log, MemoryTsaLog) else "custom"
-        if allocator == log:
-            return allocator
-        return f"allocator: {allocator}, log: {log}"
-
-    def _tsa_info(self) -> dict[str, object]:
-        if not self._tsa_on():
-            return {"enabled": False}
-        return {
-            "enabled": True,
-            "access": self.config.tsa.access.value,
-            "customizers": len(self.timestamp_request_customizers),
-            "serials": self._tsa_serials_word(),
-        }
+        running = self._running
+        return tsa_health(self, None if running is None else running.timestamps, self._phase)
 
     def _pdf_runnable(self) -> bool:
         runtime = self._sandbox_runtime
@@ -1474,107 +810,11 @@ class Datum:
             "engineMode": engine.mode if engine else None,
             "pdfCapable": self._pdf_runnable() if engine else False,
             "engineNotes": [without_paths(note) for note in engine.notes] if engine else [],  # no host path
-            "capabilities": {
-                "forms": {
-                    "snapshots": _store_kind(self.snapshot_store),
-                    "translations": _store_kind(self.translation_store),
-                    "dataSources": len(self.data_sources),
-                    "definitionCustomizers": len(self.definition_customizers),
-                },
-                "builder": {
-                    "enabled": self.config.enabled and self.config.builder.enabled,
-                    "repository": _repository_kind(self.form_repository),
-                    "customizers": len(self.builder_save_customizers),
-                    "validators": len(self.builder_save_validators),
-                },
-                "assets": {"enabled": self.config.enabled and self.config.web.assets.enabled},
-                "throttle": _throttle_kind(self.throttle),
-                "throttleDegraded": _throttle_degraded(self.throttle),
-                "tsa": self._tsa_info(),
-                "timestamp": self._pdf_timestamp_word(),
-            },
+            "capabilities": capabilities(self, self._running),
         }
 
 
-class _Observed:
-    """Datum's observation, the innermost sandbox layer: a span and the instruments around every call, and the event.
-
-    A call's span is `datum.sandbox.run` and its metrics are recorded here, not in the routes, so a queue consumer or a
-    batch that calls the service gets them too (`datum_core.observe`). A stopped run publishes its event.
-    """
-
-    def __init__(self, inner: Sandbox, events: EventDispatcher, engine_mode: Callable[[], str]) -> None:
-        self._inner = inner
-        self._events = events
-        self._engine_mode = engine_mode
-
-    @property
-    def program(self) -> Program:
-        return self._inner.program
-
-    def validate(
-        self, context: Mapping[str, JsonValue], rules: Sequence[RuleModule] = (), *, real: bool
-    ) -> SandboxResult:
-        return self._watched("validate", lambda: self._inner.validate(context, rules, real=real), ran=_elapsed)
-
-    def inspect(
-        self,
-        op: str,
-        definition: Mapping[str, JsonValue],
-        *,
-        formula_errors: str | None = None,
-        extra: Mapping[str, JsonValue] | None = None,
-        rules: Sequence[RuleModule] = (),
-    ) -> dict[str, JsonValue]:
-        return self._watched(
-            "inspect",
-            lambda: self._inner.inspect(op, definition, formula_errors=formula_errors, extra=extra, rules=rules),
-        )
-
-    def check(
-        self, definition: Mapping[str, JsonValue], types: Sequence[str], rules: Sequence[RuleModule] = ()
-    ) -> dict[str, JsonValue]:
-        return self._watched("check", lambda: self._inner.check(definition, types, rules))
-
-    def public_copy(self, definition: Mapping[str, JsonValue]) -> dict[str, JsonValue]:
-        return self._watched("public", lambda: self._inner.public_copy(definition))
-
-    def smoke(self) -> Smoke:
-        return self._watched("smoke", self._inner.smoke, ran=_elapsed)
-
-    def prove_abi(self) -> None:
-        self._watched("abi", self._inner.prove_abi)
-
-    def _watched[T](
-        self, op: str, call: Callable[[], T], *, ran: Callable[[T], float | None] = lambda _result: None
-    ) -> T:
-        began = time.perf_counter()
-        try:
-            return run_observed(op, self._engine_mode(), call, ran=ran)
-        except SandboxError as error:
-            reason = _INTERRUPTS.get(error.reason)
-            if reason is not None:
-                self._events.publish(
-                    SandboxRunInterruptedEvent(
-                        program=ProgramKind.SANDBOX.value, reason=reason, elapsed=time.perf_counter() - began
-                    )
-                )
-            raise
-
-
-def _elapsed(result: SandboxResult | Smoke) -> float:
-    return result.elapsed
-
-
 # -- module helpers ------------------------------------------------------------------------------------------------
-def expected_workers(config: DatumConfig) -> int:
-    """`datum.workers_expected`, else `WEB_CONCURRENCY` as a hint, else 1."""
-    if config.workers_expected is not None:
-        return config.workers_expected
-    hint = os.environ.get("WEB_CONCURRENCY", "").strip()
-    return int(hint) if hint.isdecimal() and int(hint) > 0 else 1
-
-
 def agree_build_ids() -> str:
     """Hold every installed resource distribution and argusvane-datum-core to one build id.
 
@@ -1593,13 +833,6 @@ def core_version() -> str:
     return CORE_VERSION
 
 
-def _repository_kind(repository: object) -> str:
-    """Name the form repository as `info()` does: `memory`, `files` (Datum's own, the default) or `custom`."""
-    if repository is None or isinstance(repository, FileFormDefinitionRepository):
-        return "files"
-    return "memory" if isinstance(repository, MemoryFormDefinitionRepository) else "custom"
-
-
 def _hook_sequence[T](name: str, value: Sequence[T]) -> tuple[T, ...]:
     """Keep a hook sequence in list order; a string, a dict, a bare iterable or a non-callable item is a `TypeError`."""
     given: object = value
@@ -1610,31 +843,3 @@ def _hook_sequence[T](name: str, value: Sequence[T]) -> tuple[T, ...]:
         if not callable(item):
             raise TypeError(f"{name} holds callables, not {type(item).__name__}")
     return items
-
-
-def _throttle_kind(throttle: object) -> str:
-    """Name the throttle's counter store as `info()` does: `memory`, the limits scheme (`redis`...) or `custom`."""
-    if isinstance(throttle, LimitsThrottleBase):
-        return str(throttle.details().get("store", "custom"))
-    return "custom"
-
-
-def _throttle_degraded(throttle: object) -> bool:
-    """Whether the throttle's counter storage failed on its last call (it fails open; the status stays up)."""
-    return isinstance(throttle, LimitsThrottleBase) and throttle.details().get("degraded") is True
-
-
-def _throttle_health(throttle: object) -> ComponentHealth:
-    if isinstance(throttle, LimitsThrottleBase):
-        return ComponentHealth.up(**throttle.details())
-    return ComponentHealth.up(store="custom")
-
-
-def _store_kind(store: object) -> str:
-    return "memory" if isinstance(store, MemoryDefinitionSnapshotStore | MemoryTranslationCatalogStore) else "custom"
-
-
-def _store_health(store: object) -> ComponentHealth:
-    if isinstance(store, MemoryDefinitionSnapshotStore | MemoryTranslationCatalogStore):
-        return ComponentHealth.up(**store.details())
-    return ComponentHealth.up(store="custom")
