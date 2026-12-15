@@ -86,8 +86,10 @@ const QUICK_ADD_STYLES = `
   .quick-add-type:focus-visible { outline: 2px solid var(--db-focus); outline-offset: 1px; }
   .quick-add-type .palette-icon {
     flex: none; pointer-events: none; display: inline-flex; align-items: center; justify-content: center;
-    inline-size: 28px; block-size: 28px; border-radius: var(--db-radius-sm); background: var(--db-accent-soft); color: var(--db-accent-text);
+    inline-size: 28px; block-size: 28px; box-sizing: border-box; border-radius: var(--db-radius-sm); background: var(--db-accent-soft); color: var(--db-accent-text);
   }
+  /* The class sits on the icon's own <svg>: the padding keeps the glyph at 16px in the middle of its 28px tint, not stretched across it. */
+  .quick-add-type svg.palette-icon { padding: 6px; }
   .quick-add-label { max-inline-size: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; pointer-events: none; }
   .quick-add-none { margin: 0; color: var(--db-ink-muted); }
   .quick-add-none[hidden] { display: none; }

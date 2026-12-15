@@ -635,13 +635,13 @@ export async function loadDemoBundles(
 
 function load(container: HTMLElement): void {
   const hasWebMcp = "modelContext" in document;
-  // Font Awesome for the builder's chrome first: the default set is read as the
-  // elements upgrade, so the icons module goes before the builder's; without it the builder
-  // draws with the engine's own glyphs. Then the renderer bundle where WebMCP exists (the demo
-  // form's tools come from it; a failed load leaves the builder to draw the form alone), then
-  // the builder (loadDemoBundles). Each URL is written out whole so the base is inlined into it
-  // at build time (the build test greps for the literal paths).
-  loadModule(`${import.meta.env.BASE_URL}demo/datum-icons-fontawesome.js`)
+  // The builder draws with its own stroke glyphs, as a page that registers no icon set gets them:
+  // the demo shows the builder as it ships. (The Font Awesome set stays in demo/ for the docs'
+  // example that compares the two.) The renderer bundle where WebMCP exists (the demo form's
+  // tools come from it; a failed load leaves the builder to draw the form alone), then the
+  // builder (loadDemoBundles). Each URL is written out whole so the base is inlined into it at
+  // build time (the build test greps for the literal paths).
+  Promise.resolve()
     .then(async () => {
       agentBundleLoaded = await loadDemoBundles(hasWebMcp);
     })

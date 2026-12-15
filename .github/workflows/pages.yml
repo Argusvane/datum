@@ -52,7 +52,7 @@ jobs:
       - name: Build the web components
         uses: ./.github/actions/build-datum
 
-      # The plugin bundles (each package's own dist) the demo loads beside them.
+      # The plugin bundles (each package's own dist), published beside them for the docs' icon-set example.
       - name: Build the plugin bundles
         uses: ./.github/actions/build-plugin-packages
 
