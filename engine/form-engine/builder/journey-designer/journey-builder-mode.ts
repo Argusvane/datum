@@ -83,7 +83,6 @@
  */
 import type { JourneyNavigationResult, JourneyTrace, JourneyView } from "../../core/journey/journey-types.js";
 import type { ComponentDefinition, TranslationCatalog } from "../../core/schema/contracts.js";
-import { deepActiveElement } from "../deep-active-element.js";
 import {
   addressOf,
   copyTranslations,
@@ -193,6 +192,7 @@ import { hold, holds, whileHeld } from "../held.js";
 import { Listeners } from "../listeners.js";
 import { idleRoot, journeyNodeAfterRemoval, writtenPages, pageRenames } from "./journey-mode-entry.js";
 import type { JourneyEntry } from "./journey-mode-entry.js";
+import { FocusFollower } from "./journey-focus-follower.js";
 import { claimedJourneyIds, claimedPageIds, heldPageCount } from "./journey-mode-claims.js";
 import { JourneyRulesTab } from "./journey-rules-tab.js";
 import { JourneyRenameAnnouncer } from "./journey-rename-announcer.js";
@@ -617,11 +617,11 @@ class JourneyBuilderModeImpl implements JourneyBuilderMode {
   private mapPersistKey: string | undefined;
   /** The shell's root the link clicks are heard on (`onLinkClick`), while the mode is active. */
   private clickRoot: ShadowRoot | undefined;
-  /**
-   * The next look of the move of focus being followed (`followFocus`): a later one takes over,
-   * and leaving the workspace or disposing of the mode stops it.
-   */
-  private focusTimer: ReturnType<typeof setTimeout> | undefined;
+  /** The move of focus being followed, if any: a later one takes over, and leaving the workspace or disposing of the mode stops it. */
+  private readonly focus = new FocusFollower({
+    root: () => this.context?.root,
+    disposed: () => this.disposed
+  });
   /** The step Try it's Open this step opens once the exit repaint has landed (`onTryClick`). */
   private openStepTimer: ReturnType<typeof setTimeout> | undefined;
   /** Whether the page-only fields' chunk is in: the journeys built after it offer and draw them. */
@@ -816,7 +816,7 @@ class JourneyBuilderModeImpl implements JourneyBuilderMode {
     this.map?.hide();
     this.unlistenClicks();
     // What was waiting to place focus or open a step was for the workspace just left.
-    this.stopFollowingFocus();
+    this.focus.stop();
     this.cancelOpenStep();
     // The Step view goes down with the workspace: its one history stops hearing
     // the form, so an edit made in the Form or Logic workspace is the form's own step, never one
@@ -829,7 +829,7 @@ class JourneyBuilderModeImpl implements JourneyBuilderMode {
   public dispose(): void {
     this.disposed = true;
     // No timer of the mode's outlives it: each would reach for a page that may be gone.
-    this.stopFollowingFocus();
+    this.focus.stop();
     this.cancelOpenStep();
     this.runner.cancelWarm();
     this.unlistenClicks();
@@ -1135,7 +1135,7 @@ class JourneyBuilderModeImpl implements JourneyBuilderMode {
       // field" box focused in its inspector once the inspector shows it.
       const nodeId = fix.nodeId;
       if (entry.controller.requestSelect(nodeId)) {
-        this.followFocus(
+        this.focus.follow(
           (active) => active === null || active.closest("[data-mode-findings]") != null,
           () => this.fillsBox()
         );
@@ -1540,7 +1540,7 @@ class JourneyBuilderModeImpl implements JourneyBuilderMode {
         // script focus on the sheet then would draw its keyboard ring for a pointer's switch).
         const popover = this.addHost;
         const view = this.viewValue;
-        this.followFocus(
+        this.focus.follow(
           (active) => active === null || (popover !== undefined && popover.contains(active)),
           () => {
             const entry = this.builtEntry();
@@ -1705,56 +1705,6 @@ class JourneyBuilderModeImpl implements JourneyBuilderMode {
   /** The shell's canvas panel: the cards it draws, and Try it. */
   private canvas(): TryCanvas | undefined {
     return (this.context?.root.querySelector?.("datum-builder-canvas") as TryCanvas | null | undefined) ?? undefined;
-  }
-
-  /**
-   * Puts focus on `target` (focusable from script) once it has `fallen` — handed the deepest
-   * focused element, `null` when focus is on the page itself — and follows it through the paints
-   * that come for a moment after (`ticks` × 25 ms). Never taken from wherever the author has put
-   * it meanwhile, nor by an earlier call's once another is made.
-   */
-  private followFocus(
-    fallen: (active: Element | null) => boolean,
-    target: () => HTMLElement | null | undefined,
-    ticks = 40
-  ): void {
-    if (typeof document === "undefined") {
-      return;
-    }
-    this.stopFollowingFocus();
-    let tick = 0;
-    const deepActive = (): Element | null => {
-      const active = deepActiveElement();
-      return active === document.body ? null : active;
-    };
-    const step = (): void => {
-      this.focusTimer = undefined;
-      // Nothing is placed for a mode disposed of, nor once the builder is off the page, whose
-      // document may be gone with it.
-      const root: ShadowRoot | undefined = this.context?.root;
-      if (this.disposed || typeof document === "undefined" || root?.isConnected === false) {
-        return;
-      }
-      const found = fallen(deepActive()) ? target() : undefined;
-      if (found) {
-        if (!found.hasAttribute("tabindex")) {
-          found.tabIndex = -1;
-        }
-        found.focus();
-      }
-      if ((tick += 1) < ticks) {
-        this.focusTimer = setTimeout(step, 25);
-      }
-    };
-    this.focusTimer = setTimeout(step, 0);
-  }
-
-  /** Stops the move of focus being followed, if any (`followFocus`). */
-  private stopFollowingFocus(): void {
-    if (this.focusTimer !== undefined) {
-      clearTimeout(this.focusTimer);
-      this.focusTimer = undefined;
-    }
   }
 
   /** Drops the step Try it's Open this step was about to open, if any (`onTryClick`). */
@@ -2138,7 +2088,7 @@ class JourneyBuilderModeImpl implements JourneyBuilderMode {
       const nodeId = journeyNodeAfterRemoval(before, event.root);
       if (nodeId !== undefined) {
         const sheet = (): Element | null | undefined => this.canvas()?.shadowRoot?.querySelector("[data-preview]");
-        this.followFocus(
+        this.focus.follow(
           (active) => active === null || active === sheet() || active === this.canvas(),
           () => this.stepBox(entry, nodeId)
         );
