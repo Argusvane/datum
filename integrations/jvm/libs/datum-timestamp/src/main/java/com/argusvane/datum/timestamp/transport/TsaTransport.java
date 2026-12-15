@@ -1,5 +1,6 @@
-package com.argusvane.datum.timestamp;
+package com.argusvane.datum.timestamp.transport;
 
+import com.argusvane.datum.timestamp.TimestampClient;
 import java.net.URI;
 import java.time.Duration;
 import java.util.Map;

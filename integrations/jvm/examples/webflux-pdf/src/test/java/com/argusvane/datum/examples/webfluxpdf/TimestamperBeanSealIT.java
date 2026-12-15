@@ -4,12 +4,12 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 import com.argusvane.datum.pdf.verify.PdfTrustPolicy;
-import com.argusvane.datum.timestamp.InMemoryTsaLog;
 import com.argusvane.datum.timestamp.SelfSignedTsaCertificate;
 import com.argusvane.datum.timestamp.TimestampAuthority;
 import com.argusvane.datum.timestamp.Timestamper;
 import com.argusvane.datum.timestamp.TsaKey;
 import com.argusvane.datum.timestamp.TsaKeyMaterial;
+import com.argusvane.datum.timestamp.store.InMemoryTsaLog;
 import java.io.IOException;
 import java.net.URI;
 import java.net.http.HttpClient;

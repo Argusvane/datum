@@ -1,8 +1,8 @@
 package com.argusvane.datum.timestamp.spring;
 
 import com.argusvane.datum.springweb.spring.DatumStoreJdbc;
-import com.argusvane.datum.timestamp.TsaLogEntry;
-import com.argusvane.datum.timestamp.TsaSerialAllocator;
+import com.argusvane.datum.timestamp.store.TsaLogEntry;
+import com.argusvane.datum.timestamp.store.TsaSerialAllocator;
 import java.time.Clock;
 import java.util.Objects;
 import javax.sql.DataSource;

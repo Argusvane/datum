@@ -1,5 +1,8 @@
 package com.argusvane.datum.timestamp;
 
+import com.argusvane.datum.timestamp.transport.JdkTsaTransport;
+import com.argusvane.datum.timestamp.transport.TsaTransport;
+import com.argusvane.datum.timestamp.transport.TsaTransportException;
 import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;

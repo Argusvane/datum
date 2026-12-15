@@ -2,11 +2,11 @@ package com.argusvane.datum.timestamp.spring;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.argusvane.datum.timestamp.InMemoryTsaLog;
 import com.argusvane.datum.timestamp.TimestampAuthority;
-import com.argusvane.datum.timestamp.TsaClientStore;
-import com.argusvane.datum.timestamp.TsaLog;
-import com.argusvane.datum.timestamp.TsaSerialAllocator;
+import com.argusvane.datum.timestamp.store.InMemoryTsaLog;
+import com.argusvane.datum.timestamp.store.TsaClientStore;
+import com.argusvane.datum.timestamp.store.TsaLog;
+import com.argusvane.datum.timestamp.store.TsaSerialAllocator;
 import com.argusvane.datum.timestamp.web.PropertiesTsaClientStore;
 import com.argusvane.datum.timestamp.web.TsaEndpoint;
 import com.argusvane.datum.timestamp.web.TsaHealth;

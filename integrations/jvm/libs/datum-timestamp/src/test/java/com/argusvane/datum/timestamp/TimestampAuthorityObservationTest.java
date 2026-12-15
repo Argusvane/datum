@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.argusvane.datum.core.observation.DatumObservationNames;
 import com.argusvane.datum.core.observation.RecordingObservations;
+import com.argusvane.datum.timestamp.store.InMemoryTsaLog;
 import io.micrometer.observation.Observation;
 import java.nio.charset.StandardCharsets;
 import java.util.List;

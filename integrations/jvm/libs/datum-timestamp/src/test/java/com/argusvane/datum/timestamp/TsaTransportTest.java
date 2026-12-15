@@ -3,6 +3,10 @@ package com.argusvane.datum.timestamp;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import com.argusvane.datum.timestamp.store.InMemoryTsaLog;
+import com.argusvane.datum.timestamp.transport.JdkTsaTransport;
+import com.argusvane.datum.timestamp.transport.TsaTransport;
+import com.argusvane.datum.timestamp.transport.TsaTransportException;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.nio.charset.StandardCharsets;

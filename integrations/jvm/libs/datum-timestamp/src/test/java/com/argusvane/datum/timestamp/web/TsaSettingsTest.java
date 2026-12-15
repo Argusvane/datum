@@ -5,9 +5,9 @@ import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.argusvane.datum.core.DatumStartupCheck;
-import com.argusvane.datum.timestamp.InMemoryTsaLog;
 import com.argusvane.datum.timestamp.SelfSignedTsaCertificate;
 import com.argusvane.datum.timestamp.TsaKeyMaterial;
+import com.argusvane.datum.timestamp.store.InMemoryTsaLog;
 import java.time.Clock;
 import java.util.List;
 import org.junit.jupiter.api.Test;

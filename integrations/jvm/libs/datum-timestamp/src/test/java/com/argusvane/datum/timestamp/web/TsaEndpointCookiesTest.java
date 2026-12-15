@@ -2,11 +2,11 @@ package com.argusvane.datum.timestamp.web;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.argusvane.datum.timestamp.InMemoryTsaLog;
 import com.argusvane.datum.timestamp.SelfSignedTsaCertificate;
 import com.argusvane.datum.timestamp.TimestampAuthority;
-import com.argusvane.datum.timestamp.TsaClient;
 import com.argusvane.datum.timestamp.TsaKeyMaterial;
+import com.argusvane.datum.timestamp.store.InMemoryTsaLog;
+import com.argusvane.datum.timestamp.store.TsaClient;
 import java.time.Clock;
 import java.util.List;
 import java.util.Optional;

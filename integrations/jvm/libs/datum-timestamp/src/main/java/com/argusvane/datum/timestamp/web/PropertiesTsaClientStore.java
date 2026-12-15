@@ -1,9 +1,9 @@
 package com.argusvane.datum.timestamp.web;
 
 import com.argusvane.datum.core.DatumConfigurationException;
-import com.argusvane.datum.timestamp.TsaClient;
-import com.argusvane.datum.timestamp.TsaClientKeys;
-import com.argusvane.datum.timestamp.TsaClientStore;
+import com.argusvane.datum.timestamp.store.TsaClient;
+import com.argusvane.datum.timestamp.store.TsaClientKeys;
+import com.argusvane.datum.timestamp.store.TsaClientStore;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;

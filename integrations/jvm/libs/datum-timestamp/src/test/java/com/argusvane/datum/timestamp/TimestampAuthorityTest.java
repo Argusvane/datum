@@ -5,6 +5,10 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.argusvane.datum.core.observation.DatumObservations;
+import com.argusvane.datum.timestamp.store.InMemoryTsaLog;
+import com.argusvane.datum.timestamp.store.TsaLogEntry;
+import com.argusvane.datum.timestamp.store.TsaLogRecord;
+import com.argusvane.datum.timestamp.store.TsaSerialAllocator;
 import java.math.BigInteger;
 import java.nio.charset.StandardCharsets;
 import java.security.cert.X509Certificate;

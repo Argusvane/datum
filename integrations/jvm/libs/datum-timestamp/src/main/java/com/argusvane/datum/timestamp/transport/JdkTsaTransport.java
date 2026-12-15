@@ -1,4 +1,4 @@
-package com.argusvane.datum.timestamp;
+package com.argusvane.datum.timestamp.transport;
 
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;

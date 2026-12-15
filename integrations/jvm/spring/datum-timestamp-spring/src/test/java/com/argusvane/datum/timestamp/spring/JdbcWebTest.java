@@ -3,7 +3,7 @@ package com.argusvane.datum.timestamp.spring;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.argusvane.datum.timestamp.TimestampQuery;
-import com.argusvane.datum.timestamp.TsaLog;
+import com.argusvane.datum.timestamp.store.TsaLog;
 import com.argusvane.datum.timestamp.web.TsaMvcTestApp;
 import com.argusvane.datum.web.monitoring.DatumHealthContributors;
 import java.nio.charset.StandardCharsets;

@@ -1,4 +1,4 @@
-package com.argusvane.datum.timestamp;
+package com.argusvane.datum.timestamp.store;
 
 import static org.assertj.core.api.Assertions.assertThat;
 

@@ -1,4 +1,4 @@
-package com.argusvane.datum.timestamp;
+package com.argusvane.datum.timestamp.store;
 
 import com.argusvane.datum.core.DatumStartupCheck;
 import java.time.Clock;

@@ -1,4 +1,7 @@
-package com.argusvane.datum.timestamp;
+package com.argusvane.datum.timestamp.transport;
+
+import com.argusvane.datum.timestamp.TimestampClient;
+import com.argusvane.datum.timestamp.TimestampClientException;
 
 /**
  * No reply came from a timestamp server: it could not be reached, did not answer in time, or answered with more than

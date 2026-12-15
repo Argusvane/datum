@@ -1,4 +1,4 @@
-package com.argusvane.datum.timestamp;
+package com.argusvane.datum.timestamp.store;
 
 import com.argusvane.datum.core.canonical.CanonicalJson;
 import java.nio.charset.StandardCharsets;

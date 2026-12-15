@@ -1,9 +1,9 @@
 package com.argusvane.datum.timestamp.spring;
 
 import com.argusvane.datum.springweb.spring.DatumStoreJdbc;
-import com.argusvane.datum.timestamp.TsaLog;
-import com.argusvane.datum.timestamp.TsaLogEntry;
-import com.argusvane.datum.timestamp.TsaLogRecord;
+import com.argusvane.datum.timestamp.store.TsaLog;
+import com.argusvane.datum.timestamp.store.TsaLogEntry;
+import com.argusvane.datum.timestamp.store.TsaLogRecord;
 import java.time.Instant;
 import java.util.List;
 import java.util.Objects;

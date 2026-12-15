@@ -2,7 +2,7 @@ package com.argusvane.datum.timestamp.spring;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.argusvane.datum.timestamp.TsaLogEntry;
+import com.argusvane.datum.timestamp.store.TsaLogEntry;
 import java.time.Clock;
 import java.util.ArrayList;
 import java.util.HashSet;

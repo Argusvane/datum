@@ -1,4 +1,4 @@
-package com.argusvane.datum.timestamp;
+package com.argusvane.datum.timestamp.store;
 
 /**
  * Takes the serial number of a token about to be signed (SPI): a database store takes the log row's id as the
