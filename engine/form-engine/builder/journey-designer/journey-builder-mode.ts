@@ -119,7 +119,6 @@ import {
 import type { BuilderCommand } from "../history/command-history.js";
 import type { RenamedTextId } from "../controller/translation-rules.js";
 import { collectionPathOf, holdsData } from "../../core/tree/data-scope.js";
-import { kernelJsonAnswers } from "../../core/state/submittable-fold.js";
 import { kernelStructureLimits, kernelStructureMessage } from "../../core/expressions/definition-structure.js";
 import { journeyOwnership } from "../../core/journey/journey-path.js";
 import {
@@ -150,8 +149,7 @@ import type {
   BuilderModeRules,
   BuilderModeWays,
   BuilderModeTryIt,
-  BuilderPrintSession,
-  BuilderTrySession
+  BuilderPrintSession
 } from "../web-component/shell/builder-modes.js";
 import { ruleFieldOptions } from "../web-component/builder-shared.js";
 import { holdsFocus } from "../web-component/shared/focus-key.js";
@@ -202,21 +200,17 @@ import type {
   JourneyAddPopover,
   JourneyDesigner,
   JourneyEmptyState,
-  JourneyEntryDesign,
   JourneyFindingFix,
   JourneyMap,
   JourneyMapSubject,
-  JourneyPreviewSession,
   JourneyPreviewSubject,
-  JourneyStepView,
-  JourneyTrySessionMaker
+  JourneyStepView
 } from "./journey-designer.js";
 import {
   JOURNEY_CONTENT_SLOT,
   JOURNEY_FIELD_TYPE,
   JOURNEY_PAGE_TYPE,
   JOURNEY_PAGES_SLOT,
-  JOURNEY_ROOT_ID,
   JOURNEY_ROOT_TYPE,
   JOURNEY_ROUTE_TYPE,
   JOURNEY_ROUTES_SLOT,
@@ -227,7 +221,6 @@ import {
 } from "./journey-mode-model.js";
 import { journeyOwnNodeIds, journeyPageIds, journeyRenameEdits, journeyTreeOwnIds } from "./journey-references.js";
 
-import { slotChildren } from "../../core/tree/slots.js";
 import { collectNodes, walkNodes } from "../../core/tree/walk.js";
 import { loadChunk } from "../retrying-import.js";
 // The id lives with the mode's loader, so naming the mode never carries the mode.
@@ -237,6 +230,11 @@ import { componentName } from "../component-name.js";
 import { hold, holds, whileHeld } from "../held.js";
 import { Listeners } from "../listeners.js";
 import { PRUNED_KEPT, PrunedTranslations, underPrefix } from "../pruned-translations.js";
+import { idleRoot, journeyNodeAfterRemoval, writtenPages, pageRenames } from "./journey-mode-entry.js";
+import type { JourneyEntry } from "./journey-mode-entry.js";
+import { JourneyTryRunner, TRY_MAP_SLOT, type TryCanvas } from "./journey-try-runner.js";
+
+export { journeyNodeAfterRemoval } from "./journey-mode-entry.js";
 
 export { JOURNEY_BUILDER_MODE };
 
@@ -570,42 +568,6 @@ function isOwnType(type: string): boolean {
   );
 }
 
-/** The tree the controllers hold before a journey is built on them: a journey with no pages, and no palette. */
-function idleRoot(): ComponentNode {
-  return { id: JOURNEY_ROOT_ID, type: JOURNEY_ROOT_TYPE, configuration: {}, children: { [JOURNEY_PAGES_SLOT]: [] } };
-}
-
-/**
- * Where focus goes once a node of the tree `before` is deleted, as `after` stands (WCAG 2.4.3): the node now in its place, else the one before it, else what held it —
- * its page, or the journey. `undefined` when nothing was deleted.
- */
-export function journeyNodeAfterRemoval(before: ComponentNode, after: ComponentNode): string | undefined {
-  const kept = new Map<string, ComponentNode>();
-  const index = (node: ComponentNode): void => {
-    kept.set(node.id, node);
-    for (const child of Object.values(node.children ?? {}).flat()) {
-      index(child);
-    }
-  };
-  index(after);
-  const find = (node: ComponentNode): string | undefined => {
-    for (const [slotId, children] of Object.entries(node.children ?? {})) {
-      for (const [at, child] of children.entries()) {
-        if (!kept.has(child.id)) {
-          const left = slotChildren(kept.get(node.id), slotId) ?? [];
-          return (left[at] ?? left[at - 1])?.id ?? node.id;
-        }
-        const found = find(child);
-        if (found !== undefined) {
-          return found;
-        }
-      }
-    }
-    return undefined;
-  };
-  return kept.has(before.id) ? find(before) : undefined;
-}
-
 /**
  * `journey` with its page heading hidden, the key where the builder's tree writes it
  * (after `progress`, before `offPathValues`; unknown keys, then `pages`, last), so the journey
@@ -630,128 +592,6 @@ function withHeadingHidden(journey: Journey): Journey {
 function formIdsOf(root: ComponentNode): Set<string> {
   return new Set(collectNodes(root).map((node) => node.id));
 }
-
-/** One journey's editing state: its controller, the designer over it, and what it last reported. */
-interface JourneyEntry {
-  id: string;
-  controller: BuilderController;
-  design?: JourneyEntryDesign | undefined;
-  /** Page node id -> the page id it was last read or written as (`journey-tree.ts`). */
-  pageIds: Map<string, string>;
-  /** Route node id -> the page node it was found to go to by an id (`journey-tree.ts`). */
-  routeLinks: Map<string, string>;
-  /** Question node id -> the reference it was read from, as written (`journey-tree.ts`). */
-  references: Map<string, Record<string, unknown>>;
-  built: boolean;
-  /** Set while the mode follows a rename of a node of the journey's own into its tree, so the follow-up is written with the rename, as one change. */
-  following: boolean;
-  /** Set while the controller is being built, so its own `init` is not an edit. */
-  building: boolean;
-  /** What Try it runs of this designer: one per build, so a designer built again starts the journey over. */
-  previewSubject?: JourneyPreviewSubject | undefined;
-  /** What the flow map draws of this designer: one per build, so a designer built again is drawn afresh. */
-  mapSubject?: JourneyMapSubject | undefined;
-  /** The Step view over this journey's controller: made when it is first shown, dropped with the designer. */
-  step?: JourneyStepView | undefined;
-  /** The journey as last reported, so a change that left it as it was (a draft keystroke) is not reported again. */
-  reportedJson?: string | undefined;
-  /** Each page node of the journey as last reported, with the page id it was written under: what a page rename is told by. */
-  reportedPages?: ReadonlyArray<readonly [string, string]> | undefined;
-  /** Why the tree last could not be written, so it is said once, not on every change. */
-  lastProblem?: string | undefined;
-  /** The tree as the last change left it: what a deletion is measured against, for where focus goes. */
-  lastRoot?: ComponentNode | undefined;
-  /** The builder's words the palette was last worded in, so a change of either relabels it (`JourneyDesigner.relabel`). */
-  paletteWords?: { locale: string | undefined; catalog: BuilderTextCatalog | undefined } | undefined;
-  unsubscribe: () => void;
-}
-
-/**
- * One Try it in the Journeys workspace: the session the canvas holds, over the
- * journey once its chunk is in (`journey`) and over the canvas's own preview until then.
- */
-interface JourneyTryRun extends BuilderTrySession {
-  readonly journey: JourneyPreviewSession | undefined;
-  /** The Try panel was drawn: the Journey card's map goes into its kept slot. */
-  drawn(panel: HTMLElement): void;
-  /** The journey or the form it reads changed: the card's map draws again, once this change is done (`subject` absent: the form changed). */
-  refreshMap(subject?: JourneyMapSubject, live?: boolean): void;
-  /** The journey is on its way: the chunk is loading, or the designer building. */
-  readonly pending: boolean;
-  /** Runs the journey now on the page: started once it is built, shown afresh when its designer was built again. */
-  follow(): void;
-  /** The journey's page id for the node the preview runs a page under (Record, Assert this); `undefined` for no page node. */
-  pageIdOf(runtimePageId: string): string | undefined;
-}
-
-/**
- * Each page node of a designer tree with the id its page is written under, in order: `journey`
- * is that tree as `journeyFromTree` wrote it, one page per page node. Empty when the two do not
- * line up, so nothing is read as a rename then.
- */
-function writtenPages(tree: ComponentNode, journey: Journey): Array<readonly [string, string]> {
-  const nodes = (tree.children?.[JOURNEY_PAGES_SLOT] ?? []).filter((node) => node.type === JOURNEY_PAGE_TYPE);
-  const pages = journey.pages;
-  return nodes.length === pages.length
-    ? nodes.map((node, at) => [node.id, (pages[at] as { id: string }).id] as const)
-    : [];
-}
-
-/**
- * The pages of a journey whose id one edit changed: the same page node (or the node `renamed`
- * gave a new id) written under another id, the old id gone from the journey and the new one not
- * in it before. A page added or deleted, or two ids swapped, is no rename.
- */
-function pageRenames(
-  before: ReadonlyArray<readonly [string, string]> | undefined,
-  after: ReadonlyArray<readonly [string, string]>,
-  renamed: { from: string; to: string } | undefined
-): Array<{ from: string; to: string }> {
-  if (!before || before.length === 0) {
-    return [];
-  }
-  const was = new Map(before);
-  const idsBefore = new Set(before.map(([, pageId]) => pageId));
-  const idsAfter = new Set(after.map(([, pageId]) => pageId));
-  const found: Array<{ from: string; to: string }> = [];
-  for (const [nodeId, pageId] of after) {
-    const old = was.get(nodeId) ?? (renamed !== undefined && renamed.to === nodeId ? was.get(renamed.from) : undefined);
-    if (old !== undefined && old !== pageId && !idsAfter.has(old) && !idsBefore.has(pageId)) {
-      found.push({ from: old, to: pageId });
-    }
-  }
-  return found;
-}
-
-/** The page nodes of the journey a Try it runs, in order. */
-function tryPageNodes(subject: JourneyPreviewSubject): ComponentNode[] {
-  return (subject.tree().children?.[JOURNEY_PAGES_SLOT] ?? []).filter((node) => node.type === JOURNEY_PAGE_TYPE);
-}
-
-/** A page node's id as the journey is written (its `pageId`, else the id it was last written as, else its node id), never the node id the preview runs it under. */
-function tryPageIdOf(subject: JourneyPreviewSubject, node: ComponentNode): string {
-  const own = (node.configuration as { pageId?: unknown } | undefined)?.pageId;
-  return typeof own === "string" && own.trim() !== "" ? own : (subject.pageIds.get(node.id) ?? node.id);
-}
-
-/** The shell's canvas panel, as Try it reaches it: duck-typed, its module being the shell's. */
-type TryCanvas = HTMLElement & {
-  previewing?: boolean;
-  /** The selection bar's actions on the selected node, the Delete's confirmation included (the command palette's way in). */
-  runAction?(action: "up" | "down" | "move" | "duplicate" | "logic" | "delete"): void;
-  tryRefresh?(): void;
-  previewRoot?(): ShadowRoot | undefined;
-  previewRuntime?(): RenderHostRuntime | undefined;
-};
-
-/**
- * What stands in for the Journey card while the try session's chunk is still coming: a line, not
- * a card, since the panel's card markup is the lazy chunks' alone (`check-bundles`).
- */
-const TRY_LOADING_CARD = `<p class="try-note" role="status" data-try-journey-loading>Starting the journey…</p>`;
-
-/** The Journey card's node the map stands in (`journey-preview.ts` writes it, the Try panel keeps it): empty in the markup, filled by the mode. */
-const TRY_MAP_SLOT = "data-try-journey-map";
 
 class JourneyBuilderModeImpl implements JourneyBuilderMode {
   public readonly id = JOURNEY_BUILDER_MODE;
@@ -842,15 +682,8 @@ class JourneyBuilderModeImpl implements JourneyBuilderMode {
   private formMutations = 0;
   private formMutationsSeen = 0;
   private readonly formMutationOff: () => void;
-  /** What makes the journey Try it runs, once its chunk is in; `tryLoad` while it is coming. */
-  private tryMaker: JourneyTrySessionMaker | undefined;
-  private tryLoad: Promise<JourneyTrySessionMaker> | undefined;
-  /** The journey the chunk was last loaded ahead for: once per journey put on the page. */
-  private tryWarmed: string | undefined;
-  /** Cancels the wait for an idle moment before the chunk loads ahead (`warmTry`), while one is set. */
-  private warmCancel: (() => void) | undefined;
-  /** Try it's run while it is on in the Journeys workspace: the canvas holds it as its session. */
-  private trying: JourneyTryRun | undefined;
+  /** Try it's run in the workspace, and the journey a print runs. */
+  private readonly runner: JourneyTryRunner;
   /** The flow map, once its chunk is in; `mapLoad` while it is coming. */
   private map: JourneyMap | undefined;
   private mapLoad: Promise<JourneyMap> | undefined;
@@ -885,6 +718,21 @@ class JourneyBuilderModeImpl implements JourneyBuilderMode {
     this.given = options.journey;
     this.model = new JourneyModeModel(options.journey, options.journeyId);
     this.seedOpensAsJourney = isRecord(options.journey) && options.journey.opensAs === "journey";
+    this.runner = new JourneyTryRunner({
+      options,
+      designer: () => this.designer,
+      ensureDesigner: () => this.ensureDesigner(),
+      disposed: () => this.disposed,
+      builtEntry: () => this.builtEntry(),
+      canvas: () => this.canvas(),
+      mapLayout: () => this.mapLayoutValue,
+      chooseMapLayout: (layout) => {
+        this.mapLayoutValue = normalizeJourneyMapLayout(layout);
+        this.writeMapLayout();
+        this.map?.setLayout(this.mapLayoutValue);
+      },
+      printSubject: (designer) => this.printSubject(designer)
+    });
 
     // Kept as one object: the inspector drops its rule edits in progress when it changes.
     const rules: BuilderModeRules = {
@@ -914,18 +762,12 @@ class JourneyBuilderModeImpl implements JourneyBuilderMode {
 
     // Try it runs the journey on the page; the Journey card leads the panel.
     this.tryIt = {
-      session: (answers) => this.startTry(answers),
-      cards: () => {
-        const run = this.trying;
-        if (run?.journey) {
-          return run.journey.card();
-        }
-        return run?.pending ? TRY_LOADING_CARD : "";
-      },
+      session: (answers) => this.runner.start(answers),
+      cards: () => this.runner.cards(),
       onTryClick: (action) => this.onTryClick(action),
       // The Journey card's map is made once and kept: the panel rewrites its markup on every draw.
       kept: [TRY_MAP_SLOT],
-      drawn: (panel) => this.trying?.drawn(panel)
+      drawn: (panel) => this.runner.run?.drawn(panel)
     };
 
     this.documents = {
@@ -1048,8 +890,7 @@ class JourneyBuilderModeImpl implements JourneyBuilderMode {
     // No timer of the mode's outlives it: each would reach for a page that may be gone.
     this.stopFollowingFocus();
     this.cancelOpenStep();
-    this.warmCancel?.();
-    this.warmCancel = undefined;
+    this.runner.cancelWarm();
     this.unlistenClicks();
     this.formOff();
     this.formMutationOff();
@@ -1062,8 +903,7 @@ class JourneyBuilderModeImpl implements JourneyBuilderMode {
     this.entries.clear();
     this.addPopover?.close();
     // A map still loading is dropped when it arrives (ensureMap); a try run, when its chunk does.
-    this.trying?.dispose();
-    this.tryLoad = undefined;
+    this.runner.dispose();
     this.map?.dispose();
     this.map = undefined;
     this.mapLoad = undefined;
@@ -1155,9 +995,10 @@ class JourneyBuilderModeImpl implements JourneyBuilderMode {
     this.logicPending = undefined;
     // Another definition: Try it ends, its journey dropped first, so none of the answers given to
     // the form it replaced are handed back to the canvas.
-    if (this.trying) {
-      this.trying.dispose();
-      this.endTryIt();
+    const run = this.runner.run;
+    if (run) {
+      run.dispose();
+      this.runner.end();
     }
     if (this.active) {
       this.ensureFresh();
@@ -1237,7 +1078,7 @@ class JourneyBuilderModeImpl implements JourneyBuilderMode {
   }
 
   public get previewRuntime(): JourneyPreviewRuntime | undefined {
-    return this.trying?.journey?.runtime;
+    return this.runner.run?.journey?.runtime;
   }
 
   // The Step view's seams with the shell: what a form field placed on the shown step is edited as, and the one Undo.
@@ -2066,7 +1907,7 @@ class JourneyBuilderModeImpl implements JourneyBuilderMode {
    * form from opening, a new tab's included, and the Journey card says so.
    */
   private readonly onLinkClick = (event: Event): void => {
-    const run = this.trying;
+    const run = this.runner.run;
     if (
       run &&
       (event.composedPath() as Array<Partial<HTMLElement>>).some(
@@ -2990,13 +2831,13 @@ class JourneyBuilderModeImpl implements JourneyBuilderMode {
       // Its update redraws the Try panel (`tryRefresh`).
       entry.design?.invalidate();
       if (entry.previewSubject) {
-        this.trying?.follow();
-        this.trying?.journey?.refresh(entry.previewSubject);
+        this.runner.run?.follow();
+        this.runner.run?.journey?.refresh(entry.previewSubject);
       }
       // The map draws again once the change is done (a keystroke's once), or when next shown.
       if (entry.mapSubject) {
         this.map?.refresh(entry.mapSubject, event.live === true);
-        this.trying?.refreshMap(entry.mapSubject, event.live === true);
+        this.runner.run?.refreshMap(entry.mapSubject, event.live === true);
       }
     }
     // `init` is the designer's own seeding; `preview` and `select` leave the journey as it was;
@@ -3293,11 +3134,11 @@ class JourneyBuilderModeImpl implements JourneyBuilderMode {
     }
     // A new tree or new locales rebuild the runtime Try it runs (answers replayed), another
     // locale switches it; its update redraws the Try panel. The canvas draws the form's look.
-    this.trying?.journey?.formChanged();
+    this.runner.run?.journey?.formChanged();
     // The map reads the form too (the names, the conditions in words, what may be hidden): drawn
     // again once this change is done, or, off the page (another tab), when next shown.
     this.map?.refresh();
-    this.trying?.refreshMap();
+    this.runner.run?.refreshMap();
     if (this.active) {
       const selected = this.model.selected();
       const entry = selected ? this.entries.get(selected.id) : undefined;
@@ -3383,379 +3224,14 @@ class JourneyBuilderModeImpl implements JourneyBuilderMode {
     return entry.controller.snapshot();
   }
 
-  // --- the chrome ----------------------------------------------------------------
-
-  // --- Try it ---------------------------------------------
+  // --- Try it and Print ---------------------------------------------
 
   /**
-   * What makes the journey Try it runs, once its chunk is in: the designer loads it (retried
-   * after a failure), one load at a time. Rejects without a designer.
-   */
-  private prepareTry(): Promise<JourneyTrySessionMaker> {
-    if (this.tryMaker) {
-      return Promise.resolve(this.tryMaker);
-    }
-    if (this.tryLoad) {
-      return this.tryLoad;
-    }
-    const designer = this.designer;
-    if (!designer) {
-      return Promise.reject(new Error("The Journeys designer is not loaded"));
-    }
-    const load = designer.prepareTry();
-    this.tryLoad = load;
-    load.then(
-      (maker) => {
-        if (this.tryLoad === load) {
-          this.tryLoad = undefined;
-          this.tryMaker = maker;
-        }
-      },
-      () => {
-        if (this.tryLoad === load) {
-          this.tryLoad = undefined;
-        }
-      }
-    );
-    return load;
-  }
-
-  /**
-   * The chunk loaded ahead while a journey is on the page, once the page is idle, so Try it
-   * (whose session the canvas makes at once) starts on the journey. Quiet: a failure here is
-   * said by the Try it that meets it, which loads it again. Once per journey put on the page, so
-   * a failed load is not tried again on every repaint.
-   */
-  private warmTry(journeyId: string): void {
-    if (this.tryMaker || this.tryLoad || this.tryWarmed === journeyId || !this.designer) {
-      return;
-    }
-    this.tryWarmed = journeyId;
-    // One wait at a time: the chunk is the same whichever journey asked for it.
-    this.warmCancel?.();
-    const run = (): void => {
-      this.warmCancel = undefined;
-      if (!this.disposed) {
-        this.prepareTry().catch(() => undefined);
-      }
-    };
-    const page = globalThis as {
-      requestIdleCallback?: (callback: () => void) => number;
-      cancelIdleCallback?: (handle: number) => void;
-    };
-    if (typeof page.requestIdleCallback === "function") {
-      const handle = page.requestIdleCallback(run);
-      this.warmCancel = () => page.cancelIdleCallback?.(handle);
-    } else {
-      const timer = setTimeout(run, 0);
-      this.warmCancel = () => clearTimeout(timer);
-    }
-  }
-
-  /** The Try panel redrawn and the session's runtime put on the canvas's renderer: the journey moved, restarted or arrived. */
-  private tryRefresh(): void {
-    this.canvas()?.tryRefresh?.();
-  }
-
-  /** Ends Try it from the mode's side (Open this step, a chunk that did not load, another definition): the canvas hands the answers back and disposes the run. */
-  private endTryIt(): void {
-    const canvas = this.canvas();
-    if (canvas?.previewing) {
-      canvas.previewing = false;
-    }
-  }
-
-  /**
-   * Try it starts in the Journeys workspace: the journey on the page runs on the canvas, from
-   * the canvas's answers (kernel JSON). Made at once, as the canvas asks. With the chunk not in
-   * yet, the form runs over the canvas's own preview meanwhile, and the journey takes over when
-   * it comes, started from that store, which holds what was typed in between. A chunk that
-   * cannot load is said once and Try it ends, so the next Try it loads it again.
-   */
-  private startTry(answers: Record<string, unknown>): BuilderTrySession {
-    this.trying?.dispose();
-    let journey: JourneyPreviewSession | undefined;
-    let ended = false;
-    /** The chunk's load this run waits on: one at a time, so a failure is said once. */
-    let waiting = false;
-    /** Set while the journey is first shown: the canvas is mid-paint and draws the panel itself. */
-    let quiet = false;
-    /** The page node Show me asked for before the journey was in. */
-    let wantedPage: string | undefined;
-    const plain = (): RenderHostRuntime | undefined => this.canvas()?.previewRuntime?.();
-    const plainAnswers = (): Record<string, unknown> => {
-      const values = plain()?.state().values as Record<string, unknown> | undefined;
-      return values ? kernelJsonAnswers(values) : answers;
-    };
-    // The journey on the page is read each time: a Try it pressed while the designer builds
-    // starts once it is built, and a designer built again is followed, its typed answers kept.
-    const follow = (late: boolean): void => {
-      const subject = this.builtEntry()?.previewSubject;
-      if (ended || !subject) {
-        return;
-      }
-      if (journey) {
-        if (journey.subject !== subject) {
-          journey.show(subject);
-          // The map draws the designer built now.
-          mountMap(this.canvas()?.shadowRoot);
-        }
-        return;
-      }
-      const make = this.tryMaker;
-      if (!make) {
-        if (!waiting) {
-          waiting = true;
-          this.prepareTry().then(
-            () => {
-              waiting = false;
-              follow(true);
-            },
-            (error: unknown) => {
-              waiting = false;
-              if (!ended && !this.disposed) {
-                this.options.onError?.("The journey preview could not be loaded", error);
-                this.endTryIt();
-              }
-            }
-          );
-        }
-        return;
-      }
-      const previewRuntime = this.options.previewRuntime;
-      // The canvas's store, read now (it holds what was typed while the chunk was coming): its
-      // typed answers alone are replayed, a calculation or a default worked out again.
-      journey = make({
-        form: this.options.form,
-        ...(previewRuntime ? { runtime: previewRuntime } : {}),
-        translations: () => this.options.translations?.(),
-        formTranslations: () => formTranslationsOf(this.options.form),
-        seed: plainAnswers(),
-        typed: plain()?.state().dirty,
-        onUpdate: () => {
-          if (!quiet && this.trying === run) {
-            this.tryRefresh();
-          }
-        },
-        // A move, an answer that changes the path, an edit of the journey: the map's marks follow.
-        onPath: () => syncMap(),
-        onError: (message, cause) => this.options.onError?.(message, cause)
-      });
-      quiet = !late;
-      try {
-        journey.show(subject);
-      } finally {
-        quiet = false;
-      }
-      loadMap();
-      // A page Show me asked for while the journey was coming.
-      if (wantedPage !== undefined && journey.runtime) {
-        const nodeId = wantedPage;
-        wantedPage = undefined;
-        goTo(journey.runtime, nodeId);
-      }
-    };
-    /** Show me's move to a page of the path: at once and without hooks, as an error's move is (the runtime's own `"error"` direction). */
-    const goTo = (runtime: JourneyPreviewRuntime, nodeId: string): void => {
-      if (runtime.journeyView()?.pageId === nodeId || !runtime.goToPage) {
-        return;
-      }
-      void runtime.goToPage(nodeId, { direction: "error" }).catch(() => undefined);
-    };
-    // The map in the Journey card: the real map, read-only, in the
-    // card's kept slot, loaded when Try it first runs a journey (the map chunk is the designer's
-    // to load, and Try it's own chunk imports none of it). The path it marks is the session's:
-    // the step the person is on and the ways taken, set again on every move and every change.
-    let map: JourneyMap | undefined;
-    let mapLoading = false;
-    const syncMap = (): void => {
-      map?.setState(journey?.mapState());
-    };
-    /** The map into the card's slot (once), styled in the slot's root, drawn for the journey on the page, marked. */
-    const mountMap = (within: ParentNode | null | undefined): void => {
-      const slot = within?.querySelector<HTMLElement>(`[${TRY_MAP_SLOT}]`);
-      const subject = this.builtEntry()?.mapSubject;
-      if (!map || !slot || !subject) {
-        return;
-      }
-      if (map.element.parentElement !== slot) {
-        slot.append(map.element);
-      }
-      map.stylesInto(slot.getRootNode() as ShadowRoot | Document);
-      if (!map.visible || map.subject !== subject) {
-        map.show(subject);
-      }
-      syncMap();
-    };
-    const loadMap = (): void => {
-      const designer = this.designer;
-      // No page to put a map on (a server-side or headless run): the card is the same without it.
-      if (map || mapLoading || ended || !journey || !designer || typeof document === "undefined") {
-        return;
-      }
-      mapLoading = true;
-      designer
-        .createMap({
-          layout: this.mapLayoutValue,
-          readOnly: true,
-          // The picture and its counts line only: the card's window has no room for
-          // the direction and zoom buttons; the slot scrolls, and the map keeps the current step in view.
-          controls: false,
-          // The map's own stage is the card's window: it scrolls below the counts line, which stays
-          // above it rather than over the steps; the map measures and scrolls within it alone.
-          scroller: (element) => element.querySelector<HTMLElement>("[data-map-stage]"),
-          onLayout: (layout) => {
-            this.mapLayoutValue = normalizeJourneyMapLayout(layout);
-            this.writeMapLayout();
-            this.map?.setLayout(this.mapLayoutValue);
-          },
-          onError: (message, cause) => this.options.onError?.(message, cause)
-        })
-        .then(
-          (made) => {
-            mapLoading = false;
-            if (ended || this.disposed) {
-              made.dispose();
-              return;
-            }
-            map = made;
-            mountMap(this.canvas()?.shadowRoot);
-          },
-          (error: unknown) => {
-            // Said once; the card is the same without its map, and the next Try it loads it again.
-            mapLoading = false;
-            if (!ended && !this.disposed) {
-              this.options.onError?.("The journey map could not be loaded", error);
-            }
-          }
-        );
-    };
-    /** The journey, once it is in: what Submit and the checks wait for when pressed while it loads. */
-    const started = async (): Promise<JourneyPreviewSession | undefined> => {
-      if (!journey && !ended) {
-        await this.prepareTry().catch(() => undefined);
-      }
-      return journey;
-    };
-    const run: JourneyTryRun = {
-      get journey() {
-        return journey;
-      },
-      get pending() {
-        return !journey && !ended;
-      },
-      get runtime() {
-        return (journey?.runtime ?? plain()) as RenderHostRuntime;
-      },
-      answers: () => (journey?.runtime ? journey.answers() : plainAnswers()),
-      // No journey to check it against (it could not load, or the run ended): no verdict.
-      submit: async () => (await started())?.submit() ?? { problems: [], unjudged: true as const },
-      check: async () => (await started())?.check() ?? [],
-      refresh: () => journey?.refresh(),
-      restart: () => journey?.restart(),
-      // Show me: the page a test's step is on, by the journey's page id; the preview runs it under its node.
-      showPage: (pageId) => {
-        const subject = this.builtEntry()?.previewSubject;
-        if (!subject) {
-          return;
-        }
-        if (journey && journey.subject !== subject) {
-          journey.show(subject);
-        }
-        const nodeId = tryPageNodes(subject).find((node) => tryPageIdOf(subject, node) === pageId)?.id;
-        if (nodeId === undefined) {
-          return;
-        }
-        const runtime = journey?.runtime;
-        if (!runtime) {
-          // The journey is still on its way: it goes there once it is shown.
-          wantedPage = nodeId;
-          return;
-        }
-        goTo(runtime, nodeId);
-      },
-      // Record and Assert this name a page as a test does: the node the preview runs it under, read back as its page id.
-      pageIdOf: (runtimePageId: string) => {
-        const subject = journey?.subject ?? this.builtEntry()?.previewSubject;
-        const node = subject ? tryPageNodes(subject).find((candidate) => candidate.id === runtimePageId) : undefined;
-        return subject && node ? tryPageIdOf(subject, node) : undefined;
-      },
-      // An agent's way in: the journey once it runs (what Submit and the
-      // checks wait for), and a page's node from its page id, the lookup Show me makes.
-      ready: () => started().then(() => undefined),
-      nodeIdOf: (pageId: string) => {
-        const subject = journey?.subject ?? this.builtEntry()?.previewSubject;
-        return subject ? tryPageNodes(subject).find((node) => tryPageIdOf(subject, node) === pageId)?.id : undefined;
-      },
-      follow: () => follow(true),
-      drawn: (panel) => mountMap(panel),
-      refreshMap: (changed, live) => {
-        map?.refresh(changed, live);
-        // The runtime's routes may have moved with the edit: the marks are the new path's.
-        syncMap();
-      },
-      dispose: () => {
-        ended = true;
-        map?.dispose();
-        map = undefined;
-        journey?.dispose();
-        journey = undefined;
-        if (this.trying === run) {
-          this.trying = undefined;
-        }
-      }
-    };
-    this.trying = run;
-    follow(false);
-    return run;
-  }
-
-  /**
-   * The Print workspace's journey (BuilderMode.printSession): the journey the form opens as, run
-   * by the same maker Try it's journey is (`prepareTry`) over the same subject, from `answers`
-   * alone (every one replayed). Its own: Try it's run (`this.trying`) is never read, ended or
-   * replaced, and the canvas never hears of it. The designer and the subject are made for it when
-   * the Journeys workspace has not been opened yet; nothing of the run reaches the definition.
+   * The Print workspace's journey (BuilderMode.printSession): the journey the form opens as, run by
+   * the maker Try it's journey is ({@link JourneyTryRunner.printSession}).
    */
   public printSession(answers: Record<string, unknown>): BuilderPrintSession {
-    let journey: JourneyPreviewSession | undefined;
-    let ended = false;
-    const start = async (): Promise<void> => {
-      try {
-        const designer = await this.ensureDesigner();
-        const make = await this.prepareTry();
-        const subject = ended || this.disposed ? undefined : this.printSubject(designer);
-        if (!subject) {
-          return;
-        }
-        const previewRuntime = this.options.previewRuntime;
-        journey = make({
-          form: this.options.form,
-          ...(previewRuntime ? { runtime: previewRuntime } : {}),
-          translations: () => this.options.translations?.(),
-          formTranslations: () => formTranslationsOf(this.options.form),
-          seed: answers,
-          onError: (message, cause) => this.options.onError?.(message, cause)
-        });
-        journey.show(subject);
-      } catch {
-        // A designer or a chunk that will not load: the form prints whole.
-        journey?.dispose();
-        journey = undefined;
-      }
-    };
-    const started = start();
-    return {
-      get runtime() {
-        return ended ? undefined : (journey?.runtime as RenderHostRuntime | undefined);
-      },
-      ready: () => started,
-      dispose: () => {
-        ended = true;
-        journey?.dispose();
-        journey = undefined;
-      }
-    };
+    return this.runner.printSession(answers);
   }
 
   /** What a print runs: the journey the form opens as, its designer built for it if it was not (the page on show is left as it is). */
@@ -3774,7 +3250,7 @@ class JourneyBuilderModeImpl implements JourneyBuilderMode {
 
   /** A `data-try-mode-action` pressed on the Journey card. */
   private onTryClick(action: string): void {
-    const journey = this.trying?.journey;
+    const journey = this.runner.run?.journey;
     if (action === "restart") {
       // Its update redraws the panel and hands the canvas the new runtime.
       journey?.restart();
@@ -3783,7 +3259,7 @@ class JourneyBuilderModeImpl implements JourneyBuilderMode {
     if (action === "open-step") {
       // The step the person is on, by its node; Try it ends first, so the workspace's own canvas is back.
       const nodeId = journey?.runtime?.journeyView()?.pageId;
-      this.endTryIt();
+      this.runner.end();
       if (nodeId !== undefined) {
         // Focus to the bar's pressed Map | Step button at once (the button pressed went with the
         // Try panel); the step opens once the exit repaint has landed.
@@ -4501,8 +3977,8 @@ class JourneyBuilderModeImpl implements JourneyBuilderMode {
       // A journey on the page: Try it's chunk comes ahead, so Try it starts on the journey, and
       // a Try it running follows the journey's designer (built since, or built again).
       if (entry?.built) {
-        this.warmTry(selected.id);
-        this.trying?.follow();
+        this.runner.warm(selected.id);
+        this.runner.run?.follow();
       }
       if (this.viewValue === "map" && entry?.built && entry.mapSubject && typeof document !== "undefined") {
         this.applyMap(context, entry.mapSubject);
