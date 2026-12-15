@@ -31,6 +31,10 @@ whatever `datum.runtime.fail_fast` says. Any other failure to bring the runtime 
 default), or else leaves the start done with the `runtime` health component down and its reason, so the routes answer
 503 until `recheck()` succeeds. Either way a failed start undoes what it built (the runtime is closed, no thread is
 left).
+
+The capability-specific parts of a start (its checks, its services, the run observation, the health components and
+`info()`'s capabilities) live in `datum_core._datum`, one module per capability, each reading this class through a
+narrow protocol of its public seams.
 """
 
 import logging
@@ -43,11 +47,7 @@ from typing import TYPE_CHECKING, Final, TypedDict
 from zoneinfo import ZoneInfo
 
 from datum_core._datum.observation import ObservedSandbox, observe_pdf
-from datum_core._datum.pdf import (
-    pdf_health,
-    pdf_on,
-    pdf_reported,
-)
+from datum_core._datum.pdf import pdf_health, pdf_on, pdf_reported
 from datum_core._datum.report import capabilities, forms_health, store_health, throttle_health
 from datum_core._datum.running import Running
 from datum_core._datum.services import asset_catalog, build_services, form_locations
@@ -55,22 +55,11 @@ from datum_core._datum.start_checks import start_checks
 from datum_core._datum.state import LIFESPAN_NOT_RUN, Phase
 from datum_core._datum.tsa import tsa_health, tsa_on
 from datum_core.bindings import HostBindings
-from datum_core.builder import (
-    BuilderSaveCustomizer,
-    BuilderSaveValidator,
-    BuilderService,
-)
-from datum_core.checks import (
-    log_checks,
-    silence,
-)
+from datum_core.builder import BuilderSaveCustomizer, BuilderSaveValidator, BuilderService
+from datum_core.checks import log_checks, silence
 from datum_core.config import DatumConfig
 from datum_core.config.sandbox import sandbox_settings
-from datum_core.events import (
-    DatumRuntimeReadyEvent,
-    EventDispatcher,
-    ListenerEntry,
-)
+from datum_core.events import DatumRuntimeReadyEvent, EventDispatcher, ListenerEntry
 from datum_core.forms import (
     DataSourceProvider,
     DataSourceService,
@@ -87,11 +76,7 @@ from datum_core.hooks import Awaiter
 from datum_core.http import HttpAnswer
 from datum_core.http.assets import RESOURCE_PACKAGES, AssetCatalog, AssetSource, WithheldAssets
 from datum_core.http.assets import agree_build_ids as agree_resource_build_ids
-from datum_core.observe import (
-    CORE_VERSION,
-    quiet,
-    watch_slots,
-)
+from datum_core.observe import CORE_VERSION, quiet, watch_slots
 from datum_core.stores.memory import (
     MemoryDefinitionSnapshotStore,
     MemoryFormDefinitionRepository,
