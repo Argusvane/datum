@@ -131,7 +131,6 @@ import type {
   BuilderModeContext,
   BuilderModeChoice,
   BuilderModeFinding,
-  BuilderModeFormFieldRow,
   BuilderModeFormFields,
   BuilderModeHistory,
   BuilderModeInspection,
@@ -209,6 +208,7 @@ import { hold, holds, whileHeld } from "../held.js";
 import { Listeners } from "../listeners.js";
 import { idleRoot, journeyNodeAfterRemoval, writtenPages, pageRenames } from "./journey-mode-entry.js";
 import type { JourneyEntry } from "./journey-mode-entry.js";
+import { JourneyModePanels } from "./journey-mode-panels.js";
 import { JourneyModeTranslations, titleCarry } from "./journey-mode-translations.js";
 import { JourneyLogicRules } from "./journey-logic-rules.js";
 import { JourneyTryRunner, TRY_MAP_SLOT, type TryCanvas } from "./journey-try-runner.js";
@@ -572,6 +572,11 @@ class JourneyBuilderModeImpl implements JourneyBuilderMode {
   public readonly documents: BuilderDocuments;
   public readonly formSettings: BuilderFormSettings;
   public readonly tryIt: BuilderModeTryIt;
+  /**
+   * The Form fields panel: offered while the Step view is up, listing the form's fields with
+   * where the journey asks each; a click or a drag from it places the field on the step shown.
+   */
+  public readonly formFields: BuilderModeFormFields;
 
   private readonly options: JourneyBuilderModeOptions;
   private readonly model: JourneyModeModel;
@@ -605,6 +610,8 @@ class JourneyBuilderModeImpl implements JourneyBuilderMode {
   private readonly formOff: () => void;
   /** The Logic workspace's way to edit this mode's Go to rules (`logic-journey-host.ts`), registered under the form's controller. */
   private readonly logicOff: () => void;
+  /** The findings card and the Form fields panel. */
+  private readonly panels: JourneyModePanels;
   /** The Go to rules as the Logic workspace edits them, and the ways to it from the map and the Logic tab. */
   private readonly logic: JourneyLogicRules;
 
@@ -618,10 +625,6 @@ class JourneyBuilderModeImpl implements JourneyBuilderMode {
   /** The step node the Step view opens on when it next goes up (the map's Open): taken once. */
   private stepAt: string | undefined;
   private readonly inspectionListeners = new Listeners();
-  private readonly findingsListeners = new Listeners();
-  private findingsSignature = "";
-  private readonly fieldsListeners = new Listeners();
-  private fieldsSignature = "";
   private readonly historyListeners = new Listeners();
   /** The form's steps made while a journey is on the page, reached from there ({@link formStepsOnPage}). */
   private readonly formSteps = formStepsOnPage(
@@ -672,6 +675,14 @@ class JourneyBuilderModeImpl implements JourneyBuilderMode {
     this.given = options.journey;
     this.model = new JourneyModeModel(options.journey, options.journeyId);
     this.seedOpensAsJourney = isRecord(options.journey) && options.journey.opensAs === "journey";
+    this.panels = new JourneyModePanels({
+      designer: () => this.designer,
+      builtEntry: () => this.builtEntry(),
+      stepNow: () => this.stepNow(),
+      rootChoices: () => this.rootChoices(),
+      runFix: (entry, fix) => this.runFix(entry, fix)
+    });
+    this.formFields = this.panels.formFields;
     this.translations = new JourneyModeTranslations({
       form: options.form,
       model: this.model,
@@ -1107,27 +1118,15 @@ class JourneyBuilderModeImpl implements JourneyBuilderMode {
     return this.historyListeners.add(listener);
   }
 
-  // The Journey panel's findings card and the Form fields panel.
+  // The Journey panel's findings card and the Form fields panel (journey-mode-panels.ts).
 
-  /**
-   * What the journey on the page needs put right: its check's findings, errors first, with the
-   * fixes the card offers. Empty while there is no built journey (the card is not drawn).
-   */
+  /** What the journey on the page needs put right, with the fixes the card offers. */
   public findings(): readonly BuilderModeFinding[] {
-    const entry = this.builtEntry();
-    const designer = this.designer;
-    if (!entry?.design || !designer) {
-      return [];
-    }
-    return designer.findingEntries(entry.design.view()).map((found) => ({
-      id: found.id,
-      severity: found.severity,
-      message: found.message,
-      ...(found.nodeId !== undefined
-        ? { select: () => void entry.controller.requestSelect(found.nodeId as string) }
-        : {}),
-      fixes: found.fixes.map((fix) => ({ id: fix.kind, label: fix.label, run: () => this.runFix(entry, fix) }))
-    }));
+    return this.panels.findings();
+  }
+
+  public subscribeFindings(listener: () => void): () => void {
+    return this.panels.subscribeFindings(listener);
   }
 
   /**
@@ -1166,10 +1165,6 @@ class JourneyBuilderModeImpl implements JourneyBuilderMode {
     ];
   }
 
-  public subscribeFindings(listener: () => void): () => void {
-    return this.findingsListeners.add(listener);
-  }
-
   /** One fix of a finding: the same writes the cards' fix-its made, each one undo step; "fill" only selects. */
   private runFix(entry: JourneyEntry, fix: JourneyFindingFix): void {
     const failed = (what: string) => (error: unknown) => this.options.onError?.(what, error);
@@ -1200,113 +1195,6 @@ class JourneyBuilderModeImpl implements JourneyBuilderMode {
         index: (tree.children?.[JOURNEY_PAGES_SLOT] ?? []).length
       });
     }
-  }
-
-  /**
-   * The Form fields panel: offered while the Step view is up, listing the form's fields with
-   * where the journey asks each; a click or a drag from it places the field on the step shown.
-   */
-  public readonly formFields: BuilderModeFormFields = {
-    offered: () => this.stepNow() !== undefined,
-    rows: () => this.fieldRows(),
-    refusal: () => this.placeRefusal(),
-    add: (componentId) => this.placeOnShownStep(componentId),
-    // A drop on the canvas makes the placement as the palette's Form field does: the canvas's own drop of that type.
-    drag: (componentId) =>
-      this.stepNow() !== undefined && componentId !== "" && this.placeRefusal() === undefined
-        ? { type: JOURNEY_FIELD_TYPE, configuration: { componentId } }
-        : undefined,
-    subscribe: (listener) => this.fieldsListeners.add(listener)
-  };
-
-  private fieldRows(): readonly BuilderModeFormFieldRow[] {
-    const entry = this.builtEntry();
-    const designer = this.designer;
-    const step = this.stepNow();
-    if (!entry?.design || !designer || !step) {
-      return [];
-    }
-    return designer.fieldRows(entry.design.view(), step.shown(), entry.id);
-  }
-
-  /** Why the step shown takes no form field (a Check answers or an exit step), worded; `undefined` when it takes them. */
-  private placeRefusal(): string | undefined {
-    const entry = this.builtEntry();
-    const shown = this.stepNow()?.shown();
-    return entry && this.designer && shown !== undefined
-      ? this.designer.placeRefusal(entry.controller.snapshot(), shown)
-      : undefined;
-  }
-
-  /** One placement of `componentId` on the step shown, in one undo step, through the unsaved-edits guard. */
-  private placeOnShownStep(componentId: string): boolean {
-    const entry = this.builtEntry();
-    const designer = this.designer;
-    const shown = this.stepNow()?.shown();
-    if (!entry || !designer || shown === undefined || componentId === "" || this.placeRefusal() !== undefined) {
-      return false;
-    }
-    // On this step already: shown as such in the panel, and never placed twice.
-    if (this.fieldRows().some((row) => row.id === componentId && row.where === "here")) {
-      return false;
-    }
-    const controller = entry.controller;
-    let placed = false;
-    // The step's own Undo: one entry on the journey's controller, which the Step view's history orders with the form's.
-    controller.requestInsertComponents(
-      () => designer.placeEntries(controller.snapshot(), componentId, shown, entry.pageIds, entry.references),
-      {
-        select: "none",
-        onResult: (result) => {
-          placed = result.ok && result.ids.length > 0;
-        }
-      }
-    );
-    return placed;
-  }
-
-  /** The panels the mode feeds read what moved: told once each, only when what they would draw changed. */
-  private syncPanels(): void {
-    this.notifyFindings();
-    this.notifyFields();
-  }
-
-  private notifyFindings(): void {
-    if (this.findingsListeners.size === 0) {
-      return;
-    }
-    const signature = JSON.stringify([
-      this.findings().map((found) => [
-        found.id,
-        found.severity,
-        found.message,
-        found.select !== undefined,
-        found.fixes.map((fix) => [fix.id, fix.label])
-      ]),
-      this.rootChoices().map((choice) => [choice.id, choice.label, choice.choices, choice.value()])
-    ]);
-    if (signature === this.findingsSignature) {
-      return;
-    }
-    this.findingsSignature = signature;
-    this.findingsListeners.notify();
-  }
-
-  private notifyFields(): void {
-    if (this.fieldsListeners.size === 0) {
-      return;
-    }
-    const signature = JSON.stringify([
-      this.formFields.offered(),
-      this.stepNow()?.shown() ?? null,
-      this.fieldRows(),
-      this.placeRefusal() ?? null
-    ]);
-    if (signature === this.fieldsSignature) {
-      return;
-    }
-    this.fieldsSignature = signature;
-    this.fieldsListeners.notify();
   }
 
   public get opensAs(): JourneyOpensAs {
@@ -2329,7 +2217,7 @@ class JourneyBuilderModeImpl implements JourneyBuilderMode {
   private syncControls(): void {
     this.logic.notify();
     this.syncViews();
-    this.syncPanels();
+    this.panels.sync();
     const documents = this.signatureOfDocuments();
     if (documents !== this.documentsSignature) {
       this.documentsSignature = documents;
@@ -2986,7 +2874,7 @@ class JourneyBuilderModeImpl implements JourneyBuilderMode {
 
   /** Tells the shell what the Step view answers (the inspector's routing, the Undo) may have moved. */
   private stepChanged(): void {
-    this.syncPanels();
+    this.panels.sync();
     this.inspectionListeners.notify();
     this.historyListeners.notify();
   }
