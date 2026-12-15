@@ -70,11 +70,15 @@ jobs:
           cache: maven
           cache-dependency-path: integrations/jvm/**/pom.xml
 
-      # The runtime module up to generate-sources, with the modules it depends on: the download of the pinned
-      # qjs-wasi.wasm and the Endive compile. No assets are generated (that is the reactor's generate-resources).
+      # The runtime module up to compile, with the modules it depends on: the download of the pinned qjs-wasi.wasm
+      # and the Endive compile. Not generate-sources: the stack guard's exec at initialize resolves the module's
+      # dependencies, and a reactor module resolves only once it is compiled, so an earlier phase fails on every
+      # cache miss. No assets are generated (that is the reactor's generate-resources), so the enforcer is skipped
+      # here: its require-assets rule would stop datum-programs and datum-sandbox-tck. Only the Endive output is
+      # kept from this job; the jvm job builds over it with every rule on.
       - name: Compile the QuickJS runtime
         if: steps.cache.outputs.cache-hit != 'true'
-        run: ./mvnw -B -ntp -pl libs/datum-sandbox-endive -am -Ddatum.assets.skip=true generate-sources
+        run: ./mvnw -B -ntp -pl libs/datum-sandbox-endive -am -Ddatum.assets.skip=true -Denforcer.skip=true compile
         working-directory: integrations/jvm
 
   jvm:
