@@ -36,7 +36,12 @@ class GuardHook(BuildHookInterface):  # type: ignore[type-arg]
         if recorded != declared:
             raise RuntimeError(f"{name}: version {declared} disagrees with datum-build.json ({recorded!r}); {_HINT}")
 
-        candidates = project.get("tool", {}).get("datum-build", {}).get("manifest", [])
+        settings = project.get("tool", {}).get("datum-build", {})
+        for required in settings.get("required", []):
+            if not (package / required).is_file():
+                raise RuntimeError(f"{name}: generated file missing: {(package / required).relative_to(root)}; {_HINT}")
+
+        candidates = settings.get("manifest", [])
         if candidates and not any((package / c).is_file() for c in candidates):
             raise RuntimeError(
                 f"{name}: generated file missing: manifest.json under {package.relative_to(root)} "

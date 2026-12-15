@@ -28,6 +28,8 @@ RESOURCE = {
     "argusvane-datum-assets-ui",
     "argusvane-datum-assets-pdf",
 }
+GENERATED = {"argusvane-datum-fastapi": ("datum_fastapi/endpoint-catalog.json",)}
+"""Generated files a wheel must carry beyond datum-build.json and manifest.json (the asset build writes them)."""
 ABI_FLOORS = {"sandboxAbi": (1, 0, 0), "pdfAbi": (1, 0, 0)}
 LICENCE_FILES = ("LICENSE", "NOTICE")
 ARGUMENTS = 3
@@ -78,6 +80,7 @@ def _wheel_problems(name: str, package: str, version: str, wheel: Path, build_id
             build_ids.add(str(record.get("buildId")))
     if name in RESOURCE and f"{package}/manifest.json" not in names:
         problems.append(f"{name}: wheel has no {package}/manifest.json")
+    problems.extend(f"{name}: wheel has no {path}" for path in GENERATED.get(name, ()) if path not in names)
     return problems
 
 

@@ -6,23 +6,28 @@ pydantic models (`DatumWireModel`) so FastAPI registers them under `components.s
 supplies the status phrases; `datum_core.http.error_envelope_schema` is the framework-free twin of the models for a
 caller that has no FastAPI. Nothing here iterates the application's routes or sets `generate_unique_id_function`.
 
-The route tables below are the catalog's rows for the routes this binding serves (`integrations/shared/
-endpoint-catalog.json`); the drift test holds them to the catalog. Every operation also documents `500`, `503` and a
-`default` response: the default is what keeps FastAPI from adding its own `422` (it adds that only when no `422`,
-`4XX` or `default` is documented), and Datum answers a bad parameter as `400 bad_request`. A route that takes a body
-adds the catalog's body defaults (400, 413, 415, 422) and a POST its `429`; the builder's two saves (`saveForm`,
+Each operation's statuses, codes and response headers, its method, path and tag, the shared headers, the `If-Match`
+parameter and the default responses are read from the endpoint catalog this distribution ships
+(`datum_fastapi.endpoint_catalog`, the asset build's copy of `integrations/shared/endpoint-catalog.json`), the way the
+Spring binding's customizer reads them. `OPERATIONS` holds only what the catalog does not: the summaries and
+descriptions, the request and success bodies, the per-status words that differ from the generic ones, and the codes
+and headers this binding documents beyond the catalog's (each named where it is added; the drift test holds them to a
+named allowance). Every operation also documents the catalog's `always` defaults (`500`, `503`) and a `default`
+response: the default is what keeps FastAPI from adding its own `422` (it adds that only when no `422`, `4XX` or
+`default` is documented), and Datum answers a bad parameter as `400 bad_request`. A route that takes a body adds the
+catalog's body defaults (400, 413, 415, 422) and a POST its `429`; the builder's two saves (`saveForm`,
 `saveFormTranslations`) are PUTs, so they document no `429`, and they carry the catalog's `If-Match` header parameter
 (`IfMatch`), which `createForm` does not.
 
 The PDF routes (`routers.pdf`) document raw bodies: `{document, layoutId?}` JSON for the three that print and a
 binary `application/pdf` for verify, which still takes the catalog's body defaults. The three that print document their
 500 as `internal` and `signature` (a seal not made), the one 500 code beyond the catalog's. The printing routes answer a
-binary PDF with `X-Page-Count` and the headers the kit reads beyond the catalog (`X-Signed-By`, `X-Signature-Field`,
-`X-Datum-Layout`, `X-Datum-Pdf-Theme`; the drift test names them as an allowance); verify answers the catalog's
-`PdfVerifyReport` with its
-`PdfSignatureVerdict` and `PdfTrustPolicySummary` (models here, registered under `components.schemas` by name); the
-server's certificate answers PEM text. The routes that write their own bytes (the PDF, PEM and timestamp answers) have
-no JSON response class, so their JSON refusals are documented under `application/json`, with a note in problem mode.
+binary PDF with the catalog's `X-Page-Count` and the headers the kit reads beyond it (`X-Signed-By`,
+`X-Signature-Field`, `X-Datum-Layout`, `X-Datum-Pdf-Theme`; the drift test names them as an allowance); verify
+answers the catalog's `PdfVerifyReport` with its `PdfSignatureVerdict` and `PdfTrustPolicySummary` (models here,
+registered under `components.schemas` by name); the server's certificate answers PEM text. The routes that write
+their own bytes (the PDF, PEM and timestamp answers) have no JSON response class, so their JSON refusals are
+documented under `application/json`, with a note in problem mode.
 """
 
 import copy
@@ -49,6 +54,13 @@ from datum_core.http.timestamp import (
     QUERY_MEDIA_TYPES,
     REPLY_MEDIA_TYPE,
 )
+from datum_fastapi.endpoint_catalog import (
+    CatalogEndpoint,
+    CatalogHeader,
+    CatalogResponse,
+    CatalogStatus,
+    endpoint_catalog,
+)
 
 __all__ = [
     "DATUM_OPENAPI_TAGS",
@@ -73,31 +85,20 @@ PROBLEM_JSON: Final = "application/problem+json"
 _REFUSED_BY_APPLICATION: Final = (
     "Refused by the application's own security (access.denied); Datum adds no authentication of its own."
 )
-_ETAG: Final = {"ETag": {"description": "The strong entity tag of the representation.", "schema": {"type": "string"}}}
-_RETRY_AFTER: Final = {
-    "Retry-After": {
-        "description": "Seconds to wait before trying again. On a 503 only server.busy carries it.",
-        "schema": {"type": "integer", "minimum": 0},
-    }
-}
-_BUILDER_HEADERS: Final = {
-    "Location": {
-        "description": "Where the created form's full definition is read.",
-        "schema": {"type": "string"},
-    },
-    "X-Datum-Removed-Locales": {
-        "description": "The locales a save removed, comma separated.",
-        "schema": {"type": "string"},
-    },
-}
+_CATALOG: Final = endpoint_catalog()
+_RETRY_AFTER: Final = "Retry-After"
+_CACHE_CONTROL: Final = "Cache-Control"
+_CATALOG_TAG_PREFIX: Final = "datum-"
+"""The prefix of the catalog's tag names, which the `tag_prefix` setting replaces."""
+_IF_MATCH: Final = _CATALOG.parameter("IfMatch")
 IF_MATCH_PARAMETER: Final = {
-    "name": "If-Match",
+    "name": _IF_MATCH.name,
     "in": "header",
     "required": False,
-    "description": "The ETag of the version being replaced; a stale one answers 409.",
-    "schema": {"type": "string"},
+    "description": _IF_MATCH.description,
+    "schema": {"type": _IF_MATCH.type},
 }
-"""The catalog's `IfMatch` parameter, description verbatim, documented on `saveForm` and `saveFormTranslations`."""
+"""The catalog's `IfMatch` parameter, documented on `saveForm` and `saveFormTranslations`."""
 
 
 # ---- the error bodies --------------------------------------------------------------------------------------------
@@ -214,17 +215,7 @@ DATUM_OPENAPI_TAGS: Final = openapi_tags()
 """The tag descriptions under the default prefix; pass it as `FastAPI(openapi_tags=DATUM_OPENAPI_TAGS)`."""
 
 
-# ---- the route tables --------------------------------------------------------------------------------------------
-type _Row = tuple[int, tuple[str, ...], tuple[str, ...]]
-"""(status, codes, headers): one status of a catalog row."""
-
-_NOT_FOUND: Final = ("form.notFound",)
-_UNAVAILABLE: Final = ("server.unavailable", "server.busy")
-_SERVICE_UNAVAILABLE: Final = ("server.unavailable", "server.busy", "validator_unavailable", "data_source.unavailable")
-_RUN_FAILED: Final = ("wasm.execution_error", "outcome_too_large", "definition.tooDeep")
-"""A run that gave no verdict: 503 with the code, never 422 or 500, and no Retry-After."""
-_INSPECT_UNAVAILABLE: Final = (*_UNAVAILABLE, "wasm.execution_error", "outcome_too_large")
-_JUDGING_UNAVAILABLE: Final = (*_SERVICE_UNAVAILABLE, *_RUN_FAILED)
+# ---- what this binding documents beyond the catalog ----------------------------------------------------------------
 _JUDGING_503: Final[Mapping[int, Mapping[str, Any]]] = {
     503: {
         "description": (
@@ -239,34 +230,42 @@ _JUDGING_503: Final[Mapping[int, Mapping[str, Any]]] = {
 
 @dataclass(frozen=True, slots=True)
 class OperationDoc:
-    """What the catalog says about one operation: its words, its statuses and its success body."""
+    """What this binding says about one operation beyond the catalog: its words, its bodies, its own additions.
+
+    The statuses, their codes and headers, the method, the path and the tag are the catalog's
+    (`datum_fastapi.endpoint_catalog`); `codes`, `headers` and `cache_control` add to them, never replace them.
+    """
 
     summary: str
     description: str
-    rows: tuple[_Row, ...]
     success: Mapping[str, Any]
     request: Mapping[str, Any] | None = None
-    """The JSON schema of a raw request body, or `None` for a route that takes none (a body route adds its own rows)."""
-    method: str = "GET"
-    """The operation's method: a POST that takes a body also documents the catalog's `429`."""
+    """The JSON schema of a raw request body, or `None` for a route that takes none or one that is not JSON."""
     if_match: bool = False
     """Whether the operation takes the catalog's `If-Match` header parameter (the builder's two saves)."""
     request_content: Mapping[str, Any] | None = None
-    """The whole `content` of a raw request body that is not JSON (the timestamp query), replacing `request`."""
+    """The whole `content` of a raw request body that is not JSON (the timestamp query, a PDF), replacing `request`."""
     replies: Mapping[int, Mapping[str, Any]] = field(default_factory=dict)
     """Per-status words, header names and `content` that replace the generic entry (the timestamp server answers text
     and DER, not the JSON error body); `errors: True` keeps the JSON error model beside the given content."""
     raw: bool = False
     """Whether the route writes its own bytes (no JSON response class, no problem-details media type)."""
-    body: bool = False
-    """Whether a route whose body is not JSON (`request_content`) still documents the catalog's body defaults."""
+    body_defaults: bool = True
+    """Whether a route the catalog says takes a body documents the catalog's body defaults (the timestamp server's
+    refusals are its own, so it does not)."""
+    codes: Mapping[int, tuple[str, ...]] = field(default_factory=dict[int, tuple[str, ...]])
+    """Codes this binding answers beyond the catalog's, by status: added to the catalog's row, or to the default row of
+    that status, which then takes its place among the catalog's rows."""
+    headers: Mapping[int, tuple[str, ...]] = field(default_factory=dict[int, tuple[str, ...]])
+    """Response headers this binding sends beyond the catalog's, by status, documented after them."""
+    cache_control: frozenset[int] | Literal["listed"] = frozenset()
+    """The statuses whose answers document `Cache-Control` (first); `listed` is every status the catalog lists."""
     success_model: type[DatumWireModel] | None = None
     """The model of the success body, registered under `components.schemas` (the verify report)."""
 
-    @property
-    def takes_body(self) -> bool:
+    def takes_body(self, endpoint: CatalogEndpoint) -> bool:
         """Whether the route documents the catalog's body defaults (and, as a POST, its `429`)."""
-        return self.request is not None or self.body
+        return endpoint.body and self.body_defaults
 
 
 _DEFINITION_BODY: Final = {JSON: {"schema": {"type": "object", "additionalProperties": True}}}
@@ -535,8 +534,11 @@ _TEXT: Final = "text/plain"
 _TEXT_BODY: Final = {_TEXT: {"schema": {"type": "string"}}}
 _REPLY_BODY: Final = {REPLY_MEDIA_TYPE: {"schema": _BINARY}}
 _QUERY_BODY: Final = {media_type: {"schema": _BINARY} for media_type in QUERY_MEDIA_TYPES}
-_CERTIFICATE_HEADERS: Final = ("Cache-Control",)
 _TSA_WORDS: Final = "Public: it has its own client-key rule, and no cookie, session or application state is read."
+_SUCCESS_CACHE: Final = frozenset({200})
+"""`Cache-Control` on the 200 alone (the timestamp certificates, the printed PDFs); the catalog lists it nowhere."""
+_CERTIFICATE_CODES: Final = {503: ("server.unavailable",)}
+"""The timestamp certificates' 503 is the started guard's `server.unavailable`, which the catalog's row leaves empty."""
 
 _PDF_BODY: Final = {PDF_MEDIA_TYPE: {"schema": _BINARY}}
 _PRINTED_DOCUMENT: Final[dict[str, Any]] = {
@@ -566,23 +568,18 @@ _FILL_REQUEST: Final[dict[str, Any]] = {
     },
     "required": ["document", "layoutId"],
 }
-_PRINTED_HEADERS: Final = (
-    "Cache-Control",
-    "X-Page-Count",
-    "X-Signed-By",
-    "X-Signature-Field",
-    "X-Datum-Layout",
-    "X-Datum-Pdf-Theme",
-)
-_PDF_400: Final = ("bad_request", "bad_document")
+_PRINTED_HEADERS: Final = ("X-Signed-By", "X-Signature-Field", "X-Datum-Layout", "X-Datum-Pdf-Theme")
+"""The headers the kit reads on a printed PDF beyond the catalog's `X-Page-Count` (the drift test's named allowance)."""
 VERIFY_ADMISSION_ALLOWANCE: Final = ("bad_request",)
 """The one code beyond the catalog's on verifyPdf's 400: a `Content-Length` that is not a whole number is the
 malformed-framing `bad_request` on every PDF operation, and the catalog's verify row does not list it (a named drift
 allowance in the drift test; an owner item for the catalog)."""
-_PDF_404: Final = ("form.notFound", "layout.notFound")
-_PDF_500: Final = ("internal", "signature")
-"""The 500 of the three printing routes: `signature` is a seal not made (no server key for a seal that needs one, a
-handoff the seal refuses, a signer that raised, the PDF program's own signing refusal); like `internal`, no message."""
+_UNSUPPORTED: Final = {415: ("unsupported_media_type",)}
+"""The code of a PDF route's 415, which the catalog's PDF rows leave empty."""
+_PRINTED_CODES: Final = {**_UNSUPPORTED, 500: ("signature",)}
+"""The printing routes' codes beyond the catalog's: the 415's, and the 500 `signature` beside `internal` (a seal not
+made: no server key for a seal that needs one, a handoff the seal refuses, a signer that raised, the PDF program's own
+signing refusal); like `internal`, no message."""
 _PDF_422_WORDS: Final = (
     "The answers were refused (the form's error codes, or a pre-check's, a customizer's or a result validator's own), "
     "the document names a version that is not the current one (form.outdated), or the PDF program refused the "
@@ -602,8 +599,6 @@ _REPORT_CACHE: Final = {
 _PEM_CACHE: Final = {
     "Cache-Control": {"description": "no-cache: the chain may be revalidated.", "schema": {"type": "string"}},
 }
-_PDF_RAW: Final = frozenset({"renderPdf", "fillPdf", "signPdf", "serverCertificate"})
-"""The PDF routes that write their own bytes: in problem mode their JSON refusals carry the timestamp routes' note."""
 
 OPERATIONS: Final[Mapping[str, OperationDoc]] = {
     "getFormDefinition": OperationDoc(
@@ -613,13 +608,6 @@ OPERATIONS: Final[Mapping[str, OperationDoc]] = {
             "customizers have run. `key` is the form id, or `id@version` for the current version. Answers 304 for a "
             "matching `If-None-Match`."
         ),
-        rows=(
-            (200, (), ("ETag",)),
-            (304, (), ("ETag",)),
-            (400, ("bad_request",), ()),
-            (403, ("access.denied",), ()),
-            (404, _NOT_FOUND, ()),
-        ),
         success=_DEFINITION_BODY,
     ),
     "getFormTranslations": OperationDoc(
@@ -628,12 +616,6 @@ OPERATIONS: Final[Mapping[str, OperationDoc]] = {
             "Returns the form's translation catalog (locale, then kind, then owner, then property segments), with a "
             "strong ETag. Answers 304 for a matching `If-None-Match`."
         ),
-        rows=(
-            (200, (), ("ETag",)),
-            (304, (), ("ETag",)),
-            (403, ("access.denied",), ()),
-            (404, _NOT_FOUND, ()),
-        ),
         success=_TRANSLATIONS_BODY,
     ),
     "getDataSourceItems": OperationDoc(
@@ -641,12 +623,6 @@ OPERATIONS: Final[Mapping[str, OperationDoc]] = {
         description=(
             "Returns the items the application's data-source provider offers for the id, optionally for a locale "
             "and a form. The providers share one deadline (`datum.forms.data_sources.timeout`)."
-        ),
-        rows=(
-            (200, (), ()),
-            (403, ("access.denied",), ()),
-            (404, ("data_source.notFound",), ()),
-            (503, ("server.unavailable", "server.busy", "data_source.unavailable"), ("Retry-After",)),
         ),
         success=_ITEMS_BODY,
     ),
@@ -658,17 +634,9 @@ OPERATIONS: Final[Mapping[str, OperationDoc]] = {
             "repeated one too: an application that keeps one record per submission de-duplicates in its handler. A "
             "run that fails is no verdict: 503 with the run's code."
         ),
-        rows=(
-            (200, (), ()),
-            (403, ("access.denied",), ()),
-            (404, _NOT_FOUND, ()),
-            (409, ("form.outdated",), ()),
-            (503, _JUDGING_UNAVAILABLE, ("Retry-After",)),
-        ),
         replies=_JUDGING_503,
         success=_RECEIPT_BODY,
         request=_DOCUMENT_REQUEST,
-        method="POST",
     ),
     "validateSubmission": OperationDoc(
         summary="Validate a form's answers",
@@ -678,17 +646,9 @@ OPERATIONS: Final[Mapping[str, OperationDoc]] = {
             "page check; `scope` is required. A verdict of not accepted is still a 200; a run that fails is no "
             "verdict: 503 with the run's code, as when the sandbox is busy or unavailable."
         ),
-        rows=(
-            (200, (), ()),
-            (403, ("access.denied",), ()),
-            (404, _NOT_FOUND, ()),
-            (409, ("form.outdated",), ()),
-            (503, _JUDGING_UNAVAILABLE, ("Retry-After",)),
-        ),
         replies=_JUDGING_503,
         success=_CHECKED_BODY,
         request=_VALIDATE_REQUEST,
-        method="POST",
     ),
     "testSubmission": OperationDoc(
         summary="Dry-run a submission",
@@ -697,16 +657,9 @@ OPERATIONS: Final[Mapping[str, OperationDoc]] = {
             "verdict with the run's report. A run that fails is no verdict: 503 with the run's code. For authoring: "
             "the application guards this route."
         ),
-        rows=(
-            (200, (), ()),
-            (403, ("access.denied",), ()),
-            (404, _NOT_FOUND, ()),
-            (503, _JUDGING_UNAVAILABLE, ("Retry-After",)),
-        ),
         replies=_JUDGING_503,
         success=_DRY_RUN_BODY,
         request=_DOCUMENT_REQUEST,
-        method="POST",
     ),
     "inspectDefinition": OperationDoc(
         summary="Inspect a form definition",
@@ -716,17 +669,10 @@ OPERATIONS: Final[Mapping[str, OperationDoc]] = {
             "any run: 422 definition.tooDeep. A run that fails is the server's failure: 503 with the run's code. "
             "For authoring: the application guards this route."
         ),
-        rows=(
-            (200, (), ()),
-            (403, ("access.denied",), ()),
-            (404, _NOT_FOUND, ()),
-            (422, ("definition.tooDeep",), ()),
-            (503, _INSPECT_UNAVAILABLE, ("Retry-After",)),
-        ),
         replies=_JUDGING_503,
         success=_INSPECT_BODY,
         request=_INSPECT_REQUEST,
-        method="POST",
+        codes={422: ("definition.tooDeep",)},  # the inspected definition's own depth: the caller's, before any run
     ),
     "createForm": OperationDoc(
         summary="Create a form",
@@ -735,16 +681,8 @@ OPERATIONS: Final[Mapping[str, OperationDoc]] = {
             "application's hooks and the kernel's check. Takes no precondition. Answers 201 with the stored "
             f"version's `ETag` and the `Location` of its full definition. {_BUILDER_WORDS}"
         ),
-        rows=(
-            (201, (), ("ETag", "Location")),
-            (403, ("access.denied",), ()),
-            (409, ("form.exists",), ()),
-            (422, (), ()),
-            (501, ("forms.readOnly",), ()),
-        ),
         success=_SAVED_BODY,
         request=_FORM_DEFINITION_REQUEST,
-        method="POST",
     ),
     "saveForm": OperationDoc(
         summary="Save a form",
@@ -754,17 +692,8 @@ OPERATIONS: Final[Mapping[str, OperationDoc]] = {
             "with the current `ETag`. `X-Datum-Locale-Changes` moves the translation catalog with the save; the "
             f"locales it removed come back in `X-Datum-Removed-Locales`. {_BUILDER_WORDS}"
         ),
-        rows=(
-            (200, (), ("ETag", "X-Datum-Removed-Locales")),
-            (403, ("access.denied",), ()),
-            (404, _NOT_FOUND, ()),
-            (409, ("form.outdated",), ("ETag",)),
-            (422, (), ()),
-            (501, ("forms.readOnly",), ()),
-        ),
         success=_SAVED_BODY,
         request=_FORM_DEFINITION_REQUEST,
-        method="PUT",
         if_match=True,
     ),
     "saveFormTranslations": OperationDoc(
@@ -773,16 +702,8 @@ OPERATIONS: Final[Mapping[str, OperationDoc]] = {
             "Stores the form's translation catalog. `If-Match` names the catalog being replaced (the `ETag` of "
             f"the translations read): a stale one answers 409 `form.outdated` with the current `ETag`. {_BUILDER_WORDS}"
         ),
-        rows=(
-            (200, (), ("ETag",)),
-            (403, ("access.denied",), ()),
-            (404, _NOT_FOUND, ()),
-            (409, ("form.outdated",), ("ETag",)),
-            (422, ("catalog.invalid",), ()),
-        ),
         success=_CATALOG_SAVED_BODY,
         request=_CATALOG_REQUEST,
-        method="PUT",
         if_match=True,
     ),
     "issueTimestamp": OperationDoc(
@@ -794,20 +715,12 @@ OPERATIONS: Final[Mapping[str, OperationDoc]] = {
             "(415), the client key (401, or 429 for too many wrong keys), the flood limit (429), the size (413). "
             f"{_TSA_WORDS}"
         ),
-        rows=(
-            (200, (), ("Cache-Control",)),
-            (400, (), ("Cache-Control",)),
-            (401, (), ("Cache-Control", "WWW-Authenticate")),
-            (403, (), ("Cache-Control",)),
-            (413, (), ("Cache-Control",)),
-            (415, (), ("Cache-Control",)),
-            (429, (), ("Cache-Control", "Retry-After")),
-            (503, (), ("Cache-Control", "Retry-After")),
-        ),
         success=_REPLY_BODY,
         request_content=_QUERY_BODY,
-        method="POST",
         raw=True,
+        body_defaults=False,
+        cache_control="listed",
+        headers={401: ("WWW-Authenticate",)},
         replies={
             200: {"description": "The token: a DER TimeStampResp with PKIStatus granted.", "content": _REPLY_BODY},
             400: {
@@ -850,9 +763,10 @@ OPERATIONS: Final[Mapping[str, OperationDoc]] = {
             "Answers the signing certificate chain, leaf first, as PEM; `?format=der` answers the leaf alone as "
             f"`application/pkix-cert`; any other value answers PEM. {_TSA_WORDS}"
         ),
-        rows=((200, (), _CERTIFICATE_HEADERS), (503, ("server.unavailable",), ())),
         success={PEM_MEDIA_TYPE: {"schema": {"type": "string"}}, CERTIFICATE_DER_MEDIA_TYPE: {"schema": _BINARY}},
         raw=True,
+        cache_control=_SUCCESS_CACHE,
+        codes=_CERTIFICATE_CODES,
     ),
     "renderPdf": OperationDoc(
         summary="Print posted answers as a PDF",
@@ -861,22 +775,12 @@ OPERATIONS: Final[Mapping[str, OperationDoc]] = {
             "datum.pdf.seal on, the file is sealed with a throwaway test certificate: posted answers are never sealed "
             "with the server's key."
         ),
-        rows=(
-            (200, (), _PRINTED_HEADERS),
-            (400, _PDF_400, ()),
-            (403, ("access.denied",), ()),
-            (404, _PDF_404, ()),
-            (413, ("bad_document",), ()),
-            (415, ("unsupported_media_type",), ()),
-            (422, (), ()),
-            (429, ("flood",), ("Retry-After",)),
-            (500, _PDF_500, ()),
-            (503, _JUDGING_UNAVAILABLE, ("Retry-After",)),
-        ),
         success=_PDF_BODY,
         request=_PDF_REQUEST,
-        method="POST",
         raw=True,
+        codes=_PRINTED_CODES,
+        headers={200: _PRINTED_HEADERS},
+        cache_control=_SUCCESS_CACHE,
         replies={200: {"headers": _PRINTED_CACHE}, 422: {"description": _PDF_422_WORDS}, **_JUDGING_503},
     ),
     "fillPdf": OperationDoc(
@@ -885,22 +789,12 @@ OPERATIONS: Final[Mapping[str, OperationDoc]] = {
             f"{_PRINT_WORDS} Fills the template layout `layoutId` names (a layout of another kind answers 400 "
             "layout.notTemplate); sealed as the render route's files are."
         ),
-        rows=(
-            (200, (), _PRINTED_HEADERS),
-            (400, (*_PDF_400, "layout.notTemplate"), ()),
-            (403, ("access.denied",), ()),
-            (404, _PDF_404, ()),
-            (413, ("bad_document",), ()),
-            (415, ("unsupported_media_type",), ()),
-            (422, (), ()),
-            (429, ("flood",), ("Retry-After",)),
-            (500, _PDF_500, ()),
-            (503, _JUDGING_UNAVAILABLE, ("Retry-After",)),
-        ),
         success=_PDF_BODY,
         request=_FILL_REQUEST,
-        method="POST",
         raw=True,
+        codes=_PRINTED_CODES,
+        headers={200: _PRINTED_HEADERS},
+        cache_control=_SUCCESS_CACHE,
         replies={200: {"headers": _PRINTED_CACHE}, 422: {"description": _PDF_422_WORDS}, **_JUDGING_503},
     ),
     "signPdf": OperationDoc(
@@ -909,22 +803,12 @@ OPERATIONS: Final[Mapping[str, OperationDoc]] = {
             f"{_PRINT_WORDS} Prints as the render route does and signs the file with the server's own key (503 "
             "server.unavailable while the server has none); `X-Signed-By` names the signer."
         ),
-        rows=(
-            (200, (), _PRINTED_HEADERS),
-            (400, _PDF_400, ()),
-            (403, ("access.denied",), ()),
-            (404, _PDF_404, ()),
-            (413, ("bad_document",), ()),
-            (415, ("unsupported_media_type",), ()),
-            (422, (), ()),
-            (429, ("flood",), ("Retry-After",)),
-            (500, _PDF_500, ()),
-            (503, _JUDGING_UNAVAILABLE, ("Retry-After",)),
-        ),
         success=_PDF_BODY,
         request=_PDF_REQUEST,
-        method="POST",
         raw=True,
+        codes=_PRINTED_CODES,
+        headers={200: _PRINTED_HEADERS},
+        cache_control=_SUCCESS_CACHE,
         replies={200: {"headers": _PRINTED_CACHE}, 422: {"description": _PDF_422_WORDS}, **_JUDGING_503},
     ),
     "verifyPdf": OperationDoc(
@@ -936,19 +820,10 @@ OPERATIONS: Final[Mapping[str, OperationDoc]] = {
             "program cannot read, 400 pdf.unreadable; a Content-Length that is not a whole number, 400 bad_request. "
             "Public: no dependency of the application runs."
         ),
-        rows=(
-            (200, (), ("Cache-Control",)),
-            (400, ("pdf.notAPdf", "pdf.unreadable", *VERIFY_ADMISSION_ALLOWANCE), ()),
-            (413, ("bad_document",), ()),
-            (415, ("unsupported_media_type",), ()),
-            (429, ("flood",), ("Retry-After",)),
-            (503, _INSPECT_UNAVAILABLE, ("Retry-After",)),
-        ),
         success={JSON: {"schema": {"$ref": "#/components/schemas/PdfVerifyReport"}}},
         request_content=_PDF_BODY,
-        method="POST",
-        body=True,
         success_model=PdfVerifyReport,
+        codes={**_UNSUPPORTED, 400: VERIFY_ADMISSION_ALLOWANCE},
         replies={200: {"headers": _REPORT_CACHE}, **_JUDGING_503},
     ),
     "serverCertificate": OperationDoc(
@@ -957,7 +832,6 @@ OPERATIONS: Final[Mapping[str, OperationDoc]] = {
             "Answers the certificate chain of the server's signing key, leaf first, as PEM; 404 certificate.notFound "
             "while the server has no key. Public: no dependency of the application runs."
         ),
-        rows=((200, (), ("Cache-Control",)), (404, ("certificate.notFound",), ())),
         success={PEM_MEDIA_TYPE: {"schema": {"type": "string"}}},
         raw=True,
         replies={200: {"headers": _PEM_CACHE}},
@@ -968,34 +842,28 @@ OPERATIONS: Final[Mapping[str, OperationDoc]] = {
             "Answers the current chain and then the retired certificates (those of keys no longer used, which still "
             f"verify older tokens), as PEM. {_TSA_WORDS}"
         ),
-        rows=((200, (), _CERTIFICATE_HEADERS), (503, ("server.unavailable",), ())),
         success={PEM_MEDIA_TYPE: {"schema": {"type": "string"}}},
         raw=True,
+        cache_control=_SUCCESS_CACHE,
+        codes=_CERTIFICATE_CODES,
     ),
 }
 """The operations this binding serves, by operation id."""
 
-_TSA_OPERATIONS: Final = frozenset({"issueTimestamp", "getTimestampCertificate", "getTimestampCertificates"})
+_TIMESTAMP_CAPABILITY: Final = "timestamp"
+_PDF_CAPABILITY: Final = "pdf"
 _PROBLEM_503_NOTE: Final = " (application/problem+json when datum.web.api.problem_details is on)"
 """Appended in problem mode to the three timestamp routes' 503 and to every refusal of the PDF routes that write their
 own bytes: their JSON refusals go out as problem details, documented under `application/json`."""
 
-_DEFAULT_ROWS: Final[tuple[_Row, ...]] = (
-    (500, ("internal",), ()),
-    (503, _UNAVAILABLE, ("Retry-After",)),
-)
-"""The 500 and the 503 every route adds: the 503 documents Retry-After for `server.busy`, the one code that sends it."""
-_BODY_ROWS: Final[tuple[_Row, ...]] = (
-    (400, ("bad_document",), ()),
-    (413, ("bad_document",), ()),
-    (415, ("unsupported_media_type",), ()),
-    (422, (), ()),
-)
-"""What a route that takes a raw body adds (the catalog's `defaultResponses` for `body`)."""
-_POST_ROWS: Final[tuple[_Row, ...]] = ((429, ("flood",), ("Retry-After",)),)
-"""What a POST adds (the catalog's `defaultResponses` for `post`)."""
-_TSA_HEADERS: Final = {
-    "Cache-Control": {
+_HEADER_WORDS: Final = {
+    "ETag": "The strong entity tag of the representation.",
+    _RETRY_AFTER: "Seconds to wait before trying again. On a 503 only server.busy carries it.",
+}
+"""This binding's words for two of the catalog's headers; their schemas, and the other headers, are the catalog's."""
+_PERCENT: Final = "Percent-encoded UTF-8 (a space is %20, a plus %2B), so a client reads it with a URL decoder."
+_OWN_HEADERS: Final = {
+    _CACHE_CONTROL: {
         "description": "Always no-store for a token and for a refusal; the certificates may be revalidated.",
         "schema": {"type": "string"},
     },
@@ -1003,10 +871,6 @@ _TSA_HEADERS: Final = {
         "description": f"The challenge: {BASIC_CHALLENGE}.",
         "schema": {"type": "string"},
     },
-}
-_PERCENT: Final = "Percent-encoded UTF-8 (a space is %20, a plus %2B), so a client reads it with a URL decoder."
-_PDF_HEADERS: Final = {
-    "X-Page-Count": {"description": "The number of pages of the PDF.", "schema": {"type": "integer"}},
     "X-Signed-By": {
         "description": f"The signing certificate's common name (else its subject), when the file is signed. {_PERCENT}",
         "schema": {"type": "string"},
@@ -1024,46 +888,104 @@ _PDF_HEADERS: Final = {
         "schema": {"type": "string"},
     },
 }
-_HEADERS: Final = {**_ETAG, **_RETRY_AFTER, **_BUILDER_HEADERS, **_TSA_HEADERS, **_PDF_HEADERS}
+"""The headers this binding documents that the catalog does not list (a route's `replies` may word one its own way)."""
 
 
-def _description(status: int, codes: tuple[str, ...]) -> str:
-    if status == HTTPStatus.FORBIDDEN:
+def _catalog_header(header: CatalogHeader) -> dict[str, Any]:
+    schema: dict[str, Any] = {"type": header.type}
+    if header.minimum is not None:
+        schema["minimum"] = header.minimum
+    return {"description": _HEADER_WORDS.get(header.header, header.description), "schema": schema}
+
+
+_HEADERS: Final = {**{item.header: _catalog_header(item) for item in _CATALOG.headers}, **_OWN_HEADERS}
+
+
+@dataclass(frozen=True, slots=True)
+class _Row:
+    """One status an operation documents.
+
+    Its codes, its response headers, and the codes that send `Retry-After` when not every code does.
+    """
+
+    status: int
+    codes: tuple[str, ...]
+    headers: tuple[str, ...] = ()
+    retry_codes: tuple[str, ...] = ()
+
+
+def _listed_row(item: CatalogStatus) -> _Row:
+    """Return the row of a status the catalog lists on the operation."""
+    return _Row(item.status, item.codes, item.headers, item.header_codes.get(_RETRY_AFTER, ()))
+
+
+def _shared_row(response: CatalogResponse) -> _Row:
+    """Return the row of a shared response the operation adds, naming the codes that send `Retry-After` last."""
+    retry = response.retry_after_codes
+    codes = (*(code for code in response.codes if code not in retry), *retry)
+    return _Row(response.status, codes, (_RETRY_AFTER,) if response.retry_after else (), retry)
+
+
+def _rows(doc: OperationDoc, endpoint: CatalogEndpoint) -> tuple[_Row, ...]:
+    """Return the operation's rows: the catalog's statuses, then the shared defaults it does not list.
+
+    The binding's own `codes` and `headers` are added to the row of their status; a status the binding adds codes to
+    that the catalog does not list is the default row of that status, placed among the catalog's rows by status.
+    """
+    shared = _CATALOG.defaults_for(endpoint, body=doc.takes_body(endpoint))
+    defaults = {item.status: _shared_row(item) for item in shared}
+    listed = {item.status: _listed_row(item) for item in endpoint.statuses}
+    own = {status: defaults.get(status, _Row(status, ())) for status in doc.codes if status not in listed}
+    rows = [*sorted([*listed.values(), *own.values()], key=lambda row: row.status)]
+    rows.extend(row for status, row in defaults.items() if status not in listed and status not in own)
+    cached = set(listed) if doc.cache_control == "listed" else doc.cache_control
+    return tuple(
+        _Row(
+            row.status,
+            (*row.codes, *(code for code in doc.codes.get(row.status, ()) if code not in row.codes)),
+            (
+                *((_CACHE_CONTROL,) if row.status in cached else ()),
+                *row.headers,
+                *doc.headers.get(row.status, ()),
+            ),
+            row.retry_codes,
+        )
+        for row in rows
+    )
+
+
+def _description(row: _Row) -> str:
+    if row.status == HTTPStatus.FORBIDDEN:
         return _REFUSED_BY_APPLICATION
-    phrase = HTTPStatus(status).phrase
-    text = f"{phrase} ({', '.join(codes)})." if codes else f"{phrase}."
-    if status == HTTPStatus.SERVICE_UNAVAILABLE and "server.busy" in codes:
-        text += " Only server.busy carries Retry-After."
+    phrase = HTTPStatus(row.status).phrase
+    text = f"{phrase} ({', '.join(row.codes)})." if row.codes else f"{phrase}."
+    if row.retry_codes and set(row.retry_codes) != set(row.codes):
+        text += f" Only {', '.join(row.retry_codes)} carries Retry-After."
     return text
 
 
-def _entry(status: int, codes: tuple[str, ...], headers: tuple[str, ...], *, problem_details: bool) -> dict[str, Any]:
-    entry: dict[str, Any] = {"description": _description(status, codes)}
-    if headers:
-        entry["headers"] = {name: _HEADERS[name] for name in headers}
-    if status >= HTTPStatus.BAD_REQUEST:
+def _entry(row: _Row, *, problem_details: bool) -> dict[str, Any]:
+    entry: dict[str, Any] = {"description": _description(row)}
+    if row.headers:
+        entry["headers"] = {name: _HEADERS[name] for name in row.headers}
+    if row.status >= HTTPStatus.BAD_REQUEST:
         entry["model"] = ProblemDetail if problem_details else ErrorsBody
     return entry
 
 
-def _success_status(doc: OperationDoc) -> int:
-    """Return the operation's success status: its first row below 300 (200, or 201 for a create)."""
-    return next(status for status, _, _ in doc.rows if status < HTTPStatus.MULTIPLE_CHOICES)
+def _success_status(endpoint: CatalogEndpoint) -> int:
+    """Return the operation's success status: the catalog's first status below 300 (200, or 201 for a create)."""
+    return next(item.status for item in endpoint.statuses if item.status < HTTPStatus.MULTIPLE_CHOICES)
 
 
 def responses_for(operation_id: str, *, problem_details: bool) -> dict[int | str, dict[str, Any]]:
     """Build the `responses=` dict of one operation: the catalog's statuses, the defaults, and the `default` entry."""
     doc = OPERATIONS[operation_id]
-    responses: dict[int | str, dict[str, Any]] = {}
-    given = {row[0] for row in doc.rows}
-    defaults = (
-        *(_BODY_ROWS if doc.takes_body else ()),
-        *(_POST_ROWS if doc.takes_body and doc.method == "POST" else ()),
-        *_DEFAULT_ROWS,
-    )
-    for status, codes, headers in (*doc.rows, *(row for row in defaults if row[0] not in given)):
-        responses[status] = _entry(status, codes, headers, problem_details=problem_details)
-    success = responses[_success_status(doc)]
+    endpoint = _CATALOG.endpoint(operation_id)
+    responses: dict[int | str, dict[str, Any]] = {
+        row.status: _entry(row, problem_details=problem_details) for row in _rows(doc, endpoint)
+    }
+    success = responses[_success_status(endpoint)]
     success["content"] = dict(doc.success)
     if doc.success_model is not None:
         success["model"] = doc.success_model
@@ -1076,9 +998,9 @@ def responses_for(operation_id: str, *, problem_details: bool) -> dict[int | str
             entry["content"] = dict(reply["content"])
         if "headers" in reply:
             entry["headers"] = {**entry.get("headers", {}), **copy.deepcopy(dict(reply["headers"]))}
-    if problem_details and operation_id in _TSA_OPERATIONS:
+    if problem_details and endpoint.capability == _TIMESTAMP_CAPABILITY:
         responses[HTTPStatus.SERVICE_UNAVAILABLE]["description"] += _PROBLEM_503_NOTE
-    if problem_details and operation_id in _PDF_RAW:
+    if problem_details and doc.raw and endpoint.capability == _PDF_CAPABILITY:
         for code, refusal in responses.items():
             if isinstance(code, int) and code >= HTTPStatus.BAD_REQUEST:
                 refusal["description"] += _PROBLEM_503_NOTE
@@ -1090,17 +1012,22 @@ def responses_for(operation_id: str, *, problem_details: bool) -> dict[int | str
 
 
 def operation_options(datum: Datum, operation_id: str) -> dict[str, Any]:
-    """Return the keywords a route passes to `@router.get(...)`: id, words, responses, visibility, request body."""
+    """Return the keywords a route passes to `add_api_route`: id, tag, words, responses, visibility, request body.
+
+    The method and the path are the catalog's too: `catalog_route` (`datum_fastapi.routers`) passes them with these.
+    """
     doc = OPERATIONS[operation_id]
+    endpoint = _CATALOG.endpoint(operation_id)
     config = datum.config.web
     options: dict[str, Any] = {
-        "operation_id": operation_id,
+        "operation_id": endpoint.operation_id,
+        "tags": [f"{config.openapi.tag_prefix}{endpoint.tag.removeprefix(_CATALOG_TAG_PREFIX)}"],
         "summary": doc.summary,
         "description": doc.description,
         "responses": responses_for(operation_id, problem_details=config.api.problem_details),
         "include_in_schema": config.openapi.enabled,
     }
-    success = _success_status(doc)
+    success = _success_status(endpoint)
     if success != HTTPStatus.OK:
         options["status_code"] = success  # the documented success; the route writes its own response
     if doc.raw:

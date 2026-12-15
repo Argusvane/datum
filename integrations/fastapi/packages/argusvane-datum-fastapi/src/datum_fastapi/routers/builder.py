@@ -44,8 +44,8 @@ from datum_core.http import (
 )
 from datum_core.http.builder import LOCALE_CHANGES_HEADER
 from datum_fastapi.body import read_bounded_body
-from datum_fastapi.openapi import add_group_document, operation_options
-from datum_fastapi.routers._factory import Dependencies, capability_router, privileged
+from datum_fastapi.openapi import add_group_document
+from datum_fastapi.routers._factory import Dependencies, capability_router, catalog_route, privileged
 from datum_fastapi.routers._intake import off_loop
 from datum_fastapi.routing import AnswerError, AuthorCopyRoute, route_class_for, write
 from datum_sandbox.json import JsonValue
@@ -156,7 +156,6 @@ def builder(datum: "Datum", *, prefix: str = "/api", dependencies: Dependencies)
     router = capability_router(
         datum,
         capability="builder",
-        tag="ui",
         dependencies=dependencies,
         privileged=True,
         switches={"datum.builder.enabled": config.builder.enabled},
@@ -173,7 +172,7 @@ def builder(datum: "Datum", *, prefix: str = "/api", dependencies: Dependencies)
 def _add_definition_writes(router: APIRouter, datum: "Datum", prefix: str) -> None:
     """Add `saveForm` (`PUT {prefix}/forms/{key}`) and `createForm` (`POST {prefix}/forms`)."""
 
-    @router.put(f"{prefix}/forms/{{key}}", **operation_options(datum, "saveForm"))
+    @catalog_route(router, datum, "saveForm", prefix=prefix)
     async def save_form(request: Request, key: str, principal: Annotated[object, Depends(datum.principal)]) -> Response:
         mode = _mode(datum, request)
         etag = await _definition_etag(datum, key)
@@ -193,7 +192,7 @@ def _add_definition_writes(router: APIRouter, datum: "Datum", prefix: str) -> No
         )
         return _answer(outcome, mode, prefix=prefix)
 
-    @router.post(f"{prefix}/forms", **operation_options(datum, "createForm"))
+    @catalog_route(router, datum, "createForm", prefix=prefix)
     async def create_form(request: Request, principal: Annotated[object, Depends(datum.principal)]) -> Response:
         mode = _mode(datum, request)
         document = await _document(datum, await _body(datum, request, mode), mode)
@@ -209,7 +208,7 @@ def _expected_etag(request: Request, served: str) -> str | None:
 def _add_translations_write(router: APIRouter, datum: "Datum", prefix: str) -> None:
     """Add `saveFormTranslations` (`PUT {prefix}/forms/{key}/translations`)."""
 
-    @router.put(f"{prefix}/forms/{{key}}/translations", **operation_options(datum, "saveFormTranslations"))
+    @catalog_route(router, datum, "saveFormTranslations", prefix=prefix)
     async def save_form_translations(
         request: Request, key: str, principal: Annotated[object, Depends(datum.principal)]
     ) -> Response:

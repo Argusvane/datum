@@ -15,8 +15,8 @@ from fastapi import APIRouter, Depends, Request, Response
 
 from datum_core.submissions import FormRef, SubmissionMode
 from datum_fastapi.body import bounded_body
-from datum_fastapi.openapi import add_group_document, operation_options
-from datum_fastapi.routers._factory import Dependencies, capability_router
+from datum_fastapi.openapi import add_group_document
+from datum_fastapi.routers._factory import Dependencies, capability_router, catalog_route
 from datum_fastapi.routers._intake import address_limit, context_of, parsed_document, respond
 
 if TYPE_CHECKING:
@@ -51,7 +51,7 @@ def submissions(datum: "Datum", *, prefix: str = "/api", dependencies: Dependenc
             )
         )
 
-        @router.post(f"{prefix}/submissions", **operation_options(datum, "submitSubmission"))
+        @catalog_route(router, datum, "submitSubmission", prefix=prefix)
         async def submit_submission(
             request: Request,
             principal: Annotated[object, Depends(datum.principal)],
@@ -71,7 +71,7 @@ def submissions(datum: "Datum", *, prefix: str = "/api", dependencies: Dependenc
             )
         )
 
-        @router.post(f"{prefix}/submissions/validate", **operation_options(datum, "validateSubmission"))
+        @catalog_route(router, datum, "validateSubmission", prefix=prefix)
         async def validate_submission(
             request: Request,
             principal: Annotated[object, Depends(datum.principal)],

@@ -55,6 +55,7 @@ integrations/fastapi/packages/*/src/datum_assets_ui/assets/
 integrations/fastapi/packages/*/src/datum_assets_pdf/assets/
 integrations/fastapi/packages/*/src/datum_qjs_wasm/*.wasm
 integrations/fastapi/packages/*/src/datum_fastapi/web/resources/
+integrations/fastapi/packages/*/src/datum_fastapi/endpoint-catalog.json
 integrations/fastapi/packages/*/src/*/datum-build.json
 integrations/fastapi/packages/*/src/*/manifest.json
 integrations/fastapi/packages/*/src/*/datum-settings.schema.json

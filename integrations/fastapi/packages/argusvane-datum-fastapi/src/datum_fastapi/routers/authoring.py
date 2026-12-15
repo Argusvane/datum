@@ -15,8 +15,8 @@ from fastapi import APIRouter, Depends, Request, Response
 
 from datum_core.submissions import FormRef, Malformed, SubmissionMode
 from datum_fastapi.body import bounded_body
-from datum_fastapi.openapi import add_group_document, operation_options
-from datum_fastapi.routers._factory import Dependencies, capability_router, privileged
+from datum_fastapi.openapi import add_group_document
+from datum_fastapi.routers._factory import Dependencies, capability_router, catalog_route, privileged
 from datum_fastapi.routers._intake import address_limit, context_of, parsed_document, respond, respond_inspect
 
 if TYPE_CHECKING:
@@ -37,7 +37,6 @@ def authoring(datum: "Datum", *, prefix: str = "/api", dependencies: Dependencie
     router = capability_router(
         datum,
         capability="authoring",
-        tag="submissions",
         dependencies=dependencies,
         privileged=True,
         switches={
@@ -58,7 +57,7 @@ def authoring(datum: "Datum", *, prefix: str = "/api", dependencies: Dependencie
             )
         )
 
-        @router.post(f"{prefix}/submissions/test", **operation_options(datum, "testSubmission"))
+        @catalog_route(router, datum, "testSubmission", prefix=prefix)
         async def test_submission(
             request: Request,
             principal: Annotated[object, Depends(datum.principal)],
@@ -79,7 +78,7 @@ def authoring(datum: "Datum", *, prefix: str = "/api", dependencies: Dependencie
             )
         )
 
-        @router.post(f"{prefix}/inspect", **operation_options(datum, "inspectDefinition"))
+        @catalog_route(router, datum, "inspectDefinition", prefix=prefix)
         async def inspect_definition(
             request: Request,
             principal: Annotated[object, Depends(datum.principal)],

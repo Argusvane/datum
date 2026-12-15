@@ -27,8 +27,8 @@ from datum_core.forms import (
     Unavailable,
 )
 from datum_core.http import conditional_answer, evaluate_conditional, outcome_answer
-from datum_fastapi.openapi import add_group_document, operation_options
-from datum_fastapi.routers._factory import Dependencies, capability_router
+from datum_fastapi.openapi import add_group_document
+from datum_fastapi.routers._factory import Dependencies, capability_router, catalog_route
 from datum_fastapi.routing import PublicCopyRoute, route_class_for, write
 from datum_fastapi.wire import items_response
 
@@ -82,15 +82,15 @@ def forms(datum: "Datum", *, prefix: str = "/api", dependencies: Dependencies = 
                 return representation(request, outcome.body, outcome.etag)
             return refusal(outcome)
 
-        router.add_api_route(
-            f"{prefix}/forms/{{key}}/definition",
-            get_form_definition,
-            methods=["GET"],
+        catalog_route(
+            router,
+            datum,
+            "getFormDefinition",
+            prefix=prefix,
             route_class_override=route_class_for(datum, PublicCopyRoute),
-            **operation_options(datum, "getFormDefinition"),
-        )
+        )(get_form_definition)
 
-        @router.get(f"{prefix}/forms/{{key}}/translations", **operation_options(datum, "getFormTranslations"))
+        @catalog_route(router, datum, "getFormTranslations", prefix=prefix)
         async def get_form_translations(request: Request, key: str) -> Response:
             outcome = await datum.async_translations.read(key)
             if isinstance(outcome, TranslationsServed):
@@ -99,7 +99,7 @@ def forms(datum: "Datum", *, prefix: str = "/api", dependencies: Dependencies = 
 
     if endpoints.data_sources:
 
-        @router.get(f"{prefix}/data-sources/{{id}}", **operation_options(datum, "getDataSourceItems"))
+        @catalog_route(router, datum, "getDataSourceItems", prefix=prefix)
         async def get_data_source_items(
             request: Request,
             id: str,  # noqa: A002 - the catalog's path parameter
