@@ -343,7 +343,7 @@ export class JourneyLogicRules {
    * history too. While Logic is on the page the form's controller is the one behind the bar's Undo,
    * Ctrl+Z and `undo()`, which cannot reach the journey's: without this step an Undo there would
    * quietly take back the last unrelated form edit and leave the rule as written. The step is the
-   * journeys' block as it stood before and after ({@link blockCommand}), put back by Undo and
+   * journeys' block as it stood before and after (the host's `blockCommand`), put back by Undo and
    * Redo; the journey's own Undo (in the Journeys mode) still takes the rule back there.
    */
   private withFormStep<T>(write: () => T): T {
