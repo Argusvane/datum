@@ -9,11 +9,9 @@
  * {@link KERNEL_FORM_TEST_OP_FUNCTIONS}, which `PORTABLE_KERNEL_FUNCTIONS` splices into the
  * sandbox program; a value imported here is a function another such list splices.
  *
- * **The one value read from `../portable-kernel.ts`.** A scenario's run is {@link runKernel},
- * which that module keeps, so this module and that one import each other. The cycle is safe
- * because nothing but `../portable-kernel.ts` imports this module: whatever loads the kernel
- * loads that module first, and this one has run, its list made, before that module's list reads
- * it. Its other import from there is a type, which is erased.
+ * **The kernel's run is an argument.** A scenario's run is {@link runKernel}, which
+ * `../portable-kernel.ts` keeps and hands to {@link kernelFormTestOp} as `run`. This module takes
+ * only types from there, so the two do not import each other, and either may load first.
  */
 
 import type { FormDefinition, ComponentNode } from "../../../core/schema/types.js";
@@ -130,7 +128,10 @@ import {
 import { kernelCollectionOwners } from "./rules.js";
 import { kernelStableStringify } from "./serialization.js";
 import { kernelFoldSubmission, kernelIsJourney, type KernelSubmissionFold } from "./fold.js";
-import { runKernel, type KernelValidator } from "../portable-kernel.js";
+import type { KernelValidator, runKernel } from "../portable-kernel.js";
+
+/** The kernel's run ({@link runKernel}), as `../portable-kernel.ts` hands it in. */
+export type FormTestOpRun = typeof runKernel;
 
 // --- The `test` op ------------------------------------------
 //
@@ -179,6 +180,8 @@ export interface FormTestOpShared {
   /** The plugin functions' names, which a layout's `when` may call beside the built-ins. */
   pluginNames: string[];
   validators: readonly KernelValidator[];
+  /** The kernel's run, every scenario's runs are made with. */
+  run: FormTestOpRun;
   cache: KernelPreparedCache;
   base: KernelPrepared;
   index: FormTestServerIndex;
@@ -966,6 +969,7 @@ export function kernelFormTestOpShare(
   signatures: FormulaFunctionSignature[],
   functions: Record<string, (args: unknown[]) => unknown> | undefined,
   validators: readonly KernelValidator[],
+  run: FormTestOpRun,
   rowsCap?: unknown
 ): FormTestOpShared {
   const authored = kernelNormalizeDataGrids(definition.root);
@@ -995,6 +999,7 @@ export function kernelFormTestOpShare(
     functions,
     pluginNames: functions !== undefined ? Object.keys(functions) : [],
     validators,
+    run,
     // One definition, and one more per journey a scenario picks: the cache keeps the compile
     // between the runs of every scenario (invisible to an outcome, as the hosts' caches are).
     cache: kernelCreatePreparedCache(8, 4000000),
@@ -1089,8 +1094,8 @@ export function kernelFormTestOpRun(
   if (state.optionSnapshot !== undefined) {
     context.optionSnapshot = state.wireOptions;
   }
-  const ran = runKernel(
-    context as unknown as Parameters<typeof runKernel>[0],
+  const ran = shared.run(
+    context as unknown as Parameters<FormTestOpRun>[0],
     shared.validators,
     shared.functions,
     shared.signatures,
@@ -1712,6 +1717,7 @@ export function kernelFormTestOp(
   definition: FormDefinition,
   signatures: FormulaFunctionSignature[],
   builtins: string[] | undefined,
+  run: FormTestOpRun,
   functions?: Record<string, (args: unknown[]) => unknown>,
   validators?: readonly KernelValidator[]
 ): DefinitionInspectResponse {
@@ -1777,6 +1783,7 @@ export function kernelFormTestOp(
       signatures,
       functions,
       Array.isArray(validators) ? validators : [],
+      run,
       rowsCap
     );
     for (let c = 0; c < parsed.scenarios.length; c += 1) {

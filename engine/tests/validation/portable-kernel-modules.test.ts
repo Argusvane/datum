@@ -170,31 +170,13 @@ describe("portable kernel modules: the kernel's own modules", () => {
     }
   });
 
-  it("value-imports from portable-kernel.ts only in a module nothing else imports", () => {
-    // A module reading a value of portable-kernel.ts closes an import cycle, safe only while
-    // portable-kernel.ts is always loaded first: its list then reads the module's list after the
-    // module has run. So such a module reads only runKernel, and no file but portable-kernel.ts imports it.
+  it("never value-imports from portable-kernel.ts, so the kernel's modules and it load in either order", () => {
+    // The test op runs the kernel's run, handed to it as an argument (kernelFormTestOp's `run`):
+    // a module that read a value of portable-kernel.ts would close an import cycle, which holds
+    // only while portable-kernel.ts is loaded first.
     const readers = kernelModules.filter(
       (name) => valueImportsFrom(sourceOf(new URL(name, kernelDir)), "/portable-kernel.js").length > 0
     );
-    const engineDir = new URL("../../form-engine/", import.meta.url);
-    const engineFiles = (readdirSync(fileURLToPath(engineDir), { recursive: true }) as string[])
-      .filter((name) => name.endsWith(".ts"))
-      .map((name) => new URL(name, engineDir));
-    for (const reader of readers) {
-      const readerUrl = new URL(reader, kernelDir).href;
-      expect(valueImportsFrom(sourceOf(new URL(reader, kernelDir)), "/portable-kernel.js"), reader).toEqual([
-        "runKernel"
-      ]);
-      const importers = engineFiles.filter((file) =>
-        [...sourceOf(file).matchAll(/\bfrom\s+"(\.[^"]+)"|\bimport\(\s*"(\.[^"]+)"/g)].some(
-          (match) => new URL((match[1] ?? match[2] ?? "").replace(/\.js$/, ".ts"), file).href === readerUrl
-        )
-      );
-      expect(
-        importers.map((file) => file.href.slice(engineDir.href.length)),
-        reader
-      ).toEqual(["validation/wasm/portable-kernel.ts"]);
-    }
+    expect(readers).toEqual([]);
   });
 });
