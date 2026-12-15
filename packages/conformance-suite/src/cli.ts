@@ -259,6 +259,7 @@ async function run(options: CliOptions, io: CliIo, hooks: CliHooks): Promise<Exi
           heavy: options.heavy,
           modes,
           ...(engine !== undefined ? { engine } : {}),
+          timeScale: options.timeScale,
           argv: options.argv
         });
   if (endpointConfig !== undefined) {
@@ -303,7 +304,8 @@ async function run(options: CliOptions, io: CliIo, hooks: CliHooks): Promise<Exi
       catalogue: VECTORS,
       gate: options.gate,
       only: options.only,
-      skip: options.skip
+      skip: options.skip,
+      timeScale: options.timeScale
     });
     report = withPdf(report, pdfRun, {
       failOn: options.failOn,

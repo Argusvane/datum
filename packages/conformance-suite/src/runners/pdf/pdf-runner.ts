@@ -3,7 +3,7 @@ import { spawnSync } from "node:child_process";
 
 import { createQuickJsPdfProvider } from "@argusvane/datum-pdf-kernel/quickjs";
 
-import { statusFor } from "../../judge.js";
+import { scaleBound, statusFor } from "../../judge.js";
 import type { PdfReport, ResultStatus, VectorResult } from "../../report/model.js";
 import { matchesSelector } from "../../vectors/index.js";
 import type { Gate, Vector } from "../../vectors/schema.js";
@@ -71,6 +71,8 @@ export interface PdfRunOptions {
   only?: readonly string[];
   skip?: readonly string[];
   onResult?: (result: VectorResult) => void;
+  /** Multiplies each vector's wall-clock bound (`--time-scale`); 1 when left out. The program's own deadlines are not scaled. */
+  timeScale?: number;
 }
 
 export interface PdfRunOutput {
@@ -105,6 +107,9 @@ export function pendingReason(abi: string | null): string | null {
 /** Runs the OUT vectors against a PDF program. Never throws for a program that misbehaves: that is the finding. */
 export async function runPdfVectors(options: PdfRunOptions): Promise<PdfRunOutput> {
   const gate = options.gate ?? "release";
+  const timeScale = options.timeScale ?? 1;
+  const limitOf = (vector: Vector): number | null =>
+    vector.limits.programMs === undefined ? null : scaleBound(vector.limits.programMs, timeScale);
   const selected = options.catalogue.filter(
     (vector) =>
       vector.class === "output" &&
@@ -143,7 +148,7 @@ export async function runPdfVectors(options: PdfRunOptions): Promise<PdfRunOutpu
     runner: "pdf" as const,
     expected: vector.predicate ?? vector.title,
     observed: null,
-    limitMs: vector.limits.programMs ?? null
+    limitMs: limitOf(vector)
   });
 
   let provider: PdfProvider | undefined = options.provider;
@@ -214,7 +219,7 @@ export async function runPdfVectors(options: PdfRunOptions): Promise<PdfRunOutpu
         }
       }
       const durationMs = Math.round(performance.now() - started);
-      const limit = vector.limits.programMs ?? null;
+      const limit = limitOf(vector);
       if (outcome.verdict === "pass" && limit !== null && durationMs > limit) {
         outcome = { verdict: "fail", detail: `took ${durationMs} ms, over the ${limit} ms bound (${outcome.detail})` };
       }

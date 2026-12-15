@@ -25,6 +25,7 @@ import {
 } from "./helpers/programs.js";
 import { PDF_PROGRAM_PATH } from "./helpers/pdf-programs.js";
 import { PACKAGE_ROOT } from "./helpers/paths.js";
+import { timeScaleArgs } from "./helpers/time-scale.js";
 
 function capture() {
   let out = "";
@@ -66,7 +67,9 @@ describe("argument parsing", () => {
       "--abi-floor",
       "1.1.0",
       "--budget-profile",
-      "browser"
+      "browser",
+      "--time-scale",
+      "2.5"
     ]);
     expect(options).toMatchObject({
       program: "p.js",
@@ -79,8 +82,10 @@ describe("argument parsing", () => {
       heavy: true,
       quiet: true,
       abiFloor: "1.1.0",
-      budgetProfile: "browser"
+      budgetProfile: "browser",
+      timeScale: 2.5
     });
+    expect(parseArgs(["--program", "p.js"]).timeScale).toBe(1);
   });
 
   it("refuses what it does not understand", () => {
@@ -88,6 +93,8 @@ describe("argument parsing", () => {
       ["--nope"],
       ["--program"],
       ["--abi-floor", "1.0"],
+      ["--time-scale", "0.5"],
+      ["--time-scale", "fast"],
       ["--abi-floor", "0.18.0"],
       ["--abi-floor", "2.0.0"],
       ["--budget-profile", "gpu"],
@@ -313,7 +320,7 @@ describe("the built bundle, spawned", () => {
     "runs in plain Node with no TypeScript toolchain and exits 0 with a schema-valid JSON report",
     () => {
       // The release gate: the full gate adds the multi-second heavy and pending vectors, and a synchronous spawn that long starves vitest's worker heartbeat on a loaded machine.
-      const run = spawn(["--program", program, "--format", "json", "--out", "-"]);
+      const run = spawn(["--program", program, "--format", "json", "--out", "-", ...timeScaleArgs()]);
       expect(run.status).toBe(0);
       const report = JSON.parse(run.stdout) as Report;
       const validate = new Ajv({ strict: false, validateFormats: false }).compile(REPORT_SCHEMA);

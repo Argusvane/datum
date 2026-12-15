@@ -15,6 +15,8 @@ export interface CliOptions {
   manifest?: string;
   abiFloor: string;
   budgetProfile: "node" | "browser";
+  /** `--time-scale <n>`: multiplies the program and PDF vectors' wall-clock bounds (1, strict, by default). */
+  timeScale: number;
   golden?: string;
   plugins: string[];
   endpoint?: string;
@@ -73,6 +75,7 @@ const VALUE_FLAGS = new Set([
   "--manifest",
   "--abi-floor",
   "--budget-profile",
+  "--time-scale",
   "--golden",
   "--plugins",
   "--endpoint",
@@ -158,6 +161,8 @@ Common options
   --format json,md         report formats (default md)
   --out <dir|->            write report.json / report.md into a folder, or print to stdout with "-"
   --golden <file>          judge against this golden file instead of the bundled one
+  --time-scale <n>         multiply the program and PDF vectors' time bounds by n (1 or more; default 1) on a slow or busy
+                           machine; the sandbox's own budgets are the host's and stay as they are
   --plugins <module.js>    register this plugin module in every sandbox (repeatable)
   --quiet                  print nothing but errors
 
@@ -177,6 +182,7 @@ export function parseArgs(argv: readonly string[]): CliOptions {
     fixtureFormat: "json",
     abiFloor: DEFAULT_ABI_FLOOR,
     budgetProfile: "node",
+    timeScale: 1,
     plugins: [],
     formVersion: "1",
     parity: false,
@@ -290,6 +296,14 @@ export function parseArgs(argv: readonly string[]): CliOptions {
         }
         options.budgetProfile = value;
         break;
+      case "--time-scale": {
+        const scale = Number(value);
+        if (!Number.isFinite(scale) || scale < 1) {
+          throw new UsageError(`--time-scale is a number of 1 or more, not "${value}"`);
+        }
+        options.timeScale = scale;
+        break;
+      }
       case "--golden":
         options.golden = value as string;
         break;

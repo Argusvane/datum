@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { runSuite } from "../src/run.js";
+import { runSuite } from "./helpers/time-scale.js";
 import { VECTORS } from "../src/vectors/index.js";
 import { builtProgram } from "./helpers/programs.js";
 

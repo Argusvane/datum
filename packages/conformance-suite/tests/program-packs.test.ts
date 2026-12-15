@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import { runSuite } from "../src/run.js";
+import { scaleBound } from "../src/judge.js";
+import { machineTimeScale, runSuite } from "./helpers/time-scale.js";
 import { VECTORS } from "../src/vectors/index.js";
 import { builtProgram } from "./helpers/programs.js";
 
@@ -97,12 +98,18 @@ describe("the program packs (RES, OPT, FIL, CTX, CAN, SEC)", () => {
   }, 120_000);
 
   it("scales its time bounds with the budget profile: node 3 x 250 ms for a runaway plugin", async () => {
-    const node = await runSuite({ program: builtProgram(), only: ["RES-01"] });
-    expect(node.results[0]).toMatchObject({ status: "PASS", limitMs: 750 });
+    const timeScale = machineTimeScale();
+    const node = await runSuite({ program: builtProgram(), only: ["RES-01"], timeScale });
+    expect(node.results[0]).toMatchObject({ status: "PASS", limitMs: scaleBound(750, timeScale) });
     expect(node.program?.budgetProfile).toBe("node");
-    const browser = await runSuite({ program: builtProgram(), only: ["RES-01"], budgetProfile: "browser" });
-    expect(browser.results[0]).toMatchObject({ status: "PASS", limitMs: 750 });
+    const browser = await runSuite({ program: builtProgram(), only: ["RES-01"], budgetProfile: "browser", timeScale });
+    expect(browser.results[0]).toMatchObject({ status: "PASS", limitMs: scaleBound(750, timeScale) });
     expect(browser.program?.budgetProfile).toBe("browser");
+  }, 30_000);
+
+  it("multiplies every bound it judges by the time scale, and reports the scaled bound", async () => {
+    const scaled = await runSuite({ program: builtProgram(), only: ["RES-01"], timeScale: 3 });
+    expect(scaled.results[0]).toMatchObject({ status: "PASS", limitMs: 2250 });
   }, 30_000);
 
   it("pins every golden document as a CAN-02 row", async () => {

@@ -6,7 +6,7 @@ import { RECEIVER_ENDPOINT_SPECS } from "../src/runners/endpoint/specs-receiver.
 import { DERIVED_VECTOR_IDS } from "../src/vectors/receiver.js";
 import { VECTORS } from "../src/vectors/index.js";
 import { VECTOR_SET_ID, DEFAULT_ABI_FLOOR } from "../src/version.js";
-import { runSuite } from "../src/run.js";
+import { runSuite } from "./helpers/time-scale.js";
 import { builtProgram } from "./helpers/programs.js";
 import { configFor, statusOf } from "./helpers/endpoint.js";
 import {

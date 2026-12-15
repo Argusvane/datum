@@ -15,7 +15,7 @@ import { FUNCTION_CASES } from "../src/runners/parity/functions.js";
 import { corpusRows, runParityVectors } from "../src/runners/parity/parity-runner.js";
 import { pluginFunctionParity } from "../src/runners/parity/plugin-functions.js";
 import { ProgramSession } from "../src/runners/program/session.js";
-import { runSuite } from "../src/run.js";
+import { runSuite } from "./helpers/time-scale.js";
 import { VECTORS } from "../src/vectors/index.js";
 import { builtProgram, builtProgramText } from "./helpers/programs.js";
 import { REPO_ROOT } from "./helpers/paths.js";

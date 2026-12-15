@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { programFromText } from "../src/runners/program/load-program.js";
 import type { Report } from "../src/report/model.js";
-import { runSuite } from "../src/run.js";
+import { runSuite } from "./helpers/time-scale.js";
 import { noHardeningProgramText, staleAbiProgramText, yesManProgramText } from "./helpers/programs.js";
 
 /**

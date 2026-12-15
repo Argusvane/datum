@@ -533,10 +533,9 @@ export {
  * spreads in composition order. This module keeps the entry ({@link runKernel},
  * {@link kernelRunInspect}) and re-exports the rest, so every importer reads the kernel from
  * here. The modules import each other and the shared engine modules, and take only types from
- * this one, with one exception: the `test` op (`kernel/form-test-op.ts`) runs {@link runKernel},
- * a cycle that holds because nothing but this module imports it, so its list is made before
- * this module's reads it. `engine/tests/validation/portable-kernel-modules.test.ts` holds each module to
- * these rules.
+ * this one: the `test` op (`kernel/form-test-op.ts`), which runs {@link runKernel}, gets it as an
+ * argument, so no module and this one import each other. `engine/tests/validation/portable-kernel-modules.test.ts`
+ * holds each module to these rules.
  *
  * **Formulas, the clock and run scopes.** The definition a context carries
  * may write its rules as formulas; {@link runKernel} compiles it into a copy with every formula
@@ -1857,6 +1856,7 @@ export function kernelRunInspect(
           definition,
           known,
           names,
+          runKernel,
           wired,
           Array.isArray(validators) ? validators : undefined
         );

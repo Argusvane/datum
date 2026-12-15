@@ -6,7 +6,7 @@ import { baseTypes, resolveDefinitionText } from "../../fixtures/definitions.js"
 import { BASE_FORM_ID } from "../../fixtures/base-form.js";
 import type { GoldenFile } from "../../fixtures/golden.js";
 import { CUSTOM_PREDICATES } from "../../customs.js";
-import { judge, statusFor } from "../../judge.js";
+import { judge, scaleBound, statusFor } from "../../judge.js";
 import type { Json, Observation } from "../../observation.js";
 import type { PredicateEnv } from "../../predicates.js";
 import { describe as describeExpectation } from "../../predicates.js";
@@ -40,6 +40,12 @@ export interface ProgramRunConfig {
   gate?: "release" | "full";
   /** The server hosts' engine (`qjs-wasi.wasm`, checked against its pin) instead of quickjs-emscripten. */
   engine?: QjsWasiModule;
+  /**
+   * Multiplies every wall-clock bound the suite judges by (each vector's own and the absolute ceiling); 1 when left
+   * out. For a slow or busy machine (`--time-scale`). The sandbox's own budgets are the host's, under test, and are
+   * not scaled.
+   */
+  timeScale?: number;
 }
 
 /** The status of a vector whose rows were judged under different gates: a failure anywhere counts, then what is still pending, then warnings and promotions. */
@@ -236,7 +242,7 @@ export class ProgramRunner {
         customs: CUSTOM_PREDICATES
       };
       // A vector without a bound of its own still ends within the absolute ceiling.
-      const judgement = judge(row.expect, outcome.observation, env, limitMs ?? CEILING_MS);
+      const judgement = judge(row.expect, outcome.observation, env, limitMs ?? scaleBound(CEILING_MS, this.timeScale));
       if (first === undefined) {
         first = { observation: outcome.observation, elapsedMs: outcome.elapsedMs, limitMs };
       }
@@ -283,7 +289,17 @@ export class ProgramRunner {
     };
   }
 
+  private get timeScale(): number {
+    return this.config.timeScale ?? 1;
+  }
+
+  /** The vector's wall-clock bound for a row, scaled by {@link ProgramRunConfig.timeScale}. */
   private limitFor(vector: Vector, fixture: Fixture): number | null {
+    const limit = this.unscaledLimitFor(vector, fixture);
+    return limit === null ? null : scaleBound(limit, this.timeScale);
+  }
+
+  private unscaledLimitFor(vector: Vector, fixture: Fixture): number | null {
     if (vector.limits.programMs !== undefined) {
       return vector.limits.programMs;
     }
