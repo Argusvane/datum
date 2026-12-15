@@ -80,35 +80,26 @@
  * session lives in the designer's `journey-preview.ts`, a chunk of its own the mode loads ahead
  * once a journey is on the page; the Try panel leads with its Journey card (`tryIt.cards`). The
  * session starts from the canvas's one set of answers and hands them back when Try it ends.
+ *
+ * This module holds the mode itself: the catalog actions, the entries per journey and their
+ * edits, the form followed, and the canvas's Map | Step views. Its other features sit beside it,
+ * each reading the mode through a narrow host: the public types (`journey-builder-mode-types.ts`),
+ * an entry's state (`journey-mode-entry.ts`), Try it and Print (`journey-try-runner.ts`), the Go to
+ * rules for Logic (`journey-logic-rules.ts`), the translations (`journey-mode-translations.ts`), the
+ * findings card and Form fields panel (`journey-mode-panels.ts`), the Rules tab
+ * (`journey-rules-tab.ts`), the ids and pages the journeys claim (`journey-mode-claims.ts`), the
+ * renames told to the shell (`journey-rename-announcer.ts`) and focus following
+ * (`journey-focus-follower.ts`).
  */
-import type { JourneyNavigationResult, JourneyTrace, JourneyView } from "../../core/journey/journey-types.js";
-import type { ComponentDefinition, TranslationCatalog } from "../../core/schema/contracts.js";
-import { deepActiveElement } from "../deep-active-element.js";
 import {
-  addressKey,
   addressOf,
   copyTranslations,
-  listTranslations,
-  moveTranslations,
-  pruneTranslations,
-  isStale,
-  readTranslation,
-  writeTranslation,
   type FormTranslations,
   type TextAddress,
-  type TextSources,
-  type TranslationPrefix
+  type TextSources
 } from "../../core/localization/translations.js";
-import {
-  JOURNEY_END,
-  PRESENTATION_REFERENCE_TYPE,
-  PRESENTATION_VALUE_TYPE,
-  findJourney,
-  type Journey,
-  type JourneyConfiguration
-} from "../../core/schema/journey.js";
-import type { ComponentNode, LocalizationConfiguration } from "../../core/schema/types.js";
-import type { RenderHostRuntime } from "../../render/web-component/form-renderer-element.js";
+import { findJourney, type Journey, type JourneyConfiguration } from "../../core/schema/journey.js";
+import type { ComponentNode } from "../../core/schema/types.js";
 import {
   carryChange,
   carryMembership,
@@ -117,43 +108,27 @@ import {
   type OutsideDocument
 } from "../../core/localization/locale-documents.js";
 import type { BuilderCommand } from "../history/command-history.js";
-import type { RenamedTextId } from "../controller/translation-rules.js";
-import { collectionPathOf, holdsData } from "../../core/tree/data-scope.js";
-import { kernelJsonAnswers } from "../../core/state/submittable-fold.js";
 import { kernelStructureLimits, kernelStructureMessage } from "../../core/expressions/definition-structure.js";
 import { journeyOwnership } from "../../core/journey/journey-path.js";
-import {
-  BuilderController,
-  type BuilderChangeEvent,
-  type BuilderChangeReason,
-  type TranslatableText
-} from "../controller/builder-controller.js";
-import { formulaFieldsOf, type FormulaField } from "../formula/formula-fields.js";
-import { treeViewLabels } from "../tree-editor/nested-tree-view.js";
+import { BuilderController, type BuilderChangeEvent, type TranslatableText } from "../controller/builder-controller.js";
 import type { InspectorChoice } from "../property-editor/inspector-model.js";
-import { applicableRuleDescriptors, type RuleDescriptor } from "../property-editor/rules-model.js";
 import type {
   BuilderDocument,
   BuilderDocuments,
   BuilderFormSettingRow,
   BuilderFormSettings,
-  BuilderMode,
   BuilderModeAddOptions,
   BuilderModeContext,
   BuilderModeChoice,
   BuilderModeFinding,
-  BuilderModeFormFieldRow,
   BuilderModeFormFields,
   BuilderModeHistory,
   BuilderModeInspection,
   BuilderInspectorAction,
   BuilderModeRules,
-  BuilderModeWays,
   BuilderModeTryIt,
-  BuilderPrintSession,
-  BuilderTrySession
+  BuilderPrintSession
 } from "../web-component/shell/builder-modes.js";
-import { ruleFieldOptions } from "../web-component/builder-shared.js";
 import { holdsFocus } from "../web-component/shared/focus-key.js";
 import {
   builderText,
@@ -161,14 +136,9 @@ import {
   type BuilderTextKey,
   type BuilderTextOptions
 } from "../logic/builder-texts.js";
-import {
-  registerLogicJourneyHost,
-  type LogicJourneyHost,
-  type LogicOpenRequest,
-  type LogicRouteRef
-} from "../logic/logic-journey-host.js";
+import { registerLogicJourneyHost } from "../logic/logic-journey-host.js";
 import { appliedStep, formStepsOnPage } from "../history/form-steps-on-page.js";
-import { formTranslationsOf, ownNodeIdsOf, rewriteFormTranslations, setJourneyDefaults } from "./journey-texts.js";
+import { formTranslationsOf, rewriteFormTranslations, setJourneyDefaults } from "./journey-texts.js";
 import {
   addJourney,
   canonicalJourneyConfiguration,
@@ -177,11 +147,8 @@ import {
   duplicateJourney,
   journeyIdFromName,
   journeyLabel,
-  journeyLabelText,
-  type JourneyTextRow,
   journeysOf,
   journeyUnusableProblems,
-  journeyTranslatableTexts,
   removeJourney,
   replaceJourney,
   setDefaultJourney,
@@ -198,45 +165,66 @@ import {
   type JourneyMapLayout
 } from "../journey-map/journey-map-preferences.js";
 import type {
-  JourneyAddChoice,
   JourneyAddPopover,
   JourneyDesigner,
   JourneyEmptyState,
-  JourneyEntryDesign,
   JourneyFindingFix,
   JourneyMap,
   JourneyMapSubject,
-  JourneyPreviewSession,
   JourneyPreviewSubject,
-  JourneyStepView,
-  JourneyTrySessionMaker
+  JourneyStepView
 } from "./journey-designer.js";
 import {
-  JOURNEY_CONTENT_SLOT,
-  JOURNEY_FIELD_TYPE,
   JOURNEY_PAGE_TYPE,
   JOURNEY_PAGES_SLOT,
-  JOURNEY_ROOT_ID,
-  JOURNEY_ROOT_TYPE,
-  JOURNEY_ROUTE_TYPE,
-  JOURNEY_ROUTES_SLOT,
   JourneyModeModel,
   journeyChange,
-  journeyHasOnePage,
-  writtenPageId
+  journeyHasOnePage
 } from "./journey-mode-model.js";
-import { journeyOwnNodeIds, journeyPageIds, journeyRenameEdits, journeyTreeOwnIds } from "./journey-references.js";
-
-import { slotChildren } from "../../core/tree/slots.js";
-import { collectNodes, walkNodes } from "../../core/tree/walk.js";
+import { journeyRenameEdits, journeyTreeOwnIds } from "./journey-references.js";
+import { collectNodes } from "../../core/tree/walk.js";
 import { loadChunk } from "../retrying-import.js";
 // The id lives with the mode's loader, so naming the mode never carries the mode.
 import { JOURNEY_BUILDER_MODE } from "./journey-mode-loader.js";
-import { asRecord, isRecord } from "../../core/util/values.js";
-import { componentName } from "../component-name.js";
+import { isRecord } from "../../core/util/values.js";
 import { hold, holds, whileHeld } from "../held.js";
 import { Listeners } from "../listeners.js";
-import { PRUNED_KEPT, PrunedTranslations, underPrefix } from "../pruned-translations.js";
+import {
+  idleRoot,
+  journeyNodeAfterRemoval,
+  pageRenames,
+  writtenPages,
+  type JourneyEntry
+} from "./journey-mode-entry.js";
+import { FocusFollower } from "./journey-focus-follower.js";
+import { claimedJourneyIds, claimedPageIds, heldPageCount } from "./journey-mode-claims.js";
+import { JourneyRulesTab } from "./journey-rules-tab.js";
+import { JourneyRenameAnnouncer } from "./journey-rename-announcer.js";
+import { JourneyModePanels } from "./journey-mode-panels.js";
+import { JourneyModeTranslations, titleCarry } from "./journey-mode-translations.js";
+import { JourneyLogicRules } from "./journey-logic-rules.js";
+import { JourneyTryRunner, TRY_MAP_SLOT, type TryCanvas } from "./journey-try-runner.js";
+import type {
+  JourneyBuilderModeChangeDetail,
+  JourneyModeView,
+  JourneyPreviewRuntime,
+  JourneyBuilderModeOptions,
+  NewJourneyOptions,
+  JourneyBuilderMode
+} from "./journey-builder-mode-types.js";
+
+export type {
+  JourneyBuilderModeChangeDetail,
+  JourneyBuilderModeSelectDetail,
+  JourneyModeView,
+  JourneyPreviewRuntimeRequest,
+  JourneyPreviewRuntime,
+  JourneyBuilderModeOptions,
+  NewJourneyOptions,
+  JourneyBuilderMode
+} from "./journey-builder-mode-types.js";
+
+export { journeyNodeAfterRemoval } from "./journey-mode-entry.js";
 
 export { JOURNEY_BUILDER_MODE };
 
@@ -257,278 +245,11 @@ export function loadJourneyDesigner(): Promise<JourneyDesignerModule> {
   return loadChunk(designerChunk);
 }
 
-/** A change to the definition's journeys. */
-export interface JourneyBuilderModeChangeDetail {
-  /** The journey the change concerns — edited, added, renamed, copied, removed, made the default — when there is one. */
-  journey?: Journey | undefined;
-  /** The definition's `journey` block as it stands: `undefined` once edited down to saying nothing. */
-  configuration: JourneyConfiguration | undefined;
-  /**
-   * A builder reason for an edit on the canvas or in the inspector; `"journeys"` for the catalog; `"form-rename"` for a rename followed;
-   * `"page-rename"` after the edit that gave a page of the journey another id (the Tests follow it), `renamed` saying which.
-   */
-  reason: BuilderChangeReason | "journeys" | "form-rename" | "page-rename" | "journey-rename";
-  /** The journey the page moved to with this change, when it moved. */
-  select?: string | undefined;
-  /** With `"page-rename"` (or `"journey-rename"`): the journey and the page id (or journey id) it had and has now. */
-  renamed?: { journeyId: string; from: string; to: string } | undefined;
-}
-
-/** The page moved to another of the form's journeys. Nothing in the definition changed. */
-export interface JourneyBuilderModeSelectDetail {
-  journeyId: string;
-  journey: Journey;
-}
-
-/**
- * What the canvas shows of the journey on the page: its flow map (the
- * default) or one step edited as the person sees it. The preview left the bar for Try it;
- * "preview" or "pages" from an old caller or stored value reads as "map".
- */
-export type JourneyModeView = "map" | "step";
-
 /** The bar's Map | Step buttons' words, from the builder's text tables. */
 const VIEW_WORDS: Readonly<Record<JourneyModeView, { label: BuilderTextKey; title: BuilderTextKey }>> = {
   map: { label: "journey.mode.view.map", title: "journey.mode.view.mapTitle" },
   step: { label: "journey.mode.view.step", title: "journey.mode.view.stepTitle" }
 };
-
-/** What a host is asked for when the Journeys mode runs a journey in Try it (`previewRuntime`). */
-export interface JourneyPreviewRuntimeRequest {
-  /**
-   * The journeys the preview runs, for the runtime's `journeyConfiguration` as it is (a
-   * function, read on every recompute): the journey on the page as it stands, drafts included,
-   * alone and its own default. Its pages go by the designer's node ids, so a page keeps its
-   * place while its id is typed; the definition's own block is not what a preview runs.
-   */
-  journeyConfiguration: () => JourneyConfiguration | undefined;
-  /** The journey the runtime opens as (its `journey`). */
-  journeyId: string;
-  /** The builder's locale; the mode switches the runtime to it when the runtime opens in another. */
-  locale: string;
-  /** The form as committed, for a host that builds the runtime's definition from it. */
-  root: ComponentNode;
-  /**
-   * The host's row cap as the builder was given it (`BuilderController.rowsCap()`), for the
-   * runtime's `rowsCap`: the journey is tried under the cap the form runs under. Absent: 500.
-   */
-  rowsCap?: number | undefined;
-  /** The form's locales as committed. */
-  localization: LocalizationConfiguration | undefined;
-  /**
-   * The form's translations as committed, for a host that builds the runtime's
-   * definition from `root`: a journey's name and its pages' titles are worded there, and the
-   * pages are keyed by the preview's node ids (the entries of a page written under another id
-   * are moved to its node id).
-   */
-  translations?: FormTranslations | undefined;
-}
-
-/**
- * The runtime a preview runs on: what the renderer needs, and the journey calls the preview
- * makes. A `FormRuntime` built with the request's `journeyConfiguration` and `journey` is one;
- * that option is what makes it a preview, which is never checked against a server.
- */
-export interface JourneyPreviewRuntime extends RenderHostRuntime {
-  /** Re-reads `journeyConfiguration` and works the path out again. */
-  refreshJourney(): void;
-  journeyView(): JourneyView | undefined;
-  /**
-   * The path and the decisions it was worked out by (`FormRuntime.journeyTrace`), which Try it's
-   * map marks the way taken from. Optional: a runtime that cannot say it has only its step marked.
-   */
-  journeyTrace?(): JourneyTrace | undefined;
-  startJourney(journeyId?: string, options?: { pageId?: string }): JourneyNavigationResult;
-}
-
-export interface JourneyBuilderModeOptions {
-  /** The shell's form controller (`<datum-builder>.controller`): the form the journeys are built over, read live. */
-  form: BuilderController;
-  /** The definition's `journey` block to start from; anything but an object reads as none. */
-  journey?: unknown;
-  /** Which journey to put on the page first; absent, the default. */
-  journeyId?: string | undefined;
-  /** The host's catalog, for journey names and labels keyed there. */
-  translations?(): TranslationCatalog | undefined;
-  /**
-   * The builder's own words per locale (`<datum-builder>.textCatalog`), read live: the designer,
-   * its map, try session and checks, and the rows listed for the Languages workspace use it.
-   * Absent: the shell hands its own over when the mode is added (`BuilderMode.textCatalog`).
-   */
-  textCatalog?: (() => BuilderTextCatalog | undefined) | undefined;
-  /** Which leaves carry no answer (a host's own static components). Absent: the engine's. */
-  isValueless?: ((node: ComponentNode) => boolean) | undefined;
-  /**
-   * The form's component definitions, as the host registers them for the form's builder: what
-   * a presentation's page-only fields are made from, read when a journey's designer
-   * is built. Absent: the designer offers no page-only field, and draws those a journey holds.
-   */
-  formDefinitions?: (() => readonly ComponentDefinition[] | undefined) | undefined;
-  /**
-   * The runtime Try it runs the journey on, built by the host as it builds its own
-   * forms' — with its validators and data sources, and without drafts, a sandbox or anything
-   * that delivers, since nothing is submitted from Try it. Called again for Restart and when
-   * the form's tree or locales change (the answers are replayed into the new one). Absent: the
-   * engine's own, over the form's field constraints alone, which the Journey card says.
-   */
-  previewRuntime?: ((request: JourneyPreviewRuntimeRequest) => JourneyPreviewRuntime) | undefined;
-  onChange?(detail: JourneyBuilderModeChangeDetail): void;
-  onSelect?(detail: JourneyBuilderModeSelectDetail): void;
-  /** The designer could not load, an edit could not be kept, a catalog action was refused. */
-  onError?(message: string, cause?: unknown): void;
-}
-
-export interface NewJourneyOptions {
-  /** Blank or absent: "Journey", "Journey 2", …, or the copy's own name. */
-  name?: string | undefined;
-  /**
-   * `"blank"`: one empty questions step (what the add popover makes). A copy of the journey on
-   * the page. Or the form in one of its shapes, for a caller that names one (an agent): a one-page
-   * shape starts titled as the form with its page heading hidden: it looks
-   * like the form until the author changes it.
-   */
-  from: JourneyAddChoice;
-  /** Put the new journey on the page. Default `true`. */
-  select?: boolean | undefined;
-  /**
-   * Runs the catalog write that adds the journey (its one synchronous step, after the designer
-   * has loaded), so an agent's writing flag is up exactly while the mode writes and down across
-   * the await. Must run `step` at once, once. Absent: the write runs as is.
-   *
-   * @internal
-   */
-  around?: ((step: () => void) => void) | undefined;
-}
-
-export interface JourneyBuilderMode extends BuilderMode {
-  /**
-   * The definition's `journey` block as edited: the value given, as given, object or not
-   * (`null` from a store, say), until the first edit; after it, `undefined` once it says
-   * nothing. Assigning starts over on another block.
-   */
-  journeyConfiguration: JourneyConfiguration | undefined;
-  /** Starts over on another definition's block (Open form file, New form): every designer is dropped. */
-  reseed(configuration: unknown): void;
-  /** The journeys listed: usable ones, the first with each id. */
-  readonly journeys: Journey[];
-  /** The journey on the page; assigning puts another there. */
-  journeyId: string | undefined;
-  /** The journey on the page as it stands (committed edits; drafts wait for Save). */
-  readonly journey: Journey | undefined;
-  /** Whether the journey on the page has its designer built. */
-  readonly ready: boolean;
-  /**
-   * What the canvas shows of the journey on the page (the bar's Map | Step); `"map"` while there
-   * is none, and by default. Anything else assigned (`"pages"` once was a view) reads as `"map"`;
-   * a journey with no step shows its map.
-   */
-  view: JourneyModeView;
-  /**
-   * How the Map view draws the journey: `direction` down or right. Remembered per
-   * viewer, never in the definition, where the host remembers panels (`persist-panels`).
-   * Assigning anything else keeps the direction; a map on the page is drawn again, fitted.
-   */
-  mapLayout: JourneyMapLayout;
-  /** The runtime the journey runs on while Try it runs it; `undefined` otherwise, and while its chunk loads. */
-  readonly previewRuntime: JourneyPreviewRuntime | undefined;
-  /** Try it in the Journeys workspace: the journey's session, the Journey card and its actions. */
-  readonly tryIt: BuilderModeTryIt;
-  /** What the form opens as where the host names nothing: `opensAs`, else a journey whenever there is one. */
-  readonly opensAs: JourneyOpensAs;
-  selectJourney(id: string): Promise<void>;
-  /** A new journey, made from the form (the designer is loaded for it), added and by default put on the page. */
-  newJourney(options: NewJourneyOptions): Promise<Journey>;
-  addJourney(journey: Journey, options?: { select?: boolean | undefined }): void;
-  replaceJourney(id: string, journey: Journey): void;
-  /**
-   * The journey under another name; the id stays. An empty name is no name. `name` is the
-   * default-language string; the name's translations stay as they are.
-   */
-  renameJourney(id: string, name: string): void;
-  duplicateJourney(id: string, options?: DuplicateJourneyOptions & { select?: boolean | undefined }): Journey;
-  /** Removes the journey; the form may be left with none. */
-  removeJourney(id: string): void;
-  setDefaultJourney(id: string): void;
-  /** Writes `opensAs` (a catalog action, reported as `"journeys"`); `"journey"` removes the key unless the block given wrote it. */
-  setOpensAs(value: JourneyOpensAs): void;
-  /**
-   * Makes the form open as the journey `id`, or as the whole form for `"form"`: the
-   * default journey and `opensAs` together, one catalog change reported as `"journeys"`. What the
-   * documents menu's "Set as default" does.
-   */
-  chooseOpensAs(id: string): void;
-  /**
-   * Writes `next` as the catalog, the way every catalog action commits (one change reported as
-   * `"journeys"`, about the journey `subjectId` when it is listed): an agent's undo of its own
-   * catalog action, computed from the catalog as it stands. Designers follow
-   * the change as for any catalog action and keep their histories, the person's included; never
-   * the reseeding {@link journeyConfiguration} setter, which starts every designer over. The page
-   * keeps the journey it shows unless `next` no longer lists it. `next` is copied, never kept.
-   * No step of the form's history, unless translations move with it (a journey taken away or
-   * brought back): then one step holds the change and its wording.
-   *
-   * @internal
-   */
-  applyCatalogForAgent(next: JourneyConfiguration | undefined, subjectId: string | undefined): void;
-  /**
-   * Opens the add popover (what an overview's New and "New journey…" do), under `anchor` when
-   * given; `options` as the shell's add passes them.
-   */
-  openAdd(anchor?: HTMLElement, options?: BuilderModeAddOptions): Promise<void>;
-  /**
-   * "Ask it here": puts the form component the journey on the page asks nowhere
-   * onto its last page that every path takes (a one-page journey's only page, when no condition
-   * holds it back), else onto one new page where every path reaches it — so its Required is
-   * never relaxed by the path — as one undo entry, through the
-   * unsaved-edits prompt. Whether it was placed now.
-   */
-  askUnassigned(componentId: string): Promise<boolean>;
-  /**
-   * "Make it optional on the form": selects the form component on the Form tab, so
-   * the author changes its Required there; nothing is edited for them.
-   */
-  openFormComponent(componentId: string): void;
-  /**
-   * "Ask differently here…": the form field the journey on the page reuses at
-   * `nodeId` (a question, at the top of a page or inside a layout of its own) is replaced in its
-   * place by a page-only field of the same type that fills it, its label, help and options
-   * copied, under a fresh id — one undo entry, through the unsaved-edits prompt — and that field
-   * is selected, to be worded differently. Whether it was replaced now.
-   */
-  askDifferently(nodeId: string): Promise<boolean>;
-  /**
-   * Not on the bar (the Form fields panel places a field on the step shown, and a required
-   * field's finding offers "Ask it here"); kept as the mode's API.
-   * Puts what the journey on the page asks on no page onto the selected page (or the page
-   * holding the selection) unless it is an exit page, else onto one new page at the end — one
-   * undo entry. A one-page journey's go onto its one page whatever is selected, before its
-   * closing buttons: it stays one page unless the author adds a page. Whether
-   * anything was placed now (`false` too when the unsaved-edits prompt holds it).
-   */
-  addUnassigned(): Promise<boolean>;
-  /**
-   * Not on the bar (each such question's finding offers "Remove"); kept as the mode's API. Takes the questions whose form component the form no longer has off the journey on the
-   * page — one undo entry, through the unsaved-edits prompt. Whether anything was removed now
-   * (`false` too when the prompt holds it).
-   */
-  removeMissing(): Promise<boolean>;
-  /**
-   * Every journey's texts for the Languages workspace (`BuilderMode.translatableTexts`): names,
-   * wording and page titles, then each page's own nodes' texts, written or not, each with its
-   * default-language string and the address its translations live at in the definition's map
-   * (`journeys › <journeyId> › …`; a page-only node's under its own id). Grouped
-   * `journey.<journeyId>[.<pageId>]`. `words` are the builder's own words for the rows' labels
-   * (English when absent).
-   */
-  translatableTexts(words?: BuilderTextOptions): TranslatableText[];
-  /**
-   * The journeys' block as a document the form's history can read and rewrite: the
-   * texts it holds with their defaults, and a writer for new defaults (Make default changes them
-   * together with the map, in one undo step). The block holds no translations, so a language
-   * removed or renamed never touches it (`BuilderController.setOutsideDocuments`).
-   */
-  localeDocument(): OutsideDocument;
-}
 
 /**
  * The mode's own chrome: the bar's Map | Step switch. The designer's popover, empty state and map
@@ -539,72 +260,8 @@ export const JOURNEY_BUILDER_MODE_STYLES = `
   .journey-load-note { margin: var(--db-space-6) auto; max-width: min(420px, calc(var(--db-shell-w, 100vw) - 32px)); color: var(--db-ink-muted); font-size: var(--db-text-sm); text-align: center; }
 `;
 
-/** How long a request for the Logic editor waits for a surface that is still loading. */
-const LOGIC_REQUEST_LIFE_MS = 10_000;
-
 /** The id of the Step view inspector's "Ask differently here…" (`data-inspector-mode-action`). */
 export const ASK_DIFFERENTLY_ACTION = "ask-differently";
-
-/** A worked-out value's expression, on the Rules tab: stored as the node's `value`. */
-const WORKED_OUT_RULES: readonly RuleDescriptor[] = [
-  {
-    key: "value",
-    label: "Worked out as",
-    description:
-      "Worked out in the browser from this page's own fields, whenever one changes, into the form field the value names; the server checks the result with that field's own rules.",
-    kind: "value",
-    target: { propertyPath: "value" }
-  }
-];
-
-const NO_RULES: readonly RuleDescriptor[] = [];
-
-/** The designer's own node types and a reference: everything else on a journey's tree is a node of the journey's own. */
-function isOwnType(type: string): boolean {
-  return (
-    type !== JOURNEY_ROOT_TYPE &&
-    type !== JOURNEY_PAGE_TYPE &&
-    type !== JOURNEY_ROUTE_TYPE &&
-    type !== JOURNEY_FIELD_TYPE &&
-    type !== PRESENTATION_REFERENCE_TYPE
-  );
-}
-
-/** The tree the controllers hold before a journey is built on them: a journey with no pages, and no palette. */
-function idleRoot(): ComponentNode {
-  return { id: JOURNEY_ROOT_ID, type: JOURNEY_ROOT_TYPE, configuration: {}, children: { [JOURNEY_PAGES_SLOT]: [] } };
-}
-
-/**
- * Where focus goes once a node of the tree `before` is deleted, as `after` stands (WCAG 2.4.3): the node now in its place, else the one before it, else what held it —
- * its page, or the journey. `undefined` when nothing was deleted.
- */
-export function journeyNodeAfterRemoval(before: ComponentNode, after: ComponentNode): string | undefined {
-  const kept = new Map<string, ComponentNode>();
-  const index = (node: ComponentNode): void => {
-    kept.set(node.id, node);
-    for (const child of Object.values(node.children ?? {}).flat()) {
-      index(child);
-    }
-  };
-  index(after);
-  const find = (node: ComponentNode): string | undefined => {
-    for (const [slotId, children] of Object.entries(node.children ?? {})) {
-      for (const [at, child] of children.entries()) {
-        if (!kept.has(child.id)) {
-          const left = slotChildren(kept.get(node.id), slotId) ?? [];
-          return (left[at] ?? left[at - 1])?.id ?? node.id;
-        }
-        const found = find(child);
-        if (found !== undefined) {
-          return found;
-        }
-      }
-    }
-    return undefined;
-  };
-  return kept.has(before.id) ? find(before) : undefined;
-}
 
 /**
  * `journey` with its page heading hidden, the key where the builder's tree writes it
@@ -626,133 +283,6 @@ function withHeadingHidden(journey: Journey): Journey {
   };
 }
 
-/** The ids of every node of a form's tree. */
-function formIdsOf(root: ComponentNode): Set<string> {
-  return new Set(collectNodes(root).map((node) => node.id));
-}
-
-/** One journey's editing state: its controller, the designer over it, and what it last reported. */
-interface JourneyEntry {
-  id: string;
-  controller: BuilderController;
-  design?: JourneyEntryDesign | undefined;
-  /** Page node id -> the page id it was last read or written as (`journey-tree.ts`). */
-  pageIds: Map<string, string>;
-  /** Route node id -> the page node it was found to go to by an id (`journey-tree.ts`). */
-  routeLinks: Map<string, string>;
-  /** Question node id -> the reference it was read from, as written (`journey-tree.ts`). */
-  references: Map<string, Record<string, unknown>>;
-  built: boolean;
-  /** Set while the mode follows a rename of a node of the journey's own into its tree, so the follow-up is written with the rename, as one change. */
-  following: boolean;
-  /** Set while the controller is being built, so its own `init` is not an edit. */
-  building: boolean;
-  /** What Try it runs of this designer: one per build, so a designer built again starts the journey over. */
-  previewSubject?: JourneyPreviewSubject | undefined;
-  /** What the flow map draws of this designer: one per build, so a designer built again is drawn afresh. */
-  mapSubject?: JourneyMapSubject | undefined;
-  /** The Step view over this journey's controller: made when it is first shown, dropped with the designer. */
-  step?: JourneyStepView | undefined;
-  /** The journey as last reported, so a change that left it as it was (a draft keystroke) is not reported again. */
-  reportedJson?: string | undefined;
-  /** Each page node of the journey as last reported, with the page id it was written under: what a page rename is told by. */
-  reportedPages?: ReadonlyArray<readonly [string, string]> | undefined;
-  /** Why the tree last could not be written, so it is said once, not on every change. */
-  lastProblem?: string | undefined;
-  /** The tree as the last change left it: what a deletion is measured against, for where focus goes. */
-  lastRoot?: ComponentNode | undefined;
-  /** The builder's words the palette was last worded in, so a change of either relabels it (`JourneyDesigner.relabel`). */
-  paletteWords?: { locale: string | undefined; catalog: BuilderTextCatalog | undefined } | undefined;
-  unsubscribe: () => void;
-}
-
-/**
- * One Try it in the Journeys workspace: the session the canvas holds, over the
- * journey once its chunk is in (`journey`) and over the canvas's own preview until then.
- */
-interface JourneyTryRun extends BuilderTrySession {
-  readonly journey: JourneyPreviewSession | undefined;
-  /** The Try panel was drawn: the Journey card's map goes into its kept slot. */
-  drawn(panel: HTMLElement): void;
-  /** The journey or the form it reads changed: the card's map draws again, once this change is done (`subject` absent: the form changed). */
-  refreshMap(subject?: JourneyMapSubject, live?: boolean): void;
-  /** The journey is on its way: the chunk is loading, or the designer building. */
-  readonly pending: boolean;
-  /** Runs the journey now on the page: started once it is built, shown afresh when its designer was built again. */
-  follow(): void;
-  /** The journey's page id for the node the preview runs a page under (Record, Assert this); `undefined` for no page node. */
-  pageIdOf(runtimePageId: string): string | undefined;
-}
-
-/**
- * Each page node of a designer tree with the id its page is written under, in order: `journey`
- * is that tree as `journeyFromTree` wrote it, one page per page node. Empty when the two do not
- * line up, so nothing is read as a rename then.
- */
-function writtenPages(tree: ComponentNode, journey: Journey): Array<readonly [string, string]> {
-  const nodes = (tree.children?.[JOURNEY_PAGES_SLOT] ?? []).filter((node) => node.type === JOURNEY_PAGE_TYPE);
-  const pages = journey.pages;
-  return nodes.length === pages.length
-    ? nodes.map((node, at) => [node.id, (pages[at] as { id: string }).id] as const)
-    : [];
-}
-
-/**
- * The pages of a journey whose id one edit changed: the same page node (or the node `renamed`
- * gave a new id) written under another id, the old id gone from the journey and the new one not
- * in it before. A page added or deleted, or two ids swapped, is no rename.
- */
-function pageRenames(
-  before: ReadonlyArray<readonly [string, string]> | undefined,
-  after: ReadonlyArray<readonly [string, string]>,
-  renamed: { from: string; to: string } | undefined
-): Array<{ from: string; to: string }> {
-  if (!before || before.length === 0) {
-    return [];
-  }
-  const was = new Map(before);
-  const idsBefore = new Set(before.map(([, pageId]) => pageId));
-  const idsAfter = new Set(after.map(([, pageId]) => pageId));
-  const found: Array<{ from: string; to: string }> = [];
-  for (const [nodeId, pageId] of after) {
-    const old = was.get(nodeId) ?? (renamed !== undefined && renamed.to === nodeId ? was.get(renamed.from) : undefined);
-    if (old !== undefined && old !== pageId && !idsAfter.has(old) && !idsBefore.has(pageId)) {
-      found.push({ from: old, to: pageId });
-    }
-  }
-  return found;
-}
-
-/** The page nodes of the journey a Try it runs, in order. */
-function tryPageNodes(subject: JourneyPreviewSubject): ComponentNode[] {
-  return (subject.tree().children?.[JOURNEY_PAGES_SLOT] ?? []).filter((node) => node.type === JOURNEY_PAGE_TYPE);
-}
-
-/** A page node's id as the journey is written (its `pageId`, else the id it was last written as, else its node id), never the node id the preview runs it under. */
-function tryPageIdOf(subject: JourneyPreviewSubject, node: ComponentNode): string {
-  const own = (node.configuration as { pageId?: unknown } | undefined)?.pageId;
-  return typeof own === "string" && own.trim() !== "" ? own : (subject.pageIds.get(node.id) ?? node.id);
-}
-
-/** The shell's canvas panel, as Try it reaches it: duck-typed, its module being the shell's. */
-type TryCanvas = HTMLElement & {
-  previewing?: boolean;
-  /** The selection bar's actions on the selected node, the Delete's confirmation included (the command palette's way in). */
-  runAction?(action: "up" | "down" | "move" | "duplicate" | "logic" | "delete"): void;
-  tryRefresh?(): void;
-  previewRoot?(): ShadowRoot | undefined;
-  previewRuntime?(): RenderHostRuntime | undefined;
-};
-
-/**
- * What stands in for the Journey card while the try session's chunk is still coming: a line, not
- * a card, since the panel's card markup is the lazy chunks' alone (`check-bundles`).
- */
-const TRY_LOADING_CARD = `<p class="try-note" role="status" data-try-journey-loading>Starting the journey…</p>`;
-
-/** The Journey card's node the map stands in (`journey-preview.ts` writes it, the Try panel keeps it): empty in the markup, filled by the mode. */
-const TRY_MAP_SLOT = "data-try-journey-map";
-
 class JourneyBuilderModeImpl implements JourneyBuilderMode {
   public readonly id = JOURNEY_BUILDER_MODE;
   public readonly label = "Journeys";
@@ -761,17 +291,17 @@ class JourneyBuilderModeImpl implements JourneyBuilderMode {
   public readonly documents: BuilderDocuments;
   public readonly formSettings: BuilderFormSettings;
   public readonly tryIt: BuilderModeTryIt;
+  /**
+   * The Form fields panel: offered while the Step view is up, listing the form's fields with
+   * where the journey asks each; a click or a drag from it places the field on the step shown.
+   */
+  public readonly formFields: BuilderModeFormFields;
 
   private readonly options: JourneyBuilderModeOptions;
   private readonly model: JourneyModeModel;
   private readonly entries = new Map<string, JourneyEntry>();
-  /**
-   * Translations pruned with a journey, page or page-only node, by the prefix they lived under
-   * (`translationsKey`), kept until the edit is taken back: an Undo in the designer brings the
-   * page back, and its entries with it. Another definition empties it, and a journey made afresh
-   * under a held journey's id lets go of that journey's ({@link forgetPruned}).
-   */
-  private readonly pruned = new PrunedTranslations(PRUNED_KEPT);
+  /** The journeys' texts for the Languages workspace, and their translations kept with the journeys. */
+  private readonly translations: JourneyModeTranslations;
   /** What the panels point at while the form has no journey: an empty journey, no palette. */
   private readonly idleController = new BuilderController({ componentTypes: [], initialRoot: idleRoot() });
   private readonly listeners = new Listeners();
@@ -790,29 +320,21 @@ class JourneyBuilderModeImpl implements JourneyBuilderMode {
   private seedOpensAsJourney = false;
   /** Set while the mode pushes an edit into an open tree itself (a rename), so the tree's own change is not reported twice. */
   private syncing = false;
-  /**
-   * Set while a step of the form's history that a Logic write recorded ({@link withFormStep})
-   * steps the journey's own controller: the form's step is that change's follow-up, so the
-   * journey's change writes none of its own.
-   */
-  private steppingLogic = false;
   /** The form's committed tree, read once per form change. */
   private formRootMemo: ComponentNode | undefined;
-  /** Which form components a condition may read, per form change. */
-  private readableMemo: Set<string> | undefined;
   private documentsSignature = "";
   private settingsSignature = "";
   private readonly formOff: () => void;
   /** The Logic workspace's way to edit this mode's Go to rules (`logic-journey-host.ts`), registered under the form's controller. */
   private readonly logicOff: () => void;
-  private readonly logicListeners = new Listeners();
-  private readonly logicOpenListeners = new Listeners<[LogicOpenRequest]>();
-  /** What the Logic host last reported to its listeners, and the number it reads as its version. */
-  private logicSeen: { configuration: unknown; ready: boolean } | undefined;
-  private logicVersion = 0;
-  private logicMemo: { configuration: unknown; journeys: Journey[] } | undefined;
-  /** A request from the map made while no Logic surface was listening: held a few seconds for the one the workspace is loading. */
-  private logicPending: { request: LogicOpenRequest; at: number } | undefined;
+  /** The inspector's Rules tab for a journey's nodes. */
+  private readonly rulesTab: JourneyRulesTab;
+  /** Tells the shell of page and journey renames, for the form's tests to follow. */
+  private readonly renames: JourneyRenameAnnouncer;
+  /** The findings card and the Form fields panel. */
+  private readonly panels: JourneyModePanels;
+  /** The Go to rules as the Logic workspace edits them, and the ways to it from the map and the Logic tab. */
+  private readonly logic: JourneyLogicRules;
 
   private addHost: HTMLElement | undefined;
   private addPopover: JourneyAddPopover | undefined;
@@ -824,10 +346,6 @@ class JourneyBuilderModeImpl implements JourneyBuilderMode {
   /** The step node the Step view opens on when it next goes up (the map's Open): taken once. */
   private stepAt: string | undefined;
   private readonly inspectionListeners = new Listeners();
-  private readonly findingsListeners = new Listeners();
-  private findingsSignature = "";
-  private readonly fieldsListeners = new Listeners();
-  private fieldsSignature = "";
   private readonly historyListeners = new Listeners();
   /** The form's steps made while a journey is on the page, reached from there ({@link formStepsOnPage}). */
   private readonly formSteps = formStepsOnPage(
@@ -842,15 +360,8 @@ class JourneyBuilderModeImpl implements JourneyBuilderMode {
   private formMutations = 0;
   private formMutationsSeen = 0;
   private readonly formMutationOff: () => void;
-  /** What makes the journey Try it runs, once its chunk is in; `tryLoad` while it is coming. */
-  private tryMaker: JourneyTrySessionMaker | undefined;
-  private tryLoad: Promise<JourneyTrySessionMaker> | undefined;
-  /** The journey the chunk was last loaded ahead for: once per journey put on the page. */
-  private tryWarmed: string | undefined;
-  /** Cancels the wait for an idle moment before the chunk loads ahead (`warmTry`), while one is set. */
-  private warmCancel: (() => void) | undefined;
-  /** Try it's run while it is on in the Journeys workspace: the canvas holds it as its session. */
-  private trying: JourneyTryRun | undefined;
+  /** Try it's run in the workspace, and the journey a print runs. */
+  private readonly runner: JourneyTryRunner;
   /** The flow map, once its chunk is in; `mapLoad` while it is coming. */
   private map: JourneyMap | undefined;
   private mapLoad: Promise<JourneyMap> | undefined;
@@ -862,19 +373,17 @@ class JourneyBuilderModeImpl implements JourneyBuilderMode {
   private mapPersistKey: string | undefined;
   /** The shell's root the link clicks are heard on (`onLinkClick`), while the mode is active. */
   private clickRoot: ShadowRoot | undefined;
-  /**
-   * The next look of the move of focus being followed (`followFocus`): a later one takes over,
-   * and leaving the workspace or disposing of the mode stops it.
-   */
-  private focusTimer: ReturnType<typeof setTimeout> | undefined;
+  /** The move of focus being followed, if any: a later one takes over, and leaving the workspace or disposing of the mode stops it. */
+  private readonly focus = new FocusFollower({
+    root: () => this.context?.root,
+    disposed: () => this.disposed
+  });
   /** The step Try it's Open this step opens once the exit repaint has landed (`onTryClick`). */
   private openStepTimer: ReturnType<typeof setTimeout> | undefined;
   /** Whether the page-only fields' chunk is in: the journeys built after it offer and draw them. */
   private authoringReady = false;
   /** The try at the page-only fields' chunk under way, if any. */
   private authoringLoad: Promise<void> | undefined;
-  /** The Rules tab's descriptors for each page-only type, kept so the tab never sees a new list for the same type. */
-  private readonly ownRulesMemo = new Map<string, readonly RuleDescriptor[]>();
   private disposed = false;
 
   public textCatalog: (() => BuilderTextCatalog | undefined) | undefined;
@@ -885,47 +394,74 @@ class JourneyBuilderModeImpl implements JourneyBuilderMode {
     this.given = options.journey;
     this.model = new JourneyModeModel(options.journey, options.journeyId);
     this.seedOpensAsJourney = isRecord(options.journey) && options.journey.opensAs === "journey";
-
-    // Kept as one object: the inspector drops its rule edits in progress when it changes.
-    const rules: BuilderModeRules = {
-      // A page has no condition of its own (branching is a route's), and a route's condition is
-      // edited in the Logic workspace's Go to rule, so neither has a Rules tab.
-      descriptors: (nodeType) => {
-        if (nodeType === PRESENTATION_VALUE_TYPE) {
-          return WORKED_OUT_RULES;
-        }
-        return isOwnType(nodeType) ? this.ownRules(nodeType) : NO_RULES;
+    this.renames = new JourneyRenameAnnouncer({
+      context: () => this.context,
+      journeyIds: () => this.model.journeys.map((listed) => listed.id)
+    });
+    this.panels = new JourneyModePanels({
+      designer: () => this.designer,
+      builtEntry: () => this.builtEntry(),
+      stepNow: () => this.stepNow(),
+      rootChoices: () => this.rootChoices(),
+      runFix: (entry, fix) => this.runFix(entry, fix)
+    });
+    this.formFields = this.panels.formFields;
+    this.translations = new JourneyModeTranslations({
+      form: options.form,
+      model: this.model,
+      formRoot: () => this.formRoot(),
+      locale: () => this.locale(),
+      sources: () => this.sources(),
+      textCatalog: () => this.textCatalog?.(),
+      blockCommand: (before, after) => this.blockCommand(before, after)
+    });
+    this.logic = new JourneyLogicRules({
+      options,
+      model: this.model,
+      entries: this.entries,
+      designer: () => this.designer,
+      ready: () => this.logicReady(),
+      ensureDesigner: () => this.ensureDesigner(),
+      entry: (journeyId) => this.logicEntry(journeyId),
+      builtEntry: () => this.builtEntry(),
+      formRoot: () => this.formRoot(),
+      blockCommand: (before, after) => this.blockCommand(before, after),
+      context: () => this.context
+    });
+    this.runner = new JourneyTryRunner({
+      options,
+      designer: () => this.designer,
+      ensureDesigner: () => this.ensureDesigner(),
+      disposed: () => this.disposed,
+      builtEntry: () => this.builtEntry(),
+      canvas: () => this.canvas(),
+      mapLayout: () => this.mapLayoutValue,
+      chooseMapLayout: (layout) => {
+        this.mapLayoutValue = normalizeJourneyMapLayout(layout);
+        this.writeMapLayout();
+        this.map?.setLayout(this.mapLayoutValue);
       },
-      fieldOptions: (nodeId) => this.ruleFieldOptions(nodeId),
-      formulaFields: (nodeId) => this.ruleFormulaFields(nodeId),
-      // A step's Logic tab lists its Go to rules, each opened in the Logic editor.
-      ways: (nodeId) => this.stepWays(nodeId),
-      note: (nodeId) => {
-        const type = this.builtEntry()?.controller.editedNode(nodeId)?.type;
-        if (type === PRESENTATION_VALUE_TYPE) {
-          return "A worked-out value reads the own fields of its page by their ids; the form's fields and other pages' are not available to it.";
-        }
-        return type !== undefined && isOwnType(type)
-          ? "A page-only field's rule runs in the browser alone; it reads the form's answers and this journey's own fields by id."
-          : "A journey's condition reads the form's answers by component id; row., ancestor. and host. paths are not available to it.";
-      }
-    };
-    this.inspector = { rules, settingsLabel: "Journey" };
+      printSubject: (designer) => this.printSubject(designer)
+    });
+
+    this.rulesTab = new JourneyRulesTab({
+      options,
+      designer: () => this.designer,
+      builtEntry: () => this.builtEntry(),
+      formRoot: () => this.formRoot(),
+      locale: () => this.locale(),
+      ways: (nodeId) => this.logic.stepWays(nodeId)
+    });
+    this.inspector = { rules: this.rulesTab.rules, settingsLabel: "Journey" };
 
     // Try it runs the journey on the page; the Journey card leads the panel.
     this.tryIt = {
-      session: (answers) => this.startTry(answers),
-      cards: () => {
-        const run = this.trying;
-        if (run?.journey) {
-          return run.journey.card();
-        }
-        return run?.pending ? TRY_LOADING_CARD : "";
-      },
+      session: (answers) => this.runner.start(answers),
+      cards: () => this.runner.cards(),
       onTryClick: (action) => this.onTryClick(action),
       // The Journey card's map is made once and kept: the panel rewrites its markup on every draw.
       kept: [TRY_MAP_SLOT],
-      drawn: (panel) => this.trying?.drawn(panel)
+      drawn: (panel) => this.runner.run?.drawn(panel)
     };
 
     this.documents = {
@@ -964,14 +500,17 @@ class JourneyBuilderModeImpl implements JourneyBuilderMode {
       // A form step made while a journey is on the page (a test removed, an edit in the Step view, whose own history is asked first).
       this.formSteps.heard(event);
     });
-    this.logicOff = registerLogicJourneyHost(options.form, this.logicHost());
+    this.logicOff = registerLogicJourneyHost(options.form, this.logic.journeyHost());
     // A presentation's own nodes and its pages keep their ids: the form neither makes one for a
     // new component nor renames one onto it, which would leave the own entry unusable (rule A)
     // or the page under a component's id (`page.id-is-component-id`).
     options.form.setOptions(
       {
-        claimedIds: () => this.claimedJourneyIds(),
-        claimedIdHolder: (id) => (this.claimedPageIds().has(id) ? "a page of a journey" : undefined)
+        claimedIds: () => claimedJourneyIds(this.model.configuration, this.entries, this.formIds()),
+        claimedIdHolder: (id) =>
+          claimedPageIds(this.model.configuration, this.entries, this.formIds()).has(id)
+            ? "a page of a journey"
+            : undefined
       },
       { silent: true }
     );
@@ -1022,7 +561,7 @@ class JourneyBuilderModeImpl implements JourneyBuilderMode {
     this.ensureFresh();
     this.syncControls();
     this.applyView();
-    this.announcePendingRenames();
+    this.renames.announcePending();
   }
 
   public deactivate(): void {
@@ -1033,7 +572,7 @@ class JourneyBuilderModeImpl implements JourneyBuilderMode {
     this.map?.hide();
     this.unlistenClicks();
     // What was waiting to place focus or open a step was for the workspace just left.
-    this.stopFollowingFocus();
+    this.focus.stop();
     this.cancelOpenStep();
     // The Step view goes down with the workspace: its one history stops hearing
     // the form, so an edit made in the Form or Logic workspace is the form's own step, never one
@@ -1046,10 +585,9 @@ class JourneyBuilderModeImpl implements JourneyBuilderMode {
   public dispose(): void {
     this.disposed = true;
     // No timer of the mode's outlives it: each would reach for a page that may be gone.
-    this.stopFollowingFocus();
+    this.focus.stop();
     this.cancelOpenStep();
-    this.warmCancel?.();
-    this.warmCancel = undefined;
+    this.runner.cancelWarm();
     this.unlistenClicks();
     this.formOff();
     this.formMutationOff();
@@ -1062,8 +600,7 @@ class JourneyBuilderModeImpl implements JourneyBuilderMode {
     this.entries.clear();
     this.addPopover?.close();
     // A map still loading is dropped when it arrives (ensureMap); a try run, when its chunk does.
-    this.trying?.dispose();
-    this.tryLoad = undefined;
+    this.runner.dispose();
     this.map?.dispose();
     this.map = undefined;
     this.mapLoad = undefined;
@@ -1089,7 +626,7 @@ class JourneyBuilderModeImpl implements JourneyBuilderMode {
         () => {
           this.authoringReady = true;
           // The Go to rules in Logic become editable now.
-          this.notifyLogic();
+          this.logic.notify();
         },
         (error: unknown) => {
           this.authoringLoad = undefined;
@@ -1140,7 +677,7 @@ class JourneyBuilderModeImpl implements JourneyBuilderMode {
 
   public reseed(configuration: unknown): void {
     this.model.reseed(configuration);
-    this.pruned.clear();
+    this.translations.clear();
     this.given = configuration;
     this.edited = false;
     this.seedOpensAsJourney = isRecord(configuration) && configuration.opensAs === "journey";
@@ -1150,14 +687,14 @@ class JourneyBuilderModeImpl implements JourneyBuilderMode {
       entry.unsubscribe();
     }
     this.entries.clear();
-    // A rule the map asked Logic to open is a rule of the journeys replaced: Logic must not open
-    // whatever now sits at that journey, step and route.
-    this.logicPending = undefined;
+    // A rule the map asked Logic to open is a rule of the journeys replaced.
+    this.logic.dropPending();
     // Another definition: Try it ends, its journey dropped first, so none of the answers given to
     // the form it replaced are handed back to the canvas.
-    if (this.trying) {
-      this.trying.dispose();
-      this.endTryIt();
+    const run = this.runner.run;
+    if (run) {
+      run.dispose();
+      this.runner.end();
     }
     if (this.active) {
       this.ensureFresh();
@@ -1237,7 +774,7 @@ class JourneyBuilderModeImpl implements JourneyBuilderMode {
   }
 
   public get previewRuntime(): JourneyPreviewRuntime | undefined {
-    return this.trying?.journey?.runtime;
+    return this.runner.run?.journey?.runtime;
   }
 
   // The Step view's seams with the shell: what a form field placed on the shown step is edited as, and the one Undo.
@@ -1291,27 +828,15 @@ class JourneyBuilderModeImpl implements JourneyBuilderMode {
     return this.historyListeners.add(listener);
   }
 
-  // The Journey panel's findings card and the Form fields panel.
+  // The Journey panel's findings card and the Form fields panel (journey-mode-panels.ts).
 
-  /**
-   * What the journey on the page needs put right: its check's findings, errors first, with the
-   * fixes the card offers. Empty while there is no built journey (the card is not drawn).
-   */
+  /** What the journey on the page needs put right, with the fixes the card offers. */
   public findings(): readonly BuilderModeFinding[] {
-    const entry = this.builtEntry();
-    const designer = this.designer;
-    if (!entry?.design || !designer) {
-      return [];
-    }
-    return designer.findingEntries(entry.design.view()).map((found) => ({
-      id: found.id,
-      severity: found.severity,
-      message: found.message,
-      ...(found.nodeId !== undefined
-        ? { select: () => void entry.controller.requestSelect(found.nodeId as string) }
-        : {}),
-      fixes: found.fixes.map((fix) => ({ id: fix.kind, label: fix.label, run: () => this.runFix(entry, fix) }))
-    }));
+    return this.panels.findings();
+  }
+
+  public subscribeFindings(listener: () => void): () => void {
+    return this.panels.subscribeFindings(listener);
   }
 
   /**
@@ -1350,10 +875,6 @@ class JourneyBuilderModeImpl implements JourneyBuilderMode {
     ];
   }
 
-  public subscribeFindings(listener: () => void): () => void {
-    return this.findingsListeners.add(listener);
-  }
-
   /** One fix of a finding: the same writes the cards' fix-its made, each one undo step; "fill" only selects. */
   private runFix(entry: JourneyEntry, fix: JourneyFindingFix): void {
     const failed = (what: string) => (error: unknown) => this.options.onError?.(what, error);
@@ -1370,7 +891,7 @@ class JourneyBuilderModeImpl implements JourneyBuilderMode {
       // field" box focused in its inspector once the inspector shows it.
       const nodeId = fix.nodeId;
       if (entry.controller.requestSelect(nodeId)) {
-        this.followFocus(
+        this.focus.follow(
           (active) => active === null || active.closest("[data-mode-findings]") != null,
           () => this.fillsBox()
         );
@@ -1384,113 +905,6 @@ class JourneyBuilderModeImpl implements JourneyBuilderMode {
         index: (tree.children?.[JOURNEY_PAGES_SLOT] ?? []).length
       });
     }
-  }
-
-  /**
-   * The Form fields panel: offered while the Step view is up, listing the form's fields with
-   * where the journey asks each; a click or a drag from it places the field on the step shown.
-   */
-  public readonly formFields: BuilderModeFormFields = {
-    offered: () => this.stepNow() !== undefined,
-    rows: () => this.fieldRows(),
-    refusal: () => this.placeRefusal(),
-    add: (componentId) => this.placeOnShownStep(componentId),
-    // A drop on the canvas makes the placement as the palette's Form field does: the canvas's own drop of that type.
-    drag: (componentId) =>
-      this.stepNow() !== undefined && componentId !== "" && this.placeRefusal() === undefined
-        ? { type: JOURNEY_FIELD_TYPE, configuration: { componentId } }
-        : undefined,
-    subscribe: (listener) => this.fieldsListeners.add(listener)
-  };
-
-  private fieldRows(): readonly BuilderModeFormFieldRow[] {
-    const entry = this.builtEntry();
-    const designer = this.designer;
-    const step = this.stepNow();
-    if (!entry?.design || !designer || !step) {
-      return [];
-    }
-    return designer.fieldRows(entry.design.view(), step.shown(), entry.id);
-  }
-
-  /** Why the step shown takes no form field (a Check answers or an exit step), worded; `undefined` when it takes them. */
-  private placeRefusal(): string | undefined {
-    const entry = this.builtEntry();
-    const shown = this.stepNow()?.shown();
-    return entry && this.designer && shown !== undefined
-      ? this.designer.placeRefusal(entry.controller.snapshot(), shown)
-      : undefined;
-  }
-
-  /** One placement of `componentId` on the step shown, in one undo step, through the unsaved-edits guard. */
-  private placeOnShownStep(componentId: string): boolean {
-    const entry = this.builtEntry();
-    const designer = this.designer;
-    const shown = this.stepNow()?.shown();
-    if (!entry || !designer || shown === undefined || componentId === "" || this.placeRefusal() !== undefined) {
-      return false;
-    }
-    // On this step already: shown as such in the panel, and never placed twice.
-    if (this.fieldRows().some((row) => row.id === componentId && row.where === "here")) {
-      return false;
-    }
-    const controller = entry.controller;
-    let placed = false;
-    // The step's own Undo: one entry on the journey's controller, which the Step view's history orders with the form's.
-    controller.requestInsertComponents(
-      () => designer.placeEntries(controller.snapshot(), componentId, shown, entry.pageIds, entry.references),
-      {
-        select: "none",
-        onResult: (result) => {
-          placed = result.ok && result.ids.length > 0;
-        }
-      }
-    );
-    return placed;
-  }
-
-  /** The panels the mode feeds read what moved: told once each, only when what they would draw changed. */
-  private syncPanels(): void {
-    this.notifyFindings();
-    this.notifyFields();
-  }
-
-  private notifyFindings(): void {
-    if (this.findingsListeners.size === 0) {
-      return;
-    }
-    const signature = JSON.stringify([
-      this.findings().map((found) => [
-        found.id,
-        found.severity,
-        found.message,
-        found.select !== undefined,
-        found.fixes.map((fix) => [fix.id, fix.label])
-      ]),
-      this.rootChoices().map((choice) => [choice.id, choice.label, choice.choices, choice.value()])
-    ]);
-    if (signature === this.findingsSignature) {
-      return;
-    }
-    this.findingsSignature = signature;
-    this.findingsListeners.notify();
-  }
-
-  private notifyFields(): void {
-    if (this.fieldsListeners.size === 0) {
-      return;
-    }
-    const signature = JSON.stringify([
-      this.formFields.offered(),
-      this.stepNow()?.shown() ?? null,
-      this.fieldRows(),
-      this.placeRefusal() ?? null
-    ]);
-    if (signature === this.fieldsSignature) {
-      return;
-    }
-    this.fieldsSignature = signature;
-    this.fieldsListeners.notify();
   }
 
   public get opensAs(): JourneyOpensAs {
@@ -1589,8 +1003,8 @@ class JourneyBuilderModeImpl implements JourneyBuilderMode {
       if (select) {
         this.viewValue = "map";
       }
-      this.forgetPruned(journey.id);
-      this.addJourney(journey, { select }, this.titleCarry(journey, titleOrigins));
+      this.translations.forget(journey.id);
+      this.addJourney(journey, { select }, titleCarry(journey, titleOrigins));
     };
     if (options.around) {
       options.around(add);
@@ -1612,24 +1026,14 @@ class JourneyBuilderModeImpl implements JourneyBuilderMode {
     this.formSteps.stepped(() => {
       const blockBefore = this.model.configuration;
       this.applyConfiguration(
-        addJourney(this.model.configuration, journey, this.heldPageCount()),
+        addJourney(this.model.configuration, journey, heldPageCount(this.model, this.entries)),
         journey,
         "journeys",
         options.select ? journey.id : undefined
       );
       // A journey that comes back (an agent taking its removal back) has its translations back.
-      this.followTranslations(undefined, journey, {}, { before: blockBefore, also });
+      this.translations.follow(undefined, journey, {}, { before: blockBefore, also });
     });
-  }
-
-  /**
-   * Lets go of what {@link pruned} holds under journey `id`. A journey made afresh (New journey, a
-   * copy) can take the id of one removed earlier, as ids are only unique among the journeys listed;
-   * it is not that journey back, so none of its wording may come back with it, rewritten as current.
-   */
-  private forgetPruned(id: string): void {
-    const whole: TranslationPrefix = { kind: "journeys", owner: id };
-    this.pruned.forget((item) => underPrefix(item.address, whole));
   }
 
   public replaceJourney(id: string, journey: Journey): void {
@@ -1643,7 +1047,7 @@ class JourneyBuilderModeImpl implements JourneyBuilderMode {
         onPage && journey.id !== id ? journey.id : undefined
       );
       // Another id moves the journey's translations; pages or nodes the host dropped prune theirs.
-      this.followTranslations(before, journey);
+      this.translations.follow(before, journey);
       // A host that gives a journey another id (the one place an id changes): told after the change, for the Tests to follow.
       const ids = this.model.journeys.map((listed) => listed.id);
       if (journey.id !== id && ids.includes(journey.id) && !ids.includes(id)) {
@@ -1653,7 +1057,7 @@ class JourneyBuilderModeImpl implements JourneyBuilderMode {
           reason: "journey-rename",
           renamed: { journeyId: journey.id, from: id, to: journey.id }
         });
-        this.announceRename("journey", journey.id, id, journey.id);
+        this.renames.announce("journey", journey.id, id, journey.id);
       }
     });
   }
@@ -1685,15 +1089,15 @@ class JourneyBuilderModeImpl implements JourneyBuilderMode {
     options: DuplicateJourneyOptions & { select?: boolean | undefined } = {}
   ): Journey {
     const { select, ...rest } = options;
-    const copied = duplicateJourney(this.model.configuration, id, rest, this.heldPageCount());
-    this.forgetPruned(copied.journey.id);
+    const copied = duplicateJourney(this.model.configuration, id, rest, heldPageCount(this.model, this.entries));
+    this.translations.forget(copied.journey.id);
     // The copy carries the original's translations under its own id; its name is
     // worded otherwise, so that entry reads as source-changed until the author confirms it. The
     // copy and its entries are one step of the form's history: one Undo takes both away.
     this.formSteps.stepped(() => {
       const blockBefore = this.model.configuration;
       this.applyConfiguration(copied.configuration, copied.journey, "journeys", select ? copied.journey.id : undefined);
-      this.followTranslations(
+      this.translations.follow(
         undefined,
         copied.journey,
         {},
@@ -1722,7 +1126,7 @@ class JourneyBuilderModeImpl implements JourneyBuilderMode {
         "journeys",
         this.model.selected()?.id === id ? journeysOf(next)[0]?.id : undefined
       );
-      this.followTranslations(removed, undefined);
+      this.translations.follow(removed, undefined);
     });
   }
 
@@ -1738,7 +1142,7 @@ class JourneyBuilderModeImpl implements JourneyBuilderMode {
       id: "journeys",
       read: () => this.model.configuration,
       write: (value) => this.rewriteDefaults(value as JourneyConfiguration | undefined),
-      texts: () => this.translatableTexts().map((row) => ({ address: row.address, default: row.default })),
+      texts: () => this.translations.translatableTexts().map((row) => ({ address: row.address, default: row.default })),
       setDefaults: (value, edits) => setJourneyDefaults(value as JourneyConfiguration | undefined, edits)
     };
   }
@@ -1800,7 +1204,7 @@ class JourneyBuilderModeImpl implements JourneyBuilderMode {
       // the whole change (a restore), never the wording alone.
       const after = new Map(this.model.journeys.map((journey) => [journey.id, journey]));
       for (const id of new Set([...before.keys(), ...after.keys()])) {
-        this.followTranslations(before.get(id), after.get(id), {}, block);
+        this.translations.follow(before.get(id), after.get(id), {}, block);
       }
     });
   }
@@ -1827,7 +1231,8 @@ class JourneyBuilderModeImpl implements JourneyBuilderMode {
    * copy made is one Undo with its entries. The change is already applied when this is made, so
    * the first run does nothing; Undo and Redo put the block back as the step left it, carrying
    * just the step's change onto the block as it stands then (what the author did to another
-   * journey since is kept). The entries held in {@link pruned} are not touched: a designer Undo
+   * journey since is kept). The entries the translations hold against an Undo
+   * (`journey-mode-translations.ts`) are not touched: a designer Undo
    * of the same removal writes entries only where the map lacks them, so the two never
    * double-restore.
    */
@@ -1891,7 +1296,7 @@ class JourneyBuilderModeImpl implements JourneyBuilderMode {
         // script focus on the sheet then would draw its keyboard ring for a pointer's switch).
         const popover = this.addHost;
         const view = this.viewValue;
-        this.followFocus(
+        this.focus.follow(
           (active) => active === null || (popover !== undefined && popover.contains(active)),
           () => {
             const entry = this.builtEntry();
@@ -1955,57 +1360,6 @@ class JourneyBuilderModeImpl implements JourneyBuilderMode {
     return placed;
   }
 
-  /**
-   * Tells the builder's shell a page or a journey took another id, so the form's
-   * tests follow it without any host code: a bubbling, composed event on the root the mode already
-   * uses for `builder-open-mode`. `onChange` keeps its own detail for hosts (`datum-journey-change`);
-   * this is the shell's channel, because the `onChange` callback is the host's, not the shell's.
-   */
-  private announceRename(kind: "page" | "journey", journeyId: string, from: string, to: string): void {
-    const root = this.context?.root;
-    if (typeof root?.dispatchEvent === "function") {
-      root.dispatchEvent(
-        new CustomEvent("builder-journey-rename", {
-          bubbles: true,
-          composed: true,
-          detail: { kind, journeyId, from, to }
-        })
-      );
-    } else if (kind === "journey") {
-      // A host's `replaceJourney` before the Journeys workspace was first opened: the shell's root
-      // is not known yet, so the rename waits for `activate`. Page ids change only in the
-      // designer, which runs with the mode active. A rename of a renamed journey goes on from the first one's old id.
-      const chained = this.pendingRenames.find((renamed) => renamed.to === from);
-      if (chained) {
-        chained.journeyId = journeyId;
-        chained.to = to;
-      } else {
-        this.pendingRenames.push({ journeyId, from, to });
-      }
-    }
-  }
-
-  /** Journey renames made before the mode had a root to tell; see {@link announceRename}. */
-  private pendingRenames: Array<{ journeyId: string; from: string; to: string }> = [];
-
-  /**
-   * Tells the shell the journey renames that waited for a root, each only while it still holds
-   * (the new id listed, the old one gone): another form opened since has journeys of its own.
-   */
-  private announcePendingRenames(): void {
-    const pending = this.pendingRenames;
-    if (pending.length === 0) {
-      return;
-    }
-    this.pendingRenames = [];
-    const ids = this.model.journeys.map((listed) => listed.id);
-    for (const renamed of pending) {
-      if (ids.includes(renamed.to) && !ids.includes(renamed.from)) {
-        this.announceRename("journey", renamed.journeyId, renamed.from, renamed.to);
-      }
-    }
-  }
-
   public openFormComponent(componentId: string): void {
     // The form's own selection first (through its unsaved-edits prompt, if any); then the
     // shell puts the Form tab on the page, whose inspector shows it (`builder-open-mode`).
@@ -2066,7 +1420,7 @@ class JourneyBuilderModeImpl implements JourneyBuilderMode {
    * form from opening, a new tab's included, and the Journey card says so.
    */
   private readonly onLinkClick = (event: Event): void => {
-    const run = this.trying;
+    const run = this.runner.run;
     if (
       run &&
       (event.composedPath() as Array<Partial<HTMLElement>>).some(
@@ -2107,56 +1461,6 @@ class JourneyBuilderModeImpl implements JourneyBuilderMode {
   /** The shell's canvas panel: the cards it draws, and Try it. */
   private canvas(): TryCanvas | undefined {
     return (this.context?.root.querySelector?.("datum-builder-canvas") as TryCanvas | null | undefined) ?? undefined;
-  }
-
-  /**
-   * Puts focus on `target` (focusable from script) once it has `fallen` — handed the deepest
-   * focused element, `null` when focus is on the page itself — and follows it through the paints
-   * that come for a moment after (`ticks` × 25 ms). Never taken from wherever the author has put
-   * it meanwhile, nor by an earlier call's once another is made.
-   */
-  private followFocus(
-    fallen: (active: Element | null) => boolean,
-    target: () => HTMLElement | null | undefined,
-    ticks = 40
-  ): void {
-    if (typeof document === "undefined") {
-      return;
-    }
-    this.stopFollowingFocus();
-    let tick = 0;
-    const deepActive = (): Element | null => {
-      const active = deepActiveElement();
-      return active === document.body ? null : active;
-    };
-    const step = (): void => {
-      this.focusTimer = undefined;
-      // Nothing is placed for a mode disposed of, nor once the builder is off the page, whose
-      // document may be gone with it.
-      const root: ShadowRoot | undefined = this.context?.root;
-      if (this.disposed || typeof document === "undefined" || root?.isConnected === false) {
-        return;
-      }
-      const found = fallen(deepActive()) ? target() : undefined;
-      if (found) {
-        if (!found.hasAttribute("tabindex")) {
-          found.tabIndex = -1;
-        }
-        found.focus();
-      }
-      if ((tick += 1) < ticks) {
-        this.focusTimer = setTimeout(step, 25);
-      }
-    };
-    this.focusTimer = setTimeout(step, 0);
-  }
-
-  /** Stops the move of focus being followed, if any (`followFocus`). */
-  private stopFollowingFocus(): void {
-    if (this.focusTimer !== undefined) {
-      clearTimeout(this.focusTimer);
-      this.focusTimer = undefined;
-    }
   }
 
   /** Drops the step Try it's Open this step was about to open, if any (`onTryClick`). */
@@ -2227,169 +1531,7 @@ class JourneyBuilderModeImpl implements JourneyBuilderMode {
    * needs no designer, so a host's catalog has them before the Journeys tab is.
    */
   public translatableTexts(words?: BuilderTextOptions): TranslatableText[] {
-    const locale = this.locale();
-    const sources = this.sources();
-    // The builder's words for the rows' labels: the caller's, else the catalog the shell handed over.
-    const text: BuilderTextOptions = words ?? { locale, catalog: this.textCatalog?.() };
-    // A page's own nodes after the page's texts, each a group of its own keyed
-    // `journey.<journeyId>.<ownId>`: the texts their type declares, as the form's would be
-    // listed — read through the form's controller, whose registry knows the form's types. Their
-    // translations live under the node's own id (`components › <id>`), as the renderer resolves them.
-    return journeyTranslatableTexts(
-      this.model.journeys,
-      locale,
-      sources,
-      (journey, page, index) => {
-        const out: JourneyTextRow[] = [];
-        const stack: unknown[] = [...(page.components ?? [])].reverse();
-        while (stack.length > 0) {
-          const node = stack.pop();
-          if (
-            !isRecord(node) ||
-            node.type === PRESENTATION_REFERENCE_TYPE ||
-            typeof node.id !== "string" ||
-            typeof node.type !== "string"
-          ) {
-            continue;
-          }
-          const group = `journey.${journey.id}.${node.id}`;
-          const said = componentName(
-            { id: node.id, configuration: node.configuration },
-            { keys: ["label"], locale, sources }
-          );
-          const groupLabel = builderText(
-            "journey.designer.grid.page",
-            {
-              name: journeyLabel(journey, locale, sources),
-              number: index + 1,
-              title: said ?? node.id
-            },
-            text
-          );
-          const own: ComponentNode = {
-            id: node.id,
-            type: node.type,
-            configuration: asRecord(node.configuration)
-          };
-          // A worked-out value is no type of the form's: its one text is its label.
-          out.push(
-            ...(node.type === PRESENTATION_VALUE_TYPE
-              ? journeyLabelText(own, group, groupLabel, text)
-              : this.options.form.translatableTextsOf(own, { group, groupLabel }))
-          );
-          for (const held of isRecord(node.children) ? Object.values(node.children).reverse() : []) {
-            if (Array.isArray(held)) {
-              stack.push(...[...held].reverse());
-            }
-          }
-        }
-        return out;
-      },
-      text,
-      (componentId) => this.fieldLabelOf(componentId, locale, sources)
-    );
-  }
-
-  /** A form field's label in `locale` (its id when it has none or the form no longer has it): what a row of a Check answers step is worded as by default. */
-  private fieldLabelOf(componentId: string, locale: string, sources: TextSources): string {
-    const node = this.options.form.snapshotNode(componentId);
-    if (node === undefined) {
-      return componentId;
-    }
-    return componentName(node, { keys: ["label"], locale, sources }) ?? componentId;
-  }
-
-  // --- internals ---------------------------------------------------------------
-
-  /**
-   * The Rules tab of a page-only field: the conditions its type takes on the form —
-   * shown, required (where the type offers Required), enabled, read-only — never a calculation,
-   * a default or an option filter, which a presentation's own fields do not have (v1).
-   */
-  private ownRules(type: string): readonly RuleDescriptor[] {
-    let found = this.ownRulesMemo.get(type);
-    if (!found) {
-      found = applicableRuleDescriptors(type, {
-        offersRequired: this.options.form.typeOffersRequired(type),
-        holdsData: false
-      }).filter(
-        (descriptor) =>
-          descriptor.kind === "condition" && descriptor.key !== "filter" && descriptor.key !== "navigationGating"
-      );
-      this.ownRulesMemo.set(type, found);
-    }
-    return found;
-  }
-
-  /**
-   * What a rule's field box offers for the node being edited: a route's condition reads the
-   * form's fields; a worked-out value the own fields of its page; a
-   * page-only field's rule the form's fields and the journey's own (the designer's to list).
-   */
-  private ruleFieldOptions(nodeId: string): InspectorChoice[] {
-    const entry = this.builtEntry();
-    const own = entry ? this.designer?.ownRuleFields(entry.controller.previewSnapshot(), nodeId) : undefined;
-    if (own === undefined) {
-      return this.conditionFieldOptions();
-    }
-    return own.alone ? own.choices : [...this.conditionFieldOptions(), ...own.choices];
-  }
-
-  /**
-   * The same fields as {@link ruleFieldOptions}, for the formula editor: the form's with their
-   * kinds and options (`formulaFieldsOf` over the committed form, labelled as the outline
-   * labels them), a designer's own fields as fields of no particular kind.
-   */
-  private ruleFormulaFields(nodeId: string): FormulaField[] {
-    const choices = this.ruleFieldOptions(nodeId);
-    const labels = treeViewLabels(this.options.form.treeView());
-    const known = new Map(
-      formulaFieldsOf(this.formRoot(), {
-        labelOf: (componentId) => labels.get(componentId),
-        locale: this.locale()
-      }).map((field) => [field.path, field])
-    );
-    return choices.map(
-      (choice) => known.get(choice.value) ?? { path: choice.value, label: choice.label, kind: "other", options: [] }
-    );
-  }
-
-  /**
-   * The form components a route's condition can read as answered: those asked on the page at `at`
-   * in the entry's tree and the pages before it (a route is tried once its page is on the path),
-   * each with all it holds. A question listed as a layout stands for everything inside it, as the
-   * path engine's ownership does.
-   */
-  private askedThroughPage(entry: JourneyEntry, at: number): readonly string[] {
-    const pages = entry.controller.previewSnapshot().children?.[JOURNEY_PAGES_SLOT] ?? [];
-    const listed = new Set<string>();
-    const collect = (node: ComponentNode): void => {
-      const configuration = asRecord(node.configuration);
-      for (const key of ["componentId", "fills"]) {
-        const value = configuration[key];
-        if (typeof value === "string" && value !== "") {
-          listed.add(value);
-        }
-      }
-    };
-    for (const page of pages.slice(0, at + 1)) {
-      (page.children?.[JOURNEY_CONTENT_SLOT] ?? []).forEach((node) => walkNodes(node, collect));
-    }
-    // Each listed component with all it holds.
-    const found = new Set<string>();
-    const walk = (node: ComponentNode, inside: boolean): void => {
-      const within = inside || listed.has(node.id);
-      if (within) {
-        found.add(node.id);
-      }
-      for (const group of Object.values(node.children ?? {})) {
-        for (const child of group) {
-          walk(child, within);
-        }
-      }
-    };
-    walk(this.formRoot(), false);
-    return [...found];
+    return this.translations.translatableTexts(words);
   }
 
   private locale(): string {
@@ -2406,259 +1548,9 @@ class JourneyBuilderModeImpl implements JourneyBuilderMode {
     return collectNodes(this.formRoot()).map((node) => node.id);
   }
 
-  /**
-   * The pages the journeys hold toward the kernel's cap on pages in all (`kernelStructureLimits`),
-   * leaving out journey `exceptId`: what the block declares, and for a built designer whatever
-   * more its tree holds — a tree that cannot be written as it stands (a page id repeated, or an
-   * Undo that brought pages back past the cap) is kept off the block until it can. So no journey
-   * takes room another's open tree is still holding.
-   */
-  private heldPageCount(exceptId?: string): number {
-    const configuration = this.model.configuration;
-    const all = declaredPageCount(configuration);
-    let count = declaredPageCount(configuration, exceptId);
-    for (const entry of this.entries.values()) {
-      if (entry.id === exceptId || !entry.built || !this.model.journeys.some((listed) => listed.id === entry.id)) {
-        continue;
-      }
-      const pages = (entry.controller.snapshot().children?.[JOURNEY_PAGES_SLOT] ?? []).filter(
-        (node) => node.type === JOURNEY_PAGE_TYPE
-      ).length;
-      count += Math.max(0, pages - (all - declaredPageCount(configuration, entry.id)));
-    }
-    return count;
-  }
-
-  /**
-   * The ids the presentations' own nodes carry, claimed for the form's controller:
-   * every journey's as the catalog holds them, and every built designer's as its
-   * tree stands — so an own node just added, renamed or removed is claimed or let go at once,
-   * even while its tree cannot be written.
-   */
-  private claimedOwnIds(): Set<string> {
-    const ids = journeyOwnNodeIds(this.model.configuration);
-    for (const entry of this.entries.values()) {
-      if (entry.built) {
-        for (const id of journeyTreeOwnIds(entry.controller.snapshot())) {
-          ids.add(id);
-        }
-      }
-    }
-    return ids;
-  }
-
-  /**
-   * The page ids the journeys hold, claimed for the form's controller alongside
-   * {@link claimedOwnIds}: every journey's as the catalog holds them, and every built
-   * designer's as its tree writes them. One the form already has is left out: that clash is
-   * already in the file and stays the advisory `page.id-is-component-id`, so it never
-   * holds back an edit of the component that has it.
-   */
-  private claimedPageIds(): Set<string> {
-    const ids = journeyPageIds(this.model.configuration);
-    for (const entry of this.entries.values()) {
-      if (entry.built) {
-        for (const page of entry.controller.snapshot().children?.[JOURNEY_PAGES_SLOT] ?? []) {
-          ids.add(writtenPageId(page));
-        }
-      }
-    }
-    for (const id of this.formIds()) {
-      ids.delete(id);
-    }
-    return ids;
-  }
-
-  /** Every id the form's controller must leave to the journeys: own nodes' and pages'. */
-  private claimedJourneyIds(): Set<string> {
-    const ids = this.claimedOwnIds();
-    for (const id of this.claimedPageIds()) {
-      ids.add(id);
-    }
-    return ids;
-  }
-
   /** What resolves a text in the builder's locale: the definition's translations under the host's catalog. */
   private sources(): TextSources {
     return { translations: formTranslationsOf(this.options.form), catalog: this.options.translations?.() };
-  }
-
-  /**
-   * Keeps the definition's translations with the journeys, as one step of the form's
-   * history: a journey, page or page-only node that is gone has its entries pruned from every
-   * language (and held in {@link pruned} against an Undo), one that is back has them restored,
-   * and one given another id has them moved (`renames`). Called after the catalog holds the
-   * journey as `after` (`before` is how it stood; `undefined` for none). A page-only node is
-   * worded under its own id, shared by every journey that holds it, so its entries are pruned
-   * only when no journey holds it any more — and never when the form has a component of that id.
-   *
-   * With `block` (the journeys' block as it stood before the change, which the caller has
-   * already applied) the rewrite is one step of the form's history that also holds the block
-   * ({@link blockCommand}): one Undo brings the journey, page or copy and its entries back
-   * together. A page's own Undo in the designer still restores the page, and writes the entries
-   * again from {@link pruned} only where the map lacks them, so the two never double-restore.
-   * `block.also` rewrites the map further in the same step. A catalog action calls this inside
-   * its `formSteps.stepped` run, whose step holds the block whether or not a translation moved,
-   * so Undo brings a removed journey back on a form without translations as on one with them.
-   */
-  private followTranslations(
-    before: Journey | undefined,
-    after: Journey | undefined,
-    renames: {
-      pages?: ReadonlyArray<{ from: string; to: string }>;
-      own?: ReadonlyArray<{ from: string; to: string }>;
-    } = {},
-    block?: {
-      before: JourneyConfiguration | undefined;
-      also?: ((map: FormTranslations) => FormTranslations) | undefined;
-    }
-  ): void {
-    const form = this.options.form;
-    const current = formTranslationsOf(form);
-    const id = after?.id ?? before?.id;
-    if ((current || this.pruned.size > 0) && id !== undefined) {
-      let next: FormTranslations = current ?? {};
-      const prune: TranslationPrefix[] = [];
-      const restore: TranslationPrefix[] = [];
-      const whole = (owner: string): TranslationPrefix => ({ kind: "journeys", owner });
-      const page = (owner: string, pageId: string): TranslationPrefix => ({
-        kind: "journeys",
-        owner,
-        path: ["pages", pageId]
-      });
-      const node = (nodeId: string): TranslationPrefix => ({ kind: "components", owner: nodeId });
-      // The ids this re-keys, for the change event a host keeping a catalog under the same addresses reads.
-      const announced: RenamedTextId[] = [];
-      if (before && after && before.id !== after.id) {
-        next = moveTranslations(next, whole(before.id), whole(after.id));
-        announced.push({ kind: "journeys", from: before.id, to: after.id });
-      }
-      if (!before && after) {
-        restore.push(whole(after.id));
-      } else if (before && !after) {
-        prune.push(whole(before.id));
-      } else if (before && after) {
-        const was = new Set(before.pages.map((entry) => entry.id));
-        const now = new Set(after.pages.map((entry) => entry.id));
-        const movedFrom = new Set((renames.pages ?? []).map((entry) => entry.from));
-        const movedTo = new Set((renames.pages ?? []).map((entry) => entry.to));
-        for (const rename of renames.pages ?? []) {
-          next = moveTranslations(next, page(id, rename.from), page(id, rename.to));
-          announced.push({ kind: "journeys", owner: id, within: "pages", from: rename.from, to: rename.to });
-        }
-        for (const pageId of was) {
-          if (!now.has(pageId) && !movedFrom.has(pageId)) {
-            prune.push(page(id, pageId));
-          }
-        }
-        for (const pageId of now) {
-          if (!was.has(pageId) && !movedTo.has(pageId)) {
-            restore.push(page(id, pageId));
-          }
-        }
-      }
-      const ownBefore = ownNodeIdsOf(before);
-      const ownAfter = ownNodeIdsOf(after);
-      if (ownBefore.size > 0 || ownAfter.size > 0) {
-        const formIds = formIdsOf(this.formRoot());
-        const elsewhere = new Set<string>();
-        for (const other of this.model.journeys) {
-          if (other.id !== id) {
-            ownNodeIdsOf(other).forEach((nodeId) => elsewhere.add(nodeId));
-          }
-        }
-        const moves = (renames.own ?? []).filter(
-          (entry) =>
-            ownBefore.has(entry.from) && ownAfter.has(entry.to) && !formIds.has(entry.from) && !formIds.has(entry.to)
-        );
-        const movedFrom = new Set(moves.map((entry) => entry.from));
-        const movedTo = new Set(moves.map((entry) => entry.to));
-        for (const move of moves) {
-          next = moveTranslations(next, node(move.from), node(move.to));
-          announced.push({ kind: "components", from: move.from, to: move.to });
-        }
-        for (const nodeId of ownBefore) {
-          if (!ownAfter.has(nodeId) && !movedFrom.has(nodeId) && !elsewhere.has(nodeId) && !formIds.has(nodeId)) {
-            prune.push(node(nodeId));
-          }
-        }
-        for (const nodeId of ownAfter) {
-          if (!ownBefore.has(nodeId) && !movedTo.has(nodeId) && !formIds.has(nodeId)) {
-            restore.push(node(nodeId));
-          }
-        }
-      }
-      for (const prefix of prune) {
-        const held = listTranslations(next).filter((item) => underPrefix(item.address, prefix));
-        if (held.length > 0) {
-          this.pruned.hold(prefix, held);
-        }
-        next = pruneTranslations(next, prefix);
-      }
-      const back = restore.flatMap((prefix) => this.pruned.take(prefix));
-      if (back.length > 0) {
-        // Fingerprinted against the default the text has now: an entry that was source-changed when it went comes back current.
-        const defaults = new Map(
-          this.translatableTexts().map((row) => [addressKey(row.address), row.default] as const)
-        );
-        for (const item of back) {
-          const text = defaults.get(addressKey(item.address));
-          if (text !== undefined && text !== "" && readTranslation(next, item.locale, item.address) === undefined) {
-            next = writeTranslation(next, item.locale, item.address, item.entry.text, text);
-          }
-        }
-      }
-      if (block?.also) {
-        next = block.also(next);
-      }
-      if (next !== current) {
-        rewriteFormTranslations(
-          form,
-          () => next,
-          block ? this.blockCommand(block.before, this.model.configuration) : undefined,
-          announced
-        );
-      }
-    }
-  }
-
-  /**
-   * A journey made from the form is titled from texts of the form (a section's label, the
-   * form's title): the title is a plain string, so what the form says of it in other languages
-   * is copied to the page's own address, as a rewrite of the map made in the step
-   * that adds the journey. An entry that was source-changed is not carried: the copy would claim
-   * a currency it does not have.
-   */
-  private titleCarry(
-    journey: Journey,
-    origins: ReadonlyArray<{ pageId: string; from: TextAddress }>
-  ): ((map: FormTranslations) => FormTranslations) | undefined {
-    if (origins.length === 0) {
-      return undefined;
-    }
-    return (map) => {
-      let next = map;
-      for (const origin of origins) {
-        const title = journey.pages.find((entry) => entry.id === origin.pageId)?.title;
-        if (typeof title !== "string" || title === "") {
-          continue;
-        }
-        for (const item of listTranslations(map).filter(
-          (held) => addressKey(held.address) === addressKey(origin.from)
-        )) {
-          if (!isStale(item.entry, title)) {
-            next = writeTranslation(
-              next,
-              item.locale,
-              addressOf.journeyPage(journey.id, origin.pageId, "title"),
-              item.entry.text,
-              title
-            );
-          }
-        }
-      }
-      return next;
-    };
   }
 
   /** The form's title as written (its default-language string), for a one-page journey's page title; none when the form has none. */
@@ -2769,32 +1661,6 @@ class JourneyBuilderModeImpl implements JourneyBuilderMode {
     ];
   }
 
-  /** The form components a condition may read (Rules tab): answer-holding, outside every repeating section. */
-  private conditionFieldOptions(): InspectorChoice[] {
-    if (!this.readableMemo) {
-      const readable = new Set<string>();
-      const visit = (node: ComponentNode, inEntries: boolean): void => {
-        const entries = inEntries || collectionPathOf(node) !== undefined;
-        if (!entries && holdsData(node, this.options.isValueless ? { isValueless: this.options.isValueless } : {})) {
-          readable.add(node.id);
-        }
-        for (const group of Object.values(node.children ?? {})) {
-          for (const child of group) {
-            visit(child, entries);
-          }
-        }
-      };
-      for (const group of Object.values(this.formRoot().children ?? {})) {
-        for (const child of group) {
-          visit(child, false);
-        }
-      }
-      this.readableMemo = readable;
-    }
-    const readable = this.readableMemo;
-    return ruleFieldOptions(this.options.form.treeView(), undefined).filter((choice) => readable.has(choice.value));
-  }
-
   private signatureOfDocuments(): string {
     return JSON.stringify([this.documentList(), this.model.selected()?.id ?? null]);
   }
@@ -2805,9 +1671,9 @@ class JourneyBuilderModeImpl implements JourneyBuilderMode {
 
   /** Tells the shell what moved: the documents, the Form panel's rows, the bar's count. */
   private syncControls(): void {
-    this.notifyLogic();
+    this.logic.notify();
     this.syncViews();
-    this.syncPanels();
+    this.panels.sync();
     const documents = this.signatureOfDocuments();
     if (documents !== this.documentsSignature) {
       this.documentsSignature = documents;
@@ -2978,7 +1844,7 @@ class JourneyBuilderModeImpl implements JourneyBuilderMode {
       const nodeId = journeyNodeAfterRemoval(before, event.root);
       if (nodeId !== undefined) {
         const sheet = (): Element | null | undefined => this.canvas()?.shadowRoot?.querySelector("[data-preview]");
-        this.followFocus(
+        this.focus.follow(
           (active) => active === null || active === sheet() || active === this.canvas(),
           () => this.stepBox(entry, nodeId)
         );
@@ -2990,13 +1856,13 @@ class JourneyBuilderModeImpl implements JourneyBuilderMode {
       // Its update redraws the Try panel (`tryRefresh`).
       entry.design?.invalidate();
       if (entry.previewSubject) {
-        this.trying?.follow();
-        this.trying?.journey?.refresh(entry.previewSubject);
+        this.runner.run?.follow();
+        this.runner.run?.journey?.refresh(entry.previewSubject);
       }
       // The map draws again once the change is done (a keystroke's once), or when next shown.
       if (entry.mapSubject) {
         this.map?.refresh(entry.mapSubject, event.live === true);
-        this.trying?.refreshMap(entry.mapSubject, event.live === true);
+        this.runner.run?.refreshMap(entry.mapSubject, event.live === true);
       }
     }
     // `init` is the designer's own seeding; `preview` and `select` leave the journey as it was;
@@ -3090,9 +1956,9 @@ class JourneyBuilderModeImpl implements JourneyBuilderMode {
     // an edit whose follow-up is the form's next entry that way steps that entry, which puts the
     // entries and the block back as they were (the block already reads as the tree, so its part
     // writes nothing), and writes no entry over a catalog step held under it.
-    if (!entry.step?.stepping(this.options.form) && !this.steppingLogic) {
+    if (!entry.step?.stepping(this.options.form) && !this.logic.stepping) {
       this.formSteps.followUp(entry.controller, event.historyStep, () =>
-        this.followTranslations(
+        this.translations.follow(
           listed,
           next,
           {
@@ -3116,7 +1982,7 @@ class JourneyBuilderModeImpl implements JourneyBuilderMode {
           reason: "page-rename",
           renamed: { journeyId: entry.id, ...renamed }
         });
-        this.announceRename("page", entry.id, renamed.from, renamed.to);
+        this.renames.announce("page", entry.id, renamed.from, renamed.to);
       }
     }
   }
@@ -3195,7 +2061,7 @@ class JourneyBuilderModeImpl implements JourneyBuilderMode {
       routeLinks: entry.routeLinks,
       references: entry.references,
       unlisted: () => this.model.unlisted,
-      otherPages: () => this.heldPageCount(entry.id)
+      otherPages: () => heldPageCount(this.model, this.entries, entry.id)
     });
     entry.previewSubject = {
       journeyId: entry.id,
@@ -3281,7 +2147,7 @@ class JourneyBuilderModeImpl implements JourneyBuilderMode {
       return;
     }
     this.formRootMemo = undefined;
-    this.readableMemo = undefined;
+    this.rulesTab.formChanged();
     this.designer?.invalidateForm();
     if (event.renamed) {
       this.followRename(event.renamed.from, event.renamed.to);
@@ -3293,11 +2159,11 @@ class JourneyBuilderModeImpl implements JourneyBuilderMode {
     }
     // A new tree or new locales rebuild the runtime Try it runs (answers replayed), another
     // locale switches it; its update redraws the Try panel. The canvas draws the form's look.
-    this.trying?.journey?.formChanged();
+    this.runner.run?.journey?.formChanged();
     // The map reads the form too (the names, the conditions in words, what may be hidden): drawn
     // again once this change is done, or, off the page (another tab), when next shown.
     this.map?.refresh();
-    this.trying?.refreshMap();
+    this.runner.run?.refreshMap();
     if (this.active) {
       const selected = this.model.selected();
       const entry = selected ? this.entries.get(selected.id) : undefined;
@@ -3383,379 +2249,14 @@ class JourneyBuilderModeImpl implements JourneyBuilderMode {
     return entry.controller.snapshot();
   }
 
-  // --- the chrome ----------------------------------------------------------------
-
-  // --- Try it ---------------------------------------------
+  // --- Try it and Print ---------------------------------------------
 
   /**
-   * What makes the journey Try it runs, once its chunk is in: the designer loads it (retried
-   * after a failure), one load at a time. Rejects without a designer.
-   */
-  private prepareTry(): Promise<JourneyTrySessionMaker> {
-    if (this.tryMaker) {
-      return Promise.resolve(this.tryMaker);
-    }
-    if (this.tryLoad) {
-      return this.tryLoad;
-    }
-    const designer = this.designer;
-    if (!designer) {
-      return Promise.reject(new Error("The Journeys designer is not loaded"));
-    }
-    const load = designer.prepareTry();
-    this.tryLoad = load;
-    load.then(
-      (maker) => {
-        if (this.tryLoad === load) {
-          this.tryLoad = undefined;
-          this.tryMaker = maker;
-        }
-      },
-      () => {
-        if (this.tryLoad === load) {
-          this.tryLoad = undefined;
-        }
-      }
-    );
-    return load;
-  }
-
-  /**
-   * The chunk loaded ahead while a journey is on the page, once the page is idle, so Try it
-   * (whose session the canvas makes at once) starts on the journey. Quiet: a failure here is
-   * said by the Try it that meets it, which loads it again. Once per journey put on the page, so
-   * a failed load is not tried again on every repaint.
-   */
-  private warmTry(journeyId: string): void {
-    if (this.tryMaker || this.tryLoad || this.tryWarmed === journeyId || !this.designer) {
-      return;
-    }
-    this.tryWarmed = journeyId;
-    // One wait at a time: the chunk is the same whichever journey asked for it.
-    this.warmCancel?.();
-    const run = (): void => {
-      this.warmCancel = undefined;
-      if (!this.disposed) {
-        this.prepareTry().catch(() => undefined);
-      }
-    };
-    const page = globalThis as {
-      requestIdleCallback?: (callback: () => void) => number;
-      cancelIdleCallback?: (handle: number) => void;
-    };
-    if (typeof page.requestIdleCallback === "function") {
-      const handle = page.requestIdleCallback(run);
-      this.warmCancel = () => page.cancelIdleCallback?.(handle);
-    } else {
-      const timer = setTimeout(run, 0);
-      this.warmCancel = () => clearTimeout(timer);
-    }
-  }
-
-  /** The Try panel redrawn and the session's runtime put on the canvas's renderer: the journey moved, restarted or arrived. */
-  private tryRefresh(): void {
-    this.canvas()?.tryRefresh?.();
-  }
-
-  /** Ends Try it from the mode's side (Open this step, a chunk that did not load, another definition): the canvas hands the answers back and disposes the run. */
-  private endTryIt(): void {
-    const canvas = this.canvas();
-    if (canvas?.previewing) {
-      canvas.previewing = false;
-    }
-  }
-
-  /**
-   * Try it starts in the Journeys workspace: the journey on the page runs on the canvas, from
-   * the canvas's answers (kernel JSON). Made at once, as the canvas asks. With the chunk not in
-   * yet, the form runs over the canvas's own preview meanwhile, and the journey takes over when
-   * it comes, started from that store, which holds what was typed in between. A chunk that
-   * cannot load is said once and Try it ends, so the next Try it loads it again.
-   */
-  private startTry(answers: Record<string, unknown>): BuilderTrySession {
-    this.trying?.dispose();
-    let journey: JourneyPreviewSession | undefined;
-    let ended = false;
-    /** The chunk's load this run waits on: one at a time, so a failure is said once. */
-    let waiting = false;
-    /** Set while the journey is first shown: the canvas is mid-paint and draws the panel itself. */
-    let quiet = false;
-    /** The page node Show me asked for before the journey was in. */
-    let wantedPage: string | undefined;
-    const plain = (): RenderHostRuntime | undefined => this.canvas()?.previewRuntime?.();
-    const plainAnswers = (): Record<string, unknown> => {
-      const values = plain()?.state().values as Record<string, unknown> | undefined;
-      return values ? kernelJsonAnswers(values) : answers;
-    };
-    // The journey on the page is read each time: a Try it pressed while the designer builds
-    // starts once it is built, and a designer built again is followed, its typed answers kept.
-    const follow = (late: boolean): void => {
-      const subject = this.builtEntry()?.previewSubject;
-      if (ended || !subject) {
-        return;
-      }
-      if (journey) {
-        if (journey.subject !== subject) {
-          journey.show(subject);
-          // The map draws the designer built now.
-          mountMap(this.canvas()?.shadowRoot);
-        }
-        return;
-      }
-      const make = this.tryMaker;
-      if (!make) {
-        if (!waiting) {
-          waiting = true;
-          this.prepareTry().then(
-            () => {
-              waiting = false;
-              follow(true);
-            },
-            (error: unknown) => {
-              waiting = false;
-              if (!ended && !this.disposed) {
-                this.options.onError?.("The journey preview could not be loaded", error);
-                this.endTryIt();
-              }
-            }
-          );
-        }
-        return;
-      }
-      const previewRuntime = this.options.previewRuntime;
-      // The canvas's store, read now (it holds what was typed while the chunk was coming): its
-      // typed answers alone are replayed, a calculation or a default worked out again.
-      journey = make({
-        form: this.options.form,
-        ...(previewRuntime ? { runtime: previewRuntime } : {}),
-        translations: () => this.options.translations?.(),
-        formTranslations: () => formTranslationsOf(this.options.form),
-        seed: plainAnswers(),
-        typed: plain()?.state().dirty,
-        onUpdate: () => {
-          if (!quiet && this.trying === run) {
-            this.tryRefresh();
-          }
-        },
-        // A move, an answer that changes the path, an edit of the journey: the map's marks follow.
-        onPath: () => syncMap(),
-        onError: (message, cause) => this.options.onError?.(message, cause)
-      });
-      quiet = !late;
-      try {
-        journey.show(subject);
-      } finally {
-        quiet = false;
-      }
-      loadMap();
-      // A page Show me asked for while the journey was coming.
-      if (wantedPage !== undefined && journey.runtime) {
-        const nodeId = wantedPage;
-        wantedPage = undefined;
-        goTo(journey.runtime, nodeId);
-      }
-    };
-    /** Show me's move to a page of the path: at once and without hooks, as an error's move is (the runtime's own `"error"` direction). */
-    const goTo = (runtime: JourneyPreviewRuntime, nodeId: string): void => {
-      if (runtime.journeyView()?.pageId === nodeId || !runtime.goToPage) {
-        return;
-      }
-      void runtime.goToPage(nodeId, { direction: "error" }).catch(() => undefined);
-    };
-    // The map in the Journey card: the real map, read-only, in the
-    // card's kept slot, loaded when Try it first runs a journey (the map chunk is the designer's
-    // to load, and Try it's own chunk imports none of it). The path it marks is the session's:
-    // the step the person is on and the ways taken, set again on every move and every change.
-    let map: JourneyMap | undefined;
-    let mapLoading = false;
-    const syncMap = (): void => {
-      map?.setState(journey?.mapState());
-    };
-    /** The map into the card's slot (once), styled in the slot's root, drawn for the journey on the page, marked. */
-    const mountMap = (within: ParentNode | null | undefined): void => {
-      const slot = within?.querySelector<HTMLElement>(`[${TRY_MAP_SLOT}]`);
-      const subject = this.builtEntry()?.mapSubject;
-      if (!map || !slot || !subject) {
-        return;
-      }
-      if (map.element.parentElement !== slot) {
-        slot.append(map.element);
-      }
-      map.stylesInto(slot.getRootNode() as ShadowRoot | Document);
-      if (!map.visible || map.subject !== subject) {
-        map.show(subject);
-      }
-      syncMap();
-    };
-    const loadMap = (): void => {
-      const designer = this.designer;
-      // No page to put a map on (a server-side or headless run): the card is the same without it.
-      if (map || mapLoading || ended || !journey || !designer || typeof document === "undefined") {
-        return;
-      }
-      mapLoading = true;
-      designer
-        .createMap({
-          layout: this.mapLayoutValue,
-          readOnly: true,
-          // The picture and its counts line only: the card's window has no room for
-          // the direction and zoom buttons; the slot scrolls, and the map keeps the current step in view.
-          controls: false,
-          // The map's own stage is the card's window: it scrolls below the counts line, which stays
-          // above it rather than over the steps; the map measures and scrolls within it alone.
-          scroller: (element) => element.querySelector<HTMLElement>("[data-map-stage]"),
-          onLayout: (layout) => {
-            this.mapLayoutValue = normalizeJourneyMapLayout(layout);
-            this.writeMapLayout();
-            this.map?.setLayout(this.mapLayoutValue);
-          },
-          onError: (message, cause) => this.options.onError?.(message, cause)
-        })
-        .then(
-          (made) => {
-            mapLoading = false;
-            if (ended || this.disposed) {
-              made.dispose();
-              return;
-            }
-            map = made;
-            mountMap(this.canvas()?.shadowRoot);
-          },
-          (error: unknown) => {
-            // Said once; the card is the same without its map, and the next Try it loads it again.
-            mapLoading = false;
-            if (!ended && !this.disposed) {
-              this.options.onError?.("The journey map could not be loaded", error);
-            }
-          }
-        );
-    };
-    /** The journey, once it is in: what Submit and the checks wait for when pressed while it loads. */
-    const started = async (): Promise<JourneyPreviewSession | undefined> => {
-      if (!journey && !ended) {
-        await this.prepareTry().catch(() => undefined);
-      }
-      return journey;
-    };
-    const run: JourneyTryRun = {
-      get journey() {
-        return journey;
-      },
-      get pending() {
-        return !journey && !ended;
-      },
-      get runtime() {
-        return (journey?.runtime ?? plain()) as RenderHostRuntime;
-      },
-      answers: () => (journey?.runtime ? journey.answers() : plainAnswers()),
-      // No journey to check it against (it could not load, or the run ended): no verdict.
-      submit: async () => (await started())?.submit() ?? { problems: [], unjudged: true as const },
-      check: async () => (await started())?.check() ?? [],
-      refresh: () => journey?.refresh(),
-      restart: () => journey?.restart(),
-      // Show me: the page a test's step is on, by the journey's page id; the preview runs it under its node.
-      showPage: (pageId) => {
-        const subject = this.builtEntry()?.previewSubject;
-        if (!subject) {
-          return;
-        }
-        if (journey && journey.subject !== subject) {
-          journey.show(subject);
-        }
-        const nodeId = tryPageNodes(subject).find((node) => tryPageIdOf(subject, node) === pageId)?.id;
-        if (nodeId === undefined) {
-          return;
-        }
-        const runtime = journey?.runtime;
-        if (!runtime) {
-          // The journey is still on its way: it goes there once it is shown.
-          wantedPage = nodeId;
-          return;
-        }
-        goTo(runtime, nodeId);
-      },
-      // Record and Assert this name a page as a test does: the node the preview runs it under, read back as its page id.
-      pageIdOf: (runtimePageId: string) => {
-        const subject = journey?.subject ?? this.builtEntry()?.previewSubject;
-        const node = subject ? tryPageNodes(subject).find((candidate) => candidate.id === runtimePageId) : undefined;
-        return subject && node ? tryPageIdOf(subject, node) : undefined;
-      },
-      // An agent's way in: the journey once it runs (what Submit and the
-      // checks wait for), and a page's node from its page id, the lookup Show me makes.
-      ready: () => started().then(() => undefined),
-      nodeIdOf: (pageId: string) => {
-        const subject = journey?.subject ?? this.builtEntry()?.previewSubject;
-        return subject ? tryPageNodes(subject).find((node) => tryPageIdOf(subject, node) === pageId)?.id : undefined;
-      },
-      follow: () => follow(true),
-      drawn: (panel) => mountMap(panel),
-      refreshMap: (changed, live) => {
-        map?.refresh(changed, live);
-        // The runtime's routes may have moved with the edit: the marks are the new path's.
-        syncMap();
-      },
-      dispose: () => {
-        ended = true;
-        map?.dispose();
-        map = undefined;
-        journey?.dispose();
-        journey = undefined;
-        if (this.trying === run) {
-          this.trying = undefined;
-        }
-      }
-    };
-    this.trying = run;
-    follow(false);
-    return run;
-  }
-
-  /**
-   * The Print workspace's journey (BuilderMode.printSession): the journey the form opens as, run
-   * by the same maker Try it's journey is (`prepareTry`) over the same subject, from `answers`
-   * alone (every one replayed). Its own: Try it's run (`this.trying`) is never read, ended or
-   * replaced, and the canvas never hears of it. The designer and the subject are made for it when
-   * the Journeys workspace has not been opened yet; nothing of the run reaches the definition.
+   * The Print workspace's journey (BuilderMode.printSession): the journey the form opens as, run by
+   * the maker Try it's journey is ({@link JourneyTryRunner.printSession}).
    */
   public printSession(answers: Record<string, unknown>): BuilderPrintSession {
-    let journey: JourneyPreviewSession | undefined;
-    let ended = false;
-    const start = async (): Promise<void> => {
-      try {
-        const designer = await this.ensureDesigner();
-        const make = await this.prepareTry();
-        const subject = ended || this.disposed ? undefined : this.printSubject(designer);
-        if (!subject) {
-          return;
-        }
-        const previewRuntime = this.options.previewRuntime;
-        journey = make({
-          form: this.options.form,
-          ...(previewRuntime ? { runtime: previewRuntime } : {}),
-          translations: () => this.options.translations?.(),
-          formTranslations: () => formTranslationsOf(this.options.form),
-          seed: answers,
-          onError: (message, cause) => this.options.onError?.(message, cause)
-        });
-        journey.show(subject);
-      } catch {
-        // A designer or a chunk that will not load: the form prints whole.
-        journey?.dispose();
-        journey = undefined;
-      }
-    };
-    const started = start();
-    return {
-      get runtime() {
-        return ended ? undefined : (journey?.runtime as RenderHostRuntime | undefined);
-      },
-      ready: () => started,
-      dispose: () => {
-        ended = true;
-        journey?.dispose();
-        journey = undefined;
-      }
-    };
+    return this.runner.printSession(answers);
   }
 
   /** What a print runs: the journey the form opens as, its designer built for it if it was not (the page on show is left as it is). */
@@ -3774,7 +2275,7 @@ class JourneyBuilderModeImpl implements JourneyBuilderMode {
 
   /** A `data-try-mode-action` pressed on the Journey card. */
   private onTryClick(action: string): void {
-    const journey = this.trying?.journey;
+    const journey = this.runner.run?.journey;
     if (action === "restart") {
       // Its update redraws the panel and hands the canvas the new runtime.
       journey?.restart();
@@ -3783,7 +2284,7 @@ class JourneyBuilderModeImpl implements JourneyBuilderMode {
     if (action === "open-step") {
       // The step the person is on, by its node; Try it ends first, so the workspace's own canvas is back.
       const nodeId = journey?.runtime?.journeyView()?.pageId;
-      this.endTryIt();
+      this.runner.end();
       if (nodeId !== undefined) {
         // Focus to the bar's pressed Map | Step button at once (the button pressed went with the
         // Try panel); the step opens once the exit repaint has landed.
@@ -3829,7 +2330,7 @@ class JourneyBuilderModeImpl implements JourneyBuilderMode {
 
   /** Tells the shell what the Step view answers (the inspector's routing, the Undo) may have moved. */
   private stepChanged(): void {
-    this.syncPanels();
+    this.panels.sync();
     this.inspectionListeners.notify();
     this.historyListeners.notify();
   }
@@ -3889,21 +2390,9 @@ class JourneyBuilderModeImpl implements JourneyBuilderMode {
     }
   }
 
-  // --- Go to rules in the Logic workspace -------------------
+  // --- Go to rules in the Logic workspace (journey-logic-rules.ts) -------------------
 
-  /** Tells the Logic surface the journeys moved, or that its writes can run now. A listener is told once per change. */
-  private notifyLogic(): void {
-    const configuration = this.model.configuration;
-    const ready = this.logicReady();
-    const seen = this.logicSeen;
-    if (seen !== undefined && seen.configuration === configuration && seen.ready === ready) {
-      return;
-    }
-    this.logicSeen = { configuration, ready };
-    this.logicVersion += 1;
-    this.logicListeners.notify();
-  }
-
+  /** Whether the Logic surface's writes can run: the designer and the page-only fields in, the mode not disposed of. */
   private logicReady(): boolean {
     return this.designer !== undefined && this.authoringReady && !this.disposed;
   }
@@ -3920,364 +2409,6 @@ class JourneyBuilderModeImpl implements JourneyBuilderMode {
       this.build(entry, journey, designer);
     }
     return entry;
-  }
-
-  /** The nodes a written route stands for: its page's and its own, and the route nodes of the page in tree order (written or not). */
-  private locateRoute(
-    entry: JourneyEntry,
-    ref: Pick<LogicRouteRef, "pageId"> & { routeIndex?: number | undefined }
-  ):
-    | {
-        pageNode: ComponentNode;
-        routeNodeId: string | undefined;
-        treeRoutes: ComponentNode[];
-        placed: { nodeId: string; pageId: string; routes: readonly string[] };
-      }
-    | undefined {
-    const placed = entry.design?.view().check.placement.pages.find((page) => page.pageId === ref.pageId);
-    if (!placed) {
-      return undefined;
-    }
-    const tree = entry.controller.snapshot();
-    const pageNode = (tree.children?.[JOURNEY_PAGES_SLOT] ?? []).find((node) => node.id === placed.nodeId);
-    if (!pageNode) {
-      return undefined;
-    }
-    const treeRoutes = (pageNode.children?.[JOURNEY_ROUTES_SLOT] ?? []).filter(
-      (node) => node.type === JOURNEY_ROUTE_TYPE
-    );
-    const routeNodeId = ref.routeIndex !== undefined ? placed.routes[ref.routeIndex] : undefined;
-    return {
-      pageNode,
-      routeNodeId: routeNodeId !== undefined && routeNodeId !== "" ? routeNodeId : undefined,
-      treeRoutes,
-      placed
-    };
-  }
-
-  /** A page id of the journey, or the end, as the node id a route stores; `undefined` for a page the journey does not have. */
-  private routeTargetNode(entry: JourneyEntry, to: string): string | undefined {
-    if (to === JOURNEY_END) {
-      return JOURNEY_END;
-    }
-    const placed = entry.design?.view().check.placement.pages.find((page) => page.pageId === to);
-    return placed !== undefined && placed.nodeId !== "" ? placed.nodeId : undefined;
-  }
-
-  /** The host the Logic workspace edits this mode's Go to rules through; the controller's own undo takes each write back whole. */
-  private logicHost(): LogicJourneyHost {
-    const blank = (when: unknown): boolean =>
-      when === undefined || when === null || (typeof when === "string" && when.trim() === "");
-    return {
-      version: () => this.logicVersion,
-      journeys: () => {
-        const configuration = this.model.configuration;
-        const memo = this.logicMemo;
-        if (memo !== undefined && memo.configuration === configuration) {
-          return memo.journeys;
-        }
-        const journeys = this.model.journeys;
-        this.logicMemo = { configuration, journeys };
-        return journeys;
-      },
-      ready: () => this.logicReady(),
-      prepare: () =>
-        this.ensureDesigner().then(
-          () => {
-            this.notifyLogic();
-            return this.logicReady();
-          },
-          () => false
-        ),
-      subscribe: (listener) => this.logicListeners.add(listener),
-      select: (ref) => {
-        const entry = this.logicEntry(ref.journeyId);
-        const found = entry ? this.locateRoute(entry, ref) : undefined;
-        const nodeId = found?.routeNodeId ?? found?.pageNode.id;
-        if (entry && nodeId !== undefined && entry.controller.selectedComponentId() !== nodeId) {
-          entry.controller.select(nodeId);
-        }
-      },
-      update: (ref, change) =>
-        this.withFormStep(() => {
-          const entry = this.logicEntry(ref.journeyId);
-          const found = entry ? this.locateRoute(entry, ref) : undefined;
-          if (!entry || !found?.routeNodeId) {
-            return false;
-          }
-          const edits: Array<{ componentId: string; propertyPath: string; value: unknown }> = [];
-          if (change.to !== undefined) {
-            const to = this.routeTargetNode(entry, change.to);
-            if (to === undefined) {
-              return false;
-            }
-            edits.push({ componentId: found.routeNodeId, propertyPath: "to", value: to });
-          }
-          if (change.when !== undefined) {
-            edits.push({
-              componentId: found.routeNodeId,
-              propertyPath: "when",
-              value: change.when.trim() === "" ? undefined : change.when
-            });
-          }
-          if (edits.length > 0) {
-            entry.controller.setProperties(edits);
-          }
-          return true;
-        }),
-      create: (spec) =>
-        this.withFormStep(() => {
-          const entry = this.logicEntry(spec.journeyId);
-          const found = entry ? this.locateRoute(entry, { pageId: spec.pageId }) : undefined;
-          const to = entry ? this.routeTargetNode(entry, spec.to) : undefined;
-          if (!entry || !found || to === undefined) {
-            return undefined;
-          }
-          // Before the step's first rule with no condition, which would win over it for good; else last.
-          const committed = this.model.journeys
-            .find((journey) => journey.id === spec.journeyId)
-            ?.pages.find((page) => page.id === spec.pageId);
-          const firstBlank = (committed?.routes ?? []).findIndex((route) => blank(route.when));
-          const before = firstBlank >= 0 ? found.placed.routes[firstBlank] : undefined;
-          const index = before !== undefined ? found.treeRoutes.findIndex((node) => node.id === before) : -1;
-          const taken = new Set<string>(this.formIds());
-          walkNodes(entry.controller.snapshot(), (node) => {
-            taken.add(node.id);
-          });
-          let n = 1;
-          while (taken.has(`${JOURNEY_ROUTE_TYPE}_${n}`)) {
-            n += 1;
-          }
-          const id = `${JOURNEY_ROUTE_TYPE}_${n}`;
-          const node: ComponentNode = {
-            id,
-            type: JOURNEY_ROUTE_TYPE,
-            configuration: { to, ...(spec.when !== undefined && spec.when.trim() !== "" ? { when: spec.when } : {}) }
-          };
-          const result = entry.controller.insertComponents([
-            { node, parentId: found.pageNode.id, slotId: JOURNEY_ROUTES_SLOT, ...(index >= 0 ? { index } : {}) }
-          ]);
-          if (!result.ok) {
-            return undefined;
-          }
-          const routeIndex = this.locateRoute(entry, { pageId: spec.pageId })?.placed.routes.indexOf(id) ?? -1;
-          return routeIndex >= 0 ? { journeyId: spec.journeyId, pageId: spec.pageId, routeIndex } : undefined;
-        }),
-      move: (ref, delta) =>
-        this.withFormStep(() => {
-          const entry = this.logicEntry(ref.journeyId);
-          const found = entry ? this.locateRoute(entry, ref) : undefined;
-          const neighbour = found?.placed.routes[ref.routeIndex + delta];
-          if (!entry || !found?.routeNodeId || neighbour === undefined || neighbour === "") {
-            return undefined;
-          }
-          const at = found.treeRoutes.findIndex((node) => node.id === neighbour);
-          if (
-            at < 0 ||
-            !entry.controller.move(found.routeNodeId, {
-              parentId: found.pageNode.id,
-              slotId: JOURNEY_ROUTES_SLOT,
-              index: delta < 0 ? at : at + 1
-            })
-          ) {
-            return undefined;
-          }
-          return { journeyId: ref.journeyId, pageId: ref.pageId, routeIndex: ref.routeIndex + delta };
-        }),
-      remove: (ref) =>
-        this.withFormStep(() => {
-          const entry = this.logicEntry(ref.journeyId);
-          const found = entry ? this.locateRoute(entry, ref) : undefined;
-          if (!entry || !found?.routeNodeId) {
-            return false;
-          }
-          try {
-            entry.controller.remove(found.routeNodeId);
-            return true;
-          } catch (error) {
-            this.options.onError?.("The rule could not be removed", error);
-            return false;
-          }
-        }),
-      askedThrough: (journeyId, pageId) => {
-        const entry = this.logicEntry(journeyId);
-        const placed = entry?.design?.view().check.placement.pages.find((page) => page.pageId === pageId);
-        if (!entry || !placed) {
-          return undefined;
-        }
-        const at = (entry.controller.previewSnapshot().children?.[JOURNEY_PAGES_SLOT] ?? []).findIndex(
-          (node) => node.id === placed.nodeId
-        );
-        return at < 0 ? undefined : this.askedThroughPage(entry, at);
-      },
-      takePending: () => {
-        const pending = this.logicPending;
-        this.logicPending = undefined;
-        return pending !== undefined && Date.now() - pending.at < LOGIC_REQUEST_LIFE_MS ? pending.request : undefined;
-      },
-      onOpen: (listener) => this.logicOpenListeners.add(listener)
-    };
-  }
-
-  /**
-   * A write the Logic workspace makes on a journey's own controller, as a step of the form's
-   * history too. While Logic is on the page the form's controller is the one behind the bar's Undo,
-   * Ctrl+Z and `undo()`, which cannot reach the journey's: without this step an Undo there would
-   * quietly take back the last unrelated form edit and leave the rule as written. The step is the
-   * journeys' block as it stood before and after ({@link blockCommand}), put back by Undo and
-   * Redo; the journey's own Undo (in the Journeys mode) still takes the rule back there.
-   */
-  private withFormStep<T>(write: () => T): T {
-    const before = this.model.configuration;
-    const marks = new Map([...this.entries.values()].map((entry) => [entry, entry.controller.undoMark()] as const));
-    const result = write();
-    const after = this.model.configuration;
-    if (after !== before && !sameData(after, before)) {
-      // An entry the write made (a journey not opened before, built for it) had no mark: its
-      // history began empty, so any step on it now is the write's.
-      const written = [...this.entries.values()].find(
-        (entry) => entry.built && entry.controller.undoMark() !== marks.get(entry)
-      );
-      const block = this.blockCommand(before, after);
-      (this.options.form as { recordStep?(command: BuilderCommand): void }).recordStep?.(
-        written ? this.logicStep(written, block) : block
-      );
-    }
-    return result;
-  }
-
-  /**
-   * The form's step for a Logic write on `entry`'s controller: Undo and Redo step that
-   * controller's own entry for the write first, while it is still the entry on top of that
-   * history, as the Step view's history does (`step-history.ts`), then put the block back. The
-   * block then already reads as the journey's tree, so it writes nothing and the designer is not
-   * built again: the journey's undo history (an edit made before the write, the write itself to
-   * redo) survives the form's Undo. A journey edited since, or built again, is past reach: the
-   * block alone is put back, as before.
-   */
-  private logicStep(entry: JourneyEntry, block: BuilderCommand): BuilderCommand {
-    const controller = entry.controller;
-    const mark = controller.undoMark();
-    const reachable = (): boolean =>
-      entry.built && this.entries.get(entry.id) === entry && entry.controller === controller;
-    const step = (run: () => void): void => {
-      this.steppingLogic = true;
-      try {
-        run();
-      } finally {
-        this.steppingLogic = false;
-      }
-    };
-    let first = true;
-    return {
-      id: block.id,
-      execute: () => {
-        if (first) {
-          first = false;
-        } else if (reachable() && controller.redoMark() === mark) {
-          step(() => controller.redo());
-        }
-        block.execute();
-      },
-      undo: () => {
-        if (reachable() && controller.undoMark() === mark) {
-          step(() => controller.undo());
-        }
-        block.undo();
-      }
-    };
-  }
-
-  /**
-   * Whether the shell offers the Logic workspace (the `features` list, `hidden-workspaces`): the
-   * map's New rule and a click on a rule's label ask for it, and a shell that refuses leaves
-   * them dead, so the map does not offer them. A host that cannot say counts as offering it.
-   */
-  private logicAvailable(): boolean {
-    const host = this.context?.host as { availableWorkspaces?: () => readonly string[] } | undefined;
-    return typeof host?.availableWorkspaces !== "function" || host.availableWorkspaces().includes("logic");
-  }
-
-  /**
-   * Asks for the Logic workspace to edit a rule: heard at once by a surface on the page, else held
-   * a few seconds for the one the workspace is loading. The shell is asked for the workspace by the
-   * event a panel uses; a shell that has no Logic (the feature off) leaves the request to expire.
-   */
-  private requestLogic(request: LogicOpenRequest): void {
-    if (this.logicOpenListeners.size > 0) {
-      this.logicPending = undefined;
-      this.logicOpenListeners.notify(request);
-    } else {
-      this.logicPending = { request, at: Date.now() };
-    }
-    const root = this.context?.root;
-    if (typeof root?.dispatchEvent === "function") {
-      root.dispatchEvent(
-        new CustomEvent("builder-open-workspace", { bubbles: true, composed: true, detail: { workspace: "logic" } })
-      );
-    }
-  }
-
-  /** The map's click on a rule's label (or its stub): that Go to rule in the Logic editor. A route with no target yet is not a written rule, so only the selection happens. */
-  private openRuleFromMap(nodeId: string): void {
-    const selected = this.model.selected();
-    const entry = selected ? this.entries.get(selected.id) : undefined;
-    const placement = entry?.built ? entry.design?.view().check.placement.pages : undefined;
-    for (const page of placement ?? []) {
-      const routeIndex = page.routes.indexOf(nodeId);
-      if (routeIndex >= 0 && selected) {
-        this.requestLogic({ kind: "rule", ref: { journeyId: selected.id, pageId: page.pageId, routeIndex } });
-        return;
-      }
-    }
-  }
-
-  /**
-   * A step's Go to rules as its Logic tab lists them: each opens in the Logic editor as a
-   * click on its label on the map does, and New rule makes one to the next step, as the map's
-   * does. Without the Logic workspace they are listed with neither.
-   */
-  private stepWays(nodeId: string): BuilderModeWays | undefined {
-    const selected = this.model.selected();
-    const entry = this.builtEntry();
-    const view = entry?.controller.editedNode(nodeId)?.type === JOURNEY_PAGE_TYPE ? entry.design?.view() : undefined;
-    const rules = selected && view ? this.designer?.stepRules(view, nodeId, selected.id) : undefined;
-    if (!selected || !rules) {
-      return undefined;
-    }
-    const logic = this.logicAvailable();
-    const journeyId = selected.id;
-    const { pageId, next } = rules;
-    return {
-      note: rules.note,
-      rows: rules.rows.map(({ title, reads, routeIndex }) => ({
-        title,
-        ...(reads !== undefined ? { reads } : {}),
-        ...(logic && routeIndex !== undefined
-          ? { open: () => this.requestLogic({ kind: "rule", ref: { journeyId, pageId, routeIndex } }) }
-          : {})
-      })),
-      ...(logic && next !== undefined
-        ? {
-            newRule: {
-              label: rules.newRule,
-              run: () => this.requestLogic({ kind: "new", journeyId, pageId, to: next })
-            }
-          }
-        : {})
-    };
-  }
-
-  /** The map's New rule: a new Go to rule from the step to the next one, in the Logic editor, written when it is applied. */
-  private newRuleFromMap(fromNodeId: string, toNodeId: string): void {
-    const selected = this.model.selected();
-    const entry = selected ? this.entries.get(selected.id) : undefined;
-    const pages = entry?.built ? entry.design?.view().check.placement.pages : undefined;
-    const from = pages?.find((page) => page.nodeId === fromNodeId);
-    const to = pages?.find((page) => page.nodeId === toNodeId);
-    if (selected && from && to) {
-      this.requestLogic({ kind: "new", journeyId: selected.id, pageId: from.pageId, to: to.pageId });
-    }
   }
 
   /** The journey on the page's controller, when its designer is built: what the map selects through. */
@@ -4309,13 +2440,13 @@ class JourneyBuilderModeImpl implements JourneyBuilderMode {
         this.builtEntry()?.controller.requestSelect(nodeId);
       },
       // A rule's label opens the Go to rule in Logic, in the layout of any other rule.
-      onOpenRule: (nodeId) => this.openRuleFromMap(nodeId),
-      rulesEditable: () => this.logicAvailable(),
+      onOpenRule: (nodeId) => this.logic.openRuleFromMap(nodeId),
+      rulesEditable: () => this.logic.available(),
       // Open: the Step view on that step.
       onOpen: (nodeId) => this.openStep(nodeId, this.map !== undefined && holdsFocus(this.map.element)),
       edit: {
         addStep: (afterNodeId) => void this.builtEntry()?.controller.requestAddAfter(JOURNEY_PAGE_TYPE, afterNodeId),
-        newRule: (fromNodeId, toNodeId) => this.newRuleFromMap(fromNodeId, toNodeId),
+        newRule: (fromNodeId, toNodeId) => this.logic.newRuleFromMap(fromNodeId, toNodeId),
         moveStep: (nodeId, delta) => void this.builtEntry()?.controller.requestMoveBy(nodeId, delta),
         duplicateStep: (nodeId) => void this.builtEntry()?.controller.requestDuplicate(nodeId),
         deleteStep: (nodeId) => this.deleteStep(nodeId)
@@ -4501,8 +2632,8 @@ class JourneyBuilderModeImpl implements JourneyBuilderMode {
       // A journey on the page: Try it's chunk comes ahead, so Try it starts on the journey, and
       // a Try it running follows the journey's designer (built since, or built again).
       if (entry?.built) {
-        this.warmTry(selected.id);
-        this.trying?.follow();
+        this.runner.warm(selected.id);
+        this.runner.run?.follow();
       }
       if (this.viewValue === "map" && entry?.built && entry.mapSubject && typeof document !== "undefined") {
         this.applyMap(context, entry.mapSubject);

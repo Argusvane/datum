@@ -454,9 +454,9 @@ describe("what the path has at a step", () => {
 });
 
 describe("requests from the map", () => {
-  /** What the mode's map hands the Logic surface when a rule label is clicked or New rule is pressed: asked here through the same private seam the map's hooks call. */
+  /** What the mode's map hands the Logic surface when a rule label is clicked or New rule is pressed: asked here through the same private seam the map's hooks call (the mode's Go to rules, `journey-logic-rules.ts`). */
   const ask = (mode: JourneyBuilderMode, hook: "openRuleFromMap" | "newRuleFromMap", ...args: string[]): void =>
-    (mode as unknown as Record<string, (...rest: string[]) => void>)[hook]!(...args);
+    (mode as unknown as { logic: Record<string, (...rest: string[]) => void> }).logic[hook]!(...args);
 
   it("tells a surface that is listening at once, and asks the shell for the Logic workspace", async () => {
     const { mode, host, events } = await setup();
