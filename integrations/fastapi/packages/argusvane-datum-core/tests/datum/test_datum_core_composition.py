@@ -263,7 +263,7 @@ def test_the_process_zone_fallback_is_one_w010(
     monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
 ) -> None:
     check = DatumCheck(CheckLevel.WARNING, "datum.W010", "the process time zone could not be read", "set it")
-    monkeypatch.setattr(datum_module, "process_zone", lambda: ProcessZone("UTC", check))
+    monkeypatch.setattr("datum_core._datum.start_checks.process_zone", lambda: ProcessZone("UTC", check))
     datum, _, _ = make({"host": {"time_zone": "UTC"}})
     with caplog.at_level(logging.WARNING, logger=CHECKS):
         datum.start()

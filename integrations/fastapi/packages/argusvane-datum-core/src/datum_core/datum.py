@@ -34,7 +34,6 @@ left).
 """
 
 import logging
-import os
 import threading
 import time
 from collections.abc import Callable, Iterator, Mapping, Sequence
@@ -45,7 +44,6 @@ from zoneinfo import ZoneInfo
 
 from datum_core._datum.pdf import (
     build_pdf_service,
-    pdf_checks,
     pdf_health,
     pdf_on,
     pdf_reported,
@@ -53,8 +51,9 @@ from datum_core._datum.pdf import (
     read_pdf_parts,
 )
 from datum_core._datum.running import Running
+from datum_core._datum.start_checks import start_checks
 from datum_core._datum.state import LIFESPAN_NOT_RUN, Phase
-from datum_core._datum.tsa import build_timestamps, tsa_health, tsa_info, tsa_on, tsa_store_checks
+from datum_core._datum.tsa import build_timestamps, tsa_health, tsa_info, tsa_on
 from datum_core.bindings import HostBindings
 from datum_core.builder import (
     BuilderSaveCustomizer,
@@ -63,15 +62,10 @@ from datum_core.builder import (
     known_component_types,
 )
 from datum_core.checks import (
-    E002,
-    I001,
-    W001,
-    default_handler_in_use,
     log_checks,
     silence,
-    startup_memory_check,
 )
-from datum_core.config import DatumConfig, process_zone
+from datum_core.config import DatumConfig
 from datum_core.config.sandbox import sandbox_settings
 from datum_core.events import (
     DatumRuntimeReadyEvent,
@@ -138,7 +132,7 @@ from datum_core.timestamp.protocols import (
     TsaTimeSource,
     TsaTransport,
 )
-from datum_sandbox.checks import CheckLevel, DatumCheck, DatumConfigurationError, raise_errors, startup_over_budget
+from datum_sandbox.checks import DatumConfigurationError, raise_errors, startup_over_budget
 from datum_sandbox.diagnostics import RunCaptureSink, RunTrace, SettingsReport, without_paths
 from datum_sandbox.json import JsonValue
 from datum_sandbox.loggers import RUNTIME
@@ -710,7 +704,8 @@ class Datum:
         with self._timed("checks"):
             settings = sandbox_settings(self.config)
             limits = settings.limits
-            found = silence([*settings.checks, *self._start_checks(limits)], self.config.silenced_checks)
+            own = start_checks(self, limits, given_repository=self._given_repository, routers=self._routers)
+            found = silence([*settings.checks, *own], self.config.silenced_checks)
             raise_errors(found)
             self.events.bind(awaiter)
             self.events.validate()
@@ -905,9 +900,6 @@ class Datum:
     def _observe(self, sandbox: Sandbox) -> Sandbox:
         return _Observed(sandbox, self.events, lambda: self._engine_info().mode)
 
-    def _forms_reachable(self) -> bool:
-        return self.config.enabled and (self.config.web.api.endpoints.definition or self.config.builder.enabled)
-
     def _forms_resolved(self) -> bool:
         """Whether a route that looks a form up by its id is on (`inspect` looks nothing up)."""
         config = self.config
@@ -930,116 +922,11 @@ class Datum:
             withheld=self.withheld_assets,
         )
 
-    # -- checks ----------------------------------------------------------------------------------------
-    def _start_checks(self, limits: ProgramLimits) -> list[DatumCheck]:
-        found = [
-            *self._builder_store_checks(),
-            *self._memory_store_checks(),
-            *self._submission_checks(),
-            *tsa_store_checks(self),
-            *pdf_checks(self),
-        ]
-        memory = startup_memory_check(limits, expected_workers(self.config))
-        if memory is not None:
-            found.append(memory)
-        found.extend(self._router_checks())
-        zone = process_zone()
-        if zone.check is not None and self.config.host.time_zone == zone.name:
-            found.append(zone.check)
-        found.append(self._routes_on())
-        return found
-
-    def _memory_stores(self) -> Iterator[tuple[str, MemoryDefinitionSnapshotStore | MemoryTranslationCatalogStore]]:
-        for store in (self.snapshot_store, self.translation_store):
-            if isinstance(store, MemoryDefinitionSnapshotStore | MemoryTranslationCatalogStore):
-                yield store.health_name, store
-
-    def _memory_repository(self) -> MemoryFormDefinitionRepository | None:
-        """Return the in-memory form repository the application gave, else None (the file repository is read-only)."""
-        given = self._given_repository
-        return given if isinstance(given, MemoryFormDefinitionRepository) else None
-
-    def _memory_store_checks(self) -> list[DatumCheck]:
-        if not self._forms_reachable():
-            return []
-        found = [store.check() for _, store in self._memory_stores()]
-        repository = self._memory_repository()
-        if repository is not None and self.config.enabled and self.config.builder.enabled:
-            found.append(repository.check())
-        return found
-
-    def _submissions_reachable(self) -> bool:
-        endpoints = self.config.web.api.endpoints
-        return self.config.enabled and any(
-            getattr(endpoints, name) is True for name in ("submissions", "validate", "test", "inspect")
-        )
-
-    def _submission_checks(self) -> list[DatumCheck]:
-        """`datum.W003` and the per-process `datum.W004` notices, for a deployment whose routes serve submissions."""
-        if not self._submissions_reachable():
-            return []
-        found: list[DatumCheck] = []
-        if self.default_handler:
-            found.append(default_handler_in_use())
-        if isinstance(self.throttle, LimitsThrottleBase):
-            found.extend(
-                check
-                for check in (self.throttle.storage_check(), self.throttle.check_key_salt(), self.throttle.check_w004())
-                if check is not None
-            )
-        return found
-
-    def _builder_store_checks(self) -> list[DatumCheck]:
-        config = self.config
-        workers = expected_workers(config)
-        memory = [name for name, _ in self._memory_stores()]
-        if self._memory_repository() is not None:
-            memory.insert(0, MemoryFormDefinitionRepository.health_name)
-        if not (config.enabled and config.builder.enabled and workers > 1 and memory):
-            return []
-        return [
-            DatumCheck(
-                CheckLevel.ERROR,
-                E002,
-                f"the builder is on with in-memory stores ({', '.join(memory)}) and {workers} workers expected;"
-                " a save on one worker is invisible on the others",
-                "give Datum shared stores (a SQL engine or your own), or set datum.workers_expected to 1",
-            )
-        ]
-
     def _forms_health(self) -> ComponentHealth:
         repository = self.form_repository
         if isinstance(repository, MemoryFormDefinitionRepository):
             return ComponentHealth.up(**repository.details())
         return ComponentHealth.up(store=_repository_kind(repository))
-
-    def _router_checks(self) -> list[DatumCheck]:
-        found: list[DatumCheck] = []
-        for capability, switches in sorted(self._routers.items()):
-            if self.config.enabled and any(switches.values()):
-                continue
-            names = ["datum.enabled"] if not self.config.enabled else sorted(switches)
-            found.append(
-                DatumCheck(
-                    CheckLevel.WARNING,
-                    W001,
-                    f"the Datum router {capability} was included but every switch it reads is off, so it serves no"
-                    " route",
-                    f"set {' or '.join(names)} to true, or do not include the router",
-                )
-            )
-        return found
-
-    def _routes_on(self) -> DatumCheck:
-        config = self.config
-        on: list[str] = []
-        if config.enabled:
-            endpoints = config.web.api.endpoints
-            on = [name for name in type(endpoints).model_fields if getattr(endpoints, name) is True]
-            if config.web.assets.enabled:
-                on.append("assets")
-        listing = ", ".join(on) if on else "none (set datum.web.api.endpoints.* or datum.web.assets.enabled)"
-        return DatumCheck(CheckLevel.INFO, I001, f"Datum routes on: {listing}")
 
     # -- health and info ---------------------------------------------------------------------------------------------
     def health(self) -> HealthReport:
@@ -1187,14 +1074,6 @@ def _elapsed(result: SandboxResult | Smoke) -> float:
 
 
 # -- module helpers ------------------------------------------------------------------------------------------------
-def expected_workers(config: DatumConfig) -> int:
-    """`datum.workers_expected`, else `WEB_CONCURRENCY` as a hint, else 1."""
-    if config.workers_expected is not None:
-        return config.workers_expected
-    hint = os.environ.get("WEB_CONCURRENCY", "").strip()
-    return int(hint) if hint.isdecimal() and int(hint) > 0 else 1
-
-
 def agree_build_ids() -> str:
     """Hold every installed resource distribution and argusvane-datum-core to one build id.
 
