@@ -238,9 +238,11 @@ containers = ["datum_core"]
 # Every module is optional (parentheses) so the contract holds while the subpackages are still to be written.
 # Order follows the built dependencies: events call hooks, hooks and config raise checks. The run protocol,
 # the engine layer and the strict JSON reader are argusvane-datum-sandbox's. `loggers` is an ungoverned leaf (names only).
+# `_datum` holds the collaborators of `datum` (one module per capability): below it, so they never import the owner.
 layers = [
   "(aio) | (testing)",
   "(datum)",
+  "(_datum)",
   "(http) | (observe)",
   "(submissions) : (builder) : (pdf) : (timestamp)",
   "(forms)",

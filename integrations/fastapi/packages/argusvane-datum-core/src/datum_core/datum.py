@@ -42,9 +42,11 @@ from collections.abc import Callable, Iterator, Mapping, Sequence
 from contextlib import ExitStack, contextmanager
 from dataclasses import dataclass
 from datetime import datetime
-from typing import TYPE_CHECKING, Final, Literal, TypedDict, cast
+from typing import TYPE_CHECKING, Final, TypedDict, cast
 from zoneinfo import ZoneInfo
 
+from datum_core._datum.state import LIFESPAN_NOT_RUN, Phase
+from datum_core._datum.tsa import Timestamps, build_timestamps, tsa_health, tsa_info, tsa_on, tsa_store_checks
 from datum_core.bindings import HostBindings
 from datum_core.builder import (
     BuilderSaveCustomizer,
@@ -64,8 +66,6 @@ from datum_core.checks import (
     pdf_tsa_policy_unused,
     silence,
     startup_memory_check,
-    trust_store_acknowledged,
-    trust_store_refused,
 )
 from datum_core.config import DatumConfig, process_zone
 from datum_core.config.sandbox import sandbox_settings
@@ -102,14 +102,13 @@ from datum_core.observe import (
     watch_slots,
 )
 from datum_core.stores.memory import (
-    InMemoryTsaFlood,
     MemoryDefinitionSnapshotStore,
     MemoryFormDefinitionRepository,
     MemoryTranslationCatalogStore,
     MemoryTsaLog,
     MemoryTsaSerialAllocator,
 )
-from datum_core.stores.tsa import SettingsTsaClientStore, TsaClientStore, TsaLog, TsaSerialAllocator
+from datum_core.stores.tsa import TsaClientStore, TsaLog, TsaSerialAllocator
 from datum_core.submissions import (
     ChoiceOptionsProvider,
     ContextContributor,
@@ -190,7 +189,6 @@ type ErrorTranslator = Callable[[Exception], HttpAnswer | None]
 CORE_PACKAGE: Final = ("datum_core", "argusvane-datum-core")
 """argusvane-datum-core's own build marker, held to the same build id."""
 
-_LIFESPAN_NOT_RUN: Final = "lifespan not run"
 FORMS_HEALTH: Final = MemoryFormDefinitionRepository.health_name
 """The health component of the form repository, `stores.forms`, flat like its siblings.
 
@@ -202,20 +200,8 @@ PDF_HEALTH: Final = "pdf"
 """The health component of the PDF capability, registered only while `datum.pdf.enabled`; it never fails `readyz`."""
 TSA_HEALTH: Final = "tsa"
 """The health component of the timestamp server, registered only while `datum.tsa.enabled`; it never fails `readyz`."""
-_TSA: Final = "datum.tsa"
-_TSA_EXTRA_MODULES: Final = ("asn1crypto", "cryptography")
 _PDF: Final = "datum.pdf"
 _PDF_EXTRA_MODULES: Final = ("asn1crypto", "cryptography")
-_TSA_TABLE: Final = "datum_tsa_log"
-_TSA_FLAG: Final = "datum.tsa.allow_memory_stores"
-_TSA_SERIALS_CONSEQUENCE: Final = (
-    "serials are seeded from the clock and unique only within this process, so a second instance, a restart after the"
-    " clock was set back or more than 1000 tokens a millisecond could repeat one (RFC 3161 section 2.4.2)."
-)
-_TSA_LOG_CONSEQUENCE: Final = (
-    "it keeps only the last 1000 tokens of this process, so a restart loses the record of what was issued and a second"
-    " instance keeps a record of its own."
-)
 _INTERRUPTS: Final[Mapping[SandboxFailure, InterruptReason]] = {
     SandboxFailure.BUDGET: "budget",
     SandboxFailure.MEMORY: "memory",
@@ -277,19 +263,6 @@ class DatumOptions(TypedDict, total=False):
     capture_sink: RunCaptureSink | None
 
 
-type _Phase = Literal["new", "starting", "ready", "down", "failed", "stopped"]
-
-
-@dataclass(slots=True)
-class _Timestamps:
-    """The timestamp server one start built: the authority, the flood counters and client store the gate reads."""
-
-    authority: "TimestampAuthority"
-    flood: InMemoryTsaFlood
-    clients: TsaClientStore
-    gate: "TimestampGate | None" = None
-
-
 @dataclass(frozen=True, slots=True)
 class _PdfParts:
     """What the PDF service needs that is read or chosen before the other services: the seal, the policy, the chain."""
@@ -311,7 +284,7 @@ class _Running:
     submissions: SubmissionService
     asset_catalog: AssetCatalog | None
     builder: BuilderService | DatumConfigurationError  # the error when the UI manifest cannot be read (builder off)
-    timestamps: _Timestamps | None = None  # None while datum.tsa.enabled is off
+    timestamps: Timestamps | None = None  # None while datum.tsa.enabled is off
     pdf: "PdfService | None" = None  # None while datum.pdf.enabled is off
     bindings: HostBindings | None = None  # which binding each form route is drawn by (datum.bindings)
 
@@ -473,7 +446,7 @@ class Datum:
         self._lock = threading.RLock()
         self._routers: dict[str, dict[str, bool]] = {}
         self._endpoints: dict[str, str] = {}
-        self._phase: _Phase = "new"
+        self._phase: Phase = "new"
         self._reason: str | None = None
         self._started = False
         self._awaiter: Awaiter | None = None
@@ -490,7 +463,7 @@ class Datum:
         self.health_registry.register("stores.snapshots", lambda: _store_health(self.snapshot_store))
         self.health_registry.register("stores.translations", lambda: _store_health(self.translation_store))
         self.health_registry.register(THROTTLE_HEALTH, lambda: _throttle_health(self.throttle))
-        if self._tsa_on():
+        if tsa_on(self.config):
             self.health_registry.register(TSA_HEALTH, self._tsa_health)
         if self._pdf_on() and self._pdf_extra_installed():
             self.health_registry.register(PDF_HEALTH, self._pdf_health)
@@ -849,7 +822,7 @@ class Datum:
     ) -> _Running:
         forms = self.config.forms
         events = self.events.scoped()  # closed at stop: a call the grace abandons publishes nothing further
-        timestamps = self._timestamps(events, awaiter)  # first: a key that cannot be read leaves nothing half-built
+        timestamps = build_timestamps(self, events, awaiter)  # first: an unreadable key leaves nothing half-built
         pdf_parts = self._pdf_parts(timestamps)  # the PDF key and anchors are read here, for the same reason
         bindings = HostBindings.build(self.config.bindings)  # a binding or PDF theme that cannot work stops the start
         definitions = DefinitionService(
@@ -959,7 +932,7 @@ class Datum:
             return "custom"
         if self.config.pdf.signing.tsa.url is not None:
             return "server"
-        return "site" if self._tsa_on() else "none"
+        return "site" if tsa_on(self.config) else "none"
 
     def _pdf_timestamp_word(self) -> "TimestampSource":
         """Name the timestamp source of the PDF service that was built; `none` when there is none (nothing asked).
@@ -973,7 +946,7 @@ class Datum:
             return self._pdf_timestamp_source()
         return "none" if running.pdf is None else running.pdf.timestamp_source
 
-    def _pdf_parts(self, timestamps: _Timestamps | None) -> "_PdfParts | None":
+    def _pdf_parts(self, timestamps: Timestamps | None) -> "_PdfParts | None":
         """Read the signer and the anchors once and choose the timestamper; `None` while the capability is off.
 
         The PDF modules are imported here, not at the top of the module: `argusvane-datum-core[pdf]` brings
@@ -1067,92 +1040,6 @@ class Datum:
                 SandboxRunInterruptedEvent(program=ProgramKind.PDF.value, reason=reason, elapsed=elapsed)
             )
 
-    # -- the timestamp authority ------------------------------------------------------------------
-    def _tsa_on(self) -> bool:
-        return self.config.enabled and self.config.tsa.enabled
-
-    def _timestamps(self, events: EventDispatcher, awaiter: Awaiter | None) -> _Timestamps | None:
-        """Build the authority from the seams and the settings, once per start; `None` while the server is off.
-
-        The authority is imported here, not at the top of the module: `argusvane-datum-core[timestamp]` brings
-        asn1crypto and cryptography, and a deployment without the server never imports either. Its events go to the
-        start's scoped dispatcher, which `stop()` closes: after that no serial is allocated and nothing is signed.
-        """
-        if not self._tsa_on():
-            return None
-        tsa = self.config.tsa
-        try:
-            from datum_core.timestamp.authority import TimestampAuthority  # noqa: PLC0415 - needs the extra
-            from datum_core.timestamp.certificate import read_retired_certificates  # noqa: PLC0415
-            from datum_core.timestamp.query import policy_problem  # noqa: PLC0415
-        except ModuleNotFoundError as error:
-            if (error.name or "").partition(".")[0] not in _TSA_EXTRA_MODULES:
-                raise
-            missing = (error.name or "").partition(".")[0]
-            raise DatumConfigurationError(
-                f"{_TSA} is enabled but the timestamp extra is not installed ({missing} is missing)",
-                hint="install argusvane-datum-core[timestamp], or set datum.tsa.enabled to false",
-            ) from error
-        if tsa.policy is None:
-            raise DatumConfigurationError(
-                f"{_TSA}.policy is not set; the timestamp server issues under one policy OID",
-                hint="set datum.tsa.policy to an OID your organisation owns",
-            )
-        for setting, policy in (
-            (f"{_TSA}.policy", tsa.policy),
-            *((f"{_TSA}.accepted_policies", accepted) for accepted in tsa.accepted_policies),
-        ):
-            problem = policy_problem(policy)
-            if problem is not None:
-                raise DatumConfigurationError(f"{setting} is refused: {problem}", hint=f"fix {setting}")
-        key = self.tsa_key_material if self.tsa_key_material is not None else self._tsa_signing_key()
-        try:
-            authority = TimestampAuthority(
-                key,
-                self.tsa_serial_allocator,
-                policy=tsa.policy,
-                accepted_policies=tsa.accepted_policies,
-                accuracy=tsa.accuracy.total_seconds(),
-                time_source=self.tsa_time_source,
-                now=self.now,
-                customizers=self.timestamp_request_customizers,
-                log=self.tsa_log,
-                events=events,
-                awaiter=awaiter,
-                retired_certificates=read_retired_certificates(tsa.retired_certificates),
-            )
-        except ValueError as error:
-            if isinstance(error, DatumConfigurationError):
-                raise
-            raise DatumConfigurationError(f"{_TSA} cannot be set up: {error}", hint=f"fix {_TSA}") from error
-        return _Timestamps(authority, InMemoryTsaFlood(), self._tsa_clients())
-
-    def _tsa_signing_key(self) -> TsaKeyMaterial:
-        """Read the key `datum.tsa.signer` names (once), or make the throwaway one `self_signed` asks for."""
-        from datum_core.timestamp.certificate import SelfSignedTsaCertificate  # noqa: PLC0415 - needs the extra
-        from datum_core.timestamp.keys import KeyFileTsaKeyMaterial  # noqa: PLC0415
-
-        signer = self.config.tsa.signer
-        if not signer.self_signed:
-            return KeyFileTsaKeyMaterial.from_settings(signer)
-        if signer.pkcs12_file or signer.key_file or signer.cert_file:
-            raise DatumConfigurationError(
-                f"{_TSA}.signer.self_signed is true and a key file is named as well",
-                hint="name a key (pkcs12_file, or key_file and cert_file) or set self_signed, not both",
-            )
-        return SelfSignedTsaCertificate.generate(self.now())
-
-    def _tsa_clients(self) -> TsaClientStore:
-        tsa = self.config.tsa
-        if self.tsa_client_store is not None:
-            return self.tsa_client_store
-        if tsa.client_store.value == "sql" and tsa.access.value == "clients":
-            raise DatumConfigurationError(
-                f"{_TSA}.client_store is sql but Datum was given no tsa_client_store",
-                hint="pass tsa_client_store=..., or set datum.tsa.client_store to settings",
-            )
-        return SettingsTsaClientStore.from_settings(tsa)
-
     # -- the observation (innermost sandbox layer) -------------------------------------------------------------------
     def _observe(self, sandbox: Sandbox) -> Sandbox:
         return _Observed(sandbox, self.events, lambda: self._engine_info().mode)
@@ -1188,7 +1075,7 @@ class Datum:
             *self._builder_store_checks(),
             *self._memory_store_checks(),
             *self._submission_checks(),
-            *self._tsa_store_checks(),
+            *tsa_store_checks(self),
             *self._pdf_checks(),
         ]
         memory = startup_memory_check(limits, expected_workers(self.config))
@@ -1239,37 +1126,6 @@ class Datum:
                 for check in (self.throttle.storage_check(), self.throttle.check_key_salt(), self.throttle.check_w004())
                 if check is not None
             )
-        return found
-
-    def _tsa_memory_stores(self) -> list[tuple[str, str, str]]:
-        """Name the TSA trust-state stores kept in memory: the store, the protocol that replaces it, the consequence."""
-        stores: list[tuple[str, str, str]] = []
-        if isinstance(self.tsa_serial_allocator, MemoryTsaSerialAllocator):
-            stores.append(("its serial allocator", "TsaSerialAllocator", _TSA_SERIALS_CONSEQUENCE))
-        if isinstance(self.tsa_log, MemoryTsaLog):
-            stores.append(("its issue log", "TsaLog", _TSA_LOG_CONSEQUENCE))
-        return stores
-
-    def _tsa_store_checks(self) -> list[DatumCheck]:
-        """`datum.E001` for each TSA store in memory, or `datum.W009` for each once the flag acknowledges it."""
-        if not self._tsa_on():
-            return []
-        acknowledged = self.config.tsa.allow_memory_stores
-        found: list[DatumCheck] = []
-        for store, protocol, consequence in self._tsa_memory_stores():
-            if acknowledged:
-                found.append(trust_store_acknowledged(_TSA, store=store, flag=_TSA_FLAG))
-            else:
-                found.append(
-                    trust_store_refused(
-                        _TSA,
-                        store=store,
-                        table=_TSA_TABLE,
-                        consequence=consequence,
-                        protocol=protocol,
-                        flag=_TSA_FLAG,
-                    )
-                )
         return found
 
     def _pdf_checks(self) -> list[DatumCheck]:
@@ -1378,7 +1234,7 @@ class Datum:
     def _runtime_health(self) -> ComponentHealth:
         phase = self._phase
         if phase == "new":
-            return ComponentHealth.down(_LIFESPAN_NOT_RUN)
+            return ComponentHealth.down(LIFESPAN_NOT_RUN)
         if phase == "starting":
             return ComponentHealth.down("starting")
         if phase == "stopped":
@@ -1398,7 +1254,7 @@ class Datum:
         which reads the `runtime` component alone.
         """
         if self._running is None or self._running.pdf is None:
-            return ComponentHealth.down(_LIFESPAN_NOT_RUN if self._phase == "new" else self._phase)
+            return ComponentHealth.down(LIFESPAN_NOT_RUN if self._phase == "new" else self._phase)
         info = self._engine_info()
         runtime = self._sandbox_runtime
         if self._phase != "ready" or runtime is None:
@@ -1412,49 +1268,8 @@ class Datum:
         return ComponentHealth.up(engine=info.id, engineMode=info.mode)
 
     def _tsa_health(self) -> ComponentHealth:
-        """Report the timestamp server: how its serials are kept, whether the time can be vouched for, the flood.
-
-        Down only for the time source (`time: unavailable (<reason>)`); never a path, a password or a key id. It
-        reports the outcome of the authority's LAST time read (`not read yet` before the first token) and never calls
-        the time source: `health()` runs on the event loop, where an async source cannot be awaited and a slow one
-        would block every request. The reason is the source's own words, which carry no host or address; a source
-        that raises reads as "the time source failed" and its message goes to the `datum.tsa` log. It never fails
-        `readyz`.
-        """
-        if self._running is None or self._running.timestamps is None:
-            return ComponentHealth.down(_LIFESPAN_NOT_RUN if self._phase == "new" else self._phase)
-        details: dict[str, object] = {"serials": self._tsa_serials_word(), "flood": "memory (per process)"}
-        authority = self._running.timestamps.authority
-        if not authority.time_read:
-            return ComponentHealth.up(time="not read yet", **details)
-        reason = authority.last_time_problem
-        if reason is None:
-            return ComponentHealth.up(time="available", **details)
-        return ComponentHealth.down(f"time: unavailable ({reason})", time=f"unavailable ({reason})", **details)
-
-    def _tsa_serials_word(self) -> str:
-        """How the trust-state stores are kept: `memory`, `custom`, or each store named when the pair is mixed.
-
-        A memory store reads `memory`, and `memory (acknowledged)` once `datum.tsa.allow_memory_stores` is set. Two
-        memory stores or two supplied ones read as one word; a mixed pair names each, for example
-        `allocator: custom, log: memory (acknowledged)`. Health and `info` share this helper.
-        """
-        memory = "memory (acknowledged)" if self.config.tsa.allow_memory_stores else "memory"
-        allocator = memory if isinstance(self.tsa_serial_allocator, MemoryTsaSerialAllocator) else "custom"
-        log = memory if isinstance(self.tsa_log, MemoryTsaLog) else "custom"
-        if allocator == log:
-            return allocator
-        return f"allocator: {allocator}, log: {log}"
-
-    def _tsa_info(self) -> dict[str, object]:
-        if not self._tsa_on():
-            return {"enabled": False}
-        return {
-            "enabled": True,
-            "access": self.config.tsa.access.value,
-            "customizers": len(self.timestamp_request_customizers),
-            "serials": self._tsa_serials_word(),
-        }
+        running = self._running
+        return tsa_health(self, None if running is None else running.timestamps, self._phase)
 
     def _pdf_runnable(self) -> bool:
         runtime = self._sandbox_runtime
@@ -1490,7 +1305,7 @@ class Datum:
                 "assets": {"enabled": self.config.enabled and self.config.web.assets.enabled},
                 "throttle": _throttle_kind(self.throttle),
                 "throttleDegraded": _throttle_degraded(self.throttle),
-                "tsa": self._tsa_info(),
+                "tsa": tsa_info(self),
                 "timestamp": self._pdf_timestamp_word(),
             },
         }
