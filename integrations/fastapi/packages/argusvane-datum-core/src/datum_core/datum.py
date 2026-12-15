@@ -39,27 +39,25 @@ import time
 from collections.abc import Callable, Iterator, Mapping, Sequence
 from contextlib import ExitStack, contextmanager
 from datetime import datetime
-from typing import TYPE_CHECKING, Final, TypedDict, cast
+from typing import TYPE_CHECKING, Final, TypedDict
 from zoneinfo import ZoneInfo
 
 from datum_core._datum.pdf import (
-    build_pdf_service,
     pdf_health,
     pdf_on,
     pdf_reported,
     pdf_timestamp_word,
-    read_pdf_parts,
 )
 from datum_core._datum.running import Running
+from datum_core._datum.services import asset_catalog, build_services, form_locations
 from datum_core._datum.start_checks import start_checks
 from datum_core._datum.state import LIFESPAN_NOT_RUN, Phase
-from datum_core._datum.tsa import build_timestamps, tsa_health, tsa_info, tsa_on
+from datum_core._datum.tsa import tsa_health, tsa_info, tsa_on
 from datum_core.bindings import HostBindings
 from datum_core.builder import (
     BuilderSaveCustomizer,
     BuilderSaveValidator,
     BuilderService,
-    known_component_types,
 )
 from datum_core.checks import (
     log_checks,
@@ -93,8 +91,6 @@ from datum_core.http.assets import agree_build_ids as agree_resource_build_ids
 from datum_core.observe import (
     CORE_VERSION,
     ObservedPdfKernel,
-    ObservedSubmissionService,
-    observed_repository,
     quiet,
     run_observed,
     watch_slots,
@@ -711,12 +707,12 @@ class Datum:
             self.events.validate()
             log_checks(found)
         with self._timed("forms and assets"):
-            repository = self._given_repository or FileFormDefinitionRepository(self._form_locations())
-            catalog = self._asset_catalog()
+            repository = self._given_repository or FileFormDefinitionRepository(form_locations(self.config))
+            catalog = asset_catalog(self.config, self.withheld_assets)
             self._awaiter = awaiter
             self._settings = settings
             self._build_id = build_id
-            self._running = self._services_for(repository, catalog, awaiter)
+            self._running = build_services(self, repository, catalog, awaiter, ready=lambda: self._phase == "ready")
         runtime = self._sandbox_for(settings)
         self._sandbox_runtime = runtime
         self._runtime_resources = ExitStack()
@@ -787,105 +783,6 @@ class Datum:
             )
         )
 
-    def _services_for(
-        self, repository: FormDefinitionRepository, catalog: AssetCatalog | None, awaiter: Awaiter | None
-    ) -> Running:
-        forms = self.config.forms
-        events = self.events.scoped()  # closed at stop: a call the grace abandons publishes nothing further
-        timestamps = build_timestamps(self, events, awaiter)  # first: an unreadable key leaves nothing half-built
-        parts = read_pdf_parts(self, timestamps)  # the PDF key and anchors are read here, for the same reason
-        bindings = HostBindings.build(self.config.bindings)  # a binding or PDF theme that cannot work stops the start
-        definitions = DefinitionService(
-            repository=repository,
-            snapshots=self.snapshot_store,
-            sandbox=lambda: self.sandbox,
-            customizers=self.definition_customizers,
-            cache_size=forms.snapshots.public_copy_cache_size,
-            awaiter=awaiter,
-        )
-        translations = TranslationService(repository=repository, store=self.translation_store)
-        data_sources = DataSourceService(
-            self.data_sources,
-            timeout=forms.data_sources.timeout.total_seconds(),
-            max_threads=forms.data_sources.max_threads,
-            awaiter=awaiter,
-        )
-        submissions = ObservedSubmissionService(
-            repository=observed_repository(repository),
-            sandbox=lambda: self.sandbox,  # read once per call: the runtime may be down
-            events=events,
-            max_document_bytes=int(self.config.web.api.max_body_size),
-            handler=self.handler,
-            # An async throttle answers an awaitable, which the service resolves through the start's awaiter.
-            throttle=cast("SubmissionThrottle", self.throttle),
-            data_sources=data_sources,
-            pre_checks=self.pre_checks,
-            context_contributors=self.context_contributors,
-            host_options_customizers=self.host_options_customizers,
-            rules_providers=self.rules_providers,
-            validators=self.validators,
-            signature_check=self.signature_check,
-            unknown_fields=self.config.host.unknown_fields,
-            log_level=self.config.host.log_level,
-            locked_answers=self.config.host.locked_answers,
-            awaiter=awaiter,
-            translation_store=self.translation_store,
-            host_context=self.host_context,
-            choice_options_provider=self.choice_options_provider,
-        )
-        builder: BuilderService | DatumConfigurationError
-        try:
-            types = known_component_types()
-        except DatumConfigurationError as error:
-            if self.config.enabled and self.config.builder.enabled:
-                raise
-            types = None
-            builder = error  # never a service over an empty type list: every component would warn
-        if types is not None:
-            builder = BuilderService(
-                repository=repository,
-                snapshots=self.snapshot_store,
-                translations=self.translation_store,
-                sandbox=lambda: self.sandbox,
-                types=types,
-                events=events,
-                max_definition_bytes=int(self.config.builder.max_definition_size),
-                now=self.now,
-                customizers=self.builder_save_customizers,
-                validators=self.builder_save_validators,
-                awaiter=awaiter,
-            )
-        pdf = (
-            None
-            if parts is None
-            else build_pdf_service(
-                self,
-                parts,
-                repository=repository,
-                submissions=submissions,
-                events=events,
-                awaiter=awaiter,
-                bindings=bindings,
-                ready=lambda: self._phase == "ready",
-            )
-        )
-        resources = ExitStack()
-        resources.callback(events.close)
-        resources.callback(data_sources.close)
-        return Running(
-            resources,
-            repository,
-            definitions,
-            translations,
-            data_sources,
-            submissions,
-            catalog,
-            builder,
-            timestamps,
-            pdf,
-            bindings,
-        )
-
     def _observe_pdf(self, kernel: PdfKernel) -> PdfKernel:
         return ObservedPdfKernel(kernel, lambda: self._engine_info().mode, self._pdf_interrupted)
 
@@ -899,28 +796,6 @@ class Datum:
     # -- the observation (innermost sandbox layer) -------------------------------------------------------------------
     def _observe(self, sandbox: Sandbox) -> Sandbox:
         return _Observed(sandbox, self.events, lambda: self._engine_info().mode)
-
-    def _forms_resolved(self) -> bool:
-        """Whether a route that looks a form up by its id is on (`inspect` looks nothing up)."""
-        config = self.config
-        endpoints = config.web.api.endpoints
-        names = ("definition", "submissions", "validate", "test", "pdf", "fill", "sign")
-        return config.enabled and (config.builder.enabled or any(getattr(endpoints, name) is True for name in names))
-
-    def _form_locations(self) -> tuple[str, ...]:
-        # The file repository loads eagerly and warns about a location matching nothing: only when a form route is on,
-        # so an application with none does not hear about the default location.
-        return self.config.forms.locations if self._forms_resolved() else ()
-
-    def _asset_catalog(self) -> AssetCatalog | None:
-        config = self.config
-        if not (config.enabled and config.web.assets.enabled):
-            return None
-        return AssetCatalog.installed(
-            builder_enabled=config.builder.enabled,
-            omit_features=config.web.assets.omit_features,
-            withheld=self.withheld_assets,
-        )
 
     def _forms_health(self) -> ComponentHealth:
         repository = self.form_repository

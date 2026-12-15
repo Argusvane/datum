@@ -204,7 +204,7 @@ def _no_ui_distribution() -> list[str]:
 def test_with_the_ui_distribution_missing_and_the_builder_off_the_start_succeeds_and_the_builder_service_raises(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    monkeypatch.setattr("datum_core.datum.known_component_types", _no_ui_distribution)
+    monkeypatch.setattr("datum_core._datum.services.known_component_types", _no_ui_distribution)
     datum = plain_builder_datum({"builder": {"enabled": False}})
     datum.start()
     try:
@@ -220,7 +220,7 @@ def test_with_the_ui_distribution_missing_and_the_builder_off_the_start_succeeds
 def test_with_the_ui_distribution_missing_and_the_builder_on_the_start_raises_and_is_not_started(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    monkeypatch.setattr("datum_core.datum.known_component_types", _no_ui_distribution)
+    monkeypatch.setattr("datum_core._datum.services.known_component_types", _no_ui_distribution)
     datum = plain_builder_datum()
     with pytest.raises(DatumConfigurationError):
         datum.start()
