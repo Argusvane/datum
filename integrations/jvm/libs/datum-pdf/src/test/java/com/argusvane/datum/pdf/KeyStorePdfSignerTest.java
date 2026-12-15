@@ -39,7 +39,7 @@ class KeyStorePdfSignerTest {
         if (!algorithm.startsWith("RSA")) {
             // DER, never r||s: a SEQUENCE of two INTEGERs, which the service checks too.
             assertThat(value[0]).isEqualTo((byte) 0x30);
-            assertThat(PdfService.Der.isEcdsaSignature(value)).isTrue();
+            assertThat(Der.isEcdsaSignature(value)).isTrue();
             assertThat(value.length).isNotEqualTo(name.equals("p256") ? 64 : 96);
         }
         assertThat(signer.certificatesBase64()).hasSize(name.equals("chain-leaf") ? 2 : 1);
