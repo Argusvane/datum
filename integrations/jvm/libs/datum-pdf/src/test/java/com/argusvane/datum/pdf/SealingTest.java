@@ -950,9 +950,12 @@ class SealingTest {
                 .isFalse();
 
         // One throwaway key per issue: a plan made twice does not differ by its certificate alone.
-        PdfService.TestKey key = new PdfService.TestKey(Clock.systemUTC());
-        assertThat(pdf.plan("copy", definition(), PdfService.SealMode.TEST, key).spec())
-                .isEqualTo(pdf.plan("copy", definition(), PdfService.SealMode.TEST, key)
+        // The service's planner: the same preset, key and timestamper.
+        SealPlanner planner = new SealPlanner(SealPreset.on(), server, true);
+        SealPlanner.TestKey key = new SealPlanner.TestKey(Clock.systemUTC());
+        assertThat(planner.plan("copy", definition(), PdfService.SealMode.TEST, key)
+                        .spec())
+                .isEqualTo(planner.plan("copy", definition(), PdfService.SealMode.TEST, key)
                         .spec());
         // Each issue a new one: nothing of a test seal is remembered.
         pdf.renderSubmission(definition(), values(), "en", "copy", PdfOptions.defaults(), PdfService.SealMode.TEST);
