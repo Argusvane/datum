@@ -24,7 +24,7 @@ import type {
 import { JOURNEY_PAGE_TYPE, JOURNEY_PAGES_SLOT } from "./journey-mode-model.js";
 import type { JourneyEntry } from "./journey-mode-entry.js";
 import { formTranslationsOf } from "./journey-texts.js";
-import type { JourneyBuilderModeOptions, JourneyPreviewRuntime } from "./journey-builder-mode.js";
+import type { JourneyBuilderModeOptions, JourneyPreviewRuntime } from "./journey-builder-mode-types.js";
 
 /**
  * One Try it in the Journeys workspace: the session the canvas holds, over the

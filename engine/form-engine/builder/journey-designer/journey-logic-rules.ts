@@ -27,7 +27,7 @@ import { collectNodes, walkNodes } from "../../core/tree/walk.js";
 import { asRecord } from "../../core/util/values.js";
 import { Listeners } from "../listeners.js";
 import type { JourneyEntry } from "./journey-mode-entry.js";
-import type { JourneyBuilderModeOptions } from "./journey-builder-mode.js";
+import type { JourneyBuilderModeOptions } from "./journey-builder-mode-types.js";
 
 /** How long a request for the Logic editor waits for a surface that is still loading. */
 const LOGIC_REQUEST_LIFE_MS = 10_000;

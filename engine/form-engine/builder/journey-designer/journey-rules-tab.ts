@@ -17,7 +17,7 @@ import { PRESENTATION_REFERENCE_TYPE, PRESENTATION_VALUE_TYPE } from "../../core
 import { JOURNEY_FIELD_TYPE, JOURNEY_PAGE_TYPE, JOURNEY_ROOT_TYPE, JOURNEY_ROUTE_TYPE } from "./journey-mode-model.js";
 import type { JourneyDesigner } from "./journey-designer.js";
 import type { JourneyEntry } from "./journey-mode-entry.js";
-import type { JourneyBuilderModeOptions } from "./journey-builder-mode.js";
+import type { JourneyBuilderModeOptions } from "./journey-builder-mode-types.js";
 
 /** A worked-out value's expression, on the Rules tab: stored as the node's `value`. */
 const WORKED_OUT_RULES: readonly RuleDescriptor[] = [
