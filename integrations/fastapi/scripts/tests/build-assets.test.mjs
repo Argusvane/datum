@@ -210,6 +210,19 @@ test(
   }
 );
 
+test("datum_fastapi/endpoint-catalog.json is integrations/shared's endpoint catalog, byte for byte", { skip: skipUnbuilt }, () => {
+  const shipped = join(fastapiRoot, "packages", "argusvane-datum-fastapi", "src", "datum_fastapi", "endpoint-catalog.json");
+  const shared = join(fastapiRoot, "..", "shared", "endpoint-catalog.json");
+  assert.ok(existsSync(shipped), "run `npm run fastapi:assets`: the catalog is copied by the asset build");
+  assert.deepEqual(readFileSync(shipped), readFileSync(shared));
+});
+
+test("--dry-run names the endpoint catalog it will copy", { skip: skipUnbuilt }, () => {
+  const result = spawnSync(process.execPath, [script, "--dry-run", "--allow-stale"], { encoding: "utf8" });
+  assert.equal(result.status, 0, result.stderr);
+  assert.match(result.stdout, /datum_fastapi\/endpoint-catalog\.json/);
+});
+
 test("--dry-run names the feature-files.json it will copy", { skip: skipUnbuilt }, () => {
   const result = spawnSync(process.execPath, [script, "--dry-run", "--allow-stale"], { encoding: "utf8" });
   assert.equal(result.status, 0, result.stderr);

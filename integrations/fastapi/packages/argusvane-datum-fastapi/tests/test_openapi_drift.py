@@ -13,7 +13,11 @@ That allowance is the NAMED,
 exact set below; the gap in the catalog is an owner item (hosts README), and any other header beyond the catalog's on a
 PDF route fails here. The author's copy (`GET ...?public=false`) is a hidden route of the builder factory and in no
 document. The management routes are documented under their own tag; they are not catalog operations and stay out of
-this count."""
+this count.
+
+The binding reads the statuses, codes, headers, methods, paths and tags from the catalog it ships
+(`datum_fastapi.endpoint_catalog`), so these tests hold the served document to the catalog read independently here
+(`catalog_support`): they guard how the binding renders the catalog, its words and bodies, and its named additions."""
 
 import json
 from typing import Any

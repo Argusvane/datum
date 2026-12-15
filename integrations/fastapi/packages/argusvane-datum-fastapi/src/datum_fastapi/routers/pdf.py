@@ -39,8 +39,8 @@ from datum_core.http import (
 )
 from datum_core.submissions import FormRef, SubmissionContext
 from datum_fastapi.body import bounded_body
-from datum_fastapi.openapi import add_group_document, operation_options
-from datum_fastapi.routers._factory import Dependencies, privileged
+from datum_fastapi.openapi import add_group_document
+from datum_fastapi.routers._factory import Dependencies, catalog_route, privileged
 from datum_fastapi.routers._intake import PDF_MODE, address_limit, context_of, off_loop
 from datum_fastapi.routing import AnswerError, route_class_for, write
 from datum_sandbox.protocol import PdfKernelError
@@ -95,11 +95,7 @@ def pdf(datum: "Datum", *, prefix: str = "/api", dependencies: Dependencies) -> 
         "certificate": endpoints.certificate,
     }
     datum.register_router(_CAPABILITY, {f"{_SWITCH}{name}": value for name, value in on.items()})
-    router = APIRouter(
-        route_class=route_class_for(datum),
-        lifespan=datum.lifespan,
-        tags=[f"{config.web.openapi.tag_prefix}{_CAPABILITY}"],
-    )
+    router = APIRouter(route_class=route_class_for(datum), lifespan=datum.lifespan)
     if not (config.enabled and config.pdf.enabled):
         return router
     api = config.web.api
@@ -118,10 +114,10 @@ def pdf(datum: "Datum", *, prefix: str = "/api", dependencies: Dependencies) -> 
         )
     )
 
-    def printing(path: str, operation: str, run: _Print) -> None:
+    def printing(operation: str, run: _Print) -> None:
         layout_required = operation == FILL_OPERATION
 
-        @router.post(f"{prefix}{path}", dependencies=guarded, **operation_options(datum, operation))
+        @catalog_route(router, datum, operation, prefix=prefix, dependencies=guarded)
         async def print_pdf(
             request: Request,
             principal: Annotated[object, Depends(datum.principal)],
@@ -149,11 +145,11 @@ def pdf(datum: "Datum", *, prefix: str = "/api", dependencies: Dependencies) -> 
             return write(answer)
 
     if on["pdf"]:
-        printing("/pdf", "renderPdf", _render)
+        printing("renderPdf", _render)
     if on["fill"]:
-        printing("/pdf/fill", FILL_OPERATION, _fill)
+        printing(FILL_OPERATION, _fill)
     if on["sign"]:
-        printing("/pdf/sign", "signPdf", _sign)
+        printing("signPdf", _sign)
 
     if on["verify"]:
         verify_cap = datum.limits.verify_max_bytes
@@ -166,7 +162,7 @@ def pdf(datum: "Datum", *, prefix: str = "/api", dependencies: Dependencies) -> 
             )
         )
 
-        @router.post(f"{prefix}/pdf/verify", dependencies=public, **operation_options(datum, "verifyPdf"))
+        @catalog_route(router, datum, "verifyPdf", prefix=prefix, dependencies=public)
         async def verify_pdf(
             request: Request,
             body: Annotated[bytes, upload],
@@ -178,9 +174,7 @@ def pdf(datum: "Datum", *, prefix: str = "/api", dependencies: Dependencies) -> 
 
     if on["certificate"]:
 
-        @router.get(
-            f"{prefix}/server/certificate", dependencies=public, **operation_options(datum, "serverCertificate")
-        )
+        @catalog_route(router, datum, "serverCertificate", prefix=prefix, dependencies=public)
         async def server_certificate(request: Request) -> Response:
             chain = await datum.async_pdf.certificate_chain()
             return write(server_certificate_answer(chain, **_modes(datum, request)))

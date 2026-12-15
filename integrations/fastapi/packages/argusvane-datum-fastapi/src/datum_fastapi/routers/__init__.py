@@ -5,7 +5,7 @@ authoring, builder and pdf routers of later phases) is declared with `@privilege
 required.
 """
 
-from datum_fastapi.routers._factory import Dependencies, capability_router, privileged
+from datum_fastapi.routers._factory import Dependencies, capability_router, catalog_route, privileged
 from datum_fastapi.routers.assets import assets
 from datum_fastapi.routers.authoring import authoring
 from datum_fastapi.routers.builder import builder
@@ -21,6 +21,7 @@ __all__ = [
     "authoring",
     "builder",
     "capability_router",
+    "catalog_route",
     "forms",
     "management",
     "pdf",

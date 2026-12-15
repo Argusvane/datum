@@ -23,8 +23,8 @@ from datum_core.http import (
     certificate_answer,
     certificates_answer,
 )
-from datum_fastapi.openapi import add_group_document, operation_options
-from datum_fastapi.routers._factory import capability_router
+from datum_fastapi.openapi import add_group_document
+from datum_fastapi.routers._factory import capability_router, catalog_route
 from datum_fastapi.routing import AnswerError, write
 
 if TYPE_CHECKING:
@@ -79,14 +79,14 @@ def tsa(datum: "Datum", *, prefix: str = "/tsa") -> APIRouter:
             received.append(chunk)
         return b"".join(received)
 
-    @router.post(prefix, **operation_options(datum, "issueTimestamp"))
+    @catalog_route(router, datum, "issueTimestamp", prefix=prefix)
     async def issue_timestamp(
         admitted: Annotated[Admitted, Depends(admission)], body: Annotated[bytes, Depends(counted_body)]
     ) -> Response:
         answer = await datum.async_timestamps.answer(body, client=admitted.client)
         return write(answer_for(answer, retry_after=retry_after))
 
-    @router.get(f"{prefix}/certificate", **operation_options(datum, "getTimestampCertificate"))
+    @catalog_route(router, datum, "getTimestampCertificate", prefix=prefix)
     async def get_certificate(
         fmt: Annotated[
             str | None,
@@ -101,7 +101,7 @@ def tsa(datum: "Datum", *, prefix: str = "/tsa") -> APIRouter:
     ) -> Response:
         return write(certificate_answer(authority_of().certificate_chain_der, fmt=fmt))
 
-    @router.get(f"{prefix}/certificates", **operation_options(datum, "getTimestampCertificates"))
+    @catalog_route(router, datum, "getTimestampCertificates", prefix=prefix)
     async def get_certificates() -> Response:
         authority = authority_of()
         return write(certificates_answer(authority.certificate_chain_der, authority.retired_certificates_der))

@@ -12,6 +12,8 @@
 //   argusvane-datum-assets-pdf   src/datum_assets_pdf/assets/    the pdf and pdf-pages feature files (datum-pdf*.js, pdfjs/, the PDF designer)
 //   argusvane-datum-qjs-wasm     src/datum_qjs_wasm/qjs-wasi.wasm (runtime.json is the pin: pin-runtime.mjs writes it)
 //   argusvane-datum-fastapi      src/datum_fastapi/web/resources/datum-host.js   the shared page glue
+//                                src/datum_fastapi/endpoint-catalog.json        integrations/shared's endpoint catalog, byte for byte
+//                                                                               (the OpenAPI documentation reads it)
 //   the four resource distributions: src/<pkg>/manifest.json (identical in all four);
 //   all eight: src/<pkg>/datum-build.json and <project>/NOTICE (from notices.json).
 // The test fixtures go to integrations/fastapi/build/fixtures/ and ship in no wheel. Every dist file is claimed by exactly one
@@ -54,6 +56,7 @@ import { fetchRuntime, loadPin } from "./fetch-runtime.mjs";
 import { SETTINGS_SCHEMA_DIR, SETTINGS_SCHEMA_FILE, writeSettingsSchema } from "./settings-schema.mjs";
 
 const LABEL = "fastapi:assets";
+const ENDPOINT_CATALOG = "endpoint-catalog.json";
 const here = dirname(fileURLToPath(import.meta.url));
 const fastapiRoot = join(here, "..");
 const packagesRoot = join(fastapiRoot, "packages");
@@ -168,6 +171,9 @@ if (dryRun) {
   );
   console.log(
     `\ndatum-core (generated after the workspace sync, not from dist/):\n  ${join(SETTINGS_SCHEMA_DIR, SETTINGS_SCHEMA_FILE)}`
+  );
+  console.log(
+    `\nargusvane-datum-fastapi (copied from integrations/shared, not from dist/):\n  datum_fastapi/web/resources/datum-host.js\n  datum_fastapi/${ENDPOINT_CATALOG}`
   );
   for (const [owner, files] of Object.entries(buckets)) {
     if (owner !== "argusvane-datum-assets-pdf" || files.length < 40) {
@@ -291,6 +297,13 @@ if (!existsSync(glue)) {
 }
 mkdirSync(join(srcOf("argusvane-datum-fastapi"), "web", "resources"), { recursive: true });
 copyFileSync(glue, join(srcOf("argusvane-datum-fastapi"), "web", "resources", "datum-host.js"));
+// argusvane-datum-fastapi: the endpoint catalog the OpenAPI documentation reads (datum_fastapi.endpoint_catalog), the shared
+// file byte for byte, so the binding's statuses, codes, headers, methods and paths cannot drift from it.
+const endpointCatalog = join(sharedRoot, ENDPOINT_CATALOG);
+if (!existsSync(endpointCatalog)) {
+  fail(`${LABEL}: ${relative(repo, endpointCatalog)} is missing.`);
+}
+copyFileSync(endpointCatalog, join(srcOf("argusvane-datum-fastapi"), ENDPOINT_CATALOG));
 
 // One build id over the four resource distributions' files; manifest.json (identical in all four) comes after it.
 const resourceDists = DISTRIBUTIONS.filter((entry) => entry.resource).map((entry) => entry.name);
@@ -420,7 +433,10 @@ const GENERATED = {
   "argusvane-datum-sandbox": [],
   "argusvane-datum-core": [],
   "argusvane-datum-sandbox-wasmtime": [],
-  "argusvane-datum-fastapi": [join("src", "datum_fastapi", "web", "resources")]
+  "argusvane-datum-fastapi": [
+    join("src", "datum_fastapi", "web", "resources"),
+    join("src", "datum_fastapi", ENDPOINT_CATALOG)
+  ]
 };
 let written = 0;
 for (const { name, pkg, resource } of DISTRIBUTIONS) {

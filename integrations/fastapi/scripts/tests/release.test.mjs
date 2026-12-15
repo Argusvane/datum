@@ -51,6 +51,7 @@ for dist_name, pkg in names.items():
     with zipfile.ZipFile(dist / f"{stem}-py3-none-any.whl", "w") as z:
         z.writestr(f"{pkg}/datum-build.json", json.dumps(record))
         if pkg in resource: z.writestr(f"{pkg}/manifest.json", "{}")
+        if pkg == "datum_fastapi" and fault != "catalog": z.writestr(f"{pkg}/endpoint-catalog.json", "{}")
         z.writestr(f"{stem}.dist-info/licenses/LICENSE", "x")
         if not (fault == "notice" and pkg == "datum_core"): z.writestr(f"{stem}.dist-info/licenses/NOTICE", "x")
         if fault == "map" and pkg == "datum_core": z.writestr(f"{pkg}/a.js.map", "{}")
@@ -85,6 +86,7 @@ for (const [fault, pattern] of [
   ["version", /argusvane-datum-core: datum-build\.json version '0\.0\.0', release is 0\.1\.0/],
   ["abi", /argusvane-datum-core: datum-build\.json pdfAbi '0\.18\.0' is below 1\.0\.0/],
   ["map", /argusvane-datum-core: wheel carries datum_core\/a\.js\.map/],
+  ["catalog", /argusvane-datum-fastapi: wheel has no datum_fastapi\/endpoint-catalog\.json/],
   ["count", /expected 16 files .*found 17/]
 ]) {
   test(`postcheck reports ${fault}`, () => {
