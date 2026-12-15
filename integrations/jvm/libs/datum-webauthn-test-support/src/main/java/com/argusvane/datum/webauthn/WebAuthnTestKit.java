@@ -1,5 +1,6 @@
 package com.argusvane.datum.webauthn;
 
+import com.argusvane.datum.webauthn.codec.Base64Url;
 import java.util.Map;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.node.ObjectNode;

@@ -1,8 +1,8 @@
 package com.argusvane.datum.examples.passkeys;
 
 import com.argusvane.datum.core.canonical.Jcs;
-import com.argusvane.datum.webauthn.Base64Url;
-import com.argusvane.datum.webauthn.CoseKey;
+import com.argusvane.datum.webauthn.codec.Base64Url;
+import com.argusvane.datum.webauthn.codec.CoseKey;
 import java.io.ByteArrayOutputStream;
 import java.math.BigInteger;
 import java.nio.ByteBuffer;

@@ -1,6 +1,7 @@
 package com.argusvane.datum.webauthn;
 
 import com.argusvane.datum.core.DatumConfigurationException;
+import com.argusvane.datum.webauthn.registration.PasskeyChallenges;
 import java.nio.charset.StandardCharsets;
 import java.security.SecureRandom;
 import java.time.Duration;

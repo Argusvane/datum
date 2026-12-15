@@ -2,13 +2,13 @@ package com.argusvane.datum.webauthn.web;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.argusvane.datum.webauthn.ChallengeClaims;
-import com.argusvane.datum.webauthn.PasskeyRepository;
-import com.argusvane.datum.webauthn.PasskeyUseStore;
 import com.argusvane.datum.webauthn.WebAuthnTestKit.Authenticator;
 import com.argusvane.datum.webauthn.spring.JdbcChallengeClaims;
 import com.argusvane.datum.webauthn.spring.JdbcPasskeyRepository;
 import com.argusvane.datum.webauthn.spring.JdbcPasskeyUseStore;
+import com.argusvane.datum.webauthn.store.ChallengeClaims;
+import com.argusvane.datum.webauthn.store.PasskeyRepository;
+import com.argusvane.datum.webauthn.store.PasskeyUseStore;
 import org.junit.jupiter.api.Test;
 
 /** The whole contract over the SQL stores, and what only they do. */

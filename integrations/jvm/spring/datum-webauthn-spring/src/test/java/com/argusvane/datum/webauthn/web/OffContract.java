@@ -3,7 +3,7 @@ package com.argusvane.datum.webauthn.web;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.argusvane.datum.web.monitoring.DatumHealthContributors;
-import com.argusvane.datum.webauthn.RegistrationCeremony;
+import com.argusvane.datum.webauthn.registration.RegistrationCeremony;
 import java.nio.charset.StandardCharsets;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;

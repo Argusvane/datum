@@ -1,5 +1,6 @@
 package com.argusvane.datum.webauthn;
 
+import com.argusvane.datum.webauthn.signing.SubmissionSignatureVerifier;
 import java.util.Map;
 import tools.jackson.databind.node.ObjectNode;
 

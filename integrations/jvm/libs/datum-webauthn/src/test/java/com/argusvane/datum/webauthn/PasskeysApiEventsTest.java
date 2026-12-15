@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.argusvane.datum.core.DatumEventPublisher;
 import com.argusvane.datum.web.json.DatumJsonMapper;
 import com.argusvane.datum.webauthn.events.PasskeyRevokedEvent;
+import com.argusvane.datum.webauthn.signing.FormSigning;
 import com.argusvane.datum.webauthn.web.PasskeysApi;
 import com.argusvane.datum.webauthn.web.PasskeysReply;
 import com.argusvane.datum.webauthn.web.PasskeysRequest;
