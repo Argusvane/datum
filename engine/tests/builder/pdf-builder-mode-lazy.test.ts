@@ -207,6 +207,12 @@ describe("what stays on the page when the designer's chunk is not loaded", () =>
   ];
   const eager = [
     "pdf-designer/pdf-builder-mode.ts",
+    "pdf-designer/pdf-builder-mode-types.ts",
+    "pdf-designer/pdf-mode-executor.ts",
+    "pdf-designer/pdf-mode-preview.ts",
+    "pdf-designer/pdf-rename-follow.ts",
+    "pdf-designer/pdf-layout-entry.ts",
+    "pdf-designer/pdf-template-fill.ts",
     "pdf-designer/layout-conditions.ts",
     "pdf-designer/layout-catalog.ts",
     "pdf-designer/pdf-mode-model.ts",
