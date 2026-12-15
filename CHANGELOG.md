@@ -356,6 +356,10 @@ release across npm, Maven Central and PyPI. 0.1.0, 0.2.0 and 0.3.0 are published
 
 ### Added
 
+- `datum-security-check --time-scale <n>` multiplies the program and PDF vectors' time bounds by `n` (1 or more; 1 by
+  default) for a slow or busy machine. A result's `limitMs` is the scaled bound. The sandbox's own budgets are the
+  host's and are not scaled. The suite's own tests stretch the bounds by the machine's load per core, so they hold the
+  bounds as written on an idle machine or a CI runner.
 - The builder's quick add: pointing at a component on the canvas shows a + on its bottom edge, which opens a card of
   the common types that fit after it, with a filter, All components and where the new one goes. A type picked there
   is added straight after the component. The card is a lazy chunk; no + is drawn on a phone or a touch screen, where

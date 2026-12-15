@@ -6,7 +6,7 @@ import { describe, expect, it } from "vitest";
 import { evaluate } from "../src/predicates.js";
 import { programFromText } from "../src/runners/program/load-program.js";
 import type { Report, VectorResult } from "../src/report/model.js";
-import { runSuite } from "../src/run.js";
+import { runSuite } from "./helpers/time-scale.js";
 import { VECTORS } from "../src/vectors/index.js";
 import { WASM_ABI_VERSION } from "@argusvane/datum-engine";
 import { builtProgramText } from "./helpers/programs.js";

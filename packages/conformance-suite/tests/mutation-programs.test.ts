@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { programFromText } from "../src/runners/program/load-program.js";
 import type { Report } from "../src/report/model.js";
-import { runSuite } from "../src/run.js";
+import { runSuite } from "./helpers/time-scale.js";
 import { MUTANTS } from "./helpers/programs.js";
 
 /**
@@ -13,8 +13,14 @@ import { MUTANTS } from "./helpers/programs.js";
 const statusOf = (report: Report, id: string): string =>
   report.results.find((result) => result.id === id)?.status ?? "missing";
 
-async function run(text: string, only: string[]): Promise<Report> {
-  return runSuite({ program: programFromText(text, "mutant.js", "file"), only, gate: "full", heavy: true });
+async function run(text: string, only: string[], timeScale?: number): Promise<Report> {
+  return runSuite({
+    program: programFromText(text, "mutant.js", "file"),
+    only,
+    gate: "full",
+    heavy: true,
+    ...(timeScale !== undefined ? { timeScale } : {})
+  });
 }
 
 describe("a program that never checks choice answers against their options", () => {
@@ -210,7 +216,8 @@ describe("a program without the text-function cap (RES-02)", () => {
     const { builtProgramText } = await import("./helpers/programs.js");
     const real = await run(builtProgramText(), ["RES-02"]);
     expect(statusOf(real, "RES-02")).toBe("PASS");
-    const report = await run(MUTANTS.noTextCap(), ["RES-02", "CTL-01"]);
+    // The mutant is held to the bound as written: a loaded machine only makes it slower, and a stretched bound could let it pass.
+    const report = await run(MUTANTS.noTextCap(), ["RES-02", "CTL-01"], 1);
     expect(statusOf(report, "RES-02")).toBe("FAIL");
     expect(report.results.find((result) => result.id === "RES-02")?.notes).toMatch(/took \d+ ms|over/);
     expect(statusOf(report, "CTL-01")).toBe("PASS");

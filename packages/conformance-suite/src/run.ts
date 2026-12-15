@@ -48,6 +48,11 @@ export interface RunSuiteOptions {
    * browser and Node hosts).
    */
   engine?: QjsWasiModule;
+  /**
+   * Multiplies every wall-clock bound the suite judges by; 1 when left out (`--time-scale`). The bound a result reports
+   * (`limitMs`) is the scaled one.
+   */
+  timeScale?: number;
 }
 
 /** Which vectors a `--only` / `--skip` pair selects, in catalogue order. */
@@ -84,6 +89,7 @@ export async function runSuite(options: RunSuiteOptions): Promise<Report> {
       heavy: options.heavy === true || gate === "full",
       ...(options.freezeIntrinsics === false ? { freezeIntrinsics: false } : {}),
       ...(options.engine !== undefined ? { engine: options.engine } : {}),
+      ...(options.timeScale !== undefined ? { timeScale: options.timeScale } : {}),
       gate
     },
     options.golden !== undefined ? { golden: options.golden, file: "custom" } : chooseGolden(undefined)

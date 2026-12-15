@@ -10,7 +10,7 @@ import { runCli } from "../src/cli.js";
 import { BASE_FORM_ID } from "../src/fixtures/base-form.js";
 import { buildRoot } from "../src/fixtures/builders.js";
 import { CONTROL_VALUES } from "../src/fixtures/controls.js";
-import { runSuite } from "../src/run.js";
+import { runSuite } from "./helpers/time-scale.js";
 import {
   framed,
   hasStrayOutput,

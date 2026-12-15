@@ -6,7 +6,8 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
 import { runCli } from "../src/cli.js";
-import { OUTPUT_SAFETY_ABI, pendingReason, runPdfVectors } from "../src/runners/pdf/index.js";
+import { OUTPUT_SAFETY_ABI, pendingReason } from "../src/runners/pdf/index.js";
+import { runPdfVectors } from "./helpers/time-scale.js";
 import type { Report, VectorResult } from "../src/report/model.js";
 import { REPORT_SCHEMA } from "../src/report/schema.js";
 import { VECTORS, matchesSelector } from "../src/vectors/index.js";

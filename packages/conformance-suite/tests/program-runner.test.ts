@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 
 import { CONTROL_VALUES } from "../src/fixtures/controls.js";
 import { programFromText } from "../src/runners/program/load-program.js";
-import { runSuite } from "../src/run.js";
+import { runSuite } from "./helpers/time-scale.js";
 import type { VectorResult } from "../src/report/model.js";
 import { vector } from "../src/vectors/helpers.js";
 import { VECTORS } from "../src/vectors/index.js";
@@ -122,7 +122,8 @@ describe("the runner's own rules", () => {
       limits: { programMs: 0.001 },
       expect: { op: "accepted", value: true }
     } as const;
-    const report = await runSuite({ program: builtProgram(), vectors: [slow] });
+    // Held to the bound as written: the note names it.
+    const report = await runSuite({ program: builtProgram(), vectors: [slow], timeScale: 1 });
     expect(report.results[0]?.status).toBe("FAIL");
     expect(report.results[0]?.notes).toMatch(/over the 0\.001 ms bound/);
   });

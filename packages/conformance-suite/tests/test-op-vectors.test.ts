@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 
 import { programFromText } from "../src/runners/program/load-program.js";
 import type { Report, VectorResult } from "../src/report/model.js";
-import { runSuite } from "../src/run.js";
+import { runSuite } from "./helpers/time-scale.js";
 import { VECTOR_SET_ID } from "../src/version.js";
 import { VECTORS } from "../src/vectors/index.js";
 import { builtProgramText, mutantProgramText, wrapEntryPoint } from "./helpers/programs.js";

@@ -5,7 +5,7 @@ import { REPORT_SCHEMA } from "../src/report/schema.js";
 import { renderJson, redactArgv } from "../src/report/json.js";
 import { cell, renderMarkdown } from "../src/report/markdown.js";
 import { decideVerdict, summarize, type Report, type ResultStatus, type VectorResult } from "../src/report/model.js";
-import { runSuite } from "../src/run.js";
+import { machineTimeScale, runSuite } from "./helpers/time-scale.js";
 import { programFromText } from "../src/runners/program/load-program.js";
 import { VECTORS } from "../src/vectors/index.js";
 import type { Vector } from "../src/vectors/schema.js";
@@ -35,16 +35,20 @@ const result = (id: string, status: ResultStatus, gate: VectorResult["gate"] = "
 });
 
 describe("report schema", () => {
-  it("accepts the report of a clean run, a failing run and a run of a program that will not start", async () => {
-    expectValid(await runSuite({ program: builtProgram(), gate: "full", argv: ["--program", "x.js"] }));
-    expectValid(
-      await runSuite({ program: programFromText(yesManProgramText(), "yes-man.js", "file"), only: ["CTL", "ISO-01"] })
-    );
-    expectValid(
-      await runSuite({ program: programFromText("syntax (", "broken.js", "file"), only: ["CTL-01", "ABI-01"] })
-    );
-    // Three whole-suite runs, one against the real program; a shared CI runner needs more than the 60 s default.
-  }, 180_000);
+  it(
+    "accepts the report of a clean run, a failing run and a run of a program that will not start",
+    async () => {
+      expectValid(await runSuite({ program: builtProgram(), gate: "full", argv: ["--program", "x.js"] }));
+      expectValid(
+        await runSuite({ program: programFromText(yesManProgramText(), "yes-man.js", "file"), only: ["CTL", "ISO-01"] })
+      );
+      expectValid(
+        await runSuite({ program: programFromText("syntax (", "broken.js", "file"), only: ["CTL-01", "ABI-01"] })
+      );
+      // Three whole-suite runs, one against the real program; a shared CI runner needs more than the 60 s default.
+    },
+    180_000 * machineTimeScale()
+  );
 
   it("survives a JSON round trip unchanged", async () => {
     const report = await runSuite({ program: builtProgram(), only: ["CTL-02"] });
