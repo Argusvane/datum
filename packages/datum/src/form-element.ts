@@ -14,18 +14,13 @@ import {
   downloadSubmission,
   duplicateComponentIds,
   negotiateLocale,
-  ownValue,
   readJourneys,
   readPrintConfiguration,
-  resolveJourneySelection,
   resolveFormText,
   resolveText,
-  sameAnswer,
-  stringifyComponentPath,
   supportedLocaleCodes,
   type AgentProvenance,
   type ComponentDefinition,
-  type ComponentPath,
   type DataSourceSet,
   type DatumFormActionDetail,
   type DownloadPdfResult,
@@ -46,25 +41,20 @@ import {
   type JourneyNavigationResult,
   type JourneyRenderKit,
   type JourneyServerValidator,
-  type LocalizedText,
-  type PageChangeDirection,
-  type PageChangedEventData,
   type PdfLayoutOption,
   type RenderFormPdfOptions,
   type RenderFormPdfResult,
   type SigningProvider,
   type SubmissionSigningOptions,
   type SubmitOptions,
-  SubmitBusyError,
   type TranslationCatalog,
   type ValidationMessageCatalog,
   type WasmAbiCheck,
   type WasmLogLevel,
-  type WasmPluginModule,
-  type WasmSubmissionOutcome
+  type WasmPluginModule
 } from "@argusvane/datum-engine";
 
-import { createFormRuntime, versionContextFor, EMBED_SUBMISSION_MODE } from "./runtime-factory.js";
+import { createFormRuntime } from "./runtime-factory.js";
 import {
   ElementBase,
   canDefineCustomElements,
@@ -97,14 +87,12 @@ import { plugins as sharedPlugins, withPluginDataSources, type DatumPluginRegist
 // Journey diagnostics come in a lazy chunk, loaded by `debug` alone.
 import { reportJourneyDiagnostics } from "./journey-debug.js";
 import type { DatumPdfSupport } from "./pdf.js";
-import { assignedHostAbiProblem, loadWasmValidationHost } from "./wasm-loader.js";
 import { loadWebAuthn } from "./webauthn-loader.js";
 import { ChunkLoadError, isChunkLoadError } from "./chunk-load-error.js";
 // The journeys runtime: the engine and the render kit a journey form runs and draws
 // with, in a lazy chunk; a form with no journeys builds with the Noop pair and never asks for it.
 import { loadJourneyEngine, loadedJourneyEngine, type JourneyEngineBundle } from "./journey-engine-loader.js";
 import { loadJourneyReview } from "./journey-review-loader.js";
-import { createFetchJourneyValidator, loadServerValidator } from "./server-validator-loader.js";
 import { createUrlDraftStore, parseDraftStoreSpec, type DraftStoreSpec } from "./draft-store-url.js";
 import { adoptPreUpgradeProperties } from "./pre-upgrade.js";
 import {
@@ -137,15 +125,10 @@ import type {
 } from "@argusvane/datum-engine";
 import type {
   DatumFormSubmitDetail,
-  DatumFormChangeDetail,
   DatumFormValidatedDetail,
   DatumFormReadyDetail,
-  DatumFormWasmReadyDetail,
-  DatumFormWasmValidatedDetail,
-  DatumFormPageChangeDetail,
   DatumFormJourneyOption,
   DatumFormChangeOn,
-  DatumFormWasmExternalDataContext,
   DatumFormWasmExternalData,
   DatumFormWasmHost,
   DatumFormMode,
@@ -171,9 +154,11 @@ import {
   parseSubmittingPlacement,
   parseErrorSummaryPlacement
 } from "./form-attributes.js";
-import { receiptReference, receiptData, noticeDraws, withPlainData } from "./form-notice.js";
-import { DeferredWasmValidationHost, sameModules } from "./deferred-wasm-host.js";
-import type { WasmLoad } from "./deferred-wasm-host.js";
+import { noticeDraws, withPlainData } from "./form-notice.js";
+import { FormSandbox } from "./form/sandbox.js";
+import { FormSubmission } from "./form/submission.js";
+import { DEFAULT_CHANGE_DEBOUNCE_MS, RuntimeReports } from "./form/runtime-reports.js";
+import { FormJourney } from "./form/journey.js";
 
 export type {
   DatumFormSubmitDetail,
@@ -207,51 +192,9 @@ const FORM_ELEMENT_CSS = `:host { display: block; } datum-form-renderer { displa
 datum-form-renderer[hidden] { display: none !important; }
 `;
 
-/** Absent `wasm-timeout`: fifteen seconds for the sandbox module to arrive. */
-const DEFAULT_WASM_TIMEOUT_MS = 15000;
-
-function isBlocking(error: FormError): boolean {
-  return (error.severity ?? "error") === "error";
-}
-
 type Update = "runtime" | "renderer" | "locale" | "values" | "pdf" | "journey" | "page" | "validator" | "host-context";
 
-/** What a submit in flight was asked, so a second call can join it or be refused ({@link DatumFormElement.submitAsk}). */
-interface SubmitAsk {
-  definition: FormDefinition | undefined;
-  runtime: FormRuntime | undefined;
-  route: string;
-}
-
-function sameSubmitAsk(a: SubmitAsk, b: SubmitAsk): boolean {
-  return a.definition === b.definition && a.runtime === b.runtime && a.route === b.route;
-}
-
-/** What a submit through the element takes: the page's options, and the download's skipped end check. */
-type ElementSubmitOptions = Pick<SubmitOptions, "signWith" | "signing" | "trigger" | "journeyEndCheck"> & {
-  /** The submit only saves a local copy (the download route): nothing is sent, so the built-in confirmation stays quiet. */
-  localCopy?: boolean;
-  /** An agent tool is submitting: the `datum-submit` detail carries `trigger: "agent"`; the runtime never sees this key. */
-  agent?: true;
-};
-
-const AUTOSAVE_DEBOUNCE_MS = 300;
-/** How long typing must pause before a value is reported as `datum-change`. */
-const DEFAULT_CHANGE_DEBOUNCE_MS = AUTOSAVE_DEBOUNCE_MS;
-
-/**
- * A value typed but not yet reported, and the timer that will report it (input mode). The value
- * itself is read from the form when the report goes out, never kept here.
- */
-interface PendingChange {
-  timer?: ReturnType<typeof setTimeout> | undefined;
-}
 const DRAFT_STORE_PREFIX = "datum-form:";
-
-/** The value path a change event is about, as `datum-change` reports it; `""` when the event names none. */
-function changedPathOf(event: { path?: ComponentPath; componentId?: string }): string {
-  return event.path ? stringifyComponentPath(event.path) : (event.componentId ?? "");
-}
 
 /** Whether `dataSources` was given a set already built with `defineDataSources`, rather than what it takes. */
 export function isDataSourceSet(value: DatumFormDataSources): value is DataSourceSet {
@@ -430,56 +373,41 @@ export class DatumFormElement extends ElementBase {
   private formulaErrorsValue: FormulaErrorPolicy | undefined;
   private riskyPatternsValue: "refuse" | "allow" | undefined;
   private rowsCapValue: number | undefined;
-  private wasmAbiCheckValue: WasmAbiCheck | undefined;
   private pdfSignerValue: PdfSigner | undefined;
   private pdfSignatureValue: PdfSignatureOptions | undefined;
 
-  private wasmSpec: string | undefined;
-  /** The page's own sandbox, as assigned: a host or a promise of one. */
-  private wasmHostValue: DatumFormWasmHost | undefined;
-  /** The page's sandbox once it has arrived. */
-  private wasmHostReady: WasmValidationHost | undefined;
-  private wasmPluginsValue: WasmPluginModule[] = [];
-  private wasmExternalDataValue: DatumFormWasmExternalData | undefined;
+  /** The validation sandbox: `wasm`, the page's host, and the module loaded for them. */
+  private readonly sandbox = new FormSandbox({
+    element: this,
+    runtime: () => this.runtimeValue,
+    allows: (feature) => this.allows(feature),
+    ignoreLeftOut: (feature, asked) => this.ignoreLeftOut(feature, asked),
+    leftOut: (feature, what) => this.leftOut(feature, what),
+    moduleOriginProblem: (name, spec) => this.moduleOriginProblem(name, spec),
+    rebuild: () => this.request("runtime")
+  });
   private wasmLogLevelValue: WasmLogLevel | undefined;
   private signingProviderValue: SigningProvider | undefined;
   private signingProvidersValue: readonly SigningProvider[] | undefined;
   private signingValue: SubmissionSigningOptions | undefined;
   private signWithValue: string | null = null;
-  private changeOnValue: DatumFormChangeOn = "input";
-  private changeDebounceValue = DEFAULT_CHANGE_DEBOUNCE_MS;
-  /** Typed values not yet reported as `datum-change`, by value path, in the order they were first typed. */
-  private readonly pendingChanges = new Map<string, PendingChange>();
-  /**
-   * A write waiting for the recompute it sets off: whether it was typed, and what the
-   * running presentation's worked-out values held before it.
-   */
-  private lastWrite: { interim: boolean; before: Map<string, unknown> } | undefined;
-  /** The sandbox loaded from `wasm` for a spec and a plugin list; superseded by a change to either. */
-  private wasmLoad: WasmLoad | undefined;
-
-  /** The page's say in which journey opens: an id, `"form"` or `"journey"`; unset, the definition's. */
-  private journeyValue: JourneyHostChoice = undefined;
-  /** The page a journey opens on, or is taken to, when the person may reach it. */
-  private pageValue: string | undefined;
-  /** The `page` the host asked for, which the answers could not reach when the journey started: said once the runtime is bound. */
-  private redirectedFromStart = false;
-  private serverValidatorValue: JourneyServerValidator | undefined;
-  private validateUrlValue: string | undefined;
+  /** What the bound runtime is reported as: settled changes, page moves, the sandbox's exchange, and the autosave. */
+  private readonly reports = new RuntimeReports({
+    element: this,
+    draftKey: () => (this.activeDraftStore ? this.draftKeyValue : undefined),
+    emitPageChange: (runtime, data) => this.journeyControl.emitPageChange(runtime, data)
+  });
+  /** The journey: the page's choice and page, taken up on the running form, and the way to the service its checks take. */
+  private readonly journeyControl = new FormJourney({
+    element: this,
+    runtime: () => this.runtimeValue,
+    allows: (feature) => this.allows(feature),
+    ignoreLeftOut: (feature, asked) => this.ignoreLeftOut(feature, asked),
+    reportChunkLoadFailure: (error) => this.reportChunkLoadFailure(error)
+  });
   private validateTimeoutValue: number | undefined;
   private dataSourceWaitValue: "none" | "all" = "none";
   private dataSourceTimeoutValue: number | undefined;
-  private wasmTimeoutValue: number | undefined;
-  private wasmIntegrityValue: string | undefined;
-  /** The validator built over `validate-url`, kept while the URL is the same one. */
-  private fetchValidator: { url: string; validator: JourneyServerValidator } | undefined;
-  /** The unknown journey id last warned about: once per choice, however often it is applied. */
-  private warnedJourneyId: string | undefined;
-  /**
-   * The journey the element last started had no page to show for the answers then (every page
-   * skipped): new `values` may give it one, so it is tried again when they land.
-   */
-  private journeyAwaitingAnswers = false;
 
   private definitionValue: FormDefinition | undefined;
   /** Whether the definition in place is one the page assigned (the property or the attribute), not one `src` brought. */
@@ -497,8 +425,6 @@ export class DatumFormElement extends ElementBase {
   private buildGate: BuildGate | undefined;
   /** Why the journeys runtime could not be loaded, while the form has no runtime because of it (its card is up). */
   private journeysFailure: Error | undefined;
-  /** What the bound runtime's pages are drawn and reported with: the loaded kit for a journey form, else the Noop one. */
-  private journeyKit: JourneyRenderKit = NoopJourneyRenderKit;
   /** The definition the bound runtime was built for: answers carry across a rebuild only when it is still the current one. */
   private builtFor: FormDefinition | undefined;
   /**
@@ -611,18 +537,21 @@ export class DatumFormElement extends ElementBase {
    * `sessions` those registrations opened.
    */
   private readonly agentMarks: AgentMarks = { involved: false, lost: false, sessions: 0, live: false };
-  /** The submit in flight, if one is: a second call asking the same joins it rather than starting another. */
-  private inFlight: Promise<DatumFormSubmitDetail> | undefined;
-  /** What the submit in flight was asked: the form it submits and the route it takes ({@link submitAsk}). */
-  private inFlightAsk: SubmitAsk | undefined;
-  /**
-   * Whether `datum-submit` is being dispatched for the submit in flight. A submit asked then comes
-   * from a listener, and joining would hand it a promise (the run's, a download's wrapper, one it
-   * chains on) that its own `waitUntil` would have the run wait on for good: it is refused.
-   */
-  private dispatchingSubmit = false;
-  private unsub: Array<() => void> = [];
-  private autosaveTimer: ReturnType<typeof setTimeout> | undefined;
+  /** The submits: the one in flight, and how each runs. */
+  private readonly submission = new FormSubmission({
+    element: this,
+    afterBuild: (run) => this.afterBuild(run),
+    requireRuntime: () => this.requireRuntime(),
+    flushPendingChanges: (runtime) => this.reports.flushPendingChanges(runtime),
+    allowsSigning: (asked, used) => this.allowsSigning(asked, used),
+    agentProvenance: (by) => this.agentProvenance(by),
+    keepNotice: (notice) => {
+      this.noticeValue = notice;
+      if (this.rendererEl) {
+        this.rendererEl.notice = notice;
+      }
+    }
+  });
   private readonly pending = new Set<Update>();
   private flushQueued = false;
 
@@ -650,14 +579,14 @@ export class DatumFormElement extends ElementBase {
       this.srcValue !== undefined &&
       this.definitionValue === undefined &&
       this.allows("journeys") &&
-      ((this.journeyValue !== undefined && this.journeyValue !== "form") ||
+      ((this.journeyControl.choice !== undefined && this.journeyControl.choice !== "form") ||
         this.featuresValue?.has("journeys") === true)
     ) {
       this.prefetchJourneys();
     }
     if (this.runtimeValue && !this.pending.has("runtime")) {
       // Re-attached with a live runtime (a host that moved the element): keep its state.
-      this.bindRuntime(this.runtimeValue);
+      this.reports.bind(this.runtimeValue);
       this.rendererEl!.runtime = this.runtimeValue;
       this.flush();
       return;
@@ -675,7 +604,7 @@ export class DatumFormElement extends ElementBase {
       this.buildGate = undefined;
       gate.reject(new Error("<datum-form> was removed from the page before its journeys runtime was built"));
     }
-    this.unbindRuntime();
+    this.reports.unbind();
     this.unsubscribeThemes?.();
     this.unsubscribeThemes = undefined;
     this.unsubscribePlugins?.();
@@ -1319,14 +1248,11 @@ export class DatumFormElement extends ElementBase {
    * assigned: field constraints alone validate, in-process.
    */
   public get wasm(): string | undefined {
-    return this.wasmSpec;
+    return this.sandbox.spec;
   }
 
   public set wasm(value: string | undefined) {
-    const hadSandbox = this.hasSandbox();
-    this.wasmSpec = value;
-    this.dropLoadedWasm();
-    this.settleSandbox(hadSandbox);
+    this.sandbox.setSpec(value);
   }
 
   /**
@@ -1340,47 +1266,11 @@ export class DatumFormElement extends ElementBase {
    * `wasm-abi-check="allow-unstated"` a host that names none is taken ({@link wasmAbiCheck}).
    */
   public get wasmValidationHost(): WasmValidationHost | undefined {
-    return this.wasmHostReady ?? this.wasmLoad?.ready;
+    return this.sandbox.inUse;
   }
 
   public set wasmValidationHost(value: DatumFormWasmHost | undefined) {
-    const hadSandbox = this.hasSandbox();
-    this.wasmHostValue = value;
-    this.wasmHostReady = undefined;
-    if (value !== undefined) {
-      Promise.resolve(value).then(
-        (host) => {
-          if (this.wasmHostValue !== value) {
-            return;
-          }
-          // Held to this element's ABI as a module the element loads is: a host of another is
-          // never the sandbox in use, and a submit fails closed on it (ensureWasmHost).
-          const stale = assignedHostAbiProblem(host, this.wasmAbiCheckValue);
-          if (stale !== undefined) {
-            reportError(
-              this,
-              "sandbox.unavailable",
-              "The validation sandbox the page assigned cannot be used",
-              new Error(stale)
-            );
-            return;
-          }
-          this.wasmHostReady = host;
-          emit<DatumFormWasmReadyDetail>(this, "datum-wasm-ready", { host });
-        },
-        (error: unknown) => {
-          if (this.wasmHostValue === value) {
-            reportError(
-              this,
-              "sandbox.build-failed",
-              "The validation sandbox the page assigned could not be built",
-              error
-            );
-          }
-        }
-      );
-    }
-    this.settleSandbox(hadSandbox);
+    this.sandbox.assign(value);
   }
 
   /**
@@ -1394,26 +1284,11 @@ export class DatumFormElement extends ElementBase {
    * Also the `wasm-abi-check` attribute.
    */
   public get wasmAbiCheck(): WasmAbiCheck | undefined {
-    return this.wasmAbiCheckValue;
+    return this.sandbox.abiCheck;
   }
 
   public set wasmAbiCheck(value: WasmAbiCheck | undefined) {
-    if (value !== undefined && !WASM_ABI_CHECKS.includes(value)) {
-      reportError(
-        this,
-        "attribute.invalid",
-        `wasmAbiCheck must be one of ${WASM_ABI_CHECKS.join(", ")}, not ${String(value)}`
-      );
-      return;
-    }
-    if (value === this.wasmAbiCheckValue) {
-      return;
-    }
-    this.wasmAbiCheckValue = value;
-    // The assigned host is judged where it is taken: once more, under the new word.
-    if (this.wasmHostValue !== undefined) {
-      this.wasmValidationHost = this.wasmHostValue;
-    }
+    this.sandbox.setAbiCheck(value);
   }
 
   /**
@@ -1425,13 +1300,11 @@ export class DatumFormElement extends ElementBase {
    * carry (`FormPlugin.wasmPlugin`) are wired in before these.
    */
   public get wasmPlugins(): WasmPluginModule[] {
-    return this.wasmPluginsValue;
+    return this.sandbox.plugins;
   }
 
   public set wasmPlugins(value: WasmPluginModule[]) {
-    this.wasmPluginsValue = value;
-    this.dropLoadedWasm();
-    this.prefetchWasm();
+    this.sandbox.setPlugins(value);
   }
 
   /**
@@ -1441,11 +1314,11 @@ export class DatumFormElement extends ElementBase {
    * nothing.
    */
   public get wasmExternalData(): DatumFormWasmExternalData | undefined {
-    return this.wasmExternalDataValue;
+    return this.sandbox.externalData;
   }
 
   public set wasmExternalData(value: DatumFormWasmExternalData | undefined) {
-    this.wasmExternalDataValue = value;
+    this.sandbox.externalData = value;
   }
 
   /**
@@ -1529,11 +1402,11 @@ export class DatumFormElement extends ElementBase {
    * is left. Read per write, so assigning it rebuilds nothing.
    */
   public get changeOn(): DatumFormChangeOn {
-    return this.changeOnValue;
+    return this.reports.changeOn;
   }
 
   public set changeOn(value: DatumFormChangeOn) {
-    this.changeOnValue = value;
+    this.reports.changeOn = value;
   }
 
   /**
@@ -1541,11 +1414,11 @@ export class DatumFormElement extends ElementBase {
    * `changeOn = "input"` (300 by default). `0` reports every write, as each keystroke lands.
    */
   public get changeDebounce(): number {
-    return this.changeDebounceValue;
+    return this.reports.changeDebounce;
   }
 
   public set changeDebounce(value: number) {
-    this.changeDebounceValue = value;
+    this.reports.changeDebounce = value;
   }
 
   /**
@@ -1877,7 +1750,7 @@ export class DatumFormElement extends ElementBase {
    * page can style `datum-form[submitting]` or observe it.
    */
   public get submitting(): boolean {
-    return this.inFlight !== undefined;
+    return this.submission.inFlight !== undefined;
   }
 
   /**
@@ -2014,15 +1887,11 @@ export class DatumFormElement extends ElementBase {
    * already typed; nothing is rebuilt. The `journey` attribute.
    */
   public get journey(): JourneyHostChoice {
-    return this.journeyValue;
+    return this.journeyControl.choice;
   }
 
   public set journey(value: JourneyHostChoice) {
-    const next = value === "" ? undefined : value;
-    if (next !== this.journeyValue) {
-      this.warnedJourneyId = undefined;
-    }
-    this.journeyValue = next;
+    this.journeyControl.choose(value);
     this.request("journey");
   }
 
@@ -2036,11 +1905,11 @@ export class DatumFormElement extends ElementBase {
    * journey runs.
    */
   public get page(): string | undefined {
-    return this.runtimeValue?.journeyView()?.pageId ?? this.pageValue;
+    return this.runtimeValue?.journeyView()?.pageId ?? this.journeyControl.page;
   }
 
   public set page(value: string | undefined) {
-    this.pageValue = value === "" ? undefined : value;
+    this.journeyControl.page = value === "" ? undefined : value;
     this.request("page");
   }
 
@@ -2055,11 +1924,11 @@ export class DatumFormElement extends ElementBase {
    * once, without a rebuild. A property only — a function never belongs in markup.
    */
   public get serverValidator(): JourneyServerValidator | undefined {
-    return this.serverValidatorValue;
+    return this.journeyControl.serverValidator;
   }
 
   public set serverValidator(value: JourneyServerValidator | undefined) {
-    this.serverValidatorValue = value;
+    this.journeyControl.serverValidator = value;
     this.request("validator");
   }
 
@@ -2070,11 +1939,11 @@ export class DatumFormElement extends ElementBase {
    * `createFetchJourneyValidator`, which a page with headers or credentials to send uses itself.
    */
   public get validateUrl(): string | undefined {
-    return this.validateUrlValue;
+    return this.journeyControl.validateUrl;
   }
 
   public set validateUrl(value: string | undefined) {
-    this.validateUrlValue = value === "" ? undefined : value;
+    this.journeyControl.validateUrl = value === "" ? undefined : value;
     this.request("validator");
   }
 
@@ -2129,13 +1998,13 @@ export class DatumFormElement extends ElementBase {
    * `0` for no limit, unset for 15000. The `wasm-timeout` attribute.
    */
   public get wasmTimeout(): number | undefined {
-    return this.wasmTimeoutValue;
+    return this.sandbox.timeout;
   }
 
   public set wasmTimeout(value: number | undefined) {
     // A number of milliseconds (`0` for no limit), else the default, as a bad attribute leaves
     // it: NaN or a negative number would otherwise reach the loader as no limit at all.
-    this.wasmTimeoutValue = typeof value === "number" && Number.isFinite(value) && value >= 0 ? value : undefined;
+    this.sandbox.timeout = typeof value === "number" && Number.isFinite(value) && value >= 0 ? value : undefined;
   }
 
   /**
@@ -2147,18 +2016,11 @@ export class DatumFormElement extends ElementBase {
    * `wasm-integrity` attribute. Unset, the module is imported by its URL.
    */
   public get wasmIntegrity(): string | undefined {
-    return this.wasmIntegrityValue;
+    return this.sandbox.integrity;
   }
 
   public set wasmIntegrity(value: string | undefined) {
-    const next = typeof value === "string" && value.trim() !== "" ? value.trim() : undefined;
-    if (next === this.wasmIntegrityValue) {
-      return;
-    }
-    const hadSandbox = this.hasSandbox();
-    this.wasmIntegrityValue = next;
-    this.dropLoadedWasm();
-    this.settleSandbox(hadSandbox);
+    this.sandbox.setIntegrity(value);
   }
 
   // --- reads and actions ------------------------------------------------
@@ -2441,234 +2303,10 @@ export class DatumFormElement extends ElementBase {
     // Not `async`, which would add turns before a built form submits; with no form the call
     // rejects rather than throws, as `previousPage()` and `goToPage()` do.
     try {
-      return this.startSubmit(options);
+      return this.submission.start(options);
     } catch (error) {
       return Promise.reject(error);
     }
-  }
-
-  /** `submit()`, and what the element's own routes add to it (the download's skipped end check). */
-  private startSubmit(options: ElementSubmitOptions): Promise<DatumFormSubmitDetail> {
-    if (this.inFlight) {
-      // A double click joins. Anything else would be answered with another request's outcome (a
-      // download handed a plain submit's, or the form before a definition change): refused.
-      // The refusal names the form in flight, which a definition swap may have replaced since.
-      // A call made while the run waits on one of the host's hooks may come from that hook, which
-      // the run would then wait on for good: refused too.
-      const ask = this.inFlightAsk;
-      return ask !== undefined &&
-        !this.dispatchingSubmit &&
-        ask.runtime?.submitWaitsOnHost() !== true &&
-        sameSubmitAsk(ask, this.submitAsk(options))
-        ? this.inFlight
-        : Promise.reject(
-            new SubmitBusyError(ask?.definition?.id ?? this.definitionValue?.id ?? "", EMBED_SUBMISSION_MODE)
-          );
-    }
-    const later = this.afterBuild(() => this.startSubmit(options));
-    if (later) {
-      return later;
-    }
-    const runtime = this.requireRuntime();
-    // What the page has been told matches what is about to be submitted.
-    this.flushPendingChanges(runtime);
-    const ask = this.submitAsk(options);
-    const run = this.runSubmit(runtime, options).finally(() => {
-      if (this.inFlight === run) {
-        this.inFlight = undefined;
-        this.inFlightAsk = undefined;
-        this.setSubmitting(false);
-      }
-    });
-    this.inFlight = run;
-    this.inFlightAsk = ask;
-    this.setSubmitting(true);
-    return run;
-  }
-
-  /**
-   * What a submit call asks for, as far as joining goes: the form and runtime it would submit and
-   * the route it takes (a download's local copy and skipped end check, the signer, an agent's).
-   * A button's `trigger` is who asked, not what: a click and a `submit()` meanwhile join.
-   */
-  private submitAsk(options: ElementSubmitOptions): SubmitAsk {
-    return {
-      definition: this.definitionValue,
-      runtime: this.runtimeValue,
-      route: JSON.stringify([
-        options.localCopy === true,
-        options.journeyEndCheck ?? null,
-        options.signWith ?? null,
-        options.signing ?? null,
-        options.agent === true
-      ])
-    };
-  }
-
-  private async runSubmit(runtime: FormRuntime, options: ElementSubmitOptions): Promise<DatumFormSubmitDetail> {
-    // A new submit is a new outcome: the last receipt goes the way the last errors do.
-    this.setNotice(undefined);
-    const definition = this.definitionValue!;
-    // The call's provider (a button's `signature`, `submit({ signWith })`), else the one every submit requires.
-    const signWith = this.allowsSigning("the signWith option and attribute", options.signWith !== undefined)
-      ? (options.signWith ?? this.signWithValue ?? undefined)
-      : undefined;
-    // `agent` is the element's own key, like `localCopy`: it reaches the
-    // detail as `trigger: "agent"` and never the runtime, whose `trigger` is a button's identity.
-    const { localCopy, agent, ...submitOptions } = options;
-    // Nor does the journey page a refused agent submit moves to, the one holding the first error
-    //: the renderer paints it and leaves focus where the person left it. The quiet
-    // ends once the submit settles (the page move happens inside it), so a submit that moved no
-    // page leaves none for a later page change.
-    const release = agent ? this.rendererEl?.quietNextPageFocus() : undefined;
-    // Provenance is read before the runtime submits: the catalogue resets its
-    // marks once the submission completes. The runtime hands the hooks a frozen copy, and puts
-    // it nowhere else; `datum-submit` carries it too.
-    const provenance = this.agentProvenance(agent ? "agent" : "page");
-    let result: Awaited<ReturnType<FormRuntime["submit"]>>;
-    try {
-      result = await runtime.submit(EMBED_SUBMISSION_MODE, versionContextFor(definition), {
-        ...(this.wasmLogLevelValue !== undefined ? { wasmLogLevel: this.wasmLogLevelValue } : {}),
-        ...submitOptions,
-        ...(signWith !== undefined ? { signWith } : {}),
-        ...(provenance !== undefined ? { agent: provenance } : {})
-      });
-    } finally {
-      release?.();
-    }
-    // An agent's submit moves no focus: the person may be typing, and the
-    // repaint already shows the errors; only the person's own submit takes them to the first one.
-    if (!result.accepted && !agent) {
-      this.rendererEl?.focusFirstError();
-    }
-    const extensions: Promise<unknown>[] = [];
-    let open = true;
-    const detail: DatumFormSubmitDetail = {
-      accepted: result.accepted,
-      submission: result.canonicalSubmission,
-      errors: result.errors,
-      result,
-      ...(result.signed ? { signed: result.signed } : {}),
-      ...(agent ? { trigger: "agent" as const } : {}),
-      ...(provenance !== undefined ? { agent: provenance } : {}),
-      waitUntil: (promise) => {
-        if (!open) {
-          throw new Error(
-            "waitUntil() must be called while datum-submit is being dispatched, or while an earlier extension is still pending"
-          );
-        }
-        // This very submit, however a listener came by it (a join after the dispatch, while an
-        // earlier extension is pending): waiting on it here would wait on itself, for good.
-        if (promise === this.inFlight) {
-          throw new Error("waitUntil() cannot wait on the submit whose datum-submit it was handed");
-        }
-        extensions.push(Promise.resolve(promise));
-      }
-    };
-    this.dispatchingSubmit = true;
-    try {
-      emit<DatumFormSubmitDetail>(this, "datum-submit", detail);
-    } finally {
-      this.dispatchingSubmit = false;
-    }
-    // By index, not by iterator: an extension added while an earlier one is awaited is awaited too.
-    const replies: unknown[] = [];
-    let delivered = true;
-    for (let index = 0; index < extensions.length; index += 1) {
-      try {
-        const reply = await extensions[index];
-        replies.push(reply);
-        // The documented recipe hands over a fetch, which resolves on a 500: a Response-like
-        // reply that says it is not ok is a refused delivery, not a received one.
-        if (reply && typeof reply === "object" && (reply as { ok?: unknown }).ok === false) {
-          delivered = false;
-        }
-      } catch (error) {
-        delivered = false;
-        reportError(this, "submit.delivery-failed", "The delivery handed to datum-submit's waitUntil failed", error);
-      }
-    }
-    open = false;
-    // The built-in confirmation: only when asked for, only for an accepted submit
-    // whose delivery did not fail, not for the download route (it sends nothing, so "we have
-    // received your answers" would be false), and never over a receipt or verdict the page set itself.
-    // A notice the page set with only `data` is no receipt on screen: the confirmation is drawn, the page's data kept.
-    const pageNotice = this.noticeValue;
-    if (
-      this.confirmation &&
-      !localCopy &&
-      result.accepted &&
-      delivered &&
-      (pageNotice === undefined || !noticeDraws(pageNotice)) &&
-      !this.errors.some((error) => error.severity !== "warning" && error.severity !== "info")
-    ) {
-      this.showConfirmation(receiptReference(replies), pageNotice?.data ?? receiptData(replies), !agent);
-    }
-    return detail;
-  }
-
-  /**
-   * Draws the built-in confirmation as a success notice (`confirmation`), focused unless an agent
-   * submitted (the notice is drawn, focus stays where the person left it).
-   * `data` is the receipt as plain JSON (the reply's, else the page's), which a printed header or
-   * footer reads as `{{$receipt.<path>}}`.
-   */
-  private showConfirmation(
-    reference: string | undefined,
-    data: Record<string, unknown> | undefined,
-    focus: boolean
-  ): void {
-    const word = (key: "confirmationTitle" | "confirmationMessage" | "confirmationReference"): LocalizedText =>
-      this.confirmationWord(key);
-    const notice: FormNotice = {
-      kind: "success",
-      title: word("confirmationTitle"),
-      message: word("confirmationMessage"),
-      ...(reference !== undefined ? { details: [{ label: word("confirmationReference"), value: reference }] } : {}),
-      ...(data !== undefined ? { data } : {})
-    };
-    if (focus) {
-      this.setNotice(notice);
-      return;
-    }
-    this.noticeValue = notice;
-    if (this.rendererEl) {
-      this.rendererEl.notice = notice;
-    }
-  }
-
-  /**
-   * One of the confirmation's sentences as a `LocalizedText`, so the notice follows a locale
-   * switch: the engine's English, the page's `texts` and the form's `texts` translations (the
-   * definition's map under the host catalog) worded for each locale any of them names.
-   */
-  private confirmationWord(key: "confirmationTitle" | "confirmationMessage" | "confirmationReference"): LocalizedText {
-    const runtime = this.runtimeValue;
-    const words =
-      runtime !== undefined
-        ? { translations: runtime.translations(), catalog: runtime.translationCatalog() }
-        : undefined;
-    const at = (locale: string): string => resolveFormText(this.textsValue, key, locale, undefined, undefined, words);
-    const tags = new Set<string>([...Object.keys(words?.translations ?? {}), ...Object.keys(words?.catalog ?? {})]);
-    const page = this.textsValue?.[key];
-    if (page !== undefined && typeof page === "object") {
-      for (const tag of Object.keys(page.locales ?? {})) {
-        tags.add(tag);
-      }
-    }
-    const locales: Record<string, string> = {};
-    for (const tag of tags) {
-      locales[tag] = at(tag);
-    }
-    return { default: at("en"), locales };
-  }
-
-  /** The lock, on the renderer and on this element's own attribute, for a page to style or observe. */
-  private setSubmitting(value: boolean): void {
-    if (this.rendererEl) {
-      this.rendererEl.submitting = value;
-    }
-    this.toggleAttribute("submitting", value);
   }
 
   /**
@@ -2683,7 +2321,7 @@ export class DatumFormElement extends ElementBase {
   public async submitAndDownload(
     options: Pick<SubmitOptions, "signWith" | "signing" | "trigger"> = {}
   ): Promise<DatumFormSubmitDetail> {
-    const detail = await this.startSubmit({ ...options, journeyEndCheck: "skip", localCopy: true });
+    const detail = await this.submission.start({ ...options, journeyEndCheck: "skip", localCopy: true });
     if (detail.accepted && detail.submission) {
       // Under the wrapper placement the signed document is what leaves the page.
       downloadSubmission(this, detail.signed ?? detail.submission);
@@ -2926,7 +2564,7 @@ export class DatumFormElement extends ElementBase {
       return later;
     }
     const { key } = this.requireDraft();
-    return this.saveDraftOf(this.requireRuntime(), key);
+    return this.reports.saveDraftOf(this.requireRuntime(), key);
   }
 
   /**
@@ -2971,8 +2609,7 @@ export class DatumFormElement extends ElementBase {
     const { store, key } = this.requireDraft();
     // The autosave the last write armed would put the draft straight back 300 ms later, so a
     // cleared draft (the person's or an agent's `drafts { action: "clear" }`) stays gone.
-    clearTimeout(this.autosaveTimer);
-    this.autosaveTimer = undefined;
+    this.reports.cancelAutosave();
     await store.delete(key);
   }
 
@@ -3130,14 +2767,15 @@ export class DatumFormElement extends ElementBase {
       this.applyLocale();
     }
     if (pending.has("validator")) {
-      this.applyServerValidator();
+      this.runtimeValue?.setJourneyServerValidator(this.journeyControl.validator());
     }
     // A journey (re)started opens on `page` when it may; otherwise `page` is a jump. Values
     // arriving for a journey that had no page to open on may give it one.
     const restarted =
-      (pending.has("journey") || (pending.has("values") && this.journeyAwaitingAnswers)) && this.applyJourney();
+      (pending.has("journey") || (pending.has("values") && this.journeyControl.awaitingAnswers)) &&
+      this.journeyControl.apply();
     if (pending.has("page") && !restarted) {
-      this.applyPage();
+      this.journeyControl.applyPage();
     }
   }
 
@@ -3299,9 +2937,9 @@ export class DatumFormElement extends ElementBase {
     // The answers carry over, so what was typed into them is a change the page has yet to hear:
     // reported now, as unbinding drops whatever is still pending.
     if (carried && this.runtimeValue) {
-      this.flushPendingChanges(this.runtimeValue);
+      this.reports.flushPendingChanges(this.runtimeValue);
     }
-    this.unbindRuntime();
+    this.reports.unbind();
     const renderer = this.rendererEl!;
     this.clearFormError();
     if (!this.definitionValue) {
@@ -3346,7 +2984,7 @@ export class DatumFormElement extends ElementBase {
         // What runs a journey: the journeys chunk's engine for a form with journeys, else the Noop one.
         journeyEngine,
         // The way to the service for the checks a journey asks of it.
-        journeyServerValidator: this.effectiveServerValidator(),
+        journeyServerValidator: this.journeyControl.validator(),
         journeyServerValidationTimeoutMs: this.allows("server-validation") ? this.validateTimeoutValue : undefined,
         ...(this.dataSourceTimeoutValue !== undefined ? { dataSourceTimeoutMs: this.dataSourceTimeoutValue } : {}),
         // The policy for rules the parser rejects (formulas), for the runtime's compile and its sandbox.
@@ -3354,18 +2992,10 @@ export class DatumFormElement extends ElementBase {
         ...(this.riskyPatternsValue !== undefined ? { riskyPatterns: this.riskyPatternsValue } : {}),
         // The host's cap on a grid's or a section's rows, for the runtime and its sandbox.
         ...(this.rowsCapValue !== undefined ? { rowsCap: this.rowsCapValue } : {}),
-        ...(this.wasmAbiCheckValue !== undefined ? { wasmAbiCheck: this.wasmAbiCheckValue } : {}),
         // What the rules' `host.` paths read, from the start: the first paint already follows it.
         ...(this.hostContextValue !== undefined ? { hostContext: this.hostContextValue } : {}),
-        // With a way to a sandbox, the runtime gets a stage that defers to it: what the
-        // element resolves at each submit, arrived or awaited (see DeferredWasmValidationHost).
-        ...(this.hasSandbox()
-          ? {
-              wasmValidationHost: new DeferredWasmValidationHost(() => this.ensureWasmHost()),
-              wasmExternalDataProvider: (context: DatumFormWasmExternalDataContext) =>
-                this.resolveWasmExternalData(context)
-            }
-          : {})
+        // The sandbox's ABI check, and with a way to a sandbox a stage that defers to it.
+        ...this.sandbox.runtimeOptions()
       });
     } catch (error) {
       this.runtimeValue = undefined;
@@ -3394,7 +3024,7 @@ export class DatumFormElement extends ElementBase {
     // Prefill and locale go in before anything listens, so neither reads as a user change;
     // then the journey starts over them, before the first paint and before anything listens
     // (no `datum-page-change`, no draft save), as a start is the runtime's move.
-    this.journeyAwaitingAnswers = false;
+    this.journeyControl.awaitingAnswers = false;
     if (!valuesWin) {
       this.applyValues();
     }
@@ -3407,19 +3037,16 @@ export class DatumFormElement extends ElementBase {
       this.applyValues();
     }
     this.applyLocale();
-    this.applyJourney();
+    this.journeyControl.apply();
     this.applyRendererConfig();
     // The kit before the runtime, so the renderer's first build of it draws the pages with it.
-    this.journeyKit = journeyKit;
+    this.journeyControl.kit = journeyKit;
     if (renderer.journeyKit !== journeyKit) {
       renderer.journeyKit = journeyKit;
     }
     renderer.runtime = runtime;
-    this.bindRuntime(runtime);
-    if (this.redirectedFromStart) {
-      this.redirectedFromStart = false;
-      this.reportRedirect(runtime, null);
-    }
+    this.reports.bind(runtime);
+    this.journeyControl.reportStartRedirect(runtime);
     // Settled before `datum-ready` is heard, so a listener's own calls run at once; the calls that
     // waited run after the listeners, in the order they were made.
     this.settleBuild();
@@ -3429,11 +3056,11 @@ export class DatumFormElement extends ElementBase {
     // One settled change for the whole form, after `datum-ready` and before `reset()` resolves.
     // Not through the write path: it arms no autosave, so a stored draft is left as it was.
     if (announceReset) {
-      this.emitChange(runtime, "", runtime.formValues());
+      this.reports.emitChange(runtime, "", runtime.formValues());
     }
     // After the listeners have run, so whoever awaits `ready` meets a form its listeners have seen.
     this.settleReady();
-    this.prefetchWasm();
+    this.sandbox.prefetch();
   }
 
   /** A build ended, with a runtime or without one: the calls waiting on it go ahead (and meet what is there). */
@@ -3462,7 +3089,7 @@ export class DatumFormElement extends ElementBase {
    */
   private failJourneysRuntime(error: unknown): void {
     const failure = error instanceof Error ? error : new ChunkLoadError("The journeys runtime", error);
-    this.unbindRuntime();
+    this.reports.unbind();
     this.runtimeValue = undefined;
     this.rendererEl!.runtime = undefined;
     this.journeysFailure = failure;
@@ -3524,149 +3151,6 @@ export class DatumFormElement extends ElementBase {
       return Promise.reject(this.journeysFailure);
     }
     return undefined;
-  }
-
-  // --- the sandbox ---------------------------------------------------------
-
-  /** Whether the runtime is built with a sandbox stage: there is a way to a sandbox, arrived or not. */
-  private hasSandbox(): boolean {
-    if (this.wasmSpec === undefined && this.wasmHostValue === undefined) {
-      return false;
-    }
-    // Asked for, but the list leaves the sandbox out: no stage, no module request.
-    if (!this.allows("wasm")) {
-      this.ignoreLeftOut("wasm", "the wasm attribute and wasmValidationHost");
-      return false;
-    }
-    return true;
-  }
-
-  /**
-   * After `wasm` or `wasmValidationHost` changed. The runtime gains or loses its sandbox stage
-   * only when the way to one appeared or went, so a sandbox arriving on a form built to expect
-   * one rebuilds nothing; otherwise the new way is taken up at once.
-   */
-  private settleSandbox(hadSandbox: boolean): void {
-    if (this.hasSandbox() !== hadSandbox) {
-      this.request("runtime");
-    } else {
-      this.prefetchWasm();
-    }
-  }
-
-  /** Starts the sandbox loading as soon as a form is live, so the first submit does not wait on the module. */
-  private prefetchWasm(): void {
-    if (!this.runtimeValue || !this.hasSandbox() || this.wasmHostValue !== undefined) {
-      return;
-    }
-    void this.ensureWasmHost().catch(() => {
-      // Reported by the load itself; a submit meanwhile fails closed with the same cause.
-    });
-  }
-
-  /** The sandbox to run in: the page's, else the module's for the current spec and plugins, loading it if need be. */
-  private ensureWasmHost(): Promise<WasmValidationHost> {
-    if (!this.allows("wasm")) {
-      return Promise.reject(this.leftOut("wasm", "The validation sandbox"));
-    }
-    if (this.wasmHostValue !== undefined) {
-      // The page's host is no module this element loaded, so its ABI is compared here, before
-      // every run: one that speaks another rejects, and the submit is refused, never sent on
-      // unvalidated (the runtime reads a sandbox that could not run as `wasm.execution_error`).
-      return Promise.resolve(this.wasmHostValue).then((host) => {
-        const stale = assignedHostAbiProblem(host, this.wasmAbiCheckValue);
-        if (stale !== undefined) {
-          throw new Error(stale);
-        }
-        return host;
-      });
-    }
-    const spec = this.wasmSpec;
-    if (spec === undefined) {
-      return Promise.reject(
-        new Error('No validation sandbox: set the "wasm" attribute (e.g. wasm="auto") or assign wasmValidationHost')
-      );
-    }
-    const refused = this.moduleOriginProblem("wasm", spec);
-    if (refused !== undefined) {
-      return Promise.reject(new Error(refused));
-    }
-    const plugins = this.wasmModules();
-    let load = this.wasmLoad;
-    const integrity = this.wasmIntegrityValue;
-    if (!load || load.spec !== spec || load.integrity !== integrity || !sameModules(load.plugins, plugins)) {
-      this.dropLoadedWasm();
-      const current: WasmLoad = {
-        spec,
-        integrity,
-        plugins,
-        host: loadWasmValidationHost(spec, plugins, {
-          timeoutMs: this.wasmTimeoutValue ?? DEFAULT_WASM_TIMEOUT_MS,
-          integrity
-        }),
-        ready: undefined
-      };
-      load = current;
-      this.wasmLoad = current;
-      current.host.then(
-        (host) => {
-          if (this.wasmLoad === current) {
-            current.ready = host;
-            emit<DatumFormWasmReadyDetail>(this, "datum-wasm-ready", { host });
-          } else {
-            // Superseded while loading: nothing will run in it.
-            host.dispose();
-          }
-        },
-        (error: unknown) => {
-          if (this.wasmLoad === current) {
-            this.wasmLoad = undefined;
-            // A module that is not there arrives as a ChunkLoadError: its message names the file,
-            // and the browser's own error is the cause, as for the PDF module.
-            if (isChunkLoadError(error)) {
-              reportError(
-                this,
-                "sandbox.unavailable",
-                `The validation sandbox could not be loaded (wasm="${spec}"): ${error.message}`,
-                (error as { cause?: unknown }).cause
-              );
-            } else {
-              reportError(
-                this,
-                "sandbox.unavailable",
-                `The validation sandbox could not be loaded (wasm="${spec}")`,
-                error
-              );
-            }
-          }
-        }
-      );
-    }
-    return load.host;
-  }
-
-  /** The modules the sandbox is wired with: the installed plugins', then the page's `wasmPlugins`. */
-  private wasmModules(): WasmPluginModule[] {
-    return [...(this.runtimeValue?.installedPlugins()?.mergedWasmPlugins ?? []), ...this.wasmPluginsValue];
-  }
-
-  /** Releases the sandbox loaded from `wasm`; one still loading is released on arrival. */
-  private dropLoadedWasm(): void {
-    const load = this.wasmLoad;
-    if (!load) {
-      return;
-    }
-    this.wasmLoad = undefined;
-    load.ready?.dispose();
-  }
-
-  /** The snapshot a submit injects: what the page assigned, resolved for this submit when it is a function. */
-  private async resolveWasmExternalData(context: DatumFormWasmExternalDataContext): Promise<Record<string, unknown>> {
-    const source = this.wasmExternalDataValue;
-    if (source === undefined) {
-      return {};
-    }
-    return typeof source === "function" ? source(context) : source;
   }
 
   private applyRendererConfig(): void {
@@ -3862,45 +3346,6 @@ export class DatumFormElement extends ElementBase {
     return negotiateLocale(asked, supported, declaredDefaultLocale(localization)) ?? supported[0];
   }
 
-  // --- journeys --------------------------------------------------
-
-  /** The way to the service a journey's checks take: the page's function, else one posting to `validate-url`. */
-  private effectiveServerValidator(): JourneyServerValidator | undefined {
-    if (!this.allows("server-validation")) {
-      if (this.serverValidatorValue || this.validateUrlValue !== undefined) {
-        this.ignoreLeftOut("server-validation", "the serverValidator and validate-url settings");
-      }
-      return undefined;
-    }
-    if (this.serverValidatorValue) {
-      return this.serverValidatorValue;
-    }
-    const url = this.validateUrlValue;
-    // Only journey checks use the validator, so without journeys its chunk is never requested.
-    if (url === undefined || !this.allows("journeys")) {
-      return undefined;
-    }
-    if (this.fetchValidator?.url !== url) {
-      // The code behind the validator is a lazy chunk: asked for now that `validate-url`
-      // is applied, so the first check does not wait for it; a check made before it has arrived
-      // waits, and a load that failed is the check's failure to report, not an unhandled one here.
-      loadServerValidator().catch((error: unknown) => this.reportChunkLoadFailure(error));
-      const fetchValidator = createFetchJourneyValidator(url);
-      // A check made while the chunk is missing is the journey's unavailable-server case (it blocks
-      // by default); the page also hears why, as `datum-error`.
-      const validator: JourneyServerValidator = async (request, call) => {
-        try {
-          return await fetchValidator(request, call);
-        } catch (error) {
-          this.reportChunkLoadFailure(error);
-          throw error;
-        }
-      };
-      this.fetchValidator = { url, validator };
-    }
-    return this.fetchValidator.validator;
-  }
-
   /** A lazy chunk that did not arrive is told to the page as `datum-error`; any other error is not this method's. */
   private reportChunkLoadFailure(error: unknown): void {
     if (isChunkLoadError(error)) {
@@ -3948,377 +3393,6 @@ export class DatumFormElement extends ElementBase {
       }
     });
     return wrapper;
-  }
-
-  private applyServerValidator(): void {
-    this.runtimeValue?.setJourneyServerValidator(this.effectiveServerValidator());
-  }
-
-  /**
-   * Takes up a new `journey` on the running form: the journey it names starts over the answers
-   * already typed (on `page`, when the person may reach it), `"form"` leaves the journey for
-   * the whole form, and the journey already running is left as it is. What the definition
-   * decides when the page names nothing, or names a journey the form does not have, is worked
-   * out as the runtime works it out when it is built. It also starts the journey on a runtime
-   * the element has just built as the whole form, over the prefill. `true` when a journey
-   * started or was left; a journey with no page to show for the answers is remembered, and
-   * tried again when new `values` land.
-   */
-  private applyJourney(): boolean {
-    const runtime = this.runtimeValue;
-    if (!runtime) {
-      return false;
-    }
-    // The list leaves journeys out: the runtime was built as the whole form and stays one; a
-    // definition that has journeys, or a `journey` or `page` the page set, is ignored with one warning.
-    if (!this.allows("journeys")) {
-      // Asked of the definition itself: the runtime here is built with the Noop engine and lists no journeys.
-      if (
-        (this.definition !== undefined && readJourneys(this.definition).length > 0) ||
-        (this.journeyValue !== undefined && this.journeyValue !== "form") ||
-        this.pageValue !== undefined
-      ) {
-        this.ignoreLeftOut("journeys", "the definition's journeys and the journey and page settings");
-      }
-      this.journeyAwaitingAnswers = false;
-      return false;
-    }
-    const opening = resolveJourneySelection({ journey: runtime.journeyConfiguration() }, this.journeyValue);
-    if (opening.unknownJourneyId !== undefined && opening.unknownJourneyId !== this.warnedJourneyId) {
-      this.warnedJourneyId = opening.unknownJourneyId;
-      console.warn(
-        `[${this.tagName.toLowerCase()}] The form has no journey "${opening.unknownJourneyId}": ${
-          opening.selection.kind === "journey"
-            ? `opening its journey "${opening.selection.journeyId}" instead`
-            : "opening the whole form instead"
-        }.`
-      );
-    }
-    const running = runtime.journeyView()?.journeyId;
-    if (opening.selection.kind === "form") {
-      this.journeyAwaitingAnswers = false;
-      if (running === undefined) {
-        return false;
-      }
-      runtime.leaveJourney();
-      return true;
-    }
-    if (running === opening.selection.journeyId) {
-      this.journeyAwaitingAnswers = false;
-      return false;
-    }
-    const started = runtime.startJourney(
-      opening.selection.journeyId,
-      this.pageValue !== undefined ? { pageId: this.pageValue } : {}
-    );
-    this.journeyAwaitingAnswers = !started.ok && started.reason === "unreachable";
-    this.redirectedFromStart = started.ok && this.pageValue !== undefined && started.pageId !== this.pageValue;
-    return started.ok;
-  }
-
-  /** Takes the running journey to `page`, as a jump the runtime allows only to a page already reached. */
-  private applyPage(): void {
-    if (!this.allows("journeys")) {
-      return;
-    }
-    const runtime = this.runtimeValue;
-    const pageId = this.pageValue;
-    const view = runtime?.journeyView();
-    if (!runtime || pageId === undefined || !view || view.pageId === pageId) {
-      return;
-    }
-    void runtime
-      .goToPage(pageId)
-      .then((result) => {
-        if (!result.ok && result.reason === "unreachable") {
-          this.reportRedirect(runtime, view.pageId);
-        }
-      })
-      .catch((error: unknown) => {
-        reportError(this, "journey.page-failed", `Could not open the journey's page "${pageId}"`, error);
-      });
-  }
-
-  /** A refused `page`: the page the person is on says so (muted, polite) until the next move, and `datum-page-change` reports the `"redirect"`. */
-  private reportRedirect(runtime: FormRuntime, fromPageId: string | null): void {
-    const view = runtime.journeyView();
-    if (!view || this.runtimeValue !== runtime) {
-      return;
-    }
-    if (this.rendererEl) {
-      this.rendererEl.pageRedirected = true;
-    }
-    this.emitPageChange(runtime, {
-      journeyId: view.journeyId,
-      fromPageId,
-      toPageId: view.pageId,
-      direction: "redirect",
-      index: view.index,
-      total: view.path.length
-    });
-  }
-
-  /** `datum-page-change` for a move the runtime made, worded as the page it opened is drawn. */
-  private emitPageChange(
-    runtime: FormRuntime,
-    data: Omit<PageChangedEventData, "direction"> & { direction: PageChangeDirection | "redirect" }
-  ): void {
-    const view = runtime.journeyView();
-    const state = runtime.state();
-    // Through the kit the runtime was built with: only a journey form moves, and its kit is the loaded one.
-    const kit = this.journeyKit;
-    const meta =
-      view && view.pageId === data.toPageId
-        ? // A page holding nodes of its own is drawn from the combined root.
-          kit.buildMeta(runtime.journeyRenderRoot()?.root ?? runtime.formRoot(), view, {
-            locale: state.locale,
-            translations: runtime.translations(),
-            translationCatalog: runtime.translationCatalog(),
-            effectiveStates: runtime.effectiveStatesMap()
-          })
-        : undefined;
-    emit<DatumFormPageChangeDetail>(this, "datum-page-change", {
-      journeyId: data.journeyId,
-      pageId: data.toPageId,
-      fromPageId: data.fromPageId,
-      direction: data.direction,
-      index: data.index,
-      total: data.total,
-      title: meta?.title ?? data.toPageId,
-      kind: meta?.kind ?? "questions",
-      // As the page shows them: a form field's moved onto the node standing for it, once.
-      errorCount: kit.pageErrors(runtime.errors(), view?.hosts).filter(isBlocking).length,
-      ...(data.returnPageId !== undefined ? { returnPageId: data.returnPageId } : {})
-    });
-  }
-
-  /** Saves the draft now, not after the typing debounce: a page change is where a person leaves off. */
-  private saveDraftNow(runtime: FormRuntime): void {
-    const key = this.draftKeyValue;
-    if (!this.activeDraftStore || !key) {
-      return;
-    }
-    void this.saveDraftOf(runtime, key).catch((error: unknown) => {
-      reportError(this, "draft.save-failed", "Autosave failed", error);
-    });
-  }
-
-  /**
-   * The save `saveDraft()` and a page change make: the
-   * autosave's pending timer cleared, so one save goes out and not two, what is still being typed
-   * reported first, then the draft saved.
-   */
-  private saveDraftOf(runtime: FormRuntime, key: string): Promise<FormDraftSummary> {
-    clearTimeout(this.autosaveTimer);
-    this.autosaveTimer = undefined;
-    this.flushPendingChanges(runtime);
-    return runtime.saveDraft(key);
-  }
-
-  private bindRuntime(runtime: FormRuntime): void {
-    this.unbindRuntime();
-    // A final write (a pick, a value the page set) is reported as it lands. An interim one
-    // (a keystroke) waits: for the debounce or the field being left in input mode, for the
-    // field being left alone in commit mode. Autosave sees every write.
-    this.unsub.push(
-      runtime.events().subscribe("COMPONENT_CHANGED", (event) => {
-        const data = event.data as { value?: unknown; interim?: boolean } | undefined;
-        const path = changedPathOf(event);
-        const interim = data?.interim === true;
-        // Any write may move a worked-out value — an own field it reads, an alias's form
-        // field, a form answer that hides one of its sources — once the runtime has worked it out:
-        // what each holds now is compared after the recompute this write sets off.
-        const values = runtime.state().values;
-        this.lastWrite = {
-          interim,
-          before: new Map(
-            (runtime.presentationIndex()?.workedOut ?? []).map(({ targetPath }) => [
-              targetPath,
-              ownValue(values, targetPath)
-            ])
-          )
-        };
-        // A presentation's own answer is not reported.
-        if (!this.isOwnKey(runtime, path)) {
-          this.reportChange(runtime, path, data?.value, interim);
-        }
-        this.scheduleAutosave(runtime);
-      }),
-      runtime.events().subscribe("RECOMPUTE_COMPLETED", () => {
-        const write = this.lastWrite;
-        if (!write) {
-          return;
-        }
-        this.lastWrite = undefined;
-        const values = runtime.state().values;
-        for (const [target, before] of write.before) {
-          const now = ownValue(values, target);
-          if (!sameAnswer(before, now)) {
-            this.reportChange(runtime, target, now, write.interim);
-          }
-        }
-      })
-    );
-    this.unsub.push(
-      runtime.events().subscribe("COMPONENT_COMMITTED", (event) => {
-        // A field left: what it moved while typed in, worked-out values too, is settled with it.
-        this.reportPendingChange(runtime, changedPathOf(event));
-        for (const { targetPath } of runtime.presentationIndex()?.workedOut ?? []) {
-          this.reportPendingChange(runtime, targetPath);
-        }
-      })
-    );
-    // A journey's move to another page: reported to the page, and saved, so a
-    // reload resumes on the page the person reached.
-    this.unsub.push(
-      runtime.events().subscribe("PAGE_CHANGED", (event) => {
-        const data = event.data as PageChangedEventData | undefined;
-        if (!data || typeof data.toPageId !== "string") {
-          return;
-        }
-        // What was typed on the page being left is reported before the move is,
-        // and before the draft that holds it is saved.
-        this.flushPendingChanges(runtime);
-        this.emitPageChange(runtime, data);
-        // A draft being restored is what is stored already.
-        if (data.direction !== "resume") {
-          this.saveDraftNow(runtime);
-        }
-      })
-    );
-    // The sandbox's exchange, run log included, for a page that shows or forwards it.
-    this.unsub.push(
-      runtime.events().subscribe("WASM_VALIDATION_COMPLETED", (event) => {
-        const data = (event.data ?? {}) as Partial<{
-          blocked: boolean;
-          durationMs: number;
-          unknownFields: string;
-          logLevel: WasmLogLevel;
-          requestValues: Record<string, unknown>;
-          externalData: Record<string, unknown>;
-          response: WasmSubmissionOutcome;
-          executionError: string;
-        }>;
-        emit<DatumFormWasmValidatedDetail>(this, "datum-wasm-validated", {
-          blocked: data.blocked === true,
-          durationMs: typeof data.durationMs === "number" ? data.durationMs : 0,
-          unknownFields: data.unknownFields ?? "strip",
-          ...(data.logLevel !== undefined ? { logLevel: data.logLevel } : {}),
-          values: data.requestValues ?? {},
-          ...(data.externalData !== undefined ? { externalData: data.externalData } : {}),
-          ...(data.response !== undefined ? { outcome: data.response } : {}),
-          ...(data.executionError !== undefined ? { executionError: data.executionError } : {}),
-          logs: data.response?.logs ?? []
-        });
-      })
-    );
-  }
-
-  private unbindRuntime(): void {
-    for (const off of this.unsub) {
-      off();
-    }
-    this.unsub = [];
-    clearTimeout(this.autosaveTimer);
-    this.autosaveTimer = undefined;
-    // Dropped, not reported: the runtime these belong to is going (a rebuild discards its
-    // values), the way the autosave above is dropped.
-    for (const path of [...this.pendingChanges.keys()]) {
-      this.dropPendingChange(path);
-    }
-    this.lastWrite = undefined;
-  }
-
-  /** A form value written: reported at once when final, held until it settles when typed in. */
-  private reportChange(runtime: FormRuntime, path: string, value: unknown, interim: boolean): void {
-    if (!interim || (this.changeOnValue === "input" && this.changeDebounceValue === 0)) {
-      this.dropPendingChange(path);
-      this.emitChange(runtime, path, value);
-    } else {
-      this.holdChange(runtime, path);
-    }
-  }
-
-  /**
-   * Whether `path` is a presentation's own answer — a key starting with `@` that the
-   * form does not define — which `datum-change` never reports.
-   */
-  private isOwnKey(runtime: FormRuntime, path: string): boolean {
-    if (!path.startsWith("@")) {
-      return false;
-    }
-    const presentation = runtime.presentationIndex();
-    // With none running, an own answer of one no longer running (a draft's): never the form's.
-    return presentation
-      ? presentation.isPresentationKey(path)
-      : !Object.prototype.hasOwnProperty.call(runtime.formValues(), path);
-  }
-
-  private emitChange(runtime: FormRuntime, path: string, value: unknown): void {
-    emit<DatumFormChangeDetail>(this, "datum-change", {
-      path: path === "" ? undefined : path,
-      value,
-      // The form's answers alone: a presentation's own stay in the browser.
-      values: runtime.formValues()
-    });
-  }
-
-  /** Keeps an interim write for later: the latest value per path, and in input mode a fresh debounce. */
-  private holdChange(runtime: FormRuntime, path: string): void {
-    const pending = this.pendingChanges.get(path);
-    if (pending) {
-      clearTimeout(pending.timer);
-      pending.timer = undefined;
-    } else {
-      this.pendingChanges.set(path, {});
-    }
-    if (this.changeOnValue === "input") {
-      this.pendingChanges.get(path)!.timer = setTimeout(() => {
-        this.reportPendingChange(runtime, path);
-      }, this.changeDebounceValue);
-    }
-  }
-
-  /**
-   * Reports the pending change for `path`, if there is one, with the value the form holds now: a
-   * write that reports nothing (a restored draft) may have replaced the one typed meanwhile, and
-   * the page must never hear a value the form no longer has.
-   */
-  private reportPendingChange(runtime: FormRuntime, path: string): void {
-    const pending = this.pendingChanges.get(path);
-    if (!pending) {
-      return;
-    }
-    this.dropPendingChange(path);
-    this.emitChange(runtime, path, ownValue(runtime.state().values, path));
-  }
-
-  private dropPendingChange(path: string): void {
-    const pending = this.pendingChanges.get(path);
-    if (pending) {
-      clearTimeout(pending.timer);
-      this.pendingChanges.delete(path);
-    }
-  }
-
-  /** Reports every pending change, in the order the fields were typed in. */
-  private flushPendingChanges(runtime: FormRuntime): void {
-    for (const path of [...this.pendingChanges.keys()]) {
-      this.reportPendingChange(runtime, path);
-    }
-  }
-
-  private scheduleAutosave(runtime: FormRuntime): void {
-    const key = this.draftKeyValue;
-    if (!this.activeDraftStore || !key) {
-      return;
-    }
-    clearTimeout(this.autosaveTimer);
-    this.autosaveTimer = setTimeout(() => {
-      void runtime.saveDraft(key).catch((error: unknown) => {
-        reportError(this, "draft.save-failed", "Autosave failed", error);
-      });
-    }, AUTOSAVE_DEBOUNCE_MS);
   }
 
   /**

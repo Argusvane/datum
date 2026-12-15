@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { CanonicalSubmission, FormDraft, JourneyValidationRequest } from "@argusvane/datum-engine";
 
-import { DatumFormBuilderElement } from "../src/builder-element.js";
+import { ElementFileActions } from "../src/builder/file-actions.js";
 import { createUrlDraftStore } from "../src/draft-store-url.js";
 import { createFetchJourneyValidator } from "../src/server-validator.js";
 
@@ -90,11 +90,11 @@ describe("the builder's save request", () => {
   it("sends the definition with redirect: error", async () => {
     const inits = stubFetch(() => new Response(null, { status: 204 }));
     const sendSave = (
-      DatumFormBuilderElement.prototype as unknown as {
+      ElementFileActions.prototype as unknown as {
         sendSave(this: unknown, url: string, definition: unknown): Promise<void>;
       }
     ).sendSave;
-    await sendSave.call({ saveMethodValue: "PUT" }, "https://forms.example/api/forms/intake", { id: "intake" });
+    await sendSave.call({ saveMethod: "PUT" }, "https://forms.example/api/forms/intake", { id: "intake" });
     expect(inits).toHaveLength(1);
     expect(inits[0]).toMatchObject({ method: "PUT", redirect: "error" });
   });

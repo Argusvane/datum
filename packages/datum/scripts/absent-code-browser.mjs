@@ -793,7 +793,7 @@ async function runJourneysForm() {
   );
 
   // (ii) features leaves journeys out: never requested, one warning, the form stays one page. No
-  // `journey` or `page` attribute: the definition's journeys alone raise the one warning (applyJourney).
+  // `journey` or `page` attribute: the definition's journeys alone raise the one warning (FormJourney.apply).
   await scenario(
     JOURNEYS_FORM,
     "excluded",
