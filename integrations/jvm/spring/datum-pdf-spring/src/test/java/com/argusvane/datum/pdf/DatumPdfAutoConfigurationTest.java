@@ -312,8 +312,7 @@ class DatumPdfAutoConfigurationTest {
     void thePdfFontsAreABeanTheServiceTakes() {
         runner.run(context -> {
             assertThat(context).hasSingleBean(PdfFonts.class);
-            assertThat(org.springframework.test.util.ReflectionTestUtils.getField(
-                            context.getBean(PdfService.class), "fonts"))
+            assertThat(requestsField(context.getBean(PdfService.class), "fonts"))
                     .isSameAs(context.getBean(PdfFonts.class));
         });
         PdfFonts mine = new PdfFonts(name -> null);
@@ -322,11 +321,15 @@ class DatumPdfAutoConfigurationTest {
                 .run(context -> {
                     assertThat(context).hasSingleBean(PdfFonts.class);
                     PdfService pdf = context.getBean(PdfService.class);
-                    assertThat(org.springframework.test.util.ReflectionTestUtils.getField(pdf, "fonts"))
-                            .isSameAs(mine);
-                    assertThat(org.springframework.test.util.ReflectionTestUtils.getField(pdf, "defaultPack"))
-                            .isEqualTo(PdfFonts.Pack.ALL);
+                    assertThat(requestsField(pdf, "fonts")).isSameAs(mine);
+                    assertThat(requestsField(pdf, "defaultPack")).isEqualTo(PdfFonts.Pack.ALL);
                 });
+    }
+
+    /** A field of the service's request preparation (the fonts and the default pack are its). */
+    private static Object requestsField(PdfService pdf, String name) {
+        return org.springframework.test.util.ReflectionTestUtils.getField(
+                org.springframework.test.util.ReflectionTestUtils.getField(pdf, "requests"), name);
     }
 
     @Test
@@ -337,8 +340,7 @@ class DatumPdfAutoConfigurationTest {
                 .withPropertyValues("datum.pdf.fonts=all")
                 .run(context -> {
                     assertThat(context).hasSingleBean(com.argusvane.datum.pdf.config.PdfSettings.class);
-                    assertThat(org.springframework.test.util.ReflectionTestUtils.getField(
-                                    context.getBean(PdfService.class), "defaultPack"))
+                    assertThat(requestsField(context.getBean(PdfService.class), "defaultPack"))
                             .isEqualTo(PdfFonts.Pack.STANDARD);
                 });
     }

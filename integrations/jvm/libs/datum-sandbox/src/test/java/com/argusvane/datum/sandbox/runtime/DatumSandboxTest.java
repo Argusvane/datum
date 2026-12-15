@@ -324,9 +324,13 @@ class DatumSandboxTest {
         assertThatThrownBy(refusing::start).isInstanceOf(EngineBytecodeException.class);
         // A run that arrives after the refusal is answered without a pool thread.
         assertThatThrownBy(refusing::sandbox).isInstanceOf(ProgramUnavailableException.class);
-        java.lang.reflect.Field field = DatumSandbox.class.getDeclaredField("pool");
+        // The pool is the runtime's GuardedRunner's.
+        java.lang.reflect.Field runnerField = DatumSandbox.class.getDeclaredField("runner");
+        runnerField.setAccessible(true);
+        java.lang.reflect.Field field = GuardedRunner.class.getDeclaredField("pool");
         field.setAccessible(true);
-        java.util.concurrent.ThreadPoolExecutor pool = (java.util.concurrent.ThreadPoolExecutor) field.get(refusing);
+        java.util.concurrent.ThreadPoolExecutor pool =
+                (java.util.concurrent.ThreadPoolExecutor) field.get(runnerField.get(refusing));
         assertThat(pool.isShutdown())
                 .as("the refused runtime's pool is shut down")
                 .isTrue();
