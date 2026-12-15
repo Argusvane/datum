@@ -44,7 +44,7 @@ final class ReplacementPdfRuntimeDecorator implements BeanPostProcessor, BeanFac
         return datum == null ? bean : PdfRuntime.decorating(pdfRuntime, datum::decorate);
     }
 
-    /** Whether the bean is the one {@code DatumPdfAutoConfiguration#datumPdfRuntime} made. */
+    /** Whether the bean is the one {@code DatumPdfAutoConfiguration.RuntimeConfiguration#datumPdfRuntime} made. */
     private boolean isBindingDefault(String beanName) {
         if (beans == null || !beans.containsBeanDefinition(beanName)) {
             return false;
@@ -54,7 +54,7 @@ final class ReplacementPdfRuntimeDecorator implements BeanPostProcessor, BeanFac
         }
         Method factory = definition.getResolvedFactoryMethod();
         return factory != null
-                && factory.getDeclaringClass() == DatumPdfAutoConfiguration.class
+                && factory.getDeclaringClass() == DatumPdfAutoConfiguration.RuntimeConfiguration.class
                 && factory.getName().equals("datumPdfRuntime");
     }
 }

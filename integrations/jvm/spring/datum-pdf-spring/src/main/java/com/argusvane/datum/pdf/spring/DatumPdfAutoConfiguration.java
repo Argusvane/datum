@@ -69,6 +69,7 @@ import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Import;
+import org.springframework.core.annotation.Order;
 import org.springframework.core.env.Environment;
 import org.springframework.core.io.ResourceLoader;
 import org.springframework.core.task.TaskDecorator;
@@ -108,341 +109,16 @@ public final class DatumPdfAutoConfiguration {
 
     private static final Logger LOG = LoggerFactory.getLogger(DatumPdfAutoConfiguration.class);
 
-    /** {@code datum.pdf.*} as the library reads it. */
-    @Bean
-    @ConditionalOnMissingBean
-    PdfSettings datumPdfSettings(DatumPdfProperties properties, DatumPdfVerifyProperties verify) {
-        return properties.toSettings().withVerifyMaxBytes(verify.toBytes());
-    }
+    // The nested configurations are registered in their @Order, the order these beans have always been registered
+    // (and so made) in: the endpoints, the TSA transport, then the service's parts. Without it they would be registered
+    // in the order the compiler lists nested classes, which javac does in reverse.
 
-    /**
-     * What {@link PdfService} asks of the runtime, adapted from the sandbox's (asked afresh on every call). Replaceable by an
-     * application's own {@link PdfRuntime} bean; the host's {@code PdfKernelDecorator} beans and Datum's {@code datum.pdf.run}
-     * observation are applied to whichever bean exists, this default (the runtime wrapped its kernels itself) or a replacement
-     * ({@link #datumReplacementPdfRuntimeDecorator}), so a replacement can never skip them.
-     */
-    @Bean
-    @ConditionalOnMissingBean
-    PdfRuntime datumPdfRuntime(DatumSandbox runtime) {
-        return PdfRuntime.of(runtime);
-    }
-
-    /**
-     * The wrapping step for a replacement {@link PdfRuntime} bean: its program goes through the runtime's PDF chain (Datum's
-     * observation, then the {@code PdfKernelDecorator} beans in order), once per kernel. The default bean is left alone. A static
-     * bean method with a lazy provider, so the post-processor does not pull the runtime in early.
-     */
-    @Bean
-    static BeanPostProcessor datumReplacementPdfRuntimeDecorator(ObjectProvider<DatumSandbox> runtime) {
-        return new ReplacementPdfRuntimeDecorator(runtime);
-    }
-
-    /**
-     * The server's signer, when {@code datum.pdf.signing.ssl-bundle} names a Spring Boot SSL bundle. The start fails if the key
-     * cannot be read.
-     */
-    @Bean
-    @ConditionalOnMissingBean(PdfSigner.class)
-    @ConditionalOnProperty(prefix = "datum.pdf.signing", name = "ssl-bundle")
-    PdfSigner datumPdfSigner(DatumPdfProperties properties, ObjectProvider<SslBundles> bundles) {
-        String bundle = properties.getSigning().getSslBundle();
-        if (bundle == null) {
-            // An empty ssl-bundle is unset: no server signer.
-            return null;
-        }
-        SigningBundles.Lookup found = SigningBundles.key(bundles, bundle, "datum.pdf.signing.ssl-bundle");
-        if (found.problem() != null) {
-            throw new IllegalArgumentException(found.problem());
-        }
-        SigningBundles.Key key = found.key();
-        try {
-            return KeyStorePdfSigner.fromKeyStore(key.store(), key.alias(), key.password());
-        } catch (IllegalArgumentException e) {
-            throw new DatumConfigurationException(
-                    "datum.pdf.signing.ssl-bundle",
-                    "datum.pdf.signing.ssl-bundle (the bundle \"" + bundle + "\"): " + e.getMessage(),
-                    e);
-        }
-    }
-
-    /**
-     * What verification places signers against: the current signer (added by the service), the certificates the
-     * server signed with before a rotation, the trust anchors, and the timestamp authority's own certificates
-     * (the current one and {@code datum.tsa.retired-certificates}).
-     *
-     * <p>The retired timestamp certificates are the ones the timestamp server publishes: with
-     * the server on, its {@link TsaCertificates} bean's retired chains, so the list {@code /tsa/certificates} serves is the
-     * list this verifier places, also when an application replaced that bean (its chains from a key vault, the property
-     * empty); without that bean but with a {@link TsaSettings} bean, the settings' entries; on a PDF-only host, the
-     * property. Each entry read here is a location as {@link SpringResources#location} takes it, a bare path being a file,
-     * as the timestamp server reads the same entries; handing a bare path to the resource loader made it a class-path or
-     * servlet-context resource, and a host with both modules on did not start.
-     */
-    @Bean
-    @ConditionalOnMissingBean
-    PdfTrust datumPdfTrust(
-            PdfSettings settings,
-            ObjectProvider<Clock> clock,
-            ObjectProvider<TsaKeyMaterial> tsaKeys,
-            ObjectProvider<TsaCertificates> tsaCertificates,
-            ObjectProvider<TsaSettings> tsaSettings,
-            Environment environment,
-            ResourceLoader resources) {
-        PdfSettings.Signing signing = settings.signing();
-        List<X509Certificate> retired =
-                PdfSettings.certificates("datum.pdf.signing.retired-certificates", signing.retiredCertificates());
-        List<X509Certificate> anchors =
-                PdfSettings.certificates("datum.pdf.signing.trust-anchors", signing.trustAnchors());
-        List<X509Certificate> retiredTsa = new ArrayList<>();
-        TsaCertificates published = tsaCertificates.getIfAvailable();
-        if (published != null) {
-            published.retired().forEach(retiredTsa::addAll);
-        } else {
-            // A PEM resource per entry, as the timestamp server's /tsa/certificates serves them.
-            TsaSettings tsa = tsaSettings.getIfAvailable();
-            List<String> locations = tsa != null
-                    ? tsa.retiredCertificates()
-                    : Binder.get(environment)
-                            .bind("datum.tsa.retired-certificates", Bindable.listOf(String.class))
-                            .orElse(List.of());
-            for (String location : locations) {
-                retiredTsa.addAll(PdfSettings.certificates(
-                        "datum.tsa.retired-certificates",
-                        SpringResources.handle(SpringResources.location(resources, location))));
-            }
-        }
-        TsaKeyMaterial keys = tsaKeys.getIfAvailable();
-        return new PdfTrust(
-                List::of,
-                retired,
-                anchors,
-                () -> {
-                    List<X509Certificate> site = new ArrayList<>(retiredTsa);
-                    if (keys != null) {
-                        try {
-                            TsaKey key = keys.load();
-                            site.add(0, key.leaf());
-                        } catch (TsaKeyException e) {
-                            // The authority has no usable key now: its older certificates still place the tokens it
-                            // made.
-                            LOG.debug("Datum PDF: the timestamp authority has no usable key ({}).", e.getMessage());
-                        }
-                    }
-                    return site;
-                },
-                clock.getIfAvailable(Clock::systemUTC));
-    }
-
-    /**
-     * What makes a signer or a timestamp authority {@code trusted}: the standard policy by default (the
-     * configured {@code datum.pdf.signing.trust-anchors}, no revocation checking, every chain judged now). An application bean replaces it: its own anchors, revocation checking through the JDK's
-     * PKIX revocation checker, chains judged at the signing time a trusted timestamp proves. The verify report names it.
-     */
-    @Bean
-    @ConditionalOnMissingBean
-    PdfTrustPolicy datumPdfTrustPolicy() {
-        return PdfTrustPolicy.standard();
-    }
-
-    /**
-     * The verifier that completes {@code POST /pdf/verify}: the trust above with the server's own signing
-     * certificate as a site signer, judged under the trust policy. An application's {@link PdfVerifier} (a subclass that
-     * logs or adds to the report) replaces it; it is then used as given, and should build its trust with
-     * {@link PdfTrust#withSiteSigner} or this server's own seals verify as unknown (the service WARNs).
-     */
-    @Bean
-    @ConditionalOnMissingBean
-    PdfVerifier datumPdfVerifier(PdfTrust trust, PdfTrustPolicy policy, ObjectProvider<PdfSigner> signer) {
-        PdfSigner server = signer.getIfAvailable();
-        return new PdfVerifier(
-                server == null ? trust : trust.withSiteSigner(server.leaf()), policy, DatumJson.mapper());
-    }
-
-    /**
-     * The named timestamp server's client, {@code datum.pdf.signing.tsa.*}, built only when the application has no
-     * {@link Timestamper} of its own: a qualified or custom authority is a {@code Timestamper} bean, and then this
-     * client is not made and the URL is not read. The timestamp module's in-process {@link TimestampAuthority} is a
-     * {@code Timestamper} too, but it is the fallback below a named server, not an application's choice, so it does not
-     * count here. Every request carries {@code datum.pdf.signing.tsa.policy} as its {@code reqPolicy} when that is set.
-     *
-     * <p>The URL is read from the {@link PdfSettings} bean, not from the property, so an application's own settings bean
-     * that names a server gets its client (overriding a settings bean is real), and one that names none wins
-     * over the property and gets none. A condition cannot read a bean, so the test is in the method: no server is a null
-     * bean, which {@code ObjectProvider} skips.
-     */
-    @Bean
-    @ConditionalOnMissingBean(value = Timestamper.class, ignored = TimestampAuthority.class)
-    TimestampClient datumPdfTimestampClient(PdfSettings settings, ObjectProvider<TsaTransport> transport) {
-        PdfSettings.Tsa tsa = settings.signing().tsa();
-        if (tsa.url() == null || tsa.url().isBlank()) {
-            return null;
-        }
-        return timestampClient(tsa, transport.getIfAvailable());
-    }
-
-    /**
-     * The font faces a request carries: DejaVu from datum-programs through this binding's class loader. An
-     * application bean replaces them (its own faces, a pack read from elsewhere); {@code datum.pdf.fonts} still names which
-     * pack of the faces a request carries.
-     */
-    @Bean
-    @ConditionalOnMissingBean
-    PdfFonts datumPdfFonts() {
-        return PdfFonts.fromClasspath(DatumPdfAutoConfiguration.class.getClassLoader());
-    }
-
-    /**
-     * The verify route's cap: {@code datum.runtime.verify-max-bytes} wins when the application set it, whatever
-     * {@link PdfSettings} bean is in use (an application's own bean keeps the cap the property gives); otherwise the settings bean's own. The default settings bean has folded the property in already
-     * (and logged its clamp), so a cap that matches it needs no second WARN.
-     */
-    private static long verifyMaxBytes(PdfSettings settings, DatumPdfVerifyProperties verify) {
-        if (!verify.wasSet() || verify.getVerifyMaxBytes() == null) {
-            return settings.verifyMaxBytes();
-        }
-        long bounded =
-                PdfSettings.clampVerifyMaxBytes(verify.getVerifyMaxBytes().toBytes(), message -> {});
-        return bounded == settings.verifyMaxBytes() ? bounded : verify.toBytes();
-    }
-
-    @Bean
-    @ConditionalOnMissingBean
-    PdfService datumPdfService(
-            PdfRuntime runtime,
-            PdfSettings settings,
-            DatumPdfVerifyProperties verify,
-            ObjectProvider<PdfSigner> signer,
-            PdfVerifier verifier,
-            PdfFonts fonts,
-            ObjectProvider<Timestamper> timestampers,
-            ObjectProvider<TimestampAuthority> authority,
-            ObjectProvider<PdfRequestCustomizer> customizers,
-            ObjectProvider<PdfResultValidator> validators,
-            ObjectProvider<Clock> clock,
-            ObjectProvider<DatumEventPublisher> publisher,
-            ApplicationEventPublisher events,
-            ObjectProvider<com.argusvane.datum.core.observation.DatumObservations> observations,
-            ObjectProvider<com.argusvane.datum.core.assets.HostBindings> bindings) {
-        PdfSigner server = signer.getIfAvailable();
-        SealPreset preset = settings.sealPreset();
-        PdfService.Builder builder = PdfService.builder()
-                .runtime(runtime)
-                .fonts(fonts)
-                .defaultFonts(settings.fontPack())
-                // The framework's order (@Order, Ordered, @Priority); equal orders keep registration order.
-                .customizers(customizers.orderedStream().toList())
-                // The application's PdfResultValidator beans, in the same order rule.
-                .validators(validators.orderedStream().toList())
-                // datum.bindings.*: a form's binding suggests the PDF theme its PDF carries as the request's host
-                // theme; none, none.
-                .bindings(bindings.getIfAvailable())
-                .signer(server)
-                .seal(preset)
-                .verifier(verifier)
-                .verifyMaxBytes(verifyMaxBytes(settings, verify))
-                .events(SpringEventPublisher.of(publisher, events))
-                // datum.pdf per operation, under the HTTP request's observation; none without a registry.
-                .observations(observations.getIfAvailable(com.argusvane.datum.core.observation.DatumObservations::none))
-                .clock(clock.getIfAvailable(Clock::systemUTC));
-        // The application's own Timestamper first (a qualified or custom authority), else the named server's client (a
-        // bean
-        // made only when there is none of the application's), else the in-process authority.
-        Timestamper chosen = timestamper(timestampers);
-        if (chosen != null) {
-            builder.timestamper(
-                    chosen,
-                    chosen instanceof TimestampClient client ? client.url().toString() : "custom");
-            if (!(chosen instanceof TimestampClient)) {
-                unusedTimestampSettings(settings.signing().tsa());
-            }
-        } else if (authority.getIfAvailable() != null) {
-            builder.timestamper(authority.getObject(), "site");
-        }
-        PdfService service = builder.build();
-        if (preset.timestamp() && service.timestampSource().isEmpty()) {
-            LOG.warn(
-                    "Datum PDF: datum.pdf.seal.timestamp is on but no timestamp source is configured (datum.pdf.signing.tsa.url or a "
-                            + "TimestampAuthority bean): seals are made without a timestamp.");
-        }
-        if (!preset.enabled()) {
-            LOG.info("Datum PDF: issued PDFs are not sealed (datum.pdf.seal.enabled is off).");
-        }
-        return service;
-    }
-
-    /** The {@code pdf} health check ({@code datum/pdf}), over the service bean, the application's own included. */
-    @Bean
-    DatumHealthCheck datumPdfHealthCheck(PdfService service, PdfRuntime runtime) {
-        return DatumHealthCheck.of("pdf", () -> status(service, runtime));
-    }
-
-    /** The {@code pdf} capability ({@code signing}, {@code seal}, {@code timestamp} in {@code info.datum}), over the service bean. */
-    @Bean
-    DatumCapability datumPdfCapability(PdfService service) {
-        return DatumCapability.of("pdf")
-                .withDetail("signing", () -> service.signer() != null)
-                .withDetail("seal", () -> service.sealPreset().enabled())
-                .withDetail("timestamp", () -> switch (service.timestampSource()) {
-                    case "" -> "none";
-                    case "site" -> "site";
-                    case "custom" -> "custom";
-                    default -> "server";
-                });
-    }
-
-    /**
-     * Says which {@code datum.pdf.signing.tsa.*} settings the application's own Timestamper leaves unused: the
-     * URL and the credentials at INFO, the reqPolicy at WARN, because an operator who names a policy (a qualified service's)
-     * would otherwise believe it is asked for while the tokens are issued under whatever policy the bean uses.
-     */
-    private static void unusedTimestampSettings(PdfSettings.Tsa tsa) {
-        List<String> unused = new ArrayList<>();
-        if (named(tsa.url())) {
-            unused.add("url");
-        }
-        if (named(tsa.bearerToken())) {
-            unused.add("bearer-token");
-        }
-        if (named(tsa.basicUser()) || named(tsa.basicPassword())) {
-            unused.add("basic-user/basic-password");
-        }
-        if (named(tsa.policy())) {
-            LOG.warn(
-                    "Datum PDF: seals are timestamped by the application's Timestamper bean, which does not use "
-                            + "datum.pdf.signing.tsa.policy ({}): the tokens carry the policy that bean asks for, if any.",
-                    tsa.policy());
-        }
-        if (!unused.isEmpty()) {
-            LOG.info(
-                    "Datum PDF: seals are timestamped by the application's Timestamper bean; datum.pdf.signing.tsa.{} not used.",
-                    String.join(", datum.pdf.signing.tsa.", unused) + (unused.size() == 1 ? " is" : " are"));
-        }
-    }
-
-    private static boolean named(String value) {
-        return value != null && !value.isBlank();
-    }
-
-    /**
-     * The {@link Timestamper} beans other than the in-process authority: none (null), one, or the primary among several
-     * ({@code ObjectProvider.getIfUnique}, Spring's rule); several with no primary stop the start rather than seal with
-     * a guess.
-     */
-    private static Timestamper timestamper(ObjectProvider<Timestamper> timestampers) {
-        List<Timestamper> named = timestampers
-                .orderedStream()
-                .filter(one -> !(one instanceof TimestampAuthority))
-                .toList();
-        if (named.size() <= 1) {
-            return named.isEmpty() ? null : named.get(0);
-        }
-        Timestamper primary = timestampers.getIfUnique();
-        if (primary != null && !(primary instanceof TimestampAuthority)) {
-            return primary;
-        }
-        throw new IllegalStateException(
-                "Datum PDF: " + named.size() + " Timestamper beans could seal PDFs; define one, or mark one @Primary.");
-    }
+    /** The web endpoints on MVC or WebFlux, one switch each under {@code datum.web.api.endpoints.*}. */
+    @Configuration(proxyBeanMethods = false)
+    @Order(1)
+    @ConditionalOnWebApplication
+    @Import(PdfWebConfiguration.class)
+    static class WebEndpointsConfiguration {}
 
     /**
      * The HTTP that reaches the named timestamp server, chosen by conditions so the {@code --debug}
@@ -455,6 +131,7 @@ public final class DatumPdfAutoConfiguration {
      * request-factory settings, so {@code @ConditionalOnBean} sees them.
      */
     @Configuration(proxyBeanMethods = false)
+    @Order(2)
     @ConditionalOnProperty(prefix = "datum.pdf.signing.tsa", name = "url")
     static class TsaTransportConfiguration {
 
@@ -589,60 +266,423 @@ public final class DatumPdfAutoConfiguration {
         }
     }
 
-    /** The web endpoints on MVC or WebFlux, one switch each under {@code datum.web.api.endpoints.*}. */
+    /** {@code datum.pdf.*} as the library reads it, and the runtime the service runs its program on. */
     @Configuration(proxyBeanMethods = false)
-    @ConditionalOnWebApplication
-    @Import(PdfWebConfiguration.class)
-    static class WebEndpointsConfiguration {}
+    @Order(3)
+    static class RuntimeConfiguration {
 
-    // ------------------------------------------------------------------------------------------------- helpers
+        /** {@code datum.pdf.*} as the library reads it. */
+        @Bean
+        @ConditionalOnMissingBean
+        PdfSettings datumPdfSettings(DatumPdfProperties properties, DatumPdfVerifyProperties verify) {
+            return properties.toSettings().withVerifyMaxBytes(verify.toBytes());
+        }
 
-    /**
-     * UP while PDFs can be made now (no run: the cached ABI gate). A permanent platform fact (the bytecode runner, no
-     * PDF program) is UP with {@code available:false} and the reason: DOWN is for outages, and would make a readiness
-     * probe restart a pod for ever where nothing can fix it. DOWN, naming why, when the runtime is down or its probe
-     * failed.
-     */
-    private static DatumHealthContributors.Status status(PdfService service, PdfRuntime runtime) {
-        Map<String, Object> details = new LinkedHashMap<>();
-        details.put("engine", runtime.engine().id());
-        details.put("engineMode", runtime.engine().mode());
-        String permanent = runtime.permanentlyUnavailable();
-        if (permanent != null) {
-            details.put("available", false);
-            details.put("reason", permanent);
-            return DatumHealthContributors.Status.up(details);
+        /**
+         * What {@link PdfService} asks of the runtime, adapted from the sandbox's (asked afresh on every call). Replaceable by an
+         * application's own {@link PdfRuntime} bean; the host's {@code PdfKernelDecorator} beans and Datum's {@code datum.pdf.run}
+         * observation are applied to whichever bean exists, this default (the runtime wrapped its kernels itself) or a replacement
+         * ({@link #datumReplacementPdfRuntimeDecorator}), so a replacement can never skip them.
+         */
+        @Bean
+        @ConditionalOnMissingBean
+        PdfRuntime datumPdfRuntime(DatumSandbox runtime) {
+            return PdfRuntime.of(runtime);
         }
-        try {
-            service.requireAvailable();
-        } catch (RuntimeException e) {
-            return DatumHealthContributors.Status.down(
-                    e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage());
+
+        /**
+         * The wrapping step for a replacement {@link PdfRuntime} bean: its program goes through the runtime's PDF chain (Datum's
+         * observation, then the {@code PdfKernelDecorator} beans in order), once per kernel. The default bean is left alone. A static
+         * bean method with a lazy provider, so the post-processor does not pull the runtime in early.
+         */
+        @Bean
+        static BeanPostProcessor datumReplacementPdfRuntimeDecorator(ObjectProvider<DatumSandbox> runtime) {
+            return new ReplacementPdfRuntimeDecorator(runtime);
         }
-        details.put("available", true);
-        details.put("signing", service.signer() != null);
-        details.put("sealing", service.sealPreset().enabled());
-        return DatumHealthContributors.Status.up(details);
     }
 
-    private static TimestampClient timestampClient(PdfSettings.Tsa tsa, TsaTransport transport) {
-        TimestampClient.Credentials credentials = null;
-        if (tsa.bearerToken() != null && !tsa.bearerToken().isBlank()) {
-            credentials = new TimestampClient.Bearer(tsa.bearerToken());
-        } else if (tsa.basicUser() != null && !tsa.basicUser().isBlank()) {
-            credentials =
-                    new TimestampClient.Basic(tsa.basicUser(), tsa.basicPassword() == null ? "" : tsa.basicPassword());
+    /**
+     * The server's signer and what verification judges signatures by: the trust signers are placed against, the trust
+     * policy and the verifier that completes {@code POST /pdf/verify}.
+     */
+    @Configuration(proxyBeanMethods = false)
+    @Order(4)
+    static class SigningConfiguration {
+
+        /**
+         * The server's signer, when {@code datum.pdf.signing.ssl-bundle} names a Spring Boot SSL bundle. The start fails if the key
+         * cannot be read.
+         */
+        @Bean
+        @ConditionalOnMissingBean(PdfSigner.class)
+        @ConditionalOnProperty(prefix = "datum.pdf.signing", name = "ssl-bundle")
+        PdfSigner datumPdfSigner(DatumPdfProperties properties, ObjectProvider<SslBundles> bundles) {
+            String bundle = properties.getSigning().getSslBundle();
+            if (bundle == null) {
+                // An empty ssl-bundle is unset: no server signer.
+                return null;
+            }
+            SigningBundles.Lookup found = SigningBundles.key(bundles, bundle, "datum.pdf.signing.ssl-bundle");
+            if (found.problem() != null) {
+                throw new IllegalArgumentException(found.problem());
+            }
+            SigningBundles.Key key = found.key();
+            try {
+                return KeyStorePdfSigner.fromKeyStore(key.store(), key.alias(), key.password());
+            } catch (IllegalArgumentException e) {
+                throw new DatumConfigurationException(
+                        "datum.pdf.signing.ssl-bundle",
+                        "datum.pdf.signing.ssl-bundle (the bundle \"" + bundle + "\"): " + e.getMessage(),
+                        e);
+            }
         }
-        try {
-            return new TimestampClient(
-                    URI.create(tsa.url().strip()),
-                    tsa.timeout(),
-                    credentials,
-                    transport == null ? new JdkTsaTransport() : transport,
-                    tsa.policy());
-        } catch (IllegalArgumentException e) {
-            throw new DatumConfigurationException(
-                    "datum.pdf.signing.tsa", "datum.pdf.signing.tsa: " + e.getMessage(), e);
+
+        /**
+         * What verification places signers against: the current signer (added by the service), the certificates the
+         * server signed with before a rotation, the trust anchors, and the timestamp authority's own certificates
+         * (the current one and {@code datum.tsa.retired-certificates}).
+         *
+         * <p>The retired timestamp certificates are the ones the timestamp server publishes: with
+         * the server on, its {@link TsaCertificates} bean's retired chains, so the list {@code /tsa/certificates} serves is the
+         * list this verifier places, also when an application replaced that bean (its chains from a key vault, the property
+         * empty); without that bean but with a {@link TsaSettings} bean, the settings' entries; on a PDF-only host, the
+         * property. Each entry read here is a location as {@link SpringResources#location} takes it, a bare path being a file,
+         * as the timestamp server reads the same entries; handing a bare path to the resource loader made it a class-path or
+         * servlet-context resource, and a host with both modules on did not start.
+         */
+        @Bean
+        @ConditionalOnMissingBean
+        PdfTrust datumPdfTrust(
+                PdfSettings settings,
+                ObjectProvider<Clock> clock,
+                ObjectProvider<TsaKeyMaterial> tsaKeys,
+                ObjectProvider<TsaCertificates> tsaCertificates,
+                ObjectProvider<TsaSettings> tsaSettings,
+                Environment environment,
+                ResourceLoader resources) {
+            PdfSettings.Signing signing = settings.signing();
+            List<X509Certificate> retired =
+                    PdfSettings.certificates("datum.pdf.signing.retired-certificates", signing.retiredCertificates());
+            List<X509Certificate> anchors =
+                    PdfSettings.certificates("datum.pdf.signing.trust-anchors", signing.trustAnchors());
+            List<X509Certificate> retiredTsa = new ArrayList<>();
+            TsaCertificates published = tsaCertificates.getIfAvailable();
+            if (published != null) {
+                published.retired().forEach(retiredTsa::addAll);
+            } else {
+                // A PEM resource per entry, as the timestamp server's /tsa/certificates serves them.
+                TsaSettings tsa = tsaSettings.getIfAvailable();
+                List<String> locations = tsa != null
+                        ? tsa.retiredCertificates()
+                        : Binder.get(environment)
+                                .bind("datum.tsa.retired-certificates", Bindable.listOf(String.class))
+                                .orElse(List.of());
+                for (String location : locations) {
+                    retiredTsa.addAll(PdfSettings.certificates(
+                            "datum.tsa.retired-certificates",
+                            SpringResources.handle(SpringResources.location(resources, location))));
+                }
+            }
+            TsaKeyMaterial keys = tsaKeys.getIfAvailable();
+            return new PdfTrust(
+                    List::of,
+                    retired,
+                    anchors,
+                    () -> {
+                        List<X509Certificate> site = new ArrayList<>(retiredTsa);
+                        if (keys != null) {
+                            try {
+                                TsaKey key = keys.load();
+                                site.add(0, key.leaf());
+                            } catch (TsaKeyException e) {
+                                // The authority has no usable key now: its older certificates still place the tokens it
+                                // made.
+                                LOG.debug("Datum PDF: the timestamp authority has no usable key ({}).", e.getMessage());
+                            }
+                        }
+                        return site;
+                    },
+                    clock.getIfAvailable(Clock::systemUTC));
+        }
+
+        /**
+         * What makes a signer or a timestamp authority {@code trusted}: the standard policy by default (the
+         * configured {@code datum.pdf.signing.trust-anchors}, no revocation checking, every chain judged now). An application bean replaces it: its own anchors, revocation checking through the JDK's
+         * PKIX revocation checker, chains judged at the signing time a trusted timestamp proves. The verify report names it.
+         */
+        @Bean
+        @ConditionalOnMissingBean
+        PdfTrustPolicy datumPdfTrustPolicy() {
+            return PdfTrustPolicy.standard();
+        }
+
+        /**
+         * The verifier that completes {@code POST /pdf/verify}: the trust above with the server's own signing
+         * certificate as a site signer, judged under the trust policy. An application's {@link PdfVerifier} (a subclass that
+         * logs or adds to the report) replaces it; it is then used as given, and should build its trust with
+         * {@link PdfTrust#withSiteSigner} or this server's own seals verify as unknown (the service WARNs).
+         */
+        @Bean
+        @ConditionalOnMissingBean
+        PdfVerifier datumPdfVerifier(PdfTrust trust, PdfTrustPolicy policy, ObjectProvider<PdfSigner> signer) {
+            PdfSigner server = signer.getIfAvailable();
+            return new PdfVerifier(
+                    server == null ? trust : trust.withSiteSigner(server.leaf()), policy, DatumJson.mapper());
+        }
+    }
+
+    /** The named timestamp server's client, when the application has no {@link Timestamper} of its own. */
+    @Configuration(proxyBeanMethods = false)
+    @Order(5)
+    static class TimestampConfiguration {
+
+        /**
+         * The named timestamp server's client, {@code datum.pdf.signing.tsa.*}, built only when the application has no
+         * {@link Timestamper} of its own: a qualified or custom authority is a {@code Timestamper} bean, and then this
+         * client is not made and the URL is not read. The timestamp module's in-process {@link TimestampAuthority} is a
+         * {@code Timestamper} too, but it is the fallback below a named server, not an application's choice, so it does not
+         * count here. Every request carries {@code datum.pdf.signing.tsa.policy} as its {@code reqPolicy} when that is set.
+         *
+         * <p>The URL is read from the {@link PdfSettings} bean, not from the property, so an application's own settings bean
+         * that names a server gets its client (overriding a settings bean is real), and one that names none wins
+         * over the property and gets none. A condition cannot read a bean, so the test is in the method: no server is a null
+         * bean, which {@code ObjectProvider} skips.
+         */
+        @Bean
+        @ConditionalOnMissingBean(value = Timestamper.class, ignored = TimestampAuthority.class)
+        TimestampClient datumPdfTimestampClient(PdfSettings settings, ObjectProvider<TsaTransport> transport) {
+            PdfSettings.Tsa tsa = settings.signing().tsa();
+            if (tsa.url() == null || tsa.url().isBlank()) {
+                return null;
+            }
+            return timestampClient(tsa, transport.getIfAvailable());
+        }
+
+        private static TimestampClient timestampClient(PdfSettings.Tsa tsa, TsaTransport transport) {
+            TimestampClient.Credentials credentials = null;
+            if (tsa.bearerToken() != null && !tsa.bearerToken().isBlank()) {
+                credentials = new TimestampClient.Bearer(tsa.bearerToken());
+            } else if (tsa.basicUser() != null && !tsa.basicUser().isBlank()) {
+                credentials = new TimestampClient.Basic(
+                        tsa.basicUser(), tsa.basicPassword() == null ? "" : tsa.basicPassword());
+            }
+            try {
+                return new TimestampClient(
+                        URI.create(tsa.url().strip()),
+                        tsa.timeout(),
+                        credentials,
+                        transport == null ? new JdkTsaTransport() : transport,
+                        tsa.policy());
+            } catch (IllegalArgumentException e) {
+                throw new DatumConfigurationException(
+                        "datum.pdf.signing.tsa", "datum.pdf.signing.tsa: " + e.getMessage(), e);
+            }
+        }
+    }
+
+    /** The {@link PdfService} itself, with the font faces its requests carry and the timestamp source it seals with. */
+    @Configuration(proxyBeanMethods = false)
+    @Order(6)
+    static class ServiceConfiguration {
+
+        /**
+         * The font faces a request carries: DejaVu from datum-programs through this binding's class loader. An
+         * application bean replaces them (its own faces, a pack read from elsewhere); {@code datum.pdf.fonts} still names which
+         * pack of the faces a request carries.
+         */
+        @Bean
+        @ConditionalOnMissingBean
+        PdfFonts datumPdfFonts() {
+            return PdfFonts.fromClasspath(DatumPdfAutoConfiguration.class.getClassLoader());
+        }
+
+        @Bean
+        @ConditionalOnMissingBean
+        PdfService datumPdfService(
+                PdfRuntime runtime,
+                PdfSettings settings,
+                DatumPdfVerifyProperties verify,
+                ObjectProvider<PdfSigner> signer,
+                PdfVerifier verifier,
+                PdfFonts fonts,
+                ObjectProvider<Timestamper> timestampers,
+                ObjectProvider<TimestampAuthority> authority,
+                ObjectProvider<PdfRequestCustomizer> customizers,
+                ObjectProvider<PdfResultValidator> validators,
+                ObjectProvider<Clock> clock,
+                ObjectProvider<DatumEventPublisher> publisher,
+                ApplicationEventPublisher events,
+                ObjectProvider<com.argusvane.datum.core.observation.DatumObservations> observations,
+                ObjectProvider<com.argusvane.datum.core.assets.HostBindings> bindings) {
+            PdfSigner server = signer.getIfAvailable();
+            SealPreset preset = settings.sealPreset();
+            PdfService.Builder builder = PdfService.builder()
+                    .runtime(runtime)
+                    .fonts(fonts)
+                    .defaultFonts(settings.fontPack())
+                    // The framework's order (@Order, Ordered, @Priority); equal orders keep registration order.
+                    .customizers(customizers.orderedStream().toList())
+                    // The application's PdfResultValidator beans, in the same order rule.
+                    .validators(validators.orderedStream().toList())
+                    // datum.bindings.*: a form's binding suggests the PDF theme its PDF carries as the request's host
+                    // theme; none, none.
+                    .bindings(bindings.getIfAvailable())
+                    .signer(server)
+                    .seal(preset)
+                    .verifier(verifier)
+                    .verifyMaxBytes(verifyMaxBytes(settings, verify))
+                    .events(SpringEventPublisher.of(publisher, events))
+                    // datum.pdf per operation, under the HTTP request's observation; none without a registry.
+                    .observations(
+                            observations.getIfAvailable(com.argusvane.datum.core.observation.DatumObservations::none))
+                    .clock(clock.getIfAvailable(Clock::systemUTC));
+            // The application's own Timestamper first (a qualified or custom authority), else the named server's client
+            // (a
+            // bean
+            // made only when there is none of the application's), else the in-process authority.
+            Timestamper chosen = timestamper(timestampers);
+            if (chosen != null) {
+                builder.timestamper(
+                        chosen,
+                        chosen instanceof TimestampClient client ? client.url().toString() : "custom");
+                if (!(chosen instanceof TimestampClient)) {
+                    unusedTimestampSettings(settings.signing().tsa());
+                }
+            } else if (authority.getIfAvailable() != null) {
+                builder.timestamper(authority.getObject(), "site");
+            }
+            PdfService service = builder.build();
+            if (preset.timestamp() && service.timestampSource().isEmpty()) {
+                LOG.warn(
+                        "Datum PDF: datum.pdf.seal.timestamp is on but no timestamp source is configured (datum.pdf.signing.tsa.url or a "
+                                + "TimestampAuthority bean): seals are made without a timestamp.");
+            }
+            if (!preset.enabled()) {
+                LOG.info("Datum PDF: issued PDFs are not sealed (datum.pdf.seal.enabled is off).");
+            }
+            return service;
+        }
+
+        /**
+         * The verify route's cap: {@code datum.runtime.verify-max-bytes} wins when the application set it, whatever
+         * {@link PdfSettings} bean is in use (an application's own bean keeps the cap the property gives); otherwise the settings bean's own. The default settings bean has folded the property in already
+         * (and logged its clamp), so a cap that matches it needs no second WARN.
+         */
+        private static long verifyMaxBytes(PdfSettings settings, DatumPdfVerifyProperties verify) {
+            if (!verify.wasSet() || verify.getVerifyMaxBytes() == null) {
+                return settings.verifyMaxBytes();
+            }
+            long bounded =
+                    PdfSettings.clampVerifyMaxBytes(verify.getVerifyMaxBytes().toBytes(), message -> {});
+            return bounded == settings.verifyMaxBytes() ? bounded : verify.toBytes();
+        }
+
+        /**
+         * Says which {@code datum.pdf.signing.tsa.*} settings the application's own Timestamper leaves unused: the
+         * URL and the credentials at INFO, the reqPolicy at WARN, because an operator who names a policy (a qualified service's)
+         * would otherwise believe it is asked for while the tokens are issued under whatever policy the bean uses.
+         */
+        private static void unusedTimestampSettings(PdfSettings.Tsa tsa) {
+            List<String> unused = new ArrayList<>();
+            if (named(tsa.url())) {
+                unused.add("url");
+            }
+            if (named(tsa.bearerToken())) {
+                unused.add("bearer-token");
+            }
+            if (named(tsa.basicUser()) || named(tsa.basicPassword())) {
+                unused.add("basic-user/basic-password");
+            }
+            if (named(tsa.policy())) {
+                LOG.warn(
+                        "Datum PDF: seals are timestamped by the application's Timestamper bean, which does not use "
+                                + "datum.pdf.signing.tsa.policy ({}): the tokens carry the policy that bean asks for, if any.",
+                        tsa.policy());
+            }
+            if (!unused.isEmpty()) {
+                LOG.info(
+                        "Datum PDF: seals are timestamped by the application's Timestamper bean; datum.pdf.signing.tsa.{} not used.",
+                        String.join(", datum.pdf.signing.tsa.", unused) + (unused.size() == 1 ? " is" : " are"));
+            }
+        }
+
+        private static boolean named(String value) {
+            return value != null && !value.isBlank();
+        }
+
+        /**
+         * The {@link Timestamper} beans other than the in-process authority: none (null), one, or the primary among several
+         * ({@code ObjectProvider.getIfUnique}, Spring's rule); several with no primary stop the start rather than seal with
+         * a guess.
+         */
+        private static Timestamper timestamper(ObjectProvider<Timestamper> timestampers) {
+            List<Timestamper> named = timestampers
+                    .orderedStream()
+                    .filter(one -> !(one instanceof TimestampAuthority))
+                    .toList();
+            if (named.size() <= 1) {
+                return named.isEmpty() ? null : named.get(0);
+            }
+            Timestamper primary = timestampers.getIfUnique();
+            if (primary != null && !(primary instanceof TimestampAuthority)) {
+                return primary;
+            }
+            throw new IllegalStateException("Datum PDF: " + named.size()
+                    + " Timestamper beans could seal PDFs; define one, or mark one @Primary.");
+        }
+    }
+
+    /** The {@code pdf} health check and capability, over the service bean (the application's own included). */
+    @Configuration(proxyBeanMethods = false)
+    @Order(7)
+    static class MonitoringConfiguration {
+
+        /** The {@code pdf} health check ({@code datum/pdf}), over the service bean, the application's own included. */
+        @Bean
+        DatumHealthCheck datumPdfHealthCheck(PdfService service, PdfRuntime runtime) {
+            return DatumHealthCheck.of("pdf", () -> status(service, runtime));
+        }
+
+        /** The {@code pdf} capability ({@code signing}, {@code seal}, {@code timestamp} in {@code info.datum}), over the service bean. */
+        @Bean
+        DatumCapability datumPdfCapability(PdfService service) {
+            return DatumCapability.of("pdf")
+                    .withDetail("signing", () -> service.signer() != null)
+                    .withDetail("seal", () -> service.sealPreset().enabled())
+                    .withDetail("timestamp", () -> switch (service.timestampSource()) {
+                        case "" -> "none";
+                        case "site" -> "site";
+                        case "custom" -> "custom";
+                        default -> "server";
+                    });
+        }
+
+        /**
+         * UP while PDFs can be made now (no run: the cached ABI gate). A permanent platform fact (the bytecode runner, no
+         * PDF program) is UP with {@code available:false} and the reason: DOWN is for outages, and would make a readiness
+         * probe restart a pod for ever where nothing can fix it. DOWN, naming why, when the runtime is down or its probe
+         * failed.
+         */
+        private static DatumHealthContributors.Status status(PdfService service, PdfRuntime runtime) {
+            Map<String, Object> details = new LinkedHashMap<>();
+            details.put("engine", runtime.engine().id());
+            details.put("engineMode", runtime.engine().mode());
+            String permanent = runtime.permanentlyUnavailable();
+            if (permanent != null) {
+                details.put("available", false);
+                details.put("reason", permanent);
+                return DatumHealthContributors.Status.up(details);
+            }
+            try {
+                service.requireAvailable();
+            } catch (RuntimeException e) {
+                return DatumHealthContributors.Status.down(
+                        e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage());
+            }
+            details.put("available", true);
+            details.put("signing", service.signer() != null);
+            details.put("sealing", service.sealPreset().enabled());
+            return DatumHealthContributors.Status.up(details);
         }
     }
 }
