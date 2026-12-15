@@ -100,7 +100,6 @@ import {
   type TranslationPrefix
 } from "../../core/localization/translations.js";
 import {
-  JOURNEY_END,
   PRESENTATION_REFERENCE_TYPE,
   PRESENTATION_VALUE_TYPE,
   findJourney,
@@ -147,7 +146,6 @@ import type {
   BuilderModeInspection,
   BuilderInspectorAction,
   BuilderModeRules,
-  BuilderModeWays,
   BuilderModeTryIt,
   BuilderPrintSession
 } from "../web-component/shell/builder-modes.js";
@@ -159,12 +157,7 @@ import {
   type BuilderTextKey,
   type BuilderTextOptions
 } from "../logic/builder-texts.js";
-import {
-  registerLogicJourneyHost,
-  type LogicJourneyHost,
-  type LogicOpenRequest,
-  type LogicRouteRef
-} from "../logic/logic-journey-host.js";
+import { registerLogicJourneyHost } from "../logic/logic-journey-host.js";
 import { appliedStep, formStepsOnPage } from "../history/form-steps-on-page.js";
 import { formTranslationsOf, ownNodeIdsOf, rewriteFormTranslations, setJourneyDefaults } from "./journey-texts.js";
 import {
@@ -207,13 +200,11 @@ import type {
   JourneyStepView
 } from "./journey-designer.js";
 import {
-  JOURNEY_CONTENT_SLOT,
   JOURNEY_FIELD_TYPE,
   JOURNEY_PAGE_TYPE,
   JOURNEY_PAGES_SLOT,
   JOURNEY_ROOT_TYPE,
   JOURNEY_ROUTE_TYPE,
-  JOURNEY_ROUTES_SLOT,
   JourneyModeModel,
   journeyChange,
   journeyHasOnePage,
@@ -221,7 +212,7 @@ import {
 } from "./journey-mode-model.js";
 import { journeyOwnNodeIds, journeyPageIds, journeyRenameEdits, journeyTreeOwnIds } from "./journey-references.js";
 
-import { collectNodes, walkNodes } from "../../core/tree/walk.js";
+import { collectNodes } from "../../core/tree/walk.js";
 import { loadChunk } from "../retrying-import.js";
 // The id lives with the mode's loader, so naming the mode never carries the mode.
 import { JOURNEY_BUILDER_MODE } from "./journey-mode-loader.js";
@@ -232,6 +223,7 @@ import { Listeners } from "../listeners.js";
 import { PRUNED_KEPT, PrunedTranslations, underPrefix } from "../pruned-translations.js";
 import { idleRoot, journeyNodeAfterRemoval, writtenPages, pageRenames } from "./journey-mode-entry.js";
 import type { JourneyEntry } from "./journey-mode-entry.js";
+import { JourneyLogicRules } from "./journey-logic-rules.js";
 import { JourneyTryRunner, TRY_MAP_SLOT, type TryCanvas } from "./journey-try-runner.js";
 
 export { journeyNodeAfterRemoval } from "./journey-mode-entry.js";
@@ -537,9 +529,6 @@ export const JOURNEY_BUILDER_MODE_STYLES = `
   .journey-load-note { margin: var(--db-space-6) auto; max-width: min(420px, calc(var(--db-shell-w, 100vw) - 32px)); color: var(--db-ink-muted); font-size: var(--db-text-sm); text-align: center; }
 `;
 
-/** How long a request for the Logic editor waits for a surface that is still loading. */
-const LOGIC_REQUEST_LIFE_MS = 10_000;
-
 /** The id of the Step view inspector's "Ask differently here…" (`data-inspector-mode-action`). */
 export const ASK_DIFFERENTLY_ACTION = "ask-differently";
 
@@ -630,12 +619,6 @@ class JourneyBuilderModeImpl implements JourneyBuilderMode {
   private seedOpensAsJourney = false;
   /** Set while the mode pushes an edit into an open tree itself (a rename), so the tree's own change is not reported twice. */
   private syncing = false;
-  /**
-   * Set while a step of the form's history that a Logic write recorded ({@link withFormStep})
-   * steps the journey's own controller: the form's step is that change's follow-up, so the
-   * journey's change writes none of its own.
-   */
-  private steppingLogic = false;
   /** The form's committed tree, read once per form change. */
   private formRootMemo: ComponentNode | undefined;
   /** Which form components a condition may read, per form change. */
@@ -645,14 +628,8 @@ class JourneyBuilderModeImpl implements JourneyBuilderMode {
   private readonly formOff: () => void;
   /** The Logic workspace's way to edit this mode's Go to rules (`logic-journey-host.ts`), registered under the form's controller. */
   private readonly logicOff: () => void;
-  private readonly logicListeners = new Listeners();
-  private readonly logicOpenListeners = new Listeners<[LogicOpenRequest]>();
-  /** What the Logic host last reported to its listeners, and the number it reads as its version. */
-  private logicSeen: { configuration: unknown; ready: boolean } | undefined;
-  private logicVersion = 0;
-  private logicMemo: { configuration: unknown; journeys: Journey[] } | undefined;
-  /** A request from the map made while no Logic surface was listening: held a few seconds for the one the workspace is loading. */
-  private logicPending: { request: LogicOpenRequest; at: number } | undefined;
+  /** The Go to rules as the Logic workspace edits them, and the ways to it from the map and the Logic tab. */
+  private readonly logic: JourneyLogicRules;
 
   private addHost: HTMLElement | undefined;
   private addPopover: JourneyAddPopover | undefined;
@@ -718,6 +695,19 @@ class JourneyBuilderModeImpl implements JourneyBuilderMode {
     this.given = options.journey;
     this.model = new JourneyModeModel(options.journey, options.journeyId);
     this.seedOpensAsJourney = isRecord(options.journey) && options.journey.opensAs === "journey";
+    this.logic = new JourneyLogicRules({
+      options,
+      model: this.model,
+      entries: this.entries,
+      designer: () => this.designer,
+      ready: () => this.logicReady(),
+      ensureDesigner: () => this.ensureDesigner(),
+      entry: (journeyId) => this.logicEntry(journeyId),
+      builtEntry: () => this.builtEntry(),
+      formRoot: () => this.formRoot(),
+      blockCommand: (before, after) => this.blockCommand(before, after),
+      context: () => this.context
+    });
     this.runner = new JourneyTryRunner({
       options,
       designer: () => this.designer,
@@ -747,7 +737,7 @@ class JourneyBuilderModeImpl implements JourneyBuilderMode {
       fieldOptions: (nodeId) => this.ruleFieldOptions(nodeId),
       formulaFields: (nodeId) => this.ruleFormulaFields(nodeId),
       // A step's Logic tab lists its Go to rules, each opened in the Logic editor.
-      ways: (nodeId) => this.stepWays(nodeId),
+      ways: (nodeId) => this.logic.stepWays(nodeId),
       note: (nodeId) => {
         const type = this.builtEntry()?.controller.editedNode(nodeId)?.type;
         if (type === PRESENTATION_VALUE_TYPE) {
@@ -806,7 +796,7 @@ class JourneyBuilderModeImpl implements JourneyBuilderMode {
       // A form step made while a journey is on the page (a test removed, an edit in the Step view, whose own history is asked first).
       this.formSteps.heard(event);
     });
-    this.logicOff = registerLogicJourneyHost(options.form, this.logicHost());
+    this.logicOff = registerLogicJourneyHost(options.form, this.logic.journeyHost());
     // A presentation's own nodes and its pages keep their ids: the form neither makes one for a
     // new component nor renames one onto it, which would leave the own entry unusable (rule A)
     // or the page under a component's id (`page.id-is-component-id`).
@@ -929,7 +919,7 @@ class JourneyBuilderModeImpl implements JourneyBuilderMode {
         () => {
           this.authoringReady = true;
           // The Go to rules in Logic become editable now.
-          this.notifyLogic();
+          this.logic.notify();
         },
         (error: unknown) => {
           this.authoringLoad = undefined;
@@ -990,9 +980,8 @@ class JourneyBuilderModeImpl implements JourneyBuilderMode {
       entry.unsubscribe();
     }
     this.entries.clear();
-    // A rule the map asked Logic to open is a rule of the journeys replaced: Logic must not open
-    // whatever now sits at that journey, step and route.
-    this.logicPending = undefined;
+    // A rule the map asked Logic to open is a rule of the journeys replaced.
+    this.logic.dropPending();
     // Another definition: Try it ends, its journey dropped first, so none of the answers given to
     // the form it replaced are handed back to the canvas.
     const run = this.runner.run;
@@ -2195,44 +2184,6 @@ class JourneyBuilderModeImpl implements JourneyBuilderMode {
     );
   }
 
-  /**
-   * The form components a route's condition can read as answered: those asked on the page at `at`
-   * in the entry's tree and the pages before it (a route is tried once its page is on the path),
-   * each with all it holds. A question listed as a layout stands for everything inside it, as the
-   * path engine's ownership does.
-   */
-  private askedThroughPage(entry: JourneyEntry, at: number): readonly string[] {
-    const pages = entry.controller.previewSnapshot().children?.[JOURNEY_PAGES_SLOT] ?? [];
-    const listed = new Set<string>();
-    const collect = (node: ComponentNode): void => {
-      const configuration = asRecord(node.configuration);
-      for (const key of ["componentId", "fills"]) {
-        const value = configuration[key];
-        if (typeof value === "string" && value !== "") {
-          listed.add(value);
-        }
-      }
-    };
-    for (const page of pages.slice(0, at + 1)) {
-      (page.children?.[JOURNEY_CONTENT_SLOT] ?? []).forEach((node) => walkNodes(node, collect));
-    }
-    // Each listed component with all it holds.
-    const found = new Set<string>();
-    const walk = (node: ComponentNode, inside: boolean): void => {
-      const within = inside || listed.has(node.id);
-      if (within) {
-        found.add(node.id);
-      }
-      for (const group of Object.values(node.children ?? {})) {
-        for (const child of group) {
-          walk(child, within);
-        }
-      }
-    };
-    walk(this.formRoot(), false);
-    return [...found];
-  }
-
   private locale(): string {
     return this.options.form.currentLocale();
   }
@@ -2646,7 +2597,7 @@ class JourneyBuilderModeImpl implements JourneyBuilderMode {
 
   /** Tells the shell what moved: the documents, the Form panel's rows, the bar's count. */
   private syncControls(): void {
-    this.notifyLogic();
+    this.logic.notify();
     this.syncViews();
     this.syncPanels();
     const documents = this.signatureOfDocuments();
@@ -2931,7 +2882,7 @@ class JourneyBuilderModeImpl implements JourneyBuilderMode {
     // an edit whose follow-up is the form's next entry that way steps that entry, which puts the
     // entries and the block back as they were (the block already reads as the tree, so its part
     // writes nothing), and writes no entry over a catalog step held under it.
-    if (!entry.step?.stepping(this.options.form) && !this.steppingLogic) {
+    if (!entry.step?.stepping(this.options.form) && !this.logic.stepping) {
       this.formSteps.followUp(entry.controller, event.historyStep, () =>
         this.followTranslations(
           listed,
@@ -3365,21 +3316,9 @@ class JourneyBuilderModeImpl implements JourneyBuilderMode {
     }
   }
 
-  // --- Go to rules in the Logic workspace -------------------
+  // --- Go to rules in the Logic workspace (journey-logic-rules.ts) -------------------
 
-  /** Tells the Logic surface the journeys moved, or that its writes can run now. A listener is told once per change. */
-  private notifyLogic(): void {
-    const configuration = this.model.configuration;
-    const ready = this.logicReady();
-    const seen = this.logicSeen;
-    if (seen !== undefined && seen.configuration === configuration && seen.ready === ready) {
-      return;
-    }
-    this.logicSeen = { configuration, ready };
-    this.logicVersion += 1;
-    this.logicListeners.notify();
-  }
-
+  /** Whether the Logic surface's writes can run: the designer and the page-only fields in, the mode not disposed of. */
   private logicReady(): boolean {
     return this.designer !== undefined && this.authoringReady && !this.disposed;
   }
@@ -3396,364 +3335,6 @@ class JourneyBuilderModeImpl implements JourneyBuilderMode {
       this.build(entry, journey, designer);
     }
     return entry;
-  }
-
-  /** The nodes a written route stands for: its page's and its own, and the route nodes of the page in tree order (written or not). */
-  private locateRoute(
-    entry: JourneyEntry,
-    ref: Pick<LogicRouteRef, "pageId"> & { routeIndex?: number | undefined }
-  ):
-    | {
-        pageNode: ComponentNode;
-        routeNodeId: string | undefined;
-        treeRoutes: ComponentNode[];
-        placed: { nodeId: string; pageId: string; routes: readonly string[] };
-      }
-    | undefined {
-    const placed = entry.design?.view().check.placement.pages.find((page) => page.pageId === ref.pageId);
-    if (!placed) {
-      return undefined;
-    }
-    const tree = entry.controller.snapshot();
-    const pageNode = (tree.children?.[JOURNEY_PAGES_SLOT] ?? []).find((node) => node.id === placed.nodeId);
-    if (!pageNode) {
-      return undefined;
-    }
-    const treeRoutes = (pageNode.children?.[JOURNEY_ROUTES_SLOT] ?? []).filter(
-      (node) => node.type === JOURNEY_ROUTE_TYPE
-    );
-    const routeNodeId = ref.routeIndex !== undefined ? placed.routes[ref.routeIndex] : undefined;
-    return {
-      pageNode,
-      routeNodeId: routeNodeId !== undefined && routeNodeId !== "" ? routeNodeId : undefined,
-      treeRoutes,
-      placed
-    };
-  }
-
-  /** A page id of the journey, or the end, as the node id a route stores; `undefined` for a page the journey does not have. */
-  private routeTargetNode(entry: JourneyEntry, to: string): string | undefined {
-    if (to === JOURNEY_END) {
-      return JOURNEY_END;
-    }
-    const placed = entry.design?.view().check.placement.pages.find((page) => page.pageId === to);
-    return placed !== undefined && placed.nodeId !== "" ? placed.nodeId : undefined;
-  }
-
-  /** The host the Logic workspace edits this mode's Go to rules through; the controller's own undo takes each write back whole. */
-  private logicHost(): LogicJourneyHost {
-    const blank = (when: unknown): boolean =>
-      when === undefined || when === null || (typeof when === "string" && when.trim() === "");
-    return {
-      version: () => this.logicVersion,
-      journeys: () => {
-        const configuration = this.model.configuration;
-        const memo = this.logicMemo;
-        if (memo !== undefined && memo.configuration === configuration) {
-          return memo.journeys;
-        }
-        const journeys = this.model.journeys;
-        this.logicMemo = { configuration, journeys };
-        return journeys;
-      },
-      ready: () => this.logicReady(),
-      prepare: () =>
-        this.ensureDesigner().then(
-          () => {
-            this.notifyLogic();
-            return this.logicReady();
-          },
-          () => false
-        ),
-      subscribe: (listener) => this.logicListeners.add(listener),
-      select: (ref) => {
-        const entry = this.logicEntry(ref.journeyId);
-        const found = entry ? this.locateRoute(entry, ref) : undefined;
-        const nodeId = found?.routeNodeId ?? found?.pageNode.id;
-        if (entry && nodeId !== undefined && entry.controller.selectedComponentId() !== nodeId) {
-          entry.controller.select(nodeId);
-        }
-      },
-      update: (ref, change) =>
-        this.withFormStep(() => {
-          const entry = this.logicEntry(ref.journeyId);
-          const found = entry ? this.locateRoute(entry, ref) : undefined;
-          if (!entry || !found?.routeNodeId) {
-            return false;
-          }
-          const edits: Array<{ componentId: string; propertyPath: string; value: unknown }> = [];
-          if (change.to !== undefined) {
-            const to = this.routeTargetNode(entry, change.to);
-            if (to === undefined) {
-              return false;
-            }
-            edits.push({ componentId: found.routeNodeId, propertyPath: "to", value: to });
-          }
-          if (change.when !== undefined) {
-            edits.push({
-              componentId: found.routeNodeId,
-              propertyPath: "when",
-              value: change.when.trim() === "" ? undefined : change.when
-            });
-          }
-          if (edits.length > 0) {
-            entry.controller.setProperties(edits);
-          }
-          return true;
-        }),
-      create: (spec) =>
-        this.withFormStep(() => {
-          const entry = this.logicEntry(spec.journeyId);
-          const found = entry ? this.locateRoute(entry, { pageId: spec.pageId }) : undefined;
-          const to = entry ? this.routeTargetNode(entry, spec.to) : undefined;
-          if (!entry || !found || to === undefined) {
-            return undefined;
-          }
-          // Before the step's first rule with no condition, which would win over it for good; else last.
-          const committed = this.model.journeys
-            .find((journey) => journey.id === spec.journeyId)
-            ?.pages.find((page) => page.id === spec.pageId);
-          const firstBlank = (committed?.routes ?? []).findIndex((route) => blank(route.when));
-          const before = firstBlank >= 0 ? found.placed.routes[firstBlank] : undefined;
-          const index = before !== undefined ? found.treeRoutes.findIndex((node) => node.id === before) : -1;
-          const taken = new Set<string>(this.formIds());
-          walkNodes(entry.controller.snapshot(), (node) => {
-            taken.add(node.id);
-          });
-          let n = 1;
-          while (taken.has(`${JOURNEY_ROUTE_TYPE}_${n}`)) {
-            n += 1;
-          }
-          const id = `${JOURNEY_ROUTE_TYPE}_${n}`;
-          const node: ComponentNode = {
-            id,
-            type: JOURNEY_ROUTE_TYPE,
-            configuration: { to, ...(spec.when !== undefined && spec.when.trim() !== "" ? { when: spec.when } : {}) }
-          };
-          const result = entry.controller.insertComponents([
-            { node, parentId: found.pageNode.id, slotId: JOURNEY_ROUTES_SLOT, ...(index >= 0 ? { index } : {}) }
-          ]);
-          if (!result.ok) {
-            return undefined;
-          }
-          const routeIndex = this.locateRoute(entry, { pageId: spec.pageId })?.placed.routes.indexOf(id) ?? -1;
-          return routeIndex >= 0 ? { journeyId: spec.journeyId, pageId: spec.pageId, routeIndex } : undefined;
-        }),
-      move: (ref, delta) =>
-        this.withFormStep(() => {
-          const entry = this.logicEntry(ref.journeyId);
-          const found = entry ? this.locateRoute(entry, ref) : undefined;
-          const neighbour = found?.placed.routes[ref.routeIndex + delta];
-          if (!entry || !found?.routeNodeId || neighbour === undefined || neighbour === "") {
-            return undefined;
-          }
-          const at = found.treeRoutes.findIndex((node) => node.id === neighbour);
-          if (
-            at < 0 ||
-            !entry.controller.move(found.routeNodeId, {
-              parentId: found.pageNode.id,
-              slotId: JOURNEY_ROUTES_SLOT,
-              index: delta < 0 ? at : at + 1
-            })
-          ) {
-            return undefined;
-          }
-          return { journeyId: ref.journeyId, pageId: ref.pageId, routeIndex: ref.routeIndex + delta };
-        }),
-      remove: (ref) =>
-        this.withFormStep(() => {
-          const entry = this.logicEntry(ref.journeyId);
-          const found = entry ? this.locateRoute(entry, ref) : undefined;
-          if (!entry || !found?.routeNodeId) {
-            return false;
-          }
-          try {
-            entry.controller.remove(found.routeNodeId);
-            return true;
-          } catch (error) {
-            this.options.onError?.("The rule could not be removed", error);
-            return false;
-          }
-        }),
-      askedThrough: (journeyId, pageId) => {
-        const entry = this.logicEntry(journeyId);
-        const placed = entry?.design?.view().check.placement.pages.find((page) => page.pageId === pageId);
-        if (!entry || !placed) {
-          return undefined;
-        }
-        const at = (entry.controller.previewSnapshot().children?.[JOURNEY_PAGES_SLOT] ?? []).findIndex(
-          (node) => node.id === placed.nodeId
-        );
-        return at < 0 ? undefined : this.askedThroughPage(entry, at);
-      },
-      takePending: () => {
-        const pending = this.logicPending;
-        this.logicPending = undefined;
-        return pending !== undefined && Date.now() - pending.at < LOGIC_REQUEST_LIFE_MS ? pending.request : undefined;
-      },
-      onOpen: (listener) => this.logicOpenListeners.add(listener)
-    };
-  }
-
-  /**
-   * A write the Logic workspace makes on a journey's own controller, as a step of the form's
-   * history too. While Logic is on the page the form's controller is the one behind the bar's Undo,
-   * Ctrl+Z and `undo()`, which cannot reach the journey's: without this step an Undo there would
-   * quietly take back the last unrelated form edit and leave the rule as written. The step is the
-   * journeys' block as it stood before and after ({@link blockCommand}), put back by Undo and
-   * Redo; the journey's own Undo (in the Journeys mode) still takes the rule back there.
-   */
-  private withFormStep<T>(write: () => T): T {
-    const before = this.model.configuration;
-    const marks = new Map([...this.entries.values()].map((entry) => [entry, entry.controller.undoMark()] as const));
-    const result = write();
-    const after = this.model.configuration;
-    if (after !== before && !sameData(after, before)) {
-      // An entry the write made (a journey not opened before, built for it) had no mark: its
-      // history began empty, so any step on it now is the write's.
-      const written = [...this.entries.values()].find(
-        (entry) => entry.built && entry.controller.undoMark() !== marks.get(entry)
-      );
-      const block = this.blockCommand(before, after);
-      (this.options.form as { recordStep?(command: BuilderCommand): void }).recordStep?.(
-        written ? this.logicStep(written, block) : block
-      );
-    }
-    return result;
-  }
-
-  /**
-   * The form's step for a Logic write on `entry`'s controller: Undo and Redo step that
-   * controller's own entry for the write first, while it is still the entry on top of that
-   * history, as the Step view's history does (`step-history.ts`), then put the block back. The
-   * block then already reads as the journey's tree, so it writes nothing and the designer is not
-   * built again: the journey's undo history (an edit made before the write, the write itself to
-   * redo) survives the form's Undo. A journey edited since, or built again, is past reach: the
-   * block alone is put back, as before.
-   */
-  private logicStep(entry: JourneyEntry, block: BuilderCommand): BuilderCommand {
-    const controller = entry.controller;
-    const mark = controller.undoMark();
-    const reachable = (): boolean =>
-      entry.built && this.entries.get(entry.id) === entry && entry.controller === controller;
-    const step = (run: () => void): void => {
-      this.steppingLogic = true;
-      try {
-        run();
-      } finally {
-        this.steppingLogic = false;
-      }
-    };
-    let first = true;
-    return {
-      id: block.id,
-      execute: () => {
-        if (first) {
-          first = false;
-        } else if (reachable() && controller.redoMark() === mark) {
-          step(() => controller.redo());
-        }
-        block.execute();
-      },
-      undo: () => {
-        if (reachable() && controller.undoMark() === mark) {
-          step(() => controller.undo());
-        }
-        block.undo();
-      }
-    };
-  }
-
-  /**
-   * Whether the shell offers the Logic workspace (the `features` list, `hidden-workspaces`): the
-   * map's New rule and a click on a rule's label ask for it, and a shell that refuses leaves
-   * them dead, so the map does not offer them. A host that cannot say counts as offering it.
-   */
-  private logicAvailable(): boolean {
-    const host = this.context?.host as { availableWorkspaces?: () => readonly string[] } | undefined;
-    return typeof host?.availableWorkspaces !== "function" || host.availableWorkspaces().includes("logic");
-  }
-
-  /**
-   * Asks for the Logic workspace to edit a rule: heard at once by a surface on the page, else held
-   * a few seconds for the one the workspace is loading. The shell is asked for the workspace by the
-   * event a panel uses; a shell that has no Logic (the feature off) leaves the request to expire.
-   */
-  private requestLogic(request: LogicOpenRequest): void {
-    if (this.logicOpenListeners.size > 0) {
-      this.logicPending = undefined;
-      this.logicOpenListeners.notify(request);
-    } else {
-      this.logicPending = { request, at: Date.now() };
-    }
-    const root = this.context?.root;
-    if (typeof root?.dispatchEvent === "function") {
-      root.dispatchEvent(
-        new CustomEvent("builder-open-workspace", { bubbles: true, composed: true, detail: { workspace: "logic" } })
-      );
-    }
-  }
-
-  /** The map's click on a rule's label (or its stub): that Go to rule in the Logic editor. A route with no target yet is not a written rule, so only the selection happens. */
-  private openRuleFromMap(nodeId: string): void {
-    const selected = this.model.selected();
-    const entry = selected ? this.entries.get(selected.id) : undefined;
-    const placement = entry?.built ? entry.design?.view().check.placement.pages : undefined;
-    for (const page of placement ?? []) {
-      const routeIndex = page.routes.indexOf(nodeId);
-      if (routeIndex >= 0 && selected) {
-        this.requestLogic({ kind: "rule", ref: { journeyId: selected.id, pageId: page.pageId, routeIndex } });
-        return;
-      }
-    }
-  }
-
-  /**
-   * A step's Go to rules as its Logic tab lists them: each opens in the Logic editor as a
-   * click on its label on the map does, and New rule makes one to the next step, as the map's
-   * does. Without the Logic workspace they are listed with neither.
-   */
-  private stepWays(nodeId: string): BuilderModeWays | undefined {
-    const selected = this.model.selected();
-    const entry = this.builtEntry();
-    const view = entry?.controller.editedNode(nodeId)?.type === JOURNEY_PAGE_TYPE ? entry.design?.view() : undefined;
-    const rules = selected && view ? this.designer?.stepRules(view, nodeId, selected.id) : undefined;
-    if (!selected || !rules) {
-      return undefined;
-    }
-    const logic = this.logicAvailable();
-    const journeyId = selected.id;
-    const { pageId, next } = rules;
-    return {
-      note: rules.note,
-      rows: rules.rows.map(({ title, reads, routeIndex }) => ({
-        title,
-        ...(reads !== undefined ? { reads } : {}),
-        ...(logic && routeIndex !== undefined
-          ? { open: () => this.requestLogic({ kind: "rule", ref: { journeyId, pageId, routeIndex } }) }
-          : {})
-      })),
-      ...(logic && next !== undefined
-        ? {
-            newRule: {
-              label: rules.newRule,
-              run: () => this.requestLogic({ kind: "new", journeyId, pageId, to: next })
-            }
-          }
-        : {})
-    };
-  }
-
-  /** The map's New rule: a new Go to rule from the step to the next one, in the Logic editor, written when it is applied. */
-  private newRuleFromMap(fromNodeId: string, toNodeId: string): void {
-    const selected = this.model.selected();
-    const entry = selected ? this.entries.get(selected.id) : undefined;
-    const pages = entry?.built ? entry.design?.view().check.placement.pages : undefined;
-    const from = pages?.find((page) => page.nodeId === fromNodeId);
-    const to = pages?.find((page) => page.nodeId === toNodeId);
-    if (selected && from && to) {
-      this.requestLogic({ kind: "new", journeyId: selected.id, pageId: from.pageId, to: to.pageId });
-    }
   }
 
   /** The journey on the page's controller, when its designer is built: what the map selects through. */
@@ -3785,13 +3366,13 @@ class JourneyBuilderModeImpl implements JourneyBuilderMode {
         this.builtEntry()?.controller.requestSelect(nodeId);
       },
       // A rule's label opens the Go to rule in Logic, in the layout of any other rule.
-      onOpenRule: (nodeId) => this.openRuleFromMap(nodeId),
-      rulesEditable: () => this.logicAvailable(),
+      onOpenRule: (nodeId) => this.logic.openRuleFromMap(nodeId),
+      rulesEditable: () => this.logic.available(),
       // Open: the Step view on that step.
       onOpen: (nodeId) => this.openStep(nodeId, this.map !== undefined && holdsFocus(this.map.element)),
       edit: {
         addStep: (afterNodeId) => void this.builtEntry()?.controller.requestAddAfter(JOURNEY_PAGE_TYPE, afterNodeId),
-        newRule: (fromNodeId, toNodeId) => this.newRuleFromMap(fromNodeId, toNodeId),
+        newRule: (fromNodeId, toNodeId) => this.logic.newRuleFromMap(fromNodeId, toNodeId),
         moveStep: (nodeId, delta) => void this.builtEntry()?.controller.requestMoveBy(nodeId, delta),
         duplicateStep: (nodeId) => void this.builtEntry()?.controller.requestDuplicate(nodeId),
         deleteStep: (nodeId) => this.deleteStep(nodeId)
