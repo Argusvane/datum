@@ -13,7 +13,7 @@ import com.argusvane.datum.core.DatumException;
 import com.argusvane.datum.core.ProgramUnavailableException;
 import com.argusvane.datum.core.RequestTooLargeException;
 import com.argusvane.datum.core.canonical.CanonicalJson;
-import com.argusvane.datum.core.contracts.OptionItem;
+import com.argusvane.datum.core.contracts.sandbox.OptionItem;
 import com.argusvane.datum.forms.DefinitionService;
 import com.argusvane.datum.forms.FormNotFoundException;
 import com.argusvane.datum.forms.datasource.DataSourceOptions;

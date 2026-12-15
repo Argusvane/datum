@@ -1,6 +1,6 @@
 package com.argusvane.datum.ui.builder;
 
-import com.argusvane.datum.core.contracts.DefinitionProblem;
+import com.argusvane.datum.core.contracts.inspect.DefinitionProblem;
 import com.argusvane.datum.core.hooks.HookRefusedException;
 import com.argusvane.datum.forms.FormStoreReadOnlyException;
 import java.time.Instant;

@@ -383,7 +383,7 @@ class DatumFormsAutoConfigurationTest {
         java.util.Set<String> owned = java.util.Set.of(ids);
         return new DataSourceProvider() {
             @Override
-            public java.util.List<com.argusvane.datum.core.contracts.OptionItem> items(
+            public java.util.List<com.argusvane.datum.core.contracts.sandbox.OptionItem> items(
                     String id, String locale, java.security.Principal principal) {
                 return java.util.List.of();
             }

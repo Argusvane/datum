@@ -2,7 +2,7 @@ package com.argusvane.datum.forms.datasource;
 
 import com.argusvane.datum.core.DatumException;
 import com.argusvane.datum.core.canonical.CanonicalJson;
-import com.argusvane.datum.core.contracts.OptionItem;
+import com.argusvane.datum.core.contracts.sandbox.OptionItem;
 import com.argusvane.datum.forms.DataSourceNotFoundException;
 import com.argusvane.datum.forms.DataSourceUnavailableException;
 import java.nio.charset.StandardCharsets;

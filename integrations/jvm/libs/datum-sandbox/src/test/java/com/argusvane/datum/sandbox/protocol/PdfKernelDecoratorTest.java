@@ -3,7 +3,7 @@ package com.argusvane.datum.sandbox.protocol;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-import com.argusvane.datum.core.contracts.PdfCapabilitiesResponse;
+import com.argusvane.datum.core.contracts.pdf.PdfCapabilitiesResponse;
 import com.argusvane.datum.sandbox.wasi.RunOutput;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;

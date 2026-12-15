@@ -1,6 +1,6 @@
 package com.argusvane.datum.forms.datasource;
 
-import com.argusvane.datum.core.contracts.OptionItem;
+import com.argusvane.datum.core.contracts.sandbox.OptionItem;
 import java.security.Principal;
 import java.util.HashSet;
 import java.util.List;

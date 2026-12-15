@@ -6,7 +6,7 @@ import com.argusvane.datum.core.RequestTooLargeException;
 import com.argusvane.datum.core.assets.HostBindings;
 import com.argusvane.datum.core.canonical.CanonicalJson;
 import com.argusvane.datum.core.contracts.DatumJson;
-import com.argusvane.datum.core.contracts.PdfCapabilitiesResponse;
+import com.argusvane.datum.core.contracts.pdf.PdfCapabilitiesResponse;
 import com.argusvane.datum.core.observation.DatumObservationNames;
 import com.argusvane.datum.core.observation.DatumObservations;
 import com.argusvane.datum.pdf.verify.PdfTrust;

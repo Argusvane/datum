@@ -2,7 +2,7 @@ package com.argusvane.datum.sandbox.protocol;
 
 import com.argusvane.datum.core.contracts.ErrorsBody;
 import com.argusvane.datum.core.contracts.FieldError;
-import com.argusvane.datum.core.contracts.ValidationError;
+import com.argusvane.datum.core.contracts.sandbox.ValidationError;
 import java.util.ArrayList;
 import java.util.List;
 import org.jspecify.annotations.Nullable;

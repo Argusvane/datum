@@ -1,6 +1,6 @@
 package com.argusvane.datum.pdf.verify;
 
-import com.argusvane.datum.core.contracts.PdfAttachmentReport;
+import com.argusvane.datum.core.contracts.pdf.PdfAttachmentReport;
 import com.argusvane.datum.timestamp.TimestampToken;
 import com.argusvane.datum.timestamp.TsaCertificateRules;
 import java.security.GeneralSecurityException;

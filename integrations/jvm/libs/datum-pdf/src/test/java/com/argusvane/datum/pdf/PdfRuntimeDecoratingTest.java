@@ -3,7 +3,7 @@ package com.argusvane.datum.pdf;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatNullPointerException;
 
-import com.argusvane.datum.core.contracts.PdfCapabilitiesResponse;
+import com.argusvane.datum.core.contracts.pdf.PdfCapabilitiesResponse;
 import com.argusvane.datum.sandbox.protocol.HostOptions;
 import com.argusvane.datum.sandbox.protocol.PdfAbi;
 import com.argusvane.datum.sandbox.protocol.PdfKernel;

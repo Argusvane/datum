@@ -2,7 +2,7 @@ package com.argusvane.datum.ui.builder;
 
 import com.argusvane.datum.core.DatumConfigurationException;
 import com.argusvane.datum.core.DefinitionTooDeepException;
-import com.argusvane.datum.core.contracts.DefinitionProblem;
+import com.argusvane.datum.core.contracts.inspect.DefinitionProblem;
 import com.argusvane.datum.core.hooks.HookFindings;
 import com.argusvane.datum.core.hooks.HookProblem;
 import com.argusvane.datum.core.hooks.HookRefusedException;

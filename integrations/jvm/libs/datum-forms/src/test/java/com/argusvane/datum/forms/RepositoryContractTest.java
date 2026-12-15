@@ -2,8 +2,8 @@ package com.argusvane.datum.forms;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.argusvane.datum.core.contracts.DefinitionProblem;
-import com.argusvane.datum.core.contracts.FormulaProblem;
+import com.argusvane.datum.core.contracts.inspect.DefinitionProblem;
+import com.argusvane.datum.core.contracts.inspect.FormulaProblem;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 

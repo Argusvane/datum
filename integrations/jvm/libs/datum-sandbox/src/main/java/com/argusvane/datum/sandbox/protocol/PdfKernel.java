@@ -1,6 +1,6 @@
 package com.argusvane.datum.sandbox.protocol;
 
-import com.argusvane.datum.core.contracts.PdfCapabilitiesResponse;
+import com.argusvane.datum.core.contracts.pdf.PdfCapabilitiesResponse;
 import tools.jackson.databind.node.ObjectNode;
 
 /**

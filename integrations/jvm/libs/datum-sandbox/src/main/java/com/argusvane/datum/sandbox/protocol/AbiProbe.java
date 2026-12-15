@@ -1,7 +1,7 @@
 package com.argusvane.datum.sandbox.protocol;
 
 import com.argusvane.datum.core.ProgramUnavailableException;
-import com.argusvane.datum.core.contracts.PdfCapabilitiesResponse;
+import com.argusvane.datum.core.contracts.pdf.PdfCapabilitiesResponse;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;

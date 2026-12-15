@@ -1,7 +1,7 @@
 package com.argusvane.datum.pdf;
 
 import com.argusvane.datum.core.ProgramUnavailableException;
-import com.argusvane.datum.core.contracts.PdfSigningHandoff;
+import com.argusvane.datum.core.contracts.pdf.PdfSigningHandoff;
 import com.argusvane.datum.sandbox.protocol.LogText;
 import com.argusvane.datum.sandbox.protocol.PdfKernel;
 import com.argusvane.datum.sandbox.protocol.ProgramRunner;

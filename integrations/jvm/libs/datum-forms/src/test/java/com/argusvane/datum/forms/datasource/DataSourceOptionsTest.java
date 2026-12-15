@@ -3,7 +3,7 @@ package com.argusvane.datum.forms.datasource;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-import com.argusvane.datum.core.contracts.OptionItem;
+import com.argusvane.datum.core.contracts.sandbox.OptionItem;
 import com.argusvane.datum.forms.DataSourceNotFoundException;
 import com.argusvane.datum.forms.DataSourceUnavailableException;
 import com.argusvane.datum.forms.Fixtures;

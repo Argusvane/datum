@@ -1,6 +1,6 @@
 package com.argusvane.datum.pdf;
 
-import com.argusvane.datum.core.contracts.PdfSigningHandoff;
+import com.argusvane.datum.core.contracts.pdf.PdfSigningHandoff;
 import java.util.List;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.node.ObjectNode;

@@ -1,7 +1,7 @@
 package com.argusvane.datum.pdf;
 
 import com.argusvane.datum.core.DatumEventPublisher;
-import com.argusvane.datum.core.contracts.PdfSigningHandoff;
+import com.argusvane.datum.core.contracts.pdf.PdfSigningHandoff;
 import com.argusvane.datum.pdf.PdfService.Completed;
 import com.argusvane.datum.pdf.PdfService.SealMode;
 import com.argusvane.datum.pdf.verify.Certificates;

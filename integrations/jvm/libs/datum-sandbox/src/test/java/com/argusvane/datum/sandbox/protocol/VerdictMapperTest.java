@@ -3,7 +3,7 @@ package com.argusvane.datum.sandbox.protocol;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.argusvane.datum.core.contracts.FieldError;
-import com.argusvane.datum.core.contracts.ValidationError;
+import com.argusvane.datum.core.contracts.sandbox.ValidationError;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;

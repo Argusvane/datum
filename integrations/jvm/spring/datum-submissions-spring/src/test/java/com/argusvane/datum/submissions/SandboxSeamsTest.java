@@ -191,7 +191,7 @@ class SandboxSeamsTest {
                             }
 
                             @Override
-                            public com.argusvane.datum.core.contracts.PdfCapabilitiesResponse capabilities() {
+                            public com.argusvane.datum.core.contracts.pdf.PdfCapabilitiesResponse capabilities() {
                                 calls.add("capabilities");
                                 return kernel.capabilities();
                             }
