@@ -785,6 +785,10 @@ jobs:
       - name: Test the offline scripts
         run: npm run offline:test
 
+      # What every host shares (integrations/shared) names no host; the manual JVM workflow runs this too.
+      - name: Check the shared tree names no host
+        run: npm run shared:check-neutral
+
   # Air-gapped deployments: the offline pack of every reference binding is
   # written, and the browser bundles and the packs are drawn in a Chromium that can reach nothing but the
   # folder they are served from. A request to any other host fails the job and is named in its log. The
