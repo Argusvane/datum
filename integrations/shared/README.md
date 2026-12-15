@@ -16,8 +16,8 @@ or `plugins/<id>/dist/` after `npm run build` in that package; the shipped hosts
 - `endpoint-catalog.json` — the endpoint catalog as data (bases, routes with capability, tag, operation id,
   method, path, switch, body, statuses with codes and headers, the shared schemas, headers, parameters and responses,
   the default-response rule). The host that defines the catalog keeps a test that fails when this file differs and
-  rewrites it (see that host's own README). The Python host's asset build copies it, byte for byte, into
-  `argusvane-datum-fastapi` (`datum_fastapi/endpoint-catalog.json`), whose OpenAPI documentation reads it.
+  rewrites it (see that host's own README). A host may also ship a byte-for-byte copy as package data, for its OpenAPI
+  documentation to read (see that host's own README).
 - `glue/datum-host.js` — the page glue a host serves at `{assets}/datum-host.js`; a host's build script copies it into its
   own gitignored assets and its node harness reads this copy.
 - `db/migration/{h2,postgresql,mysql}/V*.sql` — the JDBC tables' scripts (forms V100, submissions V200 and V201,
