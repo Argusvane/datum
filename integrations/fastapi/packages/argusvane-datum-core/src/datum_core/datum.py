@@ -33,20 +33,28 @@ default), or else leaves the start done with the `runtime` health component down
 left).
 """
 
-import importlib.util
 import logging
 import os
 import threading
 import time
 from collections.abc import Callable, Iterator, Mapping, Sequence
 from contextlib import ExitStack, contextmanager
-from dataclasses import dataclass
 from datetime import datetime
 from typing import TYPE_CHECKING, Final, TypedDict, cast
 from zoneinfo import ZoneInfo
 
+from datum_core._datum.pdf import (
+    build_pdf_service,
+    pdf_checks,
+    pdf_health,
+    pdf_on,
+    pdf_reported,
+    pdf_timestamp_word,
+    read_pdf_parts,
+)
+from datum_core._datum.running import Running
 from datum_core._datum.state import LIFESPAN_NOT_RUN, Phase
-from datum_core._datum.tsa import Timestamps, build_timestamps, tsa_health, tsa_info, tsa_on, tsa_store_checks
+from datum_core._datum.tsa import build_timestamps, tsa_health, tsa_info, tsa_on, tsa_store_checks
 from datum_core.bindings import HostBindings
 from datum_core.builder import (
     BuilderSaveCustomizer,
@@ -60,10 +68,6 @@ from datum_core.checks import (
     W001,
     default_handler_in_use,
     log_checks,
-    pdf_seal_without_key,
-    pdf_timestamp_without_source,
-    pdf_tsa_client_unused,
-    pdf_tsa_policy_unused,
     silence,
     startup_memory_check,
 )
@@ -161,7 +165,6 @@ from datum_sandbox.wasi import EngineInfo, EngineSettings, GuestRuntime
 if TYPE_CHECKING:
     from datum_core.http.timestamp import TimestampGate
     from datum_core.pdf.protocols import PdfKernelMiddleware, PdfRequestCustomizer, PdfResultValidator, PdfSigner
-    from datum_core.pdf.seal import PdfSeal, TimestampSource
     from datum_core.pdf.service import PdfService
     from datum_core.pdf.trust import PdfTrustPolicy
     from datum_core.timestamp.authority import TimestampAuthority
@@ -200,8 +203,6 @@ PDF_HEALTH: Final = "pdf"
 """The health component of the PDF capability, registered only while `datum.pdf.enabled`; it never fails `readyz`."""
 TSA_HEALTH: Final = "tsa"
 """The health component of the timestamp server, registered only while `datum.tsa.enabled`; it never fails `readyz`."""
-_PDF: Final = "datum.pdf"
-_PDF_EXTRA_MODULES: Final = ("asn1crypto", "cryptography")
 _INTERRUPTS: Final[Mapping[SandboxFailure, InterruptReason]] = {
     SandboxFailure.BUDGET: "budget",
     SandboxFailure.MEMORY: "memory",
@@ -261,32 +262,6 @@ class DatumOptions(TypedDict, total=False):
     pdf_trust_policy: PdfTrustPolicy | None
     trace: RunTrace | None
     capture_sink: RunCaptureSink | None
-
-
-@dataclass(frozen=True, slots=True)
-class _PdfParts:
-    """What the PDF service needs that is read or chosen before the other services: the seal, the policy, the chain."""
-
-    seal: "PdfSeal"
-    policy: "PdfTrustPolicy"
-    known: tuple[bytes, ...]
-
-
-@dataclass(frozen=True, slots=True)
-class _Running:
-    """The services one start built; `stop()` closes `resources` before the runtime."""
-
-    resources: ExitStack
-    repository: FormDefinitionRepository
-    definitions: DefinitionService
-    translations: TranslationService
-    data_sources: DataSourceService
-    submissions: SubmissionService
-    asset_catalog: AssetCatalog | None
-    builder: BuilderService | DatumConfigurationError  # the error when the UI manifest cannot be read (builder off)
-    timestamps: Timestamps | None = None  # None while datum.tsa.enabled is off
-    pdf: "PdfService | None" = None  # None while datum.pdf.enabled is off
-    bindings: HostBindings | None = None  # which binding each form route is drawn by (datum.bindings)
 
 
 class Datum:
@@ -451,7 +426,7 @@ class Datum:
         self._started = False
         self._awaiter: Awaiter | None = None
         self._build_id: str | None = None
-        self._running: _Running | None = None
+        self._running: Running | None = None
         self._runtime_resources: ExitStack | None = None
         self._phases: list[tuple[str, float]] = []
         self._open_phase: tuple[str, float] | None = None
@@ -465,7 +440,7 @@ class Datum:
         self.health_registry.register(THROTTLE_HEALTH, lambda: _throttle_health(self.throttle))
         if tsa_on(self.config):
             self.health_registry.register(TSA_HEALTH, self._tsa_health)
-        if self._pdf_on() and self._pdf_extra_installed():
+        if pdf_reported(self.config):
             self.health_registry.register(PDF_HEALTH, self._pdf_health)
 
     # -- state -------------------------------------------------------------------------------------------------------
@@ -604,11 +579,11 @@ class Datum:
     @property
     def pdf_service(self) -> "PdfService | None":
         """The PDF service of the running start, built only while `datum.pdf.enabled`; `None` while it is off."""
-        if not self._pdf_on():
+        if not pdf_on(self.config):
             return None
         return self._services().pdf
 
-    def _services(self) -> _Running:
+    def _services(self) -> Running:
         running = self._running
         if running is None:
             raise DatumNotStartedError("Datum has not started: run its lifespan (or call start()) first")
@@ -819,11 +794,11 @@ class Datum:
 
     def _services_for(
         self, repository: FormDefinitionRepository, catalog: AssetCatalog | None, awaiter: Awaiter | None
-    ) -> _Running:
+    ) -> Running:
         forms = self.config.forms
         events = self.events.scoped()  # closed at stop: a call the grace abandons publishes nothing further
         timestamps = build_timestamps(self, events, awaiter)  # first: an unreadable key leaves nothing half-built
-        pdf_parts = self._pdf_parts(timestamps)  # the PDF key and anchors are read here, for the same reason
+        parts = read_pdf_parts(self, timestamps)  # the PDF key and anchors are read here, for the same reason
         bindings = HostBindings.build(self.config.bindings)  # a binding or PDF theme that cannot work stops the start
         definitions = DefinitionService(
             repository=repository,
@@ -887,13 +862,22 @@ class Datum:
             )
         pdf = (
             None
-            if pdf_parts is None
-            else self._pdf_service_for(pdf_parts, repository, submissions, events, awaiter, bindings=bindings)
+            if parts is None
+            else build_pdf_service(
+                self,
+                parts,
+                repository=repository,
+                submissions=submissions,
+                events=events,
+                awaiter=awaiter,
+                bindings=bindings,
+                ready=lambda: self._phase == "ready",
+            )
         )
         resources = ExitStack()
         resources.callback(events.close)
         resources.callback(data_sources.close)
-        return _Running(
+        return Running(
             resources,
             repository,
             definitions,
@@ -905,129 +889,6 @@ class Datum:
             timestamps,
             pdf,
             bindings,
-        )
-
-    # -- the PDF service ------------------------------------------------------------------------
-    def _pdf_on(self) -> bool:
-        return self.config.enabled and self.config.pdf.enabled
-
-    def _pdf_extra_installed(self) -> bool:
-        """Whether `argusvane-datum-core[pdf]` is installed (found, not imported: the modules need it)."""
-        return all(importlib.util.find_spec(name) is not None for name in _PDF_EXTRA_MODULES)
-
-    def _pdf_demanded(self) -> bool:
-        """Whether the configuration asks something of the PDF capability: the seal, a key, a PDF route or a seam."""
-        config = self.config
-        signing = config.pdf.signing
-        endpoints = config.web.api.endpoints
-        routes = any(getattr(endpoints, name) is True for name in ("pdf", "fill", "sign", "verify", "certificate"))
-        key = bool(signing.pkcs12_file or signing.key_file or signing.cert_file)
-        return config.pdf.seal.enabled or routes or key or self.pdf_signer is not None
-
-    def _pdf_timestamp_source(self) -> "TimestampSource":
-        """Name where the seal's tokens come from, in the order the seal chooses (it builds nothing to say so)."""
-        if not self._pdf_on():
-            return "none"
-        if self.timestamper is not None:
-            return "custom"
-        if self.config.pdf.signing.tsa.url is not None:
-            return "server"
-        return "site" if tsa_on(self.config) else "none"
-
-    def _pdf_timestamp_word(self) -> "TimestampSource":
-        """Name the timestamp source of the PDF service that was built; `none` when there is none (nothing asked).
-
-        Before a start there is no service to ask, so the configuration answers; once started the built service does (a
-        deployment without `argusvane-datum-core[pdf]` that asks nothing of PDFs has no source whatever its settings
-        say).
-        """
-        running = self._running
-        if running is None:
-            return self._pdf_timestamp_source()
-        return "none" if running.pdf is None else running.pdf.timestamp_source
-
-    def _pdf_parts(self, timestamps: Timestamps | None) -> "_PdfParts | None":
-        """Read the signer and the anchors once and choose the timestamper; `None` while the capability is off.
-
-        The PDF modules are imported here, not at the top of the module: `argusvane-datum-core[pdf]` brings
-        cryptography, and a deployment with the capability off never imports it. A key or an anchor file that cannot be
-        read stops the start naming its setting.
-        """
-        if not self._pdf_on():
-            return None
-        if not (self._pdf_extra_installed() or self._pdf_demanded()):
-            return None  # the capability is on by default; a deployment that asks nothing of it needs no extra
-        try:
-            from datum_core.pdf.seal import PdfSeal, choose_timestamper  # noqa: PLC0415 - needs the extra
-            from datum_core.pdf.signer import KeyFilePdfSigner  # noqa: PLC0415
-            from datum_core.pdf.trust import PdfTrustPolicy  # noqa: PLC0415
-        except ModuleNotFoundError as error:
-            if (error.name or "").partition(".")[0] not in _PDF_EXTRA_MODULES:
-                raise
-            missing = (error.name or "").partition(".")[0]
-            raise DatumConfigurationError(
-                f"{_PDF} is enabled but the pdf extra is not installed "
-                f"({missing} is missing): install argusvane-datum-core[pdf]",
-                hint="install argusvane-datum-core[pdf], or set datum.pdf.enabled to false",
-            ) from error
-        signing = self.config.pdf.signing
-        signer = self.pdf_signer
-        if signer is None and (signing.pkcs12_file or signing.key_file or signing.cert_file):
-            signer = KeyFilePdfSigner.from_settings(signing)
-        authority = None if timestamps is None else timestamps.authority
-        timestamper, source = choose_timestamper(
-            self.timestamper, options=signing.tsa, transport=self.tsa_transport, authority=authority
-        )
-        seal = PdfSeal(
-            self.config.pdf.seal, signer=signer, timestamper=timestamper, timestamp_source=source, now=self.now
-        )
-        site: list[bytes] = []
-        if seal.server_signer is not None:
-            site.append(seal.server_signer.certificates()[0])
-        if authority is not None:
-            site.append(authority.certificate_chain_der[0])
-        policy = self.pdf_trust_policy or PdfTrustPolicy.standard(signing, site_certificates=site)
-        known = () if authority is None else tuple(authority.certificate_chain_der)
-        return _PdfParts(seal, policy, known)
-
-    def _pdf_service_for(
-        self,
-        parts: "_PdfParts",
-        repository: FormDefinitionRepository,
-        submissions: SubmissionService,
-        events: EventDispatcher,
-        awaiter: Awaiter | None,
-        *,
-        bindings: HostBindings,
-    ) -> "PdfService":
-        from datum_core.observe.pdf import ObservedPdfService  # noqa: PLC0415 - needs the extra
-        from datum_core.pdf.outcomes import PdfUnavailableError  # noqa: PLC0415
-
-        def kernel() -> PdfKernel:
-            runtime = self._sandbox_runtime
-            current = runtime.pdf_kernel if runtime is not None else None
-            if self._phase != "ready" or current is None or runtime is None:
-                down = (runtime.pdf_down or runtime.pdf_absent) if runtime is not None else None
-                raise PdfUnavailableError(down or "the PDF program is not running")
-            return current
-
-        return ObservedPdfService(
-            kernel=kernel,
-            submissions=submissions,
-            repository=observed_repository(repository),
-            seal=parts.seal,
-            trust_policy=parts.policy,
-            events=events,
-            now=self.now,
-            verify_max_bytes=self.limits.verify_max_bytes,  # the clamped value, as the verify route reads it
-            fonts=self.config.pdf.fonts,
-            throttle=cast("SubmissionThrottle", self.throttle),
-            customizers=self.pdf_request_customizers,
-            validators=self.pdf_result_validators,
-            known_certificates=parts.known,
-            awaiter=awaiter,
-            translation_store=self.translation_store,
-            bindings=bindings,
         )
 
     def _observe_pdf(self, kernel: PdfKernel) -> PdfKernel:
@@ -1076,7 +937,7 @@ class Datum:
             *self._memory_store_checks(),
             *self._submission_checks(),
             *tsa_store_checks(self),
-            *self._pdf_checks(),
+            *pdf_checks(self),
         ]
         memory = startup_memory_check(limits, expected_workers(self.config))
         if memory is not None:
@@ -1127,44 +988,6 @@ class Datum:
                 if check is not None
             )
         return found
-
-    def _pdf_checks(self) -> list[DatumCheck]:
-        """`datum.W013` (no signing key), `datum.W011` (timestamps asked, a server key, no source), `W012`, `I002`.
-
-        W013 only while the PDF capability and its seal are on; the other three while the capability is on and the seal
-        or the `sign` route is (`sign` seals with the server key and asks a token whatever the seal switch says). The
-        in-process authority is a source of its own and is never counted as the application's `timestamper`, so it
-        raises neither unused-setting notice.
-        """
-        seal_on = self.config.pdf.seal.enabled
-        if not (self._pdf_on() and (seal_on or self.config.web.api.endpoints.sign is True)):
-            return []
-        found: list[DatumCheck] = []
-        signing = self.config.pdf.signing
-        named = bool(signing.pkcs12_file or signing.key_file or signing.cert_file)
-        if seal_on and not named and not self._pdf_server_signer_given():
-            found.append(pdf_seal_without_key())
-        server_key = named or self._pdf_server_signer_given()
-        if self.config.pdf.seal.timestamp and server_key and self._pdf_timestamp_source() == "none":
-            found.append(pdf_timestamp_without_source())
-        if self.timestamper is not None:
-            tsa = signing.tsa
-            if tsa.policy is not None:
-                found.append(pdf_tsa_policy_unused())
-            if tsa.url is not None or tsa.bearer_token is not None or tsa.basic_user or tsa.basic_password is not None:
-                found.append(pdf_tsa_client_unused())
-        return found
-
-    def _pdf_server_signer_given(self) -> bool:
-        """Whether the application gave a signer that is the server's own key (the test seal is not)."""
-        signer = self.pdf_signer
-        if signer is None:
-            return False
-        if not self._pdf_extra_installed():
-            return True  # counts as the server's; _pdf_parts then names argusvane-datum-core[pdf]
-        from datum_core.pdf.signer import TestSealSigner  # noqa: PLC0415 - a signer was given, so the extra is there
-
-        return not isinstance(signer, TestSealSigner)
 
     def _builder_store_checks(self) -> list[DatumCheck]:
         config = self.config
@@ -1247,25 +1070,7 @@ class Datum:
         return ComponentHealth.up(**status.details)
 
     def _pdf_health(self) -> ComponentHealth:
-        """Report the PDF capability: the engine and its mode.
-
-        Down with the reason when the PDF program failed its proof; up with `unavailable` when the engine simply cannot
-        run it (the `runtime` component says so too). Never a path, a key or a certificate. It never fails `readyz`,
-        which reads the `runtime` component alone.
-        """
-        if self._running is None or self._running.pdf is None:
-            return ComponentHealth.down(LIFESPAN_NOT_RUN if self._phase == "new" else self._phase)
-        info = self._engine_info()
-        runtime = self._sandbox_runtime
-        if self._phase != "ready" or runtime is None:
-            return ComponentHealth.down(self._reason or self._phase, engine=info.id, engineMode=info.mode)
-        kernel = runtime.pdf_kernel
-        if kernel is None and runtime.pdf_absent is not None:  # the engine's choice, not a failure
-            return ComponentHealth.up(engine=info.id, engineMode=info.mode, unavailable=runtime.pdf_absent)
-        if kernel is None:
-            reason = runtime.pdf_down or "the PDF program is not running"
-            return ComponentHealth.down(reason, engine=info.id, engineMode=info.mode)
-        return ComponentHealth.up(engine=info.id, engineMode=info.mode)
+        return pdf_health(self._running, self._phase, self._reason, self._sandbox_runtime, self._engine_info)
 
     def _tsa_health(self) -> ComponentHealth:
         running = self._running
@@ -1306,7 +1111,7 @@ class Datum:
                 "throttle": _throttle_kind(self.throttle),
                 "throttleDegraded": _throttle_degraded(self.throttle),
                 "tsa": tsa_info(self),
-                "timestamp": self._pdf_timestamp_word(),
+                "timestamp": pdf_timestamp_word(self, self._running),
             },
         }
 
