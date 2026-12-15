@@ -28,7 +28,11 @@ status, parse a body, judge a definition, order the receiver, classify a run or 
 a capability the library needs (an event bus, the class path), the library takes a small
 interface (`DatumEventPublisher`, `FormSources.Resolver`) and the binding supplies it.
 Package names follow the rule: `com.argusvane.datum.<module>` for a library (`datum-web-core` is `com.argusvane.datum.web`), `...<module>.spring` (and
-`springweb.mvc`, `springweb.webflux`, `springweb.autoconfigure`) for a Spring binding.
+every package of `datum-spring-web`, `com.argusvane.datum.springweb.*`) for a Spring binding. In `datum-spring-web`,
+`springweb.autoconfigure` holds the auto-configurations, `springweb.mvc` and `springweb.webflux` the adapters,
+`springweb.jdbc` what every SQL store shares (`DatumStoreJdbc`, the schema initializer, `@DatumDataSource`,
+`datum.jdbc.*`) and `springweb.support` the rest the capability bindings share (the `datum.*` properties, the
+springdoc group support, the actuator contributors, the event publisher, resource and SSL-bundle lookups).
 
 A consumer's pom is a BOM import plus a starter:
 

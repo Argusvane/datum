@@ -1,6 +1,6 @@
 package com.argusvane.datum.forms.datasource;
 
-import com.argusvane.datum.core.contracts.OptionItem;
+import com.argusvane.datum.core.contracts.sandbox.OptionItem;
 import java.util.List;
 import java.util.Locale;
 import tools.jackson.databind.JsonNode;

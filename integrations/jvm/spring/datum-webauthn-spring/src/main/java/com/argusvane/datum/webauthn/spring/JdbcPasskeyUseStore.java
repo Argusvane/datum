@@ -1,7 +1,7 @@
 package com.argusvane.datum.webauthn.spring;
 
-import com.argusvane.datum.springweb.spring.DatumStoreJdbc;
-import com.argusvane.datum.webauthn.PasskeyUseStore;
+import com.argusvane.datum.springweb.jdbc.DatumStoreJdbc;
+import com.argusvane.datum.webauthn.store.PasskeyUseStore;
 import java.util.List;
 import java.util.Objects;
 import javax.sql.DataSource;

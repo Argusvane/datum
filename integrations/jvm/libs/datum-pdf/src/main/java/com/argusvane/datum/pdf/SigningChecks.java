@@ -1,6 +1,6 @@
 package com.argusvane.datum.pdf;
 
-import com.argusvane.datum.core.contracts.PdfSigningHandoff;
+import com.argusvane.datum.core.contracts.pdf.PdfSigningHandoff;
 import java.security.GeneralSecurityException;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;

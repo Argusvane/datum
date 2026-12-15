@@ -4,10 +4,10 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.argusvane.datum.pdf.spring.DatumPdfAutoConfiguration;
 import com.argusvane.datum.sandbox.protocol.ProgramLimits;
-import com.argusvane.datum.timestamp.InMemoryTsaLog;
 import com.argusvane.datum.timestamp.TimestampAuthority;
 import com.argusvane.datum.timestamp.TsaKey;
 import com.argusvane.datum.timestamp.TsaKeyMaterial;
+import com.argusvane.datum.timestamp.store.InMemoryTsaLog;
 import com.argusvane.datum.web.monitoring.DatumCapabilities;
 import com.argusvane.datum.web.monitoring.DatumHealthContributors;
 import java.io.OutputStream;

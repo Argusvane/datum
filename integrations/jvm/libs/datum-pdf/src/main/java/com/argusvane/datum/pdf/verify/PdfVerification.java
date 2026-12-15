@@ -1,6 +1,6 @@
 package com.argusvane.datum.pdf.verify;
 
-import com.argusvane.datum.core.contracts.PdfAttachmentReport;
+import com.argusvane.datum.core.contracts.pdf.PdfAttachmentReport;
 import java.util.List;
 
 /**

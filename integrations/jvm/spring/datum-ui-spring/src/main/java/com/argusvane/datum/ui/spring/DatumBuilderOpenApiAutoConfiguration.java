@@ -1,8 +1,8 @@
 package com.argusvane.datum.ui.spring;
 
 import com.argusvane.datum.springweb.autoconfigure.DatumOpenApiAutoConfiguration;
-import com.argusvane.datum.springweb.spring.DatumOpenApi;
-import com.argusvane.datum.springweb.spring.DatumOpenApiSupport;
+import com.argusvane.datum.springweb.support.DatumOpenApi;
+import com.argusvane.datum.springweb.support.DatumOpenApiSupport;
 import com.argusvane.datum.ui.builder.BuilderRoutes;
 import io.swagger.v3.oas.models.OpenAPI;
 import io.swagger.v3.oas.models.Operation;

@@ -4,12 +4,12 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 import com.argusvane.datum.pdf.spring.RestClientTsaTransport;
-import com.argusvane.datum.timestamp.InMemoryTsaLog;
 import com.argusvane.datum.timestamp.SelfSignedTsaCertificate;
 import com.argusvane.datum.timestamp.TimestampAuthority;
 import com.argusvane.datum.timestamp.TimestampReply;
 import com.argusvane.datum.timestamp.TsaKeyMaterial;
-import com.argusvane.datum.timestamp.TsaTransport;
+import com.argusvane.datum.timestamp.store.InMemoryTsaLog;
+import com.argusvane.datum.timestamp.transport.TsaTransport;
 import com.sun.net.httpserver.HttpServer;
 import java.io.IOException;
 import java.io.OutputStream;

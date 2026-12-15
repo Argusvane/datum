@@ -1,6 +1,6 @@
 package com.argusvane.datum.sandbox.observation;
 
-import com.argusvane.datum.core.contracts.PdfCapabilitiesResponse;
+import com.argusvane.datum.core.contracts.pdf.PdfCapabilitiesResponse;
 import com.argusvane.datum.core.observation.DatumObservation;
 import com.argusvane.datum.core.observation.DatumObservationNames;
 import com.argusvane.datum.core.observation.DatumObservations;

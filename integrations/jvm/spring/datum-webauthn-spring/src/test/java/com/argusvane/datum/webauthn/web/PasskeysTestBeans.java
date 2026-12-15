@@ -90,11 +90,11 @@ public class PasskeysTestBeans {
      * fails for {@code policy-down} (500).
      */
     @Bean
-    com.argusvane.datum.webauthn.RegistrationCustomizer tenantRegistrationPolicy() {
+    com.argusvane.datum.webauthn.registration.RegistrationCustomizer tenantRegistrationPolicy() {
         return draft -> {
             String name = draft.asking().name();
             if ("closed".equals(name)
-                    && draft.step() == com.argusvane.datum.webauthn.RegistrationDraft.Step.CHALLENGE) {
+                    && draft.step() == com.argusvane.datum.webauthn.registration.RegistrationDraft.Step.CHALLENGE) {
                 throw com.argusvane.datum.core.hooks.HookRefusedException.forbidden(
                         "tenant.closed", "Passkeys are closed for your organization.");
             }
@@ -102,7 +102,7 @@ public class PasskeysTestBeans {
                 throw new IllegalStateException("the tenant directory is down /secret/path");
             }
             if ("tenant-conflict".equals(draft.label())
-                    && draft.step() == com.argusvane.datum.webauthn.RegistrationDraft.Step.REGISTER) {
+                    && draft.step() == com.argusvane.datum.webauthn.registration.RegistrationDraft.Step.REGISTER) {
                 throw com.argusvane.datum.core.hooks.HookRefusedException.conflict(
                         "tenant.limit", "Your organization has its passkeys already.");
             }
@@ -110,7 +110,7 @@ public class PasskeysTestBeans {
     }
 
     @Bean
-    com.argusvane.datum.webauthn.RegistrationValidator authenticatorPolicy() {
+    com.argusvane.datum.webauthn.registration.RegistrationValidator authenticatorPolicy() {
         return (context, asking, passkey) -> {
             if ("policy-down".equals(passkey.label())) {
                 throw new IllegalStateException("the AAGUID registry is down /secret/path");

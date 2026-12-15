@@ -15,15 +15,16 @@ import org.junit.jupiter.api.Test;
 
 /**
  * datum-pdf-spring is a binding and nothing more (integrations/jvm/README.md "Libraries and bindings"):
- * every class lies in a binding package ({@code spring}, {@code mvc}, {@code webflux} or {@code autoconfigure}
- * segment), the module carries no Datum resources of its own (assets, programs and migrations are the library's), the
+ * every class lies in a binding package ({@code spring}, {@code springweb}, {@code mvc}, {@code webflux} or
+ * {@code autoconfigure} segment), the module carries no Datum resources of its own (assets, programs and migrations are the library's), the
  * MVC and WebFlux adapters shape no JSON (the facade does; the shared body readers of datum-spring-web are the one
  * allowance), and no binding class decides an answer: none writes a wire code, picks a status, or makes a refusal of
  * its own. Logic found here would have to be copied by a Quarkus binding, which is the defect this test exists to
  * catch. The auto-configurations and {@code @ConfigurationProperties} classes are wiring and are left out of the last
  * rule (their throws are start-up configuration errors; their dotted strings are property keys and class names).
  * Every copy of this test in the seven Spring binding modules is the same apart from the module name.
- * Framework-first rule: the SQL stores ({@code Jdbc*} classes in a {@code spring} package,
+ * Framework-first rule: the SQL stores ({@code Jdbc*} classes in a {@code spring} package or in datum-spring-web's
+ * {@code springweb.jdbc},
  * library SPIs written on Spring's JdbcClient and TransactionTemplate) are wiring too, not adapters: their underscored
  * strings are table names and they throw the SPI's own exceptions (a duplicate passkey, a missing generated id), so
  * they are held only to the narrower {@link #storeDecisions} rule: no dotted or one-word wire code, no status, and no
@@ -40,7 +41,8 @@ class BindingBoundaryTest {
 
     private static final Path SOURCES = Path.of("src/main/java");
 
-    private static final Set<String> BINDING_SEGMENTS = Set.of("spring", "mvc", "webflux", "autoconfigure");
+    private static final Set<String> BINDING_SEGMENTS =
+            Set.of("spring", "springweb", "mvc", "webflux", "autoconfigure");
 
     /** The shared request-body readers (one per web stack: Spring MVC and WebFlux) may read JSON. */
     private static final Set<String> BODY_READERS = Set.of(
@@ -130,7 +132,7 @@ class BindingBoundaryTest {
      * adapters.
      */
     private static boolean store(String name) {
-        return name.matches("(?:.*/)?spring/(?:Jdbc|InMemory)\\w+\\.java");
+        return name.matches("(?:.*/)?(?:spring|springweb/jdbc)/(?:Jdbc|InMemory)\\w+\\.java");
     }
 
     /**
@@ -299,6 +301,7 @@ class BindingBoundaryTest {
     void theRulesSeeWhatTheyLookFor() {
         assertThat(binding("com/argusvane/datum/forms/web/mvc")).isTrue();
         assertThat(binding("com/argusvane/datum/forms/web")).isFalse();
+        assertThat(binding("com/argusvane/datum/springweb/jdbc")).isTrue();
         assertThat(adapter("com/argusvane/datum/forms/web/webflux")).isTrue();
         assertThat(adapter("com/argusvane/datum/forms/spring")).isFalse();
         assertThat(wiring("x/DatumFormsAutoConfiguration.java")).isTrue();
@@ -314,6 +317,8 @@ class BindingBoundaryTest {
                 .isFalse();
         assertThat(store("com/argusvane/datum/forms/spring/DatumFormsAutoConfiguration.java"))
                 .isFalse();
+        assertThat(store("com/argusvane/datum/springweb/jdbc/JdbcSchemaInitializer.java"))
+                .isTrue();
         assertThat(storeDecisions(
                         "S",
                         "TABLE = \"datum_passkey_use\"; throw new DuplicatePasskeyException(\"x\", e);"

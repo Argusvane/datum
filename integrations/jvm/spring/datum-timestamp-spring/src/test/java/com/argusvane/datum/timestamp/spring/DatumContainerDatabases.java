@@ -1,6 +1,6 @@
 package com.argusvane.datum.timestamp.spring;
 
-import com.argusvane.datum.springweb.spring.JdbcSchemaInitializer;
+import com.argusvane.datum.springweb.jdbc.JdbcSchemaInitializer;
 import java.sql.Connection;
 import java.sql.SQLException;
 import java.sql.Statement;

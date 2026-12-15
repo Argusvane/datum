@@ -1,6 +1,9 @@
 package com.argusvane.datum.webauthn;
 
 import com.argusvane.datum.core.canonical.Jcs;
+import com.argusvane.datum.webauthn.codec.Base64Url;
+import com.argusvane.datum.webauthn.codec.CoseKey;
+import com.argusvane.datum.webauthn.codec.TestCbor;
 import java.io.ByteArrayOutputStream;
 import java.math.BigInteger;
 import java.nio.ByteBuffer;
@@ -37,34 +40,34 @@ import tools.jackson.databind.node.ObjectNode;
  * ceremony outputs under {@code response}); {@link #assertion} answers a WebAuthnAssertion,
  * and {@link #signSubmission} the delivered document a signed submission is.
  */
-final class SoftwareAuthenticator {
+public final class SoftwareAuthenticator {
 
-    static final JsonMapper JSON = JsonMapper.builder().build();
+    public static final JsonMapper JSON = JsonMapper.builder().build();
     private static final SecureRandom RANDOM = new SecureRandom();
     private static final DateTimeFormatter SIGNED_AT =
             DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm:ss'.000Z'").withZone(ZoneOffset.UTC);
 
-    final KeyPair keys;
-    byte[] credentialId;
-    final byte[] spki;
+    public final KeyPair keys;
+    public byte[] credentialId;
+    public final byte[] spki;
     /** The signature counter; 0 keeps none. */
-    long counter;
+    public long counter;
 
-    final String rpId;
-    final String origin;
-    final int algorithm;
-    byte[] userHandle;
-    Clock clock = Clock.systemUTC();
+    public final String rpId;
+    public final String origin;
+    public final int algorithm;
+    public byte[] userHandle;
+    public Clock clock = Clock.systemUTC();
 
-    SoftwareAuthenticator() {
+    public SoftwareAuthenticator() {
         this(CoseKey.ES256);
     }
 
-    SoftwareAuthenticator(int algorithm) {
+    public SoftwareAuthenticator(int algorithm) {
         this("localhost", "http://localhost", algorithm, "handle".getBytes(StandardCharsets.UTF_8), true);
     }
 
-    SoftwareAuthenticator(String rpId, String origin, int algorithm, byte[] userHandle, boolean counts) {
+    public SoftwareAuthenticator(String rpId, String origin, int algorithm, byte[] userHandle, boolean counts) {
         this.rpId = rpId;
         this.origin = origin;
         this.algorithm = algorithm;
@@ -100,19 +103,19 @@ final class SoftwareAuthenticator {
     }
 
     /** The same key under another credential id: a key read off a signature. */
-    SoftwareAuthenticator copyWithCredentialId(byte[] id) {
+    public SoftwareAuthenticator copyWithCredentialId(byte[] id) {
         SoftwareAuthenticator copy = new SoftwareAuthenticator(this);
         copy.credentialId = id;
         return copy;
     }
 
-    static byte[] random(int length) {
+    public static byte[] random(int length) {
         byte[] bytes = new byte[length];
         RANDOM.nextBytes(bytes);
         return bytes;
     }
 
-    static byte[] sha256(byte[] bytes) {
+    public static byte[] sha256(byte[] bytes) {
         try {
             return MessageDigest.getInstance("SHA-256").digest(bytes);
         } catch (GeneralSecurityException e) {
@@ -120,7 +123,7 @@ final class SoftwareAuthenticator {
         }
     }
 
-    static byte[] sha256(String text) {
+    public static byte[] sha256(String text) {
         return sha256(text.getBytes(StandardCharsets.UTF_8));
     }
 
@@ -187,7 +190,7 @@ final class SoftwareAuthenticator {
      *     COSE key, a map or anything else {@link TestCbor} writes, instead of the credential's own), bare (Boolean:
      *     authenticator data of 37 bytes, no attested credential data)
      */
-    ObjectNode register(String challenge, Map<String, Object> options) {
+    public ObjectNode register(String challenge, Map<String, Object> options) {
         int flags = options.containsKey("flags")
                 ? (Integer) options.get("flags")
                 : 0x01 | 0x40 | (bool(options, "uv", true) ? 0x04 : 0) | 0x08 | 0x10;
@@ -235,7 +238,7 @@ final class SoftwareAuthenticator {
         return record;
     }
 
-    ObjectNode register(String challenge) {
+    public ObjectNode register(String challenge) {
         return register(challenge, Map.of());
     }
 
@@ -306,7 +309,7 @@ final class SoftwareAuthenticator {
      * @param options scope, placement, statement, canonicalization (String), signedAt (Long, ms), and the
      *     assertion's uv, origin, counter, crossOrigin
      */
-    ObjectNode signSubmission(ObjectNode envelope, Map<String, Object> options) {
+    public ObjectNode signSubmission(ObjectNode envelope, Map<String, Object> options) {
         ObjectNode format = JSON.createObjectNode();
         format.put("scope", text(options, "scope", "envelope"));
         format.put("placement", text(options, "placement", "embedded"));
@@ -366,7 +369,7 @@ final class SoftwareAuthenticator {
      * the library cannot take (a lone surrogate, which JSON.stringify writes escaped) falls back to datum-core's
      * writer, so the verifier's own refusal is what such a test sees.
      */
-    static String jcs(JsonNode part) {
+    public static String jcs(JsonNode part) {
         try {
             return new org.erdtman.jcs.JsonCanonicalizer(JSON.writeValueAsString(part)).getEncodedString();
         } catch (java.io.IOException | RuntimeException e) {
@@ -374,12 +377,12 @@ final class SoftwareAuthenticator {
         }
     }
 
-    ObjectNode signSubmission(ObjectNode envelope) {
+    public ObjectNode signSubmission(ObjectNode envelope) {
         return signSubmission(envelope, Map.of());
     }
 
     /** A submission envelope of the shape the browser sends. */
-    static ObjectNode envelope(String formId, Map<String, Object> values) {
+    public static ObjectNode envelope(String formId, Map<String, Object> values) {
         ObjectNode envelope = JSON.createObjectNode();
         ObjectNode context = envelope.putObject("versionContext");
         ObjectNode form = context.putObject("form");

@@ -98,8 +98,8 @@ class DatumFormsAutoConfigurationTest {
                 .withBean(org.springframework.transaction.PlatformTransactionManager.class, () -> application)
                 .run(context -> {
                     assertThat(context).hasNotFailed();
-                    com.argusvane.datum.springweb.spring.DatumStoreJdbc jdbc =
-                            (com.argusvane.datum.springweb.spring.DatumStoreJdbc)
+                    com.argusvane.datum.springweb.jdbc.DatumStoreJdbc jdbc =
+                            (com.argusvane.datum.springweb.jdbc.DatumStoreJdbc)
                                     org.springframework.test.util.ReflectionTestUtils.getField(
                                             context.getBean(DefinitionSnapshotStore.class), "jdbc");
                     assertThat(jdbc.transactionManager()).isSameAs(application);
@@ -383,7 +383,7 @@ class DatumFormsAutoConfigurationTest {
         java.util.Set<String> owned = java.util.Set.of(ids);
         return new DataSourceProvider() {
             @Override
-            public java.util.List<com.argusvane.datum.core.contracts.OptionItem> items(
+            public java.util.List<com.argusvane.datum.core.contracts.sandbox.OptionItem> items(
                     String id, String locale, java.security.Principal principal) {
                 return java.util.List.of();
             }

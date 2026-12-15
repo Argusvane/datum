@@ -1,20 +1,20 @@
 package com.argusvane.datum.webauthn.spring;
 
 import com.argusvane.datum.core.DatumEventPublisher;
-import com.argusvane.datum.springweb.spring.DatumRouteBase;
-import com.argusvane.datum.springweb.spring.SpringEventPublisher;
+import com.argusvane.datum.springweb.support.DatumRouteBase;
+import com.argusvane.datum.springweb.support.SpringEventPublisher;
 import com.argusvane.datum.springweb.webflux.DatumRouteRegistry;
 import com.argusvane.datum.web.json.DatumJsonMapper;
 import com.argusvane.datum.web.openapi.DatumEndpointCatalog;
-import com.argusvane.datum.webauthn.FormSigningSource;
-import com.argusvane.datum.webauthn.PasskeyChallenges;
-import com.argusvane.datum.webauthn.PasskeyRepository;
 import com.argusvane.datum.webauthn.PasskeySettings;
 import com.argusvane.datum.webauthn.PasskeySubjectResolver;
-import com.argusvane.datum.webauthn.PasskeyUseStore;
-import com.argusvane.datum.webauthn.RegistrationCeremony;
 import com.argusvane.datum.webauthn.WebAuthnSettings;
 import com.argusvane.datum.webauthn.WebAuthnVerifier;
+import com.argusvane.datum.webauthn.registration.PasskeyChallenges;
+import com.argusvane.datum.webauthn.registration.RegistrationCeremony;
+import com.argusvane.datum.webauthn.signing.FormSigningSource;
+import com.argusvane.datum.webauthn.store.PasskeyRepository;
+import com.argusvane.datum.webauthn.store.PasskeyUseStore;
 import com.argusvane.datum.webauthn.web.PasskeyTesters;
 import com.argusvane.datum.webauthn.web.PasskeyThrottle;
 import com.argusvane.datum.webauthn.web.PasskeysApi;

@@ -7,7 +7,7 @@ import com.argusvane.datum.forms.spring.DatumFormsWebAutoConfiguration;
 import com.argusvane.datum.forms.translation.TranslationCatalogStore;
 import com.argusvane.datum.forms.web.AuthorCopy;
 import com.argusvane.datum.springweb.autoconfigure.DatumWebAutoConfiguration;
-import com.argusvane.datum.springweb.spring.DatumProperties;
+import com.argusvane.datum.springweb.support.DatumProperties;
 import com.argusvane.datum.springweb.webflux.DatumRouteRegistry;
 import com.argusvane.datum.ui.UiSettings;
 import com.argusvane.datum.ui.builder.BuilderApi;

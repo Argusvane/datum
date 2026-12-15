@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.argusvane.datum.web.json.DatumJsonMapper;
+import com.argusvane.datum.webauthn.signing.FormSigning;
 import com.argusvane.datum.webauthn.web.PasskeyThrottle;
 import com.argusvane.datum.webauthn.web.PasskeyThrottledException;
 import com.argusvane.datum.webauthn.web.PasskeysApi;

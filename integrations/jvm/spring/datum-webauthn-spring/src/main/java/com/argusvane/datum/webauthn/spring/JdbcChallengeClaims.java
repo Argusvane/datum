@@ -1,7 +1,7 @@
 package com.argusvane.datum.webauthn.spring;
 
-import com.argusvane.datum.springweb.spring.DatumStoreJdbc;
-import com.argusvane.datum.webauthn.ChallengeClaims;
+import com.argusvane.datum.springweb.jdbc.DatumStoreJdbc;
+import com.argusvane.datum.webauthn.store.ChallengeClaims;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Objects;

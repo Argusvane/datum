@@ -13,13 +13,13 @@ import com.argusvane.datum.submissions.spi.SubmissionSignatureCheck;
 import com.argusvane.datum.submissions.spi.ValidationScope;
 import com.argusvane.datum.webauthn.PasskeyContext;
 import com.argusvane.datum.webauthn.PasskeyRecord;
-import com.argusvane.datum.webauthn.PasskeyRepository;
 import com.argusvane.datum.webauthn.PasskeySubject;
-import com.argusvane.datum.webauthn.RegistrationCeremony;
-import com.argusvane.datum.webauthn.RegistrationOptions;
 import com.argusvane.datum.webauthn.WebAuthnTestKit;
 import com.argusvane.datum.webauthn.WebAuthnTestKit.Authenticator;
 import com.argusvane.datum.webauthn.events.SubmissionSignatureVerifiedEvent;
+import com.argusvane.datum.webauthn.registration.RegistrationCeremony;
+import com.argusvane.datum.webauthn.registration.RegistrationOptions;
+import com.argusvane.datum.webauthn.store.PasskeyRepository;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
@@ -81,7 +81,7 @@ class SignedSubmissionSeamTest {
                 visitor,
                 "submit",
                 false,
-                context.getBean(com.argusvane.datum.webauthn.FormSigningSource.class)
+                context.getBean(com.argusvane.datum.webauthn.signing.FormSigningSource.class)
                         .forForm("petition"),
                 "Petition signer");
         RegistrationOptions options = ceremony.challenge(made, visitor, "Ada");
@@ -205,7 +205,7 @@ class SignedSubmissionSeamTest {
         static final java.util.Set<String> BLOCKED = java.util.concurrent.ConcurrentHashMap.newKeySet();
 
         @org.springframework.context.annotation.Bean
-        com.argusvane.datum.webauthn.SignatureCheckCustomizer verifiedSigners() {
+        com.argusvane.datum.webauthn.signing.SignatureCheckCustomizer verifiedSigners() {
             return draft -> {
                 draft.userVerificationRequired(true);
                 if (BLOCKED.contains(draft.passkey().credentialId())) {

@@ -2,11 +2,11 @@ package com.argusvane.datum.timestamp.spring;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.argusvane.datum.timestamp.InMemoryTsaLog;
 import com.argusvane.datum.timestamp.TimestampAuthority;
-import com.argusvane.datum.timestamp.TsaClientStore;
-import com.argusvane.datum.timestamp.TsaLog;
-import com.argusvane.datum.timestamp.TsaSerialAllocator;
+import com.argusvane.datum.timestamp.store.InMemoryTsaLog;
+import com.argusvane.datum.timestamp.store.TsaClientStore;
+import com.argusvane.datum.timestamp.store.TsaLog;
+import com.argusvane.datum.timestamp.store.TsaSerialAllocator;
 import com.argusvane.datum.timestamp.web.PropertiesTsaClientStore;
 import com.argusvane.datum.timestamp.web.TsaEndpoint;
 import com.argusvane.datum.timestamp.web.TsaHealth;
@@ -182,8 +182,8 @@ class DatumTimestampAutoConfigurationTest {
                             context.getBean(JdbcTsaSerialAllocator.class),
                             context.getBean(JdbcTsaLog.class),
                             context.getBean(JdbcTsaClientStore.class))) {
-                        com.argusvane.datum.springweb.spring.DatumStoreJdbc jdbc =
-                                (com.argusvane.datum.springweb.spring.DatumStoreJdbc)
+                        com.argusvane.datum.springweb.jdbc.DatumStoreJdbc jdbc =
+                                (com.argusvane.datum.springweb.jdbc.DatumStoreJdbc)
                                         org.springframework.test.util.ReflectionTestUtils.getField(store, "jdbc");
                         assertThat(jdbc.transactionManager()).isSameAs(application);
                         assertThat(jdbc.dataSource()).isSameAs(source);
@@ -389,8 +389,8 @@ class DatumTimestampAutoConfigurationTest {
                     assertThat(context.getBean(com.argusvane.datum.timestamp.web.TsaRoutes.class)
                                     .path())
                             .isEqualTo("/stamps");
-                    assertThat(context.getBean(com.argusvane.datum.springweb.spring.DatumRouteBase.class))
-                            .isEqualTo(new com.argusvane.datum.springweb.spring.DatumRouteBase(
+                    assertThat(context.getBean(com.argusvane.datum.springweb.support.DatumRouteBase.class))
+                            .isEqualTo(new com.argusvane.datum.springweb.support.DatumRouteBase(
                                     com.argusvane.datum.web.openapi.DatumEndpointCatalog.Base.TSA, "/stamps"));
                 });
         // The security WARN's access is the settings bean's too: open in the bean, clients in the property.
@@ -401,8 +401,8 @@ class DatumTimestampAutoConfigurationTest {
                         "datum.tsa.enabled=true", "datum.tsa.signer.self-signed=true", "datum.tsa.access=clients")
                 .run(context -> {
                     assertThat(context).hasNotFailed();
-                    assertThat(context.getBean(com.argusvane.datum.springweb.spring.DatumRouteBase.class))
-                            .isEqualTo(new com.argusvane.datum.springweb.spring.DatumRouteBase(
+                    assertThat(context.getBean(com.argusvane.datum.springweb.support.DatumRouteBase.class))
+                            .isEqualTo(new com.argusvane.datum.springweb.support.DatumRouteBase(
                                     com.argusvane.datum.web.openapi.DatumEndpointCatalog.Base.TSA, "/stamps", true));
                 });
     }

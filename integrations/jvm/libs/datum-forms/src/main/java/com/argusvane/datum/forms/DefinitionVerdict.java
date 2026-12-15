@@ -1,8 +1,8 @@
 package com.argusvane.datum.forms;
 
-import com.argusvane.datum.core.contracts.DefinitionProblem;
-import com.argusvane.datum.core.contracts.FormulaProblem;
-import com.argusvane.datum.core.contracts.InspectCheckAnswer;
+import com.argusvane.datum.core.contracts.inspect.DefinitionProblem;
+import com.argusvane.datum.core.contracts.inspect.FormulaProblem;
+import com.argusvane.datum.core.contracts.inspect.InspectCheckAnswer;
 import java.util.ArrayList;
 import java.util.List;
 

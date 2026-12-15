@@ -1,7 +1,7 @@
 package com.argusvane.datum.pdf.spring;
 
-import com.argusvane.datum.timestamp.TsaTransport;
-import com.argusvane.datum.timestamp.TsaTransportException;
+import com.argusvane.datum.timestamp.transport.TsaTransport;
+import com.argusvane.datum.timestamp.transport.TsaTransportException;
 import java.io.InputStream;
 import java.net.URI;
 import java.time.Duration;

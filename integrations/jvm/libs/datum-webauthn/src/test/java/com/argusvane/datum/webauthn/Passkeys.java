@@ -2,6 +2,17 @@ package com.argusvane.datum.webauthn;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.argusvane.datum.webauthn.codec.Base64Url;
+import com.argusvane.datum.webauthn.registration.PasskeyChallenges;
+import com.argusvane.datum.webauthn.registration.RegistrationCeremony;
+import com.argusvane.datum.webauthn.registration.RegistrationOptions;
+import com.argusvane.datum.webauthn.signing.FormSigning;
+import com.argusvane.datum.webauthn.signing.SignatureCheckCustomizer;
+import com.argusvane.datum.webauthn.signing.SignatureVerification;
+import com.argusvane.datum.webauthn.signing.SubmissionSignatureVerifier;
+import com.argusvane.datum.webauthn.store.InMemoryChallengeClaims;
+import com.argusvane.datum.webauthn.store.InMemoryPasskeyRepository;
+import com.argusvane.datum.webauthn.store.InMemoryPasskeyUseStore;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Map;
@@ -11,42 +22,42 @@ import tools.jackson.databind.node.ObjectNode;
  * A site with passkeys for the tests, in memory: the ceremony, the submission verifier and the stores over one
  * clock.
  */
-final class Passkeys {
+public final class Passkeys {
 
     static final byte[] SECRET = "the test site's secret: 32 bytes or more".getBytes(StandardCharsets.UTF_8);
 
-    final MutableClock clock = MutableClock.now();
-    WebAuthnSettings settings;
-    final InMemoryPasskeyRepository repository = new InMemoryPasskeyRepository();
-    final InMemoryPasskeyUseStore uses = new InMemoryPasskeyUseStore(repository);
+    public final MutableClock clock = MutableClock.now();
+    public WebAuthnSettings settings;
+    public final InMemoryPasskeyRepository repository = new InMemoryPasskeyRepository();
+    public final InMemoryPasskeyUseStore uses = new InMemoryPasskeyUseStore(repository);
     final InMemoryChallengeClaims claims = new InMemoryChallengeClaims();
-    final WebAuthnVerifier verifier = new WebAuthnVerifier();
-    final PasskeyChallenges challenges = new PasskeyChallenges(SECRET, clock, claims);
-    RegistrationCeremony ceremony;
-    SubmissionSignatureVerifier signatures;
+    public final WebAuthnVerifier verifier = new WebAuthnVerifier();
+    public final PasskeyChallenges challenges = new PasskeyChallenges(SECRET, clock, claims);
+    public RegistrationCeremony ceremony;
+    public SubmissionSignatureVerifier signatures;
 
-    Passkeys() {
+    public Passkeys() {
         this(new WebAuthnSettings(
                 "localhost", "Petition", List.of("http://localhost"), null, true, false, null, null, null, null));
     }
 
-    Passkeys(WebAuthnSettings settings) {
+    public Passkeys(WebAuthnSettings settings) {
         configure(settings);
     }
 
-    void configure(WebAuthnSettings settings) {
+    public void configure(WebAuthnSettings settings) {
         this.settings = settings;
         ceremony = new RegistrationCeremony(settings, challenges, repository, verifier, clock, List.of(), List.of());
         signatures = new SubmissionSignatureVerifier(settings, repository, uses, verifier, clock, List.of());
     }
 
     /** The submission verifier with the application's signature-check hooks, in this order. */
-    void signatureCustomizers(List<SignatureCheckCustomizer> customizers) {
+    public void signatureCustomizers(List<SignatureCheckCustomizer> customizers) {
         signatures = new SubmissionSignatureVerifier(settings, repository, uses, verifier, clock, customizers);
     }
 
     /** The form's context for a form's submit. */
-    PasskeyContext context(PasskeySubject account, FormSigning form) {
+    public PasskeyContext context(PasskeySubject account, FormSigning form) {
         return PasskeyContext.forForm(
                 "petition",
                 account,
@@ -57,7 +68,7 @@ final class Passkeys {
     }
 
     /** Registers a passkey for an account through the ceremony's path. */
-    PasskeyRecord register(SoftwareAuthenticator authenticator, String label, PasskeySubject account) {
+    public PasskeyRecord register(SoftwareAuthenticator authenticator, String label, PasskeySubject account) {
         PasskeyContext context = context(
                 account, FormSigning.builder().mode(FormSigning.Mode.REQUIRED).build());
         RegistrationOptions options = ceremony.challenge(context, account, label);
@@ -79,12 +90,12 @@ final class Passkeys {
         return passkey;
     }
 
-    PasskeyRecord register(SoftwareAuthenticator authenticator) {
+    public PasskeyRecord register(SoftwareAuthenticator authenticator) {
         return register(authenticator, "Ada Lovelace", PasskeySubject.anonymous());
     }
 
     /** A registration as the glue posts it. */
-    static ObjectNode posted(String token, String label, ObjectNode credential) {
+    public static ObjectNode posted(String token, String label, ObjectNode credential) {
         ObjectNode posted = SoftwareAuthenticator.JSON.createObjectNode();
         posted.put("token", token);
         if (label != null) {
@@ -95,17 +106,18 @@ final class Passkeys {
     }
 
     /** A signed envelope. */
-    ObjectNode signed(SoftwareAuthenticator authenticator, Map<String, Object> values, Map<String, Object> options) {
+    public ObjectNode signed(
+            SoftwareAuthenticator authenticator, Map<String, Object> values, Map<String, Object> options) {
         authenticator.clock = clock;
         return authenticator.signSubmission(SoftwareAuthenticator.envelope("petition", values), options);
     }
 
-    ObjectNode signed(SoftwareAuthenticator authenticator, Map<String, Object> values) {
+    public ObjectNode signed(SoftwareAuthenticator authenticator, Map<String, Object> values) {
         return signed(authenticator, values, Map.of());
     }
 
     /** The verdict on a delivered document, as the receiver asks for it. */
-    SignatureVerification verify(ObjectNode document, FormSigning form, PasskeySubject submitter) {
+    public SignatureVerification verify(ObjectNode document, FormSigning form, PasskeySubject submitter) {
         ObjectNode envelope = document.has("payload") ? (ObjectNode) document.get("payload") : document;
         return signatures.verify("petition", form, document, envelope, submitter);
     }

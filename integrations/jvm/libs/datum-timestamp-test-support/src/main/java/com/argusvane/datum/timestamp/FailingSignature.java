@@ -1,5 +1,6 @@
 package com.argusvane.datum.timestamp;
 
+import com.argusvane.datum.timestamp.store.TsaSerialAllocator;
 import java.time.Instant;
 
 /**

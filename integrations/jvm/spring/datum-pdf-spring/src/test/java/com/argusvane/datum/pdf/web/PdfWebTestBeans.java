@@ -143,7 +143,7 @@ public class PdfWebTestBeans {
                     }
 
                     @Override
-                    public com.argusvane.datum.core.contracts.PdfCapabilitiesResponse capabilities() {
+                    public com.argusvane.datum.core.contracts.pdf.PdfCapabilitiesResponse capabilities() {
                         return kernel.capabilities();
                     }
 

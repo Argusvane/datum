@@ -8,7 +8,7 @@ import com.argusvane.datum.forms.snapshot.InMemoryDefinitionSnapshotStore;
 import com.argusvane.datum.forms.spring.DatumFormsAutoConfiguration;
 import com.argusvane.datum.forms.spring.JdbcDefinitionSnapshotStore;
 import com.argusvane.datum.springweb.autoconfigure.DatumJdbcAutoConfiguration;
-import com.argusvane.datum.springweb.spring.DatumDataSource;
+import com.argusvane.datum.springweb.jdbc.DatumDataSource;
 import java.util.UUID;
 import javax.sql.DataSource;
 import org.junit.jupiter.api.Test;

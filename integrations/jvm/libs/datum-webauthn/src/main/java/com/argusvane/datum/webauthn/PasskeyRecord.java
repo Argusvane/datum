@@ -1,5 +1,7 @@
 package com.argusvane.datum.webauthn;
 
+import com.argusvane.datum.webauthn.codec.CoseKey;
+import com.argusvane.datum.webauthn.store.PasskeyRepository;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.util.HexFormat;

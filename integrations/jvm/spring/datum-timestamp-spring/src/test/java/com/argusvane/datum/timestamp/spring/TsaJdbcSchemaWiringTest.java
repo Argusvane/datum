@@ -4,10 +4,10 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.argusvane.datum.core.DatumStartupCheck;
 import com.argusvane.datum.springweb.autoconfigure.DatumJdbcAutoConfiguration;
-import com.argusvane.datum.springweb.spring.DatumDataSource;
-import com.argusvane.datum.timestamp.InMemoryTsaLog;
+import com.argusvane.datum.springweb.jdbc.DatumDataSource;
 import com.argusvane.datum.timestamp.TimestampAuthority;
-import com.argusvane.datum.timestamp.TsaSerialAllocator;
+import com.argusvane.datum.timestamp.store.InMemoryTsaLog;
+import com.argusvane.datum.timestamp.store.TsaSerialAllocator;
 import java.time.Clock;
 import java.util.UUID;
 import javax.sql.DataSource;
@@ -53,7 +53,7 @@ class TsaJdbcSchemaWiringTest {
             assertThat(tables(source)).isEqualTo(2);
             assertThat(context.getBean(TimestampAuthority.class).stamp("x".getBytes(), "sealing"))
                     .isNotEmpty();
-            assertThat(context.getBean(com.argusvane.datum.timestamp.TsaLog.class)
+            assertThat(context.getBean(com.argusvane.datum.timestamp.store.TsaLog.class)
                             .count())
                     .isEqualTo(1);
         });

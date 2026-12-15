@@ -248,7 +248,7 @@ class PasskeysExampleIT implements PasskeysContract {
         posted.put("form", "petition");
         posted.put("context", "submit");
         posted.put("label", "Ada's laptop");
-        AUTHENTICATOR.userHandle = com.argusvane.datum.webauthn.Base64Url.decode(
+        AUTHENTICATOR.userHandle = com.argusvane.datum.webauthn.codec.Base64Url.decode(
                 options.get("user").get("id").asString());
         posted.set(
                 "credential",
@@ -352,7 +352,7 @@ class PasskeysExampleIT implements PasskeysContract {
     @Test
     @Order(6)
     void aRemovedPasskeyCanSignNothingButWhatItSignedIsKept() throws Exception {
-        String id = com.argusvane.datum.webauthn.Base64Url.encode(AUTHENTICATOR.credentialId);
+        String id = com.argusvane.datum.webauthn.codec.Base64Url.encode(AUTHENTICATOR.credentialId);
 
         assertThat(send("DELETE", "/api/webauthn/passkeys/" + id, null, "grace").status())
                 .as("not grace's")

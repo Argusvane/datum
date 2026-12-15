@@ -3,8 +3,8 @@ package com.argusvane.datum.timestamp.spring;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-import com.argusvane.datum.timestamp.TsaClient;
-import com.argusvane.datum.timestamp.TsaClientKeys;
+import com.argusvane.datum.timestamp.store.TsaClient;
+import com.argusvane.datum.timestamp.store.TsaClientKeys;
 import com.argusvane.datum.timestamp.web.PropertiesTsaClientStore;
 import java.util.Arrays;
 import java.util.List;

@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.argusvane.datum.core.DatumConfigurationException;
 import com.argusvane.datum.core.RecordCopies;
+import com.argusvane.datum.webauthn.signing.FormSigning;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 

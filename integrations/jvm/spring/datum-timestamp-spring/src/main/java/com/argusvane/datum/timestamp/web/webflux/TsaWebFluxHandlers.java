@@ -1,7 +1,7 @@
 package com.argusvane.datum.timestamp.web.webflux;
 
 import com.argusvane.datum.springweb.webflux.WebFluxRequestViews;
-import com.argusvane.datum.timestamp.TsaClient;
+import com.argusvane.datum.timestamp.store.TsaClient;
 import com.argusvane.datum.timestamp.web.TsaEndpoint;
 import com.argusvane.datum.timestamp.web.TsaHttpReply;
 import com.argusvane.datum.timestamp.web.TsaRequest;

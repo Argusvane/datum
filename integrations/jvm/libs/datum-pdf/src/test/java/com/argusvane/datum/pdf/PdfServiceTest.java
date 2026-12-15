@@ -7,7 +7,7 @@ import com.argusvane.datum.core.DatumEventPublisher;
 import com.argusvane.datum.core.DefinitionTooDeepException;
 import com.argusvane.datum.core.ProgramUnavailableException;
 import com.argusvane.datum.core.RequestTooLargeException;
-import com.argusvane.datum.core.contracts.PdfCapabilitiesResponse;
+import com.argusvane.datum.core.contracts.pdf.PdfCapabilitiesResponse;
 import com.argusvane.datum.pdf.verify.PdfVerification;
 import com.argusvane.datum.sandbox.protocol.DefinitionDepth;
 import com.argusvane.datum.sandbox.protocol.HostOptions;

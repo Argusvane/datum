@@ -1,6 +1,6 @@
 package com.argusvane.datum.forms.datasource;
 
-import com.argusvane.datum.core.contracts.OptionItem;
+import com.argusvane.datum.core.contracts.sandbox.OptionItem;
 import com.argusvane.datum.forms.DataSourceNotFoundException;
 import java.security.Principal;
 import java.util.List;

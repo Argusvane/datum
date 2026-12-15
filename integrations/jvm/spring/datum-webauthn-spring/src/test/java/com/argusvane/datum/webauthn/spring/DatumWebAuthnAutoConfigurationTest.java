@@ -2,21 +2,21 @@ package com.argusvane.datum.webauthn.spring;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.argusvane.datum.springweb.spring.DatumStoreJdbc;
+import com.argusvane.datum.springweb.jdbc.DatumStoreJdbc;
 import com.argusvane.datum.submissions.spi.SubmissionSignatureCheck;
 import com.argusvane.datum.submissions.spi.SubmissionThrottle;
 import com.argusvane.datum.submissions.spi.ThrottleDecision;
 import com.argusvane.datum.web.monitoring.DatumHealthContributors;
-import com.argusvane.datum.webauthn.ChallengeClaims;
-import com.argusvane.datum.webauthn.FormSigning;
-import com.argusvane.datum.webauthn.FormSigningSource;
-import com.argusvane.datum.webauthn.InMemoryChallengeClaims;
-import com.argusvane.datum.webauthn.InMemoryPasskeyRepository;
-import com.argusvane.datum.webauthn.PasskeyChallenges;
-import com.argusvane.datum.webauthn.PasskeyRepository;
 import com.argusvane.datum.webauthn.PasskeySubject;
 import com.argusvane.datum.webauthn.PasskeySubjectResolver;
-import com.argusvane.datum.webauthn.PasskeyUseStore;
+import com.argusvane.datum.webauthn.registration.PasskeyChallenges;
+import com.argusvane.datum.webauthn.signing.FormSigning;
+import com.argusvane.datum.webauthn.signing.FormSigningSource;
+import com.argusvane.datum.webauthn.store.ChallengeClaims;
+import com.argusvane.datum.webauthn.store.InMemoryChallengeClaims;
+import com.argusvane.datum.webauthn.store.InMemoryPasskeyRepository;
+import com.argusvane.datum.webauthn.store.PasskeyRepository;
+import com.argusvane.datum.webauthn.store.PasskeyUseStore;
 import com.argusvane.datum.webauthn.submissions.PublishingSignatureCheck;
 import com.argusvane.datum.webauthn.web.PasskeyThrottle;
 import com.argusvane.datum.webauthn.web.WebAuthnHealth;
@@ -88,7 +88,7 @@ class DatumWebAuthnAutoConfigurationTest {
 
         @org.springframework.context.annotation.Bean
         @org.springframework.core.annotation.Order(2)
-        com.argusvane.datum.webauthn.RegistrationCustomizer refusesSecond() {
+        com.argusvane.datum.webauthn.registration.RegistrationCustomizer refusesSecond() {
             return draft -> {
                 CALLS.add("second:" + draft.step() + ":" + draft.label());
                 if ("blocked".equals(draft.asking().uid())) {
@@ -100,7 +100,7 @@ class DatumWebAuthnAutoConfigurationTest {
 
         @org.springframework.context.annotation.Bean
         @org.springframework.core.annotation.Order(1)
-        com.argusvane.datum.webauthn.RegistrationCustomizer labelsFirst() {
+        com.argusvane.datum.webauthn.registration.RegistrationCustomizer labelsFirst() {
             return draft -> {
                 CALLS.add("first:" + draft.step());
                 draft.label("Work key");
@@ -108,7 +108,7 @@ class DatumWebAuthnAutoConfigurationTest {
         }
 
         @org.springframework.context.annotation.Bean
-        com.argusvane.datum.webauthn.RegistrationValidator noValidatorRunsAtTheChallenge() {
+        com.argusvane.datum.webauthn.registration.RegistrationValidator noValidatorRunsAtTheChallenge() {
             return (context, asking, passkey) -> {
                 CALLS.add("validator");
                 return java.util.List.of();
@@ -120,19 +120,19 @@ class DatumWebAuthnAutoConfigurationTest {
     @org.springframework.context.annotation.Configuration(proxyBeanMethods = false)
     static class SignatureHookBeans {
 
-        static final com.argusvane.datum.webauthn.SignatureCheckCustomizer SECOND = draft -> {};
-        static final com.argusvane.datum.webauthn.SignatureCheckCustomizer FIRST =
+        static final com.argusvane.datum.webauthn.signing.SignatureCheckCustomizer SECOND = draft -> {};
+        static final com.argusvane.datum.webauthn.signing.SignatureCheckCustomizer FIRST =
                 draft -> draft.userVerificationRequired(true);
 
         @org.springframework.context.annotation.Bean
         @org.springframework.core.annotation.Order(2)
-        com.argusvane.datum.webauthn.SignatureCheckCustomizer second() {
+        com.argusvane.datum.webauthn.signing.SignatureCheckCustomizer second() {
             return SECOND;
         }
 
         @org.springframework.context.annotation.Bean
         @org.springframework.core.annotation.Order(1)
-        com.argusvane.datum.webauthn.SignatureCheckCustomizer first() {
+        com.argusvane.datum.webauthn.signing.SignatureCheckCustomizer first() {
             return FIRST;
         }
     }
@@ -145,7 +145,8 @@ class DatumWebAuthnAutoConfigurationTest {
                 .withUserConfiguration(SignatureHookBeans.class)
                 .run(context -> {
                     assertThat(context).hasNotFailed();
-                    Object verifier = context.getBean(com.argusvane.datum.webauthn.SubmissionSignatureVerifier.class);
+                    Object verifier =
+                            context.getBean(com.argusvane.datum.webauthn.signing.SubmissionSignatureVerifier.class);
                     java.lang.reflect.Field field = verifier.getClass().getDeclaredField("customizers");
                     field.setAccessible(true);
                     assertThat((java.util.List<Object>) field.get(verifier))
@@ -161,11 +162,11 @@ class DatumWebAuthnAutoConfigurationTest {
                 .withUserConfiguration(RegistrationHookBeans.class)
                 .run(context -> {
                     assertThat(context).hasNotFailed();
-                    com.argusvane.datum.webauthn.RegistrationCeremony ceremony =
-                            context.getBean(com.argusvane.datum.webauthn.RegistrationCeremony.class);
+                    com.argusvane.datum.webauthn.registration.RegistrationCeremony ceremony =
+                            context.getBean(com.argusvane.datum.webauthn.registration.RegistrationCeremony.class);
                     com.argusvane.datum.webauthn.PasskeySubject ada =
                             new com.argusvane.datum.webauthn.PasskeySubject("7", "ada", "Ada");
-                    com.argusvane.datum.webauthn.RegistrationOptions options = ceremony.challenge(
+                    com.argusvane.datum.webauthn.registration.RegistrationOptions options = ceremony.challenge(
                             com.argusvane.datum.webauthn.PasskeyContext.forAccount(ada, "Passkey"), ada, "Phone");
                     assertThat(options.user().name()).isEqualTo("Work key");
                     assertThat(RegistrationHookBeans.CALLS)
@@ -398,7 +399,7 @@ class DatumWebAuthnAutoConfigurationTest {
                 .withBean(PasskeyRepository.class, () -> tenant)
                 .withBean(
                         PasskeyUseStore.class,
-                        () -> new com.argusvane.datum.webauthn.InMemoryPasskeyUseStore(tenant.delegate))
+                        () -> new com.argusvane.datum.webauthn.store.InMemoryPasskeyUseStore(tenant.delegate))
                 .run(context -> {
                     assertThat(context).hasNotFailed();
                     DatumHealthContributors.Status status =
@@ -467,7 +468,7 @@ class DatumWebAuthnAutoConfigurationTest {
                 .withBean(PasskeyRepository.class, () -> repository)
                 .withBean(
                         PasskeyUseStore.class,
-                        () -> new com.argusvane.datum.webauthn.InMemoryPasskeyUseStore(
+                        () -> new com.argusvane.datum.webauthn.store.InMemoryPasskeyUseStore(
                                 (InMemoryPasskeyRepository) repository))
                 .withBean(ChallengeClaims.class, InMemoryChallengeClaims::new)
                 .run(context -> {
@@ -661,7 +662,7 @@ class DatumWebAuthnAutoConfigurationTest {
                 .withPropertyValues("datum.webauthn.allow-memory-stores=true", "datum.webauthn.secret=")
                 .run(context -> assertThat(context)
                         .hasNotFailed()
-                        .hasSingleBean(com.argusvane.datum.webauthn.PasskeyChallenges.class));
+                        .hasSingleBean(com.argusvane.datum.webauthn.registration.PasskeyChallenges.class));
     }
 
     @Test

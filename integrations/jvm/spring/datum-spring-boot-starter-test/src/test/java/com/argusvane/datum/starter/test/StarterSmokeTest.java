@@ -17,7 +17,7 @@ import com.argusvane.datum.timestamp.spring.DatumTimestampAutoConfiguration;
 import com.argusvane.datum.ui.spring.DatumBuilderAutoConfiguration;
 import com.argusvane.datum.ui.spring.DatumBuilderServiceAutoConfiguration;
 import com.argusvane.datum.ui.spring.DatumUiAutoConfiguration;
-import com.argusvane.datum.webauthn.RegistrationCeremony;
+import com.argusvane.datum.webauthn.registration.RegistrationCeremony;
 import com.argusvane.datum.webauthn.spring.DatumWebAuthnAutoConfiguration;
 import com.argusvane.datum.webauthn.spring.DatumWebAuthnWebAutoConfiguration;
 import java.util.function.Consumer;

@@ -3,9 +3,9 @@ package com.argusvane.datum.webauthn.spring;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.argusvane.datum.submissions.spi.SubmissionSignatureCheck;
-import com.argusvane.datum.webauthn.InMemoryPasskeyRepository;
-import com.argusvane.datum.webauthn.PasskeyRepository;
 import com.argusvane.datum.webauthn.PasskeySubjectResolver;
+import com.argusvane.datum.webauthn.store.InMemoryPasskeyRepository;
+import com.argusvane.datum.webauthn.store.PasskeyRepository;
 import com.argusvane.datum.webauthn.web.PasskeyThrottle;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
