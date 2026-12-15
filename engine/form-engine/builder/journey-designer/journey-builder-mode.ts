@@ -208,6 +208,7 @@ import { hold, holds, whileHeld } from "../held.js";
 import { Listeners } from "../listeners.js";
 import { idleRoot, journeyNodeAfterRemoval, writtenPages, pageRenames } from "./journey-mode-entry.js";
 import type { JourneyEntry } from "./journey-mode-entry.js";
+import { JourneyRenameAnnouncer } from "./journey-rename-announcer.js";
 import { JourneyModePanels } from "./journey-mode-panels.js";
 import { JourneyModeTranslations, titleCarry } from "./journey-mode-translations.js";
 import { JourneyLogicRules } from "./journey-logic-rules.js";
@@ -610,6 +611,8 @@ class JourneyBuilderModeImpl implements JourneyBuilderMode {
   private readonly formOff: () => void;
   /** The Logic workspace's way to edit this mode's Go to rules (`logic-journey-host.ts`), registered under the form's controller. */
   private readonly logicOff: () => void;
+  /** Tells the shell of page and journey renames, for the form's tests to follow. */
+  private readonly renames: JourneyRenameAnnouncer;
   /** The findings card and the Form fields panel. */
   private readonly panels: JourneyModePanels;
   /** The Go to rules as the Logic workspace edits them, and the ways to it from the map and the Logic tab. */
@@ -675,6 +678,10 @@ class JourneyBuilderModeImpl implements JourneyBuilderMode {
     this.given = options.journey;
     this.model = new JourneyModeModel(options.journey, options.journeyId);
     this.seedOpensAsJourney = isRecord(options.journey) && options.journey.opensAs === "journey";
+    this.renames = new JourneyRenameAnnouncer({
+      context: () => this.context,
+      journeyIds: () => this.model.journeys.map((listed) => listed.id)
+    });
     this.panels = new JourneyModePanels({
       designer: () => this.designer,
       builtEntry: () => this.builtEntry(),
@@ -851,7 +858,7 @@ class JourneyBuilderModeImpl implements JourneyBuilderMode {
     this.ensureFresh();
     this.syncControls();
     this.applyView();
-    this.announcePendingRenames();
+    this.renames.announcePending();
   }
 
   public deactivate(): void {
@@ -1347,7 +1354,7 @@ class JourneyBuilderModeImpl implements JourneyBuilderMode {
           reason: "journey-rename",
           renamed: { journeyId: journey.id, from: id, to: journey.id }
         });
-        this.announceRename("journey", journey.id, id, journey.id);
+        this.renames.announce("journey", journey.id, id, journey.id);
       }
     });
   }
@@ -1648,57 +1655,6 @@ class JourneyBuilderModeImpl implements JourneyBuilderMode {
       }
     );
     return placed;
-  }
-
-  /**
-   * Tells the builder's shell a page or a journey took another id, so the form's
-   * tests follow it without any host code: a bubbling, composed event on the root the mode already
-   * uses for `builder-open-mode`. `onChange` keeps its own detail for hosts (`datum-journey-change`);
-   * this is the shell's channel, because the `onChange` callback is the host's, not the shell's.
-   */
-  private announceRename(kind: "page" | "journey", journeyId: string, from: string, to: string): void {
-    const root = this.context?.root;
-    if (typeof root?.dispatchEvent === "function") {
-      root.dispatchEvent(
-        new CustomEvent("builder-journey-rename", {
-          bubbles: true,
-          composed: true,
-          detail: { kind, journeyId, from, to }
-        })
-      );
-    } else if (kind === "journey") {
-      // A host's `replaceJourney` before the Journeys workspace was first opened: the shell's root
-      // is not known yet, so the rename waits for `activate`. Page ids change only in the
-      // designer, which runs with the mode active. A rename of a renamed journey goes on from the first one's old id.
-      const chained = this.pendingRenames.find((renamed) => renamed.to === from);
-      if (chained) {
-        chained.journeyId = journeyId;
-        chained.to = to;
-      } else {
-        this.pendingRenames.push({ journeyId, from, to });
-      }
-    }
-  }
-
-  /** Journey renames made before the mode had a root to tell; see {@link announceRename}. */
-  private pendingRenames: Array<{ journeyId: string; from: string; to: string }> = [];
-
-  /**
-   * Tells the shell the journey renames that waited for a root, each only while it still holds
-   * (the new id listed, the old one gone): another form opened since has journeys of its own.
-   */
-  private announcePendingRenames(): void {
-    const pending = this.pendingRenames;
-    if (pending.length === 0) {
-      return;
-    }
-    this.pendingRenames = [];
-    const ids = this.model.journeys.map((listed) => listed.id);
-    for (const renamed of pending) {
-      if (ids.includes(renamed.to) && !ids.includes(renamed.from)) {
-        this.announceRename("journey", renamed.journeyId, renamed.from, renamed.to);
-      }
-    }
   }
 
   public openFormComponent(componentId: string): void {
@@ -2526,7 +2482,7 @@ class JourneyBuilderModeImpl implements JourneyBuilderMode {
           reason: "page-rename",
           renamed: { journeyId: entry.id, ...renamed }
         });
-        this.announceRename("page", entry.id, renamed.from, renamed.to);
+        this.renames.announce("page", entry.id, renamed.from, renamed.to);
       }
     }
   }
