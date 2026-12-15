@@ -42,6 +42,7 @@ from datetime import datetime
 from typing import TYPE_CHECKING, Final, TypedDict
 from zoneinfo import ZoneInfo
 
+from datum_core._datum.observation import ObservedSandbox, observe_pdf
 from datum_core._datum.pdf import (
     pdf_health,
     pdf_on,
@@ -68,9 +69,7 @@ from datum_core.config.sandbox import sandbox_settings
 from datum_core.events import (
     DatumRuntimeReadyEvent,
     EventDispatcher,
-    InterruptReason,
     ListenerEntry,
-    SandboxRunInterruptedEvent,
 )
 from datum_core.forms import (
     DataSourceProvider,
@@ -90,9 +89,7 @@ from datum_core.http.assets import RESOURCE_PACKAGES, AssetCatalog, AssetSource,
 from datum_core.http.assets import agree_build_ids as agree_resource_build_ids
 from datum_core.observe import (
     CORE_VERSION,
-    ObservedPdfKernel,
     quiet,
-    run_observed,
     watch_slots,
 )
 from datum_core.stores.memory import (
@@ -130,23 +127,15 @@ from datum_core.timestamp.protocols import (
 )
 from datum_sandbox.checks import DatumConfigurationError, raise_errors, startup_over_budget
 from datum_sandbox.diagnostics import RunCaptureSink, RunTrace, SettingsReport, without_paths
-from datum_sandbox.json import JsonValue
 from datum_sandbox.loggers import RUNTIME
 from datum_sandbox.protocol import (
     AbiProbe,
     PdfKernel,
-    Program,
-    ProgramKind,
     ProgramLimits,
     ProgramUnavailableError,
-    RuleModule,
     RunLog,
     Sandbox,
-    SandboxError,
-    SandboxFailure,
     SandboxMiddleware,
-    SandboxResult,
-    Smoke,
     declared_abis,
 )
 from datum_sandbox.runtime import DatumSandbox, SandboxReady, SandboxSettings, SandboxState
@@ -193,13 +182,6 @@ PDF_HEALTH: Final = "pdf"
 """The health component of the PDF capability, registered only while `datum.pdf.enabled`; it never fails `readyz`."""
 TSA_HEALTH: Final = "tsa"
 """The health component of the timestamp server, registered only while `datum.tsa.enabled`; it never fails `readyz`."""
-_INTERRUPTS: Final[Mapping[SandboxFailure, InterruptReason]] = {
-    SandboxFailure.BUDGET: "budget",
-    SandboxFailure.MEMORY: "memory",
-    SandboxFailure.TRAP: "trap",
-    SandboxFailure.OUTPUT_CAP: "output-cap",
-    SandboxFailure.INTERRUPTED: "interrupted",
-}
 
 
 class DatumNotStartedError(RuntimeError):
@@ -783,19 +765,12 @@ class Datum:
             )
         )
 
-    def _observe_pdf(self, kernel: PdfKernel) -> PdfKernel:
-        return ObservedPdfKernel(kernel, lambda: self._engine_info().mode, self._pdf_interrupted)
-
-    def _pdf_interrupted(self, error: SandboxError, elapsed: float) -> None:
-        reason = _INTERRUPTS.get(error.reason)
-        if reason is not None:
-            self.events.publish(
-                SandboxRunInterruptedEvent(program=ProgramKind.PDF.value, reason=reason, elapsed=elapsed)
-            )
-
-    # -- the observation (innermost sandbox layer) -------------------------------------------------------------------
+    # -- the observation (the innermost sandbox and PDF kernel layers) -----------------------------------------------
     def _observe(self, sandbox: Sandbox) -> Sandbox:
-        return _Observed(sandbox, self.events, lambda: self._engine_info().mode)
+        return ObservedSandbox(sandbox, self.events, lambda: self._engine_info().mode)
+
+    def _observe_pdf(self, kernel: PdfKernel) -> PdfKernel:
+        return observe_pdf(kernel, self.events, lambda: self._engine_info().mode)
 
     def _forms_health(self) -> ComponentHealth:
         repository = self.form_repository
@@ -876,76 +851,6 @@ class Datum:
                 "timestamp": pdf_timestamp_word(self, self._running),
             },
         }
-
-
-class _Observed:
-    """Datum's observation, the innermost sandbox layer: a span and the instruments around every call, and the event.
-
-    A call's span is `datum.sandbox.run` and its metrics are recorded here, not in the routes, so a queue consumer or a
-    batch that calls the service gets them too (`datum_core.observe`). A stopped run publishes its event.
-    """
-
-    def __init__(self, inner: Sandbox, events: EventDispatcher, engine_mode: Callable[[], str]) -> None:
-        self._inner = inner
-        self._events = events
-        self._engine_mode = engine_mode
-
-    @property
-    def program(self) -> Program:
-        return self._inner.program
-
-    def validate(
-        self, context: Mapping[str, JsonValue], rules: Sequence[RuleModule] = (), *, real: bool
-    ) -> SandboxResult:
-        return self._watched("validate", lambda: self._inner.validate(context, rules, real=real), ran=_elapsed)
-
-    def inspect(
-        self,
-        op: str,
-        definition: Mapping[str, JsonValue],
-        *,
-        formula_errors: str | None = None,
-        extra: Mapping[str, JsonValue] | None = None,
-        rules: Sequence[RuleModule] = (),
-    ) -> dict[str, JsonValue]:
-        return self._watched(
-            "inspect",
-            lambda: self._inner.inspect(op, definition, formula_errors=formula_errors, extra=extra, rules=rules),
-        )
-
-    def check(
-        self, definition: Mapping[str, JsonValue], types: Sequence[str], rules: Sequence[RuleModule] = ()
-    ) -> dict[str, JsonValue]:
-        return self._watched("check", lambda: self._inner.check(definition, types, rules))
-
-    def public_copy(self, definition: Mapping[str, JsonValue]) -> dict[str, JsonValue]:
-        return self._watched("public", lambda: self._inner.public_copy(definition))
-
-    def smoke(self) -> Smoke:
-        return self._watched("smoke", self._inner.smoke, ran=_elapsed)
-
-    def prove_abi(self) -> None:
-        self._watched("abi", self._inner.prove_abi)
-
-    def _watched[T](
-        self, op: str, call: Callable[[], T], *, ran: Callable[[T], float | None] = lambda _result: None
-    ) -> T:
-        began = time.perf_counter()
-        try:
-            return run_observed(op, self._engine_mode(), call, ran=ran)
-        except SandboxError as error:
-            reason = _INTERRUPTS.get(error.reason)
-            if reason is not None:
-                self._events.publish(
-                    SandboxRunInterruptedEvent(
-                        program=ProgramKind.SANDBOX.value, reason=reason, elapsed=time.perf_counter() - began
-                    )
-                )
-            raise
-
-
-def _elapsed(result: SandboxResult | Smoke) -> float:
-    return result.elapsed
 
 
 # -- module helpers ------------------------------------------------------------------------------------------------
