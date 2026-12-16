@@ -113,8 +113,14 @@ describe(".github/workflows/ci.yml", () => {
     jobs: Record<string, { steps: Array<Record<string, unknown>>; "runs-on": string; needs?: unknown }>;
   };
 
-  it("is valid YAML whose jobs each have a runner and named steps", () => {
+  it("is valid YAML whose jobs each have a runner and named steps, or call a workflow of this repository", () => {
     for (const [name, job] of Object.entries(workflow.jobs)) {
+      const called = (job as { uses?: unknown }).uses;
+      if (called !== undefined) {
+        expect(String(called), name).toMatch(/^\.\/\.github\/workflows\/[a-z0-9-]+\.yml$/);
+        expect(() => read(String(called).slice(2)), name).not.toThrow();
+        continue;
+      }
       expect(job["runs-on"], name).toBeTruthy();
       for (const step of job.steps)
         expect(step["uses"] ?? step["run"], `${name}: ${String(step["name"])}`).toBeTruthy();
@@ -152,15 +158,21 @@ describe(".github/workflows/ci.yml", () => {
 });
 
 describe(".github/workflows/jvm.yml", () => {
-  it("starts only by hand, and ci.yml holds no JVM job", () => {
+  it("starts by hand on every Java version, and ci.yml calls it on Java 25 alone, for its jvm area", () => {
     const jvm = parseYaml(read(".github/workflows/jvm.yml")) as {
       on: Record<string, unknown>;
       jobs: Record<string, unknown>;
     };
-    expect(Object.keys(jvm.on)).toEqual(["workflow_dispatch"]);
+    expect(Object.keys(jvm.on).sort()).toEqual(["workflow_call", "workflow_dispatch"]);
     expect(Object.keys(jvm.jobs).sort()).toEqual(["jvm", "jvm-runtime"]);
-    const ci = parseYaml(read(".github/workflows/ci.yml")) as { jobs: Record<string, unknown> };
-    expect(Object.keys(ci.jobs).filter((name) => name.startsWith("jvm"))).toEqual([]);
+    const ci = parseYaml(read(".github/workflows/ci.yml")) as {
+      jobs: Record<string, { uses?: string; if?: string; with?: Record<string, unknown> }>;
+    };
+    expect(Object.keys(ci.jobs).filter((name) => name.startsWith("jvm"))).toEqual(["jvm"]);
+    const call = ci.jobs["jvm"]!;
+    expect(call.uses).toBe("./.github/workflows/jvm.yml");
+    expect(call.if).toBe("needs.changes.outputs.jvm == 'true'");
+    expect(call.with).toEqual({ java: "25" });
   });
 });
 
@@ -181,6 +193,8 @@ describe("the workflows' limits", () => {
     const dir = join(REPO_ROOT, ".github/workflows");
     for (const file of readdirSync(dir).filter((name) => name.endsWith(".yml"))) {
       for (const [name, job] of Object.entries(workflowFile(file).jobs)) {
+        // A job that calls a workflow takes no timeout-minutes (GitHub refuses the key); the called jobs carry theirs.
+        if ((job as { uses?: unknown }).uses !== undefined) continue;
         expect(job["timeout-minutes"], `${file}: ${name}`).toBeGreaterThan(0);
       }
     }

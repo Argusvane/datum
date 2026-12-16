@@ -1,9 +1,16 @@
 name: JVM
 
 # The JVM host's build and tests (the Maven reactor, the examples, the security suite and the host test kit
-# against them). They take long enough on a runner that ci.yml does not run them: start this workflow from
-# the Actions tab, or with `gh workflow run jvm.yml --ref <branch>` (add `-f java=21` for one Java version).
+# against them). ci.yml calls this workflow on Java 25 alone when a push or pull request touches what the JVM host
+# builds from (its `jvm` area); the three Java versions run from the Actions tab, or with
+# `gh workflow run jvm.yml --ref <branch>` (add `-f java=21` for one Java version).
 on:
+  workflow_call:
+    inputs:
+      java:
+        description: Java versions to build on (all, 17, 21 or 25)
+        type: string
+        default: all
   workflow_dispatch:
     inputs:
       java:

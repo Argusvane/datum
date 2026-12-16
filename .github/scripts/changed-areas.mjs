@@ -55,6 +55,18 @@ export const AREAS = {
     "packages/conformance-suite/",
     ...WEB_COMPONENT_ACTIONS
   ],
+  // The JVM job (jvm.yml, called by ci.yml): the Maven reactor, the shared host tree, the bundles its asset
+  // generation reads and the conformance-suite commands it runs against the packaged example, and the workflow itself.
+  jvm: [
+    ...SELF,
+    ".github/workflows/jvm.yml",
+    "integrations/jvm/",
+    ...HOST_SHARED,
+    ...WEB_COMPONENTS,
+    ...SUBMISSIONS,
+    "packages/conformance-suite/",
+    ...WEB_COMPONENT_ACTIONS
+  ],
   // Every `binding <id>` row and the Firefox and WebKit rows: the bindings, the kit in
   // packages/datum, the engine and the conformance suite's binding-check.
   bindings: [

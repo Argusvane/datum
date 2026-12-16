@@ -38,6 +38,8 @@ jobs:
   #   fastapi                 fastapi                           integrations/fastapi, integrations/shared, root package.json +
   #                                                             scripts/, engine, packages/{datum,pdf-kernel,quickjs-wasm-host,
   #                                                             submissions,conformance-suite}
+  #   jvm                     jvm / jvm-runtime, jvm / jvm (25) integrations/jvm, .github/workflows/jvm.yml, + the fastapi paths
+  #                                                             other than integrations/fastapi
   #   bindings                binding <id> (9), binding <id>    bindings, packages/datum, packages/conformance-suite, engine
   #                           (<browser>) (4)
   #   feature_coverage        feature-coverage                  engine
@@ -77,6 +79,7 @@ jobs:
     timeout-minutes: 5
     outputs:
       fastapi: ${{ steps.areas.outputs.fastapi }}
+      jvm: ${{ steps.areas.outputs.jvm }}
       bindings: ${{ steps.areas.outputs.bindings }}
       feature_coverage: ${{ steps.areas.outputs.feature_coverage }}
       datum_browser: ${{ steps.areas.outputs.datum_browser }}
@@ -1546,6 +1549,16 @@ jobs:
           path: fastapi-reports
           if-no-files-found: ignore
 
+  # The JVM host (integrations/jvm): jvm.yml, called on Java 25 alone, the row that also runs the Panama ITs. The
+  # manual run of jvm.yml covers 17, 21 and 25. Its jvm-runtime job compiles the QuickJS runtime only on a cache miss
+  # (about half an hour on a runner; a pull request reads the cache main saved).
+  jvm:
+    needs: changes
+    if: needs.changes.outputs.jvm == 'true'
+    uses: ./.github/workflows/jvm.yml
+    with:
+      java: "25"
+
   # The one check a branch rule requires. It waits for every other job and passes only when each
   # passed or was skipped because its area did not change. `changes` itself must pass: it is skipped
   # on Dependabot's pull requests, and a run that tested nothing must not report success.
@@ -1578,6 +1591,7 @@ jobs:
       - site
       - conformance-suite-artifacts
       - fastapi
+      - jvm
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
