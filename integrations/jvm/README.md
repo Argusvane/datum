@@ -109,8 +109,9 @@ that leaves it out took 19 minutes on a busy machine, most of it integration tes
 seconds); a module the rewrite cannot read exactly fails the build. `-Pdev-native` compiles the host's target only, for
 local iteration (the release profile refuses it). Use it for any build that touches that module. The plugin compiles on every build, also when its output is already in
 `target/`; `-Pendive-prebuilt` builds over that output without compiling (no `clean`: it stops when the output is not
-there, and the release profile refuses it). The JVM workflow (`.github/workflows/jvm.yml`, started by hand rather than on
-every push) compiles once in its `jvm-runtime` job, caches the output, and builds every Java version with that profile.
+there, and the release profile refuses it). The JVM workflow (`.github/workflows/jvm.yml`: called by CI on Java 25 when a change
+touches the JVM host, and started by hand for 17, 21 and 25) compiles once in its `jvm-runtime` job, caches the output,
+and builds every Java version it runs with that profile.
 
 The browser assets, programs and notices the jars carry are build output that the build generates itself: the root
 project runs `scripts/build-assets.mjs` once per reactor build (exec-maven-plugin, `generate-resources`) from
