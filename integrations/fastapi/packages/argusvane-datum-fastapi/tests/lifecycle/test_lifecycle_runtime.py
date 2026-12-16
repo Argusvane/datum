@@ -8,7 +8,7 @@ import functools
 import threading
 import time
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 import pytest
 from datum_fakes import SECRET_MARKER, StubRepository, config, definition
@@ -18,7 +18,7 @@ from fastapi.testclient import TestClient
 from datum_core.events import DatumRuntimeReadyEvent, SandboxRunInterruptedEvent, listener
 from datum_fastapi import Datum, routers
 from datum_sandbox.json import JsonValue
-from datum_sandbox.protocol import ProgramUnavailableError, RuleModule, SandboxError, SandboxFailure
+from datum_sandbox.protocol import ProgramUnavailableError, RuleModule, Sandbox, SandboxError, SandboxFailure
 from datum_sandbox.wasi import GuestRuntimes
 
 pytestmark = pytest.mark.runtime
@@ -96,11 +96,16 @@ class FailingAbi:
         return getattr(self._inner, name)
 
 
+def failing_abi(inner: Sandbox) -> Sandbox:
+    """The middleware: wrap the sandbox in a `FailingAbi`, which answers the rest of `Sandbox` through `__getattr__`."""
+    return cast("Sandbox", FailingAbi(inner))
+
+
 def test_a_start_that_fails_after_the_engine_was_built_leaves_no_thread(tmp_path: Path) -> None:
     before = {t.ident for t in threading.enumerate()}
     datum = Datum(
         config=config(runtime={"work_dir": str(tmp_path), "warm_up_runs": 1}),
-        sandbox_middleware=[FailingAbi],
+        sandbox_middleware=[failing_abi],
         form_repository=StubRepository(definition("contact", secret=True)),
     )
 

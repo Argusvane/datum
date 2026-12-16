@@ -27,7 +27,7 @@ import functools
 import importlib.metadata
 import threading
 import time
-from collections.abc import Callable, Iterable, Iterator, Mapping
+from collections.abc import Callable, Generator, Iterable, Mapping
 from contextlib import contextmanager
 from dataclasses import dataclass
 from typing import Final
@@ -211,7 +211,7 @@ _QUIET: contextvars.ContextVar[bool] = contextvars.ContextVar("datum_observation
 
 
 @contextmanager
-def quiet() -> Iterator[None]:
+def quiet() -> Generator[None]:
     """Make the sandbox calls inside the block (on this thread's context) unobserved: the start's own proof runs.
 
     The ABI proof and the warm-up runs of a start are not requests: as spans they would be root traces nobody asked
@@ -395,7 +395,7 @@ class PdfCall:
 
 
 @contextmanager
-def pdf_observed(op: str) -> Iterator[PdfCall]:
+def pdf_observed(op: str) -> Generator[PdfCall]:
     """Open a `datum.pdf` span for one call of the PDF service; the repository tells it the form it found.
 
     An exception that rises out marks the span with the error status and `error.type` and is raised again.

@@ -8,7 +8,7 @@ sub-application, and the async faces the routes await.
 import functools
 import locale as process_locale
 import re
-from collections.abc import AsyncIterator, Callable
+from collections.abc import AsyncGenerator, Callable
 from contextlib import asynccontextmanager
 from typing import Final, Self, Unpack
 from urllib.parse import urlsplit
@@ -115,7 +115,7 @@ class Datum(CoreDatum):
         await self._lifecycle.exit()
 
     @asynccontextmanager
-    async def lifespan(self, app: object) -> AsyncIterator[None]:  # noqa: ARG002 - the Lifespan signature
+    async def lifespan(self, app: object) -> AsyncGenerator[None]:  # noqa: ARG002 - the Lifespan signature
         """Enter Datum for one router's lifespan (`APIRouter(lifespan=datum.lifespan)`): `async with self`."""
         async with self:
             yield

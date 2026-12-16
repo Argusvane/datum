@@ -3,7 +3,7 @@
 from typing import Any
 
 import pytest
-from observe_support import Telemetry, attribute_text, attrs, telemetry
+from observe_support import Telemetry, attribute_text, attrs, context_of, telemetry
 from opentelemetry import trace
 from submissions_support import (
     FORM,
@@ -40,7 +40,7 @@ def test_a_submission_makes_one_datum_submission_span_with_the_sandbox_run_below
     assert run.context.trace_id == submission.context.trace_id
     parent = otel.parent_of(run)
     assert parent is not None
-    assert parent.context.span_id == submission.context.span_id
+    assert context_of(parent).span_id == context_of(submission).span_id
 
 
 def test_the_tracer_is_named_datum_and_carries_the_core_version(otel: Telemetry) -> None:

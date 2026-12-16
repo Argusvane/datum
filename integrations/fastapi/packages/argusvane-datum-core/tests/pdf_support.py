@@ -116,9 +116,10 @@ def pdf_definition(*layouts: dict[str, Any], default: str | None = None) -> dict
     """Return the `contact` form with a `pdf` block holding `layouts`."""
     form = definition()
     if layouts:
-        form["pdf"] = {"layouts": [dict(item) for item in layouts]}
+        pdf: dict[str, Any] = {"layouts": [dict(item) for item in layouts]}
         if default is not None:
-            form["pdf"]["defaultLayoutId"] = default
+            pdf["defaultLayoutId"] = default
+        form["pdf"] = pdf
     return form
 
 

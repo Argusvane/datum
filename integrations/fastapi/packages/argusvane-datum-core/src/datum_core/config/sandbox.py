@@ -6,6 +6,7 @@ it left at its default is not passed, and the report says "default". The process
 `datum.host.time_zone`, handed over as a default.
 """
 
+from datetime import timedelta
 from typing import TYPE_CHECKING
 
 from pydantic import BaseModel
@@ -23,7 +24,7 @@ def _set(model: BaseModel, name: str) -> bool:
 
 def _value(model: BaseModel, name: str) -> object:
     value: object = getattr(model, name)
-    if hasattr(value, "total_seconds"):
+    if isinstance(value, timedelta):  # the durations
         return value.total_seconds()
     if isinstance(value, int) and not isinstance(value, bool):
         return int(value)

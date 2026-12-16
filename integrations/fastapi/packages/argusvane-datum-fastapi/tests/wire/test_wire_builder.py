@@ -23,7 +23,7 @@ import sys
 import time
 import urllib.error
 import urllib.request
-from collections.abc import Iterator
+from collections.abc import Generator
 from pathlib import Path
 
 import pytest
@@ -81,7 +81,7 @@ def fixtures(tmp_path_factory: pytest.TempPathFactory) -> Path:
 
 
 @contextlib.contextmanager
-def boot(fixtures: Path, log: Path, *, builder: bool) -> Iterator[int]:
+def boot(fixtures: Path, log: Path, *, builder: bool) -> Generator[int]:
     port = free_port()
     environment = {
         **os.environ,

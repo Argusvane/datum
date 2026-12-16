@@ -137,10 +137,9 @@ class GuestRun:
                 raise TypeError(f"the GuestRun file {name!r} holds bytes, not {type(data).__name__}")
             files[_checked_name(name)] = bytes(data)
         object.__setattr__(self, "app_files", MappingProxyType(files))
-        argv: object = self.argv
-        if isinstance(argv, str | bytes):
+        if isinstance(self.argv, str | bytes):
             raise TypeError("argv must be a sequence of arguments, not a single string")
-        object.__setattr__(self, "argv", tuple(cast("Sequence[str]", argv)))
+        object.__setattr__(self, "argv", tuple(self.argv))
         if not isinstance(cast("object", self.stdin), bytes):
             object.__setattr__(self, "stdin", bytes(self.stdin))
 

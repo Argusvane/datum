@@ -17,7 +17,7 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from opentelemetry import trace
 from opentelemetry.instrumentation.asgi import OpenTelemetryMiddleware
-from otel_support import Telemetry, telemetry
+from otel_support import Telemetry, context_of, telemetry
 from submissions_fakes import Parts, body_of, config, make_datum
 
 from datum_fastapi import Datum, routers
@@ -69,7 +69,7 @@ def request(mode: str, path: str) -> Telemetry:
 def test_one_server_span_a_request_and_one_trace(mode: str, path: str) -> None:
     otel = request(mode, path)
     assert len(otel.servers()) == 1
-    assert len({span.context.trace_id for span in otel.spans()}) == 1
+    assert len({context_of(span).trace_id for span in otel.spans()}) == 1
 
 
 @pytest.mark.parametrize("mode", CONFIGURATIONS)
@@ -81,9 +81,9 @@ def test_datum_submission_is_a_descendant_of_the_single_server_span_and_the_run_
     (server,) = otel.servers()
     (submission,) = [s for s in otel.spans() if s.name == "datum.submission"]
     (run,) = [s for s in otel.spans() if s.name == "datum.sandbox.run"]
-    assert server.context.span_id in {a.context.span_id for a in otel.chain(submission)}
+    assert context_of(server).span_id in {context_of(a).span_id for a in otel.chain(submission)}
     assert next(a.name for a in otel.chain(run)) == "datum.submission"
-    assert run.context.trace_id == server.context.trace_id
+    assert context_of(run).trace_id == context_of(server).trace_id
 
 
 @pytest.mark.parametrize("mode", CONFIGURATIONS)
@@ -92,7 +92,7 @@ def test_the_sync_endpoint_spans_parent_correctly_through_fastapis_worker_thread
     (submission,) = [s for s in otel.spans() if s.name == "datum.submission"]
     (run,) = [s for s in otel.spans() if s.name == "datum.sandbox.run"]
     assert run.parent is not None
-    assert run.parent.span_id == submission.context.span_id
+    assert run.parent.span_id == context_of(submission).span_id
     assert submission.parent is not None
 
 

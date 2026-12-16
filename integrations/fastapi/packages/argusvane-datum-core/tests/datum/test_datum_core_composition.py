@@ -577,7 +577,11 @@ class RecordingProvider:
 
 def with_provider(monkeypatch: pytest.MonkeyPatch, provider: RecordingProvider) -> None:
     found = [DiscoveredRuntime("recording", "recording-dist", provider=provider, availability=Available())]
-    monkeypatch.setattr(GuestRuntimes, "discover", classmethod(lambda cls: cls(found)))
+
+    def discover(cls: type[GuestRuntimes]) -> GuestRuntimes:
+        return cls(found)
+
+    monkeypatch.setattr(GuestRuntimes, "discover", classmethod(discover))
 
 
 def test_the_selected_engine_is_built_from_limits_that_carry_the_configured_guest(

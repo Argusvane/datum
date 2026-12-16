@@ -11,6 +11,7 @@ Each case also asserts that nothing reached the process's own streams (the bindi
 
 import hashlib
 import json
+from collections.abc import Generator
 from importlib import resources
 from pathlib import Path
 
@@ -36,7 +37,7 @@ def engine() -> wasmtime.Engine:
 
 
 @pytest.fixture(scope="module", autouse=True)
-def clock(engine: wasmtime.Engine) -> Clock:  # type: ignore[misc]
+def clock(engine: wasmtime.Engine) -> Generator[Clock]:
     ticking = Clock(engine)
     yield ticking
     ticking.close()

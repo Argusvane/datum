@@ -36,7 +36,7 @@ from http import HTTPStatus
 from typing import TYPE_CHECKING, Final
 
 from datum_core.config.models import Tsa, TsaAccess
-from datum_core.http._headers import header
+from datum_core.http._headers import header, header_lines
 from datum_core.http.admission import MAX_LENGTH_DIGITS, Refused
 from datum_core.http.answer import HttpAnswer
 from datum_core.loggers import TSA
@@ -177,11 +177,7 @@ class TimestampGate:
     def _carries_session_cookie(self, headers: Mapping[str, str]) -> bool:
         # Several Cookie field lines (HTTP/2 splits the header) are joined with "; " (RFC 9113 section 8.2.3), not
         # with the comma a list header takes, so every line's names are read.
-        getlist = getattr(headers, "getlist", None)
-        if callable(getlist):
-            lines = list(getlist("Cookie"))
-        else:
-            lines = [value for key, value in headers.items() if key.casefold() == "cookie"]
+        lines = header_lines(headers, "Cookie")
         if not lines or not self._cookie_names:
             return False
         if _ANY_COOKIE in self._cookie_names:

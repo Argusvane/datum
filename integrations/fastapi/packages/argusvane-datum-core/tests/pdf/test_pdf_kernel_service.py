@@ -18,7 +18,7 @@ import contextlib
 import hashlib
 import json
 from collections.abc import Mapping
-from typing import Any
+from typing import Any, cast
 
 import pytest
 from observe_support import attrs, telemetry
@@ -32,7 +32,9 @@ from datum_sandbox.protocol import (
     PDF_ABI_MIN,
     PDF_RUN_SCRIPT,
     AbiProbe,
+    PdfKernel,
     PdfKernelError,
+    PdfKernelMiddleware,
     PdfKernelService,
     PoolKind,
     Program,
@@ -659,13 +661,18 @@ class Tag:
         return getattr(self.inner, name)
 
 
+def tag(name: str, log: list[str]) -> PdfKernelMiddleware:
+    """Middleware that wraps the kernel in a `Tag`, which answers the rest of `PdfKernel` through `__getattr__`."""
+    return lambda kernel: cast("PdfKernel", Tag(name, kernel, log))
+
+
 def test_the_first_middleware_is_outermost_and_the_observation_is_innermost() -> None:
     log: list[str] = []
     own, _ = service()
     composed = compose_pdf_kernel(
         own,
-        middleware=[lambda k: Tag("one", k, log), lambda k: Tag("two", k, log)],
-        observation=lambda k: Tag("observe", k, log),
+        middleware=[tag("one", log), tag("two", log)],
+        observation=tag("observe", log),
     )
     composed.document({"values": {}})
     assert log == ["one", "two", "observe"]
@@ -675,7 +682,7 @@ def test_a_replacement_kernel_goes_through_the_same_chain_once() -> None:
     log: list[str] = []
     own, _ = service()
     replacement, runtime = service()
-    composed = compose_pdf_kernel(own, replacement=replacement, middleware=[lambda k: Tag("mw", k, log)])
+    composed = compose_pdf_kernel(own, replacement=replacement, middleware=[tag("mw", log)])
     composed.document({"values": {}})
     assert log == ["mw"]
     assert runtime.requests("document") != []

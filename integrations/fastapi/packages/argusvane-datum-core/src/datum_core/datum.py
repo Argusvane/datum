@@ -40,10 +40,10 @@ narrow protocol of its public seams.
 import logging
 import threading
 import time
-from collections.abc import Callable, Iterator, Mapping, Sequence
+from collections.abc import Callable, Generator, Mapping, Sequence
 from contextlib import ExitStack, contextmanager
 from datetime import datetime
-from typing import TYPE_CHECKING, Final, TypedDict
+from typing import TYPE_CHECKING, Final, TypedDict, cast
 from zoneinfo import ZoneInfo
 
 from datum_core._datum.observation import ObservedSandbox, observe_pdf
@@ -614,7 +614,7 @@ class Datum:
         logger.error("%s", self.startup_budget_error().message)
 
     @contextmanager
-    def _timed(self, name: str) -> Iterator[None]:
+    def _timed(self, name: str) -> Generator[None]:
         """Measure one start phase, then meet the budget at its boundary."""
         began = time.perf_counter()
         self._open_phase = (name, began)
@@ -835,7 +835,7 @@ def core_version() -> str:
 
 def _hook_sequence[T](name: str, value: Sequence[T]) -> tuple[T, ...]:
     """Keep a hook sequence in list order; a string, a dict, a bare iterable or a non-callable item is a `TypeError`."""
-    given: object = value
+    given = cast("object", value)  # checked as what a caller may really pass
     if not isinstance(given, Sequence) or isinstance(given, str | bytes):
         raise TypeError(f"{name} is a sequence of callables, not {type(value).__name__}")
     items = tuple(value)

@@ -6,7 +6,7 @@ import inspect
 import logging
 import threading
 import time
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from typing import Any, cast
 
 import anyio
@@ -465,6 +465,7 @@ def test_a_privileged_factory_must_take_dependencies_as_a_required_keyword() -> 
     def missing(datum: Datum, *, prefix: str = "/api") -> APIRouter:
         return APIRouter()
 
-    for factory in (defaulted, positional, missing):
+    refused: list[Callable[..., APIRouter]] = [defaulted, positional, missing]
+    for factory in refused:
         with pytest.raises(TypeError, match="required keyword"):
             privileged(factory)

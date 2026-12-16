@@ -245,7 +245,7 @@ class OperationDoc:
     """Whether the operation takes the catalog's `If-Match` header parameter (the builder's two saves)."""
     request_content: Mapping[str, Any] | None = None
     """The whole `content` of a raw request body that is not JSON (the timestamp query, a PDF), replacing `request`."""
-    replies: Mapping[int, Mapping[str, Any]] = field(default_factory=dict)
+    replies: Mapping[int, Mapping[str, Any]] = field(default_factory=dict[int, Mapping[str, Any]])
     """Per-status words, header names and `content` that replace the generic entry (the timestamp server answers text
     and DER, not the JSON error body); `errors: True` keeps the JSON error model beside the given content."""
     raw: bool = False

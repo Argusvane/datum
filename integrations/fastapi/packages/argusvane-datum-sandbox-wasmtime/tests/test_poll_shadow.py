@@ -2,7 +2,7 @@
 
 import threading
 import time
-from collections.abc import Iterator
+from collections.abc import Generator
 from contextlib import contextmanager
 
 import pytest
@@ -71,7 +71,7 @@ def shim() -> Shim:
 
 
 @contextmanager
-def window(seconds: float, *, expired: bool = True) -> Iterator[threading.Event]:
+def window(seconds: float, *, expired: bool = True) -> Generator[threading.Event]:
     stop = threading.Event()
     with _poll.run_window(_poll.RunWindow(time.monotonic() + seconds, stop, lambda: expired, 0.05)):
         yield stop

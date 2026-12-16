@@ -52,8 +52,8 @@ argusvane-datum-core's and argusvane-datum-fastapi's tests sit in one folder per
 pytest tables (the member's and this directory's) put `tests/` on the path, and pyright's `extraPaths` does the same. A
 test module never imports another test module from a different folder; what two folders share goes in a helper.
 
-Static checks run from this directory: `uv run --frozen --no-sync ruff check .`, `mypy packages`, `pyright`, `lint-imports`,
-and `deptry .` from inside each member directory.
+Static checks run from this directory: `uv run --frozen --no-sync ruff check .`, `mypy packages`, `pyright` (strict for
+`src`, standard for `tests`), `lint-imports`, and `deptry .` from inside each member directory.
 
 ### Running the host check
 

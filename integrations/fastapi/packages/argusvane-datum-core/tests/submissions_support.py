@@ -6,7 +6,7 @@ The rig starts a real `datum_core.Datum` over a stub runtime and a recording san
 so what is left is the request's own path.
 """
 
-from collections.abc import Awaitable, Callable, Iterator, Mapping, Sequence
+from collections.abc import Awaitable, Callable, Generator, Mapping, Sequence
 from contextlib import ExitStack, contextmanager
 from dataclasses import dataclass, field
 from typing import Any, cast
@@ -334,7 +334,7 @@ def started(
     full: bool = False,
     awaiter: Awaiter | None = None,
     **seams: Any,
-) -> Iterator[Rig]:
+) -> Generator[Rig]:
     """Start a `Datum` over the recording seams (a `seams` keyword replaces the recording one) and yield the rig.
 
     `full=True` adds one recording hook of every kind (the form then has a data-sourced choice for the option

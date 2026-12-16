@@ -25,13 +25,13 @@ import logging
 import tempfile
 import threading
 import time
-from collections.abc import Callable, Iterator, Mapping, Sequence
+from collections.abc import Callable, Generator, Mapping, Sequence
 from contextlib import AbstractContextManager, ExitStack
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
 from types import MappingProxyType, TracebackType
-from typing import Final, Self
+from typing import Final, Self, cast
 from zoneinfo import ZoneInfo
 
 from datum_sandbox.checks import DatumConfigurationError, memory_below_floor, startup_over_budget
@@ -150,7 +150,7 @@ def can_run_pdf(runtime: GuestRuntime | None) -> bool:
     if pools is not None and PoolKind.PDF.value not in pools:
         return False
     try:
-        info: object = runtime.engine_info()
+        info = cast("object", runtime.engine_info())  # a third-party runtime may answer anything
     except Exception:
         return False
     return isinstance(info, EngineInfo)
@@ -483,7 +483,7 @@ class DatumSandbox:
         phases: list[tuple[str, float]] = []
 
         @contextlib.contextmanager
-        def timed(name: str) -> Iterator[None]:
+        def timed(name: str) -> Generator[None]:
             at = time.perf_counter()
             try:
                 yield
@@ -752,7 +752,7 @@ class DatumSandbox:
 
 
 @contextlib.contextmanager
-def _untimed(_name: str) -> Iterator[None]:
+def _untimed(_name: str) -> Generator[None]:
     yield
 
 

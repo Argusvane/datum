@@ -143,9 +143,8 @@ def build_services(
     except DatumConfigurationError as error:
         if config.enabled and config.builder.enabled:
             raise
-        types = None
         builder = error  # never a service over an empty type list: every component would warn
-    if types is not None:
+    else:
         builder = BuilderService(
             repository=repository,
             snapshots=owner.snapshot_store,

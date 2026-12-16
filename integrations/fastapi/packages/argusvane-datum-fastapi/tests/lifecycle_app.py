@@ -7,7 +7,7 @@ refuses), DATUM_TEST_NO_APP_LIFESPAN=1 (a FastAPI application with no lifespan o
 import logging
 import os
 import sys
-from collections.abc import AsyncIterator
+from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import TYPE_CHECKING, Annotated, Any, cast
@@ -106,7 +106,7 @@ datum = LoggingDatum(
 
 
 @asynccontextmanager
-async def app_lifespan(app: FastAPI) -> AsyncIterator[None]:
+async def app_lifespan(app: FastAPI) -> AsyncGenerator[None]:
     event("app start")
     try:
         yield

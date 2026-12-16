@@ -18,7 +18,7 @@ import ssl
 import threading
 import time
 import traceback
-from collections.abc import Callable, Iterator, Mapping
+from collections.abc import Callable, Generator, Iterator, Mapping
 from dataclasses import replace
 from pathlib import Path
 from typing import Any, cast
@@ -926,7 +926,7 @@ def test_a_transport_the_application_hands_in_is_given_the_url_without_its_user_
 
 # -- one deadline for the whole call: the head, a chunk-size line and the handshake are bounded too --------------------
 @contextlib.contextmanager
-def trickling(payload: bytes, delay: float) -> Iterator[int]:
+def trickling(payload: bytes, delay: float) -> Generator[int]:
     """A raw socket server: read the request head, then send `payload` one byte per `delay` seconds."""
     listener = socket.socket()
     listener.bind(("127.0.0.1", 0))

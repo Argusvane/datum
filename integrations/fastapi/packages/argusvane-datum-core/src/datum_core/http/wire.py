@@ -8,7 +8,7 @@ inliner is written here.
 """
 
 from copy import deepcopy
-from typing import Any, Final
+from typing import Any, Final, cast
 
 from pydantic import BaseModel, ConfigDict
 from pydantic.alias_generators import to_camel
@@ -73,12 +73,13 @@ class HostJson(DatumWireModel):
 
 def _inline(node: Any, defs: dict[str, Any], resolving: tuple[str, ...]) -> Any:  # noqa: ANN401 -- a JSON schema node
     if isinstance(node, list):
-        return [_inline(item, defs, resolving) for item in node]
+        return [_inline(item, defs, resolving) for item in cast("list[object]", node)]
     if not isinstance(node, dict):
         return node
-    reference = node.get("$ref")
+    schema = cast("dict[str, object]", node)
+    reference = schema.get("$ref")
     if reference is None:
-        return {key: _inline(value, defs, resolving) for key, value in node.items() if key != "$defs"}
+        return {key: _inline(value, defs, resolving) for key, value in schema.items() if key != "$defs"}
     if not isinstance(reference, str) or not reference.startswith(_DEFS_PREFIX):
         raise ValueError(f"cannot inline the reference {reference!r}: only {_DEFS_PREFIX}<name> is supported")
     name = reference.removeprefix(_DEFS_PREFIX)
@@ -86,7 +87,7 @@ def _inline(node: Any, defs: dict[str, Any], resolving: tuple[str, ...]) -> Any:
         raise ValueError(f"cannot inline a recursive schema ({' -> '.join((*resolving, name))})")
     if name not in defs:
         raise ValueError(f"cannot inline {reference!r}: no such definition")
-    siblings = {key: value for key, value in node.items() if key not in {"$ref", "$defs"}}
+    siblings = {key: value for key, value in schema.items() if key not in {"$ref", "$defs"}}
     return {**_inline(defs[name], defs, (*resolving, name)), **_inline(siblings, defs, resolving)}
 
 
