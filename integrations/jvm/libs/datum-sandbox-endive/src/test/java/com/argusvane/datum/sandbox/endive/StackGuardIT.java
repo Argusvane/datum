@@ -112,9 +112,12 @@ class StackGuardIT {
     }
 
     /**
-     * JSON.parse recurses in C with small frames, so on a native runner Endive's call stack runs out first; on bytecode,
-     * whose call stack is the JVM's, the C stack reaches its floor first (unguarded, this run went on over its own statics
-     * and ended in an out-of-bounds access). Either way a trap, never an answer.
+     * JSON.parse recurses in C with small frames, so whichever stack is shorter runs out first: on a native runner
+     * Endive's call stack; on bytecode, whose call stack is the JVM thread's, usually the C stack's floor, but the JVM's
+     * own stack first when its frames come out larger (they depend on what the JIT has compiled by then, so CI saw both
+     * on the same commit). Unguarded, this run went on over its own statics and ended in an out-of-bounds access, which
+     * neither message matches. Either way a trap, never an answer; the recursion and wide-frame tests above hold the
+     * guard's own message on every runner.
      */
     @Test
     void nativeRecursionInTheEngineIsATrap() {
@@ -124,9 +127,6 @@ class StackGuardIT {
                 .satisfiesAnyOf(
                         message -> assertThat(message).startsWith(StackGuard.OVERRUN),
                         message -> assertThat(message).contains("call stack exhausted"));
-        if (!RUNTIME.isNative()) {
-            assertOverrun(output);
-        }
     }
 
     /** A validation of one text field, its value and its visibleWhen rule as given, straight to the program. */
