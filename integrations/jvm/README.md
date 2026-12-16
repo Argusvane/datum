@@ -31,7 +31,7 @@ Package names follow the rule: `com.argusvane.datum.<module>` for a library (`da
 every package of `datum-spring-web`, `com.argusvane.datum.springweb.*`) for a Spring binding. In `datum-spring-web`,
 `springweb.autoconfigure` holds the auto-configurations, `springweb.mvc` and `springweb.webflux` the adapters,
 `springweb.jdbc` what every SQL store shares (`DatumStoreJdbc`, the schema initializer, `@DatumDataSource`,
-`datum.jdbc.*`) and `springweb.support` the rest the capability bindings share (the `datum.*` properties, the
+`datum.jdbc.*`) and `springweb.config` the rest the capability bindings share (the `datum.*` properties, the
 springdoc group support, the actuator contributors, the event publisher, resource and SSL-bundle lookups).
 
 A consumer's pom is a BOM import plus a starter:

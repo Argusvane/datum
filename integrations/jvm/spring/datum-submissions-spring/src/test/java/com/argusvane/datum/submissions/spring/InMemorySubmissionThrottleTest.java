@@ -125,7 +125,7 @@ class InMemorySubmissionThrottleTest {
     @Test
     void theAddressLimitDefaultsToSixHundredTenTimesThePerFormLimit() {
         assertThat(InMemorySubmissionThrottle.DEFAULT_ADDRESS_LIMIT).isEqualTo(600);
-        assertThat(com.argusvane.datum.springweb.support.DatumProperties.Web.Throttle.DEFAULT_ADDRESS_LIMIT)
+        assertThat(com.argusvane.datum.springweb.config.DatumProperties.Web.Throttle.DEFAULT_ADDRESS_LIMIT)
                 .isEqualTo(InMemorySubmissionThrottle.DEFAULT_ADDRESS_LIMIT);
         InMemorySubmissionThrottle throttle = throttle(60, List.of(By.IP, By.FORM), 100);
         assertThat(throttle.addressLimit()).isEqualTo(600).isEqualTo(10 * throttle.limit());

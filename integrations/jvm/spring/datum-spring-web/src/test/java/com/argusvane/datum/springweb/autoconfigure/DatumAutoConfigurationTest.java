@@ -5,10 +5,10 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.argusvane.datum.core.DatumConfigurationException;
 import com.argusvane.datum.core.DatumEventPublisher;
 import com.argusvane.datum.core.assets.HostBindings;
+import com.argusvane.datum.springweb.config.DatumHealthContributor;
+import com.argusvane.datum.springweb.config.DatumInfoContributor;
+import com.argusvane.datum.springweb.config.DatumProperties;
 import com.argusvane.datum.springweb.mvc.DatumMvcExceptionHandler;
-import com.argusvane.datum.springweb.support.DatumHealthContributor;
-import com.argusvane.datum.springweb.support.DatumInfoContributor;
-import com.argusvane.datum.springweb.support.DatumProperties;
 import com.argusvane.datum.springweb.webflux.DatumRouteRegistry;
 import com.argusvane.datum.springweb.webflux.DatumWebFluxExceptionHandler;
 import com.argusvane.datum.web.assets.AssetService;
@@ -448,7 +448,7 @@ class DatumAutoConfigurationTest {
                 .withConfiguration(ALL)
                 .withBean(DatumEventPublisher.class, () -> outbox)
                 .run(context -> {
-                    DatumEventPublisher handed = com.argusvane.datum.springweb.support.SpringEventPublisher.of(
+                    DatumEventPublisher handed = com.argusvane.datum.springweb.config.SpringEventPublisher.of(
                             context.getBeanProvider(DatumEventPublisher.class), context);
                     assertThat(handed).isSameAs(outbox);
                     org.assertj.core.api.Assertions.assertThatIllegalStateException()
@@ -457,7 +457,7 @@ class DatumAutoConfigurationTest {
                 });
         // A context without datum-spring-web's auto-configuration (a slice) gets the guarded Spring publisher.
         new ApplicationContextRunner().run(context -> {
-            DatumEventPublisher fallback = com.argusvane.datum.springweb.support.SpringEventPublisher.of(
+            DatumEventPublisher fallback = com.argusvane.datum.springweb.config.SpringEventPublisher.of(
                     context.getBeanProvider(DatumEventPublisher.class), context);
             assertThat(fallback).isSameAs(DatumEventPublisher.guarded(fallback));
         });

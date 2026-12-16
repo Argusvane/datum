@@ -18,7 +18,7 @@ import com.argusvane.datum.pdf.web.mvc.PdfMvcController;
 import com.argusvane.datum.pdf.web.mvc.SignMvcController;
 import com.argusvane.datum.pdf.web.mvc.VerifyMvcController;
 import com.argusvane.datum.sandbox.protocol.ProgramLimits;
-import com.argusvane.datum.springweb.support.DatumProperties;
+import com.argusvane.datum.springweb.config.DatumProperties;
 import com.argusvane.datum.springweb.webflux.DatumRouteRegistry;
 import com.argusvane.datum.submissions.receiver.SubmissionReceiver;
 import com.argusvane.datum.web.json.DatumJsonMapper;

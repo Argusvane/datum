@@ -4,7 +4,7 @@ import com.argusvane.datum.forms.DefinitionService;
 import com.argusvane.datum.forms.spring.DatumFormsAutoConfiguration;
 import com.argusvane.datum.forms.spring.DatumFormsWebAutoConfiguration;
 import com.argusvane.datum.springweb.autoconfigure.DatumWebAutoConfiguration;
-import com.argusvane.datum.springweb.support.DatumProperties;
+import com.argusvane.datum.springweb.config.DatumProperties;
 import com.argusvane.datum.springweb.webflux.DatumMethodRules;
 import com.argusvane.datum.ui.builder.BuilderRoutes;
 import com.argusvane.datum.web.WebSettings;

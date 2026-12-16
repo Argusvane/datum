@@ -1,8 +1,8 @@
 package com.argusvane.datum.submissions.spring;
 
 import com.argusvane.datum.springweb.autoconfigure.DatumOpenApiAutoConfiguration;
-import com.argusvane.datum.springweb.support.DatumOpenApi;
-import com.argusvane.datum.springweb.support.DatumOpenApiSupport;
+import com.argusvane.datum.springweb.config.DatumOpenApi;
+import com.argusvane.datum.springweb.config.DatumOpenApiSupport;
 import com.argusvane.datum.submissions.web.SubmissionsRoutes;
 import org.springdoc.core.models.GroupedOpenApi;
 import org.springframework.boot.autoconfigure.AutoConfiguration;

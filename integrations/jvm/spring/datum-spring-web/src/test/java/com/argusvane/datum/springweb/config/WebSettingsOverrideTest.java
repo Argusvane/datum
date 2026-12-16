@@ -1,4 +1,4 @@
-package com.argusvane.datum.springweb.support;
+package com.argusvane.datum.springweb.config;
 
 import static org.assertj.core.api.Assertions.assertThat;
 

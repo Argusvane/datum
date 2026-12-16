@@ -1,4 +1,4 @@
-package com.argusvane.datum.springweb.support;
+package com.argusvane.datum.springweb.config;
 
 import com.argusvane.datum.web.openapi.DatumEndpointCatalog.Base;
 import java.util.Objects;

@@ -1,4 +1,4 @@
-package com.argusvane.datum.springweb.support;
+package com.argusvane.datum.springweb.config;
 
 import com.argusvane.datum.core.DatumEventPublisher;
 import java.util.Objects;

@@ -1,4 +1,4 @@
-package com.argusvane.datum.springweb.support;
+package com.argusvane.datum.springweb.config;
 
 import com.argusvane.datum.core.DatumConfigurationException;
 import org.springframework.boot.diagnostics.AbstractFailureAnalyzer;

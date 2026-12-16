@@ -12,7 +12,7 @@ import com.argusvane.datum.forms.web.mvc.DataSourcesMvcController;
 import com.argusvane.datum.forms.web.mvc.DefinitionMvcController;
 import com.argusvane.datum.forms.web.webflux.FormsWebFluxHandlers;
 import com.argusvane.datum.springweb.autoconfigure.DatumWebAutoConfiguration;
-import com.argusvane.datum.springweb.support.DatumProperties;
+import com.argusvane.datum.springweb.config.DatumProperties;
 import com.argusvane.datum.springweb.webflux.DatumMethodRules;
 import com.argusvane.datum.springweb.webflux.DatumRouteRegistry;
 import com.argusvane.datum.web.WebSettings;

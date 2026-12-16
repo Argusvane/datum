@@ -1,4 +1,4 @@
-package com.argusvane.datum.springweb.support;
+package com.argusvane.datum.springweb.config;
 
 import com.argusvane.datum.web.assets.DatumAssets;
 import com.argusvane.datum.web.monitoring.DatumCapabilities;

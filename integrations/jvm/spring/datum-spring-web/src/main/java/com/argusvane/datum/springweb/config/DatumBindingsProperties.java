@@ -1,4 +1,4 @@
-package com.argusvane.datum.springweb.support;
+package com.argusvane.datum.springweb.config;
 
 import java.util.Map;
 import org.springframework.boot.context.properties.ConfigurationProperties;
