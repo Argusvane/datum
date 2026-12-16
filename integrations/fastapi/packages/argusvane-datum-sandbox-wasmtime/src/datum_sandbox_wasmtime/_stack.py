@@ -101,7 +101,10 @@ class StackGuard:
         """Say whether the canary changed or a `.rodata` segment no longer matches the module."""
         if memory.read(store, self.floor, self.floor + CANARY).count(_CANARY_BYTE) != CANARY:
             return True
-        return any(memory.read(store, offset, offset + len(data)) != data for offset, data in self.rodata)
+        return any(
+            memory.read(store, offset, offset + len(data)) != data  # pyright: ignore[reportUnnecessaryComparison] -- bytearray == bytes by content
+            for offset, data in self.rodata
+        )
 
     def describe(self) -> str:
         """Return the engine-info note: the stack region, the checked writes and how much constant data is compared."""

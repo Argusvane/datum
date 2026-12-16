@@ -309,6 +309,7 @@ class RunHarness:
         timed = job.timed
         try:
             began = time.perf_counter() if timed else 0.0
+            prepared = instantiated = 0.0  # the phase ends, read only when timed
             run_dir = Path(tempfile.mkdtemp(prefix=RUN_DIR_PREFIX, dir=self._work_dir))
             run_dir.chmod(0o700)
             app_dir = run_dir / "app"

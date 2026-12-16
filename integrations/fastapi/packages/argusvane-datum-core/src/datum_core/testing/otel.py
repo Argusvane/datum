@@ -21,7 +21,7 @@ from opentelemetry.sdk.trace import TracerProvider
 from opentelemetry.sdk.trace.export import SimpleSpanProcessor
 from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanExporter
 
-import datum_core.observe  # noqa: F401 -- acquired at import, before the provider below is installed
+import datum_core.observe  # noqa: F401  # pyright: ignore[reportUnusedImport] -- acquired at import, before the provider
 
 _LOCK = threading.Lock()
 _installed: "InMemorySdk | None" = None

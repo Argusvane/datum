@@ -35,7 +35,7 @@ The run's window (its deadline and stop event) is a thread-local: a host functio
 import struct
 import threading
 import time
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Generator
 from contextlib import contextmanager
 from dataclasses import dataclass
 from typing import Final
@@ -87,7 +87,7 @@ class RunWindow:
 
 
 @contextmanager
-def run_window(window: RunWindow) -> Iterator[None]:
+def run_window(window: RunWindow) -> Generator[None]:
     """Make `window` the window of the guest this thread runs, for the duration of the block."""
     _STATE.window = window
     try:

@@ -10,7 +10,7 @@ event and counter.
 
 import contextlib
 import json
-from collections.abc import Iterator
+from collections.abc import Generator
 from typing import Any
 
 import pytest
@@ -47,7 +47,7 @@ def limited(**throttle: Any) -> DatumConfig:
 
 
 @contextlib.contextmanager
-def serving(cfg: DatumConfig, **seams: Any) -> Iterator[tuple[TestClient, Parts]]:
+def serving(cfg: DatumConfig, **seams: Any) -> Generator[tuple[TestClient, Parts]]:
     """The submissions and authoring routes over Datum's own throttle (`throttle=None`), unless `seams` names one."""
     datum, parts = make_datum(cfg, **{"throttle": None, **seams})
     with TestClient(build_app(datum, authoring=[])) as client:

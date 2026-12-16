@@ -12,7 +12,7 @@ and the two hook keywords of the constructor.
 
 import copy
 import threading
-from collections.abc import Callable, Iterator, Mapping, Sequence
+from collections.abc import Callable, Generator, Mapping, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
@@ -357,7 +357,7 @@ def started_builder(
     awaiter: Awaiter | None = None,
     trail: list[str] | None = None,
     **seams: Any,
-) -> Iterator[Rig]:
+) -> Generator[Rig]:
     """Start a `Datum` with the builder on over the recording seams (a `seams` keyword replaces the recording one).
 
     Pass `trail` to share the list with hooks built before the start (the rig clears it once the start is done).

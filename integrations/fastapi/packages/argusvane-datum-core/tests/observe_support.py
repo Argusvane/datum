@@ -4,7 +4,7 @@ The SDK is installed once per process by `datum_core.testing.otel`, shared with 
 workspace-wide `pytest` collects them into one process, and the API allows one provider per process).
 """
 
-from collections.abc import Iterator, Mapping
+from collections.abc import Generator, Mapping
 from contextlib import contextmanager
 from dataclasses import dataclass
 from typing import Any
@@ -12,8 +12,16 @@ from typing import Any
 from opentelemetry.sdk.metrics.export import InMemoryMetricReader
 from opentelemetry.sdk.trace import ReadableSpan
 from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanExporter
+from opentelemetry.trace import SpanContext
 
 from datum_core.testing.otel import in_memory_sdk
+
+
+def context_of(span: ReadableSpan) -> SpanContext:
+    """The span's context: a finished span always has one (the SDK types it optional)."""
+    context: SpanContext | None = span.context
+    assert context is not None
+    return context
 
 
 @dataclass
@@ -26,7 +34,7 @@ class Telemetry:
         return [s for s in finished if name is None or s.name == name]
 
     def by_id(self) -> dict[int, ReadableSpan]:
-        return {s.context.span_id: s for s in self.exporter.get_finished_spans()}
+        return {context_of(s).span_id: s for s in self.exporter.get_finished_spans()}
 
     def parent_of(self, span: ReadableSpan) -> ReadableSpan | None:
         return self.by_id().get(span.parent.span_id) if span.parent is not None else None
@@ -69,7 +77,7 @@ def telemetry() -> Telemetry:
 
 
 @contextmanager
-def observed() -> Iterator[Telemetry]:
+def observed() -> Generator[Telemetry]:
     yield telemetry()
 
 

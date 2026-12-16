@@ -8,7 +8,7 @@ import json
 import logging
 import threading
 import time
-from collections.abc import AsyncIterator
+from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 from typing import Any
 
@@ -83,7 +83,7 @@ def mounted_app(datum: Datum, *, cap: int | None = CAP, sub_cap: int | None = No
         sub.add_middleware(RequestBodyLimitMiddleware, max_body_size=sub_cap)
 
     @asynccontextmanager
-    async def lifespan(app: Starlette) -> AsyncIterator[None]:
+    async def lifespan(app: Starlette) -> AsyncGenerator[None]:
         async with datum:
             yield
 
@@ -131,7 +131,8 @@ def matrix(client: TestClient, prefix: str) -> dict[str, Any]:
 def without_root_path(result: dict[str, Any]) -> dict[str, Any]:
     result = dict(result)
     small = dict(result["small"])
-    small.pop("root_path"), small.pop("path")
+    small.pop("root_path")
+    small.pop("path")
     result["small"] = small
     return result
 

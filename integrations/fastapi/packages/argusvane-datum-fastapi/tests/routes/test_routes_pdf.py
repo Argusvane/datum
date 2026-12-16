@@ -812,13 +812,13 @@ def test_a_layout_that_requires_a_seal_the_server_cannot_make_is_500_signature_a
         }
         with caplog.at_level(logging.DEBUG):
             reply = client.post("/api/pdf/fill", json={"document": envelope(), "layoutId": "t1"})
-    assert (reply.status_code, reply.json()["errors"][0]["code"]) == (500, "signature")
-    assert all("message" not in item for item in reply.json()["errors"])
-    assert "certificate" not in reply.text
-    assert any(
-        record.name.startswith("datum") and "signature" in record.getMessage().lower() for record in caplog.records
-    )
-    assert parts.kinds() == []
+        assert (reply.status_code, reply.json()["errors"][0]["code"]) == (500, "signature")
+        assert all("message" not in item for item in reply.json()["errors"])
+        assert "certificate" not in reply.text
+        assert any(
+            record.name.startswith("datum") and "signature" in record.getMessage().lower() for record in caplog.records
+        )
+        assert parts.kinds() == []
 
 
 def test_a_signer_that_raises_is_500_signature_with_no_message_and_nothing_published(

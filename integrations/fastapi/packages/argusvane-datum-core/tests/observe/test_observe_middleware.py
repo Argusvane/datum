@@ -2,7 +2,7 @@
 
 from typing import Any, cast
 
-from observe_support import Telemetry, telemetry
+from observe_support import Telemetry, context_of, telemetry
 from opentelemetry import trace
 from submissions_support import RecordingSandbox, started
 
@@ -49,9 +49,9 @@ def test_the_observation_span_is_innermost_below_both_entries_and_below_datum_su
         rig.submit()
     names = {s.name: s for s in otel.spans()}
     run, inner, outer, submission = (names[n] for n in ("datum.sandbox.run", "inner", "outer", "datum.submission"))
-    assert _parent(otel, run) == inner.context.span_id
-    assert _parent(otel, inner) == outer.context.span_id
-    assert _parent(otel, outer) == submission.context.span_id
+    assert _parent(otel, run) == context_of(inner).span_id
+    assert _parent(otel, inner) == context_of(outer).span_id
+    assert _parent(otel, outer) == context_of(submission).span_id
 
 
 def test_the_observation_wraps_a_replacement_sandbox_once_not_twice() -> None:
@@ -71,4 +71,4 @@ def test_a_recording_sandbox_below_the_chain_is_called_once_per_run() -> None:
 
 def _parent(otel: Telemetry, span: Any) -> int | None:
     parent = otel.parent_of(span)
-    return None if parent is None else parent.context.span_id
+    return None if parent is None else context_of(parent).span_id

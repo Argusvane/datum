@@ -11,7 +11,7 @@ import importlib.util
 import json
 from importlib.resources.abc import Traversable
 from pathlib import Path
-from typing import Final
+from typing import Final, cast
 
 from datum_sandbox.checks import DatumConfigurationError
 from datum_sandbox.protocol._abi import PDF_ABI_MIN, SANDBOX_ABI_MIN
@@ -44,7 +44,7 @@ def _program_list() -> dict[str, object]:
         ) from error
     if not isinstance(document, dict):
         raise DatumConfigurationError(f"argusvane-datum-programs' {PROGRAM_LIST} is not an object", hint="reinstall it")
-    return {str(key): value for key, value in document.items()}  # pyright: ignore[reportUnknownVariableType]
+    return {str(key): value for key, value in cast("dict[object, object]", document).items()}
 
 
 def packaged(name: str) -> bytes:

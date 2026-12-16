@@ -176,6 +176,7 @@ async def test_a_sync_listener_that_sleeps_holds_a_worker_thread_and_never_the_l
 
     with started(listeners=[listener(SubmissionValidatedEvent, slow)]) as rig:
         facade = AsyncSubmissionService(rig.service, runner())
+        outcome: object = None  # the task group's exit answers a bool (it may swallow), so the body may not have set it
         async with anyio.create_task_group() as group:
             group.start_soon(ticker)
             outcome = await facade.submit(FormRef.from_document(), envelope(), bus())

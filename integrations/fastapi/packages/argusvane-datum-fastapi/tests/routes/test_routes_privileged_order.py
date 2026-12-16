@@ -11,7 +11,7 @@ the guard alone, first.
 
 import inspect
 from collections.abc import Callable
-from typing import Any
+from typing import Any, cast
 
 import pytest
 from datum_fakes import (
@@ -76,7 +76,7 @@ def factories() -> dict[str, Callable[..., APIRouter]]:
     for name in routers.__all__:
         member = getattr(routers, name)
         if name != "capability_router" and callable(member) and "dependencies" in inspect.signature(member).parameters:
-            found[name] = member
+            found[name] = cast("Callable[..., APIRouter]", member)
     return found
 
 

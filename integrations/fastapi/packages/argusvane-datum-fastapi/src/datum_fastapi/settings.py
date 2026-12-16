@@ -18,7 +18,7 @@ of its text too.
 
 import os
 from pathlib import Path
-from typing import Any, ClassVar, Final
+from typing import Any, ClassVar, Final, cast
 
 from pydantic_settings import (
     BaseSettings,
@@ -70,7 +70,7 @@ def _strict(value: object) -> bool:
 
 def _silenced(value: object) -> tuple[str, ...]:
     if isinstance(value, list | tuple):
-        return tuple(str(item) for item in value)
+        return tuple(str(item) for item in cast("list[object] | tuple[object, ...]", value))
     return ()
 
 

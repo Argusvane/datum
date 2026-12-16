@@ -61,14 +61,14 @@ class MemorySink:
     def open(self) -> CaptureListing:
         return CaptureListing({})
 
-    def write(self, item: RunCapture) -> int:
+    def write(self, capture: RunCapture) -> int:  # the protocol's name: a caller may pass it by keyword
         if self.gate is not None:
             self.gate.wait(10)
         if self.fail is not None:
             error, self.fail = self.fail, None
             raise error
-        self.kept[item.id] = item.size
-        return item.size
+        self.kept[capture.id] = capture.size
+        return capture.size
 
     def remove(self, capture_id: str) -> None:
         if capture_id in self.stuck:

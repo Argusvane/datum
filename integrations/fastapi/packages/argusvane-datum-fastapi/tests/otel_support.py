@@ -11,8 +11,16 @@ from opentelemetry import trace
 from opentelemetry.sdk.metrics.export import InMemoryMetricReader
 from opentelemetry.sdk.trace import ReadableSpan
 from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanExporter
+from opentelemetry.trace import SpanContext
 
 from datum_core.testing.otel import in_memory_sdk
+
+
+def context_of(span: ReadableSpan) -> SpanContext:
+    """The span's context: a finished span always has one (the SDK types it optional)."""
+    context: SpanContext | None = span.context
+    assert context is not None
+    return context
 
 
 @dataclass
@@ -28,7 +36,7 @@ class Telemetry:
 
     def chain(self, span: ReadableSpan) -> list[ReadableSpan]:
         """The span's ancestors, nearest first (finished spans only)."""
-        by_id = {s.context.span_id: s for s in self.spans()}
+        by_id = {context_of(s).span_id: s for s in self.spans()}
         found: list[ReadableSpan] = []
         current = span
         while current.parent is not None and current.parent.span_id in by_id:

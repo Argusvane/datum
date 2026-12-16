@@ -19,7 +19,7 @@ words (`budget`, `memory`, `trap`, `threw`, `output_cap`, `outcome_too_large`, `
 import logging
 import threading
 import time
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Generator
 from contextlib import contextmanager
 from dataclasses import dataclass
 from typing import Final
@@ -139,7 +139,7 @@ def watched(
     abi: str,
     sha256: str,
     engine: Callable[[], EngineInfo],
-) -> Iterator[None]:
+) -> Generator[None]:
     """Watch one operation: on its end, after its last check, hand its run (if it made one) to `recorder`."""
     frame = _Frame()
     stack = _stack()

@@ -16,7 +16,7 @@ import socket
 import subprocess
 import sys
 import time
-from collections.abc import Iterator
+from collections.abc import Generator
 from pathlib import Path
 
 import pytest
@@ -62,7 +62,7 @@ def example_env() -> dict[str, str]:
 
 
 @contextlib.contextmanager
-def boot(log: Path) -> Iterator[int]:
+def boot(log: Path) -> Generator[int]:
     port = free_port()
     env = {
         **example_env(),

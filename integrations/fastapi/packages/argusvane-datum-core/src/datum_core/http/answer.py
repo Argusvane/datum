@@ -10,7 +10,7 @@ class HttpAnswer:
     """A status, headers and a body. Frozen; the headers are copied into a read-only mapping."""
 
     status: int
-    headers: Mapping[str, str] = field(default_factory=dict)
+    headers: Mapping[str, str] = field(default_factory=dict[str, str])
     body: bytes = b""
 
     def __post_init__(self) -> None:

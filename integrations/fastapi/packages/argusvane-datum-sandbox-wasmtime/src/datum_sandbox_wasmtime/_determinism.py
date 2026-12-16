@@ -22,7 +22,7 @@ A call with no clock (no run on this thread) reads a clock that stays at zero an
 import hashlib
 import struct
 import threading
-from collections.abc import Iterator
+from collections.abc import Generator
 from contextlib import contextmanager
 from typing import Final
 
@@ -84,7 +84,7 @@ class GuestClock:
 
 
 @contextmanager
-def running(clock: GuestClock) -> Iterator[None]:
+def running(clock: GuestClock) -> Generator[None]:
     """Make `clock` the clock of the guest this thread runs, for the duration of the block."""
     _STATE.clock = clock
     try:

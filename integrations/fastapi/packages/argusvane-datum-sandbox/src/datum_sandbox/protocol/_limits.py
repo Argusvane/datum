@@ -83,11 +83,6 @@ def cpus() -> int:
     return max(1, counter() or 1)
 
 
-def _text(value: float, unit: str) -> str:
-    number = str(int(value)) if float(value).is_integer() else f"{value:g}"
-    return f"{number} {unit}"
-
-
 @dataclass(frozen=True, slots=True)
 class ProgramLimits:
     """The budgets of the sandbox and PDF programs, each within its bounds (see the module's table).

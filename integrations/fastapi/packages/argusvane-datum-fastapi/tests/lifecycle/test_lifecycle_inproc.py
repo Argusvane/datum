@@ -3,7 +3,7 @@
 import logging
 import threading
 import time
-from collections.abc import AsyncIterator
+from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 from dataclasses import dataclass, field
 from typing import Any
@@ -41,16 +41,16 @@ THIRD = "/third/forms/contact/definition"
 class CountingDatum(Datum):
     """Counts how often a router lifespan enters and leaves it."""
 
-    entries = 0
-    exits = 0
+    entered = 0
+    exited = 0
 
     async def __aenter__(self) -> "CountingDatum":
-        type(self).entries += 1
+        type(self).entered += 1
         await super().__aenter__()
         return self
 
     async def __aexit__(self, *exc: object) -> None:
-        type(self).exits += 1
+        type(self).exited += 1
         await super().__aexit__(*exc)
 
 
@@ -62,7 +62,7 @@ class Harness:
 
 
 def harness(*, fail_start: bool = False) -> Harness:
-    CountingDatum.entries = CountingDatum.exits = 0
+    CountingDatum.entered = CountingDatum.exited = 0
     runtime = StubRuntime()
     starts: list[DatumRuntimeReadyEvent] = []
     sections: dict[str, Any] = {"builder": {"enabled": True}, "workers_expected": 2} if fail_start else {}
@@ -119,7 +119,7 @@ def test_testclient_with_the_lifespan_enters_five_times_starts_once_stops_once_a
     with TestClient(build(h.datum)) as client:
         assert client.get(PATH, headers=HEADERS).status_code == 200
         assert client.get("/alt" + PATH, headers=HEADERS).status_code == 200
-    assert (CountingDatum.entries, CountingDatum.exits) == (5, 5)
+    assert (CountingDatum.entered, CountingDatum.exited) == (5, 5)
     assert len(h.starts) == 1
     assert h.runtime.closed == 1
     assert left_behind(before) == set()
@@ -171,14 +171,14 @@ def test_a_mount_with_async_with_datum_in_the_parents_lifespan_answers_200_and_s
     h = harness()
 
     @asynccontextmanager
-    async def lifespan(app: Starlette) -> AsyncIterator[None]:
+    async def lifespan(app: Starlette) -> AsyncGenerator[None]:
         async with h.datum:
             yield
 
     parent = Starlette(routes=[Mount("/m", app=build(h.datum))], lifespan=lifespan)
     with TestClient(parent) as client:
         assert client.get("/m" + PATH, headers=HEADERS).status_code == 200
-    assert CountingDatum.entries == 1  # a Mount forwards no lifespan: only the parent's entry
+    assert CountingDatum.entered == 1  # a Mount forwards no lifespan: only the parent's entry
     assert len(h.starts) == 1
     assert h.runtime.closed == 1
 
@@ -187,13 +187,13 @@ def test_async_with_datum_in_the_app_lifespan_plus_the_routers_enters_six_times_
     h = harness()
 
     @asynccontextmanager
-    async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+    async def lifespan(app: FastAPI) -> AsyncGenerator[None]:
         async with h.datum:
             yield
 
     with TestClient(build(h.datum, lifespan=lifespan)) as client:
         assert client.get(PATH, headers=HEADERS).status_code == 200
-    assert CountingDatum.entries == 6
+    assert CountingDatum.entered == 6
     assert len(h.starts) == 1
     assert h.runtime.closed == 1
 
@@ -261,7 +261,7 @@ def test_a_failed_router_start_still_exits_the_applications_own_lifespan() -> No
     events: list[str] = []
 
     @asynccontextmanager
-    async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+    async def lifespan(app: FastAPI) -> AsyncGenerator[None]:
         events.append("app start")
         try:
             yield

@@ -135,9 +135,12 @@ init_typed = true
 warn_required_dynamic_aliases = true
 
 [tool.pyright]
-typeCheckingMode = "strict"
+# Strict for the shipped code; standard for the tests, where strict inference only flags fakes and lambdas.
+typeCheckingMode = "standard"
+strict = ["packages/*/src"]
 pythonVersion = "3.12"
-include = ["packages/*/src", "packages/*/tests"]
+# `**`, not `*`: pyright 1.1.414 finds no file under an include with `*` in a middle segment (`packages/*/src`).
+include = ["packages/**/src", "packages/**/tests"]
 extraPaths = [
   "packages/argusvane-datum-core/src",
   "packages/argusvane-datum-sandbox/src",

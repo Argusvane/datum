@@ -503,7 +503,7 @@ class SubmissionService:
                 host_context,
             )
         if mode is SubmissionMode.TEST:
-            report = {
+            report: dict[str, JsonValue] = {
                 **judged.report,
                 "errors": [
                     *cast("list[JsonValue]", judged.report["errors"]),
@@ -616,7 +616,7 @@ class SubmissionService:
         """
         if self._host_context is None:
             return None
-        given: object = self._hook(self._host_context, "server.unavailable", form_key, context)
+        given = self._hook(self._host_context, "server.unavailable", form_key, context)  # held to the ABI below
         if given is None:
             return None
         refusal = _host_context_refusal(given)
@@ -628,9 +628,7 @@ class SubmissionService:
                 extra={"datum_form_key": form_key},
             )
             raise _Stop(_unavailable_code("server.unavailable", None))
-        copied: dict[str, JsonValue] = json.loads(
-            json.dumps(dict(cast("Mapping[str, JsonValue]", given)), ensure_ascii=False, allow_nan=False)
-        )
+        copied: dict[str, JsonValue] = json.loads(json.dumps(dict(given), ensure_ascii=False, allow_nan=False))
         return copied
 
     def _drawn_options(
@@ -649,10 +647,10 @@ class SubmissionService:
             return _choice_options_of(form_key, given)  # the caller's, held as the host context is
         if self._choice_options_provider is None:
             return None
-        answered: object = self._hook(self._choice_options_provider, "server.unavailable", form_key, context)
+        answered = self._hook(self._choice_options_provider, "server.unavailable", form_key, context)
         if answered is None:
             return None
-        return _choice_options_of(form_key, cast("ChoiceOptions", answered), source="the choice options provider")
+        return _choice_options_of(form_key, answered, source="the choice options provider")
 
     def _customized(
         self,
@@ -802,7 +800,7 @@ class SubmissionService:
         notes = (*judged.notes, *(_warning_note(warning) for warning in findings.warnings))
         if findings.errors:
             errors = tuple((p.field, p.code, p.message or None) for p in findings.errors)
-            report = judged.report
+            report: Mapping[str, JsonValue] = judged.report
             if mode is SubmissionMode.TEST:
                 server = [
                     _report.finding(

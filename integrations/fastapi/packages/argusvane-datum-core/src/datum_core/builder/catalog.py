@@ -103,7 +103,7 @@ def _read_tree(value: object, path: tuple[str, ...], depth: int, reading: _Readi
             reading.refuse(_pointer(*path, segment), fault)
             continue
         if isinstance(child, dict):
-            tree = _read_tree(child, (*path, segment), depth + 1, reading)
+            tree = _read_tree(cast("dict[str, object]", child), (*path, segment), depth + 1, reading)
             if tree:
                 kept[segment] = tree
         elif isinstance(child, str):
@@ -136,7 +136,7 @@ def _read_kind(kind: str, value: object, locale: str, reading: _Reading) -> Cata
         if not isinstance(tree, dict):
             reading.refuse(_pointer(locale, kind, owner), "An owner holds an object of property keys.")
             continue
-        read = _read_tree(tree, (locale, kind, owner), 2, reading)
+        read = _read_tree(cast("dict[str, object]", tree), (locale, kind, owner), 2, reading)
         if read:
             owners[owner] = read
     return owners

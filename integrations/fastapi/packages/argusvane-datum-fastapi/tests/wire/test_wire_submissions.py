@@ -22,7 +22,7 @@ import socket
 import subprocess
 import sys
 import time
-from collections.abc import Iterator
+from collections.abc import Generator
 from pathlib import Path
 
 import pytest
@@ -83,7 +83,7 @@ def fixtures(tmp_path_factory: pytest.TempPathFactory) -> Path:
 
 
 @contextlib.contextmanager
-def boot(module: str, fixtures: Path, log: Path, **env: str) -> Iterator[int]:
+def boot(module: str, fixtures: Path, log: Path, **env: str) -> Generator[int]:
     port = free_port()
     environment = {
         **os.environ,
