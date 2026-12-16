@@ -2,7 +2,7 @@ package com.argusvane.datum.springweb;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.argusvane.datum.springweb.support.DatumProperties;
+import com.argusvane.datum.springweb.config.DatumProperties;
 import com.argusvane.datum.web.WebSettings;
 import java.time.Duration;
 import java.util.List;

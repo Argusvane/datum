@@ -2,7 +2,7 @@ package com.argusvane.datum.sandbox.spring;
 
 import com.argusvane.datum.sandbox.runtime.SandboxSettings;
 import com.argusvane.datum.sandbox.wasi.EngineSettings;
-import com.argusvane.datum.springweb.support.SpringResources;
+import com.argusvane.datum.springweb.config.SpringResources;
 import java.time.Duration;
 import java.util.Locale;
 import org.springframework.boot.context.properties.ConfigurationProperties;

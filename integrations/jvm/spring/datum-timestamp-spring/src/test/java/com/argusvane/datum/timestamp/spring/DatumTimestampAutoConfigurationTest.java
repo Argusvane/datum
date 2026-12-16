@@ -389,8 +389,8 @@ class DatumTimestampAutoConfigurationTest {
                     assertThat(context.getBean(com.argusvane.datum.timestamp.web.TsaRoutes.class)
                                     .path())
                             .isEqualTo("/stamps");
-                    assertThat(context.getBean(com.argusvane.datum.springweb.support.DatumRouteBase.class))
-                            .isEqualTo(new com.argusvane.datum.springweb.support.DatumRouteBase(
+                    assertThat(context.getBean(com.argusvane.datum.springweb.config.DatumRouteBase.class))
+                            .isEqualTo(new com.argusvane.datum.springweb.config.DatumRouteBase(
                                     com.argusvane.datum.web.openapi.DatumEndpointCatalog.Base.TSA, "/stamps"));
                 });
         // The security WARN's access is the settings bean's too: open in the bean, clients in the property.
@@ -401,8 +401,8 @@ class DatumTimestampAutoConfigurationTest {
                         "datum.tsa.enabled=true", "datum.tsa.signer.self-signed=true", "datum.tsa.access=clients")
                 .run(context -> {
                     assertThat(context).hasNotFailed();
-                    assertThat(context.getBean(com.argusvane.datum.springweb.support.DatumRouteBase.class))
-                            .isEqualTo(new com.argusvane.datum.springweb.support.DatumRouteBase(
+                    assertThat(context.getBean(com.argusvane.datum.springweb.config.DatumRouteBase.class))
+                            .isEqualTo(new com.argusvane.datum.springweb.config.DatumRouteBase(
                                     com.argusvane.datum.web.openapi.DatumEndpointCatalog.Base.TSA, "/stamps", true));
                 });
     }

@@ -1,4 +1,4 @@
-package com.argusvane.datum.springweb.support;
+package com.argusvane.datum.springweb.config;
 
 /**
  * Class names a capability's documentation auto-configuration orders itself before.

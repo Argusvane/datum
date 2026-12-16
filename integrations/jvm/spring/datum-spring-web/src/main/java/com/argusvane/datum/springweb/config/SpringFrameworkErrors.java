@@ -1,4 +1,4 @@
-package com.argusvane.datum.springweb.support;
+package com.argusvane.datum.springweb.config;
 
 import com.argusvane.datum.web.error.ErrorMapper;
 import com.argusvane.datum.web.error.ErrorResponse;

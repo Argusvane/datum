@@ -2,8 +2,8 @@ package com.argusvane.datum.pdf.spring;
 
 import com.argusvane.datum.pdf.web.PdfRoutes;
 import com.argusvane.datum.springweb.autoconfigure.DatumOpenApiAutoConfiguration;
-import com.argusvane.datum.springweb.support.DatumOpenApi;
-import com.argusvane.datum.springweb.support.DatumOpenApiSupport;
+import com.argusvane.datum.springweb.config.DatumOpenApi;
+import com.argusvane.datum.springweb.config.DatumOpenApiSupport;
 import org.springdoc.core.models.GroupedOpenApi;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnBean;

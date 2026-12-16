@@ -1,6 +1,6 @@
 package com.argusvane.datum.springweb.mvc;
 
-import com.argusvane.datum.springweb.support.DatumProperties;
+import com.argusvane.datum.springweb.config.DatumProperties;
 import com.argusvane.datum.springweb.support.Failures;
 import com.argusvane.datum.web.assets.WithheldAssets;
 import com.argusvane.datum.web.json.DatumJsonMapper;

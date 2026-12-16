@@ -2,7 +2,7 @@ package com.argusvane.datum.webauthn.web;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.argusvane.datum.springweb.support.DatumRouteBase;
+import com.argusvane.datum.springweb.config.DatumRouteBase;
 import com.argusvane.datum.web.openapi.DatumEndpointCatalog.Base;
 import com.argusvane.datum.webauthn.PasskeySettings;
 import com.argusvane.datum.webauthn.spring.DatumWebAuthnProperties;

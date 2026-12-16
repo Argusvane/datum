@@ -1,8 +1,8 @@
 package com.argusvane.datum.timestamp.spring;
 
 import com.argusvane.datum.springweb.autoconfigure.DatumOpenApiAutoConfiguration;
-import com.argusvane.datum.springweb.support.DatumOpenApi;
-import com.argusvane.datum.springweb.support.DatumOpenApiSupport;
+import com.argusvane.datum.springweb.config.DatumOpenApi;
+import com.argusvane.datum.springweb.config.DatumOpenApiSupport;
 import com.argusvane.datum.timestamp.web.TsaRoutes;
 import java.util.List;
 import org.springdoc.core.models.GroupedOpenApi;
