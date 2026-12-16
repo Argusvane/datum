@@ -1478,6 +1478,11 @@ jobs:
         run: uv run mypy packages
         working-directory: integrations/fastapi
 
+      # The second checker reads [tool.pyright] in pyproject.toml: strict for the members' src, standard for their tests.
+      - name: Type-check the members with pyright
+        run: uv run pyright
+        working-directory: integrations/fastapi
+
       # argusvane-datum-core writes its settings schema from its own models, so it needs the synced workspace: the asset build above
       # ran before it and skipped the file, which argusvane-datum-core's tests read. This fails when the schema cannot be written.
       - name: Write the settings schema
