@@ -26,6 +26,8 @@ release across npm, Maven Central and PyPI. 0.1.0, 0.2.0, 0.3.0 and 0.4.0 are pu
   applied the edits waiting in the panel instead, and the button did nothing.
 - Builder: on a phone, an Escape that discards the edits in the properties panel or the Header & footer panel leaves
   its sheet open; the next Escape closes it. One Escape threw the edits away and closed the sheet with them.
+- Builder: the properties panel's filter box keeps its caret where it was when the panel redraws around it. The
+  caret jumped to the start of the text.
 
 ## [0.4.0] - 2026-12-16
 

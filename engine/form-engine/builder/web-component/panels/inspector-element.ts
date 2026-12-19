@@ -207,6 +207,23 @@ const EMPTY_TREE_VIEW: NestedTreeNodeView = {
   slots: []
 };
 
+/** What the inspector's body is drawn from, read once per paint (see the element's `bodyInputs`). */
+interface InspectorBodyInputs {
+  controller: BuilderController | undefined;
+  committedId: string | undefined;
+  /** The model the checks read. */
+  completeModel: InspectorModel | undefined;
+  /** The model the panel draws (see {@link drawnModel}). */
+  model: InspectorModel | undefined;
+  node: ComponentNode | undefined;
+  /** The outline's view, built on first asking. */
+  treeView: () => NestedTreeNodeView;
+  isRoot: boolean;
+  problems: ReturnType<typeof panelProblems>;
+  hasRules: boolean;
+  draftIdentity: ReturnType<BuilderController["draftIdentity"]>;
+}
+
 /** One mode's rows on the Form panel, as the shell hands them over. */
 export interface FormPanelModeSettings {
   mode: string;
@@ -1393,219 +1410,46 @@ export class DatumBuilderPropertiesElement extends BuilderPanelElement {
     this.paint();
   }
 
-  protected render(): void {
-    const isRootPanel = this.subjectValue === "root";
-    this.paintedDrawingKey = this.drawingKey();
-    const subjectKeys = this.subjectStateKeys();
-    this.subjectKey = subjectKeys?.full;
-    this.subjectKeyClean = subjectKeys?.clean;
-    // What a formula may read is computed once per paint, over the tree as it now stands.
-    this.formulaContextMemo = undefined;
-    if (
-      !isRootPanel &&
-      this.collapsed &&
-      !this.promptsElsewhereValue &&
-      this.ctrl?.unsavedChangesPrompt() &&
-      !this.ctrl.unsavedChangesPrompt()?.external
-    ) {
-      // The prompt has to be seen to be answered, so a rail the author folded away comes
-      // back. Toggling re-renders (and tells the wrapper), so this paint is done.
-      this.toggleCollapsed();
-      return;
-    }
-    // A root panel is shown and hidden by its strip item, so it never folds to the stub.
-    if (this.collapsed && !isRootPanel) {
-      unmountJsonViewer(this.internals);
-      unmountFormulaEditors(this.internals);
-      if (
-        this.writeMarkup(`${rootStyleMarkup(this.root, "panel", `${builderTokens()}${INSPECTOR_STUB_STYLES}`)}
-        <div class="panel panel--stub">
-          <button class="icon-btn" data-panel-toggle data-tip-side="start" data-tip="${esc(this.words.text("inspector.showProperties"))}" aria-label="${esc(this.words.text("inspector.showProperties"))}">${renderIcon(this.iconSet(), "properties-panel")}</button>
-        </div>`)
-      ) {
-        this.bind();
-      }
-      return;
-    }
-    const controller = this.ctrl;
-    const committedId = this.subjectId();
-    // Nothing for this panel to inspect — no selection, or the root, which is the Form
-    // panel's. The inspector draws nothing and the shell takes its column away.
-    if (!isRootPanel && committedId === undefined) {
-      // Nothing to draw. The delegated listeners stay on the shadow root — `bound` must not
-      // be cleared, or the next paint would attach a second set of them.
-      unmountJsonViewer(this.internals);
-      unmountFormulaEditors(this.internals);
-      this.writeMarkup("");
-      // The component the tab was chosen for was deleted: whatever is selected next is another.
-      const chosenFor = this.tabSubject;
-      if (
-        chosenFor?.id !== undefined &&
-        chosenFor.controller === controller &&
-        controller?.editedNode(chosenFor.id) === undefined
-      ) {
-        this.tab = "properties";
-        this.tabSubject = undefined;
-      }
-      return;
-    }
-    // Another component opens on the Field tab (see tabSubject). One renamed by its
-    // own Save is no longer in the tree under its old id, and keeps the tab it was saved from.
-    const chosenFor = this.tabSubject;
-    if (
-      !isRootPanel &&
-      (chosenFor === undefined || chosenFor.id !== committedId || chosenFor.controller !== controller)
-    ) {
-      const renamed =
-        chosenFor !== undefined &&
-        chosenFor.id !== undefined &&
-        chosenFor.controller === controller &&
-        controller?.editedNode(chosenFor.id) === undefined;
-      if (chosenFor !== undefined && !renamed) {
-        this.tab = "properties";
-      }
-      this.tabSubject = { controller, id: committedId };
-    }
+  /**
+   * What the body is drawn from, read afresh from the controller: by {@link render} once per
+   * paint, and by {@link paintBody}.
+   */
+  private bodyInputs(controller: BuilderController | undefined, committedId: string | undefined): InspectorBodyInputs {
     // The boxes the panel draws: the model without the settings the canvas's binding does not
     // draw. The complete model is what the checks read, as the agent does.
     const completeModel = controller?.inspectorModel(committedId);
-    const model = drawnModel(completeModel);
-    // The edited node — this panel's subject with its uncommitted draft applied: what Save
-    // would write, and therefore what the panel must show. `selectedNode()` stays the
-    // committed selection.
-    const node = controller?.editedNode(committedId);
     // The outline's view, built once for the title and the properties (a whole-tree build).
     let treeViewMemo: NestedTreeNodeView | undefined;
-    const treeView = (): NestedTreeNodeView => (treeViewMemo ??= controller?.treeView() ?? EMPTY_TREE_VIEW);
     const isRoot = !!controller && committedId === controller.rootId();
-    const focusSnapshot = captureFocus(this.root);
-    // A subject offered no rules (a mode's rules are per node type) has no Rules
-    // tab; a panel left on it moves to Properties, as it does for a mode that keeps none.
-    const hasRules = this.subjectHasRules();
-    if (!this.tabShown(this.tab)) {
-      this.tab = "properties";
-    }
+    return {
+      controller,
+      committedId,
+      completeModel,
+      model: drawnModel(completeModel),
+      // The edited node — this panel's subject with its uncommitted draft applied: what Save
+      // would write, and therefore what the panel must show. `selectedNode()` stays the
+      // committed selection.
+      node: controller?.editedNode(committedId),
+      treeView: () => (treeViewMemo ??= controller?.treeView() ?? EMPTY_TREE_VIEW),
+      isRoot,
+      // What holds this component's Save back: the controller's reading of the draft, and what
+      // this panel could not read (an expression or a rule that does not parse).
+      problems:
+        controller && committedId !== undefined
+          ? panelProblems(this.internals, controller, committedId, completeModel)
+          : [],
+      // A subject offered no rules (a mode's rules are per node type) draws none.
+      hasRules: this.subjectHasRules(),
+      // The definition's identity rides the root's draft — but only when the host handed the
+      // builder one to edit; otherwise the identity is the host's alone.
+      draftIdentity: controller && isRoot && this.primaryValue ? controller.draftIdentity() : undefined
+    };
+  }
 
-    // The controller holds a click-away while a component's edits are unsaved; the panel
-    // showing that component is where the author answers it — with two panels open, each
-    // draws only the prompt that names its own subject. One overlay at a time: an author who
-    // clicked away has moved past the delete question, so a pending delete yields to the
-    // prompt. A hold for a leave guard's edits (a mode's own editor, see `LeaveGuard`) is
-    // that editor's to draw.
-    const held = controller?.unsavedChangesPrompt();
-    // What holds this component's Save back: the controller's reading of the draft, and what
-    // this panel could not read (an expression or a rule that does not parse).
-    const problems =
-      controller && committedId !== undefined
-        ? panelProblems(this.internals, controller, committedId, completeModel)
-        : [];
-    if (problems.length < 2) {
-      this.problemListOpen = false;
-    }
-    const prompt =
-      held && controller && !held.external && held.componentId === committedId && !this.promptsElsewhereValue
-        ? describeUnsavedChanges(
-            controller,
-            held,
-            localProblems(this.internals, committedId, completeModel).map((problem) => problem.message)
-          )
-        : undefined;
-    if (prompt) {
-      this.pendingDeleteId = undefined;
-    }
-    if (this.optionsEditor && !this.optionsEditor.held()) {
-      this.optionsEditor = undefined;
-      this.optionsDiscard = undefined;
-    }
-    const pending =
-      this.pendingDeleteId && this.deleteHeld?.()
-        ? describeDelete(controller, this.pendingDeleteId, this.wordsFor(undefined))
-        : undefined;
-    if (this.pendingDeleteId && !pending) {
-      this.pendingDeleteId = undefined;
-    }
-    // Escape's question stands while it is about this subject's draft, on the same form, and
-    // yields to the other two (a click-away's prompt, a delete) as they yield to each other.
-    const asked = this.pendingDiscard;
-    const discarding =
-      asked &&
-      !prompt &&
-      !pending &&
-      controller &&
-      committedId !== undefined &&
-      asked.nodeId === committedId &&
-      asked.held() &&
-      controller.hasPendingChanges(committedId)
-        ? {
-            componentId: committedId,
-            label: findTreeNode(treeView(), committedId)?.label ?? committedId,
-            ...(isRoot ? { isRoot: true } : {})
-          }
-        : undefined;
-    if (asked && !discarding) {
-      this.pendingDiscard = undefined;
-    }
-
-    // No heading on the inspector: the tabs — Properties / Rules / JSON — already say what
-    // the panel is, and the word repeated above them only cost a row. No collapse control
-    // either: a drawer that comes and goes with the selection needs no fold of
-    // its own; the stub below stays for the narrow layout and for a host that folds it. The
-    // Form panel has no tabs, so it gets a head naming what it edits, like the palette's.
-    // A structural change to the options editor (a row added, removed or moved) repaints the
-    // dialog; its geometry is read back first so a moved or resized window stays where it is.
-    captureOptionsFrame(this.internals);
-
-    // The definition's identity rides the root's draft — but only when the host handed the
-    // builder one to edit; otherwise the identity is the host's alone.
-    const draftIdentity = controller && isRoot && this.primaryValue ? controller.draftIdentity() : undefined;
-
-    let head = "";
-    if (isRootPanel) {
-      head = `<div class="panel-head inspector-head"><h2 class="panel-title"><strong>${esc(this.settingsLabel)}</strong></h2></div>`;
-    } else if (node) {
-      head = `<div class="inspector-title" data-inspector-title><strong>${esc(this.nodeLabel(node, treeView()))}</strong><span>${esc(this.typeLabel(node.type))}</span></div>`;
-    }
-
-    const markup = `
-      ${rootStyleMarkup(this.root, "panel", `${builderTokens()}${PROPERTIES_STYLES}${OPTIONS_EDITOR_STYLES}${PANEL_TITLE_STYLES}${this.modeActionsValue.length > 0 ? INSPECTOR_MODE_ACTION_STYLES : ""}${this.modeFindingsValue.length > 0 ? MODE_FINDINGS_STYLES : ""}${this.modeChoicesValue.length > 0 ? MODE_CHOICE_STYLES : ""}`)}
-      <div class="panel">
-        <div class="inspector-top">
-        ${head}
-        <div class="inspector-tabs">
-          <div class="inspector-tablist" role="tablist" aria-label="${esc(this.words.text("inspector.tabs"))}">
-          ${this.inspectorTabs()
-            .map((tab) => {
-              const count =
-                tab.id === "rules"
-                  ? (waysOf(this.internals, committedId)?.rows.filter((way) => way.open).length ?? this.ruleCount(node))
-                  : 0;
-              // The visible "Rules 2" (the space keeps the label and the badge two words, WCAG 2.5.3 Label in
-              // Name; the tab is an inline-flex box, so it draws nothing) sits in order inside "Rules, 2 rules".
-              const name = count > 0 ? this.words.plural("inspector.tabRules", count, { label: tab.label }) : tab.label;
-              return `<button type="button" role="tab" class="inspector-tab ${this.tab === tab.id ? "active" : ""}" data-inspector-tab="${tab.id}" aria-selected="${this.tab === tab.id}"${
-                name !== tab.label ? ` aria-label="${esc(name)}"` : ""
-              }>${esc(tab.label)}${count > 0 ? ` <span class="inspector-tab-count" aria-hidden="true">${count}</span>` : ""}</button>`;
-            })
-            .join("")}
-          </div>
-          ${
-            // The ⋯ menu holds the JSON view alone: without the `json` feature there is no menu.
-            this.inspectorFeaturesValue.json
-              ? `<button type="button" class="inspector-tab inspector-more${this.tab === "json" ? " active" : ""}" data-inspector-more aria-haspopup="menu"
-            aria-expanded="${this.inspectorMenuOpen}" aria-controls="inspector-menu" aria-label="${esc(this.words.text("inspector.more"))}" data-tip="${esc(this.words.text("inspector.more"))}">${MORE_GLYPH}</button>
-          <div class="menu inspector-menu" id="inspector-menu" role="menu" data-inspector-menu${this.inspectorMenuOpen ? "" : " hidden"}>
-            <button type="button" class="menu-item" role="menuitem" data-inspector-tab="json">${esc(this.words.text("inspector.editJson"))}</button>
-          </div>`
-              : ""
-          }
-        </div>
-        <div class="inspector-filter">
-          <input type="search" data-property-filter placeholder="${esc(this.words.text("inspector.filter.placeholder"))}"
-            aria-label="${esc(this.words.text("inspector.filter.label"))}" value="${esc(this.propertyFilter)}" />
-        </div>
-        </div>
-        <div class="inspector-body">
-          ${findingsCardHtml(this.internals)}${choicesHtml(this.internals)}
+  /** The markup inside `.inspector-body`: the open tab's content, with what a mode draws above it. */
+  private bodyHtml(inputs: InspectorBodyInputs): string {
+    const { controller, committedId, model, node, treeView, isRoot, problems, hasRules, draftIdentity } = inputs;
+    return `${findingsCardHtml(this.internals)}${choicesHtml(this.internals)}
           ${withModeActions(
             this.internals,
             this.presetSuggestionButton(
@@ -1730,7 +1574,201 @@ export class DatumBuilderPropertiesElement extends BuilderPanelElement {
                   : {})
               })
             )
-          )}
+          )}`;
+  }
+
+  protected render(): void {
+    const isRootPanel = this.subjectValue === "root";
+    this.paintedDrawingKey = this.drawingKey();
+    const subjectKeys = this.subjectStateKeys();
+    this.subjectKey = subjectKeys?.full;
+    this.subjectKeyClean = subjectKeys?.clean;
+    // What a formula may read is computed once per paint, over the tree as it now stands.
+    this.formulaContextMemo = undefined;
+    if (
+      !isRootPanel &&
+      this.collapsed &&
+      !this.promptsElsewhereValue &&
+      this.ctrl?.unsavedChangesPrompt() &&
+      !this.ctrl.unsavedChangesPrompt()?.external
+    ) {
+      // The prompt has to be seen to be answered, so a rail the author folded away comes
+      // back. Toggling re-renders (and tells the wrapper), so this paint is done.
+      this.toggleCollapsed();
+      return;
+    }
+    // A root panel is shown and hidden by its strip item, so it never folds to the stub.
+    if (this.collapsed && !isRootPanel) {
+      unmountJsonViewer(this.internals);
+      unmountFormulaEditors(this.internals);
+      if (
+        this.writeMarkup(`${rootStyleMarkup(this.root, "panel", `${builderTokens()}${INSPECTOR_STUB_STYLES}`)}
+        <div class="panel panel--stub">
+          <button class="icon-btn" data-panel-toggle data-tip-side="start" data-tip="${esc(this.words.text("inspector.showProperties"))}" aria-label="${esc(this.words.text("inspector.showProperties"))}">${renderIcon(this.iconSet(), "properties-panel")}</button>
+        </div>`)
+      ) {
+        this.bind();
+      }
+      return;
+    }
+    const controller = this.ctrl;
+    const committedId = this.subjectId();
+    // Nothing for this panel to inspect — no selection, or the root, which is the Form
+    // panel's. The inspector draws nothing and the shell takes its column away.
+    if (!isRootPanel && committedId === undefined) {
+      // Nothing to draw. The delegated listeners stay on the shadow root — `bound` must not
+      // be cleared, or the next paint would attach a second set of them.
+      unmountJsonViewer(this.internals);
+      unmountFormulaEditors(this.internals);
+      this.writeMarkup("");
+      // The component the tab was chosen for was deleted: whatever is selected next is another.
+      const chosenFor = this.tabSubject;
+      if (
+        chosenFor?.id !== undefined &&
+        chosenFor.controller === controller &&
+        controller?.editedNode(chosenFor.id) === undefined
+      ) {
+        this.tab = "properties";
+        this.tabSubject = undefined;
+      }
+      return;
+    }
+    // Another component opens on the Field tab (see tabSubject). One renamed by its
+    // own Save is no longer in the tree under its old id, and keeps the tab it was saved from.
+    const chosenFor = this.tabSubject;
+    if (
+      !isRootPanel &&
+      (chosenFor === undefined || chosenFor.id !== committedId || chosenFor.controller !== controller)
+    ) {
+      const renamed =
+        chosenFor !== undefined &&
+        chosenFor.id !== undefined &&
+        chosenFor.controller === controller &&
+        controller?.editedNode(chosenFor.id) === undefined;
+      if (chosenFor !== undefined && !renamed) {
+        this.tab = "properties";
+      }
+      this.tabSubject = { controller, id: committedId };
+    }
+    const inputs = this.bodyInputs(controller, committedId);
+    const { completeModel, node, treeView, isRoot, problems } = inputs;
+    const focusSnapshot = captureFocus(this.root);
+    // A subject offered no rules (a mode's rules are per node type) has no Rules
+    // tab; a panel left on it moves to Properties, as it does for a mode that keeps none.
+    if (!this.tabShown(this.tab)) {
+      this.tab = "properties";
+    }
+
+    // The controller holds a click-away while a component's edits are unsaved; the panel
+    // showing that component is where the author answers it — with two panels open, each
+    // draws only the prompt that names its own subject. One overlay at a time: an author who
+    // clicked away has moved past the delete question, so a pending delete yields to the
+    // prompt. A hold for a leave guard's edits (a mode's own editor, see `LeaveGuard`) is
+    // that editor's to draw.
+    const held = controller?.unsavedChangesPrompt();
+    if (problems.length < 2) {
+      this.problemListOpen = false;
+    }
+    const prompt =
+      held && controller && !held.external && held.componentId === committedId && !this.promptsElsewhereValue
+        ? describeUnsavedChanges(
+            controller,
+            held,
+            localProblems(this.internals, committedId, completeModel).map((problem) => problem.message)
+          )
+        : undefined;
+    if (prompt) {
+      this.pendingDeleteId = undefined;
+    }
+    if (this.optionsEditor && !this.optionsEditor.held()) {
+      this.optionsEditor = undefined;
+      this.optionsDiscard = undefined;
+    }
+    const pending =
+      this.pendingDeleteId && this.deleteHeld?.()
+        ? describeDelete(controller, this.pendingDeleteId, this.wordsFor(undefined))
+        : undefined;
+    if (this.pendingDeleteId && !pending) {
+      this.pendingDeleteId = undefined;
+    }
+    // Escape's question stands while it is about this subject's draft, on the same form, and
+    // yields to the other two (a click-away's prompt, a delete) as they yield to each other.
+    const asked = this.pendingDiscard;
+    const discarding =
+      asked &&
+      !prompt &&
+      !pending &&
+      controller &&
+      committedId !== undefined &&
+      asked.nodeId === committedId &&
+      asked.held() &&
+      controller.hasPendingChanges(committedId)
+        ? {
+            componentId: committedId,
+            label: findTreeNode(treeView(), committedId)?.label ?? committedId,
+            ...(isRoot ? { isRoot: true } : {})
+          }
+        : undefined;
+    if (asked && !discarding) {
+      this.pendingDiscard = undefined;
+    }
+
+    // No heading on the inspector: the tabs — Properties / Rules / JSON — already say what
+    // the panel is, and the word repeated above them only cost a row. No collapse control
+    // either: a drawer that comes and goes with the selection needs no fold of
+    // its own; the stub below stays for the narrow layout and for a host that folds it. The
+    // Form panel has no tabs, so it gets a head naming what it edits, like the palette's.
+    // A structural change to the options editor (a row added, removed or moved) repaints the
+    // dialog; its geometry is read back first so a moved or resized window stays where it is.
+    captureOptionsFrame(this.internals);
+
+    let head = "";
+    if (isRootPanel) {
+      head = `<div class="panel-head inspector-head"><h2 class="panel-title"><strong>${esc(this.settingsLabel)}</strong></h2></div>`;
+    } else if (node) {
+      head = `<div class="inspector-title" data-inspector-title><strong>${esc(this.nodeLabel(node, treeView()))}</strong><span>${esc(this.typeLabel(node.type))}</span></div>`;
+    }
+
+    const markup = `
+      ${rootStyleMarkup(this.root, "panel", `${builderTokens()}${PROPERTIES_STYLES}${OPTIONS_EDITOR_STYLES}${PANEL_TITLE_STYLES}${this.modeActionsValue.length > 0 ? INSPECTOR_MODE_ACTION_STYLES : ""}${this.modeFindingsValue.length > 0 ? MODE_FINDINGS_STYLES : ""}${this.modeChoicesValue.length > 0 ? MODE_CHOICE_STYLES : ""}`)}
+      <div class="panel">
+        <div class="inspector-top">
+        ${head}
+        <div class="inspector-tabs">
+          <div class="inspector-tablist" role="tablist" aria-label="${esc(this.words.text("inspector.tabs"))}">
+          ${this.inspectorTabs()
+            .map((tab) => {
+              const count =
+                tab.id === "rules"
+                  ? (waysOf(this.internals, committedId)?.rows.filter((way) => way.open).length ?? this.ruleCount(node))
+                  : 0;
+              // The visible "Rules 2" (the space keeps the label and the badge two words, WCAG 2.5.3 Label in
+              // Name; the tab is an inline-flex box, so it draws nothing) sits in order inside "Rules, 2 rules".
+              const name = count > 0 ? this.words.plural("inspector.tabRules", count, { label: tab.label }) : tab.label;
+              return `<button type="button" role="tab" class="inspector-tab ${this.tab === tab.id ? "active" : ""}" data-inspector-tab="${tab.id}" aria-selected="${this.tab === tab.id}"${
+                name !== tab.label ? ` aria-label="${esc(name)}"` : ""
+              }>${esc(tab.label)}${count > 0 ? ` <span class="inspector-tab-count" aria-hidden="true">${count}</span>` : ""}</button>`;
+            })
+            .join("")}
+          </div>
+          ${
+            // The ⋯ menu holds the JSON view alone: without the `json` feature there is no menu.
+            this.inspectorFeaturesValue.json
+              ? `<button type="button" class="inspector-tab inspector-more${this.tab === "json" ? " active" : ""}" data-inspector-more aria-haspopup="menu"
+            aria-expanded="${this.inspectorMenuOpen}" aria-controls="inspector-menu" aria-label="${esc(this.words.text("inspector.more"))}" data-tip="${esc(this.words.text("inspector.more"))}">${MORE_GLYPH}</button>
+          <div class="menu inspector-menu" id="inspector-menu" role="menu" data-inspector-menu${this.inspectorMenuOpen ? "" : " hidden"}>
+            <button type="button" class="menu-item" role="menuitem" data-inspector-tab="json">${esc(this.words.text("inspector.editJson"))}</button>
+          </div>`
+              : ""
+          }
+        </div>
+        <div class="inspector-filter">
+          <input type="search" data-property-filter placeholder="${esc(this.words.text("inspector.filter.placeholder"))}"
+            aria-label="${esc(this.words.text("inspector.filter.label"))}" value="${esc(this.propertyFilter)}" />
+        </div>
+        </div>
+        <div class="inspector-body">
+          ${this.bodyHtml(inputs)}
         </div>
         ${footerHtml(this.internals, controller, committedId, node, isRoot, problems)}
         <div class="sr-status" role="status" aria-live="polite" data-inspector-status></div>
@@ -1780,6 +1818,44 @@ export class DatumBuilderPropertiesElement extends BuilderPanelElement {
     mountFormulaEditors(this.internals, node?.id, formulaLifted);
     this.openPrompt();
     openOptionsEditor(this.internals);
+  }
+
+  /**
+   * Draws `.inspector-body` again and nothing else: the head, the tabs, the filter box and the
+   * footer are left as they are, so a box outside the body (the filter) keeps its focus, caret
+   * and any composition under way. The body gets what a full paint gives it: the JSON and
+   * formula editors lifted out and put back, tree indents, its scroll, focus on a control inside
+   * it, a findings fix's focus, and the filter. The panel's remembered markup no longer matches
+   * its DOM, so the next full paint writes the whole panel. Nothing is drawn while the panel
+   * shows no body (folded to its stub, or nothing to inspect).
+   */
+  protected paintBody(): void {
+    const body = this.root.querySelector<HTMLElement>(".inspector-body");
+    if (!body) {
+      return;
+    }
+    const committedId = this.subjectId();
+    // What a formula may read is computed once per paint, as in a full paint.
+    this.formulaContextMemo = undefined;
+    const inputs = this.bodyInputs(this.ctrl, committedId);
+    const markup = this.bodyHtml(inputs);
+    // Focus is put back only when it was in the body; a box outside it is never touched.
+    const focusSnapshot = body.contains(this.root.activeElement) ? captureFocus(this.root) : undefined;
+    const jsonLifted = liftJsonViewer(this.internals);
+    const formulaLifted = liftFormulaEditors(this.internals);
+    const view = JSON.stringify([committedId ?? null, this.tab]);
+    const scrollTop = view === this.paintedView ? body.scrollTop : undefined;
+    this.paintedView = view;
+    body.innerHTML = markup;
+    this.forgetMarkup();
+    applyTreeIndents(body);
+    // The body element is kept, so a changed subject or tab is put at the top, where a full paint starts it.
+    body.scrollTop = scrollTop ?? 0;
+    restoreFocus(this.root, focusSnapshot);
+    placeFindingFocus(this.internals);
+    this.applyPropertyFilter();
+    mountJsonViewer(this.internals, inputs.node?.id, jsonLifted);
+    mountFormulaEditors(this.internals, inputs.node?.id, formulaLifted);
   }
 
   // --- pointer to Languages ---------------------------------------------------
