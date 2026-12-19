@@ -986,29 +986,53 @@ export interface RulesTabOptions {
   ways?: BuilderModeWays | undefined;
 }
 
-/** A step's Go to rules, as {@link ruleHtml} draws a rule: its words, "Reads as" and Open in Logic; New rule last. */
-function waysHtml(ways: BuilderModeWays, words: BuilderTextOptions | undefined): string {
-  const link = (way: string, label: string): string =>
-    `<p class="rule-links"><button type="button" class="link-btn" data-rule-way="${way}">${esc(label)}</button></p>`;
-  return `<p class="rules-note">${esc(ways.note)}</p>${ways.rows
-    .map(
-      (row, index) => `<details class="rule" data-rule-section="way:${index}" open>
-      <summary>${esc(row.title)}</summary>
-      <div class="rule-body">${row.reads ? `<p class="rule-reads"><span class="rule-reads-label">${esc(builderText("editor.readsAs", undefined, words))}</span><span>${esc(row.reads)}</span></p>` : ""}${
-        row.open ? link(String(index), builderText("rules.openInLogic", undefined, words)) : ""
-      }</div>
-    </details>`
-    )
-    .join("")}${ways.newRule ? link("new", ways.newRule.label) : ""}`;
+/** The link under a step's way (`data-rule-way`): its index, or `new` for New rule. */
+function wayLinkHtml(way: string, label: string): string {
+  return `<p class="rule-links"><button type="button" class="link-btn" data-rule-way="${way}">${esc(label)}</button></p>`;
 }
 
 /**
- * The Logic tab: every rule the engine evaluates, each off or written as a formula. See
- * `property-editor/rules-model.ts` for what the box holds and what the draft gets.
+ * One of a step's Go to rules, the `index`th of `ways`, as {@link ruleHtml} draws a rule: its
+ * words, "Reads as" and Open in Logic.
  */
-export function rulesTabHtml(options: RulesTabOptions): string {
+export function wayRowHtml(ways: BuilderModeWays, index: number, words: BuilderTextOptions | undefined): string {
+  const row = ways.rows[index];
+  if (!row) {
+    return "";
+  }
+  return `<details class="rule" data-rule-section="way:${index}" open>
+      <summary>${esc(row.title)}</summary>
+      <div class="rule-body">${row.reads ? `<p class="rule-reads"><span class="rule-reads-label">${esc(builderText("editor.readsAs", undefined, words))}</span><span>${esc(row.reads)}</span></p>` : ""}${
+        row.open ? wayLinkHtml(String(index), builderText("rules.openInLogic", undefined, words)) : ""
+      }</div>
+    </details>`;
+}
+
+/**
+ * One rule of the Logic tab on its own, as the tab draws it: open while the author has it open
+ * or it is on, with its problem, notes, Open in Logic and the editor's failed-load line as
+ * `options` say for the tab.
+ */
+export function ruleRowHtml(state: RuleView, options: RulesTabOptions): string {
+  return ruleHtml(state, {
+    open: options.openRules.has(state.key) || state.mode !== "off",
+    error: options.errors.get(state.key) ?? state.problem,
+    notes: options.notes?.get(state.key),
+    openInLogic: options.openInLogic === true,
+    editorFailed: options.editorFailed === true,
+    words: options.words
+  });
+}
+
+/**
+ * The Logic tab around its rows (each a {@link ruleRowHtml}, or a step's {@link wayRowHtml}):
+ * the line at the top, the rows, and for a step's ways New rule last.
+ */
+export function rulesTabFrameHtml(options: RulesTabOptions, rows: readonly string[]): string {
   if (options.ways) {
-    return waysHtml(options.ways, options.words);
+    return `<p class="rules-note">${esc(options.ways.note)}</p>${rows.join("")}${
+      options.ways.newRule ? wayLinkHtml("new", options.ways.newRule.label) : ""
+    }`;
   }
   const note =
     options.note !== undefined
@@ -1019,18 +1043,22 @@ export function rulesTabHtml(options: RulesTabOptions): string {
           host: "<code>host.</code>"
         });
   return `<p class="rules-note">${note}</p>
-    ${options.states
-      .map((state) =>
-        ruleHtml(state, {
-          open: options.openRules.has(state.key) || state.mode !== "off",
-          error: options.errors.get(state.key) ?? state.problem,
-          notes: options.notes?.get(state.key),
-          openInLogic: options.openInLogic === true,
-          editorFailed: options.editorFailed === true,
-          words: options.words
-        })
-      )
-      .join("")}`;
+    ${rows.join("")}`;
+}
+
+/**
+ * The Logic tab: every rule the engine evaluates, each off or written as a formula; a step's
+ * Go to rules in their place. See `property-editor/rules-model.ts` for what the box holds and
+ * what the draft gets.
+ */
+export function rulesTabHtml(options: RulesTabOptions): string {
+  const ways = options.ways;
+  return rulesTabFrameHtml(
+    options,
+    ways
+      ? ways.rows.map((_, index) => wayRowHtml(ways, index, options.words))
+      : options.states.map((state) => ruleRowHtml(state, options))
+  );
 }
 
 /** Selectable ids for a rule's field box: every component on the form except the one edited. */

@@ -24,6 +24,20 @@ import type { FormChromePart, FormChromePartType } from "../../../core/schema/fo
 export const esc = escapeHtml;
 
 /**
+ * One of the Form panel's own sections after the form's (Identity, Formulas, Browser assistants):
+ * a folding section under its heading, its rows one under another. `id` names it to the panel
+ * (`data-inspector-section`), which remembers it folded.
+ */
+export function formSectionHtml(id: string, title: string, open: boolean, rows: readonly string[]): string {
+  return `<details class="inspector-section" data-inspector-section="${esc(id)}"${open ? " open" : ""}>
+      <summary>${esc(title)}</summary>
+      <div class="inspector-section-body">
+        ${rows.join("\n        ")}
+      </div>
+    </details>`;
+}
+
+/**
  * A sentence whose template is the catalog's but which holds markup (a name, a `<code>` id):
  * the template's own words are escaped and each `{slot}` becomes the markup given for it. `render`
  * fills the template with the stand-ins it is handed, so one call serves a plain key and a plural.
