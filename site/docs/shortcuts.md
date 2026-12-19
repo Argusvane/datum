@@ -12,7 +12,7 @@ Some of these keys are named in tooltips (Undo, Redo, Search commands, Move to�
 | Ctrl+S | Saves, when the page has given the builder a Save. Without one the key is left to the page. See [Saving](/builder-element#saving). |
 | Ctrl+Z | Undoes the last change on the side you are working on (the form, a PDF layout or a journey). Works on the canvas and in the outline. |
 | Ctrl+Shift+Z | Redoes it. |
-| Escape | Closes the menu, card, popover or dialog that has focus and returns focus to the control that opened it. On a phone it closes the open sheet or drawer, unless a panel in it used the key: an Escape that discards a panel's edits, closes its menu or clears its filter leaves the sheet open, and the next Escape closes it. |
+| Escape | Closes the menu, card, popover or dialog that has focus and returns focus to the control that opened it. On a phone it closes the open sheet or drawer, unless a panel in it used the key: an Escape that asks before discarding a panel's edits (or, in the Header & footer panel, discards them), closes its menu or clears its filter leaves the sheet open, and once nothing is left to discard the next Escape closes it. |
 
 - Ctrl+K and Ctrl+S ignore the key when Alt or Shift is also held.
 - Redo is Ctrl+Shift+Z in the builder itself.
@@ -128,7 +128,7 @@ The width buttons (and a designer's tools) that fold behind ⋯ on a narrow canv
 |---|---|
 | Enter | Applies the edits waiting in the panel. Not in a multi-line box (a text area, or the JSON box), not in the filter box, not on a button, where Enter presses the button, and not on a section heading, where Enter opens or closes the section. |
 | Enter in the Label box | Applies, and moves on to the next control. |
-| Escape | Discards the edits waiting in the panel. Not in a multi-line box, and not in the filter box. Escape closes the ⋯ menu first when it is open. |
+| Escape | Asks before it discards the edits waiting in the panel: "Discard changes?", with Keep editing (in focus) and Discard. Either answer puts focus back on the control you were on. Not in a multi-line box (a text area, the JSON box or a formula box), not in the filter box, and not on a section heading. Escape closes the ⋯ menu first when it is open. The panel's Discard button discards without asking. |
 | Escape in the filter box | Clears the filter. The edits waiting in the panel stay. |
 | Escape over a prompt | Answers it with Keep editing, never with Discard. |
 | Enter in an options editor's add row | Adds the option. |

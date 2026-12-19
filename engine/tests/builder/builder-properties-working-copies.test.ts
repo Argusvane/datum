@@ -13,7 +13,7 @@ import { createEmptyPdfDocumentRoot, pdfComponentDefinitions } from "../../form-
 
 /**
  * What the properties panel keeps of its own beside the draft: the text an expression box holds
- * as typed and its parse failure. It goes with the draft on Discard and Escape, and with the
+ * as typed and its parse failure. It goes with the draft on Discard (the footer's, or Escape's), and with the
  * stored value on Undo and Redo, so the box never shows what the draft no longer holds.
  */
 
@@ -86,14 +86,16 @@ describe("an expression box's working text", () => {
     expect(stored(controller)).toEqual({ kind: "path", path: "y" });
   });
 
-  it("goes with the draft on Escape", () => {
+  it("goes with the draft on Escape's Discard", () => {
     const { controller, root } = mount();
     type(root, '{"kind":"path","path":"x"}');
     type(root, "{ nope");
-    // Escape in a box of several lines is not Discard; on the panel's other controls it is.
+    // Escape in a box of several lines is not Discard; on the panel's other controls it asks, and Discard there discards.
     root
       .querySelector<HTMLElement>("[data-inspector-cancel]")!
-      .dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, composed: true }));
+      .dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, composed: true, cancelable: true }));
+    expect(controller.hasPendingChanges("t1")).toBe(true);
+    root.querySelector<HTMLElement>("dialog[data-discard-prompt] [data-discard-confirm]")!.click();
     expect(controller.hasPendingChanges("t1")).toBe(false);
     expect(expressionBox(root).value).toBe("");
     expect(footer(root)).not.toContain("problem");

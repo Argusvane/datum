@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import "../src/builder.js";
 import type { ComponentNode, FormDefinition } from "@argusvane/datum-engine";
@@ -101,7 +101,7 @@ function countOtherPaints(element: DatumFormBuilderElement): { count: () => numb
 }
 
 describe("Number's Minimum and Maximum", () => {
-  it("draws both boxes, keeps the live box through the paints a bound makes, and Escape shows the fresh copy", async () => {
+  it("draws both boxes, keeps the live box through the paints a bound makes, and a discard from Escape shows the fresh copy", async () => {
     const element = await mount();
     await select(element, "age");
     const min = box(element, "min");
@@ -123,6 +123,7 @@ describe("Number's Minimum and Maximum", () => {
     expect(element.builder!.controller.draftProperty("age", "min")).toBe(50);
     expect(apply(element).disabled).toBe(false);
     press(max, "Escape");
+    inspector(element).querySelector<HTMLButtonElement>("dialog[data-discard-prompt] [data-discard-confirm]")!.click();
     // The draft is gone; the box now shows what the form holds (nothing), in the fresh copy.
     expect(element.builder!.controller.hasPendingChanges("age")).toBe(false);
     expect(box(element, "max").value).toBe("");
@@ -258,7 +259,7 @@ describe("the tab another component opens on", () => {
 });
 
 describe("Escape and Discard put the footer back", () => {
-  it("Escape in a box typed in live leaves no Not applied and a disabled Apply", async () => {
+  it("a discard from Escape in a box typed in live leaves no Not applied and a disabled Apply", async () => {
     const element = await mount();
     await select(element, "email");
     const label = box(element, "label");
@@ -267,6 +268,7 @@ describe("Escape and Discard put the footer back", () => {
     expect(inspector(element).querySelector("[data-not-applied]")).not.toBeNull();
     expect(apply(element).disabled).toBe(false);
     press(label, "Escape");
+    inspector(element).querySelector<HTMLButtonElement>("dialog[data-discard-prompt] [data-discard-confirm]")!.click();
     expect(element.builder!.controller.hasPendingChanges("email")).toBe(false);
     expect(box(element, "label").value).toBe("Email");
     expect(inspector(element).querySelector("[data-not-applied]")).toBeNull();
@@ -377,6 +379,291 @@ describe("Enter and Escape in the filter box and on the panel's buttons", () => 
       // Not prevented: the browser's own Enter goes on to click the button.
       expect(enter.defaultPrevented, name).toBe(false);
     }
+  });
+});
+
+describe("Escape asks before it discards an unapplied change", () => {
+  // jsdom lays nothing out, and CodeMirror takes it for Safari: a key in the formula or JSON
+  // editor reads a Range's rects and places the selection with execCommand. Both are stubbed
+  // here, and put back after.
+  const restore: Array<() => void> = [];
+  beforeEach(() => {
+    const range = Range.prototype as unknown as Record<string, unknown>;
+    for (const name of ["getClientRects", "getBoundingClientRect"]) {
+      if (typeof range[name] !== "function") {
+        range[name] =
+          name === "getClientRects"
+            ? () => []
+            : () => ({ x: 0, y: 0, top: 0, left: 0, right: 0, bottom: 0, width: 0, height: 0 });
+        restore.push(() => delete range[name]);
+      }
+    }
+    const doc = document as unknown as Record<string, unknown>;
+    if (typeof doc.execCommand !== "function") {
+      doc.execCommand = () => false;
+      restore.push(() => delete doc.execCommand);
+    }
+  });
+  afterEach(() => {
+    for (const undo of restore.splice(0)) {
+      undo();
+    }
+  });
+
+  /** A keydown as a key press sends it; the event comes back to read whether the panel took it. */
+  function pressed(target: HTMLElement, key: string): KeyboardEvent {
+    const event = new KeyboardEvent("keydown", { key, bubbles: true, composed: true, cancelable: true });
+    target.dispatchEvent(event);
+    return event;
+  }
+  const askDialog = (element: DatumFormBuilderElement): HTMLDialogElement | null =>
+    inspector(element).querySelector<HTMLDialogElement>("dialog[data-discard-prompt]");
+  const keepButton = (element: DatumFormBuilderElement): HTMLButtonElement =>
+    askDialog(element)!.querySelector<HTMLButtonElement>("[data-discard-keep]")!;
+  const discardButton = (element: DatumFormBuilderElement): HTMLButtonElement =>
+    askDialog(element)!.querySelector<HTMLButtonElement>("[data-discard-confirm]")!;
+  const firstTab = (element: DatumFormBuilderElement): HTMLElement =>
+    inspector(element).querySelector<HTMLElement>('[role="tab"]')!;
+  /** What `find` finds, once it finds it. */
+  async function found<T extends Element>(find: () => T | null | undefined): Promise<T> {
+    await until(find);
+    return find()!;
+  }
+
+  async function withUnappliedLabel(): Promise<DatumFormBuilderElement> {
+    const element = await mount();
+    await select(element, "email");
+    const label = box(element, "label");
+    label.focus();
+    keystroke(label, "Emailx");
+    expect(element.builder!.controller.hasPendingChanges("email")).toBe(true);
+    return element;
+  }
+
+  it("asks from a text box, a select, a tick, a button, Saves to and the bare panel, and keeps the draft", async () => {
+    const element = await withUnappliedLabel();
+    const controller = element.builder!.controller;
+    const targets: Array<[string, () => HTMLElement | null]> = [
+      ["a text box", () => box(element, "label")],
+      ["a select", () => inspector(element).querySelector<HTMLElement>(".inspector-body select[data-prop]")],
+      [
+        "a tick",
+        () => inspector(element).querySelector<HTMLElement>('.inspector-body input[type="checkbox"][data-prop]')
+      ],
+      ["a tab", () => inspector(element).querySelector<HTMLElement>('[data-inspector-tab="style"]')],
+      ["the ⋯", () => inspector(element).querySelector<HTMLElement>("[data-inspector-more]")],
+      ["a ?", () => inspector(element).querySelector<HTMLElement>("[data-help-toggle]")],
+      ["Apply", () => apply(element)],
+      ["Discard", () => inspector(element).querySelector<HTMLElement>("[data-inspector-cancel]")],
+      ["Saves to", () => inspector(element).querySelector<HTMLElement>("[data-saved-as] input")],
+      ["the bare panel", () => inspector(element).querySelector<HTMLElement>(".inspector-body")]
+    ];
+    for (const [name, find] of targets) {
+      const target = find();
+      expect(target, name).not.toBeNull();
+      target!.focus();
+      const escape = pressed(target!, "Escape");
+      // Taken, so a browser cannot cancel the question it has just opened, and a phone's sheet stays up.
+      expect(escape.defaultPrevented, name).toBe(true);
+      expect(askDialog(element), name).not.toBeNull();
+      expect(askDialog(element)!.textContent, name).toContain("Discard changes?");
+      expect(askDialog(element)!.textContent, name).toContain("has changes that are not applied.");
+      expect(controller.hasPendingChanges("email"), name).toBe(true);
+      expect(controller.draftProperty("email", "label"), name).toBe("Emailx");
+      keepButton(element).click();
+      expect(askDialog(element), name).toBeNull();
+    }
+    expect(configOf(element, "email").label).toBe("Email");
+  });
+
+  it("asks nothing from the filter box, a section heading or a box of several lines, and keeps the draft", async () => {
+    const element = await withUnappliedLabel();
+    const controller = element.builder!.controller;
+    const filter = inspector(element).querySelector<HTMLInputElement>("[data-property-filter]")!;
+    filter.focus();
+    pressed(filter, "Escape");
+    const heading = inspector(element).querySelector<HTMLElement>(".inspector-body summary")!;
+    expect(heading).not.toBeNull();
+    heading.focus();
+    pressed(heading, "Escape");
+    expect(askDialog(element)).toBeNull();
+    expect(controller.draftProperty("email", "label")).toBe("Emailx");
+
+    // The Logic tab's formula box, as the plain textarea and once its editor has taken its place.
+    inspector(element).querySelector<HTMLButtonElement>('[data-inspector-tab="rules"]')!.click();
+    const textarea = await found(() =>
+      inspector(element).querySelector<HTMLTextAreaElement>('textarea[data-rule="visibleWhen"][data-rule-formula]')
+    );
+    pressed(textarea, "Escape");
+    expect(askDialog(element)).toBeNull();
+    const formula = await found(() =>
+      inspector(element).querySelector<HTMLElement>(
+        '[data-rule-formula-host="visibleWhen"] .formula-editor .cm-content'
+      )
+    );
+    formula.focus();
+    pressed(formula, "Escape");
+    expect(askDialog(element)).toBeNull();
+    expect(controller.draftProperty("email", "label")).toBe("Emailx");
+
+    // The JSON view's editor.
+    inspector(element).querySelector<HTMLButtonElement>('[data-inspector-tab="json"]')!.click();
+    const json = await found(() => inspector(element).querySelector<HTMLElement>(".json-editor .cm-content"));
+    json.focus();
+    pressed(json, "Escape");
+    expect(askDialog(element)).toBeNull();
+    expect(controller.hasPendingChanges("email")).toBe(true);
+    expect(controller.draftProperty("email", "label")).toBe("Emailx");
+  });
+
+  it("leaves Escape to a select whose list is open: it closes the list and asks nothing", async () => {
+    const element = await withUnappliedLabel();
+    const select = inspector(element).querySelector<HTMLSelectElement>(".inspector-body select[data-prop]")!;
+    select.focus();
+    // jsdom draws no list: the select says its list is open, as a browser's does while it shows one.
+    const matches = select.matches.bind(select);
+    select.matches = ((selectors: string): boolean =>
+      selectors === ":open" || matches(selectors)) as typeof select.matches;
+    const escape = pressed(select, "Escape");
+    expect(askDialog(element)).toBeNull();
+    expect(element.builder!.controller.draftProperty("email", "label")).toBe("Emailx");
+    // Left to the browser, whose own Escape closes the list.
+    expect(escape.defaultPrevented).toBe(false);
+  });
+
+  it("leaves alone an Escape something inside the panel already used", async () => {
+    const element = await withUnappliedLabel();
+    const label = box(element, "label");
+    label.addEventListener("keydown", (event) => event.preventDefault(), { once: true });
+    pressed(label, "Escape");
+    expect(askDialog(element)).toBeNull();
+    expect(element.builder!.controller.draftProperty("email", "label")).toBe("Emailx");
+  });
+
+  it("asks nothing when nothing is unapplied", async () => {
+    const element = await mount();
+    await select(element, "email");
+    const label = box(element, "label");
+    label.focus();
+    const escape = pressed(label, "Escape");
+    expect(askDialog(element)).toBeNull();
+    // Left for whatever is behind the panel (on a phone, the sheet closes).
+    expect(escape.defaultPrevented).toBe(false);
+  });
+
+  it("Keep editing, and Escape on the question, keep the draft and go back to the box and its caret, a problem or not", async () => {
+    const element = await mount();
+    const controller = element.builder!.controller;
+    await select(element, "email");
+    const pattern = box(element, "pattern");
+    pattern.focus();
+    // A pattern that is no regular expression: a problem that holds Apply back.
+    keystroke(pattern, "(ab");
+    box(element, "pattern").setSelectionRange(2, 2);
+    expect(apply(element).disabled).toBe(true);
+    pressed(box(element, "pattern"), "Escape");
+    expect(askDialog(element)).not.toBeNull();
+    keepButton(element).click();
+    expect(askDialog(element)).toBeNull();
+    expect(controller.draftProperty("email", "pattern")).toBe("(ab");
+    expect(inspector(element).activeElement).toBe(box(element, "pattern"));
+    expect(box(element, "pattern").selectionStart).toBe(2);
+
+    // Escape on the question is Keep editing: taken, so it closes nothing behind the panel.
+    box(element, "pattern").setSelectionRange(1, 1);
+    pressed(box(element, "pattern"), "Escape");
+    keepButton(element).focus();
+    // Enter on its buttons is theirs to press.
+    expect(pressed(keepButton(element), "Enter").defaultPrevented).toBe(false);
+    expect(askDialog(element)).not.toBeNull();
+    const again = pressed(keepButton(element), "Escape");
+    expect(again.defaultPrevented).toBe(true);
+    expect(askDialog(element)).toBeNull();
+    expect(controller.draftProperty("email", "pattern")).toBe("(ab");
+    expect(inspector(element).activeElement).toBe(box(element, "pattern"));
+    expect(box(element, "pattern").selectionStart).toBe(1);
+
+    // A browser's own close request on the question (its cancel event) is Keep editing too.
+    pressed(box(element, "pattern"), "Escape");
+    askDialog(element)!.dispatchEvent(new Event("cancel", { cancelable: true }));
+    expect(askDialog(element)).toBeNull();
+    expect(controller.draftProperty("email", "pattern")).toBe("(ab");
+    expect(inspector(element).activeElement).toBe(box(element, "pattern"));
+  });
+
+  it("Discard on the question discards and goes back to the box", async () => {
+    const element = await withUnappliedLabel();
+    const controller = element.builder!.controller;
+    box(element, "label").setSelectionRange(2, 2);
+    pressed(box(element, "label"), "Escape");
+    discardButton(element).click();
+    expect(askDialog(element)).toBeNull();
+    expect(controller.hasPendingChanges("email")).toBe(false);
+    expect(configOf(element, "email").label).toBe("Email");
+    expect(box(element, "label").value).toBe("Email");
+    expect(inspector(element).querySelector("[data-not-applied]")).toBeNull();
+    expect(inspector(element).activeElement).toBe(box(element, "label"));
+    expect(box(element, "label").selectionStart).toBe(2);
+  });
+
+  it("Discard on the question goes to the first tab from a button, or from a control the discard took away", async () => {
+    const element = await withUnappliedLabel();
+    const controller = element.builder!.controller;
+    const more = inspector(element).querySelector<HTMLElement>("[data-inspector-more]")!;
+    more.focus();
+    pressed(more, "Escape");
+    discardButton(element).click();
+    expect(controller.hasPendingChanges("email")).toBe(false);
+    expect(inspector(element).activeElement).toBe(firstTab(element));
+
+    // A rule the draft turned on: its controls go with the discard.
+    await select(element, "fullName");
+    inspector(element).querySelector<HTMLButtonElement>('[data-inspector-tab="rules"]')!.click();
+    const formulaPill = await found(() =>
+      inspector(element).querySelector<HTMLButtonElement>('[data-rule="visibleWhen"][data-rule-mode="formula"]')
+    );
+    formulaPill.click();
+    const formulaBox = await found(() =>
+      inspector(element).querySelector<HTMLTextAreaElement>('textarea[data-rule="visibleWhen"][data-rule-formula]')
+    );
+    formulaBox.focus();
+    formulaBox.value = "subscribe";
+    formulaBox.dispatchEvent(new Event("input", { bubbles: true, composed: true }));
+    expect(controller.hasPendingChanges("fullName")).toBe(true);
+    const runs = await found(() =>
+      inspector(element).querySelector<HTMLButtonElement>('[data-rule="visibleWhen"][data-rule-run]')
+    );
+    runs.focus();
+    pressed(runs, "Escape");
+    discardButton(element).click();
+    expect(controller.hasPendingChanges("fullName")).toBe(false);
+    expect(inspector(element).querySelector('[data-rule="visibleWhen"][data-rule-run]')).toBeNull();
+    expect(inspector(element).activeElement).toBe(firstTab(element));
+  });
+
+  it("the footer's Discard discards without asking", async () => {
+    const element = await withUnappliedLabel();
+    inspector(element).querySelector<HTMLButtonElement>("[data-inspector-cancel]")!.click();
+    expect(askDialog(element)).toBeNull();
+    expect(element.builder!.controller.hasPendingChanges("email")).toBe(false);
+  });
+
+  it("the Form panel asks in the form's own words", async () => {
+    const element = await mount();
+    const controller = element.builder!.activeController;
+    const panel = shell(element).querySelector("datum-builder-form-panel") as HTMLElement;
+    shell(element).querySelector<HTMLElement>('[data-strip] [data-panel="form"]')!.click();
+    const title = await found(() => panel.shadowRoot?.querySelector<HTMLInputElement>('input[data-prop="title"]'));
+    title.focus();
+    keystroke(title, "Sample, retitled");
+    expect(controller.hasPendingChanges(controller.rootId())).toBe(true);
+    pressed(title, "Escape");
+    const dialog = panel.shadowRoot!.querySelector<HTMLDialogElement>("dialog[data-discard-prompt]")!;
+    expect(dialog).not.toBeNull();
+    expect(dialog.textContent).toContain("The form's settings have changes that are not applied.");
+    dialog.querySelector<HTMLButtonElement>("[data-discard-confirm]")!.click();
+    expect(controller.hasPendingChanges(controller.rootId())).toBe(false);
+    expect(panel.shadowRoot!.activeElement).toBe(panel.shadowRoot!.querySelector('input[data-prop="title"]'));
   });
 });
 

@@ -125,6 +125,23 @@
             return true;
           }
         },
+        {
+          // Escape with a change not applied: the inspector asks before it discards, Keep editing in focus.
+          id: "inspector-discard-ask",
+          label: "A field's unapplied change, the question Escape asks",
+          apply: async (el) => {
+            el.builder.activeController.select("fullName");
+            const inspector = await wait(() => el.builder.shadowRoot.querySelector("datum-builder-properties")?.shadowRoot?.querySelector('input[data-prop="label"]') && el.builder.shadowRoot.querySelector("datum-builder-properties").shadowRoot);
+            const label = inspector.querySelector('input[data-prop="label"]');
+            label.focus();
+            label.value = "Full legal name";
+            label.dispatchEvent(new Event("input", { bubbles: true, composed: true }));
+            label.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, composed: true, cancelable: true }));
+            const dialog = await wait(() => inspector.querySelector("dialog[data-discard-prompt]"));
+            await frame();
+            return dialog.open === true;
+          }
+        },
         ...PANELS.map((panel) => ({
           id: `panel-${panel}`,
           label: `Strip panel: ${panel}`,

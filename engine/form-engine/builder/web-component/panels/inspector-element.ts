@@ -42,6 +42,7 @@ import { renderIcon } from "../../../render/icons/icon-set.js";
 import {
   builderTokens,
   deleteConfirmHtml,
+  discardChangesPromptHtml,
   hasStyleSections,
   STYLE_SECTION_IDS,
   unsavedChangesPromptHtml,
@@ -189,6 +190,22 @@ const EMPTY_TREE_VIEW: NestedTreeNodeView = {
   slots: []
 };
 
+/**
+ * Whether `target` is a select with its list of choices open (`:open`). A browser that draws the
+ * list itself sends the Escape that closes it to the page. A DOM that does not know the
+ * pseudo-class (jsdom) has no list to open.
+ */
+function selectListOpen(target: EventTarget | null): boolean {
+  if (!(target instanceof HTMLSelectElement)) {
+    return false;
+  }
+  try {
+    return target.matches(":open");
+  } catch {
+    return false;
+  }
+}
+
 /** One mode's rows on the Form panel, as the shell hands them over. */
 export interface FormPanelModeSettings {
   mode: string;
@@ -314,6 +331,12 @@ export class DatumBuilderPropertiesElement extends BuilderPanelElement {
    */
   private pendingDeleteId: string | undefined;
   private deleteHeld: Ticket | undefined;
+  /**
+   * The question Escape put over this panel's unapplied changes, while it is up: the subject it
+   * asked about, the control Escape was pressed on (focus goes back there on either answer),
+   * and what it was asked on. Dropped once the draft is gone or either fact moves.
+   */
+  private pendingDiscard: { nodeId: string; focus: FocusedControl | undefined; held: Ticket } | undefined;
   /** Whether the tabs' ⋯ menu is open. */
   private inspectorMenuOpen = false;
   private promptsElsewhereValue = false;
@@ -1338,6 +1361,27 @@ export class DatumBuilderPropertiesElement extends BuilderPanelElement {
     if (this.pendingDeleteId && !pending) {
       this.pendingDeleteId = undefined;
     }
+    // Escape's question stands while it is about this subject's draft, on the same form, and
+    // yields to the other two (a click-away's prompt, a delete) as they yield to each other.
+    const asked = this.pendingDiscard;
+    const discarding =
+      asked &&
+      !prompt &&
+      !pending &&
+      controller &&
+      committedId !== undefined &&
+      asked.nodeId === committedId &&
+      asked.held() &&
+      controller.hasPendingChanges(committedId)
+        ? {
+            componentId: committedId,
+            label: findTreeNode(treeView(), committedId)?.label ?? committedId,
+            ...(isRoot ? { isRoot: true } : {})
+          }
+        : undefined;
+    if (asked && !discarding) {
+      this.pendingDiscard = undefined;
+    }
 
     // No heading on the inspector: the tabs — Properties / Rules / JSON — already say what
     // the panel is, and the word repeated above them only cost a row. No collapse control
@@ -1536,7 +1580,7 @@ export class DatumBuilderPropertiesElement extends BuilderPanelElement {
         </div>
         ${footerHtml(this.internals, controller, committedId, node, isRoot, problems)}
         <div class="sr-status" role="status" aria-live="polite" data-inspector-status></div>
-        ${prompt ? unsavedChangesPromptHtml(prompt, this.wordsFor(undefined)) : deleteConfirmHtml(pending, this.wordsFor(undefined))}
+        ${prompt ? unsavedChangesPromptHtml(prompt, this.wordsFor(undefined)) : deleteConfirmHtml(pending, this.wordsFor(undefined))}${discardChangesPromptHtml(discarding, this.wordsFor(undefined))}
         ${this.optionsEditor ? optionsEditorHtml({ ...this.optionsEditor, words: this.wordsFor(undefined) }) + optionsDiscardHtml(this.internals) : ""}
       </div>`;
     if (markup === this.shownMarkup()) {
@@ -1676,6 +1720,59 @@ export class DatumBuilderPropertiesElement extends BuilderPanelElement {
     } else if (this.pendingDeleteId) {
       this.pendingDeleteId = undefined;
       this.paint();
+    } else if (this.pendingDiscard) {
+      this.answerDiscard(false);
+    }
+  }
+
+  /**
+   * Escape with changes not applied: the panel asks before it throws them away (see
+   * `discardChangesPromptHtml`), and remembers the control the key was pressed on, with its
+   * caret, to give focus back to on either answer.
+   */
+  private askDiscard(nodeId: string): void {
+    this.pendingDiscard = {
+      nodeId,
+      focus: captureFocus(this.root),
+      held: hold(
+        formLoad(() => this.ctrl),
+        () => this.subjectId()
+      )
+    };
+    this.paint();
+  }
+
+  /**
+   * Answers Escape's question: Discard throws the draft away, as the footer's Discard does;
+   * Keep editing leaves it as it was, a problem in it or not. Either way the question goes and
+   * focus goes back to the control Escape was pressed on. A modal dialog taken off the page by
+   * the repaint leaves focus nowhere, so it is put back here, after the repaint.
+   */
+  private answerDiscard(discard: boolean): void {
+    const asked = this.pendingDiscard;
+    this.pendingDiscard = undefined;
+    if (discard && asked && this.ctrl && this.subjectId() === asked.nodeId) {
+      // What goes with the draft on the footer's Discard goes with it here.
+      this.rulesState = emptyRulesState("");
+      this.jsonState = undefined;
+      this.expressionState = emptyExpressionState("");
+      this.ctrl.discardDraft(asked.nodeId);
+    }
+    this.paint();
+    if (discard) {
+      syncBoxesToPainted(this.root);
+    }
+    restoreFocus(this.root, asked?.focus);
+    // A control with no key to be found by (a button), or one the discard took away (a rule the
+    // draft had turned on): the panel's first tab, else its first control.
+    const active = this.root.activeElement;
+    if (!active || active.closest("dialog")) {
+      const tab = this.root.querySelector<HTMLElement>('.inspector-tablist [role="tab"]');
+      if (tab) {
+        tab.focus();
+      } else {
+        this.focusFirstField();
+      }
     }
   }
 
@@ -2190,6 +2287,15 @@ export class DatumBuilderPropertiesElement extends BuilderPanelElement {
         this.paint();
         return;
       }
+      // Then Escape's question about the draft.
+      if (target.closest("[data-discard-keep]")) {
+        this.answerDiscard(false);
+        return;
+      }
+      if (target.closest("[data-discard-confirm]")) {
+        this.answerDiscard(true);
+        return;
+      }
 
       // The tabs' ⋯ opens its menu; a click anywhere else in the panel closes it.
       if (target.closest("[data-inspector-more]")) {
@@ -2553,8 +2659,8 @@ export class DatumBuilderPropertiesElement extends BuilderPanelElement {
       }
     });
 
-    // Enter applies, Escape discards — the panel is a form, and reaching for the mouse to commit
-    // a one-word label edit is the kind of friction that makes an editor tiring to use.
+    // Enter applies, Escape asks to discard — the panel is a form, and reaching for the mouse to
+    // commit a one-word label edit is the kind of friction that makes an editor tiring to use.
     this.root.addEventListener("keydown", (event) => {
       const keyEvent = event as KeyboardEvent;
       // An input method's own Enter and Escape: a half-typed word is neither applied nor thrown away.
@@ -2578,6 +2684,11 @@ export class DatumBuilderPropertiesElement extends BuilderPanelElement {
       ) {
         return;
       }
+      // The Logic tab's formula editor is such a box for Escape too, which closes its suggestions
+      // there. (Its Enter is left as it was: a one-line formula's Enter applies.)
+      if (keyEvent.key === "Escape" && (keyEvent.target as Partial<HTMLElement> | null)?.closest?.(".formula-editor")) {
+        return;
+      }
       // While the options editor is up, Enter in its add row adds the option, Escape closes
       // it, and nothing reaches the panel's own Save/Cancel shortcuts behind it.
       if (this.optionsEditor) {
@@ -2595,7 +2706,7 @@ export class DatumBuilderPropertiesElement extends BuilderPanelElement {
       // While a prompt is up, Enter belongs to whichever of its buttons has focus and Escape
       // dismisses it; the shortcuts below would otherwise save or discard behind the
       // prompt's back, leaving it asking about a draft that no longer exists.
-      if (this.ctrl?.unsavedChangesPrompt() || this.pendingDeleteId) {
+      if (this.ctrl?.unsavedChangesPrompt() || this.pendingDeleteId || this.pendingDiscard) {
         if (keyEvent.key === "Escape") {
           keyEvent.preventDefault();
           this.dismissPrompt();
@@ -2643,15 +2754,16 @@ export class DatumBuilderPropertiesElement extends BuilderPanelElement {
       } else if (inLabel) {
         keyEvent.preventDefault();
         this.focusAfterLabel();
-      } else if (keyEvent.key === "Escape" && this.ctrl?.hasPendingChanges(subject)) {
-        // Taken, so a phone's sheet stays up: the key was spent on the draft.
+      } else if (keyEvent.key === "Escape" && selectListOpen(keyEvent.target)) {
+        // A select's open list takes the Escape, which closes it: no question about the draft.
+        // Not prevented either, which would keep the list open.
+        return;
+      } else if (keyEvent.key === "Escape" && !keyEvent.defaultPrevented && this.ctrl?.hasPendingChanges(subject)) {
+        // Escape never throws changes away by itself: it asks. An Escape something in the panel
+        // already used is left alone. Taken, always: the browser would otherwise cancel the
+        // modal question in the same key press, and a phone's sheet would close under it.
         keyEvent.preventDefault();
-        // What goes with the draft on Cancel goes with it here.
-        this.rulesState = emptyRulesState("");
-        this.jsonState = undefined;
-        this.expressionState = emptyExpressionState("");
-        this.ctrl.discardDraft(subject);
-        syncBoxesToPainted(this.root);
+        this.askDiscard(subject);
       }
     });
   }

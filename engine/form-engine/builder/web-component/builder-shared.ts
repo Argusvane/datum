@@ -43,6 +43,8 @@ export {
   esc,
   type DeleteConfirmation,
   deleteConfirmHtml,
+  type DiscardChangesPromptView,
+  discardChangesPromptHtml,
   type UnsavedChangesPromptView,
   unsavedChangesPromptHtml,
   unsavedAnswerOf,

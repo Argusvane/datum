@@ -1,6 +1,6 @@
 /**
- * The markup more than one panel draws, outside the inspector's rows: the escaper, the delete
- * and unsaved-changes prompts, the keyed-text editor, the header and footer parts, and the
+ * The markup more than one panel draws, outside the inspector's rows: the escaper, the delete,
+ * discard and unsaved-changes prompts, the keyed-text editor, the header and footer parts, and the
  * palette.
  */
 import type { InspectorField } from "../../property-editor/inspector-model.js";
@@ -106,6 +106,49 @@ ${
       <div class="db-confirm-actions">
         <button type="button" class="btn" data-confirm-cancel autofocus>${esc(builderText("common.cancel", undefined, words))}</button>
         <button type="button" class="btn danger" data-confirm-delete="${esc(pending.componentId)}">${esc(builderText("common.delete", undefined, words))}</button>
+      </div>
+    </dialog>`;
+}
+
+/** What the question Escape asks before it discards a draft names: see {@link discardChangesPromptHtml}. */
+export interface DiscardChangesPromptView {
+  componentId: string;
+  /** The component's display label, so the author can tell which edits these are. */
+  label: string;
+  /** The form root's draft (the Form panel, Header & footer): named as the form's settings, not by its id. */
+  isRoot?: boolean;
+}
+
+/**
+ * The question Escape puts when a panel's draft holds changes not yet applied: Keep editing
+ * (`data-discard-keep`) or Discard (`data-discard-confirm`). Escape is an easy key to press on
+ * the way to somewhere else, so it never throws typed work away by itself; a panel's own
+ * Discard button, a worded press, does not ask. The same modal `<dialog>` as the delete
+ * confirmation (see `CONFIRM_STYLES`). No Apply here: Enter in the box already applies. Returns
+ * `""` when nothing is asked.
+ */
+export function discardChangesPromptHtml(
+  view: DiscardChangesPromptView | undefined,
+  words?: BuilderTextOptions
+): string {
+  if (!view) {
+    return "";
+  }
+  const body = view.isRoot
+    ? esc(builderText("confirm.discard.bodyForm", undefined, words))
+    : htmlWith((slots) => builderText("confirm.discard.body", slots, words), {
+        what: htmlWith((slots) => builderText("confirm.unsaved.what", slots, words), {
+          label: esc(view.label),
+          id: `<code>${esc(view.componentId)}</code>`
+        })
+      });
+  // Focus lands on Keep editing: the answer that loses nothing, for an Escape pressed in passing.
+  return `<dialog class="db-confirm" role="alertdialog" aria-label="${esc(builderText("confirm.discard.title", undefined, words))}" data-prompt data-discard-prompt>
+      <h4>${esc(builderText("confirm.discard.title", undefined, words))}</h4>
+      <p>${body}</p>
+      <div class="db-confirm-actions">
+        <button type="button" class="btn" data-discard-keep autofocus>${esc(builderText("confirm.unsaved.keep", undefined, words))}</button>
+        <button type="button" class="btn danger" data-discard-confirm>${esc(builderText("common.discard", undefined, words))}</button>
       </div>
     </dialog>`;
 }
