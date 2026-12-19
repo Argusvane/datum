@@ -1118,9 +1118,13 @@ export class DatumBuilderChromePanelElement extends BuilderPanelElement {
       if (keyEvent.key === "Enter" && !(keyEvent.target instanceof HTMLButtonElement)) {
         keyEvent.preventDefault();
         this.saveDraft();
-      } else if (keyEvent.key === "Escape") {
-        keyEvent.preventDefault();
-        this.ctrl?.discardDraft(this.ctrl.rootId());
+      } else if (keyEvent.key === "Escape" && this.ctrl) {
+        // Taken only when there is a change to discard: with none, the key is left for a phone's
+        // sheet, which goes on an Escape no panel used.
+        if (this.ctrl.hasPendingChanges(this.ctrl.rootId())) {
+          keyEvent.preventDefault();
+        }
+        this.ctrl.discardDraft(this.ctrl.rootId());
       }
     });
   }

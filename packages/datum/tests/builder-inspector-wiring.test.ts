@@ -10,8 +10,8 @@ import { sampleDefinition, until } from "./helpers.js";
  * The inspector wired to its model: Number's
  * Minimum and Maximum through the kept-live number box, what holds Apply back under its box,
  * the advice under Label and the calculated hint, the tab a new selection
- * opens on, Escape putting the footer back, the delete confirmation's references
- * and Enter in Label.
+ * opens on, Escape putting the footer back, Enter and Escape in the filter box and on
+ * buttons, the delete confirmation's references and Enter in Label.
  */
 
 afterEach(() => {
@@ -304,6 +304,78 @@ describe("Escape and Discard put the footer back", () => {
       expect(others.count()).toBeGreaterThan(0);
     } finally {
       others.restore();
+    }
+  });
+});
+
+describe("Enter and Escape in the filter box and on the panel's buttons", () => {
+  /** A keydown as a key press sends it; the event comes back to read whether the panel took it. */
+  function pressed(target: HTMLElement, key: string): KeyboardEvent {
+    const event = new KeyboardEvent("keydown", { key, bubbles: true, composed: true, cancelable: true });
+    target.dispatchEvent(event);
+    return event;
+  }
+  const filterBox = (element: DatumFormBuilderElement): HTMLInputElement =>
+    inspector(element).querySelector<HTMLInputElement>("[data-property-filter]")!;
+
+  async function withUnappliedLabel(): Promise<DatumFormBuilderElement> {
+    const element = await mount();
+    await select(element, "email");
+    const label = box(element, "label");
+    label.focus();
+    keystroke(label, "Emailx");
+    expect(element.builder!.controller.hasPendingChanges("email")).toBe(true);
+    return element;
+  }
+
+  it("Enter in the filter box applies no unapplied change", async () => {
+    const element = await withUnappliedLabel();
+    const filter = filterBox(element);
+    filter.focus();
+    keystroke(filter, "place");
+    pressed(filter, "Enter");
+    expect(element.builder!.controller.hasPendingChanges("email")).toBe(true);
+    expect(configOf(element, "email").label).toBe("Email");
+    expect(inspector(element).querySelector("[data-not-applied]")).not.toBeNull();
+  });
+
+  it("Escape in the filter box clears its text and leaves an unapplied change alone", async () => {
+    const element = await withUnappliedLabel();
+    const filter = filterBox(element);
+    filter.focus();
+    keystroke(filter, "place");
+    const labelRow = (): HTMLElement => box(element, "label").closest<HTMLElement>(".property-row")!;
+    expect(labelRow().hidden).toBe(true);
+    const clearing = pressed(filter, "Escape");
+    expect(element.builder!.controller.hasPendingChanges("email")).toBe(true);
+    expect(element.builder!.controller.draftProperty("email", "label")).toBe("Emailx");
+    expect(filterBox(element).value).toBe("");
+    expect(labelRow().hidden).toBe(false);
+    // The panel took the key: on a phone, the sheet stays up.
+    expect(clearing.defaultPrevented).toBe(true);
+    // An empty filter box has nothing to clear: the key is left for whatever is behind the panel.
+    const again = pressed(filterBox(element), "Escape");
+    expect(again.defaultPrevented).toBe(false);
+    expect(element.builder!.controller.hasPendingChanges("email")).toBe(true);
+  });
+
+  it("Enter on a tab, the ⋯, a ? or Discard is left to press the button, and applies nothing", async () => {
+    const element = await withUnappliedLabel();
+    const buttons: Array<[string, string]> = [
+      ["a tab", '[data-inspector-tab="style"]'],
+      ["the ⋯", "[data-inspector-more]"],
+      ["a ?", "[data-help-toggle]"],
+      ["Discard", "[data-inspector-cancel]"]
+    ];
+    for (const [name, selector] of buttons) {
+      const button = inspector(element).querySelector<HTMLButtonElement>(selector)!;
+      expect(button, name).not.toBeNull();
+      button.focus();
+      const enter = pressed(button, "Enter");
+      expect(element.builder!.controller.hasPendingChanges("email"), name).toBe(true);
+      expect(configOf(element, "email").label, name).toBe("Email");
+      // Not prevented: the browser's own Enter goes on to click the button.
+      expect(enter.defaultPrevented, name).toBe(false);
     }
   });
 });
