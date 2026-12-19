@@ -532,7 +532,7 @@ describe("Escape in a panel on a phone's sheet", () => {
     input.dispatchEvent(new Event("input", { bubbles: true, composed: true }));
   };
 
-  it("discards the properties sheet's unapplied change and leaves the sheet up; the next Escape closes it", async () => {
+  it("asks before it discards the properties sheet's unapplied change, the sheet up throughout; the Escape after Discard closes it", async () => {
     const element = await mount();
     const controller = element.builder!.activeController;
     controller.select("fullName");
@@ -541,13 +541,27 @@ describe("Escape in a panel on a phone's sheet", () => {
     expect(wrap(element).dataset.sheet).toBe("props");
     const props = q(element, "datum-builder-properties").shadowRoot!;
     const label = (): HTMLInputElement => props.querySelector<HTMLInputElement>('input[data-prop="label"]')!;
+    const asked = (): HTMLDialogElement | null => props.querySelector<HTMLDialogElement>("dialog[data-discard-prompt]");
     typeIn(label(), "Drafted but not applied");
     expect(controller.hasPendingChanges("fullName")).toBe(true);
     press(label(), "Escape");
+    expect(asked()).not.toBeNull();
+    expect(controller.hasPendingChanges("fullName")).toBe(true);
+    expect(wrap(element).dataset.sheet).toBe("props");
+    // Escape on the question is Keep editing; the sheet stays.
+    press(asked()!.querySelector<HTMLElement>("[data-discard-keep]")!, "Escape");
+    expect(asked()).toBeNull();
+    expect(controller.hasPendingChanges("fullName")).toBe(true);
+    expect(wrap(element).dataset.sheet).toBe("props");
+    expect(props.activeElement).toBe(label());
+    press(label(), "Escape");
+    asked()!.querySelector<HTMLButtonElement>("[data-discard-confirm]")!.click();
     expect(controller.hasPendingChanges("fullName")).toBe(false);
     expect(wrap(element).dataset.sheet).toBe("props");
+    expect(props.activeElement).toBe(label());
     // Nothing left to discard: the sheet goes.
     press(label(), "Escape");
+    expect(asked()).toBeNull();
     expect(wrap(element).dataset.sheet).toBeUndefined();
   });
 

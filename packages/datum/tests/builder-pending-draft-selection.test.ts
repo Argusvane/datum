@@ -198,10 +198,11 @@ describe("selecting another component with unapplied edits", () => {
     expect(element.builder!.controller.hasPendingChanges("fullName")).toBe(true);
   });
 
-  it("asks nothing once Escape in the box has reverted the edit", async () => {
+  it("asks nothing once a discard from Escape in the box has reverted the edit", async () => {
     const element = await mount();
     const box = await typeLabel(element, "fullName", "Changed name");
     box.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, composed: true, cancelable: true }));
+    inspector(element).querySelector<HTMLButtonElement>("dialog[data-discard-prompt] [data-discard-confirm]")!.click();
     await until(() => !element.builder!.controller.hasPendingChanges("fullName"));
     await browserClick(() => handle(element, "subscribe"), labelBox(element));
     await until(() => element.builder!.controller.selectedComponentId() === "subscribe");

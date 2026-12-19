@@ -758,6 +758,10 @@ const EN = {
   "confirm.unsaved.action.replace": "replacing the form's contents",
   "confirm.unsaved.action.remove": "removing components",
   "confirm.unsaved.action.panel": "opening another panel",
+  // Escape with changes not applied asks before it throws them away: Keep editing or Discard.
+  "confirm.discard.title": "Discard changes?",
+  "confirm.discard.body": "{what} has changes that are not applied.",
+  "confirm.discard.bodyForm": "The form's settings have changes that are not applied.",
   "common.sep": ", ",
   "common.maximize": "Maximize",
   "common.restore": "Restore size",
