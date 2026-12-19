@@ -10,9 +10,10 @@
 import {
   BuilderController,
   type BuilderChangeEvent,
-  type BuilderChangeReason
+  type BuilderChangeReason,
+  type BuilderIdRow
 } from "../../controller/builder-controller.js";
-import type { BuilderTextKey, BuilderTextOptions } from "../../logic/builder-texts.js";
+import { builderText, type BuilderTextKey, type BuilderTextOptions } from "../../logic/builder-texts.js";
 import { supportedLocaleCodes } from "../../../core/localization/supported-locales.js";
 import { INLINE_OPTIONS_PROPERTY } from "../../../core/schema/inline-options.js";
 import type { DefinitionBudget } from "../../definition-budget.js";
@@ -37,20 +38,30 @@ import {
   drawnInspectorModel,
   type InspectorModel
 } from "../../property-editor/inspector-model.js";
+import type {
+  InspectorEntryTab,
+  InspectorIndexInput,
+  InspectorIndexSection
+} from "../../property-editor/inspector-index-model.js";
 import { cssClassTokens } from "../../property-editor/css-classes.js";
 import { renderIcon } from "../../../render/icons/icon-set.js";
 import {
+  aboutRowsOf,
   builderTokens,
   deleteConfirmHtml,
   discardChangesPromptHtml,
   hasStyleSections,
+  hiddenPartChoices,
+  sectionDrawn,
   STYLE_SECTION_IDS,
+  styleOptionRows,
   unsavedChangesPromptHtml,
   optionsEditorHtml,
   applyTreeIndents,
   OPTIONS_EDITOR_STYLES,
   type TranslationCoverageEntry,
   translationCoverageOf,
+  translationPointerText,
   problemCountText,
   problemText,
   propertiesPanelHtml,
@@ -66,8 +77,13 @@ import {
 import type { JsonViewer } from "../shared/json-viewer.js";
 import type { FormulaEditorModule } from "../../formula/formula-editor-loader.js";
 import { DATA_KEY_PROPERTY } from "../../../core/tree/data-scope.js";
-import { DEFAULT_FORMULA_ERRORS, formulaErrorsHint, formulaErrorsOf } from "./formula-settings.js";
-import { assistantsChoiceOf, assistantsDraftValue, assistantsHint } from "./assistants-settings.js";
+import {
+  DEFAULT_FORMULA_ERRORS,
+  FORMULA_ERRORS_CHOICES,
+  formulaErrorsHint,
+  formulaErrorsOf
+} from "./formula-settings.js";
+import { ASSISTANTS_CHOICES, assistantsChoiceOf, assistantsDraftValue, assistantsHint } from "./assistants-settings.js";
 import { showBuilderModal } from "../shared/modal-place.js";
 import { selectListOpen } from "../shared/menu-keys.js";
 import {
@@ -803,6 +819,168 @@ export class DatumBuilderPropertiesElement extends BuilderPanelElement {
     };
   }
 
+  /** How the ID row is drawn for `id` (`BuilderController.idRow`): the component id is an advanced field, not drawn without that feature. */
+  private idRowFor(controller: BuilderController | undefined, id: string | undefined): BuilderIdRow | undefined {
+    return this.inspectorFeaturesValue.advancedFields
+      ? controller?.idRow(id)
+      : { ...controller?.idRow(id), mode: "hidden" };
+  }
+
+  /** Where `id`'s answer is saved, for the Saves to row: only on the form's own tree, in the properties panel, with the advanced fields. */
+  private dataPathFor(controller: BuilderController | undefined, id: string | undefined): string | undefined {
+    return this.subjectValue !== "root" &&
+      controller &&
+      id &&
+      this.primaryValue &&
+      this.inspectorFeaturesValue.advancedFields
+      ? controller.dataPathOf(id)
+      : undefined;
+  }
+
+  /**
+   * What the inspector index is built from for this panel's subject (`buildInspectorIndex`):
+   * every row the tabs draw, as a paint draws it, worded and filtered as the paint words and
+   * filters it, whichever tab is open. Undefined while there is no subject.
+   */
+  private inspectorIndexInput(): InspectorIndexInput | undefined {
+    const controller = this.ctrl;
+    const id = this.subjectId();
+    const node = controller?.editedNode(id);
+    const shown = this.shownModel(drawnModel(controller?.inspectorModel(id)));
+    if (!controller || id === undefined || !node || !shown) {
+      return undefined;
+    }
+    const words = this.wordsFor(undefined);
+    const text = (key: BuilderTextKey): string => builderText(key, undefined, words);
+    const isRoot = id === controller.rootId();
+    const parts = this.inspectorParts();
+    const managed = new Set(this.managedSettingsValue);
+    const hiddenChoices = hiddenPartChoices(node.type, parts);
+    // The model as the Field and Style tabs draw it: no On paper without its part, no choice a
+    // left-out part owns, and a managed setting as its label alone.
+    const model: InspectorModel = {
+      ...shown,
+      sections: shown.sections
+        .filter((section) => sectionDrawn(section, parts))
+        .map((section) => ({
+          ...section,
+          fields: section.fields.map((field) => {
+            const hidden = hiddenChoices.get(field.propertyPath);
+            if (managed.has(field.propertyPath)) {
+              return { ...field, description: undefined, choices: [] };
+            }
+            return hidden === undefined
+              ? field
+              : { ...field, choices: field.choices.filter((choice) => choice.value !== hidden) };
+          })
+        }))
+    };
+    const tabs = this.inspectorTabs()
+      .map((tab) => tab.id)
+      .filter((tab): tab is InspectorEntryTab => tab === "properties" || tab === "style" || tab === "rules");
+
+    const about = aboutRowsOf(node, {
+      idRow: this.idRowFor(controller, id),
+      idEditable: !isRoot,
+      isRoot,
+      formTree: this.primaryValue,
+      dataPath: this.dataPathFor(controller, id),
+      words
+    });
+
+    // The form root's own sections after the model's, each where the paint draws it.
+    const formSections: InspectorIndexSection[] = [];
+    if (isRoot && this.primaryValue) {
+      if (controller.draftIdentity()) {
+        formSections.push({
+          id: "identity",
+          label: text("identity.title"),
+          rows: [
+            { key: "identity.id", label: text("identity.formId") },
+            { key: "identity.version", label: text("identity.version") },
+            { key: "identity.schemaVersion", label: text("identity.schemaVersion") }
+          ]
+        });
+      }
+      if (parts.formulas) {
+        const value = formulaErrorsOf(controller.draftProperty(controller.rootId(), "formulaErrors"));
+        formSections.push({
+          id: "formulas",
+          label: text("settings.formulaErrors.title"),
+          rows: [
+            {
+              key: "formulaErrors",
+              label: text("settings.formulaErrors.label"),
+              help: formulaErrorsHint(value, words),
+              choices: FORMULA_ERRORS_CHOICES.map((choice) => text(`settings.formulaErrors.${choice}`))
+            }
+          ]
+        });
+      }
+      const assistants = assistantsChoiceOf(controller.draftProperty(controller.rootId(), "agentTools"));
+      formSections.push({
+        id: "assistants",
+        label: text("settings.agentTools.title"),
+        rows: [
+          managed.has("agentTools")
+            ? { key: "agentTools", label: text("settings.agentTools.label") }
+            : {
+                key: "agentTools",
+                label: text("settings.agentTools.label"),
+                help: `${assistantsHint(assistants, words)} ${text("settings.agentTools.hint")}`,
+                choices: ASSISTANTS_CHOICES.map((choice) => text(`settings.agentTools.${choice}`))
+              }
+        ]
+      });
+    }
+    const modeSettings = isRoot
+      ? this.shownModeSettings().map((group) => ({
+          id: `mode-${group.mode}`,
+          label: group.title,
+          rows: group.rows.map((row) => ({
+            key: row.id,
+            label: row.label,
+            help: [row.description, row.note].filter((said) => said !== undefined && said !== "").join(" "),
+            choices: row.choices.map((choice) => choice.label)
+          })),
+          notes: (group.readOnlyRows ?? []).map((row) => ({ key: row.id, label: row.label, help: row.note }))
+        }))
+      : [];
+
+    // The Logic tab: a step's ways in place of its rules, else the rules it offers.
+    const ways = tabs.includes("rules") ? waysOf(this.internals, id) : undefined;
+    const rules = tabs.includes("rules")
+      ? ruleDescriptorsFor(this.internals, node.type, id).map((descriptor) => ({
+          key: descriptor.key,
+          label: descriptor.label,
+          help: descriptor.description
+        }))
+      : [];
+    const styleOptions = tabs.includes("style")
+      ? styleOptionRows({ choices: controller.styleOptions(id), active: [] }, words)
+      : undefined;
+    const coverage = this.translationCoverage(controller, id);
+
+    return {
+      tabs,
+      model,
+      styleSectionIds: STYLE_SECTION_IDS,
+      about: [
+        ...(about.id.mode !== "hidden" ? [{ key: "id", label: about.id.label, help: about.id.help }] : []),
+        ...(about.savedAs ? [{ key: "savedAs", label: about.savedAs.label, help: about.savedAs.help }] : [])
+      ],
+      formSections,
+      modeSettings,
+      rules,
+      ...(ways
+        ? { ways: ways.rows.map((row, index) => ({ key: `way:${index}`, label: row.title, help: row.reads })) }
+        : {}),
+      ...(styleOptions ? { styleOptions } : {}),
+      ...(coverage.length > 0 ? { pointer: { label: translationPointerText(coverage, words) } } : {}),
+      words
+    };
+  }
+
   /**
    * The suggestion "Suggest: validate as email" is a hint line like the others, drawn
    * by the shared markup as text; here its words become a button that applies the preset to the
@@ -1446,10 +1624,7 @@ export class DatumBuilderPropertiesElement extends BuilderPanelElement {
                 hiddenIds: new Set<string>(),
                 problems,
                 idEditable: !!controller && !isRoot,
-                // The component id is an advanced field: without that feature the row is not drawn.
-                idRow: this.inspectorFeaturesValue.advancedFields
-                  ? controller?.idRow(committedId)
-                  : { ...controller?.idRow(committedId), mode: "hidden" as const },
+                idRow: this.idRowFor(controller, committedId),
                 isRoot,
                 openHelp: this.openHelp,
                 collapsedSections: this.collapsedSections,
@@ -1483,13 +1658,7 @@ export class DatumBuilderPropertiesElement extends BuilderPanelElement {
                   : {}),
                 // A PDF layout's components store no answers: no Saved as line, and ID help that says so.
                 formTree: this.primaryValue,
-                ...(!isRootPanel &&
-                controller &&
-                committedId &&
-                this.primaryValue &&
-                this.inspectorFeaturesValue.advancedFields
-                  ? { dataPath: controller.dataPathOf(committedId) }
-                  : {}),
+                dataPath: this.dataPathFor(controller, committedId),
                 ...(committedId
                   ? {
                       expressionDrafts: this.expressions(committedId).texts,

@@ -271,6 +271,21 @@ export function translationCoverageReader(
   };
 }
 
+/** The words of the pointer line: the languages that have everything, then each that lacks some with how many. */
+export function translationPointerText(
+  coverage: readonly TranslationCoverageEntry[],
+  words?: BuilderTextOptions
+): string {
+  const complete = coverage.filter((entry) => entry.missing === 0).map((entry) => entry.label);
+  const lacking = coverage.filter((entry) => entry.missing > 0);
+  return [
+    ...(complete.length > 0 ? [builderText("inspector.pointer.done", { languages: complete.join(" · ") }, words)] : []),
+    ...lacking.map((entry) =>
+      builderText("inspector.pointer.missing", { language: entry.label, count: entry.missing }, words)
+    )
+  ].join(" · ");
+}
+
 /**
  * The one line under a component's texts when the form declares more than one language
  *: the languages that have everything, then each that lacks some with how
@@ -288,16 +303,8 @@ export function translationPointerHtml(
   if (coverage.length === 0) {
     return "";
   }
-  const complete = coverage.filter((entry) => entry.missing === 0).map((entry) => entry.label);
-  const lacking = coverage.filter((entry) => entry.missing > 0);
-  const parts = [
-    ...(complete.length > 0 ? [builderText("inspector.pointer.done", { languages: complete.join(" · ") }, words)] : []),
-    ...lacking.map((entry) =>
-      builderText("inspector.pointer.missing", { language: entry.label, count: entry.missing }, words)
-    )
-  ];
   return `<div class="translation-pointer" data-translation-pointer>
-    <span class="translation-pointer-text" data-translation-coverage>${esc(parts.join(" · "))}</span>
+    <span class="translation-pointer-text" data-translation-coverage>${esc(translationPointerText(coverage, words))}</span>
     ${
       offerOpen
         ? `<button type="button" class="btn" data-open-in-languages${target ? `="${esc(target.id)}" aria-label="${esc(builderText("inspector.pointer.openPart", { part: target.label }, words))}"` : ""}>${esc(builderText("inspector.pointer.open", undefined, words))}</button>`
