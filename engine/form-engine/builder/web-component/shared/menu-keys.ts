@@ -42,6 +42,22 @@ export function menuItemsOf(menu: ParentNode | null | undefined, selector = "[ro
   );
 }
 
+/**
+ * Whether `target` is a select with its list of choices open (`:open`). A browser that draws the
+ * list itself sends the Escape that closes it to the page, where a panel must leave it to the
+ * list. A DOM that does not know the pseudo-class (jsdom) has no list to open.
+ */
+export function selectListOpen(target: EventTarget | null): boolean {
+  if (!(target instanceof HTMLSelectElement)) {
+    return false;
+  }
+  try {
+    return target.matches(":open");
+  } catch {
+    return false;
+  }
+}
+
 /** Whether `item`, or an element between it and `menu`, carries `hidden`. */
 function hiddenWithin(item: Element, menu: ParentNode): boolean {
   for (let at: Element | null = item; at && at !== menu; at = at.parentElement) {

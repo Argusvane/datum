@@ -142,6 +142,29 @@
             return dialog.open === true;
           }
         },
+        {
+          // Escape with a change not applied in the Header & footer panel: it asks before it discards, in the form's words.
+          id: "chrome-discard-ask",
+          label: "The header's unapplied change, the question Escape asks",
+          definition: (base) => {
+            const form = structuredClone(base);
+            form.root.configuration = { ...(form.root.configuration ?? {}), chrome: { header: [{ id: "welcome", type: "text", text: "Welcome" }] } };
+            return form;
+          },
+          apply: async (el) => {
+            el.builder.activeController.select(undefined);
+            el.builder.panel = "chrome";
+            const panel = await wait(() => el.builder.shadowRoot.querySelector("datum-builder-chrome-panel")?.shadowRoot?.querySelector('[data-chrome-field="text"]') && el.builder.shadowRoot.querySelector("datum-builder-chrome-panel").shadowRoot);
+            const box = panel.querySelector('[data-chrome-field="text"]');
+            box.focus();
+            box.value = "Welcome to the form";
+            box.dispatchEvent(new Event("input", { bubbles: true, composed: true }));
+            box.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, composed: true, cancelable: true }));
+            const dialog = await wait(() => panel.querySelector("dialog[data-discard-prompt]"));
+            await frame();
+            return dialog.open === true;
+          }
+        },
         ...PANELS.map((panel) => ({
           id: `panel-${panel}`,
           label: `Strip panel: ${panel}`,

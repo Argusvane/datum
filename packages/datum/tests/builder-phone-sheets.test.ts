@@ -595,14 +595,35 @@ describe("Escape in a panel on a phone's sheet", () => {
     expect(wrap(element).dataset.sheet).toBeUndefined();
   });
 
-  it("discards the Header & footer panel's unapplied change on Escape and leaves its sheet up", async () => {
+  it("asks before it discards the Header & footer panel's unapplied change, the sheet up throughout; the Escape after Discard closes it", async () => {
     const { element, box } = await chromeSheet();
     const controller = element.builder!.activeController;
+    const chrome = q(element, "datum-builder-chrome-panel").shadowRoot!;
+    const asked = (): HTMLDialogElement | null =>
+      chrome.querySelector<HTMLDialogElement>("dialog[data-discard-prompt]");
     typeIn(box(), "Hello");
     expect(controller.hasPendingChanges("root")).toBe(true);
     press(box(), "Escape");
+    expect(asked()).not.toBeNull();
+    expect(controller.hasPendingChanges("root")).toBe(true);
+    expect(element.builder!.panel).toBe("chrome");
+    expect(wrap(element).dataset.sheet).toBe("side");
+    // Escape on the question is Keep editing; the sheet stays.
+    press(asked()!.querySelector<HTMLElement>("[data-discard-keep]")!, "Escape");
+    expect(asked()).toBeNull();
+    expect(controller.hasPendingChanges("root")).toBe(true);
+    expect(wrap(element).dataset.sheet).toBe("side");
+    expect(chrome.activeElement).toBe(box());
+    press(box(), "Escape");
+    asked()!.querySelector<HTMLButtonElement>("[data-discard-confirm]")!.click();
     expect(controller.hasPendingChanges("root")).toBe(false);
     expect(element.builder!.panel).toBe("chrome");
     expect(wrap(element).dataset.sheet).toBe("side");
+    expect(chrome.activeElement).toBe(box());
+    // Nothing left to discard: the sheet goes.
+    press(box(), "Escape");
+    expect(asked()).toBeNull();
+    expect(element.builder!.panel).toBeUndefined();
+    expect(wrap(element).dataset.sheet).toBeUndefined();
   });
 });

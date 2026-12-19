@@ -12,11 +12,11 @@ release across npm, Maven Central and PyPI. 0.1.0, 0.2.0, 0.3.0 and 0.4.0 are pu
 
 ### Changed
 
-- Builder: Escape no longer throws away the edits waiting in the properties panel or the Form panel. It asks
-  "Discard changes?", with Keep editing (in focus) and Discard, on every device, and either answer puts focus back
-  on the control you were on. Escape in a formula box no longer discards either; there it only closes the
-  suggestions. The panel's Discard button still discards without asking. On a phone the sheet stays open on either
-  answer.
+- Builder: Escape no longer throws away the edits waiting in the properties panel, the Form panel or the Header &
+  footer panel. It asks "Discard changes?", with Keep editing (in focus) and Discard, on every device, and either
+  answer puts focus back on the control you were on. Escape in a formula box no longer discards either; there it
+  only closes the suggestions. A panel's Discard button still discards without asking. On a phone the sheet stays
+  open on either answer.
 
 ### Fixed
 
