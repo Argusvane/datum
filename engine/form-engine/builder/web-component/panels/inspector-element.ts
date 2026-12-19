@@ -69,6 +69,7 @@ import { DATA_KEY_PROPERTY } from "../../../core/tree/data-scope.js";
 import { DEFAULT_FORMULA_ERRORS, formulaErrorsHint, formulaErrorsOf } from "./formula-settings.js";
 import { assistantsChoiceOf, assistantsDraftValue, assistantsHint } from "./assistants-settings.js";
 import { showBuilderModal } from "../shared/modal-place.js";
+import { selectListOpen } from "../shared/menu-keys.js";
 import {
   findTreeNode,
   describeDelete,
@@ -189,22 +190,6 @@ const EMPTY_TREE_VIEW: NestedTreeNodeView = {
   depth: 0,
   slots: []
 };
-
-/**
- * Whether `target` is a select with its list of choices open (`:open`). A browser that draws the
- * list itself sends the Escape that closes it to the page. A DOM that does not know the
- * pseudo-class (jsdom) has no list to open.
- */
-function selectListOpen(target: EventTarget | null): boolean {
-  if (!(target instanceof HTMLSelectElement)) {
-    return false;
-  }
-  try {
-    return target.matches(":open");
-  } catch {
-    return false;
-  }
-}
 
 /** One mode's rows on the Form panel, as the shell hands them over. */
 export interface FormPanelModeSettings {

@@ -301,13 +301,15 @@ describe("the Header & footer panel", () => {
     expect((element.definition.root.configuration as { chrome?: unknown } | undefined)?.chrome).toBeUndefined();
   });
 
-  it("Enter in a box saves and Escape discards, as in the inspector", async () => {
+  it("Enter in a box saves, and Escape asks before it discards, as in the inspector", async () => {
     const element = await mount();
     stripItem(element, "chrome").click();
     const box = (): HTMLInputElement =>
       region(element, "header").querySelector<HTMLInputElement>('[data-chrome-row="1"][data-chrome-field="text"]')!;
     type(box(), "Hello");
     box().dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+    expect(partText((draft(element, "chrome.header") as FormChromePart[])[1])).toBe("Hello");
+    panelRoot(element).querySelector<HTMLButtonElement>("dialog[data-discard-prompt] [data-discard-confirm]")!.click();
     expect(draft(element, "chrome.header")).toEqual([
       { id: "title", type: "form-title" },
       { id: "welcome", type: "text", text: "Welcome" }
@@ -531,6 +533,222 @@ describe("the Header & footer panel", () => {
     expect(stripItem(element, "chrome").hidden).toBe(false);
     stripItem(element, "chrome").click();
     expect(region(element, "header").querySelectorAll("[data-chrome-part-row]")).toHaveLength(2);
+  });
+});
+
+describe("Escape in the Header & footer panel asks before it discards an unapplied change", () => {
+  /** A keydown as a key press sends it; the event comes back to read whether the panel took it. */
+  function pressed(target: HTMLElement, key: string): KeyboardEvent {
+    const event = new KeyboardEvent("keydown", { key, bubbles: true, composed: true, cancelable: true });
+    target.dispatchEvent(event);
+    return event;
+  }
+  const askDialog = (element: DatumFormBuilderElement): HTMLDialogElement | null =>
+    panelRoot(element).querySelector<HTMLDialogElement>("dialog[data-discard-prompt]");
+  const keepButton = (element: DatumFormBuilderElement): HTMLButtonElement =>
+    askDialog(element)!.querySelector<HTMLButtonElement>("[data-discard-keep]")!;
+  const discardButton = (element: DatumFormBuilderElement): HTMLButtonElement =>
+    askDialog(element)!.querySelector<HTMLButtonElement>("[data-discard-confirm]")!;
+  const firstTab = (element: DatumFormBuilderElement): HTMLElement =>
+    panelRoot(element).querySelector<HTMLElement>('.inspector-tablist [role="tab"]')!;
+  const textBox = (element: DatumFormBuilderElement): HTMLInputElement =>
+    region(element, "header").querySelector<HTMLInputElement>('[data-chrome-row="1"][data-chrome-field="text"]')!;
+  const committedText = (element: DatumFormBuilderElement): unknown => partText(committedChrome(element)?.header?.[1]);
+  const draftedText = (element: DatumFormBuilderElement): unknown =>
+    partText((draft(element, "chrome.header") as FormChromePart[] | undefined)?.[1]);
+
+  /** The panel open over the composed header, its line of text typed over and not applied. */
+  async function withUnappliedText(definition: FormDefinition = withChrome()): Promise<DatumFormBuilderElement> {
+    const element = await mount(definition);
+    stripItem(element, "chrome").click();
+    type(textBox(element), "Hello");
+    expect(element.builder!.activeController.hasPendingChanges("root")).toBe(true);
+    return element;
+  }
+
+  it("asks from a box, a select, a button and the bare panel, in the form's words, and keeps the draft", async () => {
+    const element = await withUnappliedText();
+    const controller = element.builder!.activeController;
+    const root = (): ShadowRoot => panelRoot(element);
+    const targets: Array<[string, () => HTMLElement | null]> = [
+      ["a text box", () => textBox(element)],
+      [
+        "a select",
+        () => region(element, "header").querySelector<HTMLElement>('[data-chrome-row="1"][data-chrome-field="align"]')
+      ],
+      ["a move button", () => region(element, "header").querySelector<HTMLElement>('[data-chrome-move="1:-1"]')],
+      ["a remove button", () => region(element, "header").querySelector<HTMLElement>('[data-chrome-remove="1"]')],
+      ["Add", () => region(element, "footer").querySelector<HTMLElement>('[data-chrome-add=""]')],
+      ["the tab", () => firstTab(element)],
+      ["the ⋯", () => root().querySelector<HTMLElement>("[data-chrome-more]")],
+      ["Apply", () => root().querySelector<HTMLElement>("[data-inspector-save]")],
+      ["Discard", () => root().querySelector<HTMLElement>("[data-inspector-cancel]")],
+      ["the bare panel", () => root().querySelector<HTMLElement>("[data-chrome-body]")]
+    ];
+    for (const [name, find] of targets) {
+      const target = find();
+      expect(target, name).not.toBeNull();
+      target!.focus();
+      const escape = pressed(target!, "Escape");
+      // Taken, so a browser cannot cancel the question it has just opened, and a phone's sheet stays up.
+      expect(escape.defaultPrevented, name).toBe(true);
+      expect(askDialog(element), name).not.toBeNull();
+      expect(askDialog(element)!.textContent, name).toContain("Discard changes?");
+      expect(askDialog(element)!.textContent, name).toContain("The form's settings have changes that are not applied.");
+      expect(askDialog(element)!.querySelector("[data-discard-keep]")?.hasAttribute("autofocus"), name).toBe(true);
+      expect(controller.hasPendingChanges("root"), name).toBe(true);
+      expect(draftedText(element), name).toBe("Hello");
+      keepButton(element).click();
+      expect(askDialog(element), name).toBeNull();
+    }
+    expect(committedText(element)).toBe("Welcome");
+  });
+
+  it("Keep editing, Escape on the question and the browser's own close keep the draft and go back to the box and its caret", async () => {
+    const element = await withUnappliedText();
+    const controller = element.builder!.activeController;
+    textBox(element).setSelectionRange(2, 2);
+    pressed(textBox(element), "Escape");
+    expect(askDialog(element)).not.toBeNull();
+    keepButton(element).click();
+    expect(askDialog(element)).toBeNull();
+    expect(draftedText(element)).toBe("Hello");
+    expect(controller.hasPendingChanges("root")).toBe(true);
+    expect(panelRoot(element).activeElement).toBe(textBox(element));
+    expect(textBox(element).selectionStart).toBe(2);
+
+    // Escape on the question is Keep editing: taken, so it closes nothing behind the panel.
+    textBox(element).setSelectionRange(1, 1);
+    pressed(textBox(element), "Escape");
+    keepButton(element).focus();
+    // Enter on its buttons is theirs to press: it applies nothing.
+    expect(pressed(keepButton(element), "Enter").defaultPrevented).toBe(false);
+    expect(askDialog(element)).not.toBeNull();
+    expect(committedText(element)).toBe("Welcome");
+    const again = pressed(keepButton(element), "Escape");
+    expect(again.defaultPrevented).toBe(true);
+    expect(askDialog(element)).toBeNull();
+    expect(draftedText(element)).toBe("Hello");
+    expect(panelRoot(element).activeElement).toBe(textBox(element));
+    expect(textBox(element).selectionStart).toBe(1);
+
+    // A browser's own close request on the question (its cancel event) is Keep editing too.
+    pressed(textBox(element), "Escape");
+    askDialog(element)!.dispatchEvent(new Event("cancel", { cancelable: true }));
+    expect(askDialog(element)).toBeNull();
+    expect(draftedText(element)).toBe("Hello");
+    expect(panelRoot(element).activeElement).toBe(textBox(element));
+  });
+
+  it("Discard on the question discards and goes back to the box and its caret", async () => {
+    const element = await withUnappliedText();
+    const controller = element.builder!.activeController;
+    textBox(element).setSelectionRange(2, 2);
+    pressed(textBox(element), "Escape");
+    discardButton(element).click();
+    expect(askDialog(element)).toBeNull();
+    expect(controller.hasPendingChanges("root")).toBe(false);
+    expect(draftedText(element)).toBe("Welcome");
+    expect(textBox(element).value).toBe("Welcome");
+    expect(panelRoot(element).querySelector("[data-not-applied]")).toBeNull();
+    expect(panelRoot(element).activeElement).toBe(textBox(element));
+    expect(textBox(element).selectionStart).toBe(2);
+  });
+
+  it("Discard on the question goes to the panel's tab when the control is gone or cannot take focus", async () => {
+    const element = await withUnappliedText();
+    const controller = element.builder!.activeController;
+    // Apply, disabled once there is nothing to apply.
+    const apply = panelRoot(element).querySelector<HTMLElement>("[data-inspector-save]")!;
+    apply.focus();
+    pressed(apply, "Escape");
+    discardButton(element).click();
+    expect(controller.hasPendingChanges("root")).toBe(false);
+    expect(panelRoot(element).activeElement).toBe(firstTab(element));
+
+    // A part the draft added: its boxes go with the discard.
+    region(element, "footer").querySelector<HTMLButtonElement>('[data-chrome-add=""]')!.click();
+    const added = deepActive() as HTMLElement;
+    expect(added.closest('[data-chrome-part-row="0"]')).not.toBeNull();
+    expect(controller.hasPendingChanges("root")).toBe(true);
+    pressed(added, "Escape");
+    discardButton(element).click();
+    expect(controller.hasPendingChanges("root")).toBe(false);
+    expect(region(element, "footer").querySelector("[data-chrome-part-row]")).toBeNull();
+    expect(panelRoot(element).activeElement).toBe(firstTab(element));
+
+    // Escape where no control had focus: the tab too, on either answer.
+    type(textBox(element), "Hello");
+    textBox(element).blur();
+    pressed(panelRoot(element).querySelector<HTMLElement>("[data-chrome-body]")!, "Escape");
+    keepButton(element).click();
+    expect(panelRoot(element).activeElement).toBe(firstTab(element));
+    expect(controller.hasPendingChanges("root")).toBe(true);
+  });
+
+  it("the panel's own Discard discards without asking", async () => {
+    const element = await withUnappliedText();
+    panelRoot(element).querySelector<HTMLButtonElement>("[data-inspector-cancel]")!.click();
+    expect(askDialog(element)).toBeNull();
+    expect(element.builder!.activeController.hasPendingChanges("root")).toBe(false);
+  });
+
+  it("asks nothing from a box of several lines or with the ⋯ menu open, as before", async () => {
+    const definition = withChrome();
+    (definition.root.configuration as { chrome: { footer?: unknown } }).chrome.footer = [
+      { id: "note", type: "html", html: "<b>Hi</b>" }
+    ];
+    const element = await withUnappliedText(definition);
+    const controller = element.builder!.activeController;
+    const html = region(element, "footer").querySelector<HTMLTextAreaElement>('textarea[data-chrome-field="html"]')!;
+    html.focus();
+    const inTextarea = pressed(html, "Escape");
+    expect(inTextarea.defaultPrevented).toBe(false);
+    expect(askDialog(element)).toBeNull();
+    expect(draftedText(element)).toBe("Hello");
+
+    const more = panelRoot(element).querySelector<HTMLButtonElement>("[data-chrome-more]")!;
+    more.click();
+    expect(panelRoot(element).querySelector<HTMLElement>("[data-chrome-menu]")!.hidden).toBe(false);
+    pressed(deepActive() as HTMLElement, "Escape");
+    // The menu closes, focus back on its ⋯, and that is all.
+    expect(panelRoot(element).querySelector<HTMLElement>("[data-chrome-menu]")!.hidden).toBe(true);
+    expect(deepActive()).toBe(more);
+    expect(askDialog(element)).toBeNull();
+    expect(controller.hasPendingChanges("root")).toBe(true);
+    expect(draftedText(element)).toBe("Hello");
+  });
+
+  it("leaves alone an Escape something already used, and one that closes a select's open list", async () => {
+    const element = await withUnappliedText();
+    textBox(element).addEventListener("keydown", (event) => event.preventDefault(), { once: true });
+    pressed(textBox(element), "Escape");
+    expect(askDialog(element)).toBeNull();
+    expect(draftedText(element)).toBe("Hello");
+
+    const select = region(element, "header").querySelector<HTMLSelectElement>(
+      '[data-chrome-row="1"][data-chrome-field="align"]'
+    )!;
+    select.focus();
+    // jsdom draws no list: the select says its list is open, as a browser's does while it shows one.
+    const matches = select.matches.bind(select);
+    select.matches = ((selectors: string): boolean =>
+      selectors === ":open" || matches(selectors)) as typeof select.matches;
+    const escape = pressed(select, "Escape");
+    expect(askDialog(element)).toBeNull();
+    expect(draftedText(element)).toBe("Hello");
+    // Left to the browser, whose own Escape closes the list.
+    expect(escape.defaultPrevented).toBe(false);
+  });
+
+  it("asks nothing when nothing is unapplied, and leaves the key", async () => {
+    const element = await mount();
+    stripItem(element, "chrome").click();
+    textBox(element).focus();
+    const escape = pressed(textBox(element), "Escape");
+    expect(askDialog(element)).toBeNull();
+    // Left for whatever is behind the panel (on a phone, the sheet closes).
+    expect(escape.defaultPrevented).toBe(false);
   });
 });
 

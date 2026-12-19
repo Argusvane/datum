@@ -47,6 +47,7 @@ import {
   chromePartIds,
   composingKey,
   createChromePart,
+  discardChangesPromptHtml,
   nextChromePartId,
   esc,
   translationCoverageReader,
@@ -57,8 +58,9 @@ import {
 import type { BuilderLanguagesGotoDetail } from "../languages/languages-surface.js";
 import { showBuilderModal } from "../web-component/shared/modal-place.js";
 import { cssAttrValue } from "../web-component/shared/selectors.js";
-import { menuItemsOf, rovingIndex } from "../web-component/shared/menu-keys.js";
+import { menuItemsOf, rovingIndex, selectListOpen } from "../web-component/shared/menu-keys.js";
 import { findByFocusKey, focusWithCaret, keyedFocusOf, type KeyedFocus } from "../web-component/shared/focus-key.js";
+import { formLoad, hold, type Ticket } from "../held.js";
 
 // Re-exported for the element's load check (`@argusvane/datum-engine` has no other door to the schema layer's reader).
 export { chromePartIdProblems } from "../../core/schema/form-chrome.js";
@@ -482,6 +484,12 @@ export class DatumBuilderChromePanelElement extends BuilderPanelElement {
   /** Whether the tabs' ⋯ menu is open; opening and closing it toggles markup in place, no repaint. */
   private menuOpen = false;
   /**
+   * The question Escape put over the form's unapplied changes, while it is up: the control Escape
+   * was pressed on (focus goes back there on either answer) and what it was asked on. Dropped
+   * once the draft is gone, another prompt is up, or another form is loaded.
+   */
+  private pendingDiscard: { focus: KeyedFocus | undefined; held: Ticket } | undefined;
+  /**
    * The JSON tab's read-only editor while one is on screen. Every paint replaces the panel's
    * markup, so the editor is torn down before a paint and mounted again after it, its scroll
    * offset carried across (see {@link mountJson}).
@@ -696,6 +704,13 @@ export class DatumBuilderChromePanelElement extends BuilderPanelElement {
     const held = controller.unsavedChangesPrompt();
     const prompt =
       held && !held.external && held.componentId === rootId ? describeUnsavedChanges(controller, held) : undefined;
+    // Escape's question stands while the form's draft is unapplied, on the same form, and yields
+    // to the unsaved-changes prompt.
+    const asked = this.pendingDiscard;
+    const discarding = asked !== undefined && !held && asked.held() && controller.hasPendingChanges(rootId);
+    if (asked && !discarding) {
+      this.pendingDiscard = undefined;
+    }
     const focus = this.captureFocus();
     const markup = `
       ${rootStyleMarkup(this.root, "panel", `${builderTokens()}${CHROME_PANEL_STYLES}${PANEL_TITLE_STYLES}`)}
@@ -706,7 +721,7 @@ export class DatumBuilderChromePanelElement extends BuilderPanelElement {
         </div>
         <div class="chrome-body" data-chrome-body>${body}</div>
         ${this.footerHtml()}
-        ${prompt ? unsavedChangesPromptHtml(prompt, this.words.options()) : ""}
+        ${prompt ? unsavedChangesPromptHtml(prompt, this.words.options()) : ""}${discardChangesPromptHtml(discarding ? { componentId: rootId, label: rootId, isRoot: true } : undefined, this.words.options())}
       </div>`;
     if (markup === this.shownMarkup()) {
       return;
@@ -995,6 +1010,46 @@ export class DatumBuilderChromePanelElement extends BuilderPanelElement {
   private dismissPrompt(): void {
     if (this.ctrl?.unsavedChangesPrompt()) {
       this.ctrl.answerUnsavedChangesPrompt("stay");
+    } else if (this.pendingDiscard) {
+      this.answerDiscard(false);
+    }
+  }
+
+  /**
+   * Escape with changes not applied: the panel asks before it throws them away (see
+   * `discardChangesPromptHtml`), and remembers the control the key was pressed on, with its
+   * caret, to give focus back to on either answer.
+   */
+  private askDiscard(): void {
+    this.pendingDiscard = {
+      focus: this.captureFocus(),
+      held: hold(
+        formLoad(() => this.ctrl),
+        () => this.ctrl?.rootId()
+      )
+    };
+    this.paint();
+  }
+
+  /**
+   * Answers Escape's question: Discard throws the draft away, as the footer's Discard does;
+   * Keep editing leaves it as it was. Either way the question goes and focus goes back to the
+   * control Escape was pressed on. A modal dialog taken off the page by the repaint leaves focus
+   * nowhere, so it is put back here, after the repaint.
+   */
+  private answerDiscard(discard: boolean): void {
+    const asked = this.pendingDiscard;
+    this.pendingDiscard = undefined;
+    if (discard && asked?.held() && this.ctrl) {
+      this.ctrl.discardDraft(this.ctrl.rootId());
+    }
+    this.paint();
+    this.restoreFocus(asked?.focus);
+    // A control the discard took away (a part the draft added), or one that cannot take focus now
+    // (Apply with nothing to apply), or none at all: the panel's tab.
+    const active = this.root.activeElement;
+    if (!active || active.closest("dialog")) {
+      this.root.querySelector<HTMLElement>('.inspector-tablist [role="tab"]')?.focus();
     }
   }
 
@@ -1013,6 +1068,15 @@ export class DatumBuilderChromePanelElement extends BuilderPanelElement {
       const answer = unsavedAnswerOf(event.target);
       if (answer) {
         this.ctrl?.answerUnsavedChangesPrompt(answer);
+        return;
+      }
+      // Then Escape's question about the draft.
+      if (target.closest?.("[data-discard-keep]")) {
+        this.answerDiscard(false);
+        return;
+      }
+      if (target.closest?.("[data-discard-confirm]")) {
+        this.answerDiscard(true);
         return;
       }
       // The tabs' ⋯ opens its menu; a click anywhere else in the panel closes it.
@@ -1093,7 +1157,7 @@ export class DatumBuilderChromePanelElement extends BuilderPanelElement {
       }
     });
 
-    // Enter saves and Escape cancels, as in the inspector — except behind a prompt, which
+    // Enter saves and Escape asks to discard, as in the inspector — except behind a prompt, which
     // Escape dismisses, and in a textarea, where Enter is a new line.
     this.root.addEventListener("keydown", (event) => {
       const keyEvent = event as KeyboardEvent;
@@ -1108,7 +1172,9 @@ export class DatumBuilderChromePanelElement extends BuilderPanelElement {
       if (keyEvent.target instanceof HTMLTextAreaElement) {
         return;
       }
-      if (this.ctrl?.unsavedChangesPrompt()) {
+      // While a prompt is up, Enter belongs to whichever of its buttons has focus and Escape
+      // dismisses it (Keep editing, for Escape's own question); nothing behind it applies or discards.
+      if (this.ctrl?.unsavedChangesPrompt() || this.pendingDiscard) {
         if (keyEvent.key === "Escape") {
           keyEvent.preventDefault();
           this.dismissPrompt();
@@ -1119,12 +1185,23 @@ export class DatumBuilderChromePanelElement extends BuilderPanelElement {
         keyEvent.preventDefault();
         this.saveDraft();
       } else if (keyEvent.key === "Escape" && this.ctrl) {
-        // Taken only when there is a change to discard: with none, the key is left for a phone's
-        // sheet, which goes on an Escape no panel used.
-        if (this.ctrl.hasPendingChanges(this.ctrl.rootId())) {
+        const rootId = this.ctrl.rootId();
+        if (this.ctrl.hasPendingChanges(rootId)) {
+          // Escape never throws changes away by itself: it asks. An Escape something already
+          // used is left alone, and so is one closing a select's open list (not taken either,
+          // which would keep the list open). Taken, always, when it asks: the browser would
+          // otherwise cancel the modal question in the same key press, and a phone's sheet
+          // would close under it.
+          if (keyEvent.defaultPrevented || selectListOpen(keyEvent.target)) {
+            return;
+          }
           keyEvent.preventDefault();
+          this.askDiscard();
+          return;
         }
-        this.ctrl.discardDraft(this.ctrl.rootId());
+        // Nothing to discard: the key is left for a phone's sheet, which goes on an Escape no
+        // panel used.
+        this.ctrl.discardDraft(rootId);
       }
     });
   }

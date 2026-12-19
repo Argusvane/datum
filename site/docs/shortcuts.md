@@ -12,7 +12,7 @@ Some of these keys are named in tooltips (Undo, Redo, Search commands, Move toâ€
 | Ctrl+S | Saves, when the page has given the builder a Save. Without one the key is left to the page. See [Saving](/builder-element#saving). |
 | Ctrl+Z | Undoes the last change on the side you are working on (the form, a PDF layout or a journey). Works on the canvas and in the outline. |
 | Ctrl+Shift+Z | Redoes it. |
-| Escape | Closes the menu, card, popover or dialog that has focus and returns focus to the control that opened it. On a phone it closes the open sheet or drawer, unless a panel in it used the key: an Escape that asks before discarding a panel's edits (or, in the Header & footer panel, discards them), closes its menu or clears its filter leaves the sheet open, and once nothing is left to discard the next Escape closes it. |
+| Escape | Closes the menu, card, popover or dialog that has focus and returns focus to the control that opened it. On a phone it closes the open sheet or drawer, unless a panel in it used the key: an Escape that asks before discarding a panel's edits, closes its menu or clears its filter leaves the sheet open, and once nothing is left to discard the next Escape closes it. |
 
 - Ctrl+K and Ctrl+S ignore the key when Alt or Shift is also held.
 - Redo is Ctrl+Shift+Z in the builder itself.
@@ -52,7 +52,7 @@ Some of these keys are named in tooltips (Undo, Redo, Search commands, Move toâ€
 | | Enter, Space | On a component, add it. On a heading, open or close the group. |
 | Outline | Ctrl+Z, Ctrl+Shift+Z | Undo and redo. |
 | Header & footer panel | Enter | Apply the edit in the panel (not from a multi-line box or a button). |
-| | Escape | Discard it. Escape closes the â‹¯ menu first when it is open. |
+| | Escape | Ask before discarding it, as in the inspector: "Discard changes?", with Keep editing (in focus) and Discard. Either answer puts focus back on the control you were on. Not in a multi-line box. Escape closes the â‹¯ menu first when it is open. The panel's Discard button discards without asking. |
 | Tests panel | Down, Up | On the Add step button, open its menu with the first or last item in focus. |
 | | Down, Up, Home, End (menu open) | Move between items, wrapping. |
 | | Escape | Close the Add step menu, or the Assert popover, and return to its button. |
