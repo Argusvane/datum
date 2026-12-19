@@ -2602,6 +2602,23 @@ export class DatumBuilderPropertiesElement extends BuilderPanelElement {
         }
         return;
       }
+      // The filter box finds settings; it neither applies nor discards. Enter there does nothing,
+      // and Escape clears the text typed (taking the key only when there was text to clear).
+      const filterBox = keyEvent.target as Partial<HTMLInputElement> | null;
+      if (filterBox?.dataset?.propertyFilter !== undefined) {
+        if (keyEvent.key === "Escape" && filterBox.value) {
+          keyEvent.preventDefault();
+          filterBox.value = "";
+          this.propertyFilter = "";
+          this.applyPropertyFilter();
+        }
+        return;
+      }
+      // Enter on a button is that button's press, which the browser makes of the key; applying
+      // the draft instead would lose the press.
+      if (keyEvent.key === "Enter" && keyEvent.target instanceof HTMLButtonElement) {
+        return;
+      }
       // Enter on a section heading toggles that section; committing the draft instead would
       // make the panel's own furniture save an edit the author was only navigating past.
       if (keyEvent.target instanceof HTMLElement && keyEvent.target.closest("summary")) {
@@ -2627,6 +2644,8 @@ export class DatumBuilderPropertiesElement extends BuilderPanelElement {
         keyEvent.preventDefault();
         this.focusAfterLabel();
       } else if (keyEvent.key === "Escape" && this.ctrl?.hasPendingChanges(subject)) {
+        // Taken, so a phone's sheet stays up: the key was spent on the draft.
+        keyEvent.preventDefault();
         // What goes with the draft on Cancel goes with it here.
         this.rulesState = emptyRulesState("");
         this.jsonState = undefined;

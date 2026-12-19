@@ -523,3 +523,72 @@ describe("the page does not scroll under a sheet", () => {
     expect(document.documentElement.style.overflow).toBe("");
   });
 });
+
+describe("Escape in a panel on a phone's sheet", () => {
+  /** One keystroke's worth of text in a box, as the browser reports it. */
+  const typeIn = (input: HTMLInputElement, text: string): void => {
+    input.focus();
+    input.value = text;
+    input.dispatchEvent(new Event("input", { bubbles: true, composed: true }));
+  };
+
+  it("discards the properties sheet's unapplied change and leaves the sheet up; the next Escape closes it", async () => {
+    const element = await mount();
+    const controller = element.builder!.activeController;
+    controller.select("fullName");
+    await settle();
+    canvas(element).querySelector<HTMLButtonElement>("[data-selection-edit]")!.click();
+    expect(wrap(element).dataset.sheet).toBe("props");
+    const props = q(element, "datum-builder-properties").shadowRoot!;
+    const label = (): HTMLInputElement => props.querySelector<HTMLInputElement>('input[data-prop="label"]')!;
+    typeIn(label(), "Drafted but not applied");
+    expect(controller.hasPendingChanges("fullName")).toBe(true);
+    press(label(), "Escape");
+    expect(controller.hasPendingChanges("fullName")).toBe(false);
+    expect(wrap(element).dataset.sheet).toBe("props");
+    // Nothing left to discard: the sheet goes.
+    press(label(), "Escape");
+    expect(wrap(element).dataset.sheet).toBeUndefined();
+  });
+
+  /** The Header & footer panel on its sheet, over a header with a line of text. */
+  async function chromeSheet(): Promise<{ element: DatumFormBuilderElement; box: () => HTMLInputElement }> {
+    const element = await mount((el) => {
+      const definition = sampleDefinition();
+      definition.root.configuration = {
+        ...(definition.root.configuration as Record<string, unknown>),
+        chrome: { header: [{ id: "welcome", type: "text", text: "Welcome" }] }
+      };
+      el.definition = definition;
+    });
+    q(element, '[data-strip] [data-panel="chrome"]').click();
+    expect(element.builder!.panel).toBe("chrome");
+    expect(wrap(element).dataset.sheet).toBe("side");
+    const chrome = q(element, "datum-builder-chrome-panel");
+    const box = (): HTMLInputElement =>
+      chrome.shadowRoot!.querySelector<HTMLInputElement>(
+        '[data-chrome-region="header"] [data-chrome-row="0"][data-chrome-field="text"]'
+      )!;
+    await until(() => (chrome.shadowRoot as ShadowRoot | null)?.querySelector('[data-chrome-field="text"]'));
+    return { element, box };
+  }
+
+  it("closes the Header & footer sheet on Escape when nothing is unapplied", async () => {
+    const { element, box } = await chromeSheet();
+    box().focus();
+    press(box(), "Escape");
+    expect(element.builder!.panel).toBeUndefined();
+    expect(wrap(element).dataset.sheet).toBeUndefined();
+  });
+
+  it("discards the Header & footer panel's unapplied change on Escape and leaves its sheet up", async () => {
+    const { element, box } = await chromeSheet();
+    const controller = element.builder!.activeController;
+    typeIn(box(), "Hello");
+    expect(controller.hasPendingChanges("root")).toBe(true);
+    press(box(), "Escape");
+    expect(controller.hasPendingChanges("root")).toBe(false);
+    expect(element.builder!.panel).toBe("chrome");
+    expect(wrap(element).dataset.sheet).toBe("side");
+  });
+});

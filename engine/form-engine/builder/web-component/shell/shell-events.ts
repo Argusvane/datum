@@ -153,8 +153,15 @@ export function onKeyDown(shell: ShellInternals, event: KeyboardEvent): void {
     }
     return;
   }
-  // A phone's sheet or drawer goes on Escape; a surface's own editor answers for itself.
-  if (event.key === "Escape" && shell.phone && shell.sheetKind !== undefined && shell.sheetKind !== "surface") {
+  // A phone's sheet or drawer goes on Escape; a surface's own editor answers for itself, and so
+  // does a panel in the sheet that already used the key (a discarded draft, a closed menu).
+  if (
+    event.key === "Escape" &&
+    !event.defaultPrevented &&
+    shell.phone &&
+    shell.sheetKind !== undefined &&
+    shell.sheetKind !== "surface"
+  ) {
     event.preventDefault();
     closeSheet(shell);
     return;

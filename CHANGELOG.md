@@ -10,6 +10,15 @@ release across npm, Maven Central and PyPI. 0.1.0, 0.2.0, 0.3.0 and 0.4.0 are pu
 
 ## [Unreleased]
 
+### Fixed
+
+- Builder: Enter and Escape in the properties panel's filter box no longer apply or discard the edits waiting in
+  the panel. Enter there does nothing, and Escape clears the filter.
+- Builder: Enter on a button in the properties panel (a tab, ⋯, a "?", Discard, Delete) presses the button. It
+  applied the edits waiting in the panel instead, and the button did nothing.
+- Builder: on a phone, an Escape that discards the edits in the properties panel or the Header & footer panel leaves
+  its sheet open; the next Escape closes it. One Escape threw the edits away and closed the sheet with them.
+
 ## [0.4.0] - 2026-12-16
 
 ### Security
