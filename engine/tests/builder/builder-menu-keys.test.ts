@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it } from "vitest";
 
-import { menuItemsOf, rovingIndex } from "../../form-engine/builder/web-component/shared/menu-keys.js";
+import { ANY_MENU_ITEM, menuItemsOf, rovingIndex } from "../../form-engine/builder/web-component/shared/menu-keys.js";
 
 afterEach(() => {
   document.body.innerHTML = "";
@@ -61,6 +61,17 @@ describe("menuItemsOf", () => {
   it("does not read a hidden menu itself as hiding its items", () => {
     const list = menu(`<button role="menuitem" data-n="a"></button>`);
     list.hidden = true;
+    expect(menuItemsOf(list).map((item) => item.dataset.n)).toEqual(["a"]);
+  });
+
+  it("lists plain, tickable and either-or items together when asked for items of any kind", () => {
+    const list = menu(`
+      <button role="menuitem" data-n="a"></button>
+      <button role="menuitemcheckbox" aria-checked="true" data-n="b"></button>
+      <div role="separator"></div>
+      <button role="menuitemradio" aria-checked="false" data-n="c"></button>
+      <button role="menuitemcheckbox" data-n="d" hidden></button>`);
+    expect(menuItemsOf(list, ANY_MENU_ITEM).map((item) => item.dataset.n)).toEqual(["a", "b", "c"]);
     expect(menuItemsOf(list).map((item) => item.dataset.n)).toEqual(["a"]);
   });
 

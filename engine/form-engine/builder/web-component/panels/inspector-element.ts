@@ -59,6 +59,7 @@ import {
   deleteConfirmHtml,
   discardChangesPromptHtml,
   hasStyleSections,
+  hasHelpToggle,
   hiddenPartChoices,
   sectionDrawn,
   sectionSummaryHtml,
@@ -91,6 +92,7 @@ import {
   formulaErrorsOf
 } from "./formula-settings.js";
 import { ASSISTANTS_CHOICES, assistantsChoiceOf, assistantsDraftValue, assistantsHint } from "./assistants-settings.js";
+import { ANY_MENU_ITEM, menuItemsOf } from "../shared/menu-keys.js";
 import { showBuilderModal } from "../shared/modal-place.js";
 import { findTreeNode, describeDelete, describeUnsavedChanges, type FormulaFunctionsSource } from "./panel-shared.js";
 import { BuilderPanelElement, PANEL_TITLE_STYLES } from "./panel-element.js";
@@ -225,6 +227,8 @@ interface InspectorFindState {
   setOnly: { listed: number; notApplied: number } | undefined;
   /** Every row of every tab (the inspector index), which a folded section's line is read from. */
   entries: readonly InspectorEntry[];
+  /** Whether a row of the subject, on any tab, has a "?": without one, showing all help shows nothing. */
+  hasHelp: boolean;
 }
 
 /** One mode's rows on the Form panel, as the shell hands them over. */
@@ -548,7 +552,9 @@ export class DatumBuilderPropertiesElement extends BuilderPanelElement {
       this.tab = "properties";
     }
     if (!next.json) {
+      // Closed in place too: the paint writes nothing when its markup is what it last wrote.
       this.inspectorMenuOpen = false;
+      this.syncInspectorMenu();
     }
     this.paint();
   }
@@ -583,8 +589,12 @@ export class DatumBuilderPropertiesElement extends BuilderPanelElement {
     return { print, formulas: logic, pdfAction: pdf };
   }
 
-  /** Properties whose "?" description the author expanded, by property path. */
+  /** Properties whose "?" description the author expanded one at a time, by property path. */
   private openHelp = new Set<string>();
+  /** "Show all help": every row's help is open, but for those closed by their own "?" since ({@link closedHelp}). */
+  private allHelp = false;
+  /** While {@link allHelp} is on, the rows whose help the author closed, by property path. */
+  private closedHelp = new Set<string>();
   /** The value maps the author showed whole, by property path; forgotten when the panel's subject changes. */
   private openValueMaps = new Set<string>();
   /** Property sections the author collapsed, by section id; new sections default open. */
@@ -1146,13 +1156,17 @@ export class DatumBuilderPropertiesElement extends BuilderPanelElement {
     const input = this.tab === "json" ? undefined : this.inspectorIndexInput();
     const entries = input ? buildInspectorIndex(input) : [];
     const offered = entries.length >= FILTER_ROWS;
+    const hasHelp =
+      input !== undefined &&
+      (input.about.length > 0 || input.model?.sections.some((section) => section.fields.some(hasHelpToggle)) === true);
     const searching = offered && isInspectorQuery(this.propertyFilter);
     if (!offered || !this.setOnlyValue) {
       return {
         offered,
         found: searching ? searchInspector(entries, this.propertyFilter) : undefined,
         setOnly: undefined,
-        entries
+        entries,
+        hasHelp
       };
     }
     // What is set, and what was while the view has been on: a row is not taken away under the cursor.
@@ -1167,7 +1181,8 @@ export class DatumBuilderPropertiesElement extends BuilderPanelElement {
       offered,
       found: searching ? searchInspector(listed, this.propertyFilter) : { byName: listed, byHelp: [] },
       setOnly: { listed: listed.length, notApplied: listed.filter((entry) => entry.notApplied).length },
-      entries
+      entries,
+      hasHelp
     };
   }
 
@@ -1454,11 +1469,19 @@ export class DatumBuilderPropertiesElement extends BuilderPanelElement {
     return this.ctrl?.componentTypes().find((entry) => entry.type === type)?.label ?? type;
   }
 
-  private toggleInspectorMenu(): void {
+  /** The ⋯ menu's items, of any kind, that a key can land on. */
+  private inspectorMenuItems(): HTMLElement[] {
+    return menuItemsOf(this.root.querySelector("[data-inspector-menu]"), ANY_MENU_ITEM);
+  }
+
+  /** Opens the ⋯ menu, focus on its first item (or its last), or closes it. */
+  private toggleInspectorMenu(focus: "first" | "last" = "first"): void {
     this.inspectorMenuOpen = !this.inspectorMenuOpen;
     this.syncInspectorMenu();
     if (this.inspectorMenuOpen) {
-      this.root.querySelector<HTMLElement>("[data-inspector-menu] [role=menuitem]")?.focus();
+      this.inspectorMenuItems()
+        .at(focus === "first" ? 0 : -1)
+        ?.focus();
     }
   }
 
@@ -1467,6 +1490,106 @@ export class DatumBuilderPropertiesElement extends BuilderPanelElement {
     this.root
       .querySelector<HTMLElement>("[data-inspector-more]")
       ?.setAttribute("aria-expanded", String(this.inspectorMenuOpen));
+  }
+
+  /** The ⋯ with its menu, which is drawn while it has an item: the JSON view with the `json` feature, and Show all help. */
+  private moreMenuHtml(find: InspectorFindState): string {
+    const items = [
+      ...(this.inspectorFeaturesValue.json
+        ? [
+            `<button type="button" class="menu-item" role="menuitem" data-inspector-tab="json">${esc(this.words.text("inspector.editJson"))}</button>`
+          ]
+        : []),
+      ...(find.offered && find.hasHelp
+        ? [
+            `<button type="button" class="menu-item" role="menuitemcheckbox" aria-checked="${this.allHelp}" data-inspector-all-help>${esc(this.words.text("inspector.allHelp.toggle"))}</button>`
+          ]
+        : [])
+    ];
+    if (items.length === 0) {
+      return "";
+    }
+    return `<div class="inspector-more-anchor"><button type="button" class="inspector-tab inspector-more${this.tab === "json" ? " active" : ""}" data-inspector-more aria-haspopup="menu"
+            aria-expanded="${this.inspectorMenuOpen}" aria-controls="inspector-menu" aria-label="${esc(this.words.text("inspector.more"))}" data-tip="${esc(this.words.text("inspector.more"))}">${MORE_GLYPH}</button>
+          <div class="menu inspector-menu" id="inspector-menu" role="menu" data-inspector-menu${this.inspectorMenuOpen ? "" : " hidden"}>
+            ${items.join("\n            ")}
+          </div></div>`;
+  }
+
+  // --- help --------------------------------------------------------------------
+
+  /** Whether a row's help is open: its own "?" decides, over "Show all help". */
+  private helpIsOpen(path: string): boolean {
+    return this.allHelp ? !this.closedHelp.has(path) : this.openHelp.has(path);
+  }
+
+  /** Keeps what a row's "?" did to its help for the next paint. */
+  private noteHelp(path: string, open: boolean): void {
+    // With all help on, what is kept is what was closed; else what was opened.
+    const kept = this.allHelp ? this.closedHelp : this.openHelp;
+    if (open === this.allHelp) {
+      kept.delete(path);
+    } else {
+      kept.add(path);
+    }
+  }
+
+  /**
+   * "Show all help" on or off, from its item in the ⋯ menu or from Hide. Either way the rows opened
+   * or closed one at a time are forgotten: on, every row's help is open; off, every one is closed.
+   * The row at the top of the view stays there, and focus goes to the ⋯, as the menu closes and the
+   * line Hide was on goes (on a subject with no ⋯, to the open tab).
+   */
+  private setAllHelp(on: boolean): void {
+    this.allHelp = on;
+    this.openHelp.clear();
+    this.closedHelp.clear();
+    this.inspectorMenuOpen = false;
+    this.syncInspectorMenu();
+    const keepPlace = this.keepBodyPlace();
+    this.paint();
+    keepPlace();
+    (
+      this.root.querySelector<HTMLElement>("[data-inspector-more]") ??
+      this.root.querySelector<HTMLElement>('[data-inspector-tab][aria-selected="true"]')
+    )?.focus();
+    const status = this.root.querySelector<HTMLElement>("[data-inspector-status]");
+    if (status) {
+      status.textContent = on ? this.words.text("inspector.allHelp.on") : "";
+    }
+  }
+
+  /**
+   * Takes note of the first row in view in a body that is scrolled; the function it returns, called
+   * after a paint of the same rows at other heights, scrolls that row back to where it was.
+   */
+  private keepBodyPlace(): () => void {
+    const rows = (): HTMLElement[] => [
+      ...this.root.querySelectorAll<HTMLElement>(".inspector-body :is(.property-row, .rule)")
+    ];
+    const body = this.root.querySelector<HTMLElement>(".inspector-body");
+    if (!body || body.scrollTop === 0) {
+      return () => undefined;
+    }
+    const top = body.getBoundingClientRect().top;
+    const before = rows();
+    const at = before.findIndex((row) => row.getBoundingClientRect().bottom > top);
+    const offset = before[at]?.getBoundingClientRect().top;
+    return () => {
+      const row = rows()[at];
+      const painted = this.root.querySelector<HTMLElement>(".inspector-body");
+      if (row && painted && offset !== undefined) {
+        painted.scrollTop += row.getBoundingClientRect().top - offset;
+      }
+    };
+  }
+
+  /** The line at the top of the body while "Show all help" is on, with Hide: the way out without the menu. */
+  private allHelpLineHtml(find: InspectorFindState | undefined): string {
+    return this.allHelp && find?.hasHelp
+      ? `<div class="inspector-all-help"><p id="inspector-all-help">${esc(this.words.text("inspector.allHelp.on"))}</p>
+          <button type="button" class="link-btn" data-inspector-all-help-hide aria-describedby="inspector-all-help">${esc(this.words.text("inspector.allHelp.hide"))}</button></div>`
+      : "";
   }
 
   /** How many rules the component carries, for the Logic tab's count. */
@@ -1772,7 +1895,8 @@ export class DatumBuilderPropertiesElement extends BuilderPanelElement {
   }
 
   /**
-   * The markup inside `.inspector-body`: the open tab's content, with what a mode draws above it;
+   * The markup inside `.inspector-body`: the open tab's content, with what a mode draws above it and,
+   * over both, the line saying all help is on;
    * or, while the filter finds or "Show set only" lists (`find.found`), those rows from every tab,
    * the same block above them.
    */
@@ -1790,7 +1914,7 @@ export class DatumBuilderPropertiesElement extends BuilderPanelElement {
       found && hints
         ? hints.filter((hint) => suggested !== undefined && hint === this.words.text(suggested.suggestKey))
         : hints;
-    return `${findingsCardHtml(this.internals)}${choicesHtml(this.internals)}
+    return `${this.allHelpLineHtml(find)}${findingsCardHtml(this.internals)}${choicesHtml(this.internals)}
           ${withModeActions(
             this.internals,
             this.presetSuggestionButton(
@@ -1811,7 +1935,7 @@ export class DatumBuilderPropertiesElement extends BuilderPanelElement {
                 idEditable: !!controller && !isRoot,
                 idRow: this.idRowFor(controller, committedId),
                 isRoot,
-                openHelp: this.openHelp,
+                openHelp: { has: (path) => this.helpIsOpen(path) },
                 openLarger: true,
                 openValueMaps: this.openValueMaps,
                 collapsedSections: this.collapsedSections,
@@ -2107,14 +2231,11 @@ export class DatumBuilderPropertiesElement extends BuilderPanelElement {
     captureOptionsFrame(this.internals);
 
     // The ⋯ menu ends the name's row, so it is there whatever the body shows (the JSON view
-    // included). It holds the JSON view alone: without the `json` feature there is no menu.
-    const more = this.inspectorFeaturesValue.json
-      ? `<div class="inspector-more-anchor"><button type="button" class="inspector-tab inspector-more${this.tab === "json" ? " active" : ""}" data-inspector-more aria-haspopup="menu"
-            aria-expanded="${this.inspectorMenuOpen}" aria-controls="inspector-menu" aria-label="${esc(this.words.text("inspector.more"))}" data-tip="${esc(this.words.text("inspector.more"))}">${MORE_GLYPH}</button>
-          <div class="menu inspector-menu" id="inspector-menu" role="menu" data-inspector-menu${this.inspectorMenuOpen ? "" : " hidden"}>
-            <button type="button" class="menu-item" role="menuitem" data-inspector-tab="json">${esc(this.words.text("inspector.editJson"))}</button>
-          </div></div>`
-      : "";
+    // included).
+    const more = this.moreMenuHtml(find);
+    if (!more) {
+      this.inspectorMenuOpen = false;
+    }
     let head = "";
     if (isRootPanel) {
       head = `<div class="panel-head inspector-head"><h2 class="panel-title"><strong>${esc(this.settingsLabel)}</strong></h2>${more}</div>`;

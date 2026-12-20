@@ -46,6 +46,23 @@ export function propertyDomId(propertyPath: string): string {
   return `prop-${propertyPath.replace(/[^a-zA-Z0-9_-]+/g, "-")}`;
 }
 
+/** Which rows' help is open, asked by property path (or an about row's key): a set of them, or a rule for every one. */
+export type OpenHelp = Pick<ReadonlySet<string>, "has">;
+
+/** The controls {@link labeledRowHtml} draws, whose description is behind a "?"; the rest draw a row of their own. */
+const HELP_TOGGLE_CONTROLS: ReadonlyArray<InspectorField["control"]> = [
+  "text",
+  "number",
+  "select",
+  "checkbox",
+  "localized-text"
+];
+
+/** Whether a setting's row has a "?" (a setting the site manages is handed over without its description). */
+export function hasHelpToggle(field: InspectorField): boolean {
+  return Boolean(field.description) && HELP_TOGGLE_CONTROLS.includes(field.control);
+}
+
 /**
  * A labelled row for a plain control (text, number, select, checkbox, the default box of a
  * localized text). Without a description it is the label-wrapped row the panel has always
@@ -54,14 +71,14 @@ export function propertyDomId(propertyPath: string): string {
  * cannot live inside a `<label>` (it is labelable itself and would steal the association), so
  * that variant is a `<div>` with an explicit `for` / `id` pair. The label text stays inside
  * `<strong>` and the toggle outside it: the property filter matches rows on that element's
- * text. `openHelp` is the set of paths whose description the author has expanded. `notes` are
+ * text. `openHelp` says which paths' descriptions are open. `notes` are
  * the tree owner's advisory notes about the box, drawn under it and read with it,
  * without marking it invalid. `after` is what is drawn straight under the box (its Open larger
  * button); being a control of its own it takes the `<div>` variant too.
  */
 function labeledRowHtml(
   field: InspectorField,
-  openHelp: ReadonlySet<string>,
+  openHelp: OpenHelp,
   control: (extraAttrs: string) => string,
   problem?: string,
   notes: readonly InspectorNoteView[] = [],
@@ -104,7 +121,7 @@ export function identityHelpHtml(
   key: "id" | "savedAs",
   label: string,
   text: string,
-  openHelp: ReadonlySet<string>,
+  openHelp: OpenHelp,
   words?: BuilderTextOptions
 ): { id: string; toggle: string; text: string } {
   const id = `${propertyDomId(key)}-help`;
@@ -360,7 +377,7 @@ export function translationPointerHtml(
 /** Per-render context threaded to every field, so a field can reach panel-level state. */
 export interface FieldRenderContext {
   /** Property paths whose "?" description the author expanded; see {@link labeledRowHtml}. */
-  openHelp: ReadonlySet<string>;
+  openHelp: OpenHelp;
   /**
    * What holds the component's Save back, by where it is — `"id"` or a property path — each
    * drawn under its own box, which is marked invalid and described by the message.
@@ -414,7 +431,7 @@ export function inspectorSectionRowsHtml(
   options: {
     problems?: ReadonlyArray<{ target: string; message: string }>;
     words?: BuilderTextOptions | undefined;
-    openHelp?: ReadonlySet<string>;
+    openHelp?: OpenHelp;
   } = {}
 ): string {
   const context: FieldRenderContext = {

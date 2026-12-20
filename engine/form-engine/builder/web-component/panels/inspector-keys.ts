@@ -7,7 +7,7 @@
  * handing itself over as an {@link InspectorInternals}.
  */
 import { composingKey } from "../builder-shared.js";
-import { selectListOpen } from "../shared/menu-keys.js";
+import { rovingIndex, selectListOpen } from "../shared/menu-keys.js";
 import { asksForLineBreak, isWrappingText, refusesLineBreaks } from "../shared/growing-text.js";
 import { addOptionRow, escapeActiveDialog } from "./inspector-options-dialog.js";
 import type { InspectorInternals } from "./inspector-shared.js";
@@ -28,16 +28,47 @@ function composition(_panel: InspectorInternals, event: KeyboardEvent): boolean 
   return composingKey(event);
 }
 
-/** The ⋯ menu takes Escape first: it closes, focus back on its button, the draft untouched. */
-function openMenuEscape(panel: InspectorInternals, event: KeyboardEvent): boolean {
-  if (!panel.inspectorMenuOpen || event.key !== "Escape") {
+/**
+ * The ⋯ menu's keys. Open, it takes Escape wherever focus is: it closes, focus back on its button,
+ * the draft untouched. On the button or an item, Tab closes it and moves on as the browser moves
+ * it, and the arrows, Home and End walk the items; a box's own arrows stay the box's. Down or Up on
+ * the button opens the menu at its first or last item.
+ */
+function moreMenu(panel: InspectorInternals, event: KeyboardEvent): boolean {
+  const target = targetOf(event);
+  const onButton = Boolean(target?.closest?.("[data-inspector-more]"));
+  if (!panel.inspectorMenuOpen) {
+    if (!onButton || (event.key !== "ArrowDown" && event.key !== "ArrowUp")) {
+      return false;
+    }
+    event.preventDefault();
+    panel.toggleInspectorMenu(event.key === "ArrowDown" ? "first" : "last");
+    return true;
+  }
+  if (event.key === "Escape") {
+    event.preventDefault();
+    event.stopPropagation();
+    panel.inspectorMenuOpen = false;
+    panel.syncInspectorMenu();
+    panel.root.querySelector<HTMLElement>("[data-inspector-more]")?.focus();
+    return true;
+  }
+  if (!onButton && !target?.closest?.("[data-inspector-menu]")) {
+    return false;
+  }
+  if (event.key === "Tab") {
+    // Put away before focus moves on, so it is never left inside a hidden menu.
+    panel.inspectorMenuOpen = false;
+    panel.syncInspectorMenu();
+    return true;
+  }
+  const items = panel.inspectorMenuItems();
+  const next = rovingIndex(event.key, items.indexOf(target as HTMLElement), items.length);
+  if (next === undefined) {
     return false;
   }
   event.preventDefault();
-  event.stopPropagation();
-  panel.inspectorMenuOpen = false;
-  panel.syncInspectorMenu();
-  panel.root.querySelector<HTMLElement>("[data-inspector-more]")?.focus();
+  items[next]?.focus();
   return true;
 }
 
@@ -216,8 +247,8 @@ function escapeAsks(panel: InspectorInternals, event: KeyboardEvent): boolean {
 const KEY_CLAIMS: readonly KeyClaim[] = [
   // A key an input method is composing with: first, as no other claim may read it as Enter or Escape.
   composition,
-  // The open ⋯ menu's Escape: before the boxes and prompts, as the menu is over them and its Escape only closes it.
-  openMenuEscape,
+  // The ⋯ menu's keys: before the boxes and prompts, as the open menu is over them and its Escape only closes it.
+  moreMenu,
   // The options dialog and the larger text editor are modal: before the boxes of several lines, as the larger editor's
   // box is one and its Escape is the dialog's, and before the prompts and the panel's own keys, which are behind it.
   editorDialog,

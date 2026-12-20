@@ -233,6 +233,28 @@
           }
         },
         {
+          // Show all help on, chosen in the ⋯ menu: the line at the top that says so, with Hide, and every row's help open under its box.
+          id: "inspector-all-help",
+          label: "A field selected, Show all help on",
+          apply: async (el) => {
+            el.builder.activeController.select("fullName");
+            await showAllHelp(el);
+            return true;
+          }
+        },
+        {
+          // The ⋯ menu open while all help is on: Edit JSON, and Show all help ticked.
+          id: "inspector-more-menu",
+          label: "A field selected, its ⋯ menu open, Show all help ticked",
+          apply: async (el) => {
+            el.builder.activeController.select("fullName");
+            const inspector = await showAllHelp(el);
+            inspector.querySelector("[data-inspector-more]").click();
+            await frame();
+            return !inspector.querySelector("[data-inspector-menu]").hidden;
+          }
+        },
+        {
           // A field's sections, Data folded (saying what it holds after its name) and the body scrolled
           // so Content's heading is stuck at its top, the card's top edge and corners with it.
           id: "inspector-sections",
@@ -696,6 +718,21 @@
           }
         },
         {
+          // The settings sheet with Show all help on: the line with Hide in a 44px box, the help under each box, the buttons still at the foot.
+          id: "phone-all-help",
+          label: "Phone: a field's settings sheet, Show all help on",
+          apply: async (el) => {
+            if (!el.builder.phoneLayout) return false;
+            el.builder.activeController.select("fullName");
+            const canvas = el.builder.shadowRoot.querySelector("datum-builder-canvas");
+            const edit = await wait(() => canvas.shadowRoot.querySelector("[data-selection-edit]:not([hidden])"));
+            edit.click();
+            await wait(() => el.builder.shadowRoot.querySelector('[data-shell="wrap"][data-sheet="props"]'));
+            await showAllHelp(el);
+            return true;
+          }
+        },
+        {
           // The settings sheet's sections: Data folded, saying what it holds, and Content's heading stuck while scrolling.
           id: "phone-sections",
           label: "Phone: a field's settings sheet, a section folded and a heading stuck",
@@ -1057,6 +1094,17 @@
         await new Promise((resolve) => setTimeout(resolve, 60));
         await frame();
       };
+
+      /** Chooses Show all help in the inspector's ⋯ menu; answers the inspector's root once every "?" is open. */
+      async function showAllHelp(el) {
+        const root = () => el.builder.shadowRoot.querySelector("datum-builder-properties")?.shadowRoot;
+        const inspector = await wait(() => root()?.querySelector("[data-inspector-all-help]") && root());
+        inspector.querySelector("[data-inspector-more]").click();
+        inspector.querySelector("[data-inspector-all-help]").click();
+        await wait(() => inspector.querySelector(".inspector-all-help") && !inspector.querySelector('[data-help-toggle][aria-expanded="false"]'));
+        await frame();
+        return inspector;
+      }
 
       /**
        * Selects Full name, folds its Data section and scrolls the settings so Content's heading is

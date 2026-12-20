@@ -18,7 +18,9 @@ import {
   paletteHtml,
   paletteIconHtml,
   propertiesPanelHtml,
+  hasHelpToggle,
   hasStyleSections,
+  inspectorSectionRowsHtml,
   STYLE_SECTION_IDS,
   ruleFieldOptions,
   ruleBoxDescription,
@@ -29,7 +31,7 @@ import {
   treeTabHtml,
   type PropertiesPanelOptions
 } from "../../form-engine/builder/web-component/builder-shared.js";
-import type { InspectorModel } from "../../form-engine/builder/property-editor/inspector-model.js";
+import type { InspectorControl, InspectorModel } from "../../form-engine/builder/property-editor/inspector-model.js";
 import { buildRuleEditorState } from "../../form-engine/builder/property-editor/rules-model.js";
 import { buildNestedTreeView } from "../../form-engine/builder/tree-editor/nested-tree-view.js";
 import { ICON_FALLBACK_CLASS, svgIconSet, type IconSet } from "../../form-engine/render/icons/icon-set.js";
@@ -1255,6 +1257,31 @@ describe("field help", () => {
     // The three fields' toggles, and the ID row's.
     expect(html.match(/data-help-toggle=/g)).toHaveLength(4);
     expect(html).toContain('data-help-toggle="id"');
+  });
+
+  it("knows which controls draw a ?, so the menu offers Show all help only where there is one", () => {
+    const controls: Record<InspectorControl, boolean> = {
+      text: true,
+      number: true,
+      checkbox: true,
+      select: true,
+      "localized-text": true,
+      expression: false,
+      options: false,
+      messages: false,
+      chrome: false,
+      file: false,
+      formula: false,
+      "value-map": false,
+      custom: false
+    };
+    for (const [control, drawn] of Object.entries(controls) as Array<[InspectorControl, boolean]>) {
+      const field = { ...describedField, control };
+      const html = inspectorSectionRowsHtml({ fields: [field] });
+      expect(html.includes("data-help-toggle="), control).toBe(drawn);
+      expect(hasHelpToggle(field), control).toBe(drawn);
+      expect(hasHelpToggle({ ...field, description: undefined }), control).toBe(false);
+    }
   });
 
   it("derives a safe DOM id from a nested property path", () => {

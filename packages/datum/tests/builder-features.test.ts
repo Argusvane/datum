@@ -192,6 +192,9 @@ const stripIds = (element: DatumFormBuilderElement): string[] =>
     .map((item) => item.dataset.panel!);
 const canvas = (element: DatumFormBuilderElement): HTMLElement & { previewing: boolean } =>
   shell(element).querySelector("datum-builder-canvas") as HTMLElement & { previewing: boolean };
+/** What the inspector's ⋯ menu holds, in order; empty when it is not drawn. */
+const menuItems = (root: ShadowRoot): string[] =>
+  [...root.querySelectorAll("[data-inspector-menu] .menu-item")].map((item) => item.textContent!.trim());
 const inspectorRoot = (element: DatumFormBuilderElement): ShadowRoot =>
   shell(element).querySelector("datum-builder-properties")!.shadowRoot!;
 const nothingAsked = {
@@ -382,7 +385,8 @@ describe('features="minimal": the form alone', () => {
   it("leaves out the inspector's JSON view, component id, data key, translation pointer line and Rules tab", async () => {
     const element = await mount({ features: "minimal" });
     const root = await inspect(element);
-    expect(root.querySelector("[data-inspector-more]")).toBeNull();
+    // The ⋯ stays, for Show all help alone.
+    expect(menuItems(root)).toEqual(["Show all help"]);
     expect(root.querySelector('[data-inspector-tab="json"]')).toBeNull();
     expect(root.querySelector('[data-inspector-tab="rules"]')).toBeNull();
     expect(root.querySelector("#prop-id")).toBeNull();
@@ -546,14 +550,14 @@ describe("a list names what exists", () => {
   it("offers the inspector's parts for json, translations and advanced-fields, each alone", async () => {
     const json = await mount({ features: "json" });
     let root = await inspect(json);
-    expect(root.querySelector("[data-inspector-more]")).toBeTruthy();
+    expect(menuItems(root)).toEqual(["Edit JSON", "Show all help"]);
     expect(root.querySelector("#prop-id")).toBeNull();
     expect(root.querySelector("[data-translation-pointer]")).toBeNull();
     document.body.innerHTML = "";
     const translations = await mount({ features: "translations" });
     root = await inspect(translations);
     expect(root.querySelector("[data-translation-pointer]")).toBeTruthy();
-    expect(root.querySelector("[data-inspector-more]")).toBeNull();
+    expect(menuItems(root)).toEqual(["Show all help"]);
     document.body.innerHTML = "";
     const advanced = await mount({ features: "advanced-fields" });
     root = await inspect(advanced);
