@@ -1298,9 +1298,11 @@ function problemTextHtml(problem: { label: string; message: string }): string {
 /**
  * Save / Cancel / Delete. The panel edits into a draft rather than writing through on every
  * keystroke, so these are how an edit actually lands (or is thrown away) — which also makes a
- * session of typing one entry in the undo history instead of one per character. Save is never
- * disabled by a problem: a disabled button says nothing and cannot be reached, so Save leads
- * to the problem instead, and the line above it says what is wrong and leads to each one.
+ * session of typing one entry in the undo history instead of one per character. A problem does
+ * not disable Save: a disabled button says nothing and cannot be reached, so Save leads to the
+ * problem instead, and the line above it says what is wrong and leads to each one. The exception
+ * is `applyBlocked` (a value Apply cannot take at all): Save is disabled while it holds, and that
+ * line is then the way to the box.
  */
 export function inspectorFooterHtml(options: InspectorFooterOptions): string {
   if (!options.hasSelection) {
