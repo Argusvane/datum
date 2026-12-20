@@ -6,6 +6,7 @@
  */
 import { numberBoxValue } from "./inspector-shared.js";
 import { findByFocusKey, focusWithCaret, keyedFocusOf, type KeyedFocus } from "../shared/focus-key.js";
+import { syncGrowingTextToPainted } from "../shared/growing-text.js";
 
 /**
  * Addresses the focused control across a panel repaint (see `captureFocus`). Every property
@@ -132,9 +133,11 @@ function keepLiveControl(live: HTMLInputElement, fresh: HTMLElement): HTMLElemen
  * After a discard, writes the painted value into any kept live text or number box that still
  * shows typed text. A keystroke paints nothing (liveBoxWrite), so the revert repaints markup
  * equal to the current markup, writeMarkup skips the DOM, and the box would keep lying. The
- * node is never replaced; the markup's value attribute is the painted value.
+ * node is never replaced; the markup's value attribute is the painted value (a growing box's, its
+ * default value, and its hidden copy goes back with it).
  */
 export function syncBoxesToPainted(root: ShadowRoot): void {
+  syncGrowingTextToPainted(root);
   for (const box of root.querySelectorAll<HTMLInputElement>("input[data-prop]")) {
     if (box.type !== "number" && box.type !== "text" && box.type !== "") {
       continue;

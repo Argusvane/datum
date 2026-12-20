@@ -6,6 +6,7 @@
 import { FORMULA_EDITOR_STYLES } from "../../formula/formula-editor-styles.js";
 import { studioLightValue, studioTokenDeclarations, studioTokenRules } from "./studio-tokens.js";
 import { STUDIO_DARK_TOKENS } from "./studio-dark-theme.js";
+import { GROWING_TEXT_STYLES } from "./growing-text.js";
 import { MODAL_BACKDROP_CLIP, MODAL_H, MODAL_INSET, MODAL_W } from "./modal-place.js";
 
 /**
@@ -1410,6 +1411,8 @@ export const PROPERTIES_STYLES = `
   .property-row input[aria-invalid="true"], .property-row select[aria-invalid="true"], .property-row textarea[aria-invalid="true"] {
     border-color: var(--db-danger);
   }
+  /* A text written in sentences: a box that grows with it to four lines (growing-text.ts). */
+${GROWING_TEXT_STYLES}
   .property-static { color: var(--db-ink-muted); font-family: var(--db-font-mono); font-size: var(--db-text-sm); word-break: break-all; }
   /*
    * A property with a description gets a "?" beside its label. The text is one click away

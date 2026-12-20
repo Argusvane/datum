@@ -103,6 +103,20 @@
         "grid": "7enu7/Xv7sug7+3u8u7w8e/v7u7r7Ozu5efq6+7v7tnA6+rp7ert7enu7urt8PHx4PDu7e3u7+7u7u7u7u7u7uzu7u3x+vz39vDu8vLy/f39/fyMf3+AgZ/v7tjk9+zy8e/u5Ovv+Pn5+fijm5ucna/u7YTv9vv36e/t6fT19vj4+Pj4+Pj4//rs7uf7/f348u/t6/r7+/v7+/v7+/v5/vrs7vr7+/v38u/t5/j9/f39/f39/f36/v7s7v3+/v748e/t+Pn7+/v7+/v7+/v5///s7vH5+fn28e/t7Oru/v/////////////s7vn8/Pz26+7t9vT////////////////s7u77/Pz37u7t3+Tw/v/////////////s7vn6+/v27u7t9/j4+v/////////////s7uX8/v757u7t6+/6/P/////////////s7vn4+Pj17u7t693m7/39/f39/f399PXs7u3s7O3v7u7t8fL6/Pz8/Pz8/Pz7/fzs7vDx8fX37u7t7/L+/v7+/v7+/v79/v7s7u75/f347u7t+uH8//////ri/P/////s7M/0///57u7t6fT4+Pj4+PX67vT8/Pzs7dvw/v757u7t/Pn5+fn5+fn39/f7/Pzs7vz7/Pz37u7t5+T5+/v7+/v6+vr7/v7s7u70+/v37u7t+v7+/v7+/v7+/v77///s7vr6+vr17u7t+//////////////8///s7u/28uDh7u7t5OP7+/v7+/v7+/v7///s7evw7Nnc",
         "sha256": "d28ca728b038b0a70139e7a7609d47ac31d318d7725a72ee2c498a602acb9394"
       },
+      "inspector-long-text": {
+        "width": 1440,
+        "height": 1000,
+        "dhash": "66c3b01638573486b06e20663861f00e1c043c063c01706750ce70ee706c6026",
+        "grid": "7enu7/Xv7sug7+3u8u7w8e/u7+3o6Ovu5efq6+7v7tnA6+rp7ert7ent7unq7/Hx4PDu7e3u7+7u7u7u7u7u7uzu7u3x+vz39vDu8vLy/f39/fyMf3+AgZ/v7tjk9+zy8e/u5Ovv9/f4+Pahm5ucna/u7YTv9vv36e/t3+Tq5+rq6Oro+v////rs7uf9/f348u/t5Oz4+/v7+/v7+/v7//rs7vT39/f18u/t6vn6+vr6+vr6+vr5+/ns7uj4/Pz38e/t7/j6+vr6+vr6+vr4/f3s7uf3+/v28e/t8/T2+fn5+fn5+fn3///s7u/z9PXz6+7t7+7x/v/////////////s7uzs6/Lz7u7t+Pb////////////////s7vD5+/z47u7t3eX0/f/////////////s7ub8/f347u7t9fb2+//////////////s7vH4+/v27u7t5+/+/v/////////////s7uL2+vn27u7t8dnh6v39/f39/f399/js7tzU1Nn07u7t8PL7/f39/f39/f38+/rs7uDc29vw7u7t9vj9/f39/f39/f38/f3s7uL0+Pj37u7t+/L8/f39/fzy/P7+/v7s7vn6+vr17u7t9vX4+Pj4+Pf59vj8/f3s7uz5+vr27u7t/Pv8/Pz8/Pr39/b8/f3s7vj9/f337u7t4d/7/f39/f39/f39/v7s7vP39vPy7u7t+v39/f39/f39/f37///s6qTz9fTz7u7t+//////////////8///s6Zjk7e7t",
+        "sha256": "9bf2484a0835257a84a227a78db3d46de1e133cc8ae781ba0825ecb877577288"
+      },
+      "inspector-long-text-opened": {
+        "width": 1440,
+        "height": 1000,
+        "dhash": "66c0b01338073c26e06c382b3802b8067c02187b700311a150e6306a60223024",
+        "grid": "7enu7/Xv7sug7+3u8u7w8e/v7u7r7Ozu5efq6+7v7tnA6+rp7ert7enu7ujp7PHx4PDu7e3u7+7u7u7u7u7u7uzu7uvu8/z39vDu9PP0///////////////v7tjk9+zy8e/u6/H1/f/////////////u7YTv9vr36e/t9PT19vj4+Pj4+Pj4///s7ub3/f348u/t9vv7+/v7+/v7+/v5///s7v3+/v748u/t6Pn+/v7+/v7+/v77///s7vbs7Pj38e/t+Pn7+/v7+/v7+/v5///s7uLf7P358e/t7Oru/v/////////////s7uzo+Pv06+7t9vT////////////////s7ur1+/z37u7t3+Tw/v/////////////s7uXm6Pn27u7t9/j4+v/////////////s7vb2+fr37u7t6+/6/P///9u1rayur8Hs7t7a6/H27u7t5dji6ff397hsY2NkY4fs7uDU6ery7u7t7PL6+/v7+/v7+/v7/Pns7vDx9/j27u7t6/H9/f39/f39/f38/fzs7ubp6+/47u7t+uH8//////ri/P/////s7uDh4ufw7u7t6fT4+Pj4+PX67vT8/Pzs7vX29/f07u7t/Pn5+fn5+fn39/f7/Pzs7vH5/f757u7t5+T5+/v7+/v6+vr7/v7s7vn3/v/57u7t+v7+/v7+/v7+/v77///s7ubr+vr37u7t+//////////////8///s7u/28uDh7u7t5OP7+/v7+/v7+/v7///s7evw7Nnc",
+        "sha256": "ee0478f2997dcf93538e9a1b06432f79dbbfe39f4707661ce99c352772913a33"
+      },
       "chrome-discard-ask": {
         "width": 1440,
         "height": 1000,
@@ -844,6 +858,20 @@
         "grid": "7ubl7/Xu7u7v7u3n8u3u7u7v7unu6+zs9u/v7/7v7u7v7u3r9+7u7u7v7ur39Ojr0urg5+ru7+/v7+/u7u7r4tjx6fL29fj42PHt7O3t7e3t7e3t7e3t7e3y3Or8/v7++/D///////////////////304tv859z77u/h0tbb///aNBwbIiYaGMTgoPv8/v/+7+3j4vDw8PDroKCgoKCgoO7Hdd/y9//+2unk6e7q6P////////////jl4uLi4uLn9evq9Pf39/z8/Pz8/Pz8/PX75v7////+6Ojp9fX19fX19fX19fX19fH39//////+9uru9f/////////////////69ff39/f57ury9Pr6+vr6+vr6+vr6+vv4+vr6+vr27uv03/z8/Pz8/Pz8/Pz8/PT49v7////+7uru7u/s///////////////69vf39/f56Ofw1vLy///////////////4+vr6+vr27uj38P/////////////////z9fX19fX17+n////////////////////87vT28//+7+ji6+rq///////////////w6O3s7PLy7+jw+e/v+f/////////////57/3////87+j69/79+//////////////9///////+7+nz7vz8/P/////////////M6fD////+7+jkzvLv7/////////////7x8vTz8+Lw7+jy+vn7+/v7+/v7+/vY3/f52P7q86zF7+jv7e77+/v7+/v7+/v5+fnt6ezq6tHp",
         "sha256": "cf7b26c1e0722d11e8a3beed1647cfb9a66309cc698b78cb7edc5a97fe01fb78"
       },
+      "inspector-long-text": {
+        "width": 1070,
+        "height": 640,
+        "dhash": "6141e114e004307e286f3543744c400c600cb805b805a003380cd80c280cb80d",
+        "grid": "7ubl7/Xu7u7v7u3n8u3u7u7q7+7p5uzs9u/v7/7v7u7v7u3r9+7u7u7p/PXw7enr0urg5+ru7+/v7+/u7u7r4tjw5fD4+fj42PHt7O3t7e3t7e3t7e3t7e3y3Or8/v7++/D///////////////////304tv859z77u/h0tbb///aNBwbIiYaGMTgoPv8/v/+7+3j4vDw8PDroKCgoKCgoO7Hdd/y9//+2unk6e7q6Ojq7Onr7Onp//jq5+fn5+fs9evh5+no6eXl4ePn5uTz//jy7PDu7vr56Ojf4uP8/Pz8/Pz8/Pz8/Pfy6/b29vb19urt//////////////////P8+f7////+7urs7u7u7u7u7u7u7u7u7vTx+Pr6+vr87uvl7Pz8/Pz8/Pz8/Pz8/P316Pv8/Pz17urx1P////////////////H9///////+6Of8/Pz8/Pz8/Pz8/Pz8/P3z5fn6+vr67ujj0tvb///////////////02NDRz9327+n59P/////////////////16+Hm4eH27+j47f/////////////////11tXX2dr27+jq5v7+///////////////27fj5+fn77+jc+tHR///////////////q4O/w8PDw7+n59/v7+f////////////755/7r7+D47+j5+vn6+f////////////3yzv76+vP57+jOuv////////////////ytU/z////+7+jz4eni4/z8/Pz8/Pz1+Prdrebm5uft",
+        "sha256": "8b8584149be2ca26e46c1aa4bed0c58644753786edd83410de22aab829a63760"
+      },
+      "inspector-long-text-opened": {
+        "width": 1070,
+        "height": 640,
+        "dhash": "6145e116e006300e680fb804600c6007b00eb807a0073806d801f073303c3038",
+        "grid": "7ubl7/Xu7u7v7u3n8u3u7u7v7unu6+zs9u/v7/7v7u7v7u3r9+7u7u7v7ur39Ojr0urg5+ru7+/v7+/u7u7r4tjv5ezr9Pj42PHt7O3t7e3t7e3t7e3t7e3w3OLr/v7++/D///////////////////304tv859z77u/h0tbb//////////////7goPv8/f/+7+308f////////////////7Hdd/y7v/+2unw6e7q6P/////////////l4uLi4uLn9ev39Pf39/z8/Pz8/Pz8/Pv74/z////+6Oj6/Pz8/Pz8/Pz8/Pz8/Pr7/P7////+9uru9f/////////////////u5/7////+7ury9Pr6+vr6+vr6+vr6+vv13tfk6Pz27uv03/z8/Pz8/Pz8/Pz8/PT69/f3+fn77uru7u/s///////////////u4cf5///+6Ofw1vLy///////////////14Nza3/f27uj38P/////////////////0zs/e4Nj27+n////////////////////38O729/f17+ji6+rq///////////////x3d72///+7+jw+e/v+f/////////////58vTq6Pf+7+j69/79+//////////////9///39/j+7+nz7vz8/P7k5OTk5OTk5P7w3Nvw8vP27+jkzvLv794yKBsYHiAaF8fx8vTz8+Lw7+jl7u3v7+2np6enp6eWnPD52P7q86zF7+np7e77+/v7+/v7+/v5+fbt6ezq6tHp",
+        "sha256": "6c8f15191e08c76ee5e4661ea34d4451e62e327108c4b395c67cc994ceacff83"
+      },
       "chrome-discard-ask": {
         "width": 1070,
         "height": 640,
@@ -1513,6 +1541,8 @@
     "inspector-find-none": [],
     "inspector-set-only": [],
     "inspector-sections": [],
+    "inspector-long-text": [],
+    "inspector-long-text-opened": [],
     "chrome-discard-ask": [],
     "panel-components": [],
     "panel-outline": [],

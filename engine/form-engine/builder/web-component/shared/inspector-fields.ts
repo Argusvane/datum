@@ -27,6 +27,8 @@ import { textsCoverage, translationColumns, wordedTexts } from "../../languages/
 import { formatFileSize, isBase64FileAttachment, isFileAttachment } from "../../../core/schema/file-upload.js";
 import { holdsData, isDataScopeContainer } from "../../../core/tree/data-scope.js";
 import { esc, htmlWith, chromeFieldHtml } from "./markup.js";
+import { growingTextHtml } from "./growing-text.js";
+import { longTextKind } from "../../property-editor/long-text-model.js";
 
 /** A DOM id for a property path: `style.font.size` becomes `prop-style-font-size`. */
 export function propertyDomId(propertyPath: string): string {
@@ -194,15 +196,20 @@ export function fieldNotesHtml(target: string, notes: readonly InspectorNoteView
 /**
  * A `localized-text` field is a translatable string: one plain box for the
  * default-language text. Its translations are the Languages workspace's, reached from the
- * pointer line under the component's texts (see {@link translationPointerHtml}).
+ * pointer line under the component's texts (see {@link translationPointerHtml}). A text written
+ * in sentences (`long-text-model.ts`) is a box that grows with it (see {@link growingTextHtml}).
  */
 function localizedTextFieldHtml(field: InspectorField, context: FieldRenderContext): string {
   const text = typeof field.value === "string" ? field.value : "";
   const attrs = `data-prop="${esc(field.propertyPath)}" data-control="localized-text"`;
+  const long = longTextKind(field.propertyPath);
   return labeledRowHtml(
     field,
     context.openHelp,
-    (extra) => `<input ${attrs}${extra} type="text" value="${esc(text)}" />`,
+    (extra) =>
+      long !== undefined
+        ? growingTextHtml(long, `${attrs}${extra}`, text)
+        : `<input ${attrs}${extra} type="text" value="${esc(text)}" />`,
     context.problems.get(field.propertyPath),
     context.notes.get(field.propertyPath),
     context.words

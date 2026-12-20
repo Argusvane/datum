@@ -45,7 +45,13 @@ import type { PreparedPrint } from "../../render/print/document.js";
 import type { TestsEntryModel, TestsRunner } from "../form-tests/tests-model.js";
 import { areaWords } from "./print-texts-en.js";
 import { printStyles } from "./print-styles.js";
-import { builderTokens, esc, inspectorSectionRowsHtml } from "../web-component/builder-shared.js";
+import { builderTokens, composingKey, esc, inspectorSectionRowsHtml } from "../web-component/builder-shared.js";
+import {
+  asksForLineBreak,
+  followGrowingText,
+  isWrappingText,
+  pasteOnOneLine
+} from "../web-component/shared/growing-text.js";
 import { rovingToolbar } from "../web-component/shared/toolbar-roving.js";
 import { canDefineCustomElements } from "../../render/web-component/custom-element-base.js";
 import { BuilderControllerElement } from "../web-component/controller-element.js";
@@ -231,6 +237,16 @@ export class DatumBuilderPrintElement extends BuilderControllerElement {
     this.root.addEventListener("change", (event) => this.onChangeEvent(event));
     // Undo and Redo are the form's, from anywhere in the surface but the two sample boxes; a typed value waiting is written first.
     this.root.addEventListener("keydown", (event) => this.onKeydown(event as KeyboardEvent), true);
+    // A component's Note on paper is wrapping text: no line break is typed in it, and a pasted one becomes a space.
+    this.root.addEventListener("beforeinput", (event) => {
+      if (isWrappingText(event.target) && asksForLineBreak(event)) {
+        event.preventDefault();
+        this.flushWrite(this.writeKeyOf(event.target));
+      }
+    });
+    this.root.addEventListener("paste", (event) => {
+      pasteOnOneLine(event);
+    });
   }
 
   public connectedCallback(): void {
@@ -608,7 +624,8 @@ export class DatumBuilderPrintElement extends BuilderControllerElement {
         return name ? `${active.localName}${attrSelector(name, active.getAttribute(name) ?? "")}` : undefined;
       },
       {
-        caret: inputOfType("text"),
+        // A text box's caret, and a growing box's (Note on paper).
+        caret: (active) => inputOfType("text")(active) || active instanceof HTMLTextAreaElement,
         // The text as typed in a text or number box or a textarea, written back before focus returns.
         value: (active) =>
           (active instanceof HTMLInputElement && (active.type === "text" || active.type === "number")) ||
@@ -644,8 +661,12 @@ export class DatumBuilderPrintElement extends BuilderControllerElement {
     const view = this.view();
     const html = this.selectedId !== undefined ? this.componentCardHtml(this.selectedId) : this.mainCardHtml(view);
     // The structure without the boxes' values: a change of a value alone is taken in place. Only an
-    // input's value is left out; an option's value (a field's path, a component's id) is structure.
-    const key = html.replace(/(<input\b[^>]*?) value="[^"]*"/g, "$1");
+    // input's value and a growing box's text (and its copy) are left out; an option's value (a
+    // field's path, a component's id) is structure.
+    const key = html
+      .replace(/(<input\b[^>]*?) value="[^"]*"/g, "$1")
+      .replace(/(<textarea\b[^>]*>)[\s\S]*?<\/textarea>/g, "$1</textarea>")
+      .replace(/ data-grow-text="[^"]*"/g, "");
     if (key === this.settingsKey) {
       this.syncValues(card, html);
     } else {
@@ -768,22 +789,25 @@ export class DatumBuilderPrintElement extends BuilderControllerElement {
     const template = this.ownerDocument.createElement("template");
     template.innerHTML = html;
     const active = this.staleTyping ? undefined : this.root.activeElement;
-    for (const fresh of template.content.querySelectorAll<HTMLInputElement>("input[type=text], input[type=number]")) {
+    for (const fresh of template.content.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>(
+      "input[type=text], input[type=number], textarea[data-text-kind]"
+    )) {
       const name = fresh
         .getAttributeNames()
         .find((attribute) => attribute.startsWith("data-") && attribute !== "data-control");
       if (!name) {
         continue;
       }
-      const selector = `input[${name}="${cssAttrValue(fresh.getAttribute(name) ?? "")}"]`;
-      const live = card.querySelector<HTMLInputElement>(selector);
-      if (
-        live &&
-        live !== active &&
-        !this.writeTimers.has(this.writeKeyOf(live)) &&
-        live.value !== fresh.getAttribute("value")
-      ) {
-        live.value = fresh.getAttribute("value") ?? "";
+      const tag = fresh instanceof HTMLTextAreaElement ? "textarea" : "input";
+      const selector = `${tag}[${name}="${cssAttrValue(fresh.getAttribute(name) ?? "")}"]`;
+      const live = card.querySelector<HTMLInputElement | HTMLTextAreaElement>(selector);
+      // A growing box's painted text is its content, which has no value attribute.
+      const painted = fresh instanceof HTMLTextAreaElement ? fresh.defaultValue : (fresh.getAttribute("value") ?? "");
+      if (live && live !== active && !this.writeTimers.has(this.writeKeyOf(live)) && live.value !== painted) {
+        live.value = painted;
+      }
+      if (live instanceof HTMLTextAreaElement) {
+        followGrowingText(live);
       }
     }
   }
@@ -1565,6 +1589,9 @@ export class DatumBuilderPrintElement extends BuilderControllerElement {
       return;
     }
     if ((target instanceof HTMLInputElement && target.type === "text") || target instanceof HTMLTextAreaElement) {
+      if (target instanceof HTMLTextAreaElement) {
+        followGrowingText(target);
+      }
       if (target.dataset.prop !== undefined && this.selectedId !== undefined) {
         const id = this.selectedId;
         const path = target.dataset.prop;
@@ -1699,7 +1726,7 @@ export class DatumBuilderPrintElement extends BuilderControllerElement {
 
   // --- writes ---------------------------------------------------------------------------------------
 
-  private writeKeyOf(input: HTMLInputElement): string {
+  private writeKeyOf(input: HTMLInputElement | HTMLTextAreaElement): string {
     if (input.dataset.printSlot !== undefined) {
       return `slot:${input.dataset.printSlot}`;
     }
@@ -1822,6 +1849,13 @@ export class DatumBuilderPrintElement extends BuilderControllerElement {
         // Nothing stepped on this form (no paint came): the boxes are put back to its values all the same.
         this.paintSettings();
       }
+      return;
+    }
+    if (event.key === "Enter" && isWrappingText(event.target) && !composingKey(event)) {
+      // Wrapping text's Enter is a one-line box's here: it types no line break and writes what was
+      // typed at once, as the change a one-line box reports on Enter does.
+      event.preventDefault();
+      this.flushWrite(this.writeKeyOf(event.target));
       return;
     }
     this.onInsertKeydown(event);

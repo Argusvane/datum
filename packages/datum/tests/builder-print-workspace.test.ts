@@ -538,21 +538,124 @@ describe("the Print workspace's typed values", () => {
     picker.value = "fullName";
     picker.dispatchEvent(new Event("change", { bubbles: true }));
     await until(() => root.querySelector('[data-print-component="fullName"]'));
-    const note = (): HTMLInputElement =>
-      root.querySelector<HTMLInputElement>("[data-print-on-paper] input[data-prop='print.note']")!;
+    const note = (): HTMLTextAreaElement =>
+      root.querySelector<HTMLTextAreaElement>("[data-print-on-paper] textarea[data-prop='print.note']")!;
     const stored = (): unknown =>
       (
         element.definition.root.children!.content!.find((child) => child.id === "fullName")?.configuration as
           { print?: { note?: unknown } } | undefined
       )?.print?.note;
+    const mirror = (): string | undefined => note().closest<HTMLElement>("[data-grow-text]")?.dataset.growText;
     typeInto(note(), "Only if married");
     expect(press(note(), "z", { ctrlKey: true }).defaultPrevented).toBe(true);
     expect(stored()).toBeUndefined();
     expect(root.activeElement).toBe(note());
     expect(note().value).toBe("");
+    expect(mirror()).toBe("");
     press(note(), "z", { ctrlKey: true, shiftKey: true });
     expect(stored()).toBe("Only if married");
     expect(note().value).toBe("Only if married");
+    expect(mirror()).toBe("Only if married");
+  });
+
+  it("draws a component's Note on paper as a box that grows, where Enter writes the note at once and types no line break", async () => {
+    const element = await mount();
+    const { root } = await openPrint(element);
+    const picker = root.querySelector<HTMLSelectElement>("select[data-print-pick]")!;
+    picker.value = "fullName";
+    picker.dispatchEvent(new Event("change", { bubbles: true }));
+    await until(() => root.querySelector('[data-print-component="fullName"]'));
+    const note = (): HTMLTextAreaElement =>
+      root.querySelector<HTMLTextAreaElement>("[data-print-on-paper] textarea[data-prop='print.note']")!;
+    const stored = (): unknown =>
+      (
+        element.definition.root.children!.content!.find((child) => child.id === "fullName")?.configuration as
+          { print?: { note?: unknown } } | undefined
+      )?.print?.note;
+    expect(note().dataset.textKind).toBe("wrap");
+    expect(note().getAttribute("rows")).toBe("1");
+    typeInto(note(), "Only if married");
+    expect(note().closest<HTMLElement>("[data-grow-text]")?.dataset.growText).toBe("Only if married");
+    // Not yet written: a note waits for a pause in the typing.
+    expect(stored()).toBeUndefined();
+    // Enter commits it as a one-line box's Enter does, with no line break typed.
+    expect(press(note(), "Enter").defaultPrevented).toBe(true);
+    expect(stored()).toBe("Only if married");
+    // A line break asked for without a keydown (a phone's keyboard) is refused too.
+    const asked = new InputEvent("beforeinput", {
+      inputType: "insertLineBreak",
+      bubbles: true,
+      composed: true,
+      cancelable: true
+    });
+    note().dispatchEvent(asked);
+    expect(asked.defaultPrevented).toBe(true);
+    // A pasted line break becomes a space.
+    note().setSelectionRange(note().value.length, note().value.length);
+    const paste = new Event("paste", { bubbles: true, composed: true, cancelable: true });
+    Object.defineProperty(paste, "clipboardData", {
+      value: { getData: (format: string) => (format === "text/plain" ? ", or\nwidowed" : "") }
+    });
+    note().dispatchEvent(paste);
+    expect(paste.defaultPrevented).toBe(true);
+    expect(note().value).toBe("Only if married, or widowed");
+    press(note(), "Enter");
+    expect(stored()).toBe("Only if married, or widowed");
+  });
+
+  it("keeps the Note on paper box through a written pause, and its caret through a redraw of the card", async () => {
+    const element = await mount();
+    const { surface, root } = await openPrint(element);
+    const picker = root.querySelector<HTMLSelectElement>("select[data-print-pick]")!;
+    picker.value = "fullName";
+    picker.dispatchEvent(new Event("change", { bubbles: true }));
+    await until(() => root.querySelector('[data-print-component="fullName"]'));
+    const note = (): HTMLTextAreaElement =>
+      root.querySelector<HTMLTextAreaElement>("[data-print-on-paper] textarea[data-prop='print.note']")!;
+    const stored = (): unknown =>
+      (
+        element.definition.root.children!.content!.find((child) => child.id === "fullName")?.configuration as
+          { print?: { note?: unknown } } | undefined
+      )?.print?.note;
+    // A text is a value, not structure: once written, the box typed in is the same box, its copy in step.
+    const box = note();
+    typeInto(box, "Only if");
+    await pause(500);
+    await surface.previewSettled();
+    expect(stored()).toBe("Only if");
+    expect(note()).toBe(box);
+    typeInto(box, "Only if married");
+    await pause(500);
+    await surface.previewSettled();
+    expect(stored()).toBe("Only if married");
+    expect(note()).toBe(box);
+    expect(box.closest<HTMLElement>("[data-grow-text]")?.dataset.growText).toBe("Only if married");
+    // A change that redraws the card (the component's label, which the card shows) keeps the caret where it was.
+    box.setSelectionRange(5, 7);
+    element.controller!.setProperty("fullName", "label", "Your full name");
+    await pause(50);
+    await surface.previewSettled();
+    expect(note()).not.toBe(box);
+    expect(root.activeElement).toBe(note());
+    expect([note().selectionStart, note().selectionEnd]).toEqual([5, 7]);
+  });
+
+  it("writes nothing on the Enter an input method takes to end a word in Note on paper", async () => {
+    const element = await mount();
+    const { root } = await openPrint(element);
+    const picker = root.querySelector<HTMLSelectElement>("select[data-print-pick]")!;
+    picker.value = "fullName";
+    picker.dispatchEvent(new Event("change", { bubbles: true }));
+    await until(() => root.querySelector('[data-print-component="fullName"]'));
+    const note = root.querySelector<HTMLTextAreaElement>("[data-print-on-paper] textarea[data-prop='print.note']")!;
+    typeInto(note, "Only if");
+    press(note, "Enter", { isComposing: true });
+    expect(
+      (
+        element.definition.root.children!.content!.find((child) => child.id === "fullName")?.configuration as
+          { print?: { note?: unknown } } | undefined
+      )?.print?.note
+    ).toBeUndefined();
   });
 
   it("leaves the keys to the browser's text undo in the pasted submission and the sample receipt", async () => {

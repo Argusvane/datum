@@ -6,6 +6,7 @@
  */
 import { studioLightValue } from "../web-component/shared/studio-tokens.js";
 import { SR_ONLY } from "../web-component/shared/sr-only.js";
+import { GROWING_TEXT_STYLES } from "../web-component/shared/growing-text.js";
 
 /** The tokens the sheet's own chrome reads, pinned to their light values. */
 const SHEET_TOKENS = [
@@ -103,6 +104,8 @@ export function printStyles(): string {
     }
     .property-help-toggle:hover { background: var(--db-surface-hover); color: var(--db-ink); }
     .property-help-toggle[aria-expanded="true"] { background: var(--db-selected); color: var(--db-selected-ink); }
+    /* Note on paper: the inspector's box that grows with its text. */
+    ${GROWING_TEXT_STYLES}
     .field-error, .field-note { margin: 0; font-size: var(--db-text-sm); }
     .field-error { color: var(--db-danger); }
     .pane { display: flex; flex-direction: column; gap: var(--db-gap, 12px); min-width: 0; min-height: 0; }
