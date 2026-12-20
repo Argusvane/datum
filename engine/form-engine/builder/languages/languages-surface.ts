@@ -91,6 +91,13 @@ import {
 } from "../web-component/shared/focus-snapshot.js";
 import { SR_ONLY } from "../web-component/shared/sr-only.js";
 import { historyKeyStep } from "../web-component/shared/history-key.js";
+import {
+  asksForLineBreak,
+  followGrowingText,
+  GROWING_TEXT_STYLES,
+  growingTextHtml,
+  pasteOnOneLine
+} from "../web-component/shared/growing-text.js";
 
 export const DATUM_BUILDER_LANGUAGES_TAG = "datum-builder-languages";
 
@@ -756,7 +763,7 @@ export class DatumBuilderLanguagesElement extends BuilderControllerElement {
   private frame(): HTMLElement {
     let main = this.root.querySelector<HTMLElement>("[data-languages-main]");
     if (!main) {
-      this.root.innerHTML = `${rootStyleMarkup(this.root, "surface", `${builderTokens()}${LANGUAGES_STYLES}`)}
+      this.root.innerHTML = `${rootStyleMarkup(this.root, "surface", `${builderTokens()}${GROWING_TEXT_STYLES}${LANGUAGES_STYLES}`)}
         <div class="languages" data-languages-main></div>
         <p class="sr-only" aria-live="polite" data-languages-live></p>`;
       main = this.root.querySelector<HTMLElement>("[data-languages-main]")!;
@@ -1345,9 +1352,14 @@ export class DatumBuilderLanguagesElement extends BuilderControllerElement {
     const text = overridden ? (cell?.catalogText ?? "") : cellText(row, entry.code, this.pending);
     const changed = !overridden && text.trim() !== (cell?.text ?? "").trim();
     const readonly = overridden || !cellEditable(row, entry.code);
+    const attrs = `data-languages-cell="${esc(rowKey(row.address))}" data-languages-locale="${esc(entry.code)}" lang="${esc(entry.code)}" dir="${isRtlLocale(entry.code) ? "rtl" : "ltr"}"
+          placeholder="${esc(row.default)}" aria-label="${esc(this.t("languages.cell.label", { what: this.rowLabel(row), where: this.whereLabel(row), language: entry.label }))}"${readonly ? ' readonly aria-readonly="true"' : ""}`;
+    // A long row's cells grow with the text; Enter is still the workspace's (never a line break).
+    const box = row.textKind
+      ? growingTextHtml(row.textKind, attrs, text, this.view === "one" ? "next" : "done")
+      : `<input type="text" ${attrs} value="${esc(text)}">`;
     const inner = `
-        <input type="text" data-languages-cell="${esc(rowKey(row.address))}" data-languages-locale="${esc(entry.code)}" lang="${esc(entry.code)}" dir="${isRtlLocale(entry.code) ? "rtl" : "ltr"}"
-          value="${esc(text)}" placeholder="${esc(row.default)}" aria-label="${esc(this.t("languages.cell.label", { what: this.rowLabel(row), where: this.whereLabel(row), language: entry.label }))}"${readonly ? ' readonly aria-readonly="true"' : ""}>
+        ${box}
         <div class="cell-note" data-languages-note>${this.cellNoteHtml(row, entry, status)}</div>`;
     return { status, changed, inner };
   }
@@ -1437,7 +1449,7 @@ export class DatumBuilderLanguagesElement extends BuilderControllerElement {
   }
 
   /** After a keystroke in a cell: its marks, the card's figures and the pending bar, in place. */
-  private refreshLive(input: HTMLInputElement): void {
+  private refreshLive(input: HTMLInputElement | HTMLTextAreaElement): void {
     const key = input.dataset.languagesCell;
     const locale = input.dataset.languagesLocale;
     const row = this.texts.rows.find((entry) => rowKey(entry.address) === key);
@@ -1560,7 +1572,7 @@ export class DatumBuilderLanguagesElement extends BuilderControllerElement {
     const last = this.lastTyped;
     const cell = last
       ? this.root.querySelector<HTMLElement>(
-          `input[data-languages-cell="${cssAttrValue(last.key)}"][data-languages-locale="${cssAttrValue(last.locale)}"]`
+          `[data-languages-cell="${cssAttrValue(last.key)}"][data-languages-locale="${cssAttrValue(last.locale)}"]`
         )
       : null;
     (cell ?? this.root.querySelector<HTMLElement>("[data-languages-search]"))?.focus();
@@ -1979,9 +1991,11 @@ export class DatumBuilderLanguagesElement extends BuilderControllerElement {
    * Enter in a cell of the one-language view: on to the next cell below it that needs the author
    * (missing or source changed, and not the page's). The cell just typed in counts as answered.
    */
-  private focusNextNeeded(from: HTMLInputElement): void {
+  private focusNextNeeded(from: HTMLInputElement | HTMLTextAreaElement): void {
     const boxes = [
-      ...this.root.querySelectorAll<HTMLInputElement>("input[data-languages-cell][data-languages-locale]")
+      ...this.root.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>(
+        "[data-languages-cell][data-languages-locale]"
+      )
     ];
     const start = boxes.indexOf(from);
     for (const box of boxes.slice(start + 1)) {
@@ -1989,7 +2003,7 @@ export class DatumBuilderLanguagesElement extends BuilderControllerElement {
       if (!box.readOnly && (status === "missing" || status === "stale")) {
         box.focus();
         box.select();
-        (box as Partial<HTMLInputElement>).scrollIntoView?.({ block: "nearest" });
+        (box as Partial<HTMLElement>).scrollIntoView?.({ block: "nearest" });
         return;
       }
     }
@@ -1999,6 +2013,22 @@ export class DatumBuilderLanguagesElement extends BuilderControllerElement {
       (more) => (from.compareDocumentPosition(more) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0
     );
     this.say(this.t(unpainted ? "languages.view.moreLeft" : "languages.view.done"));
+  }
+
+  /**
+   * A line break asked of a growing cell without a keydown to read (a phone keyboard's return,
+   * which arrives as `insertLineBreak` or `insertParagraph`): refused, as Enter types none, and in
+   * the one-language view it moves on as Enter does, unless it ends a composed word.
+   */
+  private refuseLineBreak(event: InputEvent): void {
+    const target = event.target as Partial<HTMLElement> | null;
+    if (target?.dataset?.languagesCell === undefined || !asksForLineBreak(event)) {
+      return;
+    }
+    event.preventDefault();
+    if (this.view === "one" && !event.isComposing) {
+      this.focusNextNeeded(target as HTMLTextAreaElement);
+    }
   }
 
   /**
@@ -2036,6 +2066,13 @@ export class DatumBuilderLanguagesElement extends BuilderControllerElement {
     this.bound = true;
     this.root.addEventListener("click", (event) => this.onClick(event));
     this.root.addEventListener("input", (event) => this.onInput(event));
+    this.root.addEventListener("beforeinput", (event) => this.refuseLineBreak(event as InputEvent));
+    this.root.addEventListener("paste", (event) => {
+      const target = event.target as Partial<HTMLTextAreaElement> | null;
+      if (target?.dataset?.languagesCell !== undefined && !target.readOnly) {
+        pasteOnOneLine(event);
+      }
+    });
     this.root.addEventListener("change", (event) => this.onChangeEvent(event));
     this.root.addEventListener("focusout", (event) => {
       if ((event.target as Partial<HTMLElement> | null)?.hasAttribute?.("data-languages-search")) {
@@ -2069,7 +2106,7 @@ export class DatumBuilderLanguagesElement extends BuilderControllerElement {
       } else if (keyboard.key === "Enter" && target?.hasAttribute?.("data-languages-cell")) {
         keyboard.preventDefault();
         if (this.view === "one") {
-          this.focusNextNeeded(target as HTMLInputElement);
+          this.focusNextNeeded(target as HTMLInputElement | HTMLTextAreaElement);
         }
       } else if (
         keyboard.key === "Enter" &&
@@ -2363,9 +2400,12 @@ export class DatumBuilderLanguagesElement extends BuilderControllerElement {
   }
 
   private onInput(event: Event): void {
-    const target = event.target as HTMLInputElement;
+    const target = event.target as HTMLInputElement | HTMLTextAreaElement;
     const data = (target as Partial<HTMLElement>).dataset ?? {};
     if (data.languagesCell !== undefined && data.languagesLocale !== undefined) {
+      if (target instanceof HTMLTextAreaElement) {
+        followGrowingText(target);
+      }
       const row = this.texts.rows.find((entry) => rowKey(entry.address) === data.languagesCell);
       if (!row || !cellEditable(row, data.languagesLocale) || cellStatus(row, data.languagesLocale) === "overridden") {
         return;
@@ -2449,7 +2489,7 @@ export class DatumBuilderLanguagesElement extends BuilderControllerElement {
         attributesSelector(active, (name) => name.startsWith("data-languages") || name.startsWith("data-unsaved"), {
           every: true
         }),
-      { caret: inputOfType("text", "search") }
+      { caret: (active) => textCaret(active) || active instanceof HTMLTextAreaElement }
     );
   }
 
@@ -2459,6 +2499,9 @@ export class DatumBuilderLanguagesElement extends BuilderControllerElement {
   }
 }
 
+/** Whether the focused control is a one-line box whose caret a repaint keeps (a growing cell's is kept too). */
+const textCaret = inputOfType("text", "search");
+
 /** Rows painted per group before "Show more"; a Chrome repaint of 2,000 texts took most of a second. */
 const TEXTS_WINDOW = 200;
 /** How long the search box is still before the table repaints. */
@@ -2467,9 +2510,18 @@ const SEARCH_DEBOUNCE_MS = 120;
 /** The chrome part properties the builder has a word for; any other is shown as written. */
 const LANGUAGES_CHROME_PROPERTIES: Record<string, true> = { label: true, alt: true, src: true, href: true, html: true };
 
-/** Whether two trees have the same nodes in the same places, whatever their attributes and text. */
+/**
+ * Whether two trees have the same nodes in the same places, whatever their attributes and text. A
+ * textarea's text is its painted value, as an input's `value` attribute is: not part of the shape.
+ */
 function sameShape(a: Node, b: Node): boolean {
-  if (a.nodeType !== b.nodeType || a.nodeName !== b.nodeName || a.childNodes.length !== b.childNodes.length) {
+  if (a.nodeType !== b.nodeType || a.nodeName !== b.nodeName) {
+    return false;
+  }
+  if (a instanceof HTMLTextAreaElement) {
+    return true;
+  }
+  if (a.childNodes.length !== b.childNodes.length) {
     return false;
   }
   for (let index = 0; index < a.childNodes.length; index++) {
@@ -2483,7 +2535,7 @@ function sameShape(a: Node, b: Node): boolean {
 /**
  * The fresh tree's attributes and text written onto the live one of the same shape, which keeps
  * its elements (and the focus moving between them). A box's typed value is its own: the `value`
- * attribute changes only what a box nobody typed in shows.
+ * attribute, or a textarea's default value, changes only what a box nobody typed in shows.
  */
 function copyOnto(live: Node, fresh: Node): void {
   if (live.nodeType !== Node.ELEMENT_NODE) {
@@ -2504,6 +2556,13 @@ function copyOnto(live: Node, fresh: Node): void {
     if (to.getAttribute(name) !== value) {
       to.setAttribute(name, value);
     }
+  }
+  if (to instanceof HTMLTextAreaElement) {
+    const painted = (from as HTMLTextAreaElement).defaultValue;
+    if (to.defaultValue !== painted) {
+      to.defaultValue = painted;
+    }
+    return;
   }
   for (let index = 0; index < live.childNodes.length; index++) {
     copyOnto(live.childNodes[index]!, fresh.childNodes[index]!);
@@ -2579,9 +2638,13 @@ const LANGUAGES_STYLES = `
   td.where { min-inline-size: 110px; }
   td.default { min-inline-size: 160px; max-inline-size: 280px; overflow-wrap: anywhere; color: var(--db-ink); }
   td.cell { min-inline-size: 180px; }
-  td.cell input { inline-size: 100%; }
-  td.cell.missing input { border-style: dashed; }
-  td.cell.changed input { border-color: var(--db-warn-line); background: var(--db-warn-soft); }
+  td.cell input, td.cell textarea { inline-size: 100%; }
+  /* A growing box gives the column no width of its own: its copy of the text would widen the column as it is typed. */
+  td.cell .grow-box { contain: inline-size; }
+  /* An empty box is one line tall, so its hint (the default text, shown whole beside it) stays on one line as in a one-line box. */
+  td.cell .grow-box > textarea::placeholder { white-space: nowrap; overflow: hidden; }
+  td.cell.missing :is(input, textarea) { border-style: dashed; }
+  td.cell.changed :is(input, textarea) { border-color: var(--db-warn-line); background: var(--db-warn-soft); }
   .cell-note { display: flex; flex-wrap: wrap; align-items: center; gap: var(--db-space-2); margin-top: var(--db-space-1); font-size: var(--db-text-xs); }
   .cell-note:empty { display: none; }
   .marker { display: inline-flex; align-items: center; min-block-size: 20px; padding: 0 var(--db-space-2); border-radius: var(--db-radius-pill); background: var(--db-surface-sunken); font-weight: 500; }
@@ -2602,8 +2665,8 @@ const LANGUAGES_STYLES = `
   .pending[hidden] { display: none; }
   .pending p { margin-inline-end: auto; font-weight: 600; }
   input[type="text"], input[type="search"], select { max-width: 100%; }
-  input[readonly], input:disabled { background: var(--db-surface-sunken); color: var(--db-ink-muted); }
-  input[aria-invalid="true"] { border-color: var(--db-danger); }
+  input[readonly], input:disabled, td.cell textarea[readonly] { background: var(--db-surface-sunken); color: var(--db-ink-muted); }
+  input[aria-invalid="true"], textarea[aria-invalid="true"] { border-color: var(--db-danger); }
   .problem { color: var(--db-danger); font-size: var(--db-text-sm); }
   /* Under 700px of surface the rail lies along the top of the texts. */
   @container (max-width: 699px) {
@@ -2616,7 +2679,7 @@ const LANGUAGES_STYLES = `
     .rail-btn { min-block-size: 44px; }
   }
   @media (forced-colors: active) {
-    td.cell.changed input { outline: 2px solid Highlight; }
+    td.cell.changed :is(input, textarea) { outline: 2px solid Highlight; }
     .badge, .marker { border: var(--db-border-w) solid CanvasText; }
     .rail-btn[aria-pressed="true"] { outline: 2px solid Highlight; }
   }

@@ -298,6 +298,41 @@
           }
         },
         {
+          // 120 characters typed into the grid's French Description, one at a time: its box grown
+          // from one line towards its cap of four, and no column of the table wider or narrower for it.
+          id: "languages-long-text",
+          label: "Languages workspace, a long Description typed into its growing box",
+          apply: async (el) => {
+            el.builder.activeController.select(undefined);
+            el.builder.setWorkspace("languages");
+            const root = await wait(() => {
+              const shadow = el.builder.shadowRoot.querySelector("datum-builder-languages")?.shadowRoot;
+              return shadow?.querySelector("[data-languages-row]") ? shadow : undefined;
+            });
+            const box = root.querySelector('textarea[data-languages-cell="components/fullName/description"][data-languages-locale="fr-CA"]');
+            if (!box || box.readOnly) return false;
+            box.scrollIntoView({ block: "center" });
+            await frame();
+            const widths = () => [...root.querySelectorAll("thead th")].map((th) => th.getBoundingClientRect().width).join(" ");
+            const before = widths();
+            const one = box.getBoundingClientRect().height;
+            const line = parseFloat(getComputedStyle(box).lineHeight);
+            const typed = " Écrivez tous vos prénoms dans l’ordre, sans titres ni abréviations, et votre nom de famille tel qu’il figure ci-dessus.";
+            const start = box.value;
+            box.focus();
+            for (let count = 1; count <= typed.length; count += 1) {
+              box.value = start + typed.slice(0, count);
+              box.setSelectionRange(box.value.length, box.value.length);
+              box.dispatchEvent(new InputEvent("input", { bubbles: true, composed: true, inputType: "insertText", data: typed[count - 1] }));
+              if (widths() !== before) return false;
+            }
+            await frame();
+            const grown = box.getBoundingClientRect().height;
+            // Taller than one line, never past four; and the columns as they were.
+            return widths() === before && grown > one + line / 2 && grown <= one + 3 * line + 1;
+          }
+        },
+        {
           // The import dialog with a file chosen: the preview before anything changes. The
           // file is a JSON export with one changed text, one new language, one stale source and one
           // address the form does not have, so each count of the preview is drawn.
@@ -1479,9 +1514,10 @@
           void surface.offsetHeight;
           void surface.shadowRoot.querySelector("table")?.getBoundingClientRect().height;
         };
-        // A character typed into a cell: the surface holds the pending edit and marks the cell.
+        // A character typed into a cell (the form's title, a one-line box): the surface holds the
+        // pending edit and marks the cell.
         const keystroke = [];
-        const cell = await wait(() => surface.shadowRoot.querySelector("input[data-languages-cell]"));
+        const cell = await wait(() => surface.shadowRoot.querySelector("[data-languages-cell]"));
         cell.focus();
         for (let index = 0; index < samples; index += 1) {
           const started = performance.now();

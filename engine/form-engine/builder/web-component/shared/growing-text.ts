@@ -17,11 +17,17 @@ import { escapeHtml as esc } from "../../../render/core/escape-html.js";
 /**
  * A growing box: `attrs` are the box's own attributes (its `data-prop`, id, description), `text`
  * its value. A line break in `text` is kept and shown. The newline after the opening tag is the
- * one the HTML parser drops, so a value that starts with a line break keeps it.
+ * one the HTML parser drops, so a value that starts with a line break keeps it. `enterKeyHint`
+ * names what Enter does on a phone's keyboard, for a panel whose Enter is its own.
  */
-export function growingTextHtml(kind: LongTextKind, attrs: string, text: string): string {
+export function growingTextHtml(
+  kind: LongTextKind,
+  attrs: string,
+  text: string,
+  enterKeyHint: string = kind === "source" ? "enter" : "done"
+): string {
   const source = kind === "source";
-  return `<span class="grow-box${source ? " grow-box--source" : ""}" data-grow-text="${esc(text)}"><textarea ${attrs} data-text-kind="${kind}" rows="1" enterkeyhint="${source ? "enter" : "done"}"${
+  return `<span class="grow-box${source ? " grow-box--source" : ""}" data-grow-text="${esc(text)}"><textarea ${attrs} data-text-kind="${kind}" rows="1" enterkeyhint="${esc(enterKeyHint)}"${
     source ? ' spellcheck="false" autocapitalize="off" autocomplete="off"' : ""
   }>\n${esc(text)}</textarea></span>`;
 }

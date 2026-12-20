@@ -27,6 +27,7 @@ import {
 import { effectiveDefaultLocale } from "../controller/language-edits.js";
 import type { EngineText } from "./engine-texts.js";
 import { primaryLocaleSubtag } from "../../core/localization/localized-text.js";
+import { longTextKind, type LongTextKind } from "../property-editor/long-text-model.js";
 import {
   catalogExact,
   catalogPrimary,
@@ -111,6 +112,11 @@ export interface LanguagesRow {
   propertyPath?: string;
   /** Whether `componentId` is a component of the form (Form can select it). */
   inForm: boolean;
+  /**
+   * How its cells are drawn when the text is long ({@link languagesRowKind}): a box that grows
+   * with the text, of wrapping or source text. Absent for a one-line box.
+   */
+  textKind?: LongTextKind;
 }
 
 export interface LanguagesRowsInput {
@@ -425,7 +431,46 @@ export function languagesTexts(input: LanguagesRowsInput): LanguagesTexts {
       inForm: false
     });
   }
+  // Once every cell is in (an engine word's plural rows join theirs above).
+  for (const row of rows) {
+    const kind = languagesRowKind(row);
+    if (kind !== undefined) {
+      row.textKind = kind;
+    }
+  }
   return { rows, emptyCount };
+}
+
+/** A default wording longer than this many characters is a long row, whatever the setting. */
+export const LONG_DEFAULT_TEXT = 40;
+
+/** A header or footer HTML part's text, in a group too: `chrome.header.0.html`, `chrome.footer.1.parts.0.html`. */
+const CHROME_HTML = /^chrome\.(?:header|footer)\.(?:\d+\.parts\.)*\d+\.html$/;
+
+/**
+ * Whether a row is long, and so its cells are boxes that grow with the text, and of which kind:
+ * - the settings a person writes a sentence in, and an HTML block's content, by their property
+ *   path (`long-text-model.ts`);
+ * - a header or footer HTML part: source text, whose line breaks are real;
+ * - a text whose default, or any stored text of a cell (a translation, the page catalog's),
+ *   holds a line break;
+ * - a default wording over {@link LONG_DEFAULT_TEXT} characters: the engine's own words have no
+ *   property path, and this is what catches the long ones.
+ * Read from stored and default text only, never from what is being typed, so a row does not
+ * change kind under the cursor. `undefined` is a one-line box.
+ */
+export function languagesRowKind(
+  row: Pick<LanguagesRow, "propertyPath" | "default" | "cells">
+): LongTextKind | undefined {
+  const path = row.propertyPath;
+  const named =
+    path === undefined ? undefined : (longTextKind(path) ?? (CHROME_HTML.test(path) ? "source" : undefined));
+  if (named !== undefined) {
+    return named;
+  }
+  const stored = Object.values(row.cells).flatMap((cell) => [cell.text, cell.catalogText]);
+  const lineBreak = [row.default, ...stored].some((text) => text !== undefined && /[\r\n]/.test(text));
+  return lineBreak || row.default.length > LONG_DEFAULT_TEXT ? "wrap" : undefined;
 }
 
 /** Whether a language is written in English (`en`, `en-CA`): an engine word's source, with no cell of its own. */
