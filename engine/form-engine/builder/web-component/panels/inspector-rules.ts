@@ -924,6 +924,25 @@ function ruleSourceOf(panel: InspectorInternals, nodeId: string, descriptor: Rul
   return controller.draftRules(nodeId)?.[descriptor.key as RuleKey];
 }
 
+/**
+ * Whether a rule is set, as "Show set only" lists it: on (written as a formula, in the draft or
+ * in what the author switched on), and whether the draft holds a change to it not yet applied.
+ */
+export function ruleSetState(
+  panel: InspectorInternals,
+  nodeId: string,
+  descriptor: RuleDescriptor
+): { set: boolean; notApplied: boolean } {
+  const source = ruleSourceOf(panel, nodeId, descriptor);
+  const working = panel.rules(nodeId);
+  const on = buildRuleEditorState(descriptor, source, { mode: working.modes.get(descriptor.key) }).mode !== "off";
+  return {
+    set: on,
+    notApplied:
+      JSON.stringify(source ?? null) !== JSON.stringify(committedRuleSourceOf(panel, nodeId, descriptor) ?? null)
+  };
+}
+
 /** A rule as the form holds it, the draft set aside: what the draft is compared with to know a rule changed. */
 function committedRuleSourceOf(panel: InspectorInternals, nodeId: string, descriptor: RuleDescriptor): unknown {
   const controller = panel.ctrl;

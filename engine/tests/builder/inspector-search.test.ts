@@ -26,6 +26,8 @@ function row(label: string, extra: Partial<InspectorEntry> = {}): InspectorEntry
     label,
     choices: [],
     keywords: [],
+    isSet: false,
+    notApplied: false,
     ...extra
   };
 }

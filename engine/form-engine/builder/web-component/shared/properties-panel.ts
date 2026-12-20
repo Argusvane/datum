@@ -336,6 +336,11 @@ export interface InspectorFindView {
   tabs: ReadonlyArray<{ id: InspectorEntryTab; label: string }>;
   /** Whether the rows found only by their choices or help are shown under their line. */
   moreOpen: boolean;
+  /**
+   * While "Show set only" is on, the rows are what is set, on every tab; `searched` when a search
+   * picked them from among those. Absent: the rows are what a search found among every row.
+   */
+  setOnly?: { searched: boolean } | undefined;
 }
 
 /** The inspector parts {@link PropertiesPanelOptions.parts} can switch off. */
@@ -1161,7 +1166,13 @@ function inspectorFindHtml(
       find.tabs.map((tab) => tab.label),
       { ...words, type: "conjunction" }
     );
-    return `${top}<p class="empty" data-inspector-found-none>${esc(builderText("inspector.find.lookedIn", { tabs }, words))}</p>`;
+    // "Show set only" with nothing set: the status line says so, and the body draws only the block above.
+    if (find.setOnly && !find.setOnly.searched) {
+      return top;
+    }
+    return `${top}<p class="empty" data-inspector-found-none>${esc(
+      builderText(find.setOnly ? "inspector.setOnly.lookedIn" : "inspector.find.lookedIn", { tabs }, words)
+    )}</p>`;
   }
   const more =
     find.byHelp.length > 0
@@ -1251,8 +1262,8 @@ function styleGroupLegend(
 /**
  * The Style options as the rows a search lists, worded as the Style tab words them, under the
  * tab's legend: a group by its legend (key `group:<group>`), its choices its members' labels and
- * its help their descriptions; a lone toggle by its own label (key `option:<class>`). Nothing
- * when the binding declares none that applies.
+ * its help their descriptions; a lone toggle by its own label (key `option:<class>`). Each with
+ * the classes it puts on the component. Nothing when the binding declares none that applies.
  */
 export function styleOptionRows(
   view: PropertiesPanelOptions["styleOptions"],
@@ -1260,7 +1271,13 @@ export function styleOptionRows(
 ):
   | {
       label: string;
-      rows: Array<{ key: string; label: string; help: string | undefined; choices: readonly string[] }>;
+      rows: Array<{
+        key: string;
+        label: string;
+        help: string | undefined;
+        choices: readonly string[];
+        classes: readonly string[];
+      }>;
     }
   | undefined {
   if (!view || view.choices.length === 0) {
@@ -1272,7 +1289,7 @@ export function styleOptionRows(
       const key = styleOptionKey(block);
       if ("toggle" in block) {
         const choice = wordedStyleChoice(block.toggle, words);
-        return { key, label: choice.label, help: choice.description, choices: [] };
+        return { key, label: choice.label, help: choice.description, choices: [], classes: [block.toggle.name] };
       }
       const members = block.members.map((member) => wordedStyleChoice(member, words));
       const help = members.flatMap((member) => (member.description ? [member.description] : [])).join(" ");
@@ -1280,7 +1297,8 @@ export function styleOptionRows(
         key,
         label: styleGroupLegend(block.group, block.members, words),
         help: help === "" ? undefined : help,
-        choices: members.map((member) => member.label)
+        choices: members.map((member) => member.label),
+        classes: block.members.map((member) => member.name)
       };
     })
   };

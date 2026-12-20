@@ -176,6 +176,22 @@
           }
         },
         {
+          // "Show set only" pressed: the tab list stepped aside, what the field has set listed on every
+          // tab under its Tab · Section heading, and the status line counting it.
+          id: "inspector-set-only",
+          label: "A field selected, Show set only on",
+          apply: async (el) => {
+            el.builder.activeController.select("newsletterEmail");
+            const inspector = await wait(() => el.builder.shadowRoot.querySelector("datum-builder-properties")?.shadowRoot?.querySelector("[data-inspector-set-only]") && el.builder.shadowRoot.querySelector("datum-builder-properties").shadowRoot);
+            const toggle = inspector.querySelector("[data-inspector-set-only]");
+            toggle.focus();
+            toggle.click();
+            await wait(() => inspector.querySelector(".inspector-found"));
+            await frame();
+            return true;
+          }
+        },
+        {
           // Escape with a change not applied in the Header & footer panel: it asks before it discards, in the form's words.
           id: "chrome-discard-ask",
           label: "The header's unapplied change, the question Escape asks",

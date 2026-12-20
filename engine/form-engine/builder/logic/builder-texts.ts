@@ -1063,6 +1063,14 @@ const EN = {
   "inspector.find.lookedIn": "Looked in {tabs}.",
   "inspector.find.where": "{tab} · {section}",
   "inspector.find.more": "Also in choices or help ({count})",
+  // "Show set only": a toggle beside the filter box, and the status line while it lists what is set.
+  "inspector.setOnly.toggle": "Show set only",
+  "inspector.setOnly.count.one": "{count} set",
+  "inspector.setOnly.count.other": "{count} set",
+  "inspector.setOnly.countNotApplied.one": "{count} set, includes {notApplied} not applied",
+  "inspector.setOnly.countNotApplied.other": "{count} set, includes {notApplied} not applied",
+  "inspector.setOnly.none": "Nothing set yet.",
+  "inspector.setOnly.lookedIn": "Looked at what is set on {tabs}.",
   // The everyday words the filter finds a setting by besides its name: comma-separated, short.
   "inspector.keywords.id": "rename, key, name",
   "inspector.keywords.dataKey": "rename, id, name",

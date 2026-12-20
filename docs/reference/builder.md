@@ -347,7 +347,19 @@ button, then notes, a mode's findings, choices and actions, and the about card w
 under the box says "N settings match" (N counts those found by name, or those behind the button when none is) or "No setting matches", with **Clear** (`data-inspector-find-clear`)
 at its end; while typing only the body is painted, so the box keeps focus, caret and composition. The
 filter's text clears when the selection changes and when the JSON view opens, and a problem's link clears it
-when the results do not show that box. Drafts commit with **Apply** and **Discard**, with "Not
+when the results do not show that box. Beside the filter box, **Show set only** (`data-inspector-set-only`,
+a button with `aria-pressed`, drawn only with the filter box; where the filter is narrower than 15.75rem, as in
+the Form panel, at the end of the line under the box, before Clear) hides the tab list and lists, under the same
+headings, the index entries that are set (`InspectorEntry.isSet`): a setting whose path holds a value in the
+draft, empty text being none (an emptied value the component had is stored as `""` and is not set; an applied
+tick unticked is stored as `false` and is), a rule that is on, a Style option
+whose class is in `cssClass`. The CSS classes row is not counted when its classes are all the Style options'
+classes, nor Pattern when it is a preset's pattern (Check the answer as is); the ID, Saves to and the about card
+are never set. The status line says "N set", "N set, includes M not applied" (`InspectorEntry.notApplied`:
+differs from the applied configuration) or "Nothing set yet." A row listed once stays listed until the toggle
+goes off or another component is selected. The toggle keeps its state across a change of selection and goes
+off when the JSON view opens or a problem's link leads to a box it does not list; text in the filter narrows
+what it lists (both apply). Drafts commit with **Apply** and **Discard**, with "Not
 applied" beside them while the draft holds changes; Save is the page's. Leaving with a draft open asks
 "Changes not applied" with Keep editing, Discard and Apply (`requestLeave(run)` runs `run` once it is settled;
 `hasUnsavedChanges()` asks). The panel is a stack of floating cards in the drawer: the head, the ID and

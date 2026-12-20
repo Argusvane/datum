@@ -1182,15 +1182,51 @@ export const PROPERTIES_STYLES = `
   .inspector-head { justify-content: flex-start; margin-bottom: var(--db-space-3); }
   .inspector-head strong { font-size: var(--db-text-lg); font-weight: 600; line-height: 1.2; }
   /* The filter sits between the name and the tabs. */
-  .inspector-filter { margin-bottom: var(--db-space-3); }
-  /* The box is the shared one (SHARED_CONTROL_STYLES), the filter's width. */
+  .inspector-filter {
+    margin-bottom: var(--db-space-3);
+    container: db-inspector-filter / inline-size;
+    display: grid; grid-template-columns: minmax(0, 1fr) auto auto;
+  }
+  .inspector-find-box, .inspector-find-line { grid-column: 1 / -1; }
+  /* The box is the shared one (SHARED_CONTROL_STYLES); "Show set only" ends its row and the box takes the rest. */
   .inspector-filter input { width: 100%; }
+  /*
+   * The box and "Show set only" share a row while the box keeps room for its placeholder; in a narrower
+   * panel (the Form panel) the toggle ends the line under the box, beside what the line says and Clear,
+   * rather than squeeze the box or take a row of its own.
+   */
+  .inspector-find-box { display: flex; flex-wrap: wrap; align-items: center; gap: var(--db-space-1); }
+  .inspector-find-box input { flex: 1 1 9.5rem; min-width: 0; }
+  /*
+   * "Show set only": a tool switched on, worded. Quiet at rest (muted words, no fill, no edge), the
+   * pale accent while it is on, as the studio's other switched-on tools are.
+   */
+  .inspector-set-only {
+    appearance: none; flex: none; min-block-size: var(--db-control-h); padding: 0 var(--db-space-2);
+    border: var(--db-border-w) solid transparent; border-radius: var(--db-radius-md); background: transparent;
+    color: var(--db-ink-muted); font: inherit; font-size: var(--db-text-sm); font-weight: 500; white-space: nowrap; cursor: pointer;
+    transition: background-color var(--db-motion-fast) var(--db-ease), color var(--db-motion-fast) var(--db-ease);
+  }
+  .inspector-set-only:hover { color: var(--db-ink); background: var(--db-surface-hover); }
+  .inspector-set-only[aria-pressed="true"], .inspector-set-only[aria-pressed="true"]:hover { color: var(--db-accent-text); background: var(--db-accent-soft); }
+  @media (forced-colors: active) {
+    .inspector-set-only[aria-pressed="true"]:not(:focus-visible) { outline: 2px solid Highlight; outline-offset: -2px; }
+  }
   /* Under the box while it searches: what it found, and Clear at the line's end. Empty, it takes no room. */
   .inspector-find-line { display: flex; align-items: baseline; justify-content: space-between; gap: var(--db-space-2); }
   .inspector-find-line[data-active] { margin-top: var(--db-space-2); }
   /* A long word typed with no space (it is quoted back when nothing matches) wraps inside itself rather than run past the card. */
   .inspector-find-count { margin: 0; min-width: 0; overflow-wrap: anywhere; font-size: var(--db-text-sm); color: var(--db-ink-muted); }
   .inspector-find-line .link-btn { flex: none; font-size: var(--db-text-sm); }
+  /* A narrow panel (the Form panel): the box alone on its row; the line under it says what is listed, then "Show set only" and Clear. */
+  @container db-inspector-filter (max-width: 15.75rem) {
+    .inspector-find-box, .inspector-find-line { display: contents; }
+    .inspector-find-box input { grid-column: 1 / -1; }
+    .inspector-find-count, .inspector-set-only, .inspector-find-line .link-btn { grid-row: 2; align-self: center; margin-top: var(--db-space-1); }
+    .inspector-find-count { grid-column: 1; }
+    .inspector-set-only { grid-column: 2; min-block-size: 1.75rem; }
+    .inspector-find-line .link-btn { grid-column: 3; margin-left: var(--db-space-2); }
+  }
   .inspector-filter input::placeholder, .property-row input::placeholder { color: var(--db-ink-subtle); }
   .inspector-tab {
     appearance: none; display: inline-flex; align-items: center; gap: var(--db-space-2);
@@ -1576,6 +1612,7 @@ ${FORMULA_EDITOR_STYLES}
   /* The filter's Clear: the same small word, in a 44px box that the status line is centred on. */
   :host([data-phone]) .inspector-find-line { align-items: center; }
   :host([data-phone]) .inspector-find-line[data-active] { margin-top: 0; }
+  :host([data-phone]) .inspector-set-only { min-block-size: var(--db-density-control-h, 44px); }
   :host([data-phone]) .inspector-find-line .link-btn:not([hidden]) { display: inline-flex; align-items: center; justify-content: center; min-block-size: 44px; min-inline-size: 44px; }
   :host([data-phone]) .property-help-toggle { position: relative; }
   :host([data-phone]) .property-help-toggle::after { content: ""; position: absolute; inset: -10px; }

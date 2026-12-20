@@ -119,11 +119,15 @@ describe("inspector tabs", () => {
     expect(title.querySelector("[data-inspector-menu]")).not.toBeNull();
     expect(top.querySelector(".inspector-tabs [data-inspector-more]")).toBeNull();
     expect(top.querySelector(".inspector-tabs [data-inspector-menu]")).toBeNull();
-    // The order a Tab press walks: ⋯, the filter box, the tabs.
+    // The order a Tab press walks: ⋯, the filter box, Show set only, the tabs.
     const stops = [...top.querySelectorAll<HTMLElement>("button, input")]
       .filter((stop) => !stop.closest("[hidden]"))
-      .map((stop) => stop.dataset.inspectorTab ?? (stop.matches("[data-inspector-more]") ? "more" : "filter"));
-    expect(stops).toEqual(["more", "filter", "properties", "style", "rules"]);
+      .map((stop) => {
+        if (stop.dataset.inspectorTab) return stop.dataset.inspectorTab;
+        if (stop.matches("[data-inspector-more]")) return "more";
+        return stop.matches("[data-inspector-set-only]") ? "setOnly" : "filter";
+      });
+    expect(stops).toEqual(["more", "filter", "setOnly", "properties", "style", "rules"]);
   });
 
   it("draws the Form panel's ⋯ at the end of its heading's row, its filter above its tabs", async () => {
