@@ -193,6 +193,27 @@ describe("inspector tabs", () => {
     expect(menu().hidden).toBe(true);
   });
 
+  it("closes the ⋯ menu on a click on a tab, the tab already open included", async () => {
+    const element = await mountOn("fullName");
+    const more = (): HTMLButtonElement => inspector(element).querySelector<HTMLButtonElement>("[data-inspector-more]")!;
+    const menu = (): HTMLElement => inspector(element).querySelector<HTMLElement>("[data-inspector-menu]")!;
+    const tab = (id: string): HTMLButtonElement =>
+      inspector(element).querySelector<HTMLButtonElement>(`[role="tablist"] [data-inspector-tab="${id}"]`)!;
+    // The open tab: the panel's markup does not change, so nothing is repainted over the menu.
+    more().click();
+    expect(menu().hidden).toBe(false);
+    tab("properties").click();
+    expect(menu().hidden).toBe(true);
+    expect(more().getAttribute("aria-expanded")).toBe("false");
+    // One click on ⋯ opens it again: the panel and the page agree it was closed.
+    more().click();
+    expect(menu().hidden).toBe(false);
+    tab("rules").click();
+    expect(menu().hidden).toBe(true);
+    expect(more().getAttribute("aria-expanded")).toBe("false");
+    expect(tab("rules").getAttribute("aria-selected")).toBe("true");
+  });
+
   it("commits with Apply and Discard, and says what is not applied", async () => {
     const element = await mountOn("fullName");
     const save = inspector(element).querySelector<HTMLButtonElement>("[data-inspector-save]")!;
