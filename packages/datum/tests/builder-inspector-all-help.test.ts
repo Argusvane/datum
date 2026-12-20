@@ -207,6 +207,49 @@ describe("the ⋯ menu", () => {
   });
 });
 
+describe("the ⋯ menu left open", () => {
+  it("closes when another component is selected, and one press of the ⋯ opens it there", async () => {
+    const element = await mount();
+    await select(element, "fullName");
+    const root = inspector(element);
+    more(root)!.click();
+    expect(menu(root).hidden).toBe(false);
+    await select(element, "country");
+    expect(menu(root).hidden).toBe(true);
+    expect(more(root)!.getAttribute("aria-expanded")).toBe("false");
+    more(root)!.click();
+    expect(menu(root).hidden).toBe(false);
+  });
+
+  it("is not open when the same component is selected again after the selection was cleared", async () => {
+    const element = await mount();
+    const root = await select(element, "fullName");
+    more(root)!.click();
+    element.builder!.controller.select(undefined);
+    await until(() => !more(root));
+    await select(element, "fullName");
+    expect(menu(root).hidden).toBe(true);
+  });
+
+  it("closes on a press anywhere outside the panel, with the same component selected", async () => {
+    const root = await select(await mount(), "fullName");
+    more(root)!.click();
+    document.body.dispatchEvent(new Event("pointerdown", { bubbles: true, composed: true }));
+    expect(menu(root).hidden).toBe(true);
+    expect(more(root)!.getAttribute("aria-expanded")).toBe("false");
+  });
+
+  it("stays open through the press that chooses one of its items, which the click then answers", async () => {
+    const root = await select(await mount(), "fullName");
+    more(root)!.click();
+    item(root)!.dispatchEvent(new Event("pointerdown", { bubbles: true, composed: true }));
+    expect(menu(root).hidden).toBe(false);
+    item(root)!.click();
+    expect(line(root)).not.toBeNull();
+    expect(menu(root).hidden).toBe(true);
+  });
+});
+
 describe("the ⋯ menu's keys", () => {
   it("walk items of both kinds with the arrows, Home and End, wrapping", async () => {
     const root = await select(await mount(), "fullName");

@@ -1313,7 +1313,8 @@ export class DatumBuilderPropertiesElement extends BuilderPanelElement {
   /**
    * The filter's text belongs to the subject it was typed for: another component, or the Form
    * panel on another tree, clears it, so a search does not carry over to what it was not made for.
-   * The same component under a new ID (its own Apply renamed it) keeps it.
+   * The same component under a new ID (its own Apply renamed it) keeps it. The ⋯ menu acts on the
+   * subject it was opened for, so any change of subject closes it.
    */
   private followFilterSubject(controller: BuilderController | undefined, id: string | undefined): void {
     const typedFor = this.filterSubject;
@@ -1321,6 +1322,7 @@ export class DatumBuilderPropertiesElement extends BuilderPanelElement {
     if (!typedFor || (typedFor.controller === controller && typedFor.id === id)) {
       return;
     }
+    this.inspectorMenuOpen = false;
     const renamed =
       typedFor.controller === controller &&
       typedFor.id !== undefined &&
@@ -1632,8 +1634,13 @@ export class DatumBuilderPropertiesElement extends BuilderPanelElement {
   private readonly pressListeners: Array<[string, (event: Event) => void]> = [
     [
       "pointerdown",
-      () => {
+      (event) => {
         this.press = { dragging: false, queued: this.press?.queued ?? [] };
+        // A press inside the panel closes the ⋯ menu by its click, once the item pressed has run.
+        if (this.inspectorMenuOpen && !event.composedPath().includes(this)) {
+          this.inspectorMenuOpen = false;
+          this.syncInspectorMenu();
+        }
       }
     ],
     [
