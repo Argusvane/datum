@@ -11,9 +11,16 @@
  * What the panel draws above the sections (the unknown-type note, hints, notes, a mode's
  * findings, choices and actions) is not listed: it stays drawn whatever a search finds. Nor is
  * a section's or a tab's own line of explanation, or a step's New rule.
+ *
+ * Each entry also says whether it is set: whether the subject stores a value for it, its draft
+ * included, read from what the panel hands over (the configuration, the rules that are on, the
+ * classes on the component), and whether that value is a change not yet applied. "Show set only"
+ * lists the entries that are set.
  */
+import { readPropertyPath } from "../../core/tree/property-path.js";
 import { builderText, type BuilderTextKey, type BuilderTextOptions } from "../logic/builder-texts.js";
-import type { InspectorModel, InspectorSection } from "./inspector-model.js";
+import { cssClassTokens } from "./css-classes.js";
+import { PATTERN_PRESET_PATH, PATTERN_PRESETS, type InspectorModel, type InspectorSection } from "./inspector-model.js";
 
 /**
  * What an entry is: a setting of the model (`field`), one of the about card's rows (`about`),
@@ -51,6 +58,20 @@ export interface InspectorEntry {
    * Required), from the builder's words ({@link INSPECTOR_KEYWORDS}). Empty for most rows.
    */
   keywords: readonly string[];
+  /**
+   * Whether the subject stores a value for it, its draft included. A setting is set when its
+   * property path holds a value in the configuration, empty text being none (a value the draft
+   * puts back as it was, or empties with nothing applied, is removed from it; an applied value
+   * emptied is stored as empty text; neither is set, while an applied tick unticked is stored as
+   * false and is); a rule when it is on; a Style option when one of its
+   * classes is on the component; a row of the panel's own as the panel says. Each thing is set
+   * once: the Format box ("Check the answer as") rather than the Pattern it wrote, the Style
+   * options rather than CSS classes that hold only their classes. The about card's ID and Saves
+   * to, the line to Languages and a row that only says something are never set.
+   */
+  isSet: boolean;
+  /** Whether what it holds differs from what is applied: the draft changed it, set or emptied. */
+  notApplied: boolean;
 }
 
 /** One row of the panel's own, as the panel words it. */
@@ -60,6 +81,12 @@ export interface InspectorIndexRow {
   help?: string | undefined;
   /** The labels of the choices it offers, in order. */
   choices?: readonly string[] | undefined;
+  /** Whether the subject stores a value for it (a rule that is on, a form setting with a value); a field's is read from {@link InspectorIndexInput.stored}. */
+  set?: boolean | undefined;
+  /** Whether the draft holds a change to it not yet applied. */
+  notApplied?: boolean | undefined;
+  /** A Style option's classes: it is set while one of them is on the component. */
+  classes?: readonly string[] | undefined;
 }
 
 /** A section of the panel's own, as the panel draws it. */
@@ -96,6 +123,12 @@ export interface InspectorIndexInput {
   pointer?: { label: string } | undefined;
   /** The builder's words, for a section the model leaves untitled. */
   words?: BuilderTextOptions | undefined;
+  /**
+   * What the subject stores: its configuration with the draft in it (the edited node's), and as
+   * applied. A setting is set when its property path holds a value in the first, and a change not
+   * applied when the two differ there. Absent: no setting is set.
+   */
+  stored?: { configuration: unknown; applied: unknown } | undefined;
 }
 
 /**
@@ -162,12 +195,59 @@ function keywordsOf(kind: InspectorEntryKind, key: string, words: BuilderTextOpt
         .filter((word) => word !== "");
 }
 
+/** Whether two stored values are the same value. */
+function sameValue(a: unknown, b: unknown): boolean {
+  return JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
+}
+
+/** The kinds of row that never hold a value of their own: the about card's, the line to Languages, a row that only says something. */
+const NEVER_SET: ReadonlySet<InspectorEntryKind> = new Set(["about", "pointer", "modeNote"]);
+
+/**
+ * Whether a row is set and whether its value is a change not applied, before each thing is
+ * counted once (see {@link countOnce}): a setting from the stored configuration, a Style option
+ * from the classes on the component, a row of the panel's own as the panel says.
+ */
+function setStateOf(
+  kind: InspectorEntryKind,
+  row: InspectorIndexRow,
+  stored: InspectorIndexInput["stored"]
+): { isSet: boolean; notApplied: boolean } {
+  if (NEVER_SET.has(kind)) {
+    return { isSet: false, notApplied: false };
+  }
+  if (kind === "field") {
+    if (!stored) {
+      return { isSet: false, notApplied: false };
+    }
+    // The Format box stores nothing itself: it reads the Pattern, and is set while that is a preset's.
+    const path = row.key === PATTERN_PRESET_PATH ? "pattern" : row.key;
+    const value = readPropertyPath(stored.configuration, path);
+    const notApplied = !sameValue(value, readPropertyPath(stored.applied, path));
+    if (row.key === PATTERN_PRESET_PATH) {
+      return { isSet: PATTERN_PRESETS.some((preset) => preset.pattern === value), notApplied };
+    }
+    // Empty text is no value: a value the component had, once emptied, is stored empty, and is not set.
+    return { isSet: value !== undefined && value !== null && value !== "", notApplied };
+  }
+  if (kind === "styleOption" && row.classes !== undefined) {
+    const on = new Set(cssClassTokens(readPropertyPath(stored?.configuration, "cssClass")));
+    const applied = new Set(cssClassTokens(readPropertyPath(stored?.applied, "cssClass")));
+    return {
+      isSet: row.classes.some((name) => on.has(name)),
+      notApplied: row.classes.some((name) => on.has(name) !== applied.has(name))
+    };
+  }
+  return { isSet: row.set === true, notApplied: row.notApplied === true };
+}
+
 function entryOf(
   kind: InspectorEntryKind,
   tab: InspectorEntryTab,
   section: { id: string; label: string },
   row: InspectorIndexRow,
-  words: BuilderTextOptions | undefined
+  words: BuilderTextOptions | undefined,
+  stored: InspectorIndexInput["stored"]
 ): InspectorEntry {
   return {
     kind,
@@ -178,8 +258,36 @@ function entryOf(
     label: row.label,
     ...(row.help !== undefined && row.help !== "" ? { help: row.help } : {}),
     choices: row.choices ?? [],
-    keywords: keywordsOf(kind, row.key, words)
+    keywords: keywordsOf(kind, row.key, words),
+    ...setStateOf(kind, row, stored)
   };
+}
+
+/**
+ * Each thing set once. A Pattern a preset wrote is set as the Format box ("Check the answer as"),
+ * not as itself; CSS classes that hold only classes the Style options offer are set as those
+ * options, not as the box. The box itself still shows what is stored.
+ */
+function countOnce(
+  entries: InspectorEntry[],
+  stored: InspectorIndexInput["stored"],
+  styleClasses: ReadonlySet<string>
+): InspectorEntry[] {
+  const field = (key: string): InspectorEntry | undefined =>
+    entries.find((entry) => entry.kind === "field" && entry.key === key);
+  const preset = field(PATTERN_PRESET_PATH);
+  const pattern = field("pattern");
+  if (preset?.isSet && pattern) {
+    pattern.isSet = false;
+  }
+  const classes = field("cssClass");
+  if (classes?.isSet) {
+    const tokens = cssClassTokens(readPropertyPath(stored?.configuration, "cssClass"));
+    if (tokens.length > 0 && tokens.every((name) => styleClasses.has(name))) {
+      classes.isSet = false;
+    }
+  }
+  return entries;
 }
 
 /** A model section's rows, each a setting; a value map the panel has nothing to draw for is left out, as the panel leaves it. */
@@ -207,7 +315,7 @@ export function buildInspectorIndex(input: InspectorIndexInput): InspectorEntry[
     tab: InspectorEntryTab,
     section: { id: string; label: string },
     row: InspectorIndexRow
-  ): InspectorEntry => entryOf(kind, tab, section, row, input.words);
+  ): InspectorEntry => entryOf(kind, tab, section, row, input.words, input.stored);
   const model = input.model !== undefined && input.model.mode !== "none" ? input.model : undefined;
   // The Style tab holds its sections only while the subject offers the tab; otherwise they stay on Field.
   const tabOf = (section: InspectorSection): InspectorEntryTab =>
@@ -232,6 +340,8 @@ export function buildInspectorIndex(input: InspectorIndexInput): InspectorEntry[
     });
 
   const out: InspectorEntry[] = [];
+  // The classes the Style options offer, while the Style tab lists them.
+  const styleClasses = new Set<string>();
   for (const tab of input.tabs) {
     if (tab === "properties") {
       out.push(...input.about.map((row) => entry("about", tab, { id: "about", label: "" }, row)));
@@ -246,6 +356,11 @@ export function buildInspectorIndex(input: InspectorIndexInput): InspectorEntry[
     } else if (tab === "style") {
       const options = input.styleOptions;
       if (options) {
+        for (const row of options.rows) {
+          for (const name of row.classes ?? []) {
+            styleClasses.add(name);
+          }
+        }
         out.push(
           ...options.rows.map((row) => entry("styleOption", tab, { id: "styleOptions", label: options.label }, row))
         );
@@ -261,7 +376,7 @@ export function buildInspectorIndex(input: InspectorIndexInput): InspectorEntry[
       );
     }
   }
-  return out;
+  return countOnce(out, input.stored, styleClasses);
 }
 
 /** What a search across the tabs found: the rows it finds by name, then the rest it finds at all, each in panel order. */

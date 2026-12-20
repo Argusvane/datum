@@ -2515,6 +2515,38 @@ describe("the Step view's inspector (forms and steps)", () => {
     );
   });
 
+  it("keeps Take it off this step in reach while Show set only is on, from any tab and on the next placement", async () => {
+    const rig = await stepRig();
+    await selectPlacement(rig);
+    const root = properties(rig.element);
+    const setOnly = (): HTMLButtonElement => root.querySelector<HTMLButtonElement>("[data-inspector-set-only]")!;
+    for (const tab of ["properties", "style", "rules"]) {
+      if (setOnly().getAttribute("aria-pressed") === "true") {
+        setOnly().click();
+      }
+      root.querySelector<HTMLButtonElement>(`[data-inspector-tab="${tab}"]`)!.click();
+      setOnly().click();
+      expect(root.querySelector<HTMLElement>(".inspector-tabs")!.hidden, tab).toBe(true);
+      expect(root.querySelector(".inspector-body > .inspector-found"), tab).not.toBeNull();
+      expect(takeOffButton(rig.element), tab).not.toBeNull();
+      expect(takeOffButton(rig.element)!.closest("[hidden]"), tab).toBeNull();
+    }
+    // Still on after the step itself is selected and the placement again, its action with it.
+    rig.journey().select(rig.pageNode("about").id);
+    await until(() => root.querySelector('[data-prop="pageId"]'));
+    expect(setOnly().getAttribute("aria-pressed")).toBe("true");
+    await selectPlacement(rig);
+    expect(setOnly().getAttribute("aria-pressed")).toBe("true");
+    expect(root.querySelector<HTMLElement>(".inspector-tabs")!.hidden).toBe(true);
+    takeOffButton(rig.element)!.click();
+    await until(
+      () =>
+        !(rig.pageNode("about").children?.content ?? []).some(
+          (node) => node.type === "journey-field" && node.configuration?.componentId === "fullName"
+        )
+    );
+  });
+
   it("a placement selected on the step opens the form field's inspector, on the form's controller, with Take it off this step", async () => {
     const rig = await stepRig();
     const placementId = rig.placement("about", "fullName");

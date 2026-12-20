@@ -7,8 +7,9 @@ import { styleOptionRows, styleOptionsHtml } from "../../form-engine/builder/web
 import type { BuilderTextOptions } from "../../form-engine/builder/logic/builder-texts.js";
 
 /*
- * The Style options a search lists are the ones the Style tab draws, worded the same way: each
- * case draws the options, reads back what the tab shows, and compares it with the rows.
+ * The Style options a search lists are the ones the Style tab draws, worded the same way and with
+ * the classes the tab's boxes put on: each case draws the options, reads back what the tab shows,
+ * and compares it with the rows.
  */
 
 type Choices = Parameters<typeof styleOptionsHtml>[0];
@@ -32,15 +33,15 @@ function drawn(view: Choices, words?: BuilderTextOptions) {
           key: `option:${input.dataset.styleOption}`,
           label: text(part.querySelector(".style-option-text > span")),
           help: help === "" ? undefined : help,
-          choices: []
+          choices: [],
+          classes: [input.dataset.styleOption]
         }
       ];
     }
     if (part.matches("fieldset[data-style-group]")) {
       // The members, without the Default that clears the group.
-      const members = [...part.querySelectorAll<HTMLInputElement>("input[data-style-option]")].map((input) =>
-        input.closest("label")!
-      );
+      const inputs = [...part.querySelectorAll<HTMLInputElement>("input[data-style-option]")];
+      const members = inputs.map((input) => input.closest("label")!);
       const help = members
         .map((member) => text(member.querySelector(".style-option-help")))
         .filter((said) => said !== "")
@@ -50,7 +51,8 @@ function drawn(view: Choices, words?: BuilderTextOptions) {
           key: `group:${(part as HTMLElement).dataset.styleGroup}`,
           label: text(part.querySelector("legend")),
           help: help === "" ? undefined : help,
-          choices: members.map((member) => text(member.querySelector(".style-option-text > span")))
+          choices: members.map((member) => text(member.querySelector(".style-option-text > span"))),
+          classes: inputs.map((input) => input.dataset.styleOption)
         }
       ];
     }
@@ -73,7 +75,7 @@ describe("the Style options a search lists", () => {
     const rows = styleOptionRows(view);
     expect(rows).toEqual(drawn(view));
     expect(rows!.rows.map((row) => row.key)).toEqual(["option:x-wide", "option:x-quiet"]);
-    expect(rows!.rows[0]).toMatchObject({ label: "Wide", help: "Full width.", choices: [] });
+    expect(rows!.rows[0]).toMatchObject({ label: "Wide", help: "Full width.", choices: [], classes: ["x-wide"] });
   });
 
   it("lists a group with one class offered as a toggle, not under the group's label", () => {
@@ -87,7 +89,9 @@ describe("the Style options a search lists", () => {
     };
     const rows = styleOptionRows(view);
     expect(rows).toEqual(drawn(view));
-    expect(rows!.rows).toEqual([{ key: "option:x-narrow", label: "Narrow", help: "Half width.", choices: [] }]);
+    expect(rows!.rows).toEqual([
+      { key: "option:x-narrow", label: "Narrow", help: "Half width.", choices: [], classes: ["x-narrow"] }
+    ]);
   });
 
   it("lists a group under the binding's own label, with its members as choices and their help together", () => {
@@ -110,9 +114,10 @@ describe("the Style options a search lists", () => {
         key: "group:x-width",
         label: "Width",
         help: "Half width. Edge to edge.",
-        choices: ["Narrow", "Wide", "Full"]
+        choices: ["Narrow", "Wide", "Full"],
+        classes: ["x-narrow", "x-wide", "x-full"]
       },
-      { key: "group:y-set", label: "Choose one", help: undefined, choices: ["A", "B"] }
+      { key: "group:y-set", label: "Choose one", help: undefined, choices: ["A", "B"], classes: ["y-a", "y-b"] }
     ]);
   });
 

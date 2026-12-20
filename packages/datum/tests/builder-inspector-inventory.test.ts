@@ -586,11 +586,13 @@ describe("the inspector index the panel gathers", () => {
       label: "Visible when"
     });
     // Everyday words where a setting has them, in the builder's own words; none where it has none;
-    // and nothing about what is set.
+    // and whether it is set: the Label stored, CSS classes not, a rule that is off not.
     expect(find("hiddenValueBehavior").keywords).toEqual(["hide", "show", "visible", "conditional"]);
     expect(find("visibleWhen").keywords).toEqual(["hide", "hidden", "show", "conditional"]);
     expect(find("cssClass").keywords).toEqual([]);
-    expect(entries.some((entry) => "isSet" in entry)).toBe(false);
+    expect(find("label").isSet).toBe(true);
+    expect(find("cssClass").isSet).toBe(false);
+    expect(find("visibleWhen").isSet).toBe(false);
 
     const box = await select(element, "box");
     await (async () => {

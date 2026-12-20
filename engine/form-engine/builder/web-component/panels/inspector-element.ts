@@ -43,6 +43,7 @@ import {
   isInspectorQuery,
   searchInspector,
   searchWords,
+  type InspectorEntry,
   type InspectorEntryTab,
   type InspectorIndexInput,
   type InspectorIndexSection,
@@ -124,6 +125,7 @@ import {
   mountFormulaEditors,
   refreshRuleLive,
   ruleDescriptorsFor,
+  ruleSetState,
   rulesTabOptions,
   unmountFormulaEditors,
   waysOf,
@@ -237,10 +239,15 @@ const FILTER_ROWS = 8;
 
 /** What the filter does on this paint (see the element's `findState`). */
 interface InspectorFindState {
-  /** Whether the filter box is drawn: the subject has rows enough, on a tab (not the JSON view). */
+  /** Whether the filter box is drawn, with "Show set only": the subject has rows enough, on a tab (not the JSON view). */
   offered: boolean;
-  /** What the filter finds, while its text is long enough to search by; drawn in place of the tab. */
+  /**
+   * What the body lists in place of the tab: what the filter finds, while its text is long enough
+   * to search by, among what is set while "Show set only" is on.
+   */
   found: InspectorSearchResult | undefined;
+  /** While "Show set only" lists what is set: how many rows it lists, and how many of those hold a change not applied. */
+  setOnly: { listed: number; notApplied: number } | undefined;
 }
 
 /** One mode's rows on the Form panel, as the shell hands them over. */
@@ -620,6 +627,17 @@ export class DatumBuilderPropertiesElement extends BuilderPanelElement {
   private findMoreOpen: { words: string; open: boolean } | undefined;
   /** Whether the body as last drawn shows what the filter finds rather than a tab: the top block is then drawn whatever the tab. */
   private findShownValue = false;
+  /**
+   * Whether "Show set only" is on: the body lists what the subject has set, on every tab, in
+   * place of the open tab. It stays on from one subject to the next; the JSON view turns it off.
+   */
+  private setOnlyValue = false;
+  /**
+   * The rows "Show set only" has listed since it was turned on for this subject, by `kind:key`: a
+   * row whose value is cleared stays in the list, under the author's cursor, until they leave the
+   * view (turn it off, or select something else).
+   */
+  private setOnlyListed = new Set<string>();
   private rulesState: RulesWorkingState = emptyRulesState("");
   /** Where the Rules tab's rules come from; see {@link ruleSource}. */
   private ruleSourceValue: BuilderModeRules | undefined;
@@ -903,6 +921,9 @@ export class DatumBuilderPropertiesElement extends BuilderPanelElement {
     const text = (key: BuilderTextKey): string => builderText(key, undefined, words);
     const isRoot = id === controller.rootId();
     const parts = this.inspectorParts();
+    // Whether a value in the draft differs from the applied one.
+    const changed = (draft: unknown, applied: unknown): boolean =>
+      JSON.stringify(draft ?? null) !== JSON.stringify(applied ?? null);
     const managed = new Set(this.managedSettingsValue);
     const hiddenChoices = hiddenPartChoices(node.type, parts);
     // The model as the Field and Style tabs draw it: no On paper without its part, no choice a
@@ -940,17 +961,30 @@ export class DatumBuilderPropertiesElement extends BuilderPanelElement {
     // The form root's own sections after the model's, each where the paint draws it.
     const formSections: InspectorIndexSection[] = [];
     if (isRoot && this.primaryValue) {
-      if (controller.draftIdentity()) {
+      const identity = controller.draftIdentity();
+      if (identity) {
+        const applied = controller.identity();
+        const identityRow = (field: "id" | "version" | "schemaVersion", label: BuilderTextKey) => ({
+          key: `identity.${field}`,
+          label: text(label),
+          set: identity[field] !== "",
+          notApplied: changed(identity[field], applied?.[field])
+        });
         formSections.push({
           id: "identity",
           label: text("identity.title"),
           rows: [
-            { key: "identity.id", label: text("identity.formId") },
-            { key: "identity.version", label: text("identity.version") },
-            { key: "identity.schemaVersion", label: text("identity.schemaVersion") }
+            identityRow("id", "identity.formId"),
+            identityRow("version", "identity.version"),
+            identityRow("schemaVersion", "identity.schemaVersion")
           ]
         });
       }
+      // The Formulas and Browser assistants rows are stored on the root, as its other settings are.
+      const rootSetting = (path: string) => ({
+        set: controller.draftProperty(id, path) !== undefined,
+        notApplied: changed(controller.draftProperty(id, path), controller.getProperty(id, path))
+      });
       if (parts.formulas) {
         const value = formulaErrorsOf(controller.draftProperty(controller.rootId(), "formulaErrors"));
         formSections.push({
@@ -961,7 +995,8 @@ export class DatumBuilderPropertiesElement extends BuilderPanelElement {
               key: "formulaErrors",
               label: text("settings.formulaErrors.label"),
               help: formulaErrorsHint(value, words),
-              choices: FORMULA_ERRORS_CHOICES.map((choice) => text(`settings.formulaErrors.${choice}`))
+              choices: FORMULA_ERRORS_CHOICES.map((choice) => text(`settings.formulaErrors.${choice}`)),
+              ...rootSetting("formulaErrors")
             }
           ]
         });
@@ -972,12 +1007,13 @@ export class DatumBuilderPropertiesElement extends BuilderPanelElement {
         label: text("settings.agentTools.title"),
         rows: [
           managed.has("agentTools")
-            ? { key: "agentTools", label: text("settings.agentTools.label") }
+            ? { key: "agentTools", label: text("settings.agentTools.label"), ...rootSetting("agentTools") }
             : {
                 key: "agentTools",
                 label: text("settings.agentTools.label"),
                 help: `${assistantsHint(assistants, words)} ${text("settings.agentTools.hint")}`,
-                choices: ASSISTANTS_CHOICES.map((choice) => text(`settings.agentTools.${choice}`))
+                choices: ASSISTANTS_CHOICES.map((choice) => text(`settings.agentTools.${choice}`)),
+                ...rootSetting("agentTools")
               }
         ]
       });
@@ -986,12 +1022,18 @@ export class DatumBuilderPropertiesElement extends BuilderPanelElement {
       ? this.shownModeSettings().map((group) => ({
           id: `mode-${group.mode}`,
           label: group.title,
-          rows: group.rows.map((row) => ({
-            key: row.id,
-            label: row.label,
-            help: [row.description, row.note].filter((said) => said !== undefined && said !== "").join(" "),
-            choices: row.choices.map((choice) => choice.label)
-          })),
+          rows: group.rows.map((row) => {
+            // A mode's row holds its value as a word: set while it has one.
+            const value = controller.draftRootSetting(row);
+            return {
+              key: row.id,
+              label: row.label,
+              help: [row.description, row.note].filter((said) => said !== undefined && said !== "").join(" "),
+              choices: row.choices.map((choice) => choice.label),
+              set: value !== "",
+              notApplied: value !== row.get()
+            };
+          }),
           notes: (group.readOnlyRows ?? []).map((row) => ({ key: row.id, label: row.label, help: row.note }))
         }))
       : [];
@@ -1002,7 +1044,8 @@ export class DatumBuilderPropertiesElement extends BuilderPanelElement {
       ? ruleDescriptorsFor(this.internals, node.type, id).map((descriptor) => ({
           key: descriptor.key,
           label: descriptor.label,
-          help: descriptor.description
+          help: descriptor.description,
+          ...ruleSetState(this.internals, id, descriptor)
         }))
       : [];
     const styleOptions = tabs.includes("style")
@@ -1022,11 +1065,21 @@ export class DatumBuilderPropertiesElement extends BuilderPanelElement {
       modeSettings,
       rules,
       ...(ways
-        ? { ways: ways.rows.map((row, index) => ({ key: `way:${index}`, label: row.title, help: row.reads })) }
+        ? {
+            // A way that is a rule of the step's is set; the fall-through ("Otherwise") is none.
+            ways: ways.rows.map((row, index) => ({
+              key: `way:${index}`,
+              label: row.title,
+              help: row.reads,
+              set: row.open !== undefined
+            }))
+          }
         : {}),
       ...(styleOptions ? { styleOptions } : {}),
       ...(coverage.length > 0 ? { pointer: { label: translationPointerText(coverage, words) } } : {}),
-      words
+      words,
+      // What the subject stores, the draft in it, and as applied: what "Show set only" lists.
+      stored: { configuration: node.configuration, applied: controller.snapshotNode(id)?.configuration }
     };
   }
 
@@ -1040,10 +1093,26 @@ export class DatumBuilderPropertiesElement extends BuilderPanelElement {
     const input = this.tab === "json" ? undefined : this.inspectorIndexInput();
     const entries = input ? buildInspectorIndex(input) : [];
     const offered = entries.length >= FILTER_ROWS;
+    const searching = offered && isInspectorQuery(this.propertyFilter);
+    if (!offered || !this.setOnlyValue) {
+      return {
+        offered,
+        found: searching ? searchInspector(entries, this.propertyFilter) : undefined,
+        setOnly: undefined
+      };
+    }
+    // What is set, and what was while the view has been on: a row is not taken away under the cursor.
+    const key = (entry: InspectorEntry): string => `${entry.kind}:${entry.key}`;
+    for (const entry of entries) {
+      if (entry.isSet) {
+        this.setOnlyListed.add(key(entry));
+      }
+    }
+    const listed = entries.filter((entry) => this.setOnlyListed.has(key(entry)));
     return {
       offered,
-      found:
-        offered && isInspectorQuery(this.propertyFilter) ? searchInspector(entries, this.propertyFilter) : undefined
+      found: searching ? searchInspector(listed, this.propertyFilter) : { byName: listed, byHelp: [] },
+      setOnly: { listed: listed.length, notApplied: listed.filter((entry) => entry.notApplied).length }
     };
   }
 
@@ -1056,12 +1125,16 @@ export class DatumBuilderPropertiesElement extends BuilderPanelElement {
     if (!find.offered) {
       return "";
     }
+    const searching = isInspectorQuery(this.propertyFilter);
     return `<div class="inspector-filter">
-          <input type="search" data-property-filter placeholder="${esc(this.words.text("inspector.filter.placeholder"))}"
-            aria-label="${esc(this.words.text("inspector.filter.label"))}" value="${esc(this.propertyFilter)}" />
+          <div class="inspector-find-box">
+            <input type="search" data-property-filter placeholder="${esc(this.words.text("inspector.filter.placeholder"))}"
+              aria-label="${esc(this.words.text("inspector.filter.label"))}" value="${esc(this.propertyFilter)}" />
+            <button type="button" class="inspector-set-only" data-inspector-set-only aria-pressed="${this.setOnlyValue}">${esc(this.words.text("inspector.setOnly.toggle"))}</button>
+          </div>
           <div class="inspector-find-line"${find.found ? " data-active" : ""}>
             <p class="inspector-find-count" role="status" data-inspector-find-count>${esc(this.findStatusText(find))}</p>
-            <button type="button" class="link-btn" data-inspector-find-clear${find.found ? "" : " hidden"}>${esc(this.words.text("common.clear"))}</button>
+            <button type="button" class="link-btn" data-inspector-find-clear${searching ? "" : " hidden"}>${esc(this.words.text("common.clear"))}</button>
           </div>
         </div>`;
   }
@@ -1082,6 +1155,16 @@ export class DatumBuilderPropertiesElement extends BuilderPanelElement {
     if (!found) {
       return "";
     }
+    // "Show set only" with no search: how many rows it lists, and how many hold a change not applied.
+    const set = find.setOnly;
+    if (set && !isInspectorQuery(this.propertyFilter)) {
+      if (set.listed === 0) {
+        return this.words.text("inspector.setOnly.none");
+      }
+      return set.notApplied > 0
+        ? this.words.plural("inspector.setOnly.countNotApplied", set.listed, { notApplied: set.notApplied })
+        : this.words.plural("inspector.setOnly.count", set.listed);
+    }
     const count = found.byName.length > 0 ? found.byName.length : found.byHelp.length;
     return count > 0
       ? this.words.plural("inspector.find.count", count)
@@ -1094,6 +1177,9 @@ export class DatumBuilderPropertiesElement extends BuilderPanelElement {
    */
   private syncFindHead(find: InspectorFindState): void {
     this.root.querySelector<HTMLElement>(".inspector-tabs")?.toggleAttribute("hidden", find.found !== undefined);
+    this.root
+      .querySelector<HTMLElement>("[data-inspector-set-only]")
+      ?.setAttribute("aria-pressed", String(this.setOnlyValue));
     const line = this.root.querySelector<HTMLElement>(".inspector-find-line");
     if (!line) {
       return;
@@ -1104,7 +1190,29 @@ export class DatumBuilderPropertiesElement extends BuilderPanelElement {
     if (count && count.textContent !== text) {
       count.textContent = text;
     }
-    line.querySelector<HTMLElement>("[data-inspector-find-clear]")?.toggleAttribute("hidden", find.found === undefined);
+    line
+      .querySelector<HTMLElement>("[data-inspector-find-clear]")
+      ?.toggleAttribute("hidden", !isInspectorQuery(this.propertyFilter));
+  }
+
+  /**
+   * "Show set only", pressed: on, the body lists what the subject has set, on every tab, in place
+   * of the open tab; off, the tab is back. Only the body is drawn again, so the button keeps focus.
+   */
+  private toggleSetOnly(): void {
+    this.setOnlyValue = !this.setOnlyValue;
+    this.setOnlyListed.clear();
+    this.paintBody();
+  }
+
+  /**
+   * The status line under the filter, put in step after a live write while "Show set only" lists
+   * what is set: a keystroke paints nothing, but how many listed rows are changes not applied moves.
+   */
+  private refreshSetOnlyStatus(): void {
+    if (this.findShownValue && this.setOnlyValue && !isInspectorQuery(this.propertyFilter)) {
+      this.syncFindHead(this.findState());
+    }
   }
 
   /**
@@ -1112,7 +1220,7 @@ export class DatumBuilderPropertiesElement extends BuilderPanelElement {
    * its focus, caret and composition. Text too short to search by, before and after, draws nothing.
    */
   private setFilterText(text: string): void {
-    const searched = this.findShownValue;
+    const searched = this.findShownValue && (!this.setOnlyValue || isInspectorQuery(this.propertyFilter));
     this.propertyFilter = text;
     if (!isInspectorQuery(text)) {
       this.findMoreOpen = undefined;
@@ -1151,6 +1259,8 @@ export class DatumBuilderPropertiesElement extends BuilderPanelElement {
     if (!renamed) {
       this.propertyFilter = "";
       this.findMoreOpen = undefined;
+      // "Show set only" stays on, its list starting afresh with what this subject has set.
+      this.setOnlyListed.clear();
     }
   }
 
@@ -1550,6 +1660,7 @@ export class DatumBuilderPropertiesElement extends BuilderPanelElement {
         if (!!this.ctrl?.hasPendingChanges(typing.nodeId) !== this.footerDirty) {
           refreshFooterLive(this.internals, typing.nodeId);
         }
+        this.refreshSetOnlyStatus();
         return;
       }
       const live = this.liveRuleWrite;
@@ -1560,6 +1671,7 @@ export class DatumBuilderPropertiesElement extends BuilderPanelElement {
         // change is compared against the state this one left.
         this.subjectKey = key;
         refreshRuleLive(this.internals, live.nodeId, live.key);
+        this.refreshSetOnlyStatus();
         return;
       }
     }
@@ -1604,10 +1716,12 @@ export class DatumBuilderPropertiesElement extends BuilderPanelElement {
 
   /**
    * The markup inside `.inspector-body`: the open tab's content, with what a mode draws above it;
-   * or, while the filter finds (`found`), what it finds on every tab, the same block above it.
+   * or, while the filter finds or "Show set only" lists (`find.found`), those rows from every tab,
+   * the same block above them.
    */
-  private bodyHtml(inputs: InspectorBodyInputs, found?: InspectorSearchResult): string {
+  private bodyHtml(inputs: InspectorBodyInputs, find?: InspectorFindState): string {
     const { controller, committedId, model, node, treeView, isRoot, problems, hasRules, draftIdentity } = inputs;
+    const found = find?.found;
     // Read by the parts above the tab (a mode's findings, choices and actions), drawn while a search is.
     this.findShownValue = found !== undefined;
     const words = this.wordsFor(undefined);
@@ -1701,7 +1815,8 @@ export class DatumBuilderPropertiesElement extends BuilderPanelElement {
                         moreOpen:
                           this.findMoreOpen?.words === this.findWords()
                             ? this.findMoreOpen.open
-                            : found.byName.length === 0
+                            : found.byName.length === 0,
+                        ...(find.setOnly ? { setOnly: { searched: isInspectorQuery(this.propertyFilter) } } : {})
                       }
                     }
                   : {}),
@@ -1849,11 +1964,13 @@ export class DatumBuilderPropertiesElement extends BuilderPanelElement {
       this.tab = "properties";
     }
     this.followFilterSubject(controller, committedId);
-    // The JSON view has no filter, and what was typed before it goes: a tab picked from it opens
-    // on its own rows, not on a search out of sight.
+    // The JSON view has no filter, and what was typed before it goes, "Show set only" with it: a
+    // tab picked from it opens on its own rows, not on a search out of sight.
     if (this.tab === "json") {
       this.propertyFilter = "";
       this.findMoreOpen = undefined;
+      this.setOnlyValue = false;
+      this.setOnlyListed.clear();
     }
     const find = this.findState();
 
@@ -1967,7 +2084,7 @@ export class DatumBuilderPropertiesElement extends BuilderPanelElement {
         </div>
         </div>
         <div class="inspector-body">
-          ${this.bodyHtml(inputs, find.found)}
+          ${this.bodyHtml(inputs, find)}
         </div>
         ${footerHtml(this.internals, controller, committedId, node, isRoot, problems)}
         <div class="sr-status" role="status" aria-live="polite" data-inspector-status></div>
@@ -2020,10 +2137,16 @@ export class DatumBuilderPropertiesElement extends BuilderPanelElement {
 
   /**
    * What the body shows, for keeping its scroll across a paint: whose rows, on which tab, or what
-   * a search found them by. A new search starts at the top, as another tab does.
+   * a search found them by, and whether only what is set. A new search starts at the top, as
+   * another tab does.
    */
   private viewKey(committedId: string | undefined, find: InspectorFindState): string {
-    return JSON.stringify([committedId ?? null, this.tab, find.found ? this.propertyFilter.trim() : null]);
+    return JSON.stringify([
+      committedId ?? null,
+      this.tab,
+      find.found ? this.propertyFilter.trim() : null,
+      find.setOnly !== undefined
+    ]);
   }
 
   /**
@@ -2046,7 +2169,7 @@ export class DatumBuilderPropertiesElement extends BuilderPanelElement {
     this.formulaContextMemo = undefined;
     const inputs = this.bodyInputs(this.ctrl, committedId);
     const find = this.findState();
-    const markup = this.bodyHtml(inputs, find.found);
+    const markup = this.bodyHtml(inputs, find);
     // Focus is put back only when it was in the body; a box outside it is never touched.
     const focusSnapshot = body.contains(this.root.activeElement) ? captureFocus(this.root) : undefined;
     const jsonLifted = liftJsonViewer(this.internals);
@@ -2289,9 +2412,16 @@ export class DatumBuilderPropertiesElement extends BuilderPanelElement {
     let element = problemElement(this.internals, target);
     if (this.findShownValue && (!element || element.closest("[hidden]"))) {
       // What the filter found does not show the box (or keeps it under the folded help line):
-      // the filter goes, and the box is found on its tab.
+      // the filter goes, and the box is found on its tab, or among what is set.
       this.propertyFilter = "";
       this.findMoreOpen = undefined;
+      this.paint();
+      element = problemElement(this.internals, target);
+    }
+    if (this.setOnlyValue && this.findShownValue && !element) {
+      // Not among what is set either (the ID, which is never listed): "Show set only" goes too.
+      this.setOnlyValue = false;
+      this.setOnlyListed.clear();
       this.paint();
       element = problemElement(this.internals, target);
     }
@@ -2434,6 +2564,7 @@ export class DatumBuilderPropertiesElement extends BuilderPanelElement {
       box.value = typeof value === "string" ? value : "";
     }
     controller.setDraftProperty(nodeId, "cssClass", value);
+    this.refreshSetOnlyStatus();
   }
 
   /** The author left a plain box typed in live: the draft is written once more, plainly, so every listener catches up. */
@@ -2622,6 +2753,11 @@ export class DatumBuilderPropertiesElement extends BuilderPanelElement {
       if (clearFile !== undefined && clearNode) {
         fileErrors(this.internals, clearNode).delete(clearFile);
         this.ctrl?.setDraftProperty(clearNode, clearFile, undefined);
+        return;
+      }
+      // "Show set only": the body lists what is set, or the open tab again; focus stays on the button.
+      if (target.closest("[data-inspector-set-only]")) {
+        this.toggleSetOnly();
         return;
       }
       // The filter's Clear: the text goes, the open tab is back, and focus stays in the box.

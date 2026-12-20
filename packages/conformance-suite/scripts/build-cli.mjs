@@ -39,7 +39,12 @@ const dist = join(root, "dist");
 // Raised to 2,300,000 when the builder's Journeys mode, PDF mode and the journey diagnostics were split
 // into modules (#259, #260, #261): the extra module boundaries cost 1,470 bytes minified over the
 // 2,288,998 measured before them, with no new code or dependency. Measured 2,290,431 bytes.
-const SIZE_BUDGET_BYTES = 2_300_000;
+// Raised to 2,340,000 for the builder's inspector work (its filter across every tab, "Show set only"): the
+// suite reaches the engine through its one entry, which carries the builder's stylesheet and words (about
+// 61 KB and 67 KB of this bundle), so styles and words added to the builder's panels grow it with no new
+// code or dependency of the suite's. Measured 2,298,716 bytes before "Show set only" and 2,301,687 with
+// it; the budget is that plus about 32 KB of headroom, as at first.
+const SIZE_BUDGET_BYTES = 2_340_000;
 
 // Built beside the final files and renamed over them (a rename replaces atomically), so a test or a
 // pack running at the same moment never finds dist/index.mjs missing.

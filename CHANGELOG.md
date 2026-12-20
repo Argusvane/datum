@@ -10,6 +10,18 @@ release across npm, Maven Central and PyPI. 0.1.0, 0.2.0, 0.3.0 and 0.4.0 are pu
 
 ## [Unreleased]
 
+### Added
+
+- Builder: a "Show set only" toggle beside the filter box in the properties panel and the Form panel. With it on,
+  the tabs step aside and the panel lists only the settings that hold a value, the rules that are on and the Style
+  options that are chosen, from every tab, each under its tab and section ("Field · Content") and editable there.
+  A Look is listed in place of the CSS classes it writes, and "Check the answer as" in place of the pattern it
+  fills in. A line under the box says how many are set, and how many of them are not applied yet, or "Nothing set
+  yet." A setting you clear stays listed until you turn the toggle off or select something else, so it does not
+  vanish while you work on it; an empty box is not listed after that, while a tick you take off one that was
+  applied is (the form stores it as off). The toggle stays on when you select something else; text typed in the filter box narrows the
+  list further. In the narrower Form panel the toggle sits on the line under the box.
+
 ### Changed
 
 - Builder: Escape no longer throws away the edits waiting in the properties panel, the Form panel or the Header &

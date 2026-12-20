@@ -153,6 +153,11 @@ The filter's own lines are builder texts too:
 - `inspector.find.lookedIn`: "Looked in {tabs}.", the subject's tabs as a list.
 - `inspector.find.where`: "{tab} · {section}", the heading over what it finds.
 - `inspector.find.more`: "Also in choices or help ({count})".
+- `inspector.setOnly.toggle`: "Show set only", the toggle beside the filter box.
+- `inspector.setOnly.count.one` and `inspector.setOnly.count.other`: "{count} set".
+- `inspector.setOnly.countNotApplied.one` and `inspector.setOnly.countNotApplied.other`: "{count} set, includes {notApplied} not applied".
+- `inspector.setOnly.none`: "Nothing set yet."
+- `inspector.setOnly.lookedIn`: "Looked at what is set on {tabs}.", when the filter's text finds nothing among what is set.
 
 ## Driving the builder from the page
 
