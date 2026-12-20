@@ -379,6 +379,33 @@ export function buildInspectorIndex(input: InspectorIndexInput): InspectorEntry[
   return countOnce(out, input.stored, styleClasses);
 }
 
+/** What a folded section says of itself: the names of its rows that are set, and of every row it holds. */
+export interface InspectorSectionSummary {
+  /** The rows in it that are set ({@link InspectorEntry.isSet}), in panel order. */
+  set: string[];
+  /** Every row in it, in panel order. */
+  holds: string[];
+}
+
+/**
+ * What the section `sectionId` on `tab` holds and has set, by the rows' names, in the order the
+ * panel draws them. The line pointing to Languages is not a row of its own and is left out. A
+ * section the index does not list holds nothing.
+ */
+export function sectionSummary(
+  entries: readonly InspectorEntry[],
+  tab: InspectorEntryTab,
+  sectionId: string
+): InspectorSectionSummary {
+  const rows = entries.filter(
+    (entry) => entry.tab === tab && entry.sectionId === sectionId && entry.kind !== "pointer"
+  );
+  return {
+    set: rows.filter((entry) => entry.isSet).map((entry) => entry.label),
+    holds: rows.map((entry) => entry.label)
+  };
+}
+
 /** What a search across the tabs found: the rows it finds by name, then the rest it finds at all, each in panel order. */
 export interface InspectorSearchResult {
   /** Every word of the search is in the row's name or its everyday words. */

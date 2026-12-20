@@ -43,11 +43,13 @@ import {
   isInspectorQuery,
   searchInspector,
   searchWords,
+  sectionSummary,
   type InspectorEntry,
   type InspectorEntryTab,
   type InspectorIndexInput,
   type InspectorIndexSection,
-  type InspectorSearchResult
+  type InspectorSearchResult,
+  type InspectorSectionSummary
 } from "../../property-editor/inspector-index-model.js";
 import { cssClassTokens } from "../../property-editor/css-classes.js";
 import { renderIcon } from "../../../render/icons/icon-set.js";
@@ -59,6 +61,7 @@ import {
   hasStyleSections,
   hiddenPartChoices,
   sectionDrawn,
+  sectionSummaryHtml,
   STYLE_SECTION_IDS,
   styleOptionRows,
   unsavedChangesPromptHtml,
@@ -248,6 +251,8 @@ interface InspectorFindState {
   found: InspectorSearchResult | undefined;
   /** While "Show set only" lists what is set: how many rows it lists, and how many of those hold a change not applied. */
   setOnly: { listed: number; notApplied: number } | undefined;
+  /** Every row of every tab (the inspector index), which a folded section's line is read from. */
+  entries: readonly InspectorEntry[];
 }
 
 /** One mode's rows on the Form panel, as the shell hands them over. */
@@ -1083,6 +1088,66 @@ export class DatumBuilderPropertiesElement extends BuilderPanelElement {
     };
   }
 
+  /** What each section on `tab` holds and has set, by section id, from the inspector index. */
+  private sectionSummaries(
+    entries: readonly InspectorEntry[],
+    tab: InspectorEntryTab
+  ): Map<string, InspectorSectionSummary> {
+    const summaries = new Map<string, InspectorSectionSummary>();
+    for (const entry of entries) {
+      if (entry.tab === tab && !summaries.has(entry.sectionId)) {
+        summaries.set(entry.sectionId, sectionSummary(entries, tab, entry.sectionId));
+      }
+    }
+    return summaries;
+  }
+
+  /**
+   * Puts a section's line after its name in step with what is set now, when the author folds or
+   * opens it: typing writes to the draft without a paint, so the line drawn with the last paint
+   * may be behind. Folded, it says what is set or held; open, it says nothing.
+   */
+  private refreshSectionSummary(details: HTMLDetailsElement): void {
+    const heading = details.querySelector(":scope > summary");
+    const id = details.dataset.inspectorSection;
+    if (!heading || id === undefined) {
+      return;
+    }
+    heading
+      .querySelectorAll(":scope > [data-section-summary], :scope > [data-section-summary-full]")
+      .forEach((part) => {
+        part.remove();
+      });
+    if (details.open || (this.tab !== "properties" && this.tab !== "style")) {
+      return;
+    }
+    const input = this.inspectorIndexInput();
+    if (!input) {
+      return;
+    }
+    heading.insertAdjacentHTML(
+      "beforeend",
+      sectionSummaryHtml(sectionSummary(buildInspectorIndex(input), this.tab, id), this.wordsFor(undefined))
+    );
+  }
+
+  /**
+   * Scrolls a section just folded to the top of the body when its heading's own place is above
+   * it. A heading stuck at the top can be clicked while the rest of its section is scrolled out
+   * of view; folded, the section is only its heading, back in its own place above the view, and
+   * the body would keep its offset, leaving the next section's heading under the pointer.
+   */
+  private revealFoldedSection(details: HTMLDetailsElement): void {
+    const body = details.closest<HTMLElement>(".inspector-body");
+    if (!body) {
+      return;
+    }
+    const above = details.getBoundingClientRect().top - body.getBoundingClientRect().top;
+    if (above < 0) {
+      body.scrollTop += above;
+    }
+  }
+
   /**
    * What the filter does on this paint: whether its box is drawn (not on a subject with fewer
    * than {@link FILTER_ROWS} rows, nor in the JSON view), and, while its text is two letters or
@@ -1098,7 +1163,8 @@ export class DatumBuilderPropertiesElement extends BuilderPanelElement {
       return {
         offered,
         found: searching ? searchInspector(entries, this.propertyFilter) : undefined,
-        setOnly: undefined
+        setOnly: undefined,
+        entries
       };
     }
     // What is set, and what was while the view has been on: a row is not taken away under the cursor.
@@ -1112,7 +1178,8 @@ export class DatumBuilderPropertiesElement extends BuilderPanelElement {
     return {
       offered,
       found: searching ? searchInspector(listed, this.propertyFilter) : { byName: listed, byHelp: [] },
-      setOnly: { listed: listed.length, notApplied: listed.filter((entry) => entry.notApplied).length }
+      setOnly: { listed: listed.length, notApplied: listed.filter((entry) => entry.notApplied).length },
+      entries
     };
   }
 
@@ -1757,6 +1824,10 @@ export class DatumBuilderPropertiesElement extends BuilderPanelElement {
                 openHelp: this.openHelp,
                 collapsedSections: this.collapsedSections,
                 openedSections: this.openedSections,
+                // What each section of the open tab holds and has set, which it says while folded.
+                ...(find && (this.tab === "properties" || this.tab === "style")
+                  ? { sectionSummaries: this.sectionSummaries(find.entries, this.tab) }
+                  : {}),
                 // What the tree's owner notes about the component: advisory, beside the problems;
                 // then the advice under Label, read with the box and never counted.
                 notes: [
@@ -2984,6 +3055,10 @@ export class DatumBuilderPropertiesElement extends BuilderPanelElement {
           } else {
             this.collapsedSections.add(inspectorSection);
             this.openedSections.delete(inspectorSection);
+          }
+          this.refreshSectionSummary(target);
+          if (!target.open) {
+            this.revealFoldedSection(target);
           }
           return;
         }

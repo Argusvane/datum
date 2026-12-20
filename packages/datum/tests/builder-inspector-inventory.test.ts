@@ -41,7 +41,7 @@ const shell = (element: DatumFormBuilderElement): ShadowRoot => element.builder!
 const inspector = (element: DatumFormBuilderElement): ShadowRoot =>
   shell(element).querySelector("datum-builder-properties")!.shadowRoot!;
 
-const words = (element: Element | null | undefined): string => (element?.textContent ?? "").replace(/\s+/g, " ").trim();
+const words = (element: Node | null | undefined): string => (element?.textContent ?? "").replace(/\s+/g, " ").trim();
 
 /** The parts of a row that are drawn beside it rather than inside it: no block of their own. */
 const ROW_PARTS =
@@ -73,7 +73,8 @@ function blocks(body: Element): string[] {
     } else if (block.matches("[data-inspector-notes]")) {
       out.push("top: notes");
     } else if (block.matches("details.inspector-section")) {
-      const section = words(block.querySelector("summary"));
+      // The section's name: what a folded heading says after it is not part of it.
+      const section = words(block.querySelector("summary")!.firstChild);
       for (const part of block.querySelector(".inspector-section-body")!.children) {
         if (part.matches(".property-row")) {
           out.push(`entry: ${section} › ${words(part.querySelector("strong"))}`);

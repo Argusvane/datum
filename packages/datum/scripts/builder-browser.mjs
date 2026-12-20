@@ -23,6 +23,10 @@
 //   - the canvas's tags (`--only chips`): a container's type chip clear of the legend or heading a
 //     binding drew at its top or its parent's, the hidden tag on its own node's top edge. Measured,
 //     not baselined: a failure fails the run.
+//   - the inspector's section headings (`--only headings`): Shift+Tab up through the settings never
+//     leaves a focused box under a stuck heading, and a section folded by its stuck heading comes
+//     to the top of the body; in the floating panel and the phone's sheet. Measured, not
+//     baselined: a failure fails the run.
 //
 // They are written to visual/builder-baseline/baseline.json, or with --check compared against
 // it: a capture that drifts, a new axe violation, a changed Tab order, or a timing more than half
@@ -453,6 +457,62 @@ try {
     console.log(
       `chips   ${chips.chips} type chip(s) clear of ${chips.containers} container(s)' headings, ${chips.hiddenTags} hidden tag(s) on their edge ${problems.length === 0 ? "ok" : `${problems.length} problem(s)`}`
     );
+  }
+
+  // The inspector's section headings, which stick to the top of its body: going back up through
+  // the settings with Shift+Tab, no heading ever lies over the box that has focus (the body's
+  // scroll padding scrolls it clear), and a section folded by a click on its stuck heading comes to
+  // the top of the body, folded, rather than leaving the next section's heading under the pointer.
+  // In the floating panel at the wide tier and in the phone's settings sheet. Measured, not
+  // baselined: a failure fails the run.
+  if (wants("headings")) {
+    result.headings = {};
+    for (const [size, state] of [
+      [wide, "selected"],
+      [sizes.find((entry) => entry.id === "phone"), "phone-edit"]
+    ]) {
+      if (!size || (onlyStates.length > 0 && !onlyStates.includes(state))) continue;
+      const page = await pageAt(size);
+      const problems = [];
+      if (!(await mount(page, state, size))) {
+        problems.push(`the state ${state} is not available`);
+      } else {
+        const controls = await page.evaluate("window.__headingWalkStart()");
+        const stops = [];
+        for (let press = 0; press < controls + 5; press += 1) {
+          await page.pw.keyboard.press("Shift+Tab");
+          const stop = await page.evaluate("window.__headingFocus()");
+          if (!stop) break;
+          stops.push(stop);
+        }
+        if (stops.length < 10)
+          problems.push(`Shift+Tab stopped on ${stops.length} control(s) in the body (10 or more wanted)`);
+        for (const stop of stops.filter((entry) => entry.coveredBy))
+          problems.push(`the heading "${stop.coveredBy}" covers ${stop.what}, which has focus`);
+        await mount(page, state, size);
+        const start = await page.evaluate("window.__headingFoldStart()");
+        let fold;
+        if (!start.stuck) problems.push(`the heading of ${start.id} is not stuck at the top of the body to click`);
+        else {
+          await page.pw.mouse.click(start.x, start.y);
+          fold = await page.evaluate(`window.__headingFoldEnd(${JSON.stringify(start.id)})`);
+          if (fold.open) problems.push(`a click on the stuck heading of ${start.id} left it open`);
+          else if (Math.abs(fold.offset) > 1)
+            problems.push(
+              `${start.id}, folded by its stuck heading, is ${fold.offset}px from the top of the body, under "${fold.atTop ?? "nothing"}"`
+            );
+          if (!fold.open && !fold.says) problems.push(`${start.id}, folded, says nothing after its name`);
+        }
+        result.headings[size.id] = { stops: stops.length, fold };
+      }
+      for (const problem of problems) {
+        console.error(`heading ${size.id}: ${problem}`);
+        exitCode = 1;
+      }
+      console.log(
+        `heading ${size.id.padEnd(7)} ${result.headings[size.id]?.stops ?? 0} Shift+Tab stops and a fold from a stuck heading ${problems.length === 0 ? "ok" : `${problems.length} problem(s)`}`
+      );
+    }
   }
 
   // The phone's sheets: the inspector's body must stay usable at the smallest tier, the

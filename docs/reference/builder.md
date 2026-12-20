@@ -365,6 +365,14 @@ applied" beside them while the draft holds changes; Save is the page's. Leaving 
 `hasUnsavedChanges()` asks). The panel is a stack of floating cards in the drawer: the head, the ID and
 Saves to rows, a card per section, rule or note, and Apply and Discard in a card of their own. The
 column takes its content's height up to the drawer's, and a folded inspector is a round stub button.
+A section's heading (`.inspector-section > summary`) sticks to the top of the scrolling body while its
+section is in view, opaque and under menus and dialogs; in the floating panel it carries its card's top
+edge and corners. The body's `scroll-padding-top` keeps a box focused under it in view, and a section folded
+by its stuck heading is scrolled to the top of the body. A folded section's heading says after its name what
+is set in it, "Set: …", or else what it holds, "Holds: …", two names at most and "+N", which an ellipsis
+never cuts (`data-section-summary`, `aria-hidden`), with every name as a list in off-screen text for a
+screen reader (`data-section-summary-full`); the names come from `sectionSummary` over the inspector
+index.
 
 ## Try it
 
