@@ -80,11 +80,12 @@ function focusKeyFor(element: HTMLElement): string | undefined {
   return parts.length > 0 ? parts.join("|") : undefined;
 }
 
-/** The inspector's text boxes, whose caret is kept: a textarea, or an input of type `text` or none. */
+/** The inspector's text boxes, whose caret is kept: a textarea, or an input of type `text`, `search` (the filter box) or none. */
 function hasCaret(element: HTMLElement): boolean {
   return (
     element instanceof HTMLTextAreaElement ||
-    (element instanceof HTMLInputElement && (element.type === "text" || element.type === ""))
+    (element instanceof HTMLInputElement &&
+      (element.type === "text" || element.type === "search" || element.type === ""))
   );
 }
 
