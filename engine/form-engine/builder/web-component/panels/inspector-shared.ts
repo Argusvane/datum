@@ -10,7 +10,8 @@ import type { DatumBuilderPropertiesElement } from "./inspector-element.js";
 
 /**
  * The inspector as the modules that hold parts of its work (the formulas, the options dialog,
- * the JSON view, the problems and the footer, a mode's parts, the Field tab's edits) read and
+ * the JSON view, the problems and the footer, a mode's parts, the Field tab's edits, and the
+ * listeners: its keys, clicks and edits) read and
  * write it: its own state and the methods those modules call, each typed as the class declares
  * it. The class hands them itself under this type, so a module reads, writes and calls the
  * inspector's own members just as its methods did. Only those modules take it: it is not part
@@ -18,12 +19,22 @@ import type { DatumBuilderPropertiesElement } from "./inspector-element.js";
  */
 export interface InspectorInternals extends HTMLElement {
   afterPress: DatumBuilderPropertiesElement["afterPress"];
+  answerDiscard: DatumBuilderPropertiesElement["answerDiscard"];
+  askDiscard: DatumBuilderPropertiesElement["askDiscard"];
+  clearFilter: DatumBuilderPropertiesElement["clearFilter"];
+  readonly collapsedSections: DatumBuilderPropertiesElement["collapsedSections"];
+  commitBoxEdit: DatumBuilderPropertiesElement["commitBoxEdit"];
   readonly ctrl: DatumBuilderPropertiesElement["ctrl"];
+  deleteHeld: DatumBuilderPropertiesElement["deleteHeld"];
+  dismissPrompt: DatumBuilderPropertiesElement["dismissPrompt"];
   readonly embedBudget: DatumBuilderPropertiesElement["embedBudget"];
   expressions: DatumBuilderPropertiesElement["expressions"];
   expressionState: DatumBuilderPropertiesElement["expressionState"];
   fileState: DatumBuilderPropertiesElement["fileState"];
   findingFixFocus: DatumBuilderPropertiesElement["findingFixFocus"];
+  findMoreOpen: DatumBuilderPropertiesElement["findMoreOpen"];
+  findWords: DatumBuilderPropertiesElement["findWords"];
+  focusAfterLabel: DatumBuilderPropertiesElement["focusAfterLabel"];
   followController: DatumBuilderPropertiesElement["followController"];
   footerDirty: DatumBuilderPropertiesElement["footerDirty"];
   footerRedrawn: DatumBuilderPropertiesElement["footerRedrawn"];
@@ -34,8 +45,12 @@ export interface InspectorInternals extends HTMLElement {
   formulaModule: DatumBuilderPropertiesElement["formulaModule"];
   readonly formulaReferenceHref: DatumBuilderPropertiesElement["formulaReferenceHref"];
   readonly findShownValue: DatumBuilderPropertiesElement["findShownValue"];
+  inspectorMenuOpen: DatumBuilderPropertiesElement["inspectorMenuOpen"];
   jsonState: DatumBuilderPropertiesElement["jsonState"];
   jsonViewer: DatumBuilderPropertiesElement["jsonViewer"];
+  keepEditing: DatumBuilderPropertiesElement["keepEditing"];
+  leftBox: DatumBuilderPropertiesElement["leftBox"];
+  readonly liveBoxPending: DatumBuilderPropertiesElement["liveBoxPending"];
   liveRulePending: DatumBuilderPropertiesElement["liveRulePending"];
   liveRuleWrite: DatumBuilderPropertiesElement["liveRuleWrite"];
   logicModel: DatumBuilderPropertiesElement["logicModel"];
@@ -46,25 +61,46 @@ export interface InspectorInternals extends HTMLElement {
   readonly modeActionsValue: DatumBuilderPropertiesElement["modeActionsValue"];
   readonly modeChoicesValue: DatumBuilderPropertiesElement["modeChoicesValue"];
   readonly modeFindingsValue: DatumBuilderPropertiesElement["modeFindingsValue"];
+  noteTabSubject: DatumBuilderPropertiesElement["noteTabSubject"];
+  readonly openedSections: DatumBuilderPropertiesElement["openedSections"];
+  readonly openHelp: DatumBuilderPropertiesElement["openHelp"];
   optionsDiscard: DatumBuilderPropertiesElement["optionsDiscard"];
   optionsEditor: DatumBuilderPropertiesElement["optionsEditor"];
   paint: DatumBuilderPropertiesElement["paint"];
+  pendingDeleteId: DatumBuilderPropertiesElement["pendingDeleteId"];
+  readonly pendingDiscard: DatumBuilderPropertiesElement["pendingDiscard"];
   readonly primaryValue: DatumBuilderPropertiesElement["primaryValue"];
   problemListOpen: DatumBuilderPropertiesElement["problemListOpen"];
+  refreshSectionSummary: DatumBuilderPropertiesElement["refreshSectionSummary"];
   resumePaints: DatumBuilderPropertiesElement["resumePaints"];
+  revealFoldedSection: DatumBuilderPropertiesElement["revealFoldedSection"];
   readonly root: DatumBuilderPropertiesElement["root"];
   rules: DatumBuilderPropertiesElement["rules"];
   readonly ruleSourceValue: DatumBuilderPropertiesElement["ruleSourceValue"];
   rulesState: DatumBuilderPropertiesElement["rulesState"];
+  saveDraft: DatumBuilderPropertiesElement["saveDraft"];
+  setAgentTools: DatumBuilderPropertiesElement["setAgentTools"];
+  setFilterText: DatumBuilderPropertiesElement["setFilterText"];
+  setFormulaErrors: DatumBuilderPropertiesElement["setFormulaErrors"];
+  setIdentityField: DatumBuilderPropertiesElement["setIdentityField"];
   readonly settingsLabel: DatumBuilderPropertiesElement["settingsLabel"];
+  showProblem: DatumBuilderPropertiesElement["showProblem"];
+  shownModeSettings: DatumBuilderPropertiesElement["shownModeSettings"];
   subjectHasRules: DatumBuilderPropertiesElement["subjectHasRules"];
   subjectId: DatumBuilderPropertiesElement["subjectId"];
   readonly subjectValue: DatumBuilderPropertiesElement["subjectValue"];
   suspendPaints: DatumBuilderPropertiesElement["suspendPaints"];
-  readonly tab: DatumBuilderPropertiesElement["tab"];
+  syncInspectorMenu: DatumBuilderPropertiesElement["syncInspectorMenu"];
+  tab: DatumBuilderPropertiesElement["tab"];
+  tabShown: DatumBuilderPropertiesElement["tabShown"];
+  toggleCollapsed: DatumBuilderPropertiesElement["toggleCollapsed"];
+  toggleInspectorMenu: DatumBuilderPropertiesElement["toggleInspectorMenu"];
+  toggleSetOnly: DatumBuilderPropertiesElement["toggleSetOnly"];
   readonly words: DatumBuilderPropertiesElement["words"];
   wordsFor: DatumBuilderPropertiesElement["wordsFor"];
   readonly workingController: DatumBuilderPropertiesElement["workingController"];
+  writeBoxLive: DatumBuilderPropertiesElement["writeBoxLive"];
+  writeStyleLive: DatumBuilderPropertiesElement["writeStyleLive"];
 }
 
 /**

@@ -4,8 +4,10 @@
  * copies for the component it edits and binds its listeners. What it delegates sits beside it:
  * the formulas (inspector-rules.ts), the options dialog (inspector-options-dialog.ts), the JSON
  * view (inspector-json.ts), the problems and the footer (inspector-problems.ts), a mode's parts
- * (inspector-mode-parts.ts), the Field tab's file and value map edits (inspector-field-edits.ts)
- * and focus across a repaint (inspector-focus.ts). The Form panel extends it in a file of its own.
+ * (inspector-mode-parts.ts), the Field tab's file and value map edits (inspector-field-edits.ts),
+ * focus across a repaint (inspector-focus.ts), and the listeners: its keys (inspector-keys.ts),
+ * its clicks (inspector-clicks.ts) and its edits (inspector-edits.ts). The Form panel extends it
+ * in a file of its own.
  */
 import {
   BuilderController,
@@ -20,15 +22,13 @@ import type { DefinitionBudget } from "../../definition-budget.js";
 import { rootStyleMarkup } from "../../../render/web-component/root-styles.js";
 import type { NestedTreeNodeView } from "../../tree-editor/nested-tree-view.js";
 import type { ComponentNode } from "../../../core/schema/types.js";
-import { parseExpressionJson } from "../../property-editor/rules-model.js";
 import type {
   BuilderFormSettingReadOnlyRow,
   BuilderFormSettingRow,
   BuilderInspectorAction,
   BuilderModeChoice,
   BuilderModeFinding,
-  BuilderModeRules,
-  BuilderOpenModeDetail
+  BuilderModeRules
 } from "../shell/builder-modes.js";
 import {
   inspectorHints,
@@ -76,12 +76,10 @@ import {
   propertiesPanelHtml,
   esc,
   type InspectorTab,
-  composingKey,
   PROPERTIES_STYLES,
   INSPECTOR_STUB_STYLES,
   type OptionsEditorRow,
-  type OptionsEditorView,
-  unsavedAnswerOf
+  type OptionsEditorView
 } from "../builder-shared.js";
 import type { JsonViewer } from "../shared/json-viewer.js";
 import type { FormulaEditorModule } from "../../formula/formula-editor-loader.js";
@@ -94,36 +92,16 @@ import {
 } from "./formula-settings.js";
 import { ASSISTANTS_CHOICES, assistantsChoiceOf, assistantsDraftValue, assistantsHint } from "./assistants-settings.js";
 import { showBuilderModal } from "../shared/modal-place.js";
-import { selectListOpen } from "../shared/menu-keys.js";
-import {
-  findTreeNode,
-  describeDelete,
-  removesReferences,
-  describeUnsavedChanges,
-  type BuilderOpenPanelDetail,
-  type FormulaFunctionsSource
-} from "./panel-shared.js";
+import { findTreeNode, describeDelete, describeUnsavedChanges, type FormulaFunctionsSource } from "./panel-shared.js";
 import { BuilderPanelElement, PANEL_TITLE_STYLES } from "./panel-element.js";
 import {
-  addOptionRow,
-  beginOptionsDrag,
   captureOptionsFrame,
-  escapeActiveDialog,
-  handleOptionsClick,
-  handleOptionsInput,
-  importOptions,
   openOptionsEditor,
   optionsDiscardHtml,
-  pasteOptionList,
-  startMessagesEditor,
   startOptionsEditor
 } from "./inspector-options-dialog.js";
 import {
-  commitFormulaEdit,
   fieldFormulaViews,
-  handleFormulaFeedbackClick,
-  handleRulesClick,
-  handleRulesEdit,
   liftFormulaEditors,
   mountFormulaEditors,
   refreshRuleLive,
@@ -137,16 +115,14 @@ import {
   type MountedFormulaEditor
 } from "./inspector-rules.js";
 import {
-  numberBoxValue,
   type ExpressionWorkingState,
   emptyExpressionState,
   type RulesWorkingState,
   emptyRulesState,
   type InspectorInternals
 } from "./inspector-shared.js";
-import { captureFocus, focusOf, restoreFocus, syncBoxesToPainted, type FocusedControl } from "./inspector-focus.js";
+import { captureFocus, restoreFocus, syncBoxesToPainted, type FocusedControl } from "./inspector-focus.js";
 import {
-  applyJsonEdit,
   jsonEditView,
   jsonProblem,
   liftJsonViewer,
@@ -161,18 +137,9 @@ import {
   withModeActions,
   INSPECTOR_MODE_ACTION_STYLES,
   MODE_CHOICE_STYLES,
-  MODE_FINDINGS_STYLES,
-  FINDING_FOCUS_LIFE_MS
+  MODE_FINDINGS_STYLES
 } from "./inspector-mode-parts.js";
-import {
-  applyFileChoice,
-  applyFileEdit,
-  applyPatternPreset,
-  applyValueMapEdit,
-  applyValueMapOrder,
-  applyValueMapStale,
-  fileErrors
-} from "./inspector-field-edits.js";
+import { fileErrors } from "./inspector-field-edits.js";
 import {
   applyBlockersOf,
   footerHtml,
@@ -184,6 +151,9 @@ import {
   warningsOf
 } from "./inspector-problems.js";
 import { formLoad, hold, type Ticket } from "../../held.js";
+import { bindEdits } from "./inspector-edits.js";
+import { bindClicks } from "./inspector-clicks.js";
+import { bindKeys } from "./inspector-keys.js";
 
 /** The sections the properties panel draws for `model`: without the boxes the canvas's binding does not draw. */
 function drawnModel(model: InspectorModel | undefined): InspectorModel | undefined {
@@ -2670,723 +2640,9 @@ export class DatumBuilderPropertiesElement extends BuilderPanelElement {
       return;
     }
     this.bound = true;
-
-    // The filter draws the body alone, so the box keeps its focus, caret and composition through
-    // every keystroke.
-    this.root.addEventListener("input", (event) => {
-      const target = event.target as Partial<HTMLElement> | null;
-      if (target?.dataset?.propertyFilter === undefined) {
-        return;
-      }
-      this.setFilterText((target as HTMLInputElement).value);
-    });
-
-    // The options editor: typing edits its working copy in place; choosing a file imports one;
-    // dragging its title bar moves it.
-    this.root.addEventListener("input", (event) => {
-      const target = event.target as Element;
-      if (this.optionsEditor && target instanceof HTMLInputElement) {
-        handleOptionsInput(this.internals, target);
-      }
-    });
-    // A list pasted into an option's key or label box, or into the add row, is one option per
-    // non-empty line; a single line pastes as text does.
-    this.root.addEventListener("paste", (event) => {
-      const target = event.target;
-      const editor = this.optionsEditor;
-      if (!editor || editor.kind === "messages" || this.optionsDiscard || !(target instanceof HTMLInputElement)) {
-        return;
-      }
-      const part = target.dataset.optionPart;
-      const row = target.dataset.optionRow;
-      const inAddRow = target.dataset.optionsNew !== undefined;
-      if (!inAddRow && !(row !== undefined && (part === "label" || part === "value"))) {
-        return;
-      }
-      const text = (event as ClipboardEvent).clipboardData?.getData("text/plain") ?? "";
-      const lines = text
-        .split(/\r\n|\r|\n/)
-        .map((line) => line.trim())
-        .filter((line) => line.length > 0);
-      if (lines.length < 2) {
-        return;
-      }
-      event.preventDefault();
-      pasteOptionList(this.internals, lines, inAddRow ? undefined : Number(row));
-    });
-    this.root.addEventListener("change", (event) => {
-      const target = event.target as Element;
-      // A mode's root choice commits as it is made: the mode reports it, and the panel repaints.
-      if (target instanceof HTMLSelectElement && target.dataset.modeChoice !== undefined) {
-        this.modeChoicesValue.find((choice) => choice.id === target.dataset.modeChoice)?.choose(target.value);
-        return;
-      }
-      if (this.optionsEditor && target instanceof HTMLInputElement && target.dataset.optionsFile !== undefined) {
-        importOptions(this.internals, target.files);
-        // Reset so choosing the same file again still fires a change event.
-        target.value = "";
-      }
-    });
-    this.root.addEventListener("pointerdown", (event) => {
-      const handle = (event.target as Partial<Element> | null)?.closest?.<HTMLElement>("[data-options-drag]");
-      if (handle) {
-        beginOptionsDrag(this.internals, event as PointerEvent, handle);
-      }
-    });
-
-    this.root.addEventListener("click", (event) => {
-      // A click a script dispatches on the shadow root itself has no element to act on.
-      if (!(event.target instanceof Element)) {
-        return;
-      }
-      const target = event.target;
-      if (target.closest("[data-panel-toggle]")) {
-        this.toggleCollapsed();
-        return;
-      }
-
-      // The options editor is modal while it is up, so its controls are the only clicks
-      // that can arrive; the row that opens it is the one click that can arrive before.
-      if (handleOptionsClick(this.internals, target)) {
-        return;
-      }
-      // The pointer line under a component's texts: the shell opens the
-      // Languages workspace on this component, through the leave guard. The event is the one the
-      // workspace raises for the other way round; the shell tells them apart by where it came from.
-      if (target.closest("[data-open-in-languages]")) {
-        const componentId = this.subjectId();
-        if (componentId !== undefined) {
-          this.dispatchEvent(
-            new CustomEvent<{ componentId: string }>("builder-languages-goto", {
-              detail: { componentId },
-              bubbles: true,
-              composed: true
-            })
-          );
-        }
-        return;
-      }
-      // The header and footer are edited in the Header & footer panel; the row's
-      // button asks the shell — or whatever hosts this panel on its own — to open it there.
-      const openChrome = target.closest<HTMLElement>("[data-chrome-open]")?.dataset.chromeOpen;
-      if (openChrome) {
-        this.dispatchEvent(
-          new CustomEvent<BuilderOpenPanelDetail>("builder-open-panel", {
-            detail: { panel: "chrome", region: openChrome === "footer" ? "footer" : "header" },
-            bubbles: true,
-            composed: true
-          })
-        );
-        return;
-      }
-      // A mode's row on the form's settings opens the mode that owns it.
-      const openMode = target.closest<HTMLElement>("[data-root-setting-open]");
-      if (openMode) {
-        const documentId = openMode.dataset.rootSettingDocument;
-        this.dispatchEvent(
-          new CustomEvent<BuilderOpenModeDetail>("builder-open-mode", {
-            detail: {
-              mode: openMode.dataset.rootSettingOpen ?? "",
-              ...(documentId !== undefined ? { document: documentId } : {})
-            },
-            bubbles: true,
-            composed: true
-          })
-        );
-        return;
-      }
-      const matchByOrder = target.closest<HTMLElement>("[data-value-map-order]")?.dataset.valueMapOrder;
-      const orderNode = this.subjectId();
-      if (matchByOrder !== undefined && orderNode) {
-        applyValueMapOrder(this.internals, orderNode, matchByOrder);
-        return;
-      }
-      // "Suggest: validate as email": the preset goes into the draft, as the Format box would.
-      const presetApply = target.closest<HTMLElement>("[data-preset-apply]")?.dataset.presetApply;
-      if (presetApply !== undefined && orderNode) {
-        applyPatternPreset(this.internals, orderNode, presetApply);
-        return;
-      }
-      const removeStale = target.closest<HTMLElement>("[data-value-map-stale]")?.dataset.valueMapStale;
-      if (removeStale !== undefined && orderNode) {
-        applyValueMapStale(this.internals, orderNode, removeStale);
-        return;
-      }
-      const editOptions = target.closest<HTMLElement>("[data-options-edit]")?.dataset.optionsEdit;
-      if (editOptions) {
-        startOptionsEditor(this.internals, editOptions);
-        return;
-      }
-      const editMessages = target.closest<HTMLElement>("[data-messages-edit]")?.dataset.messagesEdit;
-      if (editMessages) {
-        startMessagesEditor(this.internals, editMessages);
-        return;
-      }
-      // A `file` control: Choose… opens the row's hidden picker; Remove clears the property.
-      const pickFile = target.closest<HTMLElement>("[data-file-pick]");
-      if (pickFile) {
-        pickFile.closest("[data-file-row]")?.querySelector<HTMLInputElement>('input[type="file"]')?.click();
-        return;
-      }
-      const clearFile = target.closest<HTMLElement>("[data-file-clear]")?.dataset.fileClear;
-      const clearNode = this.subjectId();
-      if (clearFile !== undefined && clearNode) {
-        fileErrors(this.internals, clearNode).delete(clearFile);
-        this.ctrl?.setDraftProperty(clearNode, clearFile, undefined);
-        return;
-      }
-      // "Show set only": the body lists what is set, or the open tab again; focus stays on the button.
-      if (target.closest("[data-inspector-set-only]")) {
-        this.toggleSetOnly();
-        return;
-      }
-      // The filter's Clear: the text goes, the open tab is back, and focus stays in the box.
-      if (target.closest("[data-inspector-find-clear]")) {
-        this.clearFilter();
-        this.root.querySelector<HTMLInputElement>("[data-property-filter]")?.focus();
-        return;
-      }
-      // The line over what a search found only by choices or help opens and closes it in place.
-      const more = target.closest<HTMLButtonElement>("[data-inspector-found-more]");
-      if (more) {
-        const open = more.getAttribute("aria-expanded") !== "true";
-        more.setAttribute("aria-expanded", String(open));
-        this.root.querySelector<HTMLElement>("#inspector-found-more")?.toggleAttribute("hidden", !open);
-        this.findMoreOpen = { words: this.findWords(), open };
-        return;
-      }
-      // A property's "?" shows or hides its description in place — no repaint for a click
-      // that changes no state of the form; the set keeps it open across the next one.
-      const helpToggle = target.closest<HTMLButtonElement>("[data-help-toggle]");
-      if (helpToggle) {
-        const path = helpToggle.dataset.helpToggle ?? "";
-        const controls = helpToggle.getAttribute("aria-controls");
-        // The id is propertyDomId's own output, letters, digits, - and _ only, so an attribute
-        // selector needs no escaping (and CSS.escape is not in every DOM, jsdom included).
-        const help = controls ? this.root.querySelector<HTMLElement>(`[id="${controls}"]`) : null;
-        const open = helpToggle.getAttribute("aria-expanded") !== "true";
-        helpToggle.setAttribute("aria-expanded", open ? "true" : "false");
-        if (help) {
-          help.hidden = !open;
-        }
-        if (open) {
-          this.openHelp.add(path);
-        } else {
-          this.openHelp.delete(path);
-        }
-        return;
-      }
-
-      // A prompt is modal (see openPrompt), so while one is up its buttons are the only
-      // clicks that can arrive. The unsaved-changes prompt first.
-      const answer = unsavedAnswerOf(target);
-      if (answer) {
-        if (answer === "discard") {
-          // Working rule state is derived from the draft, so it goes with it (as on Cancel), and
-          // so does the text typed in an expression box.
-          this.rulesState = emptyRulesState("");
-          this.expressionState = emptyExpressionState("");
-        }
-        this.ctrl?.answerUnsavedChangesPrompt(answer);
-        if (answer === "stay") {
-          // Keeping on editing a draft Save could not take goes to what held it back; any other
-          // goes back to the box the author left.
-          this.keepEditing();
-        }
-        return;
-      }
-
-      // Then the delete confirmation.
-      const confirmId = target.closest<HTMLElement>("[data-confirm-delete]")?.dataset.confirmDelete;
-      if (confirmId) {
-        this.pendingDeleteId = undefined;
-        // With "Also remove references" ticked, what names it goes in the same undo step.
-        if (removesReferences(target.closest("dialog"))) {
-          this.ctrl?.remove(confirmId, { removeReferences: true });
-        } else {
-          this.ctrl?.remove(confirmId);
-        }
-        return;
-      }
-      if (target.closest("[data-confirm-cancel]")) {
-        this.pendingDeleteId = undefined;
-        this.paint();
-        return;
-      }
-      // Then Escape's question about the draft.
-      if (target.closest("[data-discard-keep]")) {
-        this.answerDiscard(false);
-        return;
-      }
-      if (target.closest("[data-discard-confirm]")) {
-        this.answerDiscard(true);
-        return;
-      }
-
-      // The head's ⋯ opens its menu; a click anywhere else in the panel closes it.
-      if (target.closest("[data-inspector-more]")) {
-        this.toggleInspectorMenu();
-        return;
-      }
-      const menuWasOpen = this.inspectorMenuOpen;
-      this.inspectorMenuOpen = false;
-      const tab = target.closest<HTMLElement>("[data-inspector-tab]")?.dataset.inspectorTab as InspectorTab | undefined;
-      if (tab && this.tabShown(tab)) {
-        this.tab = tab;
-        this.noteTabSubject();
-        this.paint();
-        return;
-      }
-      if (menuWasOpen) {
-        this.syncInspectorMenu();
-      }
-
-      // The footer's count: straight to a lone problem, or the list of several.
-      if (target.closest("[data-inspector-problems]")) {
-        const controller = this.ctrl;
-        const nodeId = this.subjectId();
-        const problems =
-          controller && nodeId !== undefined
-            ? panelProblems(this.internals, controller, nodeId, controller.inspectorModel(nodeId))
-            : [];
-        if (problems.length === 1) {
-          this.showProblem(problems[0]!.target);
-        } else if (problems.length > 1) {
-          this.problemListOpen = !this.problemListOpen;
-          this.paint();
-          this.root
-            .querySelector<HTMLElement>(this.problemListOpen ? "[data-problem-go]" : "[data-inspector-problems]")
-            ?.focus();
-        }
-        return;
-      }
-      const problemTarget = target.closest<HTMLElement>("[data-problem-go]")?.dataset.problemGo;
-      if (problemTarget !== undefined) {
-        this.showProblem(problemTarget);
-        return;
-      }
-
-      if (target.closest("[data-inspector-save]")) {
-        this.saveDraft();
-        return;
-      }
-      if (target.closest("[data-inspector-cancel]")) {
-        // Working rule state is derived from the draft, so it goes with it — and the JSON
-        // view's text and the expression boxes' text, which may hold what never reached the draft.
-        this.rulesState = emptyRulesState("");
-        this.jsonState = undefined;
-        this.expressionState = emptyExpressionState("");
-        this.ctrl?.discardDraft(this.subjectId());
-        this.paint();
-        syncBoxesToPainted(this.root);
-        return;
-      }
-      if (target.closest("[data-inspector-delete]")) {
-        this.pendingDeleteId = this.subjectId();
-        this.deleteHeld = hold(
-          formLoad(() => this.ctrl),
-          () => this.subjectId()
-        );
-        this.paint();
-        return;
-      }
-      // A mode's button in the about card ("Take it off this step"): the shell's run,
-      // which goes through the unsaved-edits guard of what this panel edits.
-      const modeAction = target.closest<HTMLElement>("[data-inspector-mode-action]")?.dataset.inspectorModeAction;
-      if (modeAction !== undefined) {
-        this.modeActionsValue.find((action) => action.id === modeAction)?.run();
-        return;
-      }
-      // The mode's findings card: a fix runs, a finding selects what it is about on the mode's canvas.
-      const fixButton = target.closest<HTMLElement>("[data-finding-fix]");
-      if (fixButton) {
-        const index = this.modeFindingsValue.findIndex((found) => found.id === fixButton.dataset.findingFix);
-        const fix = this.modeFindingsValue[index]?.fixes.find((entry) => entry.id === fixButton.dataset.fixId);
-        if (fix) {
-          this.findingFixFocus = {
-            id: fixButton.dataset.findingFix ?? "",
-            fixId: fixButton.dataset.fixId ?? "",
-            index,
-            until: Date.now() + FINDING_FOCUS_LIFE_MS
-          };
-          fix.run();
-          // A fix that repainted the card as it ran: focus has fallen already.
-          placeFindingFocus(this.internals);
-        }
-        return;
-      }
-      const selectButton = target.closest<HTMLElement>("[data-finding-select]");
-      if (selectButton) {
-        this.modeFindingsValue.find((found) => found.id === selectButton.dataset.findingSelect)?.select?.();
-        return;
-      }
-
-      const nodeId = this.subjectId();
-
-      // A step's Go to rule opens in the Logic editor; New rule makes one there.
-      // The rules and ways are drawn on the Logic tab, and among what a search finds on any tab.
-      const rulesDrawn = this.tab === "rules" || this.findShownValue;
-      const way = target.closest<HTMLElement>("[data-rule-way]")?.dataset.ruleWay;
-      if (rulesDrawn && way !== undefined) {
-        const ways = waysOf(this.internals, nodeId);
-        if (way === "new") {
-          ways?.newRule?.run();
-        } else {
-          ways?.rows[Number(way)]?.open?.();
-        }
-        return;
-      }
-
-      if (
-        nodeId &&
-        (rulesDrawn
-          ? handleRulesClick(this.internals, target, nodeId)
-          : handleFormulaFeedbackClick(this.internals, target, nodeId))
-      ) {
-        return;
-      }
-    });
-
-    // `<details>` toggles itself; the panel only has to remember which ones are open so the
-    // next repaint does not snap them shut. `toggle` does not bubble, so this listens on the
-    // capture phase — non-bubbling events still travel down to their target.
-    this.root.addEventListener(
-      "toggle",
-      (event) => {
-        const target = event.target as HTMLDetailsElement;
-        // Property sections remember the collapsed ones, so a new section defaults open, and
-        // the opened ones of those that start folded, so they stay open.
-        const inspectorSection = target.dataset.inspectorSection;
-        if (inspectorSection !== undefined) {
-          if (target.open) {
-            this.collapsedSections.delete(inspectorSection);
-            this.openedSections.add(inspectorSection);
-          } else {
-            this.collapsedSections.add(inspectorSection);
-            this.openedSections.delete(inspectorSection);
-          }
-          this.refreshSectionSummary(target);
-          if (!target.open) {
-            this.revealFoldedSection(target);
-          }
-          return;
-        }
-        const ruleSection = target.dataset.ruleSection;
-        const nodeId = this.subjectId();
-        if (ruleSection !== undefined && nodeId) {
-          const working = this.rules(nodeId);
-          if (target.open) {
-            working.open.add(ruleSection);
-          } else {
-            working.open.delete(ruleSection);
-          }
-        }
-      },
-      true
-    );
-
-    /**
-     * A `<select>` commits on `change`; text/number/checkbox stream on `input`. Routing each
-     * control to only its own event keeps one write per interaction even though browsers fire
-     * both for a select.
-     *
-     * Everything here writes to the controller's *draft*, never the tree — Save is what makes
-     * an edit real, and it lands as a single undo entry rather than one per keystroke.
-     */
-    const applyPropertyEdit = (target: HTMLElement, eventType: "input" | "change"): void => {
-      const path = target.dataset.prop;
-      const nodeId = this.subjectId();
-      if (!nodeId || !path) {
-        return;
-      }
-      if (path === "id") {
-        if (eventType === "input") {
-          this.ctrl?.setDraftId(nodeId, (target as HTMLInputElement).value);
-        }
-        return;
-      }
-      const control = target.dataset.control ?? "text";
-      // A file input fires `change` alone, like a select.
-      if (eventType !== (control === "select" || control === "file" ? "change" : "input")) {
-        return;
-      }
-      const input = target as HTMLInputElement;
-      // The Format box is no property: its choice becomes a pattern and a message in the draft.
-      if (path === PATTERN_PRESET_PATH) {
-        applyPatternPreset(this.internals, nodeId, input.value);
-        return;
-      }
-      if (control === "file") {
-        void applyFileEdit(this.internals, nodeId, path, input);
-        return;
-      }
-      if (control === "expression") {
-        // Streams like a text box, but only JSON that parses reaches the draft: the text as
-        // typed and the parse failure stay in the panel (see ExpressionWorkingState), so a
-        // half-written expression neither clobbers the last good one nor vanishes on repaint.
-        // Blank parses to `undefined`, which clears the property.
-        const working = this.expressions(nodeId);
-        const text = (target as HTMLTextAreaElement).value;
-        working.texts.set(path, text);
-        const parsed = parseExpressionJson(text);
-        if (parsed.ok) {
-          working.errors.delete(path);
-          this.ctrl?.setDraftProperty(nodeId, path, parsed.expression);
-        } else {
-          working.errors.set(path, parsed.error);
-          this.paint();
-        }
-        return;
-      }
-      let value: boolean | number | string | undefined;
-      if (control === "checkbox") {
-        value = input.checked;
-      } else if (control === "number") {
-        value = numberBoxValue(input.value);
-      } else {
-        value = input.value;
-      }
-      if (
-        control === "checkbox" ||
-        (control === "select" && this.ctrl?.inspectorModel(nodeId)?.shapeDependsOn?.includes(path))
-      ) {
-        // A choice that decides which fields are drawn (a source's kind) is a plain write: the panel paints the fields that appear.
-        this.ctrl?.setDraftProperty(nodeId, path, value);
-      } else {
-        this.writeBoxLive(nodeId, path, value);
-      }
-    };
-
-    const routeEdit = (event: Event, eventType: "input" | "change"): void => {
-      const target = event.target as HTMLElement;
-      const nodeId = this.subjectId();
-      // A binding's named style option (the Style tab) sets its class in the draft's cssClass in one write; a class of a
-      // group takes the group's others with it, and the group's "Default" choice takes them all away. The inputs keep their
-      // own checked state (a radio group unchecks its rivals itself) and the write is live, so the tab is not repainted:
-      // the radio the author is arrowing through stays the one with focus.
-      const styleOption = target.dataset.styleOption;
-      const styleGroupClear = target.dataset.styleGroupClear;
-      if (styleOption !== undefined || styleGroupClear !== undefined) {
-        if (eventType === "change" && nodeId !== undefined && this.ctrl) {
-          const controller = this.ctrl;
-          if (styleOption !== undefined) {
-            this.writeStyleLive(nodeId, (meta) =>
-              controller.setStyleClass(nodeId, styleOption, (target as HTMLInputElement).checked, meta)
-            );
-          } else if (styleGroupClear !== undefined && (target as HTMLInputElement).checked) {
-            this.writeStyleLive(nodeId, (meta) => controller.clearStyleGroup(nodeId, styleGroupClear, meta));
-          }
-        }
-        return;
-      }
-      // Identity boxes edit FormDefinition.id / version / schemaVersion through the root's
-      // draft: streamed per keystroke, committed on Save.
-      const identityField = target.dataset.identityField;
-      if (identityField !== undefined) {
-        if (eventType === "input") {
-          this.setIdentityField(identityField, (target as HTMLInputElement).value);
-        }
-        return;
-      }
-      // The Formulas section's policy: a property of the form root, drafted with the others.
-      if (target.dataset.formulaErrors !== undefined) {
-        if (eventType === "change" && this.ctrl) {
-          this.setFormulaErrors((target as HTMLSelectElement).value);
-        }
-        return;
-      }
-      // The Browser assistants section's select: a property of the form root, drafted with the others.
-      if (target.dataset.agentTools !== undefined) {
-        if (eventType === "change" && this.ctrl) {
-          this.setAgentTools((target as HTMLSelectElement).value);
-        }
-        return;
-      }
-      // Another mode's row on the form's settings: drafted on the root, like the identity.
-      const rootSetting = target.dataset.rootSetting;
-      if (rootSetting !== undefined) {
-        const row = this.shownModeSettings()
-          .flatMap((group) => group.rows)
-          .find((entry) => entry.id === rootSetting);
-        if (eventType === "change" && row) {
-          const value = (target as HTMLSelectElement).value;
-          // A choice that settles something at once (which journey is the default)
-          // is committed by the mode before the value is drafted.
-          row.choose?.(value);
-          this.ctrl?.setDraftRootSetting(row, value);
-        }
-        return;
-      }
-      // The JSON view's plain box (before the editor loads, or if it never does) edits as the editor does.
-      if (target.dataset.jsonEdit !== undefined) {
-        if (eventType === "input" && nodeId !== undefined) {
-          applyJsonEdit(this.internals, nodeId, (target as HTMLTextAreaElement).value);
-        }
-        return;
-      }
-      const valueMapRow = target.dataset.valueMapRow;
-      if (valueMapRow !== undefined) {
-        if (eventType === "change" && nodeId) {
-          applyValueMapEdit(
-            this.internals,
-            nodeId,
-            target.dataset.valueMapProp ?? "values",
-            valueMapRow,
-            (target as HTMLSelectElement).value
-          );
-        }
-        return;
-      }
-      const fileChoice = target.dataset.fileChoice;
-      if (fileChoice !== undefined) {
-        if (eventType === "change" && nodeId) {
-          applyFileChoice(this.internals, nodeId, fileChoice, target as HTMLSelectElement);
-        }
-        return;
-      }
-      if (nodeId && target.dataset.rule !== undefined) {
-        const isSelect = target instanceof HTMLSelectElement;
-        // Same rule as above: a select commits on `change`, everything else streams on `input`.
-        if (eventType === (isSelect ? "change" : "input")) {
-          handleRulesEdit(this.internals, target, nodeId);
-        }
-        return;
-      }
-      applyPropertyEdit(target, eventType);
-    };
-
-    this.root.addEventListener("input", (event) => routeEdit(event, "input"));
-    this.root.addEventListener("change", (event) => routeEdit(event, "change"));
-    // Leaving a rule's plain box (the editor over it reports its own blur through onCommit).
-    this.root.addEventListener("focusout", (event) => {
-      const target = event.target as HTMLElement | null;
-      const key = target?.dataset.rule;
-      const nodeId = this.subjectId();
-      // Where Keep editing goes back to: a box of the body, not a dialog's.
-      const left =
-        target &&
-        nodeId !== undefined &&
-        target.matches("input, select, textarea") &&
-        target.closest(".inspector-body") &&
-        !target.closest("dialog")
-          ? focusOf(target)
-          : undefined;
-      if (left && nodeId !== undefined) {
-        this.leftBox = { nodeId, focus: left };
-      }
-      // Left by a press: the canvas catches up once the press is over (see pressListeners).
-      if (key && target.dataset.ruleFormula !== undefined && nodeId !== undefined) {
-        this.afterPress(() => commitFormulaEdit(this.internals, nodeId, key));
-      }
-      if (this.liveBoxPending && target?.dataset.prop !== undefined) {
-        this.afterPress(() => this.commitBoxEdit());
-      }
-    });
-
-    // Enter applies, Escape asks to discard — the panel is a form, and reaching for the mouse to
-    // commit a one-word label edit is the kind of friction that makes an editor tiring to use.
-    this.root.addEventListener("keydown", (event) => {
-      const keyEvent = event as KeyboardEvent;
-      // An input method's own Enter and Escape: a half-typed word is neither applied nor thrown away.
-      if (composingKey(keyEvent)) {
-        return;
-      }
-      // The ⋯ menu takes Escape first: it closes, focus back on its button, the draft untouched.
-      if (this.inspectorMenuOpen && keyEvent.key === "Escape") {
-        keyEvent.preventDefault();
-        keyEvent.stopPropagation();
-        this.inspectorMenuOpen = false;
-        this.syncInspectorMenu();
-        this.root.querySelector<HTMLElement>("[data-inspector-more]")?.focus();
-        return;
-      }
-      // Enter in a box of several lines is a new line, and Escape there is not Discard — the
-      // JSON view's editor included, which is no textarea.
-      if (
-        keyEvent.target instanceof HTMLTextAreaElement ||
-        (keyEvent.target as Partial<HTMLElement> | null)?.closest?.(".json-editor")
-      ) {
-        return;
-      }
-      // The Logic tab's formula editor is such a box for Escape too, which closes its suggestions
-      // there. (Its Enter is left as it was: a one-line formula's Enter applies.)
-      if (keyEvent.key === "Escape" && (keyEvent.target as Partial<HTMLElement> | null)?.closest?.(".formula-editor")) {
-        return;
-      }
-      // While the options editor is up, Enter in its add row adds the option, Escape closes
-      // it, and nothing reaches the panel's own Save/Cancel shortcuts behind it.
-      if (this.optionsEditor) {
-        const inAddRow = (keyEvent.target as Partial<HTMLElement> | null)?.dataset?.optionsNew !== undefined;
-        if (keyEvent.key === "Enter" && inAddRow && !this.optionsDiscard) {
-          keyEvent.preventDefault();
-          addOptionRow(this.internals);
-        } else if (keyEvent.key === "Escape") {
-          // With changes, Escape asks before it discards them; over that question, it keeps editing.
-          keyEvent.preventDefault();
-          escapeActiveDialog(this.internals);
-        }
-        return;
-      }
-      // While a prompt is up, Enter belongs to whichever of its buttons has focus and Escape
-      // dismisses it; the shortcuts below would otherwise save or discard behind the
-      // prompt's back, leaving it asking about a draft that no longer exists.
-      if (this.ctrl?.unsavedChangesPrompt() || this.pendingDeleteId || this.pendingDiscard) {
-        if (keyEvent.key === "Escape") {
-          keyEvent.preventDefault();
-          this.dismissPrompt();
-        }
-        return;
-      }
-      // The filter box finds settings; it neither applies nor discards. Enter there does nothing,
-      // and Escape clears the text typed (taking the key only when there was text to clear).
-      const filterBox = keyEvent.target as Partial<HTMLInputElement> | null;
-      if (filterBox?.dataset?.propertyFilter !== undefined) {
-        if (keyEvent.key === "Escape" && filterBox.value) {
-          keyEvent.preventDefault();
-          this.clearFilter();
-        }
-        return;
-      }
-      // Enter on a button is that button's press, which the browser makes of the key; applying
-      // the draft instead would lose the press.
-      if (keyEvent.key === "Enter" && keyEvent.target instanceof HTMLButtonElement) {
-        return;
-      }
-      // Enter on a section heading toggles that section; committing the draft instead would
-      // make the panel's own furniture save an edit the author was only navigating past.
-      if (keyEvent.target instanceof HTMLElement && keyEvent.target.closest("summary")) {
-        return;
-      }
-      // Enter and Escape act on this panel's own subject, not on whatever else is drafted.
-      const subject = this.subjectId();
-      if (subject === undefined) {
-        return;
-      }
-      // Enter in the Label box applies and goes on to the next control, as a
-      // form's own Enter would, rather than leaving the author on the box (or its "?").
-      const inLabel =
-        keyEvent.key === "Enter" && (keyEvent.target as Partial<HTMLElement> | null)?.dataset?.prop === "label";
-      if (keyEvent.key === "Enter" && this.ctrl?.hasPendingChanges(subject)) {
-        keyEvent.preventDefault();
-        this.saveDraft();
-        // Not when the Save was held (a problem it went to, a confirmation it raised).
-        if (inLabel && !this.ctrl.hasPendingChanges(subject)) {
-          this.focusAfterLabel();
-        }
-      } else if (inLabel) {
-        keyEvent.preventDefault();
-        this.focusAfterLabel();
-      } else if (keyEvent.key === "Escape" && selectListOpen(keyEvent.target)) {
-        // A select's open list takes the Escape, which closes it: no question about the draft.
-        // Not prevented either, which would keep the list open.
-        return;
-      } else if (keyEvent.key === "Escape" && !keyEvent.defaultPrevented && this.ctrl?.hasPendingChanges(subject)) {
-        // Escape never throws changes away by itself: it asks. An Escape something in the panel
-        // already used is left alone. Taken, always: the browser would otherwise cancel the
-        // modal question in the same key press, and a phone's sheet would close under it.
-        keyEvent.preventDefault();
-        this.askDiscard(subject);
-      }
-    });
+    // No two of these listen for the same event, so their order here does not matter.
+    bindEdits(this.internals);
+    bindClicks(this.internals);
+    bindKeys(this.internals);
   }
 }
