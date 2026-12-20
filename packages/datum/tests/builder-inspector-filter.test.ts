@@ -2,7 +2,13 @@ import { afterEach, describe, expect, it } from "vitest";
 
 import "../src/builder.js";
 import type { DatumFormBuilderElement } from "../src/builder.js";
-import type { ComponentNode, FormDefinition } from "@argusvane/datum-engine";
+import type {
+  ComponentNode,
+  FormDefinition,
+  PdfConfiguration,
+  PdfGeneratedLayout,
+  PdfRenderProvider
+} from "@argusvane/datum-engine";
 
 import { modesReady, sampleDefinition, until } from "./helpers.js";
 
@@ -555,5 +561,72 @@ describe("the filter on a journey's step", () => {
     expect(tabList(root).hidden).toBe(true);
     expect(foundByName(root)).toEqual([["Step · Step", ["Title"]]]);
     expect(root.querySelector(".inspector-body > [data-rule-way], .inspector-body > .rules-note")).toBeNull();
+  });
+});
+
+describe("the filter on a PDF layout", () => {
+  /** The PDF workspace's Form panel on a generated layout: the layout's own settings. */
+  async function onLayout(): Promise<ShadowRoot> {
+    const layout: PdfGeneratedLayout = {
+      id: "letter",
+      kind: "generated",
+      name: "Letter",
+      root: {
+        id: "document",
+        type: "pdf-document",
+        configuration: {},
+        children: {
+          body: [{ id: "letter-field", type: "pdf-field", configuration: { componentId: "fullName" } }],
+          header: [],
+          footer: []
+        }
+      }
+    };
+    const provider = {
+      id: "fake",
+      abiVersion: "1.0.0",
+      render: async () => ({ bytes: new Uint8Array(), pageCount: 1, pages: [], warnings: [], providerId: "fake" })
+    } as unknown as PdfRenderProvider;
+    const element = document.createElement("datum-form-builder");
+    element.pdfSupport = { provider };
+    element.definition = { ...sampleDefinition(), pdf: { layouts: [layout] } as PdfConfiguration } as FormDefinition;
+    document.body.append(element);
+    await until(() => element.builder?.shadowRoot?.querySelector("datum-builder-canvas"));
+    await modesReady(element);
+    element.mode = "pdf";
+    await until(() => element.mode === "pdf" && element.pdfMode?.ready);
+    const root = await formPanel(element);
+    await until(() => root.querySelector('[data-prop="page.size"]'));
+    return root;
+  }
+
+  it("names the section over each match: Page, Archival (PDF/A), Attachments, Signature", async () => {
+    const root = await onLayout();
+    filterBy(root, "margin");
+    expect(foundByName(root)).toEqual([
+      ["Settings · Page", ["Top margin (pt)", "Right margin (pt)", "Bottom margin (pt)", "Left margin (pt)"]]
+    ]);
+    filterBy(root, "attach");
+    expect(foundByName(root)).toEqual([
+      [
+        "Settings · Archival (PDF/A)",
+        ["Attach the submission data (PDF/A-3)", "Attachment file name", "Attachment description"]
+      ],
+      ["Settings · Attachments", ["Attachment budget (MB)", "Past the attachment budget"]]
+    ]);
+    filterBy(root, "signature");
+    expect(foundByName(root)).toEqual([
+      [
+        "Settings · Signature",
+        [
+          "Require the server's signature",
+          "Signature field",
+          "Signature reason",
+          "Signature location",
+          "Signature profile"
+        ]
+      ]
+    ]);
+    expect(duplicateIds(root)).toEqual([]);
   });
 });

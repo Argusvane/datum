@@ -38,6 +38,8 @@ A generated layout also has `root`, a `pdf-document` node whose slots `body`, `h
 
 These apply to the whole generated document. Write them on the layout, or on the `configuration` of its `pdf-document` root; one on the layout wins over the root's. The builder writes them on the root, and moves any the layout carries onto the root when it opens the layout, so what the inspector shows is what prints. A template layout takes `accessibility`, `conformance`, `attachments` and `signature` from the same keys.
 
+In the PDF workspace's Form panel they sit in six sections, in the order of the table below: Page (the layout's name, `page`), Accessibility (`accessibility`), Archival (PDF/A) (`conformance`), Attachments (`attachments`), Signature (`signature`) and Appearance (`theme`, `renditionDefaults`).
+
 | Setting | Values | Default |
 |---|---|---|
 | `page.size` | `Letter`, `A4`, `Legal`, or `{ "width": 600, "height": 800 }` in points (each at least 36) | The PDF theme's page, else `Letter` |
