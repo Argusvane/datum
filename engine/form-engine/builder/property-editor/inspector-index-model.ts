@@ -12,7 +12,7 @@
  * findings, choices and actions) is not listed: it stays drawn whatever a search finds. Nor is
  * a section's or a tab's own line of explanation, or a step's New rule.
  */
-import { builderText, type BuilderTextOptions } from "../logic/builder-texts.js";
+import { builderText, type BuilderTextKey, type BuilderTextOptions } from "../logic/builder-texts.js";
 import type { InspectorModel, InspectorSection } from "./inspector-model.js";
 
 /**
@@ -46,7 +46,10 @@ export interface InspectorEntry {
   help?: string;
   /** The labels of its choices, for select-like controls and Style option groups. */
   choices: readonly string[];
-  /** Extra everyday words a search also matches. None yet. */
+  /**
+   * Everyday words a search finds the row by as if they were in its name ("mandatory" for
+   * Required), from the builder's words ({@link INSPECTOR_KEYWORDS}). Empty for most rows.
+   */
   keywords: readonly string[];
 }
 
@@ -95,11 +98,76 @@ export interface InspectorIndexInput {
   words?: BuilderTextOptions | undefined;
 }
 
-function entry(
+/**
+ * The everyday words a search finds a row by besides its name, by the row's kind and key
+ * (`field:required`, `rule:visibleWhen`): each a text of the builder's, so a host's catalog can
+ * word them in its language, a comma-separated list of words or short phrases. A key shared by
+ * several subjects (`title` is the form's title and a journey step's) shares its words.
+ */
+export const INSPECTOR_KEYWORDS: Readonly<Record<string, BuilderTextKey>> = {
+  "about:id": "inspector.keywords.id",
+  "field:dataKey": "inspector.keywords.dataKey",
+  "field:label": "inspector.keywords.label",
+  "field:title": "inspector.keywords.title",
+  "field:description": "inspector.keywords.help",
+  "field:tooltip": "inspector.keywords.help",
+  "field:placeholder": "inspector.keywords.help",
+  "field:prefix": "inspector.keywords.unit",
+  "field:suffix": "inspector.keywords.unit",
+  "field:hiddenValueBehavior": "inspector.keywords.whenHidden",
+  "field:required": "inspector.keywords.required",
+  "field:minLength": "inspector.keywords.length",
+  "field:maxLength": "inspector.keywords.length",
+  "field:patternPreset": "inspector.keywords.patternPreset",
+  "field:pattern": "inspector.keywords.pattern",
+  "field:patternMessage": "inspector.keywords.message",
+  "field:messages": "inspector.keywords.message",
+  "field:disabled": "inspector.keywords.disabled",
+  "field:autocomplete": "inspector.keywords.autocomplete",
+  "field:inputmode": "inspector.keywords.keyboard",
+  "field:options": "inspector.keywords.options",
+  "field:columns": "inspector.keywords.columns",
+  "field:action": "inspector.keywords.action",
+  "field:chrome.header": "inspector.keywords.chrome",
+  "field:chrome.footer": "inspector.keywords.chrome",
+  "field:print.on": "inspector.keywords.print",
+  "field:print.breakBefore": "inspector.keywords.print",
+  "field:print.keepTogether": "inspector.keywords.print",
+  "field:print.show": "inspector.keywords.print",
+  "field:print.note": "inspector.keywords.print",
+  "field:pdf.rendition": "inspector.keywords.pdf",
+  "field:pdf.exclude": "inspector.keywords.pdf",
+  "field:page.orientation": "inspector.keywords.orientation",
+  "field:accessibility.displayDocTitle": "inspector.keywords.accessibility",
+  "field:accessibility.lang": "inspector.keywords.accessibility",
+  "field:accessibility.title": "inspector.keywords.accessibility",
+  "rule:visibleWhen": "inspector.keywords.visibleWhen",
+  "rule:requiredWhen": "inspector.keywords.required",
+  "rule:enabledWhen": "inspector.keywords.enabledWhen",
+  "rule:readonlyWhen": "inspector.keywords.readonlyWhen",
+  "rule:value": "inspector.keywords.calculated",
+  "rule:defaultValue": "inspector.keywords.defaultValue",
+  "styleOption:group:panel-look": "inspector.keywords.look",
+  "pointer:pointer": "inspector.keywords.pointer"
+};
+
+/** The everyday words of a row (see {@link INSPECTOR_KEYWORDS}), in the builder's words. */
+function keywordsOf(kind: InspectorEntryKind, key: string, words: BuilderTextOptions | undefined): string[] {
+  const textKey = INSPECTOR_KEYWORDS[`${kind}:${key}`];
+  return textKey === undefined
+    ? []
+    : builderText(textKey, undefined, words)
+        .split(",")
+        .map((word) => word.trim())
+        .filter((word) => word !== "");
+}
+
+function entryOf(
   kind: InspectorEntryKind,
   tab: InspectorEntryTab,
   section: { id: string; label: string },
-  row: InspectorIndexRow
+  row: InspectorIndexRow,
+  words: BuilderTextOptions | undefined
 ): InspectorEntry {
   return {
     kind,
@@ -110,7 +178,7 @@ function entry(
     label: row.label,
     ...(row.help !== undefined && row.help !== "" ? { help: row.help } : {}),
     choices: row.choices ?? [],
-    keywords: []
+    keywords: keywordsOf(kind, row.key, words)
   };
 }
 
@@ -134,6 +202,12 @@ function pointerSectionOf(sections: readonly InspectorSection[]): InspectorSecti
 /** Every row the subject's tabs draw, in the order the panel draws them. */
 export function buildInspectorIndex(input: InspectorIndexInput): InspectorEntry[] {
   const offered = new Set(input.tabs);
+  const entry = (
+    kind: InspectorEntryKind,
+    tab: InspectorEntryTab,
+    section: { id: string; label: string },
+    row: InspectorIndexRow
+  ): InspectorEntry => entryOf(kind, tab, section, row, input.words);
   const model = input.model !== undefined && input.model.mode !== "none" ? input.model : undefined;
   // The Style tab holds its sections only while the subject offers the tab; otherwise they stay on Field.
   const tabOf = (section: InspectorSection): InspectorEntryTab =>
@@ -188,4 +262,74 @@ export function buildInspectorIndex(input: InspectorIndexInput): InspectorEntry[
     }
   }
   return out;
+}
+
+/** What a search across the tabs found: the rows it finds by name, then the rest it finds at all, each in panel order. */
+export interface InspectorSearchResult {
+  /** Every word of the search is in the row's name or its everyday words. */
+  byName: InspectorEntry[];
+  /** Not found by name, but every word is in its name, everyday words, choices and help together. */
+  byHelp: InspectorEntry[];
+}
+
+/**
+ * Text as a search compares it: lower case, without diacritics, split into words on anything
+ * that is not a letter or a digit ("Read-only" and "read only" are the words read and only).
+ */
+export function searchWords(text: string): string[] {
+  return text
+    .normalize("NFD")
+    .replace(/\p{M}+/gu, "")
+    .toLowerCase()
+    .split(/[^\p{L}\p{N}]+/u)
+    .filter((word) => word !== "");
+}
+
+/** Whether `query` is long enough to search by: two letters or digits, or more. Below that nothing is filtered. */
+export function isInspectorQuery(query: string): boolean {
+  return searchWords(query).join("").length >= 2;
+}
+
+/** The endings a typed word is also tried without (hides, matches, required, showing), keeping three letters at least. */
+const ENDINGS = ["ing", "es", "ed", "s"];
+
+/** The forms of a typed word a search compares: the word, and the word without each ending it has. */
+function formsOf(token: string): string[] {
+  const forms = [token];
+  for (const ending of ENDINGS) {
+    if (token.endsWith(ending) && token.length - ending.length >= 3) {
+      forms.push(token.slice(0, -ending.length));
+    }
+  }
+  return forms;
+}
+
+/** Whether every typed word starts one of `words`, as typed or without its ending. */
+function allMatch(tokens: readonly string[][], words: readonly string[]): boolean {
+  return tokens.every((forms) => forms.some((form) => words.some((word) => word.startsWith(form))));
+}
+
+/**
+ * Searches the index for `query`. Each typed word must start a word of the row (AND); a typed
+ * word ending in s, es, ed or ing is also tried without it. A row whose name and everyday words
+ * hold every typed word is found by name; one that holds them only with its choices and help
+ * counted in is found by help; a section's name is never searched. A query of fewer than two
+ * letters or digits filters nothing: every row is found by name.
+ */
+export function searchInspector(entries: readonly InspectorEntry[], query: string): InspectorSearchResult {
+  if (!isInspectorQuery(query)) {
+    return { byName: [...entries], byHelp: [] };
+  }
+  const tokens = searchWords(query).map(formsOf);
+  const byName: InspectorEntry[] = [];
+  const byHelp: InspectorEntry[] = [];
+  for (const found of entries) {
+    const named = [...searchWords(found.label), ...found.keywords.flatMap(searchWords)];
+    if (allMatch(tokens, named)) {
+      byName.push(found);
+    } else if (allMatch(tokens, [...named, ...found.choices.flatMap(searchWords), ...searchWords(found.help ?? "")])) {
+      byHelp.push(found);
+    }
+  }
+  return { byName, byHelp };
 }

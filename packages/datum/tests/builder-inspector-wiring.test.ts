@@ -346,13 +346,13 @@ describe("Enter and Escape in the filter box and on the panel's buttons", () => 
     const filter = filterBox(element);
     filter.focus();
     keystroke(filter, "place");
-    const labelRow = (): HTMLElement => box(element, "label").closest<HTMLElement>(".property-row")!;
-    expect(labelRow().hidden).toBe(true);
+    // What it finds is Placeholder, not the Label the change is in.
+    expect(inspector(element).querySelector('input[data-prop="label"]')).toBeNull();
     const clearing = pressed(filter, "Escape");
     expect(element.builder!.controller.hasPendingChanges("email")).toBe(true);
     expect(element.builder!.controller.draftProperty("email", "label")).toBe("Emailx");
     expect(filterBox(element).value).toBe("");
-    expect(labelRow().hidden).toBe(false);
+    expect(box(element, "label").value).toBe("Emailx");
     // The panel took the key: on a phone, the sheet stays up.
     expect(clearing.defaultPrevented).toBe(true);
     // An empty filter box has nothing to clear: the key is left for whatever is behind the panel.

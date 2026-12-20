@@ -143,6 +143,39 @@
           }
         },
         {
+          // The inspector's filter finding across the tabs: the tab list stepped aside, rows found
+          // by name under their Tab · Section headings, and the folded line for those found by their help.
+          id: "inspector-find",
+          label: "A field selected, the filter finding settings on every tab",
+          apply: async (el) => {
+            el.builder.activeController.select("fullName");
+            const inspector = await wait(() => el.builder.shadowRoot.querySelector("datum-builder-properties")?.shadowRoot?.querySelector("[data-property-filter]") && el.builder.shadowRoot.querySelector("datum-builder-properties").shadowRoot);
+            const filter = inspector.querySelector("[data-property-filter]");
+            filter.focus();
+            filter.value = "label";
+            filter.dispatchEvent(new Event("input", { bubbles: true, composed: true }));
+            await wait(() => inspector.querySelector(".inspector-found"));
+            await frame();
+            return true;
+          }
+        },
+        {
+          // The filter finding nothing: the status line says so and the body says where it looked.
+          id: "inspector-find-none",
+          label: "A field selected, the filter finding nothing",
+          apply: async (el) => {
+            el.builder.activeController.select("fullName");
+            const inspector = await wait(() => el.builder.shadowRoot.querySelector("datum-builder-properties")?.shadowRoot?.querySelector("[data-property-filter]") && el.builder.shadowRoot.querySelector("datum-builder-properties").shadowRoot);
+            const filter = inspector.querySelector("[data-property-filter]");
+            filter.focus();
+            filter.value = "colour";
+            filter.dispatchEvent(new Event("input", { bubbles: true, composed: true }));
+            await wait(() => inspector.querySelector("[data-inspector-found-none]"));
+            await frame();
+            return true;
+          }
+        },
+        {
           // Escape with a change not applied in the Header & footer panel: it asks before it discards, in the form's words.
           id: "chrome-discard-ask",
           label: "The header's unapplied change, the question Escape asks",

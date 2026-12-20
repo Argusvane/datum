@@ -38,10 +38,15 @@ import {
   drawnInspectorModel,
   type InspectorModel
 } from "../../property-editor/inspector-model.js";
-import type {
-  InspectorEntryTab,
-  InspectorIndexInput,
-  InspectorIndexSection
+import {
+  buildInspectorIndex,
+  isInspectorQuery,
+  searchInspector,
+  searchWords,
+  type InspectorEntryTab,
+  type InspectorIndexInput,
+  type InspectorIndexSection,
+  type InspectorSearchResult
 } from "../../property-editor/inspector-index-model.js";
 import { cssClassTokens } from "../../property-editor/css-classes.js";
 import { renderIcon } from "../../../render/icons/icon-set.js";
@@ -222,6 +227,20 @@ interface InspectorBodyInputs {
   problems: ReturnType<typeof panelProblems>;
   hasRules: boolean;
   draftIdentity: ReturnType<BuilderController["draftIdentity"]>;
+}
+
+/**
+ * The fewest rows (settings, rules and Style options together) a subject has for the panel to
+ * draw a filter: below it everything is in view at once (a journey's route, a PDF text).
+ */
+const FILTER_ROWS = 8;
+
+/** What the filter does on this paint (see the element's `findState`). */
+interface InspectorFindState {
+  /** Whether the filter box is drawn: the subject has rows enough, on a tab (not the JSON view). */
+  offered: boolean;
+  /** What the filter finds, while its text is long enough to search by; drawn in place of the tab. */
+  found: InspectorSearchResult | undefined;
 }
 
 /** One mode's rows on the Form panel, as the shell hands them over. */
@@ -586,8 +605,21 @@ export class DatumBuilderPropertiesElement extends BuilderPanelElement {
   private collapsedSections = new Set<string>();
   /** Sections that start folded (a journey's Wording) which the author opened, by section id. */
   private openedSections = new Set<string>();
-  /** Live text of the panel's filter box; rows not matching it are hidden, not removed. */
+  /**
+   * The text in the panel's filter box. From two letters it searches every tab, and the body
+   * shows what it finds in place of the open tab (see {@link findState}). Cleared when the
+   * panel's subject changes, and when the JSON view opens.
+   */
   private propertyFilter = "";
+  /** The subject the filter's text was typed for: another one clears it. */
+  private filterSubject: { controller: BuilderController | undefined; id: string | undefined } | undefined;
+  /**
+   * Whether the author opened (or closed) the line over the rows found only by help, and the words
+   * searched for when they did: another search starts the line as its own results would.
+   */
+  private findMoreOpen: { words: string; open: boolean } | undefined;
+  /** Whether the body as last drawn shows what the filter finds rather than a tab: the top block is then drawn whatever the tab. */
+  private findShownValue = false;
   private rulesState: RulesWorkingState = emptyRulesState("");
   /** Where the Rules tab's rules come from; see {@link ruleSource}. */
   private ruleSourceValue: BuilderModeRules | undefined;
@@ -996,6 +1028,130 @@ export class DatumBuilderPropertiesElement extends BuilderPanelElement {
       ...(coverage.length > 0 ? { pointer: { label: translationPointerText(coverage, words) } } : {}),
       words
     };
+  }
+
+  /**
+   * What the filter does on this paint: whether its box is drawn (not on a subject with fewer
+   * than {@link FILTER_ROWS} rows, nor in the JSON view), and, while its text is two letters or
+   * more, what it finds among every row of every tab (`searchInspector` over the subject's
+   * inspector index).
+   */
+  private findState(): InspectorFindState {
+    const input = this.tab === "json" ? undefined : this.inspectorIndexInput();
+    const entries = input ? buildInspectorIndex(input) : [];
+    const offered = entries.length >= FILTER_ROWS;
+    return {
+      offered,
+      found:
+        offered && isInspectorQuery(this.propertyFilter) ? searchInspector(entries, this.propertyFilter) : undefined
+    };
+  }
+
+  /**
+   * The filter box, and the line under it that says what it found, with Clear. The line is one
+   * `role="status"`, kept on the page while the box is, so what it says as the text changes is read
+   * out; it is empty, with Clear hidden, while the filter searches nothing.
+   */
+  private filterHtml(find: InspectorFindState): string {
+    if (!find.offered) {
+      return "";
+    }
+    return `<div class="inspector-filter">
+          <input type="search" data-property-filter placeholder="${esc(this.words.text("inspector.filter.placeholder"))}"
+            aria-label="${esc(this.words.text("inspector.filter.label"))}" value="${esc(this.propertyFilter)}" />
+          <div class="inspector-find-line"${find.found ? " data-active" : ""}>
+            <p class="inspector-find-count" role="status" data-inspector-find-count>${esc(this.findStatusText(find))}</p>
+            <button type="button" class="link-btn" data-inspector-find-clear${find.found ? "" : " hidden"}>${esc(this.words.text("common.clear"))}</button>
+          </div>
+        </div>`;
+  }
+
+  /** The words the filter's text searches for, as one key: the same search typed again with other spaces or case is the same. */
+  private findWords(): string {
+    return searchWords(this.propertyFilter).join(" ");
+  }
+
+  /**
+   * What the status line under the filter says: how many rows it found, or that none matches;
+   * nothing while it searches nothing. The count is of the rows drawn under it: those found by
+   * name, the folded line below them counting its own; or, when none is found by name, those
+   * found by choices or help, which that line then shows open.
+   */
+  private findStatusText(find: InspectorFindState): string {
+    const found = find.found;
+    if (!found) {
+      return "";
+    }
+    const count = found.byName.length > 0 ? found.byName.length : found.byHelp.length;
+    return count > 0
+      ? this.words.plural("inspector.find.count", count)
+      : this.words.text("inspector.find.none", { query: this.propertyFilter.trim() });
+  }
+
+  /**
+   * After a body paint, the head as the filter now has it, in place: the tab list hidden while
+   * the body shows what the filter finds, and the status line and Clear.
+   */
+  private syncFindHead(find: InspectorFindState): void {
+    this.root.querySelector<HTMLElement>(".inspector-tabs")?.toggleAttribute("hidden", find.found !== undefined);
+    const line = this.root.querySelector<HTMLElement>(".inspector-find-line");
+    if (!line) {
+      return;
+    }
+    line.toggleAttribute("data-active", find.found !== undefined);
+    const count = line.querySelector<HTMLElement>("[data-inspector-find-count]");
+    const text = this.findStatusText(find);
+    if (count && count.textContent !== text) {
+      count.textContent = text;
+    }
+    line.querySelector<HTMLElement>("[data-inspector-find-clear]")?.toggleAttribute("hidden", find.found === undefined);
+  }
+
+  /**
+   * The filter's text as the author types it: the body is drawn again, alone, so the box keeps
+   * its focus, caret and composition. Text too short to search by, before and after, draws nothing.
+   */
+  private setFilterText(text: string): void {
+    const searched = this.findShownValue;
+    this.propertyFilter = text;
+    if (!isInspectorQuery(text)) {
+      this.findMoreOpen = undefined;
+      if (!searched) {
+        return;
+      }
+    }
+    this.paintBody();
+  }
+
+  /** Clear (the button, or Escape in the box): the filter's text goes, and the open tab is back. */
+  private clearFilter(): void {
+    const box = this.root.querySelector<HTMLInputElement>("[data-property-filter]");
+    if (box) {
+      box.value = "";
+    }
+    this.setFilterText("");
+  }
+
+  /**
+   * The filter's text belongs to the subject it was typed for: another component, or the Form
+   * panel on another tree, clears it, so a search does not carry over to what it was not made for.
+   * The same component under a new ID (its own Apply renamed it) keeps it.
+   */
+  private followFilterSubject(controller: BuilderController | undefined, id: string | undefined): void {
+    const typedFor = this.filterSubject;
+    this.filterSubject = { controller, id };
+    if (!typedFor || (typedFor.controller === controller && typedFor.id === id)) {
+      return;
+    }
+    const renamed =
+      typedFor.controller === controller &&
+      typedFor.id !== undefined &&
+      id !== undefined &&
+      controller?.editedNode(typedFor.id) === undefined;
+    if (!renamed) {
+      this.propertyFilter = "";
+      this.findMoreOpen = undefined;
+    }
   }
 
   /**
@@ -1446,9 +1602,23 @@ export class DatumBuilderPropertiesElement extends BuilderPanelElement {
     };
   }
 
-  /** The markup inside `.inspector-body`: the open tab's content, with what a mode draws above it. */
-  private bodyHtml(inputs: InspectorBodyInputs): string {
+  /**
+   * The markup inside `.inspector-body`: the open tab's content, with what a mode draws above it;
+   * or, while the filter finds (`found`), what it finds on every tab, the same block above it.
+   */
+  private bodyHtml(inputs: InspectorBodyInputs, found?: InspectorSearchResult): string {
     const { controller, committedId, model, node, treeView, isRoot, problems, hasRules, draftIdentity } = inputs;
+    // Read by the parts above the tab (a mode's findings, choices and actions), drawn while a search is.
+    this.findShownValue = found !== undefined;
+    const words = this.wordsFor(undefined);
+    const hints = node ? inspectorHints(node, words).map((hint) => hint.message) : undefined;
+    // While searching, of the lines above the sections only one that carries a button stays: the
+    // suggested format. The line naming what draws the component goes too.
+    const suggested = node && found ? suggestedPatternPreset(node) : undefined;
+    const shownHints =
+      found && hints
+        ? hints.filter((hint) => suggested !== undefined && hint === this.words.text(suggested.suggestKey))
+        : hints;
     return `${findingsCardHtml(this.internals)}${choicesHtml(this.internals)}
           ${withModeActions(
             this.internals,
@@ -1486,13 +1656,14 @@ export class DatumBuilderPropertiesElement extends BuilderPanelElement {
                     : [])
                 ],
                 // A line above the sections when a rule calculates the answer.
-                ...(node ? { hints: inspectorHints(node, this.wordsFor(undefined)).map((hint) => hint.message) } : {}),
+                ...(shownHints ? { hints: shownHints } : {}),
                 // Which adapter the canvas drew it with: the binding's, its base's, Datum's behind it.
-                ...(controller?.drawnByLine(committedId) !== undefined
+                ...(controller?.drawnByLine(committedId) !== undefined && !found
                   ? { drawnBy: controller.drawnByLine(committedId) }
                   : {}),
                 cssClassWarning: controller?.cssClassWarningOf(committedId),
-                ...(this.tab === "style" && controller && node
+                // The Style tab's options, and a search's, which finds them on any tab.
+                ...((this.tab === "style" || found) && controller && node
                   ? {
                       styleOptions: {
                         choices: controller.styleOptions(committedId),
@@ -1514,8 +1685,25 @@ export class DatumBuilderPropertiesElement extends BuilderPanelElement {
                   ? { rules: rulesTabOptions(this.internals, controller, committedId, node.type) }
                   : {}),
                 // The Field tab's own formula boxes (a `formula` control), drawn with the Rules tab's feedback.
-                ...(committedId && controller && node && this.tab !== "rules"
+                ...(committedId && controller && node && (this.tab !== "rules" || found)
                   ? { formulas: fieldFormulaViews(this.internals, controller, committedId) }
+                  : {}),
+                // What the filter finds on every tab, drawn in place of the open one.
+                ...(found
+                  ? {
+                      find: {
+                        byName: found.byName,
+                        byHelp: found.byHelp,
+                        tabs: this.inspectorTabs().filter(
+                          (tab): tab is { id: InspectorEntryTab; label: string } =>
+                            tab.id !== "json" && tab.id !== "tree"
+                        ),
+                        moreOpen:
+                          this.findMoreOpen?.words === this.findWords()
+                            ? this.findMoreOpen.open
+                            : found.byName.length === 0
+                      }
+                    }
                   : {}),
                 // The JSON view edits what the draft holds.
                 ...(this.tab === "json" && committedId !== undefined && controller && node
@@ -1621,6 +1809,8 @@ export class DatumBuilderPropertiesElement extends BuilderPanelElement {
       unmountJsonViewer(this.internals);
       unmountFormulaEditors(this.internals);
       this.writeMarkup("");
+      // Nothing selected: whatever is selected next is a change of selection, and the filter clears.
+      this.followFilterSubject(controller, undefined);
       // The component the tab was chosen for was deleted: whatever is selected next is another.
       const chosenFor = this.tabSubject;
       if (
@@ -1658,6 +1848,14 @@ export class DatumBuilderPropertiesElement extends BuilderPanelElement {
     if (!this.tabShown(this.tab)) {
       this.tab = "properties";
     }
+    this.followFilterSubject(controller, committedId);
+    // The JSON view has no filter, and what was typed before it goes: a tab picked from it opens
+    // on its own rows, not on a search out of sight.
+    if (this.tab === "json") {
+      this.propertyFilter = "";
+      this.findMoreOpen = undefined;
+    }
+    const find = this.findState();
 
     // The controller holds a click-away while a component's edits are unsaved; the panel
     // showing that component is where the author answers it — with two panels open, each
@@ -1739,14 +1937,9 @@ export class DatumBuilderPropertiesElement extends BuilderPanelElement {
     } else if (more) {
       head = `<div class="inspector-title">${more}</div>`;
     }
-    // The filter reads the rows a tab draws; the JSON view draws none, so it has no filter.
-    const filter =
-      this.tab === "json"
-        ? ""
-        : `<div class="inspector-filter">
-          <input type="search" data-property-filter placeholder="${esc(this.words.text("inspector.filter.placeholder"))}"
-            aria-label="${esc(this.words.text("inspector.filter.label"))}" value="${esc(this.propertyFilter)}" />
-        </div>`;
+    // The filter searches every tab's rows: not drawn in the JSON view, which has none, nor
+    // over a subject with too few rows to need one.
+    const filter = this.filterHtml(find);
 
     const markup = `
       ${rootStyleMarkup(this.root, "panel", `${builderTokens()}${PROPERTIES_STYLES}${OPTIONS_EDITOR_STYLES}${PANEL_TITLE_STYLES}${this.modeActionsValue.length > 0 ? INSPECTOR_MODE_ACTION_STYLES : ""}${this.modeFindingsValue.length > 0 ? MODE_FINDINGS_STYLES : ""}${this.modeChoicesValue.length > 0 ? MODE_CHOICE_STYLES : ""}`)}
@@ -1754,7 +1947,7 @@ export class DatumBuilderPropertiesElement extends BuilderPanelElement {
         <div class="inspector-top">
         ${head}
         ${filter}
-        <div class="inspector-tabs">
+        <div class="inspector-tabs"${find.found ? " hidden" : ""}>
           <div class="inspector-tablist" role="tablist" aria-label="${esc(this.words.text("inspector.tabs"))}">
           ${this.inspectorTabs()
             .map((tab) => {
@@ -1774,7 +1967,7 @@ export class DatumBuilderPropertiesElement extends BuilderPanelElement {
         </div>
         </div>
         <div class="inspector-body">
-          ${this.bodyHtml(inputs)}
+          ${this.bodyHtml(inputs, find.found)}
         </div>
         ${footerHtml(this.internals, controller, committedId, node, isRoot, problems)}
         <div class="sr-status" role="status" aria-live="polite" data-inspector-status></div>
@@ -1804,7 +1997,7 @@ export class DatumBuilderPropertiesElement extends BuilderPanelElement {
     // where the author had scrolled it — a choice that commits at once (Opens as)
     // repaints the panel under the control still in their hand. Before focus is put back, so
     // focusing the control scrolls nothing.
-    const view = JSON.stringify([committedId ?? null, this.tab]);
+    const view = this.viewKey(committedId, find);
     const scrollTop =
       view === this.paintedView ? this.root.querySelector<HTMLElement>(".inspector-body")?.scrollTop : undefined;
     this.paintedView = view;
@@ -1819,7 +2012,6 @@ export class DatumBuilderPropertiesElement extends BuilderPanelElement {
     this.bind();
     restoreFocus(this.root, focusSnapshot);
     placeFindingFocus(this.internals);
-    this.applyPropertyFilter();
     mountJsonViewer(this.internals, node?.id, jsonLifted);
     mountFormulaEditors(this.internals, node?.id, formulaLifted);
     this.openPrompt();
@@ -1827,13 +2019,22 @@ export class DatumBuilderPropertiesElement extends BuilderPanelElement {
   }
 
   /**
+   * What the body shows, for keeping its scroll across a paint: whose rows, on which tab, or what
+   * a search found them by. A new search starts at the top, as another tab does.
+   */
+  private viewKey(committedId: string | undefined, find: InspectorFindState): string {
+    return JSON.stringify([committedId ?? null, this.tab, find.found ? this.propertyFilter.trim() : null]);
+  }
+
+  /**
    * Draws `.inspector-body` again and nothing else: the head, the tabs, the filter box and the
    * footer are left as they are, so a box outside the body (the filter) keeps its focus, caret
    * and any composition under way. The body gets what a full paint gives it: the JSON and
    * formula editors lifted out and put back, tree indents, its scroll, focus on a control inside
-   * it, a findings fix's focus, and the filter. The panel's remembered markup no longer matches
-   * its DOM, so the next full paint writes the whole panel. Nothing is drawn while the panel
-   * shows no body (folded to its stub, or nothing to inspect).
+   * it, a findings fix's focus. The head follows in place: the tab list hidden while the body
+   * shows what the filter finds, and the status line under the filter. The panel's remembered
+   * markup no longer matches its DOM, so the next full paint writes the whole panel. Nothing is
+   * drawn while the panel shows no body (folded to its stub, or nothing to inspect).
    */
   protected paintBody(): void {
     const body = this.root.querySelector<HTMLElement>(".inspector-body");
@@ -1844,22 +2045,23 @@ export class DatumBuilderPropertiesElement extends BuilderPanelElement {
     // What a formula may read is computed once per paint, as in a full paint.
     this.formulaContextMemo = undefined;
     const inputs = this.bodyInputs(this.ctrl, committedId);
-    const markup = this.bodyHtml(inputs);
+    const find = this.findState();
+    const markup = this.bodyHtml(inputs, find.found);
     // Focus is put back only when it was in the body; a box outside it is never touched.
     const focusSnapshot = body.contains(this.root.activeElement) ? captureFocus(this.root) : undefined;
     const jsonLifted = liftJsonViewer(this.internals);
     const formulaLifted = liftFormulaEditors(this.internals);
-    const view = JSON.stringify([committedId ?? null, this.tab]);
+    const view = this.viewKey(committedId, find);
     const scrollTop = view === this.paintedView ? body.scrollTop : undefined;
     this.paintedView = view;
     body.innerHTML = markup;
+    this.syncFindHead(find);
     this.forgetMarkup();
     applyTreeIndents(body);
     // The body element is kept, so a changed subject or tab is put at the top, where a full paint starts it.
     body.scrollTop = scrollTop ?? 0;
     restoreFocus(this.root, focusSnapshot);
     placeFindingFocus(this.internals);
-    this.applyPropertyFilter();
     mountJsonViewer(this.internals, inputs.node?.id, jsonLifted);
     mountFormulaEditors(this.internals, inputs.node?.id, formulaLifted);
   }
@@ -2041,9 +2243,9 @@ export class DatumBuilderPropertiesElement extends BuilderPanelElement {
   }
 
   /**
-   * Takes the author to a problem: its tab, its section opened, the filter cleared if it hides
-   * the box, the box scrolled into view and focused — so the message under it is read with it —
-   * and what happened said once more in the live region.
+   * Takes the author to a problem: its tab, its section opened, the filter cleared if what it
+   * found does not show the box, the box scrolled into view and focused — so the message under it
+   * is read with it — and what happened said once more in the live region.
    */
   private goToProblem(target: string, announcement?: string): void {
     const controller = this.ctrl;
@@ -2084,19 +2286,14 @@ export class DatumBuilderPropertiesElement extends BuilderPanelElement {
       }
     }
     this.paint();
-    const element = problemElement(this.internals, target);
-    if (
-      element &&
-      (element.closest<HTMLElement>(".property-row")?.hidden ||
-        element.closest<HTMLElement>("details.inspector-section")?.hidden)
-    ) {
-      // A filter that hides the box would hide the problem too.
+    let element = problemElement(this.internals, target);
+    if (this.findShownValue && (!element || element.closest("[hidden]"))) {
+      // What the filter found does not show the box (or keeps it under the folded help line):
+      // the filter goes, and the box is found on its tab.
       this.propertyFilter = "";
-      const box = this.root.querySelector<HTMLInputElement>("[data-property-filter]");
-      if (box) {
-        box.value = "";
-      }
-      this.applyPropertyFilter();
+      this.findMoreOpen = undefined;
+      this.paint();
+      element = problemElement(this.internals, target);
     }
     if (element) {
       (element as Partial<HTMLElement>).scrollIntoView?.({ block: "center" });
@@ -2136,43 +2333,6 @@ export class DatumBuilderPropertiesElement extends BuilderPanelElement {
     const problem = problems.find((entry) => entry.target === target) ?? problems[0];
     if (problem) {
       this.goToProblem(problem.target, problemText(problem, this.wordsFor(undefined)));
-    }
-  }
-
-  /**
-   * Hides the rows the filter box rules out — hiding rather than re-rendering, so applying
-   * it costs no focus and no state. Matching is by the row's label. A section with no
-   * matching rows disappears with them; one the author collapsed that matches stays visible
-   * (collapsed) rather than being forced open, so the author's own open/closed memory is
-   * never rewritten by a search. A section the tree's owner folds (a journey's Wording)
-   * is not the author's choice: it opens while a search matches inside it, marked
-   * `data-filter-opened` so the open is not remembered, and folds again when the search stops
-   * matching there.
-   */
-  private applyPropertyFilter(): void {
-    const body = this.root.querySelector<HTMLElement>(".inspector-body");
-    if (!body) {
-      return;
-    }
-    const filter = this.propertyFilter.trim().toLowerCase();
-    for (const row of body.querySelectorAll<HTMLElement>(".property-row")) {
-      const label = row.querySelector("strong")?.textContent ?? row.textContent;
-      row.hidden = filter !== "" && !label.toLowerCase().includes(filter);
-    }
-    for (const section of body.querySelectorAll<HTMLElement>("details.inspector-section")) {
-      const rows = section.querySelectorAll<HTMLElement>(".property-row");
-      const anyVisible = Array.from(rows).some((row) => !row.hidden);
-      const summaryMatch = (section.querySelector("summary")?.textContent ?? "").toLowerCase().includes(filter);
-      section.hidden = filter !== "" && rows.length > 0 && !anyVisible && !summaryMatch;
-      const details = section as HTMLDetailsElement;
-      const matched = filter !== "" && rows.length > 0 && anyVisible;
-      if (matched && !details.open && details.dataset.folded !== undefined) {
-        details.dataset.filterOpened = "";
-        details.open = true;
-      } else if (!matched && details.dataset.filterOpened !== undefined) {
-        delete details.dataset.filterOpened;
-        details.open = false;
-      }
     }
   }
 
@@ -2300,15 +2460,14 @@ export class DatumBuilderPropertiesElement extends BuilderPanelElement {
     }
     this.bound = true;
 
-    // The filter hides rows in place rather than re-rendering, so the box keeps its focus
-    // and caret through every keystroke.
+    // The filter draws the body alone, so the box keeps its focus, caret and composition through
+    // every keystroke.
     this.root.addEventListener("input", (event) => {
       const target = event.target as Partial<HTMLElement> | null;
       if (target?.dataset?.propertyFilter === undefined) {
         return;
       }
-      this.propertyFilter = (target as HTMLInputElement).value;
-      this.applyPropertyFilter();
+      this.setFilterText((target as HTMLInputElement).value);
     });
 
     // The options editor: typing edits its working copy in place; choosing a file imports one;
@@ -2463,6 +2622,21 @@ export class DatumBuilderPropertiesElement extends BuilderPanelElement {
       if (clearFile !== undefined && clearNode) {
         fileErrors(this.internals, clearNode).delete(clearFile);
         this.ctrl?.setDraftProperty(clearNode, clearFile, undefined);
+        return;
+      }
+      // The filter's Clear: the text goes, the open tab is back, and focus stays in the box.
+      if (target.closest("[data-inspector-find-clear]")) {
+        this.clearFilter();
+        this.root.querySelector<HTMLInputElement>("[data-property-filter]")?.focus();
+        return;
+      }
+      // The line over what a search found only by choices or help opens and closes it in place.
+      const more = target.closest<HTMLButtonElement>("[data-inspector-found-more]");
+      if (more) {
+        const open = more.getAttribute("aria-expanded") !== "true";
+        more.setAttribute("aria-expanded", String(open));
+        this.root.querySelector<HTMLElement>("#inspector-found-more")?.toggleAttribute("hidden", !open);
+        this.findMoreOpen = { words: this.findWords(), open };
         return;
       }
       // A property's "?" shows or hides its description in place — no repaint for a click
@@ -2634,8 +2808,10 @@ export class DatumBuilderPropertiesElement extends BuilderPanelElement {
       const nodeId = this.subjectId();
 
       // A step's Go to rule opens in the Logic editor; New rule makes one there.
+      // The rules and ways are drawn on the Logic tab, and among what a search finds on any tab.
+      const rulesDrawn = this.tab === "rules" || this.findShownValue;
       const way = target.closest<HTMLElement>("[data-rule-way]")?.dataset.ruleWay;
-      if (this.tab === "rules" && way !== undefined) {
+      if (rulesDrawn && way !== undefined) {
         const ways = waysOf(this.internals, nodeId);
         if (way === "new") {
           ways?.newRule?.run();
@@ -2647,7 +2823,7 @@ export class DatumBuilderPropertiesElement extends BuilderPanelElement {
 
       if (
         nodeId &&
-        (this.tab === "rules"
+        (rulesDrawn
           ? handleRulesClick(this.internals, target, nodeId)
           : handleFormulaFeedbackClick(this.internals, target, nodeId))
       ) {
@@ -2665,14 +2841,6 @@ export class DatumBuilderPropertiesElement extends BuilderPanelElement {
         // Property sections remember the collapsed ones, so a new section defaults open, and
         // the opened ones of those that start folded, so they stay open.
         const inspectorSection = target.dataset.inspectorSection;
-        if (inspectorSection !== undefined && target.dataset.filterOpened !== undefined) {
-          // Opened by the filter, not the author (the toggle arrives after the open, queued):
-          // not remembered. The author folding it again while it is marked is remembered.
-          if (target.open) {
-            return;
-          }
-          delete target.dataset.filterOpened;
-        }
         if (inspectorSection !== undefined) {
           if (target.open) {
             this.collapsedSections.delete(inspectorSection);
@@ -2955,9 +3123,7 @@ export class DatumBuilderPropertiesElement extends BuilderPanelElement {
       if (filterBox?.dataset?.propertyFilter !== undefined) {
         if (keyEvent.key === "Escape" && filterBox.value) {
           keyEvent.preventDefault();
-          filterBox.value = "";
-          this.propertyFilter = "";
-          this.applyPropertyFilter();
+          this.clearFilter();
         }
         return;
       }

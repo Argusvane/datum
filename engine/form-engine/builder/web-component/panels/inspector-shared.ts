@@ -33,6 +33,7 @@ export interface InspectorInternals extends HTMLElement {
   readonly formulaFunctionsValue: DatumBuilderPropertiesElement["formulaFunctionsValue"];
   formulaModule: DatumBuilderPropertiesElement["formulaModule"];
   readonly formulaReferenceHref: DatumBuilderPropertiesElement["formulaReferenceHref"];
+  readonly findShownValue: DatumBuilderPropertiesElement["findShownValue"];
   jsonState: DatumBuilderPropertiesElement["jsonState"];
   jsonViewer: DatumBuilderPropertiesElement["jsonViewer"];
   liveRulePending: DatumBuilderPropertiesElement["liveRulePending"];

@@ -585,8 +585,11 @@ describe("the inspector index the panel gathers", () => {
       sectionId: "rules",
       label: "Visible when"
     });
-    // No everyday words yet, and nothing about what is set.
-    expect(entries.every((entry) => entry.keywords.length === 0)).toBe(true);
+    // Everyday words where a setting has them, in the builder's own words; none where it has none;
+    // and nothing about what is set.
+    expect(find("hiddenValueBehavior").keywords).toEqual(["hide", "show", "visible", "conditional"]);
+    expect(find("visibleWhen").keywords).toEqual(["hide", "hidden", "show", "conditional"]);
+    expect(find("cssClass").keywords).toEqual([]);
     expect(entries.some((entry) => "isSet" in entry)).toBe(false);
 
     const box = await select(element, "box");

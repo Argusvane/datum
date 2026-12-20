@@ -51,7 +51,7 @@ function typeInFilter(root: ShadowRoot, text: string, caret: number): HTMLInputE
 
 const shownLabels = (root: ShadowRoot): string[] =>
   [...body(root).querySelectorAll<HTMLElement>(".property-row")]
-    .filter((row) => !row.hidden)
+    .filter((row) => !row.closest("[hidden]"))
     .map((row) => row.querySelector("strong")?.textContent ?? "");
 
 describe("the inspector's body painted alone", () => {
@@ -78,8 +78,9 @@ describe("the inspector's body painted alone", () => {
     expect(root.activeElement).toBe(box);
     expect([box.selectionStart, box.selectionEnd]).toEqual([2, 2]);
     expect(box.value).toBe("label");
-    // The filter is applied to the rows the body paint drew.
-    expect(shownLabels(root)).toEqual(["Label"]);
+    // The body paint drew what the filter finds, in place of the tab's sections.
+    expect(shownLabels(root)).toEqual(["Label", "Hide label"]);
+    expect(root.querySelector<HTMLElement>(".inspector-tabs")!.hidden).toBe(true);
   });
 
   it("keeps the body where it was scrolled, and focus on a box in it, with its caret", async () => {

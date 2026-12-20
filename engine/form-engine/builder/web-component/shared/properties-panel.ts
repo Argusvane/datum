@@ -9,13 +9,19 @@ import type {
   InspectorModel,
   InspectorSection
 } from "../../property-editor/inspector-model.js";
-import { builderPlural, builderText, type BuilderTextKey, type BuilderTextOptions } from "../../logic/builder-texts.js";
+import {
+  builderPlural,
+  builderText,
+  formatListText,
+  type BuilderTextKey,
+  type BuilderTextOptions
+} from "../../logic/builder-texts.js";
 import { PANEL_LOOK_CLASSES, PANEL_LOOK_GROUP } from "../../../render/live/look-classes.js";
 import { walkTreeView, type NestedTreeNodeView } from "../../tree-editor/nested-tree-view.js";
 import type { ComponentNode } from "../../../core/schema/types.js";
 import type { BuilderIdRow, FormIdentity } from "../../controller/builder-controller.js";
 import { DATA_KEY_PROPERTY } from "../../../core/tree/data-scope.js";
-import type { InspectorEntryTab } from "../../property-editor/inspector-index-model.js";
+import type { InspectorEntry, InspectorEntryTab } from "../../property-editor/inspector-index-model.js";
 import { formulaErrorsRowHtml, type FormulaSettingsView } from "../panels/formula-settings.js";
 import { assistantsRowHtml, type AssistantsSettingsView } from "../panels/assistants-settings.js";
 import { esc, formSectionHtml } from "./markup.js";
@@ -313,6 +319,23 @@ export interface PropertiesPanelOptions {
    * drawn; its label and a one-line "managed by the site" note stand in its place.
    */
   managedSettings?: readonly string[];
+  /**
+   * A search across the tabs: drawn in place of the open tab (see {@link inspectorFindHtml}).
+   * The Style options and the rules must be given too, for the rows found on those tabs.
+   */
+  find?: InspectorFindView | undefined;
+}
+
+/** What a search across the tabs found, as the panel draws it in place of a tab. */
+export interface InspectorFindView {
+  /** The rows found by name, in panel order. */
+  byName: readonly InspectorEntry[];
+  /** The rows found only by their choices or help, in panel order. */
+  byHelp: readonly InspectorEntry[];
+  /** The subject's tabs in order, worded as its tab list words them. */
+  tabs: ReadonlyArray<{ id: InspectorEntryTab; label: string }>;
+  /** Whether the rows found only by their choices or help are shown under their line. */
+  moreOpen: boolean;
 }
 
 /** The inspector parts {@link PropertiesPanelOptions.parts} can switch off. */
@@ -977,6 +1000,10 @@ export function propertiesPanelHtml(
     // read-only editor over this <pre> once the markup is in place (json-viewer.ts).
     return `<pre data-json-view>${esc(JSON.stringify(selectedNode, null, 2))}</pre>`;
   }
+  // A search is drawn in place of whichever tab is open, the Logic tab as much as the others.
+  if (options.find && selectedNode && model) {
+    return inspectorFindHtml(model, selectedNode, options, options.find);
+  }
   if (options.tab === "rules") {
     if (!selectedNode || !options.rules) {
       return `<p class="empty">${esc(builderText("inspector.selectRules", undefined, words))}</p>`;
@@ -1039,6 +1066,110 @@ export function propertiesPanelHtml(
     ${formSection("formulas")}
     ${formSection("assistants")}
     ${drawn((group) => group.kind === "modeSection").join("")}`;
+}
+
+/**
+ * A search across the tabs, drawn in place of the open tab. What a person acts on above the
+ * sections stays: the unknown-type note, the about card with only the rows the search found
+ * (none at all when it found neither), the hints and notes the caller hands over. Then the rows
+ * found by name, each run of one tab's section under a "Tab · Section" heading, and a line
+ * "Also in choices or help (N)" over the rest, which shows them with their help open. Every row
+ * is the one its tab draws, from the same renderer, editing the same draft. Nothing found: a
+ * line naming the tabs looked in.
+ */
+function inspectorFindHtml(
+  model: InspectorModel,
+  node: ComponentNode,
+  options: PropertiesPanelOptions,
+  find: InspectorFindView
+): string {
+  // A row found by its help is drawn with that help open (a rule's: the rule open), so it shows why.
+  const helpOpen = find.byHelp.map((entry) => entry.key);
+  const rules = options.rules
+    ? { ...options.rules, openRules: new Set([...options.rules.openRules, ...helpOpen]) }
+    : undefined;
+  const context = panelDrawContext(model, node, {
+    ...options,
+    openHelp: new Set([...(options.openHelp ?? []), ...helpOpen]),
+    ...(rules ? { rules } : {})
+  });
+  const words = context.words;
+  // The rows as their own tabs draw them, by the kind and key the index lists them under.
+  const drawn = new Map<string, PanelEntry>();
+  for (const tab of find.tabs) {
+    for (const group of inspectorTabGroups(tab.id, model, context)) {
+      for (const entry of group.entries) {
+        drawn.set(`${entry.kind}:${entry.key}`, drawn.get(`${entry.kind}:${entry.key}`) ?? entry);
+      }
+    }
+  }
+  const panelEntries = (entries: readonly InspectorEntry[]): PanelEntry[] =>
+    entries.flatMap((entry) => drawn.get(`${entry.kind}:${entry.key}`) ?? []);
+  const tabLabel = (tab: InspectorEntryTab): string => find.tabs.find((entry) => entry.id === tab)?.label ?? tab;
+  let headings = 0;
+  // One card per run of rows from one tab's section, under its tab and section.
+  const groupsHtml = (entries: readonly InspectorEntry[]): string => {
+    const runs: InspectorEntry[][] = [];
+    for (const entry of entries) {
+      const last = runs[runs.length - 1];
+      if (last && last[0]!.tab === entry.tab && last[0]!.sectionId === entry.sectionId) {
+        last.push(entry);
+      } else {
+        runs.push([entry]);
+      }
+    }
+    return runs
+      .map((run) => {
+        const first = run[0]!;
+        const heading = first.sectionLabel
+          ? builderText("inspector.find.where", { tab: tabLabel(first.tab), section: first.sectionLabel }, words)
+          : tabLabel(first.tab);
+        headings += 1;
+        const id = `inspector-found-${headings}`;
+        const rows = panelEntries(run).map((entry) => inspectorEntryHtml(entry, context));
+        return `<div class="inspector-found" role="group" aria-labelledby="${id}" data-inspector-found="${esc(
+          `${first.tab}:${first.sectionId}`
+        )}"><p class="inspector-found-heading" id="${id}">${esc(heading)}</p>
+              <div class="inspector-section-body">${rows.join("\n")}</div></div>`;
+      })
+      .join("");
+  };
+
+  const byName = find.byName.filter((entry) => entry.kind !== "about");
+  const about = inspectorGroupHtml(
+    { kind: "about", entries: panelEntries(find.byName.filter((entry) => entry.kind === "about")) },
+    context
+  );
+  const hints = options.hints ?? [];
+  const top = `${
+    model.unknownType
+      ? `<p class="note drop-error" data-tone="error" data-unknown-type>${esc(builderText("inspector.unknownType", { type: node.type }, words))}</p>`
+      : ""
+  }${about}${
+    hints.length > 0
+      ? `<div class="inspector-notes" data-inspector-hints>${hints
+          .map((hint) => `<p class="field-note" data-severity="info" data-inspector-hint>${esc(hint)}</p>`)
+          .join("")}</div>`
+      : ""
+  }${
+    context.looseNotes.length > 0
+      ? `<div class="inspector-notes" data-inspector-notes>${fieldNotesHtml("component", context.looseNotes)}</div>`
+      : ""
+  }`;
+  if (find.byName.length === 0 && find.byHelp.length === 0) {
+    const tabs = formatListText(
+      find.tabs.map((tab) => tab.label),
+      { ...words, type: "conjunction" }
+    );
+    return `${top}<p class="empty" data-inspector-found-none>${esc(builderText("inspector.find.lookedIn", { tabs }, words))}</p>`;
+  }
+  const more =
+    find.byHelp.length > 0
+      ? `<button type="button" class="inspector-found-more" data-inspector-found-more aria-expanded="${find.moreOpen}" aria-controls="inspector-found-more">${esc(
+          builderText("inspector.find.more", { count: find.byHelp.length }, words)
+        )}</button><div class="inspector-found-more-body" id="inspector-found-more"${find.moreOpen ? "" : " hidden"}>${groupsHtml(find.byHelp)}</div>`
+      : "";
+  return `${top}${groupsHtml(byName)}${more}`;
 }
 
 /** The builder's words for the four shared panel looks, by class name. */

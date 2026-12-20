@@ -41,12 +41,20 @@ export const MODE_FINDINGS_STYLES = `
   .mode-finding-fixes { display: flex; flex-wrap: wrap; gap: var(--db-space-2); margin-top: var(--db-space-2); }
 `;
 
+/**
+ * Whether the panel draws what sits above the sections: on the Field tab (Settings, Step), and
+ * over what a search across the tabs finds, whichever tab is open behind it.
+ */
+function aboveSections(panel: InspectorInternals): boolean {
+  return panel.tab === "properties" || panel.findShownValue;
+}
+
 /** How long a findings-card fix's focus is followed through the paints after it (see `findingFixFocus`). */
 export const FINDING_FOCUS_LIFE_MS = 3000;
 
-/** The root choices' markup, or nothing: only on the root panel's Properties tab. */
+/** The root choices' markup, or nothing: only on the root panel's Properties tab, or over a search. */
 export function choicesHtml(panel: InspectorInternals): string {
-  if (panel.subjectValue !== "root" || panel.tab !== "properties" || panel.modeChoicesValue.length === 0) {
+  if (panel.subjectValue !== "root" || !aboveSections(panel) || panel.modeChoicesValue.length === 0) {
     return "";
   }
   return panel.modeChoicesValue
@@ -118,9 +126,9 @@ export function placeFindingFocus(panel: InspectorInternals): void {
   target.focus();
 }
 
-/** The findings card's markup, or nothing: only on the root panel's Properties tab, while the mode has findings. */
+/** The findings card's markup, or nothing: only on the root panel's Properties tab (or over a search), while the mode has findings. */
 export function findingsCardHtml(panel: InspectorInternals): string {
-  if (panel.subjectValue !== "root" || panel.tab !== "properties" || panel.modeFindingsValue.length === 0) {
+  if (panel.subjectValue !== "root" || !aboveSections(panel) || panel.modeFindingsValue.length === 0) {
     return "";
   }
   const items = panel.modeFindingsValue
@@ -140,7 +148,7 @@ export function findingsCardHtml(panel: InspectorInternals): string {
 
 /** The about card with the mode's buttons at its end (see {@link modeActions}); `body` as it is without any. */
 export function withModeActions(panel: InspectorInternals, body: string): string {
-  if (panel.modeActionsValue.length === 0 || panel.tab !== "properties") {
+  if (panel.modeActionsValue.length === 0 || !aboveSections(panel)) {
     return body;
   }
   const buttons = `<div class="inspector-mode-actions" data-inspector-mode-actions>${panel.modeActionsValue

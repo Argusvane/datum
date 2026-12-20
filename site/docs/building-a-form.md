@@ -83,7 +83,7 @@ The inspector follows the selection. At the top are the component's name and typ
 | **Logic** | The component's rules, with a count. Shown for components that can have rules. Each rule is a formula with a plain-words reading beneath it; Open in Logic goes to the workspace. |
 | ⋯ **Edit JSON** | The component's JSON, to read and edit. |
 
-The filter box narrows the open tab's settings by name. The JSON view has no filter box. Settings the host page manages show "Managed by the site." instead of a box.
+The filter box finds settings on every tab. Type two letters or more and the tabs step aside: what matches by name is listed under the tab and section it is on, such as "Style · PDF", with its rules from Logic and its Style options among them, and you edit it there as on its tab. A setting that only mentions the words in its choices or its help is behind a line, "Also in choices or help", that opens to it with its help shown. A line under the box says how many settings match by name (or, when none does, how many mention the words), or that nothing matches and where it looked; **Clear** at its end, or Escape in the box, empties it. Everyday words find settings too: "mandatory" finds Required, "hide" the visibility settings and rules, "readonly" Disabled and its rules. The filter empties when you select something else. A component with only a few settings, such as a journey's route, has no filter box. The JSON view has no filter box, and opening it empties the filter. Settings the host page manages show "Managed by the site." instead of a box.
 
 ### Apply and Discard
 

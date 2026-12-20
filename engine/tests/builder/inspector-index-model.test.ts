@@ -3,10 +3,12 @@ import { describe, expect, it } from "vitest";
 import { BuilderController } from "../../form-engine/builder/controller/builder-controller.js";
 import {
   buildInspectorIndex,
+  INSPECTOR_KEYWORDS,
   type InspectorEntry,
   type InspectorEntryTab,
   type InspectorIndexInput
 } from "../../form-engine/builder/property-editor/inspector-index-model.js";
+import { builderText } from "../../form-engine/builder/logic/builder-texts.js";
 import { drawnInspectorModel, type InspectorModel } from "../../form-engine/builder/property-editor/inspector-model.js";
 import { applicableRuleDescriptors } from "../../form-engine/builder/property-editor/rules-model.js";
 import { STYLE_SECTION_IDS } from "../../form-engine/builder/web-component/shared/properties-panel.js";
@@ -98,7 +100,11 @@ function expectWellFormed(entries: readonly InspectorEntry[], tabs: readonly Ins
   expect(order).toEqual([...order].sort((a, b) => a - b));
   const seen = entries.map((entry) => `${entry.kind}:${entry.key}`);
   expect(new Set(seen).size).toBe(seen.length);
-  expect(entries.every((entry) => entry.keywords.length === 0)).toBe(true);
+  // A row's everyday words are its text's, and a row the table names none for has none.
+  for (const entry of entries) {
+    const key = INSPECTOR_KEYWORDS[`${entry.kind}:${entry.key}`];
+    expect(entry.keywords, `${entry.kind}:${entry.key}`).toEqual(key === undefined ? [] : builderText(key).split(", "));
+  }
 }
 
 describe("buildInspectorIndex over a component", () => {

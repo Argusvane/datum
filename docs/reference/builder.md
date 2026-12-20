@@ -328,8 +328,8 @@ The JSON boxes load their editor on first use, from a
 ## The inspector
 
 ADR 0111. A head names the selected component and its type, with the ⋯ menu at the end of that row;
-under it are the filter box (drawn on every tab but the JSON view; it narrows the open tab's rows by
-label) and a `role="tablist"` that holds Field, Style and Logic (`data-inspector-tab` values `properties`, `style` and
+under it are the filter box (drawn on every tab but the JSON view, and not for a subject with fewer than
+eight settings, rules and Style options together) and a `role="tablist"` that holds Field, Style and Logic (`data-inspector-tab` values `properties`, `style` and
 `rules`). Style holds the presentation and PDF sections and, as named toggles, the classes the
 canvas's binding declares for that component (`LiveBinding.cssClasses`; `BuilderController.styleOptions()`
 lists them); the classes of one group are one radio choice with a Default that clears it, and there is no
@@ -337,7 +337,17 @@ free class box. Logic counts the component's rules and edits each in the formula
 ([docs/formulas.md](../formulas.md)). The JSON is behind ⋯, as a read-only view or, through Edit JSON,
 as `{ id, type, configuration, rules? }` that goes into the draft: the type cannot change, and children
 are left out ("Children are edited on the canvas."). A form component also shows a read-only **Saves to**
-box with the path its answer is stored under. Drafts commit with **Apply** and **Discard**, with "Not
+box with the path its answer is stored under. With two letters or digits in the filter box the tab list is
+hidden and the body lists what the filter finds on every tab (`searchInspector` over the inspector's index):
+the rows found by their label or their everyday words (the `inspector.keywords.*` builder texts), under a
+"Tab · Section" heading, drawn and edited as their tabs draw them (a rule as the Logic tab's row, a Look as
+the Style tab's group); then, behind a button "Also in choices or help (N)" (`aria-expanded`), those found
+only by their choices or help, their help open. The block above the sections stays, trimmed: of the hints only the suggested format, which carries a
+button, then notes, a mode's findings, choices and actions, and the about card with only its rows that match. A `role="status"` line
+under the box says "N settings match" (N counts those found by name, or those behind the button when none is) or "No setting matches", with **Clear** (`data-inspector-find-clear`)
+at its end; while typing only the body is painted, so the box keeps focus, caret and composition. The
+filter's text clears when the selection changes and when the JSON view opens, and a problem's link clears it
+when the results do not show that box. Drafts commit with **Apply** and **Discard**, with "Not
 applied" beside them while the draft holds changes; Save is the page's. Leaving with a draft open asks
 "Changes not applied" with Keep editing, Discard and Apply (`requestLeave(run)` runs `run` once it is settled;
 `hasUnsavedChanges()` asks). The panel is a stack of floating cards in the drawer: the head, the ID and

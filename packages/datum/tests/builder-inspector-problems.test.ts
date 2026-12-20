@@ -131,7 +131,7 @@ describe("problems in the inspector", () => {
     await until(() => inspector(element).querySelector("#problem-cssClass"));
     expect(inspector(element).querySelector('input[data-prop="cssClass"]')!.getAttribute("aria-invalid")).toBe("true");
 
-    // Fold the section the class is in, and filter the rows down to one that is not it.
+    // Fold the section the class is in, and filter down to rows that are not it.
     element.builder!.controller.select("email");
     const presentation = inspector(element).querySelector<HTMLDetailsElement>(
       'details[data-inspector-section="presentation"]'
@@ -140,11 +140,7 @@ describe("problems in the inspector", () => {
     presentation.dispatchEvent(new Event("toggle"));
     const filter = inspector(element).querySelector<HTMLInputElement>("[data-property-filter]")!;
     type(filter, "label");
-    expect(
-      inspector(element)
-        .querySelector<HTMLElement>('input[data-prop="cssClass"]')!
-        .closest<HTMLElement>(".property-row")!.hidden
-    ).toBe(true);
+    expect(inspector(element).querySelector('input[data-prop="cssClass"]')).toBeNull();
 
     const count = inspector(element).querySelector<HTMLButtonElement>("[data-inspector-problems]")!;
     expect(count.textContent).toBe("2 problems");

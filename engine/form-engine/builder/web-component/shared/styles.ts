@@ -1173,6 +1173,8 @@ export const PROPERTIES_STYLES = `
    * strong --db-selected fill. 34px tall, past WCAG 2.5.8's floor.
    */
   .inspector-tabs { position: relative; display: flex; align-items: center; gap: var(--db-space-1); margin-bottom: var(--db-space-4); flex-wrap: nowrap; }
+  /* While the filter searches, the body shows what it finds on every tab and the tab list steps aside. */
+  .inspector-tabs[hidden] { display: none; }
   /*
    * The Form panel names what it edits above its tabs: with two inspectors on
    * screen, the tabs alone would not say which tree's root this one is for.
@@ -1183,6 +1185,12 @@ export const PROPERTIES_STYLES = `
   .inspector-filter { margin-bottom: var(--db-space-3); }
   /* The box is the shared one (SHARED_CONTROL_STYLES), the filter's width. */
   .inspector-filter input { width: 100%; }
+  /* Under the box while it searches: what it found, and Clear at the line's end. Empty, it takes no room. */
+  .inspector-find-line { display: flex; align-items: baseline; justify-content: space-between; gap: var(--db-space-2); }
+  .inspector-find-line[data-active] { margin-top: var(--db-space-2); }
+  /* A long word typed with no space (it is quoted back when nothing matches) wraps inside itself rather than run past the card. */
+  .inspector-find-count { margin: 0; min-width: 0; overflow-wrap: anywhere; font-size: var(--db-text-sm); color: var(--db-ink-muted); }
+  .inspector-find-line .link-btn { flex: none; font-size: var(--db-text-sm); }
   .inspector-filter input::placeholder, .property-row input::placeholder { color: var(--db-ink-subtle); }
   .inspector-tab {
     appearance: none; display: inline-flex; align-items: center; gap: var(--db-space-2);
@@ -1289,6 +1297,30 @@ export const PROPERTIES_STYLES = `
   .inspector-section > summary::before, .rule > summary::before { content: ""; display: inline-block; flex: none; width: 6px; height: 6px; margin-inline: 2px 4px; border-block-end: 1.5px solid currentColor; border-inline-end: 1.5px solid currentColor; transform: rotate(-45deg); transition: transform var(--db-motion-fast) var(--db-ease); }
   .inspector-section[open] > summary::before, .rule[open] > summary::before { transform: rotate(45deg); }
   .inspector-section-body { padding: var(--db-space-1) 0 var(--db-space-2); }
+  /*
+   * What a search finds: a group per run of one tab's section, under the muted heading
+   * "Tab · Section", like a section's own; and the line that opens what only choices or help hold.
+   */
+  .inspector-found { border-top: var(--db-border-w) solid var(--db-line-divider); }
+  .inspector-body > .inspector-found:first-child { border-top: 0; }
+  .inspector-found-heading {
+    margin: 0; min-block-size: 40px; padding: var(--db-space-2) 0; display: flex; align-items: center;
+    font-size: var(--db-text-sm); font-weight: 600; letter-spacing: .02em; color: var(--db-ink-muted);
+  }
+  /* A rule among them is a row of its group, not a card of its own. */
+  .inspector-found .rule { border: 0; border-radius: 0; margin: 0; background: none; }
+  .inspector-found .rule + .rule { border-top: var(--db-border-w) solid var(--db-line-divider); }
+  .inspector-found .rule > summary { padding-inline: 0; border-radius: 0; }
+  .inspector-found .rule > summary:hover { background: none; color: var(--db-ink); }
+  .inspector-found .rule-body { padding-inline: 0; }
+  .inspector-found-more {
+    appearance: none; display: flex; align-items: center; gap: var(--db-space-2); width: 100%; min-block-size: 40px;
+    padding: var(--db-space-2) 0; border: 0; border-top: var(--db-border-w) solid var(--db-line-divider); background: none;
+    font: inherit; font-size: var(--db-text-sm); font-weight: 600; letter-spacing: .02em; color: var(--db-ink-muted); text-align: start; cursor: pointer;
+  }
+  .inspector-found-more:hover { color: var(--db-ink); }
+  .inspector-found-more::before { content: ""; display: inline-block; flex: none; width: 6px; height: 6px; margin-inline: 2px 4px; border-block-end: 1.5px solid currentColor; border-inline-end: 1.5px solid currentColor; transform: rotate(-45deg); transition: transform var(--db-motion-fast) var(--db-ease); }
+  .inspector-found-more[aria-expanded="true"]::before { transform: rotate(45deg); }
   /* Advisory, not a refusal — amber, and Save stays live. */
   .css-class-warning { margin: calc(-1 * var(--db-space-2)) 0 var(--db-space-3); font-size: var(--db-text-sm); color: var(--db-warn); }
   /* A note the tree's owner makes about a box: advisory like the class warning, never counted against Save. */
@@ -1483,6 +1515,8 @@ export const PROPERTIES_STYLES = `
   }
   :host([data-floating]) .inspector-top { display: block; flex: none; padding: var(--db-space-3) var(--db-space-4); }
   :host([data-floating]) .inspector-top > :last-child { margin-bottom: 0; }
+  /* With the tab list stepped aside for a search, the filter ends the head's card. */
+  :host([data-floating]) .inspector-top:has(> .inspector-tabs[hidden]) > .inspector-filter { margin-bottom: 0; }
   /*
    * The body scrolls the cards. Its inline padding, given back by a margin, leaves the cards'
    * shadows room inside the scroller, which clips them; the cards still line up with the head's.
@@ -1494,6 +1528,16 @@ export const PROPERTIES_STYLES = `
   :host([data-floating]) .inspector-body > * { flex: none; margin: 0; padding: var(--db-space-3) var(--db-space-4); }
   :host([data-floating]) .inspector-body > .inspector-section { border-top: var(--db-border-w) solid var(--db-line-card); padding-block: 0; }
   :host([data-floating]) .inspector-section > summary { min-block-size: 44px; }
+  /* A search's groups are cards like the sections, its help line a card that opens the cards under it. */
+  :host([data-floating]) .inspector-body > :is(.inspector-found, .inspector-found-more) { border-top: var(--db-border-w) solid var(--db-line-card); padding-block: 0; }
+  :host([data-floating]) .inspector-found-heading, :host([data-floating]) .inspector-found-more { min-block-size: 44px; }
+  :host([data-floating]) .inspector-body > .inspector-found-more-body { display: contents; }
+  :host([data-floating]) .inspector-body > .inspector-found-more-body[hidden] { display: none; }
+  :host([data-floating]) .inspector-found-more-body > .inspector-found {
+    flex: none; margin: 0; padding: 0 var(--db-space-4);
+    background: var(--db-surface); border: var(--db-border-w) solid var(--db-line-card);
+    border-radius: var(--db-radius-xl); box-shadow: var(--db-shadow-card);
+  }
   :host([data-floating]) .inspector-body > .rule { padding: 0; border-radius: var(--db-radius-lg); }
   :host([data-floating]) .inspector-body > .drop-error { background: var(--db-danger-soft); border-color: var(--db-danger-line); }
   :host([data-floating]) .inspector-body > .inspector-about > .property-row:last-child { margin-bottom: 0; }
@@ -1529,6 +1573,10 @@ ${FORMULA_EDITOR_STYLES}
   :host([data-phone]) .inspector-more:focus-visible { outline-offset: -2px; }
   :host([data-phone]) .inspector-footer .btn, :host([data-phone]) .inspector-body .btn { min-block-size: var(--db-density-control-h, 44px); }
   :host([data-phone]) .menu-item, :host([data-phone]) .problem-summary { min-block-size: var(--db-density-control-h, 44px); }
+  /* The filter's Clear: the same small word, in a 44px box that the status line is centred on. */
+  :host([data-phone]) .inspector-find-line { align-items: center; }
+  :host([data-phone]) .inspector-find-line[data-active] { margin-top: 0; }
+  :host([data-phone]) .inspector-find-line .link-btn:not([hidden]) { display: inline-flex; align-items: center; justify-content: center; min-block-size: 44px; min-inline-size: 44px; }
   :host([data-phone]) .property-help-toggle { position: relative; }
   :host([data-phone]) .property-help-toggle::after { content: ""; position: absolute; inset: -10px; }
 `;
