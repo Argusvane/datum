@@ -183,7 +183,7 @@ function drawnModel(model: InspectorModel | undefined): InspectorModel | undefin
 /**
  * The panel's own tabs: Field — what the component is, says and stores; Style — how
  * it looks; Logic — its rules. The ids are the ones hosts and tests already use. The JSON is
- * not a tab: it sits behind the tabs' ⋯, since it is about the component rather than a setting
+ * not a tab: it sits behind the head's ⋯, since it is about the component rather than a setting
  * of it. The component tree is not here either: it is form-wide, the outline's.
  */
 const MORE_GLYPH =
@@ -355,7 +355,7 @@ export class DatumBuilderPropertiesElement extends BuilderPanelElement {
    * and what it was asked on. Dropped once the draft is gone or either fact moves.
    */
   private pendingDiscard: { nodeId: string; focus: FocusedControl | undefined; held: Ticket } | undefined;
-  /** Whether the tabs' ⋯ menu is open. */
+  /** Whether the head's ⋯ menu is open. */
   private inspectorMenuOpen = false;
   private promptsElsewhereValue = false;
 
@@ -1722,18 +1722,38 @@ export class DatumBuilderPropertiesElement extends BuilderPanelElement {
     // dialog; its geometry is read back first so a moved or resized window stays where it is.
     captureOptionsFrame(this.internals);
 
+    // The ⋯ menu ends the name's row, so it is there whatever the body shows (the JSON view
+    // included). It holds the JSON view alone: without the `json` feature there is no menu.
+    const more = this.inspectorFeaturesValue.json
+      ? `<div class="inspector-more-anchor"><button type="button" class="inspector-tab inspector-more${this.tab === "json" ? " active" : ""}" data-inspector-more aria-haspopup="menu"
+            aria-expanded="${this.inspectorMenuOpen}" aria-controls="inspector-menu" aria-label="${esc(this.words.text("inspector.more"))}" data-tip="${esc(this.words.text("inspector.more"))}">${MORE_GLYPH}</button>
+          <div class="menu inspector-menu" id="inspector-menu" role="menu" data-inspector-menu${this.inspectorMenuOpen ? "" : " hidden"}>
+            <button type="button" class="menu-item" role="menuitem" data-inspector-tab="json">${esc(this.words.text("inspector.editJson"))}</button>
+          </div></div>`
+      : "";
     let head = "";
     if (isRootPanel) {
-      head = `<div class="panel-head inspector-head"><h2 class="panel-title"><strong>${esc(this.settingsLabel)}</strong></h2></div>`;
+      head = `<div class="panel-head inspector-head"><h2 class="panel-title"><strong>${esc(this.settingsLabel)}</strong></h2>${more}</div>`;
     } else if (node) {
-      head = `<div class="inspector-title" data-inspector-title><strong>${esc(this.nodeLabel(node, treeView()))}</strong><span>${esc(this.typeLabel(node.type))}</span></div>`;
+      head = `<div class="inspector-title" data-inspector-title><strong title="${esc(this.nodeLabel(node, treeView()))}">${esc(this.nodeLabel(node, treeView()))}</strong><span>${esc(this.typeLabel(node.type))}</span>${more}</div>`;
+    } else if (more) {
+      head = `<div class="inspector-title">${more}</div>`;
     }
+    // The filter reads the rows a tab draws; the JSON view draws none, so it has no filter.
+    const filter =
+      this.tab === "json"
+        ? ""
+        : `<div class="inspector-filter">
+          <input type="search" data-property-filter placeholder="${esc(this.words.text("inspector.filter.placeholder"))}"
+            aria-label="${esc(this.words.text("inspector.filter.label"))}" value="${esc(this.propertyFilter)}" />
+        </div>`;
 
     const markup = `
       ${rootStyleMarkup(this.root, "panel", `${builderTokens()}${PROPERTIES_STYLES}${OPTIONS_EDITOR_STYLES}${PANEL_TITLE_STYLES}${this.modeActionsValue.length > 0 ? INSPECTOR_MODE_ACTION_STYLES : ""}${this.modeFindingsValue.length > 0 ? MODE_FINDINGS_STYLES : ""}${this.modeChoicesValue.length > 0 ? MODE_CHOICE_STYLES : ""}`)}
       <div class="panel">
         <div class="inspector-top">
         ${head}
+        ${filter}
         <div class="inspector-tabs">
           <div class="inspector-tablist" role="tablist" aria-label="${esc(this.words.text("inspector.tabs"))}">
           ${this.inspectorTabs()
@@ -1751,20 +1771,6 @@ export class DatumBuilderPropertiesElement extends BuilderPanelElement {
             })
             .join("")}
           </div>
-          ${
-            // The ⋯ menu holds the JSON view alone: without the `json` feature there is no menu.
-            this.inspectorFeaturesValue.json
-              ? `<button type="button" class="inspector-tab inspector-more${this.tab === "json" ? " active" : ""}" data-inspector-more aria-haspopup="menu"
-            aria-expanded="${this.inspectorMenuOpen}" aria-controls="inspector-menu" aria-label="${esc(this.words.text("inspector.more"))}" data-tip="${esc(this.words.text("inspector.more"))}">${MORE_GLYPH}</button>
-          <div class="menu inspector-menu" id="inspector-menu" role="menu" data-inspector-menu${this.inspectorMenuOpen ? "" : " hidden"}>
-            <button type="button" class="menu-item" role="menuitem" data-inspector-tab="json">${esc(this.words.text("inspector.editJson"))}</button>
-          </div>`
-              : ""
-          }
-        </div>
-        <div class="inspector-filter">
-          <input type="search" data-property-filter placeholder="${esc(this.words.text("inspector.filter.placeholder"))}"
-            aria-label="${esc(this.words.text("inspector.filter.label"))}" value="${esc(this.propertyFilter)}" />
         </div>
         </div>
         <div class="inspector-body">
@@ -2527,7 +2533,7 @@ export class DatumBuilderPropertiesElement extends BuilderPanelElement {
         return;
       }
 
-      // The tabs' ⋯ opens its menu; a click anywhere else in the panel closes it.
+      // The head's ⋯ opens its menu; a click anywhere else in the panel closes it.
       if (target.closest("[data-inspector-more]")) {
         this.toggleInspectorMenu();
         return;

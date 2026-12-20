@@ -89,7 +89,7 @@ function partTypeChoices(nested: boolean, w: BuilderWords): Array<{ value: FormC
 
 /**
  * What the panel shows: the parts editor, or the chrome block as it will be saved. Parts is
- * the one tab; the JSON sits behind the tabs' ⋯, as the inspector's and the Form panel's do,
+ * the one tab; the JSON sits behind the tabs' ⋯,
  * since it is a view of the block rather than a way to edit it.
  */
 export type ChromePanelTab = "parts" | "json";
