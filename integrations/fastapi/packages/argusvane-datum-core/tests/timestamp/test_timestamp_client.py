@@ -349,12 +349,16 @@ def test_an_announced_length_past_the_cap_is_refused_before_the_body_arrives(aut
 def test_a_reply_with_no_length_that_never_stops_is_cut_off_at_the_cap_not_read_to_the_end(
     authority: TimestampAuthority,
 ) -> None:
+    # `written` is what the server handed its socket, not what the client read: it runs ahead of the client by whatever
+    # both ends' socket buffers hold when the client hangs up, which the system sizes as it goes (several MiB on Linux).
+    # So the reply is far longer than any buffer, and the bound says only that the server was cut off well short of it.
+    stream = 64 * MIB
     started = time.monotonic()
-    with serving(lambda seen: Reply(200, {"Content-Type": REPLY}, stream=8 * MIB)) as server:
+    with serving(lambda seen: Reply(200, {"Content-Type": REPLY}, stream=stream)) as server:
         error = failure_of(TimestampClient(options(server)))
     assert error.reason == "too-large"
     assert time.monotonic() - started < 3
-    assert server.written < 3 * MIB, server.written
+    assert server.written < stream // 2, server.written
 
 
 def test_a_server_that_never_answers_is_cut_off_at_the_timeout(authority: TimestampAuthority) -> None:
