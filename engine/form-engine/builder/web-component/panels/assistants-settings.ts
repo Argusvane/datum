@@ -22,6 +22,7 @@ import {
 } from "../../../core/schema/agent-tools-setting.js";
 import { builderText, type BuilderTextOptions } from "../../logic/builder-texts.js";
 import { escapeHtml } from "../../../render/core/escape-html.js";
+import { formSectionHtml } from "../shared/markup.js";
 
 export const ASSISTANTS_CHOICES = ["unset", "allowed", "off"] as const;
 export type AssistantsChoice = (typeof ASSISTANTS_CHOICES)[number];
@@ -52,21 +53,15 @@ export function assistantsHint(choice: AssistantsChoice, texts?: BuilderTextOpti
 }
 
 /**
- * The section: a select of the three choices (`data-agent-tools`) and, under it, one line
- * saying what the chosen one means (`data-agent-tools-hint`) and the standing note about
+ * The section's one row: a select of the three choices (`data-agent-tools`) and, under it, one
+ * line saying what the chosen one means (`data-agent-tools-hint`) and the standing note about
  * sites; the select reads both (`aria-describedby`). Managed: the label and the managed note
  * alone, so there is nothing to draft.
  */
-export function assistantsSettingsSectionHtml(view: AssistantsSettingsView, open: boolean): string {
+export function assistantsRowHtml(view: AssistantsSettingsView): string {
   const texts = view.texts;
-  const head = `<details class="inspector-section" data-inspector-section="assistants"${open ? " open" : ""}>
-      <summary>${escapeHtml(builderText("settings.agentTools.title", undefined, texts))}</summary>
-      <div class="inspector-section-body">`;
   if (view.managed) {
-    return `${head}
-        <div class="field-row" data-managed-setting="agentTools"><span class="field-label">${escapeHtml(builderText("settings.agentTools.label", undefined, texts))}</span><p class="field-note" data-severity="info">${escapeHtml(builderText("inspector.managedBySite", undefined, texts))}</p></div>
-      </div>
-    </details>`;
+    return `<div class="field-row" data-managed-setting="agentTools"><span class="field-label">${escapeHtml(builderText("settings.agentTools.label", undefined, texts))}</span><p class="field-note" data-severity="info">${escapeHtml(builderText("inspector.managedBySite", undefined, texts))}</p></div>`;
   }
   const options = [
     `<option value=""${view.value === "unset" ? " selected" : ""}>${escapeHtml(builderText("settings.agentTools.unset", undefined, texts))}</option>`,
@@ -75,11 +70,15 @@ export function assistantsSettingsSectionHtml(view: AssistantsSettingsView, open
         `<option value="${choice}"${choice === view.value ? " selected" : ""}>${escapeHtml(builderText(`settings.agentTools.${choice}`, undefined, texts))}</option>`
     )
   ].join("");
-  return `${head}
-        <label class="property-row"><strong>${escapeHtml(builderText("settings.agentTools.label", undefined, texts))}</strong>
+  return `<label class="property-row"><strong>${escapeHtml(builderText("settings.agentTools.label", undefined, texts))}</strong>
           <select data-agent-tools aria-describedby="agent-tools-hint agent-tools-note">${options}</select></label>
         <p class="options-note" id="agent-tools-hint" data-agent-tools-hint>${escapeHtml(assistantsHint(view.value, texts))}</p>
-        <p class="options-note" id="agent-tools-note">${escapeHtml(builderText("settings.agentTools.hint", undefined, texts))}</p>
-      </div>
-    </details>`;
+        <p class="options-note" id="agent-tools-note">${escapeHtml(builderText("settings.agentTools.hint", undefined, texts))}</p>`;
+}
+
+/** The section: its heading over {@link assistantsRowHtml}. */
+export function assistantsSettingsSectionHtml(view: AssistantsSettingsView, open: boolean): string {
+  return formSectionHtml("assistants", builderText("settings.agentTools.title", undefined, view.texts), open, [
+    assistantsRowHtml(view)
+  ]);
 }

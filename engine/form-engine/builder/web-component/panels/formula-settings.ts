@@ -10,6 +10,7 @@
  */
 import { builderText, type BuilderTextOptions } from "../../logic/builder-texts.js";
 import { escapeHtml } from "../../../render/core/escape-html.js";
+import { formSectionHtml } from "../shared/markup.js";
 
 export type FormulaErrorsChoice = "fail" | "warn";
 
@@ -37,21 +38,23 @@ export function formulaErrorsHint(choice: FormulaErrorsChoice, texts?: BuilderTe
 }
 
 /**
- * The section: a select of the two choices (`data-formula-errors`) and, under it, one line
- * saying what the chosen one does, which the select reads (`aria-describedby`).
+ * The section's one row: a select of the two choices (`data-formula-errors`) and, under it, one
+ * line saying what the chosen one does, which the select reads (`aria-describedby`).
  */
-export function formulaSettingsSectionHtml(view: FormulaSettingsView, open: boolean): string {
+export function formulaErrorsRowHtml(view: FormulaSettingsView): string {
   const texts = view.texts;
   const options = FORMULA_ERRORS_CHOICES.map(
     (choice) =>
       `<option value="${choice}"${choice === view.value ? " selected" : ""}>${escapeHtml(builderText(`settings.formulaErrors.${choice}`, undefined, texts))}</option>`
   ).join("");
-  return `<details class="inspector-section" data-inspector-section="formulas"${open ? " open" : ""}>
-      <summary>${escapeHtml(builderText("settings.formulaErrors.title", undefined, texts))}</summary>
-      <div class="inspector-section-body">
-        <label class="property-row"><strong>${escapeHtml(builderText("settings.formulaErrors.label", undefined, texts))}</strong>
+  return `<label class="property-row"><strong>${escapeHtml(builderText("settings.formulaErrors.label", undefined, texts))}</strong>
           <select data-formula-errors aria-describedby="formula-errors-hint">${options}</select></label>
-        <p class="options-note" id="formula-errors-hint" data-formula-errors-hint>${escapeHtml(formulaErrorsHint(view.value, texts))}</p>
-      </div>
-    </details>`;
+        <p class="options-note" id="formula-errors-hint" data-formula-errors-hint>${escapeHtml(formulaErrorsHint(view.value, texts))}</p>`;
+}
+
+/** The section: its heading over {@link formulaErrorsRowHtml}. */
+export function formulaSettingsSectionHtml(view: FormulaSettingsView, open: boolean): string {
+  return formSectionHtml("formulas", builderText("settings.formulaErrors.title", undefined, view.texts), open, [
+    formulaErrorsRowHtml(view)
+  ]);
 }
