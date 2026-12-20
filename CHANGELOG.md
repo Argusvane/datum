@@ -57,6 +57,8 @@ release across npm, Maven Central and PyPI. 0.1.0, 0.2.0, 0.3.0 and 0.4.0 are pu
 
 ### Fixed
 
+- Builder: with the properties panel's ⋯ menu open, a click on the tab already open closes the menu. It stayed on
+  screen, and the next click on ⋯ did not close it either.
 - Builder: Enter and Escape in the properties panel's filter box no longer apply or discard the edits waiting in
   the panel. Enter there does nothing, and Escape clears the filter.
 - Builder: Enter on a button in the properties panel (a tab, ⋯, a "?", Discard, Delete) presses the button. It

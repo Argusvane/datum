@@ -216,17 +216,18 @@ function onClick(panel: InspectorInternals, event: Event): void {
     panel.toggleInspectorMenu();
     return;
   }
-  const menuWasOpen = panel.inspectorMenuOpen;
-  panel.inspectorMenuOpen = false;
+  if (panel.inspectorMenuOpen) {
+    // Closed in place, before anything below paints: a click on the tab already open paints the
+    // markup the panel last wrote, which writes nothing, and would leave the menu on the page.
+    panel.inspectorMenuOpen = false;
+    panel.syncInspectorMenu();
+  }
   const tab = target.closest<HTMLElement>("[data-inspector-tab]")?.dataset.inspectorTab as InspectorTab | undefined;
   if (tab && panel.tabShown(tab)) {
     panel.tab = tab;
     panel.noteTabSubject();
     panel.paint();
     return;
-  }
-  if (menuWasOpen) {
-    panel.syncInspectorMenu();
   }
 
   // The footer's count: straight to a lone problem, or the list of several.
