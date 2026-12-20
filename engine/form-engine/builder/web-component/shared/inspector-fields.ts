@@ -28,7 +28,12 @@ import { formatFileSize, isBase64FileAttachment, isFileAttachment } from "../../
 import { holdsData, isDataScopeContainer } from "../../../core/tree/data-scope.js";
 import { esc, htmlWith, chromeFieldHtml } from "./markup.js";
 import { growingTextHtml } from "./growing-text.js";
-import { longTextKind } from "../../property-editor/long-text-model.js";
+import {
+  largerTextKind,
+  longTextKind,
+  offersLarger,
+  type LargerTextKind
+} from "../../property-editor/long-text-model.js";
 
 /** A DOM id for a property path: `style.font.size` becomes `prop-style-font-size`. */
 export function propertyDomId(propertyPath: string): string {
@@ -45,7 +50,8 @@ export function propertyDomId(propertyPath: string): string {
  * `<strong>` and the toggle outside it: the property filter matches rows on that element's
  * text. `openHelp` is the set of paths whose description the author has expanded. `notes` are
  * the tree owner's advisory notes about the box, drawn under it and read with it,
- * without marking it invalid.
+ * without marking it invalid. `after` is what is drawn straight under the box (its Open larger
+ * button); being a control of its own it takes the `<div>` variant too.
  */
 function labeledRowHtml(
   field: InspectorField,
@@ -53,9 +59,10 @@ function labeledRowHtml(
   control: (extraAttrs: string) => string,
   problem?: string,
   notes: readonly InspectorNoteView[] = [],
-  words?: BuilderTextOptions
+  words?: BuilderTextOptions,
+  after = ""
 ): string {
-  if (!field.description && problem === undefined && notes.length === 0) {
+  if (!field.description && problem === undefined && notes.length === 0 && after === "") {
     return `<label class="property-row"><strong>${esc(field.label)}</strong>
     ${control("")}</label>`;
   }
@@ -75,8 +82,8 @@ function labeledRowHtml(
   return `<div class="property-row${field.description ? " property-row--help" : ""}">
     <span class="property-label"><label for="${id}"><strong>${esc(field.label)}</strong></label>
       ${help}</span>
-    ${control(` id="${id}" aria-describedby="${describedBy}"${problem !== undefined ? ' aria-invalid="true"' : ""}`)}
-    ${field.description ? `<p class="property-help" id="${helpId}"${open ? "" : " hidden"}>${esc(field.description)}</p>` : ""}
+    ${control(` id="${id}"${describedBy ? ` aria-describedby="${describedBy}"` : ""}${problem !== undefined ? ' aria-invalid="true"' : ""}`)}
+    ${after}${field.description ? `<p class="property-help" id="${helpId}"${open ? "" : " hidden"}>${esc(field.description)}</p>` : ""}
     ${problem !== undefined ? fieldErrorHtml(field.propertyPath, problem) : ""}
     ${fieldNotesHtml(field.propertyPath, notes)}
   </div>`;
@@ -194,6 +201,30 @@ export function fieldNotesHtml(target: string, notes: readonly InspectorNoteView
 }
 
 /**
+ * "Open larger", under the end corner of a text's box, when the panel asks for it
+ * (`FieldRenderContext.openLarger`) and the setting is one it is offered on. It is in the markup
+ * hidden while the text fits, as typing paints nothing: {@link followTextLength} shows and hides it.
+ */
+function openLargerHtml(field: InspectorField, text: string, context: FieldRenderContext): string {
+  const kind = context.openLarger === true ? largerTextKind(field.propertyPath, field.control) : undefined;
+  if (kind === undefined) {
+    return "";
+  }
+  const name = builderText("inspector.openLargerOf", { label: field.label }, context.words);
+  return `<button type="button" class="btn small open-larger" data-open-larger="${esc(field.propertyPath)}" data-open-larger-kind="${kind}"
+      aria-haspopup="dialog" aria-label="${esc(name)}"${offersLarger(kind, text.length) ? "" : " hidden"}>${esc(builderText("inspector.openLarger", undefined, context.words))}</button>
+    `;
+}
+
+/** The Open larger button under `box`, if it has one, shown or hidden by the text the box now holds. */
+export function followTextLength(box: HTMLInputElement | HTMLTextAreaElement): void {
+  const button = box.closest(".property-row")?.querySelector<HTMLElement>("[data-open-larger]");
+  if (button) {
+    button.hidden = !offersLarger(button.dataset.openLargerKind as LargerTextKind, box.value.length);
+  }
+}
+
+/**
  * A `localized-text` field is a translatable string: one plain box for the
  * default-language text. Its translations are the Languages workspace's, reached from the
  * pointer line under the component's texts (see {@link translationPointerHtml}). A text written
@@ -212,7 +243,8 @@ function localizedTextFieldHtml(field: InspectorField, context: FieldRenderConte
         : `<input ${attrs}${extra} type="text" value="${esc(text)}" />`,
     context.problems.get(field.propertyPath),
     context.notes.get(field.propertyPath),
-    context.words
+    context.words,
+    openLargerHtml(field, text, context)
   );
 }
 
@@ -352,6 +384,8 @@ export interface FieldRenderContext {
   hiddenChoices?: ReadonlyMap<string, string>;
   /** Property paths the host manages: drawn as a note, not a box. */
   managed?: ReadonlySet<string>;
+  /** Whether the caller has the larger text editor, so a long text's row offers it ("Open larger"). */
+  openLarger?: boolean | undefined;
   /** The builder's words (locale and catalog); English when absent. */
   words?: BuilderTextOptions | undefined;
 }
@@ -361,7 +395,8 @@ export interface FieldRenderContext {
  * shows a component's fields outside the inspector (the Print workspace's "On paper" card): the
  * same markup, `data-prop` attributes and problem lines. `problems` is `BuilderController.problemsOf`
  * for the component, by box. The caller listens for the boxes' `input`/`change` events and writes
- * through the controller.
+ * through the controller. No row offers the larger text editor there: it writes a draft, which such a
+ * surface has none of.
  */
 export function inspectorSectionRowsHtml(
   section: Pick<InspectorSection, "fields">,
@@ -759,14 +794,16 @@ export function inspectorFieldHtml(field: InspectorField, context: FieldRenderCo
     listId !== undefined
       ? `<datalist id="${listId}">${field.suggestions!.map((choice) => `<option value="${esc(choice.value)}">${esc(choice.label)}</option>`).join("")}</datalist>`
       : "";
+  const text = field.value === undefined ? "" : String(field.value);
   const row = labeledRowHtml(
     field,
     context.openHelp,
     (extra) =>
-      `<input ${attrs}${extra} type="${type}"${bounds}${placeholder}${list} value="${esc(field.value === undefined ? "" : String(field.value))}" />${datalist}`,
+      `<input ${attrs}${extra} type="${type}"${bounds}${placeholder}${list} value="${esc(text)}" />${datalist}`,
     problem,
     notes,
-    context.words
+    context.words,
+    openLargerHtml(field, text, context)
   );
   if (field.propertyPath === "cssClass" && field.control === "text") {
     return `${row}${cssClassExtrasHtml(context)}`;

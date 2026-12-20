@@ -13,6 +13,8 @@ import { numberBoxValue, type InspectorInternals } from "./inspector-shared.js";
 import { focusOf } from "./inspector-focus.js";
 import { applyJsonEdit } from "./inspector-json.js";
 import { followGrowingText, pasteOnOneLine } from "../shared/growing-text.js";
+import { followTextLength } from "../shared/inspector-fields.js";
+import { handleTextEditorInput } from "./inspector-text-dialog.js";
 import { applyFileChoice, applyFileEdit, applyPatternPreset, applyValueMapEdit } from "./inspector-field-edits.js";
 
 /**
@@ -202,9 +204,11 @@ export function bindEdits(panel: InspectorInternals): void {
     panel.setFilterText((target as HTMLInputElement).value);
   });
 
-  // The options editor: typing edits its working copy in place; choosing a file imports one.
+  // The options editor: typing edits its working copy in place; choosing a file imports one. The
+  // larger text editor's box likewise.
   panel.root.addEventListener("input", (event) => {
     const target = event.target as Element;
+    handleTextEditorInput(panel, target);
     if (panel.optionsEditor && target instanceof HTMLInputElement) {
       handleOptionsInput(panel, target);
     }
@@ -248,14 +252,19 @@ export function bindEdits(panel: InspectorInternals): void {
     }
   });
 
-  // A line break pasted into wrapping text becomes a space; the box then reports the edit as typing does.
+  // A line break pasted into a box that takes none becomes a space; the box then reports the edit as typing does.
   panel.root.addEventListener("paste", (event) => {
     pasteOnOneLine(event);
   });
-  // A growing box's hidden copy follows what is typed, so the box is as tall as its text.
+  // A growing box's hidden copy follows what is typed, so the box is as tall as its text; and
+  // Open larger comes and goes under a box as its text crosses its length.
   panel.root.addEventListener("input", (event) => {
-    if (event.target instanceof HTMLTextAreaElement) {
-      followGrowingText(event.target);
+    const box = event.target;
+    if (box instanceof HTMLTextAreaElement) {
+      followGrowingText(box);
+    }
+    if ((box instanceof HTMLTextAreaElement || box instanceof HTMLInputElement) && box.dataset.prop !== undefined) {
+      followTextLength(box);
     }
   });
   panel.root.addEventListener("input", (event) => routeEdit(panel, event, "input"));

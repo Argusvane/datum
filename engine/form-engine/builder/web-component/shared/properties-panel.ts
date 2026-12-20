@@ -274,6 +274,8 @@ export interface PropertiesPanelOptions {
   cssClassError?: string | undefined;
   /** Advisory note about cssClass entries the binding does not declare. */
   cssClassWarning?: string | undefined;
+  /** Whether a long text's row offers the larger text editor ("Open larger"), which the panel then draws. */
+  openLarger?: boolean | undefined;
   /** The data key's problem alone; see {@link problems}. */
   dataKeyError?: string | undefined;
   /**
@@ -753,6 +755,7 @@ export function panelDrawContext(
       formulas: options.formulas ?? new Map<string, FormulaFieldView>(),
       hiddenChoices: hiddenPartChoices(node.type, options.parts),
       managed: new Set(options.managedSettings ?? []),
+      openLarger: options.openLarger,
       words
     },
     looseNotes,

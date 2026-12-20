@@ -420,6 +420,15 @@ export const OPTIONS_EDITOR_STYLES = `
   .value-map-rows code { font-family: var(--db-font-mono); color: var(--db-ink-muted); }
   /* The messages editor: a meaning column beside the code, so it takes the catalog's width. */
   dialog.db-options-editor[data-options-kind="messages"] { width: min(960px, calc(${MODAL_W} - 32px)); }
+  /* The larger text editor: the same window around one box, which takes what the title, the help and the buttons leave. */
+  dialog.db-text-editor { height: min(480px, calc(${MODAL_H} - 32px)); overflow: auto; }
+  .db-text-editor > textarea {
+    flex: 1; min-block-size: 96px; inline-size: 100%; resize: none;
+    padding: var(--db-space-3); border: var(--db-border-w) solid var(--db-line-input); border-radius: var(--db-radius-md);
+    background: var(--db-surface); color: var(--db-ink); font: inherit; font-size: var(--db-text-base); line-height: 1.5;
+    white-space: pre-wrap; overflow-wrap: break-word; tab-size: 2;
+  }
+  .db-text-editor > textarea.is-code { font-family: var(--db-font-mono); font-size: var(--db-text-sm); }
   .db-options-meaning { max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--db-ink-muted); font-size: var(--db-text-xs); }
   /* The options editor's rows: the name is a row header, not a sticky column header. */
   .db-options-table th[scope="row"] {
@@ -1413,6 +1422,9 @@ export const PROPERTIES_STYLES = `
   }
   /* A text written in sentences: a box that grows with it to four lines (growing-text.ts). */
 ${GROWING_TEXT_STYLES}
+  /* Open larger, under the box's end corner. */
+  .open-larger { justify-self: end; }
+  .open-larger[hidden] { display: none; }
   .property-static { color: var(--db-ink-muted); font-family: var(--db-font-mono); font-size: var(--db-text-sm); word-break: break-all; }
   /*
    * A property with a description gets a "?" beside its label. The text is one click away
@@ -1664,6 +1676,8 @@ ${FORMULA_EDITOR_STYLES}
   /* The ⋯ sits against the sheet's top edge there, which clips an outer ring: draw it inside the button. */
   :host([data-phone]) .inspector-more:focus-visible { outline-offset: -2px; }
   :host([data-phone]) .inspector-footer .btn, :host([data-phone]) .inspector-body .btn { min-block-size: var(--db-density-control-h, 44px); }
+  /* The larger text editor's buttons and the panel's questions'. Not the options editor's: its parts already fill a small phone, and taller buttons are cut off at its foot. */
+  :host([data-phone]) .db-confirm:not([data-options-kind]) .db-confirm-actions .btn { min-block-size: 44px; }
   :host([data-phone]) .menu-item, :host([data-phone]) .problem-summary { min-block-size: var(--db-density-control-h, 44px); }
   /* The filter's Clear: the same small word, in a 44px box that the status line is centred on. */
   :host([data-phone]) .inspector-find-line { align-items: center; }

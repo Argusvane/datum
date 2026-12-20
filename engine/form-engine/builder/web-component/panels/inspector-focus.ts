@@ -7,6 +7,7 @@
 import { numberBoxValue } from "./inspector-shared.js";
 import { findByFocusKey, focusWithCaret, keyedFocusOf, type KeyedFocus } from "../shared/focus-key.js";
 import { syncGrowingTextToPainted } from "../shared/growing-text.js";
+import { syncOpenLarger } from "./inspector-text-dialog.js";
 
 /**
  * Addresses the focused control across a panel repaint (see `captureFocus`). Every property
@@ -52,6 +53,9 @@ const FOCUS_KEY_ATTRIBUTES = [
   "optionsNew",
   "optionsMove",
   "optionsRemove",
+  // The button that opens the larger text editor, and that editor's box.
+  "openLarger",
+  "textEditorBox",
   // The form-level Identity section's boxes (form id, version, schema version).
   "identityField",
   // The Formulas section's policy select.
@@ -134,7 +138,8 @@ function keepLiveControl(live: HTMLInputElement, fresh: HTMLElement): HTMLElemen
  * shows typed text. A keystroke paints nothing (liveBoxWrite), so the revert repaints markup
  * equal to the current markup, writeMarkup skips the DOM, and the box would keep lying. The
  * node is never replaced; the markup's value attribute is the painted value (a growing box's, its
- * default value, and its hidden copy goes back with it).
+ * default value, and its hidden copy goes back with it). The Open larger button under a box goes
+ * back with its text.
  */
 export function syncBoxesToPainted(root: ShadowRoot): void {
   syncGrowingTextToPainted(root);
@@ -147,6 +152,7 @@ export function syncBoxesToPainted(root: ShadowRoot): void {
       box.value = painted;
     }
   }
+  syncOpenLarger(root);
 }
 
 export function restoreFocus(root: ShadowRoot, snapshot: FocusedControl | undefined): void {

@@ -15,6 +15,7 @@ import {
   startOptionsEditor
 } from "./inspector-options-dialog.js";
 import { handleFormulaFeedbackClick, handleRulesClick, waysOf } from "./inspector-rules.js";
+import { startTextEditor } from "./inspector-text-dialog.js";
 import { emptyExpressionState, emptyRulesState, type InspectorInternals } from "./inspector-shared.js";
 import { syncBoxesToPainted } from "./inspector-focus.js";
 import { placeFindingFocus, FINDING_FOCUS_LIFE_MS } from "./inspector-mode-parts.js";
@@ -33,8 +34,8 @@ function onClick(panel: InspectorInternals, event: Event): void {
     return;
   }
 
-  // The options editor is modal while it is up, so its controls are the only clicks
-  // that can arrive; the row that opens it is the one click that can arrive before.
+  // The options editor and the larger text editor are modal while one is up, so its controls are
+  // the only clicks that can arrive; the row that opens it is the one click that can arrive before.
   if (handleOptionsClick(panel, target)) {
     return;
   }
@@ -108,6 +109,12 @@ function onClick(panel: InspectorInternals, event: Event): void {
   const editMessages = target.closest<HTMLElement>("[data-messages-edit]")?.dataset.messagesEdit;
   if (editMessages) {
     startMessagesEditor(panel, editMessages);
+    return;
+  }
+  // "Open larger" under a long text: the same text in a dialog's one large box.
+  const openLarger = target.closest<HTMLElement>("[data-open-larger]")?.dataset.openLarger;
+  if (openLarger) {
+    startTextEditor(panel, openLarger);
     return;
   }
   // A `file` control: Choose… opens the row's hidden picker; Remove clears the property.

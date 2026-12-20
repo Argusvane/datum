@@ -134,6 +134,8 @@ The width buttons (and a designer's tools) that fold behind ⋯ on a narrow canv
 | Escape over a prompt | Answers it with Keep editing, never with Discard. |
 | Enter in an options editor's add row | Adds the option. |
 | Escape in the options editor | Closes it, asking first when it holds changes. |
+| Enter in the larger text editor (Open larger) | Starts a new line in an HTML block's Content. In any other text it does nothing: Done is the button's, and nothing is applied. |
+| Escape in the larger text editor | Closes it, asking first when the text has changed. |
 
 See [Building a form](/building-a-form#the-inspector) for what Apply and Discard do and how problems are shown.
 

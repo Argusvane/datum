@@ -4,6 +4,7 @@
  * palette.
  */
 import type { InspectorField } from "../../property-editor/inspector-model.js";
+import { isCodeText, type LargerTextKind } from "../../property-editor/long-text-model.js";
 import { builderPlural, builderText, type BuilderTextOptions } from "../../logic/builder-texts.js";
 import {
   BUILTIN_ICONS,
@@ -700,11 +701,7 @@ export function optionsEditorHtml(view: OptionsEditorView): string {
     ? ` ${htmlWith((slots) => builderText("optionsEditor.source", slots, words), { source: `<code>${esc(view.sourceId)}</code>` })}`
     : "";
   return `<dialog class="db-confirm db-options-editor${view.maximized ? " maximized" : ""}" role="dialog" aria-labelledby="options-editor-title" data-options-dialog data-options-kind="${kind}" data-options-path="${esc(view.path)}">
-      <div class="db-options-head" data-options-drag>
-        <h4 id="options-editor-title">${esc(view.title)}</h4>
-        <button type="button" class="icon-btn" data-options-maximize aria-label="${esc(builderText(view.maximized ? "common.restore" : "common.maximize", undefined, words))}" title="${esc(builderText(view.maximized ? "common.restore" : "common.maximize", undefined, words))}">${view.maximized ? "⤡" : "⤢"}</button>
-        <button type="button" class="icon-btn" data-options-close aria-label="${esc(captions.closeLabel)}" title="${esc(builderText("common.close", undefined, words))}">×</button>
-      </div>
+      ${dialogHeadHtml("options-editor-title", view.title, view.maximized, captions.closeLabel, words)}
       <p class="db-options-hint">${esc(captions.hint)}${sourceNote}</p>
       <div class="db-options-tools">
         <button type="button" class="btn" data-options-export title="${esc(captions.exportTitle)}">${esc(builderText("common.export", undefined, words))}</button>
@@ -727,6 +724,63 @@ export function optionsEditorHtml(view: OptionsEditorView): string {
       <div class="db-confirm-actions">
         <button type="button" class="btn" data-options-cancel>${esc(builderText("common.cancel", undefined, words))}</button>
         <button type="button" class="btn primary" data-options-apply>${esc(builderText("common.apply", undefined, words))}</button>
+      </div>
+    </dialog>`;
+}
+
+/**
+ * The title bar of a dialog drawn in the keyed-text dialogs' frame (dialog-frame.ts): dragged by it,
+ * with Maximize (or Restore size) and Close at its end.
+ */
+function dialogHeadHtml(
+  titleId: string,
+  title: string,
+  maximized: boolean,
+  closeLabel: string,
+  words: BuilderTextOptions | undefined
+): string {
+  const size = esc(builderText(maximized ? "common.restore" : "common.maximize", undefined, words));
+  return `<div class="db-options-head" data-options-drag>
+        <h4 id="${titleId}">${esc(title)}</h4>
+        <button type="button" class="icon-btn" data-options-maximize aria-label="${size}" title="${size}">${maximized ? "⤡" : "⤢"}</button>
+        <button type="button" class="icon-btn" data-options-close aria-label="${esc(closeLabel)}" title="${esc(builderText("common.close", undefined, words))}">×</button>
+      </div>`;
+}
+
+// --- larger text editor -----------------------------------------------------
+
+/** One setting's text in the larger editor ("Open larger"), as the panel keeps it while the dialog is up. */
+export interface TextEditorView {
+  /** The setting the text is written to; the dialog's identity across repaints. */
+  path: string;
+  /** The setting's label. */
+  title: string;
+  /** The setting's help, "" when it has none. */
+  help: string;
+  kind: LargerTextKind;
+  /** The text as typed so far. */
+  text: string;
+  maximized: boolean;
+  frame?: OptionsEditorFrame | undefined;
+}
+
+/**
+ * The larger editor of a text too long for its box in the panel: the setting's label and help over
+ * one large box, with Cancel and Done. Done writes the panel's draft, as typing in the small box
+ * does, and applies nothing. Drawn in the options editor's frame, and answering to the same title
+ * bar and Cancel. The box is marked with its kind, so it refuses the line breaks the small one does.
+ */
+export function textEditorHtml(view: TextEditorView, words?: BuilderTextOptions): string {
+  const code = isCodeText(view.path, view.kind);
+  return `<dialog class="db-confirm db-options-editor db-text-editor${view.maximized ? " maximized" : ""}" role="dialog" aria-labelledby="text-editor-title" data-options-dialog data-text-editor="${esc(view.path)}">
+      ${dialogHeadHtml("text-editor-title", view.title, view.maximized, builderText("common.close", undefined, words), words)}
+      ${view.help ? `<p class="db-options-hint" id="text-editor-help">${esc(view.help)}</p>` : ""}
+      <textarea data-text-editor-box data-text-kind="${view.kind}" aria-labelledby="text-editor-title"${view.help ? ' aria-describedby="text-editor-help"' : ""}${
+        code ? ' class="is-code" spellcheck="false" autocapitalize="off" autocomplete="off"' : ""
+      }>\n${esc(view.text)}</textarea>
+      <div class="db-confirm-actions">
+        <button type="button" class="btn" data-options-cancel>${esc(builderText("common.cancel", undefined, words))}</button>
+        <button type="button" class="btn primary" data-text-editor-done>${esc(builderText("textEditor.done", undefined, words))}</button>
       </div>
     </dialog>`;
 }

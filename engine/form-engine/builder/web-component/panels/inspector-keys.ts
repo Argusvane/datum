@@ -2,13 +2,13 @@
  * The inspector's keys: Enter applies, Escape asks to discard — the panel is a form, and reaching
  * for the mouse to commit a one-word label edit is the kind of friction that makes an editor
  * tiring to use. Before those two, whatever else is up or has focus may claim the key: an input
- * method, the ⋯ menu, a box of several lines, the options dialog, a prompt, the filter box, a
+ * method, the ⋯ menu, a dialog it opened, a box of several lines, a prompt, the filter box, a
  * button, a section heading. The inspector calls `bindKeys` where it binds its other listeners,
  * handing itself over as an {@link InspectorInternals}.
  */
 import { composingKey } from "../builder-shared.js";
 import { selectListOpen } from "../shared/menu-keys.js";
-import { asksForLineBreak, isWrappingText } from "../shared/growing-text.js";
+import { asksForLineBreak, isWrappingText, refusesLineBreaks } from "../shared/growing-text.js";
 import { addOptionRow, escapeActiveDialog } from "./inspector-options-dialog.js";
 import type { InspectorInternals } from "./inspector-shared.js";
 
@@ -42,6 +42,30 @@ function openMenuEscape(panel: InspectorInternals, event: KeyboardEvent): boolea
 }
 
 /**
+ * While the options editor or the larger text editor is up, Escape closes it and nothing reaches the
+ * panel's own Save/Cancel shortcuts behind it. Enter in the options editor's add row adds the option;
+ * in the larger text editor it is a new line in source text and nothing in any other text, as it is
+ * nothing in an option's boxes: Done is the button's.
+ */
+function editorDialog(panel: InspectorInternals, event: KeyboardEvent): boolean {
+  if (!panel.optionsEditor && !panel.textEditor) {
+    return false;
+  }
+  const inAddRow = targetOf(event)?.dataset?.optionsNew !== undefined;
+  if (event.key === "Enter" && inAddRow && !panel.optionsDiscard) {
+    event.preventDefault();
+    addOptionRow(panel);
+  } else if (event.key === "Enter" && refusesLineBreaks(event.target)) {
+    event.preventDefault();
+  } else if (event.key === "Escape") {
+    // With changes, Escape asks before it discards them; over that question, it keeps editing.
+    event.preventDefault();
+    escapeActiveDialog(panel);
+  }
+  return true;
+}
+
+/**
  * Enter in a box of several lines is a new line, and Escape there is not Discard — the JSON
  * view's editor included, which is no textarea. A growing box says which it is by its mark: source
  * text is such a box, wrapping text is not (its keys are a one-line box's).
@@ -59,26 +83,6 @@ function multiLineBox(_panel: InspectorInternals, event: KeyboardEvent): boolean
  */
 function formulaEditorEscape(_panel: InspectorInternals, event: KeyboardEvent): boolean {
   return event.key === "Escape" && Boolean(targetOf(event)?.closest?.(".formula-editor"));
-}
-
-/**
- * While the options editor is up, Enter in its add row adds the option, Escape closes it, and
- * nothing reaches the panel's own Save/Cancel shortcuts behind it.
- */
-function optionsDialog(panel: InspectorInternals, event: KeyboardEvent): boolean {
-  if (!panel.optionsEditor) {
-    return false;
-  }
-  const inAddRow = targetOf(event)?.dataset?.optionsNew !== undefined;
-  if (event.key === "Enter" && inAddRow && !panel.optionsDiscard) {
-    event.preventDefault();
-    addOptionRow(panel);
-  } else if (event.key === "Escape") {
-    // With changes, Escape asks before it discards them; over that question, it keeps editing.
-    event.preventDefault();
-    escapeActiveDialog(panel);
-  }
-  return true;
 }
 
 /**
@@ -214,12 +218,13 @@ const KEY_CLAIMS: readonly KeyClaim[] = [
   composition,
   // The open ⋯ menu's Escape: before the boxes and prompts, as the menu is over them and its Escape only closes it.
   openMenuEscape,
-  // A textarea or the JSON editor keeps Enter and Escape: before the options dialog and the prompts, wherever it sits.
+  // The options dialog and the larger text editor are modal: before the boxes of several lines, as the larger editor's
+  // box is one and its Escape is the dialog's, and before the prompts and the panel's own keys, which are behind it.
+  editorDialog,
+  // A textarea or the JSON editor keeps Enter and Escape: before the prompts, wherever it sits.
   multiLineBox,
   // The formula editor's Escape closes its suggestions: right after the boxes it counts among, Escape only.
   formulaEditorEscape,
-  // The options dialog is modal: before the prompts and the panel's own keys, which are behind it.
-  optionsDialog,
   // A prompt or a pending delete is up: before every claim that could apply or discard behind it.
   openPrompt,
   // The filter box neither applies nor discards: after the dialogs and prompts, which still take their Escape.
@@ -252,21 +257,25 @@ export function bindKeys(panel: InspectorInternals): void {
 }
 
 /**
- * The line breaks wrapping text refuses, however they come. A phone's keyboard often sends its
+ * The line breaks a box refuses, however they come. A phone's keyboard often sends its
  * return with no keydown to read (or one an input method keeps), only the line break it asks the
  * box for: that is Enter, so it applies the draft as Enter does, unless a dialog or a prompt is
  * up. (A pasted one becomes a space: see `bindEdits`.)
  */
 function bindLineBreaks(panel: InspectorInternals): void {
   panel.root.addEventListener("beforeinput", (event) => {
-    if (!isWrappingText(event.target) || !asksForLineBreak(event)) {
+    if (!refusesLineBreaks(event.target) || !asksForLineBreak(event)) {
       return;
     }
     event.preventDefault();
     const subject = panel.subjectId();
-    // What the options dialog's and the prompts' claims hold Enter back for.
+    // What the dialogs' and the prompts' claims hold Enter back for.
     const held = Boolean(
-      panel.optionsEditor || panel.ctrl?.unsavedChangesPrompt() || panel.pendingDeleteId || panel.pendingDiscard
+      panel.optionsEditor ||
+      panel.textEditor ||
+      panel.ctrl?.unsavedChangesPrompt() ||
+      panel.pendingDeleteId ||
+      panel.pendingDiscard
     );
     if ((event as InputEvent).isComposing || held || subject === undefined || !panel.ctrl?.hasPendingChanges(subject)) {
       return;

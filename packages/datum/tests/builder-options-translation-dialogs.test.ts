@@ -159,6 +159,22 @@ describe("the options dialog's Escape", () => {
   });
 });
 
+describe("the options dialog when the selection is cleared under it", () => {
+  it("stays gone, with its question, when the same component is selected again", async () => {
+    const element = await mount();
+    const dialog = await openOptions(element);
+    type(cell(dialog, 0, "label"), "Stale");
+    press(cell(dialog, 0, "label"), "Escape");
+    expect(discardPrompt(element)).not.toBeNull();
+    element.builder!.controller.select(undefined);
+    await until(() => !optionsDialog(element));
+    await select(element, "contact");
+    expect(optionsDialog(element)).toBeNull();
+    expect(discardPrompt(element)).toBeNull();
+    expect(configOf(element, "contact").options).toEqual(CONTACT_OPTIONS);
+  });
+});
+
 describe("pasting a list into the options dialog", () => {
   it("makes one option per non-empty line, keys from the labels, unique against the list", async () => {
     const element = await mount();
