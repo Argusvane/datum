@@ -1785,7 +1785,7 @@ describe("<datum-form-builder> journeys", () => {
     );
   });
 
-  it("opens a folded Wording while the filter matches inside it, and folds it again after, without remembering it opened", async () => {
+  it("finds a setting of a folded Wording under its heading, and leaves Wording folded after, without remembering it opened", async () => {
     const element = mount((el) => {
       el.setAttribute("features", "-pdf");
       el.definition = withLinkNote();
@@ -1805,11 +1805,14 @@ describe("<datum-form-builder> journeys", () => {
       filter.dispatchEvent(new Event("input", { bubbles: true, composed: true }));
     };
     type("back");
-    expect(section("wording").open).toBe(true);
-    const backRow = [...section("wording").querySelectorAll<HTMLElement>(".property-row")].find((row) =>
+    // The results stand in for the sections, the row under its tab and section.
+    expect(section("wording")).toBeNull();
+    const found = properties(element).querySelector<HTMLElement>('[data-inspector-found$=":wording"]')!;
+    expect(found.querySelector(".inspector-found-heading")!.textContent).toMatch(/ · Wording$/);
+    const backRow = [...found.querySelectorAll<HTMLElement>(".property-row")].find((row) =>
       row.textContent.includes("Back button")
     );
-    expect(backRow?.hidden).toBe(false);
+    expect(backRow?.closest("[hidden]")).toBeNull();
     await new Promise((resolve) => setTimeout(resolve, 0));
     type("");
     expect(section("wording").open).toBe(false);
@@ -1821,6 +1824,48 @@ describe("<datum-form-builder> journeys", () => {
     controller.select(page.id);
     await until(() => properties(element).querySelector<HTMLInputElement>('[data-prop="pageId"]')?.value === "about");
     expect(section("wording").open).toBe(false);
+  });
+
+  it("tells the journey's two settings of one name apart by the heading each is found under", async () => {
+    const element = mount((el) => {
+      el.setAttribute("features", "-pdf");
+      el.definition = withJourneys();
+    });
+    await ready(element);
+    await openJourneys(element);
+    const panel = formPanel(element);
+    await until(() => panel.querySelector("[data-inspector-save]"));
+    const filter = panel.querySelector<HTMLInputElement>("[data-property-filter]")!;
+    filter.value = "cannot be reached";
+    filter.dispatchEvent(new Event("input", { bubbles: true, composed: true }));
+    const groups = [...panel.querySelectorAll<HTMLElement>(".inspector-found")].map((group) => [
+      group.querySelector(".inspector-found-heading")!.textContent,
+      [...group.querySelectorAll(".property-row strong")].map((label) => label.textContent)
+    ]);
+    expect(groups).toEqual([
+      ["Settings · Validation", ["When the server cannot be reached"]],
+      ["Settings · Wording", ["When the server cannot be reached"]]
+    ]);
+    expect(panel.querySelector("[data-inspector-find-count]")!.textContent).toBe("2 settings match");
+  });
+
+  it("draws no filter row on a route, whose one setting is in view", async () => {
+    const element = mount((el) => {
+      el.setAttribute("features", "-pdf");
+      el.definition = withJourneys();
+    });
+    await ready(element);
+    await openJourneys(element);
+    const controller = element.journeyMode!.controller;
+    const route = controller.snapshot().children!.pages![1]!.children!.routes![0]!;
+    controller.select(route.id);
+    await until(() => properties(element).querySelector("[data-inspector-save]"));
+    expect(properties(element).querySelector(".inspector-filter")).toBeNull();
+    expect(properties(element).querySelector("[data-property-filter]")).toBeNull();
+    // A step has more, and the filter.
+    controller.select(controller.snapshot().children!.pages![0]!.id);
+    await until(() => properties(element).querySelector('[data-prop="pageId"]'));
+    expect(properties(element).querySelector("[data-property-filter]")).not.toBeNull();
   });
 
   it("keeps Map | Step in the menu drawer at the phone tier, with no Add unassigned", async () => {
@@ -2442,6 +2487,33 @@ describe("the Step view's inspector (forms and steps)", () => {
     await until(() => rig.form.selectedComponentId() === componentId && labelBox(rig.element));
     return id;
   }
+
+  it("keeps Take it off this step in reach while the filter is on, whatever it finds, from any tab", async () => {
+    const rig = await stepRig();
+    await selectPlacement(rig);
+    const root = properties(rig.element);
+    const filter = root.querySelector<HTMLInputElement>("[data-property-filter]")!;
+    for (const tab of ["properties", "style", "rules"]) {
+      type(filter, "");
+      root.querySelector<HTMLButtonElement>(`[data-inspector-tab="${tab}"]`)!.click();
+      for (const text of ["required", "nothing like this"]) {
+        type(root.querySelector<HTMLInputElement>("[data-property-filter]")!, text);
+        expect(root.querySelector<HTMLElement>(".inspector-tabs")!.hidden, `${tab} ${text}`).toBe(true);
+        expect(takeOffButton(rig.element), `${tab} ${text}`).not.toBeNull();
+        expect(takeOffButton(rig.element)!.closest("[hidden]"), `${tab} ${text}`).toBeNull();
+      }
+      // What it finds is drawn in place of the open tab, whichever it is.
+      type(root.querySelector<HTMLInputElement>("[data-property-filter]")!, "required");
+      expect(root.querySelector(".inspector-body > .inspector-found"), tab).not.toBeNull();
+    }
+    takeOffButton(rig.element)!.click();
+    await until(
+      () =>
+        !(rig.pageNode("about").children?.content ?? []).some(
+          (node) => node.type === "journey-field" && node.configuration?.componentId === "fullName"
+        )
+    );
+  });
 
   it("a placement selected on the step opens the form field's inspector, on the form's controller, with Take it off this step", async () => {
     const rig = await stepRig();

@@ -19,8 +19,17 @@ release across npm, Maven Central and PyPI. 0.1.0, 0.2.0, 0.3.0 and 0.4.0 are pu
   open on either answer.
 - Builder: in the properties panel and the Form panel, the filter box sits above the tabs, under the name, and the
   ⋯ menu (Edit JSON) moved from the end of the tab row to the end of the name's row. The JSON view no longer shows
-  the filter box, which did nothing there; the filter's text is back when you return to a tab. Tab now reaches ⋯,
-  then the filter box, then the tabs. The filter still narrows the open tab's settings by name, as before.
+  the filter box, which did nothing there. Tab now reaches ⋯,
+  then the filter box, then the tabs.
+- Builder: the filter box in the properties panel and the Form panel searches every tab, not only the open one.
+  From two letters on, the tabs step aside and the panel lists the settings that match by name, with the rules and
+  Style options among them, each under its tab and section ("Style · PDF") and editable there. Settings that only
+  mention the words in their choices or help are behind a line, "Also in choices or help", that opens to them. A
+  line under the box says how many settings match by name (or, when none does, how many mention the words), or that
+  nothing matches and where it looked, with Clear at its end.
+  Everyday words find settings too ("mandatory" finds Required, "readonly" finds Disabled), and a host can reword
+  them with the builder's other texts. One letter no longer filters, the filter empties when you select something
+  else or open the JSON view, and a subject with fewer than eight settings (a journey's route, a PDF text) has no filter box.
 
 ### Fixed
 

@@ -142,6 +142,18 @@ A command has these fields:
 - `enabled`: an optional function; it returns `false` to grey the command and skip it.
 - `run`: a function.
 
+## The inspector's filter
+
+The inspector's filter box finds a setting by its label and by everyday words for it: "mandatory" finds Required, "readonly" finds Disabled and the Read-only when and Enabled when rules. Those words are builder texts, so the page rewords them with the rest of the builder's interface, through `textCatalog` and `textLocale` (see [Languages](/languages#translating-the-builder-s-own-interface)). Each key holds the words for a setting or rule, or for a few related ones, separated by commas: `"inspector.keywords.required": "mandatory, optional"` serves Required and the Required when rule, `inspector.keywords.help` serves Description, Tooltip and Placeholder. The keys start with `inspector.keywords.`.
+
+The filter's own lines are builder texts too:
+
+- `inspector.find.count.one` and `inspector.find.count.other`: "{count} setting matches", "{count} settings match".
+- `inspector.find.none`: "No setting matches "{query}"."
+- `inspector.find.lookedIn`: "Looked in {tabs}.", the subject's tabs as a list.
+- `inspector.find.where`: "{tab} · {section}", the heading over what it finds.
+- `inspector.find.more`: "Also in choices or help ({count})".
+
 ## Driving the builder from the page
 
 The methods are listed on [The builder element](/builder-element#methods): `setWorkspace()`, `setMode()`, `undo()`, `redo()`, `hasUnsavedChanges()`, `requestLeave()`, `markSaved()` and the rest. Two notes belong here:

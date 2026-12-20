@@ -114,13 +114,10 @@ describe("ID and Saved as help", () => {
     const filter = inspector(element).querySelector<HTMLInputElement>("[data-property-filter]")!;
     type(filter, "saves");
     expect(inspector(element).querySelector<HTMLElement>("[data-saved-as]")!.hidden).toBe(false);
-    expect(
-      inspector(element).querySelector('input[data-prop="id"]')!.closest<HTMLElement>(".property-row")!.hidden
-    ).toBe(true);
+    // The ID's help names the Saved as line: it is found by its help, under the folded line.
+    expect(inspector(element).querySelector('input[data-prop="id"]')!.closest("[hidden]")).not.toBeNull();
     type(filter, "id");
-    expect(
-      inspector(element).querySelector('input[data-prop="id"]')!.closest<HTMLElement>(".property-row")!.hidden
-    ).toBe(false);
+    expect(inspector(element).querySelector('input[data-prop="id"]')!.closest("[hidden]")).toBeNull();
   });
 
   it("says what the container stores under its id, and draws the Saves to line even where the path is the id", async () => {

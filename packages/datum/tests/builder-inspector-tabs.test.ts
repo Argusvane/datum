@@ -147,7 +147,7 @@ describe("inspector tabs", () => {
     expect(top.querySelector(".inspector-tabs [data-inspector-more]")).toBeNull();
   });
 
-  it("keeps the ⋯ in the head and draws no filter in the JSON view; the filter comes back with its text", async () => {
+  it("keeps the ⋯ in the head and draws no filter in the JSON view; the filter comes back empty", async () => {
     const element = await mountOn("fullName");
     const root = inspector(element);
     const filter = root.querySelector<HTMLInputElement>("[data-property-filter]")!;
@@ -164,7 +164,9 @@ describe("inspector tabs", () => {
 
     root.querySelector<HTMLButtonElement>('[role="tab"][data-inspector-tab="properties"]')!.click();
     await until(() => root.querySelector("[data-property-filter]"));
-    expect(root.querySelector<HTMLInputElement>("[data-property-filter]")!.value).toBe("label");
+    // What was typed before the JSON view went with it: the tab opens on its own rows.
+    expect(root.querySelector<HTMLInputElement>("[data-property-filter]")!.value).toBe("");
+    expect(root.querySelector('[role="tablist"]')!.closest("[hidden]")).toBeNull();
   });
 
   it("shows the component's JSON from the ⋯ menu, which Escape closes", async () => {
