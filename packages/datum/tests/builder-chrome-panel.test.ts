@@ -369,7 +369,7 @@ describe("the Header & footer panel", () => {
     expect(panelRoot(element).querySelector("dialog[data-unsaved-prompt]")).toBeNull();
   });
 
-  it("has Parts as its one tab, and the JSON behind a ⋯ menu beside the tablist, as the inspector has", async () => {
+  it("has Parts as its one tab, and the JSON behind a ⋯ menu beside the tablist", async () => {
     const element = await mount();
     stripItem(element, "chrome").click();
     // An edit first: the menu opens and closes over a drafted change without a repaint.

@@ -1172,14 +1172,15 @@ export const PROPERTIES_STYLES = `
    * Pill tabs, the studio's segmented look: transparent until chosen, the chosen one in the
    * strong --db-selected fill. 34px tall, past WCAG 2.5.8's floor.
    */
-  .inspector-tabs { position: relative; display: flex; align-items: center; gap: var(--db-space-1); margin-bottom: var(--db-space-3); flex-wrap: nowrap; }
+  .inspector-tabs { position: relative; display: flex; align-items: center; gap: var(--db-space-1); margin-bottom: var(--db-space-4); flex-wrap: nowrap; }
   /*
    * The Form panel names what it edits above its tabs: with two inspectors on
    * screen, the tabs alone would not say which tree's root this one is for.
    */
   .inspector-head { justify-content: flex-start; margin-bottom: var(--db-space-3); }
   .inspector-head strong { font-size: var(--db-text-lg); font-weight: 600; line-height: 1.2; }
-  .inspector-filter { margin-bottom: var(--db-space-4); }
+  /* The filter sits between the name and the tabs. */
+  .inspector-filter { margin-bottom: var(--db-space-3); }
   /* The box is the shared one (SHARED_CONTROL_STYLES), the filter's width. */
   .inspector-filter input { width: 100%; }
   .inspector-filter input::placeholder, .property-row input::placeholder { color: var(--db-ink-subtle); }
@@ -1203,11 +1204,18 @@ export const PROPERTIES_STYLES = `
   .inspector-title { display: flex; align-items: baseline; gap: var(--db-space-2); min-width: 0; margin-bottom: var(--db-space-3); }
   .inspector-title strong { font-size: var(--db-text-lg); font-weight: 600; line-height: 1.2; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
   .inspector-title span { color: var(--db-ink-muted); font-size: var(--db-text-sm); white-space: nowrap; }
-  /* The tabs' ⋯: what is about the component rather than a setting of it (its JSON). */
-  /* One row: the tabs may wrap among themselves, the ⋯ stays at the row's end (a narrow drawer, the Form panel's). */
+  /* The tabs may wrap among themselves (a narrow drawer, the Form panel's). */
   .inspector-tablist { min-width: 0; display: flex; gap: var(--db-space-1); flex-wrap: wrap; }
-  .inspector-more { margin-inline-start: auto; }
-  /* The shared menu (SHARED_PATTERN_STYLES), dropped from the tabs' end. */
+  /*
+   * The head's ⋯: what is about the component rather than a setting of it (its JSON), at the end
+   * of the name's row. Its anchor gives back what the button is taller than the name, so the row
+   * keeps the name's height; the button keeps its full hit area, inside the head's padding.
+   */
+  .inspector-more-anchor {
+    position: relative; flex: none; display: flex; align-self: center;
+    margin-inline-start: auto; margin-block: calc(-1 * var(--db-space-2));
+  }
+  /* The shared menu (SHARED_PATTERN_STYLES), dropped from the ⋯. */
   .inspector-menu { position: absolute; inset-inline-end: 0; top: calc(100% + var(--db-space-1)); }
   .style-options { border: 0; margin: 0 0 var(--db-space-4); padding: 0; display: grid; gap: var(--db-space-2); }
   .style-option { display: flex; align-items: flex-start; gap: var(--db-space-2); min-block-size: 24px; font-size: var(--db-text-md); cursor: pointer; }
@@ -1297,6 +1305,11 @@ export const PROPERTIES_STYLES = `
    * gives the input the panel's full width, which is where the author is actually working.
    */
   .property-row { display: grid; gap: calc(var(--db-space-1) + var(--db-space-half)); margin-bottom: var(--db-space-4); font-size: var(--db-text-md); }
+  /* A row the filter leaves out: its own display would otherwise win over the hidden attribute. */
+  .property-row[hidden] { display: none; }
+  /* What is written under such a row goes with it, and so does the ID card once both its rows are left out. */
+  .property-row[hidden] + .options-note, .property-row[hidden] + .options-note + .options-note { display: none; }
+  .inspector-about:has(> .property-row[hidden]):not(:has(> .property-row:not([hidden]))) { display: none; }
   .property-row > strong, .property-row > span:first-child, .property-label strong { font-size: var(--db-text-md); color: var(--db-ink); font-weight: 500; }
   .property-row input[type="text"], .property-row input[type="number"], .property-row select {
     border: var(--db-border-w) solid var(--db-line-input); border-radius: var(--db-radius-md); min-block-size: var(--db-control-h); padding: 0 var(--db-space-3); width: 100%;
@@ -1451,8 +1464,8 @@ export const PROPERTIES_STYLES = `
   .inspector-top { display: contents; }
   /*
    * The floating drawer: the shell's inspector drawer sets data-floating
-   * and draws no frame, and the panel is a stack of cards over the canvas. The head (name, tabs,
-   * filter) is one card, each part of the body (the identity rows, a section, a rule, a note)
+   * and draws no frame, and the panel is a stack of cards over the canvas. The head (name, filter,
+   * tabs) is one card, each part of the body (the identity rows, a section, a rule, a note)
    * another, and Apply and Discard a card of their own after them. Still one panel with one
    * Apply: only the dressing moves. Every place is CSS: the column takes its
    * content's height up to the drawer's, its body scrolls, and the canvas under the gaps and
@@ -1510,6 +1523,10 @@ ${FORMULA_EDITOR_STYLES}
    */
   :host([data-phone]) .inspector-footer { padding-bottom: calc(var(--db-space-3) + var(--db-safe-bottom, env(safe-area-inset-bottom, 0px))); }
   :host([data-phone]) .inspector-tab { min-block-size: var(--db-density-control-h, 44px); min-inline-size: var(--db-density-control-h, 44px); justify-content: center; }
+  /* The 44px ⋯ gives back more of its height, so the name's row stays close to its own. */
+  :host([data-phone]) .inspector-more-anchor { margin-block: calc(-1 * var(--db-space-3)); }
+  /* The ⋯ sits against the sheet's top edge there, which clips an outer ring: draw it inside the button. */
+  :host([data-phone]) .inspector-more:focus-visible { outline-offset: -2px; }
   :host([data-phone]) .inspector-footer .btn, :host([data-phone]) .inspector-body .btn { min-block-size: var(--db-density-control-h, 44px); }
   :host([data-phone]) .menu-item, :host([data-phone]) .problem-summary { min-block-size: var(--db-density-control-h, 44px); }
   :host([data-phone]) .property-help-toggle { position: relative; }

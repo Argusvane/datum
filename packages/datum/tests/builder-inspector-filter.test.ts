@@ -191,7 +191,7 @@ describe("the inspector's filter box on a component", () => {
     expect([...root.querySelectorAll("details.rule")].filter(inHidden)).toEqual([]);
   });
 
-  it("keeps its text across a change of selection, and is still drawn in the JSON view", async () => {
+  it("keeps its text across a change of selection, is not drawn in the JSON view, and is back with its text after it", async () => {
     const element = await mount();
     await select(element, "fullName");
     const root = inspector(element);
@@ -202,7 +202,10 @@ describe("the inspector's filter box on a component", () => {
     expect(kept(root)).toEqual(["Label"]);
     root.querySelector<HTMLButtonElement>("[data-inspector-more]")!.click();
     await openTab(root, "json", "[data-json-view]");
+    expect(root.querySelector("[data-property-filter]")).toBeNull();
+    await openTab(root, "properties", "[data-property-filter]");
     expect(root.querySelector<HTMLInputElement>("[data-property-filter]")!.value).toBe("label");
+    expect(kept(root)).toEqual(["Label"]);
   });
 });
 

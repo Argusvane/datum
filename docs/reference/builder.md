@@ -327,8 +327,9 @@ The JSON boxes load their editor on first use, from a
 
 ## The inspector
 
-ADR 0111. A head names the selected component and its type, and a `role="tablist"`
-under it holds Field, Style and Logic (`data-inspector-tab` values `properties`, `style` and
+ADR 0111. A head names the selected component and its type, with the ⋯ menu at the end of that row;
+under it are the filter box (drawn on every tab but the JSON view; it narrows the open tab's rows by
+label) and a `role="tablist"` that holds Field, Style and Logic (`data-inspector-tab` values `properties`, `style` and
 `rules`). Style holds the presentation and PDF sections and, as named toggles, the classes the
 canvas's binding declares for that component (`LiveBinding.cssClasses`; `BuilderController.styleOptions()`
 lists them); the classes of one group are one radio choice with a Default that clears it, and there is no

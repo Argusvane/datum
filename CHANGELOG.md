@@ -17,6 +17,10 @@ release across npm, Maven Central and PyPI. 0.1.0, 0.2.0, 0.3.0 and 0.4.0 are pu
   answer puts focus back on the control you were on. Escape in a formula box no longer discards either; there it
   only closes the suggestions. A panel's Discard button still discards without asking. On a phone the sheet stays
   open on either answer.
+- Builder: in the properties panel and the Form panel, the filter box sits above the tabs, under the name, and the
+  ⋯ menu (Edit JSON) moved from the end of the tab row to the end of the name's row. The JSON view no longer shows
+  the filter box, which did nothing there; the filter's text is back when you return to a tab. Tab now reaches ⋯,
+  then the filter box, then the tabs. The filter still narrows the open tab's settings by name, as before.
 
 ### Fixed
 
@@ -28,6 +32,8 @@ release across npm, Maven Central and PyPI. 0.1.0, 0.2.0, 0.3.0 and 0.4.0 are pu
   its sheet open; the next Escape closes it. One Escape threw the edits away and closed the sheet with them.
 - Builder: the properties panel's filter box keeps its caret where it was when the panel redraws around it. The
   caret jumped to the start of the text.
+- Builder: the properties panel's filter box takes the settings that do not match off the screen. In a browser they
+  stayed where they were under any section that held a match, and only a section with no match went away.
 
 ## [0.4.0] - 2026-12-16
 

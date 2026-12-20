@@ -74,7 +74,7 @@ The canvas is the form as it will be drawn, with editing around it.
 
 ## The inspector
 
-The inspector follows the selection. At the top are the component's name and type, and a row of tabs:
+The inspector follows the selection. At the top are the component's name and type, with the ⋯ menu at the end of that row, then a filter box, then a row of tabs:
 
 | Tab | Holds |
 |---|---|
@@ -83,7 +83,7 @@ The inspector follows the selection. At the top are the component's name and typ
 | **Logic** | The component's rules, with a count. Shown for components that can have rules. Each rule is a formula with a plain-words reading beneath it; Open in Logic goes to the workspace. |
 | ⋯ **Edit JSON** | The component's JSON, to read and edit. |
 
-A filter box narrows the settings by name. Settings the host page manages show "Managed by the site." instead of a box.
+The filter box narrows the open tab's settings by name. The JSON view has no filter box. Settings the host page manages show "Managed by the site." instead of a box.
 
 ### Apply and Discard
 

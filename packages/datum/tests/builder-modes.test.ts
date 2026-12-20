@@ -422,6 +422,7 @@ describe("<datum-builder> modes", () => {
     const element = mount();
     await until(() => documents(element));
     const propertiesRoot = (): ShadowRoot => shadow(element).querySelector("datum-builder-properties")!.shadowRoot!;
+    // In document order: the ⋯ menu's Edit JSON, in the head, comes before the tabs.
     const tabIds = (): string[] =>
       [...propertiesRoot().querySelectorAll<HTMLElement>("[data-inspector-tab]")].map(
         (tab) => tab.dataset.inspectorTab!
@@ -444,14 +445,14 @@ describe("<datum-builder> modes", () => {
     element.setMode("notes");
     await until(() => element.mode === "notes");
     selectFirst();
-    expect(tabIds()).toEqual(["properties", "json"]);
+    expect(tabIds()).toEqual(["json", "properties"]);
     expect(activeTab()).toBe("properties");
     expect(propertiesRoot().querySelector("[data-rule-section]")).toBeNull();
 
     // Back on the form the tab is offered again; the panel stays on Properties.
     element.mode = "form";
     await until(() => element.mode === "form");
-    expect(tabIds()).toEqual(["properties", "rules", "json"]);
+    expect(tabIds()).toEqual(["json", "properties", "rules"]);
     expect(activeTab()).toBe("properties");
 
     // A mode that says nothing keeps every tab.
@@ -460,7 +461,7 @@ describe("<datum-builder> modes", () => {
     element.setMode("notes");
     await until(() => element.mode === "notes");
     selectFirst();
-    expect(tabIds()).toEqual(["properties", "rules", "json"]);
+    expect(tabIds()).toEqual(["json", "properties", "rules"]);
   });
 
   it("carries the form's title on the bar's label, following an edit to it", async () => {
@@ -1121,6 +1122,7 @@ describe("<datum-builder> mode seams", () => {
     element.setMode("notes");
     await until(() => element.mode === "notes");
     const propertiesRoot = (): ShadowRoot => shadow(element).querySelector("datum-builder-properties")!.shadowRoot!;
+    // In document order: the ⋯ menu's Edit JSON, in the head, comes before the tabs.
     const tabIds = (): string[] =>
       [...propertiesRoot().querySelectorAll<HTMLElement>("[data-inspector-tab]")].map(
         (tab) => tab.dataset.inspectorTab!
@@ -1131,7 +1133,7 @@ describe("<datum-builder> mode seams", () => {
     const controller = element.activeController;
     controller.add("text", "notes-root", "content");
     const noteId = controller.selectedComponentId()!;
-    expect(tabIds()).toEqual(["properties", "rules", "json"]);
+    expect(tabIds()).toEqual(["json", "properties", "rules"]);
     propertiesRoot().querySelector<HTMLElement>('[data-inspector-tab="rules"]')!.click();
     expect(propertiesRoot().querySelector(".rules-note")!.textContent).toBe(
       "Conditions read the form's answers by id."
@@ -1171,20 +1173,20 @@ describe("<datum-builder> mode seams", () => {
 
     // A node type offered no rules has no Rules tab; a panel sitting on Rules moves to Properties.
     controller.add("number", "notes-root", "content");
-    expect(tabIds()).toEqual(["properties", "json"]);
+    expect(tabIds()).toEqual(["json", "properties"]);
     expect(activeTab()).toBe("properties");
     // The mode's root (type "form" here) is offered none either: the Form panel has no Rules tab.
     shadow(element).querySelector<HTMLElement>('[data-strip] [data-panel="form"]')!.click();
     const formPanel = shadow(element).querySelector("datum-builder-form-panel")!.shadowRoot!;
     expect(
       [...formPanel.querySelectorAll<HTMLElement>("[data-inspector-tab]")].map((tab) => tab.dataset.inspectorTab)
-    ).toEqual(["properties", "json"]);
+    ).toEqual(["json", "properties"]);
 
     // Back on the form, the engine's own rules again.
     element.mode = "form";
     await until(() => element.mode === "form");
     element.controller.select("fullName");
-    expect(tabIds()).toEqual(["properties", "rules", "json"]);
+    expect(tabIds()).toEqual(["json", "properties", "rules"]);
     propertiesRoot().querySelector<HTMLElement>('[data-inspector-tab="rules"]')!.click();
     expect(propertiesRoot().querySelector('[data-rule-section="visibleWhen"]')).toBeTruthy();
     expect(propertiesRoot().querySelector(".rules-note")!.innerHTML).toContain("<code>row.</code>");

@@ -99,6 +99,74 @@ describe("inspector tabs", () => {
     expect(root.querySelector(".panel > .inspector-footer [data-inspector-save]")).not.toBeNull();
   });
 
+  it("draws the ⋯ at the end of the name's row, then the filter, then the tabs, in that Tab order", async () => {
+    const element = await mountOn("fullName");
+    const root = inspector(element);
+    const top = root.querySelector(".panel > .inspector-top")!;
+    expect([...top.children].map((child) => child.className)).toEqual([
+      "inspector-title",
+      "inspector-filter",
+      "inspector-tabs"
+    ]);
+    const title = top.querySelector<HTMLElement>("[data-inspector-title]")!;
+    const more = title.querySelector<HTMLButtonElement>("[data-inspector-more]")!;
+    expect(more).not.toBeNull();
+    // After the name and the type, nothing but its own menu beside it.
+    expect(
+      title.querySelector("strong")!.compareDocumentPosition(more) & Node.DOCUMENT_POSITION_FOLLOWING
+    ).toBeTruthy();
+    expect(title.querySelector("span")!.compareDocumentPosition(more) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(title.querySelector("[data-inspector-menu]")).not.toBeNull();
+    expect(top.querySelector(".inspector-tabs [data-inspector-more]")).toBeNull();
+    expect(top.querySelector(".inspector-tabs [data-inspector-menu]")).toBeNull();
+    // The order a Tab press walks: ⋯, the filter box, the tabs.
+    const stops = [...top.querySelectorAll<HTMLElement>("button, input")]
+      .filter((stop) => !stop.closest("[hidden]"))
+      .map((stop) => stop.dataset.inspectorTab ?? (stop.matches("[data-inspector-more]") ? "more" : "filter"));
+    expect(stops).toEqual(["more", "filter", "properties", "style", "rules"]);
+  });
+
+  it("draws the Form panel's ⋯ at the end of its heading's row, its filter above its tabs", async () => {
+    const element = await mountOn("fullName");
+    if (element.builder!.panel !== "form") {
+      shell(element).querySelector<HTMLButtonElement>('[data-strip] [data-panel="form"]')!.click();
+    }
+    const form = (): ShadowRoot => shell(element).querySelector("datum-builder-form-panel")!.shadowRoot!;
+    await until(() => form().querySelector("[data-inspector-save]"));
+    const top = form().querySelector(".panel > .inspector-top")!;
+    expect([...top.children].map((child) => child.classList[0])).toEqual([
+      "panel-head",
+      "inspector-filter",
+      "inspector-tabs"
+    ]);
+    const head = top.querySelector(".inspector-head")!;
+    expect(head.querySelector("[data-inspector-more]")).not.toBeNull();
+    expect(head.querySelector("h2")!.compareDocumentPosition(head.querySelector("[data-inspector-more]")!)).toBe(
+      Node.DOCUMENT_POSITION_FOLLOWING
+    );
+    expect(top.querySelector(".inspector-tabs [data-inspector-more]")).toBeNull();
+  });
+
+  it("keeps the ⋯ in the head and draws no filter in the JSON view; the filter comes back with its text", async () => {
+    const element = await mountOn("fullName");
+    const root = inspector(element);
+    const filter = root.querySelector<HTMLInputElement>("[data-property-filter]")!;
+    filter.value = "label";
+    filter.dispatchEvent(new Event("input", { bubbles: true, composed: true }));
+    root.querySelector<HTMLButtonElement>("[data-inspector-more]")!.click();
+    root.querySelector<HTMLButtonElement>('[data-inspector-menu] [data-inspector-tab="json"]')!.click();
+    await until(() => root.querySelector("[data-json-view]"));
+    expect(root.querySelector("[data-property-filter]")).toBeNull();
+    expect(root.querySelector(".inspector-filter")).toBeNull();
+    const more = root.querySelector<HTMLElement>("[data-inspector-title] [data-inspector-more]")!;
+    expect(more.classList.contains("active")).toBe(true);
+    expect(root.querySelector('[role="tablist"]')).not.toBeNull();
+
+    root.querySelector<HTMLButtonElement>('[role="tab"][data-inspector-tab="properties"]')!.click();
+    await until(() => root.querySelector("[data-property-filter]"));
+    expect(root.querySelector<HTMLInputElement>("[data-property-filter]")!.value).toBe("label");
+  });
+
   it("shows the component's JSON from the ⋯ menu, which Escape closes", async () => {
     const element = await mountOn("fullName");
     const more = inspector(element).querySelector<HTMLButtonElement>("[data-inspector-more]")!;
