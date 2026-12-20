@@ -61,6 +61,9 @@ release across npm, Maven Central and PyPI. 0.1.0, 0.2.0, 0.3.0 and 0.4.0 are pu
   caret jumped to the start of the text.
 - Builder: the properties panel's filter box takes the settings that do not match off the screen. In a browser they
   stayed where they were under any section that held a match, and only a section with no match went away.
+- Builder: the count of problems in the properties panel's footer takes you to the problem when its section is
+  folded. Folding a section by its heading and then pressing the count left the section folded and the focus where
+  it was.
 
 ## [0.4.0] - 2026-12-16
 

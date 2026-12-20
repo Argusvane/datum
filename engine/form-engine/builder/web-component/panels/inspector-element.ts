@@ -2497,6 +2497,15 @@ export class DatumBuilderPropertiesElement extends BuilderPanelElement {
       element = problemElement(this.internals, target);
     }
     if (element) {
+      // A paint writes nothing when its markup is what it last wrote, so a section (or a rule) the
+      // author folded by its heading since then is still folded: opened here, around the box.
+      for (
+        let folded = element.closest<HTMLDetailsElement>("details:not([open])");
+        folded;
+        folded = folded.parentElement?.closest<HTMLDetailsElement>("details:not([open])") ?? null
+      ) {
+        folded.open = true;
+      }
       (element as Partial<HTMLElement>).scrollIntoView?.({ block: "center" });
       // The JSON view's caret goes where the text goes wrong.
       const offset = target === "json" ? jsonProblem(this.internals, nodeId)?.offset : undefined;

@@ -174,6 +174,26 @@ describe("problems in the inspector", () => {
     expect(inspector(element).activeElement).toBe(inspector(element).querySelector('input[data-prop="id"]'));
   });
 
+  it("opens a section the author folded since the last paint when its lone problem is gone to", async () => {
+    const element = await mount();
+    await select(element, "fullName");
+    const root = inspector(element);
+    type(root.querySelector<HTMLInputElement>('input[data-prop="minLength"]')!, "9");
+    type(root.querySelector<HTMLInputElement>('input[data-prop="maxLength"]')!, "3");
+    await until(() => root.querySelector("[data-inspector-problems]"));
+
+    // Folded by its heading: the page changes and nothing is painted, so the next paint's markup
+    // is what was last written.
+    const validation = root.querySelector<HTMLDetailsElement>('details[data-inspector-section="validation"]')!;
+    validation.open = false;
+    validation.dispatchEvent(new Event("toggle"));
+    root.querySelector<HTMLButtonElement>("[data-inspector-problems]")!.click();
+
+    const box = root.querySelector<HTMLInputElement>('input[data-prop="maxLength"]')!;
+    expect(box.closest<HTMLDetailsElement>("details")!.open).toBe(true);
+    expect(root.activeElement).toBe(box);
+  });
+
   it("goes to an expression that does not parse too, since Save would quietly keep the last one that did", async () => {
     const definition = sampleDefinition();
     definition.root.children!.content!.push({
