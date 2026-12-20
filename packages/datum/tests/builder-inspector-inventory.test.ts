@@ -429,10 +429,19 @@ describe("what each inspector tab draws, and how a search across the tabs treats
     });
     const layoutPanel = await inventory(await formPanel(element));
     expect(Object.keys(layoutPanel)).toEqual(["Settings", "Logic"]);
-    expect(layoutPanel.Settings!.slice(0, 2)).toEqual(["entry: about › ID", "entry: Settings › Layout name"]);
+    expect(layoutPanel.Settings!.slice(0, 2)).toEqual(["entry: about › ID", "entry: Page › Layout name"]);
     expect(layoutPanel.Settings!.every((block) => block.startsWith("entry: "))).toBe(true);
-    // The ID and the layout's 35 settings, in one section.
+    // The ID and the layout's 35 settings, in six sections.
     expect(layoutPanel.Settings).toHaveLength(36);
+    const sectionOf = (block: string): string => block.slice("entry: ".length).split(" › ")[0]!;
+    expect([...new Set(layoutPanel.Settings!.slice(1).map(sectionOf))]).toEqual([
+      "Page",
+      "Accessibility",
+      "Archival (PDF/A)",
+      "Attachments",
+      "Signature",
+      "Appearance"
+    ]);
     expect(layoutPanel.Logic).toEqual(["tab-only: the tab's note", "entry: rule › Print this layout when"]);
   });
 });

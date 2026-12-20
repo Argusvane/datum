@@ -701,6 +701,21 @@
           }
         },
         {
+          // A PDF layout's own settings in the Form panel, under Page, Accessibility, Archival (PDF/A),
+          // Attachments, Signature and Appearance.
+          id: "pdf-layout-settings",
+          label: "PDF mode: the layout's settings in the Form panel",
+          apply: async (el) => {
+            if (!el.builder.modes.some((m) => m.id === "pdf")) return false;
+            await el.builder.setMode("pdf");
+            await wait(() => el.builder.shadowRoot.querySelector('[data-shell="wrap"][data-mode="pdf"]'));
+            el.builder.panel = "form";
+            await wait(() => el.builder.shadowRoot.querySelector("datum-builder-form-panel")?.shadowRoot?.querySelector('details[data-inspector-section="pdf-page"]'));
+            await settle();
+            return el.builder.panel === "form";
+          }
+        },
+        {
           // PDF mode with Try it panel open.
           id: "pdf-try",
           label: "PDF mode: Try it",

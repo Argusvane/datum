@@ -48,6 +48,12 @@ release across npm, Maven Central and PyPI. 0.1.0, 0.2.0, 0.3.0 and 0.4.0 are pu
   Everyday words find settings too ("mandatory" finds Required, "readonly" finds Disabled), and a host can reword
   them with the builder's other texts. One letter no longer filters, the filter empties when you select something
   else or open the JSON view, and a subject with fewer than eight settings (a journey's route, a PDF text) has no filter box.
+- Builder: a generated PDF layout's own settings in the PDF workspace's Form panel are in six sections, Page,
+  Accessibility, Archival (PDF/A), Attachments, Signature and Appearance, instead of one long section called
+  Settings. Each setting keeps its place in the order and its default; the filter's results name the section a
+  setting is in ("Settings · Page"). The agent's `get_component` on a layout's root reports each setting's new
+  section (`pdf-page`, `pdf-accessibility`, `pdf-archival`, `pdf-attachments`, `pdf-signature`, `pdf-appearance`)
+  where it reported `settings`.
 
 ### Fixed
 

@@ -323,6 +323,13 @@
         "grid": "7u/n7e/w8/Hu7u7n8u7u7u7v45qr7OzuyePo7e/u8O/u7u7q7+7u7u7u5rrG7Ozue87q5/rw7u7v7+/u7u/v7+/u7uzt7u7v7u/o6uvu///////////////////v7u7v8vPv9v3y//7////////////////u7u7v6/L7/f/y//D19vb29vb29vb2+v/t7u7v9O/s///y//Pv7+7a29rh7+/v9f/t7u7v8vDu/v/y/+7n6vD8/Pz8/Pz8/f/t7u7v8PL3+f/y/+Tm+Pr////////////t7u7v6/Hz/P3x/+3o6fH+/v7+/v7////t7u7v7vDy+/7x//j3/Pz8/Pz8/Pv////t7u7v7u7s/v/y/+nz/Pz8/Pz8/P3////t7u7v7vDz/f/y//D1+vz8/Pz8/Pj////t7u7v7u/v/v/y/+rj5vz8/Pz8/P3////t7u7v7u/u///y//Hw+f/////////////t7u7v7vD2/f/y//Pw/v/////////////t7u7v7u7t6P/y/+ro+P7////////////t7u7v7u/y7vfv//r3+Pv////////////t7u7v7u7u7u7s/9bS+/7////////////t7u7v7u7u7+7t/+7n6/v////////////t7u7v7u7u7+7t/+Ha+/3////////////t7u7v7u7u7+7t//v8/Pz8/Pz8/Pv////t7u7v7u7u7+7t/+/r+v39/f39/f3////t7u7v7u7u7+7t//Hv+vv7+/v7+/v////t7u7v",
         "sha256": "062b6a69606125d82f4d47b4387ad35f86ddc45cee5ff4109779d24e5089aa8e"
       },
+      "pdf-layout-settings": {
+        "width": 1440,
+        "height": 1000,
+        "dhash": "3102cc46f8006428c278570067104600c5105700c60067006700c700da109610",
+        "grid": "7u/n7e/w8/Hu7u7n8u7u7u7v45qr7Ozu5evj8PHu8O/u7u7q7+7u7u7u5rrG7Ozu4PDt+fnw7u7v7+/u7u/v7+/u7uzt7u7vzujn5/ry///////////////////v7u7vodK5/fLx//7////////////////u7u7v5uKP+/7w//D19vb29vb29vb2+v/t7u7v9PH0+vrw//Pv7+7a29rh7+/v9f/t7u7v8u/r9fXv/+7n6vD8/Pz8/Pz8/f/t7u7v8PHm+vrw/+Tm+Pr////////////t7u7v6+zf/v7y/+3o6fH+/v7+/v7////t7u7v7u/q+/vx//j3/Pz8/Pz8/Pv////t7u7v7u3q+/vx/+nz/Pz8/Pz8/P3////t7u7v7u7m+/vv//D1+vz8/Pz8/Pj////t7u7v7u7p/Pzx/+rj5vz8/Pz8/P3////t7u7v7vDz+fnw//Hw+f/////////////t7u7v7uze9/vx//Pw/v/////////////t7u7v7u7y+v7x/+ro+P7////////////t7u7v7u/2+vvx//r3+Pv////////////t7u7v7u/09Pfw/9bS+/7////////////t7u7v7uzq7/zx/+7n6/v////////////t7u7v7u7w+f3x/+Ha+/3////////////t7u7v7u7x+Prw//v8/Pz8/Pz8/Pv////t7u7v7u/389fp/+/r+v39/f39/f3////t7u7v7u3x7Mzm//Hv+vv7+/v7+/v////t7u7v",
+        "sha256": "08df2b6b411310801faf8e5a13058c8b6f3a693b1c73082ce182170c8ebefaf1"
+      },
       "pdf-try": {
         "width": 1440,
         "height": 1000,
@@ -1057,6 +1064,13 @@
         "grid": "7+jx5vHy7+7v7u3q8u3u7uvBnJvu6+zs+O767fn58u7v7u3v9+7u7u2cXlf39Ojre9Dv7/Hw8u/v7+/u7u/v7+/t6Ono5eblRMTm4+P8+O3t7e3t7e3t7e3t7e3t7e3t+/Ds6+vr7Pr////////////////////77vHz7fr79fv////////////////////78vH38/7/+/v////////////////////73O3Y0eT///v/5/39/f39/f39/f39/P/7+PDu+v////v/7Ozs7Nzb3dzi7Ozs6//75+/s6P////v/8vLw8fLy8vLy8vLy8v/79vDXzf////v+paC6vf/////////////77vDz/f////v/4ev////////////////75e3o1/X///v/7Pb09f/////////////76e38/Pz8/Pv/9/f39/f39/f39/P////77+705v//+fv/9vT6+vr6+vr6+vn////77+7w7v////v/2ez8/Pz8/Pz8/P3////77+71//////v/6v7//////////+j////77+7f3f////v/6PPy+/z8/Pz8/Pj////77+719P////v/1d3a/v/////////////77+7u5/////v/9Pv////////////////77+7o6P////v/+Pv////////////////77+71/f////v+2OL////////////////77+7l2P////v+6dvl///////////////77+7w+vr6+fv+/Pr9+//////////////7",
         "sha256": "8c44c76268ab006942d41e445cd3c4cab91bb31365a82849f31283b271a369bc"
       },
+      "pdf-layout-settings": {
+        "width": 1070,
+        "height": 640,
+        "dhash": "a547e506f400dc00e402783b689a6bc0e9c26b06eb066986e9806b00898089c0",
+        "grid": "7+jx5vHy7+7v7u3q8u3u7uvBnJvu6+zs+O767fn58u7v7u3v9+7u7u2cXlf39Ojr0urq8/b19+/v7+/u7u/v7+/t6Ono5ebl2PHV/Pz8+u3t7e3t7e3t7e3t7e3t7e3t+/Hf2t//+Pn////////////////////7R8P8/Pfk8/v////////////////////7nN7T3P///vr////////////////////73O1UXsz///v/5/39/f39/f39/f39/P/7+O7EzOzs7vv/7Ozs7Nzb3dzi7Ozs6//75/Dz//////v/8vLw8fLy8vLy8vLy8v/79vHv/P////v+paC6vf/////////////77u/n7e7u7/v/4ev////////////////75e32/////vv/7Pb09f/////////////76e7///////v/9/f39/f39/f39/P////77+7m6fr6+vv/9vT6+vr6+vr6+vn////77+7f4vz8+Pv/2ez8/Pz8/Pz8/P3////77+7q/P////v/6v7//////////+j////77+7i+vz89Pv/6PPy+/z8/Pz8/Pj////77+7s+fn59vv/1d3a/v/////////////77+7M4f////v/9Pv////////////////77+7j8vz88Pv/+Pv////////////////77+708/Pk7Pv+2OL////////////////77+3/8u2suvn+6dvl///////////////77+nt6urT4/j+/Pr9+//////////////7",
+        "sha256": "bcb950cd10047209d1b1b26f73511e9be65b9a47f496e1edaaa671f9ab75b124"
+      },
       "pdf-try": {
         "width": 1070,
         "height": 640,
@@ -1529,6 +1543,7 @@
     "journeys-map": [],
     "journeys-try": [],
     "pdf-designer": [],
+    "pdf-layout-settings": [],
     "pdf-try": [],
     "pdf-preview": [],
     "tests-panel": [],

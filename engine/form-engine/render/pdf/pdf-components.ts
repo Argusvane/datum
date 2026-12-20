@@ -10,7 +10,8 @@ import type {
   ComponentDefinition,
   PropertyEditorAssetChoice,
   PropertyEditorChoice,
-  PropertyEditorField
+  PropertyEditorField,
+  PropertyEditorSection
 } from "../../core/schema/contracts.js";
 import type { ComponentNode } from "../../core/schema/types.js";
 import {
@@ -87,6 +88,12 @@ export const PDF_COMPONENT_TEXT_EN = {
   "pdfComponent.page.portrait": "Portrait",
   "pdfComponent.page.landscape": "Landscape",
   "pdfComponent.doc.name": "Layout name",
+  "pdfComponent.doc.section.page": "Page",
+  "pdfComponent.doc.section.accessibility": "Accessibility",
+  "pdfComponent.doc.section.archival": "Archival (PDF/A)",
+  "pdfComponent.doc.section.attachments": "Attachments",
+  "pdfComponent.doc.section.signature": "Signature",
+  "pdfComponent.doc.section.appearance": "Appearance",
   "pdfComponent.doc.marginTop": "Top margin (pt)",
   "pdfComponent.doc.marginRight": "Right margin (pt)",
   "pdfComponent.doc.marginBottom": "Bottom margin (pt)",
@@ -503,6 +510,15 @@ function pageSetupFields(prefix: string, t: PdfComponentText): PropertyEditorFie
 
 // --- Definitions ------------------------------------------------------------------------
 
+/** A headed group of the root's settings; a setting no section lists is not drawn, so each is listed once here. */
+function section(
+  id: string,
+  title: string,
+  fields: PropertyEditorField[]
+): { section: PropertyEditorSection; fields: PropertyEditorField[] } {
+  return { section: { id, title, fieldIds: fields.map((field) => field.id) }, fields };
+}
+
 /** The document's theme field: a select of the host's PDF themes, or a free id when it lists none. */
 function themeField(options: PdfComponentDefinitionOptions): PropertyEditorField {
   const themes = options.pdfThemes ?? [];
@@ -528,6 +544,168 @@ function themeField(options: PdfComponentDefinitionOptions): PropertyEditorField
 
 function documentDefinition(options: PdfComponentDefinitionOptions = {}): ComponentDefinition {
   const t = options.texts ?? englishPdfComponentText;
+  const page = section("pdf-page", t("pdfComponent.doc.section.page"), [
+    localized("name", "name", t("pdfComponent.doc.name")),
+    ...pageSetupFields("page.", t),
+    number("margin-top", "page.margins.top", t("pdfComponent.doc.marginTop"), { min: 0, defaultValue: 54 }),
+    number("margin-right", "page.margins.right", t("pdfComponent.doc.marginRight"), { min: 0, defaultValue: 54 }),
+    number("margin-bottom", "page.margins.bottom", t("pdfComponent.doc.marginBottom"), {
+      min: 0,
+      defaultValue: 54
+    }),
+    number("margin-left", "page.margins.left", t("pdfComponent.doc.marginLeft"), { min: 0, defaultValue: 54 }),
+    number("header-height", "page.header.height", t("pdfComponent.doc.headerHeight"), {
+      min: 0,
+      description: t("pdfComponent.doc.headerHeight.hint")
+    }),
+    number("footer-height", "page.footer.height", t("pdfComponent.doc.footerHeight"), {
+      min: 0,
+      description: t("pdfComponent.doc.footerHeight.hint")
+    })
+  ]);
+  const accessibility = section("pdf-accessibility", t("pdfComponent.doc.section.accessibility"), [
+    boolean("tagged", "accessibility.tagged", t("pdfComponent.doc.tagged"), { defaultValue: true }),
+    boolean("displayDocTitle", "accessibility.displayDocTitle", t("pdfComponent.doc.displayTitle"), {
+      defaultValue: true
+    }),
+    text("lang", "accessibility.lang", t("pdfComponent.doc.lang"), {
+      description: t("pdfComponent.doc.lang.hint")
+    }),
+    localized("title", "accessibility.title", t("pdfComponent.doc.title"), {
+      description: t("pdfComponent.doc.title.hint")
+    })
+  ]);
+  const archival = section("pdf-archival", t("pdfComponent.doc.section.archival"), [
+    {
+      id: "pdfa",
+      type: "select",
+      propertyPath: "conformance.pdfa",
+      label: t("pdfComponent.doc.pdfa"),
+      description: t("pdfComponent.doc.pdfa.hint"),
+      choices: pdfAChoices(t)
+    },
+    {
+      id: "output-intent-profile",
+      type: "file",
+      propertyPath: "conformance.outputIntent.profile",
+      label: t("pdfComponent.doc.profile"),
+      accept: PDF_ICC_ACCEPT,
+      assetChoices: outputIntentProfileChoices(options.outputIntentProfiles, t),
+      description: t("pdfComponent.doc.profile.hint")
+    },
+    text("output-intent-identifier", "conformance.outputIntent.identifier", t("pdfComponent.doc.intentId"), {
+      description: t("pdfComponent.doc.intentId.hint")
+    }),
+    text("output-intent-info", "conformance.outputIntent.info", t("pdfComponent.doc.intentInfo"), {
+      description: t("pdfComponent.doc.intentInfo.hint")
+    }),
+    text("output-intent-registry", "conformance.outputIntent.registry", t("pdfComponent.doc.intentRegistry"), {
+      description: t("pdfComponent.doc.intentRegistry.hint")
+    }),
+    boolean("attach-data", "conformance.attachData", t("pdfComponent.doc.attachData"), {
+      description: t("pdfComponent.doc.attachData.hint")
+    }),
+    text("attachment-name", "conformance.attachment.name", t("pdfComponent.doc.attachName"), {
+      description: t("pdfComponent.doc.attachName.hint", { name: DEFAULT_PDF_ATTACHMENT_NAME })
+    }),
+    localized("attachment-description", "conformance.attachment.description", t("pdfComponent.doc.attachDescription"), {
+      description: t("pdfComponent.doc.attachDescription.hint")
+    })
+  ]);
+  const attachments = section("pdf-attachments", t("pdfComponent.doc.section.attachments"), [
+    number("attachments-budget", "attachments.budgetMb", t("pdfComponent.doc.budget"), {
+      min: 0,
+      description: t("pdfComponent.doc.budget.hint", {
+        megabytes: DEFAULT_PDF_ATTACHMENT_BUDGET_BYTES / (1024 * 1024)
+      })
+    }),
+    {
+      id: "attachments-on-exceeded",
+      type: "select",
+      propertyPath: "attachments.onExceeded",
+      label: t("pdfComponent.doc.exceeded"),
+      description: t("pdfComponent.doc.exceeded.hint"),
+      choices: [
+        { value: "", label: t("pdfComponent.doc.exceeded.warn") },
+        { value: "fail", label: t("pdfComponent.doc.exceeded.fail") }
+      ]
+    }
+  ]);
+  const signature = section("pdf-signature", t("pdfComponent.doc.section.signature"), [
+    boolean("signature-required", "signature.required", t("pdfComponent.doc.sigRequired"), {
+      description: t("pdfComponent.doc.sigRequired.hint")
+    }),
+    text("signature-field", "signature.field", t("pdfComponent.doc.sigField"), {
+      description: t("pdfComponent.doc.sigField.hint")
+    }),
+    {
+      id: "signature-certify",
+      type: "select",
+      propertyPath: "signature.certify",
+      label: t("pdfComponent.doc.certify"),
+      description: t("pdfComponent.doc.certify.hint"),
+      choices: [
+        { value: "", label: t("pdfComponent.doc.certify.approval") },
+        { value: "noChanges", label: t("pdfComponent.doc.certify.noChanges") },
+        { value: "formFilling", label: t("pdfComponent.doc.certify.formFilling") },
+        { value: "annotations", label: t("pdfComponent.doc.certify.annotations") }
+      ]
+    },
+    localized("signature-reason", "signature.reason", t("pdfComponent.doc.sigReason"), {
+      description: t("pdfComponent.doc.sigReason.hint")
+    }),
+    {
+      id: "signature-commitment-type",
+      type: "select",
+      propertyPath: "signature.commitment.type",
+      label: t("pdfComponent.doc.commitment"),
+      description: t("pdfComponent.doc.commitment.hint"),
+      choices: [
+        { value: "", label: t("pdfComponent.none") },
+        { value: "approval", label: t("pdfComponent.doc.commitment.approval") },
+        { value: "origin", label: t("pdfComponent.doc.commitment.origin") },
+        { value: "receipt", label: t("pdfComponent.doc.commitment.receipt") },
+        { value: "delivery", label: t("pdfComponent.doc.commitment.delivery") },
+        { value: "sender", label: t("pdfComponent.doc.commitment.sender") },
+        { value: "creation", label: t("pdfComponent.doc.commitment.creation") }
+      ]
+    },
+    text(
+      "signature-commitment-statement",
+      "signature.commitment.statement",
+      t("pdfComponent.doc.commitmentStatement"),
+      { description: t("pdfComponent.doc.commitmentStatement.hint") }
+    ),
+    text("signature-location", "signature.location", t("pdfComponent.doc.sigLocation")),
+    text("signature-name", "signature.name", t("pdfComponent.doc.sigName"), {
+      description: t("pdfComponent.doc.sigName.hint")
+    }),
+    {
+      id: "signature-subfilter",
+      type: "select",
+      propertyPath: "signature.subFilter",
+      label: t("pdfComponent.doc.sigProfile"),
+      choices: [
+        { value: "", label: t("pdfComponent.doc.sigProfile.pades") },
+        { value: "adbe.pkcs7.detached", label: t("pdfComponent.doc.sigProfile.adobe") }
+      ]
+    },
+    boolean("signature-timestamp", "signature.timestamp", t("pdfComponent.doc.sigTimestamp"), {
+      description: t("pdfComponent.doc.sigTimestamp.hint")
+    })
+  ]);
+  const appearance = section("pdf-appearance", t("pdfComponent.doc.section.appearance"), [
+    themeField(options),
+    {
+      id: "rendition-default",
+      type: "select",
+      propertyPath: "renditionDefaults.*",
+      label: t("pdfComponent.doc.renditionDefault"),
+      description: t("pdfComponent.doc.renditionDefault.hint"),
+      choices: renditionChoices(t).filter((choice) => ["", "text", "field", "ruled"].includes(choice.value))
+    }
+  ]);
+  const groups = [page, accessibility, archival, attachments, signature, appearance];
   return {
     type: PDF_DOCUMENT_COMPONENT_TYPE,
     version: "1.0.0",
@@ -547,160 +725,8 @@ function documentDefinition(options: PdfComponentDefinitionOptions = {}): Compon
     },
     propertyEditor: {
       mode: "replace",
-      fields: [
-        localized("name", "name", t("pdfComponent.doc.name")),
-        ...pageSetupFields("page.", t),
-        number("margin-top", "page.margins.top", t("pdfComponent.doc.marginTop"), { min: 0, defaultValue: 54 }),
-        number("margin-right", "page.margins.right", t("pdfComponent.doc.marginRight"), { min: 0, defaultValue: 54 }),
-        number("margin-bottom", "page.margins.bottom", t("pdfComponent.doc.marginBottom"), {
-          min: 0,
-          defaultValue: 54
-        }),
-        number("margin-left", "page.margins.left", t("pdfComponent.doc.marginLeft"), { min: 0, defaultValue: 54 }),
-        number("header-height", "page.header.height", t("pdfComponent.doc.headerHeight"), {
-          min: 0,
-          description: t("pdfComponent.doc.headerHeight.hint")
-        }),
-        number("footer-height", "page.footer.height", t("pdfComponent.doc.footerHeight"), {
-          min: 0,
-          description: t("pdfComponent.doc.footerHeight.hint")
-        }),
-        boolean("tagged", "accessibility.tagged", t("pdfComponent.doc.tagged"), { defaultValue: true }),
-        boolean("displayDocTitle", "accessibility.displayDocTitle", t("pdfComponent.doc.displayTitle"), {
-          defaultValue: true
-        }),
-        text("lang", "accessibility.lang", t("pdfComponent.doc.lang"), {
-          description: t("pdfComponent.doc.lang.hint")
-        }),
-        localized("title", "accessibility.title", t("pdfComponent.doc.title"), {
-          description: t("pdfComponent.doc.title.hint")
-        }),
-        {
-          id: "pdfa",
-          type: "select",
-          propertyPath: "conformance.pdfa",
-          label: t("pdfComponent.doc.pdfa"),
-          description: t("pdfComponent.doc.pdfa.hint"),
-          choices: pdfAChoices(t)
-        },
-        {
-          id: "output-intent-profile",
-          type: "file",
-          propertyPath: "conformance.outputIntent.profile",
-          label: t("pdfComponent.doc.profile"),
-          accept: PDF_ICC_ACCEPT,
-          assetChoices: outputIntentProfileChoices(options.outputIntentProfiles, t),
-          description: t("pdfComponent.doc.profile.hint")
-        },
-        text("output-intent-identifier", "conformance.outputIntent.identifier", t("pdfComponent.doc.intentId"), {
-          description: t("pdfComponent.doc.intentId.hint")
-        }),
-        text("output-intent-info", "conformance.outputIntent.info", t("pdfComponent.doc.intentInfo"), {
-          description: t("pdfComponent.doc.intentInfo.hint")
-        }),
-        text("output-intent-registry", "conformance.outputIntent.registry", t("pdfComponent.doc.intentRegistry"), {
-          description: t("pdfComponent.doc.intentRegistry.hint")
-        }),
-        boolean("attach-data", "conformance.attachData", t("pdfComponent.doc.attachData"), {
-          description: t("pdfComponent.doc.attachData.hint")
-        }),
-        text("attachment-name", "conformance.attachment.name", t("pdfComponent.doc.attachName"), {
-          description: t("pdfComponent.doc.attachName.hint", { name: DEFAULT_PDF_ATTACHMENT_NAME })
-        }),
-        localized(
-          "attachment-description",
-          "conformance.attachment.description",
-          t("pdfComponent.doc.attachDescription"),
-          { description: t("pdfComponent.doc.attachDescription.hint") }
-        ),
-        number("attachments-budget", "attachments.budgetMb", t("pdfComponent.doc.budget"), {
-          min: 0,
-          description: t("pdfComponent.doc.budget.hint", {
-            megabytes: DEFAULT_PDF_ATTACHMENT_BUDGET_BYTES / (1024 * 1024)
-          })
-        }),
-        {
-          id: "attachments-on-exceeded",
-          type: "select",
-          propertyPath: "attachments.onExceeded",
-          label: t("pdfComponent.doc.exceeded"),
-          description: t("pdfComponent.doc.exceeded.hint"),
-          choices: [
-            { value: "", label: t("pdfComponent.doc.exceeded.warn") },
-            { value: "fail", label: t("pdfComponent.doc.exceeded.fail") }
-          ]
-        },
-        boolean("signature-required", "signature.required", t("pdfComponent.doc.sigRequired"), {
-          description: t("pdfComponent.doc.sigRequired.hint")
-        }),
-        text("signature-field", "signature.field", t("pdfComponent.doc.sigField"), {
-          description: t("pdfComponent.doc.sigField.hint")
-        }),
-        {
-          id: "signature-certify",
-          type: "select",
-          propertyPath: "signature.certify",
-          label: t("pdfComponent.doc.certify"),
-          description: t("pdfComponent.doc.certify.hint"),
-          choices: [
-            { value: "", label: t("pdfComponent.doc.certify.approval") },
-            { value: "noChanges", label: t("pdfComponent.doc.certify.noChanges") },
-            { value: "formFilling", label: t("pdfComponent.doc.certify.formFilling") },
-            { value: "annotations", label: t("pdfComponent.doc.certify.annotations") }
-          ]
-        },
-        localized("signature-reason", "signature.reason", t("pdfComponent.doc.sigReason"), {
-          description: t("pdfComponent.doc.sigReason.hint")
-        }),
-        {
-          id: "signature-commitment-type",
-          type: "select",
-          propertyPath: "signature.commitment.type",
-          label: t("pdfComponent.doc.commitment"),
-          description: t("pdfComponent.doc.commitment.hint"),
-          choices: [
-            { value: "", label: t("pdfComponent.none") },
-            { value: "approval", label: t("pdfComponent.doc.commitment.approval") },
-            { value: "origin", label: t("pdfComponent.doc.commitment.origin") },
-            { value: "receipt", label: t("pdfComponent.doc.commitment.receipt") },
-            { value: "delivery", label: t("pdfComponent.doc.commitment.delivery") },
-            { value: "sender", label: t("pdfComponent.doc.commitment.sender") },
-            { value: "creation", label: t("pdfComponent.doc.commitment.creation") }
-          ]
-        },
-        text(
-          "signature-commitment-statement",
-          "signature.commitment.statement",
-          t("pdfComponent.doc.commitmentStatement"),
-          { description: t("pdfComponent.doc.commitmentStatement.hint") }
-        ),
-        text("signature-location", "signature.location", t("pdfComponent.doc.sigLocation")),
-        text("signature-name", "signature.name", t("pdfComponent.doc.sigName"), {
-          description: t("pdfComponent.doc.sigName.hint")
-        }),
-        {
-          id: "signature-subfilter",
-          type: "select",
-          propertyPath: "signature.subFilter",
-          label: t("pdfComponent.doc.sigProfile"),
-          choices: [
-            { value: "", label: t("pdfComponent.doc.sigProfile.pades") },
-            { value: "adbe.pkcs7.detached", label: t("pdfComponent.doc.sigProfile.adobe") }
-          ]
-        },
-        boolean("signature-timestamp", "signature.timestamp", t("pdfComponent.doc.sigTimestamp"), {
-          description: t("pdfComponent.doc.sigTimestamp.hint")
-        }),
-        themeField(options),
-        {
-          id: "rendition-default",
-          type: "select",
-          propertyPath: "renditionDefaults.*",
-          label: t("pdfComponent.doc.renditionDefault"),
-          description: t("pdfComponent.doc.renditionDefault.hint"),
-          choices: renditionChoices(t).filter((choice) => ["", "text", "field", "ruled"].includes(choice.value))
-        }
-      ]
+      fields: groups.flatMap((group) => group.fields),
+      sections: groups.map((group) => group.section)
     }
   };
 }
