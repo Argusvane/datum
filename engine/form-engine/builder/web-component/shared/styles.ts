@@ -1233,6 +1233,10 @@ export const PROPERTIES_STYLES = `
   /* A long word typed with no space (it is quoted back when nothing matches) wraps inside itself rather than run past the card. */
   .inspector-find-count { margin: 0; min-width: 0; overflow-wrap: anywhere; font-size: var(--db-text-sm); color: var(--db-ink-muted); }
   .inspector-find-line .link-btn { flex: none; font-size: var(--db-text-sm); }
+  /* While all help is shown, at the top of the body: that it is, and Hide at the line's end. */
+  .inspector-all-help { display: flex; align-items: baseline; justify-content: space-between; gap: var(--db-space-2); margin-block-end: var(--db-space-3); }
+  .inspector-all-help p { margin: 0; min-width: 0; font-size: var(--db-text-sm); color: var(--db-ink-muted); }
+  .inspector-all-help .link-btn { flex: none; font-size: var(--db-text-sm); }
   /* A narrow panel (the Form panel): the box alone on its row; the line under it says what is listed, then "Show set only" and Clear. */
   @container db-inspector-filter (max-width: 15.75rem) {
     .inspector-find-box, .inspector-find-line { display: contents; }
@@ -1274,8 +1278,15 @@ export const PROPERTIES_STYLES = `
     position: relative; flex: none; display: flex; align-self: center;
     margin-inline-start: auto; margin-block: calc(-1 * var(--db-space-2));
   }
-  /* The shared menu (SHARED_PATTERN_STYLES), dropped from the ⋯. */
-  .inspector-menu { position: absolute; inset-inline-end: 0; top: calc(100% + var(--db-space-1)); }
+  /* The shared menu (SHARED_PATTERN_STYLES), dropped from the ⋯. Its block padding is what takes its two items over the whole of the filter's button and the tabs under it, with no sliver of either left to press. */
+  .inspector-menu { position: absolute; inset-inline-end: 0; top: calc(100% + var(--db-space-1)); padding-block: var(--db-space-2); }
+  /* An item that is ticked while it is on: the tick at its end, in the item's own ink, its room kept while it is off. */
+  .inspector-menu .menu-item { white-space: nowrap; }
+  .inspector-menu .menu-item[aria-checked]::after {
+    content: ""; flex: none; box-sizing: border-box; inline-size: 6px; block-size: 11px; margin-inline: auto var(--db-space-half);
+    border: solid currentColor; border-width: 0 1.5px 1.5px 0; transform: translateY(-1.5px) rotate(45deg); visibility: hidden;
+  }
+  .inspector-menu .menu-item[aria-checked="true"]::after { visibility: visible; }
   .style-options { border: 0; margin: 0 0 var(--db-space-4); padding: 0; display: grid; gap: var(--db-space-2); }
   .style-option { display: flex; align-items: flex-start; gap: var(--db-space-2); min-block-size: 24px; font-size: var(--db-text-md); cursor: pointer; }
   /* The caption's first line centred on the 24px box. */
@@ -1691,6 +1702,9 @@ ${FORMULA_EDITOR_STYLES}
   :host([data-phone]) .inspector-find-line[data-active] { margin-top: 0; }
   :host([data-phone]) .inspector-set-only { min-block-size: var(--db-density-control-h, 44px); }
   :host([data-phone]) .inspector-find-line .link-btn:not([hidden]) { display: inline-flex; align-items: center; justify-content: center; min-block-size: 44px; min-inline-size: 44px; }
+  /* Hide, beside the line that says all help is shown: a 44px box too, the card's own padding giving back what it adds. */
+  :host([data-phone]) .inspector-body > .inspector-all-help { align-items: center; padding-block: 0; }
+  :host([data-phone]) .inspector-all-help .link-btn { display: inline-flex; align-items: center; justify-content: center; min-block-size: 44px; min-inline-size: 44px; }
   :host([data-phone]) .property-help-toggle { position: relative; }
   :host([data-phone]) .property-help-toggle::after { content: ""; position: absolute; inset: -10px; }
 `;

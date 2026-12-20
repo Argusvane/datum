@@ -361,7 +361,18 @@ are never set. The status line says "N set", "N set, includes M not applied" (`I
 differs from the applied configuration) or "Nothing set yet." A row listed once stays listed until the toggle
 goes off or another component is selected. The toggle keeps its state across a change of selection and goes
 off when the JSON view opens or a problem's link leads to a box it does not list; text in the filter narrows
-what it lists (both apply). Drafts commit with **Apply** and **Discard**, with "Not
+what it lists (both apply).
+
+The ⋯ menu is drawn while it has an item: Edit JSON with the `json` feature, and **Show all help**
+(`data-inspector-all-help`, a `menuitemcheckbox`) on a subject large enough for the filter box with at least one
+row that has a "?", not in the JSON view. On, every row's help is open on every tab and for every subject, and the
+body starts with a line that says so, with **Hide** (`data-inspector-all-help-hide`); a subject too small for the
+menu item still draws the line. A "?" closes or reopens its own row. Hide and unticking both close every row's help,
+those opened one at a time included, and put focus on the ⋯. It is the element's own state, so the Form panel has
+its own and a reload clears it; the Print workspace's card has none. The menu's keys are the builder's menus' keys
+(`shared/menu-keys.ts`).
+
+Drafts commit with **Apply** and **Discard**, with "Not
 applied" beside them while the draft holds changes; Save is the page's. Leaving with a draft open asks
 "Changes not applied" with Keep editing, Discard and Apply (`requestLeave(run)` runs `run` once it is settled;
 `hasUnsavedChanges()` asks). The panel is a stack of floating cards in the drawer: the head, the ID and

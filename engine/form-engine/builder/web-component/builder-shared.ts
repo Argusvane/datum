@@ -82,6 +82,7 @@ export {
   translationCoverageReader,
   translationPointerHtml,
   translationPointerText,
+  hasHelpToggle,
   inspectorSectionRowsHtml,
   type FormulaFieldView,
   assetChoiceOf,

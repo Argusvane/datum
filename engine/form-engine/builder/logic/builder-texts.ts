@@ -1067,6 +1067,10 @@ const EN = {
   "inspector.more": "More",
   "inspector.findings.label": "What to fix in this journey",
   "inspector.editJson": "Edit JSON",
+  // "Show all help", an item in the ⋯ menu that is ticked while it is on, and the line at the top of the settings then.
+  "inspector.allHelp.toggle": "Show all help",
+  "inspector.allHelp.on": "Showing help for every setting.",
+  "inspector.allHelp.hide": "Hide",
   "inspector.showProperties": "Show properties",
   "inspector.filter.placeholder": "Filter properties…",
   "inspector.filter.label": "Filter properties",

@@ -18,6 +18,7 @@ import type { DatumBuilderPropertiesElement } from "./inspector-element.js";
  */
 export interface InspectorInternals extends HTMLElement {
   afterPress: DatumBuilderPropertiesElement["afterPress"];
+  readonly allHelp: DatumBuilderPropertiesElement["allHelp"];
   answerDiscard: DatumBuilderPropertiesElement["answerDiscard"];
   askDiscard: DatumBuilderPropertiesElement["askDiscard"];
   clearFilter: DatumBuilderPropertiesElement["clearFilter"];
@@ -45,6 +46,7 @@ export interface InspectorInternals extends HTMLElement {
   readonly formulaReferenceHref: DatumBuilderPropertiesElement["formulaReferenceHref"];
   readonly findShownValue: DatumBuilderPropertiesElement["findShownValue"];
   inspectorMenuOpen: DatumBuilderPropertiesElement["inspectorMenuOpen"];
+  inspectorMenuItems: DatumBuilderPropertiesElement["inspectorMenuItems"];
   jsonState: DatumBuilderPropertiesElement["jsonState"];
   jsonViewer: DatumBuilderPropertiesElement["jsonViewer"];
   keepEditing: DatumBuilderPropertiesElement["keepEditing"];
@@ -60,9 +62,9 @@ export interface InspectorInternals extends HTMLElement {
   readonly modeActionsValue: DatumBuilderPropertiesElement["modeActionsValue"];
   readonly modeChoicesValue: DatumBuilderPropertiesElement["modeChoicesValue"];
   readonly modeFindingsValue: DatumBuilderPropertiesElement["modeFindingsValue"];
+  noteHelp: DatumBuilderPropertiesElement["noteHelp"];
   noteTabSubject: DatumBuilderPropertiesElement["noteTabSubject"];
   readonly openedSections: DatumBuilderPropertiesElement["openedSections"];
-  readonly openHelp: DatumBuilderPropertiesElement["openHelp"];
   readonly openValueMaps: DatumBuilderPropertiesElement["openValueMaps"];
   optionsDiscard: DatumBuilderPropertiesElement["optionsDiscard"];
   optionsEditor: DatumBuilderPropertiesElement["optionsEditor"];
@@ -80,6 +82,7 @@ export interface InspectorInternals extends HTMLElement {
   rulesState: DatumBuilderPropertiesElement["rulesState"];
   saveDraft: DatumBuilderPropertiesElement["saveDraft"];
   setAgentTools: DatumBuilderPropertiesElement["setAgentTools"];
+  setAllHelp: DatumBuilderPropertiesElement["setAllHelp"];
   setFilterText: DatumBuilderPropertiesElement["setFilterText"];
   setFormulaErrors: DatumBuilderPropertiesElement["setFormulaErrors"];
   setIdentityField: DatumBuilderPropertiesElement["setIdentityField"];

@@ -162,6 +162,12 @@ The filter's own lines are builder texts too:
 - `inspector.sectionSummary.holds`: "Holds: {names}", after a folded section's name when nothing in it is.
 - `inspector.sectionSummary.more`: "+{count}", after the two names shown: how many more. A heading too narrow for the line cuts the names, not this. A screen reader gets every name instead, as a list.
 
+"Show all help", in the inspector's ⋯ menu, has three:
+
+- `inspector.allHelp.toggle`: "Show all help", the menu item.
+- `inspector.allHelp.on`: "Showing help for every setting.", the line at the top of the panel while it is on.
+- `inspector.allHelp.hide`: "Hide", the button at the end of that line.
+
 ## Driving the builder from the page
 
 The methods are listed on [The builder element](/builder-element#methods): `setWorkspace()`, `setMode()`, `undo()`, `redo()`, `hasUnsavedChanges()`, `requestLeave()`, `markSaved()` and the rest. Two notes belong here:

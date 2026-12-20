@@ -1,5 +1,5 @@
 /**
- * The keys of the builder's vertical menus (the chrome panel's ⋯, the file and document menus,
+ * The keys of the builder's vertical menus (the chrome panel's ⋯, the inspector's, the file and document menus,
  * the tests panel's Add step, Print's Insert): where the arrows, Home and End move focus, and
  * which of a menu's items they can land on. Pure functions: each menu keeps its own listeners,
  * its own Escape and Tab, and its own open and closed state.
@@ -27,6 +27,9 @@ export function rovingIndex(key: string, at: number, length: number): number | u
       return undefined;
   }
 }
+
+/** Every kind of item a menu holds: one that does something, one that is ticked, one of an either-or. For {@link menuItemsOf}. */
+export const ANY_MENU_ITEM = "[role=menuitem], [role=menuitemcheckbox], [role=menuitemradio]";
 
 /**
  * A menu's items a key can land on, in order: not `hidden` (itself or an ancestor inside the

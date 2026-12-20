@@ -45,6 +45,7 @@ import {
   type FieldRenderContext,
   type FormulaFieldView,
   inspectorFieldHtml,
+  type OpenHelp,
   type RulesTabOptions,
   type RuleView,
   ruleRowHtml,
@@ -228,8 +229,8 @@ export interface PropertiesPanelOptions {
    */
   idRow?: BuilderIdRow | undefined;
   isRoot: boolean;
-  /** Property paths whose "?" description the author expanded; see {@link labeledRowHtml}. */
-  openHelp?: ReadonlySet<string>;
+  /** Which property paths' "?" description is open; see {@link labeledRowHtml}. */
+  openHelp?: OpenHelp;
   /** Property sections the author collapsed. Sections not named here render open. */
   collapsedSections?: ReadonlySet<string>;
   /**
@@ -1157,13 +1158,13 @@ function inspectorFindHtml(
   find: InspectorFindView
 ): string {
   // A row found by its help is drawn with that help open (a rule's: the rule open), so it shows why.
-  const helpOpen = find.byHelp.map((entry) => entry.key);
+  const helpOpen = new Set(find.byHelp.map((entry) => entry.key));
   const rules = options.rules
     ? { ...options.rules, openRules: new Set([...options.rules.openRules, ...helpOpen]) }
     : undefined;
   const context = panelDrawContext(model, node, {
     ...options,
-    openHelp: new Set([...(options.openHelp ?? []), ...helpOpen]),
+    openHelp: { has: (path) => helpOpen.has(path) || options.openHelp?.has(path) === true },
     ...(rules ? { rules } : {})
   });
   const words = context.words;

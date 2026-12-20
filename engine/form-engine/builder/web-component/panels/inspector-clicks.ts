@@ -178,11 +178,7 @@ function onClick(panel: InspectorInternals, event: Event): void {
     if (help) {
       help.hidden = !open;
     }
-    if (open) {
-      panel.openHelp.add(path);
-    } else {
-      panel.openHelp.delete(path);
-    }
+    panel.noteHelp(path, open);
     return;
   }
 
@@ -242,6 +238,15 @@ function onClick(panel: InspectorInternals, event: Event): void {
     // markup the panel last wrote, which writes nothing, and would leave the menu on the page.
     panel.inspectorMenuOpen = false;
     panel.syncInspectorMenu();
+  }
+  // "Show all help": its item in the menu ticks and unticks it, and Hide on its line unticks it.
+  if (target.closest("[data-inspector-all-help]")) {
+    panel.setAllHelp(!panel.allHelp);
+    return;
+  }
+  if (target.closest("[data-inspector-all-help-hide]")) {
+    panel.setAllHelp(false);
+    return;
   }
   const tab = target.closest<HTMLElement>("[data-inspector-tab]")?.dataset.inspectorTab as InspectorTab | undefined;
   if (tab && panel.tabShown(tab)) {

@@ -250,7 +250,7 @@ describe("the ⋯ menu's Escape", () => {
     await until(() => inspector(element).querySelector("textarea[data-json-edit]"));
     more(element).click();
     expect(menu(element).hidden).toBe(false);
-    // Tabbed on from the menu into the box, the menu still open.
+    // The box given focus by something other than a key or a press, the menu still open.
     const lines = inspector(element).querySelector<HTMLTextAreaElement>("textarea[data-json-edit]")!;
     lines.focus();
     const escape = pressed(lines, "Escape");
@@ -270,7 +270,7 @@ describe("the ⋯ menu's Escape", () => {
     keystroke(filter, "place");
     more(element).click();
     expect(menu(element).hidden).toBe(false);
-    // Tabbed on from the menu into the filter box, the menu still open.
+    // The filter box given focus by something other than a key or a press, the menu still open.
     filterBox(element).focus();
     pressed(filterBox(element), "Escape");
     expect(menu(element).hidden).toBe(true);

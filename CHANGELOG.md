@@ -33,6 +33,13 @@ release across npm, Maven Central and PyPI. 0.1.0, 0.2.0, 0.3.0 and 0.4.0 are pu
   URL and CSS classes past 40, the button coming and going as you type. Done puts the text back in the panel without
   applying it, so Apply and Discard still govern it. Cancel, Escape and × ask first when the text has changed. Enter
   is a new line in Content and does nothing in the other texts.
+- Builder: "Show all help", in the ⋯ menu beside the component's name in the properties panel and the Form panel. It
+  opens the help behind every "?", on every tab, and keeps it open as you move to other tabs and components. A line at
+  the top, "Showing help for every setting.", has a Hide button; Hide and unticking the menu item both close all of
+  it, help you opened one at a time included. A "?" pressed meanwhile closes or reopens its own help only. Each panel
+  has its own switch, which lasts until the page reloads. A component with few settings does not offer it, nor does
+  the JSON view. The ⋯ menu is therefore there for a host that leaves the `json` feature out, and its keys are a
+  menu's: the arrows, Home and End move between its items, Tab closes it, and Down or Up on the ⋯ opens it.
 
 ### Changed
 
