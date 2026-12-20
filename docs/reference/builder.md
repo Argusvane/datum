@@ -337,7 +337,9 @@ free class box. Logic counts the component's rules and edits each in the formula
 ([docs/formulas.md](../formulas.md)). The JSON is behind ⋯, as a read-only view or, through Edit JSON,
 as `{ id, type, configuration, rules? }` that goes into the draft: the type cannot change, and children
 are left out ("Children are edited on the canvas."). A form component also shows a read-only **Saves to**
-box with the path its answer is stored under. With two letters or digits in the filter box the tab list is
+box, which wraps, with the path its answer is stored under. The Options and Validation messages rows give
+their count and the first two names (`[data-options-count]`, `[data-messages-count]`; every name is in the row as
+text for a screen reader). With two letters or digits in the filter box the tab list is
 hidden and the body lists what the filter finds on every tab (`searchInspector` over the inspector's index):
 the rows found by their label or their everyday words (the `inspector.keywords.*` builder texts), under a
 "Tab · Section" heading, drawn and edited as their tabs draw them (a rule as the Logic tab's row, a Look as

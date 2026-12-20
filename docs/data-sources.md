@@ -44,7 +44,8 @@ section with two entries:
 
 - **Data source** — the source the field takes its options from (leave it at *none* to use
   the inline list).
-- **Options** — how many options are typed in, and an **Edit options…** button. While a data
+- **Options** — how many options are typed in and the first two by name ("3 options: Alberta,
+  British Columbia, +1"), and an **Edit options…** button. While a data
   source is set the row instead names the source and offers no editor: the source wins
   outright, so the inline list would be dead data (nothing renders it, and a failing source
   never falls back to it). The list is kept — the row says how many options are saved — and

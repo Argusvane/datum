@@ -585,6 +585,8 @@ export class DatumBuilderPropertiesElement extends BuilderPanelElement {
 
   /** Properties whose "?" description the author expanded, by property path. */
   private openHelp = new Set<string>();
+  /** The value maps the author showed whole, by property path; forgotten when the panel's subject changes. */
+  private openValueMaps = new Set<string>();
   /** Property sections the author collapsed, by section id; new sections default open. */
   private collapsedSections = new Set<string>();
   /** Sections that start folded (a journey's Wording) which the author opened, by section id. */
@@ -1314,6 +1316,8 @@ export class DatumBuilderPropertiesElement extends BuilderPanelElement {
       this.findMoreOpen = undefined;
       // "Show set only" stays on, its list starting afresh with what this subject has set.
       this.setOnlyListed.clear();
+      // A long value map shows its first rows again.
+      this.openValueMaps.clear();
     }
   }
 
@@ -1809,6 +1813,7 @@ export class DatumBuilderPropertiesElement extends BuilderPanelElement {
                 isRoot,
                 openHelp: this.openHelp,
                 openLarger: true,
+                openValueMaps: this.openValueMaps,
                 collapsedSections: this.collapsedSections,
                 openedSections: this.openedSections,
                 // What each section of the open tab holds and has set, which it says while folded.

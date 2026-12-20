@@ -405,7 +405,12 @@ export const OPTIONS_EDITOR_STYLES = `
   .db-options-add input { flex: 1; }
   .db-confirm p.db-options-error { margin: 0; color: var(--db-danger); }
   /* The inspector's own row: a count and the button that opens the editor. */
-  .options-row .options-summary { display: flex; flex-wrap: wrap; align-items: center; gap: var(--db-space-2); font-size: var(--db-text-sm); color: var(--db-ink-muted); }
+  .options-row .options-summary { display: flex; flex-wrap: wrap; min-width: 0; align-items: center; gap: var(--db-space-2); font-size: var(--db-text-sm); color: var(--db-ink-muted); }
+  /* What a list holds, on one line: its end gives way to an ellipsis, never the "+N" after the names. */
+  .list-summary { position: relative; min-width: 0; max-width: 100%; }
+  .list-summary-line { display: flex; gap: .3em; white-space: nowrap; }
+  .list-summary-names { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  .list-summary-more { flex: none; }
   .options-note { margin: calc(-1 * var(--db-space-2)) 0 var(--db-space-3); font-size: var(--db-text-sm); color: var(--db-ink-muted); }
   .options-note code { font-family: var(--db-font-mono); }
   /* A value map: one row per answer, the answer beside the select that says what is written for it. */
@@ -1364,7 +1369,7 @@ export const PROPERTIES_STYLES = `
   }
   .inspector-section-summary-names { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
   .inspector-section-summary-more { flex: none; }
-  .inspector-section-summary-full { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+  .inspector-section-summary-full, .list-summary-full { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
   .inspector-section[open] > summary > :is(.inspector-section-summary, .inspector-section-summary-full) { display: none; }
   /*
    * What a search finds: a group per run of one tab's section, under the muted heading
@@ -1422,6 +1427,8 @@ export const PROPERTIES_STYLES = `
   }
   /* A text written in sentences: a box that grows with it to four lines (growing-text.ts). */
 ${GROWING_TEXT_STYLES}
+  /* Saves to: the whole path, however many lines it takes. */
+  [data-saved-as] .grow-box { --grow-max: none; }
   /* Open larger, under the box's end corner. */
   .open-larger { justify-self: end; }
   .open-larger[hidden] { display: none; }

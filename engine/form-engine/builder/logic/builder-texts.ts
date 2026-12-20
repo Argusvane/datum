@@ -904,6 +904,10 @@ const EN = {
   "inspector.optionsCount.none": "No options yet",
   "inspector.optionsCount.one": "{count} option",
   "inspector.optionsCount.other": "{count} options",
+  // The options row, and the validation messages row with its "{count} codes": the count, then the
+  // names. {names} is two at most, shown, with inspector.sectionSummary.more after them; a screen
+  // reader gets every name, as a list.
+  "inspector.countNamed": "{count}: {names}",
   "inspector.fromSource": "From the data source {source}",
   "inspector.sourceNote": "Clear the data source to author the options inline.",
   "inspector.sourceNoteKept.one": "Clear the data source to author the options inline ({count} option saved).",
@@ -948,6 +952,9 @@ const EN = {
   "inspector.messagesCount.one": "{count} code",
   "inspector.messagesCount.other": "{count} codes",
   "inspector.editMessages": "Edit messages…",
+  // Under a long value map's first rows: how many of all its rows have a value, and the rest of them.
+  "inspector.valueMap.mapped": "{count} of {total} mapped",
+  "inspector.valueMap.showAll": "Show all {count}",
   "inspector.file.none": "None",
   "inspector.file.inline": "{name} · {size} · kept in the form definition",
   "inspector.file.host": "{name} · provided by the host ({storage})",

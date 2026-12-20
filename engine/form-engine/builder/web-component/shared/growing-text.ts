@@ -83,7 +83,8 @@ export function syncGrowingTextToPainted(root: ParentNode): void {
  * the box reports the edit as typing does. Line breaks at the end of a paste into a one-line
  * setting's larger box are dropped instead, as the browser drops them from a one-line box's (a
  * space after a pasted pattern would be part of the pattern). Answers whether it was such a paste;
- * one of a single line, and any paste into source text, is left to the browser.
+ * one of a single line, any paste into source text, and any into a read-only box, is left to the
+ * browser.
  *
  * The text goes in as the browser's own typing (`insertText`), so the box's undo steps back over
  * the paste and over what was typed before it; setting the text by script would empty that undo.
@@ -91,7 +92,7 @@ export function syncGrowingTextToPainted(root: ParentNode): void {
  */
 export function pasteOnOneLine(event: Event): boolean {
   const box = event.target;
-  if (!refusesLineBreaks(box)) {
+  if (!refusesLineBreaks(box) || box.readOnly) {
     return false;
   }
   const text = (event as ClipboardEvent).clipboardData?.getData("text/plain") ?? "";

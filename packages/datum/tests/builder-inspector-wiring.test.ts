@@ -455,7 +455,7 @@ describe("Escape asks before it discards an unapplied change", () => {
       ["a ?", () => inspector(element).querySelector<HTMLElement>("[data-help-toggle]")],
       ["Apply", () => apply(element)],
       ["Discard", () => inspector(element).querySelector<HTMLElement>("[data-inspector-cancel]")],
-      ["Saves to", () => inspector(element).querySelector<HTMLElement>("[data-saved-as] input")],
+      ["Saves to", () => inspector(element).querySelector<HTMLElement>("[data-saved-as] textarea")],
       ["the bare panel", () => inspector(element).querySelector<HTMLElement>(".inspector-body")]
     ];
     for (const [name, find] of targets) {

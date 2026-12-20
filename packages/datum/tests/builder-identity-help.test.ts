@@ -98,7 +98,7 @@ describe("ID and Saved as help", () => {
     const element = await mount(withMailingAddress());
     await select(element, "city");
     const row = inspector(element).querySelector<HTMLElement>("[data-saved-as]")!;
-    expect(row.querySelector<HTMLInputElement>("input")!.value).toBe("mailingAddress.city");
+    expect(row.querySelector<HTMLTextAreaElement>("textarea")!.value).toBe("mailingAddress.city");
     const toggle = row.querySelector<HTMLButtonElement>('[data-help-toggle="savedAs"]')!;
     expect(toggle.getAttribute("aria-label")).toBe("Help: Saves to");
     toggle.click();
@@ -123,7 +123,9 @@ describe("ID and Saved as help", () => {
   it("says what the container stores under its id, and draws the Saves to line even where the path is the id", async () => {
     const element = await mount(withMailingAddress());
     await select(element, "mailingAddress");
-    expect(inspector(element).querySelector<HTMLInputElement>("[data-saved-as] input")!.value).toBe("mailingAddress");
+    expect(inspector(element).querySelector<HTMLTextAreaElement>("[data-saved-as] textarea")!.value).toBe(
+      "mailingAddress"
+    );
     expect(note(element, "prop-id-help").textContent).toContain("The answers inside it are nested under the ID too");
     await select(element, "submit");
     expect(note(element, "prop-id-help").textContent).toMatch(/It stores no answer of its own\.$/);

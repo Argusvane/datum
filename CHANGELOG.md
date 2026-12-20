@@ -36,6 +36,13 @@ release across npm, Maven Central and PyPI. 0.1.0, 0.2.0, 0.3.0 and 0.4.0 are pu
 
 ### Changed
 
+- Builder: in the properties panel and the Form panel, the rows that stand for a list say what is in it. Options
+  names the first two options and counts the rest ("3 options: Alberta, British Columbia, +1"), in the form's default
+  language, an option without a label by its value; Validation messages names its codes the same way ("2 codes:
+  required, pattern"). The names stay on one line, and a screen reader hears every one. Saves to wraps, so a long
+  path shows in full instead of being cut off; its keys are unchanged. In the PDF designer, "Values written to the
+  PDF" shows the first six answers of a longer list, how many of them all are mapped ("3 of 12 mapped"), and a "Show
+  all 12" button that opens the rest in place until another component is selected.
 - Builder: the texts written in sentences (Description, Tooltip, Note on paper, Empty text, Pattern message,
   Alternative text, and an HTML block's Content) are boxes that grow with their text, from one line to four, then
   scroll inside themselves, in the inspector and in the Print workspace's Note on paper. Their keys are a one-line

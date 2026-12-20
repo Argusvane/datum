@@ -43,8 +43,9 @@ const FOCUS_KEY_ATTRIBUTES = [
   "ruleTry",
   "ruleEditorRetry",
   "propertyFilter",
-  // The Values section's row selects and its Match by order button.
+  // The Values section's row selects, its Show all and its Match by order button.
   "valueMapRow",
+  "valueMapAll",
   "valueMapOrder",
   "valueMapStale",
   // The options editor's cells and add-row inputs.

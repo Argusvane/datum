@@ -17,7 +17,13 @@ import {
   type RuleEditorState,
   type RuleRunControl
 } from "../../property-editor/rules-model.js";
-import { builderPlural, builderText, type BuilderTextKey, type BuilderTextOptions } from "../../logic/builder-texts.js";
+import {
+  builderPlural,
+  builderText,
+  formatListText,
+  type BuilderTextKey,
+  type BuilderTextOptions
+} from "../../logic/builder-texts.js";
 import { walkTreeView, type NestedTreeNodeView } from "../../tree-editor/nested-tree-view.js";
 import type { BuilderModeWays } from "../shell/builder-modes.js";
 import type { ComponentNode } from "../../../core/schema/types.js";
@@ -386,6 +392,11 @@ export interface FieldRenderContext {
   managed?: ReadonlySet<string>;
   /** Whether the caller has the larger text editor, so a long text's row offers it ("Open larger"). */
   openLarger?: boolean | undefined;
+  /**
+   * The value maps shown whole, by property path, for a caller that keeps them: a long one not
+   * among them shows its first rows and "Show all". Absent: every value map is shown whole.
+   */
+  openValueMaps?: ReadonlySet<string> | undefined;
   /** The builder's words (locale and catalog); English when absent. */
   words?: BuilderTextOptions | undefined;
 }
@@ -484,11 +495,60 @@ function cssClassExtrasHtml(context: FieldRenderContext): string {
   return context.cssClassWarning ? `<p class="css-class-warning">${esc(context.cssClassWarning)}</p>` : "";
 }
 
+/** How many names a line shows before it counts the rest. */
+const SUMMARY_NAMES = 2;
+
 /**
- * The inline-options row: how many options the draft holds, and the button that opens the
- * options editor (see {@link optionsEditorHtml}). A named data source is noted, because it
- * takes precedence over the inline list and an author editing options that never show would
- * otherwise be left guessing why.
+ * Some names as a line that has room for few of them, for a folded section's heading and a list's
+ * row: the first two, how many more there are, and every name as a list, which is what a screen
+ * reader is given. `total` is how many things there are, where some have no name to show.
+ */
+export function summaryNames(
+  names: readonly string[],
+  words: BuilderTextOptions | undefined,
+  total = names.length
+): { shown: string; more: string | undefined; read: string } {
+  const shown = names.slice(0, SUMMARY_NAMES);
+  return {
+    shown: shown.join(builderText("common.sep", undefined, words)),
+    more:
+      total > shown.length
+        ? builderText("inspector.sectionSummary.more", { count: total - shown.length }, words)
+        : undefined,
+    read: formatListText([...names], { ...words, type: "conjunction" })
+  };
+}
+
+/**
+ * What a list's row says: how many things the list holds (`count`, in words), then their names,
+ * "3 options: Alberta, British Columbia, +1". One line, whose end gives way to an ellipsis while the
+ * "+1" stays; a screen reader reads every name in its place, from text kept off screen.
+ */
+function listSummaryHtml(
+  attribute: "data-options-count" | "data-messages-count",
+  count: string,
+  names: readonly string[],
+  total: number,
+  words: BuilderTextOptions | undefined
+): string {
+  if (names.length === 0) {
+    return `<span ${attribute}>${esc(count)}</span>`;
+  }
+  const { shown, more, read } = summaryNames(names, words, total);
+  const line = builderText("inspector.countNamed", { count, names: shown }, words);
+  const sep = more !== undefined ? builderText("common.sep", undefined, words).trimEnd() : "";
+  return `<span class="list-summary" ${attribute}><span class="list-summary-line" aria-hidden="true"><span class="list-summary-names">${esc(
+    `${line}${sep}`
+  )}</span>${more !== undefined ? ` <span class="list-summary-more">${esc(more)}</span>` : ""}</span><span class="list-summary-full">${esc(
+    builderText("inspector.countNamed", { count, names: read }, words)
+  )}</span></span>`;
+}
+
+/**
+ * The inline-options row: how many options the draft holds and the first of them by name (an
+ * option without a label by its value), and the button that opens the options editor (see
+ * {@link optionsEditorHtml}). A named data source is noted, because it takes precedence over the
+ * inline list and an author editing options that never show would otherwise be left guessing why.
  */
 function optionsFieldHtml(field: InspectorField, words?: BuilderTextOptions): string {
   const editor = field.optionsEditor;
@@ -510,23 +570,26 @@ function optionsFieldHtml(field: InspectorField, words?: BuilderTextOptions): st
     count === 0
       ? builderText("inspector.optionsCount.none", undefined, words)
       : builderPlural("inspector.optionsCount", count, undefined, words);
+  const names = (editor?.options ?? []).flatMap((option) => option.label.trim() || option.value.trim() || []);
   return `<div class="property-row options-row"><strong>${esc(field.label)}</strong>
-    <span class="options-summary"><span data-options-count>${esc(summary)}</span>
+    <span class="options-summary">${listSummaryHtml("data-options-count", summary, names, count, words)}
       <button type="button" class="btn" data-options-edit="${esc(field.propertyPath)}">${esc(builderText("inspector.editOptions", undefined, words))}</button></span></div>`;
 }
 
 /**
- * The validation-messages row: how many codes the draft words, and the button that
- * opens the same table editor the options use (see {@link optionsEditorHtml}).
+ * The validation-messages row: how many codes the draft words and the first of them, as that
+ * editor lists them, and the button that opens the same table editor the options use (see
+ * {@link optionsEditorHtml}).
  */
 function messagesFieldHtml(field: InspectorField, words?: BuilderTextOptions): string {
-  const count = field.messagesEditor?.entries.length ?? 0;
+  const codes = (field.messagesEditor?.entries ?? []).map((entry) => entry.code);
+  const count = codes.length;
   const summary =
     count === 0
       ? builderText("inspector.messagesCount.none", undefined, words)
       : builderPlural("inspector.messagesCount", count, undefined, words);
   return `<div class="property-row options-row"><strong>${esc(field.label)}</strong>
-    <span class="options-summary"><span data-messages-count>${esc(summary)}</span>
+    <span class="options-summary">${listSummaryHtml("data-messages-count", summary, codes, count, words)}
       <button type="button" class="btn" data-messages-edit="${esc(field.propertyPath)}">${esc(builderText("inspector.editMessages", undefined, words))}</button></span></div>${
         field.description ? `<p class="options-note">${esc(field.description)}</p>` : ""
       }`;
@@ -611,11 +674,31 @@ function fileFieldHtml(field: InspectorField, context: FieldRenderContext): stri
     }${error ? `<p class="rule-error" data-file-error="${esc(field.propertyPath)}">${esc(error)}</p>` : ""}`;
 }
 
+/** How many rows of a value map are shown until the author asks for them all. */
+const VALUE_MAP_ROWS = 6;
+
+/**
+ * Under the first rows of a long value map: how many of all its rows have a value set, so one
+ * further down is no surprise, and the button that shows the rest in place.
+ */
+function valueMapRestHtml(field: InspectorField, id: string, words: BuilderTextOptions | undefined): string {
+  const rows = field.valueMap!.rows;
+  const mapped = rows.filter((row) => row.target !== "").length;
+  return `<span class="options-summary"><span id="${id}-mapped" data-value-map-mapped>${esc(
+    builderText("inspector.valueMap.mapped", { count: mapped, total: rows.length }, words)
+  )}</span>
+      <button type="button" class="btn" data-value-map-all="${esc(field.propertyPath)}" aria-describedby="${id}-mapped">${esc(
+        builderText("inspector.valueMap.showAll", { count: rows.length }, words)
+      )}</button></span>`;
+}
+
 /**
  * The value-map row: a select per answer, set to "Same value" until the author picks
  * what is written to the PDF for it, and a button that pairs the answers with the targets by
- * order. A stored target the list lacks (a layout written for another PDF) keeps its own option,
- * marked, rather than vanish and be rewritten by the next edit. The panel writes the whole object.
+ * order. Of a long list the first rows are drawn, until the author shows it whole (see
+ * {@link FieldRenderContext.openValueMaps}). A stored target the list lacks (a layout written for
+ * another PDF) keeps its own option, marked, rather than vanish and be rewritten by the next edit.
+ * The panel writes the whole object.
  */
 function valueMapFieldHtml(field: InspectorField, context: FieldRenderContext): string {
   const map = field.valueMap;
@@ -633,7 +716,8 @@ function valueMapFieldHtml(field: InspectorField, context: FieldRenderContext): 
   ]
     .filter(Boolean)
     .join(" ");
-  const rows = map.rows
+  const folded = map.rows.length > VALUE_MAP_ROWS && context.openValueMaps?.has(field.propertyPath) === false;
+  const rows = (folded ? map.rows.slice(0, VALUE_MAP_ROWS) : map.rows)
     .map((row, index) => {
       const known = row.target === "" || map.targets.some((target) => target.value === row.target);
       const options = [
@@ -653,6 +737,7 @@ function valueMapFieldHtml(field: InspectorField, context: FieldRenderContext): 
     <strong id="${id}-label">${esc(field.label)}</strong>
     ${field.description ? `<p class="options-note" id="${id}-help">${esc(field.description)}</p>` : ""}
     <ul class="value-map-rows">${rows}</ul>
+    ${folded ? valueMapRestHtml(field, id, context.words) : ""}
     <span class="options-summary">${
       map.rows.length > 0
         ? `<button type="button" class="btn" data-value-map-order="${esc(field.propertyPath)}"${map.byOrderHint ? ` title="${esc(map.byOrderHint)}"` : ""}>${esc(map.byOrderLabel)}</button>`

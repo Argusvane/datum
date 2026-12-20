@@ -29,6 +29,7 @@ import type {
 import { formulaErrorsRowHtml, type FormulaSettingsView } from "../panels/formula-settings.js";
 import { assistantsRowHtml, type AssistantsSettingsView } from "../panels/assistants-settings.js";
 import { esc, formSectionHtml } from "./markup.js";
+import { growingTextHtml } from "./growing-text.js";
 import {
   propertyDomId,
   identityHelpHtml,
@@ -38,6 +39,7 @@ import {
   fieldErrorHtml,
   type InspectorNoteView,
   fieldNotesHtml,
+  summaryNames,
   type TranslationCoverageEntry,
   translationPointerHtml,
   type FieldRenderContext,
@@ -276,6 +278,8 @@ export interface PropertiesPanelOptions {
   cssClassWarning?: string | undefined;
   /** Whether a long text's row offers the larger text editor ("Open larger"), which the panel then draws. */
   openLarger?: boolean | undefined;
+  /** The value maps shown whole, by property path; see `FieldRenderContext.openValueMaps`. */
+  openValueMaps?: ReadonlySet<string> | undefined;
   /** The data key's problem alone; see {@link problems}. */
   dataKeyError?: string | undefined;
   /**
@@ -508,9 +512,6 @@ function modeSectionEntries(group: ModeSettingsGroupView): ModeEntry[] {
   ];
 }
 
-/** How many names a folded section's line shows before it counts the rest. */
-const SUMMARY_NAMES = 2;
-
 /**
  * What a folded section says after its name: "Set: Label, Description +2" when something in it is
  * set, else "Holds: Data key, When hidden"; two names at most, then how many more. That line is
@@ -531,18 +532,11 @@ export function sectionSummaryHtml(
     return "";
   }
   const key = set ? "inspector.sectionSummary.set" : "inspector.sectionSummary.holds";
-  const shownNames = names.slice(0, SUMMARY_NAMES).join(builderText("common.sep", undefined, words));
-  const more =
-    names.length > SUMMARY_NAMES
-      ? ` <span class="inspector-section-summary-more">${esc(
-          builderText("inspector.sectionSummary.more", { count: names.length - SUMMARY_NAMES }, words)
-        )}</span>`
-      : "";
-  const read = formatListText([...names], { ...words, type: "conjunction" });
+  const { shown, more, read } = summaryNames(names, words);
   // The separator before the read list makes a pause after the section's name.
   return `<span class="inspector-section-summary" data-section-summary aria-hidden="true"><span class="inspector-section-summary-names">${esc(
-    builderText(key, { names: shownNames }, words)
-  )}</span>${more}</span><span class="inspector-section-summary-full" data-section-summary-full>${esc(
+    builderText(key, { names: shown }, words)
+  )}</span>${more !== undefined ? ` <span class="inspector-section-summary-more">${esc(more)}</span>` : ""}</span><span class="inspector-section-summary-full" data-section-summary-full>${esc(
     `${builderText("common.sep", undefined, words)}${builderText(key, { names: read }, words)}`
   )}</span>`;
 }
@@ -756,6 +750,7 @@ export function panelDrawContext(
       hiddenChoices: hiddenPartChoices(node.type, options.parts),
       managed: new Set(options.managedSettings ?? []),
       openLarger: options.openLarger,
+      openValueMaps: options.openValueMaps,
       words
     },
     looseNotes,
@@ -1034,9 +1029,10 @@ function idRowHtml(context: PanelDrawContext): string {
 }
 
 /**
- * The about card's Saves to row: where the answer is saved. A read-only box like the ID's:
- * readonly rather than disabled, so it can still be selected and copied, and it carries no
- * data-prop, so nothing in it reaches the draft.
+ * The about card's Saves to row: where the answer is saved. A read-only box like the ID's, but one
+ * that wraps, so a long path shows whole ({@link growingTextHtml}; its stylesheet leaves it
+ * uncapped), with a one-line box's keys. It is readonly rather than disabled, so it can still be
+ * selected and copied, and it carries no data-prop, so nothing in it reaches the draft.
  */
 function savesToRowHtml(context: PanelDrawContext): string {
   const savedAs = context.about.savedAs;
@@ -1047,7 +1043,7 @@ function savesToRowHtml(context: PanelDrawContext): string {
   const help = identityHelpHtml("savedAs", savedAs.label, savedAs.help, context.fields.openHelp, words);
   return `<div class="property-row property-row--help" data-saved-as><span class="property-label"><label for="${propertyDomId("savedAs")}"><strong>${esc(builderText("inspector.savesTo", undefined, words))}</strong></label>
         ${help.toggle}</span>
-        <input id="${propertyDomId("savedAs")}" type="text" readonly value="${esc(savedAs.path)}" aria-describedby="${help.id}" />
+        ${growingTextHtml("wrap", `id="${propertyDomId("savedAs")}" readonly spellcheck="false" aria-describedby="${help.id}"`, savedAs.path)}
         ${help.text}</div>`;
 }
 

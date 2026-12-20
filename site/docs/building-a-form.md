@@ -93,6 +93,8 @@ Texts you write in sentences grow with what you type: Description, Tooltip, Note
 
 **Open larger**, under the box, opens a long text in a dialog with one large box. An HTML block's Content always has it. The other texts that grow have it past 160 characters, and one-line settings such as Pattern, an image's URL and CSS classes past 40. It is in the inspector and the Form panel. The dialog holds the text as you have it in the panel, under the setting's name and help, with Content and Pattern in a fixed-width font. **Done** puts what you typed back in the panel and closes; nothing is applied until Apply, and Discard still takes it away. **Cancel**, Escape and × close it, and ask first when you have changed the text. Enter starts a new line in Content and does nothing in the other texts, where a pasted line break becomes a space.
 
+Rows that open an editor say what they hold. **Options** names the first two options and counts the rest, "3 options: Alberta, British Columbia, +1", with the labels in the form's default language, or an option's value when it has no label. **Validation messages** names its codes the same way, "2 codes: required, pattern". The names stay on one line, cut short when there is no room; a screen reader hears every name, and **Edit options…** and **Edit messages…** show them all. **Saves to** wraps a long path over as many lines as it needs, so you can read and copy all of it.
+
 ### Apply and Discard
 
 The inspector edits a draft.

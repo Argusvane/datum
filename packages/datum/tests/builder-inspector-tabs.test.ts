@@ -56,13 +56,12 @@ describe("inspector tabs", () => {
     const sections = [...inspector(element).querySelectorAll("details[data-inspector-section]")];
     expect(sections[sections.length - 1]!.getAttribute("data-inspector-section")).toBe("print");
     expect(sections[sections.length - 1]!.querySelector('select[data-prop="print.show"]')).not.toBeNull();
-    expect(inspector(element).querySelector<HTMLInputElement>("[data-saved-as] input")!.value).toBe("fullName");
+    expect(inspector(element).querySelector<HTMLTextAreaElement>("[data-saved-as] textarea")!.value).toBe("fullName");
     // A read-only box like the ID's, named by its label and described by its ? note: readonly,
     // not disabled, so the path can still be selected and copied.
-    const savesTo = inspector(element).querySelector<HTMLInputElement>("[data-saved-as] input")!;
+    const savesTo = inspector(element).querySelector<HTMLTextAreaElement>("[data-saved-as] textarea")!;
     expect(savesTo.readOnly).toBe(true);
     expect(savesTo.disabled).toBe(false);
-    expect(savesTo.type).toBe("text");
     expect(savesTo.dataset.prop).toBeUndefined();
     expect(inspector(element).querySelector(`label[for="${savesTo.id}"]`)!.textContent).toBe("Saves to");
     expect(savesTo.getAttribute("aria-describedby")).toBe("prop-savedAs-help");

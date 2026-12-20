@@ -297,8 +297,8 @@ describe("<datum-form-builder> and a data grid", () => {
     expect(json.id).toBe("dependants");
     expect(json.configuration).toMatchObject({ maxRows: 6, layout: "stacked", canReorder: true });
     root.querySelector<HTMLButtonElement>('[data-inspector-tab="properties"]')!.click();
-    await until(() => root.querySelector<HTMLInputElement>("[data-saved-as] input"));
-    expect(root.querySelector<HTMLInputElement>("[data-saved-as] input")!.value).toBe("dependants");
+    await until(() => root.querySelector<HTMLTextAreaElement>("[data-saved-as] textarea"));
+    expect(root.querySelector<HTMLTextAreaElement>("[data-saved-as] textarea")!.value).toBe("dependants");
   });
 
   it("offers the row-bound formulas on the grid's Rules tab, nowhere else, and saves them as rules", async () => {
