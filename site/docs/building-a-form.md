@@ -91,6 +91,8 @@ The filter box finds settings on every tab. Type two letters or more and the tab
 
 Texts you write in sentences grow with what you type: Description, Tooltip, Note on paper, Empty text, Pattern message, Alternative text, and an HTML block's Content. Each starts one line tall, grows to four lines, then scrolls inside its box. Their keys are a one-line box's: Enter applies and Escape asks before it discards. A line break cannot be typed there, and one you paste becomes a space; a line break the text already holds is kept and shown. An HTML block's Content is source, in a fixed-width font: Enter starts a new line, and Escape there discards nothing. The Print workspace's Note on paper grows the same way; Enter there writes the note at once.
 
+**Open larger**, under the box, opens a long text in a dialog with one large box. An HTML block's Content always has it. The other texts that grow have it past 160 characters, and one-line settings such as Pattern, an image's URL and CSS classes past 40. It is in the inspector and the Form panel. The dialog holds the text as you have it in the panel, under the setting's name and help, with Content and Pattern in a fixed-width font. **Done** puts what you typed back in the panel and closes; nothing is applied until Apply, and Discard still takes it away. **Cancel**, Escape and × close it, and ask first when you have changed the text. Enter starts a new line in Content and does nothing in the other texts, where a pasted line break becomes a space.
+
 ### Apply and Discard
 
 The inspector edits a draft.

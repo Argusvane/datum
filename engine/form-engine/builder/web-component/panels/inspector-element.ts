@@ -2,12 +2,12 @@
  * The inspector: the properties panel (`<datum-builder-properties>`) with its Field, Style and
  * Logic tabs and the unsaved-changes prompt. The element draws the panel, keeps its working
  * copies for the component it edits and binds its listeners. What it delegates sits beside it:
- * the formulas (inspector-rules.ts), the options dialog (inspector-options-dialog.ts), the JSON
- * view (inspector-json.ts), the problems and the footer (inspector-problems.ts), a mode's parts
- * (inspector-mode-parts.ts), the Field tab's file and value map edits (inspector-field-edits.ts),
- * focus across a repaint (inspector-focus.ts), and the listeners: its keys (inspector-keys.ts),
- * its clicks (inspector-clicks.ts) and its edits (inspector-edits.ts). The Form panel extends it
- * in a file of its own.
+ * the formulas (inspector-rules.ts), the options dialog (inspector-options-dialog.ts), the larger
+ * text editor (inspector-text-dialog.ts), the JSON view (inspector-json.ts), the problems and the
+ * footer (inspector-problems.ts), a mode's parts (inspector-mode-parts.ts), the Field tab's file
+ * and value map edits (inspector-field-edits.ts), focus across a repaint (inspector-focus.ts), and
+ * the listeners: its keys (inspector-keys.ts), its clicks (inspector-clicks.ts) and its edits
+ * (inspector-edits.ts). The Form panel extends it in a file of its own.
  */
 import {
   BuilderController,
@@ -100,6 +100,8 @@ import {
   optionsDiscardHtml,
   startOptionsEditor
 } from "./inspector-options-dialog.js";
+import { syncOpenLarger, textEditorStands } from "./inspector-text-dialog.js";
+import { textEditorHtml, type TextEditorView } from "../shared/markup.js";
 import {
   fieldFormulaViews,
   liftFormulaEditors,
@@ -291,7 +293,7 @@ export class DatumBuilderPropertiesElement extends BuilderPanelElement {
    * (the canvas's "No options yet"), as the row's Edit options button does. Whether it opened.
    */
   public editOptions(componentId: string, path: string = INLINE_OPTIONS_PROPERTY): boolean {
-    if (this.subjectId() !== componentId || this.optionsEditor) {
+    if (this.subjectId() !== componentId || this.optionsEditor || this.textEditor) {
       return false;
     }
     const offered = this.ctrl
@@ -675,8 +677,22 @@ export class DatumBuilderPropertiesElement extends BuilderPanelElement {
   private optionsEditor:
     (OptionsEditorView & { nodeId: string; opened: readonly OptionsEditorRow[]; held: Ticket }) | undefined;
   /**
-   * The question Escape puts over the options dialog when it holds changes: how
-   * many, and the control the author was on, which Keep editing gives focus back to.
+   * The larger editor of one of the selected component's texts while it is open: the text as typed
+   * so far, and as it `opened`, which Cancel and Escape read for a change. Nothing reaches the draft
+   * until Done. `held` is what it was opened on, as the options dialog's is; `place` is the box's
+   * caret and scroll, kept across a repaint.
+   */
+  private textEditor:
+    | (TextEditorView & {
+        nodeId: string;
+        opened: string;
+        held: Ticket;
+        place?: { start: number; end: number; scrollTop: number };
+      })
+    | undefined;
+  /**
+   * The question Escape puts over the options dialog, or the larger text editor, when it holds
+   * changes: how many, and the control the author was on, which Keep editing gives focus back to.
    */
   private optionsDiscard: { count: number; focus: FocusedControl | undefined } | undefined;
   // The Logic tab's rules and the formula boxes, with their editors (inspector-rules.ts).
@@ -1792,6 +1808,7 @@ export class DatumBuilderPropertiesElement extends BuilderPanelElement {
                 idRow: this.idRowFor(controller, committedId),
                 isRoot,
                 openHelp: this.openHelp,
+                openLarger: true,
                 collapsedSections: this.collapsedSections,
                 openedSections: this.openedSections,
                 // What each section of the open tab holds and has set, which it says while folded.
@@ -1929,6 +1946,16 @@ export class DatumBuilderPropertiesElement extends BuilderPanelElement {
     this.subjectKeyClean = subjectKeys?.clean;
     // What a formula may read is computed once per paint, over the tree as it now stands.
     this.formulaContextMemo = undefined;
+    // Before the paints that draw no dialog (nothing selected, the panel folded): one that no longer
+    // stands on what it was opened on goes there too, or selecting its component again would bring it back.
+    if (this.optionsEditor && !this.optionsEditor.held()) {
+      this.optionsEditor = undefined;
+      this.optionsDiscard = undefined;
+    }
+    if (this.textEditor && !textEditorStands(this.internals)) {
+      this.textEditor = undefined;
+      this.optionsDiscard = undefined;
+    }
     if (
       !isRootPanel &&
       this.collapsed &&
@@ -2036,10 +2063,6 @@ export class DatumBuilderPropertiesElement extends BuilderPanelElement {
     if (prompt) {
       this.pendingDeleteId = undefined;
     }
-    if (this.optionsEditor && !this.optionsEditor.held()) {
-      this.optionsEditor = undefined;
-      this.optionsDiscard = undefined;
-    }
     const pending =
       this.pendingDeleteId && this.deleteHeld?.()
         ? describeDelete(controller, this.pendingDeleteId, this.wordsFor(undefined))
@@ -2130,7 +2153,7 @@ export class DatumBuilderPropertiesElement extends BuilderPanelElement {
         ${footerHtml(this.internals, controller, committedId, node, isRoot, problems)}
         <div class="sr-status" role="status" aria-live="polite" data-inspector-status></div>
         ${prompt ? unsavedChangesPromptHtml(prompt, this.wordsFor(undefined)) : deleteConfirmHtml(pending, this.wordsFor(undefined))}${discardChangesPromptHtml(discarding, this.wordsFor(undefined))}
-        ${this.optionsEditor ? optionsEditorHtml({ ...this.optionsEditor, words: this.wordsFor(undefined) }) + optionsDiscardHtml(this.internals) : ""}
+        ${this.optionsEditor ? optionsEditorHtml({ ...this.optionsEditor, words: this.wordsFor(undefined) }) : ""}${this.textEditor ? textEditorHtml(this.textEditor, this.wordsFor(undefined)) : ""}${optionsDiscardHtml(this.internals)}
       </div>`;
     if (markup === this.shownMarkup()) {
       // Nothing this panel draws moved. The Form panel sits on the root while an author
@@ -2612,6 +2635,7 @@ export class DatumBuilderPropertiesElement extends BuilderPanelElement {
     const box = this.root.querySelector<HTMLInputElement>('[data-prop="cssClass"]');
     if (box && this.root.activeElement !== box) {
       box.value = typeof value === "string" ? value : "";
+      syncOpenLarger(this.root);
     }
     controller.setDraftProperty(nodeId, "cssClass", value);
     this.refreshSetOnlyStatus();

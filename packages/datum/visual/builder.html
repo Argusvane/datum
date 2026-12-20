@@ -218,6 +218,27 @@
           }
         },
         {
+          // That long Description opened in the larger editor from the button its length brings up: the draft's text in one large box, with focus in it.
+          id: "inspector-open-larger",
+          label: "A field's long Description in the larger text editor",
+          apply: async (el) => {
+            el.builder.activeController.select("fullName");
+            const inspector = await wait(() => el.builder.shadowRoot.querySelector("datum-builder-properties")?.shadowRoot?.querySelector('textarea[data-prop="description"]') && el.builder.shadowRoot.querySelector("datum-builder-properties").shadowRoot);
+            const box = inspector.querySelector('textarea[data-prop="description"]');
+            const open = inspector.querySelector('[data-open-larger="description"]');
+            const before = open.hidden;
+            box.focus();
+            box.value = "As it appears on a government ID. Use the name on your passport if you have one; initials are fine for middle names. Leave out titles such as Dr or Ms, and write a name in another script under Other names.";
+            box.dispatchEvent(new Event("input", { bubbles: true, composed: true }));
+            const after = open.hidden;
+            open.click();
+            const large = await wait(() => inspector.querySelector("dialog[data-text-editor][open] [data-text-editor-box]"));
+            large.setSelectionRange(0, 0);
+            await frame();
+            return before && !after && large.value === box.value && inspector.activeElement === large;
+          }
+        },
+        {
           // A growing box painted while its section was folded, then opened: it is as tall as its text, with no measuring.
           id: "inspector-long-text-opened",
           label: "A long Pattern message in a section opened after the paint",

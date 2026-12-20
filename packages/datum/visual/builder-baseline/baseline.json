@@ -106,9 +106,16 @@
       "inspector-long-text": {
         "width": 1440,
         "height": 1000,
-        "dhash": "66c3b01638573486b06e20663861f00e1c043c063c01706750ce70ee706c6026",
-        "grid": "7enu7/Xv7sug7+3u8u7w8e/u7+3o6Ovu5efq6+7v7tnA6+rp7ert7ent7unq7/Hx4PDu7e3u7+7u7u7u7u7u7uzu7u3x+vz39vDu8vLy/f39/fyMf3+AgZ/v7tjk9+zy8e/u5Ovv9/f4+Pahm5ucna/u7YTv9vv36e/t3+Tq5+rq6Oro+v////rs7uf9/f348u/t5Oz4+/v7+/v7+/v7//rs7vT39/f18u/t6vn6+vr6+vr6+vr5+/ns7uj4/Pz38e/t7/j6+vr6+vr6+vr4/f3s7uf3+/v28e/t8/T2+fn5+fn5+fn3///s7u/z9PXz6+7t7+7x/v/////////////s7uzs6/Lz7u7t+Pb////////////////s7vD5+/z47u7t3eX0/f/////////////s7ub8/f347u7t9fb2+//////////////s7vH4+/v27u7t5+/+/v/////////////s7uL2+vn27u7t8dnh6v39/f39/f399/js7tzU1Nn07u7t8PL7/f39/f39/f38+/rs7uDc29vw7u7t9vj9/f39/f39/f38/f3s7uL0+Pj37u7t+/L8/f39/fzy/P7+/v7s7vn6+vr17u7t9vX4+Pj4+Pf59vj8/f3s7uz5+vr27u7t/Pv8/Pz8/Pr39/b8/f3s7vj9/f337u7t4d/7/f39/f39/f39/v7s7vP39vPy7u7t+v39/f39/f39/f37///s6qTz9fTz7u7t+//////////////8///s6Zjk7e7t",
-        "sha256": "9bf2484a0835257a84a227a78db3d46de1e133cc8ae781ba0825ecb877577288"
+        "dhash": "66c3b01638573486b06e20663861f00e1c043c063c01706950c670e6706d6026",
+        "grid": "7enu7/Xv7sug7+3u8u7w8e/u7+3o6Ovu5efq6+7v7tnA6+rp7ert7ent7unq7/Hx4PDu7e3u7+7u7u7u7u7u7uzu7u3x+vz39vDu8vLy/f39/fyMf3+AgZ/v7tjk9+zy8e/u5Ovv9/f4+Pahm5ucna/u7YTv9vv36e/t3+Tq5+rq6Oro+v////rs7uf9/f348u/t5Oz4+/v7+/v7+/v7//rs7vT39/f18u/t6vn6+vr6+vr6+vr5+/ns7uj4/Pz38e/t7/j6+vr6+vr6+vr4/f3s7uf3+/v28e/t8/T2+fn5+fn5+fn3///s7u/z9PXz6+7t7+7x/v/////////////s7uzs6/Lz7u7t+Pb////////////////s7vD5+/z47u7t3eX0/f/////////////s7ub8/f347u7t9fb2+//////////////s7vH4+/v27u7t5+/+/v/////////////s7uL2+vn27u7t8dnh6v39/f39/f399/js7tzU1Nn07u7t8PL7/f39/f39/f38+/rs7uDc29vw7u7t9vj9/f39/f39/f38/f3s7/n4+N7q7u7t+/L8/f39/fzy/P7+/v7s7vb9/v347u7t9vX4+Pj4+Pf59vj8/f3s7vf5+fn17u7t/Pv8/Pz8/Pr39/b8/f3s7uH8/f347u7t4d/7/f39/f39/f39/v7s7vP39vPy7u7t+v39/f39/f39/f37///s6qTz9fTz7u7t+//////////////8///s6Zjk7e7t",
+        "sha256": "f35b21495d426a2e36e2b573ccbce79bfb9e64e090257723b1ca7d068e160d08"
+      },
+      "inspector-open-larger": {
+        "width": 1440,
+        "height": 1000,
+        "dhash": "66c1b00638573a863c023a2238017802380078023801780150ce60e670246006",
+        "grid": "k5CTlJeUk39mlJOTlpOVlZSTlJOQkJGTjo+RkZOUk4d5kpGRk5GTk5CTk5CSlZWVi5STk5OUlJOTk5OTk5OTk5KTk5OWmpyZmJWUlpaWnZ2dnZxbU1NTVGaUk4aOmZOWlpSTjpKUmZmZmZhnY2NkZG+TklaVmJuZkZSTio2RkJGRkJGQm52dnZqTk5CcnZ2al5STjZOr6Ovv7+/v7+/v7+7sqpeZmZmYlpSTkZqx4+79/Pz9/fz9/Pz5sJCZnJyZlZSTlJmw5ePf4uLi4uHf4OvzsI+Zm5uYlpSTl5eu+vv7+/v6+/v6+/z+sJSWl5eWkpOTlJSt/f/////////////+r5OSkpaWk5OTmZiy/f/////////////+sJWanJyak5OTio6u/f/////////////+sI+cnJyak5OTmJiu/f/////////////+sJWZm5uZk5OTj5Sx/f/////////////+r4yZmpqZk5OTloim/P7+/v7+/v7+/v37sImEhIeXk5OTlJaw+/v7+/v7+/v79eGcsIuJiYiVk5OTmJmq7Ozs7Ozs7Ozs6uLLppqZmoqRk5OTnJWZkY6Ojo6Jjo+Pj4+HkJidnZ2ak5OTmZeYmJiYmJiZl5ibnJyRk5mampqYk5OTnJubm5ubm5uZmZibnJySk42cnZ2ak5OTjYubnJycnJycnJycnZ2Sk5aZmZaWk5OTm52dnZ2dnZ2dnZ2cnp6SkWmWmJiXk5OTm56enp6enp6enp6cnp6SkWGOlJST",
+        "sha256": "68787c13a3ddad423d61793724538e1936b15552280e2f9f729220abb80a21a4"
       },
       "inspector-long-text-opened": {
         "width": 1440,
@@ -868,9 +875,16 @@
       "inspector-long-text": {
         "width": 1070,
         "height": 640,
-        "dhash": "6141e114e004307e286f3543744c400c600cb805b805a003380cd80c280cb80d",
-        "grid": "7ubl7/Xu7u7v7u3n8u3u7u7q7+7p5uzs9u/v7/7v7u7v7u3r9+7u7u7p/PXw7enr0urg5+ru7+/v7+/u7u7r4tjw5fD4+fj42PHt7O3t7e3t7e3t7e3t7e3y3Or8/v7++/D///////////////////304tv859z77u/h0tbb///aNBwbIiYaGMTgoPv8/v/+7+3j4vDw8PDroKCgoKCgoO7Hdd/y9//+2unk6e7q6Ojq7Onr7Onp//jq5+fn5+fs9evh5+no6eXl4ePn5uTz//jy7PDu7vr56Ojf4uP8/Pz8/Pz8/Pz8/Pfy6/b29vb19urt//////////////////P8+f7////+7urs7u7u7u7u7u7u7u7u7vTx+Pr6+vr87uvl7Pz8/Pz8/Pz8/Pz8/P316Pv8/Pz17urx1P////////////////H9///////+6Of8/Pz8/Pz8/Pz8/Pz8/P3z5fn6+vr67ujj0tvb///////////////02NDRz9327+n59P/////////////////16+Hm4eH27+j47f/////////////////11tXX2dr27+jq5v7+///////////////27fj5+fn77+jc+tHR///////////////q4O/w8PDw7+n59/v7+f////////////755/7r7+D47+j5+vn6+f////////////3yzv76+vP57+jOuv////////////////ytU/z////+7+jz4eni4/z8/Pz8/Pz1+Prdrebm5uft",
-        "sha256": "8b8584149be2ca26e46c1aa4bed0c58644753786edd83410de22aab829a63760"
+        "dhash": "6141e114e004307e286f3543744c400c600cb805b805a003380dd808280cb80d",
+        "grid": "7ubl7/Xu7u7v7u3n8u3u7u7q7+7p5uzs9u/v7/7v7u7v7u3r9+7u7u7p/PXw7enr0urg5+ru7+/v7+/u7u7r4tjw5fD4+fj42PHt7O3t7e3t7e3t7e3t7e3y3Or8/v7++/D///////////////////304tv859z77u/h0tbb///aNBwbIiYaGMTgoPv8/v/+7+3j4vDw8PDroKCgoKCgoO7Hdd/y9//+2unk6e7q6Ojq7Onr7Onp//jq5+fn5+fs9evh5+no6eXl4ePn5uTz//jy7PDu7vr56Ojf4uP8/Pz8/Pz8/Pz8/Pfy6/b29vb19urt//////////////////P8+f7////+7urs7u7u7u7u7u7u7u7u7vTx+Pr6+vr87uvl7Pz8/Pz8/Pz8/Pz8/P316Pv8/Pz17urx1P////////////////H9///////+6Of8/Pz8/Pz8/Pz8/Pz8/P3z5fn6+vr67ujj0tvb///////////////02NDRz9327+n59P/////////////////16+Hm4eH27+j47f/////////////////11tXX2dr27+jq5v7+///////////////7+fj58ub37+jc+tHR///////////////v8PDw7u/t7+n59/v7+f////////////755/7r7+D47+j5+vn6+f////////////3yzv76+vP57+jOuv////////////////ytU/z////+7+jz4eni4/z8/Pz8/Pz1+Prdrebm5uft",
+        "sha256": "e1de6d022fe2b8199882779e513366984fec5a7a16d24b7691691c31c8f204f4"
+      },
+      "inspector-open-larger": {
+        "width": 1070,
+        "height": 640,
+        "dhash": "6141e118f810700075597429600060006000e001e001e00160016805600cb80e",
+        "grid": "lI+PlJiUlJSUlJOPlpKUlJSRlJSRj5KSmZWUlJ2UlJSUlJOSmZOUlJSRnJiVk5CSg5GLj5CSkpKSkpKSkpKQi4WUjZSampqZhpWSv/r5+vr6+vr6+vr6+vr6+vrJnZ2dm5SdyLa3/////////////////frPj4mblJSMvvr6+vr6+vr6+vr6+vr6+vrNnJ6dlZOMwNTP3NTX0s/V0tXc1M3U4dzHmJ6diJCNwvHv8/Dy+fDy9fLw7/Hy///Gj5CTmJKLwv/////////////////////Ik5uakJCKwf/////////////////////Kl5mYmJGSyP/////////////////////MnZ6dlJGSw//////////////////////KmZqck5KOv//////////////////////Lm5yYlJGVuv/////////////////////MnZ6dkI+bx//////////////////////KmZqblJCMu//////////////////////AgYqXlJGZxf/////////////////////Gi4yXlJCZw//////////////////////ChoiYlJCQxPn5+fn5+fn5+fn5+fn39dDLlY6ZlJCIyf////////////////nK11HCk5STlJCZwPv7+/v7+/v7+/v7+/r49b+/k4ualJCak4WDgoaGhoaGhoaGhoR+bIiSmpealJCBdJiYmJiYmJiYmJiYmJZqN5abnp6dlJCXjJCMjZycnJycnJyXmZqJbY6Pj4+T",
+        "sha256": "b022347ca2377f0142e0f9fb39dbfba9c05ab64e0c2963a977996bc3e5d1db0e"
       },
       "inspector-long-text-opened": {
         "width": 1070,
@@ -1556,6 +1570,7 @@
     "inspector-set-only": [],
     "inspector-sections": [],
     "inspector-long-text": [],
+    "inspector-open-larger": [],
     "inspector-long-text-opened": [],
     "chrome-discard-ask": [],
     "panel-components": [],

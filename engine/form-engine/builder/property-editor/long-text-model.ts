@@ -31,3 +31,39 @@ export function longTextKind(propertyPath: string): LongTextKind | undefined {
     ? LONG_TEXT_KINDS[propertyPath]
     : undefined;
 }
+
+/**
+ * How long a text gets before the panel offers its larger editor ("Open larger"), in characters.
+ * At the panel's 300px a box's four lines hold about 125 to 150 characters and a one-line box about
+ * 34, so a text with the button is one its box cannot show whole.
+ */
+export const LARGER_WRAP_LENGTH = 160;
+export const LARGER_LINE_LENGTH = 40;
+
+/**
+ * What the larger editor edits: a long text of its kind, or `line`, the text of a setting drawn as
+ * a one-line box, which holds no line break of its own.
+ */
+export type LargerTextKind = LongTextKind | "line";
+
+/**
+ * The kind of text the larger editor opens for a setting drawn by `control`: a long text, or any
+ * plain one-line `text` setting (Pattern, an image's URL, CSS classes). `undefined` for a setting it
+ * is never offered on: a label, a title, a placeholder, or a control that is no text box.
+ */
+export function largerTextKind(propertyPath: string, control: string): LargerTextKind | undefined {
+  if (control === "localized-text") {
+    return longTextKind(propertyPath);
+  }
+  return control === "text" ? "line" : undefined;
+}
+
+/** Whether the larger editor is offered on a text of `length` characters: always on source text. */
+export function offersLarger(kind: LargerTextKind, length: number): boolean {
+  return kind === "source" || length > (kind === "wrap" ? LARGER_WRAP_LENGTH : LARGER_LINE_LENGTH);
+}
+
+/** Whether the larger editor shows the setting in a fixed-width font: source text, and a regular expression. */
+export function isCodeText(propertyPath: string, kind: LargerTextKind): boolean {
+  return kind === "source" || propertyPath === "pattern";
+}

@@ -27,6 +27,12 @@ release across npm, Maven Central and PyPI. 0.1.0, 0.2.0, 0.3.0 and 0.4.0 are pu
   top of the panel. A folded section says after its name what is set in
   it ("Set: Disabled, Autocomplete"), or what it holds when nothing is ("Holds: Data key, When hidden"), two names
   and then how many more; a screen reader hears every name. Which sections start open is unchanged.
+- Builder: "Open larger", a button under a long text's box in the properties panel and the Form panel, opens the text
+  in a dialog with one large box, under the setting's name and help. An HTML block's Content always has it; the
+  other texts written in sentences have it past 160 characters, and one-line settings such as Pattern, an image's
+  URL and CSS classes past 40, the button coming and going as you type. Done puts the text back in the panel without
+  applying it, so Apply and Discard still govern it. Cancel, Escape and × ask first when the text has changed. Enter
+  is a new line in Content and does nothing in the other texts.
 
 ### Changed
 
@@ -85,6 +91,10 @@ release across npm, Maven Central and PyPI. 0.1.0, 0.2.0, 0.3.0 and 0.4.0 are pu
 - Builder: the count of problems in the properties panel's footer takes you to the problem when its section is
   folded. Folding a section by its heading and then pressing the count left the section folded and the focus where
   it was.
+- Builder: an options or messages editor left open when a host or an agent clears the selection is gone for good. It
+  came back by itself, with what had been typed in it, when the same component was selected again.
+- Builder: on a phone, the buttons of the questions the properties panel and the Form panel ask ("Discard changes?",
+  a delete, edits not applied) are 44px tall, like the panel's other buttons. They were 36px.
 
 ## [0.4.0] - 2026-12-16
 

@@ -938,6 +938,12 @@ const EN = {
   "inspector.preset.email": "Email address",
   "inspector.hint.presetEmail": "Suggest: validate as email",
   "inspector.editOptions": "Edit options…",
+  // The larger editor of a text too long for its box in the panel.
+  "inspector.openLarger": "Open larger",
+  "inspector.openLargerOf": "Open larger: {label}",
+  "textEditor.done": "Done",
+  "textEditor.discard.body":
+    "What you changed in this dialog has not been applied. Discard closes it and keeps the text as it was.",
   "inspector.messagesCount.none": "No messages yet",
   "inspector.messagesCount.one": "{count} code",
   "inspector.messagesCount.other": "{count} codes",

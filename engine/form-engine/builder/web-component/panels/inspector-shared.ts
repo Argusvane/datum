@@ -9,10 +9,9 @@ import type { RunScope } from "../../../core/expressions/expression.js";
 import type { DatumBuilderPropertiesElement } from "./inspector-element.js";
 
 /**
- * The inspector as the modules that hold parts of its work (the formulas, the options dialog,
- * the JSON view, the problems and the footer, a mode's parts, the Field tab's edits, and the
- * listeners: its keys, clicks and edits) read and
- * write it: its own state and the methods those modules call, each typed as the class declares
+ * The inspector as the modules that hold parts of its work (the formulas, the options dialog, the
+ * larger text editor, the JSON view, the problems and the footer, a mode's parts, the Field tab's
+ * edits, and the listeners: its keys, clicks and edits) read and write it: its own state and the methods those modules call, each typed as the class declares
  * it. The class hands them itself under this type, so a module reads, writes and calls the
  * inspector's own members just as its methods did. Only those modules take it: it is not part
  * of the inspector's API.
@@ -93,6 +92,7 @@ export interface InspectorInternals extends HTMLElement {
   syncInspectorMenu: DatumBuilderPropertiesElement["syncInspectorMenu"];
   tab: DatumBuilderPropertiesElement["tab"];
   tabShown: DatumBuilderPropertiesElement["tabShown"];
+  textEditor: DatumBuilderPropertiesElement["textEditor"];
   toggleCollapsed: DatumBuilderPropertiesElement["toggleCollapsed"];
   toggleInspectorMenu: DatumBuilderPropertiesElement["toggleInspectorMenu"];
   toggleSetOnly: DatumBuilderPropertiesElement["toggleSetOnly"];

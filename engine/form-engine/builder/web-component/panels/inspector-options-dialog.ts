@@ -1,9 +1,9 @@
 /**
  * The inspector's options and messages dialog: a choice field's options or a field's validation
  * messages edited as rows (added, pasted, imported, exported, reordered), checked and committed as
- * one edit, with the discard prompt and the dialog's frame (dragged, maximized). The inspector
- * draws and binds these, handing itself over as an {@link InspectorInternals}; the state they
- * keep is the inspector's.
+ * one edit, with the discard prompt and the dialog's frame (dragged, maximized), both of which the
+ * larger text editor (inspector-text-dialog.ts) shares. The inspector draws and binds these,
+ * handing itself over as an {@link InspectorInternals}; the state they keep is the inspector's.
  */
 import { BuilderController } from "../../controller/builder-controller.js";
 import { builderText, type BuilderTextOptions } from "../../logic/builder-texts.js";
@@ -27,6 +27,7 @@ import { applyDialogFrame, beginDialogDrag, captureDialogFrame, openDialogModall
 import { showBuilderModal } from "../shared/modal-place.js";
 import type { InspectorInternals } from "./inspector-shared.js";
 import { captureFocus, restoreFocus } from "./inspector-focus.js";
+import { closeTextEditor, finishTextEditor, textEditorChanged } from "./inspector-text-dialog.js";
 import { canonicalJson, isRecord } from "../../../core/util/values.js";
 import { formLoad, hold } from "../../held.js";
 
@@ -97,7 +98,7 @@ function optionsDialogChangeCount(editor: OptionsEditorView & { opened: readonly
 // --- inline options editor ------------------------------------------------
 
 /**
- * Shows the keyed-text dialog that is up — the options editor —
+ * Shows the dialog that is up — the options editor, or the larger text editor —
  * modally, like the prompts (see {@link openPrompt}): the dialog is a fresh element after
  * every repaint, so this runs after each one. Escape — the browser's close request — is
  * Cancel.
@@ -107,9 +108,18 @@ export function openOptionsEditor(panel: InspectorInternals): void {
   if (!dialog) {
     return;
   }
-  applyDialogFrame(dialog, panel.optionsEditor?.frame);
-  // Focus goes to the key box.
-  openDialogModally(dialog, panel.root, "[data-options-new='value']", () => escapeActiveDialog(panel));
+  applyDialogFrame(dialog, activeDialog(panel)?.frame);
+  // Focus goes to the key box, or to the larger editor's one box.
+  openDialogModally(dialog, panel.root, "[data-options-new='value'], [data-text-editor-box]", () =>
+    escapeActiveDialog(panel)
+  );
+  // The larger editor's box is a fresh one too: its caret and scroll go back where they were.
+  const large = dialog.querySelector<HTMLTextAreaElement>("[data-text-editor-box]");
+  const place = panel.textEditor?.place;
+  if (large && place) {
+    large.setSelectionRange(place.start, place.end);
+    large.scrollTop = place.scrollTop;
+  }
   // The discard question, over the options dialog (shown after it, so it is the top one).
   const discard = panel.root.querySelector<HTMLDialogElement>("dialog[data-options-discard-prompt]");
   if (!discard) {
@@ -127,17 +137,24 @@ export function openOptionsEditor(panel: InspectorInternals): void {
 }
 
 /**
- * The options dialog's discard question, in the same modal `<dialog>` as the
+ * The discard question over the dialog that is up, in the same modal `<dialog>` as the
  * panel's other confirmations; `""` when it is not asked. Focus lands on Keep editing.
  */
 export function optionsDiscardHtml(panel: InspectorInternals): string {
   const pending = panel.optionsDiscard;
-  if (!pending || !panel.optionsEditor) {
+  if (!pending || !activeDialog(panel)) {
     return "";
   }
+  // A list says how many of its rows changed; a text is one change, and is named as one.
+  const [title, body] = panel.textEditor
+    ? [panel.words.text("confirm.discard.title"), panel.words.text("textEditor.discard.body")]
+    : [
+        panel.words.plural("optionsEditor.discard.title", pending.count),
+        panel.words.text("optionsEditor.discard.body")
+      ];
   return `<dialog class="db-confirm" role="alertdialog" aria-labelledby="options-discard-title" aria-describedby="options-discard-body" data-options-discard-prompt>
-      <h4 id="options-discard-title">${esc(panel.words.plural("optionsEditor.discard.title", pending.count))}</h4>
-      <p id="options-discard-body">${esc(panel.words.text("optionsEditor.discard.body"))}</p>
+      <h4 id="options-discard-title">${esc(title)}</h4>
+      <p id="options-discard-body">${esc(body)}</p>
       <div class="db-confirm-actions">
         <button type="button" class="btn" data-options-discard-keep autofocus>${esc(panel.words.text("optionsEditor.discard.keep"))}</button>
         <button type="button" class="btn danger" data-options-discard-confirm>${esc(panel.words.text("common.discard"))}</button>
@@ -146,23 +163,19 @@ export function optionsDiscardHtml(panel: InspectorInternals): string {
 }
 
 /**
- * Escape on a keyed-text dialog. The options dialog with changes asks first:
+ * Escape on the dialog that is up. With changes it asks first:
  * Escape is the easiest key to press by accident, and it took every typed row with it.
  * Nothing changed: it closes, as Cancel does.
  */
 export function escapeActiveDialog(panel: InspectorInternals): void {
   const editor = panel.optionsEditor;
-  if (!editor) {
-    closeActiveDialog(panel);
-    return;
-  }
   if (panel.optionsDiscard) {
     keepEditingOptions(panel);
     return;
   }
-  const count = optionsDialogChangeCount(editor);
+  const count = editor ? optionsDialogChangeCount(editor) : Number(textEditorChanged(panel));
   if (count === 0) {
-    closeOptionsEditor(panel);
+    closeActiveDialog(panel);
     return;
   }
   captureOptionsFrame(panel);
@@ -181,16 +194,18 @@ function keepEditingOptions(panel: InspectorInternals): void {
   restoreFocus(panel.root, pending.focus);
 }
 
-/** The keyed-text dialog that is up, for its frame (drag, resize, maximize). */
+/** The dialog that is up, for its frame (drag, resize, maximize). */
 function activeDialog(
   panel: InspectorInternals
 ): { maximized: boolean; frame?: OptionsEditorFrame | undefined } | undefined {
-  return panel.optionsEditor;
+  return panel.optionsEditor ?? panel.textEditor;
 }
 
 function closeActiveDialog(panel: InspectorInternals): void {
   if (panel.optionsEditor) {
     closeOptionsEditor(panel);
+  } else if (panel.textEditor) {
+    closeTextEditor(panel);
   }
 }
 
@@ -773,10 +788,16 @@ export function importOptions(panel: InspectorInternals, files: FileList | null)
 /**
  * Remembers where the dialog is and how big it is — once the author has moved it (inline
  * `left`/`top`) or resized it from the corner (the browser writes inline `width`/`height`) —
- * so the repaint that follows a row edit draws it back in the same place.
+ * so the repaint that follows a row edit draws it back in the same place. The larger text
+ * editor's box keeps its caret and its scroll with it.
  */
 export function captureOptionsFrame(panel: InspectorInternals): void {
-  captureDialogFrame(panel.root.querySelector<HTMLDialogElement>("dialog[data-options-dialog]"), activeDialog(panel));
+  const dialog = panel.root.querySelector<HTMLDialogElement>("dialog[data-options-dialog]");
+  captureDialogFrame(dialog, activeDialog(panel));
+  const large = dialog?.querySelector<HTMLTextAreaElement>("[data-text-editor-box]");
+  if (large && panel.textEditor) {
+    panel.textEditor.place = { start: large.selectionStart, end: large.selectionEnd, scrollTop: large.scrollTop };
+  }
 }
 
 /** Dragging the title bar moves the dialog; its buttons keep their own click behaviour. */
@@ -803,21 +824,35 @@ function toggleOptionsMaximized(panel: InspectorInternals): void {
   panel.paint();
 }
 
-/** Routes a click inside the options editor; `true` when it was one. */
+/** Routes a click inside the options editor, or the larger text editor; `true` when it was one. */
 export function handleOptionsClick(panel: InspectorInternals, target: Element): boolean {
-  if (!panel.optionsEditor) {
+  if (!activeDialog(panel)) {
     return false;
   }
   // The discard question is modal over the dialog: its two answers are the only clicks.
   if (panel.optionsDiscard) {
     if (target.closest("[data-options-discard-confirm]")) {
-      closeOptionsEditor(panel);
+      closeActiveDialog(panel);
     } else if (target.closest("[data-options-discard-keep]")) {
       keepEditingOptions(panel);
     }
     return true;
   }
-  if (target.closest("[data-options-close]") || target.closest("[data-options-cancel]")) {
+  const leaves = target.closest("[data-options-close]") || target.closest("[data-options-cancel]");
+  if (target.closest("[data-options-maximize]")) {
+    toggleOptionsMaximized(panel);
+    return true;
+  }
+  if (!panel.optionsEditor) {
+    // The larger text editor: leaving it with a change asks, as Escape does.
+    if (leaves) {
+      escapeActiveDialog(panel);
+    } else if (target.closest("[data-text-editor-done]")) {
+      finishTextEditor(panel);
+    }
+    return !!target.closest("dialog[data-options-dialog]");
+  }
+  if (leaves) {
     closeOptionsEditor(panel);
     return true;
   }
@@ -846,10 +881,6 @@ export function handleOptionsClick(panel: InspectorInternals, target: Element): 
   }
   if (target.closest("[data-options-import]")) {
     panel.root.querySelector<HTMLInputElement>("[data-options-file]")?.click();
-    return true;
-  }
-  if (target.closest("[data-options-maximize]")) {
-    toggleOptionsMaximized(panel);
     return true;
   }
   if (target.closest("[data-options-descriptions]")) {

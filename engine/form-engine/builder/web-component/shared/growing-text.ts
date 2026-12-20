@@ -37,6 +37,14 @@ export function isWrappingText(target: EventTarget | null): target is HTMLTextAr
   return target instanceof HTMLTextAreaElement && target.dataset.textKind === "wrap";
 }
 
+/**
+ * Whether `target` is a box that takes no line break of its own: wrapping text, or the larger
+ * editor's box of a one-line setting (`line`).
+ */
+export function refusesLineBreaks(target: EventTarget | null): target is HTMLTextAreaElement {
+  return isWrappingText(target) || (target instanceof HTMLTextAreaElement && target.dataset.textKind === "line");
+}
+
 /** Whether `target` is a growing box of source text, a box of several lines. */
 export function isSourceText(target: EventTarget | null): target is HTMLTextAreaElement {
   return target instanceof HTMLTextAreaElement && target.dataset.textKind === "source";
@@ -71,9 +79,11 @@ export function syncGrowingTextToPainted(root: ParentNode): void {
 }
 
 /**
- * A paste into wrapping text: each run of line breaks in it becomes one space, and the box reports
- * the edit as typing does. Answers whether it was such a paste; one of a single line, and any
- * paste into source text, is left to the browser.
+ * A paste into a box that takes no line break: each run of line breaks in it becomes one space, and
+ * the box reports the edit as typing does. Line breaks at the end of a paste into a one-line
+ * setting's larger box are dropped instead, as the browser drops them from a one-line box's (a
+ * space after a pasted pattern would be part of the pattern). Answers whether it was such a paste;
+ * one of a single line, and any paste into source text, is left to the browser.
  *
  * The text goes in as the browser's own typing (`insertText`), so the box's undo steps back over
  * the paste and over what was typed before it; setting the text by script would empty that undo.
@@ -81,7 +91,7 @@ export function syncGrowingTextToPainted(root: ParentNode): void {
  */
 export function pasteOnOneLine(event: Event): boolean {
   const box = event.target;
-  if (!isWrappingText(box)) {
+  if (!refusesLineBreaks(box)) {
     return false;
   }
   const text = (event as ClipboardEvent).clipboardData?.getData("text/plain") ?? "";
@@ -89,7 +99,8 @@ export function pasteOnOneLine(event: Event): boolean {
     return false;
   }
   event.preventDefault();
-  const oneLine = text.replace(/(?:\r\n|\r|\n)+/g, " ");
+  const pasted = box.dataset.textKind === "line" ? text.replace(/[\r\n]+$/, "") : text;
+  const oneLine = pasted.replace(/(?:\r\n|\r|\n)+/g, " ");
   const doc = box.ownerDocument;
   if (typeof doc.execCommand === "function" && doc.execCommand("insertText", false, oneLine)) {
     return true;

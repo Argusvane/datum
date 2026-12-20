@@ -603,6 +603,20 @@ describe("the Print workspace's typed values", () => {
     expect(stored()).toBe("Only if married, or widowed");
   });
 
+  it("offers no larger editor on a long Note on paper: the card writes at once, with no draft for it to write to", async () => {
+    const definition = sampleDefinition();
+    const name = definition.root.children!.content!.find((child) => child.id === "fullName")!;
+    (name.configuration as Record<string, unknown>).print = { note: "Only if married. ".repeat(20) };
+    const element = await mount(undefined, definition);
+    const { root } = await openPrint(element);
+    const picker = root.querySelector<HTMLSelectElement>("select[data-print-pick]")!;
+    picker.value = "fullName";
+    picker.dispatchEvent(new Event("change", { bubbles: true }));
+    await until(() => root.querySelector("[data-print-on-paper] textarea[data-prop='print.note']"));
+    expect(root.querySelector("[data-open-larger]")).toBeNull();
+    expect(root.textContent).not.toContain("Open larger");
+  });
+
   it("keeps the Note on paper box through a written pause, and its caret through a redraw of the card", async () => {
     const element = await mount();
     const { surface, root } = await openPrint(element);
