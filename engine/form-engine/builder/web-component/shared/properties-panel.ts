@@ -305,6 +305,81 @@ const BUTTON_PART_CHOICES: ReadonlyArray<{ part: InspectorPart; path: string; va
   { part: "webauthn", path: "signature", value: "webauthn" }
 ];
 
+/** Whether the panel draws a part: every part is on unless {@link PropertiesPanelOptions.parts} turns it off. */
+function partOn(parts: PropertiesPanelOptions["parts"], part: InspectorPart): boolean {
+  return parts?.[part] !== false;
+}
+
+/** The choice a left-out part owns, by the select's property path, on a component of `nodeType`: not offered unless stored. */
+export function hiddenPartChoices(
+  nodeType: string,
+  parts: PropertiesPanelOptions["parts"]
+): ReadonlyMap<string, string> {
+  return nodeType === "button"
+    ? new Map(
+        BUTTON_PART_CHOICES.filter((entry) => !partOn(parts, entry.part)).map(
+          (entry) => [entry.path, entry.value] as const
+        )
+      )
+    : new Map<string, string>();
+}
+
+/** Whether the panel draws a model section: "On paper" is the Print workspace's part, gone with it. */
+export function sectionDrawn(section: Pick<InspectorSection, "id">, parts: PropertiesPanelOptions["parts"]): boolean {
+  return section.id !== "print" || partOn(parts, "print");
+}
+
+/**
+ * The about card's two rows as the panel draws them: the ID — editable, read-only with the tree
+ * owner's text, or not drawn — and Saves to, with what each one's "?" says. Saves to only where
+ * the answer lands somewhere: not on the root, which is the whole record, nor on a tree that
+ * stores no answers (a PDF layout's).
+ */
+export function aboutRowsOf(
+  selectedNode: ComponentNode,
+  options: Pick<PropertiesPanelOptions, "idRow" | "idEditable" | "isRoot" | "formTree" | "dataPath" | "words">
+): {
+  id: { mode: "hidden" | "edit" | "static"; label: string; help: string };
+  savedAs: { path: string; label: string; help: string } | undefined;
+} {
+  const words = options.words;
+  // A tree whose ids are the builder's own bookkeeping (a journey's) may show a
+  // name of its choosing read-only, or no row at all.
+  let mode: "hidden" | "edit" | "static";
+  if (options.idRow?.mode === "hidden") {
+    mode = "hidden";
+  } else if (options.idEditable && options.idRow?.mode !== "static") {
+    mode = "edit";
+  } else {
+    mode = "static";
+  }
+  const help =
+    options.idRow?.help ??
+    idHelpText(
+      selectedNode,
+      {
+        isRoot: options.isRoot,
+        formTree: options.formTree ?? true
+      },
+      words
+    );
+  // "Saves to" always: where the answer lands, even when the path is the id itself.
+  // A PDF layout's tree stores no answers, and the root is the whole record.
+  const path =
+    options.dataPath !== undefined && !options.isRoot && (options.formTree ?? true) ? options.dataPath : undefined;
+  return {
+    id: { mode, label: builderText("inspector.id", undefined, words), help },
+    savedAs:
+      path !== undefined
+        ? {
+            path,
+            label: builderText("inspector.savesTo", undefined, words),
+            help: savedAsHelpText(selectedNode, path, words)
+          }
+        : undefined
+  };
+}
+
 /** One mode's rows in the Form panel, as {@link modeSettingsSectionHtml} draws them. */
 export interface ModeSettingsGroupView {
   /** The mode's id: the section's and the open button's key. */
@@ -512,7 +587,6 @@ export function propertiesPanelHtml(
             ""
           )}${options.drawnBy !== undefined ? `<p class="field-note" data-severity="info" data-inspector-drawn>${esc(options.drawnBy)}</p>` : ""}</div>`
       : "";
-  const partOn = (part: InspectorPart): boolean => options.parts?.[part] !== false;
   const fieldContext: FieldRenderContext = {
     openHelp: options.openHelp ?? new Set<string>(),
     problems,
@@ -522,14 +596,7 @@ export function propertiesPanelHtml(
     expressionErrors: options.expressionErrors ?? new Map<string, string>(),
     fileErrors: options.fileErrors ?? new Map<string, string>(),
     formulas: options.formulas ?? new Map<string, FormulaFieldView>(),
-    hiddenChoices:
-      selectedNode.type === "button"
-        ? new Map(
-            BUTTON_PART_CHOICES.filter((entry) => !partOn(entry.part)).map(
-              (entry) => [entry.path, entry.value] as const
-            )
-          )
-        : new Map<string, string>(),
+    hiddenChoices: hiddenPartChoices(selectedNode.type, options.parts),
     managed: new Set(options.managedSettings ?? []),
     words
   };
@@ -548,7 +615,7 @@ export function propertiesPanelHtml(
   const styleTab = options.tab === "style";
   // "On paper" is the Print workspace's part of the inspector: a list without `print` has no group.
   const shownSections = model.sections
-    .filter((section) => section.id !== "print" || partOn("print"))
+    .filter((section) => sectionDrawn(section, options.parts))
     .filter((section) =>
       styleTab ? STYLE_SECTION_IDS.has(section.id) : !(options.splitStyle && STYLE_SECTION_IDS.has(section.id))
     );
@@ -583,32 +650,10 @@ export function propertiesPanelHtml(
   const idProblem = problems.get("id");
   // The ID and Saved as rows are the panel's own, not fields of the model, but they explain
   // themselves like one: a "?" beside the name.
-  const idLabel = builderText("inspector.id", undefined, words);
-  const idHelp = identityHelpHtml(
-    "id",
-    idLabel,
-    options.idRow?.help ??
-      idHelpText(
-        selectedNode,
-        {
-          isRoot: options.isRoot,
-          formTree: options.formTree ?? true
-        },
-        words
-      ),
-    fieldContext.openHelp,
-    words
-  );
-  // A tree whose ids are the builder's own bookkeeping (a journey's) may show a
-  // name of its choosing read-only, or no row at all.
-  let idMode: "hidden" | "edit" | "static";
-  if (options.idRow?.mode === "hidden") {
-    idMode = "hidden";
-  } else if (options.idEditable && options.idRow?.mode !== "static") {
-    idMode = "edit";
-  } else {
-    idMode = "static";
-  }
+  const about = aboutRowsOf(selectedNode, { ...options, words });
+  const idLabel = about.id.label;
+  const idHelp = identityHelpHtml("id", idLabel, about.id.help, fieldContext.openHelp, words);
+  const idMode = about.id.mode;
   // The id's problem sits under the id box, where the author typed it, not after every section.
   let idRow = "";
   if (idMode === "edit") {
@@ -624,19 +669,10 @@ export function propertiesPanelHtml(
         ${idHelp.toggle}</span><span class="property-static">${esc(options.idRow?.text ?? selectedNode.id)}</span>
         ${idHelp.text}</div>`;
   }
-  // "Saves to" always: where the answer lands, even when the path is the id itself.
-  // A PDF layout's tree stores no answers, and the root is the whole record.
-  const savedAsPath =
-    options.dataPath !== undefined && !options.isRoot && (options.formTree ?? true) ? options.dataPath : undefined;
+  const savedAsPath = about.savedAs?.path;
   const savedAs =
-    savedAsPath !== undefined
-      ? identityHelpHtml(
-          "savedAs",
-          builderText("inspector.savesTo", undefined, words),
-          savedAsHelpText(selectedNode, savedAsPath, words),
-          fieldContext.openHelp,
-          words
-        )
+    about.savedAs !== undefined
+      ? identityHelpHtml("savedAs", about.savedAs.label, about.savedAs.help, fieldContext.openHelp, words)
       : undefined;
   if (styleTab) {
     return `${styleOptionsHtml(options.styleOptions, words)}${sections}`;
@@ -648,7 +684,7 @@ export function propertiesPanelHtml(
       : "";
   // What the form does with a formula it cannot read (Formulas, drafted on the root).
   const formulaSection =
-    options.isRoot && options.formulaSettings && partOn("formulas")
+    options.isRoot && options.formulaSettings && partOn(options.parts, "formulas")
       ? formulaSettingsSectionHtml(options.formulaSettings, !collapsedSections.has("formulas"))
       : "";
   // Whether assistants in the browser may fill the form (Browser assistants): no part gates it.
@@ -700,6 +736,105 @@ const PANEL_LOOK_TEXTS: Readonly<Record<string, { label: BuilderTextKey; help: B
   "panel-card": { label: "inspector.styleLook.card", help: "inspector.styleLook.cardHelp" }
 };
 
+/** One class the binding offers on the Style tab; see {@link PropertiesPanelOptions.styleOptions}. */
+type StyleOptionChoice = NonNullable<PropertiesPanelOptions["styleOptions"]>["choices"][number];
+
+/** What a choice is called and says: the builder's words for a shared look the binding leaves as shared, else its own. */
+function wordedStyleChoice<T extends { name: string; label: string; description?: string | undefined }>(
+  choice: T,
+  words: BuilderTextOptions | undefined
+): T {
+  const shared = PANEL_LOOK_CLASSES.find((look) => look.name === choice.name);
+  const own = PANEL_LOOK_TEXTS[choice.name];
+  if (!shared || !own) {
+    return choice;
+  }
+  return {
+    ...choice,
+    label: choice.label === shared.label ? builderText(own.label, undefined, words) : choice.label,
+    ...(choice.description === undefined || choice.description === shared.description
+      ? { description: builderText(own.help, undefined, words) }
+      : {})
+  };
+}
+
+/**
+ * The Style options in the order they are drawn: a class with no group, or the only one of its
+ * group offered, is a toggle of its own; a group of two or more is one block, where its first
+ * member is.
+ */
+function styleOptionBlocks(
+  choices: readonly StyleOptionChoice[]
+): Array<{ toggle: StyleOptionChoice } | { group: string; members: StyleOptionChoice[] }> {
+  const groups = new Map<string, StyleOptionChoice[]>();
+  for (const choice of choices) {
+    if (choice.group !== undefined) {
+      groups.set(choice.group, [...(groups.get(choice.group) ?? []), choice]);
+    }
+  }
+  const drawn = new Set<string>();
+  const blocks: Array<{ toggle: StyleOptionChoice } | { group: string; members: StyleOptionChoice[] }> = [];
+  for (const choice of choices) {
+    const members = choice.group === undefined ? undefined : groups.get(choice.group);
+    if (choice.group === undefined || members === undefined || members.length < 2) {
+      blocks.push({ toggle: choice });
+    } else if (!drawn.has(choice.group)) {
+      drawn.add(choice.group);
+      blocks.push({ group: choice.group, members });
+    }
+  }
+  return blocks;
+}
+
+/** A group's legend: Look for the shared panel looks, else the label the binding gives it. */
+function styleGroupLegend(
+  group: string,
+  members: readonly StyleOptionChoice[],
+  words: BuilderTextOptions | undefined
+): string {
+  return group === PANEL_LOOK_GROUP
+    ? builderText("inspector.styleGroup.panelLook", undefined, words)
+    : (members.find((member) => member.groupLabel !== undefined)?.groupLabel ??
+        builderText("inspector.styleGroup.other", undefined, words));
+}
+
+/**
+ * The Style options as the rows a search lists, worded as the Style tab words them, under the
+ * tab's legend: a group by its legend (key `group:<group>`), its choices its members' labels and
+ * its help their descriptions; a lone toggle by its own label (key `option:<class>`). Nothing
+ * when the binding declares none that applies.
+ */
+export function styleOptionRows(
+  view: PropertiesPanelOptions["styleOptions"],
+  words?: BuilderTextOptions
+):
+  | {
+      label: string;
+      rows: Array<{ key: string; label: string; help: string | undefined; choices: readonly string[] }>;
+    }
+  | undefined {
+  if (!view || view.choices.length === 0) {
+    return undefined;
+  }
+  return {
+    label: builderText("inspector.themeOptions", undefined, words),
+    rows: styleOptionBlocks(view.choices).map((block) => {
+      if ("toggle" in block) {
+        const choice = wordedStyleChoice(block.toggle, words);
+        return { key: `option:${choice.name}`, label: choice.label, help: choice.description, choices: [] };
+      }
+      const members = block.members.map((member) => wordedStyleChoice(member, words));
+      const help = members.flatMap((member) => (member.description ? [member.description] : [])).join(" ");
+      return {
+        key: `group:${block.group}`,
+        label: styleGroupLegend(block.group, block.members, words),
+        help: help === "" ? undefined : help,
+        choices: members.map((member) => member.label)
+      };
+    })
+  };
+}
+
 /**
  * The Style tab's options: the classes the binding declares for this component, by name, as
  * toggles, never a picker of raw class names. Classes that share a group exclude each other: they
@@ -718,21 +853,6 @@ export function styleOptionsHtml(view: PropertiesPanelOptions["styleOptions"], w
   }
   const active = new Set(view.active);
   let helpIndex = 0;
-  // What a choice is called and says: the builder's words for a shared look the binding leaves as shared, else its own.
-  const worded = <T extends { name: string; label: string; description?: string | undefined }>(choice: T): T => {
-    const shared = PANEL_LOOK_CLASSES.find((look) => look.name === choice.name);
-    const own = PANEL_LOOK_TEXTS[choice.name];
-    if (!shared || !own) {
-      return choice;
-    }
-    return {
-      ...choice,
-      label: choice.label === shared.label ? builderText(own.label, undefined, words) : choice.label,
-      ...(choice.description === undefined || choice.description === shared.description
-        ? { description: builderText(own.help, undefined, words) }
-        : {})
-    };
-  };
   const optionHtml = (
     choice: { label: string; description?: string | undefined },
     input: (describedBy: string) => string
@@ -742,39 +862,23 @@ export function styleOptionsHtml(view: PropertiesPanelOptions["styleOptions"], w
     return `<label class="style-option">${input(helpId)}<span class="style-option-text"><span>${esc(choice.label)}</span>${help}</span></label>`;
   };
   const described = (helpId: string): string => (helpId ? ` aria-describedby="${helpId}"` : "");
-  const box = (choice: { name: string; label: string; description?: string | undefined }): string =>
+  const box = (choice: StyleOptionChoice): string =>
     optionHtml(
-      worded(choice),
+      wordedStyleChoice(choice, words),
       (helpId) =>
         `<input type="checkbox" data-style-option="${esc(choice.name)}"${active.has(choice.name) ? " checked" : ""}${described(helpId)} />`
     );
 
-  const groups = new Map<string, (typeof view.choices)[number][]>();
-  for (const choice of view.choices) {
-    if (choice.group !== undefined) {
-      groups.set(choice.group, [...(groups.get(choice.group) ?? []), choice]);
-    }
-  }
-  const drawn = new Set<string>();
-  const body = view.choices
-    .map((choice) => {
-      const members = choice.group === undefined ? undefined : groups.get(choice.group);
-      if (choice.group === undefined || members === undefined || members.length < 2) {
-        return box(choice);
+  const body = styleOptionBlocks(view.choices)
+    .map((block) => {
+      if ("toggle" in block) {
+        return box(block.toggle);
       }
-      if (drawn.has(choice.group)) {
-        return "";
-      }
-      drawn.add(choice.group);
-      const group = choice.group;
+      const { group, members } = block;
       // The last active class of the group is the one drawn: print and the canvas read a hand-written list the same way.
       const chosen = [...view.active].reverse().find((name) => members.some((member) => member.name === name));
       const field = `style-group-${group}`;
-      const legend =
-        group === PANEL_LOOK_GROUP
-          ? builderText("inspector.styleGroup.panelLook", undefined, words)
-          : (members.find((member) => member.groupLabel !== undefined)?.groupLabel ??
-            builderText("inspector.styleGroup.other", undefined, words));
+      const legend = styleGroupLegend(group, members, words);
       const none = optionHtml(
         {
           label: builderText("inspector.styleGroup.default", undefined, words),
@@ -785,7 +889,7 @@ export function styleOptionsHtml(view: PropertiesPanelOptions["styleOptions"], w
       );
       const radios = members.map((member) =>
         optionHtml(
-          worded(member),
+          wordedStyleChoice(member, words),
           (helpId) =>
             `<input type="radio" name="${esc(field)}" data-style-option="${esc(member.name)}"${member.name === chosen ? " checked" : ""}${described(helpId)} />`
         )
