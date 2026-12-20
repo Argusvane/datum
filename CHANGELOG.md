@@ -36,6 +36,13 @@ release across npm, Maven Central and PyPI. 0.1.0, 0.2.0, 0.3.0 and 0.4.0 are pu
   box's: Enter applies and Escape asks. A line break cannot be typed there and a pasted one becomes a space, while
   one already stored is now kept and shown instead of being lost at the next edit. An HTML block's Content is source
   text in a fixed-width font, where Enter starts a new line.
+- Builder: in the Languages workspace, a long text's cells are boxes that grow with the text, from one line to four,
+  then scroll inside themselves: the texts written in sentences, HTML (an HTML block's Content, a header or footer
+  HTML part, in a fixed-width font), a text with a line break, and any text whose default wording is over 40
+  characters, the long built-in texts among them. Other texts keep a one-line box, and the columns keep their widths
+  while you type. Enter is the workspace's as before: it never starts a new line, and in the one-language view it
+  moves on to the next text that needs you. A pasted line break becomes a space, except in HTML; one already stored
+  is kept and shown. What is stored and exported does not change.
 - Builder: Escape no longer throws away the edits waiting in the properties panel, the Form panel or the Header &
   footer panel. It asks "Discard changes?", with Keep editing (in focus) and Discard, on every device, and either
   answer puts focus back on the control you were on. Escape in a formula box no longer discards either; there it

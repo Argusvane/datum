@@ -460,15 +460,16 @@ describe("the one-language view", () => {
       defaultLocale: "en"
     });
     const { root } = mount(controller);
-    expect(root.querySelectorAll('input[data-languages-locale="de"]').length).toBeGreaterThan(0);
+    expect(root.querySelectorAll('[data-languages-cell][data-languages-locale="de"]').length).toBeGreaterThan(0);
     q(root, '[data-languages-view="one"]').click();
     expect(q(root, '[data-languages-view="one"]').getAttribute("aria-pressed")).toBe("true");
     expect(q<HTMLSelectElement>(root, "[data-languages-language]").value).toBe("fr");
-    expect(root.querySelectorAll('input[data-languages-locale="de"]')).toHaveLength(0);
-    // French has a name label already; Enter from the title skips it and lands on the next one missing.
+    expect(root.querySelectorAll('[data-languages-cell][data-languages-locale="de"]')).toHaveLength(0);
+    // French has a name label already; Enter from the title skips it and lands on the next one
+    // missing, a one-line box or a growing one (the name's description).
     const title = cell(root, TITLE);
     expect(title.value).toBe("Permis");
-    const order = [...root.querySelectorAll<HTMLInputElement>("input[data-languages-cell]")];
+    const order = [...root.querySelectorAll<HTMLInputElement>("[data-languages-cell]")];
     const nextMissing = order
       .slice(order.indexOf(title) + 1)
       .find((box) => box.closest("td")!.dataset.status === "missing")!;
@@ -1078,7 +1079,7 @@ describe("the one-language view's last text", () => {
     q(root, '[data-languages-view="one"]').click();
     q(root, '[data-languages-group="fields"]').click();
     expect(root.querySelector("[data-languages-more]")).toBeNull();
-    const boxes = [...root.querySelectorAll<HTMLInputElement>("input[data-languages-cell]")];
+    const boxes = [...root.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>("[data-languages-cell]")];
     const last = boxes[boxes.length - 1]!;
     last.focus();
     last.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, composed: true }));
