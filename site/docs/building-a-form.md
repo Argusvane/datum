@@ -98,7 +98,7 @@ The inspector edits a draft.
 
 A problem is shown under the box it concerns, and the footer summarises them: one problem is its message, several are a count that opens a list, and either leads to the box.
 
-- Apply is never greyed out for a problem, because a disabled button says nothing. Press it and the builder takes you to the first problem instead of applying, saying "Not applied".
+- Apply is never greyed out for a problem, because a disabled button says nothing. Press it and the builder takes you to the first problem instead of applying, saying "Not saved" and what the problem is.
 - The one exception is a value Apply cannot take at all, such as a pattern that is not a regular expression or a minimum above its maximum. Apply is disabled and the message under the box says why.
 
 ## Undo and redo
