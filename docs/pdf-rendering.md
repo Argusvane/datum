@@ -735,7 +735,9 @@ In the designer, a widget for a radio group, dropdown or list that is filled fro
 answers to list — a checkbox (Yes / No) or one with inline options — gets a **Values** section
 after Mapping: a row per answer with a select of "Same value" (no entry) and the PDF field's
 export options, written to `values` with the widget's other properties (one Save, one undo step;
-the key goes when the map empties). **Match by order** pairs the first answer with the field's
+the key goes when the map empties). Of more than six answers the first six are shown, with how many
+of them all are mapped ("3 of 12 mapped") and a **Show all 12** button that opens the rest in place
+until another component is selected. **Match by order** pairs the first answer with the field's
 first option, the second with the second, and so on, in one edit. A note under the section names
 the answers that match no option and have no value yet (advisory: Save is never held back). A
 component whose options come from a data source has no answers to list at design time, and areas

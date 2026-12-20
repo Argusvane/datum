@@ -54,6 +54,47 @@
         { id: "phone-box", width: 360, height: 640, layout: "contained" }
       ];
 
+      /** The fixture with a select, three options and two messages of its own, four containers deep. */
+      const withDeepProvince = (base) => {
+        const form = structuredClone(base);
+        const within = (id, node) => ({ id, type: "container", configuration: { label: id }, children: { content: [node] } });
+        const province = {
+          id: "provinceOrTerritory",
+          type: "select",
+          configuration: {
+            label: "Province",
+            required: true,
+            options: [
+              { value: "ab", label: "Alberta" },
+              { value: "bc", label: "British Columbia" },
+              { value: "sk", label: "Saskatchewan" }
+            ],
+            messages: { required: "Choose a province.", pattern: "Choose one from the list." }
+          }
+        };
+        form.root.children.content.unshift(within("applicant", within("addresses", within("current", within("location", province)))));
+        return form;
+      };
+      /** Selects that field and answers the inspector's root once it is drawn. */
+      const selectProvince = async (el) => {
+        el.builder.activeController.select("provinceOrTerritory");
+        const root = () => el.builder.shadowRoot.querySelector("datum-builder-properties")?.shadowRoot;
+        await wait(() => root()?.querySelector("[data-saved-as] textarea"));
+        await frame();
+        return root();
+      };
+      /** Scrolls an inspector's body up until no control is cut in two by the stuck heading, so a capture does not stop mid-box. */
+      const clearStuckHeading = (body, heading) => {
+        for (let tries = 0; tries < 8; tries += 1) {
+          const edge = heading.getBoundingClientRect().bottom;
+          const cut = [...body.querySelectorAll("input, select, textarea, button")].find((control) => {
+            const box = control.getBoundingClientRect();
+            return box.height > 0 && box.top < edge && box.bottom > edge;
+          });
+          if (!cut) break;
+          body.scrollTop -= Math.ceil(edge - cut.getBoundingClientRect().top) + 4;
+        }
+      };
       /** The states the harness captures. `apply` puts a mounted builder in the state; `false` when the state does not exist here. */
       const PANELS = ["components", "outline", "form", "chrome", "variables", "view", "settings"];
       const STATES = [
@@ -215,6 +256,33 @@
             // Four lines tall, the rest of the text scrolled to inside the box.
             const four = box.getBoundingClientRect().height;
             return Math.abs(four - (one + 3 * parseFloat(getComputedStyle(box).lineHeight))) < 1 && box.scrollHeight > box.clientHeight;
+          }
+        },
+        {
+          // Saves to wraps a path four containers deep: all of it in the box, under an ID of one line.
+          id: "inspector-long-path",
+          label: "A field's long path in Saves to",
+          definition: (base) => withDeepProvince(base),
+          apply: async (el) => {
+            const inspector = await selectProvince(el);
+            const path = inspector.querySelector("[data-saved-as] textarea");
+            const whole = path.value === "applicant.addresses.current.location.provinceOrTerritory" && path.scrollHeight <= path.clientHeight && path.scrollWidth <= path.clientWidth;
+            return whole && path.clientHeight > inspector.querySelector("#prop-id").clientHeight;
+          }
+        },
+        {
+          // The Options and Validation messages rows name two of what they hold and count the rest, each on one line.
+          id: "inspector-list-names",
+          label: "A select's options and messages named in their rows",
+          definition: (base) => withDeepProvince(base),
+          apply: async (el) => {
+            const inspector = await selectProvince(el);
+            const line = (row) => inspector.querySelector(`[data-${row}-count] .list-summary-line`);
+            line("options").scrollIntoView({ block: "center" });
+            clearStuckHeading(inspector.querySelector(".inspector-body"), inspector.querySelector('details[data-inspector-section="data"] > summary'));
+            await frame();
+            const oneLine = (element) => element.getBoundingClientRect().height < 24 && element.scrollWidth <= element.clientWidth;
+            return line("options").textContent === "3 options: Alberta, British Columbia, +1" && line("messages").textContent === "2 codes: required, pattern" && oneLine(line("options")) && oneLine(line("messages"));
           }
         },
         {
@@ -1009,16 +1077,7 @@
         const content = inspector.querySelector('details[data-inspector-section="content"] > summary');
         // Data's card starts a little past the middle of the body.
         body.scrollTop += data.getBoundingClientRect().top - (body.getBoundingClientRect().top + 0.55 * body.clientHeight);
-        // Then up until no control is cut in two by the stuck heading, so the capture does not stop mid-box.
-        for (let tries = 0; tries < 8; tries += 1) {
-          const edge = content.getBoundingClientRect().bottom;
-          const cut = [...body.querySelectorAll("input, select, textarea, button")].find((control) => {
-            const box = control.getBoundingClientRect();
-            return box.height > 0 && box.top < edge && box.bottom > edge;
-          });
-          if (!cut) break;
-          body.scrollTop -= Math.ceil(edge - cut.getBoundingClientRect().top) + 4;
-        }
+        clearStuckHeading(body, content);
         await frame();
         return Math.abs(content.getBoundingClientRect().top - body.getBoundingClientRect().top) < 1;
       }

@@ -63,6 +63,7 @@ export interface InspectorInternals extends HTMLElement {
   noteTabSubject: DatumBuilderPropertiesElement["noteTabSubject"];
   readonly openedSections: DatumBuilderPropertiesElement["openedSections"];
   readonly openHelp: DatumBuilderPropertiesElement["openHelp"];
+  readonly openValueMaps: DatumBuilderPropertiesElement["openValueMaps"];
   optionsDiscard: DatumBuilderPropertiesElement["optionsDiscard"];
   optionsEditor: DatumBuilderPropertiesElement["optionsEditor"];
   paint: DatumBuilderPropertiesElement["paint"];

@@ -110,9 +110,9 @@ describe("the Options row", () => {
       }
     );
 
-  it("offers the editor with a count when no data source is named", () => {
+  it("offers the editor with a count and the options' names when no data source is named", () => {
     const html = panel(radio);
-    expect(html).toContain("<span data-options-count>2 options</span>");
+    expect(html).toContain('<span class="list-summary-names">2 options: Yes, No</span>');
     expect(html).toContain('data-options-edit="options"');
     expect(html).not.toContain("options-note");
   });

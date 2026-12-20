@@ -1399,9 +1399,9 @@ describe("ID and Saves to help", () => {
   it("gives the Saves to line a ? saying where the answer is stored and how the path is made", () => {
     const html = propertiesPanelHtml(model, field, { ...baseOptions, dataPath: "billing.line1" });
     expect(html).toContain('<label for="prop-savedAs"><strong>Saves to</strong></label>');
-    // A read-only box like the ID's, not disabled, so the path can be selected and copied; no data-prop, so it drafts nothing.
-    expect(html).toContain(
-      '<input id="prop-savedAs" type="text" readonly value="billing.line1" aria-describedby="prop-savedAs-help" />'
+    // A read-only box that wraps, not disabled, so the path can be selected and copied; no data-prop, so it drafts nothing.
+    expect(html).toMatch(
+      /<textarea id="prop-savedAs" readonly spellcheck="false" aria-describedby="prop-savedAs-help"[^>]*>\nbilling\.line1<\/textarea>/
     );
     expect(html).not.toContain("saves-to");
     expect(html).toMatch(
@@ -1425,8 +1425,8 @@ describe("ID and Saves to help", () => {
   });
 
   it("draws the Saves to line even where the path is the id, but not on a PDF layout's tree", () => {
-    expect(propertiesPanelHtml(model, field, { ...baseOptions, dataPath: "street" })).toContain(
-      '<input id="prop-savedAs" type="text" readonly value="street"'
+    expect(propertiesPanelHtml(model, field, { ...baseOptions, dataPath: "street" })).toMatch(
+      /<textarea id="prop-savedAs"[^>]*>\nstreet<\/textarea>/
     );
     const layout = propertiesPanelHtml(model, field, { ...baseOptions, dataPath: "billing.line1", formTree: false });
     expect(layout).not.toContain("data-saved-as");

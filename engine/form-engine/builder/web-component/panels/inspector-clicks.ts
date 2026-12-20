@@ -101,6 +101,20 @@ function onClick(panel: InspectorInternals, event: Event): void {
     applyValueMapStale(panel, orderNode, removeStale);
     return;
   }
+  // "Show all 12" under a long value map: its other rows, in place. The button goes with the paint,
+  // so focus goes to the first row it showed.
+  const showAll = target.closest<HTMLElement>("[data-value-map-all]")?.dataset.valueMapAll;
+  if (showAll !== undefined) {
+    const rows = (): HTMLElement[] =>
+      [...panel.root.querySelectorAll<HTMLElement>("[data-value-map-row]")].filter(
+        (row) => row.dataset.valueMapProp === showAll
+      );
+    const shown = rows().length;
+    panel.openValueMaps.add(showAll);
+    panel.paint();
+    rows()[shown]?.focus();
+    return;
+  }
   const editOptions = target.closest<HTMLElement>("[data-options-edit]")?.dataset.optionsEdit;
   if (editOptions) {
     startOptionsEditor(panel, editOptions);

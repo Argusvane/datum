@@ -47,7 +47,13 @@ const provider = {
   })
 } as unknown as PdfRenderProvider;
 
-function mount(values?: Record<string, string>): DatumFormBuilderElement {
+const CHANGES = [
+  { value: "improved", label: "Improved" },
+  { value: "unchanged", label: "Unchanged" },
+  { value: "worsened", label: "Worsened" }
+];
+
+function mount(values?: Record<string, string>, options = CHANGES): DatumFormBuilderElement {
   const element = pdfAlone();
   const base = sampleDefinition();
   element.definition = {
@@ -62,11 +68,7 @@ function mount(values?: Record<string, string>): DatumFormBuilderElement {
             type: "radio",
             configuration: {
               label: "Change",
-              options: [
-                { value: "improved", label: "Improved" },
-                { value: "unchanged", label: "Unchanged" },
-                { value: "worsened", label: "Worsened" }
-              ]
+              options
             }
           }
         ]
@@ -112,8 +114,8 @@ function choose(select: HTMLSelectElement, value: string): void {
   select.dispatchEvent(new Event("change", { bubbles: true }));
 }
 
-async function open(values?: Record<string, string>): Promise<DatumFormBuilderElement> {
-  const element = mount(values);
+async function open(values?: Record<string, string>, options = CHANGES): Promise<DatumFormBuilderElement> {
+  const element = mount(values, options);
   await until(() => element.pdfMode!.ready && element.pdfMode!.pdfLayout?.id === "paper");
   await until(() => element.pdfMode?.controller.snapshot().children?.widgets?.length === 1);
   element.pdfMode!.controller.select("widget_since");
@@ -225,5 +227,100 @@ describe("stale entries in the inspector", () => {
     await until(() => removeButton(element) === null);
     save(element);
     expect(paper(element).fields[0]).not.toHaveProperty("values");
+  });
+});
+
+describe("a value map of many answers", () => {
+  const answers = (count: number): typeof CHANGES =>
+    Array.from({ length: count }, (_, index) => ({ value: `a${index + 1}`, label: `Answer ${index + 1}` }));
+  const showAll = (element: DatumFormBuilderElement): HTMLButtonElement | null =>
+    properties(element).querySelector<HTMLButtonElement>("[data-value-map-all]");
+  const mapped = (element: DatumFormBuilderElement): string | undefined =>
+    properties(element).querySelector("[data-value-map-mapped]")?.textContent;
+  const listed = (element: DatumFormBuilderElement): Array<string | undefined> =>
+    rows(element).map((select) => select.dataset.valueMapRow);
+
+  it("shows six, how many of them all are mapped, and the rest in place on Show all", async () => {
+    const element = await open({ a1: "1", a9: "2", a12: "3" }, answers(12));
+    expect(listed(element)).toEqual(["a1", "a2", "a3", "a4", "a5", "a6"]);
+    // Two of the three mapped answers are past the fold.
+    expect(mapped(element)).toBe("3 of 12 mapped");
+    expect(showAll(element)!.textContent).toBe("Show all 12");
+    expect(showAll(element)!.getAttribute("aria-describedby")).toBe(
+      properties(element).querySelector("[data-value-map-mapped]")!.id
+    );
+
+    showAll(element)!.focus();
+    showAll(element)!.click();
+    expect(rows(element)).toHaveLength(12);
+    expect(showAll(element)).toBeNull();
+    expect(mapped(element)).toBeUndefined();
+    // The pressed button is gone: focus is on the first answer it opened.
+    expect((properties(element).activeElement as HTMLElement | null)?.dataset.valueMapRow).toBe("a7");
+  });
+
+  it("stays open through a change, Apply and Escape's question, with focus on the row changed", async () => {
+    const element = await open({ a9: "2" }, answers(12));
+    showAll(element)!.click();
+    rows(element)[9]!.focus();
+    choose(rows(element)[9]!, "3");
+    expect(rows(element)).toHaveLength(12);
+    expect((properties(element).activeElement as HTMLElement | null)?.dataset.valueMapRow).toBe("a10");
+    rows(element)[9]!.dispatchEvent(
+      new KeyboardEvent("keydown", { key: "Escape", bubbles: true, composed: true, cancelable: true })
+    );
+    properties(element).querySelector<HTMLButtonElement>("[data-discard-confirm]")!.click();
+    expect(rows(element)[9]!.value).toBe("");
+    expect((properties(element).activeElement as HTMLElement | null)?.dataset.valueMapRow).toBe("a10");
+    choose(rows(element)[9]!, "3");
+    save(element);
+    expect(paper(element).fields[0]!.values).toEqual({ a9: "2", a10: "3" });
+    expect(rows(element)).toHaveLength(12);
+  });
+
+  it("shows six again after another component was selected, the rows past them untouched", async () => {
+    const element = await open({ a9: "2" }, answers(12));
+    const controller = element.pdfMode!.controller;
+    showAll(element)!.click();
+    expect(rows(element)).toHaveLength(12);
+    controller.select(undefined);
+    await until(() => rows(element).length === 0);
+    controller.select("widget_since");
+    await until(() => rows(element).length > 0);
+    expect(rows(element)).toHaveLength(6);
+    choose(rows(element)[0]!, "1");
+    expect(mapped(element)).toBe("2 of 12 mapped");
+    save(element);
+    expect(paper(element).fields[0]!.values).toEqual({ a9: "2", a1: "1" });
+  });
+
+  it("counts what Match by order fills past the fold", async () => {
+    const element = await open(undefined, answers(8));
+    expect(mapped(element)).toBe("0 of 8 mapped");
+    properties(element).querySelector<HTMLButtonElement>("[data-value-map-order]")!.click();
+    expect(mapped(element)).toBe("3 of 8 mapped");
+    expect(rows(element)).toHaveLength(6);
+  });
+
+  it("shows six answers whole, with nothing to open", async () => {
+    const element = await open(undefined, answers(6));
+    expect(rows(element)).toHaveLength(6);
+    expect(showAll(element)).toBeNull();
+    expect(mapped(element)).toBeUndefined();
+  });
+
+  it("folds the same in Show set only and in the filter's results", async () => {
+    const element = await open({ a9: "2" }, answers(12));
+    const filter = properties(element).querySelector<HTMLInputElement>("[data-property-filter]");
+    if (filter) {
+      filter.value = "values";
+      filter.dispatchEvent(new Event("input", { bubbles: true, composed: true }));
+    }
+    expect(filter).not.toBeNull();
+    expect(properties(element).querySelector(".inspector-found [data-value-map]")).not.toBeNull();
+    expect(rows(element)).toHaveLength(6);
+    showAll(element)!.click();
+    expect(rows(element)).toHaveLength(12);
+    expect(properties(element).querySelector(".inspector-found [data-value-map]")).not.toBeNull();
   });
 });
