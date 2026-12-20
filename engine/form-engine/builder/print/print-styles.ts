@@ -7,6 +7,7 @@
 import { studioLightValue } from "../web-component/shared/studio-tokens.js";
 import { SR_ONLY } from "../web-component/shared/sr-only.js";
 import { GROWING_TEXT_STYLES } from "../web-component/shared/growing-text.js";
+import { CHOICE_HELP_STYLES } from "../web-component/shared/choice-help-styles.js";
 
 /** The tokens the sheet's own chrome reads, pinned to their light values. */
 const SHEET_TOKENS = [
@@ -95,6 +96,7 @@ export function printStyles(): string {
     .property-row--help:has(> input[type="checkbox"]) > :is(.property-help, .field-error, .field-note) { grid-column: 1 / -1; }
     .property-help { margin: 0; font-size: var(--db-text-sm); line-height: 1.4; color: var(--db-ink-muted); }
     .property-help[hidden] { display: none; }
+    ${CHOICE_HELP_STYLES}
     .property-help-toggle {
       flex: none; inline-size: 24px; block-size: 24px; min-inline-size: 24px; min-block-size: 24px; padding: 0;
       border-radius: var(--db-radius-pill); border: 0;

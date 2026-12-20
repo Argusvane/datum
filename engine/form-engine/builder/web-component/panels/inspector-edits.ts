@@ -13,7 +13,7 @@ import { numberBoxValue, type InspectorInternals } from "./inspector-shared.js";
 import { focusOf } from "./inspector-focus.js";
 import { applyJsonEdit } from "./inspector-json.js";
 import { followGrowingText, pasteOnOneLine } from "../shared/growing-text.js";
-import { followTextLength } from "../shared/inspector-fields.js";
+import { followChoice, followTextLength } from "../shared/inspector-fields.js";
 import { handleTextEditorInput } from "./inspector-text-dialog.js";
 import { applyFileChoice, applyFileEdit, applyPatternPreset, applyValueMapEdit } from "./inspector-field-edits.js";
 
@@ -43,6 +43,10 @@ function applyPropertyEdit(panel: InspectorInternals, target: HTMLElement, event
     return;
   }
   const input = target as HTMLInputElement;
+  // A choice paints nothing: what it says under the box follows it in place.
+  if (target instanceof HTMLSelectElement) {
+    followChoice(target);
+  }
   // The Format box is no property: its choice becomes a pattern and a message in the draft.
   if (path === PATTERN_PRESET_PATH) {
     applyPatternPreset(panel, nodeId, input.value);

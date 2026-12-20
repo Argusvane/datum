@@ -75,6 +75,11 @@ export interface InspectorChoice {
   /** On a `select`: the entry cannot be chosen (drawn disabled); the field's description says why. */
   disabled?: boolean;
   /**
+   * On a `select`: what the choice does, in the builder's words. The panel says the chosen one's
+   * under the box and lists every one under the setting's help.
+   */
+  description?: string;
+  /**
    * On a `custom` control's list (a read-only list the tree's owner supplies through `fieldChoices`,
    * a Check answers step's "Answers listed"): the heading the entry is listed under. Entries with
    * no `value` are lines of their own (a count, a note); a `select` ignores it.
@@ -380,10 +385,15 @@ function toInspectorField(
   // A `localized-text` field is a translatable string: a plain box for the default
   // language, nothing more. Its translations are the Languages workspace's.
   let control: InspectorControl = declared;
-  let choices = (field.choices ?? []).map((choice) => ({
-    value: choice.value,
-    label: resolveLocalizedText(choice.label, locale) ?? choice.value
-  }));
+  let choices: InspectorChoice[] = (field.choices ?? []).map((choice) => {
+    // Resolved for the locale as the label is; a choice that says nothing carries no key.
+    const description = resolveLocalizedText(choice.description, locale);
+    return {
+      value: choice.value,
+      label: resolveLocalizedText(choice.label, locale) ?? choice.value,
+      ...(description ? { description } : {})
+    };
+  });
   // The root's Frame picker offers what the active binding draws, after Not set: no
   // frame in the definition, so the application showing the form decides. Declared choices, if
   // a host restated the field with its own, still win.

@@ -105,8 +105,8 @@ export interface PropertyInfo {
   value: unknown;
   /** Only when the person has an unsaved draft and it differs. */
   committedValue?: unknown;
-  /** At most 25. */
-  choices?: Array<{ value: string; label: string }>;
+  /** At most 25; `description`, where the choice says what it does. */
+  choices?: Array<{ value: string; label: string; description?: string }>;
   min?: number;
   max?: number;
   step?: number;

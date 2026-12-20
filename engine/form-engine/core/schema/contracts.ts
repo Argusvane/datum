@@ -77,6 +77,11 @@ export type PropertyEditorFieldType =
 export interface PropertyEditorChoice {
   value: string;
   label: LocalizedText;
+  /**
+   * What the choice does, in a sentence. A `select` shows the chosen one's under the box, and every
+   * one under the setting's help when it is open. Absent: the choice says nothing beyond its label.
+   */
+  description?: LocalizedText;
 }
 
 /**

@@ -290,14 +290,27 @@ function countOnce(
   return entries;
 }
 
-/** A model section's rows, each a setting; a value map the panel has nothing to draw for is left out, as the panel leaves it. */
+/** A row's help with what its choices say after it, which a search counts as help. */
+export function helpWithChoices(
+  help: string | undefined,
+  choices: ReadonlyArray<{ description?: string | undefined }>
+): string {
+  return [help, ...choices.map((choice) => choice.description)]
+    .filter((said): said is string => said !== undefined && said !== "")
+    .join(" ");
+}
+
+/**
+ * A model section's rows, each a setting; a value map the panel has nothing to draw for is left out,
+ * as the panel leaves it. A select's choices that say what they do count as its help.
+ */
 function sectionRows(section: InspectorSection): InspectorIndexRow[] {
   return section.fields
     .filter((field) => field.control !== "value-map" || field.valueMap !== undefined)
     .map((field) => ({
       key: field.propertyPath,
       label: field.label,
-      help: field.description,
+      help: field.control === "select" ? helpWithChoices(field.description, field.choices) : field.description,
       choices: field.control === "select" ? field.choices.map((choice) => choice.label) : []
     }));
 }

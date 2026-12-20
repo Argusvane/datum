@@ -172,9 +172,11 @@ function propertyInfo(field: InspectorField, section: string, committed?: (path:
     }
   }
   if (field.choices.length > 0) {
-    info.choices = field.choices
-      .slice(0, 25)
-      .map((choice) => ({ value: choice.value, label: cutString(choice.label, LABEL_CAP) }));
+    info.choices = field.choices.slice(0, 25).map((choice) => ({
+      value: choice.value,
+      label: cutString(choice.label, LABEL_CAP),
+      ...(choice.description ? { description: cutString(choice.description, 500) } : {})
+    }));
   }
   if (field.min !== undefined) {
     info.min = field.min;

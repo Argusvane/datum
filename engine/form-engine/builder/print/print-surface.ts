@@ -46,6 +46,7 @@ import type { TestsEntryModel, TestsRunner } from "../form-tests/tests-model.js"
 import { areaWords } from "./print-texts-en.js";
 import { printStyles } from "./print-styles.js";
 import { builderTokens, composingKey, esc, inspectorSectionRowsHtml } from "../web-component/builder-shared.js";
+import { followChoice } from "../web-component/shared/inspector-fields.js";
 import {
   asksForLineBreak,
   followGrowingText,
@@ -1668,6 +1669,8 @@ export class DatumBuilderPrintElement extends BuilderControllerElement {
       if (target instanceof HTMLInputElement && target.type === "checkbox") {
         this.writeComponent(id, path, target.checked ? true : undefined);
       } else if (target instanceof HTMLSelectElement) {
+        // What the choice says under the box follows it at once; the write repaints the card after.
+        followChoice(target);
         this.writeComponent(id, path, target.value === "" ? undefined : target.value);
       } else {
         this.flushWrite(`prop:${id}:${path}`);
