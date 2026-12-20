@@ -30,6 +30,12 @@ release across npm, Maven Central and PyPI. 0.1.0, 0.2.0, 0.3.0 and 0.4.0 are pu
 
 ### Changed
 
+- Builder: the texts written in sentences (Description, Tooltip, Note on paper, Empty text, Pattern message,
+  Alternative text, and an HTML block's Content) are boxes that grow with their text, from one line to four, then
+  scroll inside themselves, in the inspector and in the Print workspace's Note on paper. Their keys are a one-line
+  box's: Enter applies and Escape asks. A line break cannot be typed there and a pasted one becomes a space, while
+  one already stored is now kept and shown instead of being lost at the next edit. An HTML block's Content is source
+  text in a fixed-width font, where Enter starts a new line.
 - Builder: Escape no longer throws away the edits waiting in the properties panel, the Form panel or the Header &
   footer panel. It asks "Discard changes?", with Keep editing (in focus) and Discard, on every device, and either
   answer puts focus back on the control you were on. Escape in a formula box no longer discards either; there it

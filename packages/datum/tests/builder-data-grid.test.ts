@@ -125,7 +125,7 @@ async function select(element: DatumFormBuilderElement, id: string): Promise<voi
   await until(() => inspector(element).querySelector<HTMLInputElement>('input[data-prop="id"]')?.value === id, 10_000);
 }
 
-function type(input: HTMLInputElement, value: string): void {
+function type(input: HTMLInputElement | HTMLTextAreaElement, value: string): void {
   input.focus();
   input.value = value;
   input.dispatchEvent(new Event("input", { bubbles: true, composed: true }));
@@ -262,7 +262,8 @@ describe("<datum-form-builder> and a data grid", () => {
     type(box<HTMLInputElement>("maxRows"), "6");
     type(box<HTMLInputElement>("initialRows"), "2");
     type(box<HTMLInputElement>("addLabel"), "Add a dependant");
-    type(box<HTMLInputElement>("emptyText"), "No dependants yet.");
+    // Empty text is a box that grows with its text.
+    type(box<HTMLTextAreaElement>("emptyText"), "No dependants yet.");
     await until(() => controller(element).hasPendingChanges("dependants"));
     expect(root.querySelector("[data-inspector-problems]")).toBeNull();
 

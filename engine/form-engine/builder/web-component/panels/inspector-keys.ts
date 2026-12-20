@@ -8,6 +8,7 @@
  */
 import { composingKey } from "../builder-shared.js";
 import { selectListOpen } from "../shared/menu-keys.js";
+import { asksForLineBreak, isWrappingText } from "../shared/growing-text.js";
 import { addOptionRow, escapeActiveDialog } from "./inspector-options-dialog.js";
 import type { InspectorInternals } from "./inspector-shared.js";
 
@@ -42,9 +43,13 @@ function openMenuEscape(panel: InspectorInternals, event: KeyboardEvent): boolea
 
 /**
  * Enter in a box of several lines is a new line, and Escape there is not Discard — the JSON
- * view's editor included, which is no textarea.
+ * view's editor included, which is no textarea. A growing box says which it is by its mark: source
+ * text is such a box, wrapping text is not (its keys are a one-line box's).
  */
 function multiLineBox(_panel: InspectorInternals, event: KeyboardEvent): boolean {
+  if (isWrappingText(event.target)) {
+    return false;
+  }
   return event.target instanceof HTMLTextAreaElement || Boolean(targetOf(event)?.closest?.(".json-editor"));
 }
 
@@ -164,6 +169,18 @@ function enterInLabelMovesOn(panel: InspectorInternals, event: KeyboardEvent): b
 }
 
 /**
+ * Enter in wrapping text with nothing to apply: no line break typed, as a one-line box types none.
+ * (A line break already stored stays; one asked for without a keydown is `bindLineBreaks`'s.)
+ */
+function enterInWrappingText(_panel: InspectorInternals, event: KeyboardEvent): boolean {
+  if (event.key !== "Enter" || !isWrappingText(event.target)) {
+    return false;
+  }
+  event.preventDefault();
+  return true;
+}
+
+/**
  * A select's open list takes the Escape, which closes it: no question about the draft. Not
  * prevented either, which would keep the list open.
  */
@@ -217,6 +234,8 @@ const KEY_CLAIMS: readonly KeyClaim[] = [
   enterApplies,
   // Enter in the Label box moves on when there is nothing to apply: after Enter applies.
   enterInLabelMovesOn,
+  // Enter in wrapping text types no line break when there is nothing to apply: after Enter applies, which takes it first.
+  enterInWrappingText,
   // A select's open list closes on Escape: before Escape asks, so closing a list raises no question.
   escapeOnOpenList,
   // Escape with an unapplied change asks: last, as every claim above may take Escape first.
@@ -228,5 +247,30 @@ export function bindKeys(panel: InspectorInternals): void {
   panel.root.addEventListener("keydown", (event) => {
     const keyEvent = event as KeyboardEvent;
     KEY_CLAIMS.some((claim) => claim(panel, keyEvent));
+  });
+  bindLineBreaks(panel);
+}
+
+/**
+ * The line breaks wrapping text refuses, however they come. A phone's keyboard often sends its
+ * return with no keydown to read (or one an input method keeps), only the line break it asks the
+ * box for: that is Enter, so it applies the draft as Enter does, unless a dialog or a prompt is
+ * up. (A pasted one becomes a space: see `bindEdits`.)
+ */
+function bindLineBreaks(panel: InspectorInternals): void {
+  panel.root.addEventListener("beforeinput", (event) => {
+    if (!isWrappingText(event.target) || !asksForLineBreak(event)) {
+      return;
+    }
+    event.preventDefault();
+    const subject = panel.subjectId();
+    // What the options dialog's and the prompts' claims hold Enter back for.
+    const held = Boolean(
+      panel.optionsEditor || panel.ctrl?.unsavedChangesPrompt() || panel.pendingDeleteId || panel.pendingDiscard
+    );
+    if ((event as InputEvent).isComposing || held || subject === undefined || !panel.ctrl?.hasPendingChanges(subject)) {
+      return;
+    }
+    panel.saveDraft();
   });
 }

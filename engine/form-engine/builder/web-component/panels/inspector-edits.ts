@@ -12,6 +12,7 @@ import { commitFormulaEdit, handleRulesEdit } from "./inspector-rules.js";
 import { numberBoxValue, type InspectorInternals } from "./inspector-shared.js";
 import { focusOf } from "./inspector-focus.js";
 import { applyJsonEdit } from "./inspector-json.js";
+import { followGrowingText, pasteOnOneLine } from "../shared/growing-text.js";
 import { applyFileChoice, applyFileEdit, applyPatternPreset, applyValueMapEdit } from "./inspector-field-edits.js";
 
 /**
@@ -247,6 +248,16 @@ export function bindEdits(panel: InspectorInternals): void {
     }
   });
 
+  // A line break pasted into wrapping text becomes a space; the box then reports the edit as typing does.
+  panel.root.addEventListener("paste", (event) => {
+    pasteOnOneLine(event);
+  });
+  // A growing box's hidden copy follows what is typed, so the box is as tall as its text.
+  panel.root.addEventListener("input", (event) => {
+    if (event.target instanceof HTMLTextAreaElement) {
+      followGrowingText(event.target);
+    }
+  });
   panel.root.addEventListener("input", (event) => routeEdit(panel, event, "input"));
   panel.root.addEventListener("change", (event) => routeEdit(panel, event, "change"));
   // Leaving a rule's plain box (the editor over it reports its own blur through onCommit).

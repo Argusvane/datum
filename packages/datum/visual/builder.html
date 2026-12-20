@@ -199,6 +199,61 @@
           apply: async (el) => (await foldAndScroll(el, "datum-builder-properties")) === true
         },
         {
+          // A long Description typed in: the box grown from one line to its cap of four, and scrolling inside itself past that.
+          id: "inspector-long-text",
+          label: "A field's long Description, the box grown to four lines",
+          apply: async (el) => {
+            el.builder.activeController.select("fullName");
+            const inspector = await wait(() => el.builder.shadowRoot.querySelector("datum-builder-properties")?.shadowRoot?.querySelector('textarea[data-prop="description"]') && el.builder.shadowRoot.querySelector("datum-builder-properties").shadowRoot);
+            const box = inspector.querySelector('textarea[data-prop="description"]');
+            const one = box.getBoundingClientRect().height;
+            box.focus();
+            box.value = "As it appears on a government ID. Use the name on your passport if you have one; initials are fine for middle names. Leave out titles such as Dr or Ms, and write a name in another script under Other names.";
+            box.setSelectionRange(0, 0);
+            box.dispatchEvent(new Event("input", { bubbles: true, composed: true }));
+            await frame();
+            // Four lines tall, the rest of the text scrolled to inside the box.
+            const four = box.getBoundingClientRect().height;
+            return Math.abs(four - (one + 3 * parseFloat(getComputedStyle(box).lineHeight))) < 1 && box.scrollHeight > box.clientHeight;
+          }
+        },
+        {
+          // A growing box painted while its section was folded, then opened: it is as tall as its text, with no measuring.
+          id: "inspector-long-text-opened",
+          label: "A long Pattern message in a section opened after the paint",
+          definition: (base) => {
+            const form = structuredClone(base);
+            const email = form.root.children.content.find((node) => node.id === "newsletter").children.content.find((node) => node.id === "newsletterEmail");
+            email.configuration = { ...email.configuration, patternMessage: "Enter an email address such as name@example.com, with no spaces and one @ sign." };
+            return form;
+          },
+          apply: async (el) => {
+            const controller = el.builder.activeController;
+            controller.select("newsletterEmail");
+            const inspector = await wait(() => el.builder.shadowRoot.querySelector("datum-builder-properties")?.shadowRoot?.querySelector('details[data-inspector-section="validation"]') && el.builder.shadowRoot.querySelector("datum-builder-properties").shadowRoot);
+            const fold = () => inspector.querySelector('details[data-inspector-section="validation"]');
+            await settle();
+            // Folded by its heading, as an author folds it; the panel remembers it folded.
+            fold().querySelector(":scope > summary").click();
+            // Folding is heard on `toggle`, which then writes what the section holds after its name.
+            await wait(() => !fold().open && fold().querySelector(":scope > summary > [data-section-summary]"));
+            // A full paint with the section folded: away to another component and back.
+            controller.select("fullName");
+            await wait(() => inspector.querySelector('input[data-prop="id"]')?.value === "fullName");
+            controller.select("newsletterEmail");
+            await wait(() => inspector.querySelector('input[data-prop="id"]')?.value === "newsletterEmail" && !fold().open);
+            await frame();
+            fold().querySelector(":scope > summary").click();
+            await wait(() => fold().open);
+            await frame();
+            const box = fold().querySelector('textarea[data-prop="patternMessage"]');
+            box.scrollIntoView({ block: "center" });
+            await frame();
+            // Taller than one line, and the whole text shown with nothing to scroll.
+            return box.getBoundingClientRect().height > parseFloat(getComputedStyle(box).minBlockSize) && box.scrollHeight <= box.clientHeight + 1;
+          }
+        },
+        {
           // Escape with a change not applied in the Header & footer panel: it asks before it discards, in the form's words.
           id: "chrome-discard-ask",
           label: "The header's unapplied change, the question Escape asks",
