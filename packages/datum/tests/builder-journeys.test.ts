@@ -1315,6 +1315,10 @@ describe("<datum-form-builder> journeys", () => {
       properties(element).querySelector<HTMLDetailsElement>(`[data-inspector-section="${id}"]`)!;
     expect(section("page").open).toBe(true);
     expect(section("wording").open).toBe(false);
+    // Folded from the start, it says what it holds after its name.
+    expect(section("wording").querySelector("summary [data-section-summary]")?.textContent).toBe(
+      "Holds: Continue button, Submit button +1"
+    );
     expect(properties(element).querySelector<HTMLInputElement>('[data-prop="pageId"]')!.placeholder).toBe(two.id);
     // Opened once, it stays open from page to page, as a section the author closed stays closed.
     section("wording").open = true;

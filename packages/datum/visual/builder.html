@@ -192,6 +192,13 @@
           }
         },
         {
+          // A field's sections, Data folded (saying what it holds after its name) and the body scrolled
+          // so Content's heading is stuck at its top, the card's top edge and corners with it.
+          id: "inspector-sections",
+          label: "A field selected, a section folded and a heading stuck while scrolling",
+          apply: async (el) => (await foldAndScroll(el, "datum-builder-properties")) === true
+        },
+        {
           // Escape with a change not applied in the Header & footer panel: it asks before it discards, in the form's words.
           id: "chrome-discard-ask",
           label: "The header's unapplied change, the question Escape asks",
@@ -507,6 +514,20 @@
             edit.click();
             await wait(() => el.builder.shadowRoot.querySelector('[data-shell="wrap"][data-sheet="props"]'));
             return true;
+          }
+        },
+        {
+          // The settings sheet's sections: Data folded, saying what it holds, and Content's heading stuck while scrolling.
+          id: "phone-sections",
+          label: "Phone: a field's settings sheet, a section folded and a heading stuck",
+          apply: async (el) => {
+            if (!el.builder.phoneLayout) return false;
+            el.builder.activeController.select("fullName");
+            const canvas = el.builder.shadowRoot.querySelector("datum-builder-canvas");
+            const edit = await wait(() => canvas.shadowRoot.querySelector("[data-selection-edit]:not([hidden])"));
+            edit.click();
+            await wait(() => el.builder.shadowRoot.querySelector('[data-shell="wrap"][data-sheet="props"]'));
+            return (await foldAndScroll(el, "datum-builder-properties")) === true;
           }
         },
         {
@@ -843,6 +864,39 @@
         await frame();
       };
 
+      /**
+       * Selects Full name, folds its Data section and scrolls the settings so Content's heading is
+       * stuck at the top of the body with Data's folded line in view below it.
+       */
+      async function foldAndScroll(el, panelTag) {
+        el.builder.activeController.select("fullName");
+        const inspector = await wait(() => el.builder.shadowRoot.querySelector(panelTag)?.shadowRoot?.querySelector('details[data-inspector-section="data"]') && el.builder.shadowRoot.querySelector(panelTag).shadowRoot);
+        await settle();
+        // Folding is heard on `toggle`, which then writes what the section holds after its name.
+        await wait(() => {
+          const data = inspector.querySelector('details[data-inspector-section="data"]');
+          if (data.open) data.open = false;
+          return data.querySelector(":scope > summary > [data-section-summary]");
+        });
+        const body = inspector.querySelector(".inspector-body");
+        const data = inspector.querySelector('details[data-inspector-section="data"]');
+        const content = inspector.querySelector('details[data-inspector-section="content"] > summary');
+        // Data's card starts a little past the middle of the body.
+        body.scrollTop += data.getBoundingClientRect().top - (body.getBoundingClientRect().top + 0.55 * body.clientHeight);
+        // Then up until no control is cut in two by the stuck heading, so the capture does not stop mid-box.
+        for (let tries = 0; tries < 8; tries += 1) {
+          const edge = content.getBoundingClientRect().bottom;
+          const cut = [...body.querySelectorAll("input, select, textarea, button")].find((control) => {
+            const box = control.getBoundingClientRect();
+            return box.height > 0 && box.top < edge && box.bottom > edge;
+          });
+          if (!cut) break;
+          body.scrollTop -= Math.ceil(edge - cut.getBoundingClientRect().top) + 4;
+        }
+        await frame();
+        return Math.abs(content.getBoundingClientRect().top - body.getBoundingClientRect().top) < 1;
+      }
+
       /** Opens Print and, with `filled`, draws it from a pasted submission and a sample receipt; resolves with the surface once its sheet is drawn. */
       async function openPrint(el, { filled = false } = {}) {
         el.builder.activeController.select(undefined);
@@ -1083,6 +1137,100 @@
           if (getComputedStyle(tag).pointerEvents === "none") report.hiddenTagNoPointer.push(idOf(node));
         }
         return report;
+      };
+
+      /** The inspector's scrolling body, which its section headings stick to the top of. */
+      const inspectorBody = () =>
+        stage.querySelector("datum-form-builder").builder.shadowRoot.querySelector("datum-builder-properties")?.shadowRoot?.querySelector(".inspector-body") ?? null;
+      const sectionHeadings = (body) => [...body.querySelectorAll("details.inspector-section > summary")];
+      const headingName = (summary) => (summary.firstChild?.textContent ?? "").trim();
+
+      /** Opens every section of the inspector's settings; resolves with the body once each one is open. */
+      async function openEverySection() {
+        await wait(() => {
+          const body = inspectorBody();
+          if (!body) return false;
+          const folded = [...body.querySelectorAll("details.inspector-section:not([open])")];
+          for (const details of folded) details.open = true;
+          return folded.length === 0 && body.querySelector("details.inspector-section") ? body : false;
+        });
+        await frame();
+        return inspectorBody();
+      }
+
+      /**
+       * The start of a walk back up through the inspector's settings: every section open, the body
+       * scrolled to its end and its last control focused. The driver then presses Shift+Tab and asks
+       * after each press where focus is (`__headingFocus`). Resolves with how many controls the body has.
+       */
+      window.__headingWalkStart = async () => {
+        const body = await openEverySection();
+        const controls = [...body.querySelectorAll("input:not([type=hidden]), select, textarea, button, summary, [tabindex]")].filter(
+          (control) => control.tabIndex >= 0 && !control.disabled && control.getClientRects().length > 0
+        );
+        body.scrollTop = body.scrollHeight;
+        controls.at(-1)?.focus();
+        await frame();
+        return controls.length;
+      };
+
+      /**
+       * Where focus is in the inspector's body, and the section heading that covers any of it: a
+       * heading stuck at the top must never lie over the box that has focus. Null once focus has
+       * left the body. The driver judges it.
+       */
+      window.__headingFocus = () => {
+        const body = inspectorBody();
+        let active = document.activeElement;
+        while (active?.shadowRoot?.activeElement) active = active.shadowRoot.activeElement;
+        if (!body || !active || !body.contains(active)) return null;
+        const what = `${active.tagName.toLowerCase()}${active.dataset.prop ? `[data-prop=${active.dataset.prop}]` : ""} "${(active.getAttribute("aria-label") ?? active.textContent ?? "").replace(/\s+/g, " ").trim().slice(0, 30)}"`;
+        if (active.matches("summary")) return { what, coveredBy: null };
+        const box = active.getBoundingClientRect();
+        const over = sectionHeadings(body).find((summary) => {
+          const heading = summary.getBoundingClientRect();
+          return heading.height > 0 && heading.bottom > box.top + 0.5 && heading.top < box.bottom - 0.5 && heading.right > box.left && heading.left < box.right;
+        });
+        return { what, coveredBy: over ? headingName(over) : null };
+      };
+
+      /**
+       * Every section open, and the body scrolled so the longest section's heading is stuck at its
+       * top with the section's own top 260px above it (less where the section is shorter). Resolves
+       * with the point on that heading to click, and the section's id.
+       */
+      window.__headingFoldStart = async () => {
+        const body = await openEverySection();
+        const sections = [...body.querySelectorAll("details.inspector-section")];
+        const longest = sections.reduce((best, details) => (details.offsetHeight > best.offsetHeight ? details : best));
+        const heading = longest.querySelector(":scope > summary");
+        body.scrollTop += longest.getBoundingClientRect().top - body.getBoundingClientRect().top + Math.min(260, longest.offsetHeight - 3 * heading.offsetHeight);
+        await frame();
+        const at = heading.getBoundingClientRect();
+        return {
+          id: longest.dataset.inspectorSection,
+          stuck: Math.abs(at.top - body.getBoundingClientRect().top) < 1 && longest.getBoundingClientRect().top < at.top - 1,
+          x: at.left + Math.min(60, at.width / 2),
+          y: at.top + at.height / 2
+        };
+      };
+
+      /** After a click on that stuck heading: whether its section folded, where its heading now is in the body, and what heading is at the top. */
+      window.__headingFoldEnd = async (id) => {
+        const body = inspectorBody();
+        const details = body.querySelector(`details[data-inspector-section="${id}"]`);
+        // The panel hears the fold on `toggle`, a task after the click, and writes the section's line then.
+        await wait(() => !details.open && details.querySelector(":scope > summary > [data-section-summary]"), 3000).catch(() => undefined);
+        await frame();
+        const top = body.getBoundingClientRect().top;
+        // A docked section's divider puts its heading a pixel under the section's top.
+        const atTop = sectionHeadings(body).find((summary) => Math.abs(summary.getBoundingClientRect().top - top) < 2);
+        return {
+          open: details.open,
+          offset: Math.round(details.getBoundingClientRect().top - top),
+          says: details.querySelector(":scope > summary > [data-section-summary]")?.textContent ?? null,
+          atTop: atTop ? headingName(atTop) : null
+        };
       };
 
       /** Where focus is, through every shadow root: host tags, then the element's tag, its data-* names and its accessible text. */

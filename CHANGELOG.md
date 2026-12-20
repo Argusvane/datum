@@ -21,6 +21,12 @@ release across npm, Maven Central and PyPI. 0.1.0, 0.2.0, 0.3.0 and 0.4.0 are pu
   vanish while you work on it; an empty box is not listed after that, while a tick you take off one that was
   applied is (the form stores it as off). The toggle stays on when you select something else; text typed in the filter box narrows the
   list further. In the narrower Form panel the toggle sits on the line under the box.
+- Builder: a section's heading in the properties panel and the Form panel stays at the top of the panel while you
+  scroll through that section, with its card's top edge and corners, until the next section's heading takes its
+  place; a box you move back up to is scrolled clear of it, and a section you fold by its heading there comes to the
+  top of the panel. A folded section says after its name what is set in
+  it ("Set: Disabled, Autocomplete"), or what it holds when nothing is ("Holds: Data key, When hidden"), two names
+  and then how many more; a screen reader hears every name. Which sections start open is unchanged.
 
 ### Changed
 

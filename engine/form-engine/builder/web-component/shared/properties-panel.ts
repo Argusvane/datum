@@ -21,7 +21,11 @@ import { walkTreeView, type NestedTreeNodeView } from "../../tree-editor/nested-
 import type { ComponentNode } from "../../../core/schema/types.js";
 import type { BuilderIdRow, FormIdentity } from "../../controller/builder-controller.js";
 import { DATA_KEY_PROPERTY } from "../../../core/tree/data-scope.js";
-import type { InspectorEntry, InspectorEntryTab } from "../../property-editor/inspector-index-model.js";
+import type {
+  InspectorEntry,
+  InspectorEntryTab,
+  InspectorSectionSummary
+} from "../../property-editor/inspector-index-model.js";
 import { formulaErrorsRowHtml, type FormulaSettingsView } from "../panels/formula-settings.js";
 import { assistantsRowHtml, type AssistantsSettingsView } from "../panels/assistants-settings.js";
 import { esc, formSectionHtml } from "./markup.js";
@@ -231,6 +235,11 @@ export interface PropertiesPanelOptions {
    * A folded section not named here renders folded.
    */
   openedSections?: ReadonlySet<string>;
+  /**
+   * What each section of the open tab holds and has set, by section id (`sectionSummary` over the
+   * inspector index): a folded section says it after its name. Absent: a folded section says nothing.
+   */
+  sectionSummaries?: ReadonlyMap<string, InspectorSectionSummary> | undefined;
   /**
    * The tree owner's advisory notes about the component (`BuilderController.notesOf`):
    * each under the box its `target` names, the rest above the sections. Never blocking.
@@ -497,13 +506,58 @@ function modeSectionEntries(group: ModeSettingsGroupView): ModeEntry[] {
   ];
 }
 
+/** How many names a folded section's line shows before it counts the rest. */
+const SUMMARY_NAMES = 2;
+
+/**
+ * What a folded section says after its name: "Set: Label, Description +2" when something in it is
+ * set, else "Holds: Data key, When hidden"; two names at most, then how many more. That line is
+ * hidden from a screen reader, which reads every name in its place, as a list, from text kept off
+ * screen (not a hover title). The count is a part of its own, so a line too long for the heading
+ * cuts the names and keeps the count. Nothing for a section that holds nothing.
+ */
+export function sectionSummaryHtml(
+  summary: InspectorSectionSummary | undefined,
+  words: BuilderTextOptions | undefined
+): string {
+  if (summary === undefined) {
+    return "";
+  }
+  const set = summary.set.length > 0;
+  const names = set ? summary.set : summary.holds;
+  if (names.length === 0) {
+    return "";
+  }
+  const key = set ? "inspector.sectionSummary.set" : "inspector.sectionSummary.holds";
+  const shownNames = names.slice(0, SUMMARY_NAMES).join(builderText("common.sep", undefined, words));
+  const more =
+    names.length > SUMMARY_NAMES
+      ? ` <span class="inspector-section-summary-more">${esc(
+          builderText("inspector.sectionSummary.more", { count: names.length - SUMMARY_NAMES }, words)
+        )}</span>`
+      : "";
+  const read = formatListText([...names], { ...words, type: "conjunction" });
+  // The separator before the read list makes a pause after the section's name.
+  return `<span class="inspector-section-summary" data-section-summary aria-hidden="true"><span class="inspector-section-summary-names">${esc(
+    builderText(key, { names: shownNames }, words)
+  )}</span>${more}</span><span class="inspector-section-summary-full" data-section-summary-full>${esc(
+    `${builderText("common.sep", undefined, words)}${builderText(key, { names: read }, words)}`
+  )}</span>`;
+}
+
 /** A mode's section around its rows; nothing without rows. */
-function modeSectionFrameHtml(mode: string, title: string, open: boolean, rows: readonly string[]): string {
+function modeSectionFrameHtml(
+  mode: string,
+  title: string,
+  open: boolean,
+  rows: readonly string[],
+  summary = ""
+): string {
   if (rows.length === 0) {
     return "";
   }
   return `<details class="inspector-section" data-inspector-section="mode-${esc(mode)}" data-mode-settings="${esc(mode)}"${open ? " open" : ""}>
-      <summary>${esc(title)}</summary>
+      <summary>${esc(title)}${summary}</summary>
       <div class="inspector-section-body">${rows.join("")}</div>
     </details>`;
 }
@@ -739,6 +793,9 @@ export function inspectorEntryHtml(entry: PanelEntry, context: PanelDrawContext)
 /** A group of rows, each drawn by {@link inspectorEntryHtml}, inside what the panel draws around them; see {@link PanelGroup}. */
 export function inspectorGroupHtml(group: PanelGroup, context: PanelDrawContext): string {
   const draw = (entry: PanelEntry): string => inspectorEntryHtml(entry, context);
+  // A folded section says what is inside it after its name; an open one shows its rows instead.
+  const summary = (id: string, open: boolean): string =>
+    open ? "" : sectionSummaryHtml(context.options.sectionSummaries?.get(id), context.words);
   switch (group.kind) {
     case "about": {
       const rows = group.entries.map(draw).join("");
@@ -755,7 +812,10 @@ export function inspectorGroupHtml(group: PanelGroup, context: PanelDrawContext)
       return `<details class="inspector-section" data-inspector-section="${esc(
         section.id
       )}"${section.folded === true ? " data-folded" : ""}${group.open ? " open" : ""}>
-              <summary>${esc(section.title ?? builderText("inspector.properties", undefined, context.words))}</summary>
+              <summary>${esc(section.title ?? builderText("inspector.properties", undefined, context.words))}${summary(
+                section.id,
+                group.open
+              )}</summary>
               <div class="inspector-section-body">
               ${rows.join("\n")}
               ${pointer}
@@ -763,12 +823,21 @@ export function inspectorGroupHtml(group: PanelGroup, context: PanelDrawContext)
             </details>`;
     }
     case "formSection":
-      return formSectionHtml(group.id, group.title, group.open, [
-        ...(group.id === "identity" ? [identityLeadHtml(context.words)] : []),
-        ...group.entries.map(draw)
-      ]);
+      return formSectionHtml(
+        group.id,
+        group.title,
+        group.open,
+        [...(group.id === "identity" ? [identityLeadHtml(context.words)] : []), ...group.entries.map(draw)],
+        summary(group.id, group.open)
+      );
     case "modeSection":
-      return modeSectionFrameHtml(group.mode, group.title, group.open, group.entries.map(draw));
+      return modeSectionFrameHtml(
+        group.mode,
+        group.title,
+        group.open,
+        group.entries.map(draw),
+        summary(`mode-${group.mode}`, group.open)
+      );
     case "styleOptions":
       return styleOptionsFrameHtml(group.label, group.entries.map(draw));
     case "rules":

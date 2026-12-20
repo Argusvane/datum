@@ -158,6 +158,9 @@ The filter's own lines are builder texts too:
 - `inspector.setOnly.countNotApplied.one` and `inspector.setOnly.countNotApplied.other`: "{count} set, includes {notApplied} not applied".
 - `inspector.setOnly.none`: "Nothing set yet."
 - `inspector.setOnly.lookedIn`: "Looked at what is set on {tabs}.", when the filter's text finds nothing among what is set.
+- `inspector.sectionSummary.set`: "Set: {names}", after a folded section's name when something in it is set.
+- `inspector.sectionSummary.holds`: "Holds: {names}", after a folded section's name when nothing in it is.
+- `inspector.sectionSummary.more`: "+{count}", after the two names shown: how many more. A heading too narrow for the line cuts the names, not this. A screen reader gets every name instead, as a list.
 
 ## Driving the builder from the page
 

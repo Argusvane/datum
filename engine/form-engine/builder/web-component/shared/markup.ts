@@ -26,11 +26,18 @@ export const esc = escapeHtml;
 /**
  * One of the Form panel's own sections after the form's (Identity, Formulas, Browser assistants):
  * a folding section under its heading, its rows one under another. `id` names it to the panel
- * (`data-inspector-section`), which remembers it folded.
+ * (`data-inspector-section`), which remembers it folded. `summary` is what the heading says after
+ * its name while folded (`sectionSummaryHtml`).
  */
-export function formSectionHtml(id: string, title: string, open: boolean, rows: readonly string[]): string {
+export function formSectionHtml(
+  id: string,
+  title: string,
+  open: boolean,
+  rows: readonly string[],
+  summary = ""
+): string {
   return `<details class="inspector-section" data-inspector-section="${esc(id)}"${open ? " open" : ""}>
-      <summary>${esc(title)}</summary>
+      <summary>${esc(title)}${summary}</summary>
       <div class="inspector-section-body">
         ${rows.join("\n        ")}
       </div>

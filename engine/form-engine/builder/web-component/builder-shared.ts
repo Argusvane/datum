@@ -125,6 +125,7 @@ export {
   aboutRowsOf,
   hiddenPartChoices,
   sectionDrawn,
+  sectionSummaryHtml,
   styleOptionRows,
   styleOptionsHtml,
   type InspectorFooterOptions,

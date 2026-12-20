@@ -1071,6 +1071,12 @@ const EN = {
   "inspector.setOnly.countNotApplied.other": "{count} set, includes {notApplied} not applied",
   "inspector.setOnly.none": "Nothing set yet.",
   "inspector.setOnly.lookedIn": "Looked at what is set on {tabs}.",
+  // A folded section's line after its name: what in it is set, else what it holds. {names} is
+  // two names at most, shown; a screen reader gets every name, as a list. "more" follows the
+  // names with how many others there are, and is kept when a narrow heading cuts the names.
+  "inspector.sectionSummary.set": "Set: {names}",
+  "inspector.sectionSummary.holds": "Holds: {names}",
+  "inspector.sectionSummary.more": "+{count}",
   // The everyday words the filter finds a setting by besides its name: comma-separated, short.
   "inspector.keywords.id": "rename, key, name",
   "inspector.keywords.dataKey": "rename, id, name",

@@ -1334,6 +1334,29 @@ export const PROPERTIES_STYLES = `
   .inspector-section[open] > summary::before, .rule[open] > summary::before { transform: rotate(45deg); }
   .inspector-section-body { padding: var(--db-space-1) 0 var(--db-space-2); }
   /*
+   * A section's heading stays at the top of the scrolling body while its section is in view, on
+   * the panel's own ground so no row shows through it, and under the menus and dialogs (z-index 1,
+   * below the popover layer; the dialogs are in the top layer). The next section's heading pushes
+   * it away. Moving focus back up into a box under it scrolls the box clear (scroll-padding): the
+   * heading is 44px at most.
+   */
+  .inspector-body { scroll-padding-top: calc(44px + var(--db-space-2)); }
+  .inspector-section > summary { position: sticky; top: 0; z-index: 1; background: var(--db-surface); }
+  /*
+   * A folded section says what is inside after its name: quiet, smaller, on the name's line, cut
+   * with an ellipsis rather than wrapping the heading. The ellipsis cuts the names, never the "+N"
+   * after them. A screen reader reads the whole list from the off-screen text beside it instead.
+   */
+  .inspector-section > summary:has(> .inspector-section-summary) { white-space: nowrap; }
+  .inspector-section-summary {
+    display: flex; gap: .3em; min-width: 0;
+    font-size: var(--db-text-xs); font-weight: 400; letter-spacing: normal; color: var(--db-ink-subtle);
+  }
+  .inspector-section-summary-names { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  .inspector-section-summary-more { flex: none; }
+  .inspector-section-summary-full { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+  .inspector-section[open] > summary > :is(.inspector-section-summary, .inspector-section-summary-full) { display: none; }
+  /*
    * What a search finds: a group per run of one tab's section, under the muted heading
    * "Tab · Section", like a section's own; and the line that opens what only choices or help hold.
    */
@@ -1564,6 +1587,36 @@ export const PROPERTIES_STYLES = `
   :host([data-floating]) .inspector-body > * { flex: none; margin: 0; padding: var(--db-space-3) var(--db-space-4); }
   :host([data-floating]) .inspector-body > .inspector-section { border-top: var(--db-border-w) solid var(--db-line-card); padding-block: 0; }
   :host([data-floating]) .inspector-section > summary { min-block-size: 44px; }
+  /*
+   * Each section is a card, so an open one's heading carries the card's top edge and corners: it
+   * spans the card's border box, over the card's own top and side lines, and looks the same at
+   * rest. Stuck, it is the top of the card, wherever the card has scrolled to. Its bottom margin
+   * (given back to the rows under it) stops it a corner's height short of the card's bottom, so
+   * the card's rounded foot shows as the next section pushes it away. The body's corners are cut
+   * to the cards' at its top, so the card under a stuck heading shows nothing past its corners.
+   */
+  :host([data-floating]) .inspector-section[open] > summary {
+    min-block-size: calc(44px + var(--db-border-w));
+    margin: calc(-1 * var(--db-border-w)) calc(-1 * (var(--db-space-4) + var(--db-border-w))) var(--db-radius-xl);
+    padding-inline: var(--db-space-4);
+    border: var(--db-border-w) solid var(--db-line-card); border-bottom: 0;
+    border-radius: var(--db-radius-xl) var(--db-radius-xl) 0 0;
+  }
+  :host([data-floating]) .inspector-section[open] > .inspector-section-body { margin-top: calc(-1 * var(--db-radius-xl)); }
+  :host([data-floating]) .inspector-body:has(> .inspector-section[open]) {
+    --corner: var(--db-radius-xl);
+    mask-image:
+      linear-gradient(#000, #000), linear-gradient(#000, #000),
+      radial-gradient(circle at 100% 100%, #000 calc(var(--corner) - .5px), transparent var(--corner)),
+      radial-gradient(circle at 0 100%, #000 calc(var(--corner) - .5px), transparent var(--corner));
+    mask-position:
+      0 var(--corner), calc(var(--db-space-2) + var(--corner)) 0,
+      var(--db-space-2) 0, calc(100% - var(--db-space-2)) 0;
+    mask-size:
+      100% calc(100% - var(--corner)), calc(100% - 2 * (var(--db-space-2) + var(--corner))) var(--corner),
+      var(--corner) var(--corner), var(--corner) var(--corner);
+    mask-repeat: no-repeat;
+  }
   /* A search's groups are cards like the sections, its help line a card that opens the cards under it. */
   :host([data-floating]) .inspector-body > :is(.inspector-found, .inspector-found-more) { border-top: var(--db-border-w) solid var(--db-line-card); padding-block: 0; }
   :host([data-floating]) .inspector-found-heading, :host([data-floating]) .inspector-found-more { min-block-size: 44px; }
