@@ -74,7 +74,10 @@ export const RULE_DESCRIPTORS: readonly RuleDescriptor[] = [
   {
     key: "value",
     label: "Calculated value",
-    description: "Recomputes the value from other fields. The author cannot type over it.",
+    // Where the browser runs it, the field is read-only (`RulesSemanticStateResolver`); one scoped
+    // to the server is no rule in the browser, and its field stays editable there.
+    description:
+      "Works the value out from its formula, again as the answers change. Where the rule runs in the browser, the person filling the form cannot type over it.",
     kind: "value"
   },
   {

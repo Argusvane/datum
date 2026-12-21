@@ -250,7 +250,7 @@ A form component carries its own PDF settings in `configuration.pdf`.
 | Key | Meaning |
 |---|---|
 | `rendition` | The rendition this component takes unless a layout says otherwise |
-| `exclude` | Leave the component out of every PDF |
+| `exclude` | Draw no field or table cell for the component in a generated layout. A template layout's mapping and a placeholder still write its answer |
 | `attach` | For a file upload: embed its files in the PDF. See [Attachments](/pdf#attachments) |
 
 ## Placeholders

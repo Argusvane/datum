@@ -7,7 +7,7 @@ import type {
 import type { ComponentNode } from "../../core/schema/types.js";
 import { resolveLocalizedText } from "../../core/localization/localized-text.js";
 import { parseInlineOptions, type InlineOption } from "../../core/schema/inline-options.js";
-import { readSourceId } from "../../core/schema/data-source-capability.js";
+import { ANSWERS_FREE_PROPERTY_PATH, readSourceId } from "../../core/schema/data-source-capability.js";
 import { readFormChromeParts, type FormChromePart, type FormChromeRegion } from "../../core/schema/form-chrome.js";
 import { frameOptions as builtinFrameOptions, type FrameOption } from "../../render/live/datum/frames.js";
 import {
@@ -570,7 +570,16 @@ const DEFAULT_FIELDS: PropertyEditorField[] = [
  */
 const FORM_ROOT_FIELDS: PropertyEditorField[] = [
   { id: "title", type: "localized-text", propertyPath: "title", label: "Form title" },
-  { id: "description", type: "localized-text", propertyPath: "description", label: "Description" },
+  // The form's description is drawn only by a header or footer part that names it (`form-description`
+  // in `render/live/chrome.ts`), the form's own chrome or the site's.
+  {
+    id: "description",
+    type: "localized-text",
+    propertyPath: "description",
+    label: "Description",
+    description:
+      "Shown on the form only where a header or footer, the form's or the site's, holds a Form description part."
+  },
   // The form's own validation text per code (`configuration.messages`): what every
   // field shows for a code unless it, or a container around it, words that code itself.
   {
@@ -885,7 +894,7 @@ function naturalSectionFor(field: PropertyEditorField, nodeType?: string): strin
 }
 
 /*
- * What the model says beyond the fields. Three pure
+ * What the model says beyond the fields. Four pure
  * functions over the component as edited (`BuilderController.editedNode`, drafts applied), each
  * taking the builder's text options (`BuilderWords.options()`) for its sentences:
  *
@@ -898,6 +907,8 @@ function naturalSectionFor(field: PropertyEditorField, nodeType?: string): strin
  *    `warnings` (omitted when empty).
  *  - `inspectorHints(node, words?)` -> [{ fieldId, message }]: a rule calculates the answer.
  *    Also on the model as `hints` (omitted when empty).
+ *  - `inspectorClashNotes(node, words?)` -> [{ fieldId, message }]: two settings that clash, each
+ *    note under the box it is about. Advice only, and not on the model: the panel draws it.
  *
  * The Number component's Minimum and Maximum are fields of the model itself (stored at `min` and
  * `max`, the keys the validator reads, `kernelAnswerBounds`); an emptied box removes the key.
@@ -1029,6 +1040,56 @@ export function inspectorHints(node: ComponentNode, words?: BuilderTextOptions):
     hints.push({ fieldId: PATTERN_PRESET_PATH, message: builderText(suggested.suggestKey, undefined, words) });
   }
   return hints;
+}
+
+/** Whether a rule is on: text that says something, or an expression stored as an object. */
+function ruleIsOn(source: unknown): boolean {
+  const text = ruleText(source);
+  return text === undefined ? source !== null && typeof source === "object" : text.trim() !== "";
+}
+
+/** Whether a configuration's text says something (a localized text is a string in the default language). */
+function textIsSet(raw: unknown): boolean {
+  return typeof raw === "string" && raw.trim() !== "";
+}
+
+/**
+ * Advice for the author when two settings clash, each under the box it is about (`fieldId`, a
+ * property path or `rules:<key>`): never a problem, never counted, never holding Apply back, and
+ * not a warning about the label, so the assistant's checks do not report it.
+ *
+ *  - Disabled ticked with an "Enabled when" rule on: wherever the rule runs (the browser's
+ *    `RulesSemanticStateResolver`, the server's `kernelResolveSemanticState`) it sets `disabled`
+ *    from what it says, in place of the tick. Under Disabled and under the rule.
+ *  - Hide label ticked with a placeholder and no description: the label is drawn visually hidden,
+ *    the description would stay on screen, and the placeholder goes once there is an answer (a
+ *    box's `placeholder`, a select's empty option). Under the Placeholder and under Hide label.
+ *  - "Answers may be free text" ticked with no data source: only a named source's answers are
+ *    freed (`kernelOptionChoiceOf` sets `free` beside a `sourceId` alone). Under the switch.
+ */
+export function inspectorClashNotes(node: ComponentNode, words?: BuilderTextOptions): InspectorNotice[] {
+  const configuration = asRecord(node.configuration);
+  const rules = asRecord(node.rules);
+  const notes: InspectorNotice[] = [];
+  if (configuration.disabled === true && ruleIsOn(rules.enabledWhen)) {
+    const message = builderText("inspector.clash.disabledByRule", undefined, words);
+    notes.push({ fieldId: "disabled", message }, { fieldId: "rules:enabledWhen", message });
+  }
+  if (
+    configuration.hideLabel === true &&
+    textIsSet(configuration.placeholder) &&
+    !textIsSet(configuration.description)
+  ) {
+    const message = builderText("inspector.clash.placeholderOnly", undefined, words);
+    notes.push({ fieldId: "placeholder", message }, { fieldId: "hideLabel", message });
+  }
+  if (asRecord(configuration.data).answersFree === true && readSourceId(configuration) === undefined) {
+    notes.push({
+      fieldId: ANSWERS_FREE_PROPERTY_PATH,
+      message: builderText("inspector.clash.freeWithoutSource", undefined, words)
+    });
+  }
+  return notes;
 }
 
 /*

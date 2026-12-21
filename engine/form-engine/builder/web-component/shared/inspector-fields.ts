@@ -323,7 +323,8 @@ export function fieldErrorHtml(target: string, message: string): string {
  */
 export interface InspectorNoteView {
   message: string;
-  severity?: "error" | "warning" | undefined;
+  /** How it is drawn: `info` is the quiet look of advice (a clash of two settings). Default `warning`. */
+  severity?: "error" | "warning" | "info" | undefined;
 }
 
 /** The DOM id of the `index`th note under the box at `target`. */

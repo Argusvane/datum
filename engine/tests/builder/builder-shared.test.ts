@@ -1398,7 +1398,7 @@ describe("ID and Saves to help", () => {
     children: { content: [] }
   };
 
-  it("gives the ID box a ? whose note says the id is form-wide and how Saved as relates", () => {
+  it("gives the ID box a ? whose note says the id is form-wide and how Saves to relates", () => {
     const html = propertiesPanelHtml(model, field, baseOptions);
     expect(html).toContain('<label for="prop-id"><strong>ID</strong></label>');
     expect(html).toMatch(
@@ -1409,7 +1409,7 @@ describe("ID and Saves to help", () => {
     );
     expect(html).toContain('<p class="property-help" id="prop-id-help" hidden>');
     expect(html).toContain("no two components can share one, even inside different containers");
-    expect(html).toContain("If so, the Saved as line shows where.");
+    expect(html).toContain("If so, the Saves to line shows where.");
   });
 
   it("keeps a problem under the ID box, which names both the note and the problem", () => {

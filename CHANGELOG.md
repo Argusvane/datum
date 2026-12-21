@@ -12,6 +12,14 @@ release across npm, Maven Central and PyPI. 0.1.0, 0.2.0, 0.3.0 and 0.4.0 are pu
 
 ### Added
 
+- Builder: the properties panel notes two settings that work against each other, in a quiet line under the box,
+  which the box is described by. Disabled ticked while an "Enabled when" rule is on: "An “Enabled when” rule is on:
+  wherever it runs, it decides instead of the Disabled tick.", under Disabled and under the rule on the Logic tab.
+  Hide label ticked with a Placeholder and no Description: "With the label hidden, the placeholder is the only
+  prompt on screen, and it goes once there is an answer.", under both. Answers may be free text ticked with no data source set: "No
+  data source is set, so nothing is freed: the answer is checked as if this were off." Each note follows the edit as
+  you type and goes with Discard. A note is advice, not a problem: Apply goes ahead, the footer does not count it,
+  and the assistant's `check_form` does not report it. `inspectorClashNotes(node)` returns them.
 - Builder: a select's choices can say what they do. A choice in a component's property editor takes a
   `description` (`PropertyEditorChoice.description`, translated as its label is). The inspector and the Print
   workspace's card show the chosen choice's sentence in a quiet line under the box, which the box is described by;
@@ -50,6 +58,17 @@ release across npm, Maven Central and PyPI. 0.1.0, 0.2.0, 0.3.0 and 0.4.0 are pu
 
 ### Changed
 
+- Builder: more settings say what they do under their "?": Description, Placeholder, Required, CSS classes, an
+  HTML block's Tag, a container's Hide label and Disabled, a data grid's Description, Add, Remove and Reorder rows
+  buttons, and the form's Description. Disabled says that an "Enabled when" rule decides instead of the tick
+  wherever the rule runs (it said "Always disabled"); the same sentence is in the GC Design System, Ontario, Québec
+  and Alberta bindings. A data grid's Layout no longer repeats its choices and no longer says the table depends on
+  the form's width (the grid's own width decides). Shown has no help of its own; its choices say what each does.
+  Leave out of PDFs says a generated PDF draws no field for it, that a template layout's mapping and a placeholder
+  still write its answer, and points to On paper for printing from the browser (it said "Never printed"). Note on
+  paper says it prints only when When a rule hides it is Always. Calculated value says the person filling the form,
+  not the author, cannot type over it, and only where the rule runs in the browser. The ID's help names the Saves to
+  line by its name (it said "Saved as").
 - Builder: a select's choices are named in a few words, and what each does is the sentence under the box. "When a
   rule hides it" offers Always (was "Always, with a note while a rule hides it"); PDF rendition offers Default, Text,
   Field, Ruled, Check mark, Checklist and Image (each was the name, a dash and what it draws); Keyboard offers None

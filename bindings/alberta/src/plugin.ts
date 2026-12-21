@@ -62,7 +62,11 @@ const fieldCapabilities = (): CapabilityDefinition[] => [
   words("description", "Description"),
   words("tooltip", "Tooltip", "Shown with the description, as the Alberta Design System has no hover help on a field."),
   flag("required", "Required"),
-  flag("disabled", "Disabled", "Always disabled. Use a rule's “Enabled when” for a conditional one."),
+  flag(
+    "disabled",
+    "Disabled",
+    "The person cannot use it. An “Enabled when” rule decides instead of this tick wherever the rule runs, so use one for something disabled only sometimes."
+  ),
   text("dataKey", "Data key", "The name this answer is stored under in the submitted data. Blank uses the ID."),
   text("cssClass", "CSS classes", "Space-separated class names, added to this component's element.")
 ];

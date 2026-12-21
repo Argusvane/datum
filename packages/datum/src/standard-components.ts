@@ -139,6 +139,9 @@ function htmlDefinition(): ComponentDefinition {
           type: "select",
           propertyPath: "tag",
           label: "Tag",
+          // The element the content is drawn in (`datumHtml`): a heading tag is a heading of the page.
+          description:
+            "The element the content is wrapped in. h1 to h6 make it a heading, which screen readers list among the page's headings.",
           choices: HTML_BLOCK_TAGS.map((tag) => ({ value: tag, label: tag }))
         },
         {
@@ -358,13 +361,43 @@ function buttonDefinition(): ComponentDefinition {
 
 /**
  * The CSS-classes editor, restated by every container below: `replace` mode drops the
- * capability-supplied fields, so each of these editors has to ask for it by name.
+ * capability-supplied fields, so each of these editors has to ask for it by name. It says what the
+ * field's own editor says.
  */
 const CSS_CLASS_FIELD = {
   id: "cssClass",
   type: "text",
   propertyPath: "cssClass",
-  label: "CSS classes"
+  label: "CSS classes",
+  description: "Space-separated class names, added to this component's element."
+} as const;
+
+/**
+ * A container's Hide label: its legend or heading drawn visually hidden and kept in the markup
+ * (`datum-form__visually-hidden` in `groups.ts`, `grid.ts`, `steps.ts`), so it is still read, and
+ * hidden on paper with it. A PDF draws no heading for it (`readLabel` in `default-layout.ts`,
+ * `renderSection` and `bindingOptions` in `pdf-render-model.ts`).
+ */
+const CONTAINER_HIDE_LABEL_FIELD = {
+  id: "hideLabel",
+  type: "boolean",
+  propertyPath: "hideLabel",
+  label: "Hide label",
+  description: "Hides the heading, on paper and in a PDF too. Screen readers still read it on the form."
+} as const;
+
+/**
+ * A container's Disabled: a component is disabled when it or any container around it is
+ * (`computeEffectiveNodeState`), and the container's own "Enabled when" replaces its tick where the
+ * rule runs, as a field's does.
+ */
+const CONTAINER_DISABLED_FIELD = {
+  id: "disabled",
+  type: "boolean",
+  propertyPath: "disabled",
+  label: "Disabled",
+  description:
+    "Everything inside is disabled too, whatever its own setting. An “Enabled when” rule decides instead of this tick wherever the rule runs, so use one for a group disabled only sometimes."
 } as const;
 
 /**
@@ -374,11 +407,11 @@ const CSS_CLASS_FIELD = {
  */
 const CONTAINER_LEAD_FIELDS = [
   { id: "label", type: "localized-text", propertyPath: "label", label: "Label" },
-  { id: "hideLabel", type: "boolean", propertyPath: "hideLabel", label: "Hide label" }
+  CONTAINER_HIDE_LABEL_FIELD
 ] as const;
 
 const CONTAINER_TAIL_FIELDS = [
-  { id: "disabled", type: "boolean", propertyPath: "disabled", label: "Disabled" },
+  CONTAINER_DISABLED_FIELD,
   CSS_CLASS_FIELD,
   // How the group prints from the live form: a section a rule shows, printed with its note.
   ...PRINT_OPTION_FIELDS
@@ -457,7 +490,7 @@ function gridDefinition(): ComponentDefinition {
       mode: "replace",
       fields: [
         { id: "label", type: "localized-text", propertyPath: "label", label: "Label" },
-        { id: "hideLabel", type: "boolean", propertyPath: "hideLabel", label: "Hide label" },
+        CONTAINER_HIDE_LABEL_FIELD,
         {
           id: "columns",
           type: "text",
@@ -533,14 +566,23 @@ function dataGridDefinition(): ComponentDefinition {
       mode: "replace",
       fields: [
         { id: "label", type: "localized-text", propertyPath: "label", label: "Label" },
-        { id: "hideLabel", type: "boolean", propertyPath: "hideLabel", label: "Hide label" },
-        { id: "description", type: "localized-text", propertyPath: "description", label: "Description" },
+        CONTAINER_HIDE_LABEL_FIELD,
+        // Drawn under the legend, and named by the grid's `aria-describedby`, only when the grid has one (`grid.ts`).
+        {
+          id: "description",
+          type: "localized-text",
+          propertyPath: "description",
+          label: "Description",
+          description:
+            "Shown under the grid's label and read out with the grid by screen readers. A grid with no label does not show it."
+        },
         {
           id: "layout",
           type: "select",
           propertyPath: "layout",
           label: "Layout",
-          description: "Automatic draws a table where the form is wide enough and a stack of rows where it is not.",
+          // Each choice says what it draws; what none says is the binding's part (`GridAdapter.layouts`).
+          description: "A design system that draws no table stacks the rows, whatever is chosen here.",
           defaultValue: "auto",
           choices: DATA_GRID_LAYOUTS.map((layout) => ({ value: layout, ...DATA_GRID_LAYOUT_CHOICES[layout] }))
         },
@@ -568,7 +610,15 @@ function dataGridDefinition(): ComponentDefinition {
           label: "Row heading",
           description: "Blank: Row {{n}}. Write {{n}} where the row's number goes, as in Applicant {{n}}."
         },
-        { id: "canAdd", type: "boolean", propertyPath: "canAdd", label: "Add rows", defaultValue: true },
+        // The row buttons as `presentation-tree.ts` offers them: Add greys at the maximum, Remove at the minimum.
+        {
+          id: "canAdd",
+          type: "boolean",
+          propertyPath: "canAdd",
+          label: "Add rows",
+          description: "An Add button under the grid, greyed once it holds Maximum rows.",
+          defaultValue: true
+        },
         {
           id: "addLabel",
           type: "localized-text",
@@ -576,7 +626,14 @@ function dataGridDefinition(): ComponentDefinition {
           label: "Add button label",
           description: "Blank: Add row."
         },
-        { id: "canRemove", type: "boolean", propertyPath: "canRemove", label: "Remove rows", defaultValue: true },
+        {
+          id: "canRemove",
+          type: "boolean",
+          propertyPath: "canRemove",
+          label: "Remove rows",
+          description: "A Remove button on each row, greyed while the grid holds no more than Minimum rows.",
+          defaultValue: true
+        },
         {
           id: "removeLabel",
           type: "localized-text",
@@ -584,7 +641,14 @@ function dataGridDefinition(): ComponentDefinition {
           label: "Remove button label",
           description: "Blank: Remove."
         },
-        { id: "canReorder", type: "boolean", propertyPath: "canReorder", label: "Reorder rows", defaultValue: false },
+        {
+          id: "canReorder",
+          type: "boolean",
+          propertyPath: "canReorder",
+          label: "Reorder rows",
+          description: "Move up and Move down buttons on each row.",
+          defaultValue: false
+        },
         {
           id: "minRows",
           type: "number",
@@ -626,7 +690,7 @@ function dataGridDefinition(): ComponentDefinition {
         },
         // Its rows are answers: what the submitted data holds for them while the grid is hidden.
         HIDDEN_VALUE_FIELD,
-        { id: "disabled", type: "boolean", propertyPath: "disabled", label: "Disabled" },
+        CONTAINER_DISABLED_FIELD,
         CSS_CLASS_FIELD,
         ...PRINT_OPTION_FIELDS
       ]
@@ -753,7 +817,7 @@ function dataContainerDefinition(): ComponentDefinition {
       mode: "replace",
       fields: [
         { id: "label", type: "localized-text", propertyPath: "label", label: "Label" },
-        { id: "hideLabel", type: "boolean", propertyPath: "hideLabel", label: "Hide label" },
+        CONTAINER_HIDE_LABEL_FIELD,
         {
           id: "scopeData",
           type: "boolean",

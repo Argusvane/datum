@@ -1509,6 +1509,8 @@ ${CHOICE_HELP_STYLES}
   /* With a description the row has a third child, the help text; it spans under both. */
   .property-row--help:has(> input[type="checkbox"]) { row-gap: var(--db-space-1); }
   .property-row--help:has(> input[type="checkbox"]) > .property-help { grid-column: 1 / -1; }
+  /* A note under a checkbox (Disabled while a rule decides instead) spans under both too, not in the box's column. */
+  .property-row:has(> input[type="checkbox"]) > .field-note { grid-column: 1 / -1; }
   .locale-hint { margin: 0 0 var(--db-space-2); font-size: var(--db-text-sm); color: var(--db-ink-muted); }
   /* The pointer line under a component's texts: coverage in words, then the way to Languages. */
   .translation-pointer { display: flex; flex-wrap: wrap; align-items: center; gap: var(--db-space-2); margin: var(--db-space-2) 0 0; font-size: var(--db-text-sm); color: var(--db-ink-muted); }

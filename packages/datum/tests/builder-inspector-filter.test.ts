@@ -163,12 +163,12 @@ describe("the inspector's filter on a component", () => {
       ["Style · Presentation", ["Hide label"]]
     ]);
     expect(foundByHelp(root)).toEqual([
-      ["Field · Content", ["Prefix", "Suffix"]],
+      ["Field · Content", ["Placeholder", "Prefix", "Suffix"]],
       ["Style · PDF", ["PDF rendition"]]
     ]);
     // The line counts the rows drawn under it; the folded line counts its own.
     expect(status(root).textContent).toBe("2 settings match");
-    expect(moreLine(root)!.textContent).toBe("Also in choices or help (3)");
+    expect(moreLine(root)!.textContent).toBe("Also in choices or help (4)");
     expect(duplicateIds(root)).toEqual([]);
 
     filterBy(root, "");

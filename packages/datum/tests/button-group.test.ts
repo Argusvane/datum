@@ -64,7 +64,15 @@ describe("the standard button-group definition", () => {
     });
     expect(group.propertyEditor).toEqual({
       mode: "replace",
-      fields: [{ id: "cssClass", type: "text", propertyPath: "cssClass", label: "CSS classes" }]
+      fields: [
+        {
+          id: "cssClass",
+          type: "text",
+          propertyPath: "cssClass",
+          label: "CSS classes",
+          description: "Space-separated class names, added to this component's element."
+        }
+      ]
     });
     const types = standardComponentTypes().map((entry) => entry.type);
     expect(standardComponentTypes()).toContainEqual({ type: "button-group", label: "Button group" });

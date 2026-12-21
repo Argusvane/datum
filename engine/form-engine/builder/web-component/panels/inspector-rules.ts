@@ -52,7 +52,7 @@ import { holdsData } from "../../../core/tree/data-scope.js";
 import { extractDependencies } from "../../../core/rules/dependencies/dependency-extractor.js";
 import type { RulesWorkingState } from "./inspector-shared.js";
 import type { InspectorInternals } from "./inspector-shared.js";
-import { refreshFooterLive } from "./inspector-problems.js";
+import { clashNotesOf, refreshFooterLive } from "./inspector-problems.js";
 import { loadChunk } from "../../retrying-import.js";
 import { attrSelector, cssAttrValue } from "../shared/selectors.js";
 
@@ -693,6 +693,13 @@ export function ruleNotes(
       }
     }
   }
+  // Where the rule clashes with a setting (an "Enabled when" over a Disabled tick): advice, in its quiet look.
+  for (const note of clashNotesOf(panel, nodeId)) {
+    if (note.fieldId.startsWith("rules:")) {
+      const key = note.fieldId.slice("rules:".length);
+      notes.set(key, [...(notes.get(key) ?? []), { message: note.message, severity: "info" }]);
+    }
+  }
   return notes;
 }
 
@@ -744,6 +751,33 @@ export function refreshRuleLive(panel: InspectorInternals, nodeId: string, key: 
     }
   }
   refreshFooterLive(panel, nodeId);
+}
+
+/**
+ * After a discard, puts each formula box that still shows text typed live back to what the paint
+ * wrote, with the editor over it and what the rule says under it. A keystroke in a formula box
+ * paints nothing (refreshRuleLive), so the discard repaints markup equal to the last written and
+ * writeMarkup skips the DOM: the box, its editor and its notes (a clash note the typing took away)
+ * would keep the discarded text's. The markup's text is the painted rule, which the draft holds again.
+ */
+export function syncRulesToPainted(panel: InspectorInternals): void {
+  const nodeId = panel.subjectId();
+  if (nodeId === undefined) {
+    return;
+  }
+  for (const box of panel.root.querySelectorAll<HTMLTextAreaElement>("textarea[data-rule-formula]")) {
+    const painted = box.defaultValue;
+    const key = box.dataset.rule ?? "";
+    const editor = panel.formulaEditors.get(key)?.editor;
+    // The editor over the box is what the author typed in; a paint between can leave the hidden box
+    // at the painted text while the editor still shows the discarded one, so both are compared.
+    if (box.value === painted && (editor === undefined || editor.getText() === painted)) {
+      continue;
+    }
+    box.value = painted;
+    editor?.setText(painted);
+    refreshRuleLive(panel, nodeId, key);
+  }
 }
 
 /**

@@ -279,6 +279,38 @@
           }
         },
         {
+          // Disabled ticked while an Enabled when rule is on: the quiet note under Disabled saying the rule decides instead.
+          id: "inspector-clash-note",
+          label: "A field selected, the note under Disabled while an Enabled when rule is on",
+          definition: (base) => {
+            const form = structuredClone(base);
+            const field = form.root.children.content.find((node) => node.id === "fullName");
+            field.configuration.disabled = true;
+            field.rules = { ...field.rules, enabledWhen: 'country = "CA"' };
+            return form;
+          },
+          apply: async (el) => {
+            el.builder.activeController.select("fullName");
+            const root = () => el.builder.shadowRoot.querySelector("datum-builder-properties")?.shadowRoot;
+            const box = await wait(() => root()?.querySelector('input[data-prop="disabled"]'));
+            const inspector = root();
+            const section = box.closest("details");
+            if (section) section.open = true;
+            const note = await wait(() => box.closest(".property-row")?.querySelector('.field-note[data-severity="info"]'));
+            note.scrollIntoView({ block: "center" });
+            // Nothing cut in two at the body's top edge, nor under the heading stuck there.
+            const body = inspector.querySelector(".inspector-body");
+            const top = body.getBoundingClientRect().top;
+            for (let pass = 0; pass < 4; pass += 1) {
+              clearStuckHeading(body, { getBoundingClientRect: () => ({ bottom: top }) });
+              const stuck = [...body.querySelectorAll("details > summary")].find((summary) => Math.abs(summary.getBoundingClientRect().top - top) < 1);
+              if (stuck) clearStuckHeading(body, stuck);
+            }
+            await frame();
+            return (box.getAttribute("aria-describedby") ?? "").split(" ").includes(note.id);
+          }
+        },
+        {
           // The ⋯ menu open while all help is on: Edit JSON, and Show all help ticked.
           id: "inspector-more-menu",
           label: "A field selected, its ⋯ menu open, Show all help ticked",
@@ -1161,6 +1193,8 @@
         const content = inspector.querySelector('details[data-inspector-section="content"] > summary');
         // Data's card starts a little past the middle of the body.
         body.scrollTop += data.getBoundingClientRect().top - (body.getBoundingClientRect().top + 0.55 * body.clientHeight);
+        // Nothing cut in two at the body's top edge either, where Content's settings scroll away under its heading.
+        clearStuckHeading(body, { getBoundingClientRect: () => ({ bottom: body.getBoundingClientRect().top }) });
         clearStuckHeading(body, content);
         await frame();
         return Math.abs(content.getBoundingClientRect().top - body.getBoundingClientRect().top) < 1;

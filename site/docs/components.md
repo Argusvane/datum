@@ -35,7 +35,7 @@ These are keys of the component's `configuration`. The inspector offers the ones
 | `placeholder` | text | none | Ghost text in an empty box. Text, text area, number and select. |
 | `required` | yes or no | off | The field must have an answer. For a checkbox, ticked. |
 | `hideLabel` | yes or no | off | Hides the label visually. It stays the field's accessible name. |
-| `disabled` | yes or no | off | Always disabled. A rule's `enabledWhen` does it conditionally. |
+| `disabled` | yes or no | off | The person cannot use it. A rule's `enabledWhen` decides instead of this wherever the rule runs, so use one for a field disabled only sometimes. |
 | `minLength`, `maxLength` | number | none | Fewest and most characters of text and text area. A character is a code point, so an emoji counts one. A minimum above the maximum is ignored. |
 | `characterCount` | yes or no | off | Shows the characters left. Needs `maxLength`. |
 | `pattern`, `patternMessage` | text | none | A regular expression the whole answer must match, and the message when it does not. |
@@ -148,7 +148,7 @@ Tabs are `"tabs": [{ "id": "tab_1", "label": "First" }, { "id": "tab_2", "label"
 
 | Setting | Meaning |
 |---|---|
-| `layout` | `auto` (a table where the form is wide enough, stacked rows where it is not), `table` or `stacked`. |
+| `layout` | `auto` (a table where the grid is wide enough, stacked rows where it is not), `table` or `stacked`. A design system that draws no table stacks the rows whatever is set. |
 | `minRows`, `maxRows` | Fixed bounds. `minRows` defaults to 0 and counts only the rows that hold an answer, one `required` would accept (blank text and an unticked box are none); `maxRows` counts every row, an empty one included. A `maxRows` below `minRows` reads as `minRows`. A grid with no `maxRows` holds at most 500 rows. A formula under `rules.minRows` or `rules.maxRows` can work either out from other answers. |
 | `initialRows` | Empty rows the form opens with when the grid has no entries yet. Default 1, held between `minRows` and `maxRows`. They do not count toward `minRows` until they are filled in. |
 | `canAdd`, `canRemove`, `canReorder` | Which row buttons exist. Add and remove default to on, reorder to off. |

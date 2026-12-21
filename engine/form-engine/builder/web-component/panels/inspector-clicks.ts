@@ -14,7 +14,7 @@ import {
   startMessagesEditor,
   startOptionsEditor
 } from "./inspector-options-dialog.js";
-import { handleFormulaFeedbackClick, handleRulesClick, waysOf } from "./inspector-rules.js";
+import { handleFormulaFeedbackClick, handleRulesClick, syncRulesToPainted, waysOf } from "./inspector-rules.js";
 import { startTextEditor } from "./inspector-text-dialog.js";
 import { emptyExpressionState, emptyRulesState, type InspectorInternals } from "./inspector-shared.js";
 import { syncBoxesToPainted } from "./inspector-focus.js";
@@ -294,6 +294,7 @@ function onClick(panel: InspectorInternals, event: Event): void {
     panel.ctrl?.discardDraft(panel.subjectId());
     panel.paint();
     syncBoxesToPainted(panel.root);
+    syncRulesToPainted(panel);
     return;
   }
   if (target.closest("[data-inspector-delete]")) {
