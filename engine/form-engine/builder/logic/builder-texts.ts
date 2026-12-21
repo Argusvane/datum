@@ -931,6 +931,13 @@ const EN = {
     "On paper only is not offered here: this holds an answer, holds something that does, or is a step or tabs, and a person filling the form must see it.",
   "inspector.warn.noLabel": "This field has no label, so nobody (a screen reader included) is told what it asks for.",
   "inspector.warn.untitled": "Give this field a label",
+  // Advice under a box when two settings clash: never a problem, never counted, never in check_form.
+  "inspector.clash.disabledByRule":
+    "An “Enabled when” rule is on: wherever it runs, it decides instead of the Disabled tick.",
+  "inspector.clash.placeholderOnly":
+    "With the label hidden, the placeholder is the only prompt on screen, and it goes once there is an answer.",
+  "inspector.clash.freeWithoutSource":
+    "No data source is set, so nothing is freed: the answer is checked as if this were off.",
   "inspector.hint.calculated": "Calculated by a rule - read-only to the filler",
   // The validation presets: a ready-made Pattern and message, written into the
   // definition only when asked for. The Email keyboard alone validates nothing; it only suggests this.
@@ -968,14 +975,14 @@ const EN = {
   "idHelp.name":
     "This component's name across the whole form. Rules, error messages and PDF layouts refer to it by this ID, so no two components can share one, even inside different containers.",
   "idHelp.collection":
-    "Its entries are stored as a list under the ID too, unless its collection path names another place. If so, the Saved as line shows where.",
+    "Its entries are stored as a list under the ID too, unless its collection path names another place. If so, the Saves to line shows where.",
   "idHelp.scope":
-    "The answers inside it are nested under the ID too, unless it has a Data key or sits inside another container that nests data. If so, the Saved as line shows where.",
+    "The answers inside it are nested under the ID too, unless it has a Data key or sits inside another container that nests data. If so, the Saves to line shows where.",
   "idHelp.data":
-    "Its answer is stored under the ID too, unless it has a Data key or sits inside a container that nests data or a repeating section. If so, the Saved as line shows where.",
+    "Its answer is stored under the ID too, unless it has a Data key or sits inside a container that nests data or a repeating section. If so, the Saves to line shows where.",
   "idHelp.none": "It stores no answer of its own.",
   "savedAsHelp.collection":
-    "Where this section's or data grid's entries are stored in the submitted data, as a list. It is the section's collection path, wherever it sits. The fields inside are stored in each entry, which their Saved as shows as [].",
+    "Where this section's or data grid's entries are stored in the submitted data, as a list. It is the section's collection path, wherever it sits. The fields inside are stored in each entry, which their Saves to shows as [].",
   "savedAsHelp.made":
     "The path joins the keys of the containers above it that nest data, then its own Data key, or its ID when it has none.",
   "savedAsHelp.entry":

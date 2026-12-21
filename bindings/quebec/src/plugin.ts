@@ -77,7 +77,11 @@ const listbox: ComponentDefinition = {
       "Shown with the description: the toolkit's qc-tooltip cannot be used inside the form (see the binding's side-effects notes)."
     ),
     flag("required", "Required"),
-    flag("disabled", "Disabled", "Always disabled. Use a rule's “Enabled when” for a conditional one."),
+    flag(
+      "disabled",
+      "Disabled",
+      "The person cannot use it. An “Enabled when” rule decides instead of this tick wherever the rule runs, so use one for something disabled only sometimes."
+    ),
     text("dataKey", "Data key", "The name this answer is stored under in the submitted data. Blank uses the ID."),
     text("cssClass", "CSS classes", "Space-separated class names, added to this component's element."),
     property("options", { type: "options-editor", label: "Options", description: "The choices this field offers." })

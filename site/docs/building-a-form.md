@@ -114,6 +114,8 @@ A problem is shown under the box it concerns, and the footer summarises them: on
 - Apply is never greyed out for a problem, because a disabled button says nothing. Press it and the builder takes you to the first problem instead of applying, saying "Not saved" and what the problem is.
 - The one exception is a value Apply cannot take at all, such as a pattern that is not a regular expression or a minimum above its maximum. Apply is disabled and the message under the box says why.
 
+A note is not a problem. When two settings work against each other, a quiet line under the box says so: Disabled ticked while an Enabled when rule is on (under Disabled, and under the rule on the Logic tab), Hide label ticked with a Placeholder and no Description, or Answers may be free text ticked with no data source set. It follows the edit as you type and goes with Discard; Apply goes ahead, and the footer does not count it.
+
 ## Undo and redo
 
 Undo and Redo step back and forward through every applied change on the side you are on. The form, each PDF layout and each journey keep a history of their own, and a rename that carried references with it (rules, journeys, layouts, tests) is undone as one step. Ctrl+Z and Ctrl+Shift+Z do the same on the canvas.

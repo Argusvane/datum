@@ -402,7 +402,8 @@ describe("buildInspectorModel", () => {
       expect(input?.description).toContain("On paper only is not offered here");
       // Static content takes it, and a container of only static content too.
       expect(paperChoice(html)?.choices.some((choice) => choice.disabled === true)).toBe(false);
-      expect(paperChoice(html)?.description).not.toContain("not offered");
+      // Each choice says what it does, so Shown has no help of its own where every choice is offered.
+      expect(paperChoice(html)?.description).toBeUndefined();
       const withAnswer: ComponentNode = { ...group, children: { content: [html, node] } };
       const around = buildInspectorModel(withAnswer, [printOptionsCapability], {
         mode: "replace",

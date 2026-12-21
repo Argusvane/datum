@@ -120,7 +120,11 @@ export const descriptionCapability = fieldCapability("description", {
   id: "description",
   type: "localized-text",
   propertyPath: "description",
-  label: "Description"
+  label: "Description",
+  // The markup draws it with the field whatever its label does, and names it in the control's
+  // `aria-describedby` (`descriptionView`, `field-preview.ts`); a tooltip is on hover only. A PDF
+  // draws it only where its theme shows hints (`fields.hints`), so the sentence speaks of the screen.
+  description: "Shown with the field on screen at all times, and read out with it by screen readers."
 });
 
 /**
@@ -141,7 +145,10 @@ export const placeholderCapability = fieldCapability("placeholder", {
   id: "placeholder",
   type: "localized-text",
   propertyPath: "placeholder",
-  label: "Placeholder"
+  label: "Placeholder",
+  // A box's `placeholder` attribute; a select's empty option, shown while no option is the answer.
+  description:
+    "Shown in the empty box, or in a dropdown while nothing is chosen, and gone once there is an answer: it cannot stand in for the label."
 });
 
 /**
@@ -164,7 +171,12 @@ export const requiredCapability = fieldCapability("required", {
   id: "required",
   type: "boolean",
   propertyPath: "required",
-  label: "Required"
+  label: "Required",
+  // Required is the tick OR the rule (`requiredByNode`), so a tick leaves the rule nothing to decide;
+  // a checkbox counts as answered only when ticked (`isEmptyValue`). A hidden field is held to it
+  // only when its configuration asks (`hiddenRequiredBehavior`), so the sentence speaks of one shown.
+  description:
+    "While the field shows, the form cannot be sent without an answer; a checkbox must be ticked. For one required only sometimes, leave this off and use a “Required when” rule."
 });
 
 /**
@@ -181,15 +193,18 @@ export const hideLabelCapability = fieldCapability("hideLabel", {
 
 /**
  * Statically disables the control. The rules system's `enabledWhen` does the same thing
- * conditionally; this is the always-on case, and the runtime already folds it into effective
- * state (`baseSemanticState`).
+ * conditionally, and where it runs it replaces this flag rather than adding to it: the browser's
+ * `RulesSemanticStateResolver` and the server's `kernelResolveSemanticState` both start from the
+ * flags (`kernelBaseSemanticState`) and then set `disabled` from the rule they evaluate. A rule one
+ * side does not run (one scoped to the other side, or one the server cannot read) leaves the flag.
  */
 export const disabledCapability = fieldCapability("disabled", {
   id: "disabled",
   type: "boolean",
   propertyPath: "disabled",
   label: "Disabled",
-  description: "Always disabled. Use a rule's “Enabled when” for a conditional one."
+  description:
+    "The person cannot use it. An “Enabled when” rule decides instead of this tick wherever the rule runs, so use one for something disabled only sometimes."
 });
 
 /**
@@ -418,7 +433,12 @@ export const pdfOptionsCapability: CapabilityDefinition = {
           type: "boolean",
           propertyPath: "pdf.exclude",
           label: "Leave out of PDFs",
-          description: "Never printed, even where a layout binds it."
+          // A generated layout reads `pdf.exclude` where it draws a field or a row's cell
+          // (`readComponentPdfOptions` in `pdf-render-model.ts`). A template layout's fill
+          // (`componentValue` in `pdf-template.ts`) and a placeholder (`template-text.ts`) read the
+          // answer without it, and the browser's print reads `print.*` alone.
+          description:
+            "A generated PDF draws no field for it, even where its layout places one. A template layout that maps it, or layout text that names it in double braces, still writes its answer. Printing from the browser is set under On paper."
         }
       ]
     };
@@ -441,7 +461,8 @@ export const PRINT_OPTION_FIELDS: readonly PropertyEditorField[] = [
     type: "select",
     propertyPath: "print.on",
     label: "Shown",
-    description: "On screen only leaves it off every printed copy, its contents with it.",
+    // No help of its own: each choice says what it does. The inspector adds why On paper only is
+    // not offered where it is not.
     // On screen and on paper is what any component does with no choice made: its name says it all.
     choices: [
       { value: "", label: "On screen and on paper" },
@@ -502,7 +523,10 @@ export const PRINT_OPTION_FIELDS: readonly PropertyEditorField[] = [
     type: "localized-text",
     propertyPath: "print.note",
     label: "Note on paper",
-    description: 'Printed beside it when it prints while a rule hides it. Empty: "Complete only if it applies to you."'
+    // Only a component set to Always carries it (`livePrintPlan`'s `hasNote`): one printed while hidden
+    // because it holds an answer, or because a container around it is Always, prints without it.
+    description:
+      'Printed beside it while a rule hides it, with When a rule hides it set to Always. Empty: "Complete only if it applies to you."'
   }
 ];
 

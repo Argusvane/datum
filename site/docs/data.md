@@ -34,7 +34,7 @@ The same answers read as a nested document, which is the shape the Data workspac
 The id is what rules, errors and the builder's selection use, and it is unique across the whole form. The data key is only where the answer is stored. It lets `shipping.street` and `billing.street` exist side by side, held by components with the ids `street` and `billing_street`.
 
 - A data key uses letters, digits, `_` and `-`, and cannot be digits alone.
-- The inspector's Data section sets it, and a "Saved as" line shows the path whenever it is not simply the id.
+- The inspector's Data section sets it, and the "Saves to" line shows the path the answer is stored under.
 - The builder refuses a key, a rename or a move that would put two answers in one place.
 - A formula reads an answer by its component's id, as every rule does, never by the path it is stored under.
 

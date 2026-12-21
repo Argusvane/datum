@@ -12,6 +12,7 @@ import { kernelRegexRisky } from "../../../core/expressions/compile.js";
 import type { ComponentNode } from "../../../core/schema/types.js";
 import {
   applyBlockers,
+  inspectorClashNotes,
   inspectorWarnings,
   type InspectorModel,
   type InspectorNotice
@@ -80,6 +81,15 @@ export function applyBlockersOf(panel: InspectorInternals, nodeId: string): Insp
 export function warningsOf(panel: InspectorInternals, nodeId: string): InspectorNotice[] {
   const node = panel.ctrl?.editedNode(nodeId);
   return node ? inspectorWarnings(node, panel.wordsFor(undefined)) : [];
+}
+
+/**
+ * The notes under the boxes of `nodeId` as drafted where two settings clash (`inspectorClashNotes`):
+ * advice, never blocking, never counted, and never among the panel's problems.
+ */
+export function clashNotesOf(panel: InspectorInternals, nodeId: string): InspectorNotice[] {
+  const node = panel.ctrl?.editedNode(nodeId);
+  return node ? inspectorClashNotes(node, panel.wordsFor(undefined)) : [];
 }
 
 /** The Pattern the draft of `nodeId` holds when it is of a catastrophic shape (`kernelRegexRisky`), else `undefined`. */

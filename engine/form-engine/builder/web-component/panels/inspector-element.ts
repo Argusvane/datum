@@ -112,6 +112,7 @@ import {
   ruleDescriptorsFor,
   ruleSetState,
   rulesTabOptions,
+  syncRulesToPainted,
   unmountFormulaEditors,
   waysOf,
   type FormulaContext,
@@ -146,6 +147,7 @@ import {
 import { fileErrors } from "./inspector-field-edits.js";
 import {
   applyBlockersOf,
+  clashNotesOf,
   footerHtml,
   localProblems,
   panelProblems,
@@ -1779,6 +1781,8 @@ export class DatumBuilderPropertiesElement extends BuilderPanelElement {
       // makes or mends one repaints this panel, so the message under the box comes and goes.
       applyBlockersOf(this.internals, id),
       warningsOf(this.internals, id),
+      // A clash of two settings: the note under their boxes comes and goes as one is typed.
+      clashNotesOf(this.internals, id),
       controller.cssClassWarningOf(id),
       isRoot ? controller.draftIdentity() : null,
       // The pointer line under the texts: the languages the form declares and which
@@ -1952,7 +1956,9 @@ export class DatumBuilderPropertiesElement extends BuilderPanelElement {
                   ? { sectionSummaries: this.sectionSummaries(find.entries, this.tab) }
                   : {}),
                 // What the tree's owner notes about the component: advisory, beside the problems;
-                // then the advice under Label, read with the box and never counted.
+                // then the advice under Label, read with the box and never counted; then the notes
+                // where two settings clash, in the quiet look of advice (a rule's own are drawn under
+                // the rule, with the Logic tab's notes).
                 notes: [
                   ...(controller?.notesOf(committedId) ?? []),
                   ...(committedId !== undefined
@@ -1961,6 +1967,11 @@ export class DatumBuilderPropertiesElement extends BuilderPanelElement {
                         message: warning.message,
                         severity: "warning" as const
                       }))
+                    : []),
+                  ...(committedId !== undefined
+                    ? clashNotesOf(this.internals, committedId)
+                        .filter((note) => !note.fieldId.startsWith("rules:"))
+                        .map((note) => ({ target: note.fieldId, message: note.message, severity: "info" as const }))
                     : [])
                 ],
                 // A line above the sections when a rule calculates the answer.
@@ -2519,6 +2530,7 @@ export class DatumBuilderPropertiesElement extends BuilderPanelElement {
     this.paint();
     if (discard) {
       syncBoxesToPainted(this.root);
+      syncRulesToPainted(this.internals);
     }
     restoreFocus(this.root, asked?.focus);
     // A control with no key to be found by (a button), or one the discard took away (a rule the

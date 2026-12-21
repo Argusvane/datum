@@ -66,7 +66,7 @@ describe("ID and Saved as help", () => {
     // Hovering reads it: the same text is the button's title.
     expect(toggle.title).toContain("This component's name across the whole form.");
     expect(toggle.title).toContain("no two components can share one, even inside different containers");
-    expect(toggle.title).toContain("If so, the Saved as line shows where.");
+    expect(toggle.title).toContain("If so, the Saves to line shows where.");
     expect(note(element, "prop-id-help").hidden).toBe(true);
     // The box reads the note as its description.
     expect(inspector(element).querySelector('input[data-prop="id"]')!.getAttribute("aria-describedby")).toBe(
@@ -114,7 +114,7 @@ describe("ID and Saved as help", () => {
     const filter = inspector(element).querySelector<HTMLInputElement>("[data-property-filter]")!;
     type(filter, "saves");
     expect(inspector(element).querySelector<HTMLElement>("[data-saved-as]")!.hidden).toBe(false);
-    // The ID's help names the Saved as line: it is found by its help, under the folded line.
+    // The ID's help names the Saves to line: it is found by its help, under the folded line.
     expect(inspector(element).querySelector('input[data-prop="id"]')!.closest("[hidden]")).not.toBeNull();
     type(filter, "id");
     expect(inspector(element).querySelector('input[data-prop="id"]')!.closest("[hidden]")).toBeNull();
