@@ -50,6 +50,14 @@ release across npm, Maven Central and PyPI. 0.1.0, 0.2.0, 0.3.0 and 0.4.0 are pu
 
 ### Changed
 
+- Builder: a select's choices are named in a few words, and what each does is the sentence under the box. "When a
+  rule hides it" offers Always (was "Always, with a note while a rule hides it"); PDF rendition offers Default, Text,
+  Field, Ruled, Check mark, Checklist and Image (each was the name, a dash and what it draws); Keyboard offers None
+  (was "None (the page draws its own)"). The words moved out of the names became sentences, and When a rule hides
+  it, Shown, a data grid's Layout, Keyboard and PDF rendition say what each choice does, in the inspector and in the
+  Print workspace's card. The values stored are unchanged, so a form reads as before. The PDF workspace's own
+  rendition picker keeps its one-line names. `PdfRenditionCatalogEntry` gains an optional `name` and `description`
+  for a picker that shows a sentence under a short name; `label` is unchanged.
 - Builder: in the properties panel and the Form panel, the rows that stand for a list say what is in it. Options
   names the first two options and counts the rest ("3 options: Alberta, British Columbia, +1"), in the form's default
   language, an option without a label by its value; Validation messages names its codes the same way ("2 codes:

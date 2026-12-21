@@ -373,7 +373,7 @@ describe("the list of choices under a setting's help", () => {
         { value: "", label: "As on screen" },
         {
           value: "always",
-          label: "Always, with a note while a rule hides it",
+          label: "Always",
           description: "Printed whatever the rule says."
         }
       ]

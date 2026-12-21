@@ -52,11 +52,14 @@ import {
  */
 const UNTITLED_LABEL = "Untitled field";
 
-/** The data grid's layout choices as the inspector names them. */
-const DATA_GRID_LAYOUT_LABELS: Record<(typeof DATA_GRID_LAYOUTS)[number], string> = {
-  auto: "Automatic",
-  table: "Table",
-  stacked: "Stacked"
+/** The data grid's layout choices as the inspector names them, and what each one draws. */
+const DATA_GRID_LAYOUT_CHOICES: Record<(typeof DATA_GRID_LAYOUTS)[number], { label: string; description: string }> = {
+  auto: {
+    label: "Automatic",
+    description: "A table where the grid is wide enough for its columns, and stacked rows where it is not."
+  },
+  table: { label: "Table", description: "A table, with a column for each field headed by its label." },
+  stacked: { label: "Stacked", description: "Each row as its own labelled group, its fields one under another." }
 };
 
 /**
@@ -539,10 +542,7 @@ function dataGridDefinition(): ComponentDefinition {
           label: "Layout",
           description: "Automatic draws a table where the form is wide enough and a stack of rows where it is not.",
           defaultValue: "auto",
-          choices: DATA_GRID_LAYOUTS.map((layout) => ({
-            value: layout,
-            label: DATA_GRID_LAYOUT_LABELS[layout]
-          }))
+          choices: DATA_GRID_LAYOUTS.map((layout) => ({ value: layout, ...DATA_GRID_LAYOUT_CHOICES[layout] }))
         },
         {
           id: "showHeader",

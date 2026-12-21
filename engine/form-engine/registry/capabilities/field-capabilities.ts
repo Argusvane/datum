@@ -327,16 +327,25 @@ export const inputModeCapability = fieldsCapability("inputMode", [
     propertyPath: "inputmode",
     label: "Keyboard",
     description: "The on-screen keyboard a phone shows for this box.",
+    // Each is what a phone raises for the `inputmode` the markup writes; Default writes none.
     choices: [
-      { value: "", label: "Default" },
-      { value: "numeric", label: "Digits" },
-      { value: "decimal", label: "Decimal number" },
-      { value: "tel", label: "Telephone" },
-      { value: "email", label: "Email address" },
-      { value: "url", label: "Web address" },
-      { value: "search", label: "Search" },
-      { value: "text", label: "Text" },
-      { value: "none", label: "None (the page draws its own)" }
+      { value: "", label: "Default", description: "No choice: the keyboard this kind of box brings up anyway." },
+      { value: "numeric", label: "Digits", description: "Digits only, for a code, a PIN or a reference number." },
+      {
+        value: "decimal",
+        label: "Decimal number",
+        description: "Digits and a decimal point, for an amount or a measurement."
+      },
+      { value: "tel", label: "Telephone", description: "A telephone keypad, for a phone number." },
+      {
+        value: "email",
+        label: "Email address",
+        description: "Letters with @ and a full stop to hand, for an email address."
+      },
+      { value: "url", label: "Web address", description: "Letters with / and a full stop to hand, for a web address." },
+      { value: "search", label: "Search", description: "Letters, for a search box; the Enter key may read Search." },
+      { value: "text", label: "Text", description: "The phone's ordinary letter keyboard." },
+      { value: "none", label: "None", description: "No on-screen keyboard, for a page that draws its own." }
     ]
   },
   {
@@ -390,9 +399,18 @@ export const pdfOptionsCapability: CapabilityDefinition = {
           propertyPath: "pdf.rendition",
           label: "PDF rendition",
           description: "How this appears in a generated PDF. A layout's binding may still override it.",
+          // The rung below this one decides when nothing is chosen (`resolveRenditionId`).
           choices: [
-            { value: "", label: "Default — the PDF theme's choice, else the component's" },
-            ...catalog.renditions.map((rendition) => ({ value: rendition.id, label: rendition.label }))
+            {
+              value: "",
+              label: "Default",
+              description: "Left to the PDF layout's or theme's choice for this type, else the type's own."
+            },
+            ...catalog.renditions.map((rendition) => ({
+              value: rendition.id,
+              label: rendition.name ?? rendition.label,
+              ...(rendition.description !== undefined ? { description: rendition.description } : {})
+            }))
           ]
         },
         {
@@ -424,10 +442,20 @@ export const PRINT_OPTION_FIELDS: readonly PropertyEditorField[] = [
     propertyPath: "print.on",
     label: "Shown",
     description: "On screen only leaves it off every printed copy, its contents with it.",
+    // On screen and on paper is what any component does with no choice made: its name says it all.
     choices: [
       { value: "", label: "On screen and on paper" },
-      { value: "screen", label: "On screen only" },
-      { value: "paper", label: "On paper only" }
+      {
+        value: "screen",
+        label: "On screen only",
+        description: "Left off every printed copy, with everything inside it."
+      },
+      {
+        value: "paper",
+        label: "On paper only",
+        description:
+          "Printed but not shown on screen, for content with no answer: HTML, an image, or a group of only those."
+      }
     ]
   },
   {
@@ -450,10 +478,23 @@ export const PRINT_OPTION_FIELDS: readonly PropertyEditorField[] = [
     propertyPath: "print.show",
     label: "When a rule hides it",
     description: "How it prints from the live form. A read-only form prints what it shows.",
+    // What a live print does with each (`livePrintPlan`).
     choices: [
-      { value: "", label: "As on screen" },
-      { value: "always", label: "Always, with a note while a rule hides it" },
-      { value: "answered", label: "Only when it has an answer" }
+      {
+        value: "",
+        label: "As on screen",
+        description: "Left off while a rule hides it, unless something around it or inside it is set to Always."
+      },
+      {
+        value: "always",
+        label: "Always",
+        description: "Printed with its contents even while a rule hides it, and then with its Note on paper."
+      },
+      {
+        value: "answered",
+        label: "Only when it has an answer",
+        description: "Printed while it holds an answer, even while a rule hides it."
+      }
     ]
   },
   {
