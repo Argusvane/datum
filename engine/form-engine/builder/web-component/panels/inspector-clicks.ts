@@ -275,6 +275,11 @@ function onClick(panel: InspectorInternals, event: Event): void {
     }
     return;
   }
+  // Edit beside the line under Required: to the "Required when" rule.
+  if (target.closest("[data-required-rule-edit]")) {
+    panel.goToRule("requiredWhen");
+    return;
+  }
   const problemTarget = target.closest<HTMLElement>("[data-problem-go]")?.dataset.problemGo;
   if (problemTarget !== undefined) {
     panel.showProblem(problemTarget);

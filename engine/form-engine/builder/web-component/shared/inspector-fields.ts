@@ -41,6 +41,7 @@ import {
   type LargerTextKind
 } from "../../property-editor/long-text-model.js";
 import { sideBySide, type SettingPair } from "../../property-editor/setting-pairs-model.js";
+import type { RequiredRuleLine } from "../../property-editor/required-rule-model.js";
 
 /** A DOM id for a property path: `style.font.size` becomes `prop-style-font-size`. */
 export function propertyDomId(propertyPath: string): string {
@@ -162,6 +163,84 @@ export function syncChoicesToPainted(root: ParentNode): void {
   }
 }
 
+/** The property path of Required, the box a "Required when" rule's line is drawn under. */
+const REQUIRED_PATH = "required";
+
+/** The DOM id of the words of the line under Required, which the box is described by. */
+const REQUIRED_RULE_ID = `${propertyDomId(REQUIRED_PATH)}-rule`;
+
+/**
+ * What the line under Required says (see {@link RequiredRuleLine}): the rule in the Logic
+ * workspace's sentence, the fields it names set apart as that workspace sets them, else "Has a
+ * rule"; and with the tick on as well, that the field is always required.
+ */
+function requiredRuleSaysHtml(line: RequiredRuleLine, words: BuilderTextOptions | undefined): string {
+  const rule = line.sentence
+    ? line.sentence
+        .map((token) => (token.kind === "field" ? `<strong>${esc(token.text)}</strong>` : esc(token.text)))
+        .join("")
+    : esc(builderText("inspector.requiredRule.hasRule", undefined, words));
+  return line.ticked
+    ? `${rule} <span class="required-rule-ticked">${esc(builderText("inspector.requiredRule.ticked", undefined, words))}</span>`
+    : rule;
+}
+
+/**
+ * The line under Required where the panel offers a "Required when" rule: its words, then Edit, which
+ * opens the rule where it is edited. Drawn hidden, and left out of the box's description, while
+ * there is no rule, so {@link followRequiredRule} can bring it in place.
+ */
+function requiredRuleHtml(view: RequiredRuleView, label: string, words: BuilderTextOptions | undefined): string {
+  const line = view.line;
+  return `<div class="required-rule" data-required-rule${line ? "" : " hidden"}><p class="required-rule-says" id="${REQUIRED_RULE_ID}" data-required-rule-says>${
+    line ? requiredRuleSaysHtml(line, words) : ""
+  }</p><button type="button" class="btn small" data-required-rule-edit aria-label="${esc(
+    builderText("inspector.requiredRule.editOf", { label }, words)
+  )}">${esc(builderText("inspector.requiredRule.edit", undefined, words))}</button></div>`;
+}
+
+/**
+ * The line under Required put in step with `line` in place, without a paint: its words, whether it
+ * is shown, and whether the box is described by it (first). The Edit button is kept, so focus on it
+ * stays. Answers whether anything changed: the panel's markup then no longer says what is shown.
+ */
+export function followRequiredRule(
+  root: ParentNode,
+  line: RequiredRuleLine | undefined,
+  words: BuilderTextOptions | undefined
+): boolean {
+  let changed = false;
+  for (const shown of root.querySelectorAll<HTMLElement>("[data-required-rule]")) {
+    const says = shown.querySelector<HTMLElement>("[data-required-rule-says]");
+    // Compared as the page writes it back: the markup's escapes are not the serializer's.
+    const fresh = shown.ownerDocument.createElement("template");
+    fresh.innerHTML = line ? requiredRuleSaysHtml(line, words) : "";
+    if (says && says.innerHTML !== fresh.innerHTML) {
+      says.innerHTML = fresh.innerHTML;
+      changed = true;
+    }
+    if (shown.hidden !== !line) {
+      shown.hidden = !line;
+      changed = true;
+    }
+    const box = shown.closest(".property-row")?.querySelector<HTMLInputElement>(`input[data-prop="${REQUIRED_PATH}"]`);
+    if (box) {
+      const ids = (box.getAttribute("aria-describedby") ?? "")
+        .split(/\s+/)
+        .filter((id) => id !== "" && id !== REQUIRED_RULE_ID);
+      if (line) {
+        ids.unshift(REQUIRED_RULE_ID);
+      }
+      if (ids.length > 0) {
+        box.setAttribute("aria-describedby", ids.join(" "));
+      } else {
+        box.removeAttribute("aria-describedby");
+      }
+    }
+  }
+  return changed;
+}
+
 /**
  * A labelled row for a plain control (text, number, select, checkbox, the default box of a
  * localized text). Without a description it is the label-wrapped row the panel has always
@@ -173,7 +252,8 @@ export function syncChoicesToPainted(root: ParentNode): void {
  * text. `openHelp` says which paths' descriptions are open. `notes` are
  * the tree owner's advisory notes about the box, drawn under it and read with it,
  * without marking it invalid. `after` is what is drawn straight under the box (its Open larger
- * button); being a control of its own it takes the `<div>` variant too. `choices` is what a select's
+ * button, or the line under Required); being a control of its own it takes the `<div>` variant too,
+ * and `afterId`, when given, is the part of it the box is described by first. `choices` is what a select's
  * choices say (see {@link ChoiceHelp}): the line under the box, which the box is described by first,
  * and the choices listed under the help paragraph. A row with such choices has a "?" whether or not
  * it has help of its own, and its "?" then opens the paragraph and the list together.
@@ -186,7 +266,8 @@ function labeledRowHtml(
   notes: readonly InspectorNoteView[] = [],
   words?: BuilderTextOptions,
   after = "",
-  choices?: ChoiceHelp
+  choices?: ChoiceHelp,
+  afterId?: string
 ): string {
   if (!field.description && !choices && problem === undefined && notes.length === 0 && after === "") {
     return `<label class="property-row"><strong>${esc(field.label)}</strong>
@@ -199,6 +280,7 @@ function labeledRowHtml(
   const noteIds = notes.map((_, index) => noteDomId(field.propertyPath, index));
   const choiceId = choiceIds(field.propertyPath);
   const describedBy = [
+    afterId,
     choices && choices.line !== "" ? choiceId.line : undefined,
     field.description ? helpId : undefined,
     problem !== undefined ? errorId : undefined,
@@ -534,8 +616,18 @@ export interface FieldRenderContext {
    * among them shows its first rows and "Show all". Absent: every value map is shown whole.
    */
   openValueMaps?: ReadonlySet<string> | undefined;
+  /** The line under Required, where the panel offers a "Required when" rule; see {@link RequiredRuleView}. */
+  requiredRule?: RequiredRuleView | undefined;
   /** The builder's words (locale and catalog); English when absent. */
   words?: BuilderTextOptions | undefined;
+}
+
+/**
+ * The line under Required while a "Required when" rule is on (`required-rule-model.ts`); `line`
+ * absent while there is none, the line then drawn hidden so it can come in place.
+ */
+export interface RequiredRuleView {
+  line: RequiredRuleLine | undefined;
 }
 
 /**
@@ -981,13 +1073,18 @@ export function inspectorFieldHtml(field: InspectorField, context: FieldRenderCo
   const problem = context.problems.get(field.propertyPath);
   const notes = context.notes.get(field.propertyPath);
   if (field.control === "checkbox") {
+    // Required, where a "Required when" rule is offered: the rule's line under the tick.
+    const rule = field.propertyPath === REQUIRED_PATH ? context.requiredRule : undefined;
     return labeledRowHtml(
       field,
       context.openHelp,
       (extra) => `<input ${attrs}${extra} type="checkbox" ${field.value === true ? "checked" : ""} />`,
       problem,
       notes,
-      context.words
+      context.words,
+      rule ? requiredRuleHtml(rule, field.label, context.words) : "",
+      undefined,
+      rule?.line ? REQUIRED_RULE_ID : undefined
     );
   }
   if (field.control === "select") {

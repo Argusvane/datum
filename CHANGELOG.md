@@ -58,6 +58,15 @@ release across npm, Maven Central and PyPI. 0.1.0, 0.2.0, 0.3.0 and 0.4.0 are pu
 
 ### Changed
 
+- Builder: while a "Required when" rule is on, the properties panel says it under Required, in the sentence the
+  Logic workspace lists it with ("Require Email address when Contact me by is Email"), with Edit, which opens the
+  rule on the Logic tab with focus in its formula. The Required box is described by the line. It follows the rule
+  as it changes on the Logic tab, in the filter's results, in the Logic workspace, and with Apply, Discard, Undo and
+  Redo, and it is worded in the builder's own language. Until the Logic workspace's code has loaded (it is still
+  loaded on demand, and the panel does not wait for it), and for a formula that code cannot put in words, it says
+  "Has a rule". With Required ticked as well, it adds "With the tick on it is always required; the rule counts only
+  with the tick off.": a rule adds to the tick and never takes it away. New builder texts:
+  `inspector.requiredRule.hasRule`, `.ticked`, `.edit` and `.editOf`.
 - Builder: two short settings that go together share a row in the properties panel and the Form panel, each
   keeping its own name, "?", help and problem under its own box: Prefix and Suffix, Min length and Max length,
   Keyboard and Spell check, a Number's Minimum and Maximum, a data grid's Minimum rows and Maximum rows, an

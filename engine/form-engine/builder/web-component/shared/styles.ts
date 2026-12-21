@@ -1522,6 +1522,13 @@ ${SETTING_PAIR_STYLES}
   .property-row--help:has(> input[type="checkbox"]) > .property-help { grid-column: 1 / -1; }
   /* A note under a checkbox (Disabled while a rule decides instead) spans under both too, not in the box's column. */
   .property-row:has(> input[type="checkbox"]) > .field-note { grid-column: 1 / -1; }
+  /* Required's rule in the Logic workspace's words, under the tick's name, Edit at its end: quiet text, the fields it reads in the ink. */
+  .required-rule { grid-column: 2 / -1; display: flex; align-items: center; gap: var(--db-space-2); }
+  .required-rule[hidden] { display: none; }
+  .required-rule-says { flex: 1; min-width: 0; margin: 0; font-size: var(--db-text-sm); line-height: 1.4; color: var(--db-ink-muted); }
+  .required-rule-says strong { font-weight: 600; color: var(--db-ink); }
+  .required-rule-ticked { display: block; margin-top: var(--db-space-1); }
+  .required-rule .btn { flex: none; }
   .locale-hint { margin: 0 0 var(--db-space-2); font-size: var(--db-text-sm); color: var(--db-ink-muted); }
   /* The pointer line under a component's texts: coverage in words, then the way to Languages. */
   .translation-pointer { display: flex; flex-wrap: wrap; align-items: center; gap: var(--db-space-2); margin: var(--db-space-2) 0 0; font-size: var(--db-text-sm); color: var(--db-ink-muted); }

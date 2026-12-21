@@ -55,6 +55,8 @@ import type { InspectorInternals } from "./inspector-shared.js";
 import { clashNotesOf, refreshFooterLive } from "./inspector-problems.js";
 import { loadChunk } from "../../retrying-import.js";
 import { attrSelector, cssAttrValue } from "../shared/selectors.js";
+import { requiredRuleLine } from "../../property-editor/required-rule-model.js";
+import { followRequiredRule, type RequiredRuleView } from "../shared/inspector-fields.js";
 
 /**
  * Why a "Required when" on `node` would never be enforced, or `undefined` where the
@@ -732,6 +734,10 @@ export function refreshRuleLive(panel: InspectorInternals, nodeId: string, key: 
   if (feedback) {
     feedback.innerHTML = ruleFeedbackHtml(view, options);
   }
+  // The line under Required, drawn beside the rule in the filter's results, follows it as typed.
+  if (key === "requiredWhen") {
+    refreshRequiredRuleLive(panel, nodeId);
+  }
   const box = panel.root.querySelector<HTMLTextAreaElement>(`textarea[data-rule-formula][data-rule="${quoted}"]`);
   if (box) {
     const description = ruleBoxDescription(key, options);
@@ -852,6 +858,7 @@ function logicModelNow(panel: InspectorInternals): LogicModelModule | undefined 
         for (const feedback of panel.root.querySelectorAll<HTMLElement>("[data-rule-feedback]")) {
           refreshRuleLive(panel, nodeId, feedback.dataset.ruleFeedback ?? "");
         }
+        refreshRequiredRuleLive(panel, nodeId);
       },
       (cause: unknown) => {
         panel.logicModelAsked = false;
@@ -871,6 +878,73 @@ function logicModelNow(panel: InspectorInternals): LogicModelModule | undefined 
     );
   }
   return undefined;
+}
+
+/**
+ * The line under Required on `nodeId`, where the panel offers its "Required when" rule on the Logic
+ * tab (the form's own rules: a mode's are not the Logic workspace's), else `undefined`. The rule as
+ * drafted, in the sentence the Logic workspace lists it with (`formRuleSentence`, in the builder's
+ * words and with the form's translations, as that workspace words it) once the Logic model has
+ * landed; until then, and for a formula it cannot word, "Has a rule" (`requiredRuleLine`).
+ */
+export function requiredRuleView(
+  panel: InspectorInternals,
+  controller: BuilderController,
+  nodeId: string
+): RequiredRuleView | undefined {
+  const node = controller.editedNode(nodeId);
+  if (panel.ruleSourceValue !== undefined || !panel.primaryValue || !panel.subjectHasRules() || !node) {
+    return undefined;
+  }
+  const descriptor = ruleDescriptorsFor(panel, node.type, nodeId).find((entry) => entry.key === "requiredWhen");
+  if (!descriptor) {
+    return undefined;
+  }
+  const state = buildRuleEditorState(descriptor, ruleSourceOf(panel, nodeId, descriptor));
+  const ticked = (node.configuration as Record<string, unknown> | undefined)?.required;
+  if (state.text.trim() === "") {
+    return { line: requiredRuleLine({ text: state.text, ticked, expression: undefined }) };
+  }
+  const parsed = analyseFormula(panel, nodeId, state.text, true).parsed;
+  const logic = logicModelNow(panel);
+  const words = panel.wordsFor(undefined);
+  const signatures = formulaContext(panel, nodeId).signatures;
+  return {
+    line: requiredRuleLine({
+      text: state.text,
+      ticked,
+      expression: parsed.ok ? parsed.expression : undefined,
+      sentenceOf: logic
+        ? (expression) =>
+            logic.formRuleSentence(
+              controller.snapshot(),
+              { componentId: nodeId, ruleKey: descriptor.key, expression, run: state.run },
+              {
+                ...words,
+                translations: controller.translations(),
+                translationCatalog: controller.translationCatalog(),
+                signatures
+              }
+            )
+        : undefined
+    })
+  };
+}
+
+/**
+ * The line under Required put in step in place, without a paint (the Logic model landed, or the
+ * rule was typed in the filter's results): what it says and whether the box is described by it.
+ * The panel's last markup then no longer says what is shown, so the next paint writes it all.
+ */
+export function refreshRequiredRuleLive(panel: InspectorInternals, nodeId: string): void {
+  const controller = panel.ctrl;
+  if (!controller || panel.subjectId() !== nodeId) {
+    return;
+  }
+  const view = requiredRuleView(panel, controller, nodeId);
+  if (view && followRequiredRule(panel.root, view.line, panel.wordsFor(undefined))) {
+    panel.forgetMarkup();
+  }
 }
 
 /** Three formulas to try over the form's own fields, for an empty box (drawn as "Try one" chips). */

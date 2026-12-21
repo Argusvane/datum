@@ -35,6 +35,7 @@ export interface InspectorInternals extends HTMLElement {
   findMoreOpen: DatumBuilderPropertiesElement["findMoreOpen"];
   findWords: DatumBuilderPropertiesElement["findWords"];
   focusAfterLabel: DatumBuilderPropertiesElement["focusAfterLabel"];
+  forgetMarkup: DatumBuilderPropertiesElement["forgetMarkup"];
   followController: DatumBuilderPropertiesElement["followController"];
   footerDirty: DatumBuilderPropertiesElement["footerDirty"];
   footerRedrawn: DatumBuilderPropertiesElement["footerRedrawn"];
@@ -45,6 +46,7 @@ export interface InspectorInternals extends HTMLElement {
   formulaModule: DatumBuilderPropertiesElement["formulaModule"];
   readonly formulaReferenceHref: DatumBuilderPropertiesElement["formulaReferenceHref"];
   readonly findShownValue: DatumBuilderPropertiesElement["findShownValue"];
+  goToRule: DatumBuilderPropertiesElement["goToRule"];
   inspectorMenuOpen: DatumBuilderPropertiesElement["inspectorMenuOpen"];
   inspectorMenuItems: DatumBuilderPropertiesElement["inspectorMenuItems"];
   jsonState: DatumBuilderPropertiesElement["jsonState"];

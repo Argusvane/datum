@@ -120,6 +120,8 @@ A problem is shown under the box it concerns, and the footer summarises them: on
 
 A note is not a problem. When two settings work against each other, a quiet line under the box says so: Disabled ticked while an Enabled when rule is on (under Disabled, and under the rule on the Logic tab), Hide label ticked with a Placeholder and no Description, or Answers may be free text ticked with no data source set. It follows the edit as you type and goes with Discard; Apply goes ahead, and the footer does not count it.
 
+**Required with a rule.** While a Required when rule is on, a line under Required says the rule as the Logic workspace lists it, such as "Require Email address when Contact me by is Email", with **Edit**, which opens the rule on the Logic tab with its formula ready to type in. A screen reader hears the line with Required. It follows the rule wherever it changes: on the Logic tab, in the filter's results, in the Logic workspace, and with Apply, Discard, Undo and Redo. It says "Has a rule" until the Logic workspace's code has loaded, which happens without holding the panel up, and for a formula that code cannot put in words, such as one that does not parse. A rule only adds to the tick: with Required ticked as well the field is always required, and the line says so under the rule.
+
 ## Undo and redo
 
 Undo and Redo step back and forward through every applied change on the side you are on. The form, each PDF layout and each journey keep a history of their own, and a rename that carried references with it (rules, journeys, layouts, tests) is undone as one step. Ctrl+Z and Ctrl+Shift+Z do the same on the canvas.
