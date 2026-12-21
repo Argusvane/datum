@@ -40,6 +40,7 @@ import {
   offersLarger,
   type LargerTextKind
 } from "../../property-editor/long-text-model.js";
+import { sideBySide, type SettingPair } from "../../property-editor/setting-pairs-model.js";
 
 /** A DOM id for a property path: `style.font.size` becomes `prop-style-font-size`. */
 export function propertyDomId(propertyPath: string): string {
@@ -564,7 +565,26 @@ export function inspectorSectionRowsHtml(
     formulas: new Map(),
     words: options.words
   };
-  return section.fields.map((field) => inspectorFieldHtml(field, context)).join("\n");
+  return sideBySide(section.fields, (field) => field)
+    .map((run) =>
+      "pair" in run
+        ? settingPairHtml(run.pair, [
+            inspectorFieldHtml(run.items[0], context),
+            inspectorFieldHtml(run.items[1], context)
+          ])
+        : inspectorFieldHtml(run.items[0], context)
+    )
+    .join("\n");
+}
+
+/**
+ * Two settings that go together (`setting-pairs-model.ts`), each its own row with its label, "?", help
+ * and problem under its own box, side by side where the row has room for two usable boxes (the pair's
+ * `fit`) and one under the other where it has not. In the markup the first comes first, so Tab and a
+ * screen reader take them in that order either way.
+ */
+export function settingPairHtml(pair: SettingPair, rows: readonly [string, string]): string {
+  return `<div class="property-pair" data-setting-pair="${esc(pair.start)}" data-pair-fit="${pair.fit}">${rows[0]}${rows[1]}</div>`;
 }
 
 /**

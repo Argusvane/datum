@@ -387,6 +387,16 @@ those opened one at a time included, and put focus on the ⋯. It is the element
 its own and a reload clears it; the Print workspace's card has none. The menu's keys are the builder's menus' keys
 (`shared/menu-keys.ts`).
 
+Two short settings that go together share a row (`setting-pairs-model.ts`: `SETTING_PAIRS`, by property path, such
+as `minLength` and `maxLength`, `prefix` and `suffix`, `inputmode` and `spellcheck`), only where the first is
+followed by the second in its section and both boxes are short (a number, a select, a one-line text). Each stays
+its own `.property-row` with its label, "?", help, problem and choice line; the two sit in a `.property-pair`
+(`data-setting-pair` names the first, `data-pair-fit` is `narrow` or `wide`), first first in the markup. The pair
+is a size container: side by side from 15.5rem (`narrow`) or 20rem (`wide`) of its own width, one under the other
+below that. The inspector index names each one's partner (`InspectorEntry.pairedWith`); a search or "Show set only"
+pairs two it lists together and draws one it lists alone at full width. The Print workspace's card pairs the same
+way (its On paper settings have no pair). An open "?" is drawn in the pale accent with an accent edge.
+
 Drafts commit with **Apply** and **Discard**, with "Not
 applied" beside them while the draft holds changes (above them, on a line of its own, where Delete shares their row);
 Save is the page's. On a phone the footer shows only while there is a draft or a problem, one row of "Not

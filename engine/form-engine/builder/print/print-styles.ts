@@ -8,6 +8,7 @@ import { studioLightValue } from "../web-component/shared/studio-tokens.js";
 import { SR_ONLY } from "../web-component/shared/sr-only.js";
 import { GROWING_TEXT_STYLES } from "../web-component/shared/growing-text.js";
 import { CHOICE_HELP_STYLES } from "../web-component/shared/choice-help-styles.js";
+import { SETTING_PAIR_STYLES } from "../web-component/shared/setting-pair-styles.js";
 
 /** The tokens the sheet's own chrome reads, pinned to their light values. */
 const SHEET_TOKENS = [
@@ -105,7 +106,12 @@ export function printStyles(): string {
       transition: background-color var(--db-motion-fast) var(--db-ease), color var(--db-motion-fast) var(--db-ease);
     }
     .property-help-toggle:hover { background: var(--db-surface-hover); color: var(--db-ink); }
-    .property-help-toggle[aria-expanded="true"] { background: var(--db-selected); color: var(--db-selected-ink); }
+    .property-help-toggle[aria-expanded="true"] { background: var(--db-accent-soft); color: var(--db-accent-text); box-shadow: inset 0 0 0 var(--db-border-w) var(--db-accent); }
+    @media (forced-colors: active) {
+      .property-help-toggle[aria-expanded="true"]:not(:focus-visible) { outline: 2px solid Highlight; outline-offset: -2px; }
+    }
+    ${SETTING_PAIR_STYLES}
+    .group > .property-pair + .property-row, .group > .property-row + .property-pair { margin-top: var(--db-space-2); }
     /* Note on paper: the inspector's box that grows with its text. */
     ${GROWING_TEXT_STYLES}
     .field-error, .field-note { margin: 0; font-size: var(--db-text-sm); }

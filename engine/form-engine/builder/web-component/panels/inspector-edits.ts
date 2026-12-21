@@ -273,6 +273,15 @@ export function bindEdits(panel: InspectorInternals): void {
   });
   panel.root.addEventListener("input", (event) => routeEdit(panel, event, "input"));
   panel.root.addEventListener("change", (event) => routeEdit(panel, event, "change"));
+  // Coming into a box that grows, the browser brings only its caret into view, under the box's own
+  // padding, and can leave the top of the box under a section's stuck heading: the whole box comes
+  // into view instead, clear of the heading (the body's scroll padding).
+  panel.root.addEventListener("focusin", (event) => {
+    const box = event.target;
+    if (box instanceof HTMLTextAreaElement && box.dataset.textKind !== undefined && box.closest(".inspector-body")) {
+      (box as Partial<HTMLElement>).scrollIntoView?.({ block: "nearest" });
+    }
+  });
   // Leaving a rule's plain box (the editor over it reports its own blur through onCommit).
   panel.root.addEventListener("focusout", (event) => {
     const target = event.target as HTMLElement | null;

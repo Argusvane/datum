@@ -21,6 +21,7 @@ import { readPropertyPath } from "../../core/tree/property-path.js";
 import { builderText, type BuilderTextKey, type BuilderTextOptions } from "../logic/builder-texts.js";
 import { cssClassTokens } from "./css-classes.js";
 import { PATTERN_PRESET_PATH, PATTERN_PRESETS, type InspectorModel, type InspectorSection } from "./inspector-model.js";
+import { sideBySide } from "./setting-pairs-model.js";
 
 /**
  * What an entry is: a setting of the model (`field`), one of the about card's rows (`about`),
@@ -72,6 +73,14 @@ export interface InspectorEntry {
   isSet: boolean;
   /** Whether what it holds differs from what is applied: the draft changed it, set or emptied. */
   notApplied: boolean;
+  /**
+   * The key of the setting it is drawn beside on one row, when it is one of two that go together
+   * (Min length and Max length) and the two sit next to each other in its section with short boxes
+   * (`SETTING_PAIRS`); named on both. Absent for every other row. The index does not know which
+   * settings the host manages: where it manages one of the two, the panel draws each alone, and this
+   * still names the other.
+   */
+  pairedWith?: string;
 }
 
 /** One row of the panel's own, as the panel words it. */
@@ -315,6 +324,18 @@ function sectionRows(section: InspectorSection): InspectorIndexRow[] {
     }));
 }
 
+/** Each setting of a section drawn beside another, by property path, with the other's. */
+function sectionPairs(section: InspectorSection): Map<string, string> {
+  const partners = new Map<string, string>();
+  for (const run of sideBySide(section.fields, (field) => field)) {
+    if (run.items.length === 2) {
+      const [start, end] = run.items;
+      partners.set(start.propertyPath, end.propertyPath).set(end.propertyPath, start.propertyPath);
+    }
+  }
+  return partners;
+}
+
 /** The last section that holds a translatable text: the pointer line is drawn at its end. */
 function pointerSectionOf(sections: readonly InspectorSection[]): InspectorSection | undefined {
   return [...sections].reverse().find((section) => section.fields.some((field) => field.control === "localized-text"));
@@ -346,7 +367,12 @@ export function buildInspectorIndex(input: InspectorIndexInput): InspectorEntry[
         id: section.id,
         label: section.title ?? builderText("inspector.properties", undefined, input.words)
       };
-      const rows = sectionRows(section).map((row) => entry("field", tab, heading, row));
+      const partners = sectionPairs(section);
+      const rows = sectionRows(section).map((row) => {
+        const drawn = entry("field", tab, heading, row);
+        const partner = partners.get(row.key);
+        return partner === undefined ? drawn : { ...drawn, pairedWith: partner };
+      });
       return section === pointerSection && input.pointer
         ? [...rows, entry("pointer", tab, heading, { key: "pointer", label: input.pointer.label })]
         : rows;

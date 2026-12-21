@@ -75,7 +75,11 @@ function blocks(body: Element): string[] {
     } else if (block.matches("details.inspector-section")) {
       // The section's name: what a folded heading says after it is not part of it.
       const section = words(block.querySelector("summary")!.firstChild);
-      for (const part of block.querySelector(".inspector-section-body")!.children) {
+      // Two settings drawn side by side are two rows, each its own entry.
+      const parts = [...block.querySelector(".inspector-section-body")!.children].flatMap((part) =>
+        part.matches(".property-pair") ? [...part.children] : [part]
+      );
+      for (const part of parts) {
         if (part.matches(".property-row")) {
           out.push(`entry: ${section} › ${words(part.querySelector("strong"))}`);
         } else if (part.matches("[data-managed-setting]")) {
