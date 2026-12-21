@@ -54,6 +54,13 @@ export const PHONE_SHELL_STYLES = `
     /* An overview (Journeys, PDF) has no bottom bar. */
     .wrap[data-phone][data-overview] { --db-bottom-bar-h: 0px; }
     .wrap[data-phone][data-sheet-tall] { --db-sheet-h: calc(100% - 8px); }
+    /*
+     * The on-screen keyboard (keyboard-inset.ts): while it covers the bottom of the shell, every
+     * sheet sits on it (bottom at the inset) and is no taller than the room left in view above it.
+     * The height the author chose is kept: back at it when the keyboard goes.
+     */
+    .wrap[data-phone][data-keyboard] { --db-sheet-h: min(70%, calc(var(--db-keyboard-room) - 8px)); }
+    .wrap[data-phone][data-keyboard][data-sheet-tall] { --db-sheet-h: calc(var(--db-keyboard-room) - 8px); }
 
     /* The top row: Menu (or a designer's back title), undo and redo, Try it, the host's Save. Nothing else. */
     .wrap[data-phone] .bar {
@@ -193,7 +200,7 @@ export const PHONE_SHELL_STYLES = `
      */
     .wrap[data-phone] .side,
     .wrap[data-phone] .body > datum-builder-properties {
-      position: absolute; top: auto; bottom: 0; left: 0; right: 0; z-index: 30;
+      position: absolute; top: auto; bottom: var(--db-keyboard-inset, 0px); left: 0; right: 0; z-index: 30;
       width: auto; min-width: 0; height: calc(var(--db-sheet-h) - 44px);
       border: 0; border-radius: 0; box-shadow: none; background: var(--db-surface);
       overscroll-behavior: contain;
@@ -201,7 +208,7 @@ export const PHONE_SHELL_STYLES = `
     .wrap[data-phone] .side:is(:has(> [data-floating]:not([hidden])), [data-host-floating]) { background: var(--db-surface); pointer-events: auto; overflow: hidden; }
     .wrap[data-phone] .sheet-head:not([hidden]) {
       display: flex; align-items: center; position: absolute; left: 0; right: 0; z-index: 31;
-      bottom: calc(var(--db-sheet-h) - 44px); height: 44px; padding: 0 var(--db-space-1) 0 52px;
+      bottom: calc(var(--db-sheet-h) - 44px + var(--db-keyboard-inset, 0px)); height: 44px; padding: 0 var(--db-space-1) 0 52px;
       background: var(--db-surface); border-radius: 22px 22px 0 0;
       box-shadow: var(--db-shadow-drawer);
     }
@@ -255,7 +262,7 @@ export const PHONE_SHELL_STYLES = `
 
     /* More: the bottom bar's overflow, as a sheet as tall as its rows. */
     .wrap[data-phone] .more-sheet:not([hidden]) {
-      display: flex; flex-direction: column; position: absolute; left: 0; right: 0; bottom: 0; z-index: 30;
+      display: flex; flex-direction: column; position: absolute; left: 0; right: 0; bottom: var(--db-keyboard-inset, 0px); z-index: 30;
       max-height: calc(var(--db-sheet-h) - 8px); padding-bottom: calc(var(--db-space-3) + var(--db-safe-bottom));
       background: var(--db-surface); border-radius: 22px 22px 0 0;
       box-shadow: var(--db-shadow-drawer);
@@ -289,7 +296,7 @@ export const PHONE_SHELL_STYLES = `
 
     /* The menu drawer, from the start edge over the scrim. */
     .wrap[data-phone] .menu-drawer:not([hidden]) {
-      display: flex; flex-direction: column; position: absolute; inset-block: 0; inset-inline-start: 0; z-index: 40;
+      display: flex; flex-direction: column; position: absolute; inset-block: 0 var(--db-keyboard-inset, 0px); inset-inline-start: 0; z-index: 40;
       width: var(--db-drawer-w); background: var(--db-surface);
       box-shadow: var(--db-shadow-drawer-side); overflow: hidden;
     }

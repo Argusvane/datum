@@ -1378,6 +1378,80 @@
         };
       };
 
+      /**
+       * The sheet that is up and an on-screen keyboard. No keyboard can be shown here: the window's
+       * visualViewport is made `px` shorter (and, scrolled, `top` lower) by getters of its own over
+       * its prototype's, and raises resize or scroll as a browser does when a keyboard comes up.
+       * Answers where the sheet's bottom, its footer's, its handle row's top and the box being typed
+       * in are against what is in view (offsetTop + height) at rest, with the keyboard up, scrolled,
+       * and gone; the getters are taken off before it answers. Takes no capture, so nothing of it
+       * is in the baseline: the driver judges it.
+       */
+      window.__keyboardChecks = async ({ px, top = 40 }) => {
+        const element = stage.querySelector("datum-form-builder");
+        const root = element.builder.shadowRoot;
+        const wrap = root.querySelector('[data-shell="wrap"]');
+        const visual = window.visualViewport;
+        const proto = Object.getPrototypeOf(visual);
+        const height = Object.getOwnPropertyDescriptor(proto, "height").get;
+        const offsetTop = Object.getOwnPropertyDescriptor(proto, "offsetTop").get;
+        let keyboard = 0;
+        let scrolled = 0;
+        const raise = async (type) => {
+          visual.dispatchEvent(new Event(type));
+          await frame();
+        };
+        // What is up: the sheet, its footer where one is drawn, its handle row, and a box to type in.
+        const props = root.querySelector("datum-builder-properties");
+        const surface = ["datum-builder-logic", "datum-builder-data"]
+          .map((tag) => root.querySelector(tag)?.shadowRoot?.querySelector('[data-sheet-surface][role="dialog"]'))
+          .find(Boolean);
+        const kind = wrap.dataset.sheet ?? (surface ? "surface" : null);
+        const sheet =
+          kind === "props" ? props : kind === "more" ? root.querySelector("[data-more-sheet]") : kind === "menu" ? root.querySelector("[data-menu-drawer]") : kind === "side" ? root.querySelector("[data-side]") : surface;
+        const scope = kind === "props" ? props.shadowRoot : surface;
+        const footer = kind === "props" ? props.shadowRoot.querySelector(".inspector-footer:not([hidden])") : null;
+        const head = root.querySelector("[data-sheet-head]:not([hidden])");
+        const box = kind === "props" ? scope.querySelector('input[data-prop="label"]') : [...(scope?.querySelectorAll('input[type="text"], input:not([type]), textarea') ?? [])].find((node) => node.getClientRects().length > 0);
+        const round = (value) => Math.round(value * 10) / 10;
+        const measure = () => ({
+          keyboard: wrap.hasAttribute("data-keyboard"),
+          visibleTop: round(visual.offsetTop),
+          visibleBottom: round(visual.offsetTop + visual.height),
+          sheetBottom: sheet ? round(sheet.getBoundingClientRect().bottom) : null,
+          footerTop: footer ? round(footer.getBoundingClientRect().top) : null,
+          footerBottom: footer ? round(footer.getBoundingClientRect().bottom) : null,
+          headTop: head ? round(head.getBoundingClientRect().top) : null,
+          boxTop: box ? round(box.getBoundingClientRect().top) : null,
+          boxBottom: box ? round(box.getBoundingClientRect().bottom) : null
+        });
+        const report = { kind, footer: footer !== null, box: box ? (box.dataset.prop ?? box.tagName.toLowerCase()) : null, rest: measure() };
+        Object.defineProperty(visual, "height", { configurable: true, get: () => height.call(visual) - keyboard });
+        Object.defineProperty(visual, "offsetTop", { configurable: true, get: () => offsetTop.call(visual) + scrolled });
+        try {
+          box?.focus();
+          await frame();
+          keyboard = px;
+          await raise("resize");
+          report.up = measure();
+          scrolled = top;
+          await raise("scroll");
+          report.scrolled = measure();
+          scrolled = 0;
+          await raise("scroll");
+          keyboard = 0;
+          await raise("resize");
+          report.gone = measure();
+        } finally {
+          delete visual.height;
+          delete visual.offsetTop;
+          box?.blur();
+          visual.dispatchEvent(new Event("resize"));
+          await frame();
+        }
+        return report;
+      };
+
       window.__axe = async () => {
         const element = stage.querySelector("datum-form-builder");
         const raw = await axe.run(element, { ...axeRunOptions({ colour: true }), resultTypes: ["violations"], elementRef: false });

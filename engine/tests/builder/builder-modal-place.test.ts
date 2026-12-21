@@ -206,6 +206,143 @@ describe("builder modal placement", () => {
   });
 });
 
+describe("builder modal placement and the on-screen keyboard", () => {
+  /** A visualViewport the case moves, as a phone's keyboard does: shorter, and scrolled. */
+  function standViewport(height: number): EventTarget & { height: number; offsetTop: number; scale: number } {
+    const visual = Object.assign(new EventTarget(), { height, offsetTop: 0, scale: 1, width: 390 });
+    Object.defineProperty(window, "visualViewport", { value: visual, configurable: true, writable: true });
+    return visual;
+  }
+
+  afterEach(() => {
+    // @ts-expect-error put back what a case stood in
+    delete window.visualViewport;
+  });
+
+  /** A shell on its phone tier, as the width observer marks it. */
+  function mountPhone(box: DOMRect): ReturnType<typeof mountShell> {
+    const mounted = mountShell(box);
+    mounted.wrap.setAttribute("data-phone", "");
+    return mounted;
+  }
+
+  it("changes nothing while the visual viewport is as tall as the window", () => {
+    viewport(390, 844);
+    standViewport(844);
+    const { dialog } = mountPhone(rectOf(0, 0, 390, 844));
+    placeModal(dialog);
+    expect(vars(dialog)).toEqual({ inset: "0px 0px 0px 0px", w: "390px", h: "844px" });
+  });
+
+  it("changes nothing off the phone tier", () => {
+    viewport(1024, 768);
+    standViewport(468);
+    const { dialog } = mountShell(rectOf(0, 0, 1024, 768));
+    placeModal(dialog);
+    expect(vars(dialog)).toEqual({ inset: "0px 0px 0px 0px", w: "1024px", h: "768px" });
+  });
+
+  it("keeps the dialog to the part of the builder above the keyboard", () => {
+    viewport(390, 844);
+    standViewport(506);
+    const { dialog } = mountPhone(rectOf(0, 0, 390, 844));
+    placeModal(dialog);
+    expect(vars(dialog)).toEqual({ inset: "0px 0px 338px 0px", w: "390px", h: "506px" });
+    expect(modalBox(dialog)).toEqual({ left: 0, top: 0, width: 390, height: 506 });
+  });
+
+  it("keeps to the window above the keyboard where too little of the builder is left in view", () => {
+    // Landscape, 640 by 360, with a keyboard of 150: 210px left, under the builder's least.
+    viewport(640, 360);
+    standViewport(210);
+    const { dialog } = mountPhone(rectOf(0, 0, 640, 360));
+    placeModal(dialog);
+    expect(vars(dialog)).toEqual({ inset: "0px 0px 150px 0px", w: "640px", h: "210px" });
+    expect(modalBox(dialog)).toEqual({ left: 0, top: 0, width: 640, height: 210 });
+  });
+
+  it("follows the keyboard while the dialog is open: up, scrolled, and gone", async () => {
+    viewport(390, 844);
+    const visual = standViewport(844);
+    const { dialog } = mountPhone(rectOf(0, 0, 390, 844));
+    dialog.setAttribute("open", "");
+    followModalBox(dialog);
+    expect(vars(dialog).h).toBe("844px");
+    const frame = (): Promise<void> => new Promise((resolve) => requestAnimationFrame(() => resolve()));
+
+    visual.height = 506;
+    visual.dispatchEvent(new Event("resize"));
+    await frame();
+    expect(vars(dialog)).toEqual({ inset: "0px 0px 338px 0px", w: "390px", h: "506px" });
+
+    // The browser scrolled what is in view down: the dialog keeps to it.
+    visual.offsetTop = 100;
+    visual.dispatchEvent(new Event("scroll"));
+    await frame();
+    expect(vars(dialog)).toEqual({ inset: "100px 0px 238px 0px", w: "390px", h: "506px" });
+
+    visual.offsetTop = 0;
+    visual.height = 844;
+    visual.dispatchEvent(new Event("resize"));
+    await frame();
+    expect(vars(dialog)).toEqual({ inset: "0px 0px 0px 0px", w: "390px", h: "844px" });
+  });
+
+  it("stops following the visual viewport when the dialog closes", () => {
+    viewport(390, 844);
+    const visual = standViewport(844);
+    const listening = new Map<string, number>();
+    const add = visual.addEventListener.bind(visual);
+    const remove = visual.removeEventListener.bind(visual);
+    visual.addEventListener = (type: string, ...rest: unknown[]): void => {
+      listening.set(type, (listening.get(type) ?? 0) + 1);
+      add(type, ...(rest as [EventListener]));
+    };
+    visual.removeEventListener = (type: string, ...rest: unknown[]): void => {
+      listening.set(type, (listening.get(type) ?? 0) - 1);
+      remove(type, ...(rest as [EventListener]));
+    };
+    const on = (): string[] =>
+      [...listening.entries()]
+        .filter(([, count]) => count > 0)
+        .map(([type]) => type)
+        .sort();
+    const { dialog } = mountPhone(rectOf(0, 0, 390, 844));
+    dialog.setAttribute("open", "");
+    followModalBox(dialog);
+    expect(on()).toEqual(["resize", "scroll"]);
+    dialog.removeAttribute("open");
+    dialog.dispatchEvent(new Event("close"));
+    expect(on()).toEqual([]);
+  });
+
+  it("brings the box being typed in back into the dialog's view when the keyboard cuts the dialog", async () => {
+    viewport(390, 844);
+    const visual = standViewport(844);
+    const { dialog } = mountPhone(rectOf(0, 0, 390, 844));
+    const box = document.createElement("input");
+    dialog.append(box);
+    dialog.setAttribute("open", "");
+    followModalBox(dialog);
+    box.focus();
+    const scrolled = vi.fn();
+    box.scrollIntoView = scrolled;
+    const frame = (): Promise<void> => new Promise((resolve) => requestAnimationFrame(() => resolve()));
+
+    visual.height = 506;
+    visual.dispatchEvent(new Event("resize"));
+    await frame();
+    expect(scrolled).toHaveBeenCalledWith({ block: "nearest", inline: "nearest" });
+
+    // The keyboard goes: the dialog grows, and nothing is scrolled.
+    scrolled.mockClear();
+    visual.height = 844;
+    visual.dispatchEvent(new Event("resize"));
+    await frame();
+    expect(scrolled).not.toHaveBeenCalled();
+  });
+});
+
 describe("showBuilderModal", () => {
   const dialogOnPage = (): HTMLDialogElement => {
     const dialog = document.createElement("dialog");

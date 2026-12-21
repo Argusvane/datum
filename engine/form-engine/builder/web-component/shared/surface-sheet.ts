@@ -40,6 +40,8 @@ export const SURFACE_SHEET_STYLES = `
   :host([data-phone]) .sheet-grab-btn:focus-visible { outline: 2px solid var(--db-focus); outline-offset: -2px; }
   :host([data-phone]) [data-sheet-surface][data-tall] { inset-block-start: 0; }
   :host([data-phone]) [data-sheet-surface] { overscroll-behavior: contain; }
+  /* The on-screen keyboard: the sheet sits on it, by the inset the shell measured (keyboard-inset.ts). */
+  :host([data-phone]) [data-sheet-surface][role="dialog"] { inset-block-end: var(--db-keyboard-inset, 0px); }
 `;
 
 export class SurfaceSheet {

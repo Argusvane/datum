@@ -74,7 +74,7 @@ The canvas is the form as it will be drawn, with editing around it.
 
 ## The inspector
 
-The inspector follows the selection. At the top are the component's name and type, with the ⋯ menu at the end of that row, then a filter box, then a row of tabs. On a phone the inspector is a sheet, and the name and type move into its top row, between the grab and Close: a long name is cut short there, and a screen reader hears it whole as the sheet's name. The ⋯ menu then ends the filter's row, after "Show set only". Tap the row to raise or lower the sheet, or drag it.
+The inspector follows the selection. At the top are the component's name and type, with the ⋯ menu at the end of that row, then a filter box, then a row of tabs. On a phone the inspector is a sheet, and the name and type move into its top row, between the grab and Close: a long name is cut short there, and a screen reader hears it whole as the sheet's name. The ⋯ menu then ends the filter's row, after "Show set only". Tap the row to raise or lower the sheet, or drag it. While the phone's keyboard is up, the sheet sits on top of it, with its footer and the box you are typing in still in view, and it goes back to the height you left it at when the keyboard goes. The other sheets and the larger editors do the same.
 
 | Tab | Holds |
 |---|---|

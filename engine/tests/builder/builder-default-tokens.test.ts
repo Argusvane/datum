@@ -95,6 +95,9 @@ const SHELL_LAYOUT_VARS = new Set<string>([
   "db-modal-inset",
   "db-modal-w",
   "db-modal-h",
+  // The on-screen keyboard on a phone (keyboard-inset.ts): how far it reaches up the shell's box and the room left above it, set on the wrap while a sheet is up.
+  "db-keyboard-inset",
+  "db-keyboard-room",
   // A coarse pointer hides the panels' keyboard hints: the shell sets it on the wrap, the formula editor's footer reads it.
   "db-hint-display",
   // The bar's tool size (38px; 32 in the Short tier, 44 for a coarse pointer): the shell sets it on the bar, the bar's buttons and a host's leading controls read it.
