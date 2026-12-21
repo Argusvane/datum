@@ -10,7 +10,7 @@ from datum_fastapi.endpoint_catalog import CATALOG_FILE, endpoint_catalog
 
 
 def test_distribution_version() -> None:
-    assert metadata.version("argusvane-datum-fastapi") == "0.4.0"  # datum:release-version
+    assert metadata.version("argusvane-datum-fastapi") == "0.5.0"  # datum:release-version
 
 
 def test_typed_marker() -> None:
