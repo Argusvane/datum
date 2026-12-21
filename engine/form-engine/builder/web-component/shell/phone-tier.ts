@@ -508,18 +508,19 @@ export function syncSheets(shell: ShellInternals): void {
       side.removeAttribute("aria-label");
     }
   }
+  // The settings sheet is named by its handle row's title, which says what it holds (syncSheetTitle).
   const props = drawnParts(shell).propertiesEl;
   if (props) {
     if (kind === "props") {
       props.setAttribute("role", "dialog");
       props.setAttribute("aria-modal", "true");
-      props.setAttribute("aria-label", shell.words.text("shell.sheet.settings"));
     } else if (props.getAttribute("role") === "dialog") {
       props.removeAttribute("role");
       props.removeAttribute("aria-modal");
-      props.removeAttribute("aria-label");
+      props.removeAttribute("aria-labelledby");
     }
   }
+  syncSheetTitle(shell);
   syncResultsSheet(shell, kind === "results");
   syncSheetGestures(shell, kind);
   syncDocumentLock(shell);
@@ -658,6 +659,49 @@ export function syncResultsSheet(shell: ShellInternals, on: boolean): void {
     panel.removeAttribute("aria-modal");
     panel.removeAttribute("aria-labelledby");
     panel.setAttribute("aria-label", shell.words.text(textKey(shell, "shell.sheet.try")));
+  }
+}
+
+/**
+ * The settings sheet's handle row names what the sheet holds, beside Close: the component's name
+ * and its type, as the inspector says them (`sheetTitle`), else the catalog's word for the sheet.
+ * The row's grab stays a button over the whole row, so the name is dragged and tapped as the rest
+ * of the row is. The side panels' sheets draw their own heads and keep the row without a title.
+ */
+export function syncSheetTitle(shell: ShellInternals): void {
+  const head = shell.rootNode.querySelector<HTMLElement>("[data-sheet-head]");
+  const title = head?.querySelector<HTMLElement>("[data-sheet-title]");
+  if (!head || !title) {
+    return;
+  }
+  const shown = shell.sheetKind === "props";
+  head.toggleAttribute("data-titled", shown);
+  title.hidden = !shown;
+  if (!shown) {
+    return;
+  }
+  const said = drawnParts(shell).propertiesEl?.sheetTitle;
+  const name = said?.name || shell.words.text("shell.sheet.settings");
+  const type = said?.type ?? "";
+  const nameEl = title.querySelector<HTMLElement>("[data-sheet-title-name]");
+  const typeEl = title.querySelector<HTMLElement>("[data-sheet-title-type]");
+  if (nameEl && nameEl.textContent !== name) {
+    nameEl.textContent = name;
+  }
+  if (typeEl) {
+    if (typeEl.textContent !== type) {
+      typeEl.textContent = type;
+    }
+    typeEl.hidden = type === "";
+  }
+  // The dialog's name is the row's words, the name then the type, read as two words however they are drawn.
+  const by = [nameEl, type === "" ? null : typeEl]
+    .filter((part): part is HTMLElement => part !== null)
+    .map((part) => part.id)
+    .join(" ");
+  const props = drawnParts(shell).propertiesEl;
+  if (props && props.getAttribute("aria-labelledby") !== by) {
+    props.setAttribute("aria-labelledby", by);
   }
 }
 

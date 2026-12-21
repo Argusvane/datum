@@ -32,6 +32,13 @@ into the menu drawer's "From the page" section, and a designer's own actions (Pr
 under the designer's name. Under 360px of builder a designer's back title is its arrow alone, the name still
 read. The bottom bar holds Add, the strip's items (at most four, the rest behind More) and, while trying,
 Results in More's place; the Form workspace's is Add, Outline, Form and More. The canvas's zoom is not shown on a phone (a designer's is in the menu drawer).
+The side column and the inspector rise as sheets under a handle row the shell draws (`[data-sheet-head]`): a
+grab button (`[data-sheet-grab]`) and Close (`[data-sheet-close]`). Over the inspector the row also names
+the component and its type (`[data-sheet-title]`), as the inspector's `sheetTitle` gives them; the inspector
+raises `builder-sheet-title` when that changes, a rename typed in Label included, and the sheet's dialog is
+labelled by the row (`aria-labelledby`). The grab lies over the whole row, so a tap on the name raises or
+lowers the sheet. The side column's sheets have no title in the row: each panel draws its own head, and its
+dialog is named by the panel.
 
 `full-window` (the bar's button and a palette command) fixes the builder over the whole window and holds the
 page's scroll until it leaves; Escape does not leave it, since Escape clears the canvas selection;
@@ -327,7 +334,9 @@ The JSON boxes load their editor on first use, from a
 
 ## The inspector
 
-ADR 0111. A head names the selected component and its type, with the ⋯ menu at the end of that row;
+ADR 0111. A head names the selected component and its type, with the ⋯ menu at the end of that row (on a
+phone the settings sheet's handle row names them instead, as above, and the ⋯ ends the filter's row, or keeps a
+row of its own where no filter is drawn);
 under it are the filter box (drawn on every tab but the JSON view, and not for a subject with fewer than
 eight settings, rules and Style options together) and a `role="tablist"` that holds Field, Style and Logic (`data-inspector-tab` values `properties`, `style` and
 `rules`). Style holds the presentation and PDF sections and, as named toggles, the classes the

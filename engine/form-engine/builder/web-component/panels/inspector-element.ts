@@ -235,6 +235,12 @@ interface InspectorFindState {
   hasHelp: boolean;
 }
 
+/** What the panel shows, by name (see `sheetTitle`): a component's name, and its type's ("Text"; empty for the root panel). */
+export interface InspectorSheetTitle {
+  readonly name: string;
+  readonly type: string;
+}
+
 /** One mode's rows on the Form panel, as the shell hands them over. */
 export interface FormPanelModeSettings {
   mode: string;
@@ -354,6 +360,8 @@ export class DatumBuilderPropertiesElement extends BuilderPanelElement {
   protected subjectValue: InspectorSubject = "selection";
   /** What the root panel's heading says it is editing; see {@link settingsLabel}. */
   private settingsLabelValue: string | undefined;
+  /** What the panel shows, by name; see {@link sheetTitle}. */
+  private sheetTitleValue: InspectorSheetTitle | undefined;
   /** The subject's own state as of the last paint; see {@link onControllerChange}. */
   private subjectKey: string | undefined;
   /** Whose properties, on which tab, the last paint drew: a repaint of the same keeps the body's scroll. */
@@ -1200,7 +1208,7 @@ export class DatumBuilderPropertiesElement extends BuilderPanelElement {
    * `role="status"`, kept on the page while the box is, so what it says as the text changes is read
    * out; it is empty, with Clear hidden, while the filter searches nothing.
    */
-  private filterHtml(find: InspectorFindState): string {
+  private filterHtml(find: InspectorFindState, more = ""): string {
     if (!find.offered) {
       return "";
     }
@@ -1209,7 +1217,7 @@ export class DatumBuilderPropertiesElement extends BuilderPanelElement {
           <div class="inspector-find-box">
             <input type="search" data-property-filter placeholder="${esc(this.words.text("inspector.filter.placeholder"))}"
               aria-label="${esc(this.words.text("inspector.filter.label"))}" value="${esc(this.propertyFilter)}" />
-            <button type="button" class="inspector-set-only" data-inspector-set-only aria-pressed="${this.setOnlyValue}">${esc(this.words.text("inspector.setOnly.toggle"))}</button>
+            <button type="button" class="inspector-set-only" data-inspector-set-only aria-pressed="${this.setOnlyValue}">${esc(this.words.text("inspector.setOnly.toggle"))}</button>${more}
           </div>
           <div class="inspector-find-line"${find.found ? " data-active" : ""}>
             <p class="inspector-find-count" role="status" data-inspector-find-count>${esc(this.findStatusText(find))}</p>
@@ -1412,6 +1420,34 @@ export class DatumBuilderPropertiesElement extends BuilderPanelElement {
 
   public get settingsLabel(): string {
     return this.settingsLabelValue ?? this.words.text("shell.panel.form.short");
+  }
+
+  /**
+   * What the panel shows, by name: the component's name as the outline gives it and its type's,
+   * as the head over the tabs draws them (the root panel: its heading). A phone's shell draws it
+   * in the settings sheet's handle row, which names the sheet, so the head there leaves it out.
+   * `undefined` while there is nothing to show. A change raises `builder-sheet-title`: a paint's,
+   * and on a phone a rename typed in a box (no paint) too; on a computer that waits for the next paint.
+   */
+  public get sheetTitle(): InspectorSheetTitle | undefined {
+    return this.sheetTitleValue;
+  }
+
+  private noteSheetTitle(title: InspectorSheetTitle | undefined): void {
+    const was = this.sheetTitleValue;
+    if (was?.name === title?.name && was?.type === title?.type) {
+      return;
+    }
+    this.sheetTitleValue = title;
+    this.dispatchEvent(new CustomEvent("builder-sheet-title", { bubbles: true, composed: true }));
+  }
+
+  /** The title of the component `id` as it now stands, drafts included: for a rename typed with no paint. */
+  private sheetTitleOf(id: string): InspectorSheetTitle | undefined {
+    const node = this.ctrl?.editedNode(id);
+    return node && this.ctrl
+      ? { name: this.nodeLabel(node, this.ctrl.treeView()), type: this.typeLabel(node.type) }
+      : undefined;
   }
 
   /**
@@ -1872,6 +1908,10 @@ export class DatumBuilderPropertiesElement extends BuilderPanelElement {
           refreshFooterLive(this.internals, typing.nodeId);
         }
         this.refreshSetOnlyStatus();
+        // A phone's handle row names the component: a rename typed in Label shows there as it is typed.
+        if (onPhone(this.internals)) {
+          this.noteSheetTitle(this.sheetTitleOf(typing.nodeId));
+        }
         return;
       }
       const live = this.liveRuleWrite;
@@ -2159,6 +2199,7 @@ export class DatumBuilderPropertiesElement extends BuilderPanelElement {
       unmountJsonViewer(this.internals);
       unmountFormulaEditors(this.internals);
       this.writeMarkup("");
+      this.noteSheetTitle(undefined);
       // Nothing selected: whatever is selected next is a change of selection, and the filter clears.
       this.followFilterSubject(controller, undefined);
       // The component the tab was chosen for was deleted: whatever is selected next is another.
@@ -2274,17 +2315,26 @@ export class DatumBuilderPropertiesElement extends BuilderPanelElement {
     if (!more) {
       this.inspectorMenuOpen = false;
     }
+    // Before the markup is compared with what is shown: a paint that draws the same markup (a
+    // Discard back to it, an Undo) may still bring back a name the handle row took while typing.
+    const title =
+      node && !isRootPanel ? { name: this.nodeLabel(node, treeView()), type: this.typeLabel(node.type) } : undefined;
+    this.noteSheetTitle(isRootPanel ? { name: this.settingsLabel, type: "" } : title);
+    // On a phone the settings sheet's handle row names the component (the shell draws it from
+    // sheetTitle), so the head does not say it again: the ⋯ ends the filter's row instead, or,
+    // with no filter drawn, keeps a row of its own.
+    const nameInRow = !isRootPanel && onPhone(this.internals);
+    // The filter searches every tab's rows: not drawn in the JSON view, which has none, nor
+    // over a subject with too few rows to need one.
+    const filter = this.filterHtml(find, nameInRow ? more : "");
     let head = "";
     if (isRootPanel) {
       head = `<div class="panel-head inspector-head"><h2 class="panel-title"><strong>${esc(this.settingsLabel)}</strong></h2>${more}</div>`;
-    } else if (node) {
-      head = `<div class="inspector-title" data-inspector-title><strong title="${esc(this.nodeLabel(node, treeView()))}">${esc(this.nodeLabel(node, treeView()))}</strong><span>${esc(this.typeLabel(node.type))}</span>${more}</div>`;
-    } else if (more) {
+    } else if (title && !nameInRow) {
+      head = `<div class="inspector-title" data-inspector-title><strong title="${esc(title.name)}">${esc(title.name)}</strong><span>${esc(title.type)}</span>${more}</div>`;
+    } else if (more && !(nameInRow && filter)) {
       head = `<div class="inspector-title">${more}</div>`;
     }
-    // The filter searches every tab's rows: not drawn in the JSON view, which has none, nor
-    // over a subject with too few rows to need one.
-    const filter = this.filterHtml(find);
 
     const markup = `
       ${rootStyleMarkup(this.root, "panel", `${builderTokens()}${PROPERTIES_STYLES}${OPTIONS_EDITOR_STYLES}${PANEL_TITLE_STYLES}${this.modeActionsValue.length > 0 ? INSPECTOR_MODE_ACTION_STYLES : ""}${this.modeFindingsValue.length > 0 ? MODE_FINDINGS_STYLES : ""}${this.modeChoicesValue.length > 0 ? MODE_CHOICE_STYLES : ""}`)}

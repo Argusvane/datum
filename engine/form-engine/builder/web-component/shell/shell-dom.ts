@@ -49,7 +49,14 @@ import {
   openInspector,
   savePanels
 } from "./strip-panel-state.js";
-import { disposeSheetGestures, syncMenuHostSection, setResults, syncPhone, closeSheet } from "./phone-tier.js";
+import {
+  disposeSheetGestures,
+  syncMenuHostSection,
+  setResults,
+  syncPhone,
+  syncSheetTitle,
+  closeSheet
+} from "./phone-tier.js";
 import { workspaceLabel, openLanguagesFor, leaveLanguagesFor } from "./workspaces.js";
 import { pdfTryMode, definitionPdf, syncBarTry, toggleTryIt } from "./try-it-wiring.js";
 import {
@@ -441,6 +448,7 @@ export function buildDom(shell: ShellInternals): void {
         <div class="db-scrim" data-scrim aria-hidden="true"></div>
         <div class="sheet-head" data-sheet-head hidden>
           <button type="button" class="sheet-grab" data-sheet-grab aria-expanded="false" aria-label="Drag to close or tap to expand" data-t-attr="aria-label:shell.sheet.grab"></button>
+          <div class="sheet-title" data-sheet-title hidden><strong id="sheet-title-name" data-sheet-title-name></strong><span id="sheet-title-type" data-sheet-title-type></span></div>
           <button type="button" class="sheet-close" data-sheet-close aria-label="Close" data-t-attr="aria-label:shell.sheet.close"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6L6 18"></path></svg></button>
         </div>
         <section class="more-sheet" role="dialog" aria-modal="true" aria-labelledby="more-title" data-more-sheet hidden>
@@ -927,6 +935,12 @@ export function buildDom(shell: ShellInternals): void {
       shell.surfaceSheets.delete(surface);
     }
     syncPhone(shell);
+  });
+  // The inspector says what it shows (a new selection, a paint, a rename typed in Label): the settings sheet's handle row names it.
+  listen(shell.rootNode, "builder-sheet-title", (event) => {
+    if (event.target === shell.propertiesEl) {
+      syncSheetTitle(shell);
+    }
   });
   // Try it's results sheet asks to go (its close, a problem's Go to).
   listen(shell.rootNode, "canvas-results-close", () => setResults(shell, false));
