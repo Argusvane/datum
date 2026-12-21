@@ -83,6 +83,7 @@ The inspector follows the selection. At the top are the component's name and typ
 | **Logic** | The component's rules, with a count. Shown for components that can have rules. Each rule is a formula with a plain-words reading beneath it; Open in Logic goes to the workspace. |
 | ⋯ **Edit JSON** | The component's JSON, to read and edit. |
 | ⋯ **Show all help** | Not a tab: a switch that opens the help of every setting. |
+| ⋯ **Delete** | On a phone only, last, and after a line when other items come before it: deletes the component, asking first as Delete does in the footer elsewhere. |
 
 A section's heading stays at the top of the panel while you scroll through its settings, so you can see which section you are in; the next section's heading takes its place. Fold a section by its heading and the heading says what is inside it: what is set there ("Set: Label, Description +2"), or, when nothing is, what it holds ("Holds: Data key, When hidden"). A screen reader hears every name. Which sections start open has not changed.
 
@@ -103,8 +104,9 @@ Rows that open an editor say what they hold. **Options** names the first two opt
 The inspector edits a draft.
 
 - Nothing reaches the form until Apply (or Enter), so a session of typing is one Undo step.
-- A "Not applied" mark shows while there is a draft.
+- A "Not applied" mark shows while there is a draft. Where Delete shares the footer with Discard and Apply, the mark takes a line of its own above the three buttons, so they stay on one row at the panel's default width.
 - Discard throws the draft away.
+- On a phone, Delete is the last item in the ⋯ menu, and the footer shows only while there is a draft or a problem: "Not applied", Discard and Apply in one row. The rest of the time the settings have its room. The first character you type brings it up.
 - Moving to another component, another panel or workspace asks first.
 
 ### Problems

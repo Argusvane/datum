@@ -235,9 +235,33 @@ export function refreshFooterLive(panel: InspectorInternals, nodeId: string): vo
     if (problems.length < 2) {
       panel.problemListOpen = false;
     }
+    const wasHidden = footer.hidden;
     footer.outerHTML = footerHtml(panel, controller, nodeId, node, nodeId === controller.rootId(), problems);
     panel.footerRedrawn = true;
+    // On a phone the first keystroke brings the footer up over the body's foot: the box typed in
+    // there stays whole in view.
+    if (wasHidden && panel.root.querySelector<HTMLElement>(".inspector-footer")?.hidden === false) {
+      (panel.root.activeElement as Partial<HTMLElement> | null)?.scrollIntoView?.({ block: "nearest" });
+    }
   }
+}
+
+/** Whether the panel is on the shell's phone tier, which the shell says with `data-phone` on the panel. */
+export function onPhone(panel: InspectorInternals): boolean {
+  return panel.hasAttribute("data-phone");
+}
+
+/**
+ * Whether the panel offers Delete for what it shows: not for the root, a fixed node, or where a
+ * mode's button stands in for Delete ("Take it off this step"), which is then the selection's Delete.
+ */
+export function subjectDeletable(
+  panel: InspectorInternals,
+  controller: BuilderController | undefined,
+  node: ComponentNode | undefined,
+  isRoot: boolean
+): boolean {
+  return !!controller && !isRoot && !!node && !controller.isFixedNode(node.id) && !modeActionReplacesDelete(panel);
 }
 
 /** The footer under the panel: Discard / Apply with the summary of what holds Apply back. */
@@ -251,13 +275,13 @@ export function footerHtml(
 ): string {
   const dirty = !!controller?.hasPendingChanges(committedId);
   panel.footerDirty = dirty;
+  const phone = onPhone(panel);
   return inspectorFooterHtml({
     hasSelection: !!node,
     dirty,
-    // A mode's button that stands in for Delete ("Take it off this step") is the
-    // selection's Delete: the footer offers none beside it.
-    deletable:
-      !!controller && !isRoot && !!node && !controller.isFixedNode(node.id) && !modeActionReplacesDelete(panel),
+    // On a phone Delete is the ⋯ menu's last item, not the footer's.
+    deletable: !phone && subjectDeletable(panel, controller, node, isRoot),
+    phone,
     problems,
     problemsOpen: panel.problemListOpen,
     // The one exception to "never disable Save for a problem": Apply is disabled while a value it cannot take is in a box.

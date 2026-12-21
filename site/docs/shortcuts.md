@@ -129,11 +129,11 @@ The width buttons (and a designer's tools) that fold behind ⋯ on a narrow canv
 | Enter | Applies the edits waiting in the panel. Not in a multi-line box (a text area such as an HTML block's Content, or the JSON box), not in the filter box, not on a button, where Enter presses the button, and not on a section heading, where Enter opens or closes the section. |
 | Enter in the Label box | Applies, and moves on to the next control. |
 | Enter in a text that grows (Description, Tooltip, Note on paper, Empty text, Pattern message, Alternative text) | Applies, as in a one-line box. It never starts a new line, and a pasted line break becomes a space. |
-| Escape | Asks before it discards the edits waiting in the panel: "Discard changes?", with Keep editing (in focus) and Discard. Either answer puts focus back on the control you were on. Not in a multi-line box (a text area such as an HTML block's Content, the JSON box or a formula box), not in the filter box, and not on a section heading. Escape closes the ⋯ menu first when it is open. The panel's Discard button discards without asking. |
+| Escape | Asks before it discards the edits waiting in the panel: "Discard changes?", with Keep editing (in focus) and Discard. Either answer puts focus back on the control you were on. Not in a multi-line box (a text area such as an HTML block's Content, the JSON box or a formula box), not in the filter box, and not on a section heading, except on a phone, where Escape on a section heading or in an empty filter box asks the same, rather than leaving it to the sheet. Escape closes the ⋯ menu first when it is open. The panel's Discard button discards without asking. |
 | Escape in the filter box | Clears the filter. The edits waiting in the panel stay. |
 | Escape over a prompt | Answers it with Keep editing, never with Discard. |
 | Down, Up on the ⋯ button | Open its menu with the first or last item in focus. |
-| Down, Up, Home, End (⋯ menu open) | Move between its items, wrapping. |
+| Down, Up, Home, End (⋯ menu open) | Move between its items, wrapping. On a phone Delete is the last item. |
 | Enter, Space on a ⋯ menu item | Choose it. On Show all help, turns it on or off, with focus back on the ⋯ button. |
 | Tab (⋯ menu open) | Closes the menu and moves on. |
 | Enter in an options editor's add row | Adds the option. |

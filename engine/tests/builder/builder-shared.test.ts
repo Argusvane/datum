@@ -503,6 +503,63 @@ describe("inspector footer", () => {
     );
     expect(inspectorFooterHtml({ hasSelection: false, dirty: false, deletable: false })).toBe("");
   });
+
+  it("puts Not applied on a line of its own above the buttons when Delete shares their row", () => {
+    const html = inspectorFooterHtml({ hasSelection: true, dirty: true, deletable: true });
+    const row = html.slice(html.indexOf('<div class="inspector-footer-row">'));
+    expect(html).toContain("data-not-applied");
+    expect(row).not.toContain("data-not-applied");
+    expect(html.indexOf("data-not-applied")).toBeLessThan(html.indexOf("inspector-footer-row"));
+    // Under the line that says what is wrong, which stays first.
+    const withProblem = inspectorFooterHtml({
+      hasSelection: true,
+      dirty: true,
+      deletable: true,
+      problems: [{ target: "id", label: "ID", message: 'ID "city" already exists.' }]
+    });
+    expect(withProblem.indexOf("data-inspector-problems")).toBeLessThan(withProblem.indexOf("data-not-applied"));
+  });
+
+  it("keeps Not applied on the buttons' row when there is no Delete beside them", () => {
+    const html = inspectorFooterHtml({ hasSelection: true, dirty: true, deletable: false });
+    const row = html.slice(html.indexOf('<div class="inspector-footer-row">'));
+    expect(row).toContain("data-not-applied");
+    expect(row.indexOf("data-not-applied")).toBeLessThan(row.indexOf("data-inspector-cancel"));
+  });
+
+  it("on a phone, is an empty element with nothing to apply and nothing wrong, kept for a keystroke to fill", () => {
+    expect(inspectorFooterHtml({ hasSelection: true, dirty: false, deletable: false, phone: true })).toBe(
+      '<div class="inspector-footer" hidden></div>'
+    );
+    expect(inspectorFooterHtml({ hasSelection: false, dirty: false, deletable: false, phone: true })).toBe("");
+  });
+
+  it("on a phone, is one row of Not applied, Discard and Apply while a change waits", () => {
+    const html = inspectorFooterHtml({ hasSelection: true, dirty: true, deletable: false, phone: true });
+    expect(html).not.toMatch(/class="inspector-footer"[^>]*hidden/);
+    expect(html.match(/inspector-footer-row/g)).toHaveLength(1);
+    const row = html.slice(html.indexOf('<div class="inspector-footer-row">'));
+    expect([...row.matchAll(/>([^<>]+)<\/(?:span|button)>/g)].map((match) => match[1])).toEqual([
+      "Not applied",
+      "Discard",
+      "Apply"
+    ]);
+  });
+
+  it("on a phone, shows a problem with nothing to apply, under its line, the buttons greyed", () => {
+    const html = inspectorFooterHtml({
+      hasSelection: true,
+      dirty: false,
+      deletable: false,
+      phone: true,
+      problems: [{ target: "id", label: "ID", message: 'ID "city" already exists.' }]
+    });
+    expect(html).not.toMatch(/class="inspector-footer"[^>]*hidden/);
+    expect(html).toContain("data-inspector-problems");
+    expect(html).toMatch(/data-inspector-save\s+disabled/);
+    expect(html).toMatch(/data-inspector-cancel\s+disabled/);
+    expect(html).not.toContain("data-not-applied");
+  });
 });
 
 describe("expression control", () => {

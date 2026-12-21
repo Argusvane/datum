@@ -1288,6 +1288,8 @@ export const PROPERTIES_STYLES = `
     border: solid currentColor; border-width: 0 1.5px 1.5px 0; transform: translateY(-1.5px) rotate(45deg); visibility: hidden;
   }
   .inspector-menu .menu-item[aria-checked="true"]::after { visibility: visible; }
+  /* On a phone, before Delete: a hairline that sets the one press that takes something away apart from the rest. */
+  .inspector-menu-sep { flex: none; block-size: var(--db-border-w); margin: var(--db-space-1) var(--db-space-2); background: var(--db-line-divider); }
   .style-options { border: 0; margin: 0 0 var(--db-space-4); padding: 0; display: grid; gap: var(--db-space-2); }
   .style-option { display: flex; align-items: flex-start; gap: var(--db-space-2); min-block-size: 24px; font-size: var(--db-text-md); cursor: pointer; }
   /* The caption's first line centred on the 24px box. */
@@ -1305,6 +1307,8 @@ export const PROPERTIES_STYLES = `
     margin: var(--db-space-3) calc(-1 * var(--db-space-4)) calc(-1 * var(--db-space-3)); padding: var(--db-space-3) var(--db-space-4);
     border-top: var(--db-border-w) solid var(--db-line-divider); background: var(--db-surface);
   }
+  /* On a phone, with nothing to apply and nothing wrong: kept in the markup for a keystroke to fill, and not drawn. */
+  .inspector-footer[hidden] { display: none; }
   .inspector-footer-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--db-space-2); }
   /* Delete is last in the markup so Tab reaches Discard and Apply first, and still draws first. */
   .inspector-footer-row > [data-inspector-delete] { order: -1; }
@@ -1692,9 +1696,13 @@ ${FORMULA_EDITOR_STYLES}
    * (the help chip keeps its 24px look and takes a 44px hit area).
    */
   :host([data-phone]) .inspector-footer { padding-bottom: calc(var(--db-space-3) + var(--db-safe-bottom, env(safe-area-inset-bottom, 0px))); }
+  /* One row there (Delete is in the ⋯ menu): Not applied at its start, Discard and Apply at its end. */
+  :host([data-phone]) .inspector-footer-row > [data-not-applied] { order: -1; }
   :host([data-phone]) .inspector-tab { min-block-size: var(--db-density-control-h, 44px); min-inline-size: var(--db-density-control-h, 44px); justify-content: center; }
   /* The 44px ⋯ gives back more of its height, so the name's row stays close to its own. */
   :host([data-phone]) .inspector-more-anchor { margin-block: calc(-1 * var(--db-space-3)); }
+  /* That anchor ends where the filter's row starts, so the menu drops from its foot: no sliver of the row's buttons above it to press. */
+  :host([data-phone]) .inspector-menu { top: 100%; }
   /* The ⋯ sits against the sheet's top edge there, which clips an outer ring: draw it inside the button. */
   :host([data-phone]) .inspector-more:focus-visible { outline-offset: -2px; }
   :host([data-phone]) .inspector-footer .btn, :host([data-phone]) .inspector-body .btn { min-block-size: var(--db-density-control-h, 44px); }
