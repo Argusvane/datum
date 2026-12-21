@@ -6,13 +6,13 @@ how a plugin package builds its bundles.
 
 ## `plugin.manifest.json`
 
-<!-- datum:release-version 0.4.0: the example's engineRange names the current engine -->
+<!-- datum:release-version 0.5.0: the example's engineRange names the current engine -->
 
 ```jsonc
 {
   "id": "acme-address-plugin",
   "version": "1.4.0",
-  "engineRange": "^0.4.0",
+  "engineRange": "^0.5.0",
   "environments": ["browser", "server"],
   "contributions": ["components", "validators", "hooks", "submissionHandlers"],
   "dependencies": [
