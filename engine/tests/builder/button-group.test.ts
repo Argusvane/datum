@@ -256,7 +256,7 @@ describe("a button group on paper", () => {
   it("offers the children-only group rendition, in the catalog and the renderers alike", () => {
     expect(PDF_RENDITION_CATALOG[BUTTON_GROUP_COMPONENT_TYPE]).toEqual({
       defaultRendition: "group",
-      renditions: [{ id: "group", label: expect.any(String) }]
+      renditions: [{ id: "group", label: expect.any(String), name: "Group", description: expect.any(String) }]
     });
     expect(BUILT_IN_PDF_RENDITIONS[BUTTON_GROUP_COMPONENT_TYPE]?.defaultRendition).toBe("group");
   });

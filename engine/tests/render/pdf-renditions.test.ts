@@ -34,6 +34,14 @@ describe("the rendition catalog", () => {
     expect(ids(PDF_GENERIC_CONTAINER_RENDITIONS)).toEqual(ids(GENERIC_CONTAINER_PDF_RENDITIONS));
     // Every id has one label, and the labels differ.
     expect(new Set(PDF_RENDITION_LABELS.map((entry) => entry.label)).size).toBe(PDF_RENDITION_LABELS.length);
+    // Each says what it draws for any type, not what a file's Image or a grid's Table draws.
+    const sentence = (id: string) => PDF_RENDITION_LABELS.find((entry) => entry.id === id)?.description;
+    expect(sentence("image")).toBe("The picture itself.");
+    expect(sentence("field")).toBe(
+      "A form field holding the answer, which a person can fill in or change in a PDF viewer."
+    );
+    expect(sentence("text")).toBe("The label and the answer, printed as text.");
+    expect(sentence("table")).toBe("A table with a column for each field and a row for each entry.");
     expect(pdfRenditionCatalogFor("nope", { hasChildren: true }).defaultRendition).toBe("group");
     expect(pdfRenditionCatalogFor("text", { collection: true }).defaultRendition).toBe("table");
   });

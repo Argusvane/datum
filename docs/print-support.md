@@ -259,7 +259,7 @@ journey page but the first.
 | `print.show` | Inspector wording | Effect |
 |---|---|---|
 | `auto` | As on screen | Printed as the screen shows it: a field a rule hides is left off |
-| `always` | Always, with a note while a rule hides it | Printed even while a rule hides it, with everything inside it (except any inside component whose own choice is `screen`). While a rule hides it, the note follows it. A rule that hides a container it sits in still takes it off paper: set the container to `always` too |
+| `always` | Always | Printed even while a rule hides it, with everything inside it (except any inside component whose own choice is `screen`). While a rule hides it, the note follows it. A rule that hides a container it sits in prints that container as the frame around it, the container's other contents left off |
 | `answered` | Only when it has an answer | Printed only while its value is not empty (even if a rule hides it: a value kept from before the rule still prints, without a note); dropped otherwise. On a column of a data grid or repeating section, it prints the column while any row answers it. On a container other than a data grid it always leaves the container off, since a container holds no value of its own |
 
 Details:
