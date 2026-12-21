@@ -7,6 +7,7 @@ import { FORMULA_EDITOR_STYLES } from "../../formula/formula-editor-styles.js";
 import { studioLightValue, studioTokenDeclarations, studioTokenRules } from "./studio-tokens.js";
 import { STUDIO_DARK_TOKENS } from "./studio-dark-theme.js";
 import { GROWING_TEXT_STYLES } from "./growing-text.js";
+import { CHOICE_HELP_STYLES } from "./choice-help-styles.js";
 import { MODAL_BACKDROP_CLIP, MODAL_H, MODAL_INSET, MODAL_W } from "./modal-place.js";
 
 /**
@@ -1464,6 +1465,7 @@ ${GROWING_TEXT_STYLES}
     .property-help-toggle { border: var(--db-border-w) solid ButtonText; }
   }
   .property-help { margin: 0; font-size: var(--db-text-sm); line-height: 1.4; color: var(--db-ink-muted); }
+${CHOICE_HELP_STYLES}
   pre { margin: 0; background: var(--db-surface-sunken); border: var(--db-border-w) solid var(--db-line-divider); border-radius: var(--db-radius-md); padding: var(--db-space-3); font-family: var(--db-font-mono); font-size: var(--db-text-sm); max-height: 340px; overflow: auto; }
   /*
    * JSON tab. The viewer is the tab's whole body: edge to edge across the panel (the body

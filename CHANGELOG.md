@@ -12,6 +12,13 @@ release across npm, Maven Central and PyPI. 0.1.0, 0.2.0, 0.3.0 and 0.4.0 are pu
 
 ### Added
 
+- Builder: a select's choices can say what they do. A choice in a component's property editor takes a
+  `description` (`PropertyEditorChoice.description`, translated as its label is). The inspector and the Print
+  workspace's card show the chosen choice's sentence in a quiet line under the box, which the box is described by;
+  it follows the choice as you pick, and goes back with Discard. The setting's "?" lists every choice that has one
+  under its help, and a select whose choices have descriptions gets a "?" (and counts for "Show all help") even
+  with no help of its own. The filter finds a setting by those words, and the assistant's `get_component` returns
+  each choice's `description`. "When hidden" has one for each of its three choices.
 - Builder: a "Show set only" toggle beside the filter box in the properties panel and the Form panel. With it on,
   the tabs step aside and the panel lists only the settings that hold a value, the rules that are on and the Style
   options that are chosen, from every tab, each under its tab and section ("Field · Content") and editable there.

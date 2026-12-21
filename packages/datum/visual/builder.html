@@ -243,6 +243,42 @@
           }
         },
         {
+          // When hidden chosen as "Keep and send the answer": the line under the box saying what that choice does, followed in place.
+          id: "inspector-choice-line",
+          label: "A field selected, the line under When hidden saying what its choice does",
+          definition: (base) => withDeepProvince(base),
+          apply: async (el) => {
+            const inspector = await selectProvince(el);
+            const box = inspector.querySelector('select[data-prop="hiddenValueBehavior"]');
+            box.focus();
+            box.value = "retain";
+            box.dispatchEvent(new Event("change", { bubbles: true, composed: true }));
+            const line = box.closest(".property-row").querySelector(":scope > [data-choice-line]");
+            line.scrollIntoView({ block: "center" });
+            // Nothing cut in two at the body's top edge either, where the Content section scrolls away.
+            const body = inspector.querySelector(".inspector-body");
+            clearStuckHeading(body, { getBoundingClientRect: () => ({ bottom: body.getBoundingClientRect().top }) });
+            clearStuckHeading(body, inspector.querySelector('details[data-inspector-section="data"] > summary'));
+            await frame();
+            return !line.hidden && line.textContent.length > 0 && (box.getAttribute("aria-describedby") ?? "").split(" ")[0] === line.id;
+          }
+        },
+        {
+          // When hidden's "?" pressed: its help, and under it each choice with what it does.
+          id: "inspector-choice-list",
+          label: "A field selected, When hidden's help open, listing what each choice does",
+          definition: (base) => withDeepProvince(base),
+          apply: async (el) => {
+            const inspector = await selectProvince(el);
+            inspector.querySelector('[data-help-toggle="hiddenValueBehavior"]').click();
+            const list = await wait(() => inspector.querySelector('[data-help-toggle="hiddenValueBehavior"][aria-expanded="true"]') && inspector.querySelector(".property-help-more:not([hidden]) [data-choice-list]"));
+            list.scrollIntoView({ block: "center" });
+            clearStuckHeading(inspector.querySelector(".inspector-body"), inspector.querySelector('details[data-inspector-section="data"] > summary'));
+            await frame();
+            return list.querySelectorAll("dd").length === 3;
+          }
+        },
+        {
           // The ⋯ menu open while all help is on: Edit JSON, and Show all help ticked.
           id: "inspector-more-menu",
           label: "A field selected, its ⋯ menu open, Show all help ticked",

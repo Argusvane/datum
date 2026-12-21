@@ -58,9 +58,107 @@ const HELP_TOGGLE_CONTROLS: ReadonlyArray<InspectorField["control"]> = [
   "localized-text"
 ];
 
-/** Whether a setting's row has a "?" (a setting the site manages is handed over without its description). */
+/** The choices of a select that say what they do, in order; none for any other control. */
+function describedChoices(field: Pick<InspectorField, "control" | "choices">): InspectorChoice[] {
+  return field.control === "select" ? field.choices.filter((choice) => Boolean(choice.description)) : [];
+}
+
+/**
+ * Whether a setting's row has a "?": it has help of its own, or it is a select some of whose choices
+ * say what they do (a setting the site manages is handed over without either).
+ */
 export function hasHelpToggle(field: InspectorField): boolean {
-  return Boolean(field.description) && HELP_TOGGLE_CONTROLS.includes(field.control);
+  return (
+    (Boolean(field.description) || describedChoices(field).length > 0) && HELP_TOGGLE_CONTROLS.includes(field.control)
+  );
+}
+
+/**
+ * What a select's choices say under it: the line for the choice it displays (empty when that one
+ * says nothing) and the choices listed under the setting's help, of those the select draws.
+ */
+interface ChoiceHelp {
+  line: string;
+  listed: InspectorChoice[];
+}
+
+/**
+ * The choice a select displays: the one holding `current`, else, while nothing is stored, the first
+ * entry that can be chosen, as a browser shows a select none of whose entries is marked. A stored
+ * value no choice holds is none of them.
+ */
+function shownChoice(offered: readonly InspectorChoice[], current: string): InspectorChoice | undefined {
+  return (
+    offered.find((choice) => choice.value === current) ??
+    (current === "" ? offered.find((choice) => choice.disabled !== true) : undefined)
+  );
+}
+
+/** The DOM ids of what a row draws under its box for its choices: the chosen one's line, and what its "?" opens. */
+function choiceIds(propertyPath: string): { line: string; opened: string } {
+  const id = propertyDomId(propertyPath);
+  return { line: `${id}-choice`, opened: `${id}-more` };
+}
+
+/**
+ * The line under a select saying what the choice now chosen does, in the box's description; hidden,
+ * and left out of the description, while the chosen choice says nothing. Choosing paints nothing,
+ * so {@link followChoice} keeps it in step.
+ */
+function choiceLineHtml(propertyPath: string, line: string): string {
+  return `<p class="property-choice" id="${choiceIds(propertyPath).line}" data-choice-line${line === "" ? " hidden" : ""}>${esc(line)}</p>`;
+}
+
+/**
+ * Every choice that says what it does, under its label: drawn under the setting's help, outside the
+ * paragraph the box is described by, so focusing the box does not read the whole list.
+ */
+function choiceListHtml(listed: readonly InspectorChoice[]): string {
+  return `<dl class="property-choices" data-choice-list>${listed
+    .map((choice) => `<div><dt>${esc(choice.label)}</dt><dd>${esc(choice.description ?? "")}</dd></div>`)
+    .join("")}</dl>`;
+}
+
+/**
+ * The line under `select` put in step with the choice it shows now: its words, whether it is shown,
+ * and whether the box is described by it (first, before the help). A select with no such line is left alone.
+ */
+export function followChoice(select: HTMLSelectElement): void {
+  const line = select.closest(".property-row")?.querySelector<HTMLElement>(":scope > [data-choice-line]");
+  if (!line) {
+    return;
+  }
+  const says = select.selectedOptions[0]?.dataset.says ?? "";
+  if (line.textContent !== says) {
+    line.textContent = says;
+  }
+  line.hidden = says === "";
+  const ids = (select.getAttribute("aria-describedby") ?? "").split(/\s+/).filter((id) => id !== "" && id !== line.id);
+  if (says !== "") {
+    ids.unshift(line.id);
+  }
+  if (ids.length > 0) {
+    select.setAttribute("aria-describedby", ids.join(" "));
+  } else {
+    select.removeAttribute("aria-describedby");
+  }
+}
+
+/**
+ * Every property select under `root` put back to the choice it was painted with, its line with it. A
+ * choice is a live write that paints nothing, and a paint whose markup is the markup already on the
+ * page writes nothing, so after a discard the select would otherwise keep showing what was chosen.
+ */
+export function syncChoicesToPainted(root: ParentNode): void {
+  for (const select of root.querySelectorAll<HTMLSelectElement>("select[data-prop]")) {
+    const options = [...select.options];
+    const painted =
+      options.filter((option) => option.defaultSelected).at(-1) ?? options.find((option) => !option.disabled);
+    if (painted && !painted.selected) {
+      painted.selected = true;
+    }
+    followChoice(select);
+  }
 }
 
 /**
@@ -74,7 +172,10 @@ export function hasHelpToggle(field: InspectorField): boolean {
  * text. `openHelp` says which paths' descriptions are open. `notes` are
  * the tree owner's advisory notes about the box, drawn under it and read with it,
  * without marking it invalid. `after` is what is drawn straight under the box (its Open larger
- * button); being a control of its own it takes the `<div>` variant too.
+ * button); being a control of its own it takes the `<div>` variant too. `choices` is what a select's
+ * choices say (see {@link ChoiceHelp}): the line under the box, which the box is described by first,
+ * and the choices listed under the help paragraph. A row with such choices has a "?" whether or not
+ * it has help of its own, and its "?" then opens the paragraph and the list together.
  */
 function labeledRowHtml(
   field: InspectorField,
@@ -83,9 +184,10 @@ function labeledRowHtml(
   problem?: string,
   notes: readonly InspectorNoteView[] = [],
   words?: BuilderTextOptions,
-  after = ""
+  after = "",
+  choices?: ChoiceHelp
 ): string {
-  if (!field.description && problem === undefined && notes.length === 0 && after === "") {
+  if (!field.description && !choices && problem === undefined && notes.length === 0 && after === "") {
     return `<label class="property-row"><strong>${esc(field.label)}</strong>
     ${control("")}</label>`;
   }
@@ -94,19 +196,35 @@ function labeledRowHtml(
   const errorId = problemDomId(field.propertyPath);
   const open = openHelp.has(field.propertyPath);
   const noteIds = notes.map((_, index) => noteDomId(field.propertyPath, index));
-  const describedBy = [field.description ? helpId : undefined, problem !== undefined ? errorId : undefined, ...noteIds]
+  const choiceId = choiceIds(field.propertyPath);
+  const describedBy = [
+    choices && choices.line !== "" ? choiceId.line : undefined,
+    field.description ? helpId : undefined,
+    problem !== undefined ? errorId : undefined,
+    ...noteIds
+  ]
     .filter(Boolean)
     .join(" ");
-  const help = field.description
+  const helped = Boolean(field.description) || choices !== undefined;
+  // What the "?" opens: the help paragraph alone, or the paragraph and the choices' list in one block.
+  const opened = choices ? choiceId.opened : helpId;
+  const help = helped
     ? `<button type="button" class="property-help-toggle" data-help-toggle="${esc(field.propertyPath)}"
-        aria-expanded="${open ? "true" : "false"}" aria-controls="${helpId}"
-        aria-label="${esc(builderText("inspector.helpOf", { label: field.label }, words))}" title="${esc(field.description)}">?</button>`
+        aria-expanded="${open ? "true" : "false"}" aria-controls="${opened}"
+        aria-label="${esc(builderText("inspector.helpOf", { label: field.label }, words))}"${field.description ? ` title="${esc(field.description)}"` : ""}>?</button>`
     : "";
-  return `<div class="property-row${field.description ? " property-row--help" : ""}">
+  const paragraph = (hidden: boolean): string =>
+    field.description
+      ? `<p class="property-help" id="${helpId}"${hidden ? " hidden" : ""}>${esc(field.description)}</p>`
+      : "";
+  const below = choices
+    ? `${choiceLineHtml(field.propertyPath, choices.line)}${after}<div class="property-help-more" id="${opened}"${open ? "" : " hidden"}>${paragraph(false)}${choiceListHtml(choices.listed)}</div>`
+    : `${after}${paragraph(!open)}`;
+  return `<div class="property-row${helped ? " property-row--help" : ""}">
     <span class="property-label"><label for="${id}"><strong>${esc(field.label)}</strong></label>
       ${help}</span>
     ${control(` id="${id}"${describedBy ? ` aria-describedby="${describedBy}"` : ""}${problem !== undefined ? ' aria-invalid="true"' : ""}`)}
-    ${after}${field.description ? `<p class="property-help" id="${helpId}"${open ? "" : " hidden"}>${esc(field.description)}</p>` : ""}
+    ${below}
     ${problem !== undefined ? fieldErrorHtml(field.propertyPath, problem) : ""}
     ${fieldNotesHtml(field.propertyPath, notes)}
   </div>`;
@@ -868,16 +986,24 @@ export function inspectorFieldHtml(field: InspectorField, context: FieldRenderCo
     )
       .map(
         (choice) =>
-          `<option value="${esc(choice.value)}"${choice.value === current ? " selected" : ""}${choice.disabled === true ? " disabled" : ""}>${esc(choice.label)}</option>`
+          `<option value="${esc(choice.value)}"${choice.value === current ? " selected" : ""}${choice.disabled === true ? " disabled" : ""}${
+            choice.description ? ` data-says="${esc(choice.description)}"` : ""
+          }>${esc(choice.label)}</option>`
       )
       .join("");
+    // What the choices say, of those drawn: a choice a left-out feature owns says nothing here either.
+    const listed = describedChoices({ control: "select", choices: offered });
+    const choices: ChoiceHelp | undefined =
+      listed.length > 0 ? { line: shownChoice(offered, current)?.description ?? "", listed } : undefined;
     return labeledRowHtml(
       field,
       context.openHelp,
       (extra) => `<select ${attrs}${extra}>${options}</select>`,
       problem,
       notes,
-      context.words
+      context.words,
+      "",
+      choices
     );
   }
   const type = field.control === "number" ? "number" : "text";

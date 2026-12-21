@@ -91,10 +91,26 @@ export const HIDDEN_VALUE_FIELD: PropertyEditorField = {
   description:
     "What is sent for this answer while the field is hidden. The answer stays on the form, so showing the field again shows it.",
   defaultValue: "exclude-from-submission",
+  // What each choice says is what the hidden-value policy does with it (`computeEffectiveNodeState`,
+  // `kernelApplyValuePolicy`): left out, passed through as it stands, or kept as `undefined`, which
+  // the submission's JSON leaves out (`kernelJsonAnswers`) while the page's own view of the answers
+  // (`FormRuntime.submittableValues()`) still lists it.
   choices: [
-    { value: "exclude-from-submission", label: "Leave the answer out (default)" },
-    { value: "retain", label: "Keep and send the answer" },
-    { value: "clear", label: "Send it empty" }
+    {
+      value: "exclude-from-submission",
+      label: "Leave the answer out (default)",
+      description: "Nothing is sent for the field, which suits an answer that only counts while the field shows."
+    },
+    {
+      value: "retain",
+      label: "Keep and send the answer",
+      description: "Sent as it stands on the form, for an answer your server needs whether or not the field shows."
+    },
+    {
+      value: "clear",
+      label: "Send it empty",
+      description: "Your server gets no answer, just as when it is left out; only code on your page sees a difference."
+    }
   ]
 };
 

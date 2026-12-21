@@ -146,17 +146,22 @@ describe("buildInspectorIndex over a component", () => {
     );
   });
 
-  it("gives a select its choices' labels, a setting its description as help, and nothing where it has none", () => {
+  it("gives a select its choices' labels, a setting its description and its choices' as help, and nothing where it has none", () => {
     const entries = buildInspectorIndex(componentInput("country"));
     const model = modelOf("country");
     const fields = model.sections.flatMap((section) => section.fields);
     for (const field of fields) {
       const entry = entries.find((candidate) => candidate.kind === "field" && candidate.key === field.propertyPath)!;
+      const said = field.control === "select" ? field.choices.flatMap((choice) => choice.description ?? []) : [];
+      const help = [field.description ?? "", ...said].filter((text) => text !== "").join(" ");
       expect(entry.label).toBe(field.label);
       expect(entry.choices).toEqual(field.control === "select" ? field.choices.map((choice) => choice.label) : []);
-      expect(entry.help).toBe(field.description || undefined);
-      expect("help" in entry).toBe(Boolean(field.description));
+      expect(entry.help).toBe(help || undefined);
+      expect("help" in entry).toBe(help !== "");
     }
+    // When hidden's choices each say what they do, after its own help.
+    const whenHidden = entries.find((entry) => entry.key === "hiddenValueBehavior")!;
+    expect(whenHidden.help).toContain("Nothing is sent for the field");
     expect(fields.some((field) => field.control === "select" && field.choices.length > 0)).toBe(true);
     expect(fields.some((field) => field.control === "options")).toBe(true);
   });

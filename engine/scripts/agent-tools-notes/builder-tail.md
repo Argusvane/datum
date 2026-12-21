@@ -207,7 +207,7 @@ interface PropertyInfo {
   kind: string;                         // the inspector's control: "text", "localized-text", "checkbox", "number", "options", …
   value: unknown;
   committedValue?: unknown;             // only when the person's unsaved edit differs
-  choices?: { value: string; label: string }[];   // ≤ 25
+  choices?: { value: string; label: string; description?: string }[];   // ≤ 25; description: what the choice does
   min?: number; max?: number; step?: number; placeholder?: string;
   options?: { value: string; label: string }[]; sourceId?: string;
   shape?: string;                       // what value shape to send

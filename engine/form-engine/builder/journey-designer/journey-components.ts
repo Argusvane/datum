@@ -398,7 +398,7 @@ function select(id: string, propertyPath: string, label: string, description?: s
   return { id, type: "select", propertyPath, label, ...(description !== undefined ? { description } : {}) };
 }
 
-interface SelectChoices {
+export interface SelectChoices {
   choices: readonly InspectorChoice[];
   /** A value that means what a blank choice means, shown as its own entry only when a file writes it out. */
   stated?: Readonly<Record<string, string>>;
@@ -870,8 +870,13 @@ function choiceText(label: string, text: BuilderTextOptions): string {
     : label;
 }
 
-function withStated(entry: SelectChoices, stored: unknown, text: BuilderTextOptions): InspectorChoice[] {
-  const choices = entry.choices.map((choice) => ({ ...choice, label: choiceText(choice.label, text) }));
+export function withStated(entry: SelectChoices, stored: unknown, text: BuilderTextOptions): InspectorChoice[] {
+  // What a choice says is keyed as its label is, and worded the same way.
+  const choices = entry.choices.map((choice) => ({
+    ...choice,
+    label: choiceText(choice.label, text),
+    ...(choice.description !== undefined ? { description: choiceText(choice.description, text) } : {})
+  }));
   const value = stored === undefined || stored === null ? "" : String(stored);
   const stated = entry.stated?.[value];
   if (stated !== undefined && !choices.some((choice) => choice.value === value)) {

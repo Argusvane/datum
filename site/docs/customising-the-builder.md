@@ -168,6 +168,8 @@ The filter's own lines are builder texts too:
 - `inspector.allHelp.on`: "Showing help for every setting.", the line at the top of the panel while it is on.
 - `inspector.allHelp.hide`: "Hide", the button at the end of that line.
 
+A select's choices can each say what they do, in the `description` of a choice in a component's [property editor](/custom-components) (`{ value, label, description }`, a plain string or a text with its translations, as the label is). The inspector shows the chosen choice's sentence in a quiet line under the box, and the box is described by it. The setting's **?** then also lists every choice that has one, under its help; a select whose choices have descriptions gets a **?** even with no help of its own, and Show all help opens it. The filter finds a setting by the words in those sentences, as it does by its help. The Print workspace's card shows them the same way. A choice with no description has no line, and is not in the list.
+
 ## Driving the builder from the page
 
 The methods are listed on [The builder element](/builder-element#methods): `setWorkspace()`, `setMode()`, `undo()`, `redo()`, `hasUnsavedChanges()`, `requestLeave()`, `markSaved()` and the rest. Two notes belong here:

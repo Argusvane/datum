@@ -97,7 +97,7 @@ A field is `{ id, type, propertyPath, label?, description?, ... }`. `propertyPat
 | `type` | Edits |
 |---|---|
 | `text`, `number`, `boolean` | A string, a number (with `min`, `max`, `step`), a switch. |
-| `select` | One of `choices: [{ value, label }]`. |
+| `select` | One of `choices: [{ value, label, description? }]`. A choice's `description` is one sentence on what it does: the inspector shows the chosen one under the box, and lists them all under the setting's help. |
 | `localized-text` | A text the form translates. |
 | `color` | A colour. |
 | `expression`, `formula` | A formula, in the Logic workspace's formula editor. |
