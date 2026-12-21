@@ -167,6 +167,24 @@ describe("the settings drawn as a box that grows", () => {
     expect(inspector(element).querySelector('textarea[data-prop="label"]')).toBeNull();
   });
 
+  it("brings the whole growing box into view when it takes focus, and leaves a one-line box to the browser", async () => {
+    const element = await mount();
+    await select(element, "fullName");
+    const asked: string[] = [];
+    const watch = (box: HTMLElement): void => {
+      box.scrollIntoView = (options?: boolean | ScrollIntoViewOptions) => {
+        asked.push(`${box.dataset.prop}:${typeof options === "object" ? options.block : options}`);
+      };
+    };
+    const description = textBox(element, "description");
+    const label = inspector(element).querySelector<HTMLInputElement>('input[data-prop="label"]')!;
+    watch(description);
+    watch(label);
+    label.focus();
+    description.focus();
+    expect(asked).toEqual(["description:nearest"]);
+  });
+
   it("draws an HTML block's Content as source text", async () => {
     const element = await mount();
     await select(element, "intro");

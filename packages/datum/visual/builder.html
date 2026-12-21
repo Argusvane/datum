@@ -75,6 +75,32 @@
         form.root.children.content.unshift(within("applicant", within("addresses", within("current", within("location", province)))));
         return form;
       };
+      /** The fixture with Full name's answers held between 2 and 80 characters. */
+      const withLengths = (base) => {
+        const form = structuredClone(base);
+        const field = form.root.children.content.find((node) => node.id === "fullName");
+        field.configuration = { ...field.configuration, minLength: 2, maxLength: 80 };
+        return form;
+      };
+      /** Selects Full name and scrolls its Min length and Max length into view, nothing cut by the stuck heading; answers the pair. */
+      const showLengths = async (el) => {
+        el.builder.activeController.select("fullName");
+        const root = () => el.builder.shadowRoot.querySelector("datum-builder-properties")?.shadowRoot;
+        const pair = await wait(() => root()?.querySelector('[data-setting-pair="minLength"]'));
+        await settle();
+        const inspector = root();
+        pair.scrollIntoView({ block: "center" });
+        // Nothing cut in two at the body's top edge, nor under whichever heading is stuck there.
+        const body = inspector.querySelector(".inspector-body");
+        const top = body.getBoundingClientRect().top;
+        for (let pass = 0; pass < 4; pass += 1) {
+          clearStuckHeading(body, { getBoundingClientRect: () => ({ bottom: top }) });
+          const stuck = [...body.querySelectorAll("details > summary")].find((summary) => Math.abs(summary.getBoundingClientRect().top - top) < 1);
+          if (stuck) clearStuckHeading(body, stuck);
+        }
+        await frame();
+        return pair;
+      };
       /** Selects that field and answers the inspector's root once it is drawn. */
       const selectProvince = async (el) => {
         el.builder.activeController.select("provinceOrTerritory");
@@ -430,6 +456,43 @@
             await frame();
             // Taller than one line, and the whole text shown with nothing to scroll.
             return box.getBoundingClientRect().height > parseFloat(getComputedStyle(box).minBlockSize) && box.scrollHeight <= box.clientHeight + 1;
+          }
+        },
+        {
+          // Min length and Max length on one row, each with its own label and "?", values in both.
+          id: "inspector-pairs",
+          label: "A field's Min length and Max length side by side",
+          definition: (base) => withLengths(base),
+          apply: async (el) => {
+            const pair = await showLengths(el);
+            const [first, second] = pair.children;
+            return Math.abs(first.getBoundingClientRect().top - second.getBoundingClientRect().top) < 1;
+          }
+        },
+        {
+          // The inspector dragged to its narrowest: the same two, one under the other, as any two rows.
+          id: "inspector-pairs-narrow",
+          label: "The inspector at its narrowest, Min length and Max length one under the other",
+          definition: (base) => withLengths(base),
+          apply: async (el) => {
+            el.builder.shadowRoot.querySelector(".wrap").style.setProperty("--db-props-w", "200px");
+            const pair = await showLengths(el);
+            const [first, second] = pair.children;
+            return second.getBoundingClientRect().top >= first.getBoundingClientRect().bottom;
+          }
+        },
+        {
+          // Max length's "?" pressed: the "?" in its open look, the help under its own box, Min length's closed.
+          id: "inspector-help-open",
+          label: "A field's Max length help open beside Min length",
+          definition: (base) => withLengths(base),
+          apply: async (el) => {
+            const pair = await showLengths(el);
+            const toggle = pair.querySelector('[data-help-toggle="maxLength"]');
+            toggle.click();
+            const help = await wait(() => toggle.getAttribute("aria-expanded") === "true" && pair.querySelector("#prop-maxLength-help:not([hidden])"));
+            await frame();
+            return help.closest(".property-row") === toggle.closest(".property-row");
           }
         },
         {

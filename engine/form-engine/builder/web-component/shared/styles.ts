@@ -8,6 +8,7 @@ import { studioLightValue, studioTokenDeclarations, studioTokenRules } from "./s
 import { STUDIO_DARK_TOKENS } from "./studio-dark-theme.js";
 import { GROWING_TEXT_STYLES } from "./growing-text.js";
 import { CHOICE_HELP_STYLES } from "./choice-help-styles.js";
+import { SETTING_PAIR_STYLES } from "./setting-pair-styles.js";
 import { MODAL_BACKDROP_CLIP, MODAL_H, MODAL_INSET, MODAL_W } from "./modal-place.js";
 
 /**
@@ -1453,7 +1454,9 @@ ${GROWING_TEXT_STYLES}
    * A property with a description gets a "?" beside its label. The text is one click away
    * (or a hover, through the button's title) rather than always on screen: most rows do not
    * need it, and a panel of hints would bury the controls. See labeledRowHtml. The toggle is a
-   * 24px round chip (WCAG 2.5.8's floor), pressed in the strong fill while its note is open.
+   * 24px round chip (WCAG 2.5.8's floor). While its note is open it is switched on, in the pale
+   * accent with an accent edge (3:1 and more on the panel, its "?" 4.5:1 and more on the tint), not a
+   * solid fill: with every note open a column of dark dots was the heaviest thing in the panel.
    */
   .property-label { display: flex; align-items: center; gap: var(--db-space-1); }
   .property-help-toggle {
@@ -1464,12 +1467,16 @@ ${GROWING_TEXT_STYLES}
     transition: background-color var(--db-motion-fast) var(--db-ease), color var(--db-motion-fast) var(--db-ease);
   }
   .property-help-toggle:hover { background: var(--db-surface-hover); color: var(--db-ink); }
-  .property-help-toggle[aria-expanded="true"] { background: var(--db-selected); color: var(--db-selected-ink); }
+  .property-help-toggle[aria-expanded="true"] { background: var(--db-accent-soft); color: var(--db-accent-text); box-shadow: inset 0 0 0 var(--db-border-w) var(--db-accent); }
   @media (forced-colors: active) {
     .property-help-toggle { border: var(--db-border-w) solid ButtonText; }
+    .property-help-toggle[aria-expanded="true"]:not(:focus-visible) { outline: 2px solid Highlight; outline-offset: -2px; }
   }
   .property-help { margin: 0; font-size: var(--db-text-sm); line-height: 1.4; color: var(--db-ink-muted); }
 ${CHOICE_HELP_STYLES}
+  /* Two settings that go together, side by side where there is room; spaced below as one row is. */
+${SETTING_PAIR_STYLES}
+  .property-pair { margin-bottom: var(--db-space-4); }
   pre { margin: 0; background: var(--db-surface-sunken); border: var(--db-border-w) solid var(--db-line-divider); border-radius: var(--db-radius-md); padding: var(--db-space-3); font-family: var(--db-font-mono); font-size: var(--db-text-sm); max-height: 340px; overflow: auto; }
   /*
    * JSON tab. The viewer is the tab's whole body: edge to edge across the panel (the body

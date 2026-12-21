@@ -58,6 +58,19 @@ release across npm, Maven Central and PyPI. 0.1.0, 0.2.0, 0.3.0 and 0.4.0 are pu
 
 ### Changed
 
+- Builder: two short settings that go together share a row in the properties panel and the Form panel, each
+  keeping its own name, "?", help and problem under its own box: Prefix and Suffix, Min length and Max length,
+  Keyboard and Spell check, a Number's Minimum and Maximum, a data grid's Minimum rows and Maximum rows, an
+  image's Width and Height, and a PDF layout's page size and orientation, header and footer band heights, and a
+  box's, table's, area's, image's and signature's sizes and positions. Where the panel is too narrow for two
+  usable boxes they sit one under the other as before, by the panel's width and not the window's: numbers and
+  short texts pair from 15.5rem of panel content (the properties panel's usual 300px, a phone), selects from 20rem
+  (the panel dragged wider, a 390px phone); the 240px Form panel and the panel at its narrowest stack them. Tab
+  takes the first, then the second. The filter and "Show set only" draw both side by side when they list both,
+  and one alone when they list one.
+- Builder: an open "?" (one setting's help, and every one under "Show all help") is drawn in the pale accent with
+  an accent edge instead of a solid dark dot, in the properties panel, the Form panel and the Print workspace's
+  card; in forced colours it keeps a Highlight ring.
 - Builder: on a phone, the settings sheet's top row names the component it holds, and its type, between the grab
   and Close, where the row held only the grab; a long name is cut short with an ellipsis. The name follows a
   rename as it is typed in Label, and Apply, Discard, Undo and another selection. The sheet is named by it for a
@@ -141,6 +154,9 @@ release across npm, Maven Central and PyPI. 0.1.0, 0.2.0, 0.3.0 and 0.4.0 are pu
 
 ### Fixed
 
+- Builder: a box in the properties panel that grows with its text (Description, Tooltip and the others written in
+  sentences) comes wholly into view when Tab or Shift+Tab reaches it. The browser brought only its caret into view,
+  which could leave the box's top edge under the section's heading stuck at the top of the panel.
 - Builder: on a phone, the on-screen keyboard no longer covers the bottom of a sheet. While it is up, the sheet
   that is up (the settings sheet, a side panel's, the menu drawer, Logic's rule and Data's row) sits on top of it,
   no taller than what is left in view, so its footer (Not applied, Discard, Apply) and the box being typed in stay

@@ -50,8 +50,10 @@ import {
   type RuleView,
   ruleRowHtml,
   rulesTabFrameHtml,
+  settingPairHtml,
   wayRowHtml
 } from "./inspector-fields.js";
+import { sideBySide, type SettingRun } from "../../property-editor/setting-pairs-model.js";
 
 export interface TreeTabOptions {
   selectedId: string | undefined;
@@ -789,6 +791,23 @@ export function inspectorEntryHtml(entry: PanelEntry, context: PanelDrawContext)
   }
 }
 
+/** The setting an entry draws, when its row may share a line with another's: a setting of the model the host does not manage. */
+function pairableSetting(entry: PanelEntry, context: PanelDrawContext): InspectorField | undefined {
+  return entry.kind === "field" && context.fields.managed?.has(entry.key) !== true ? entry.field : undefined;
+}
+
+/** Rows, each entry drawn by {@link inspectorEntryHtml}, two settings that go together side by side (`settingPairHtml`). */
+function runsHtml(runs: ReadonlyArray<SettingRun<PanelEntry>>, context: PanelDrawContext): string[] {
+  return runs.map((run) =>
+    "pair" in run
+      ? settingPairHtml(run.pair, [
+          inspectorEntryHtml(run.items[0], context),
+          inspectorEntryHtml(run.items[1], context)
+        ])
+      : inspectorEntryHtml(run.items[0], context)
+  );
+}
+
 /** A group of rows, each drawn by {@link inspectorEntryHtml}, inside what the panel draws around them; see {@link PanelGroup}. */
 export function inspectorGroupHtml(group: PanelGroup, context: PanelDrawContext): string {
   const draw = (entry: PanelEntry): string => inspectorEntryHtml(entry, context);
@@ -802,7 +821,13 @@ export function inspectorGroupHtml(group: PanelGroup, context: PanelDrawContext)
     }
     case "section": {
       const { section } = group;
-      const rows = group.entries.filter((entry) => entry.kind !== "pointer").map(draw);
+      const rows = runsHtml(
+        sideBySide(
+          group.entries.filter((entry) => entry.kind !== "pointer"),
+          (entry) => pairableSetting(entry, context)
+        ),
+        context
+      );
       // The pointer to the Languages workspace sits under the texts, after the rows.
       const pointer = group.entries
         .filter((entry) => entry.kind === "pointer")
@@ -1180,6 +1205,10 @@ function inspectorFindHtml(
   const panelEntries = (entries: readonly InspectorEntry[]): PanelEntry[] =>
     entries.flatMap((entry) => drawn.get(`${entry.kind}:${entry.key}`) ?? []);
   const tabLabel = (tab: InspectorEntryTab): string => find.tabs.find((entry) => entry.id === tab)?.label ?? tab;
+  // Two settings that go together share a row when the search finds both, as the index pairs them; one found alone is drawn alone.
+  const paired = new Set(
+    [...find.byName, ...find.byHelp].flatMap((entry) => (entry.pairedWith !== undefined ? [entry.key] : []))
+  );
   let headings = 0;
   // One card per run of rows from one tab's section, under its tab and section.
   const groupsHtml = (entries: readonly InspectorEntry[]): string => {
@@ -1200,7 +1229,12 @@ function inspectorFindHtml(
           : tabLabel(first.tab);
         headings += 1;
         const id = `inspector-found-${headings}`;
-        const rows = panelEntries(run).map((entry) => inspectorEntryHtml(entry, context));
+        const rows = runsHtml(
+          sideBySide(panelEntries(run), (entry) =>
+            paired.has(entry.key) ? pairableSetting(entry, context) : undefined
+          ),
+          context
+        );
         return `<div class="inspector-found" role="group" aria-labelledby="${id}" data-inspector-found="${esc(
           `${first.tab}:${first.sectionId}`
         )}"><p class="inspector-found-heading" id="${id}">${esc(heading)}</p>
