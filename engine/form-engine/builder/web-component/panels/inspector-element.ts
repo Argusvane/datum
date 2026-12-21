@@ -150,10 +150,12 @@ import {
   clashNotesOf,
   footerHtml,
   localProblems,
+  onPhone,
   panelProblems,
   problemElement,
   refreshFooterLive,
   riskyPatternOf,
+  subjectDeletable,
   warningsOf
 } from "./inspector-problems.js";
 import { formLoad, hold, type Ticket } from "../../held.js";
@@ -243,6 +245,11 @@ export interface FormPanelModeSettings {
 }
 
 export class DatumBuilderPropertiesElement extends BuilderPanelElement {
+  /** The phone tier is the shell's to say: on a phone Delete moves into the ⋯ menu and the footer shows only when needed. */
+  static override get observedAttributes(): string[] {
+    return [...BuilderPanelElement.observedAttributes, "data-phone"];
+  }
+
   private bound = false;
   private tab: InspectorTab = "properties";
 
@@ -1496,8 +1503,12 @@ export class DatumBuilderPropertiesElement extends BuilderPanelElement {
       ?.setAttribute("aria-expanded", String(this.inspectorMenuOpen));
   }
 
-  /** The ⋯ with its menu, which is drawn while it has an item: the JSON view with the `json` feature, and Show all help. */
-  private moreMenuHtml(find: InspectorFindState): string {
+  /**
+   * The ⋯ with its menu, which is drawn while it has an item: the JSON view with the `json` feature,
+   * Show all help, and on a phone, last and after a separator, the subject's Delete (`deletable`),
+   * which leaves the footer there.
+   */
+  private moreMenuHtml(find: InspectorFindState, deletable: boolean): string {
     const items = [
       ...(this.inspectorFeaturesValue.json
         ? [
@@ -1510,6 +1521,15 @@ export class DatumBuilderPropertiesElement extends BuilderPanelElement {
           ]
         : [])
     ];
+    if (deletable && onPhone(this.internals)) {
+      // The one press here that takes something away: apart from the rest, by a separator when there is a rest.
+      if (items.length > 0) {
+        items.push(`<div class="inspector-menu-sep" role="separator"></div>`);
+      }
+      items.push(
+        `<button type="button" class="menu-item danger" role="menuitem" data-inspector-delete>${esc(this.words.text("common.delete"))}</button>`
+      );
+    }
     if (items.length === 0) {
       return "";
     }
@@ -2250,7 +2270,7 @@ export class DatumBuilderPropertiesElement extends BuilderPanelElement {
 
     // The ⋯ menu ends the name's row, so it is there whatever the body shows (the JSON view
     // included).
-    const more = this.moreMenuHtml(find);
+    const more = this.moreMenuHtml(find, subjectDeletable(this.internals, controller, node, isRoot));
     if (!more) {
       this.inspectorMenuOpen = false;
     }

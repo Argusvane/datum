@@ -1475,8 +1475,14 @@ export interface InspectorFooterOptions {
   hasSelection: boolean;
   /** Whether the draft differs from what is committed. Drives Save / Cancel. */
   dirty: boolean;
-  /** The form root cannot be deleted, so it gets no delete control. */
+  /** The form root cannot be deleted, so it gets no delete control. (On a phone Delete is in the ⋯ menu instead.) */
   deletable: boolean;
+  /**
+   * On a phone the footer shows only while there is something to apply or a problem to report;
+   * otherwise the settings get its room. It is then an empty, hidden element, kept so the
+   * keystroke that starts a change can fill it in place.
+   */
+  phone?: boolean;
   /**
    * What holds the Save back, in the order the panel shows them, each with the name of the
    * box it is under. Save stays usable: pressing it with a problem leads to the first one
@@ -1520,17 +1526,21 @@ function problemTextHtml(problem: { label: string; message: string }): string {
  * not disable Save: a disabled button says nothing and cannot be reached, so Save leads to the
  * problem instead, and the line above it says what is wrong and leads to each one. The exception
  * is `applyBlocked` (a value Apply cannot take at all): Save is disabled while it holds, and that
- * line is then the way to the box.
+ * line is then the way to the box. "Not applied" takes a line of its own above the buttons when
+ * Delete shares their row, so the three buttons keep one row at the inspector's default width.
  */
 export function inspectorFooterHtml(options: InspectorFooterOptions): string {
   if (!options.hasSelection) {
     return "";
   }
+  const problems = options.problems ?? [];
+  if (options.phone === true && !options.dirty && problems.length === 0) {
+    return `<div class="inspector-footer" hidden></div>`;
+  }
   const words = options.words;
   const deleteButton = options.deletable
     ? `<button type="button" class="btn danger" data-inspector-delete>${esc(builderText("common.delete", undefined, words))}</button>`
     : "";
-  const problems = options.problems ?? [];
   const listed = problems.length > 1 && options.problemsOpen === true;
   // One problem: its message, which goes straight to its box. Several: their count, which opens their list.
   const first = problems[0];
@@ -1548,12 +1558,16 @@ export function inspectorFooterHtml(options: InspectorFooterOptions): string {
         )
         .join("")}</ul>`
     : "";
+  const notApplied = options.dirty
+    ? `<span class="dirty-flag" data-not-applied>${esc(builderText("problem.notApplied", undefined, words))}</span>`
+    : "";
   return `<div class="inspector-footer">
       ${summary}
       ${list}
+      ${options.deletable ? notApplied : ""}
       <div class="inspector-footer-row">
         <span class="spacer"></span>
-        ${options.dirty ? `<span class="dirty-flag" data-not-applied>${esc(builderText("problem.notApplied", undefined, words))}</span>` : ""}
+        ${options.deletable ? "" : notApplied}
         <button type="button" class="btn" data-inspector-cancel ${options.dirty ? "" : "disabled"}>${esc(builderText("common.discard", undefined, words))}</button>
         <button type="button" class="btn primary" data-inspector-save ${options.dirty && options.applyBlocked !== true ? "" : "disabled"}>${esc(builderText("common.apply", undefined, words))}</button>
         ${deleteButton}

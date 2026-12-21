@@ -363,9 +363,11 @@ goes off or another component is selected. The toggle keeps its state across a c
 off when the JSON view opens or a problem's link leads to a box it does not list; text in the filter narrows
 what it lists (both apply).
 
-The ⋯ menu is drawn while it has an item: Edit JSON with the `json` feature, and **Show all help**
+The ⋯ menu is drawn while it has an item: Edit JSON with the `json` feature, **Show all help**
 (`data-inspector-all-help`, a `menuitemcheckbox`) on a subject large enough for the filter box with at least one
-row that has a "?", not in the JSON view. On, every row's help is open on every tab and for every subject, and the
+row that has a "?", not in the JSON view, and on a phone, last and after a separator (`role="separator"`),
+**Delete** (`data-inspector-delete`, a `menuitem`) where the subject can be deleted and no mode's action stands in
+for it, which then leaves the footer. On, every row's help is open on every tab and for every subject, and the
 body starts with a line that says so, with **Hide** (`data-inspector-all-help-hide`); a subject too small for the
 menu item still draws the line. A "?" closes or reopens its own row. Hide and unticking both close every row's help,
 those opened one at a time included, and put focus on the ⋯. It is the element's own state, so the Form panel has
@@ -373,7 +375,10 @@ its own and a reload clears it; the Print workspace's card has none. The menu's 
 (`shared/menu-keys.ts`).
 
 Drafts commit with **Apply** and **Discard**, with "Not
-applied" beside them while the draft holds changes; Save is the page's. Leaving with a draft open asks
+applied" beside them while the draft holds changes (above them, on a line of its own, where Delete shares their row);
+Save is the page's. On a phone the footer shows only while there is a draft or a problem, one row of "Not
+applied", Discard and Apply; otherwise it is an empty `.inspector-footer` carrying `hidden`, which the first
+keystroke fills. Leaving with a draft open asks
 "Changes not applied" with Keep editing, Discard and Apply (`requestLeave(run)` runs `run` once it is settled;
 `hasUnsavedChanges()` asks). The panel is a stack of floating cards in the drawer: the head, the ID and
 Saves to rows, a card per section, rule or note, and Apply and Discard in a card of their own. The

@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 
 import "../src/builder.js";
 import type { DatumFormBuilderElement } from "../src/builder.js";
+import type { ComponentNode } from "@argusvane/datum-engine";
 
 import { sampleDefinition, until } from "./helpers.js";
 import { hideConstructedSheets } from "./setup/constructed-sheets.js";
@@ -587,6 +588,73 @@ describe("Escape in a panel on a phone's sheet", () => {
     return { element, box };
   }
 
+  /** The properties sheet over Full name, a change typed into its Label. */
+  async function draftedSheet(): Promise<{
+    element: DatumFormBuilderElement;
+    props: ShadowRoot;
+    asked: () => HTMLDialogElement | null;
+  }> {
+    const element = await mount();
+    element.builder!.activeController.select("fullName");
+    await settle();
+    canvas(element).querySelector<HTMLButtonElement>("[data-selection-edit]")!.click();
+    expect(wrap(element).dataset.sheet).toBe("props");
+    const props = q(element, "datum-builder-properties").shadowRoot!;
+    typeIn(props.querySelector<HTMLInputElement>('input[data-prop="label"]')!, "Drafted but not applied");
+    return {
+      element,
+      props,
+      asked: () => props.querySelector<HTMLDialogElement>("dialog[data-discard-prompt]")
+    };
+  }
+
+  it("asks the same question on a section heading as in a box, and the sheet stays up", async () => {
+    const { element, props, asked } = await draftedSheet();
+    const heading = props.querySelector<HTMLElement>(".inspector-body details > summary")!;
+    heading.focus();
+    press(heading, "Escape");
+    expect(asked()).not.toBeNull();
+    expect(element.builder!.activeController.hasPendingChanges("fullName")).toBe(true);
+    expect(wrap(element).dataset.sheet).toBe("props");
+    asked()!.querySelector<HTMLButtonElement>("[data-discard-keep]")!.click();
+    expect(asked()).toBeNull();
+    expect(wrap(element).dataset.sheet).toBe("props");
+  });
+
+  it("asks the same question in the empty filter box, and with text there clears it first", async () => {
+    const { element, props, asked } = await draftedSheet();
+    const filter = (): HTMLInputElement => props.querySelector<HTMLInputElement>("[data-property-filter]")!;
+    typeIn(filter(), "label");
+    press(filter(), "Escape");
+    expect(filter().value).toBe("");
+    expect(asked()).toBeNull();
+    expect(wrap(element).dataset.sheet).toBe("props");
+    press(filter(), "Escape");
+    expect(asked()).not.toBeNull();
+    expect(element.builder!.activeController.hasPendingChanges("fullName")).toBe(true);
+    expect(wrap(element).dataset.sheet).toBe("props");
+  });
+
+  it("closes the sheet from a section heading and the empty filter box when nothing is unapplied", async () => {
+    const element = await mount();
+    element.builder!.activeController.select("fullName");
+    await settle();
+    canvas(element).querySelector<HTMLButtonElement>("[data-selection-edit]")!.click();
+    const props = q(element, "datum-builder-properties").shadowRoot!;
+    const heading = props.querySelector<HTMLElement>(".inspector-body details > summary")!;
+    heading.focus();
+    press(heading, "Escape");
+    expect(props.querySelector("dialog[data-discard-prompt]")).toBeNull();
+    expect(wrap(element).dataset.sheet).toBeUndefined();
+    canvas(element).querySelector<HTMLButtonElement>("[data-selection-edit]")!.click();
+    expect(wrap(element).dataset.sheet).toBe("props");
+    const filter = props.querySelector<HTMLInputElement>("[data-property-filter]")!;
+    filter.focus();
+    press(filter, "Escape");
+    expect(props.querySelector("dialog[data-discard-prompt]")).toBeNull();
+    expect(wrap(element).dataset.sheet).toBeUndefined();
+  });
+
   it("closes the Header & footer sheet on Escape when nothing is unapplied", async () => {
     const { element, box } = await chromeSheet();
     box().focus();
@@ -625,5 +693,285 @@ describe("Escape in a panel on a phone's sheet", () => {
     expect(asked()).toBeNull();
     expect(element.builder!.panel).toBeUndefined();
     expect(wrap(element).dataset.sheet).toBeUndefined();
+  });
+});
+
+describe("the settings sheet's footer and Delete on a phone", () => {
+  /** One keystroke's worth of text in a box, as the browser reports it. */
+  const typeIn = (input: HTMLInputElement, text: string): void => {
+    input.focus();
+    input.value = text;
+    input.dispatchEvent(new Event("input", { bubbles: true, composed: true }));
+  };
+  const propsEl = (element: DatumFormBuilderElement): HTMLElement => q(element, "datum-builder-properties");
+  const props = (element: DatumFormBuilderElement): ShadowRoot => propsEl(element).shadowRoot!;
+  const footer = (root: ShadowRoot): HTMLElement => root.querySelector<HTMLElement>(".inspector-footer")!;
+  /** What the footer shows, in order: its words and buttons, nothing when it is put away. */
+  const footerParts = (root: ShadowRoot): string[] =>
+    footer(root).hidden
+      ? []
+      : [...footer(root).querySelectorAll<HTMLElement>("[data-not-applied], button")].map((part) =>
+          part.textContent!.trim()
+        );
+  const more = (root: ShadowRoot): HTMLButtonElement | null =>
+    root.querySelector<HTMLButtonElement>("[data-inspector-more]");
+  const menu = (root: ShadowRoot): HTMLElement => root.querySelector<HTMLElement>("[data-inspector-menu]")!;
+  /** The menu's children as a reader meets them: each item's words, a separator as "—". */
+  const menuParts = (root: ShadowRoot): string[] =>
+    [...menu(root).children].map((child) =>
+      child.getAttribute("role") === "separator" ? "—" : child.textContent!.trim()
+    );
+  const menuDelete = (root: ShadowRoot): HTMLButtonElement | null =>
+    root.querySelector<HTMLButtonElement>("[data-inspector-menu] [data-inspector-delete]");
+  const keyOn = (root: ShadowRoot, key: string): KeyboardEvent => {
+    const event = new KeyboardEvent("keydown", { key, bubbles: true, composed: true, cancelable: true });
+    root.activeElement!.dispatchEvent(event);
+    return event;
+  };
+
+  /** The properties sheet over `id`, opened from the selection bar's Edit. */
+  async function openSheet(element: DatumFormBuilderElement, id: string): Promise<ShadowRoot> {
+    element.builder!.activeController.select(id);
+    await settle();
+    canvas(element).querySelector<HTMLButtonElement>("[data-selection-edit]")!.click();
+    expect(wrap(element).dataset.sheet).toBe("props");
+    await until(() => props(element).querySelector(`[data-inspector-title] strong`));
+    return props(element);
+  }
+
+  it("shows nothing while nothing waits; one keystroke brings Not applied, Discard and Apply without a repaint, and Discard puts it away", async () => {
+    const element = await mount();
+    const root = await openSheet(element, "fullName");
+    expect(footer(root)).not.toBeNull();
+    expect(footer(root).hidden).toBe(true);
+    expect(footer(root).children).toHaveLength(0);
+    const label = root.querySelector<HTMLInputElement>('input[data-prop="label"]')!;
+    const body = root.querySelector(".inspector-body")!;
+    typeIn(label, "Full legal name");
+    // The same box and body, the box still focused: nothing was painted.
+    expect(root.querySelector('input[data-prop="label"]')).toBe(label);
+    expect(root.querySelector(".inspector-body")).toBe(body);
+    expect(root.activeElement).toBe(label);
+    expect(footerParts(root)).toEqual(["Not applied", "Discard", "Apply"]);
+    expect(footer(root).querySelectorAll(".inspector-footer-row")).toHaveLength(1);
+    expect(footer(root).querySelector("[data-inspector-delete]")).toBeNull();
+    footer(root).querySelector<HTMLButtonElement>("[data-inspector-cancel]")!.click();
+    expect(element.builder!.activeController.hasPendingChanges("fullName")).toBe(false);
+    expect(footer(root).hidden).toBe(true);
+    expect(footer(root).children).toHaveLength(0);
+    // And again, from the empty footer the Discard left.
+    typeIn(root.querySelector<HTMLInputElement>('input[data-prop="label"]')!, "Full legal name");
+    expect(footerParts(root)).toEqual(["Not applied", "Discard", "Apply"]);
+  });
+
+  it("keeps the box typed in whole in view when the first keystroke brings the footer up, and not after", async () => {
+    const element = await mount();
+    const root = await openSheet(element, "fullName");
+    const label = root.querySelector<HTMLInputElement>('input[data-prop="label"]')!;
+    const scrolled = vi.fn();
+    label.scrollIntoView = scrolled;
+    typeIn(label, "Full legal name");
+    expect(scrolled).toHaveBeenCalledTimes(1);
+    expect(scrolled).toHaveBeenCalledWith({ block: "nearest" });
+    // The footer is already up: the next keystroke leaves the scroll alone.
+    typeIn(label, "Full legal names");
+    expect(scrolled).toHaveBeenCalledTimes(1);
+  });
+
+  it("puts the footer away after Escape's Discard and after Apply", async () => {
+    const element = await mount();
+    const root = await openSheet(element, "fullName");
+    const label = (): HTMLInputElement => root.querySelector<HTMLInputElement>('input[data-prop="label"]')!;
+    typeIn(label(), "Full legal name");
+    press(label(), "Escape");
+    root.querySelector<HTMLButtonElement>("dialog[data-discard-prompt] [data-discard-confirm]")!.click();
+    expect(footer(root).hidden).toBe(true);
+    typeIn(label(), "Full legal name");
+    expect(footer(root).hidden).toBe(false);
+    footer(root).querySelector<HTMLButtonElement>("[data-inspector-save]")!.click();
+    expect(element.builder!.activeController.hasPendingChanges("fullName")).toBe(false);
+    expect(footer(root).hidden).toBe(true);
+    expect(wrap(element).dataset.sheet).toBe("props");
+  });
+
+  it("shows a problem with nothing to apply, the buttons greyed under it", async () => {
+    const element = await mount((el) => {
+      const definition = sampleDefinition();
+      const field = definition.root.children!.content!.find((node) => node.id === "fullName")!;
+      field.configuration = { ...(field.configuration as Record<string, unknown>), minLength: 10, maxLength: 5 };
+      el.definition = definition;
+    });
+    const root = await openSheet(element, "fullName");
+    expect(footer(root).hidden).toBe(false);
+    expect(footer(root).querySelector("[data-inspector-problems]")).not.toBeNull();
+    expect(footer(root).querySelector<HTMLButtonElement>("[data-inspector-save]")!.disabled).toBe(true);
+    expect(footer(root).querySelector<HTMLButtonElement>("[data-inspector-cancel]")!.disabled).toBe(true);
+    expect(footer(root).querySelector("[data-not-applied]")).toBeNull();
+  });
+
+  it("puts Delete last in the ⋯ menu, after a separator, and asks there as the footer's Delete does", async () => {
+    const element = await mount();
+    const root = await openSheet(element, "subscribe");
+    expect(root.querySelector(".inspector-footer [data-inspector-delete]")).toBeNull();
+    expect(menuParts(root)).toEqual(["Edit JSON", "Show all help", "—", "Delete"]);
+    expect(menuDelete(root)!.getAttribute("role")).toBe("menuitem");
+    // The separator is a hairline, never a stop: not a button, and out of the Tab order.
+    const separator = menu(root).querySelector<HTMLElement>('[role="separator"]')!;
+    expect(separator.matches("button, [tabindex]")).toBe(false);
+    expect(separator.tabIndex).toBe(-1);
+    more(root)!.click();
+    expect(menu(root).hidden).toBe(false);
+    menuDelete(root)!.click();
+    expect(menu(root).hidden).toBe(true);
+    const dialog = root.querySelector<HTMLElement>("dialog[data-delete-prompt]")!;
+    expect(dialog).not.toBeNull();
+    expect(dialog.textContent).toContain("Subscribe");
+    expect(wrap(element).dataset.sheet).toBe("props");
+    dialog.querySelector<HTMLButtonElement>("[data-confirm-cancel]")!.click();
+    expect(root.querySelector("dialog[data-delete-prompt]")).toBeNull();
+    expect(
+      element.builder!.activeController.snapshot().children!.content!.some((node) => node.id === "subscribe")
+    ).toBe(true);
+    more(root)!.click();
+    menuDelete(root)!.click();
+    root.querySelector<HTMLButtonElement>("dialog[data-delete-prompt] [data-confirm-delete]")!.click();
+    expect(
+      element.builder!.activeController.snapshot().children!.content!.some((node) => node.id === "subscribe")
+    ).toBe(false);
+  });
+
+  it("walks to Delete with the menu's keys, over the separator, and Enter on it asks", async () => {
+    const element = await mount();
+    const root = await openSheet(element, "fullName");
+    const json = (): HTMLElement => menu(root).querySelector<HTMLElement>('[data-inspector-tab="json"]')!;
+    const allHelp = (): HTMLElement => menu(root).querySelector<HTMLElement>("[data-inspector-all-help]")!;
+    more(root)!.focus();
+    // Up on the ⋯ opens the menu at its last item: Delete.
+    expect(keyOn(root, "ArrowUp").defaultPrevented).toBe(true);
+    expect(root.activeElement).toBe(menuDelete(root));
+    for (const [key, at] of [
+      ["ArrowDown", json],
+      ["ArrowUp", menuDelete],
+      ["ArrowUp", allHelp],
+      ["ArrowDown", menuDelete],
+      ["Home", json],
+      ["End", menuDelete]
+    ] as const) {
+      expect(keyOn(root, key).defaultPrevented, key).toBe(true);
+      expect(root.activeElement, key).toBe(at(root));
+    }
+    // Enter on a button is the button's: no Apply, no discard question, the click the browser makes of it.
+    const enter = keyOn(root, "Enter");
+    expect(enter.defaultPrevented).toBe(false);
+    menuDelete(root)!.click();
+    expect(root.querySelector("dialog[data-delete-prompt]")).not.toBeNull();
+    // Escape on the question puts it away, as from the footer.
+    keyOn(root, "Escape");
+    expect(root.querySelector("dialog[data-delete-prompt]")).toBeNull();
+    // Tab and Escape close the menu as before.
+    more(root)!.click();
+    keyOn(root, "End");
+    expect(keyOn(root, "Tab").defaultPrevented).toBe(false);
+    expect(menu(root).hidden).toBe(true);
+    more(root)!.click();
+    keyOn(root, "End");
+    keyOn(root, "Escape");
+    expect(menu(root).hidden).toBe(true);
+    expect(root.activeElement).toBe(more(root));
+  });
+
+  it("draws the ⋯ for Delete alone, with no separator, when nothing else is in the menu", async () => {
+    // A grid has too few settings to offer Show all help, and the host leaves the JSON view out.
+    const element = await mount((el) => {
+      el.setAttribute("features", "minimal");
+      const definition = sampleDefinition();
+      definition.root.children!.content!.push({
+        id: "row",
+        type: "grid",
+        configuration: {},
+        children: { content: [] }
+      } as ComponentNode);
+      el.definition = definition;
+    });
+    const root = await openSheet(element, "row");
+    expect(menuParts(root)).toEqual(["Delete"]);
+    more(root)!.click();
+    expect(root.activeElement).toBe(menuDelete(root));
+  });
+
+  it("offers no Delete where a mode's action stands in for it, nor in the Form panel", async () => {
+    const element = await mount();
+    const root = await openSheet(element, "fullName");
+    expect(menuDelete(root)).not.toBeNull();
+    (propsEl(element) as HTMLElement & { modeActions: unknown }).modeActions = [
+      { id: "take-off", label: "Take it off this step", deleteLabel: "Take off this step", run: () => undefined }
+    ];
+    expect(menuDelete(root)).toBeNull();
+    expect(menuParts(root)).toEqual(["Edit JSON", "Show all help"]);
+    expect(root.querySelector("[data-inspector-delete]")).toBeNull();
+    expect(root.querySelector("[data-inspector-mode-action]")).not.toBeNull();
+
+    q(element, "[data-sheet-close]").click();
+    q(element, '[data-strip] [data-panel="form"]').click();
+    const formPanel = q(element, "datum-builder-form-panel").shadowRoot!;
+    await until(() => formPanel.querySelector(".inspector-footer"));
+    expect(formPanel.querySelector("[data-inspector-delete]")).toBeNull();
+    expect(formPanel.querySelector("[data-inspector-menu] [role=separator]")).toBeNull();
+    expect(footer(formPanel).hidden).toBe(true);
+  });
+
+  it("moves Delete back to the footer when the shell widens, and into the menu again on a phone", async () => {
+    const element = await mount();
+    const root = await openSheet(element, "fullName");
+    expect(menuDelete(root)).not.toBeNull();
+    resizeTo(element, 1280, 800);
+    element.builder!.activeController.select("fullName");
+    await until(() => root.querySelector(".inspector-footer [data-inspector-delete]"));
+    expect(menuDelete(root)).toBeNull();
+    expect(root.querySelector("[data-inspector-menu] [role=separator]")).toBeNull();
+    expect(footer(root).hidden).toBe(false);
+    // The phone puts every sheet away; the next one opened has Delete in its menu.
+    resizeTo(element, 390);
+    await settle();
+    canvas(element).querySelector<HTMLButtonElement>("[data-selection-edit]")!.click();
+    await until(() => menuDelete(root));
+    expect(root.querySelector(".inspector-footer [data-inspector-delete]")).toBeNull();
+  });
+});
+
+describe("the inspector's footer on a computer", () => {
+  const typeIn = (input: HTMLInputElement, text: string): void => {
+    input.focus();
+    input.value = text;
+    input.dispatchEvent(new Event("input", { bubbles: true, composed: true }));
+  };
+
+  it("puts Not applied on its own line above Delete, Discard and Apply", async () => {
+    const element = await mount(undefined, [1280, 800]);
+    element.builder!.activeController.select("fullName");
+    const props = q(element, "datum-builder-properties").shadowRoot!;
+    await until(() => props.querySelector(".inspector-footer [data-inspector-delete]"));
+    typeIn(props.querySelector<HTMLInputElement>('input[data-prop="label"]')!, "Full legal name");
+    const flag = props.querySelector<HTMLElement>("[data-not-applied]")!;
+    expect(flag).not.toBeNull();
+    expect(flag.closest(".inspector-footer-row")).toBeNull();
+    expect(flag.parentElement!.classList.contains("inspector-footer")).toBe(true);
+    const row = props.querySelector<HTMLElement>(".inspector-footer-row")!;
+    expect([...row.querySelectorAll("button")].map((button) => button.textContent!.trim())).toEqual([
+      "Discard",
+      "Apply",
+      "Delete"
+    ]);
+  });
+
+  it("keeps Not applied beside Discard and Apply in the Form panel, which has no Delete", async () => {
+    const element = await mount(undefined, [1280, 800]);
+    q(element, '[data-strip] [data-panel="form"]').click();
+    const panel = q(element, "datum-builder-form-panel").shadowRoot!;
+    await until(() => panel.querySelector('input[data-prop="title"]'));
+    typeIn(panel.querySelector<HTMLInputElement>('input[data-prop="title"]')!, "Another title");
+    const flag = panel.querySelector<HTMLElement>("[data-not-applied]")!;
+    expect(flag.closest(".inspector-footer-row")).not.toBeNull();
+    expect(panel.querySelector("[data-inspector-delete]")).toBeNull();
   });
 });

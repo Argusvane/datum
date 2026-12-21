@@ -10,6 +10,7 @@ import { composingKey } from "../builder-shared.js";
 import { rovingIndex, selectListOpen } from "../shared/menu-keys.js";
 import { asksForLineBreak, isWrappingText, refusesLineBreaks } from "../shared/growing-text.js";
 import { addOptionRow, escapeActiveDialog } from "./inspector-options-dialog.js";
+import { onPhone } from "./inspector-problems.js";
 import type { InspectorInternals } from "./inspector-shared.js";
 
 /**
@@ -133,8 +134,26 @@ function openPrompt(panel: InspectorInternals, event: KeyboardEvent): boolean {
 }
 
 /**
+ * On a phone's sheet an Escape the panel leaves alone goes on to close the sheet, which asks about
+ * the unapplied change in other words. Where the panel would leave it alone only because nothing
+ * there is a request to discard (a section heading, the empty filter box), it asks its own
+ * question instead, as in a box: one question for one key, wherever focus is.
+ */
+function escapeClosesSheetOverDraft(panel: InspectorInternals, event: KeyboardEvent): boolean {
+  const subject = panel.subjectId();
+  return (
+    event.key === "Escape" &&
+    !event.defaultPrevented &&
+    onPhone(panel) &&
+    subject !== undefined &&
+    Boolean(panel.ctrl?.hasPendingChanges(subject))
+  );
+}
+
+/**
  * The filter box finds settings; it neither applies nor discards. Enter there does nothing, and
- * Escape clears the text typed (taking the key only when there was text to clear).
+ * Escape clears the text typed (taking the key only when there was text to clear). Empty, on a
+ * phone with a change waiting, its Escape asks as a box's does.
  */
 function filterBox(panel: InspectorInternals, event: KeyboardEvent): boolean {
   const box = event.target as Partial<HTMLInputElement> | null;
@@ -144,8 +163,9 @@ function filterBox(panel: InspectorInternals, event: KeyboardEvent): boolean {
   if (event.key === "Escape" && box.value) {
     event.preventDefault();
     panel.clearFilter();
+    return true;
   }
-  return true;
+  return !escapeClosesSheetOverDraft(panel, event);
 }
 
 /**
@@ -158,10 +178,15 @@ function enterOnButton(_panel: InspectorInternals, event: KeyboardEvent): boolea
 
 /**
  * Enter on a section heading toggles that section; committing the draft instead would make the
- * panel's own furniture save an edit the author was only navigating past.
+ * panel's own furniture save an edit the author was only navigating past. Its Escape is nothing,
+ * except on a phone with a change waiting, where it asks as a box's does.
  */
-function sectionHeading(_panel: InspectorInternals, event: KeyboardEvent): boolean {
-  return event.target instanceof HTMLElement && event.target.closest("summary") !== null;
+function sectionHeading(panel: InspectorInternals, event: KeyboardEvent): boolean {
+  return (
+    event.target instanceof HTMLElement &&
+    event.target.closest("summary") !== null &&
+    !escapeClosesSheetOverDraft(panel, event)
+  );
 }
 
 /** Enter and Escape act on this panel's own subject, not on whatever else is drafted. */
@@ -259,10 +284,12 @@ const KEY_CLAIMS: readonly KeyClaim[] = [
   // A prompt or a pending delete is up: before every claim that could apply or discard behind it.
   openPrompt,
   // The filter box neither applies nor discards: after the dialogs and prompts, which still take their Escape.
+  // Empty, on a phone over a waiting change, its Escape goes on to Escape asks.
   filterBox,
   // Enter on a button presses it: before Enter applies, which would lose the press; Escape goes on.
   enterOnButton,
   // A section heading keeps Enter and Escape: before the subject's keys, as it is the panel's furniture.
+  // On a phone over a waiting change its Escape goes on to Escape asks.
   sectionHeading,
   // Nothing to apply or discard without a subject: before the claims that act on it.
   noSubject,

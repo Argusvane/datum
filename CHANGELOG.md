@@ -58,6 +58,15 @@ release across npm, Maven Central and PyPI. 0.1.0, 0.2.0, 0.3.0 and 0.4.0 are pu
 
 ### Changed
 
+- Builder: on a phone, the properties panel's footer shows only while there is a change not applied or a problem to
+  report, as one row: "Not applied", Discard and Apply. The rest of the time the settings have its room, and the
+  first character typed brings it up, with the box typed in kept whole above it. Delete moves into the panel's ⋯
+  menu there, last and after a separator, and asks first as before; a component that can be deleted always has the
+  menu on a phone. With a change waiting, Escape on a section heading or in an empty filter box now asks "Discard
+  changes?" as it does in a box, instead of leaving it to the sheet's "Changes not applied". On a computer, "Not
+  applied" takes a line of its own above Delete, Discard and Apply, so the three stay on one row at the inspector's
+  default width; Apply no longer wraps onto a second row of its own there. The Form panel, which has no Delete,
+  keeps "Not applied" beside its buttons.
 - Builder: more settings say what they do under their "?": Description, Placeholder, Required, CSS classes, an
   HTML block's Tag, a container's Hide label and Disabled, a data grid's Description, Add, Remove and Reorder rows
   buttons, and the form's Description. Disabled says that an "Enabled when" rule decides instead of the tick

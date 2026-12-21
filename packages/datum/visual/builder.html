@@ -815,6 +815,44 @@
           }
         },
         {
+          // One keystroke in the settings sheet's Label: the footer comes up as one row, Not applied, Discard and Apply.
+          id: "phone-footer-draft",
+          label: "Phone: a field's settings sheet, a change not applied",
+          apply: async (el) => {
+            if (!el.builder.phoneLayout) return false;
+            el.builder.activeController.select("fullName");
+            const canvas = el.builder.shadowRoot.querySelector("datum-builder-canvas");
+            const edit = await wait(() => canvas.shadowRoot.querySelector("[data-selection-edit]:not([hidden])"));
+            edit.click();
+            await wait(() => el.builder.shadowRoot.querySelector('[data-shell="wrap"][data-sheet="props"]'));
+            const inspector = await wait(() => el.builder.shadowRoot.querySelector("datum-builder-properties")?.shadowRoot?.querySelector('input[data-prop="label"]') && el.builder.shadowRoot.querySelector("datum-builder-properties").shadowRoot);
+            const label = inspector.querySelector('input[data-prop="label"]');
+            label.focus();
+            label.value = "Full legal name";
+            label.dispatchEvent(new Event("input", { bubbles: true, composed: true }));
+            await wait(() => inspector.querySelector(".inspector-footer:not([hidden]) [data-not-applied]"));
+            await frame();
+            return true;
+          }
+        },
+        {
+          // The settings sheet's ⋯ menu open: Edit JSON, Show all help, then Delete after a separator.
+          id: "phone-more-delete",
+          label: "Phone: a field's settings sheet, its ⋯ menu with Delete",
+          apply: async (el) => {
+            if (!el.builder.phoneLayout) return false;
+            el.builder.activeController.select("fullName");
+            const canvas = el.builder.shadowRoot.querySelector("datum-builder-canvas");
+            const edit = await wait(() => canvas.shadowRoot.querySelector("[data-selection-edit]:not([hidden])"));
+            edit.click();
+            await wait(() => el.builder.shadowRoot.querySelector('[data-shell="wrap"][data-sheet="props"]'));
+            const inspector = await wait(() => el.builder.shadowRoot.querySelector("datum-builder-properties")?.shadowRoot?.querySelector("[data-inspector-menu] [data-inspector-delete]") && el.builder.shadowRoot.querySelector("datum-builder-properties").shadowRoot);
+            inspector.querySelector("[data-inspector-more]").click();
+            await frame();
+            return !inspector.querySelector("[data-inspector-menu]").hidden;
+          }
+        },
+        {
           id: "phone-more",
           label: "Phone: the More sheet",
           apply: async (el) => {

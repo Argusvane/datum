@@ -44,7 +44,7 @@ Under 768px the builder cannot draw its Narrow layout squeezed: a captioned stri
    - A sheet is a modal dialog: everything behind it is `inert`, focus goes into it, and focus returns to what opened it when the last sheet goes. Escape and the scrim close it.
    - Closing the inspector with an unapplied draft asks first (`requestLeave`).
    - Logic and Data draw their own sheet and say so with `builder-sheet-change`, and the shell then dims and stills its bars.
-   - On a phone the inspector and the Form panels drop `data-floating`, so they draw as one framed panel with Apply and Discard pinned in its footer.
+   - On a phone the inspector and the Form panels drop `data-floating`, so they draw as one framed panel with its footer pinned at the foot. The footer is one row, Not applied, Discard and Apply, and shows only while there is a draft or a problem to report; otherwise the settings get its room. Delete is the last item of the panel's ⋯ menu, after a separator, so a deletable subject always has the menu (ADR 0111, decisions 10 and 16).
 6. **A workspace switch puts every sheet away.** The inspector is folded, Try it ends, and Results, More and the drawer close. A layout's zoom does not carry to another tree.
 7. **The canvas.** The form lays out at the canvas's width: no device switch, grips or drag handles, and the pan hand answers the mouse only, so a finger scrolls.
    - The canvas's row keeps only the steps stepper and "Previewing", each when it applies: no widths, no zoom (a designer's zoom is in the drawer).
