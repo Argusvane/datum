@@ -101,6 +101,37 @@
         await frame();
         return pair;
       };
+      /** The fixture with a Required when rule on the component `id`, wherever it sits. */
+      const withRequiredRule = (base, id, formula) => {
+        const form = structuredClone(base);
+        const find = (node) => (node.id === id ? node : Object.values(node.children ?? {}).flat().map(find).find(Boolean));
+        const field = find(form.root);
+        field.rules = { ...field.rules, requiredWhen: formula };
+        return form;
+      };
+      /** Selects `id` and scrolls the line under its Required into view once it says `words`, nothing cut by the stuck heading; answers the line. */
+      const showRequiredRule = async (el, id, words) => {
+        el.builder.activeController.select(id);
+        const root = () => el.builder.shadowRoot.querySelector("datum-builder-properties")?.shadowRoot;
+        const line = await wait(() => {
+          const shown = root()?.querySelector("[data-required-rule]:not([hidden])");
+          return shown?.querySelector("[data-required-rule-says]").textContent.replace(/\s+/g, " ").trim() === words ? shown : undefined;
+        });
+        await settle();
+        const inspector = root();
+        const box = inspector.querySelector('input[data-prop="required"]');
+        box.closest(".property-row").scrollIntoView({ block: "center" });
+        const body = inspector.querySelector(".inspector-body");
+        const top = body.getBoundingClientRect().top;
+        for (let pass = 0; pass < 4; pass += 1) {
+          clearStuckHeading(body, { getBoundingClientRect: () => ({ bottom: top }) });
+          const stuck = [...body.querySelectorAll("details > summary")].find((summary) => Math.abs(summary.getBoundingClientRect().top - top) < 1);
+          if (stuck) clearStuckHeading(body, stuck);
+        }
+        await frame();
+        const said = line.querySelector("[data-required-rule-says]");
+        return (box.getAttribute("aria-describedby") ?? "").split(" ")[0] === said.id ? line : undefined;
+      };
       /** Selects that field and answers the inspector's root once it is drawn. */
       const selectProvince = async (el) => {
         el.builder.activeController.select("provinceOrTerritory");
@@ -334,6 +365,26 @@
             }
             await frame();
             return (box.getAttribute("aria-describedby") ?? "").split(" ").includes(note.id);
+          }
+        },
+        {
+          // A Required when rule on: the line under Required reading the rule in the Logic workspace's words, with Edit.
+          id: "inspector-required-rule",
+          label: "A field selected, its Required when rule as a sentence under Required",
+          definition: (base) => withRequiredRule(base, "newsletterEmail", 'contactMethod = "email"'),
+          apply: async (el) => {
+            const line = await showRequiredRule(el, "newsletterEmail", "Require Newsletter email when Preferred contact method is Email");
+            return line !== undefined;
+          }
+        },
+        {
+          // A Required when rule the Logic code cannot word (its formula does not parse): the line says "Has a rule", with Edit.
+          id: "inspector-required-rule-unworded",
+          label: "A field selected, its Required when rule not put in words: Has a rule under Required",
+          definition: (base) => withRequiredRule(base, "newsletterEmail", 'contactMethod = "email" and'),
+          apply: async (el) => {
+            const line = await showRequiredRule(el, "newsletterEmail", "Has a rule");
+            return line !== undefined;
           }
         },
         {

@@ -43,6 +43,7 @@ import {
   type TranslationCoverageEntry,
   translationPointerHtml,
   type FieldRenderContext,
+  type RequiredRuleView,
   type FormulaFieldView,
   inspectorFieldHtml,
   type OpenHelp,
@@ -281,6 +282,8 @@ export interface PropertiesPanelOptions {
   cssClassWarning?: string | undefined;
   /** Whether a long text's row offers the larger text editor ("Open larger"), which the panel then draws. */
   openLarger?: boolean | undefined;
+  /** The line under Required, where the panel offers a "Required when" rule; see `RequiredRuleView`. */
+  requiredRule?: RequiredRuleView | undefined;
   /** The value maps shown whole, by property path; see `FieldRenderContext.openValueMaps`. */
   openValueMaps?: ReadonlySet<string> | undefined;
   /** The data key's problem alone; see {@link problems}. */
@@ -754,6 +757,7 @@ export function panelDrawContext(
       managed: new Set(options.managedSettings ?? []),
       openLarger: options.openLarger,
       openValueMaps: options.openValueMaps,
+      requiredRule: options.requiredRule,
       words
     },
     looseNotes,

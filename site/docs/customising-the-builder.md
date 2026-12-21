@@ -168,6 +168,13 @@ The filter's own lines are builder texts too:
 - `inspector.allHelp.on`: "Showing help for every setting.", the line at the top of the panel while it is on.
 - `inspector.allHelp.hide`: "Hide", the button at the end of that line.
 
+The line under Required while a Required when rule is on has four. The rule itself is worded with the Logic workspace's keys, such as `rule.require.when`: "Require {target} when {condition}".
+
+- `inspector.requiredRule.hasRule`: "Has a rule", until the Logic workspace's code has loaded, and for a rule it cannot put in words.
+- `inspector.requiredRule.ticked`: "With the tick on it is always required; the rule counts only with the tick off.", under the rule while Required is ticked too.
+- `inspector.requiredRule.edit`: "Edit", the button at the end of the line.
+- `inspector.requiredRule.editOf`: "Edit the rule for {label}", that button's name for a screen reader.
+
 A select's choices can each say what they do, in the `description` of a choice in a component's [property editor](/custom-components) (`{ value, label, description }`, a plain string or a text with its translations, as the label is). The inspector shows the chosen choice's sentence in a quiet line under the box, and the box is described by it. The setting's **?** then also lists every choice that has one, under its help; a select whose choices have descriptions gets a **?** even with no help of its own, and Show all help opens it. The filter finds a setting by the words in those sentences, as it does by its help. The Print workspace's card shows them the same way. A choice with no description has no line, and is not in the list.
 
 ## Driving the builder from the page

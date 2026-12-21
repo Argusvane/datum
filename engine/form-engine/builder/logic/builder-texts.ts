@@ -938,6 +938,12 @@ const EN = {
     "With the label hidden, the placeholder is the only prompt on screen, and it goes once there is an answer.",
   "inspector.clash.freeWithoutSource":
     "No data source is set, so nothing is freed: the answer is checked as if this were off.",
+  // The line under Required while a "Required when" rule is on: the rule in the Logic workspace's
+  // words, or this until they can be had; Edit opens the rule on the Logic tab.
+  "inspector.requiredRule.hasRule": "Has a rule",
+  "inspector.requiredRule.ticked": "With the tick on it is always required; the rule counts only with the tick off.",
+  "inspector.requiredRule.edit": "Edit",
+  "inspector.requiredRule.editOf": "Edit the rule for {label}",
   "inspector.hint.calculated": "Calculated by a rule - read-only to the filler",
   // The validation presets: a ready-made Pattern and message, written into the
   // definition only when asked for. The Email keyboard alone validates nothing; it only suggests this.

@@ -109,6 +109,7 @@ import {
   liftFormulaEditors,
   mountFormulaEditors,
   refreshRuleLive,
+  requiredRuleView,
   ruleDescriptorsFor,
   ruleSetState,
   rulesTabOptions,
@@ -2063,6 +2064,10 @@ export class DatumBuilderPropertiesElement extends BuilderPanelElement {
                 ...(committedId && controller && node && hasRules
                   ? { rules: rulesTabOptions(this.internals, controller, committedId, node.type) }
                   : {}),
+                // The line under Required while its "Required when" rule is on, with the way to the rule.
+                ...(committedId && controller && node && hasRules
+                  ? { requiredRule: requiredRuleView(this.internals, controller, committedId) }
+                  : {}),
                 // The Field tab's own formula boxes (a `formula` control), drawn with the Rules tab's feedback.
                 ...(committedId && controller && node && (this.tab !== "rules" || found)
                   ? { formulas: fieldFormulaViews(this.internals, controller, committedId) }
@@ -2734,6 +2739,14 @@ export class DatumBuilderPropertiesElement extends BuilderPanelElement {
       const problem = panelProblems(this.internals, controller, nodeId, model).find((entry) => entry.target === target);
       status.textContent = announcement ?? (problem ? problemText(problem, this.wordsFor(undefined)) : "");
     }
+  }
+
+  /**
+   * Opens a rule of the component this panel edits where it is edited, as a problem's link does:
+   * the Logic tab (or the filter's results, where they show it), the rule open and its box in focus.
+   */
+  private goToRule(key: string): void {
+    this.goToProblem(`rules:${key}`);
   }
 
   /**

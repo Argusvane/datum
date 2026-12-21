@@ -397,6 +397,18 @@ below that. The inspector index names each one's partner (`InspectorEntry.paired
 pairs two it lists together and draws one it lists alone at full width. The Print workspace's card pairs the same
 way (its On paper settings have no pair). An open "?" is drawn in the pale accent with an accent edge.
 
+Where the panel offers a component's "Required when" rule on its Logic tab (the form's own rules, not a mode's),
+Required's row draws `[data-required-rule]` under the tick: the rule as drafted in the Logic workspace's own sentence
+(`formRuleSentence` in `logic/logic-model.ts`, in the builder's words and with the form's translations, as that
+workspace words it), in `[data-required-rule-says]`, which is first in the box's `aria-describedby`; then **Edit**
+(`data-required-rule-edit`, named "Edit the rule for Required"), which opens the rule as a problem's link does: the
+Logic tab, the rule open, focus in its box. `required-rule-model.ts` chooses what it says (`requiredRuleLine`): no
+rule, no line (drawn hidden, so it can come in place); "Has a rule" until the Logic model's chunk has landed, and for
+a formula that does not parse or whose sentence would hold a formula; with the tick on as well, a second sentence
+that the field is always required (required is the tick or the rule). The Logic model is asked for on the paint, and
+when it lands, or when the rule is typed in the filter's results, the line is put in step in place
+(`followRequiredRule`) and the panel's last markup is forgotten, so the next paint writes it whole.
+
 Drafts commit with **Apply** and **Discard**, with "Not
 applied" beside them while the draft holds changes (above them, on a line of its own, where Delete shares their row);
 Save is the page's. On a phone the footer shows only while there is a draft or a problem, one row of "Not

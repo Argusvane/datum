@@ -124,6 +124,20 @@
         "grid": "7enu7/Xv7sug7+3u8u7w8e/v7u7r7Ozu5efq6+7v7tnA6+rp7ert7enu7urt8PHx4PDu7e3u7+7u7u7u7u7u7uzu7u3x+vz39vDu8vLy/f39/fyMf3+AgZ/v7tjk9+zy8e/u5Ovv+Pn5+fijm5ucna/u7YTv9vr36e/t5/Dx8vT09PT09PT0//rs7ub3/f348u/t4+7u7u7u7u7u7u7u/vrs7vn+///58u/t5/j9/f39/f39/f36/v7s7uv9/v748e/t+Pn7+/v7+/v7+/v5///s7vv7+/v38e/t7Oru/v/////////////s7uvq+vv36+7t9vT////////////////s7vDy+vz37u7t3+Tw/v/////////////s7unr7PL47u7t9/j4+v/////////////s7u7v6+z07u7t6+/6/P/////////////s7uvp8PLy7u7t693m7/39/f39/f399PXs7uz3/Pz47u7t8fL6/Pz8/Pz8/Pz7/fzs67rq+vz47u7t7/L+/v7+/v7+/v79/v7s7uvr7vL07u7t+uH8//////ri/P/////s7uLo+Pv37u7t6fT4+Pj4+PX67vT8/Pzs7v7+/v737u7t/Pn5+fn5+fn39/f7/Pzs7vb3+/v37u7t5+T5+/v7+/v6+vr7/v7s7uv5+/v07u7t+v7+/v7+/v7+/v77///s7uPs7u7x7u7t+//////////////8///s7u338+Di7u7t5OP7+/v7+/v7+/v7///s7evw7Nnc",
         "sha256": "317213041bf2309c0986cfd2d61a88cdf96c0ab53acaa5456b59e447229080d8"
       },
+      "inspector-required-rule": {
+        "width": 1440,
+        "height": 1000,
+        "dhash": "66c0b01338073c26e06e38223803b8017c0e187b700511ac50e3306a60273024",
+        "grid": "7enu7/Xv7sug7+3u8u7w8e/v7u7r7Ozu5efq6+7v7tnA6+rp7ert7enu7ujp7PHx4PDu7e3u7+7u7u7u7u7u7uzu7uvu8/z39vDu9PP0///////////////v7tjk9+zy8e/u6/H1/f/////////////u7YTv9vr36e/t9PT19vj4+Pj4+Pj4///s7d3q6+vt8u/t9vv7+/v7+/v7+/v5///s7vD9///68u/t6Pn+/v7+/v7+/v77///s7uDt/f748e/t+Pn7+/v7+/v7+/v5///s7vb0+vv38e/t7Oru/v/////////////s7uru+Pr26+7t9vT////////////////s7uTl5Oj07u7t3+Tw/v/////////////s7uzv7u3z7u7t9/j4+v/////////////s7u3v8/Py7u7t6+/6/P///9u1rayur8Hs7vTq+P757u7t5dji6ff397hsY2NkY4fs7/rQ2Pnu7u7t7PL6+/v7+/v7+/v7/Pns7vbv+Pn47u7t6/H9/f39/f39/f38/fzs7uz37/D37u7t+uH8//////ri/P/////s7vj6+/v37u7t6fT4+Pj4+PX67vT8/Pzs7vTx8/357u7t/Pn5+fn5+fn39/f7/Pzs7t7X9f717u7t5+T5+/v7+/v6+vr7/v7s7vb0/P327u7t+v7+/v7+/v7+/v77///s7uf19vj17u7t+//////////////8///s7ejt6t/i7u7t5OP7+/v7+/v7+/v7///s7evw7Nnc",
+        "sha256": "8bb8ec9df7acf5bca1e2b47286b5f5733fd3a856fbc153e3b38c8cf378799b42"
+      },
+      "inspector-required-rule-unworded": {
+        "width": 1440,
+        "height": 1000,
+        "dhash": "66c0b01338073c26e06638223802b8017c02187a700511ab50e3306660233024",
+        "grid": "7enu7/Xv7sug7+3u8u7w8e/v7u7r7Ozu5efq6+7v7tnA6+rp7ert7enu7ujp7PHx4PDu7e3u7+7u7u7u7u7u7uzu7uvu8/z39vDu9PP0///////////////v7tjk9+zy8e/u6/H1/f/////////////u7YTw9/r36e/t9PT19vj4+Pj4+Pj4///s7d3p6urs8u/t9vv7+/v7+/v7+/v5///s7uP8///68u/t6Pn+/v7+/v7+/v77///s7ur0/P348e/t+Pn7+/v7+/v7+/v5///s7vPy+Pn18e/t7Oru/v/////////////s7uLp+/z46+7t9vT////////////////s7uXl5er07u7t3+Tw/v/////////////s7ujr6ur07u7t9/j4+v/////////////s7u/v8fHw7u7t6+/6/P///9u1rayur8Hs7vHv/f/57u7t5dji6ff397hsY2NkY4fs7/rw/vzu7u7t7PL6+/v7+/v7+/v7/Pns7vX5+PX37u7t6/H9/f39/f39/f38/fzs7vj69/j27u7t+uH8//////ri/P/////s7vbu7fr47u7t6fT4+Pj4+PX67vT8/Pzs7vr8+/357u7t/Pn5+fn5+fn39/f7/Pzs7u3n9vr07u7t5+T5+/v7+/v6+vr7/v7s7uf3/f337u7t+v7+/v7+/v7+/v77///s7uzx8vj17u7t+//////////////8///s7erw7N/i7u7t5OP7+/v7+/v7+/v7///s7evw7Nnc",
+        "sha256": "2bfb4c04d2f833574f0b68ea0da5b57cb9bb995065c9333278aae166261c94b9"
+      },
       "inspector-more-menu": {
         "width": 1440,
         "height": 1000,
@@ -995,6 +1009,20 @@
         "grid": "7ubl7/Xu7u7v7u3n8u3u7u7v7unu6+zs9u/v7/7v7u7v7u3r9+7u7u7v7ur39Ojr0urg5+ru7+/v7+/u7u7r4tjx6fL29fj42PHt7O3t7e3t7e3t7e3t7e3y3Or8/v7++/D///////////////////304tv859z77u/h0tbb///aNBwbIiYaGMTgoPv8/f/+7+3j4vDw8PDroKCgoKCgoO7Hdd/y7v/+2unk6e7q6P////////////jl4uLi4uLn9evk6+3t7fLy8vLy8vLy8vL74/z////+6Oji6Ojo6Ojo6Ojo6Ojo6O/48fT09PX39uru9f/////////////////x3tn8///+7ury9Pr6+vr6+vr6+vr6+vvu7e3t7e3w7uv03/z8/Pz8/Pz8/Pz8/PT85/7////+7uru7u/s///////////////a/f7+///+6Ofw1vLy///////////////f4+v4+Pj67uj38P/////////////////y39/h3/P47+n////////////////////9//3////+7+ji6+rq///////////////05/L5+vr67+jw+e/v+f/////////////5/Pz8/Pz27+j69/79+//////////////9/v3////+7+nz7vz8/P/////////////z5/j6+vr67+jkzvLv7/////////////7x8vTz8+Lv7+jy+vn7+/v7+/v7+/vY3/f52P7q86zF7+jv7e77+/v7+/v7+/v5+fnt6ezq6tHp",
         "sha256": "d51d93f46aeec1713a00564864dad1a78fb885fcf8a03f6aef566d5f9d73bda6"
       },
+      "inspector-required-rule": {
+        "width": 1070,
+        "height": 640,
+        "dhash": "6145e116e006300e680fb80c60066007b001b805a00e3807d806f075303c3038",
+        "grid": "7ubl7/Xu7u7v7u3n8u3u7u7v7unu6+zs9u/v7/7v7u7v7u3r9+7u7u7v7ur39Ojr0urg5+ru7+/v7+/u7u7r4tjv5ezr9Pj42PHt7O3t7e3t7e3t7e3t7e3w3OLr/v7++/D///////////////////304tv859z77u/h0tbb//////////////7goPv8/f/+7+308f////////////////7Hdd/y6v/+2unw6e7q6P/////////////l4uLi4uLn9ev39Pf39/z8/Pz8/Pz8/Pv76P/////+6Oj6/Pz8/Pz8/Pz8/Pz8/Pr38/f////+9uru9f/////////////////46+339/f97ury9Pr6+vr6+vr6+vr6+vv34+Xo4v/07uv03/z8/Pz8/Pz8/Pz8/PTy5OPh4ub97uru7u/s///////////////28e7t8e3+6Ofw1vLy///////////////u7+7u7u/w7uj38P/////////////////74Pz////+7+n////////////////////39Pv+///+7+ji6+rq///////////////6187c6v397+jw+e/v+f/////////////92MzZ9PH27+j69/79+//////////////9///////+7+nz7vz8/P7k5OTk5OTk5P7x3/X04vL+7+jkzvLv794yKBsYHiAaF8fx8vTz8+Lw7+jl7u3v7+2np6enp6eWnPD52P7q86zF7+np7e77+/v7+/v7+/v5+fbt6ezq6tHp",
+        "sha256": "ed455bee0e989b4facfc622afc50bf7f3c8d14e9e28eea3b4499883904656f5b"
+      },
+      "inspector-required-rule-unworded": {
+        "width": 1070,
+        "height": 640,
+        "dhash": "6145e116e006300e680fb80c60066007b001b805a00e3806d804f075303c3038",
+        "grid": "7ubl7/Xu7u7v7u3n8u3u7u7v7unu6+zs9u/v7/7v7u7v7u3r9+7u7u7v7ur39Ojr0urg5+ru7+/v7+/u7u7r4tjv5ezr9Pj42PHt7O3t7e3t7e3t7e3t7e3w3OLr/v7++/D///////////////////304tv859z77u/h0tbb//////////////7goPv8/f/+7+308f////////////////7Hdd/y6v/+2unw6e7q6P/////////////l4uLi4uLn9ev39Pf39/z8/Pz8/Pz8/Pv76P/////+6Oj6/Pz8/Pz8/Pz8/Pz8/Pr38/f////+9uru9f/////////////////46+339/f97ury9Pr6+vr6+vr6+vr6+vv34+Xo4v/07uv03/z8/Pz8/Pz8/Pz8/PTy5OPh4ub97uru7u/s///////////////28e7t8e3+6Ofw1vLy///////////////u7+7u7u/w7uj38P/////////////////74Pz////+7+n////////////////////39Pv+///+7+ji6+rq///////////////66vD+//n67+jw+e/v+f/////////////97fL///T47+j69/79+//////////////u4fPx4+7+7+nz7vz8/P7k5OTk5OTk5P738Pf28vb47+jkzvLv794yKBsYHiAaF8fx8vTy8+Lv7+jl7u3v7+2np6enp6eWnPD52P7q86zF7+np7e77+/v7+/v7+/v5+fbt6ezq6tHp",
+        "sha256": "2111b4be003572ccf95be81141725fcfd5c43b6ff37dd09eb151ca24bbc14966"
+      },
       "inspector-more-menu": {
         "width": 1070,
         "height": 640,
@@ -1804,6 +1832,8 @@
     "inspector-choice-line": [],
     "inspector-choice-list": [],
     "inspector-clash-note": [],
+    "inspector-required-rule": [],
+    "inspector-required-rule-unworded": [],
     "inspector-more-menu": [],
     "inspector-sections": [],
     "inspector-long-text": [],
