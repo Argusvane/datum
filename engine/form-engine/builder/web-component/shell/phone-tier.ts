@@ -8,6 +8,7 @@ import { escapeHtml } from "../../../render/core/escape-html.js";
 import { PRIMARY_BUILDER_MODE } from "./builder-modes.js";
 import { PHONE_BOTTOM_BAR_MAX, PHONE_BOTTOM_ORDER, RESULTS_SHEET_STYLES } from "./phone-styles.js";
 import { attachSheetGestures, sheetBodyScrolled } from "./sheet-gestures.js";
+import { stopKeyboardInset, syncKeyboardInset } from "./keyboard-inset.js";
 import { phoneMenuButtonName } from "./phone-menu.js";
 import { type BuilderWorkspace, isDesignerWorkspace } from "./workspace-ids.js";
 import type { BuilderTextKey } from "../../logic/builder-texts.js";
@@ -523,6 +524,8 @@ export function syncSheets(shell: ShellInternals): void {
   syncSheetTitle(shell);
   syncResultsSheet(shell, kind === "results");
   syncSheetGestures(shell, kind);
+  // The keyboard is followed while any sheet is up, after the sheet's height is drawn (keyboard-inset.ts).
+  syncKeyboardInset(shell, kind !== undefined);
   syncDocumentLock(shell);
   // Nothing behind the sheet is reachable (Focus Not Obscured): the scrim covers it, inert keeps the keys off it.
   const bar = shell.rootNode.querySelector<HTMLElement>("[data-shell=bar]");
@@ -712,6 +715,12 @@ export function disposeSheetGestures(shell: ShellInternals): void {
   }
   shell.sheetGestureOff = [];
   shell.sheetGestureKind = undefined;
+}
+
+/** Everything a sheet that was up listened to, taken off: the builder leaves the page or draws itself again. */
+export function disposeSheetWatches(shell: ShellInternals): void {
+  disposeSheetGestures(shell);
+  stopKeyboardInset(shell);
 }
 
 /**

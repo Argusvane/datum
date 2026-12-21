@@ -141,6 +141,14 @@ release across npm, Maven Central and PyPI. 0.1.0, 0.2.0, 0.3.0 and 0.4.0 are pu
 
 ### Fixed
 
+- Builder: on a phone, the on-screen keyboard no longer covers the bottom of a sheet. While it is up, the sheet
+  that is up (the settings sheet, a side panel's, the menu drawer, Logic's rule and Data's row) sits on top of it,
+  no taller than what is left in view, so its footer (Not applied, Discard, Apply) and the box being typed in stay
+  visible; the box is scrolled back into view when the keyboard moves the sheet. The height you chose for the sheet
+  is kept: it is back at it when the keyboard goes. The options editor, the larger text editor and the builder's
+  prompts keep to the part of the builder above the keyboard, the box being typed in in view. The shell follows
+  `visualViewport` only while a sheet is up; with no keyboard, on a computer, or in a browser without
+  `visualViewport`, nothing changes.
 - Builder: with the properties panel's ⋯ menu open, a click on the tab already open closes the menu. It stayed on
   screen, and the next click on ⋯ did not close it either.
 - Builder: the properties panel's ⋯ menu closes when another component is selected, and on a press anywhere outside

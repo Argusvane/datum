@@ -142,6 +142,52 @@ async function treeProblems(page) {
   return { problems, nodes: dbNodes.length, leaves: leaves.length };
 }
 
+/**
+ * The phone's sheets checked against a faked on-screen keyboard: the settings sheet with its footer up
+ * (a change not applied), More, the menu drawer, and Logic's rule and Data's answer editors, sheets of
+ * their surfaces' own.
+ */
+const KEYBOARD_STATES = ["phone-footer-draft", "phone-more", "phone-menu", "logic-rule", "data-row"];
+/**
+ * What `window.__keyboardChecks` answered, judged: with the keyboard up the sheet, its footer and the box
+ * being typed in end at or above what is in view (offsetTop + height), the box above the footer, and its
+ * handle row starts in view;
+ * scrolled, the same; gone, the sheet is back where it was. Returns the problems, in words.
+ */
+function keyboardProblems(state, px, report) {
+  const problems = [];
+  const say = (text) => problems.push(`keyboard ${px}px, ${state} (${report.kind ?? "no sheet"}): ${text}`);
+  if (!report.kind) {
+    say("no sheet is up to check");
+    return problems;
+  }
+  const above = (value, line) => value === null || value <= line + 0.5;
+  const below = (value, line) => value === null || value >= line - 0.5;
+  for (const moment of ["up", "scrolled"]) {
+    const at = report[moment];
+    if (!at.keyboard) say(`${moment}: the shell did not mark a keyboard`);
+    if (!above(at.sheetBottom, at.visibleBottom))
+      say(`${moment}: the sheet ends at ${at.sheetBottom}, under the keyboard's top at ${at.visibleBottom}`);
+    if (!above(at.footerBottom, at.visibleBottom))
+      say(`${moment}: the footer ends at ${at.footerBottom}, under the keyboard's top at ${at.visibleBottom}`);
+    if (!below(at.headTop, at.visibleTop))
+      say(`${moment}: the handle row starts at ${at.headTop}, above what is in view (${at.visibleTop})`);
+    if (!above(at.boxBottom, at.visibleBottom) || !below(at.boxTop, at.visibleTop))
+      say(
+        `${moment}: the box being typed in, ${at.boxTop} to ${at.boxBottom}, is not in view (${at.visibleTop} to ${at.visibleBottom})`
+      );
+    if (!above(at.boxBottom, at.footerTop ?? Infinity))
+      say(`${moment}: the box being typed in ends at ${at.boxBottom}, under the footer's top at ${at.footerTop}`);
+  }
+  if (report.footer === false && state === "phone-footer-draft") say("no footer was drawn to check");
+  if (report.rest.sheetBottom <= report.up.visibleBottom + 0.5)
+    say(`the keyboard did not reach the sheet at rest (it ends at ${report.rest.sheetBottom}), so nothing was checked`);
+  if (report.gone.keyboard) say("gone: the shell still marks a keyboard");
+  if (Math.abs(report.gone.sheetBottom - report.rest.sheetBottom) > 0.5)
+    say(`gone: the sheet ends at ${report.gone.sheetBottom}, not where it was (${report.rest.sheetBottom})`);
+  return problems;
+}
+
 /** Tab presses recorded from the page into the builder. */
 const TAB_PRESSES = 40;
 /**
@@ -547,11 +593,29 @@ try {
         problems.push("a held drag on the handle left the sheet where it was");
       if (results && results.dragged.length === 0)
         problems.push("a held touch drag left the results sheet where it was");
+      // The on-screen keyboard, faked by a shorter visualViewport (40% of the window): the sheet that is
+      // up, its footer, its handle row and the box being typed in stay in view above it, also with what
+      // is in view scrolled down, and the sheet is back where it was when it goes. Kept out of the
+      // record, so the baseline does not move.
+      const keyboardPx = Math.round(size.height * 0.4);
+      let keyboardChecked = 0;
+      for (const state of KEYBOARD_STATES) {
+        if (onlyStates.length > 0 && !onlyStates.includes(state)) continue;
+        if (!(await mount(page, state, size))) {
+          problems.push(`keyboard: the state ${state} is not available`);
+          continue;
+        }
+        const report = await page.evaluate(`window.__keyboardChecks(${JSON.stringify({ px: keyboardPx })})`);
+        problems.push(...keyboardProblems(state, keyboardPx, report));
+        keyboardChecked += 1;
+      }
       for (const problem of problems) {
         console.error(`sheets  ${size.id}: ${problem}`);
         exitCode = 1;
       }
-      console.log(`sheets  ${size.id.padEnd(11)} ${problems.length === 0 ? "ok" : `${problems.length} problem(s)`}`);
+      console.log(
+        `sheets  ${size.id.padEnd(11)} ${keyboardChecked} sheet(s) over a ${keyboardPx}px keyboard ${problems.length === 0 ? "ok" : `${problems.length} problem(s)`}`
+      );
     }
   }
 

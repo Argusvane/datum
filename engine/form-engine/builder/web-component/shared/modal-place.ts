@@ -15,7 +15,14 @@
  * so only the builder dims. A builder that fills the window (the page layout, Full window) gets
  * the insets of the window, so the dialog fills it. The box is followed while the dialog is
  * open, since the page can still be scrolled under a modal dialog.
+ *
+ * On a phone the on-screen keyboard covers the bottom of the window without making it shorter
+ * (keyboard-inset-model.ts): while it is up over a builder on its phone tier, the box is cut to the
+ * part of the window above it, so a dialog, and the box being typed in, stay in view. With no
+ * keyboard, and at every other width, nothing changes.
  */
+import { keyboardBand } from "../shell/keyboard-inset-model.js";
+import { readViewport } from "../shell/keyboard-inset.js";
 
 /** The shell element whose box the dialogs keep to. */
 const FRAME_TAG = "datum-builder";
@@ -59,6 +66,25 @@ function viewportBox(): ModalBox {
   };
 }
 
+/**
+ * The window's part above an on-screen keyboard, the whole width, for a dialog of a builder on its
+ * phone tier (as its sheets are); `undefined` with no keyboard, and at every other width.
+ */
+function aboveKeyboard(node: Node): ModalBox | undefined {
+  if (!frameOf(node)?.hasAttribute("data-phone")) {
+    return undefined;
+  }
+  const facts = readViewport();
+  const band = facts ? keyboardBand(facts) : undefined;
+  if (!band) {
+    return undefined;
+  }
+  const view = viewportBox();
+  const top = Math.max(band.top, 0);
+  const bottom = Math.min(band.bottom, view.height);
+  return { left: 0, top, width: view.width, height: Math.max(0, bottom - top) };
+}
+
 /** The builder shell a node belongs to, through however many shadow roots; the outermost host where there is no shell (a designer on its own). */
 function frameOf(node: Node): Element | undefined {
   let outermost: Element | undefined;
@@ -86,26 +112,27 @@ function visibleFrameBox(node: Node): ModalBox | undefined {
     return undefined;
   }
   const rect = frame.getBoundingClientRect();
-  const view = viewportBox();
-  const left = Math.max(rect.left, 0);
-  const top = Math.max(rect.top, 0);
-  const right = Math.min(rect.right, view.width);
-  const bottom = Math.min(rect.bottom, view.height);
+  const view = aboveKeyboard(node) ?? viewportBox();
+  const left = Math.max(rect.left, view.left);
+  const top = Math.max(rect.top, view.top);
+  const right = Math.min(rect.right, view.left + view.width);
+  const bottom = Math.min(rect.bottom, view.top + view.height);
   const box = { left, top, width: right - left, height: bottom - top };
   return box.width >= MIN_BOX.width && box.height >= MIN_BOX.height ? box : undefined;
 }
 
 /**
  * The box a builder dialog is kept to, in window coordinates: the visible part of its builder,
- * or the window. For code that places a dialog itself (a drag keeps it inside this).
+ * or the window (above the keyboard while one is up). For code that places a dialog itself (a
+ * drag keeps it inside this).
  */
 export function modalBox(dialog: Element): ModalBox {
-  return visibleFrameBox(dialog) ?? viewportBox();
+  return visibleFrameBox(dialog) ?? aboveKeyboard(dialog) ?? viewportBox();
 }
 
 /** Writes the builder's box onto the dialog for its styles to read; clears it where the window is the box. */
 export function placeModal(dialog: HTMLElement): void {
-  const box = visibleFrameBox(dialog);
+  const box = visibleFrameBox(dialog) ?? aboveKeyboard(dialog);
   if (!box) {
     for (const property of PROPERTIES) {
       dialog.style.removeProperty(property);
@@ -138,10 +165,14 @@ export function followModalBox(dialog: HTMLElement): void {
   followed.add(dialog);
   let queued = false;
   const isOpen = (): boolean => dialog.isConnected && dialog.hasAttribute("open");
+  // The on-screen keyboard moves the visual viewport only: the window raises neither event for it.
+  const visual = window.visualViewport;
   const stop = (): void => {
     followed.delete(dialog);
     window.removeEventListener("scroll", onMove, true);
     window.removeEventListener("resize", onMove);
+    visual?.removeEventListener("resize", onMove);
+    visual?.removeEventListener("scroll", onMove);
     dialog.removeEventListener("close", stop);
   };
   const update = (): void => {
@@ -150,7 +181,16 @@ export function followModalBox(dialog: HTMLElement): void {
       stop();
       return;
     }
+    const before = dialog.style.getPropertyValue("--db-modal-inset");
     placeModal(dialog);
+    // Cut to what is above a keyboard: the box being typed in is brought back into the dialog's view.
+    if (dialog.style.getPropertyValue("--db-modal-inset") !== before && aboveKeyboard(dialog)) {
+      const active = (dialog.getRootNode() as Partial<DocumentOrShadowRoot>).activeElement as
+        Partial<HTMLElement> | null | undefined;
+      if (active && dialog.contains(active as Node)) {
+        active.scrollIntoView?.({ block: "nearest", inline: "nearest" });
+      }
+    }
   };
   function onMove(): void {
     if (queued) {
@@ -166,6 +206,8 @@ export function followModalBox(dialog: HTMLElement): void {
   // Capture: a scroll does not bubble, and the builder may sit in a scroller that is not the window.
   window.addEventListener("scroll", onMove, { capture: true, passive: true });
   window.addEventListener("resize", onMove);
+  visual?.addEventListener("resize", onMove);
+  visual?.addEventListener("scroll", onMove);
   dialog.addEventListener("close", stop);
 }
 

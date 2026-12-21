@@ -38,7 +38,11 @@ the component and its type (`[data-sheet-title]`), as the inspector's `sheetTitl
 raises `builder-sheet-title` when that changes, a rename typed in Label included, and the sheet's dialog is
 labelled by the row (`aria-labelledby`). The grab lies over the whole row, so a tap on the name raises or
 lowers the sheet. The side column's sheets have no title in the row: each panel draws its own head, and its
-dialog is named by the panel.
+dialog is named by the panel. While a sheet is up the shell follows `visualViewport`; when the on-screen
+keyboard covers the bottom of the builder's box it sets `data-keyboard` on the shell's box with
+`--db-keyboard-inset` (how far the keyboard reaches up the box) and `--db-keyboard-room` (how much of the box is
+in view above it), and the sheets sit on the keyboard, no taller than the room. A sheet's chosen height is kept
+for when the keyboard goes.
 
 `full-window` (the bar's button and a palette command) fixes the builder over the whole window and holds the
 page's scroll until it leaves; Escape does not leave it, since Escape clears the canvas selection;

@@ -76,6 +76,7 @@ export interface ShellInternals extends HTMLElement {
   inspectListened: DatumBuilderElement["inspectListened"];
   inspectPinned: DatumBuilderElement["inspectPinned"];
   inspectSubscription: DatumBuilderElement["inspectSubscription"];
+  keyboardWatch: DatumBuilderElement["keyboardWatch"];
   readonly languagesDefinition: DatumBuilderElement["languagesDefinition"];
   languagesEl: DatumBuilderElement["languagesEl"];
   readonly languagesExtraTextsSource: DatumBuilderElement["languagesExtraTextsSource"];

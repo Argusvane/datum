@@ -50,7 +50,7 @@ import {
   savePanels
 } from "./strip-panel-state.js";
 import {
-  disposeSheetGestures,
+  disposeSheetWatches,
   syncMenuHostSection,
   setResults,
   syncPhone,
@@ -188,7 +188,7 @@ export function buildDom(shell: ShellInternals): void {
   shell.moreOpen = false;
   shell.resultsOpen = false;
   shell.sheetKind = undefined;
-  disposeSheetGestures(shell);
+  disposeSheetWatches(shell);
   shell.hostSlotHomes = [];
   shell.surfaceSheets.clear();
   // Adopted sheets, not <style> elements, so the shell draws under a style-src without 'unsafe-inline'.

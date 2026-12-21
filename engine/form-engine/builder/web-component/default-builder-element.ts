@@ -138,7 +138,7 @@ import {
   paintIcons,
   applyPanelIcons
 } from "./shell/words-and-glyphs.js";
-import { type PhoneSheet, syncSaveCue, disposeSheetGestures } from "./shell/phone-tier.js";
+import { type PhoneSheet, syncSaveCue, disposeSheetWatches } from "./shell/phone-tier.js";
 import { renderMenu, onMenuGo } from "./shell/phone-menu-drawer.js";
 import { buildDom, drawnParts } from "./shell/shell-dom.js";
 import { unbindBar, pickBinding } from "./shell/bar-controls.js";
@@ -468,6 +468,8 @@ export class DatumBuilderElement extends HTMLElementBase {
   /** The sheet the gestures are attached to, and what takes them away again (sheet-gestures.ts). */
   sheetGestureKind: PhoneSheet | undefined;
   sheetGestureOff: Array<() => void> = [];
+  /** Takes the visual viewport's listeners off again, while a sheet follows the on-screen keyboard (keyboard-inset.ts). */
+  keyboardWatch: (() => void) | undefined;
   /** The results sheet's own look, adopted into the canvas's shadow root. */
   resultsSheetStyles: CSSStyleSheet | undefined;
   /** Whether the Try it results sheet is raised to its tall height (the grabber's tap or a drag up). */
@@ -575,7 +577,7 @@ export class DatumBuilderElement extends HTMLElementBase {
     this.shellListeners?.abort();
     this.shellListeners = undefined;
     // A builder taken off the page in full window, or under a sheet, gives the window its scroll back.
-    disposeSheetGestures(this.internals);
+    disposeSheetWatches(this.internals);
     syncFullWindow(this.internals);
   }
 
