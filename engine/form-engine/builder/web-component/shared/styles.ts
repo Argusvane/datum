@@ -1699,9 +1699,15 @@ ${FORMULA_EDITOR_STYLES}
   /* One row there (Delete is in the ⋯ menu): Not applied at its start, Discard and Apply at its end. */
   :host([data-phone]) .inspector-footer-row > [data-not-applied] { order: -1; }
   :host([data-phone]) .inspector-tab { min-block-size: var(--db-density-control-h, 44px); min-inline-size: var(--db-density-control-h, 44px); justify-content: center; }
-  /* The 44px ⋯ gives back more of its height, so the name's row stays close to its own. */
+  /* The 44px ⋯ gives back more of its height, so a row of its own (no filter drawn) stays close to its old height. */
   :host([data-phone]) .inspector-more-anchor { margin-block: calc(-1 * var(--db-space-3)); }
-  /* That anchor ends where the filter's row starts, so the menu drops from its foot: no sliver of the row's buttons above it to press. */
+  /*
+   * The sheet's handle row names the component there, so the ⋯ ends the filter's row, after "Show
+   * set only", at the row's own height; the box gives up the room it would keep on a computer.
+   */
+  :host([data-phone]) .inspector-find-box > .inspector-more-anchor { margin-block: 0; margin-inline-start: 0; }
+  :host([data-phone]) .inspector-find-box:has(> .inspector-more-anchor) input { flex-basis: 7rem; }
+  /* The menu drops from the anchor's foot: no sliver of a button under the anchor left above it to press. */
   :host([data-phone]) .inspector-menu { top: 100%; }
   /* The ⋯ sits against the sheet's top edge there, which clips an outer ring: draw it inside the button. */
   :host([data-phone]) .inspector-more:focus-visible { outline-offset: -2px; }

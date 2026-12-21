@@ -212,6 +212,31 @@ export const PHONE_SHELL_STYLES = `
     /* The handle row is the drag handle (sheet-gestures.ts): the page must not claim the touch. */
     .wrap[data-phone] .sheet-head { touch-action: none; }
     .sheet-grab::before { content: ""; width: 40px; height: 5px; border-radius: var(--db-radius-pill); background: var(--db-line-card); }
+    /*
+     * The settings sheet's row names what it holds, beside Close. The grab is still a button over the
+     * whole row (a tap on the name raises or lowers the sheet, a drag from it moves it), its grip at
+     * the row's start; the name takes the room between and gives way to the type and Close.
+     */
+    .sheet-title { display: none; }
+    .wrap[data-phone] .sheet-head[data-titled]:not([hidden]) { padding: 0 var(--db-space-1) 0 0; }
+    .sheet-head[data-titled] .sheet-grab {
+      position: absolute; inset: 0; display: flex; align-items: center; justify-content: flex-start;
+      padding-inline-start: 14px; border-radius: inherit;
+    }
+    .sheet-head[data-titled] .sheet-grab::before {
+      width: 16px; height: 8px; box-sizing: border-box; border-radius: 0; background: none;
+      border-block: 2px solid var(--db-ink-subtle);
+    }
+    .wrap[data-phone] .sheet-head[data-titled] .sheet-title:not([hidden]) {
+      flex: 1; min-width: 0; display: flex; align-items: baseline; gap: var(--db-space-2);
+      padding-inline-start: 44px; pointer-events: none;
+    }
+    .sheet-title strong {
+      min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+      font-size: var(--db-text-lg); font-weight: 600; line-height: 1.2; color: var(--db-ink);
+    }
+    .sheet-title span { flex: none; color: var(--db-ink-muted); font-size: var(--db-text-sm); white-space: nowrap; }
+    .sheet-head[data-titled] .sheet-close { position: relative; }
     .sheet-close, .menu-close {
       flex: none; width: 44px; height: 44px; padding: 0; border: 0; border-radius: var(--db-radius-pill);
       background: transparent; color: var(--db-ink-muted); display: grid; place-items: center; cursor: pointer;

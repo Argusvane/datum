@@ -735,7 +735,7 @@ describe("the settings sheet's footer and Delete on a phone", () => {
     await settle();
     canvas(element).querySelector<HTMLButtonElement>("[data-selection-edit]")!.click();
     expect(wrap(element).dataset.sheet).toBe("props");
-    await until(() => props(element).querySelector(`[data-inspector-title] strong`));
+    await until(() => props(element).querySelector('input[data-prop="label"]'));
     return props(element);
   }
 
@@ -973,5 +973,191 @@ describe("the inspector's footer on a computer", () => {
     const flag = panel.querySelector<HTMLElement>("[data-not-applied]")!;
     expect(flag.closest(".inspector-footer-row")).not.toBeNull();
     expect(panel.querySelector("[data-inspector-delete]")).toBeNull();
+  });
+});
+
+describe("the settings sheet's handle row names what it holds", () => {
+  const typeIn = (input: HTMLInputElement, text: string): void => {
+    input.focus();
+    input.value = text;
+    input.dispatchEvent(new Event("input", { bubbles: true, composed: true }));
+  };
+  const propsEl = (element: DatumFormBuilderElement): HTMLElement => q(element, "datum-builder-properties");
+  const props = (element: DatumFormBuilderElement): ShadowRoot => propsEl(element).shadowRoot!;
+  const head = (element: DatumFormBuilderElement): HTMLElement => q(element, "[data-sheet-head]");
+  const title = (element: DatumFormBuilderElement): HTMLElement => q(element, "[data-sheet-title]");
+  /** The row's words as drawn: the name, then the type when there is one. */
+  const titleParts = (element: DatumFormBuilderElement): string[] =>
+    [...title(element).children]
+      .filter((part) => !(part as HTMLElement).hidden)
+      .map((part) => part.textContent!.trim())
+      .filter(Boolean);
+  /** The dialog's name as a reader is given it: the text of the elements it is labelled by, in order. */
+  const dialogName = (element: DatumFormBuilderElement): string =>
+    (propsEl(element).getAttribute("aria-labelledby") ?? "")
+      .split(/\s+/)
+      .filter(Boolean)
+      .map((id) => shell(element).getElementById(id)?.textContent.replace(/\s+/g, " ").trim() ?? "")
+      .join(" ");
+
+  async function openSheet(element: DatumFormBuilderElement, id: string): Promise<ShadowRoot> {
+    element.builder!.activeController.select(id);
+    await settle();
+    canvas(element).querySelector<HTMLButtonElement>("[data-selection-edit]")!.click();
+    expect(wrap(element).dataset.sheet).toBe("props");
+    await until(() => props(element).querySelector('input[data-prop="label"]'));
+    return props(element);
+  }
+
+  it("shows the component's name and type beside Close, keeps the grab first, and names the dialog by it", async () => {
+    const element = await mount();
+    await openSheet(element, "fullName");
+    expect(title(element).hidden).toBe(false);
+    expect(titleParts(element)).toEqual(["Full name", "Text"]);
+    const parts = [...head(element).children] as HTMLElement[];
+    expect(parts[0]!.hasAttribute("data-sheet-grab")).toBe(true);
+    expect(parts[0]!.tagName).toBe("BUTTON");
+    expect(parts.at(-1)!.hasAttribute("data-sheet-close")).toBe(true);
+    const dialog = propsEl(element);
+    expect(dialog.getAttribute("role")).toBe("dialog");
+    expect(dialog.hasAttribute("aria-label")).toBe(false);
+    expect(dialog.getAttribute("aria-labelledby")).toBe("sheet-title-name sheet-title-type");
+    expect(shell(element).getElementById("sheet-title-name")!.closest("[data-sheet-title]")).toBe(title(element));
+    expect(dialogName(element)).toBe("Full name Text");
+    // The grab and Close keep their own names.
+    expect(q(element, "[data-sheet-grab]").getAttribute("aria-label")).toBe("Drag to close or tap to expand");
+    expect(q(element, "[data-sheet-close]").getAttribute("aria-label")).toBe("Close settings");
+  });
+
+  it("leaves the name out of the panel's own head there, and keeps the ⋯ on the filter's row", async () => {
+    const element = await mount();
+    const root = await openSheet(element, "fullName");
+    const top = root.querySelector<HTMLElement>(".inspector-top")!;
+    expect(top.textContent).not.toContain("Full name");
+    expect(root.querySelector("[data-inspector-title] strong")).toBeNull();
+    const box = root.querySelector<HTMLElement>(".inspector-find-box")!;
+    const controls = [...box.querySelectorAll<HTMLElement>("input, button:not([role^=menuitem])")];
+    expect(controls.map((control) => Object.keys(control.dataset)[0])).toEqual([
+      "propertyFilter",
+      "inspectorSetOnly",
+      "inspectorMore"
+    ]);
+    // The ⋯ keeps its menu and its keys: Down opens it on the first item, Escape closes it back on the ⋯.
+    const more = root.querySelector<HTMLButtonElement>("[data-inspector-more]")!;
+    more.focus();
+    press(more, "ArrowDown");
+    const menu = root.querySelector<HTMLElement>("[data-inspector-menu]")!;
+    expect(menu.hidden).toBe(false);
+    expect(root.activeElement?.getAttribute("role")).toBe("menuitem");
+    press(root.activeElement as HTMLElement, "Escape");
+    expect(menu.hidden).toBe(true);
+    expect(root.activeElement).toBe(root.querySelector("[data-inspector-more]"));
+  });
+
+  it("keeps a ⋯ that has no filter row to join in a row of its own, still without the name", async () => {
+    const element = await mount();
+    const root = await openSheet(element, "fullName");
+    root.querySelector<HTMLButtonElement>("[data-inspector-more]")!.click();
+    root.querySelector<HTMLButtonElement>('[data-inspector-menu] [data-inspector-tab="json"]')!.click();
+    await until(() => root.querySelector("[data-json-view]"));
+    expect(root.querySelector(".inspector-filter")).toBeNull();
+    const more = root.querySelector<HTMLElement>("[data-inspector-more]")!;
+    expect(more.closest(".inspector-title")).not.toBeNull();
+    expect(root.querySelector<HTMLElement>(".inspector-top")!.textContent).not.toContain("Full name");
+    expect(titleParts(element)).toEqual(["Full name", "Text"]);
+  });
+
+  it("follows a rename typed in Label without a repaint, and goes back with Discard, Escape's Discard and Undo", async () => {
+    const element = await mount();
+    const root = await openSheet(element, "fullName");
+    const controller = element.builder!.activeController;
+    const label = (): HTMLInputElement => root.querySelector<HTMLInputElement>('input[data-prop="label"]')!;
+    const box = label();
+    typeIn(box, "Full legal name");
+    expect(label()).toBe(box);
+    expect(root.activeElement).toBe(box);
+    expect(titleParts(element)).toEqual(["Full legal name", "Text"]);
+    expect(dialogName(element)).toBe("Full legal name Text");
+    root.querySelector<HTMLButtonElement>(".inspector-footer [data-inspector-cancel]")!.click();
+    expect(titleParts(element)).toEqual(["Full name", "Text"]);
+    // The same name typed again after the paint that put it back: the row follows it again.
+    typeIn(label(), "Full legal name");
+    expect(titleParts(element)).toEqual(["Full legal name", "Text"]);
+    press(label(), "Escape");
+    root.querySelector<HTMLButtonElement>("dialog[data-discard-prompt] [data-discard-confirm]")!.click();
+    expect(titleParts(element)).toEqual(["Full name", "Text"]);
+    typeIn(label(), "Legal name");
+    root.querySelector<HTMLButtonElement>(".inspector-footer [data-inspector-save]")!.click();
+    expect(controller.hasPendingChanges("fullName")).toBe(false);
+    expect(titleParts(element)).toEqual(["Legal name", "Text"]);
+    controller.undo();
+    await settle();
+    expect(titleParts(element)).toEqual(["Full name", "Text"]);
+    controller.redo();
+    await settle();
+    expect(titleParts(element)).toEqual(["Legal name", "Text"]);
+  });
+
+  it("names the next component when the selection moves with the sheet up", async () => {
+    const element = await mount();
+    await openSheet(element, "fullName");
+    element.builder!.activeController.select("country");
+    await until(() => titleParts(element)[0] === "Country");
+    expect(wrap(element).dataset.sheet).toBe("props");
+    expect(titleParts(element)).toEqual(["Country", "Select"]);
+    expect(dialogName(element)).toBe("Country Select");
+  });
+
+  it("is dragged from the name as from the rest of the row", async () => {
+    const element = await mount();
+    const clock = holdClock();
+    await openSheet(element, "fullName");
+    const name = title(element).firstElementChild as HTMLElement;
+    pointer("pointerdown", name, 200, 500);
+    clock.t += 200;
+    pointer("pointermove", name, 200, 540);
+    expect(propsEl(element).style.transform).toBe("translateY(40px)");
+    expect(head(element).style.transform).toBe("translateY(40px)");
+    pointer("pointerup", name, 200, 540);
+    expect(propsEl(element).style.transform).toBe("");
+    swipe(clock, name, 0, -60, 400);
+    expect(wrap(element).hasAttribute("data-sheet-tall")).toBe(true);
+  });
+
+  it("leaves the side sheets' row and names as they were, the Form panel's sheet keeping its own name", async () => {
+    const element = await mount();
+    await openSheet(element, "fullName");
+    q(element, "[data-sheet-close]").click();
+    expect(wrap(element).dataset.sheet).toBeUndefined();
+    expect(propsEl(element).hasAttribute("aria-labelledby")).toBe(false);
+    q(element, '[data-strip] [data-panel="outline"]').click();
+    expect(wrap(element).dataset.sheet).toBe("side");
+    expect(title(element).hidden).toBe(true);
+    expect(head(element).hasAttribute("data-titled")).toBe(false);
+    const side = q(element, "[data-side]");
+    expect(side.getAttribute("aria-label")).toBe("Outline");
+    expect(side.hasAttribute("aria-labelledby")).toBe(false);
+    q(element, "[data-sheet-close]").click();
+    element.builder!.activeController.select("fullName");
+    q(element, '[data-strip] [data-panel="form"]').click();
+    expect(wrap(element).dataset.sheet).toBe("side");
+    expect(title(element).hidden).toBe(true);
+    const form = q(element, "datum-builder-form-panel").shadowRoot!;
+    await until(() => form.querySelector(".inspector-head strong"));
+    expect(form.querySelector(".inspector-head strong")!.textContent).toBe("Form");
+    expect(form.querySelector(".inspector-top")!.textContent).not.toContain("Full name");
+  });
+
+  it("keeps the name in the panel's head on a computer, where there is no handle row", async () => {
+    const element = await mount(undefined, [1100, 800]);
+    element.builder!.activeController.select("fullName");
+    const root = props(element);
+    await until(() => root.querySelector("[data-inspector-title] strong"));
+    expect(root.querySelector("[data-inspector-title] strong")!.textContent).toBe("Full name");
+    expect(root.querySelector("[data-inspector-title] [data-inspector-more]")).not.toBeNull();
+    expect(root.querySelector(".inspector-find-box [data-inspector-more]")).toBeNull();
+    expect(head(element).hidden).toBe(true);
+    expect(propsEl(element).hasAttribute("role")).toBe(false);
+    expect(propsEl(element).hasAttribute("aria-labelledby")).toBe(false);
   });
 });

@@ -853,6 +853,25 @@
           }
         },
         {
+          // The settings sheet's handle row naming a component whose name is too long for it: cut off with an ellipsis, the type, Close and the grab whole.
+          id: "phone-sheet-title-long",
+          label: "Phone: a field's settings sheet, a long name in the handle row",
+          apply: async (el) => {
+            if (!el.builder.phoneLayout) return false;
+            const controller = el.builder.activeController;
+            controller.setProperty("fullName", "label", "Full legal name, exactly as it is written on the passport or national identity card");
+            controller.commitDraft("fullName");
+            controller.select("fullName");
+            const canvas = el.builder.shadowRoot.querySelector("datum-builder-canvas");
+            const edit = await wait(() => canvas.shadowRoot.querySelector("[data-selection-edit]:not([hidden])"));
+            edit.click();
+            await wait(() => el.builder.shadowRoot.querySelector('[data-shell="wrap"][data-sheet="props"]'));
+            await wait(() => el.builder.shadowRoot.querySelector("[data-sheet-title-name]")?.textContent.startsWith("Full legal name"));
+            await frame();
+            return true;
+          }
+        },
+        {
           id: "phone-more",
           label: "Phone: the More sheet",
           apply: async (el) => {

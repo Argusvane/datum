@@ -58,6 +58,14 @@ release across npm, Maven Central and PyPI. 0.1.0, 0.2.0, 0.3.0 and 0.4.0 are pu
 
 ### Changed
 
+- Builder: on a phone, the settings sheet's top row names the component it holds, and its type, between the grab
+  and Close, where the row held only the grab; a long name is cut short with an ellipsis. The name follows a
+  rename as it is typed in Label, and Apply, Discard, Undo and another selection. The sheet is named by it for a
+  screen reader, where it was "Settings". The panel's own head no longer repeats the name there, so the settings
+  get that row: the ⋯ menu ends the filter's row, after "Show set only" (in the JSON view, which has no filter, it
+  keeps a row of its own). A tap anywhere on the row, the name included, still raises or lowers the sheet, and a
+  drag from anywhere on it moves it. The side panels' sheets (Form, Outline, Components and the rest) are as
+  before. The properties panel says the title as `sheetTitle` and raises `builder-sheet-title` when it changes.
 - Builder: on a phone, the properties panel's footer shows only while there is a change not applied or a problem to
   report, as one row: "Not applied", Discard and Apply. The rest of the time the settings have its room, and the
   first character typed brings it up, with the box typed in kept whole above it. Delete moves into the panel's ⋯
