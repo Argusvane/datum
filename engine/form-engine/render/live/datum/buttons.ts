@@ -97,5 +97,4 @@ export function createDatumButtonGroup(options: DatumButtonGroupOptions = {}): G
     }
   };
 }
-
 export const datumButtonGroup: GroupAdapter = createDatumButtonGroup();

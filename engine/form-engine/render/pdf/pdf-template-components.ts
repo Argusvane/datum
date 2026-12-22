@@ -240,7 +240,6 @@ function sourceKindChoices(t: PdfTemplateText): PropertyEditorChoice[] {
     { value: "expression", label: t("pdfTemplate.source.expression") }
   ];
 }
-export const PDF_SOURCE_KIND_CHOICES: PropertyEditorChoice[] = sourceKindChoices(englishPdfTemplateText);
 
 function formatKindChoices(t: PdfTemplateText): PropertyEditorChoice[] {
   return [

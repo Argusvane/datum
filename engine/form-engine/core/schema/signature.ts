@@ -12,12 +12,3 @@ export interface SignatureCapability {
   kind: "signature";
   participants: SignatureParticipant[];
 }
-
-export function isSignatureCapability(value: unknown): value is SignatureCapability {
-  return (
-    !!value &&
-    typeof value === "object" &&
-    (value as { kind?: unknown }).kind === "signature" &&
-    Array.isArray((value as { participants?: unknown }).participants)
-  );
-}

@@ -424,18 +424,7 @@ function orientationChoices(t: PdfComponentText): PropertyEditorChoice[] {
   ];
 }
 
-/** The archival levels a layout may declare; the empty choice is an ordinary PDF. */
-export const PDF_A_CHOICES: PropertyEditorChoice[] = [
-  { value: "", label: "Off — an ordinary PDF" },
-  { value: "2b", label: "PDF/A-2b" },
-  { value: "2u", label: "PDF/A-2u (Unicode)" },
-  { value: "2a", label: "PDF/A-2a (accessible: Unicode and tagged)" },
-  { value: "3b", label: "PDF/A-3b (attachments allowed)" },
-  { value: "3u", label: "PDF/A-3u (Unicode, attachments allowed)" },
-  { value: "3a", label: "PDF/A-3a (accessible, attachments allowed)" }
-];
-
-/** The same levels worded by the builder's catalog; the level ids themselves are standards names. */
+/** The archival levels a layout may declare, the empty choice an ordinary PDF: worded by the builder's catalog; the level ids themselves are standards names. */
 function pdfAChoices(t: PdfComponentText): PropertyEditorChoice[] {
   return [
     { value: "", label: t("pdfComponent.pdfa.off") },

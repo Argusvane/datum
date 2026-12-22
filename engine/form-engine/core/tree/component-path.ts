@@ -10,10 +10,6 @@ const SEGMENT_REGEX = /^([a-zA-Z0-9_-]+)(?:\[(\d+)\])?$/;
  */
 const FIRST_SEGMENT_REGEX = /^(@?[a-zA-Z0-9_-]+)(?:\[(\d+)\])?$/;
 
-export function createComponentPath(segments: PathSegment[]): ComponentPath {
-  return { segments: [...segments] };
-}
-
 export function parseComponentPath(path: string): ComponentPath {
   if (!path.trim()) {
     return { segments: [] };

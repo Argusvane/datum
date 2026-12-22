@@ -35,7 +35,6 @@ import {
   type PdfBuiltinProfileId,
   PDF_BUILTIN_PROFILES,
   type PdfAttachmentOverflowPolicy,
-  type PdfGeneratedLayout,
   type PdfAssetSource,
   type PdfTemplateAreaDraw,
   type PdfTemplateArea,
@@ -137,7 +136,6 @@ export function readPdfValueMap(value: unknown): Map<string, string> | undefined
   return map.size > 0 ? map : undefined;
 }
 
-export const PDF_LAYOUT_SCHEMA_VERSION = "1";
 /** A heading with a group of content under it. */
 export const PDF_SECTION_COMPONENT_TYPE = "pdf-section";
 /** A form component bound into the layout. */
@@ -175,10 +173,6 @@ export const PDF_COMPONENT_TYPES: readonly string[] = [
 export const PDF_DOCUMENT_BODY_SLOT = "body";
 export const PDF_DOCUMENT_HEADER_SLOT = "header";
 export const PDF_DOCUMENT_FOOTER_SLOT = "footer";
-
-export function isPdfComponentType(type: string): boolean {
-  return PDF_COMPONENT_TYPES.includes(type);
-}
 
 /** {@link PdfPageSetup} with every choice made; header/footer stay optional (none is a choice). */
 export type ResolvedPdfPageSetup = Required<Pick<PdfPageSetup, "size" | "orientation" | "margins">> &
@@ -579,10 +573,6 @@ export interface PdfConfiguration {
    * prints when no condition holds.
    */
   defaultLayoutId?: string;
-}
-
-export function isPdfGeneratedLayout(layout: PdfLayoutDocument): layout is PdfGeneratedLayout {
-  return layout.kind === "generated";
 }
 
 export function isPdfTemplateLayout(layout: PdfLayoutDocument): layout is PdfTemplateLayout {
