@@ -187,7 +187,7 @@ documented safety clamps (see "Runtime and host options"): they keep their bound
 | `datum.forms.locations` | `classpath:/datum/forms/*.json` | where the default repository reads definitions (see "The forms files") |
 | `datum.forms.snapshots.max-entries` | `500` | the in-memory snapshot store's bound |
 | `datum.forms.snapshots.public-copy-cache-size` | `256` | public copies kept, by definition hash |
-| `datum.forms.data-sources.timeout` / `max-threads` | `15s` / `16` | one provider call, and calls in flight (the pool is the bean `datumDataSourceExecutor`, see "Beans the binding takes from you") |
+| `datum.forms.data-sources.timeout` / `max-threads` | `15s` / `16` | how long one provider call, and all the sources of one request together, may take, and calls in flight (the pool is the bean `datumDataSourceExecutor`, see "Beans the binding takes from you") |
 | `datum.forms.too-costly-memory` | `300s` | how long a definition the kernel could not check in time is refused without another run; `1s` to `1h` |
 | `datum.forms.cache.definition` | `no-store` | the `Cache-Control` of a definition answer (the current definition, and a full copy asked with `public=false`, even by hash) |
 | `datum.forms.cache.snapshot` | the `definition` value (`no-store`) | the `Cache-Control` of the **public copy** of a version asked by hash (`?sha256=`). Opt in to a cacheable value (for example `public, max-age=3600`) only when the read routes are unauthenticated: a shared cache may then keep the answer, and the kernel can change a public copy's bytes under the same hash after an upgrade, so do not use `immutable`. A blank value or one with a line break stops the start |
@@ -743,8 +743,8 @@ same body; its 200 report holds four lists of component ids from the run's outco
 | throttle (not the PDF dry run) | `SubmissionThrottle` | 429 `flood` with `Retry-After` |
 | pre-check (every mode) | `SubmissionPreCheck`, `PreCheckStatuses` | the `Reject`'s own code, with the status the mapping names (403 for every code by default, `access.denied` included; with `PreCheckStatuses.bySuffix()` 422 for `.invalid`, 503 for `.unavailable`); a mapping that throws or answers no refusal: 500 |
 | definition and version | `FormDefinitionRepository`, `DefinitionSnapshotStore` | 404 `form.notFound`, 409 `form.outdated` |
-| journey (validate's checks) | | 200 `{accepted: false, errors}` (`journey.required`, `journey.unknown`); 400 `bad_document` for a check that names no page of the journey. The verdict's `errors` hold only what blocks, `{field?, code, message?}`; warnings and info ride in `notes`, `{field?, code, severity, message?}`, left out when empty |
-| option snapshot | `DataSourceProvider` | 503 `server.unavailable` |
+| journey (validate's checks) | | 200 `{accepted: false, errors}` (`journey.required`, `journey.unknown`); 400 `bad_document` for a page check that names no page of the journey, or that has no journey to be judged by. A check that names no journey, on a form that has none or opens as the form, judges the whole form. The verdict's `errors` hold only what blocks, `{field?, code, message?}`; warnings and info ride in `notes`, `{field?, code, severity, message?}`, left out when empty |
+| option snapshot | `DataSourceProvider` | 503 `server.unavailable`, whichever of its methods failed and whatever it threw; `datum.forms.data-sources.timeout` is one deadline for every source of the request |
 | context customize | `HostOptionsCustomizer`, `SandboxRulesProvider`, `SandboxContextContributor` (each takes the `SubmissionContext`) | a throw: 503 `validator_unavailable` (customizer, contributor), 503 `server.unavailable` (rules provider); a `DatumException` they throw answers as itself; a customizer that sets a `RunSettings` word the program does not read fails as a throw does (503 `validator_unavailable`, never a quiet default) |
 | host context (after the contributors, which cannot replace it) | `HostContextProvider`; the caller's `choiceOptions` (an argument of `submit`, `validate`, `test` and `pdfCheck`), else the `ChoiceOptionsProvider`'s | a throw, a null answer, or a value outside the ABI's bounds (64 levels, 1,000,000 values, finite numbers, strict strings): 503 `server.unavailable` (no `Retry-After`), no run, the cause in the log at ERROR and never the values; a `DatumException` it throws answers as itself. `choiceOptions` outside the same bounds, or with an entry that is not a list, and a `ChoiceOptionsProvider` that throws or answers null: the same 503 |
 | sandbox | `Sandbox` (`SandboxDecorator`) | 422 `submission.rejected` with the kernel's errors; 503 `server.busy` (with `Retry-After`) / `server.unavailable`; a run that gave no answer, 503 `wasm.execution_error`, `outcome_too_large`, or `definition.tooDeep` for a registered form too deep (no `Retry-After`): never a 422, which a browser shows as "your answers are wrong"; the same on a journey check, which never answers a failed run as a 200 verdict |
@@ -1009,7 +1009,7 @@ A copy goes through the record's constructor, so it is checked as a new value is
 
 ```java
 SubmissionOutcome submit(FormRef form, JsonNode document, SubmissionContext context)
-SubmissionOutcome validate(FormRef form, JsonNode document, SubmissionContext context)          // the whole journey
+SubmissionOutcome validate(FormRef form, JsonNode document, SubmissionContext context)          // the whole journey, or the whole form when it has no journeys or opens as the form
 SubmissionOutcome validate(FormRef form, JsonNode document, JourneyCheck check, SubmissionContext context)
 SubmissionOutcome test(FormRef form, JsonNode document, SubmissionContext context)              // a dry run
 SubmissionOutcome test(FormRef form, JsonNode document, String logLevel, SubmissionContext context)
@@ -1162,7 +1162,7 @@ revoked meanwhile), before the handler.
 | `SubmissionValidatedEvent{submission, receipt}` (and `channel()`, the submission's) | a submission was accepted and handled |
 | `SubmissionRejectedEvent{formKey, errors, stage, remoteAddress, channel}` | a submission was refused |
 | `SubmissionThrottledEvent{key, kind, retryAfter, channel}` | the throttle said no |
-| `JourneyCheckedEvent{formKey, journeyId, pageId, accepted, channel}` | a page check ran |
+| `JourneyCheckedEvent{formKey, journeyId, pageId, accepted, channel}` | a check ran: of a page, of a whole journey, or of the whole form (no `journeyId`) when it has no journeys or opens as the form |
 | `SandboxRunInterruptedEvent{program, reason, elapsed}` | a run ended by a host fault |
 | `SandboxReadyEvent{engine, sandboxAbi, pdfAbi, warmUpMillis}` | the runtime proved its programs (`engine` is the engine's `EngineInfo`) |
 | `FormDefinitionSavedEvent{key, sha256, previousSha256}` | the builder saved a definition |

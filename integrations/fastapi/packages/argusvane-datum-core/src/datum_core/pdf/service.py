@@ -21,7 +21,8 @@ raised. A run the engine could not make (`SandboxError`, a program that failed i
 (`server.busy` for a slot that stayed taken, else `server.unavailable`, a full stray bound included). After the
 owner's stop (its scoped dispatcher closed) every call is `Unavailable` and no key is used.
 
-The request: `env.documentId` is a fresh `secrets.token_hex(16)` for posted answers and the
+The request: `today`, `formulaErrors` and `riskyPatterns` are the host's (`datum.host.*`), as the validation run was
+given them; `kinds` is the definition's; `env.documentId` is a fresh `secrets.token_hex(16)` for posted answers and the
 submission's digest for an accepted one, `env.createdAt` the clock's instant in UTC; the fonts are `datum.pdf.fonts`'
 faces; a layout named by id must be in the definition, a fill's must be a template layout, and a template must be
 inline base64 (any other source is `LayoutNotFound`, the reason logged). A customizer changes the draft's `env`,
@@ -104,6 +105,7 @@ from datum_sandbox.json import BadDocumentError, JsonValue, json_size
 from datum_sandbox.protocol import (
     MAX_DOCUMENT_DEPTH,
     DatumError,
+    HostOptions,
     PdfKernel,
     PdfKernelError,
     PdfProduced,
@@ -199,6 +201,7 @@ class PdfService:
         "_customizers",
         "_events",
         "_fonts",
+        "_host_options",
         "_kernel",
         "_known",
         "_max_verify",
@@ -231,8 +234,12 @@ class PdfService:
         awaiter: Awaiter | None = None,
         translation_store: TranslationCatalogStore | None = None,
         bindings: HostBindings | None = None,
+        host_options: HostOptions | None = None,
     ) -> None:
         """Keep the seams; the fonts are read here, once.
+
+        `host_options` are the words the answers are judged under (`datum.host.*`): every print carries their `today`,
+        `formulaErrors` and `riskyPatterns`. Without them the program's own defaults stand, with the day in UTC.
 
         `bindings` says which binding each form route is drawn by: a form's request that names no `theme` of its
         own carries the PDF theme object its binding suggests as the host rung of the engine's ladder.
@@ -248,6 +255,7 @@ class PdfService:
         self._policy = trust_policy
         self._events = events
         self._now = now
+        self._host_options = host_options or HostOptions(now=now)
         self._max_verify = verify_max_bytes
         self._fonts = font_resources(fonts)
         self._throttle = throttle
@@ -453,13 +461,12 @@ class PdfService:
         if job.op == "sign" and self._seal.server_signer is None:  # never the test seal
             logger.warning("a PDF was to be signed and the server has no signing key (datum.pdf.signing)")
             return _unavailable(_UNAVAILABLE)
-        moment = self._now()
         draft = PdfRequestDraft(
             op=job.op,
             form_key=job.form_key,
             layout_id=job.layout_id,
             principal=job.principal,
-            env={"documentId": job.document_id, "createdAt": iso_instant(moment)},
+            env={"documentId": job.document_id, "createdAt": iso_instant(self._now())},
             options={},
             host_context=copy.deepcopy(dict(job.host_context)) if job.host_context is not None else {},
             attachments=[],
@@ -470,7 +477,7 @@ class PdfService:
         covered = self._seal.covers(job.op, job.layout_id)
         plan = self._seal.plan(job.op) if covered else None  # PdfError here costs no run
         two_calls = covered is None  # `sign` is always covered, so its signature rides the document call: one run
-        request = _document_request(job, draft, moment)
+        request = _document_request(job, draft, self._host_options)
         suggested = self._bindings.pdf_theme(job.form_key) if self._bindings is not None else None
         if suggested is not None and "theme" not in request:
             request["theme"] = dict(suggested)
@@ -646,7 +653,7 @@ def _form_key_of(form: FormRef, document: object) -> str | None:
     return form_id if isinstance(form_id, str) else None
 
 
-def _document_request(job: _Job, draft: PdfRequestDraft, moment: datetime) -> dict[str, JsonValue]:
+def _document_request(job: _Job, draft: PdfRequestDraft, host: HostOptions) -> dict[str, JsonValue]:
     """Return the `document` request of a job after its customizers (the kernel service adds `abi` and `op`)."""
     request: dict[str, JsonValue] = {
         "form": job.definition.get("root"),
@@ -654,7 +661,8 @@ def _document_request(job: _Job, draft: PdfRequestDraft, moment: datetime) -> di
         "locale": job.locale,
         "env": dict(draft.env),
         "fonts": cast("JsonValue", list(draft.fonts)),
-        "today": moment.date().isoformat(),
+        # `today`, `formulaErrors` and `riskyPatterns`, as the validation run was given them
+        **host.context_keys(),
     }
     block = job.definition.get("pdf")
     if isinstance(block, dict):
@@ -663,6 +671,10 @@ def _document_request(job: _Job, draft: PdfRequestDraft, moment: datetime) -> di
     if isinstance(form_translations, dict):
         # The form's own map, for the layout's texts; the host catalog rides beside it as `translations`.
         request["formTranslations"] = form_translations
+    kinds = job.definition.get("kinds")
+    if isinstance(kinds, dict) and kinds:
+        # The engine type each plugin or design-system type is printed as.
+        request["kinds"] = kinds
     if job.catalog:
         request["translations"] = dict(job.catalog)
     if job.layout_id is not None:

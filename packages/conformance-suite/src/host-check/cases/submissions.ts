@@ -19,13 +19,14 @@ import type { Reply } from "../http.js";
 
 /**
  * SUB: story one, the receiving routes, over the kit's fixture form with the host's real kernel
- * (the Java kit's SubmissionsContract, @Order 1101-1107). The golden control documents (CTL-01
+ * (the Java kit's SubmissionsContract, @Order 1101-1108). The golden control documents (CTL-01
  * accepted, CTL-02 to CTL-04 refused with the kernel's errors), the journey check, the refusals that
  * come before the kernel is asked (409 stale version, 415, 413, 400, 404), and every delivery a new
  * record: the same document twice is two receipts, and a `submissionKey` an older page still sends
  * beside the document is ignored. A journey check has the one verdict shape (errors blocking only, notes for the
  * rest, no null field) and a strict request (400 for a bare document, a missing scope, a page beside
- * a journey scope, a page check with no page). The host serves the fixture form at version 1 and
+ * a journey scope, a page check with no page). The fixture's `born` is a type only the definition's `kinds`
+ * map gives a base, so a host that leaves the map out of the run accepts any text there. The host serves the fixture form at version 1 and
  * allows at least 20 submissions a minute from one address.
  */
 const submit = (context: CaseContext, body: string): Promise<Reply> =>
@@ -281,6 +282,22 @@ export const SUBMISSIONS: CapabilityModule = {
 
         const pageWithoutId = await context.http.postJson(url, checked(document, "page"));
         expectStatus(pageWithoutId, 400, "scope page with no pageId");
+      }
+    }),
+    hostCase({
+      id: "SUB-08",
+      capability: "submissions",
+      order: 1108,
+      oracle: "SubmissionsContract#aTypeTheDefinitionMapsIsCheckedAsItsBase",
+      expects:
+        'POST <api>/submissions with CTL-01\'s answers and born, a gcds-date the definition\'s kinds map reads as a date: "not a date" -> 422 with exactly date@born; "1990-05-01" -> 200',
+      async run(context) {
+        const born = (answer: string): string =>
+          delivered(envelopeOf(VERSION, { ...controlValues("CTL-01"), born: answer }));
+        const refused = await submit(context, born("not a date"));
+        expectStatus(refused, 422, "an answer that is no date");
+        expectSet(codes(path(refused.json(), "errors")), ["date@born"], "an answer that is no date");
+        expectStatus(await submit(context, born("1990-05-01")), 200, "a date");
       }
     })
   ]

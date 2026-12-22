@@ -17,7 +17,7 @@ import tools.jackson.databind.node.ObjectNode;
  * {@code kernel-check-answers.json}.
  *
  * <p>The fixture is a copy beside this class ({@code endpoint-fixture.definition.json}, byte-equal to
- * {@code packages/conformance-suite/fixtures/endpoint-fixture.definition.json} at commit 4865502, sha256 b90b4bb3...),
+ * {@code packages/conformance-suite/fixtures/endpoint-fixture.definition.json}),
  * so the module's tests run outside this checkout too (a copy of {@code integrations/jvm} or a
  * source release failed 26 tests before testing anything). The copy and the captured answers belong together:
  * {@code BuilderFixturesTest} fails when the suite's fixture moves on, and both are then copied and captured again.

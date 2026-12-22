@@ -317,9 +317,9 @@ class SubmissionReceiverTest {
         void aCheckReadsALocaleThatIsNotATagAsEnglish() {
             ObjectNode bad = contactEnvelope();
             ((ObjectNode) bad.get("submission")).put("locale", "en\n");
-            receiver().validate(request(), check(bad, "journey", null));
-            // contact has no journeys: the check is answered journey.unknown without a run, and the bad locale
-            // never breaks a check.
+            ReceiverAnswer answer = receiver().validate(request(), check(bad, "journey", null));
+            assertThat(answer.body().toString()).isEqualTo("{\"accepted\":true,\"errors\":[]}");
+            assertThat(runtime.contexts().get(0).path("locale").stringValue()).isEqualTo("en");
             assertThat(eventsOf(JourneyCheckedEvent.class)).hasSize(1);
         }
 

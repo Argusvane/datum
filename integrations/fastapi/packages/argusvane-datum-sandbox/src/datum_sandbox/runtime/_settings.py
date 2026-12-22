@@ -27,15 +27,18 @@ reported as a default.
 
 import enum
 import math
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
+from datetime import datetime
 from typing import Final, cast
+from zoneinfo import ZoneInfo
 
 from datum_sandbox.checks import DatumCheck, DatumConfigurationError, budget_clamped, memory_below_floor, raise_errors
 from datum_sandbox.diagnostics._report import ReportEntry, SettingsReport, Source
 from datum_sandbox.protocol import (
     Bounds,
     FormulaErrors,
+    HostOptions,
     ProgramLimits,
     RiskyPatterns,
 )
@@ -135,6 +138,12 @@ class HostSection:
     unknown_fields: str = "strip"
     log_level: str = "warn"
     rows_cap: int | None = None
+
+    def options(self, now: Callable[[], datetime]) -> HostOptions:
+        """Return the words as the runs take them; `now` is the clock `today` is read from."""
+        return HostOptions(
+            self.formula_errors, self.risky_patterns, ZoneInfo(self.time_zone), now, rows_cap=self.rows_cap
+        )
 
 
 @dataclass(frozen=True, slots=True)

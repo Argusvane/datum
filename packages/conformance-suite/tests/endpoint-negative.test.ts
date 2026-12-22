@@ -83,6 +83,18 @@ describe("negative servers: each is the reference server with one thing wrong, a
     expect(run.endpoint.preflight.ok).toBe(true);
   });
 
+  it("leaves the definition's kinds map out of the run: CTX-07 fails, and every engine type's vector still passes", async () => {
+    const unmapped: SubmissionValidator = {
+      id: "kinds-dropped",
+      async validate({ kinds: _dropped, ...context }: WasmSubmissionContext) {
+        return createKernelValidator().validate(context);
+      }
+    };
+    const { run, failing } = await against({ validator: unmapped });
+    expect(failing).toEqual(["CTX-07"]);
+    expect(run.endpoint.preflight.ok).toBe(true);
+  });
+
   it("a yes-man that accepts everything fails the preflight: INCONCLUSIVE, not a long list of failures", async () => {
     const yesMan: SubmissionValidator = {
       id: "yes",

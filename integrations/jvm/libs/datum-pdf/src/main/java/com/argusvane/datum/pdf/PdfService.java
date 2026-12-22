@@ -309,7 +309,7 @@ public final class PdfService {
      * {@code callerTemplate}); {@link #document(ObjectNode, PdfOptions, boolean)} says otherwise for a host template.
      *
      * @param request {@code PdfDocumentRequest} without abi and op: form, layout?, pdf?, layoutId?, values, locale,
-     *     translations?, formTranslations?, optionSnapshot?, theme?, title?, hostContext?, unknownComponents?, attachments?, template?,
+     *     translations?, formTranslations?, kinds?, optionSnapshot?, theme?, title?, hostContext?, unknownComponents?, attachments?, template?,
      *     fonts?, env?, options?, today?, formulaErrors?, riskyPatterns?
      */
     public PdfResult document(ObjectNode request, PdfOptions options) {

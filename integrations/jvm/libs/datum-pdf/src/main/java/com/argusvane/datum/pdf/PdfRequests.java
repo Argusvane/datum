@@ -94,6 +94,11 @@ final class PdfRequests {
         if (formTranslations != null && formTranslations.isObject() && !formTranslations.isEmpty()) {
             request.set("formTranslations", formTranslations.deepCopy());
         }
+        // The engine type each plugin or design-system type is printed as.
+        JsonNode kinds = definition.get("kinds");
+        if (kinds != null && kinds.isObject() && !kinds.isEmpty()) {
+            request.set("kinds", kinds.deepCopy());
+        }
         if (options.translations() != null
                 && options.translations().isObject()
                 && !options.translations().isEmpty()) {

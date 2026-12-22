@@ -246,8 +246,8 @@ user-info replaced, and a too-short secret is reported by its length.
 | `datum.runtime.programs.sandbox` / `pdf` | the packaged programs | a file used instead; still proved by the ABI probe |
 | `datum.runtime.qjs_path` / `qjs_sha256` | the packaged guest | an own copy of `qjs-wasi.wasm`, and the SHA-256 the engine holds it to (the digest needs the path) |
 | `datum.runtime.allow_unguarded_stack` | `false` | run an own copy the shadow stack guard cannot read, without the guard (logged at WARNING); off, such a copy stops the start |
-| `datum.host.formula_errors` | `fail` | what a formula that cannot be evaluated does: `fail` or `warn` |
-| `datum.host.risky_patterns` | `refuse` | a regular expression that repeats a repeat: `refuse` or `allow` |
+| `datum.host.formula_errors` | `fail` | what a formula that cannot be evaluated does, in a submission's check and in its PDF: `fail` or `warn` |
+| `datum.host.risky_patterns` | `refuse` | a regular expression that repeats a repeat, in a submission's check and in its PDF: `refuse` or `allow` |
 | `datum.host.time_zone` | the process zone | the IANA zone `today()` and date rules read in; the process zone is read once through `tzlocal` (UTC with `datum.W010` when it cannot be) |
 | `datum.host.unknown_fields` | `strip` | an answer with no component: `strip`, `keep` or `reject` |
 | `datum.host.locked_answers` | `refuse` | an answer on a disabled or read-only field that is not its default: `refuse` (`field.locked`, or `field.lockedByServer` when the lock may be the server's alone) or `reset` (the default is put back) |
@@ -658,7 +658,7 @@ document too deep or malformed is 400 `bad_document`; a definition posted to ins
 | throttle (not the PDF dry run) | `throttle` | 429 `flood` with `Retry-After` |
 | pre-check (every mode) | `pre_checks`, `pre_check_statuses` | the `Reject`'s own code, with the status the mapping names (403 for every code by default, `access.denied` included); a mapping that throws or answers no refusal: 500 |
 | definition and version | `form_repository`, `snapshot_store` | 404 `form.notFound`, 409 `form.outdated` |
-| journey (validate's checks) | | 200 `{accepted: false, errors}` (`journey.required`, `journey.unknown`); 400 `bad_document` for a check that names no page of the journey |
+| journey (validate's checks) | | 200 `{accepted: false, errors}` (`journey.required`, `journey.unknown`); 400 `bad_document` for a page check that names no page of the journey, or that has no journey to be judged by |
 | context customize | `host_options_customizers`, `rules_providers`, `context_contributors`, `host_context`, `choice_options_provider` (each takes the `SubmissionContext`) | an ordinary exception: 503 `validator_unavailable` (customizer, contributor), 503 `server.unavailable` (rules provider, host-context provider, choice options provider, option snapshot); a host context that is not a JSON object within the bounds, or `choice_options` (the caller's or the provider's) that are not a mapping of lists within them: 503 `server.unavailable`; a `HookRefusedError`, a `DatumError` or a configuration error is raised as it is; a customizer that sets a `RunSettings` word the program does not read fails as a throw does (never a quiet default) |
 | sandbox | `sandbox`, `sandbox_middleware` | 422 `submission.rejected` with the kernel's errors (validate: 200 `{accepted: false, errors}`); 503 `server.busy` with `Retry-After`; 503 `server.unavailable`, `wasm.execution_error`, `outcome_too_large`, `definition.tooDeep` with none, on every route |
 | validators | `validators` | errors: 422 `submission.rejected`; a throw: 503 `validator_unavailable` |

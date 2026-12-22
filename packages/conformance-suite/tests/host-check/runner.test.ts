@@ -39,7 +39,7 @@ async function check(argv: string[]): Promise<{ code: number; out: string; err: 
 const ALL_N1 = "submissions,submissions-test,forms,assets,flood";
 
 describe("datum-host-check against a good host", () => {
-  it("passes the 21 cases of the five capabilities, exit 0, and writes report.json and report.md", async () => {
+  it("passes the 22 cases of the five capabilities, exit 0, and writes report.json and report.md", async () => {
     const good = await host();
     const out = mkdtempSync(join(tmpdir(), "datum-host-check-report-"));
     try {
@@ -54,10 +54,10 @@ describe("datum-host-check against a good host", () => {
         out
       ]);
       expect(result.code, result.out + result.err).toBe(0);
-      expect(result.out).toContain("== PASS: 21 passed, 0 failed, 0 skipped");
+      expect(result.out).toContain("== PASS: 22 passed, 0 failed, 0 skipped");
       const report = JSON.parse(readFileSync(join(out, "report.json"), "utf8")) as HostCheckReport;
       expect(report.verdict).toBe("PASS");
-      expect(report.summary).toMatchObject({ pass: 21, fail: 0, skip: 0 });
+      expect(report.summary).toMatchObject({ pass: 22, fail: 0, skip: 0 });
       // Flood last, whatever order --capabilities named it in; each group by @Order.
       expect(report.results.map((result) => result.id)).toEqual([
         "SUB-01",
@@ -67,6 +67,7 @@ describe("datum-host-check against a good host", () => {
         "SUB-05",
         "SUB-06",
         "SUB-07",
+        "SUB-08",
         "DRY-01",
         "DRY-02",
         "DRY-03",
@@ -262,6 +263,20 @@ describe("datum-host-check against a broken host: one fault at a time fails the 
         return false;
       },
       message: /never-5xx rule/
+    },
+    {
+      name: "a mapped type checked as nothing",
+      caseId: "SUB-08",
+      capabilities: "submissions",
+      fault: (request, response) => {
+        if (request.target === "/api/submissions" && request.body.toString().includes('"born":"not a date"')) {
+          response.writeHead(200, { "Content-Type": "application/json" });
+          response.end('{"status":"accepted","id":"r1"}');
+          return true;
+        }
+        return false;
+      },
+      message: /an answer that is no date: expected HTTP 422/
     },
     {
       name: "an HTML 400 on the API",
@@ -611,7 +626,7 @@ describe("the exit codes", () => {
   it("answers list, explain, --help and --version", async () => {
     const list = await check(["list", "--json"]);
     expect(list.code).toBe(0);
-    expect((JSON.parse(list.out) as { cases: unknown[] }).cases).toHaveLength(50);
+    expect((JSON.parse(list.out) as { cases: unknown[] }).cases).toHaveLength(51);
     const explain = await check(["explain", "sub-06"]);
     expect(explain.code).toBe(0);
     expect(explain.out).toContain(

@@ -67,6 +67,7 @@ describe("the case catalogue", () => {
       "SUB-05",
       "SUB-06",
       "SUB-07",
+      "SUB-08",
       "DRY-01",
       "DRY-02",
       "DRY-03",

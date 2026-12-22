@@ -914,6 +914,11 @@ def sandbox_run(
     if isinstance(translations, dict):
         # The kernel reads the run context, not the definition, so the map rides in the context.
         run_input["translations"] = translations
+    kinds = stored.definition.get("kinds")
+    if isinstance(kinds, dict) and kinds:
+        # The engine type each plugin or design-system type is read as: without the map the kernel checks an answer to
+        # such a field as nothing.
+        run_input["kinds"] = kinds
     if catalog is not None:
         # The kernel reads the host catalog before the map under the same
         # locale tag, as the browser does.

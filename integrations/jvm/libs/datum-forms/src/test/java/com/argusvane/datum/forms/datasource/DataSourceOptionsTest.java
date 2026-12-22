@@ -291,12 +291,15 @@ class DataSourceOptionsTest {
     }
 
     @Test
-    void withAnswersFreeMarksFreeSourcesAndStripsWhatAnAuthorWrote() {
+    void forValidationMarksFreeSourcesAndStripsWhatAnAuthorWrote() {
         DataSourceOptions options = options(provider(), Duration.ofSeconds(5));
         ObjectNode definition = Fixtures.parse(DEFINITION);
         String before = definition.toString();
 
-        ObjectNode marked = options.withAnswersFree(definition);
+        ObjectNode answers = Fixtures.parse("{\"country\":\"ca\"}");
+        DataSourceOptions.ForValidation sources = options.forValidation(definition, ALICE, answers, "en");
+        ObjectNode marked = sources.definition();
+        assertThat(sources.snapshot()).isEqualTo(options.snapshotFor(definition, ALICE, true, answers, "en"));
 
         assertThat(definition.toString())
                 .as("the definition itself is not changed")
@@ -317,10 +320,19 @@ class DataSourceOptionsTest {
     }
 
     @Test
-    void withAnswersFreeReturnsTheSameDefinitionWhenNothingIsToBeDone() {
+    void forValidationReturnsTheSameDefinitionWhenNothingIsToBeDone() {
         ObjectNode plain = Fixtures.endpointFixture();
-        assertThat(options(provider(), Duration.ofSeconds(1)).withAnswersFree(plain))
-                .isSameAs(plain);
+        DataSourceOptions.ForValidation sources =
+                options(provider(), Duration.ofSeconds(1)).forValidation(plain, null, Fixtures.parse("{}"), "en");
+        assertThat(sources.definition()).isSameAs(plain);
+        assertThat(sources.snapshot()).isEmpty();
+    }
+
+    @Test
+    void sourcesByComponentNamesTheSourceOfEveryDataSourcedComponent() {
+        assertThat(DataSourceOptions.sourcesByComponent(Fixtures.parse(DEFINITION)))
+                .containsExactlyInAnyOrderEntriesOf(
+                        Map.of("country", "countries", "province", "provinces", "x", "countries", "hobby", "hobbies"));
     }
 
     @Test
@@ -329,11 +341,11 @@ class DataSourceOptionsTest {
         DataSourceOptions options = options(provider, Duration.ofSeconds(5));
         ObjectNode definition = Fixtures.parse(DEFINITION);
 
-        ObjectNode snapshot = options.snapshotFor(
-                definition, null, true, Fixtures.parse("{\"country\":\"ca\",\"hobby\":\"x\"}"), "en");
+        DataSourceOptions.ForValidation sources =
+                options.forValidation(definition, null, Fixtures.parse("{\"country\":\"ca\",\"hobby\":\"x\"}"), "en");
 
-        assertThat(snapshot.propertyNames().stream().toList()).containsExactly("countries");
-        assertThat(options.withAnswersFree(definition)
+        assertThat(sources.snapshot().propertyNames().stream().toList()).containsExactly("countries");
+        assertThat(sources.definition()
                         .path("root")
                         .path("children")
                         .path("content")

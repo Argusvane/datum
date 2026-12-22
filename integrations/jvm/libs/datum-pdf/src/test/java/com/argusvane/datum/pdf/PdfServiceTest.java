@@ -595,6 +595,22 @@ class PdfServiceTest {
     }
 
     @Test
+    void theDefinitionsKindsMapRidesAlongWhenItHasOne() {
+        ScriptedPdfRuntime runtime = new ScriptedPdfRuntime();
+        ObjectNode mapped = definition(FORM);
+        mapped.set("kinds", TestAssets.JSON.readTree("{\"gcds-checkbox\":\"checkbox\"}"));
+        service(runtime).renderSubmission(mapped, values(), "en", null, PdfOptions.defaults());
+        assertThat(runtime.requests("document").get(0).path("kinds").toString())
+                .isEqualTo("{\"gcds-checkbox\":\"checkbox\"}");
+
+        mapped.putObject("kinds");
+        service(runtime).renderSubmission(mapped, values(), "en", null, PdfOptions.defaults());
+        assertThat(runtime.requests("document").get(1).has("kinds"))
+                .as("an empty map is not sent")
+                .isFalse();
+    }
+
+    @Test
     void theResultCarriesTheLayoutTheWarningsAndTheRestOfTheAnswer() {
         ScriptedPdfRuntime runtime = new ScriptedPdfRuntime()
                 .on(

@@ -2,6 +2,9 @@
   "id": "datum-security-suite",
   "version": "1",
   "schemaVersion": "1",
+  "kinds": {
+    "gcds-date": "date"
+  },
   "root": {
     "id": "form",
     "type": "form",
@@ -92,6 +95,14 @@
           }
         },
         {
+          "id": "born",
+          "type": "gcds-date",
+          "configuration": {
+            "label": "Born",
+            "min": "1900-01-01"
+          }
+        },
+        {
           "id": "secret",
           "type": "text",
           "configuration": {},
@@ -119,6 +130,7 @@
               "tags",
               "risky",
               "doc",
+              "born",
               "secret"
             ],
             "routes": [

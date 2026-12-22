@@ -32,7 +32,6 @@ from datetime import UTC, datetime
 from pathlib import Path
 from types import MappingProxyType, TracebackType
 from typing import Final, Self, cast
-from zoneinfo import ZoneInfo
 
 from datum_sandbox.checks import DatumConfigurationError, memory_below_floor, startup_over_budget
 from datum_sandbox.diagnostics import (
@@ -49,7 +48,6 @@ from datum_sandbox.diagnostics import (
 from datum_sandbox.loggers import RUNTIME, SETTINGS
 from datum_sandbox.protocol import (
     AbiProbe,
-    HostOptions,
     PdfKernel,
     PdfKernelMiddleware,
     PdfKernelService,
@@ -615,7 +613,7 @@ class DatumSandbox:
                     program,
                     freeze_snippet=freeze_snippet(),
                     limits=self.settings.limits,
-                    host_options=self._host_options(),
+                    host_options=self.settings.host.options(self._now),
                     probe=self._probe,
                     run_log=self._run_log,
                     recorder=self._diagnostics,
@@ -630,12 +628,6 @@ class DatumSandbox:
             warm_up = self._prove(self._sandbox)
             self._bring_up_pdf(soft=recheck or not self.settings.lifecycle.fail_fast)
             return warm_up
-
-    def _host_options(self) -> HostOptions:
-        host = self.settings.host
-        return HostOptions(
-            host.formula_errors, host.risky_patterns, ZoneInfo(host.time_zone), self._now, rows_cap=host.rows_cap
-        )
 
     def _bring_up_pdf(self, *, soft: bool) -> None:
         """Compose the PDF kernel and prove its ABI once, beside the sandbox's (only while `pdf` is on).

@@ -31,7 +31,7 @@ from datum_core.throttle import AsyncSubmissionThrottle, SubmissionThrottle
 from datum_core.timestamp.protocols import Timestamper, TsaTransport
 from datum_sandbox.checks import DatumCheck, DatumConfigurationError
 from datum_sandbox.protocol import PdfKernel, ProgramLimits
-from datum_sandbox.runtime import DatumSandbox
+from datum_sandbox.runtime import DatumSandbox, SandboxSettings
 from datum_sandbox.wasi import EngineInfo
 
 if TYPE_CHECKING:
@@ -53,6 +53,8 @@ class PdfOwner(Protocol):
     def now(self) -> Callable[[], datetime]: ...
     @property
     def limits(self) -> ProgramLimits: ...
+    @property
+    def sandbox_settings(self) -> SandboxSettings: ...
     @property
     def throttle(self) -> SubmissionThrottle | AsyncSubmissionThrottle: ...
     @property
@@ -218,6 +220,7 @@ def build_pdf_service(
         awaiter=awaiter,
         translation_store=owner.translation_store,
         bindings=bindings,
+        host_options=owner.sandbox_settings.host.options(owner.now),
     )
 
 
