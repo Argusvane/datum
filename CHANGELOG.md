@@ -22,6 +22,8 @@ release across npm, Maven Central and PyPI. 0.1.0, 0.2.0, 0.3.0, 0.4.0 and 0.5.0
 
 ### Fixed
 
+- Builder: Move to… no longer leaves the page unresponsive when you change workspace while it loads for the first
+  time. It now opens only if the canvas is still on screen.
 - Builder: the "?" beside a setting on the Print workspace's card has an edge in forced colours (Windows High
   Contrast), as the inspector's does.
 - Builder: the line under the Form panel's Formulas setting stays in the builder's language after a choice; it

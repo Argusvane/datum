@@ -10,6 +10,7 @@
  */
 import { loadChunk, loadedChunk } from "../../retrying-import.js";
 import { formLoad, hold, holds, newest } from "../../held.js";
+import { isRendered } from "../shared/rendered.js";
 import type { InspectorInternals } from "./inspector-shared.js";
 
 export type InspectorDialogsModule = typeof import("./inspector-dialogs.js");
@@ -38,24 +39,32 @@ const dialogUp = (panel: InspectorInternals): boolean =>
 /**
  * Whether any panel on the page has a dialog up. A dialog is modal, so on screen the rest of the
  * page is inert while one is; this keeps the same rule for an open that waited for the chunk, or
- * one asked for in code. Panels whose dialog has closed, or that left the page, are forgotten.
+ * one asked for in code. Panels whose dialog has closed, or that left the page, are forgotten; one
+ * that is not drawn shows nothing, so it does not count.
  */
 function anyDialogUp(): boolean {
+  let up = false;
   for (const panel of openers) {
     if (!panel.isConnected || !dialogUp(panel)) {
       openers.delete(panel);
+    } else if (isRendered(panel)) {
+      up = true;
     }
   }
-  return openers.size > 0;
+  return up;
 }
 
-/** Opens through `open` unless a dialog is already up: whether `panel` now has one. */
+/**
+ * Opens through `open` unless a dialog is already up, or the panel is not drawn or already shows
+ * a question of its own (the unsaved-changes prompt, a delete confirmation): whether `panel` now
+ * has a dialog.
+ */
 function openOnce(
   panel: InspectorInternals,
   open: (dialogs: InspectorDialogsModule) => void,
   dialogs: InspectorDialogsModule
 ): boolean {
-  if (dialogUp(panel) || anyDialogUp()) {
+  if (dialogUp(panel) || !isRendered(panel) || panel.root.querySelector("dialog[open]") || anyDialogUp()) {
     return false;
   }
   open(dialogs);
@@ -69,7 +78,7 @@ function openOnce(
 /**
  * Opens a dialog through `open` once the chunk is in: at once when it already is. A press while it
  * loads is held: the latest press on any panel is the one that opens, once, and only while its
- * panel is on the page and inspects the component it was pressed on, in the same form, with no
+ * panel is drawn and inspects the component it was pressed on, in the same form, with no
  * dialog up on any panel. A load that fails is told to the host as a `datum-error`
  * (`file.unavailable`), as the command palette's is; the panel stays as it was, and the next press
  * asks again. Resolves to whether a dialog opened.
