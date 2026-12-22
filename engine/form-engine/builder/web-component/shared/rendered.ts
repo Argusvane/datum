@@ -1,6 +1,7 @@
 /**
  * Whether `element` is drawn: in the page, and no `hidden` or `display: none` on it or on any
- * element around it, through shadow roots. A dialog opened inside an element that is not drawn is
+ * element around it, through shadow roots (the element needs a box of its own: one styled
+ * `display: contents` is not drawn). A dialog opened inside an element that is not drawn is
  * modal with no box, so the rest of the page goes inert with nothing to answer. Held work that
  * would open one asks this first.
  */

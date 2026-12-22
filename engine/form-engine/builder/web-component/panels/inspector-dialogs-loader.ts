@@ -10,6 +10,7 @@
  */
 import { loadChunk, loadedChunk } from "../../retrying-import.js";
 import { formLoad, hold, holds, newest } from "../../held.js";
+import { builderModalUp } from "../shared/modal-place.js";
 import { isRendered } from "../shared/rendered.js";
 import type { InspectorInternals } from "./inspector-shared.js";
 
@@ -37,6 +38,13 @@ const dialogUp = (panel: InspectorInternals): boolean =>
   panel.optionsEditor !== undefined || panel.textEditor !== undefined;
 
 /**
+ * Whether `panel` can show a dialog: it is drawn, and not folded to its stub (the Form panel never
+ * folds). One that cannot would hold a dialog nobody sees.
+ */
+const canShowDialog = (panel: InspectorInternals): boolean =>
+  isRendered(panel) && !(panel.collapsed && panel.subjectValue !== "root");
+
+/**
  * Whether any panel on the page has a dialog up. A dialog is modal, so on screen the rest of the
  * page is inert while one is; this keeps the same rule for an open that waited for the chunk, or
  * one asked for in code. Panels whose dialog has closed, or that left the page, are forgotten; one
@@ -47,7 +55,7 @@ function anyDialogUp(): boolean {
   for (const panel of openers) {
     if (!panel.isConnected || !dialogUp(panel)) {
       openers.delete(panel);
-    } else if (isRendered(panel)) {
+    } else if (canShowDialog(panel)) {
       up = true;
     }
   }
@@ -55,8 +63,8 @@ function anyDialogUp(): boolean {
 }
 
 /**
- * Opens through `open` unless a dialog is already up, or the panel is not drawn or already shows
- * a question of its own (the unsaved-changes prompt, a delete confirmation): whether `panel` now
+ * Opens through `open` unless a dialog is already up, the panel cannot show one, or any builder
+ * modal is up (the unsaved-changes prompt, a delete question, the palette): whether `panel` now
  * has a dialog.
  */
 function openOnce(
@@ -64,7 +72,7 @@ function openOnce(
   open: (dialogs: InspectorDialogsModule) => void,
   dialogs: InspectorDialogsModule
 ): boolean {
-  if (dialogUp(panel) || !isRendered(panel) || panel.root.querySelector("dialog[open]") || anyDialogUp()) {
+  if (dialogUp(panel) || !canShowDialog(panel) || builderModalUp() || anyDialogUp()) {
     return false;
   }
   open(dialogs);
@@ -78,7 +86,7 @@ function openOnce(
 /**
  * Opens a dialog through `open` once the chunk is in: at once when it already is. A press while it
  * loads is held: the latest press on any panel is the one that opens, once, and only while its
- * panel is drawn and inspects the component it was pressed on, in the same form, with no
+ * panel can show it and inspects the component it was pressed on, in the same form, with no
  * dialog up on any panel. A load that fails is told to the host as a `datum-error`
  * (`file.unavailable`), as the command palette's is; the panel stays as it was, and the next press
  * asks again. Resolves to whether a dialog opened.
