@@ -1106,6 +1106,19 @@ describe("a journey form in the Print workspace", () => {
     await until(() => !surface.prepared!.html.includes("Ada Lovelace"), 4000);
   });
 
+  it("offers the journey's page breaks as the Journeys mode comes and goes while Print is open", async () => {
+    const element = await mount((el) => el.setAttribute("features", "-pdf -journeys"), journeyForm());
+    const { root } = await openPrint(element);
+    const breaks = (): Element | null => root.querySelector("[data-print-journey-breaks]");
+    expect(breaks()).toBeNull();
+    element.setAttribute("features", "-pdf");
+    await modesReady(element);
+    await until(breaks);
+    element.setAttribute("features", "-pdf -journeys");
+    await until(() => element.journeyMode === undefined);
+    await until(() => breaks() === null);
+  });
+
   it("leaves a Try it running in Journeys as it is: Print's session is its own, and a hidden Print draws nothing", async () => {
     const element = await mount(undefined, journeyForm());
     const { surface } = await journeyPrint(element);

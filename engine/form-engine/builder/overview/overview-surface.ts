@@ -174,6 +174,7 @@ export class DatumBuilderOverviewElement extends BuilderControllerElement {
     if (!this.isConnected) {
       return;
     }
+    this.painted();
     const definition =
       this.definitionSource?.() ??
       (this.ctrl ? ({ id: "form", version: "1", root: this.ctrl.snapshot() } as FormDefinition) : undefined);

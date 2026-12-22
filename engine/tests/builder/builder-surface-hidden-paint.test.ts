@@ -225,6 +225,32 @@ describe("Logic behind another workspace", () => {
   });
 });
 
+describe.each([
+  ["Data", DATUM_BUILDER_DATA_TAG],
+  ["Logic", DATUM_BUILDER_LOGIC_TAG]
+])("%s owing a paint", (_name, tag) => {
+  it("goes on owing it when it is handed its controller while still hidden", () => {
+    const { host, surface, controller, paint } = mount(tag);
+    host.hidden = true;
+    rename(controller, "Renamed");
+    // What a change of mode does.
+    surface.controller = controller;
+    expect(paint).not.toHaveBeenCalled();
+    show(host, surface);
+    expect(paint).toHaveBeenCalledTimes(1);
+  });
+
+  it("owes nothing once it was drawn for another reason", () => {
+    const { host, surface, controller, paint } = mount(tag);
+    host.hidden = true;
+    rename(controller, "Renamed");
+    (surface as unknown as { textCatalog: object }).textCatalog = {};
+    expect(paint).toHaveBeenCalledTimes(1);
+    show(host, surface);
+    expect(paint).toHaveBeenCalledTimes(1);
+  });
+});
+
 describe("the overview behind another workspace", () => {
   it("draws nothing for an edit of the form", () => {
     const { host, controller, paint } = mount(DATUM_BUILDER_OVERVIEW_TAG);
@@ -237,15 +263,26 @@ describe("the overview behind another workspace", () => {
 });
 
 describe("Print handed what it draws from", () => {
-  it("draws again only for other sources than the ones it holds", () => {
+  it("draws the same sources again while it is shown, and leaves them to its return while it is hidden", () => {
     const { surface, paint } = mount(DATUM_BUILDER_PRINT_TAG);
     const print = surface as unknown as DatumBuilderPrintElement;
-    const sources = { hasJourney: () => false };
+    let journey = false;
+    const sources = { hasJourney: () => journey };
+    const breaks = (): Element | null => surface.shadowRoot!.querySelector("[data-print-journey-breaks]");
     print.sources = sources;
     expect(paint).toHaveBeenCalledTimes(1);
+    expect(breaks()).toBeNull();
+    // The Journeys mode arrived: the same sources answer otherwise.
+    journey = true;
     print.sources = sources;
-    expect(paint).toHaveBeenCalledTimes(1);
-    print.sources = { ...sources };
     expect(paint).toHaveBeenCalledTimes(2);
+    expect(breaks()).not.toBeNull();
+    print.shown = false;
+    journey = false;
+    print.sources = sources;
+    expect(paint).toHaveBeenCalledTimes(2);
+    print.shown = true;
+    expect(paint).toHaveBeenCalledTimes(3);
+    expect(breaks()).toBeNull();
   });
 });

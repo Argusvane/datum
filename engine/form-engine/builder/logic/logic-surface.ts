@@ -379,8 +379,11 @@ export class DatumBuilderLogicElement extends BuilderControllerElement {
 
   public set controller(value: BuilderController | undefined) {
     if (value === this.ctrl) {
-      // The shell hands the controller over each time Logic is shown: changes made meanwhile are drawn now.
-      this.makeUpPaint();
+      // The shell hands the controller over each time Logic is shown, when changes made meanwhile are
+      // drawn, and also on a change of mode, when Logic may be hidden and they go on waiting.
+      if (!this.hostHidden) {
+        this.makeUpPaint();
+      }
       return;
     }
     this.unlisten();
@@ -660,6 +663,7 @@ export class DatumBuilderLogicElement extends BuilderControllerElement {
     if (!this.isConnected) {
       return;
     }
+    this.painted();
     const controller = this.ctrl;
     if (!controller) {
       this.root.innerHTML = `${rootStyleMarkup(this.root, "surface", `${builderTokens()}${LOGIC_STYLES}${SURFACE_SHEET_STYLES}${FORMULA_EDITOR_STYLES}`)}<div class="logic"><p class="empty">${esc(this.text("logic.noController"))}</p></div>`;
