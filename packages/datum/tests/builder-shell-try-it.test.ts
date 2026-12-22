@@ -276,28 +276,63 @@ describe("Copy in Try it", () => {
     Object.defineProperty(navigator, "clipboard", { value: clipboard, configurable: true });
   };
 
-  it("says beside the button whether the answers were copied, refused, or there is no clipboard", async () => {
+  async function opened(): Promise<{
+    element: DatumBuilderElement;
+    panel: () => HTMLElement;
+    state: () => HTMLElement;
+  }> {
     const element = await mount(formRoot([NAME, SEEDED_SUBMIT]));
     canvasEl(element).previewing = true;
     const panel = (): HTMLElement => canvasRoot(element).querySelector<HTMLElement>("[data-try-panel]")!;
     await until(() => !panel().hidden && panel().querySelector("[data-try-copy]"));
-    const state = (): HTMLElement => panel().querySelector<HTMLElement>("[data-try-copy-state]")!;
+    return { element, panel, state: () => panel().querySelector<HTMLElement>("[data-try-copy-state]")! };
+  }
+  const press = (panel: () => HTMLElement): void =>
+    panel().querySelector<HTMLButtonElement>("[data-try-copy]")!.click();
+
+  it("says beside the button whether the answers were copied or refused", async () => {
+    const { panel, state } = await opened();
     expect(state().textContent).toBe("");
 
     const writeText = vi.fn(() => Promise.resolve());
     stub({ writeText });
-    panel().querySelector<HTMLButtonElement>("[data-try-copy]")!.click();
+    press(panel);
     expect(writeText).toHaveBeenCalledWith(panel().querySelector("[data-try-data]")!.textContent);
     await until(() => state().textContent === "Copied.");
 
     stub({ writeText: () => Promise.reject(new Error("denied")) });
-    panel().querySelector<HTMLButtonElement>("[data-try-copy]")!.click();
+    press(panel);
     await until(() => state().textContent === "Copying was refused; select the text instead.");
     expect(state().dataset.tryCopyState).toBe("refused");
+  });
 
+  it("says it was refused when the page has no clipboard at all", async () => {
+    const { panel, state } = await opened();
     stub(undefined);
-    panel().querySelector<HTMLButtonElement>("[data-try-copy]")!.click();
+    press(panel);
     await until(() => state().textContent === "Copying was refused; select the text instead.");
+  });
+
+  it("empties the status when the copy starts and when the answers change", async () => {
+    const { element, panel, state } = await opened();
+    let settle = (): void => undefined;
+    stub({ writeText: () => Promise.resolve() });
+    press(panel);
+    await until(() => state().textContent === "Copied.");
+    stub({ writeText: () => new Promise<void>((resolve) => (settle = resolve)) });
+    press(panel);
+    expect(state().textContent).toBe("");
+    settle();
+    await until(() => state().textContent === "Copied.");
+
+    const renderer = (): HTMLElement => canvasRoot(element).querySelector<HTMLElement>("[data-preview]")!;
+    await until(() => renderer().shadowRoot?.querySelector('[data-component-id="fullName"] input'));
+    const input = renderer().shadowRoot!.querySelector<HTMLInputElement>('[data-component-id="fullName"] input')!;
+    input.value = "Ada";
+    input.dispatchEvent(new Event("input", { bubbles: true, composed: true }));
+    input.dispatchEvent(new Event("change", { bubbles: true, composed: true }));
+    await until(() => state().textContent === "");
+    expect(state().dataset.tryCopyState).toBe("");
   });
 });
 

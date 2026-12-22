@@ -740,12 +740,9 @@ export class DatumBuilderDataElement extends BuilderControllerElement {
     }
     if (hit("[data-data-copy]")) {
       const text = JSON.stringify(this.jsonValue(), null, 2);
-      void copyText(text).then((copied) => {
-        // On the notice line, where it can be seen, and in the live region, where it is heard.
-        this.notice = this.t(copied ? "data.copied" : "data.copyRefused");
-        this.paint();
-        this.say(this.notice);
-      });
+      // Cleared first, so a repeated copy shows and is announced again.
+      this.showCopyNotice("");
+      void copyText(text).then((copied) => this.showCopyNotice(this.t(copied ? "data.copied" : "data.copyRefused")));
       return;
     }
     const subject = this.subject();
@@ -906,6 +903,22 @@ export class DatumBuilderDataElement extends BuilderControllerElement {
     this.closeImport();
     this.paint();
     this.say(message);
+  }
+
+  /**
+   * The outcome of Copy, on the notice line where it can be seen and in the live region where it is
+   * heard. Set in place, not by a repaint, which would throw away the JSON viewer's folds and
+   * selection; the next repaint (another view, a change to the form) clears it, as the text it
+   * describes is gone by then.
+   */
+  private showCopyNotice(text: string): void {
+    this.root.querySelector("[data-data-copy-notice]")?.remove();
+    this.say(text);
+    if (text) {
+      this.root
+        .querySelector(".data-main .data-head")
+        ?.insertAdjacentHTML("afterend", `<p class="note" data-data-copy-notice>${esc(text)}</p>`);
+    }
   }
 
   private say(text: string): void {

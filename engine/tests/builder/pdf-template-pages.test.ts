@@ -125,13 +125,14 @@ describe("createTemplatePageViewer cancelled drags", () => {
     }
   });
 
-  it("refuses a second pointerdown during a draw, and a second finger's release does not end it", () => {
+  it("refuses a second pointerdown during a draw, and a second finger's move or release does not change it", () => {
     const { viewer, created, overlay, scale } = rig({ x: 300, y: 300, width: 50, height: 20 });
     pointer("pointerdown", overlay, 20 * scale, 20 * scale, 1);
     pointer("pointerdown", overlay, 200 * scale, 200 * scale, 2);
     expect(overlay.querySelectorAll("[data-draft]")).toHaveLength(1);
-    pointer("pointerup", overlay, 200 * scale, 200 * scale, 2);
     pointer("pointermove", overlay, 120 * scale, 150 * scale, 1);
+    pointer("pointermove", overlay, 400 * scale, 500 * scale, 2);
+    pointer("pointerup", overlay, 200 * scale, 200 * scale, 2);
     pointer("pointerup", overlay, 120 * scale, 150 * scale, 1);
     expect(created).toEqual([{ x: 20, y: 20, width: 100, height: 130 }]);
     expect(overlay.querySelector("[data-draft]")).toBeNull();

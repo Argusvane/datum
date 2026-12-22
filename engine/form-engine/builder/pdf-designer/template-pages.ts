@@ -780,7 +780,7 @@ export function createTemplatePageViewer(options: TemplatePageViewerOptions): Te
     }
   });
   scroll.addEventListener("pointermove", (event) => {
-    if (drag) {
+    if (drag && (dragPointer === undefined || event.pointerId === dragPointer)) {
       onPointerMove(drag.page, event);
     }
   });

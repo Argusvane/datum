@@ -1584,6 +1584,14 @@ export function createTryIt(options: TryItOptions & TryItWordsOptions): TryItCon
     modeTry?.drawn?.(panel);
   }
 
+  function clearCopyState(panel: HTMLElement): void {
+    const state = panel.querySelector<HTMLElement>("[data-try-copy-state]");
+    if (state) {
+      state.textContent = "";
+      state.dataset.tryCopyState = "";
+    }
+  }
+
   /** An answer changed in Try it: the data follows at once, the checks a beat later when they run as answers change. */
   function answersChanged(): void {
     const panel = panelOf();
@@ -1593,6 +1601,8 @@ export function createTryIt(options: TryItOptions & TryItWordsOptions): TryItCon
     const data = panel.querySelector<HTMLElement>("[data-try-data]");
     if (data) {
       data.textContent = JSON.stringify(answers(), null, 2);
+      // What was copied is no longer what the block shows.
+      clearCopyState(panel);
     }
     const answered = panel.querySelector<HTMLElement>("[data-try-answered]");
     if (answered) {
@@ -2343,6 +2353,11 @@ export function createTryIt(options: TryItOptions & TryItWordsOptions): TryItCon
     }
     if (hit("tryCopy")) {
       const text = JSON.stringify(answers(), null, 2);
+      // Emptied first, so a repeated copy shows again.
+      const pressed = panelOf();
+      if (pressed) {
+        clearCopyState(pressed);
+      }
       void copyText(text).then((copied) => {
         const state = panelOf()?.querySelector<HTMLElement>("[data-try-copy-state]");
         if (state) {
