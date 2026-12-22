@@ -14,7 +14,7 @@ import {
   parseInlineOptions,
   type InlineOption
 } from "../../../core/schema/inline-options.js";
-import { storedMessages, type InspectorField } from "../../property-editor/inspector-model.js";
+import { fieldAt, storedMessages, type InspectorField } from "../../property-editor/inspector-model.js";
 import {
   optionsRowHasText,
   type OptionsEditorFrame,
@@ -216,10 +216,7 @@ export function startOptionsEditor(panel: InspectorInternals, path: string): voi
   if (!controller || !nodeId) {
     return;
   }
-  const field = controller
-    .inspectorModel(nodeId)
-    ?.sections.flatMap((section) => section.fields)
-    .find((candidate) => candidate.propertyPath === path);
+  const field = fieldAt(controller.inspectorModel(nodeId), path);
   const options = parseInlineOptions(controller.draftProperty(nodeId, path));
   const label = labelText(controller.draftProperty(nodeId, "label"));
   const rows = options.map(optionRow);
@@ -265,10 +262,7 @@ export function startMessagesEditor(panel: InspectorInternals, path: string): vo
   if (!controller || !nodeId) {
     return;
   }
-  const field = controller
-    .inspectorModel(nodeId)
-    ?.sections.flatMap((section) => section.fields)
-    .find((candidate) => candidate.propertyPath === path);
+  const field = fieldAt(controller.inspectorModel(nodeId), path);
   const catalog = storedMessages(controller.draftProperty(nodeId, path));
   const isRoot = nodeId === controller.rootId();
   const label = isRoot ? undefined : labelText(controller.draftProperty(nodeId, "label"));

@@ -8,17 +8,14 @@ import {
 } from "../../form-engine/builder/property-editor/inspector-index-model.js";
 import { drawnInspectorModel, type InspectorModel } from "../../form-engine/builder/property-editor/inspector-model.js";
 import { buildRuleEditorState } from "../../form-engine/builder/property-editor/rules-model.js";
-import { buildNestedTreeView } from "../../form-engine/builder/tree-editor/nested-tree-view.js";
 import {
   inspectorEntryHtml,
   inspectorGroupHtml,
   inspectorTabGroups,
   panelDrawContext,
   propertiesPanelHtml,
-  rulesTabHtml,
   STYLE_SECTION_IDS,
   styleOptionRows,
-  styleOptionsHtml,
   type PanelEntry,
   type PropertiesPanelOptions
 } from "../../form-engine/builder/web-component/builder-shared.js";
@@ -47,7 +44,6 @@ function form(): ComponentNode {
 }
 
 const controller = new BuilderController({ initialRoot: form(), componentDefinitions: AGENT_BUILDER_DEFINITIONS });
-const tree = buildNestedTreeView(controller.snapshot());
 
 function modelOf(id: string): InspectorModel {
   return drawnInspectorModel(controller.inspectorModel(id)!);
@@ -67,8 +63,6 @@ const STYLE_CHOICES: NonNullable<PropertiesPanelOptions["styleOptions"]>["choice
 function fieldOptions(tab: PropertiesPanelOptions["tab"]): PropertiesPanelOptions {
   return {
     tab,
-    treeView: tree,
-    hiddenIds: new Set(),
     idEditable: true,
     isRoot: false,
     splitStyle: true,
@@ -89,8 +83,6 @@ function fieldOptions(tab: PropertiesPanelOptions["tab"]): PropertiesPanelOption
 function rootOptions(tab: PropertiesPanelOptions["tab"]): PropertiesPanelOptions {
   return {
     tab,
-    treeView: tree,
-    hiddenIds: new Set(),
     idEditable: false,
     isRoot: true,
     identity: {
@@ -197,7 +189,14 @@ describe("the inspector's rows, drawn one entry at a time", () => {
     };
     const options = (tab: PropertiesPanelOptions["tab"]): PropertiesPanelOptions => ({ ...fieldOptions(tab), rules });
     expectDrawnAlone(modelOf("fullName"), node, options, ["rules"]);
-    expect(propertiesPanelHtml(modelOf("fullName"), node, options("rules"))).toBe(rulesTabHtml(rules));
+    // The tab is the ways' line, the ways in order, then New rule.
+    const tab = propertiesPanelHtml(modelOf("fullName"), node, options("rules"));
+    expect(tab.startsWith('<p class="rules-note">Tried in order.</p>')).toBe(true);
+    expect(tab).toContain("1 · Go to Contact");
+    expect(tab).toContain("Otherwise · Finish");
+    expect(tab).toContain("New rule");
+    expect(tab.indexOf("1 · Go to Contact")).toBeLessThan(tab.indexOf("Otherwise · Finish"));
+    expect(tab.indexOf("Otherwise · Finish")).toBeLessThan(tab.indexOf("New rule"));
     expect(drawnEntries(modelOf("fullName"), node, options, ["rules"])).toEqual(["rules way way:0", "rules way way:1"]);
   });
 
@@ -257,7 +256,6 @@ describe("the Style options, a block at a time", () => {
   const ids = (html: string): string[] => [...html.matchAll(/ id="([^"]+)"/g)].map((match) => match[1]!);
 
   it("draws each group and toggle alone as it draws among the others, and no two share a help id", () => {
-    const all = styleOptionsHtml({ choices: STYLE_CHOICES, active: ["panel-card"] });
     const node = controller.snapshotNode("box")!;
     const options: PropertiesPanelOptions = {
       ...fieldOptions("style"),
@@ -266,6 +264,7 @@ describe("the Style options, a block at a time", () => {
     const context = panelDrawContext(modelOf("box"), node, options);
     const [group] = inspectorTabGroups("style", modelOf("box"), context);
     expect(group?.kind).toBe("styleOptions");
+    const all = inspectorGroupHtml(group!, context);
     const alone = group!.entries.map((entry) => inspectorEntryHtml(entry, context));
     expect(group!.entries.map((entry) => entry.key)).toEqual([
       "group:panel-look",

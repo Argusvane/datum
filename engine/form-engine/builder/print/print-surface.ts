@@ -239,10 +239,13 @@ export class DatumBuilderPrintElement extends BuilderControllerElement {
     // Undo and Redo are the form's, from anywhere in the surface but the two sample boxes; a typed value waiting is written first.
     this.root.addEventListener("keydown", (event) => this.onKeydown(event as KeyboardEvent), true);
     // A component's Note on paper is wrapping text: no line break is typed in it, and a pasted one becomes a space.
+    // One asked for while an input method composes ends the word, not the note: nothing is written yet.
     this.root.addEventListener("beforeinput", (event) => {
       if (isWrappingText(event.target) && asksForLineBreak(event)) {
         event.preventDefault();
-        this.flushWrite(this.writeKeyOf(event.target));
+        if (!(event as InputEvent).isComposing) {
+          this.flushWrite(this.writeKeyOf(event.target));
+        }
       }
     });
     this.root.addEventListener("paste", (event) => {

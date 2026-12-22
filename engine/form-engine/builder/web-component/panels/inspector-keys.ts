@@ -8,6 +8,7 @@
  */
 import { composingKey } from "../builder-shared.js";
 import { rovingIndex, selectListOpen } from "../shared/menu-keys.js";
+import { escapeMayAsk } from "../shared/discard-question.js";
 import { asksForLineBreak, isWrappingText, refusesLineBreaks } from "../shared/growing-text.js";
 import { addOptionRow, escapeActiveDialog } from "./inspector-options-dialog.js";
 import { onPhone } from "./inspector-problems.js";
@@ -250,17 +251,12 @@ function escapeOnOpenList(_panel: InspectorInternals, event: KeyboardEvent): boo
 
 /**
  * Escape never throws changes away by itself: it asks. An Escape something in the panel already
- * used is left alone. Taken, always: the browser would otherwise cancel the modal question in the
- * same key press, and a phone's sheet would close under it.
+ * used is left alone (see `escapeMayAsk`). Taken, always: the browser would otherwise cancel the
+ * modal question in the same key press, and a phone's sheet would close under it.
  */
 function escapeAsks(panel: InspectorInternals, event: KeyboardEvent): boolean {
   const subject = panel.subjectId();
-  if (
-    event.key !== "Escape" ||
-    event.defaultPrevented ||
-    subject === undefined ||
-    !panel.ctrl?.hasPendingChanges(subject)
-  ) {
+  if (!escapeMayAsk(event) || subject === undefined || !panel.ctrl?.hasPendingChanges(subject)) {
     return false;
   }
   event.preventDefault();

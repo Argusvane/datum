@@ -9,7 +9,6 @@ import {
   type DatumBuilderPropertiesElement
 } from "../../form-engine/builder/web-component/builder-panels.js";
 import { propertiesPanelHtml, translationPointerHtml } from "../../form-engine/builder/web-component/builder-shared.js";
-import { buildNestedTreeView } from "../../form-engine/builder/tree-editor/nested-tree-view.js";
 import {
   addressOf,
   writeTranslation,
@@ -97,9 +96,6 @@ describe("the pointer line in the properties markup", () => {
   };
   const options = (extra: object = {}) => ({
     tab: "properties" as const,
-    treeView: buildNestedTreeView(node),
-    hiddenIds: new Set<string>(),
-    idError: undefined,
     idEditable: true,
     isRoot: false,
     ...extra

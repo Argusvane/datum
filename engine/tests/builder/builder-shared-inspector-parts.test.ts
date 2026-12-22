@@ -7,7 +7,6 @@ import {
   propertiesPanelHtml,
   type PropertiesPanelOptions
 } from "../../form-engine/builder/web-component/builder-shared.js";
-import { buildNestedTreeView } from "../../form-engine/builder/tree-editor/nested-tree-view.js";
 import type { InspectorField, InspectorModel } from "../../form-engine/builder/property-editor/inspector-model.js";
 import type { ComponentNode } from "../../form-engine/core/schema/types.js";
 
@@ -54,18 +53,15 @@ describe("inspector parts follow the builder's features", () => {
     nodeType: "form",
     sections: [{ id: "settings", title: "Settings", fields: [field("title", "t")] }]
   };
-  const base = (node: ComponentNode): PropertiesPanelOptions => ({
+  const base = (): PropertiesPanelOptions => ({
     tab: "properties",
-    treeView: buildNestedTreeView(node),
-    hiddenIds: new Set<string>(),
-    idError: undefined,
     idEditable: false,
     isRoot: true,
     formulaSettings: { value: "warn" }
   });
 
   it("shows the Formulas section when its part is on and omits it when off", () => {
-    const on = propertiesPanelHtml(rootModel, root, base(root));
+    const on = propertiesPanelHtml(rootModel, root, base());
     for (const id of ["formulas", "settings"]) {
       expect(on).toContain(`data-inspector-section="${id}"`);
     }
@@ -73,7 +69,7 @@ describe("inspector parts follow the builder's features", () => {
     expect(on).not.toContain('data-inspector-section="localization"');
     // Nor a Print section: the form's print settings are the Print workspace's, a component's own are "On paper".
     expect(on).not.toContain('data-inspector-section="print"');
-    const off = propertiesPanelHtml(rootModel, root, { ...base(root), parts: { formulas: false } });
+    const off = propertiesPanelHtml(rootModel, root, { ...base(), parts: { formulas: false } });
     expect(off).not.toContain('data-inspector-section="formulas"');
     expect(off).toContain('data-inspector-section="settings"');
   });
@@ -86,9 +82,9 @@ describe("inspector parts follow the builder's features", () => {
       nodeType: "text",
       sections: [{ id: "print", title: "On paper", fields: [field("print.show", "x")] }]
     };
-    const html = propertiesPanelHtml(model, text, { ...base(text), isRoot: false, parts: { formulas: false } });
+    const html = propertiesPanelHtml(model, text, { ...base(), isRoot: false, parts: { formulas: false } });
     expect(html).toContain('data-inspector-section="print"');
-    const off = propertiesPanelHtml(model, text, { ...base(text), isRoot: false, parts: { print: false } });
+    const off = propertiesPanelHtml(model, text, { ...base(), isRoot: false, parts: { print: false } });
     expect(off).not.toContain('data-inspector-section="print"');
   });
 
@@ -116,7 +112,7 @@ describe("inspector parts follow the builder's features", () => {
         ]
       },
       { id: "t", type: "text", configuration: {} },
-      { ...base({ id: "t", type: "text", configuration: {} }), isRoot: false }
+      { ...base(), isRoot: false }
     );
     expect(html).toMatch(/<option value="paper" disabled>Paper<\/option>/);
     expect(html).toMatch(/<option value="" selected>Both<\/option>/);
@@ -144,7 +140,7 @@ describe("inspector parts follow the builder's features", () => {
     ]
   });
   const buttonOptions = (parts?: PropertiesPanelOptions["parts"]): PropertiesPanelOptions => ({
-    ...base(button),
+    ...base(),
     isRoot: false,
     idEditable: true,
     ...(parts ? { parts } : {})

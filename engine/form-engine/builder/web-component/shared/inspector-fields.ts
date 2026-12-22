@@ -135,15 +135,25 @@ export function followChoice(select: HTMLSelectElement): void {
     line.textContent = says;
   }
   line.hidden = says === "";
-  const ids = (select.getAttribute("aria-describedby") ?? "").split(/\s+/).filter((id) => id !== "" && id !== line.id);
-  if (says !== "") {
-    ids.unshift(line.id);
-  }
-  if (ids.length > 0) {
-    select.setAttribute("aria-describedby", ids.join(" "));
+  describeFirst(select, line.id, says !== "");
+}
+
+/** `name` set on `element` to `value`, or taken off it when there is none. */
+export function setOrRemove(element: Element, name: string, value: string | undefined): void {
+  if (value) {
+    element.setAttribute(name, value);
   } else {
-    select.removeAttribute("aria-describedby");
+    element.removeAttribute(name);
   }
+}
+
+/** `box` described by `id` first while `shown`, and not by it otherwise; the rest of its description kept, in order. */
+function describeFirst(box: Element, id: string, shown: boolean): void {
+  const ids = (box.getAttribute("aria-describedby") ?? "").split(/\s+/).filter((entry) => entry !== "" && entry !== id);
+  if (shown) {
+    ids.unshift(id);
+  }
+  setOrRemove(box, "aria-describedby", ids.join(" "));
 }
 
 /**
@@ -225,17 +235,7 @@ export function followRequiredRule(
     }
     const box = shown.closest(".property-row")?.querySelector<HTMLInputElement>(`input[data-prop="${REQUIRED_PATH}"]`);
     if (box) {
-      const ids = (box.getAttribute("aria-describedby") ?? "")
-        .split(/\s+/)
-        .filter((id) => id !== "" && id !== REQUIRED_RULE_ID);
-      if (line) {
-        ids.unshift(REQUIRED_RULE_ID);
-      }
-      if (ids.length > 0) {
-        box.setAttribute("aria-describedby", ids.join(" "));
-      } else {
-        box.removeAttribute("aria-describedby");
-      }
+      describeFirst(box, REQUIRED_RULE_ID, Boolean(line));
     }
   }
   return changed;
@@ -292,9 +292,7 @@ function labeledRowHtml(
   // What the "?" opens: the help paragraph alone, or the paragraph and the choices' list in one block.
   const opened = choices ? choiceId.opened : helpId;
   const help = helped
-    ? `<button type="button" class="property-help-toggle" data-help-toggle="${esc(field.propertyPath)}"
-        aria-expanded="${open ? "true" : "false"}" aria-controls="${opened}"
-        aria-label="${esc(builderText("inspector.helpOf", { label: field.label }, words))}"${field.description ? ` title="${esc(field.description)}"` : ""}>?</button>`
+    ? helpToggleHtml(field.propertyPath, field.label, opened, open, field.description || undefined, words)
     : "";
   const paragraph = (hidden: boolean): string =>
     field.description
@@ -314,6 +312,23 @@ function labeledRowHtml(
 }
 
 /**
+ * The "?" beside a setting's name: remembered open under `key`, opening `controls`, named for the
+ * setting's `label`, its `title` the help a hover reads.
+ */
+function helpToggleHtml(
+  key: string,
+  label: string,
+  controls: string,
+  open: boolean,
+  title: string | undefined,
+  words: BuilderTextOptions | undefined
+): string {
+  return `<button type="button" class="property-help-toggle" data-help-toggle="${esc(key)}"
+        aria-expanded="${open ? "true" : "false"}" aria-controls="${controls}"
+        aria-label="${esc(builderText("inspector.helpOf", { label }, words))}"${title !== undefined ? ` title="${esc(title)}"` : ""}>?</button>`;
+}
+
+/**
  * The "?" and its note for one of the panel's own rows, the ID and Saved as, drawn as
  * {@link labeledRowHtml} draws a described property's. `key` is what the panel remembers the
  * note open under, beside the property paths.
@@ -329,9 +344,7 @@ export function identityHelpHtml(
   const open = openHelp.has(key);
   return {
     id,
-    toggle: `<button type="button" class="property-help-toggle" data-help-toggle="${key}"
-      aria-expanded="${open ? "true" : "false"}" aria-controls="${id}"
-      aria-label="${esc(builderText("inspector.helpOf", { label }, words))}" title="${esc(text)}">?</button>`,
+    toggle: helpToggleHtml(key, label, id, open, text, words),
     text: `<p class="property-help" id="${id}"${open ? "" : " hidden"}>${esc(text)}</p>`
   };
 }
@@ -1416,7 +1429,9 @@ export function ruleRowHtml(state: RuleView, options: RulesTabOptions): string {
 
 /**
  * The Logic tab around its rows (each a {@link ruleRowHtml}, or a step's {@link wayRowHtml}):
- * the line at the top, the rows, and for a step's ways New rule last.
+ * the line at the top, the rows, and for a step's ways New rule last. The tab holds every rule
+ * the engine evaluates, each off or written as a formula; a step's Go to rules in their place.
+ * See `property-editor/rules-model.ts` for what the box holds and what the draft gets.
  */
 export function rulesTabFrameHtml(options: RulesTabOptions, rows: readonly string[]): string {
   if (options.ways) {
@@ -1434,21 +1449,6 @@ export function rulesTabFrameHtml(options: RulesTabOptions, rows: readonly strin
         });
   return `<p class="rules-note">${note}</p>
     ${rows.join("")}`;
-}
-
-/**
- * The Logic tab: every rule the engine evaluates, each off or written as a formula; a step's
- * Go to rules in their place. See `property-editor/rules-model.ts` for what the box holds and
- * what the draft gets.
- */
-export function rulesTabHtml(options: RulesTabOptions): string {
-  const ways = options.ways;
-  return rulesTabFrameHtml(
-    options,
-    ways
-      ? ways.rows.map((_, index) => wayRowHtml(ways, index, options.words))
-      : options.states.map((state) => ruleRowHtml(state, options))
-  );
 }
 
 /** Selectable ids for a rule's field box: every component on the form except the one edited. */

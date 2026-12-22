@@ -14,7 +14,13 @@ import {
 import { readIccColorSpace } from "../../../core/schema/pdf-layout.js";
 import { embeddedBytesProblem } from "../../definition-budget.js";
 import { encodeBase64 } from "../../../render/core/file-storage.js";
-import { patternPresetWrites, valueMapWith, valueMapWithout } from "../../property-editor/inspector-model.js";
+import {
+  fieldAt,
+  patternPresetWrites,
+  valueMapWith,
+  valueMapWithout,
+  type InspectorField
+} from "../../property-editor/inspector-model.js";
 import { FILE_CHOICE_NONE, FILE_CHOICE_UPLOAD } from "../builder-shared.js";
 import type { InspectorInternals } from "./inspector-shared.js";
 import { formLoad, hold, newest } from "../../held.js";
@@ -121,12 +127,15 @@ export function applyValueMapEdit(
   panel.ctrl?.setDraftProperty(nodeId, path, valueMapWith(panel.ctrl.draftProperty(nodeId, path), key, target));
 }
 
+/** The value map at `path` on `nodeId`'s panel, when the setting there is one. */
+function valueMapAt(panel: InspectorInternals, nodeId: string, path: string): InspectorField | undefined {
+  const field = fieldAt(panel.ctrl?.inspectorModel(nodeId), path);
+  return field?.control === "value-map" ? field : undefined;
+}
+
 /** "Match by order": the map the field offers (answer i to target i) replaces the draft's, in the one edit. */
 export function applyValueMapOrder(panel: InspectorInternals, nodeId: string, path: string): void {
-  const field = panel.ctrl
-    ?.inspectorModel(nodeId)
-    ?.sections.flatMap((section) => section.fields)
-    .find((entry) => entry.propertyPath === path && entry.control === "value-map");
+  const field = valueMapAt(panel, nodeId, path);
   const byOrder = field?.valueMap?.byOrder;
   if (byOrder) {
     panel.ctrl?.setDraftProperty(nodeId, path, Object.keys(byOrder).length > 0 ? { ...byOrder } : undefined);
@@ -155,10 +164,7 @@ export function applyPatternPreset(panel: InspectorInternals, nodeId: string, ch
  * them, and nothing here is deleted without the author pressing it.
  */
 export function applyValueMapStale(panel: InspectorInternals, nodeId: string, path: string): void {
-  const field = panel.ctrl
-    ?.inspectorModel(nodeId)
-    ?.sections.flatMap((section) => section.fields)
-    .find((entry) => entry.propertyPath === path && entry.control === "value-map");
+  const field = valueMapAt(panel, nodeId, path);
   const stale = field?.valueMap?.stale;
   if (stale && stale.length > 0) {
     panel.ctrl?.setDraftProperty(nodeId, path, valueMapWithout(panel.ctrl.draftProperty(nodeId, path), stale));
@@ -184,10 +190,7 @@ export function applyFileChoice(
     panel.ctrl?.setDraftProperty(nodeId, path, undefined);
     return;
   }
-  const field = panel.ctrl
-    ?.inspectorModel(nodeId)
-    ?.sections.flatMap((section) => section.fields)
-    .find((entry) => entry.propertyPath === path);
+  const field = fieldAt(panel.ctrl?.inspectorModel(nodeId), path);
   const choice = field?.assetChoices?.find((entry) => entry.id === value);
   if (choice) {
     panel.ctrl?.setDraftProperty(nodeId, path, { ...choice.source });

@@ -26,6 +26,7 @@ export interface InspectorInternals extends HTMLElement {
   commitBoxEdit: DatumBuilderPropertiesElement["commitBoxEdit"];
   readonly ctrl: DatumBuilderPropertiesElement["ctrl"];
   deleteHeld: DatumBuilderPropertiesElement["deleteHeld"];
+  discardSubjectDraft: DatumBuilderPropertiesElement["discardSubjectDraft"];
   dismissPrompt: DatumBuilderPropertiesElement["dismissPrompt"];
   readonly embedBudget: DatumBuilderPropertiesElement["embedBudget"];
   expressions: DatumBuilderPropertiesElement["expressions"];
@@ -36,6 +37,7 @@ export interface InspectorInternals extends HTMLElement {
   findWords: DatumBuilderPropertiesElement["findWords"];
   focusAfterLabel: DatumBuilderPropertiesElement["focusAfterLabel"];
   forgetMarkup: DatumBuilderPropertiesElement["forgetMarkup"];
+  forgetWorkingCopies: DatumBuilderPropertiesElement["forgetWorkingCopies"];
   followController: DatumBuilderPropertiesElement["followController"];
   footerDirty: DatumBuilderPropertiesElement["footerDirty"];
   footerRedrawn: DatumBuilderPropertiesElement["footerRedrawn"];

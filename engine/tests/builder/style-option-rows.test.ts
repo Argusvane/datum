@@ -3,7 +3,8 @@ import { describe, expect, it } from "vitest";
 
 import { bindingClassChoices } from "../../form-engine/builder/property-editor/css-classes.js";
 import { PANEL_LOOK_CLASSES, PANEL_LOOK_GROUP } from "../../form-engine/render/live/look-classes.js";
-import { styleOptionRows, styleOptionsHtml } from "../../form-engine/builder/web-component/builder-shared.js";
+import { styleOptionRows } from "../../form-engine/builder/web-component/builder-shared.js";
+import { styleOptionsMarkup } from "./panel-groups.js";
 import type { BuilderTextOptions } from "../../form-engine/builder/logic/builder-texts.js";
 
 /*
@@ -12,14 +13,14 @@ import type { BuilderTextOptions } from "../../form-engine/builder/logic/builder
  * and compares it with the rows.
  */
 
-type Choices = Parameters<typeof styleOptionsHtml>[0];
+type Choices = Parameters<typeof styleOptionsMarkup>[0];
 
 const text = (element: Element | null | undefined): string => (element?.textContent ?? "").replace(/\s+/g, " ").trim();
 
 /** What the Style tab draws for `view`: its legend, then each toggle or group as a row. */
 function drawn(view: Choices, words?: BuilderTextOptions) {
   const host = document.createElement("div");
-  host.innerHTML = styleOptionsHtml(view, words);
+  host.innerHTML = styleOptionsMarkup(view, words);
   const options = host.querySelector("fieldset[data-style-options]");
   if (!options) {
     return undefined;

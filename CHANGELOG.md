@@ -14,6 +14,15 @@ release across npm, Maven Central and PyPI. 0.1.0, 0.2.0, 0.3.0, 0.4.0 and 0.5.0
 
 - Builder: selecting a component and opening a phone's sheet are faster.
 
+### Fixed
+
+- Builder: the "?" beside a setting on the Print workspace's card has an edge in forced colours (Windows High
+  Contrast), as the inspector's does.
+- Builder: the line under the Form panel's Formulas setting stays in the builder's language after a choice; it
+  turned to English.
+- Builder: a line break an input method asks for while composing a word in a Note on paper no longer writes the
+  note before the word is done, as the inspector's boxes already wait.
+
 ## [0.5.0] - 2026-12-21
 
 ### Added

@@ -96,7 +96,6 @@ export {
   ruleFeedbackHtml,
   ruleFormulaBoxHtml,
   type RulesTabOptions,
-  rulesTabHtml,
   ruleFieldOptions
 } from "./shared/inspector-fields.js";
 export {
@@ -107,12 +106,10 @@ export {
   STYLE_SECTION_IDS,
   hasStyleSections,
   type IdentityPanelOptions,
-  identitySectionHtml,
   type JsonEditView,
   type PropertiesPanelOptions,
   type InspectorPart,
   type ModeSettingsGroupView,
-  modeSettingsSectionHtml,
   propertiesPanelHtml,
   type FormSettingKey,
   type PanelEntry,
@@ -128,7 +125,6 @@ export {
   sectionDrawn,
   sectionSummaryHtml,
   styleOptionRows,
-  styleOptionsHtml,
   type InspectorFooterOptions,
   problemCountText,
   problemText,

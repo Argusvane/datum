@@ -12,6 +12,7 @@ import { kernelRegexRisky } from "../../../core/expressions/compile.js";
 import type { ComponentNode } from "../../../core/schema/types.js";
 import {
   applyBlockers,
+  fieldAt,
   inspectorClashNotes,
   inspectorWarnings,
   type InspectorModel,
@@ -170,20 +171,12 @@ function problemLabel(panel: InspectorInternals, target: string, model: Inspecto
     const key = target.slice("rules:".length);
     if (key.startsWith(FIELD_FORMULA_PREFIX)) {
       const path = key.slice(FIELD_FORMULA_PREFIX.length);
-      return (
-        model?.sections.flatMap((section) => section.fields).find((field) => field.propertyPath === path)?.label ?? path
-      );
+      return fieldAt(model, path)?.label ?? path;
     }
     const descriptor = model ? ruleDescriptorsFor(panel, model.nodeType).find((entry) => entry.key === key) : undefined;
     return panel.words.text("panel.problem.rules", { label: descriptor?.label ?? key });
   }
-  for (const section of model?.sections ?? []) {
-    const field = section.fields.find((entry) => entry.propertyPath === target);
-    if (field) {
-      return field.label;
-    }
-  }
-  return target;
+  return fieldAt(model, target)?.label ?? target;
 }
 
 /** The box a problem is about, in the markup as it stands. */

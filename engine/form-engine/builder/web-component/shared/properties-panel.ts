@@ -1,7 +1,6 @@
 /**
- * The properties panel around the rows: the component tree (which the outline panel draws
- * too), the tabs and sections, the JSON view, the style options, and the Save and Cancel
- * footer.
+ * The properties panel around the rows: the tabs and sections, the JSON view, the style options,
+ * and the Save and Cancel footer; and the component tree the outline panel draws.
  */
 import type {
   InspectorChoice,
@@ -20,7 +19,6 @@ import { PANEL_LOOK_CLASSES, PANEL_LOOK_GROUP } from "../../../render/live/look-
 import { walkTreeView, type NestedTreeNodeView } from "../../tree-editor/nested-tree-view.js";
 import type { ComponentNode } from "../../../core/schema/types.js";
 import type { BuilderIdRow, FormIdentity } from "../../controller/builder-controller.js";
-import { DATA_KEY_PROPERTY } from "../../../core/tree/data-scope.js";
 import type {
   InspectorEntry,
   InspectorEntryTab,
@@ -114,7 +112,7 @@ export function treeTabHtml(view: NestedTreeNodeView, options: TreeTabOptions): 
     <div class="tree-list">${rows.join("")}</div>`;
 }
 
-export type InspectorTab = "properties" | "style" | "rules" | "tree" | "json";
+export type InspectorTab = "properties" | "style" | "rules" | "json";
 
 /**
  * The sections the inspector's Style tab holds: how a component looks —
@@ -132,7 +130,13 @@ export function hasStyleSections(model: InspectorModel | undefined): boolean {
   );
 }
 
-/** What the form-level Identity section renders from; see {@link identitySectionHtml}. */
+/**
+ * What the form-level Identity section renders from: the definition's `id`, `version` and
+ * `schemaVersion` — how a submission envelope, a saved draft and the host's storage name this
+ * form. Not any component's configuration: the properties panel routes the boxes through
+ * `BuilderController.setDraftIdentity`, so Save / Cancel govern them like every other form-root
+ * property. A box left blank keeps its current value on Save.
+ */
 export interface IdentityPanelOptions {
   /** The identity being edited — the form root draft's view of the definition's id and versions. */
   value: FormIdentity;
@@ -146,20 +150,6 @@ const IDENTITY_BOXES = [
   { key: "identity.version", field: "version", label: "identity.version", example: "1.0.0" },
   { key: "identity.schemaVersion", field: "schemaVersion", label: "identity.schemaVersion", example: "1" }
 ] as const satisfies ReadonlyArray<{ key: string; field: keyof FormIdentity; label: BuilderTextKey; example: string }>;
-
-/**
- * The form-level Identity section: the definition's `id`, `version` and `schemaVersion` —
- * how a submission envelope, a saved draft and the host's storage name this form. Not any
- * component's configuration: the properties panel routes the boxes through
- * `BuilderController.setDraftIdentity`, so Save / Cancel govern them like every other
- * form-root property. A box left blank keeps its current value on Save.
- */
-export function identitySectionHtml(options: IdentityPanelOptions, open: boolean, words?: BuilderTextOptions): string {
-  return formSectionHtml("identity", builderText("identity.title", undefined, words), open, [
-    identityLeadHtml(words),
-    ...IDENTITY_BOXES.map((box) => identityBoxHtml(options, box.key, words))
-  ]);
-}
 
 /** The Identity section's line above its boxes, which says what they are for. */
 function identityLeadHtml(words: BuilderTextOptions | undefined): string {
@@ -211,18 +201,12 @@ export interface PropertiesPanelOptions {
    * {@link STYLE_SECTION_IDS} sections, which the Style tab shows. Off, the Field tab has them all.
    */
   splitStyle?: boolean;
-  /** The component tree, rendered as the selectable list on the Tree tab. */
-  treeView: NestedTreeNodeView;
-  /** Component ids the canvas preview is currently hiding. */
-  hiddenIds: ReadonlySet<string>;
   /**
    * What holds the component's Save back (the controller's `problemsOf`, plus what the panel
    * itself could not read, such as an expression that does not parse), each drawn under its
-   * own box. When given, the three single-problem options below are ignored.
+   * own box.
    */
   problems?: ReadonlyArray<{ target: string; message: string }>;
-  /** The pending id's problem alone; see {@link problems}. */
-  idError?: string | undefined;
   /** When false the ID is shown read-only (e.g. the form root). */
   idEditable: boolean;
   /**
@@ -276,8 +260,6 @@ export interface PropertiesPanelOptions {
     }>;
     active: readonly string[];
   };
-  /** The cssClass value's problem alone; see {@link problems}. */
-  cssClassError?: string | undefined;
   /** Advisory note about cssClass entries the binding does not declare. */
   cssClassWarning?: string | undefined;
   /** Whether a long text's row offers the larger text editor ("Open larger"), which the panel then draws. */
@@ -286,8 +268,6 @@ export interface PropertiesPanelOptions {
   requiredRule?: RequiredRuleView | undefined;
   /** The value maps shown whole, by property path; see `FieldRenderContext.openValueMaps`. */
   openValueMaps?: ReadonlySet<string> | undefined;
-  /** The data key's problem alone; see {@link problems}. */
-  dataKeyError?: string | undefined;
   /**
    * Where the selection's answer is stored (`billing.street`, `items[].sku`), shown as a line
    * under its type when it is not simply the id; unset for a component with no place of its own.
@@ -320,7 +300,7 @@ export interface PropertiesPanelOptions {
   identity?: IdentityPanelOptions;
   /**
    * Settings other builder modes add to the form's own, a section per mode after
-   * the form's sections; {@link isRoot} only. See {@link modeSettingsSectionHtml}.
+   * the form's sections; {@link isRoot} only. See {@link ModeSettingsGroupView}.
    */
   modeSettings?: ReadonlyArray<ModeSettingsGroupView>;
   /** The form's formula-error policy (Formulas section); {@link isRoot} on the form's own panel only. */
@@ -448,7 +428,13 @@ export function aboutRowsOf(
   };
 }
 
-/** One mode's rows in the Form panel, as {@link modeSettingsSectionHtml} draws them. */
+/**
+ * One mode's rows in the Form panel: a section under the mode's heading, a select per row
+ * (`data-root-setting` names the setting, drafted on the form root), its description and note —
+ * both read with the select (`aria-describedby`), since what is at stake belongs with the choice —
+ * and a button that opens the mode (`data-root-setting-open`). A read-only row is its label over
+ * its words (`data-root-setting-readonly`), with no control to draft. Nothing without rows.
+ */
 export interface ModeSettingsGroupView {
   /** The mode's id: the section's and the open button's key. */
   mode: string;
@@ -479,27 +465,6 @@ function modeSettingOpenHtml(mode: string, open: { label: string; document?: str
         open.document !== undefined ? ` data-root-setting-document="${esc(open.document)}"` : ""
       }>${esc(open.label)}</button>`
     : "";
-}
-
-/**
- * A mode's settings in the Form panel: a section under the mode's heading, a
- * select per row (`data-root-setting` names the setting, drafted on the form root), its
- * description and note — both read with the select (`aria-describedby`), since what is at stake
- * belongs with the choice — and a button that opens the mode (`data-root-setting-open`). A
- * read-only row is its label over its words (`data-root-setting-readonly`), with no
- * control to draft. Nothing without rows.
- */
-export function modeSettingsSectionHtml(
-  group: ModeSettingsGroupView,
-  open: boolean,
-  words?: BuilderTextOptions
-): string {
-  return modeSectionFrameHtml(
-    group.mode,
-    group.title,
-    open,
-    modeSectionEntries(group).map((entry) => modeEntryHtml(entry, words))
-  );
 }
 
 /** A mode's chosen row; see {@link ModeSettingsGroupView.rows}. */
@@ -706,13 +671,7 @@ export function panelDrawContext(
 ): PanelDrawContext {
   const words = options.words ?? options.rules?.words;
   const problems = new Map<string, string>(
-    (
-      options.problems ?? [
-        ...(options.idError ? [{ target: "id", message: options.idError }] : []),
-        ...(options.cssClassError ? [{ target: "cssClass", message: options.cssClassError }] : []),
-        ...(options.dataKeyError ? [{ target: DATA_KEY_PROPERTY, message: options.dataKeyError }] : [])
-      ]
-    ).map((problem) => [problem.target, problem.message])
+    (options.problems ?? []).map((problem) => [problem.target, problem.message])
   );
   /*
    * The tree owner's notes: under the box each names, when the panel draws that box
@@ -1083,13 +1042,6 @@ export function propertiesPanelHtml(
   options: PropertiesPanelOptions
 ): string {
   const words = options.words ?? options.rules?.words;
-  if (options.tab === "tree") {
-    return treeTabHtml(options.treeView, {
-      selectedId: selectedNode?.id,
-      hiddenIds: options.hiddenIds,
-      words
-    });
-  }
   if (options.tab === "json") {
     if (!selectedNode) {
       return `<p class="empty">${esc(builderText("inspector.selectJson", undefined, words))}</p>`;
@@ -1476,7 +1428,17 @@ function styleOptionBlockHtml(
   return `<fieldset class="style-option-group" data-style-group="${esc(group)}"><legend>${esc(legend)}</legend>${none}${radios.join("")}</fieldset>`;
 }
 
-/** The Style options' set around its blocks, under the tab's legend; nothing without blocks. */
+/**
+ * The Style options' set around its blocks, under the tab's legend; nothing without blocks. The
+ * blocks are the classes the binding declares for this component, by name, as toggles, never a
+ * picker of raw class names. Classes that share a group exclude each other: they are drawn as one
+ * set of radio buttons under a legend, with a "Default" choice first that clears the set (a native
+ * radio group, so the arrow keys move between the choices and the group is one Tab stop). A group
+ * with a single class offered has nothing to exclude and is a toggle. A shared panel look is worded
+ * through the builder's text tables (so a host's translation of the tab reaches it) while the
+ * binding declares it as the shared one; a binding that relabels a look, or declares a class of
+ * its own, is worded as it declares it. Each block is drawn by {@link styleOptionBlockHtml}.
+ */
 function styleOptionsFrameHtml(legend: string, blocks: readonly string[]): string {
   if (blocks.length === 0) {
     return "";
@@ -1485,27 +1447,6 @@ function styleOptionsFrameHtml(legend: string, blocks: readonly string[]): strin
       <legend>${esc(legend)}</legend>
       ${blocks.join("")}
     </fieldset>`;
-}
-
-/**
- * The Style tab's options: the classes the binding declares for this component, by name, as
- * toggles, never a picker of raw class names. Classes that share a group exclude each other: they
- * are drawn as one set of radio buttons under a legend, with a "Default" choice first that clears
- * the set (a native radio group, so the arrow keys move between the choices and the group is one
- * Tab stop). A group with a single class offered has nothing to exclude and is a toggle.
- * A shared panel look is worded through the builder's text tables (so a host's translation of the
- * tab reaches it) while the binding declares it as the shared one; a binding that relabels a look,
- * or declares a class of its own, is worded as it declares it. Each block is drawn by
- * {@link styleOptionBlockHtml}. Nothing when the binding declares none that applies.
- */
-export function styleOptionsHtml(view: PropertiesPanelOptions["styleOptions"], words?: BuilderTextOptions): string {
-  if (!view || view.choices.length === 0) {
-    return "";
-  }
-  return styleOptionsFrameHtml(
-    builderText("inspector.themeOptions", undefined, words),
-    styleOptionBlocks(view.choices).map((block) => styleOptionBlockHtml(block, view.active, words))
-  );
 }
 
 export interface InspectorFooterOptions {

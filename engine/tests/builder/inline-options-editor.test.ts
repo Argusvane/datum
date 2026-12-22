@@ -8,7 +8,6 @@ import {
   propertiesPanelHtml,
   type OptionsEditorView
 } from "../../form-engine/builder/web-component/builder-shared.js";
-import { buildNestedTreeView } from "../../form-engine/builder/tree-editor/nested-tree-view.js";
 import { createDataSourceCapability } from "../../form-engine/core/schema/data-source-capability.js";
 import { createInlineOptionsCapability } from "../../form-engine/core/schema/inline-options.js";
 import { labelCapability, requiredCapability } from "../../form-engine/registry/capabilities/field-capabilities.js";
@@ -102,9 +101,6 @@ describe("the Options row", () => {
       node,
       {
         tab: "properties",
-        treeView: buildNestedTreeView(node),
-        hiddenIds: new Set<string>(),
-        idError: undefined,
         idEditable: true,
         isRoot: false
       }

@@ -67,7 +67,6 @@ import {
   styleOptionRows,
   unsavedChangesPromptHtml,
   optionsEditorHtml,
-  applyTreeIndents,
   OPTIONS_EDITOR_STYLES,
   type TranslationCoverageEntry,
   translationCoverageOf,
@@ -93,6 +92,13 @@ import {
 } from "./formula-settings.js";
 import { ASSISTANTS_CHOICES, assistantsChoiceOf, assistantsDraftValue, assistantsHint } from "./assistants-settings.js";
 import { ANY_MENU_ITEM, menuItemsOf } from "../shared/menu-keys.js";
+import {
+  discardAsksAbout,
+  discardQuestion,
+  discardStands,
+  focusAfterAnswer,
+  type DiscardQuestion
+} from "../shared/discard-question.js";
 import { showBuilderModal } from "../shared/modal-place.js";
 import { findTreeNode, describeDelete, describeUnsavedChanges, type FormulaFunctionsSource } from "./panel-shared.js";
 import { BuilderPanelElement, PANEL_TITLE_STYLES } from "./panel-element.js";
@@ -159,7 +165,7 @@ import {
   subjectDeletable,
   warningsOf
 } from "./inspector-problems.js";
-import { formLoad, hold, type Ticket } from "../../held.js";
+import type { Ticket } from "../../held.js";
 import { bindEdits } from "./inspector-edits.js";
 import { bindClicks } from "./inspector-clicks.js";
 import { bindKeys } from "./inspector-keys.js";
@@ -375,11 +381,10 @@ export class DatumBuilderPropertiesElement extends BuilderPanelElement {
   private pendingDeleteId: string | undefined;
   private deleteHeld: Ticket | undefined;
   /**
-   * The question Escape put over this panel's unapplied changes, while it is up: the subject it
-   * asked about, the control Escape was pressed on (focus goes back there on either answer),
-   * and what it was asked on. Dropped once the draft is gone or either fact moves.
+   * The question Escape put over this panel's unapplied changes, while it is up (see
+   * `DiscardQuestion`). Dropped once the draft is gone or what it was asked on moves.
    */
-  private pendingDiscard: { nodeId: string; focus: FocusedControl | undefined; held: Ticket } | undefined;
+  private pendingDiscard: DiscardQuestion<FocusedControl> | undefined;
   /** Whether the head's ⋯ menu is open. */
   private inspectorMenuOpen = false;
   private promptsElsewhereValue = false;
@@ -1995,7 +2000,7 @@ export class DatumBuilderPropertiesElement extends BuilderPanelElement {
     // The boxes the panel draws: the model without the settings the canvas's binding does not
     // draw. The complete model is what the checks read, as the agent does.
     const completeModel = this.modelOf(committedId);
-    // The outline's view, built once for the title and the properties (a whole-tree build).
+    // The outline's view, built once for the head's name and Escape's question (a whole-tree build).
     let treeViewMemo: NestedTreeNodeView | undefined;
     const isRoot = !!controller && committedId === controller.rootId();
     return {
@@ -2030,7 +2035,7 @@ export class DatumBuilderPropertiesElement extends BuilderPanelElement {
    * the same block above them.
    */
   private bodyHtml(inputs: InspectorBodyInputs, find?: InspectorFindState): string {
-    const { controller, committedId, model, node, treeView, isRoot, problems, hasRules, draftIdentity } = inputs;
+    const { controller, committedId, model, node, isRoot, problems, hasRules, draftIdentity } = inputs;
     const found = find?.found;
     // Read by the parts above the tab (a mode's findings, choices and actions), drawn while a search is.
     this.findShownValue = found !== undefined;
@@ -2069,8 +2074,6 @@ export class DatumBuilderPropertiesElement extends BuilderPanelElement {
                 tab: this.tab,
                 words: this.wordsFor(undefined),
                 splitStyle: this.inspectorTabs().some((entry) => entry.id === "style"),
-                treeView: treeView(),
-                hiddenIds: new Set<string>(),
                 problems,
                 idEditable: !!controller && !isRoot,
                 idRow: this.idRowFor(controller, committedId),
@@ -2145,8 +2148,7 @@ export class DatumBuilderPropertiesElement extends BuilderPanelElement {
                         byName: found.byName,
                         byHelp: found.byHelp,
                         tabs: this.inspectorTabs().filter(
-                          (tab): tab is { id: InspectorEntryTab; label: string } =>
-                            tab.id !== "json" && tab.id !== "tree"
+                          (tab): tab is { id: InspectorEntryTab; label: string } => tab.id !== "json"
                         ),
                         moreOpen:
                           this.findMoreOpen?.words === this.findWords()
@@ -2358,13 +2360,9 @@ export class DatumBuilderPropertiesElement extends BuilderPanelElement {
     const asked = this.pendingDiscard;
     const discarding =
       asked &&
-      !prompt &&
-      !pending &&
       controller &&
       committedId !== undefined &&
-      asked.nodeId === committedId &&
-      asked.held() &&
-      controller.hasPendingChanges(committedId)
+      discardStands(asked, controller, committedId, !!(prompt || pending))
         ? {
             componentId: committedId,
             label: findTreeNode(treeView(), committedId)?.label ?? committedId,
@@ -2375,11 +2373,6 @@ export class DatumBuilderPropertiesElement extends BuilderPanelElement {
       this.pendingDiscard = undefined;
     }
 
-    // No heading on the inspector: the tabs — Properties / Rules / JSON — already say what
-    // the panel is, and the word repeated above them only cost a row. No collapse control
-    // either: a drawer that comes and goes with the selection needs no fold of
-    // its own; the stub below stays for the narrow layout and for a host that folds it. The
-    // Form panel has no tabs, so it gets a head naming what it edits, like the palette's.
     // A structural change to the options editor (a row added, removed or moved) repaints the
     // dialog; its geometry is read back first so a moved or resized window stays where it is.
     captureOptionsFrame(this.internals);
@@ -2395,9 +2388,10 @@ export class DatumBuilderPropertiesElement extends BuilderPanelElement {
     const title =
       node && !isRootPanel ? { name: this.nodeLabel(node, treeView()), type: this.typeLabel(node.type) } : undefined;
     this.noteSheetTitle(isRootPanel ? { name: this.settingsLabel, type: "" } : title);
-    // On a phone the settings sheet's handle row names the component (the shell draws it from
-    // sheetTitle), so the head does not say it again: the ⋯ ends the filter's row instead, or,
-    // with no filter drawn, keeps a row of its own.
+    // The head names what the panel edits: the component's name and type with the ⋯ at the end, or
+    // on the Form panel the form's settings. On a phone the settings sheet's handle row names the
+    // component (the shell draws it from sheetTitle), so the head does not say it again: the ⋯ ends
+    // the filter's row instead, or, with no filter drawn, keeps a row of its own.
     const nameInRow = !isRootPanel && onPhone(this.internals);
     // The filter searches every tab's rows: not drawn in the JSON view, which has none, nor
     // over a subject with too few rows to need one.
@@ -2472,7 +2466,6 @@ export class DatumBuilderPropertiesElement extends BuilderPanelElement {
       view === this.paintedView ? this.root.querySelector<HTMLElement>(".inspector-body")?.scrollTop : undefined;
     this.paintedView = view;
     this.writeMarkup(markup);
-    applyTreeIndents(this.root);
     if (scrollTop) {
       const body = this.root.querySelector<HTMLElement>(".inspector-body");
       if (body) {
@@ -2537,7 +2530,6 @@ export class DatumBuilderPropertiesElement extends BuilderPanelElement {
     body.innerHTML = markup;
     this.syncFindHead(find);
     this.forgetMarkup();
-    applyTreeIndents(body);
     // The body element is kept, so a changed subject or tab is put at the top, where a full paint starts it.
     body.scrollTop = scrollTop ?? 0;
     restoreFocus(this.root, focusSnapshot);
@@ -2649,14 +2641,12 @@ export class DatumBuilderPropertiesElement extends BuilderPanelElement {
    * caret, to give focus back to on either answer.
    */
   private askDiscard(nodeId: string): void {
-    this.pendingDiscard = {
+    this.pendingDiscard = discardQuestion(
       nodeId,
-      focus: captureFocus(this.root),
-      held: hold(
-        formLoad(() => this.ctrl),
-        () => this.subjectId()
-      )
-    };
+      captureFocus(this.root),
+      () => this.ctrl,
+      () => this.subjectId()
+    );
     this.paint();
   }
 
@@ -2669,30 +2659,39 @@ export class DatumBuilderPropertiesElement extends BuilderPanelElement {
   private answerDiscard(discard: boolean): void {
     const asked = this.pendingDiscard;
     this.pendingDiscard = undefined;
-    if (discard && asked && this.ctrl && this.subjectId() === asked.nodeId) {
-      // What goes with the draft on the footer's Discard goes with it here.
-      this.rulesState = emptyRulesState("");
-      this.jsonState = undefined;
-      this.expressionState = emptyExpressionState("");
-      this.ctrl.discardDraft(asked.nodeId);
-    }
-    this.paint();
-    if (discard) {
-      syncBoxesToPainted(this.root);
-      syncRulesToPainted(this.internals);
+    if (discard && asked && discardAsksAbout(asked, this.subjectId())) {
+      // As the footer's Discard does.
+      this.discardSubjectDraft(asked.subjectId);
+    } else {
+      this.paint();
     }
     restoreFocus(this.root, asked?.focus);
     // A control with no key to be found by (a button), or one the discard took away (a rule the
     // draft had turned on): the panel's first tab, else its first control.
-    const active = this.root.activeElement;
-    if (!active || active.closest("dialog")) {
-      const tab = this.root.querySelector<HTMLElement>('.inspector-tablist [role="tab"]');
-      if (tab) {
-        tab.focus();
-      } else {
-        this.focusFirstField();
-      }
-    }
+    focusAfterAnswer(this.root, () => this.focusFirstField());
+  }
+
+  /**
+   * Throws the subject's draft away, for the footer's Discard and Escape's alike, and the working
+   * copies made from it with it. A paint whose markup is the markup already on the page writes
+   * nothing, so what was typed live (a box, a formula box) is put back to what the paint wrote.
+   */
+  private discardSubjectDraft(nodeId: string | undefined): void {
+    this.forgetWorkingCopies();
+    this.ctrl?.discardDraft(nodeId);
+    this.paint();
+    syncBoxesToPainted(this.root);
+    syncRulesToPainted(this.internals);
+  }
+
+  /**
+   * Drops what the tabs keep made from the draft, which goes with it: the Logic tab's rule state,
+   * and the JSON view's and the expression boxes' text, which may hold what never reached the draft.
+   */
+  private forgetWorkingCopies(): void {
+    this.rulesState = emptyRulesState("");
+    this.jsonState = undefined;
+    this.expressionState = emptyExpressionState("");
   }
 
   /**
@@ -2863,7 +2862,7 @@ export class DatumBuilderPropertiesElement extends BuilderPanelElement {
     // The line under the select says what the new choice does, whether or not the panel repaints.
     const hint = this.root.querySelector<HTMLElement>("[data-formula-errors-hint]");
     if (hint) {
-      hint.textContent = formulaErrorsHint(choice);
+      hint.textContent = formulaErrorsHint(choice, this.wordsFor(undefined));
     }
   }
 

@@ -14,10 +14,10 @@ import {
   startMessagesEditor,
   startOptionsEditor
 } from "./inspector-options-dialog.js";
-import { handleFormulaFeedbackClick, handleRulesClick, syncRulesToPainted, waysOf } from "./inspector-rules.js";
+import { handleFormulaFeedbackClick, handleRulesClick, waysOf } from "./inspector-rules.js";
 import { startTextEditor } from "./inspector-text-dialog.js";
-import { emptyExpressionState, emptyRulesState, type InspectorInternals } from "./inspector-shared.js";
-import { syncBoxesToPainted } from "./inspector-focus.js";
+import type { InspectorInternals } from "./inspector-shared.js";
+import { discardAnswerOf } from "../shared/discard-question.js";
 import { placeFindingFocus, FINDING_FOCUS_LIFE_MS } from "./inspector-mode-parts.js";
 import { applyPatternPreset, applyValueMapOrder, applyValueMapStale, fileErrors } from "./inspector-field-edits.js";
 import { panelProblems } from "./inspector-problems.js";
@@ -187,10 +187,8 @@ function onClick(panel: InspectorInternals, event: Event): void {
   const answer = unsavedAnswerOf(target);
   if (answer) {
     if (answer === "discard") {
-      // Working rule state is derived from the draft, so it goes with it (as on Cancel), and
-      // so does the text typed in an expression box.
-      panel.rulesState = emptyRulesState("");
-      panel.expressionState = emptyExpressionState("");
+      // What the tabs keep made from the draft goes with it, as on the footer's Discard.
+      panel.forgetWorkingCopies();
     }
     panel.ctrl?.answerUnsavedChangesPrompt(answer);
     if (answer === "stay") {
@@ -219,12 +217,9 @@ function onClick(panel: InspectorInternals, event: Event): void {
     return;
   }
   // Then Escape's question about the draft.
-  if (target.closest("[data-discard-keep]")) {
-    panel.answerDiscard(false);
-    return;
-  }
-  if (target.closest("[data-discard-confirm]")) {
-    panel.answerDiscard(true);
+  const discardAnswer = discardAnswerOf(target);
+  if (discardAnswer) {
+    panel.answerDiscard(discardAnswer === "discard");
     return;
   }
 
@@ -291,15 +286,7 @@ function onClick(panel: InspectorInternals, event: Event): void {
     return;
   }
   if (target.closest("[data-inspector-cancel]")) {
-    // Working rule state is derived from the draft, so it goes with it — and the JSON
-    // view's text and the expression boxes' text, which may hold what never reached the draft.
-    panel.rulesState = emptyRulesState("");
-    panel.jsonState = undefined;
-    panel.expressionState = emptyExpressionState("");
-    panel.ctrl?.discardDraft(panel.subjectId());
-    panel.paint();
-    syncBoxesToPainted(panel.root);
-    syncRulesToPainted(panel);
+    panel.discardSubjectDraft(panel.subjectId());
     return;
   }
   if (target.closest("[data-inspector-delete]")) {

@@ -116,8 +116,6 @@ describe("the shared panels' words (builder-shared)", () => {
     expect(
       propertiesPanelHtml(undefined, undefined, {
         tab: "properties",
-        treeView: view as never,
-        hiddenIds: new Set(),
         idEditable: true,
         isRoot: false
       })
@@ -125,8 +123,6 @@ describe("the shared panels' words (builder-shared)", () => {
     expect(
       propertiesPanelHtml(undefined, undefined, {
         tab: "properties",
-        treeView: view as never,
-        hiddenIds: new Set(),
         idEditable: true,
         isRoot: false,
         words: fr({ "inspector.selectProperties": "Choisissez un composant." })

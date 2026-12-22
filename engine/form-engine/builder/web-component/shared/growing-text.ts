@@ -45,11 +45,6 @@ export function refusesLineBreaks(target: EventTarget | null): target is HTMLTex
   return isWrappingText(target) || (target instanceof HTMLTextAreaElement && target.dataset.textKind === "line");
 }
 
-/** Whether `target` is a growing box of source text, a box of several lines. */
-export function isSourceText(target: EventTarget | null): target is HTMLTextAreaElement {
-  return target instanceof HTMLTextAreaElement && target.dataset.textKind === "source";
-}
-
 /** Whether a `beforeinput` asks for a new line: Enter, Shift+Enter, or a phone keyboard's return. */
 export function asksForLineBreak(event: Event): boolean {
   const type = (event as InputEvent).inputType;
