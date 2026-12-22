@@ -210,7 +210,7 @@ describe("the Languages workspace in <datum-form-builder>", () => {
 describe("the options dialog at short heights", () => {
   it("tightens the tools and keeps the grid a scrolling region of its own under 700px of height", async () => {
     const { OPTIONS_EDITOR_STYLES } =
-      await import("../../../engine/form-engine/builder/web-component/builder-shared.js");
+      await import("../../../engine/form-engine/builder/web-component/shared/options-editor-styles.js");
     expect(OPTIONS_EDITOR_STYLES).toMatch(
       /@media \(max-height: 700px\) \{[^@]*\.db-options-scroll \{ min-height: 180px; \}/
     );

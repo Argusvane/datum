@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 
 import { buildInspectorModel } from "../../form-engine/builder/property-editor/inspector-model.js";
-import { optionsEditorHtml, type OptionsEditorView } from "../../form-engine/builder/web-component/builder-shared.js";
+import type { OptionsEditorView } from "../../form-engine/builder/web-component/builder-shared.js";
+import { optionsEditorHtml } from "../../form-engine/builder/web-component/shared/dialog-markup.js";
 import {
   labelCapability,
   lengthCapability,

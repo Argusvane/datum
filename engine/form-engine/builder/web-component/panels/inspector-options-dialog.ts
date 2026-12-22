@@ -4,9 +4,12 @@
  * one edit, with the discard prompt and the dialog's frame (dragged, maximized), both of which the
  * larger text editor (inspector-text-dialog.ts) shares. The inspector draws and binds these,
  * handing itself over as an {@link InspectorInternals}; the state they keep is the inspector's.
+ * Part of the dialogs' lazy chunk (inspector-dialogs.ts), which the inspector loads the first time
+ * one is opened (inspector-dialogs-loader.ts).
  */
 import { BuilderController } from "../../controller/builder-controller.js";
-import { builderText, type BuilderTextOptions } from "../../logic/builder-texts.js";
+import type { BuilderTextOptions, BuilderWords } from "../../logic/builder-texts.js";
+import { areaWords, builderText } from "./inspector-dialogs-texts-en.js";
 import { resolveLocalizedText } from "../../../core/localization/localized-text.js";
 import {
   MAX_IMPORTED_OPTIONS,
@@ -16,13 +19,13 @@ import {
 } from "../../../core/schema/inline-options.js";
 import { fieldAt, storedMessages, type InspectorField } from "../../property-editor/inspector-model.js";
 import {
-  optionsRowHasText,
   type OptionsEditorFrame,
   type OptionsEditorRow,
   type OptionsEditorSuggestionGroup,
   type OptionsEditorView,
   esc
 } from "../builder-shared.js";
+import { optionsRowHasText } from "../shared/dialog-markup.js";
 import { applyDialogFrame, beginDialogDrag, captureDialogFrame, openDialogModally } from "../shared/dialog-frame.js";
 import { showBuilderModal } from "../shared/modal-place.js";
 import type { InspectorInternals } from "./inspector-shared.js";
@@ -30,6 +33,11 @@ import { captureFocus, restoreFocus } from "./inspector-focus.js";
 import { closeTextEditor, finishTextEditor, textEditorChanged } from "./inspector-text-dialog.js";
 import { canonicalJson, isRecord } from "../../../core/util/values.js";
 import { formLoad, hold } from "../../held.js";
+
+/** The panel's words (its locale and the host's catalog), reading the dialogs' English too. */
+function dialogWords(panel: InspectorInternals): BuilderWords {
+  return areaWords(panel.words);
+}
 
 /** A component's label as the panel names it: the string it stores, "" when it is not text. */
 function labelText(value: unknown): string {
@@ -147,17 +155,17 @@ export function optionsDiscardHtml(panel: InspectorInternals): string {
   }
   // A list says how many of its rows changed; a text is one change, and is named as one.
   const [title, body] = panel.textEditor
-    ? [panel.words.text("confirm.discard.title"), panel.words.text("textEditor.discard.body")]
+    ? [dialogWords(panel).text("confirm.discard.title"), dialogWords(panel).text("textEditor.discard.body")]
     : [
-        panel.words.plural("optionsEditor.discard.title", pending.count),
-        panel.words.text("optionsEditor.discard.body")
+        dialogWords(panel).plural("optionsEditor.discard.title", pending.count),
+        dialogWords(panel).text("optionsEditor.discard.body")
       ];
   return `<dialog class="db-confirm" role="alertdialog" aria-labelledby="options-discard-title" aria-describedby="options-discard-body" data-options-discard-prompt>
       <h4 id="options-discard-title">${esc(title)}</h4>
       <p id="options-discard-body">${esc(body)}</p>
       <div class="db-confirm-actions">
-        <button type="button" class="btn" data-options-discard-keep autofocus>${esc(panel.words.text("optionsEditor.discard.keep"))}</button>
-        <button type="button" class="btn danger" data-options-discard-confirm>${esc(panel.words.text("common.discard"))}</button>
+        <button type="button" class="btn" data-options-discard-keep autofocus>${esc(dialogWords(panel).text("optionsEditor.discard.keep"))}</button>
+        <button type="button" class="btn danger" data-options-discard-confirm>${esc(dialogWords(panel).text("common.discard"))}</button>
       </div>
     </dialog>`;
 }
@@ -224,7 +232,7 @@ export function startOptionsEditor(panel: InspectorInternals, path: string): voi
   panel.optionsEditor = {
     nodeId,
     path,
-    title: panel.words.text("optionsEditor.titleOptions", { name: label && label.length > 0 ? label : nodeId }),
+    title: dialogWords(panel).text("optionsEditor.titleOptions", { name: label && label.length > 0 ? label : nodeId }),
     rows,
     opened: structuredClone(rows),
     held: hold(
@@ -303,7 +311,7 @@ export function startMessagesEditor(panel: InspectorInternals, path: string): vo
   panel.optionsDiscard = undefined;
   let name: string;
   if (isRoot) {
-    name = panel.words.text("shell.panel.form.short");
+    name = dialogWords(panel).text("shell.panel.form.short");
   } else if (label && label.length > 0) {
     name = label;
   } else {
@@ -313,7 +321,7 @@ export function startMessagesEditor(panel: InspectorInternals, path: string): vo
     nodeId,
     kind: "messages",
     path,
-    title: panel.words.text("optionsEditor.titleMessages", { name }),
+    title: dialogWords(panel).text("optionsEditor.titleMessages", { name }),
     rows,
     opened: structuredClone(rows),
     held: hold(
@@ -476,14 +484,14 @@ export function addOptionRow(panel: InspectorInternals): void {
   const messages = editor.kind === "messages";
   const key = editor.newValue.trim();
   if (key.length === 0) {
-    editor.error = panel.words.text(messages ? "optionsEditor.err.enterCode" : "optionsEditor.err.enterKey");
+    editor.error = dialogWords(panel).text(messages ? "optionsEditor.err.enterCode" : "optionsEditor.err.enterKey");
     panel.paint();
     return;
   }
   if (editor.rows.some((row) => row.value.trim() === key)) {
     editor.error = messages
-      ? panel.words.text("optionsEditor.err.codeHasMessage", { code: key })
-      : panel.words.text("optionsEditor.err.keyExists", { key });
+      ? dialogWords(panel).text("optionsEditor.err.codeHasMessage", { code: key })
+      : dialogWords(panel).text("optionsEditor.err.keyExists", { key });
     panel.paint();
     return;
   }
@@ -564,13 +572,13 @@ function takePendingOptionRow(
   }
   if (editor.kind === "messages") {
     if (key.length === 0) {
-      return { message: panel.words.text("optionsEditor.err.enterCode"), box: "value" };
+      return { message: dialogWords(panel).text("optionsEditor.err.enterCode"), box: "value" };
     }
     if (editor.rows.some((row) => row.value.trim() === key)) {
-      return { message: panel.words.text("optionsEditor.err.codeHasMessage", { code: key }), box: "value" };
+      return { message: dialogWords(panel).text("optionsEditor.err.codeHasMessage", { code: key }), box: "value" };
     }
     if (label.length === 0) {
-      return { message: panel.words.text("optionsEditor.err.messageEmpty", { code: key }), box: "label" };
+      return { message: dialogWords(panel).text("optionsEditor.err.messageEmpty", { code: key }), box: "label" };
     }
     editor.rows.push({ value: key, label });
     editor.newValue = "";
@@ -579,13 +587,13 @@ function takePendingOptionRow(
   }
   if (label.length === 0) {
     return {
-      message: panel.words.text("optionsEditor.err.rowUnfinished", { n: editor.rows.length + 1 }),
+      message: dialogWords(panel).text("optionsEditor.err.rowUnfinished", { n: editor.rows.length + 1 }),
       box: "label"
     };
   }
   const taken = new Set(editor.rows.map((row) => row.value.trim()));
   if (key.length > 0 && taken.has(key)) {
-    return { message: panel.words.text("optionsEditor.err.keyExists", { key }), box: "value" };
+    return { message: dialogWords(panel).text("optionsEditor.err.keyExists", { key }), box: "value" };
   }
   editor.rows.push({ value: key.length > 0 ? key : optionKeyFromLabel(label, taken), label });
   editor.newValue = "";
@@ -609,7 +617,7 @@ export function pasteOptionList(panel: InspectorInternals, lines: readonly strin
     editor.newLabel = "";
   }
   if (editor.rows.length + lines.length > MAX_IMPORTED_OPTIONS) {
-    editor.error = panel.words.text("optionsEditor.err.tooMany", { max: MAX_IMPORTED_OPTIONS });
+    editor.error = dialogWords(panel).text("optionsEditor.err.tooMany", { max: MAX_IMPORTED_OPTIONS });
     panel.paint();
     return;
   }
@@ -682,7 +690,7 @@ function exportOptions(panel: InspectorInternals): void {
     return;
   }
   if (typeof URL.createObjectURL !== "function") {
-    editor.error = panel.words.text("optionsEditor.err.downloads");
+    editor.error = dialogWords(panel).text("optionsEditor.err.downloads");
     panel.paint();
     return;
   }
@@ -706,7 +714,10 @@ export function importOptions(panel: InspectorInternals, files: FileList | null)
   const tooLarge = (): void => {
     const current = panel.optionsEditor;
     if (current) {
-      current.error = panel.words.text("optionsEditor.err.tooLarge", { file: file.name, max: MAX_IMPORTED_OPTIONS });
+      current.error = dialogWords(panel).text("optionsEditor.err.tooLarge", {
+        file: file.name,
+        max: MAX_IMPORTED_OPTIONS
+      });
       panel.paint();
     }
   };
@@ -730,7 +741,7 @@ export function importOptions(panel: InspectorInternals, files: FileList | null)
     try {
       parsed = JSON.parse(String(reader.result));
     } catch {
-      current.error = panel.words.text("optionsEditor.err.notJson", { file: file.name });
+      current.error = dialogWords(panel).text("optionsEditor.err.notJson", { file: file.name });
       panel.paint();
       return;
     }
@@ -749,7 +760,7 @@ export function importOptions(panel: InspectorInternals, files: FileList | null)
       const catalog = storedMessages(parsed);
       const isMap = !!parsed && typeof parsed === "object" && !Array.isArray(parsed);
       if (!isMap || (Object.keys(parsed as object).length > 0 && Object.keys(catalog).length === 0)) {
-        current.error = panel.words.text("optionsEditor.err.notMessages", { file: file.name });
+        current.error = dialogWords(panel).text("optionsEditor.err.notMessages", { file: file.name });
         panel.paint();
         return;
       }
@@ -760,7 +771,7 @@ export function importOptions(panel: InspectorInternals, files: FileList | null)
     }
     const options = parseInlineOptions(parsed);
     if (!Array.isArray(parsed) || (parsed.length > 0 && options.length === 0)) {
-      current.error = panel.words.text("optionsEditor.err.notOptions", { file: file.name });
+      current.error = dialogWords(panel).text("optionsEditor.err.notOptions", { file: file.name });
       panel.paint();
       return;
     }
@@ -772,7 +783,7 @@ export function importOptions(panel: InspectorInternals, files: FileList | null)
   reader.onerror = () => {
     const current = panel.optionsEditor;
     if (current) {
-      current.error = panel.words.text("optionsEditor.err.unreadable", { file: file.name });
+      current.error = dialogWords(panel).text("optionsEditor.err.unreadable", { file: file.name });
       panel.paint();
     }
   };

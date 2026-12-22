@@ -13,6 +13,9 @@ describe("builder texts template", () => {
     expect(template.fr?.["logic.group.form"]).toBe("This form");
     // The Move to... dialog's words are in the translator's template (they are keys of BuilderTextKey).
     expect(template.fr?.["move.title"]).toBe("Move “{name}”");
+    // So are the inspector dialogs', which load with those dialogs.
+    expect(template.fr?.["optionsEditor.discard.keep"]).toBe("Keep editing");
+    expect(template.fr?.["textEditor.done"]).toBe("Done");
     expect(template.fr?.["components.skip"]).toBe("Skip to canvas");
     expect(Object.keys(builderTextsTemplate())).toEqual(["xx"]);
   });

@@ -74,7 +74,7 @@ const form = (): ComponentNode =>
     }
   }) as ComponentNode;
 
-function openOptions(): ShadowRoot {
+async function openOptions(): Promise<ShadowRoot> {
   const controller = new BuilderController({ initialRoot: form(), componentDefinitions: AGENT_BUILDER_DEFINITIONS });
   const panel = document.createElement(DATUM_BUILDER_PROPERTIES_TAG) as DatumBuilderPropertiesElement;
   panel.controller = controller;
@@ -82,12 +82,14 @@ function openOptions(): ShadowRoot {
   controller.select("answer");
   const root = panel.shadowRoot!;
   root.querySelector<HTMLElement>("[data-options-edit]")!.click();
+  // The dialogs are a lazy chunk: the first open waits for it (before the test fakes the timers).
+  await vi.waitFor(() => expect(root.querySelector("dialog[data-options-dialog]")).not.toBeNull(), { timeout: 5000 });
   return root;
 }
 
 describe("the options editor's Export", () => {
-  it("revokes the download's URL a second after the click, not during it", () => {
-    const root = openOptions();
+  it("revokes the download's URL a second after the click, not during it", async () => {
+    const root = await openOptions();
     vi.useFakeTimers();
     root.querySelector<HTMLElement>("[data-options-export]")!.click();
     expect(downloads).toEqual(["options.json"]);

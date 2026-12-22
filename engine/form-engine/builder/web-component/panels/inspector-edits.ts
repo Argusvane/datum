@@ -7,14 +7,13 @@
  */
 import { parseExpressionJson } from "../../property-editor/rules-model.js";
 import { PATTERN_PRESET_PATH } from "../../property-editor/inspector-model.js";
-import { handleOptionsInput, importOptions, pasteOptionList } from "./inspector-options-dialog.js";
+import { loadedDialogs } from "./inspector-dialogs-loader.js";
 import { commitFormulaEdit, handleRulesEdit } from "./inspector-rules.js";
 import { numberBoxValue, type InspectorInternals } from "./inspector-shared.js";
 import { focusOf } from "./inspector-focus.js";
 import { applyJsonEdit } from "./inspector-json.js";
 import { followGrowingText, pasteOnOneLine } from "../shared/growing-text.js";
 import { followChoice, followTextLength } from "../shared/inspector-fields.js";
-import { handleTextEditorInput } from "./inspector-text-dialog.js";
 import { applyFileChoice, applyFileEdit, applyPatternPreset, applyValueMapEdit } from "./inspector-field-edits.js";
 
 /**
@@ -209,12 +208,16 @@ export function bindEdits(panel: InspectorInternals): void {
   });
 
   // The options editor: typing edits its working copy in place; choosing a file imports one. The
-  // larger text editor's box likewise.
+  // larger text editor's box likewise. Only the dialogs' chunk opens one, so with a dialog up it is in.
   panel.root.addEventListener("input", (event) => {
+    const dialogs = loadedDialogs();
+    if (!dialogs) {
+      return;
+    }
     const target = event.target as Element;
-    handleTextEditorInput(panel, target);
+    dialogs.handleTextEditorInput(panel, target);
     if (panel.optionsEditor && target instanceof HTMLInputElement) {
-      handleOptionsInput(panel, target);
+      dialogs.handleOptionsInput(panel, target);
     }
   });
   // A list pasted into an option's key or label box, or into the add row, is one option per
@@ -222,7 +225,14 @@ export function bindEdits(panel: InspectorInternals): void {
   panel.root.addEventListener("paste", (event) => {
     const target = event.target;
     const editor = panel.optionsEditor;
-    if (!editor || editor.kind === "messages" || panel.optionsDiscard || !(target instanceof HTMLInputElement)) {
+    const dialogs = loadedDialogs();
+    if (
+      !editor ||
+      !dialogs ||
+      editor.kind === "messages" ||
+      panel.optionsDiscard ||
+      !(target instanceof HTMLInputElement)
+    ) {
       return;
     }
     const part = target.dataset.optionPart;
@@ -240,7 +250,7 @@ export function bindEdits(panel: InspectorInternals): void {
       return;
     }
     event.preventDefault();
-    pasteOptionList(panel, lines, inAddRow ? undefined : Number(row));
+    dialogs.pasteOptionList(panel, lines, inAddRow ? undefined : Number(row));
   });
   panel.root.addEventListener("change", (event) => {
     const target = event.target as Element;
@@ -249,8 +259,14 @@ export function bindEdits(panel: InspectorInternals): void {
       panel.modeChoicesValue.find((choice) => choice.id === target.dataset.modeChoice)?.choose(target.value);
       return;
     }
-    if (panel.optionsEditor && target instanceof HTMLInputElement && target.dataset.optionsFile !== undefined) {
-      importOptions(panel, target.files);
+    const dialogs = loadedDialogs();
+    if (
+      dialogs &&
+      panel.optionsEditor &&
+      target instanceof HTMLInputElement &&
+      target.dataset.optionsFile !== undefined
+    ) {
+      dialogs.importOptions(panel, target.files);
       // Reset so choosing the same file again still fires a change event.
       target.value = "";
     }

@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { BuilderController } from "../../form-engine/builder/controller/builder-controller.js";
 import {
@@ -40,7 +40,11 @@ const form = (): ComponentNode =>
 const controllerOf = (): BuilderController =>
   new BuilderController({ initialRoot: form(), componentDefinitions: AGENT_BUILDER_DEFINITIONS });
 
-function openOptions(): { a: BuilderController; panel: DatumBuilderPropertiesElement; root: ShadowRoot } {
+async function openOptions(): Promise<{
+  a: BuilderController;
+  panel: DatumBuilderPropertiesElement;
+  root: ShadowRoot;
+}> {
   const a = controllerOf();
   const panel = document.createElement(DATUM_BUILDER_PROPERTIES_TAG) as DatumBuilderPropertiesElement;
   panel.controller = a;
@@ -48,6 +52,8 @@ function openOptions(): { a: BuilderController; panel: DatumBuilderPropertiesEle
   a.select("answer");
   const root = panel.shadowRoot!;
   root.querySelector<HTMLElement>("[data-options-edit]")!.click();
+  // The dialogs are a lazy chunk: the first open waits for it.
+  await vi.waitFor(() => expect(root.querySelector("dialog[data-options-dialog]")).not.toBeNull(), { timeout: 5000 });
   const label = root.querySelector<HTMLInputElement>('[data-option-row="0"][data-option-part="label"]')!;
   label.value = "YES EDITED";
   label.dispatchEvent(new Event("input", { bubbles: true, composed: true }));
@@ -55,8 +61,8 @@ function openOptions(): { a: BuilderController; panel: DatumBuilderPropertiesEle
 }
 
 describe("the Options dialog across a controller switch", () => {
-  it("closes when the panel is handed another controller, and writes into neither document", () => {
-    const { a, panel, root } = openOptions();
+  it("closes when the panel is handed another controller, and writes into neither document", async () => {
+    const { a, panel, root } = await openOptions();
     const apply = root.querySelector<HTMLElement>("[data-options-apply]")!;
     const b = controllerOf();
     b.select("answer");
@@ -67,8 +73,8 @@ describe("the Options dialog across a controller switch", () => {
     expect(a.getProperty("answer", "options")).toEqual(OPTIONS);
   });
 
-  it("drops the dialog even when the switch comes while the panel cannot paint", () => {
-    const { a, panel, root } = openOptions();
+  it("drops the dialog even when the switch comes while the panel cannot paint", async () => {
+    const { a, panel, root } = await openOptions();
     const apply = root.querySelector<HTMLElement>("[data-options-apply]")!;
     const b = controllerOf();
     b.select("answer");

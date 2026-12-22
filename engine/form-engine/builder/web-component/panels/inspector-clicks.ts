@@ -8,14 +8,8 @@ import type { InspectorTab } from "../builder-shared.js";
 import { unsavedAnswerOf } from "../builder-shared.js";
 import type { BuilderOpenModeDetail } from "../shell/builder-modes.js";
 import { removesReferences, type BuilderOpenPanelDetail } from "./panel-shared.js";
-import {
-  beginOptionsDrag,
-  handleOptionsClick,
-  startMessagesEditor,
-  startOptionsEditor
-} from "./inspector-options-dialog.js";
+import { loadedDialogs, openDialog } from "./inspector-dialogs-loader.js";
 import { handleFormulaFeedbackClick, handleRulesClick, waysOf } from "./inspector-rules.js";
-import { startTextEditor } from "./inspector-text-dialog.js";
 import type { InspectorInternals } from "./inspector-shared.js";
 import { discardAnswerOf } from "../shared/discard-question.js";
 import { placeFindingFocus, FINDING_FOCUS_LIFE_MS } from "./inspector-mode-parts.js";
@@ -36,7 +30,7 @@ function onClick(panel: InspectorInternals, event: Event): void {
 
   // The options editor and the larger text editor are modal while one is up, so its controls are
   // the only clicks that can arrive; the row that opens it is the one click that can arrive before.
-  if (handleOptionsClick(panel, target)) {
+  if (loadedDialogs()?.handleOptionsClick(panel, target)) {
     return;
   }
   // The pointer line under a component's texts: the shell opens the
@@ -115,20 +109,21 @@ function onClick(panel: InspectorInternals, event: Event): void {
     rows()[shown]?.focus();
     return;
   }
+  // The dialogs are a lazy chunk: the first press waits for it (inspector-dialogs-loader.ts).
   const editOptions = target.closest<HTMLElement>("[data-options-edit]")?.dataset.optionsEdit;
   if (editOptions) {
-    startOptionsEditor(panel, editOptions);
+    void openDialog(panel, (dialogs) => dialogs.startOptionsEditor(panel, editOptions));
     return;
   }
   const editMessages = target.closest<HTMLElement>("[data-messages-edit]")?.dataset.messagesEdit;
   if (editMessages) {
-    startMessagesEditor(panel, editMessages);
+    void openDialog(panel, (dialogs) => dialogs.startMessagesEditor(panel, editMessages));
     return;
   }
   // "Open larger" under a long text: the same text in a dialog's one large box.
   const openLarger = target.closest<HTMLElement>("[data-open-larger]")?.dataset.openLarger;
   if (openLarger) {
-    startTextEditor(panel, openLarger);
+    void openDialog(panel, (dialogs) => dialogs.startTextEditor(panel, openLarger));
     return;
   }
   // A `file` control: Choose… opens the row's hidden picker; Remove clears the property.
@@ -394,7 +389,7 @@ export function bindClicks(panel: InspectorInternals): void {
   panel.root.addEventListener("pointerdown", (event) => {
     const handle = (event.target as Partial<Element> | null)?.closest?.<HTMLElement>("[data-options-drag]");
     if (handle) {
-      beginOptionsDrag(panel, event as PointerEvent, handle);
+      loadedDialogs()?.beginOptionsDrag(panel, event as PointerEvent, handle);
     }
   });
 

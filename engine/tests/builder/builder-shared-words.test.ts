@@ -3,13 +3,13 @@ import { describe, expect, it } from "vitest";
 import {
   deleteConfirmHtml,
   inspectorFooterHtml,
-  optionsEditorHtml,
   paletteGroupsHtml,
   problemCountText,
   propertiesPanelHtml,
   treeTabHtml,
   unsavedChangesPromptHtml
 } from "../../form-engine/builder/web-component/builder-shared.js";
+import { optionsEditorHtml } from "../../form-engine/builder/web-component/shared/dialog-markup.js";
 import type { BuilderTextOptions } from "../../form-engine/builder/logic/builder-texts.js";
 
 /** One overridden key in French: a catalog reaches every sentence a function draws. */
