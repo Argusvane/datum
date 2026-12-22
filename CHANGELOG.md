@@ -13,6 +13,8 @@ release across npm, Maven Central and PyPI. 0.1.0, 0.2.0, 0.3.0, 0.4.0 and 0.5.0
 ### Changed
 
 - Builder: selecting a component and opening a phone's sheet are faster.
+- The bundles are smaller: the CSS inside them is written more compactly (about 2.2 KB gzip off `datum-builder.js`
+  and its core, 0.4 KB off `datum-form.js` and its core).
 
 ### Fixed
 

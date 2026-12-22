@@ -1098,6 +1098,13 @@ jobs:
         run: npm run visual -- --check
         working-directory: packages/datum
 
+      # The build compacts the CSS in the engine's template literals (scripts/strip-css-literals.ts):
+      # each literal it rewrites is parsed as written and as compacted in Chromium, and the rules must
+      # read the same.
+      - name: Check the CSS compaction keeps every rule
+        run: npm run css-literals:browser
+        working-directory: packages/datum
+
       - name: Keep the captures
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
