@@ -151,6 +151,11 @@ See [Building a form](/building-a-form#the-inspector) for what Apply and Discard
 | Formula box, several lines | Enter | Starts a new line, indented under `then` and `else`. Leaving the box applies the formula. |
 | Formula box, plain-text fallback | Ctrl+Enter | Applies, in a box of several lines. |
 | Formula box | Tab | Accepts the highlighted suggestion. |
+| Formula box's Field, Function and Helpers buttons | Enter, Space | Open the menu with the first item in focus. |
+| | Down, Up | Open the menu with the first or last item in focus. |
+| Their menus | Down, Up, Home, End | Move between items, wrapping. |
+| | Escape | Close the menu and return to its button. |
+| | Tab | Close the menu and go on from its button. |
 | Test editor | Enter | Starts a new line at the same indent, and two spaces under a `test` header. |
 | | Ctrl+Enter | Applies the test. |
 | | Tab | Accepts the highlighted suggestion. |

@@ -506,6 +506,48 @@ describe("the formula editor", () => {
     expect(menu.querySelector(".f-mi .f-sub")!.textContent).toBe("not(empty(…))");
   });
 
+  it("opens, walks and leaves the helper menus from the keyboard, and keeps the box's focus on a pointer press", () => {
+    const editor = mount({ text: "" });
+    editor.focus();
+    const root = editor.dom.getRootNode() as Document | ShadowRoot;
+    const button = (name: string): HTMLButtonElement =>
+      editor.dom.querySelector<HTMLButtonElement>(`.help[data-action="${name}"]`)!;
+    const menu = editor.dom.querySelector<HTMLElement>(".f-menu")!;
+    const items = (): HTMLElement[] => [...menu.querySelectorAll<HTMLElement>(".f-mi")];
+    // A pointer press (detail 1) leaves focus where it was.
+    button("field").dispatchEvent(new MouseEvent("click", { bubbles: true, detail: 1 }));
+    expect(menu.hidden).toBe(false);
+    expect(root.activeElement).not.toBe(items()[0]);
+    key(button("field"), "Escape");
+    expect(menu.hidden).toBe(true);
+    // ArrowDown on the button opens the menu on its first item, ArrowUp on its last.
+    button("field").focus();
+    key(button("field"), "ArrowDown");
+    expect(button("field").getAttribute("aria-expanded")).toBe("true");
+    expect(root.activeElement).toBe(items()[0]);
+    key(items()[0]!, "End");
+    expect(root.activeElement).toBe(items().at(-1));
+    key(items().at(-1)!, "ArrowDown");
+    expect(root.activeElement).toBe(items()[0]);
+    key(items()[0]!, "Home");
+    expect(root.activeElement).toBe(items()[0]);
+    // Tab closes the menu and goes on from the button.
+    key(items()[0]!, "Tab");
+    expect(menu.hidden).toBe(true);
+    expect(button("field").getAttribute("aria-expanded")).toBe("false");
+    expect(root.activeElement).toBe(button("field"));
+    // Escape from the button closes an open menu; ArrowUp opens another on its last item.
+    button("function").dispatchEvent(new MouseEvent("click", { bubbles: true, detail: 0 }));
+    expect(root.activeElement).toBe(items()[0]);
+    button("function").focus();
+    key(button("function"), "Escape");
+    expect(menu.hidden).toBe(true);
+    key(button("helpers"), "ArrowUp");
+    expect(root.activeElement).toBe(items().at(-1));
+    key(button("helpers"), "Tab");
+    expect(menu.hidden).toBe(true);
+  });
+
   it("carries lint warnings among the mounted box's problems, in text order", () => {
     const editor = mount({ text: "employees in [9..1] and 0.3 = score + 1" });
     const kinds = editor.getState().problems.map((problem) => problem.kind);
