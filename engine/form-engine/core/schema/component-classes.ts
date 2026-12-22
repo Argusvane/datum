@@ -52,8 +52,3 @@ export function readComponentClassNames(configuration: unknown): string[] {
   }
   return out;
 }
-
-/** `base` plus any configured classes, ready for a `class="..."` attribute. */
-export function withComponentClasses(base: string, classNames: readonly string[]): string {
-  return classNames.length === 0 ? base : `${base} ${classNames.join(" ")}`;
-}

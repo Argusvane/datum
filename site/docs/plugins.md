@@ -53,8 +53,8 @@ A hook is a function in a list under its name. Hooks from the host's own code ru
 
 | Hook | Runs | Receives | A throw |
 |---|---|---|---|
-| `beforeValidation` | Before every validation run: one field's check or the whole form's. | `{ values, validationContext }` | Propagates to the caller. |
-| `afterValidation` | After a validation run. | `{ values, validationContext, result }` | Propagates. It cannot change the result. |
+| `beforeValidation` | Before the whole form is checked, or the step or journey page that Continue checks. Not before the check of one field as the person leaves it. | `{ values, validationContext }` | Propagates to the caller. |
+| `afterValidation` | After such a check, and not after the check of one field either. | `{ values, validationContext, result }` | Propagates. It cannot change the result. |
 | `beforeSubmit` | When a submission starts, before the values are transformed or sent. | `{ values, modeId, agent? }` | Stops the submission. The form returns to idle and can be sent again. |
 | `transformValues` | After `beforeSubmit`, in order. | The values; returns the values to submit. | Stops the submission, as above. |
 | `afterSubmit` | After the submission is accepted and the submission handlers have run. | `{ values, modeId, submissionId, agent? }` | Propagates to the caller. |

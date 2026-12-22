@@ -89,3 +89,18 @@ export function collectNodes(root: ComponentNode): ComponentNode[] {
   });
   return nodes;
 }
+
+/**
+ * Every node of the tree by id, a repeated id naming its first node in document order as
+ * {@link findNode} does: for a reader that looks many nodes up, where a walk for each costs the
+ * square of the form's size.
+ */
+export function firstNodesById(root: ComponentNode): ReadonlyMap<string, ComponentNode> {
+  const nodes = new Map<string, ComponentNode>();
+  walkNodes(root, (node) => {
+    if (!nodes.has(node.id)) {
+      nodes.set(node.id, node);
+    }
+  });
+  return nodes;
+}

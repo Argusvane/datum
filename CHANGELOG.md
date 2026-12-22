@@ -19,6 +19,7 @@ release across npm, Maven Central and PyPI. 0.1.0, 0.2.0, 0.3.0, 0.4.0 and 0.5.0
   7.4 KB gzip off `datum-builder.js` and its core). A host hears a `datum-error` (`file.unavailable`) when they do not load.
 - Builder: it loads less up front: the texts only the Header & footer panel, the PDF and Journeys modes and the quick add
   use load with them (about 2.9 KB gzip off `datum-builder.js` and its core). Their keys are unchanged.
+- Form: typing in a very long form is faster, most of all when the page gives it `dataSources`.
 
 ### Fixed
 
@@ -46,6 +47,16 @@ release across npm, Maven Central and PyPI. 0.1.0, 0.2.0, 0.3.0, 0.4.0 and 0.5.0
   `datum.host.time_zone`.
 - Spring Boot and FastAPI: a PDF prints a design system's or a plugin's field as the field it is based on (a
   `gcds-checkbox` as a checkbox). It printed the bare value.
+- Form: a field whose own type is mapped to `file`, by the definition's `kinds` or by the design system's, takes files
+  as a `file` field does; before, it took none, so a required one could never be sent. A type mapped by the definition
+  prints its files too. A type mapped to `text` or `textarea` shows its character count.
+- Form: with a slow draft store (`draft-store="server:…"` or your own), an older save no longer finishes last and
+  replaces newer answers. Saves go out one at a time, and one still waiting when the page is left is sent at once.
+- Form: `clearDraft()` waits for a save already on its way, so a cleared draft no longer comes back.
+- Form: while a data source is slow, a list shows the newest options it was given; it could go back to older ones that
+  had arrived late.
+- Docs: the `beforeValidation` and `afterValidation` hooks are described as they run: not for the check of one field as
+  the person leaves it.
 
 ### Security
 

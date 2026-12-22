@@ -4,6 +4,7 @@ import type { FormState } from "../../core/state/form-state.js";
 import type { FormError } from "../../core/errors/form-error.js";
 import type { EffectiveNodeState } from "../../core/state/effective-state.js";
 import type { ComponentTree } from "../../core/tree/component-tree.js";
+import { firstNodesById } from "../../core/tree/walk.js";
 import type { AccessibilityOptions } from "../../core/accessibility/accessibility-semantics.js";
 import { DataSourcePending, type DataSourceResolver } from "./component-options.js";
 import type { RenderMode, ErrorPresentationConfiguration } from "./render-contracts.js";
@@ -181,6 +182,8 @@ export interface RuntimeRenderOptions {
    * component's `data.sourceId` before the runtime's own registered sources.
    */
   dataSources?: DataSourceSet | undefined;
+  /** The `kinds` map the form is drawn with, the binding's own types included (`drawingKindsOf`); absent, the definition's. */
+  kinds?: Readonly<Record<string, string>> | undefined;
   errorPresentation?: ErrorPresentationConfiguration;
   accessibilityOptions?: AccessibilityOptions;
   /**
@@ -208,10 +211,15 @@ export interface RuntimeRenderOptions {
   provisional?: boolean;
 }
 
+/** Per answer memo, the requests still out for each of its keys, in the order they were made. */
+const requestsOut = new WeakMap<object, Map<string, object[]>>();
+
 /**
  * The resolver, recording each answer into the build's memo, or answering from it when
  * provisional. An answer is kept per locale: a remote source answers in the locale it was asked
  * for, so a build for another language must never be drawn from the previous language's answer.
+ * The memo keeps the answer of the latest request that succeeded: one that lands after a later
+ * request's is not kept, and a later request that fails leaves the answers before it their turn.
  */
 function memoizedResolver(
   options: RuntimeRenderOptions,
@@ -232,11 +240,30 @@ function memoizedResolver(
           : Promise.reject(new DataSourcePending())
     };
   }
+  const outByKey = requestsOut.get(memo) ?? new Map<string, object[]>();
+  requestsOut.set(memo, outByKey);
   return {
     resolveDataSource: async (request) => {
-      const answer = await inner.resolveDataSource(request);
-      memo.set(keyOf(request.componentId), answer);
-      return answer;
+      const key = keyOf(request.componentId);
+      const out = outByKey.get(key) ?? [];
+      outByKey.set(key, out);
+      const mine = {};
+      out.push(mine);
+      try {
+        const answer = await inner.resolveDataSource(request);
+        const at = out.indexOf(mine);
+        if (at !== -1) {
+          memo.set(key, answer);
+          // The requests made before this one are answered by it: theirs come too late to be kept.
+          out.splice(0, at);
+        }
+        return answer;
+      } finally {
+        const at = out.indexOf(mine);
+        if (at !== -1) {
+          out.splice(at, 1);
+        }
+      }
     }
   };
 }
@@ -286,9 +313,13 @@ export function buildRuntimeRenderOutput(
         Object.fromEntries(index.aliases.map((alias) => [alias.nodeId, alias.targetId]))
       )
     : runtime.errors();
+  const root = presentation?.root ?? runtime.formRoot();
+  // Indexed once per build, and only when a host's sources ask for a component.
+  let nodes: ReadonlyMap<string, ComponentNode> | undefined;
+  const nodeOf = (id: string): ComponentNode | undefined => (nodes ??= firstNodesById(root)).get(id);
   return buildRenderOutput({
     mode,
-    root: presentation?.root ?? runtime.formRoot(),
+    root,
     state,
     resolver: memoizedResolver(
       options,
@@ -298,13 +329,8 @@ export function buildRuntimeRenderOutput(
         // A host's data source answers the form's components, and a worked-out value's copy (it
         // carries the form field's configuration); a presentation's own field names none.
         presentation
-          ? () => ({
-              find: (id: string) =>
-                presentation.ownIds.has(id) && !presentation.workedOutComponents.has(id)
-                  ? undefined
-                  : presentation.tree.find(id)
-            })
-          : () => runtime.componentTree(),
+          ? (id) => (presentation.ownIds.has(id) && !presentation.workedOutComponents.has(id) ? undefined : nodeOf(id))
+          : nodeOf,
         // A render in another language asks its sources in that language too.
         options.locale
       ),
@@ -323,6 +349,7 @@ export function buildRuntimeRenderOutput(
     ...(runtime.entryKeysByCollection ? { entryKeys: runtime.entryKeysByCollection() } : {}),
     ...(runtime.rowsCap ? { rowsCap: runtime.rowsCap() } : {}),
     ...(kinds !== undefined ? { kinds } : {}),
+    ...(options.kinds !== undefined ? { drawnKinds: options.kinds } : {}),
     ...(presentation
       ? { valuePathOverrides: presentation.valuePathOverrides, workedOutComponents: presentation.workedOutComponents }
       : {}),

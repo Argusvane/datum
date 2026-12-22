@@ -46,16 +46,6 @@ export type DatumChromeFilesParts = Required<
   >
 > & { formClass: (context: { colorScheme: "light" | "dark"; locale: string }) => string };
 
-/** The component types these parts draw. */
-export const DATUM_CHROME_FILES_TYPES: readonly string[] = [
-  "button",
-  "button-group",
-  "file",
-  "signature",
-  "html",
-  "image"
-];
-
 export function createDatumChromeFiles(options: DatumChromeFilesOptions = {}): DatumChromeFilesParts {
   const components: Record<string, AdapterEntry> = {
     button: datumButton,

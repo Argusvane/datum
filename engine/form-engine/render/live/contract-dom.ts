@@ -23,11 +23,11 @@ export const STATE_HOOKS = [
 
 export type StateHook = (typeof STATE_HOOKS)[number];
 
-/** On every field wrapper: the component id, and where its answer lives (a grid row's own path). */
+/**
+ * On every field wrapper: the component id. Beside it, `data-value-path` says where the answer
+ * lives (a grid row's own path). Every container's wrapper carries its id as `data-container-id`.
+ */
 export const FIELD_ID_ATTRIBUTE = "data-component-id";
-export const VALUE_PATH_ATTRIBUTE = "data-value-path";
-/** On every container's wrapper. */
-export const CONTAINER_ID_ATTRIBUTE = "data-container-id";
 /** The field wrapper's instance key (internal: how the renderer finds a field again). */
 export const INSTANCE_ATTRIBUTE = "data-instance";
 

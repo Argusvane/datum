@@ -150,13 +150,6 @@ function ruleContext(node: ComponentNode, context: SemanticResolutionContext): R
   };
 }
 
-/** Derives semantic state from static configuration flags only. */
-export class ConfigurationSemanticStateResolver implements SemanticStateResolver {
-  public resolve(node: ComponentNode): SemanticNodeState {
-    return kernelBaseSemanticState(node);
-  }
-}
-
 /**
  * Default resolver: evaluates `node.rules` (`visibleWhen` / `enabledWhen` / `readonlyWhen`)
  * against scoped contexts, falling back to configuration flags when a rule is absent. A rule

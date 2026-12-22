@@ -8,6 +8,7 @@ import {
   sameAnswer,
   stringifyComponentPath,
   type ComponentPath,
+  type DraftStore,
   type FormDraftSummary,
   type FormRuntime,
   type PageChangedEventData,
@@ -17,6 +18,7 @@ import {
 
 import type { DatumFormChangeDetail, DatumFormChangeOn, DatumFormWasmValidatedDetail } from "../form-element-types.js";
 import { emit, reportError } from "../support.js";
+import { DraftWrites } from "./draft-writes.js";
 
 const AUTOSAVE_DEBOUNCE_MS = 300;
 /** How long typing must pause before a value is reported as `datum-change`. */
@@ -39,8 +41,8 @@ function changedPathOf(event: { path?: ComponentPath; componentId?: string }): s
 export interface RuntimeReportsHost {
   /** The element: what is reported is dispatched on it. */
   element: HTMLElement;
-  /** The `draft` key, while the form has a store to save its drafts to. */
-  draftKey: () => string | undefined;
+  /** The draft the form saves to: its store and its key; none without a `draft` key. */
+  draft: () => { store: DraftStore; key: string } | undefined;
   /** `datum-page-change` for a move the runtime made. */
   emitPageChange: (runtime: FormRuntime, data: PageChangedEventData) => void;
 }
@@ -61,10 +63,15 @@ export class RuntimeReports {
   private unsub: Array<() => void> = [];
   private autosaveTimer: ReturnType<typeof setTimeout> | undefined;
 
+  private readonly drafts: DraftWrites;
+
   private readonly host: RuntimeReportsHost;
 
   constructor(host: RuntimeReportsHost) {
     this.host = host;
+    this.drafts = new DraftWrites((error) => {
+      reportError(host.element, "draft.save-failed", "Autosave failed", error);
+    });
   }
 
   public bind(runtime: FormRuntime): void {
@@ -261,43 +268,48 @@ export class RuntimeReports {
   }
 
   private scheduleAutosave(runtime: FormRuntime): void {
-    const key = this.host.draftKey();
-    if (!key) {
+    const draft = this.host.draft();
+    if (!draft) {
       return;
     }
     clearTimeout(this.autosaveTimer);
-    this.autosaveTimer = setTimeout(() => {
-      void runtime.saveDraft(key).catch((error: unknown) => {
-        reportError(this.host.element, "draft.save-failed", "Autosave failed", error);
-      });
-    }, AUTOSAVE_DEBOUNCE_MS);
+    this.autosaveTimer = setTimeout(() => this.drafts.autosave(runtime, draft.store, draft.key), AUTOSAVE_DEBOUNCE_MS);
   }
 
   /** Drops the autosave the last write armed, so it does not save over what was done since. */
-  public cancelAutosave(): void {
+  private cancelAutosave(): void {
     clearTimeout(this.autosaveTimer);
     this.autosaveTimer = undefined;
   }
 
   /** Saves the draft now, not after the typing debounce: a page change is where a person leaves off. */
   private saveDraftNow(runtime: FormRuntime): void {
-    const key = this.host.draftKey();
-    if (!key) {
+    const draft = this.host.draft();
+    if (!draft) {
       return;
     }
-    void this.saveDraftOf(runtime, key).catch((error: unknown) => {
-      reportError(this.host.element, "draft.save-failed", "Autosave failed", error);
-    });
+    this.beforeSave(runtime);
+    this.drafts.autosave(runtime, draft.store, draft.key);
+  }
+
+  /** The save `saveDraft()` makes, and its draft's summary. */
+  public saveDraftOf(runtime: FormRuntime, store: DraftStore, key: string): Promise<FormDraftSummary> {
+    this.beforeSave(runtime);
+    return this.drafts.save(runtime, store, key);
   }
 
   /**
-   * The save `saveDraft()` and a page change make: the
-   * autosave's pending timer cleared, so one save goes out and not two, what is still being typed
-   * reported first, then the draft saved.
+   * Ahead of a save asked for now: the autosave's pending timer cleared, so one save goes out and
+   * not two, and what is still being typed reported.
    */
-  public saveDraftOf(runtime: FormRuntime, key: string): Promise<FormDraftSummary> {
+  private beforeSave(runtime: FormRuntime): void {
     this.cancelAutosave();
     this.flushPendingChanges(runtime);
-    return runtime.saveDraft(key);
+  }
+
+  /** Removes the draft and keeps it so: neither the autosave the last write armed nor a save still out puts it back. */
+  public clearDraftOf(store: DraftStore, key: string): Promise<void> {
+    this.cancelAutosave();
+    return this.drafts.clear(store, key);
   }
 }

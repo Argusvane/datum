@@ -394,7 +394,10 @@ export class DatumFormElement extends ElementBase {
   /** What the bound runtime is reported as: settled changes, page moves, the sandbox's exchange, and the autosave. */
   private readonly reports = new RuntimeReports({
     element: this,
-    draftKey: () => (this.activeDraftStore ? this.draftKeyValue : undefined),
+    draft: () =>
+      this.activeDraftStore && this.draftKeyValue
+        ? { store: this.activeDraftStore, key: this.draftKeyValue }
+        : undefined,
     emitPageChange: (runtime, data) => this.journeyControl.emitPageChange(runtime, data)
   });
   /** The journey: the page's choice and page, taken up on the running form, and the way to the service its checks take. */
@@ -501,6 +504,8 @@ export class DatumFormElement extends ElementBase {
   private readonly warnedFeatures = new Set<FormFeature>();
   /** The store the running form saves to: the page's, or the browser's; none without a `draft` key. */
   private activeDraftStore: DraftStore | undefined;
+  /** The stores the attribute has named, by URL (`local` for the browser's): a rebuilt form gets the one it had. */
+  private readonly builtInDraftStores = new Map<string, DraftStore>();
   private componentDefinitionsValue: ComponentDefinition[] = [];
   /** Plugins for this form alone, beside the page's. */
   private pluginsValue: FormPlugin[] = [];
@@ -2563,8 +2568,8 @@ export class DatumFormElement extends ElementBase {
     if (later) {
       return later;
     }
-    const { key } = this.requireDraft();
-    return this.reports.saveDraftOf(this.requireRuntime(), key);
+    const { store, key } = this.requireDraft();
+    return this.reports.saveDraftOf(this.requireRuntime(), store, key);
   }
 
   /**
@@ -2600,17 +2605,15 @@ export class DatumFormElement extends ElementBase {
     return { updatedAt: draft.updatedAt, locale: runtime.state().locale, ...(dropped.length > 0 ? { dropped } : {}) };
   }
 
-  /** Deletes the draft stored under the `draft` key. */
+  /** Deletes the draft stored under the `draft` key, once a save still on its way to the store has ended. */
   public async clearDraft(): Promise<void> {
     const later = this.afterBuild(() => this.clearDraft());
     if (later) {
       return later;
     }
     const { store, key } = this.requireDraft();
-    // The autosave the last write armed would put the draft straight back 300 ms later, so a
-    // cleared draft (the person's or an agent's `drafts { action: "clear" }`) stays gone.
-    this.reports.cancelAutosave();
-    await store.delete(key);
+    // A cleared draft (the person's or an agent's `drafts { action: "clear" }`) stays gone.
+    await this.reports.clearDraftOf(store, key);
   }
 
   // --- internals ---------------------------------------------------------
@@ -3414,9 +3417,14 @@ export class DatumFormElement extends ElementBase {
     if (this.draftStoreValue) {
       return this.draftStoreValue;
     }
-    return this.draftStoreSpec?.kind === "server"
-      ? createUrlDraftStore(this.draftStoreSpec.url)
-      : new BrowserLocalDraftStore(resolveStorage(), DRAFT_STORE_PREFIX);
+    const url = this.draftStoreSpec?.kind === "server" ? this.draftStoreSpec.url : undefined;
+    const name = url ?? "local";
+    let store = this.builtInDraftStores.get(name);
+    if (!store) {
+      store = url ? createUrlDraftStore(url) : new BrowserLocalDraftStore(resolveStorage(), DRAFT_STORE_PREFIX);
+      this.builtInDraftStores.set(name, store);
+    }
+    return store;
   }
 
   /** Whether the page's data sources (and the plugins') reach the form; asking for them while left out is warned about once. */

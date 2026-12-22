@@ -52,6 +52,3 @@ export function createDatumSummary(options: DatumSummaryOptions = {}): NonNullab
     }</div>`;
   };
 }
-
-/** Datum's summary with the defaults. */
-export const datumErrorSummary: NonNullable<LiveBinding["summary"]> = createDatumSummary();
