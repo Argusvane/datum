@@ -15,6 +15,7 @@ export * from "./pdf/submission-attachment.js";
 export * from "./pdf/extract.js";
 export * from "./crypto/server-key.js";
 export * from "./aggregate/field-index.js";
+export * from "./aggregate/field-answers.js";
 export * from "./aggregate/aggregate.js";
 export * from "./export/csv.js";
 export * from "./service.js";

@@ -100,6 +100,22 @@ release across npm, Maven Central and PyPI. 0.1.0, 0.2.0, 0.3.0, 0.4.0 and 0.5.0
 - Builder: Copy in Data and in Try it says whether it worked, including on a page with no clipboard (one not served
   over https or from localhost); Data used to say nothing there. The message goes when the view or the answers change,
   and Copy no longer redraws Data's JSON, so folds and a selection stay.
+- `@argusvane/datum-submissions`: the CSV export and the statistics read the answers in a data grid or a repeating
+  section. They came out as missing, or as the answer of a field outside the rows that shares the data key. Such a
+  field's column is now headed by where its rows are kept (`items.qty`, not `qty`) and holds every row's answer,
+  joined with `|`; the cell is empty when no row has an answer. In the statistics every row's answer counts, and the
+  field is complete in a record when at least one row answers it.
+- `@argusvane/datum-submissions`: paging through records goes on from where it was when the last record of the page
+  before has been deleted. It started again from the first page. A cursor with no `|`, or with nothing on
+  one side of it, answers an empty last page.
+- `@argusvane/datum-submissions`: a record is found by its document's digest however many records came after it, when
+  a PDF is imported and when a document or a PDF is inspected. Only the newest 5,000 were searched. An import also
+  finds the accepted record when a refused one with the same digest is newer.
+- `@argusvane/datum-submissions`: when a delivery with several passkey signatures cannot be stored, every signature's
+  use is given back, also when the failure came while they were being recorded, so sending it again is not taken for
+  a replay or a copied passkey.
+- `@argusvane/datum-submissions`: `IndexedDbSubmissionStore` tries to open its database again on the next call after
+  an open failed. Every call failed until the page was reloaded.
 
 ### Security
 

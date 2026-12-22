@@ -1,4 +1,5 @@
 import { guardSpreadsheetCell } from "@argusvane/datum-engine";
+import { createFieldAnswers } from "../aggregate/field-answers.js";
 import type { FieldDescriptor } from "../aggregate/field-index.js";
 import { answerText } from "../answer-text.js";
 import { recordValuesOf } from "../record-values.js";
@@ -8,14 +9,18 @@ import type { SubmissionRecord } from "../types.js";
  * Records as a table: one row per record, the record's own columns first — id,
  * received, status, locale, version, source, digest — then one column per field of the form,
  * by value path, read from the answers the verdict judged (`recordValuesOf`). RFC
- * 4180 quoting; a list answer joins its entries with `|`; an object answer is JSON. What a
+ * 4180 quoting; a list answer joins its entries with `|`; an object answer is JSON. A field of a
+ * data grid's or repeating section's rows is one column too (`items.qty`), its rows' answers
+ * joined the same way: a row with no answer, or a cleared one, keeps its place (`2||5`), a list
+ * answer in a row is JSON, and the cell is empty when no row has an answer. What a
  * spreadsheet opens, and what a script reads back without a parser of its own.
  *
  * A spreadsheet runs a cell that leads with `=`, `+`, `-`, `@`, a tab or a line break as a
  * formula, and an answer is whatever a visitor typed. So every cell that is text (an answer, a
  * record column, a column heading) gets the apostrophe the translation exchange writes, by the
  * same rule (`guardSpreadsheetCell`). A number or a boolean answer was never typed text: it is
- * written as it is, so a negative number stays a number.
+ * written as it is, so a negative number stays a number. Joined answers are one text: a list, or a
+ * row field's answers (one row's too), led by a number is guarded as a whole.
  */
 export const RECORD_COLUMNS = ["id", "receivedAt", "status", "locale", "formVersion", "source", "digest"] as const;
 
@@ -37,27 +42,13 @@ function quote(text: string): string {
   return /[",\r\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
 }
 
-function valueAt(values: Record<string, unknown>, path: string): unknown {
-  if (path in values) {
-    return values[path];
-  }
-  let current: unknown = values;
-  for (const part of path.split(".")) {
-    if (!current || typeof current !== "object") {
-      return undefined;
-    }
-    current = (current as Record<string, unknown>)[part];
-  }
-  return current;
-}
-
 export function recordsToCsv(records: readonly SubmissionRecord[], fields: readonly FieldDescriptor[]): string {
   const header = [...RECORD_COLUMNS, ...fields.map((field) => field.valuePath)]
     .map(guardSpreadsheetCell)
     .map(quote)
     .join(",");
+  const answersOf = createFieldAnswers();
   const rows = records.map((record) => {
-    const values = recordValuesOf(record);
     const own = [
       record.id,
       record.receivedAt,
@@ -67,7 +58,13 @@ export function recordsToCsv(records: readonly SubmissionRecord[], fields: reado
       record.source,
       record.digest
     ];
-    return [...own.map(guardSpreadsheetCell), ...fields.map((field) => cell(valueAt(values, field.valuePath)))]
+    return [
+      ...own.map(guardSpreadsheetCell),
+      ...fields.map((field) => {
+        const answers = answersOf(record, field);
+        return cell(field.row ? answers : answers[0]);
+      })
+    ]
       .map(quote)
       .join(",");
   });

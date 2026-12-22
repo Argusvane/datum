@@ -57,7 +57,7 @@ export interface SignatureUseStore {
   /**
    * Gives back a use {@link record} recorded, for a record that was not stored after all: the
    * claim is removed (only this use's) and the counter goes back to the value the use replaced,
-   * only while it still is this use's count.
+   * only while it still is this use's count. The uses of one delivery are given back newest first.
    */
   release(use: SignatureUse): void | Promise<void>;
 }

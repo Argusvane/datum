@@ -1,8 +1,8 @@
 import type { FormDefinition } from "@argusvane/datum-engine";
 
 import { answerText } from "../answer-text.js";
-import { recordValuesOf } from "../record-values.js";
 import type { SubmissionRecord } from "../types.js";
+import { createFieldAnswers, isAnswered } from "./field-answers.js";
 import { walkValueFields, type FieldDescriptor } from "./field-index.js";
 
 /**
@@ -11,7 +11,9 @@ import { walkValueFields, type FieldDescriptor } from "./field-index.js";
  * functions over `SubmissionRecord[]`, each one small enough to read: how many came in per
  * day, how a choice was answered, what a number's spread is, how often a field was answered
  * at all, and the breakdowns by locale and form version. An answer is read as the verdict
- * judged it (`recordValuesOf`), never an answer the fold withheld.
+ * judged it (`recordValuesOf`), never an answer the fold withheld. A field of a data grid's or
+ * repeating section's rows is read in every row, and is answered in a record when at least one
+ * row answers it.
  */
 export interface DayCount {
   /** `YYYY-MM-DD`, UTC. */
@@ -27,7 +29,7 @@ export interface CategoryCount {
 
 export interface CategoricalDistribution {
   field: FieldDescriptor;
-  /** Records whose answer was present. */
+  /** Records whose answer was present; for a field of a row, in at least one row. */
   answered: number;
   counts: CategoryCount[];
   /** Answers beyond the top `limit` values, folded together. */
@@ -36,6 +38,7 @@ export interface CategoricalDistribution {
 
 export interface NumericSummary {
   field: FieldDescriptor;
+  /** How many numbers were read; a field of a row gives one per row that holds one. */
   count: number;
   min: number;
   max: number;
@@ -47,6 +50,7 @@ export interface NumericSummary {
 
 export interface CompletionRate {
   field: FieldDescriptor;
+  /** Records whose answer was present; for a field of a row, in at least one row. */
   answered: number;
   /** `answered / total`, 0 when there are no records. */
   rate: number;
@@ -79,37 +83,6 @@ export interface AggregateResult {
   numbers: NumericSummary[];
   /** Fields with a kind statistics have nothing to say about (files, text), listed so a reader knows they were seen. */
   skipped: FieldDescriptor[];
-}
-
-function valueAt(values: Record<string, unknown>, path: string): unknown {
-  if (path in values) {
-    return values[path];
-  }
-  // Nested answers: `applicant.firstName` may be stored flat or as an object.
-  let current: unknown = values;
-  for (const part of path.split(".")) {
-    if (!current || typeof current !== "object") {
-      return undefined;
-    }
-    current = (current as Record<string, unknown>)[part];
-  }
-  return current;
-}
-
-export function isAnswered(value: unknown): boolean {
-  if (value === undefined || value === null) {
-    return false;
-  }
-  if (typeof value === "string") {
-    return value.trim().length > 0;
-  }
-  if (Array.isArray(value)) {
-    return value.length > 0;
-  }
-  if (typeof value === "object") {
-    return Object.keys(value as object).length > 0;
-  }
-  return true;
 }
 
 function counted(values: Iterable<string>): CategoryCount[] {
@@ -150,21 +123,24 @@ export function countPerDay(
 export function categoricalDistribution(
   records: readonly SubmissionRecord[],
   field: FieldDescriptor,
-  limit = 10
+  limit = 10,
+  answersOf = createFieldAnswers()
 ): CategoricalDistribution {
   const answers: string[] = [];
   let answered = 0;
   for (const record of records) {
-    const value = valueAt(recordValuesOf(record), field.valuePath);
-    if (!isAnswered(value)) {
+    const given = answersOf(record, field).filter(isAnswered);
+    if (given.length === 0) {
       continue;
     }
     answered += 1;
-    if (Array.isArray(value)) {
-      // An entry that is no answer (null) is not a category.
-      answers.push(...value.filter((entry) => entry !== null && entry !== undefined).map(answerText));
-    } else {
-      answers.push(answerText(value));
+    for (const value of given) {
+      if (Array.isArray(value)) {
+        // An entry that is no answer (null) is not a category.
+        answers.push(...value.filter((entry) => entry !== null && entry !== undefined).map(answerText));
+      } else {
+        answers.push(answerText(value));
+      }
     }
   }
   const all = counted(answers);
@@ -186,19 +162,21 @@ function quantile(sorted: readonly number[], q: number): number {
 
 export function numericSummary(
   records: readonly SubmissionRecord[],
-  field: FieldDescriptor
+  field: FieldDescriptor,
+  answersOf = createFieldAnswers()
 ): NumericSummary | undefined {
   const numbers: number[] = [];
   for (const record of records) {
-    const value = valueAt(recordValuesOf(record), field.valuePath);
-    let number = Number.NaN;
-    if (typeof value === "number") {
-      number = value;
-    } else if (typeof value === "string" && value.trim() !== "") {
-      number = Number(value);
-    }
-    if (Number.isFinite(number)) {
-      numbers.push(number);
+    for (const value of answersOf(record, field)) {
+      let number = Number.NaN;
+      if (typeof value === "number") {
+        number = value;
+      } else if (typeof value === "string" && value.trim() !== "") {
+        number = Number(value);
+      }
+      if (Number.isFinite(number)) {
+        numbers.push(number);
+      }
     }
   }
   if (numbers.length === 0) {
@@ -218,10 +196,14 @@ export function numericSummary(
   };
 }
 
-export function completionRate(records: readonly SubmissionRecord[], field: FieldDescriptor): CompletionRate {
+export function completionRate(
+  records: readonly SubmissionRecord[],
+  field: FieldDescriptor,
+  answersOf = createFieldAnswers()
+): CompletionRate {
   let answered = 0;
   for (const record of records) {
-    if (isAnswered(valueAt(recordValuesOf(record), field.valuePath))) {
+    if (answersOf(record, field).some(isAnswered)) {
       answered += 1;
     }
   }
@@ -251,14 +233,15 @@ export function aggregate(
   const counted = spec.includeRejected ? [...records] : accepted;
   const wanted = spec.fields ? new Set(spec.fields) : undefined;
   const fields = walkValueFields(definition).filter((field) => !wanted || wanted.has(field.componentId));
+  const answersOf = createFieldAnswers();
   const choices: CategoricalDistribution[] = [];
   const numbers: NumericSummary[] = [];
   const skipped: FieldDescriptor[] = [];
   for (const field of fields) {
     if (field.kind === "choice" || field.kind === "multi" || field.kind === "boolean") {
-      choices.push(categoricalDistribution(counted, field, spec.topValues ?? 10));
+      choices.push(categoricalDistribution(counted, field, spec.topValues ?? 10, answersOf));
     } else if (field.kind === "number") {
-      const summary = numericSummary(counted, field);
+      const summary = numericSummary(counted, field, answersOf);
       if (summary) {
         numbers.push(summary);
       } else {
@@ -280,7 +263,7 @@ export function aggregate(
     byLocale: byLocale(counted),
     byVersion: byVersion(counted),
     bySource: bySource(counted),
-    completion: fields.map((field) => completionRate(counted, field)),
+    completion: fields.map((field) => completionRate(counted, field, answersOf)),
     choices,
     numbers,
     skipped

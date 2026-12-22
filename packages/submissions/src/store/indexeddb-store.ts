@@ -57,7 +57,7 @@ export class IndexedDbSubmissionStore implements SubmissionStore {
 
   private open(): Promise<IDBDatabase> {
     if (!this.db) {
-      this.db = new Promise((resolve, reject) => {
+      const connecting = new Promise<IDBDatabase>((resolve, reject) => {
         const opening = this.factory.open(this.name, SUBMISSIONS_DB_VERSION);
         opening.onupgradeneeded = (event) => {
           const db = opening.result;
@@ -83,6 +83,13 @@ export class IndexedDbSubmissionStore implements SubmissionStore {
         };
         opening.onerror = () => reject(opening.error ?? new Error("IndexedDB could not open"));
         opening.onblocked = () => reject(new Error("IndexedDB open blocked by another connection"));
+      });
+      this.db = connecting;
+      // Only a connection that opened is kept: after a failure the next call tries again.
+      connecting.catch(() => {
+        if (this.db === connecting) {
+          this.db = undefined;
+        }
       });
     }
     return this.db;

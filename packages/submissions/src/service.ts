@@ -84,6 +84,7 @@ import {
   type OptionSnapshot,
   type OptionSnapshotProvider,
   type Page,
+  type RecordFilter,
   type RecordListOptions,
   type RunFailedCode,
   type SignatureStatusSummary,
@@ -1359,9 +1360,17 @@ export function createSubmissionService(deps: SubmissionServiceDeps): Submission
     return inspectEnvelopeSignatures(document, deps.envelopeVerifier ?? UNVERIFIABLE_DEPS);
   }
 
-  /** The stored record a document digest names, when there is one. */
-  function findByDigest(records: readonly SubmissionRecord[], digest: string): SubmissionRecord | undefined {
-    return records.find((record) => record.digest === digest);
+  /**
+   * The newest stored record a document digest names, when there is one, asked of the store by its
+   * filter. The digest of what comes back is read again, so a store that ignores the filter finds
+   * nothing instead of another delivery's record.
+   */
+  async function recordWithDigest(
+    digest: string,
+    filter: Omit<RecordFilter, "digest"> = {}
+  ): Promise<SubmissionRecord | undefined> {
+    const { items } = await store.listRecords({ filter: { ...filter, digest }, limit: 1 });
+    return items.find((record) => record.digest === digest);
   }
 
   async function pdfSignatures(bytes: Uint8Array, expectedDigest?: string): Promise<PdfSignatureReportSet> {
@@ -1611,64 +1620,70 @@ export function createSubmissionService(deps: SubmissionServiceDeps): Submission
     // delivery claimed meanwhile makes this signature a replay; all are given back if the record
     // is not stored after all.
     const recorded: SignatureUse[] = [];
-    if (guarded.pending.length > 0) {
-      const results = [...signatureReport.signatures];
-      for (const pending of guarded.pending) {
-        const use: SignatureUse = {
-          keySha256: pending.keySha256,
-          digest: pending.digest,
-          credentialId: pending.credentialId,
-          submission: id,
-          signCount: pending.signCount,
-          at: receivedAt
-        };
-        const outcome = await signatureUses.record(use);
-        if (outcome === "recorded") {
-          recorded.push(use);
-        } else {
-          const verdict = results[pending.index];
-          if (verdict) {
-            results[pending.index] = {
-              ...verdict,
-              status: "invalid",
-              reason: outcome === "replay" ? REPLAY_REASON : COUNTER_REASON
-            };
+    try {
+      if (guarded.pending.length > 0) {
+        const results = [...signatureReport.signatures];
+        for (const pending of guarded.pending) {
+          const use: SignatureUse = {
+            keySha256: pending.keySha256,
+            digest: pending.digest,
+            credentialId: pending.credentialId,
+            submission: id,
+            signCount: pending.signCount,
+            at: receivedAt
+          };
+          const outcome = await signatureUses.record(use);
+          if (outcome === "recorded") {
+            recorded.push(use);
+          } else {
+            const verdict = results[pending.index];
+            if (verdict) {
+              results[pending.index] = {
+                ...verdict,
+                status: "invalid",
+                reason: outcome === "replay" ? REPLAY_REASON : COUNTER_REASON
+              };
+            }
           }
         }
+        signatureReport = withVerdicts(signatureReport, results);
+        record.signatures = { ...record.signatures, envelope: signatureReport.summary };
       }
-      signatureReport = withVerdicts(signatureReport, results);
-      record.signatures = { ...record.signatures, envelope: signatureReport.summary };
-    }
 
-    if (accepted) {
-      try {
-        const result = await renderPdfFor(record, entry, hostContext);
-        if (result.pdf) {
-          record.pdf = result.pdf;
-        }
-        if (result.signatures) {
-          record.signatures = { envelope: signatureReport.summary, pdf: result.signatures };
-        }
-        if (result.warnings.length > 0 && !record.pdf) {
-          // No PDF to hang the warnings on: they go in the record's log instead.
+      if (accepted) {
+        try {
+          const result = await renderPdfFor(record, entry, hostContext);
+          if (result.pdf) {
+            record.pdf = result.pdf;
+          }
+          if (result.signatures) {
+            record.signatures = { envelope: signatureReport.summary, pdf: result.signatures };
+          }
+          if (result.warnings.length > 0 && !record.pdf) {
+            // No PDF to hang the warnings on: they go in the record's log instead.
+            record.logs = [
+              ...(record.logs ?? []),
+              ...result.warnings.map((message) => ({ level: "warn" as const, message }))
+            ];
+          }
+        } catch (error) {
           record.logs = [
             ...(record.logs ?? []),
-            ...result.warnings.map((message) => ({ level: "warn" as const, message }))
+            { level: "error", message: `pdf.failed: ${error instanceof Error ? error.message : String(error)}` }
           ];
         }
-      } catch (error) {
-        record.logs = [
-          ...(record.logs ?? []),
-          { level: "error", message: `pdf.failed: ${error instanceof Error ? error.message : String(error)}` }
-        ];
       }
-    }
 
-    try {
       await store.putRecord(record);
     } catch (error) {
-      for (const use of recorded) {
-        await signatureUses.release(use);
+      // Newest first, since each release puts back the counter its own use replaced: two uses of
+      // one passkey given back in the order they were claimed would leave its counter raised.
+      for (const use of recorded.reverse()) {
+        try {
+          await signatureUses.release(use);
+        } catch {
+          // The other uses are still given back, and what stopped the delivery is what is reported.
+        }
       }
       throw error;
     }
@@ -1955,13 +1970,11 @@ export function createSubmissionService(deps: SubmissionServiceDeps): Submission
       const notes = [...extracted.notes];
       const digest = extracted.digest;
       if (digest) {
-        const records = (
-          await store.listRecords({
-            filter: { formKey: catalogKeyOf(extracted.formId, extracted.formVersion) },
-            limit: 5000
-          })
-        ).items;
-        const same = findByDigest(records, digest);
+        const formKey = catalogKeyOf(extracted.formId, extracted.formVersion);
+        // An accepted record is the one the import stands for, however many refused ones came after it.
+        const same =
+          (await recordWithDigest(digest, { formKey, status: "accepted" })) ??
+          (await recordWithDigest(digest, { formKey }));
         if (same) {
           notes.push(`a record with the same digest is already here: ${same.id}`);
           if (same.status === "accepted") {
@@ -2060,7 +2073,7 @@ export function createSubmissionService(deps: SubmissionServiceDeps): Submission
         let match: SubmissionRecord | undefined;
         if (carries) {
           // The PDF's own digest of its `submission.json` is a record's digest: find it without reading the file back.
-          match = findByDigest((await store.listRecords({ limit: 5000 })).items, carries.sha256Hex);
+          match = await recordWithDigest(carries.sha256Hex);
           if (match) {
             report.attachments = report.attachments.map((attachment) =>
               attachment === carries ? { ...attachment, matchesRecordDigest: true } : attachment
@@ -2090,9 +2103,7 @@ export function createSubmissionService(deps: SubmissionServiceDeps): Submission
       const formKey = catalogKeyOf(envelope.versionContext.form.id, envelope.versionContext.form.version);
       const registered = (await store.getCatalogEntry(formKey)) !== undefined;
       const digest = submissionDigest(parsed.document);
-      const match = registered
-        ? findByDigest((await store.listRecords({ filter: { formKey }, limit: 5000 })).items, digest)
-        : undefined;
+      const match = registered ? await recordWithDigest(digest, { formKey }) : undefined;
       const report = await envelopeSignatures(parsed.document);
       return {
         kind: parsed.kind,

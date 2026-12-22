@@ -298,7 +298,12 @@ export interface RecordListOptions {
   filter?: RecordFilter;
   /** Page size; the store's default when absent. */
   limit?: number;
-  /** The `cursor` a previous page returned. */
+  /**
+   * The `cursor` a previous page returned: the page starts at the first record that comes after
+   * that position in the order asked for, whether or not the record it was made from is still
+   * there. Absent or empty is the first page. One that is no cursor (no `|`, or nothing on one
+   * side of it) answers an empty last page, its `total` still counted, and never the first again.
+   */
   cursor?: string;
   /** Newest first unless told otherwise. */
   order?: "desc" | "asc";

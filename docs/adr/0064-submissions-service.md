@@ -99,12 +99,15 @@ the same code.
    - The key never leaves the host: the kernel gets a `PdfSigner`, as any server's key gives it.
 
 10. **Statistics are computed from the records**, not from telemetry, as pure functions over
-    `SubmissionRecord[]`, with fields classified by the component type's well-known name: records are the truth, work offline, and a delete changes the numbers.
-    Export is CSV (one column per field, RFC 4180) or JSON. A CSV text cell (an answer, heading, record column or list
-    entry) that begins with `=`, `+`, `-`, `@`, tab, CR or LF is written with a leading apostrophe,
-    so a spreadsheet shows it as text instead of running it; numbers and booleans are written as
-    they are (a list led by a number is guarded as a whole), and the translation exchange uses the
-    same rule (ADR 0158). JSON is not guarded.
+    `SubmissionRecord[]`, with fields classified by the component type's well-known name: records
+    are the truth, work offline, and a delete changes the numbers. Export is CSV (one column per
+    field, RFC 4180) or JSON. A field of a data grid's or repeating section's rows is one column
+    too, by its collection path (`items.qty`), its rows' answers joined with `|`; the statistics
+    read every row, and it counts as answered in a record when at least one row answers it. A CSV
+    text cell (an answer, heading, record column or list entry) that begins with `=`, `+`, `-`, `@`,
+    tab, CR or LF is written with a leading apostrophe, so a spreadsheet shows it as text instead of
+    running it; numbers and booleans are written as they are (a list led by a number is guarded as a
+    whole), and the translation exchange uses the same rule (ADR 0158). JSON is not guarded.
 
 11. **Extraction prefers the attachment and falls back to template fields.**
     - A PDF handed back is read with `inspect`; its `record.json` gives the exact document, digest

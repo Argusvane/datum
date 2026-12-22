@@ -70,18 +70,35 @@ export function recordMatches(record: SubmissionRecord, filter: RecordFilter | u
   return true;
 }
 
-/** The cursor a page ends on: the last item's time and id, so the next page starts after it whatever was added meanwhile. */
-export function cursorOf(record: SubmissionRecord): string {
+/** What a record is ordered by. */
+export type RecordPosition = Pick<SubmissionRecord, "receivedAt" | "id">;
+
+/**
+ * The cursor a page ends on: the last item's time and id. A position in the order and no reference
+ * to the record, so the next page starts after it whatever was added or deleted meanwhile.
+ */
+export function cursorOf(record: RecordPosition): string {
   return `${record.receivedAt}|${record.id}`;
 }
 
+/**
+ * The position a cursor names, split at the first `|` (an id may hold one); `undefined` for one
+ * {@link cursorOf} never writes: no `|`, or nothing on one side of it.
+ */
+export function positionOfCursor(cursor: string): RecordPosition | undefined {
+  const bar = cursor.indexOf("|");
+  return bar > 0 && bar < cursor.length - 1
+    ? { receivedAt: cursor.slice(0, bar), id: cursor.slice(bar + 1) }
+    : undefined;
+}
+
 /** Newest first by default; the id breaks ties so the order is total. */
-export function compareRecords(a: SubmissionRecord, b: SubmissionRecord, order: "desc" | "asc"): number {
+export function compareRecords(a: RecordPosition, b: RecordPosition, order: "desc" | "asc"): number {
   const byTime = ascendingByTime(a, b);
   return order === "asc" ? byTime : -byTime;
 }
 
-function ascendingByTime(a: SubmissionRecord, b: SubmissionRecord): number {
+function ascendingByTime(a: RecordPosition, b: RecordPosition): number {
   if (a.receivedAt < b.receivedAt) {
     return -1;
   }
@@ -94,13 +111,20 @@ function ascendingByTime(a: SubmissionRecord, b: SubmissionRecord): number {
   return a.id > b.id ? 1 : 0;
 }
 
+/** Where the page after `cursor` starts in the ordered list; past its end when nothing comes after it, or when it is no cursor. */
+function startAfter(ordered: readonly SubmissionRecord[], cursor: string, order: "desc" | "asc"): number {
+  const position = positionOfCursor(cursor);
+  const next = position ? ordered.findIndex((record) => compareRecords(record, position, order) > 0) : -1;
+  return next < 0 ? ordered.length : next;
+}
+
 /** Filters, orders and pages a whole list in memory — what the `Map` store does, and what the IndexedDB store does after its index narrowed the set. */
 export function pageRecords(all: readonly SubmissionRecord[], options: RecordListOptions = {}): Page<SubmissionRecord> {
   const order = options.order ?? "desc";
   const matching = all
     .filter((record) => recordMatches(record, options.filter))
     .sort((a, b) => compareRecords(a, b, order));
-  const start = options.cursor ? matching.findIndex((record) => cursorOf(record) === options.cursor) + 1 : 0;
+  const start = options.cursor ? startAfter(matching, options.cursor, order) : 0;
   const limit = Math.max(1, options.limit ?? DEFAULT_PAGE_SIZE);
   const items = matching.slice(start, start + limit);
   const last = items[items.length - 1];

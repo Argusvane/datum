@@ -103,6 +103,74 @@ describe("a PDF back into a record", () => {
     });
   });
 
+  it("finds the accepted record behind newer refused ones, and notes a refused one when it is all there is", async () => {
+    const store = new InMemorySubmissionStore();
+    let n = 0;
+    const service = createSubmissionService({
+      store,
+      validator: createKernelValidator(),
+      pdf: await renderer(),
+      clock: fixedClock(),
+      ids: () => `rec-${++n}`
+    });
+    await service.register(INTAKE, { pdf: { enabled: true, sign: false, attachSubmission: true } });
+    const original = await service.receive({ document: envelopeOf(GOOD_VALUES) });
+    const pdf = (await service.getPdf(original.record.id))!;
+    // The same delivery refused later, by a check that has since changed.
+    await store.putRecord({
+      ...original.record,
+      id: "refused",
+      status: "rejected",
+      receivedAt: "2026-09-16T00:00:00.000Z"
+    });
+
+    const found = await service.importPdf(pdf.bytes);
+    expect(found.record.id).toBe(original.record.id);
+    expect(found.notes).toEqual([`a record with the same digest is already here: ${original.record.id}`]);
+    expect(await store.countRecords()).toBe(2);
+
+    await store.deleteRecord(original.record.id);
+    const imported = await service.importPdf(pdf.bytes);
+    expect(imported.notes).toEqual(["a record with the same digest is already here: refused"]);
+    expect(imported.record).toMatchObject({ status: "accepted", source: "pdf-import" });
+    expect(imported.record.id).not.toBe("refused");
+  });
+
+  it("finds the record of a delivery however many came after it, in an import and in both inspections", async () => {
+    const store = new InMemorySubmissionStore();
+    const service = createSubmissionService({
+      store,
+      validator: createKernelValidator(),
+      pdf: await renderer(),
+      clock: fixedClock(),
+      ids: () => "original"
+    });
+    await service.register(INTAKE, { pdf: { enabled: true, sign: false, attachSubmission: true } });
+    const document = envelopeOf(GOOD_VALUES);
+    const original = await service.receive({ document });
+    const pdf = (await service.getPdf("original"))!;
+    const { pdf: _pdf, ...plain } = original.record;
+    for (let index = 0; index <= 5000; index += 1) {
+      await store.putRecord({
+        ...plain,
+        id: `later-${index}`,
+        digest: `digest-${index}`,
+        receivedAt: "2026-09-16T00:00:00.000Z"
+      });
+    }
+    const text = JSON.stringify(document);
+    expect(await service.inspectDocument({ kind: "json", text })).toMatchObject({ recordId: "original" });
+    expect(await service.inspectDocument({ kind: "pdf", bytes: pdf.bytes })).toMatchObject({ recordId: "original" });
+    expect((await service.importPdf(pdf.bytes)).record.id).toBe("original");
+    expect(await store.countRecords()).toBe(5002);
+
+    // A store that does not filter by digest answers another delivery's record: that is no match.
+    const list = store.listRecords.bind(store);
+    store.listRecords = ({ filter: { digest: _digest, ...filter } = {}, ...options } = {}) =>
+      list({ ...options, filter });
+    expect(await service.inspectDocument({ kind: "json", text })).not.toHaveProperty("recordId");
+  });
+
   it("refuses a PDF with neither record.json nor form fields, and one from an unknown form", async () => {
     const store = new InMemorySubmissionStore();
     const service = createSubmissionService({ store, validator: createKernelValidator(), pdf: await renderer() });
