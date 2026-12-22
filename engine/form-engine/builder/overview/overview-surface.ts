@@ -23,6 +23,8 @@ import { journeyLabel } from "../journey-designer/journey-catalog.js";
 import { missingLayoutBindings } from "../pdf-designer/layout-bindings.js";
 import { conditionSentence } from "../logic/logic-model.js";
 import { areaWords } from "./overview-texts-en.js";
+import { ruleExpression } from "../property-editor/rule-source.js";
+import { treeViewLabels } from "../tree-editor/nested-tree-view.js";
 import { loadChunk } from "../retrying-import.js";
 import { walkNodes } from "../../core/tree/walk.js";
 
@@ -282,7 +284,15 @@ export class DatumBuilderOverviewElement extends BuilderControllerElement {
 
   private pdfHtml(definition: FormDefinition, locale: string): string {
     const layouts = pdfLayoutsOf(definition.pdf);
-    const findings = pdfLayoutConditionFindings({ formRoot: definition.root, locale }, definition.pdf);
+    const text = this.words.options();
+    // The form's names read in the previewed language, as the cards' titles do; the sentence is the builder's.
+    const translations = this.ctrl?.translations();
+    const catalog = this.ctrl?.translationCatalog();
+    const findings = pdfLayoutConditionFindings(
+      { formRoot: definition.root, locale, translations, catalog, text },
+      definition.pdf
+    );
+    const labels = this.ctrl ? treeViewLabels(this.ctrl.treeView()) : undefined;
     // Bindings whose field the form no longer has: they print blank, and nothing said so.
     const missing = missingLayoutBindings(definition.root, definition.pdf);
     const defaultId = definition.pdf?.defaultLayoutId ?? layouts[0]?.id;
@@ -298,13 +308,14 @@ export class DatumBuilderOverviewElement extends BuilderControllerElement {
     }
     const cards = layouts
       .map((layout, index) => {
-        const name = pdfLayoutLabel(layout, locale, {
-          translations: this.ctrl?.translations(),
-          catalog: this.ctrl?.translationCatalog()
-        });
+        const name = pdfLayoutLabel(layout, locale, { translations, catalog });
         const when = (layout as PdfLayoutDocument & { when?: unknown }).when;
         const condition = when
-          ? conditionSentence(when as never, { root: definition.root, locale })
+          ? conditionSentence(ruleExpression(when) ?? (when as never), {
+              root: definition.root,
+              ...text,
+              labelOf: (id) => labels?.get(id)
+            })
               .map((token) => token.text)
               .join("")
               .replace(/\s+/g, " ")

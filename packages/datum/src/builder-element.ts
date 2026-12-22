@@ -2984,6 +2984,8 @@ export class DatumFormBuilderElement extends ElementBase {
       // The sheet's field previews show the answers from Try it over the host's values, which stay underneath.
       values: () => ({ ...this.valuesValue, ...this.triedAnswers() }),
       locale: () => this.agentPdfLocale(),
+      // The builder's words from the start: a declared layout it cannot use is reported as the mode is made.
+      textWords: () => ({ locale: builder.textLocale, catalog: builder.textCatalog }),
       translations: () => this.translationsValue,
       // The form's locales as the builder has committed them, so a layout's own text is
       // authored per locale — including a locale added on the Form side since the seed.
@@ -3087,7 +3089,8 @@ export class DatumFormBuilderElement extends ElementBase {
       // The Preview view runs the journey as this element's forms run: the page's
       // data sources, translations, components and plugins, and no draft store or sandbox,
       // which a preview has no use for. The journeys are the designer's, so it is a preview:
-      // nothing is checked against a server. The mode switches it to the builder's locale.
+      // nothing is checked against a server. The mode switches it to the language the form is
+      // previewed in.
       previewRuntime: ({ journeyConfiguration, journeyId, rowsCap }) =>
         createFormRuntime(this.definition, {
           ...(rowsCap !== undefined ? { rowsCap } : {}),

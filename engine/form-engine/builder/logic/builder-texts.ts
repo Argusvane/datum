@@ -1038,11 +1038,17 @@ export type BuilderPluralKey = {
   [K in BuilderTextKey]: K extends `${infer Base}.one` ? Base : never;
 }[BuilderTextKey];
 
+/**
+ * The plural forms English has no text for (Polish "3 problemy", "5 problemów"): the keys a host's
+ * catalog may add beside a plural key's `.one` and `.other`, for {@link builderPlural}.
+ */
+export type BuilderPluralFormKey = `${BuilderPluralKey}.${"zero" | "two" | "few" | "many"}`;
+
 /** The core English texts, built in: the last fallback for the keys eager code names. */
 export const BUILDER_TEXTS_EN: Record<BuilderCoreTextKey, string> = EN;
 
-/** A host's texts per locale (`fr`, `fr-CA`), each a partial catalog over the English keys. */
-export type BuilderTextCatalog = { [locale: string]: Partial<Record<BuilderTextKey, string>> };
+/** A host's texts per locale (`fr`, `fr-CA`), each a partial catalog over the English keys and the plural forms its language adds. */
+export type BuilderTextCatalog = { [locale: string]: Partial<Record<BuilderTextKey | BuilderPluralFormKey, string>> };
 
 export interface BuilderTextOptions {
   /** BCP 47; absent: English. */
@@ -1201,8 +1207,8 @@ export function formatListText(
 
 /**
  * The count's form of a plural key (`problems.count` → "1 problem", "3 problems"), chosen by
- * the locale's plural rules. A category the catalog has no key for (`few`, `many`) reads as
- * `.other`. `{count}` is filled with the count unless `params` gives it.
+ * the locale's plural rules. A category neither the host's catalog (down its locale chain) nor
+ * the English has a key for (`few`, `many`) reads as `.other`. `{count}` is filled with the count unless `params` gives it.
  */
 export function builderPlural(
   baseKey: BuilderPluralKey,
@@ -1210,15 +1216,29 @@ export function builderPlural(
   params?: Record<string, string | number>,
   options?: BuilderTextOptions
 ): string {
+  return builderText(pluralKey(baseKey, count, "cardinal", options), { count, ...(params ?? {}) }, options);
+}
+
+/** A place in an order ("1st", "2nd"), its form chosen as {@link builderPlural}'s is, by the locale's plural rules for ordinals. `{n}` is filled with the place. */
+export function builderOrdinal(baseKey: BuilderPluralKey, n: number, options?: BuilderTextOptions): string {
+  return builderText(pluralKey(baseKey, n, "ordinal", options), { n }, options);
+}
+
+/** The key of the form `n` takes in the locale: its category's when the host's catalog (down its locale chain) or the English defines it, else `.other`. */
+function pluralKey(
+  baseKey: BuilderPluralKey,
+  n: number,
+  type: "cardinal" | "ordinal",
+  options: BuilderTextOptions | undefined
+): BuilderTextKey {
   let category: string;
   try {
-    category = new Intl.PluralRules(options?.locale ?? "en").select(count);
+    category = new Intl.PluralRules(options?.locale ?? "en", { type }).select(n);
   } catch {
-    category = count === 1 ? "one" : "other";
+    category = type === "cardinal" && n === 1 ? "one" : "other";
   }
   const candidate = `${baseKey}.${category}`;
-  const key = (englishOf(candidate, options) !== undefined ? candidate : `${baseKey}.other`) as BuilderTextKey;
-  return builderText(key, { count, ...(params ?? {}) }, options);
+  return (templateOf(candidate, options) !== undefined ? candidate : `${baseKey}.other`) as BuilderTextKey;
 }
 
 /**
@@ -1325,13 +1345,14 @@ export class BuilderWords {
 
 /**
  * The lookup functions bound to one lazy area's English table: the same `builderText`,
- * `builderPlural`, `builderTemplateParts` and `formatListText`, which read the area's keys as
+ * `builderPlural`, `builderOrdinal`, `builderTemplateParts` and `formatListText`, which read the area's keys as
  * well as the core's. Each area module exports the result, so the area's code imports from it
  * instead of from here and no registration happens at load (the engine is side-effect free).
  */
 export function areaText(table: BuilderTextTable): {
   builderText: typeof builderText;
   builderPlural: typeof builderPlural;
+  builderOrdinal: typeof builderOrdinal;
   builderTemplateParts: typeof builderTemplateParts;
   formatListText: typeof formatListText;
   areaWords: (words?: BuilderWords) => BuilderWords;
@@ -1344,6 +1365,7 @@ export function areaText(table: BuilderTextTable): {
   return {
     builderText: (key, params, options) => builderText(key, params, widen(options)),
     builderPlural: (baseKey, count, params, options) => builderPlural(baseKey, count, params, widen(options)),
+    builderOrdinal: (baseKey, n, options) => builderOrdinal(baseKey, n, widen(options)),
     builderTemplateParts: (key, options) => builderTemplateParts(key, widen(options)),
     formatListText: (items, options) => formatListText(items, { ...widen(options), type: options.type }),
     areaWords: (words) => (words ?? new BuilderWords()).with(table)

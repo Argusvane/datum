@@ -10,6 +10,12 @@ release across npm, Maven Central and PyPI. 0.1.0, 0.2.0, 0.3.0, 0.4.0 and 0.5.0
 
 ## [Unreleased]
 
+### Added
+
+- Builder: a mode of your own (`addMode()`) is lent the builder's words: `textWords()` answers its language and
+  catalog, beside `textCatalog()`, and `wordsChanged()`, when the mode has one, is called when they change. The
+  Journeys and PDF modes take `textWords` as an option too.
+
 ### Changed
 
 - Builder: selecting a component and opening a phone's sheet are faster.
@@ -23,6 +29,9 @@ release across npm, Maven Central and PyPI. 0.1.0, 0.2.0, 0.3.0, 0.4.0 and 0.5.0
 - Builder: it is quicker on a large form. Dragging over the canvas, adding, duplicating or deleting a component, and
   going back to Print each do less work, and typing in the properties panel no longer slows down once the Data
   workspace has been opened.
+- Engine: `createPdfDesigner`, `createPdfTemplateDesigner`, the PDF layout condition helpers, `createPreviewDialog`
+  and `createAddPopover` take the builder's words as `text` (its `{ locale, catalog }`, or a function answering it) in
+  place of `textCatalog`; their `locale` words the form's content only.
 
 ### Fixed
 
@@ -60,6 +69,23 @@ release across npm, Maven Central and PyPI. 0.1.0, 0.2.0, 0.3.0, 0.4.0 and 0.5.0
   had arrived late.
 - Docs: the `beforeValidation` and `afterValidation` hooks are described as they run: not for the check of one field as
   the person leaves it.
+- Builder: the Journeys and PDF designers are worded in the builder's language (`textLocale`), like the rest of the
+  builder. They followed the form's language, so a French builder showed them in English over an English form, and an
+  English builder showed them in French over a French one. The messages the form, a journey or a PDF layout makes
+  itself, such as a refused insert or a class name that is not valid, follow the builder's language too. Labels, journey
+  names and layout names still read in the form's language.
+- Builder: texts that stayed in English whatever the host's `textCatalog` said now follow it: the box that adds a
+  journey and the page shown before there is one, the notes on the Journey card in Try it, "Kept in the browser" under a
+  page-only field, why "On paper only" is not offered, what is wrong with a formula and what it reads as in the
+  properties panel, and what the PDF overview finds.
+- Builder: a layout's card in the PDF overview says a rule written as a formula in words ("when Country is CA"); it said
+  "a custom condition". The fields in the rule, and the layouts in its problems, are named in the language the form is
+  shown in, as the card's title already was.
+- Builder: the journey map's buttons follow keys a host adds to the catalog it already set, once it sets
+  `textCatalog` again. They kept their old words until the host set a new object.
+- Builder: a host's `textCatalog` can give the plural forms its language adds to English (`.zero`, `.two`, `.few`,
+  `.many`), as the guide says, for counts and for places in an order ("1st"). They were ignored, so a Polish builder
+  read "3 problemu" for "3 problemy". `BuilderTextCatalog` accepts them.
 
 ### Security
 

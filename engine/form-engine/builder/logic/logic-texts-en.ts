@@ -261,5 +261,5 @@ export const LOGIC_EN = {
   "ifCases.sepLast": ", "
 } as const;
 
-export const { builderText, builderPlural, builderTemplateParts, formatListText, areaWords } =
+export const { builderText, builderPlural, builderOrdinal, builderTemplateParts, formatListText, areaWords } =
   /* @__PURE__ */ areaText(LOGIC_EN);

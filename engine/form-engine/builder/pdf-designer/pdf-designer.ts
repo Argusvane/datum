@@ -13,7 +13,7 @@
  * The faces are live-renderer adapters (`pdf-canvas-adapters.ts`) the canvas lays over the
  * designer's binding.
  */
-import type { DataSourceSet } from "../../core/schema/contracts.js";
+import type { ComponentDefinition, DataSourceSet } from "../../core/schema/contracts.js";
 import { asRecord } from "../../core/util/values.js";
 import type { RuleSource } from "../../core/expressions/expression.js";
 import type { ComponentNode } from "../../core/schema/types.js";
@@ -43,11 +43,11 @@ import {
   type PdfThemeOption
 } from "../../render/pdf/pdf-components.js";
 import { createPdfDesignerBinding, pdfCanvasComponents } from "./pdf-canvas-adapters.js";
-import { BuilderWords, type BuilderTextCatalog } from "../logic/builder-texts.js";
-import { areaWords } from "./pdf-texts-en.js";
+import type { BuilderTextOptions } from "../logic/builder-texts.js";
+import { builderText } from "./pdf-texts-en.js";
 import type { PdfProfileOption } from "../../render/pdf/pdf-provider.js";
 import { BuilderPreviewRuntime } from "../preview/builder-preview-runtime.js";
-import type { BuilderControllerOptions } from "../controller/builder-controller.js";
+import type { BuilderComponentType, BuilderControllerOptions } from "../controller/builder-controller.js";
 import { formulaSignatures } from "../formula/feel-functions.js";
 import type { FormulaFunctionsSource } from "../web-component/builder-panels.js";
 import { hold } from "../held.js";
@@ -59,9 +59,10 @@ export interface PdfDesignerOptions {
   layout?: PdfGeneratedLayout | undefined;
   /** Sample answers the previews show; absent, fields preview empty. */
   values?: Record<string, unknown> | undefined;
+  /** The language the form is previewed in: what its labels, the previews and the layout's own texts read in. Absent: English. */
   locale?: string | undefined;
-  /** The host's builder texts per locale: the palette and the theme field's labels read it. */
-  textCatalog?: BuilderTextCatalog | undefined;
+  /** The builder's words (`BuilderMode.textWords`: its language and catalog, never the form's), read live; absent, English. */
+  text?(): BuilderTextOptions | undefined;
   /** The definition's own translations: component labels and a layout's canvas texts are worded through them. */
   translations?: FormTranslations | undefined;
   translationCatalog?: TranslationCatalog | undefined;
@@ -101,6 +102,8 @@ export interface PdfDesigner {
   layoutFrom(root: ComponentNode): PdfGeneratedLayout;
   /** The form's components a `pdf-field` may bind. */
   components: PdfBindableComponent[];
+  /** The palette and the definitions of {@link builderOptions}, made afresh in the builder's words as they stand now, for a controller already built. */
+  reworded(): { componentTypes: BuilderComponentType[]; componentDefinitions: ComponentDefinition[] };
   /**
    * Rebuilds the field previews over other sample answers. The host repaints the canvas afterwards.
    * When calls overlap, the last one started wins, however their renders finish.
@@ -358,17 +361,16 @@ export async function createPdfDesigner(options: PdfDesignerOptions): Promise<Pd
   };
 
   const fieldPreview = (componentId: string): HTMLElement | undefined => previews.get(componentId);
-  const base = new BuilderWords();
-  base.locale = locale;
-  base.catalog = options.textCatalog;
-  const words = areaWords(base);
-  const texts: PdfComponentText = (key, params) => words.text(key, params);
-  const definitions = pdfComponentDefinitions({
-    formComponents: components,
-    collections,
-    pdfThemes: options.pdfThemes,
-    outputIntentProfiles: options.outputIntentProfiles,
-    texts
+  const texts: PdfComponentText = (key, params) => builderText(key, params, options.text?.());
+  const worded = (): ReturnType<PdfDesigner["reworded"]> => ({
+    componentTypes: pdfComponentTypes(texts),
+    componentDefinitions: pdfComponentDefinitions({
+      formComponents: components,
+      collections,
+      pdfThemes: options.pdfThemes,
+      outputIntentProfiles: options.outputIntentProfiles,
+      texts
+    })
   });
   const canvasComponents = pdfCanvasComponents({
     formComponents: components,
@@ -383,8 +385,7 @@ export async function createPdfDesigner(options: PdfDesignerOptions): Promise<Pd
 
   return {
     builderOptions: {
-      componentTypes: pdfComponentTypes(texts),
-      componentDefinitions: definitions,
+      ...worded(),
       initialRoot,
       locale,
       binding: createPdfDesignerBinding(),
@@ -407,6 +408,7 @@ export async function createPdfDesigner(options: PdfDesignerOptions): Promise<Pd
         ...(when !== undefined && when !== null ? { when: when as RuleSource } : {})
       };
     },
+    reworded: worded,
     refresh,
     setFormulaFunctions,
     fieldPreview

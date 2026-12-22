@@ -55,8 +55,11 @@ export function addMode(shell: ShellInternals, mode: BuilderMode, options: { bef
   if (shell.formulaFunctionsValue !== undefined) {
     mode.formulaFunctions = shell.formulaFunctionsValue;
   }
-  // The designer a mode loads reads the builder's words through this, live (a mode given its own keeps it).
+  // A mode reads the builder's words through these, live (one given its own keeps it): the builder's
+  // language and the host's catalog, never the language the form is previewed in.
   mode.textCatalog ??= () => shell.textCatalogValue;
+  mode.textWords ??= () => ({ locale: shell.textLocaleValue, catalog: mode.textCatalog?.() });
+  mode.wordsChanged?.();
   if (mode.documents) {
     shell.documentCounts.set(mode, mode.documents.list().length);
     shell.documentUnsubs.set(

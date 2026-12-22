@@ -495,7 +495,7 @@ so a definition with conditions and no declared default keeps its shape, and say
 (`pdf-layout.no-default`), until the author saves, duplicates or copies. The rule's field
 options (`pdfConditionFieldOptions`) are the form's answer-holding components outside every
 repeating section, in the outline's order, labelled "Label (id)" (the id alone when a component
-has no label) in the builder's locale; a data-scoping container is left out and its fields
+has no label) in the language the form is previewed in; a data-scoping container is left out and its fields
 listed, because answers are keyed by component id and the container's own id reads as nothing.
 
 **The opening line.** Above the rule the panel says what a condition reads — the answers as they
@@ -1718,7 +1718,9 @@ first preview (a `features` list without `pdf`, `features="-pdf"` for one, leave
 out and fetches neither). The bundle has no synchronous `createPdfBuilderMode`; it exports
 `loadPdfBuilderMode()` (`(await DatumBuilder.loadPdfBuilderMode()).createPdfBuilderMode(...)`),
 and `@argusvane/datum-engine` keeps the synchronous factory. `createPdfDesigner()` is there for a host that
-wants the raw `builderOptions` for its own `BuilderController`.
+wants the raw `builderOptions` for its own `BuilderController`: its `locale` words the form's
+content (field labels, layout names), and its `text` answers the builder's words
+(`text: () => ({ locale: "fr", catalog })`), English when absent.
 
 A layout's own text — its name, the document title, section headings, static text — is
 authored in the form's locales like the form's own: the mode reads the form's `localization`

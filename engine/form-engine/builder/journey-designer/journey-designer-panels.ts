@@ -17,7 +17,6 @@ import { escapeHtml } from "../../render/core/escape-html.js";
 import { placePopover } from "../popover-place.js";
 import { composingKey } from "../composing-key.js";
 import type { JourneyShape } from "./journey-from-form.js";
-import { JOURNEY_STAKES_TEXT } from "./journey-components.js";
 import type { BuilderTextOptions } from "../logic/builder-texts.js";
 import { builderPlural, builderText } from "./journey-texts-en.js";
 
@@ -76,7 +75,10 @@ const JOURNEY_ADD_HINT_ID = "jd-add-hint";
  * The add popover's markup: a name, the one empty step a journey starts as, a copy of the
  * journey on the page, and what is at stake. A new journey asks nothing yet: its fields are
  * added from the Form fields panel, and the journey's findings say which of the form's
- * required fields it still leaves out.
+ * required fields it still leaves out. The stakes, said here and in the empty state: the server
+ * holds every answer to the form's rules, asked or not, so a required field left out blocks every
+ * submission, unless its default answers it (a non-empty literal the browser submits unchanged)
+ * or a `host.` rule the server cannot replay decides its visibility or its Required when.
  */
 export function journeyAddPopoverHtml(view: JourneyAddView): string {
   const text = view.text;
@@ -98,7 +100,7 @@ export function journeyAddPopoverHtml(view: JourneyAddView): string {
         : ""
     }
     <p class="note" id="${JOURNEY_ADD_HINT_ID}">${esc(hint)}</p>
-    <p class="note" data-tone="warning" id="${JOURNEY_ADD_STAKES_ID}" data-journey-add-stakes>${esc(JOURNEY_STAKES_TEXT)}</p>
+    <p class="note" data-tone="warning" id="${JOURNEY_ADD_STAKES_ID}" data-journey-add-stakes>${esc(builderText("journey.designer.stakes", undefined, text))}</p>
     ${view.error ? `<p class="note" data-tone="error" data-journey-add-error>${esc(view.error)}</p>` : ""}`;
 }
 
@@ -138,7 +140,6 @@ export function createJourneyAddPopover(host: HTMLElement, context: JourneyAddPo
   // journey: the dialog names them as focus enters it.
   host.setAttribute("aria-describedby", `${JOURNEY_ADD_STAKES_ID} ${JOURNEY_ADD_HINT_ID}`);
   host.hidden = true;
-  host.setAttribute("aria-label", builderText("journey.designer.new.label", undefined, context.text?.()));
   let anchorEl: HTMLElement | undefined;
   let error: string | undefined;
   let dismissed: (() => void) | undefined;
@@ -155,12 +156,14 @@ export function createJourneyAddPopover(host: HTMLElement, context: JourneyAddPo
   const isOpen = (): boolean => !host.hidden;
 
   const render = (name: string): void => {
+    const text = context.text?.();
+    host.setAttribute("aria-label", builderText("journey.designer.new.label", undefined, text));
     host.innerHTML = journeyAddPopoverHtml({
       name,
       canCopy: context.canCopy(),
       questionCount: context.questionCount(),
       error,
-      text: context.text?.()
+      text
     });
   };
 

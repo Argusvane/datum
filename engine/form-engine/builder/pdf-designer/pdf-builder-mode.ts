@@ -214,8 +214,8 @@ class PdfBuilderModeImpl implements PdfBuilderMode {
   /** The Form panel's PDF group on the form's own tab: the order in words, read-only. */
   public readonly formSettings: BuilderFormSettings;
 
-  /** The builder's words per locale, read live: the host's option, or the one the shell assigns when the mode is added (absent: English). */
   public textCatalog: (() => BuilderTextCatalog | undefined) | undefined;
+  public textWords: (() => BuilderTextOptions) | undefined;
 
   private readonly options: PdfBuilderModeOptions;
   private readonly model: PdfModeModel;
@@ -306,6 +306,7 @@ class PdfBuilderModeImpl implements PdfBuilderMode {
     }
     this.options = options;
     this.textCatalog = options.textCatalog ? () => options.textCatalog?.() : undefined;
+    this.textWords = options.textWords;
     this.model = new PdfModeModel(this.seed(), options.layoutId);
     this.pairLayouts(options.pdfAssigned === true);
     // The first seed is told like every later one: a definition saved from here drops them.
@@ -1240,6 +1241,7 @@ class PdfBuilderModeImpl implements PdfBuilderMode {
     return this.options.title?.() ?? readTitle(this.options.formRoot());
   }
 
+  /** The language the form's content reads in (its labels, the layouts' names), never the mode's words ({@link words}). */
   private locale(): string {
     return this.options.locale?.() ?? "en";
   }
@@ -1330,10 +1332,34 @@ class PdfBuilderModeImpl implements PdfBuilderMode {
     );
   }
 
-  /** The builder's words: its locale and the host's builder texts, read live. */
+  /** What the mode, its designers and its controllers word themselves with: the builder's words as the shell lends them; English without a shell. */
   private words(): BuilderTextOptions {
-    const catalog = this.textCatalog?.();
-    return { locale: this.locale(), ...(catalog ? { catalog } : {}) };
+    return this.textWords?.() ?? { catalog: this.textCatalog?.() };
+  }
+
+  public wordsChanged(): void {
+    for (const entry of this.entries.values()) {
+      // Given afresh even when both read as before: a host may have added keys to its catalog. One off the page, on its next visit.
+      entry.words = undefined;
+    }
+    this.syncControls();
+    // The Form panel's PDF rows say the order in words.
+    this.settingsListeners.notify();
+    if (this.active) {
+      void this.ensureFresh().then(() => this.applyView());
+    }
+  }
+
+  /** The builder's words onto a layout's controller for its own messages; whether they moved since it was last given them. */
+  private giveWords(entry: LayoutEntry): boolean {
+    const words = this.words();
+    const seen = entry.words;
+    if (seen && seen.locale === words.locale && seen.catalog === words.catalog) {
+      return false;
+    }
+    entry.words = words;
+    entry.controller.setTextWords(words);
+    return true;
   }
 
   private text(key: BuilderTextKey, params?: Record<string, string | number>): string {
@@ -1365,14 +1391,13 @@ class PdfBuilderModeImpl implements PdfBuilderMode {
     }
     const options = this.options;
     this.preview.dialog = module.createPreviewDialog(this.preview.element, {
-      locale: () => this.locale(),
-      textCatalog: () => this.textCatalog?.(),
+      text: () => this.words(),
       onClose: () => this.preview.restoreFocus(),
       ...(options.clearTried ? { clearAnswers: () => options.clearTried!() } : {})
     });
     this.addPopover = module.createAddPopover(this.addEl, {
       locale: () => this.locale(),
-      textCatalog: () => this.textCatalog?.(),
+      text: () => this.words(),
       templates: () => this.hostTemplates(),
       canPopulate: () => this.executor.canExecute(),
       // An upload that would make the form unloadable is refused before it is named.
@@ -1448,13 +1473,12 @@ class PdfBuilderModeImpl implements PdfBuilderMode {
 
   /** The form a layout's condition reads, as the builder names its components. */
   private conditionContext(): PdfLayoutConditionContext {
-    const textCatalog = this.textCatalog?.();
     return {
       formRoot: this.options.formRoot(),
       locale: this.locale(),
       translations: this.formMap(),
       catalog: this.options.translations?.(),
-      ...(textCatalog ? { textCatalog } : {})
+      text: this.words()
     };
   }
 
@@ -1831,6 +1855,7 @@ class PdfBuilderModeImpl implements PdfBuilderMode {
         return;
       }
       this.syncLocalization(entry);
+      let relay = this.giveWords(entry);
       if (built.valuesJson !== valuesJson) {
         // A designer started over while the previews refreshed (the host replaced the layout)
         // is the rebuild's to finish: this refresh was of the one it replaced.
@@ -1840,15 +1865,16 @@ class PdfBuilderModeImpl implements PdfBuilderMode {
           return;
         }
         built.valuesJson = valuesJson;
+        relay = true;
+      }
+      if (relay) {
         // A bare "preview" change leaves the canvas's renderer as it was when the tree is the
         // same (it repaints only on a new tree, theme or renderer set), so the sheet kept the old
-        // field previews in a real browser. A fresh renderer set — the same definitions, their
-        // previews now over the new answers — repaints it, with the tree, history and selection
-        // untouched.
-        entry.controller.setComponentDefinitions(
-          entry.designer.builderOptions.componentDefinitions ?? [],
-          entry.designer.builderOptions.componentTypes
-        );
+        // field previews in a real browser. A fresh renderer set (the same definitions, their
+        // previews now over the new answers, in the builder's words as they stand) repaints it,
+        // with the tree, history and selection untouched.
+        const { componentTypes, componentDefinitions } = entry.designer.reworded();
+        entry.controller.setComponentDefinitions(componentDefinitions, componentTypes);
       }
       return;
     }
@@ -1867,7 +1893,13 @@ class PdfBuilderModeImpl implements PdfBuilderMode {
       return;
     }
     this.syncLocalization(entry);
-    if (built.rootJson !== rootJson) {
+    const reworded = this.giveWords(entry);
+    if (reworded) {
+      const inspected = this.executor.inspectionFor(built.template);
+      entry.viewer?.setDocument(inspected?.info, inspected?.bytes);
+      this.sayTemplate(entry, built.template, inspected?.info);
+    }
+    if (reworded || built.rootJson !== rootJson) {
       await this.refreshTemplateComponents(entry, this.options.formRoot());
     }
   }
@@ -1894,7 +1926,7 @@ class PdfBuilderModeImpl implements PdfBuilderMode {
       locale: this.locale(),
       translations: this.formMap(),
       translationCatalog: this.options.translations?.(),
-      textCatalog: this.textCatalog?.(),
+      text: this.words(),
       hostTemplates,
       outputIntentProfiles: profiles,
       // The widgets keep the ids the tree gave them.
@@ -1948,7 +1980,7 @@ class PdfBuilderModeImpl implements PdfBuilderMode {
         layout,
         values: this.options.values?.(),
         locale: this.locale(),
-        textCatalog: this.textCatalog?.(),
+        text: () => this.words(),
         translations: this.formMap(),
         translationCatalog: this.options.translations?.(),
         dataSources: this.options.dataSources?.(),
@@ -1975,6 +2007,7 @@ class PdfBuilderModeImpl implements PdfBuilderMode {
       // is the designer's own copy, and no default the definition lacks is written. The layout
       // stays on the page whatever the default does next.
       this.model.keepShown(layout.id);
+      this.giveWords(entry);
       // The form's locales ride along: the layout's own text is authored in them. So do the
       // notes on its condition.
       entry.controller.setOptions({
@@ -2027,8 +2060,7 @@ class PdfBuilderModeImpl implements PdfBuilderMode {
     }
     ensureTemplateSurface(entry, kit, {
       pages: async () => (await this.executor.ensure()).pages,
-      locale: () => this.locale(),
-      textCatalog: () => this.textCatalog?.(),
+      text: () => this.words(),
       suggestButton: this.suggestButtonEl
     });
     let inspected = this.executor.inspectionFor(layout.template);
@@ -2062,7 +2094,7 @@ class PdfBuilderModeImpl implements PdfBuilderMode {
       locale: this.locale(),
       translations: this.formMap(),
       translationCatalog: this.options.translations?.(),
-      textCatalog: this.textCatalog?.(),
+      text: this.words(),
       hostTemplates,
       outputIntentProfiles: profiles
     });
@@ -2070,6 +2102,7 @@ class PdfBuilderModeImpl implements PdfBuilderMode {
     entry.built = { rootJson, valuesJson: "", template: layout.template };
     // Opening it is no edit: a default the definition lacks is not written here.
     this.model.replaceQuietly(layout.id, designer.layout, { declareDefault: false });
+    this.giveWords(entry);
     entry.controller.setOptions({
       ...designer.builderOptions,
       localization: this.options.localization?.(),
@@ -2083,31 +2116,33 @@ class PdfBuilderModeImpl implements PdfBuilderMode {
     });
     refreshReported(entry);
     entry.viewer?.setDocument(inspected?.info, inspected?.bytes);
-    if (problem) {
+    if (problem !== undefined) {
       entry.failed = true;
-      setStatus(
-        entry,
-        this.text("pdf.status.failed", {
-          name: layout.template.name,
-          provenance: templateProvenance(layout.template, this.words()),
-          problem
-        }),
-        "error"
-      );
-    } else if (inspected) {
-      setStatus(entry, inspectionSummary(inspected.info, layout.template, this.words()));
-    } else {
-      setStatus(
-        entry,
-        this.text("pdf.status.waiting", {
-          name: layout.template.name,
-          provenance: templateProvenance(layout.template, this.words())
-        })
-      );
     }
+    this.sayTemplate(entry, layout.template, inspected?.info, problem);
     syncTemplateViewer(entry, () => this.formIds());
     this.syncControls();
     this.options.onReady?.({ layout: designer.layout });
+  }
+
+  /** What a populated form's status line says of its PDF as it stands: what was read of it, why it could not be, or that it waits to be. */
+  private sayTemplate(
+    entry: LayoutEntry,
+    template: PdfTemplateSource,
+    info: PdfTemplateInfo | undefined,
+    problem?: string
+  ): void {
+    const words = this.words();
+    const { name } = template;
+    const provenance = templateProvenance(template, words);
+    if (problem !== undefined) {
+      setStatus(entry, this.text("pdf.status.failed", { name, provenance, problem }), "error");
+    } else {
+      setStatus(
+        entry,
+        info ? inspectionSummary(info, template, words) : this.text("pdf.status.waiting", { name, provenance })
+      );
+    }
   }
 
   /**

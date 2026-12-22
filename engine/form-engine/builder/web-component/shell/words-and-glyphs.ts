@@ -103,9 +103,15 @@ export function applyShellTexts(shell: ShellInternals): void {
   }
 }
 
-/** The form's controller words its own messages (class-name checks, catalog row labels) in the builder's locale and catalog. */
+/**
+ * The form's controller words its own messages (class-name checks, catalog row labels) in the
+ * builder's locale and catalog, and each mode its documents' controllers' and its own.
+ */
 export function syncControllerWords(shell: ShellInternals): void {
   shell.ctrl.setTextWords({ locale: shell.textLocaleValue, catalog: () => shell.textCatalogValue });
+  for (const mode of shell.modeMap.values()) {
+    mode.wordsChanged?.();
+  }
 }
 
 /** Hands the builder's locale and catalog to the panels and surfaces that draw their own words. */

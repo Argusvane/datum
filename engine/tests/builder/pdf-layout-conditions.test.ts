@@ -361,6 +361,16 @@ describe("the conditions in words", () => {
     expect(note("office")).toMatch(
       /With no condition, it prints only when a host asks for it by id; when no condition holds, Standard prints\.$/
     );
+    // The host's words, with the ordinal form its language has and English does not.
+    const italian = pdfLayoutRulesNote(
+      {
+        ...CONTEXT,
+        text: { locale: "it", catalog: { it: { "pdf.ordinal.many": "l'{n}°", "pdf.ordinal.other": "{n}°" } } }
+      },
+      { layouts: Array.from({ length: 8 }, (_, index) => generated(`l${index + 1}`, `L${index + 1}`, QUEBEC)) },
+      "l8"
+    );
+    expect(italian).toContain("tried l'8° of 8");
     // A default with a condition of its own still prints when none holds.
     expect(note("quebec", { ...configuration, defaultLayoutId: "quebec" })).toMatch(
       /tried 1st of 2; when none holds, this layout prints anyway: it is the default\.$/

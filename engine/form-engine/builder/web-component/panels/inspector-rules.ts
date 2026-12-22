@@ -105,7 +105,8 @@ export interface FormulaContext {
   scopes?: string[];
   functions: FormulaFunctionRow[];
   signatures: FormulaFunctionSignature[];
-  locale: string;
+  /** The builder's words, for the editor, its problems and the "Reads as" line; the fields above are labelled in the form's preview language. */
+  words: BuilderTextOptions;
 }
 
 /** The Logic workspace's model, which words a condition as a sentence; see {@link loadLogicModel}. */
@@ -265,7 +266,7 @@ function fieldFormulaOptions(
     notes: notes.length > 0 ? notes : undefined,
     openInLogic: false,
     editorFailed: panel.formulaEditorLoad === "failed",
-    words: panel.wordsFor(context.locale)
+    words: context.words
   };
 }
 
@@ -374,7 +375,7 @@ function mountFormulaEditor(
     signatures: context.signatures,
     // A value rule's box is multiline; every other box holds a condition, which the editor warns about when it is provably no yes-or-no.
     ...(box.dataset.ruleMultiline !== undefined ? { multiline: true } : { condition: true }),
-    locale: context.locale,
+    ...context.words,
     ...(panel.formulaReferenceHref !== undefined ? { referenceHref: panel.formulaReferenceHref } : {}),
     snippets: [...FORMULA_SNIPPETS, ...pluginSnippets(functions)],
     // Every edit goes to the draft (or the working copy), never through a paint of this
@@ -485,7 +486,13 @@ function formulaContext(panel: InspectorInternals, nodeId: string | undefined): 
       fields = formulaFieldsOf(controller.snapshot(), { labelOf: (componentId) => labels.get(componentId), locale });
     }
   }
-  const context: FormulaContext = { fields, functions, signatures, locale, ...(source ? { scopes: [] } : {}) };
+  const context: FormulaContext = {
+    fields,
+    functions,
+    signatures,
+    words: panel.wordsFor(undefined),
+    ...(source ? { scopes: [] } : {})
+  };
   panel.formulaContextMemo = { nodeId, context };
   return context;
 }
@@ -505,7 +512,7 @@ function analyseFormula(
     fields: context.fields,
     signatures: context.signatures,
     scopes: context.scopes,
-    locale: context.locale,
+    ...context.words,
     condition
   });
 }
@@ -519,7 +526,6 @@ export function rulesTabOptions(
 ) {
   const working = panel.rules(nodeId);
   const context = formulaContext(panel, nodeId);
-  const words = panel.wordsFor(context.locale);
   // Only the rules that can take effect on this component (the form root gets the three
   // that cascade; a mode's node the ones its source offers); a rule authored under any
   // other key is left exactly as it is.
@@ -541,7 +547,7 @@ export function rulesTabOptions(
     // The Logic workspace lists the form's own rules; a mode's live on its documents.
     openInLogic: source === undefined && panel.primaryValue,
     editorFailed: panel.formulaEditorLoad === "failed",
-    words
+    words: context.words
   };
 }
 
@@ -728,7 +734,7 @@ export function refreshRuleLive(panel: InspectorInternals, nodeId: string, key: 
         notes: ruleNotes(panel, controller, nodeId).get(key),
         openInLogic: panel.ruleSourceValue === undefined && panel.primaryValue,
         editorFailed: panel.formulaEditorLoad === "failed",
-        words: panel.wordsFor(context.locale)
+        words: context.words
       };
   const feedback = panel.root.querySelector<HTMLElement>(`[data-rule-feedback="${quoted}"]`);
   if (feedback) {
@@ -803,12 +809,12 @@ function ruleReads(
   if (logic) {
     const sentence =
       descriptor.kind === "condition"
-        ? logic.conditionSentence(expression, { root: controller.snapshot(), locale: context.locale, labelOf })
+        ? logic.conditionSentence(expression, { root: controller.snapshot(), ...context.words, labelOf })
         : valueSentenceBody(
             logic.formRuleSentence(
               controller.snapshot(),
               { componentId: nodeId, ruleKey: descriptor.key, expression },
-              { locale: context.locale, labelOf }
+              { ...context.words, labelOf }
             ),
             nodeId
           );

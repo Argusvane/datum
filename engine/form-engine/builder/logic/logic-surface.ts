@@ -1043,7 +1043,7 @@ export class DatumBuilderLogicElement extends BuilderControllerElement {
       return "";
     }
     const position = route.routeIndex + 1;
-    const ordinal = ordinalText(position, this.words.locale, this.text);
+    const ordinal = ordinalText(position, this.textOptions());
     // A rule with no condition always applies, so the rules after it are never tried.
     const shadows = working.text.trim() === "" && route.routeIndex < page.routes - 1;
     // A rule after one with no condition is never tried, whatever its own condition says.
@@ -1734,7 +1734,7 @@ export class DatumBuilderLogicElement extends BuilderControllerElement {
     this.changeStamp += 1;
     this.announce(
       this.text("logic.announce.moved", {
-        position: ordinalText(moved.routeIndex + 1, this.words.locale, this.text),
+        position: ordinalText(moved.routeIndex + 1, this.textOptions()),
         total:
           this.model?.journeys
             .find((journey) => journey.id === route.journeyId)

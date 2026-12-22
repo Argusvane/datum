@@ -41,7 +41,7 @@ import type {
 import type { InspectorChoice } from "../property-editor/inspector-model.js";
 import type { JourneyMap, JourneyMapContext } from "../journey-map/journey-map.js";
 import type { UnlistedJourney } from "./journey-catalog.js";
-import type { BuilderTextCatalog, BuilderTextOptions } from "../logic/builder-texts.js";
+import type { BuilderTextOptions } from "../logic/builder-texts.js";
 import { builderText } from "./journey-texts-en.js";
 import {
   checkJourneyTree,
@@ -119,7 +119,6 @@ export type {
   PlacedJourneyFindings
 } from "./journey-checks.js";
 export {
-  JOURNEY_STAKES_TEXT,
   conditionInWords,
   conditionTermsInWords,
   indexJourneyForm,
@@ -206,26 +205,21 @@ export const loadJourneyAuthoring: () => Promise<JourneyAuthoringModule> = () =>
 export interface JourneyDesignerContext {
   /** The form as committed: the tree the journeys are built over. */
   formRoot(): ComponentNode;
-  /** The builder's locale, which the node labels and pickers resolve text in. */
+  /** The language the form is previewed in: what the form's labels and the journeys' own names read in, in the node labels and pickers. */
   locale(): string;
   /**
-   * What resolves a text in the builder's locale: the form's own translations and the host's
-   * catalog, read live. Absent: every text is shown in the default language.
+   * What resolves a text of the form's in {@link locale}: the form's own translations and the
+   * host's catalog, read live. Absent: every text is shown in the default language.
    */
   sources?(): TextSources | undefined;
-  /** The builder's own words: its catalog per locale (the host's texts for the builder, `BuilderTextCatalog`). Absent: English. */
-  textCatalog?(): BuilderTextCatalog | undefined;
+  /** The designer's own words (`BuilderMode.textWords`: the builder's language and catalog, never the form's), read live. Absent: English. */
+  text?(): BuilderTextOptions | undefined;
   /** Which leaves carry no answer. Absent: the engine's. */
   isValueless?: ((node: ComponentNode) => boolean) | undefined;
   /** The form's component definitions, as the host registers them: what a presentation's page-only fields are made from. */
   formDefinitions?: (() => readonly ComponentDefinition[] | undefined) | undefined;
   /** The form's palette, whose groups and order the page-only fields follow. */
   formTypes?: (() => readonly BuilderComponentType[] | undefined) | undefined;
-}
-
-/** The builder's words for the designer: its locale and catalog, read live. */
-function textOptionsOf(context: JourneyDesignerContext): BuilderTextOptions {
-  return { locale: context.locale(), catalog: context.textCatalog?.() };
 }
 
 /** What the mode hands a try session: the session's options but what the designer lends (the page words, the form's index). */
@@ -260,6 +254,11 @@ export interface JourneyEntryDesignOptions {
 export interface JourneyEntryDesign {
   /** For the journey's `BuilderController.setOptions`, beside its `initialRoot`, `locale` and `localization`. */
   readonly builderOptions: BuilderControllerOptions;
+  /**
+   * The palette and the definitions of {@link builderOptions} in the designer's words as they
+   * stand now, for a controller already built: the same types, the same page-only fields.
+   */
+  reworded(): { componentTypes: BuilderComponentType[]; componentDefinitions: ComponentDefinition[] };
   /** Forgets what was read from the tree: called on every change of the journey's controller. */
   invalidate(): void;
   /** The journey as the tree stands, its findings placed, and what it asks on no page. */
@@ -298,12 +297,6 @@ export interface JourneyDesigner {
     nodeId: string,
     keep: { pageIds?: ReadonlyMap<string, string> | undefined; references?: ReadonlyMap<string, unknown> | undefined }
   ): { node: ComponentNode; id: string } | undefined;
-  /**
-   * `types` (a built journey's palette) with the designer's own three entries worded again in
-   * the builder's locale and catalog as they stand now; every other entry is returned as it is
-   * (the page-only chunk's entries keep the words they were built with until the journey is).
-   */
-  relabel(types: readonly BuilderComponentType[]): BuilderComponentType[];
   /** The form changed: the pickers and labels read it afresh on their next paint. */
   invalidateForm(): void;
   form(): JourneyFormIndex;
@@ -399,7 +392,9 @@ export interface JourneyDesigner {
     references?: ReadonlyMap<string, unknown>,
     routeLinks?: ReadonlyMap<string, string>
   ): InsertComponentEntry[];
-  createAddPopover(host: HTMLElement, context: JourneyAddPopoverContext): JourneyAddPopover;
+  /** The add popover on `host`, in the designer's words. */
+  createAddPopover(host: HTMLElement, context: Omit<JourneyAddPopoverContext, "text">): JourneyAddPopover;
+  /** The canvas's empty state, in the designer's words. */
   createEmptyState(context: { onAdd(anchor: HTMLElement): void }): JourneyEmptyState;
   /**
    * The maker of the journey Try it runs (`journey-preview.ts`), once its chunk is in
@@ -580,6 +575,8 @@ export function createJourneyDesigner(context: JourneyDesignerContext): JourneyD
   let formVersion = 0;
   let formMemo: { version: number; locale: string; index: JourneyFormIndex } | undefined;
   const holdsOptions = context.isValueless ? { isValueless: context.isValueless } : {};
+  /** The designer's own words, read live. */
+  const words = (): BuilderTextOptions => context.text?.() ?? {};
 
   const form = (): JourneyFormIndex => {
     const locale = context.locale();
@@ -608,7 +605,7 @@ export function createJourneyDesigner(context: JourneyDesignerContext): JourneyD
   };
 
   const entry = (options: JourneyEntryDesignOptions): JourneyEntryDesign => {
-    let memo: { formVersion: number; locale: string; view: JourneyDesignView } | undefined;
+    let memo: { formVersion: number; locale: string; text: BuilderTextOptions; view: JourneyDesignView } | undefined;
     // What each step's drawing leaves out (a container placed beside its own parent), worked out
     // once per view for every step, not only the one shown: a warning like the check's own, so
     // the findings card and the map's counts say it too (`step-canvas-adapter.ts`).
@@ -620,11 +617,11 @@ export function createJourneyDesigner(context: JourneyDesignerContext): JourneyD
       journeyId: options.journeyId,
       formRevision: () => formVersion,
       journeyRevision: () => revision,
-      answerWord: () => builderText("journey.step.review.answer", undefined, textOptionsOf(context))
+      answerWord: () => builderText("journey.step.review.answer", undefined, words())
     });
     const withDrawnTwice = (tree: ComponentNode, check: ReturnType<typeof checkJourneyTree>): void => {
       revision += 1;
-      const text = textOptionsOf(context);
+      const text = words();
       // The fields as the author knows them, by label: an id only for a component the form has no label for.
       const labelOf = (componentId: string): string => form().components.get(componentId)?.label ?? componentId;
       for (const page of journeyPageNodes(tree)) {
@@ -647,14 +644,22 @@ export function createJourneyDesigner(context: JourneyDesignerContext): JourneyD
     };
     const view = (): JourneyDesignView => {
       const locale = context.locale();
-      if (!memo || memo.formVersion !== formVersion || memo.locale !== locale) {
+      const text = words();
+      // The findings are worded: other words (the builder's language or catalog moved) word them again.
+      if (
+        !memo ||
+        memo.formVersion !== formVersion ||
+        memo.locale !== locale ||
+        memo.text.locale !== text.locale ||
+        memo.text.catalog !== text.catalog
+      ) {
         const tree = options.tree();
         const check = checkJourneyTree(context.formRoot(), tree, options.journeyId(), {
           pageIds: options.pageIds,
           routeLinks: options.routeLinks,
           references: options.references,
           unlisted: options.unlisted?.() ?? [],
-          text: textOptionsOf(context),
+          text,
           names: findingNames(tree, options.journeyId()),
           ...holdsOptions
         });
@@ -662,6 +667,7 @@ export function createJourneyDesigner(context: JourneyDesignerContext): JourneyD
         memo = {
           formVersion,
           locale,
+          text,
           view: {
             tree,
             index: indexJourneyTree(tree),
@@ -676,7 +682,7 @@ export function createJourneyDesigner(context: JourneyDesignerContext): JourneyD
     const faces: JourneyFacesContext = {
       locale: () => context.locale(),
       sources: () => context.sources?.() ?? {},
-      textCatalog: () => context.textCatalog?.(),
+      text: words,
       form,
       formRoot: () => context.formRoot(),
       ...(context.isValueless ? { isValueless: context.isValueless } : {}),
@@ -713,7 +719,7 @@ export function createJourneyDesigner(context: JourneyDesignerContext): JourneyD
         pageIds: options.pageIds,
         routeLinks: options.routeLinks,
         references: options.references,
-        text: textOptionsOf(context),
+        text: words(),
         names: findingNames(swapped, options.journeyId()),
         ...holdsOptions
       });
@@ -725,9 +731,13 @@ export function createJourneyDesigner(context: JourneyDesignerContext): JourneyD
         );
       return messages.length > 0 ? [{ target: "kind", message: [...new Set(messages)].join(" ") }] : [];
     };
+    /** What a controller holds worded, so words that move lay it on again (`reworded`). */
+    const worded = (): Pick<BuilderControllerOptions, "componentTypes" | "componentDefinitions"> => ({
+      componentTypes: journeyComponentTypes(words()),
+      componentDefinitions: journeyComponentDefinitions(faces)
+    });
     const base: BuilderControllerOptions = {
-      componentTypes: journeyComponentTypes(textOptionsOf(context)),
-      componentDefinitions: journeyComponentDefinitions(faces),
+      ...worded(),
       // The Step view draws the sheet (`step-view.ts`) in the form's binding and takes its options
       // when it is up. No fixed width: the sheet is fluid, the Form canvas's rule; no
       // device widths or grips, the bar is only zoom and Try it.
@@ -738,7 +748,7 @@ export function createJourneyDesigner(context: JourneyDesignerContext): JourneyD
       nodeLabel: (node) => journeyNodeLabel(faces, node),
       idRow: (node, place) => journeyIdRow(faces, node, place),
       problems: (edited, tree, componentId) => [
-        ...journeyPageIdProblems(form(), edited, tree, componentId, textOptionsOf(context)),
+        ...journeyPageIdProblems(form(), edited, tree, componentId, words()),
         ...reviewKindProblems(edited, tree, componentId)
       ],
       // The formulas the designer writes as properties: a route's `when`, a
@@ -792,13 +802,13 @@ export function createJourneyDesigner(context: JourneyDesignerContext): JourneyD
         if (type === JOURNEY_PAGE_TYPE && slotId === JOURNEY_ROUTES_SLOT) {
           return {
             max: limits.routesPerPage,
-            message: builderText("journey.designer.limit.routes", { max: limits.routesPerPage }, textOptionsOf(context))
+            message: builderText("journey.designer.limit.routes", { max: limits.routesPerPage }, words())
           };
         }
         if (type === JOURNEY_ROOT_TYPE && slotId === JOURNEY_PAGES_SLOT) {
           return {
             max: Math.max(0, limits.pages - (options.otherPages?.() ?? 0)),
-            message: builderText("journey.designer.limit.pages", { max: limits.pages }, textOptionsOf(context))
+            message: builderText("journey.designer.limit.pages", { max: limits.pages }, words())
           };
         }
         return undefined;
@@ -806,20 +816,26 @@ export function createJourneyDesigner(context: JourneyDesignerContext): JourneyD
     };
     // The page-only fields, when their chunk is in: laid over the designer's own,
     // fixed for the controller's life.
-    const builderOptions = authoringModule
-      ? authoringModule.withJourneyAuthoring(base, faces, {
-          formDefinitions: context.formDefinitions?.(),
-          formTypes: context.formTypes?.(),
-          isValueless: context.isValueless,
-          formRoot: () => context.formRoot(),
-          tree: () => options.tree(),
-          root: options.root,
-          pageIds: options.pageIds,
-          lent: JOURNEY_AUTHORING_LENT
-        })
-      : base;
+    const authoring = authoringModule;
+    const authored = (own: BuilderControllerOptions): BuilderControllerOptions =>
+      authoring
+        ? authoring.withJourneyAuthoring(own, faces, {
+            formDefinitions: context.formDefinitions?.(),
+            formTypes: context.formTypes?.(),
+            isValueless: context.isValueless,
+            formRoot: () => context.formRoot(),
+            tree: () => options.tree(),
+            root: options.root,
+            pageIds: options.pageIds,
+            lent: JOURNEY_AUTHORING_LENT
+          })
+        : own;
     return {
-      builderOptions,
+      builderOptions: authored(base),
+      reworded: () => {
+        const { componentTypes = [], componentDefinitions = [] } = authored({ ...base, ...worded() });
+        return { componentTypes, componentDefinitions };
+      },
       invalidate: () => {
         memo = undefined;
       },
@@ -938,7 +954,7 @@ export function createJourneyDesigner(context: JourneyDesignerContext): JourneyD
       type: JOURNEY_PAGE_TYPE,
       configuration: {
         pageId: `step-${n}`,
-        title: builderText("journey.designer.step.newTitle", { n }, textOptionsOf(context))
+        title: builderText("journey.designer.step.newTitle", { n }, words())
       },
       children: { [JOURNEY_CONTENT_SLOT]: members.map(question), [JOURNEY_ROUTES_SLOT]: [] }
     };
@@ -967,7 +983,7 @@ export function createJourneyDesigner(context: JourneyDesignerContext): JourneyD
       pages: [
         {
           id: `step-${n}`,
-          title: builderText("journey.designer.step.newTitle", { n: 1 }, textOptionsOf(context)),
+          title: builderText("journey.designer.step.newTitle", { n: 1 }, words()),
           components: []
         }
       ]
@@ -1014,9 +1030,9 @@ export function createJourneyDesigner(context: JourneyDesignerContext): JourneyD
       return undefined;
     }
     if (isReviewPage(page)) {
-      return builderText("journey.step.fields.review", undefined, textOptionsOf(context));
+      return builderText("journey.step.fields.review", undefined, words());
     }
-    return isExitPage(page) ? builderText("journey.step.fields.exit", undefined, textOptionsOf(context)) : undefined;
+    return isExitPage(page) ? builderText("journey.step.fields.exit", undefined, words()) : undefined;
   };
 
   const stepRules = (view: JourneyDesignView, stepNodeId: string, journeyId: string): JourneyStepRules | undefined => {
@@ -1027,7 +1043,7 @@ export function createJourneyDesigner(context: JourneyDesignerContext): JourneyD
       return undefined;
     }
     const say = (key: Parameters<typeof builderText>[0], values?: Record<string, string | number>): string =>
-      builderText(key, values, textOptionsOf(context));
+      builderText(key, values, words());
     const named = (to: string): string => {
       const entry = view.index.pages.find((candidate) => candidate.pageId === to);
       if (to === JOURNEY_END) {
@@ -1079,10 +1095,10 @@ export function createJourneyDesigner(context: JourneyDesignerContext): JourneyD
     stepRules,
     askDifferentlyLabel: (tree, nodeId, keep, offeredTypes) =>
       authoringModule?.askDifferentlyOffered(tree, nodeId, context.formRoot(), keep, offeredTypes) === true
-        ? builderText("journey.designer.askDifferently", undefined, textOptionsOf(context))
+        ? builderText("journey.designer.askDifferently", undefined, words())
         : undefined,
     findingEntries: (view) =>
-      journeyFindingEntries(view, form(), new Set(journeyMissingQuestions(form(), view.tree)), textOptionsOf(context)),
+      journeyFindingEntries(view, form(), new Set(journeyMissingQuestions(form(), view.tree)), words()),
     fieldRows: (view, shown, journeyId) =>
       journeyFieldRows({
         view,
@@ -1105,13 +1121,9 @@ export function createJourneyDesigner(context: JourneyDesignerContext): JourneyD
       componentDefinitions: journeyIdleDefinitions(),
       initialRoot: emptyJourneyTree(),
       previewWidths: false,
-      nodeLabel: () => builderText("journey.designer.noJourney", undefined, textOptionsOf(context)),
+      nodeLabel: () => builderText("journey.designer.noJourney", undefined, words()),
       idRow: () => ({ mode: "hidden" })
     }),
-    relabel: (types) => {
-      const fresh = new Map(journeyComponentTypes(textOptionsOf(context)).map((entry) => [entry.type, entry]));
-      return types.map((entry) => fresh.get(entry.type) ?? entry);
-    },
     invalidateForm: () => {
       formVersion += 1;
     },
@@ -1135,11 +1147,11 @@ export function createJourneyDesigner(context: JourneyDesignerContext): JourneyD
         ...stepContext,
         pageName: (page) => pageName(page, form(), context.locale(), context.sources?.(), stepContext.journeyId()),
         fieldLabel: (componentId) => form().components.get(componentId)?.label ?? componentId,
-        text: () => textOptionsOf(context),
-        tagWords: () => authoringModule?.stepTagWords(textOptionsOf(context)) ?? { notSent: "" }
+        text: words,
+        tagWords: () => authoringModule?.stepTagWords(words()) ?? { notSent: "" }
       }),
-    createAddPopover: (host, popoverContext) => createJourneyAddPopover(host, popoverContext),
-    createEmptyState: (emptyContext) => createJourneyEmptyState(emptyContext),
+    createAddPopover: (host, popoverContext) => createJourneyAddPopover(host, { ...popoverContext, text: words }),
+    createEmptyState: (emptyContext) => createJourneyEmptyState({ ...emptyContext, text: words }),
     prepareTry: async () => {
       const module = await loadJourneyPreview();
       return (tryContext) =>
@@ -1147,21 +1159,21 @@ export function createJourneyDesigner(context: JourneyDesignerContext): JourneyD
           ...tryContext,
           formIndex: form,
           lent: JOURNEY_PREVIEW_LENT,
-          text: () => textOptionsOf(context)
+          text: words
         });
     },
     createMap: async (mapContext) => {
       const module = await loadJourneyMap();
       return module.createJourneyMap({
         ...mapContext,
-        text: () => textOptionsOf(context),
+        text: words,
         // The designer's own words for a step and its ways, so the map says what the inspector says.
         words: (journeyName, journeyId) => ({
           journeyName,
-          text: textOptionsOf(context),
+          text: words(),
           condition: (expression) => conditionTermsInWords(expression, form()),
           pageName: (page) => pageName(page, form(), context.locale(), context.sources?.(), journeyId),
-          summary: (findings) => findingsSummary(findings, textOptionsOf(context)),
+          summary: (findings) => findingsSummary(findings, words()),
           // The form field a page fills or works out, by its label as the cards name it.
           field: (componentId) => form().components.get(componentId)?.label ?? componentId,
           // What a Check answers step lists, read off the journey as it stands (`step-review.ts`).

@@ -6,12 +6,7 @@
  * builder's own `--db-*` tokens so a builder theme restyles them.
  */
 import { resolveLocalizedText } from "../../core/localization/localized-text.js";
-import {
-  BuilderWords,
-  type BuilderTextCatalog,
-  type BuilderTextKey,
-  type BuilderTextOptions
-} from "../logic/builder-texts.js";
+import { BuilderWords, type BuilderTextKey, type BuilderTextOptions } from "../logic/builder-texts.js";
 import { areaWords, builderText } from "./pdf-texts-en.js";
 import { bytesToBase64 } from "../../core/schema/file-upload.js";
 import { MAX_PDF_TEMPLATE_BYTES } from "../../core/schema/pdf-layout.js";
@@ -45,11 +40,11 @@ const esc = escapeHtml;
 
 export { sameTemplate, sameTemplateSource, templateProvenance } from "./pdf-template-source.js";
 
-/** A builder words handle for a locale and the host's builder texts; English when neither is set. */
-function builderWords(locale: string | undefined, catalog: BuilderTextCatalog | undefined): BuilderWords {
+/** A handle on the builder's words given; English when none are. */
+function builderWords(text: BuilderTextOptions | undefined): BuilderWords {
   const words = new BuilderWords();
-  words.locale = locale;
-  words.catalog = catalog;
+  words.locale = text?.locale;
+  words.catalog = text?.catalog;
   return areaWords(words);
 }
 
@@ -89,7 +84,7 @@ export function layoutLine(
   info: PreviewInfo,
   text?: BuilderTextOptions
 ): string {
-  const words = builderWords(text?.locale, text?.catalog);
+  const words = builderWords(text);
   const name = info.layoutName ?? "";
   // A form with no layout prints the one derived from it, whoever chose.
   if (result.layoutChoice === "derived") {
@@ -130,7 +125,7 @@ export function fillReportHtml(
   areas: readonly PdfAreaReport[] | undefined,
   text?: BuilderTextOptions
 ): string {
-  const words = builderWords(text?.locale, text?.catalog);
+  const words = builderWords(text);
   const message = (entry: { message?: string | undefined }): string =>
     entry.message ? words.html("pdf.report.message", { message: esc(entry.message) }) : "";
   const rows = [
@@ -154,18 +149,15 @@ export function fillReportHtml(
 export interface PreviewDialogHooks {
   /** The dialog closed (Close, Escape, a new show replacing it): focus goes back to what opened it. */
   onClose?(): void;
-  /** The builder's locale, read as the dialog paints; absent, English. */
-  locale?(): string | undefined;
-  /** The host's builder texts per locale, read as the dialog paints; absent, English. */
-  textCatalog?(): BuilderTextCatalog | undefined;
+  /** The builder's words, read as the dialog paints; absent, English. */
+  text?(): BuilderTextOptions | undefined;
   /** Present when the shell can clear the answers tried; absent, the Answers section offers no button. */
   clearAnswers?(): void;
 }
 
 export function createPreviewDialog(dialog: HTMLDialogElement, hooks: PreviewDialogHooks = {}): PreviewDialog {
   dialog.classList.add("dpd", "dpd-preview");
-  const words = (): BuilderWords => builderWords(hooks.locale?.(), hooks.textCatalog?.());
-  dialog.setAttribute("aria-label", words().text("pdf.preview.label"));
+  const words = (): BuilderWords => builderWords(hooks.text?.());
   let url: string | undefined;
   // The shell's dialog frame (dialog-frame.ts): dragged by its title, maximized, kept where the author left it across shows.
   const frame: DialogFrameState = { maximized: false };
@@ -205,6 +197,12 @@ export function createPreviewDialog(dialog: HTMLDialogElement, hooks: PreviewDia
     }
   };
   let frameEl: HTMLIFrameElement | null = null;
+  /** Puts the dialog up, named in the builder's words as they stand. */
+  const present = (): void => {
+    dialog.setAttribute("aria-label", words().text("pdf.preview.label"));
+    syncFrame();
+    openDialog(dialog);
+  };
   dialog.addEventListener("click", (event) => {
     const target = event.target as Element | null;
     const action = target?.closest<HTMLElement>("[data-action]")?.getAttribute("data-action");
@@ -284,15 +282,13 @@ export function createPreviewDialog(dialog: HTMLDialogElement, hooks: PreviewDia
         </div>
       </div>`;
     frameEl = dialog.querySelector("iframe");
-    syncFrame();
-    openDialog(dialog);
+    present();
   };
   const showError = (message: string): void => {
     release();
     frameEl = null;
     dialog.innerHTML = `${head(words().text("pdf.preview.label"), "", "")}<p class="note" data-tone="error" data-preview-error>${esc(message)}</p>`;
-    syncFrame();
-    openDialog(dialog);
+    present();
   };
   const close = (): void => {
     const wasOpen = dialog.open || dialog.hasAttribute("open");
@@ -309,9 +305,10 @@ export function createPreviewDialog(dialog: HTMLDialogElement, hooks: PreviewDia
 // --- the Add popover ------------------------------------------------------------------------
 
 export interface AddPopoverContext {
+  /** The language the form is previewed in: what the host's templates are named in. */
   locale(): string;
-  /** The host's builder texts per locale, read as the popover paints; absent, English. */
-  textCatalog?(): BuilderTextCatalog | undefined;
+  /** The builder's words, read as the popover paints; absent, English. */
+  text?(): BuilderTextOptions | undefined;
   /** The PDF forms the host provides, for a populated-form layout. */
   templates(): Promise<readonly PdfTemplateOption[]>;
   /** Whether a populated form's fields can be read now (the PDF executor is needed). Without it the layout still waits. */
@@ -381,8 +378,7 @@ function hasPdfHeader(bytes: Uint8Array): boolean {
 export function createAddPopover(host: HTMLElement, context: AddPopoverContext): AddPopover {
   host.classList.add("dpd-add", "menu");
   host.setAttribute("role", "dialog");
-  const words = (): BuilderWords => builderWords(context.locale(), context.textCatalog?.());
-  host.setAttribute("aria-label", words().text("pdf.add.label"));
+  const words = (): BuilderWords => builderWords(context.text?.());
   host.hidden = true;
   let templateOptions: readonly PdfTemplateOption[] = [];
   let error: string | undefined;
@@ -394,8 +390,9 @@ export function createAddPopover(host: HTMLElement, context: AddPopoverContext):
   const isOpen = (): boolean => !host.hidden;
 
   const render = (): void => {
+    const w = words();
+    host.setAttribute("aria-label", w.text("pdf.add.label"));
     if (pending) {
-      const w = words();
       host.innerHTML = `
       <div class="dpd-add__group" data-add-name-step>
         <label>${esc(w.text("pdf.add.name.label"))}<input type="text" data-add-name value="${esc(pending.suggestion)}" autocomplete="off" spellcheck="false"></label>
@@ -409,7 +406,6 @@ export function createAddPopover(host: HTMLElement, context: AddPopoverContext):
     }
     const canPopulate = context.canPopulate();
     const locale = context.locale();
-    const w = words();
     host.innerHTML = `
       <div class="dpd-add__group">
         <h3>${esc(w.text("pdf.add.custom"))}</h3>

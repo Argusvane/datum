@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import type { BuilderTextCatalog } from "../../form-engine/builder/logic/builder-texts.js";
+import type { BuilderTextCatalog, BuilderTextOptions } from "../../form-engine/builder/logic/builder-texts.js";
 import { createPdfTemplateDesigner } from "../../form-engine/builder/pdf-designer/pdf-template-designer.js";
 import {
   PDF_TEMPLATE_TEXT_EN,
@@ -117,18 +117,18 @@ describe("the template designer passes the host's catalog to the root", () => {
     fr: { "pdfTemplate.name": "Nom de la mise en page (hôte)", "pdfTemplate.pdfa.3b": "PDF/A-3b (hôte)" }
   };
 
-  it("reads the root's labels from the designer's locale and catalog, English without them", () => {
-    const rootIn = (options: { locale?: string; textCatalog?: BuilderTextCatalog }) =>
+  it("reads the root's labels from the builder's words, English without them, whatever the form's locale", () => {
+    const rootIn = (options: { locale?: string; text?: BuilderTextOptions }) =>
       createPdfTemplateDesigner({ layout, formRoot, ...options }).builderOptions.componentDefinitions?.find(
         (definition) => definition.type === PDF_TEMPLATE_COMPONENT_TYPE
       );
 
-    const french = rootIn({ locale: "fr", textCatalog: host });
+    const french = rootIn({ text: { locale: "fr", catalog: host } });
     expect(fieldOf(french, "name")?.label).toBe("Nom de la mise en page (hôte)");
     expect(fieldOf(french, "pdfa")?.choices?.find((choice) => choice.value === "3b")?.label).toBe("PDF/A-3b (hôte)");
     expect(fieldOf(french, "flatten")?.label).toBe("Flatten");
 
-    const english = rootIn({ textCatalog: host });
+    const english = rootIn({ locale: "fr", text: { catalog: host } });
     expect(fieldOf(english, "name")?.label).toBe("Layout name");
     expect(fieldOf(english, "pdfa")?.choices?.find((choice) => choice.value === "3b")?.label).toBe(
       "PDF/A-3b (attachments allowed)"

@@ -8,7 +8,8 @@ import {
   type JourneyDesigner,
   type JourneyEntryDesign
 } from "../../form-engine/builder/journey-designer/journey-designer.js";
-import { JOURNEY_KEPT_IN_BROWSER_NOTE } from "../../form-engine/builder/journey-designer/journey-authoring.js";
+import { builderText as authoringText } from "../../form-engine/builder/journey-designer/journey-authoring-texts-en.js";
+import type { BuilderTextOptions } from "../../form-engine/builder/logic/builder-texts.js";
 import {
   createJourneyBuilderMode,
   type JourneyBuilderMode
@@ -48,6 +49,9 @@ import { applyJourney, presentationRoot, publicVariant } from "../fixtures/prese
  * answers. The Pages view draws no cards for these nodes: the Step view
  * draws the real fields. The shared fixture's `apply` and `public` stand in for any presentation.
  */
+
+/** The note an own field that fills nothing carries under "Fills form field". */
+const KEPT_IN_BROWSER = authoringText("journey.designer.own.keptNote");
 
 /** A form's definitions as a host registers them: fields, choices, a file, groups, a data-scoping container, steps. */
 function formDefinitions(): ComponentDefinition[] {
@@ -163,7 +167,11 @@ interface Design {
 }
 
 /** A journey's controller over the form, set up the way the mode sets one up, the page-only chunk in. */
-async function designFor(value: Journey, root: ComponentNode = formRoot()): Promise<Design> {
+async function designFor(
+  value: Journey,
+  root: ComponentNode = formRoot(),
+  text?: () => BuilderTextOptions
+): Promise<Design> {
   const form = new BuilderController({
     initialRoot: root,
     componentTypes: FORM_TYPES,
@@ -173,7 +181,8 @@ async function designFor(value: Journey, root: ComponentNode = formRoot()): Prom
     formRoot: () => form.snapshot(),
     locale: () => "en",
     formDefinitions: () => formDefinitions(),
-    formTypes: () => form.componentTypes()
+    formTypes: () => form.componentTypes(),
+    ...(text ? { text } : {})
   });
   await designer.loadAuthoring();
   const pageIds = new Map<string, string>();
@@ -361,9 +370,15 @@ describe("the inspector of a presentation's own nodes", () => {
 
   it("says a field that fills nothing is kept in the browser, under Fills form field", async () => {
     const { controller } = await designFor(applyJourney());
-    expect(controller.notesOf("m1")).toContainEqual({ target: "fills", message: JOURNEY_KEPT_IN_BROWSER_NOTE });
-    expect(controller.notesOf("work_email").map((note) => note.message)).not.toContain(JOURNEY_KEPT_IN_BROWSER_NOTE);
-    expect(controller.notesOf("income_total").map((note) => note.message)).not.toContain(JOURNEY_KEPT_IN_BROWSER_NOTE);
+    expect(controller.notesOf("m1")).toContainEqual({ target: "fills", message: KEPT_IN_BROWSER });
+    expect(controller.notesOf("work_email").map((note) => note.message)).not.toContain(KEPT_IN_BROWSER);
+    expect(controller.notesOf("income_total").map((note) => note.message)).not.toContain(KEPT_IN_BROWSER);
+  });
+
+  it("says it in the builder's words", async () => {
+    const catalog = { fr: { "journey.designer.own.keptNote": "Gardé dans le navigateur." } };
+    const { controller } = await designFor(applyJourney(), undefined, () => ({ locale: "fr", catalog }));
+    expect(controller.notesOf("m1")).toContainEqual({ target: "fills", message: "Gardé dans le navigateur." });
   });
 
   it("says in one line why Fills form field offers nothing but None, when it does not", async () => {
@@ -390,7 +405,7 @@ describe("the inspector of a presentation's own nodes", () => {
     expect(fillsOf("agree")).toEqual([""]);
     expect(underFills("agree")[0]).toBe(WHY[1]);
     expect(underFills("agree").filter((message) => WHY.includes(message))).toHaveLength(1);
-    expect(underFills("agree")).toContain(JOURNEY_KEPT_IN_BROWSER_NOTE);
+    expect(underFills("agree")).toContain(KEPT_IN_BROWSER);
     // A field with something to fill says nothing more.
     expect(fillsOf("work_email").length).toBeGreaterThan(1);
     expect(underFills("work_email").filter((message) => WHY.includes(message))).toEqual([]);
@@ -443,9 +458,9 @@ describe("the inspector of a presentation's own nodes", () => {
     );
     const { controller } = await designFor(journey, root);
     for (const id of ["gone", "worked"]) {
-      expect(controller.notesOf(id)).toContainEqual({ target: "fills", message: JOURNEY_KEPT_IN_BROWSER_NOTE });
+      expect(controller.notesOf(id)).toContainEqual({ target: "fills", message: KEPT_IN_BROWSER });
     }
-    expect(controller.notesOf("work_email").map((note) => note.message)).not.toContain(JOURNEY_KEPT_IN_BROWSER_NOTE);
+    expect(controller.notesOf("work_email").map((note) => note.message)).not.toContain(KEPT_IN_BROWSER);
   });
 
   it("holds a Save back for a page id a page-only field of the journey has, whose texts would share its keys", async () => {

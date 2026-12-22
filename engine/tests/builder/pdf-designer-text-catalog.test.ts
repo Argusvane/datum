@@ -33,8 +33,8 @@ import type { PdfFillReport, PdfTemplateFieldInfo, PdfTemplateInfo } from "../..
 import type { RenderFormPdfResult } from "../../form-engine/render/pdf/pdf-service.js";
 
 /**
- * The PDF designer's words: each surface reads the builder's locale and the host's
- * `BuilderTextCatalog`, and one overridden key shows through it; English stays what it was.
+ * The PDF designer's words: each surface reads the builder's words (its language and the host's
+ * `BuilderTextCatalog`), and one overridden key shows through it; English stays what it was.
  */
 
 const FORM: ComponentNode = {
@@ -103,7 +103,7 @@ describe("the PDF layout conditions' words follow the host's catalog", () => {
     expect(pdfLayoutRuleDescriptors("pdf-document")[0]!.label).toBe("Print this layout when");
 
     const standard: PdfConfiguration = { layouts: [generated("standard", "Standard")], defaultLayoutId: "standard" };
-    expect(pdfLayoutOrderInWords(context({ locale: "fr", textCatalog: FR }), standard)).toBe(
+    expect(pdfLayoutOrderInWords(context({ text: FR_OPTIONS }), standard)).toBe(
       "Aucune condition : Standard imprime par défaut."
     );
     expect(pdfLayoutOrderInWords(context(), standard)).toBe(
@@ -113,7 +113,7 @@ describe("the PDF layout conditions' words follow the host's catalog", () => {
     const undeclared: PdfConfiguration = {
       layouts: [generated("quebec", "Quebec copy", QUEBEC), generated("standard", "Standard")]
     };
-    expect(pdfLayoutConditionFindings(context({ locale: "fr", textCatalog: FR }), undeclared)).toEqual([
+    expect(pdfLayoutConditionFindings(context({ text: FR_OPTIONS }), undeclared)).toEqual([
       expect.objectContaining({
         code: "pdf-layout.no-default",
         message: 'Aucun défaut : "Quebec copy" imprime si aucune condition ne tient.'
@@ -124,7 +124,7 @@ describe("the PDF layout conditions' words follow the host's catalog", () => {
       layouts: [generated("quebec", "Quebec copy", QUEBEC), generated("standard", "Standard")],
       defaultLayoutId: "standard"
     };
-    expect(pdfLayoutRulesNote(context({ locale: "fr", textCatalog: FR }), placed, "quebec")).toContain(
+    expect(pdfLayoutRulesNote(context({ text: FR_OPTIONS }), placed, "quebec")).toContain(
       "Sa condition est essayée 1st sur 1 ; Standard imprime."
     );
     expect(pdfLayoutRulesNote(context(), placed, "quebec")).toContain(
@@ -178,8 +178,7 @@ describe("the preview dialog, the add popover, the page viewer and the report re
     );
 
     const dialog = document.createElement("dialog");
-    const preview = createPreviewDialog(dialog, { locale: () => "fr", textCatalog: () => FR });
-    expect(dialog.getAttribute("aria-label")).toBe("Aperçu PDF");
+    const preview = createPreviewDialog(dialog, { text: () => FR_OPTIONS });
     const result = {
       bytes: new Uint8Array([37, 80, 68, 70]),
       pageCount: 1,
@@ -191,6 +190,7 @@ describe("the preview dialog, the add popover, the page viewer and the report re
       areas: []
     } as unknown as RenderFormPdfResult;
     preview.show(result, { layoutName: "Standard", answers: 0 });
+    expect(dialog.getAttribute("aria-label")).toBe("Aperçu PDF");
     expect(dialog.querySelector("[data-action='close']")?.getAttribute("aria-label")).toBe("Fermer");
     expect(dialog.querySelector("[data-preview-side] h3")?.textContent).toBe("Pages (fr)");
     preview.close();
@@ -198,15 +198,15 @@ describe("the preview dialog, the add popover, the page viewer and the report re
     const host = document.createElement("div");
     document.body.append(host);
     const popover = createAddPopover(host, {
-      locale: () => "fr",
+      locale: () => "en",
       templates: async () => [],
       canPopulate: () => true,
-      textCatalog: () => FR,
+      text: () => FR_OPTIONS,
       onCustom: () => undefined,
       onTemplate: () => undefined
     });
-    expect(host.getAttribute("aria-label")).toBe("Ajouter une mise en page");
     popover.open(undefined);
+    expect(host.getAttribute("aria-label")).toBe("Ajouter une mise en page");
     expect(host.querySelector("h3")?.textContent).toBe("Mise en page personnalisée");
     popover.close();
 
@@ -217,8 +217,7 @@ describe("the preview dialog, the add popover, the page viewer and the report re
       onAreaChange: () => undefined,
       onAreaRemove: () => undefined,
       onFieldClick: () => undefined,
-      locale: () => "fr",
-      textCatalog: () => FR
+      text: () => FR_OPTIONS
     });
     viewer.setDocument(
       { pages: [{ index: 1, width: 612, height: 792 }], fields: [] } as unknown as PdfTemplateInfo,

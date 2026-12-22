@@ -5,7 +5,6 @@ import { escapeHtml } from "../../form-engine/render/core/escape-html.js";
 import { BuilderController } from "../../form-engine/builder/controller/builder-controller.js";
 import { slotEmptyHintsByComponent } from "../../form-engine/builder/web-component/builder-shared.js";
 import {
-  JOURNEY_STAKES_TEXT,
   conditionInWords,
   createJourneyDesigner,
   indexJourneyForm,
@@ -35,6 +34,9 @@ import type { ComponentNode } from "../../form-engine/core/schema/types.js";
  * tests), never from these definitions, so what the Pages cards drew is not tested here any more.
  * A form with a few questions, a group and a repeating section stands in for any.
  */
+
+/** What is at stake, as the add popover and the empty state say it. */
+const STAKES = JOURNEY_EN["journey.designer.stakes"];
 
 function form(): ComponentNode {
   return {
@@ -535,10 +537,10 @@ describe("the Journeys designer's words", () => {
       "A new journey starts as one empty step. Fill it from the Form fields panel, and add steps from the map."
     );
     expect(popover).not.toMatch(/variant/i);
-    expect(popover).toContain(escapeHtml(JOURNEY_STAKES_TEXT));
+    expect(popover).toContain(escapeHtml(STAKES));
     // What the dialog is described by, so the stakes are read as focus enters it.
     expect(popover).toContain(
-      `<p class="note" data-tone="warning" id="jd-add-stakes" data-journey-add-stakes>${escapeHtml(JOURNEY_STAKES_TEXT)}</p>`
+      `<p class="note" data-tone="warning" id="jd-add-stakes" data-journey-add-stakes>${escapeHtml(STAKES)}</p>`
     );
     expect(popover).toContain('<p class="note" id="jd-add-hint">');
     expect(journeyAddPopoverHtml({ name: "J", canCopy: true, questionCount: 1, error: "No" })).toContain(
@@ -549,7 +551,7 @@ describe("the Journeys designer's words", () => {
     expect(empty).toContain("No journeys yet");
     expect(empty).toContain("It starts as one empty step");
     expect(empty).toContain("to put on the steps from the Form fields panel");
-    expect(empty).toContain(escapeHtml(JOURNEY_STAKES_TEXT));
+    expect(empty).toContain(escapeHtml(STAKES));
     expect(empty).not.toContain("jd-add-stakes");
     expect(empty).toContain('class="btn primary" data-journey-empty-add>New journey…');
     expect(empty).toContain('class="note" data-tone="warning" data-journey-empty-stakes');

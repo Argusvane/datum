@@ -58,7 +58,7 @@ export interface JourneyPreviewRuntimeRequest {
   journeyConfiguration: () => JourneyConfiguration | undefined;
   /** The journey the runtime opens as (its `journey`). */
   journeyId: string;
-  /** The builder's locale; the mode switches the runtime to it when the runtime opens in another. */
+  /** The language the form is previewed in; the mode switches the runtime to it when the runtime opens in another. */
   locale: string;
   /** The form as committed, for a host that builds the runtime's definition from it. */
   root: ComponentNode;
@@ -107,9 +107,15 @@ export interface JourneyBuilderModeOptions {
   /**
    * The builder's own words per locale (`<datum-builder>.textCatalog`), read live: the designer,
    * its map, try session and checks, and the rows listed for the Languages workspace use it.
-   * Absent: the shell hands its own over when the mode is added (`BuilderMode.textCatalog`).
+   * Absent: the shell hands its own over when the mode is added (`BuilderMode.textCatalog`). The
+   * language is the builder's own (`BuilderMode.textWords`).
    */
   textCatalog?: (() => BuilderTextCatalog | undefined) | undefined;
+  /**
+   * The builder's words from the start, read live (`BuilderMode.textWords`): its own language and
+   * catalog. Absent: the shell lends them when the mode is added.
+   */
+  textWords?: (() => BuilderTextOptions) | undefined;
   /** Which leaves carry no answer (a host's own static components). Absent: the engine's. */
   isValueless?: ((node: ComponentNode) => boolean) | undefined;
   /**

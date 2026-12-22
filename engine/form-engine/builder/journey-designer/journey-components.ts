@@ -36,12 +36,7 @@ import {
   type ConditionTerms
 } from "../property-editor/condition-words.js";
 import { JOURNEY_TEXT_FIELDS, journeyTextAddress } from "./journey-catalog.js";
-import {
-  BUILDER_TEXTS_EN,
-  type BuilderTextCatalog,
-  type BuilderTextKey,
-  type BuilderTextOptions
-} from "../logic/builder-texts.js";
+import { BUILDER_TEXTS_EN, type BuilderTextKey, type BuilderTextOptions } from "../logic/builder-texts.js";
 import { JOURNEY_EN, builderPlural, builderText } from "./journey-texts-en.js";
 import { JOURNEY_MODE_EN, builderText as journeyModeText } from "./journey-mode-texts-en.js";
 import { writtenPageId, type JourneyCheck, type JourneyPageEntry, type JourneyTreeIndex } from "./journey-checks.js";
@@ -65,7 +60,7 @@ export { JOURNEY_PALETTE_GROUP };
 /** One of the form's components, as the designer's faces and pickers name it. */
 export interface JourneyFormComponent {
   id: string;
-  /** Its label in the builder's locale; its id when it has none. */
+  /** Its label in the language the form is previewed in; its id when it has none. */
   label: string;
   type: string;
   /** Holds other components (a panel, tabs, a repeating section). */
@@ -98,14 +93,12 @@ export interface JourneyDesignView {
 
 /** The live context the hooks and pickers read; see the module comment. */
 export interface JourneyFacesContext {
+  /** The language the form is previewed in: what the form's labels and the journey's own names read in. */
   locale(): string;
-  /**
-   * What resolves a text in the builder's locale: the definition's translations and the host's
-   * catalog, read live.
-   */
+  /** What resolves a text of the form's in {@link locale}: the definition's translations and the host's catalog, read live. */
   sources(): TextSources;
-  /** The builder's own catalog per locale (`BuilderTextCatalog`); absent: English. */
-  textCatalog?(): BuilderTextCatalog | undefined;
+  /** The builder's words (its language and catalog, never the form's), read live; absent: English. */
+  text?(): BuilderTextOptions | undefined;
   form(): JourneyFormIndex;
   /** The form's tree, for what a Check answers step lists (`step-review.ts`). Absent: the step's list says nothing. */
   formRoot?(): ComponentNode;
@@ -125,7 +118,7 @@ export interface JourneyFacesContext {
 }
 
 /**
- * A text in the builder's locale: the string given, or its translation at `address`;
+ * A text of the form's in `locale`: the string given, or its translation at `address`;
  * `undefined` when it is not a string or is blank. No address: the default string as it is.
  */
 function words(
@@ -141,9 +134,9 @@ function words(
   return text.trim() !== "" ? text : undefined;
 }
 
-/** The builder's words for a face or a picker: its locale and its catalog, read live. */
-function wordsOf(context: { locale(): string; textCatalog?(): BuilderTextCatalog | undefined }): BuilderTextOptions {
-  return { locale: context.locale(), catalog: context.textCatalog?.() };
+/** The builder's words for a face or a picker, read live. */
+function wordsOf(context: Pick<JourneyFacesContext, "text">): BuilderTextOptions {
+  return context.text?.() ?? {};
 }
 
 // --- the form ------------------------------------------------------------------------------
@@ -361,18 +354,6 @@ function routeTarget(
   }
   return { text: builderText("journey.designer.route.none", undefined, wordsOf(context)), kind: "none" };
 }
-
-// --- the add popover's words ----------------------------------------------------------------
-
-/**
- * The server's stake in every journey, said where one is made and where it is
- * shown: the server holds every answer to the form's rules,
- * asked or not, so a required field left out blocks every submission — unless its default
- * answers it (a non-empty literal the browser submits unchanged), or its visibility or its
- * Required-when rule is the host's to decide (a `host.` rule the server cannot replay: neither
- * side holds the field to it while it is left out). The findings say which is which.
- */
-export const JOURNEY_STAKES_TEXT = builderText("journey.designer.stakes");
 
 // --- definitions ---------------------------------------------------------------------------
 

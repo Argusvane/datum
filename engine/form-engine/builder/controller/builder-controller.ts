@@ -1932,7 +1932,8 @@ export class BuilderController {
   /**
    * Lends the controller the builder's own words (the host's `textCatalog` and the builder's
    * text locale) for the messages it makes itself: the class-name checks that reach the
-   * Inspector and Save, the labels the catalog lists. Absent: English, in the form's locale.
+   * Inspector and Save, the labels the catalog lists. No locale: English, whatever language the
+   * form is previewed in ({@link currentLocale} resolves the form's own texts only).
    */
   public setTextWords(words: {
     locale?: string | undefined;
@@ -1953,7 +1954,7 @@ export class BuilderController {
   /** The builder's words for what this controller words itself. */
   private builderWords(): BuilderWords {
     const words = new BuilderWords();
-    words.locale = this.textLocaleValue ?? this.locale;
+    words.locale = this.textLocaleValue;
     const lent = this.textCatalogValue;
     words.catalog = typeof lent === "function" ? lent() : lent;
     return words;
@@ -2305,6 +2306,8 @@ export class BuilderController {
       {
         dataSourceIds: this.dataSourceIds(),
         validationCodes: this.hostValidationCodes,
+        // The model's own sentences (why "On paper only" is not offered, its warnings and hints).
+        words: this.builderWords().options(),
         // The root's Frame picker offers the built-ins and the chosen binding's own.
         frameOptions: frameOptions(this.chosenFrames(), this.locale),
         kinds: this.kindsOffered(),
