@@ -22,7 +22,8 @@ import {
 } from "../../core/schema/pdf-layout.js";
 import type { ComponentNode } from "../../core/schema/types.js";
 import { collectionPathOf } from "../../core/tree/data-scope.js";
-import { kernelBase64DecodedLength, kernelStableStringify } from "../../validation/wasm/portable-kernel.js";
+import { kernelBase64DecodedLength } from "../../validation/wasm/kernel/field-constraints.js";
+import { kernelStableStringify } from "../../validation/wasm/kernel/serialization.js";
 import type { RenderComponentModel } from "../core/component-model.js";
 import { PdfKernelError } from "./pdf-abi.js";
 import {

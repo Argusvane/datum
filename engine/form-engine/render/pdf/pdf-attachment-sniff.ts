@@ -4,7 +4,7 @@
  * content.
  */
 import { base64ToBytes } from "../../core/schema/file-upload.js";
-import { kernelBase64DecodedLength } from "../../validation/wasm/portable-kernel.js";
+import { kernelBase64DecodedLength } from "../../validation/wasm/kernel/field-constraints.js";
 import { sanitizeAttachmentName } from "./pdf-attachment-names.js";
 
 /** Types a reader opens as a program or as active content: refused whatever the bytes. */

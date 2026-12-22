@@ -18,7 +18,7 @@ import type { ComponentNode, FormDefinition } from "../../core/schema/types.js";
 import type { PdfLayoutDocument } from "../../core/schema/pdf-layout.js";
 import { kernelFoldHoldsOwnAnswer } from "../../core/state/submittable-fold.js";
 import { pdfLayoutConditionFindings } from "../pdf-designer/layout-conditions.js";
-import { pdfLayoutLabel, pdfLayoutsOf } from "../pdf-designer/layout-catalog.js";
+import { pdfLayoutLabel, pdfLayoutsOf } from "../pdf-designer/layout-catalog-read.js";
 import { journeyLabel } from "../journey-designer/journey-catalog.js";
 import { missingLayoutBindings } from "../pdf-designer/layout-bindings.js";
 import { conditionSentence } from "../logic/logic-model.js";

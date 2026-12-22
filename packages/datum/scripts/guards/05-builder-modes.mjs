@@ -10,7 +10,7 @@
 //
 // A form rename is followed into the definition's layouts and journeys while a mode is not
 // registered (off, hidden, coming, failed) by eager code: renamePdfLayoutConditions
-// (layout-conditions.ts) and journey-config-rename.ts, both imported statically by
+// (layout-condition-rename.ts) and journey-config-rename.ts, both imported statically by
 // builder-element.ts, so they cannot leave datum-builder.js; the JOURNEY_MODE check below is what
 // proves that following a rename did not pull the Journeys mode back in.
 
@@ -18,11 +18,12 @@ const PDF_MODE = "pdf-empty-add"; // the data-pdf-empty-add hook on the PDF mode
 const JOURNEY_MODE = "journey-load-note"; // the Journeys mode's map-loading note (journey-builder-mode.ts JOURNEY_BUILDER_MODE_STYLES)
 const PIPELINE = "mapping.unresolved"; // render/pdf/pdf-template.ts, the PDF render pipeline (check-bundles.mjs's PIPELINE)
 
-// The PDF mode: measured 62,535 B (61.1 KB), plus 3 KB, rounded up. It carries the agent seams
+// The PDF mode: measured 68,696 B (67.1 KB). It carries the agent seams
 // (previewReport split out of showPreview with its quiet dialog, suggestMappings' batch and
 // createFormFields' around, applyCatalogForAgent, openState and whenOpenReady), the prune stash
-// the designer's Undo restores and the one-step undo of a layout block with the map.
-const PDF_MODE_CHUNK_BUDGET_KB = 65;
+// the designer's Undo restores and the one-step undo of a layout block with the map, and the
+// layout catalog's editing side (default-layout.ts's derived layout) that the first load leaves out.
+const PDF_MODE_CHUNK_BUDGET_KB = 68;
 // The Journeys mode: measured 65.2 KB in CI, plus about 1 KB, rounded up. It carries the agent
 // seams for journeys, the Logic host for Go to rules (open-from-map and new-rule-from-map requests,
 // the registry beside the form's controller), the Step view's seams and their release when the
@@ -31,9 +32,10 @@ const PDF_MODE_CHUNK_BUDGET_KB = 65;
 // Raised to 69 for the unjudged Try it submit, the route-target and row-key fixes in the journey
 // designer and the bounded journey-map layout (67.0 KB measured), plus 2 KB.
 const JOURNEY_MODE_CHUNK_BUDGET_KB = 69;
-// The builder's PDF pipeline chunk: 69.1 KB measured with the PDF render caps, the attachment-name
-// and attachment-type checks, the decoded-length size check and the sniffer; lazy chunks get measured + 2.
-const PIPELINE_CHUNK_BUDGET_KB = 72;
+// The builder's PDF pipeline chunk: measured 88,846 B (86.8 KB) with the PDF render caps, the attachment-name
+// and attachment-type checks, the decoded-length size check, the sniffer, and the PDF theme and the
+// layout resolvers the first load leaves out; lazy chunks get measured + 2.
+const PIPELINE_CHUNK_BUDGET_KB = 88;
 
 // datum-builder.js (with its core chunk) is held to the gzip gate in check-bundles.mjs.
 

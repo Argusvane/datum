@@ -23,7 +23,7 @@ import {
 } from "../../core/schema/pdf-layout.js";
 import { resolvePdfSignatureConfiguration } from "../../core/schema/pdf-signature-configuration.js";
 import { signatureCertifyOf } from "../../core/schema/pdf-layout-read.js";
-import { kernelStableStringify } from "../../validation/wasm/portable-kernel.js";
+import { kernelStableStringify } from "../../validation/wasm/kernel/serialization.js";
 import type { RenderComponentModel } from "../core/component-model.js";
 import type { PdfSignatureSettings } from "./pdf-abi.js";
 import type { PdfAttachment, PdfDocumentConformance, PdfOutputIntent, PdfWarning } from "./pdf-document.js";

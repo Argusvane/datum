@@ -22,7 +22,7 @@ import type { FileStorageResolver } from "../core/file-storage.js";
 // Print: the print model from the presentation fold, a print theme, the print frame.
 import type { PrintTheme } from "../print/theme.js";
 import type { PreparedPrint } from "../print/document.js";
-import { findPdfLayout, readPdfConfiguration, readPdfLayoutCondition } from "../../core/schema/pdf-layout.js";
+import { findPdfLayout, readPdfConfiguration, readPdfLayoutCondition } from "../../core/schema/pdf-layout-read.js";
 import type {
   PdfFontProvider,
   PdfImageResolver,

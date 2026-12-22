@@ -11,9 +11,9 @@
 // Two more sentinels hold the sandbox's `test` op and the form-test judge out of both
 // eager entries: the op belongs in datum-wasm.js (the sandbox
 // program) and the judge in the Tests chunk. They could leak through the Tests runner's full
-// in-process host, whose `inspect` names `runInspect`: the kernel module is already in the entry,
-// so every statement a chunk reached from it would be kept there too. The panel's sentinel cannot see
-// that leak, and a budget raised from a measure would accept it.
+// in-process host, whose `inspect` names `runInspect`: an eager module that imports a helper through
+// portable-kernel.ts would bring the kernel module into the entry, and every statement a chunk reached
+// from it would be kept there too. The panel's sentinel cannot see that leak, and a budget raised from a measure would accept it.
 
 const TESTS_PANEL = "data-tests-run-all"; // builder-tests-panel.ts: the Run all button
 const JUDGE = "expect.withheld"; // core/form-tests/form-test-run.ts: the judge's withheld miss (the panel's words use it only as a key suffix)
@@ -24,7 +24,7 @@ const CODE_EDITOR = "cm-lineNumbers"; // CodeMirror (check-bundles.mjs spells it
 const CHUNK_BUDGETS_KB = [
   // The panel, with Record, Assert this, the rules view, the scaffold, coverage in the engine, the
   // form-test parser and the judge (the run-only host leaves the entry no path to them): measured
-  // 207,973 B (203.1 KB), plus 6%: 216 KB.
+  // 219,452 B (214.3 KB) of the 216 KB limit, which was set from 207,973 B (203.1 KB) plus 6%.
   [/^datum-builder-builder-tests-panel-.+\.js$/, 216],
   // The editor: measured 16,785 B (16.4 KB), plus 6%: 18 KB.
   [/^datum-builder-tests-editor-.+\.js$/, 18]
@@ -73,16 +73,15 @@ export default function guard({ entryText, files, read, chunksOf, expect, sizeKb
       !text.includes(TEST_OP),
       `${name} (with its core chunk) carries the sandbox's test op (${JSON.stringify(TEST_OP)}); it belongs in datum-wasm.js, and nothing eager may name runInspect`
     );
-    // The judge is held out of the entry FILE, and out of the renderer's pair. The builder's core chunk (Vite 8 / Rolldown)
-    // carries it with the parser (form-test-run.ts about 10 KB and form-test-parse.ts about 20 KB by the core map's
-    // mappings): the kernel's test op (kernel/form-test-op.ts, imported by portable-kernel.ts, which the entry reaches) imports both, and Rolldown puts a module the entry's
-    // load set reaches and a lazy chunk (the Tests runner) shares into the shared chunk, with every statement either needs. So
-    // "not in the initial payload" does not hold for the builder, and the pair's budget is what bounds it; the entry file
-    // alone must still not spell it, which keeps the op and the judge from coming back as entry statements.
-    const judgeText = name === "datum-builder.js" ? read("datum-builder.js") : text;
+    // The judge is held out of the entry file and its core chunk, in both bundles. The kernel's test op
+    // (kernel/form-test-op.ts, imported by portable-kernel.ts) imports it with the parser, so a module of the
+    // first load that imports a helper through portable-kernel.ts brings the judge into the core chunk:
+    // Rolldown puts a module the entry's load set reaches and a lazy chunk (the Tests runner) shares into the
+    // shared chunk, with every statement either needs. Eager modules import a helper from the kernel/ module
+    // that defines it.
     expect(
-      !judgeText.includes(JUDGE),
-      `${name}${name === "datum-builder.js" ? "" : " (with its core chunk)"} carries the form-test judge (${JSON.stringify(JUDGE)}); it belongs in the lazy Tests chunk`
+      !text.includes(JUDGE),
+      `${name} (with its core chunk) carries the form-test judge (${JSON.stringify(JUDGE)}); it belongs in the lazy Tests chunk, and an eager module must import a kernel helper from its kernel/ module, not through portable-kernel.ts`
     );
   }
   const carriers = chunksOf("datum-builder").filter((name) => name.endsWith(".js") && read(name).includes(TESTS_PANEL));

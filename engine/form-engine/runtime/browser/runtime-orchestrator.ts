@@ -50,17 +50,10 @@ import { formulaFunctionSignatures } from "../../core/expressions/function-table
 import type { FormulaFunctionSignature } from "../../core/expressions/formula-types.js";
 import { DependencyGraph } from "../../core/rules/dependencies/dependency-graph.js";
 import { registerCalculationInputs } from "../../core/rules/dependencies/calculation-graph.js";
-import {
-  kernelCalculationReadsKey,
-  kernelClaimsData,
-  kernelDefinesKey,
-  kernelKnownKeyShapes,
-  kernelRecordCalculationReads,
-  kernelRowFields,
-  kernelRowIndexes,
-  kernelRowValues,
-  kernelStableStringify
-} from "../../validation/wasm/portable-kernel.js";
+import { kernelCalculationReadsKey, kernelRecordCalculationReads } from "../../validation/wasm/kernel/rules.js";
+import { kernelClaimsData, kernelDefinesKey, kernelKnownKeyShapes } from "../../validation/wasm/kernel/data-scope.js";
+import { kernelRowFields, kernelRowIndexes, kernelRowValues } from "../../validation/wasm/kernel/field-constraints.js";
+import { kernelStableStringify } from "../../validation/wasm/kernel/serialization.js";
 
 export interface SemanticResolutionContext {
   values: FormValues;

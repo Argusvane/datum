@@ -53,7 +53,7 @@ import type { JourneyActionOutcome, JourneyActionPage } from "../../core/journey
 import { readTypedMonth } from "../../core/localization/typed-answers.js";
 import type { CollectionOperations } from "../../core/schema/collection.js";
 import { rowsCapOf, normalizeDataGrids } from "../../core/schema/data-grid.js";
-import { kernelUnownedRuleReads } from "../../validation/wasm/portable-kernel.js";
+import { kernelUnownedRuleReads } from "../../validation/wasm/kernel/rules.js";
 import { RuntimeOrchestrator } from "./runtime-orchestrator.js";
 import { type DraftStore, type FormDraftSummary } from "../../persistence/core/draft-store.js";
 import { type DraftCompatibilityPolicy } from "../../persistence/core/draft-compatibility.js";

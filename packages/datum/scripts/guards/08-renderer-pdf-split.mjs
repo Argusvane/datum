@@ -1,4 +1,4 @@
-// The renderer's PDF glue split. datum-form.js must not carry two whole
+// The renderer's PDF glue split, and the builder's first load without the PDF theme. datum-form.js must not carry two whole
 // engine modules for a handful of symbols each: render/pdf/pdf-theme.ts (the theme merge, scale
 // and selection, 17.7 KB) and core/schema/pdf-layout.ts (every resolver of the layout schema,
 // 15.1 KB). Rollup places a module in one chunk, so the entry carried each module's whole
@@ -20,12 +20,26 @@
 const THEME_LOGIC = "theme.notFound";
 const THEME_LOGIC_MODULE = "engine/form-engine/render/pdf/pdf-theme-select.ts";
 const LAYOUT_RESOLVERS_MODULE = "engine/form-engine/core/schema/pdf-layout.ts";
-// The signature block's reader is the PDF service's alone: it has its own module, so that the
-// table-slot helpers the renderer's shells import from pdf-layout.ts do not drag it into the core chunk.
+// The signature block's reader is the PDF service's alone: pdf-layout.ts loads with the PDF service,
+// and the reader is a module of its own, held out of the first load.
 const SIGNATURE_READER_MODULE = "engine/form-engine/core/schema/pdf-signature-configuration.ts";
 // What must stay in the entry: the two shipped PDF themes' ids (the registry registers them at
 // load, `themes.resolvePdf("default")` is DEFAULT_PDF_THEME itself).
 const EAGER = ["datum-pdf", "datum-plain"];
+
+// The builder's first load (datum-builder.js with its core chunk) holds the same theme code out, and the
+// layout catalog's derived layout (render/pdf/default-layout.ts): the PDF mode and Preview PDF load them. The
+// eager renderer and inspector files read layouts from pdf-layout-read.ts and pdf-layout-table.ts, the
+// catalog's small readers live in layout-catalog-read.ts and a form rename's follow in
+// layout-condition-rename.ts. pdf-theme-defaults.ts, which the theme registry registers when the bundle loads, stays.
+const BUILDER_FIRST_LOAD_ABSENT = [
+  "engine/form-engine/core/schema/pdf-layout.ts",
+  "engine/form-engine/render/pdf/default-layout.ts",
+  "engine/form-engine/render/pdf/pdf-theme.ts",
+  "engine/form-engine/render/pdf/pdf-theme-merge.ts",
+  "engine/form-engine/render/pdf/pdf-theme-scale.ts",
+  "engine/form-engine/render/pdf/pdf-theme-select.ts"
+];
 
 // datum-form.js (with its core chunk) is held to the gzip gate in check-bundles.mjs.
 
@@ -35,6 +49,13 @@ const EAGER = ["datum-pdf", "datum-plain"];
 const PDF_SERVICE_CHUNK_BUDGET_KB = 94;
 
 export default function guard({ entryText, read, chunksOf, expect, sizeKb, sourcesOf, coreOf }) {
+  const builderInitial = sourcesOf("datum-builder.js");
+  for (const module of BUILDER_FIRST_LOAD_ABSENT) {
+    expect(
+      !builderInitial.includes(module),
+      `datum-builder.js (with its core chunk) names ${module} in its source maps; the PDF theme and the derived default layout belong in the lazy PDF chunks, so an eager module must import a layout reader from pdf-layout-read.ts, pdf-layout-table.ts or layout-catalog-read.ts`
+    );
+  }
   const entry = entryText("datum-form.js");
   const initial = sourcesOf("datum-form.js");
   // The theme selection logic: not in the initial payload (the entry and its core chunk), once in a lazy chunk, and that chunk is the PDF service.
@@ -62,12 +83,8 @@ export default function guard({ entryText, read, chunksOf, expect, sizeKb, sourc
       `${name} is ${sizeKb(name).toFixed(1)} KB, over its ${PDF_SERVICE_CHUNK_BUDGET_KB} KB budget`
     );
   }
-  // The layout resolvers (core/schema/pdf-layout.ts) are held by the source maps, never by a text sentinel (see the header).
-  // Since the Vite 8 / Rolldown build the module sits in the entry's core chunk, not in the PDF service chunk: both the entry
-  // and the service reach it, and Rolldown puts a module two chunks share in the shared chunk (about 5.8 KB of its
-  // resolvers, by the core map's mappings; Rollup kept it out of the entry). What is held is that it is carried
-  // once, not twice, among the core and lazy chunks of datum-form. Moving it back out of the initial payload takes the
-  // layout module's shared imports out of the entry's reach (an engine and vite.config.ts matter, not this guard).
+  // The layout resolvers (core/schema/pdf-layout.ts) are held by the source maps, never by a text sentinel (see the header):
+  // carried once among the core and lazy chunks, which is the PDF service chunk.
   expect(
     !initial.includes(SIGNATURE_READER_MODULE),
     `datum-form.js (with its core chunk) carries ${SIGNATURE_READER_MODULE}; the signature reader belongs in the PDF service chunk`
