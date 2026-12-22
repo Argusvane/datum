@@ -19,7 +19,8 @@ import type { RenderableRuntime } from "../../form-engine/render/core/runtime-re
 /**
  * The PDF mode is a thin shell on the page: its designers, page viewer, Preview
  * dialog and Add popover are a chunk it loads on demand, and everything it says reads the builder's
- * locale and the host's `BuilderTextCatalog` (`textCatalog`), stored default names included.
+ * words (`textWords`: its language and the host's catalog), stored default names included, whatever
+ * language the form reads in.
  */
 
 const FORM: ComponentNode = {
@@ -31,6 +32,7 @@ const FORM: ComponentNode = {
 
 const FR: BuilderTextCatalog = {
   fr: {
+    "themeClasses.invalid.one": "« bad!class » n'est pas un nom de classe.",
     "pdf.bar.preview": "Aperçu PDF",
     "pdf.bar.suggest": "Suggérer les liaisons",
     "pdf.bar.preview.noExecutor": "Aucun moteur PDF",
@@ -70,8 +72,9 @@ function mode(
     formRoot: () => FORM,
     runtime: () => ({}) as RenderableRuntime,
     pdf,
-    locale: () => "fr",
-    textCatalog: () => catalog,
+    // The form reads in English: it words none of what the mode says.
+    locale: () => "en",
+    textWords: () => ({ locale: "fr", catalog }),
     ...options
   });
 }
@@ -111,12 +114,12 @@ describe("the PDF mode's shell reads the builder's words", () => {
     expect(m.inspector!.settingsLabel).toBe("Mise en page");
     expect(m.documents!.list().map((entry) => entry.badge)).toContain("Conditionnelle");
 
-    const english = mode({ layouts: [generated("a", "A")] }, { locale: () => "en" }, undefined);
+    const english = mode({ layouts: [generated("a", "A")] }, { textWords: () => ({ catalog: FR }) });
     expect(bar(english)[2]!.textContent).toBe("Preview PDF");
     expect(english.inspector!.settingsLabel).toBe("Layout");
   });
 
-  it("reads the catalog the shell assigns when the mode is added, as well as one given as an option", async () => {
+  it("reads the words the shell assigns when the mode is added, and rewords an open layout when they move", async () => {
     const added = createPdfBuilderMode({
       formRoot: () => FORM,
       runtime: () => ({}) as RenderableRuntime,
@@ -124,10 +127,33 @@ describe("the PDF mode's shell reads the builder's words", () => {
       locale: () => "fr"
     });
     expect(bar(added)[2]!.textContent).toBe("Preview PDF");
+    // A catalog alone changes no language: the builder's is absent, so English, though the form reads in French.
     added.textCatalog = () => FR;
     await added.activate!(context(() => undefined));
+    await until(() => added.ready);
+    expect(bar(added)[2]!.textContent).toBe("Preview PDF");
+    const palette = (): string | undefined =>
+      added.controller.componentTypes().find((entry) => entry.type === "pdf-text")?.label;
+    expect(palette()).toBe("Text");
+    added.controller.add("pdf-text");
+
+    added.textWords = () => ({ locale: "fr", catalog: FR });
+    added.wordsChanged!();
     expect(bar(added)[2]!.textContent).toBe("Aperçu PDF");
     expect(added.inspector!.settingsLabel).toBe("Mise en page");
+    await until(() => palette() === "Texte");
+    // The open layout is worded again, not built again: its history is kept.
+    expect(added.controller.canUndo()).toBe(true);
+  });
+
+  it("gives each layout's controller the builder's words for its own messages", async () => {
+    const m = mode({ layouts: [generated("a", "A")] });
+    await m.activate!(context(() => undefined));
+    await until(() => m.ready);
+    m.controller.add("pdf-text");
+    const id = m.controller.selectedComponentId()!;
+    m.controller.setDraftProperty(id, "cssClass", "bad!class");
+    expect(m.controller.cssClassError).toBe("« bad!class » n'est pas un nom de classe.");
   });
 
   it("words the rows it lends the Languages workspace in the builder's words when none are handed in", () => {

@@ -80,20 +80,8 @@ import type { JourneyFormIndex, pageName } from "./journey-components.js";
 import { formTranslationsOf } from "./journey-texts.js";
 import { tryMapState, type TryMapState } from "./journey-try-map.js";
 import type { BuilderTextKey, BuilderTextOptions } from "../logic/builder-texts.js";
-import { JOURNEY_PREVIEW_EN, builderPlural, builderText } from "./journey-preview-texts-en.js";
+import { builderPlural, builderText } from "./journey-preview-texts-en.js";
 import { isRecord } from "../../core/util/values.js";
-
-/** What the Journey card always says: the journey's pages ask no server here. */
-export const JOURNEY_PREVIEW_SERVER_NOTE = JOURNEY_PREVIEW_EN["journey.preview.note.server"];
-
-/** What the card says over the engine's own runtime, which knows none of the host's validators. */
-export const JOURNEY_PREVIEW_ENGINE_NOTE = JOURNEY_PREVIEW_EN["journey.preview.note.engine"];
-
-/** What a Submit at the end of the journey is answered with, once the answers pass. */
-export const JOURNEY_PREVIEW_SUBMIT_TEXT = JOURNEY_PREVIEW_EN["journey.preview.submit"];
-
-/** What a click on a link in the journey is answered with: the builder's tab stays put. */
-export const JOURNEY_PREVIEW_LINK_TEXT = JOURNEY_PREVIEW_EN["journey.preview.link"];
 
 /**
  * The Journey card's marker: `check-bundles` finds the try session's chunk by it,
@@ -278,7 +266,7 @@ export interface JourneyPreviewSubject {
 }
 
 export interface JourneyPreviewSessionOptions {
-  /** The builder's locale and catalog for the card's and the messages' words, read live; English when absent. */
+  /** The builder's words for the card and the messages, read live; English when absent. */
   text?(): BuilderTextOptions | undefined;
   /** The shell's form controller: the form the preview runs, its locale and its locales. */
   form: BuilderController;
@@ -452,7 +440,7 @@ export function createJourneyPreviewSession(options: JourneyPreviewSessionOption
   const form = options.form;
   /** The form's own translations: the session's, else the form controller's. */
   const formTranslations = (): FormTranslations | undefined => options.formTranslations?.() ?? formTranslationsOf(form);
-  /** What resolves a text in the builder's locale: the form's translations under the host's catalog. */
+  /** What resolves a text of the form's in the language it is previewed in: its translations under the host's catalog. */
   const sources = (): TextSources => ({ translations: formTranslations(), catalog: options.translations?.() });
   /**
    * The translations the preview's runtime reads. Its pages go by the designer's node ids, so a
@@ -863,9 +851,10 @@ export function createJourneyPreviewSession(options: JourneyPreviewSessionOption
             shown.journeyId
           )
         : idleText();
+    // The journey's pages ask no server here; the engine's own runtime knows none of the host's validators either.
     const status = engine
-      ? `${JOURNEY_PREVIEW_SERVER_NOTE} ${JOURNEY_PREVIEW_ENGINE_NOTE}`
-      : JOURNEY_PREVIEW_SERVER_NOTE;
+      ? `${words("journey.preview.note.server")} ${words("journey.preview.note.engine")}`
+      : words("journey.preview.note.server");
     const returning = view?.returning && shown && options.formIndex ? returningNote(view, shown) : "";
     // The last version that could run is running only when there was one.
     let problemText = "";
@@ -989,7 +978,7 @@ export function createJourneyPreviewSession(options: JourneyPreviewSessionOption
         return { problems: [], unjudged: true };
       }
       if (found.length === 0) {
-        say(JOURNEY_PREVIEW_SUBMIT_TEXT, target);
+        say(words("journey.preview.submit"), target);
         return { problems: [] };
       }
       // Taken to the first page holding one, as a submit takes the person there.
@@ -1029,7 +1018,8 @@ export function createJourneyPreviewSession(options: JourneyPreviewSessionOption
     },
     linkHeld() {
       if (runtime) {
-        say(JOURNEY_PREVIEW_LINK_TEXT, runtime);
+        // The builder's tab stays put.
+        say(words("journey.preview.link"), runtime);
       }
     },
     card: () => cardHtml(),

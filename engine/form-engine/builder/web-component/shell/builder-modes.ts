@@ -626,10 +626,20 @@ export interface BuilderMode {
   translatableTexts?(words?: BuilderTextOptions): TranslatableText[] | undefined;
   /**
    * The builder's own words per locale, read live (`<datum-builder>.textCatalog`): assigned by
-   * the shell when the mode is added, unless the mode was given its own in its options. A mode
-   * hands it to the designer it loads so the designer's words follow the host's catalog.
+   * the shell when the mode is added, unless the mode was given its own in its options. The
+   * catalog of {@link textWords}.
    */
   textCatalog?: (() => BuilderTextCatalog | undefined) | undefined;
+  /**
+   * What the mode words itself with, read live: the builder's language (`<datum-builder>.textLocale`,
+   * absent for English) and the catalog of {@link textCatalog}. Assigned by the shell when the mode
+   * is added, unless the mode has its own. A mode hands it to the designer it loads and to its
+   * controllers (`BuilderController.setTextWords`). The language the form is previewed in resolves
+   * the form's content only: labels, the documents' names.
+   */
+  textWords?: (() => BuilderTextOptions) | undefined;
+  /** The builder's words were lent or moved ({@link textWords} answers otherwise): the mode words again what it keeps worded. */
+  wordsChanged?(): void;
   /**
    * The default-language texts the mode's documents keep outside the form's tree (a journey's, a
    * PDF layout's): the shell lends them to the form's controller, which lists them

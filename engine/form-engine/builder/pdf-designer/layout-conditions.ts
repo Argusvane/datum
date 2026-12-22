@@ -50,12 +50,7 @@ import { ruleExpression } from "../property-editor/rule-source.js";
 import type { InspectorChoice } from "../property-editor/inspector-model.js";
 import type { RuleDescriptor } from "../property-editor/rules-model.js";
 import { buildNestedTreeView, type NestedTreeNodeView } from "../tree-editor/nested-tree-view.js";
-import {
-  builderText,
-  type BuilderTextCatalog,
-  type BuilderTextKey,
-  type BuilderTextOptions
-} from "../logic/builder-texts.js";
+import { builderText, type BuilderTextKey, type BuilderTextOptions } from "../logic/builder-texts.js";
 import { effectivePdfDefaultLayoutId, pdfLayoutLabel, pdfLayoutsOf } from "./layout-catalog.js";
 import { asRecord, isRecord } from "../../core/util/values.js";
 import { componentName } from "../component-name.js";
@@ -100,19 +95,15 @@ export function pdfLayoutRuleDescriptors(nodeType: string, text?: BuilderTextOpt
 /** The form a layout's condition reads, and how its components are named. */
 export interface PdfLayoutConditionContext {
   formRoot: ComponentNode;
+  /** The language the form is previewed in: what component and layout names read in. */
   locale?: string | undefined;
   /** The definition's own translations: component and layout names word themselves through them. */
   translations?: FormTranslations | undefined;
   catalog?: TranslationCatalog | undefined;
-  /** The host's builder texts per locale (`BuilderTextCatalog`); absent, English. */
-  textCatalog?: BuilderTextCatalog | undefined;
+  /** The builder's words (its language and catalog, never the form's); absent, English. */
+  text?: BuilderTextOptions | undefined;
   /** Which leaves carry no answer (a host's own static components). Absent: the engine's. */
   isValueless?: ((node: ComponentNode) => boolean) | undefined;
-}
-
-/** The builder's words for a context: its locale and the host's builder texts. */
-function wordsOf(context: PdfLayoutConditionContext): BuilderTextOptions {
-  return { locale: context.locale ?? "en", ...(context.textCatalog ? { catalog: context.textCatalog } : {}) };
 }
 
 /** The sources a name is translated from: the definition's map and the host's catalog. */
@@ -120,7 +111,7 @@ function sourcesOf(context: PdfLayoutConditionContext): TextSources {
   return { translations: context.translations, catalog: context.catalog };
 }
 
-/** A component's label in the builder's locale (its translation at `components › id › label`, else the string); `undefined` without one. */
+/** A component's label in the context's locale (its translation at `components › id › label`, else the string); `undefined` without one. */
 function componentLabel(node: ComponentNode, context: PdfLayoutConditionContext): string | undefined {
   return componentName(node, { keys: ["label"], locale: context.locale ?? "en", sources: sourcesOf(context) });
 }
@@ -148,7 +139,7 @@ export function pdfConditionFieldOptions(context: PdfLayoutConditionContext): In
     if (entry.depth > 0 && !entries && holdsData(entry.node, holds) && !isDataScopeContainer(entry.node)) {
       out.push({
         value: entry.id,
-        label: labelWithId(componentLabel(entry.node, context), entry.id, wordsOf(context))
+        label: labelWithId(componentLabel(entry.node, context), entry.id, context.text ?? {})
       });
     }
     for (const slot of entry.slots) {
@@ -163,7 +154,7 @@ export function pdfConditionFieldOptions(context: PdfLayoutConditionContext): In
 
 /**
  * The same components as {@link pdfConditionFieldOptions}, for the formula editor's chips and
- * suggestions: each with its kind and inline options, labelled for the builder's locale.
+ * suggestions: each with its kind and inline options, labelled for the context's locale.
  */
 export function pdfConditionFormulaFields(context: PdfLayoutConditionContext): FormulaField[] {
   const offered = new Set(pdfConditionFieldOptions(context).map((choice) => choice.value));
@@ -254,7 +245,7 @@ export function pdfLayoutConditionFindings(
   const layouts = pdfLayoutsOf(configuration);
   const out: PdfLayoutFinding[] = [];
   const index = indexForm(context.formRoot);
-  const text = wordsOf(context);
+  const text = context.text ?? {};
   const nameOf = (layout: PdfLayoutDocument): string =>
     builderText(
       "pdf.layout.quoted",
@@ -392,7 +383,7 @@ function ordinal(n: number, text: BuilderTextOptions): string {
 
 /** What a condition reads, in words: "Province equals “QC”", the printed formula with labels, or how it cannot be put that way. */
 function conditionWords(layout: PdfLayoutDocument, context: PdfLayoutConditionContext, index: FormIndex): string {
-  const text = wordsOf(context);
+  const text = context.text ?? {};
   const condition = readPdfLayoutCondition(layout);
   if (!condition) {
     return builderText("pdf.condition.none", undefined, text);
@@ -422,7 +413,7 @@ export function pdfLayoutOrderInWords(
 ): string {
   const layouts = pdfLayoutsOf(configuration);
   const locale = context.locale ?? "en";
-  const text = wordsOf(context);
+  const text = context.text ?? {};
   const defaultId = effectivePdfDefaultLayoutId(configuration);
   const fallback = layouts.find((layout) => layout.id === defaultId);
   const fallbackName = fallback
@@ -457,7 +448,7 @@ export function pdfLayoutRulesNote(
   configuration: PdfConfiguration | undefined,
   layoutId: string | undefined
 ): string {
-  const text = wordsOf(context);
+  const text = context.text ?? {};
   const reads = builderText("pdf.rulesNote.reads", undefined, text);
   const layouts = pdfLayoutsOf(configuration);
   const layout = layouts.find((entry) => entry.id === layoutId);

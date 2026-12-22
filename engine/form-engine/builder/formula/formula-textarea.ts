@@ -70,8 +70,8 @@ export interface FormulaEditorOptions {
    * (`riskyPatterns`); the editor then does not warn about one. Absent or `"refuse"`: it does.
    */
   riskyPatterns?: "refuse" | "allow";
-  locale?: string;
-  catalog?: BuilderTextCatalog;
+  locale?: string | undefined;
+  catalog?: BuilderTextCatalog | undefined;
   /** Every edit; the host refreshes live or writes a draft, never paints. */
   onChange(text: string, state: FormulaEditorState): void;
   /** Blur, Enter in a single-line box, Apply/Save. */

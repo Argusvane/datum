@@ -589,14 +589,16 @@ describe("the PDF faces on the canvas", () => {
   it("draw the builder's words, English where its catalog says nothing", async () => {
     const designer = await createPdfDesigner({
       formRoot: form(),
-      locale: "fr",
-      textCatalog: {
-        fr: {
-          "pdfComponent.face.repeatNone": "Répéter : aucune collection",
-          "pdfComponent.face.fieldNone": "Aucun composant choisi",
-          "pdfComponent.face.pageBreak": "Saut de page"
+      text: () => ({
+        locale: "fr",
+        catalog: {
+          fr: {
+            "pdfComponent.face.repeatNone": "Répéter : aucune collection",
+            "pdfComponent.face.fieldNone": "Aucun composant choisi",
+            "pdfComponent.face.pageBreak": "Saut de page"
+          }
         }
-      },
+      }),
       layout: {
         id: "x",
         kind: "generated",

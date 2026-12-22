@@ -2984,6 +2984,8 @@ export class DatumFormBuilderElement extends ElementBase {
       // The sheet's field previews show the answers from Try it over the host's values, which stay underneath.
       values: () => ({ ...this.valuesValue, ...this.triedAnswers() }),
       locale: () => this.agentPdfLocale(),
+      // The builder's words from the start: a declared layout it cannot use is reported as the mode is made.
+      textWords: () => ({ locale: builder.textLocale, catalog: builder.textCatalog }),
       translations: () => this.translationsValue,
       // The form's locales as the builder has committed them, so a layout's own text is
       // authored per locale — including a locale added on the Form side since the seed.

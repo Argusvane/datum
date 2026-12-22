@@ -410,6 +410,15 @@ describe("BuilderController", () => {
       expect(ctrl.cssClassError).toMatch(/not a valid class name/);
     });
 
+    it("words itself in English when the builder has no language, whatever language the form is previewed in", () => {
+      const ctrl = themed();
+      ctrl.setOptions({ locale: "fr" });
+      ctrl.setTextWords({ catalog: { fr: { "themeClasses.invalid.one": "FR: {list} invalide." } } });
+      ctrl.add("text");
+      ctrl.setDraftProperty(ctrl.selectedComponentId()!, "cssClass", "bad!class");
+      expect(ctrl.cssClassError).toBe('"bad!class" is not a valid class name.');
+    });
+
     it("words the problems it already listed in the new language once lent other words", () => {
       const ctrl = themed();
       ctrl.add("text");

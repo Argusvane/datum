@@ -53,7 +53,7 @@ import {
   writtenPageId
 } from "./journey-mode-model.js";
 import type { BuilderTextOptions } from "../logic/builder-texts.js";
-import { JOURNEY_AUTHORING_EN, builderText } from "./journey-authoring-texts-en.js";
+import { builderText } from "./journey-authoring-texts-en.js";
 import type { StepTagWords } from "./step-canvas-adapter.js";
 import { asRecord, stringOrEmpty } from "../../core/util/values.js";
 import { componentName } from "../component-name.js";
@@ -62,9 +62,6 @@ import { componentName } from "../component-name.js";
 export interface JourneyAuthoringLent {
   journeyComponentDefinitions: typeof journeyComponentDefinitions;
 }
-
-/** The note an own field that fills nothing carries in its inspector, under "Fills form field". */
-export const JOURNEY_KEPT_IN_BROWSER_NOTE = JOURNEY_AUTHORING_EN["journey.designer.own.keptNote"];
 
 /** What a worked-out value is numbered under: its type starts with the prefix the designer keeps for its own nodes. */
 export const JOURNEY_WORKED_OUT_ID_PREFIX = "worked-out";
@@ -356,6 +353,7 @@ export function withJourneyAuthoring(
   options: JourneyAuthoringOptions
 ): BuilderControllerOptions {
   const { journeyComponentDefinitions } = options.lent;
+  const text = (): BuilderTextOptions => context.text?.() ?? {};
   const isValueless = options.isValueless;
   const holds = (node: ComponentNode): boolean => holdsData(node, isValueless ? { isValueless } : {});
   const definitions = new Map((options.formDefinitions ?? []).map((definition) => [definition.type, definition]));
@@ -373,10 +371,7 @@ export function withJourneyAuthoring(
   const componentTypes: BuilderComponentType[] = [
     {
       type: PRESENTATION_VALUE_TYPE,
-      label: builderText("journey.designer.own.workedOutValue", undefined, {
-        locale: context.locale(),
-        catalog: context.textCatalog?.()
-      }),
+      label: builderText("journey.designer.own.workedOutValue", undefined, text()),
       icon: "∑",
       group: JOURNEY_PALETTE_GROUP
     },
@@ -394,7 +389,6 @@ export function withJourneyAuthoring(
   // In the palette's order, which the page's and a layout's slots list them in.
   const ownTypes = componentTypes.slice(1).map((entry) => entry.type);
 
-  const text = (): BuilderTextOptions => ({ locale: context.locale(), catalog: context.textCatalog?.() });
   const locale = (): string => context.locale();
   const named = (node: ComponentNode): string => labelOf(node, locale(), context.sources()) ?? node.id;
   /**
@@ -593,7 +587,7 @@ export function withJourneyAuthoring(
             !edited.children &&
             holds(edited) &&
             filled(componentId, edited) === undefined
-              ? [{ target: "fills", message: JOURNEY_KEPT_IN_BROWSER_NOTE }]
+              ? [{ target: "fills", message: builderText("journey.designer.own.keptNote", undefined, text()) }]
               : [])
           ],
     problems: (edited, tree, componentId) => {

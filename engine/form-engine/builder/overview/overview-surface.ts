@@ -282,7 +282,8 @@ export class DatumBuilderOverviewElement extends BuilderControllerElement {
 
   private pdfHtml(definition: FormDefinition, locale: string): string {
     const layouts = pdfLayoutsOf(definition.pdf);
-    const findings = pdfLayoutConditionFindings({ formRoot: definition.root, locale }, definition.pdf);
+    const text = this.words.options();
+    const findings = pdfLayoutConditionFindings({ formRoot: definition.root, locale, text }, definition.pdf);
     // Bindings whose field the form no longer has: they print blank, and nothing said so.
     const missing = missingLayoutBindings(definition.root, definition.pdf);
     const defaultId = definition.pdf?.defaultLayoutId ?? layouts[0]?.id;
@@ -304,7 +305,7 @@ export class DatumBuilderOverviewElement extends BuilderControllerElement {
         });
         const when = (layout as PdfLayoutDocument & { when?: unknown }).when;
         const condition = when
-          ? conditionSentence(when as never, { root: definition.root, locale })
+          ? conditionSentence(when as never, { root: definition.root, ...text })
               .map((token) => token.text)
               .join("")
               .replace(/\s+/g, " ")

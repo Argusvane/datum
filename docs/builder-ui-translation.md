@@ -18,7 +18,10 @@ need it.
 | **Host translation catalog** | Form text overrides keyed by stable IDs, kept outside the definition | The translation team | A catalog your application supplies to the form (see [translation-support.md](translation-support.md)) |
 
 The three are independent. Changing the builder's interface language never changes the form,
-and the form's languages never change the builder's words.
+and the form's languages never change the builder's words. That holds everywhere in the builder,
+the Journeys and PDF designers included: with an English builder and the form previewed in
+French, the designers' buttons, boxes and messages stay English, and the form's labels and its
+journeys' names read in French.
 
 ---
 
@@ -73,8 +76,10 @@ written, which makes a mistyped name easy to spot.
 
 Counted texts have one key per plural category, as `<key>.one`, `<key>.other` (and `.zero`,
 `.two`, `.few`, `.many` where the language needs them). The category comes from
-`Intl.PluralRules` for the locale; when the chosen category has no key, `<key>.other` is used.
-`{count}` is filled in. A language with more categories than English adds those keys:
+`Intl.PluralRules` for the locale; when neither your catalog nor the English has a key for the
+chosen category, `<key>.other` is used. `{count}` is filled in. A language with more categories
+than English adds those keys (`BuilderTextCatalog` accepts them on every counted text), and a
+`pl-PL` builder finds them under `pl`:
 
 ```js
 builder.textCatalog = {
@@ -129,6 +134,20 @@ off for a form").
 
 ---
 
+## A builder mode of your own
+
+A mode you register with `<datum-builder>.addMode()` is lent the builder's words when it is added:
+
+- `textWords()` answers `{ locale, catalog }`: the builder's `textLocale` (absent: English) and
+  its `textCatalog`. Read it each time you word something, and hand it to your controllers with
+  `setTextWords()`.
+- `wordsChanged()`, if the mode has one, is called when the words are lent and whenever either
+  property is set, so the mode can word again what it keeps on the page.
+- `textCatalog()` answers the catalog alone. A mode that brings its own keeps it, and `textWords()`
+  then reads that one.
+
+---
+
 ## Where the keys live
 
 - The core table, `engine/form-engine/builder/logic/builder-texts.ts`, holds the words the
@@ -156,4 +175,5 @@ npm run builder-texts:template -- fr texts.json  # or to a file
 The locale is the first argument (default `xx`). The output is
 `{ "<locale>": { "<key>": "English text" } }`, sorted by key. Give it to a translator, have them
 replace the English, delete any keys they leave as is, and assign the `<locale>` object to
-`textCatalog`.
+`textCatalog`. It lists `.one` and `.other`, the two plural forms English has; add `.few`, `.many` and
+the others your language needs beside them.

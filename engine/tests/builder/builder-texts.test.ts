@@ -5,6 +5,7 @@ import { fileURLToPath } from "node:url";
 
 import {
   BUILDER_TEXTS_EN as CORE_TEXTS_EN,
+  BuilderWords,
   areaText,
   formatList,
   formulaErrorText,
@@ -174,6 +175,34 @@ describe("formatList", () => {
 });
 
 describe("builderPlural", () => {
+  it("uses the plural forms a host's catalog adds for its language, down the locale chain", () => {
+    // The example of docs/builder-ui-translation.md.
+    const polish: BuilderTextCatalog = {
+      pl: {
+        "problems.count.one": "{count} problem",
+        "problems.count.few": "{count} problemy",
+        "problems.count.many": "{count} problemów",
+        "problems.count.other": "{count} problemu"
+      }
+    };
+    for (const locale of ["pl", "pl-PL"]) {
+      const words = new BuilderWords();
+      words.locale = locale;
+      words.catalog = polish;
+      expect([1, 3, 5, 22, 1.5].map((count) => words.plural("problems.count", count))).toEqual([
+        "1 problem",
+        "3 problemy",
+        "5 problemów",
+        "22 problemy",
+        "1.5 problemu"
+      ]);
+    }
+    // A form the catalog leaves out reads as its .other, and English is untouched.
+    const partial: BuilderTextCatalog = { pl: { "problems.count.other": "{count} problemu" } };
+    expect(builderPlural("problems.count", 3, undefined, { locale: "pl", catalog: partial })).toBe("3 problemu");
+    expect(builderPlural("problems.count", 3, undefined, { locale: "en", catalog: polish })).toBe("3 problems");
+  });
+
   it("picks .one or .other by the locale's plural rules", () => {
     expect(builderPlural("problems.count", 1)).toBe("1 problem");
     expect(builderPlural("problems.count", 0)).toBe("0 problems");

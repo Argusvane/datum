@@ -6,7 +6,7 @@
 import type { Journey } from "../../core/schema/journey.js";
 import type { ComponentNode } from "../../core/schema/types.js";
 import type { BuilderController } from "../controller/builder-controller.js";
-import type { BuilderTextCatalog } from "../logic/builder-texts.js";
+import type { BuilderTextOptions } from "../logic/builder-texts.js";
 import type {
   JourneyEntryDesign,
   JourneyMapSubject,
@@ -82,8 +82,8 @@ export interface JourneyEntry {
   lastProblem?: string | undefined;
   /** The tree as the last change left it: what a deletion is measured against, for where focus goes. */
   lastRoot?: ComponentNode | undefined;
-  /** The builder's words the palette was last worded in, so a change of either relabels it (`JourneyDesigner.relabel`). */
-  paletteWords?: { locale: string | undefined; catalog: BuilderTextCatalog | undefined } | undefined;
+  /** The builder's words the controller was last given, so other ones word it again (`JourneyEntryDesign.reworded`); absent: to be given. */
+  words?: BuilderTextOptions | undefined;
   unsubscribe: () => void;
 }
 

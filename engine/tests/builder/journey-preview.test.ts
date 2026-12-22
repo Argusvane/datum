@@ -12,8 +12,6 @@ import {
 } from "../../form-engine/builder/journey-designer/journey-designer.js";
 // The preview is a chunk of its own: its values come from its module, never through the designer's.
 import {
-  JOURNEY_PREVIEW_LINK_TEXT,
-  JOURNEY_PREVIEW_SUBMIT_TEXT,
   createEnginePreviewRuntime,
   createJourneyPreviewSession,
   journeyPreviewPath,
@@ -22,6 +20,7 @@ import {
   type JourneyPreviewSessionOptions,
   type JourneyPreviewSubject
 } from "../../form-engine/builder/journey-designer/journey-preview.js";
+import { builderText as previewText } from "../../form-engine/builder/journey-designer/journey-preview-texts-en.js";
 import {
   JOURNEY_PAGES_SLOT,
   JOURNEY_ROUTES_SLOT
@@ -41,6 +40,10 @@ import type { FormRuntime } from "../../form-engine/runtime/browser/form-runtime
  * and the checks run the journey's way, and the Journey card it words. The canvas draws it in
  * the packages/datum suite.
  */
+
+/** What the card answers a Submit whose answers pass, and a click on a link, with. */
+const SUBMIT_NOTICE = previewText("journey.preview.submit");
+const LINK_NOTICE = previewText("journey.preview.link");
 
 const LOCALES: LocalizationConfiguration = {
   defaultLocale: "en",
@@ -610,11 +613,11 @@ describe("the session Try it runs", () => {
     runtime.setValue("fullName", "Ada");
     expect(await preview.check()).toEqual([]);
     expect(await preview.submit()).toEqual({ problems: [] });
-    expect(preview.card()).toContain(JOURNEY_PREVIEW_SUBMIT_TEXT);
+    expect(preview.card()).toContain(SUBMIT_NOTICE);
     // What was said goes once the person moves on.
     await runtime.previousPage();
     expect(runtime.journeyView()?.pageId).toBe(about);
-    expect(preview.card()).not.toContain(JOURNEY_PREVIEW_SUBMIT_TEXT);
+    expect(preview.card()).not.toContain(SUBMIT_NOTICE);
   });
 
   it("words the Journey card: the path, Restart and Open this step as the mode's actions, a link held, a journey that cannot run", () => {
@@ -633,7 +636,7 @@ describe("the session Try it runs", () => {
       /<p class="try-note" data-try-journey-notice role="status" aria-live="polite"><\/p>/
     );
     preview.linkHeld();
-    expect(card().text("data-try-journey-notice")).toBe(JOURNEY_PREVIEW_LINK_TEXT);
+    expect(card().text("data-try-journey-notice")).toBe(LINK_NOTICE);
 
     const route = value.controller.snapshot().children![JOURNEY_PAGES_SLOT]![0]!.children![JOURNEY_ROUTES_SLOT]![0]!.id;
     value.controller.setProperty(route, "when", 42);
@@ -701,7 +704,7 @@ describe("the session Try it runs", () => {
     );
     expect(await preview.submit()).toEqual({ problems: [], unjudged: true });
     expect(errors).toEqual(["The journey's answers could not be checked"]);
-    expect(preview.card()).not.toContain(JOURNEY_PREVIEW_SUBMIT_TEXT);
+    expect(preview.card()).not.toContain(SUBMIT_NOTICE);
   });
 
   it("answers a Submit whose runtime was replaced while it was checked as not judged", async () => {
@@ -731,7 +734,7 @@ describe("the session Try it runs", () => {
     preview.restart();
     release();
     expect(await outcome).toEqual({ problems: [], unjudged: true });
-    expect(preview.card()).not.toContain(JOURNEY_PREVIEW_SUBMIT_TEXT);
+    expect(preview.card()).not.toContain(SUBMIT_NOTICE);
   });
 });
 

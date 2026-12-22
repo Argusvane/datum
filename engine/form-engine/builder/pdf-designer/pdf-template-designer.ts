@@ -76,7 +76,7 @@ import { formulaFunctionSignatures } from "../../core/expressions/function-table
 import { journeyLeadingSegment } from "../../core/journey/journey-shared.js";
 import { buildDataPaths, collectionPathOf, dataKeyOf } from "../../core/tree/data-scope.js";
 import { kernelFoldHoldsOwnAnswer } from "../../core/state/submittable-fold.js";
-import type { BuilderTextCatalog, BuilderTextOptions } from "../logic/builder-texts.js";
+import type { BuilderTextOptions } from "../logic/builder-texts.js";
 import { builderPlural, builderText, formatListText } from "./pdf-texts-en.js";
 import { formulaFieldsOf } from "../formula/formula-fields.js";
 import { formulaEditorState } from "../formula/formula-textarea.js";
@@ -100,12 +100,13 @@ export interface PdfTemplateDesignerOptions {
   /** What the kernel said about the template's PDF; absent (no executor yet), the tree lists no widgets. */
   inspection?: PdfTemplateInfo | undefined;
   formRoot: ComponentNode;
+  /** The language the form is previewed in: what its labels read in. Absent: English. */
   locale?: string | undefined;
   /** The definition's own translations: labels are worded through them, and a fill text's translations count as readings of the answers. */
   translations?: FormTranslations | undefined;
   translationCatalog?: TranslationCatalog | undefined;
-  /** The host's builder texts per locale (`BuilderTextCatalog`); absent, English. */
-  textCatalog?: BuilderTextCatalog | undefined;
+  /** The builder's words (its language and catalog, never the form's), as the designer is made; absent, English. */
+  text?: BuilderTextOptions | undefined;
   /** The PDFs the host offers authors, for the root's PDF picker. */
   hostTemplates?: readonly PdfTemplateOption[] | undefined;
   outputIntentProfiles?: readonly PdfProfileOption[] | undefined;
@@ -546,7 +547,7 @@ function childrenOf(root: ComponentNode, slot: string): ComponentNode[] {
 
 export function createPdfTemplateDesigner(options: PdfTemplateDesignerOptions): PdfTemplateDesigner {
   const locale = options.locale ?? "en";
-  const text: BuilderTextOptions = { locale, ...(options.textCatalog ? { catalog: options.textCatalog } : {}) };
+  const text = options.text ?? {};
   const layout = options.layout;
   const inspection = options.inspection;
   const textSources: TextSources = { translations: options.translations, catalog: options.translationCatalog };
@@ -1031,7 +1032,7 @@ export function createPdfTemplateDesigner(options: PdfTemplateDesignerOptions): 
         fields: [],
         signatures: SOURCE_SIGNATURES,
         scopes: [],
-        locale: locale
+        ...text
       }).problems.find((problem) => problem.kind === "parse");
       if (parse) {
         issues.push({ target: "source.expression", message: parse.message });

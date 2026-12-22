@@ -383,10 +383,12 @@ class JourneyBuilderModeImpl implements JourneyBuilderMode {
   private disposed = false;
 
   public textCatalog: (() => BuilderTextCatalog | undefined) | undefined;
+  public textWords: (() => BuilderTextOptions) | undefined;
 
   constructor(options: JourneyBuilderModeOptions) {
     this.options = options;
     this.textCatalog = options.textCatalog;
+    this.textWords = options.textWords;
     this.given = options.journey;
     this.model = new JourneyModeModel(options.journey, options.journeyId);
     this.seedOpensAsJourney = isRecord(options.journey) && options.journey.opensAs === "journey";
@@ -408,7 +410,7 @@ class JourneyBuilderModeImpl implements JourneyBuilderMode {
       formRoot: () => this.formRoot(),
       locale: () => this.locale(),
       sources: () => this.sources(),
-      textCatalog: () => this.textCatalog?.(),
+      words: () => this.words(),
       blockCommand: (before, after) => this.blockCommand(before, after)
     });
     this.logic = new JourneyLogicRules({
@@ -650,7 +652,7 @@ class JourneyBuilderModeImpl implements JourneyBuilderMode {
         formRoot: () => this.formRoot(),
         locale: () => this.locale(),
         sources: () => this.sources(),
-        textCatalog: () => this.textCatalog?.(),
+        text: () => this.words(),
         ...(isValueless ? { isValueless } : {}),
         formDefinitions: () => this.options.formDefinitions?.(),
         formTypes: () => this.options.form.componentTypes()
@@ -1530,6 +1532,7 @@ class JourneyBuilderModeImpl implements JourneyBuilderMode {
     return this.translations.translatableTexts(words);
   }
 
+  /** The language the form is previewed in: what the form's labels and the journeys' own names read in, never the mode's words ({@link words}). */
   private locale(): string {
     return this.options.form.currentLocale();
   }
@@ -1544,7 +1547,7 @@ class JourneyBuilderModeImpl implements JourneyBuilderMode {
     return collectNodes(this.formRoot()).map((node) => node.id);
   }
 
-  /** What resolves a text in the builder's locale: the definition's translations under the host's catalog. */
+  /** What resolves a text of the form's in {@link locale}: the definition's translations under the host's catalog. */
   private sources(): TextSources {
     return { translations: formTranslationsOf(this.options.form), catalog: this.options.translations?.() };
   }
@@ -2000,23 +2003,38 @@ class JourneyBuilderModeImpl implements JourneyBuilderMode {
       return;
     }
     this.syncLocale(entry);
-    this.syncPalette(entry, designer);
+    this.syncWords(entry);
   }
 
-  /** The palette follows the builder's words when they moved since the journey was built or last relabelled: not an edit. */
-  private syncPalette(entry: JourneyEntry, designer: JourneyDesigner): void {
-    const words = { locale: this.locale(), catalog: this.textCatalog?.() };
-    const seen = entry.paletteWords;
-    entry.paletteWords = words;
-    if (seen && (seen.locale !== words.locale || seen.catalog !== words.catalog)) {
-      const relabelled = designer.relabel(entry.controller.componentTypes());
-      // The Step view hides the designer's own Page, Form field and Route entries; wording them again keeps that.
-      entry.controller.setOptions(
-        { componentTypes: entry.step?.syncTypes(relabelled) ?? relabelled },
-        { silent: true }
-      );
-      entry.controller.repaintPreview();
+  /** The builder's words onto a journey's controller when they moved since it was last given them: its palette, its inspector and its own messages. Not an edit. */
+  private syncWords(entry: JourneyEntry): void {
+    const words = this.words();
+    const seen = entry.words;
+    if (!entry.design || (seen && seen.locale === words.locale && seen.catalog === words.catalog)) {
+      return;
     }
+    entry.words = words;
+    entry.controller.setTextWords(words);
+    const { componentTypes, componentDefinitions } = entry.design.reworded();
+    // The Step view hides the designer's own Page, Form field and Route entries; wording them again keeps that.
+    entry.controller.setComponentDefinitions(
+      componentDefinitions,
+      entry.step?.syncTypes(componentTypes) ?? componentTypes
+    );
+  }
+
+  public wordsChanged(): void {
+    this.idleController.setTextWords(this.words());
+    for (const entry of this.entries.values()) {
+      // Given afresh even when both read as before: a host may have added keys to its catalog. One off the page, on its next visit.
+      entry.words = undefined;
+      entry.design?.invalidate();
+    }
+    if (this.active) {
+      this.ensureFresh();
+      this.applyView();
+    }
+    this.syncControls();
   }
 
   private build(entry: JourneyEntry, journey: Journey, designer: JourneyDesigner): void {
@@ -2075,6 +2093,8 @@ class JourneyBuilderModeImpl implements JourneyBuilderMode {
       view: () => design.view(),
       selected: () => entry.controller.selectedComponentId()
     };
+    entry.words = this.words();
+    entry.controller.setTextWords(entry.words);
     entry.building = true;
     try {
       entry.controller.setOptions({
@@ -2096,7 +2116,6 @@ class JourneyBuilderModeImpl implements JourneyBuilderMode {
     entry.reportedJson = JSON.stringify(built ?? null);
     entry.reportedPages = built ? writtenPages(root, built) : undefined;
     entry.lastProblem = undefined;
-    entry.paletteWords = { locale: this.locale(), catalog: this.textCatalog?.() };
     entry.built = true;
   }
 
@@ -2609,9 +2628,9 @@ class JourneyBuilderModeImpl implements JourneyBuilderMode {
     }
   }
 
-  /** The builder's words (its locale and catalog) for the mode's own chrome. */
+  /** What the mode, its designer and its controllers word themselves with: the builder's words as the shell lends them; English without a shell. */
   private words(): BuilderTextOptions {
-    return { locale: this.locale(), catalog: this.textCatalog?.() };
+    return this.textWords?.() ?? { catalog: this.textCatalog?.() };
   }
 
   /** The canvas: the journey's map or its step, or, with no journey, the empty state in its place. */

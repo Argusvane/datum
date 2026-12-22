@@ -42,7 +42,6 @@ import { PRUNED_KEPT, PrunedTranslations, underPrefix } from "../pruned-translat
 
 import type { BuilderController } from "../controller/builder-controller.js";
 import type { BuilderCommand } from "../history/command-history.js";
-import type { BuilderTextCatalog } from "../logic/builder-texts.js";
 import type { JourneyModeModel } from "./journey-mode-model.js";
 import { collectNodes } from "../../core/tree/walk.js";
 
@@ -58,12 +57,12 @@ export interface JourneyTranslationsHost {
   readonly model: JourneyModeModel;
   /** The form's tree as committed. */
   formRoot(): ComponentNode;
-  /** The builder's locale. */
+  /** The language the form is previewed in: what the journeys' names and the fields' labels read in. */
   locale(): string;
-  /** What resolves a text in the builder's locale. */
+  /** What resolves a text of the form's in {@link locale}. */
   sources(): TextSources;
-  /** The builder's own words, as the shell handed them over. */
-  textCatalog(): BuilderTextCatalog | undefined;
+  /** The builder's words, for the rows' labels. */
+  words(): BuilderTextOptions;
   /** The journeys' block as a step of the form's history, from `before` to `after`. */
   blockCommand(before: JourneyConfiguration | undefined, after: JourneyConfiguration | undefined): BuilderCommand;
 }
@@ -141,8 +140,7 @@ export class JourneyModeTranslations {
   public translatableTexts(words?: BuilderTextOptions): TranslatableText[] {
     const locale = this.host.locale();
     const sources = this.host.sources();
-    // The builder's words for the rows' labels: the caller's, else the catalog the shell handed over.
-    const text: BuilderTextOptions = words ?? { locale, catalog: this.host.textCatalog() };
+    const text = words ?? this.host.words();
     // A page's own nodes after the page's texts, each a group of its own keyed
     // `journey.<journeyId>.<ownId>`: the texts their type declares, as the form's would be
     // listed — read through the form's controller, whose registry knows the form's types. Their

@@ -102,6 +102,7 @@ export interface PdfBuilderModeOptions {
   pdfThemes?(): readonly PdfThemeOption[] | undefined;
   /** Sample answers the previews show; absent, fields preview empty. */
   values?(): Record<string, unknown>;
+  /** The language the form's content reads in: its labels, the layouts' names and texts, the previews. Absent: English. */
   locale?(): string | undefined;
   /** The host's translation catalog (host data; an entry there wins over the definition's own). */
   translations?(): TranslationCatalog | undefined;
@@ -116,10 +117,17 @@ export interface PdfBuilderModeOptions {
   formTranslations?(): FormTranslations | undefined;
   /**
    * The host's builder texts per locale (`BuilderTextCatalog`), read live: the bar's words, the
-   * panels', the findings' and the layouts' rows in Languages come from it in the builder's
-   * `locale`. Absent, English.
+   * panels', the findings' and the layouts' rows in Languages come from it in the builder's own
+   * language (`BuilderMode.textWords`), never in `locale`. Absent: the shell hands its own over
+   * when the mode is added (`BuilderMode.textCatalog`).
    */
   textCatalog?(): BuilderTextCatalog | undefined;
+  /**
+   * The builder's words from the start, read live (`BuilderMode.textWords`): its own language and
+   * catalog. The layouts an unusable seed leaves out are reported in them as the mode is made.
+   * Absent: the shell lends them when the mode is added.
+   */
+  textWords?: (() => BuilderTextOptions) | undefined;
   /**
    * The form's `FormDefinition.localization` — its supported locales. A layout's own text (its
    * name, the document title, headings, static text) is a string in the default language, and

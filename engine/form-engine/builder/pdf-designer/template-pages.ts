@@ -15,7 +15,7 @@
 import type { PdfTemplateArea } from "../../core/schema/pdf-layout.js";
 import type { PdfTemplateInfo } from "../../render/pdf/pdf-abi.js";
 import type { PdfPageRasterizer, PdfPageSet } from "../../render/pdf/pdf-pages.js";
-import type { BuilderTextCatalog, BuilderTextOptions } from "../logic/builder-texts.js";
+import type { BuilderTextOptions } from "../logic/builder-texts.js";
 import { builderPlural, builderText } from "./pdf-texts-en.js";
 import { clampAreaRect, templateFieldBoxesHtml, type PdfAreaRect } from "./template-mode.js";
 import { hold, type Ticket } from "../held.js";
@@ -37,10 +37,8 @@ export interface TemplatePageViewerOptions {
   onAreaRemove(id: string): void;
   /** One of the template's own fields was clicked. */
   onFieldClick(name: string): void;
-  /** The builder's locale, read as the viewer draws; absent, English. */
-  locale?(): string | undefined;
-  /** The host's builder texts per locale, read as the viewer draws; absent, English. */
-  textCatalog?(): BuilderTextCatalog | undefined;
+  /** The builder's words, read as the viewer draws; absent, English. */
+  text?(): BuilderTextOptions | undefined;
 }
 
 export interface TemplatePageViewer {
@@ -187,10 +185,7 @@ function setAttributes(element: Element, attributes: Record<string, string | num
 }
 
 export function createTemplatePageViewer(options: TemplatePageViewerOptions): TemplatePageViewer {
-  const words = (): BuilderTextOptions => {
-    const catalog = options.textCatalog?.();
-    return { locale: options.locale?.() ?? "en", ...(catalog ? { catalog } : {}) };
-  };
+  const words = (): BuilderTextOptions => options.text?.() ?? {};
   const element = document.createElement("div");
   element.className = "dpd-pages";
   element.setAttribute("data-template-pages", "");

@@ -10,7 +10,7 @@ import type { PdfTemplateFieldInfo, PdfTemplateInfo } from "../../render/pdf/pdf
 import type { PdfPageRasterizer } from "../../render/pdf/pdf-pages.js";
 import type { BuilderController, BuilderControllerOptions } from "../controller/builder-controller.js";
 import { collectIds } from "../controller/controller-tree-shape.js";
-import type { BuilderTextCatalog, BuilderTextOptions } from "../logic/builder-texts.js";
+import type { BuilderTextOptions } from "../logic/builder-texts.js";
 import { builderPlural, builderText } from "./pdf-mode-texts-en.js";
 import type { PdfDesigner } from "./pdf-designer.js";
 import type { PdfDesignerModule } from "./pdf-designer-loader.js";
@@ -37,6 +37,8 @@ export interface LayoutEntry {
   /** A populated form's canvas surface: a status line over the page viewer. */
   surface?: HTMLElement | undefined;
   statusEl?: HTMLElement | undefined;
+  /** The builder's words the controller was last given, so other ones word it again; absent: to be given. */
+  words?: BuilderTextOptions | undefined;
   /** The line under the status naming the widgets whose value map holds entries that match nothing; hidden when none. */
   staleEl?: HTMLElement | undefined;
   /** The note Suggest mappings leaves (what is mapped, placed and matched), with its Dismiss; hidden until a suggestion ran. */
@@ -100,8 +102,8 @@ export function inspectionSummary(info: PdfTemplateInfo, source: PdfTemplateSour
 export interface TemplateSurfaceDeps {
   /** The page pictures for the viewer: the executor's rasterizer, once it is in. */
   pages: () => Promise<PdfPageRasterizer | undefined>;
-  locale: () => string;
-  textCatalog: () => BuilderTextCatalog | undefined;
+  /** The builder's words. */
+  text: () => BuilderTextOptions;
   /** The bar's Suggest mappings: focus goes back to it when its note is dismissed. */
   suggestButton: HTMLElement;
 }
@@ -121,8 +123,7 @@ export function ensureTemplateSurface(entry: LayoutEntry, kit: PdfDesignerModule
   const viewer = kit.createTemplatePageViewer({
     rasterizer: deps.pages,
     escape: escapeHtml,
-    locale: deps.locale,
-    textCatalog: deps.textCatalog,
+    text: deps.text,
     // A box on a page is a node in the tree: picking it selects the node, through the
     // inspector's unsaved-edits guard like a click on the canvas.
     onSelect: (id) => {
