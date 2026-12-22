@@ -85,15 +85,24 @@ it("keeps a submission only when the sandbox accepts it", async () => {
   serve `document` only as the signed input.
 - `validate(input)` — `receive`'s verdict with nothing kept, for the whole submission, a journey
   or one page of it (below).
-- `listRecords`, `getRecord`, `deleteRecord`, `getPdf`.
+- `listRecords`, `getRecord`, `deleteRecord`, `getPdf`. A page's `cursor` is a position in the order
+  (when a record came in, and its id), so the next page starts after it whatever was added or
+  deleted meanwhile, the page's last record included. A cursor that is none (no `|`, or nothing on
+  one side of it) answers an empty last page. A `SubmissionStore` of your own keeps to the same.
 - `inspectRecord(id)` / `inspectDocument({ kind: "json" | "pdf" })` — every signature, check by
   check: WebAuthn checks on an envelope, structure / digest / certificate / signature value /
   validity / trust / timestamp on a PDF; `unverifiable` apart from `invalid`.
 - `aggregate(key, spec)` / `exportRecords(key, "csv" | "json")` — counts per day, choices,
   numbers, completion, locale / version / source.
+  A field of a data grid or a repeating section is one CSV column named by where its rows are kept
+  (`items.qty`), its rows' answers joined with `|` in row order as a list answer's entries are. A
+  row with no answer to it keeps its place (`2||5`); the cell is empty when no row has one. The
+  statistics count every row's answer, and such a field is complete in a record when at least one
+  row answers it.
   A CSV text cell (an answer, heading, record column or list entry) that begins with `=`, `+`,
   `-`, `@`, tab, CR or LF is written with a leading apostrophe, so a spreadsheet shows it as
-  text instead of running it; numbers and booleans are written as they are (a list led by a number is guarded as a whole).
+  text instead of running it; numbers and booleans are written as they are (a list, or a row field's
+  joined answers, led by a number is guarded as a whole).
 - `importPdf(bytes)` — a server PDF back into a record: its `record.json`, else its template
   fields through the layout's mapping.
 - `serverCertificate()` / `exportServerKey()`.
