@@ -11,15 +11,16 @@ import type { SubmissionRecord } from "../types.js";
  * by value path, read from the answers the verdict judged (`recordValuesOf`). RFC
  * 4180 quoting; a list answer joins its entries with `|`; an object answer is JSON. A field of a
  * data grid's or repeating section's rows is one column too (`items.qty`), its rows' answers
- * joined the same way: a row with no answer keeps its place (`2||5`), a list answer in a row is
- * JSON, and the cell is empty when no row has one. What a spreadsheet opens, and what a script
- * reads back without a parser of its own.
+ * joined the same way: a row with no answer, or a cleared one, keeps its place (`2||5`), a list
+ * answer in a row is JSON, and the cell is empty when no row has an answer. What a
+ * spreadsheet opens, and what a script reads back without a parser of its own.
  *
  * A spreadsheet runs a cell that leads with `=`, `+`, `-`, `@`, a tab or a line break as a
  * formula, and an answer is whatever a visitor typed. So every cell that is text (an answer, a
  * record column, a column heading) gets the apostrophe the translation exchange writes, by the
  * same rule (`guardSpreadsheetCell`). A number or a boolean answer was never typed text: it is
- * written as it is, so a negative number stays a number.
+ * written as it is, so a negative number stays a number. Joined answers are one text: a list, or a
+ * row field's answers (one row's too), led by a number is guarded as a whole.
  */
 export const RECORD_COLUMNS = ["id", "receivedAt", "status", "locale", "formVersion", "source", "digest"] as const;
 

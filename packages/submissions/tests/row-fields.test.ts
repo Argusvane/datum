@@ -223,6 +223,27 @@ describe("a field of a data grid's or repeating section's rows", () => {
     });
   });
 
+  it("leaves the cell empty when every row's answer was cleared, as the statistics count none", () => {
+    for (const [key, cleared] of [
+      ["desc", ""],
+      ["qty", null],
+      ["extras", []]
+    ] as const) {
+      const values = { [`items[0].${key}`]: cleared, [`items[1].${key}`]: cleared };
+      expect(columns(values)[`items.${key}`]).toBe("");
+      expect(
+        aggregate([record(values)], ORDER).completion.find((entry) => entry.field.valuePath === `items.${key}`)
+      ).toMatchObject({ answered: 0 });
+    }
+  });
+
+  it("writes a cleared answer beside a given one as nothing, in its place", () => {
+    expect(columns({ "items[0].extras": [], "items[1].extras": ["rush"], "items[2].extras": [] })).toMatchObject({
+      "items.extras": '"|[""rush""]|"'
+    });
+    expect(columns({ "items[0].qty": null, "items[1].qty": 0, "items[2].qty": 5 })["items.qty"]).toBe("|0|5");
+  });
+
   it("reads rows a document holds as one list, when no verdict laid them out", () => {
     expect(
       columns({ items: [{ qty: 2 }, { qty: 5, desc: "b" }], people: [{ address: { city: "York" } }] })

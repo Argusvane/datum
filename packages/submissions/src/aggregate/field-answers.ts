@@ -4,11 +4,28 @@ import { recordValuesOf } from "../record-values.js";
 import type { SubmissionRecord } from "../types.js";
 import type { FieldDescriptor } from "./field-index.js";
 
+/** Whether a value answers its field: a cleared one (`""`, blanks, `null`, `[]`, `{}`) does not. */
+export function isAnswered(value: unknown): boolean {
+  if (value === undefined || value === null) {
+    return false;
+  }
+  if (typeof value === "string") {
+    return value.trim().length > 0;
+  }
+  if (Array.isArray(value)) {
+    return value.length > 0;
+  }
+  if (typeof value === "object") {
+    return Object.keys(value as object).length > 0;
+  }
+  return true;
+}
+
 /**
- * A field's answers in one record: the one answer (`undefined` when there is none) of a field
+ * A field's answers in one record: the one value kept (`undefined` when there is none) of a field
  * that stands on its own, and for a field of a row one entry per row, in row order, `undefined`
- * where that row has no answer to it. The list is empty when no row has one. Every field of the
- * same rows gives a list of the same length, so the first entry of each is the first row.
+ * where that row does not answer it ({@link isAnswered}). The list is empty when no row
+ * does; else every field of the same rows gives a list of the same length, first row first.
  */
 export type FieldAnswers = (record: SubmissionRecord, field: FieldDescriptor) => unknown[];
 
@@ -63,7 +80,10 @@ export function createFieldAnswers(): FieldAnswers {
       rows = rowsAt(recordValuesOf(record), row.collectionPath);
       collections.set(row.collectionPath, rows);
     }
-    const answers = rows.map((entry) => valueAt(entry, row.key));
+    const answers = rows.map((entry) => {
+      const value = valueAt(entry, row.key);
+      return isAnswered(value) ? value : undefined;
+    });
     return answers.some((answer) => answer !== undefined) ? answers : [];
   };
 }

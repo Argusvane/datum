@@ -2,7 +2,7 @@ import type { FormDefinition } from "@argusvane/datum-engine";
 
 import { answerText } from "../answer-text.js";
 import type { SubmissionRecord } from "../types.js";
-import { createFieldAnswers } from "./field-answers.js";
+import { createFieldAnswers, isAnswered } from "./field-answers.js";
 import { walkValueFields, type FieldDescriptor } from "./field-index.js";
 
 /**
@@ -83,22 +83,6 @@ export interface AggregateResult {
   numbers: NumericSummary[];
   /** Fields with a kind statistics have nothing to say about (files, text), listed so a reader knows they were seen. */
   skipped: FieldDescriptor[];
-}
-
-export function isAnswered(value: unknown): boolean {
-  if (value === undefined || value === null) {
-    return false;
-  }
-  if (typeof value === "string") {
-    return value.trim().length > 0;
-  }
-  if (Array.isArray(value)) {
-    return value.length > 0;
-  }
-  if (typeof value === "object") {
-    return Object.keys(value as object).length > 0;
-  }
-  return true;
 }
 
 function counted(values: Iterable<string>): CategoryCount[] {
