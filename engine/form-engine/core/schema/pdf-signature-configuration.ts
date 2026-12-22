@@ -1,10 +1,9 @@
 /**
  * The `signature` block of a PDF layout read tolerantly, for the PDF render model (`pdf-render-model.ts`).
  *
- * Its own module, apart from `pdf-layout.ts`: the renderer's shells import that module for the
- * table slot ids, so under the Vite 8 (Rolldown) build it rides in the bundle's core chunk, and
- * this reader is the PDF service's alone (check-bundles guard 08 holds it out of the entry and
- * its core chunk).
+ * Its own module, apart from `pdf-layout.ts`: `pdf-layout.ts` loads with the PDF service, and this
+ * reader is the PDF service's alone (check-bundles guard 08 holds it out of the entry and its core
+ * chunk).
  */
 import {
   PDF_SIGNATURE_PLACEHOLDER_MAX_BYTES,

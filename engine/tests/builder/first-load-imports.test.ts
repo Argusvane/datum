@@ -93,10 +93,9 @@ describe("the builder's first load: the PDF theme", () => {
     "render/pdf/pdf-theme-select.ts"
   ];
 
-  // What the eager renderer, the inspector, the Overview and a form rename's follow import.
+  // What the Overview, which must not pull the editing side in, and a form rename's follow
+  // (`seed-follow.ts` in the builder's package, which runs while the PDF mode is not registered) import.
   const eager = [
-    "render/core/tab-slots.ts",
-    "builder/web-component/panels/inspector-field-edits.ts",
     "builder/overview/overview-surface.ts",
     "builder/pdf-designer/layout-catalog-read.ts",
     "builder/pdf-designer/layout-condition-rename.ts"
@@ -105,6 +104,19 @@ describe("the builder's first load: the PDF theme", () => {
   it.each(eager)("%s reaches no PDF theme and no derived default layout", (name) => {
     const reached = [...reachableFrom([inEngine(name)]).keys()].map((path) => relative(engineRoot, path));
     expect(reached.filter((path) => forbidden.includes(path))).toEqual([]);
+  });
+
+  // The renderer's element, the tab slots and the inspector's field edits read layouts from
+  // pdf-layout-read.ts and pdf-layout-table.ts; pdf-layout.ts (every resolver) loads with the PDF service.
+  const readers = [
+    "render/web-component/form-renderer-element.ts",
+    "render/core/tab-slots.ts",
+    "builder/web-component/panels/inspector-field-edits.ts"
+  ];
+
+  it.each(readers)("%s takes no value from core/schema/pdf-layout.ts", (name) => {
+    const through = valueImportsOf(inEngine(name)).filter((target) => target.endsWith("/core/schema/pdf-layout.ts"));
+    expect(through).toEqual([]);
   });
 
   it("the layout catalog still re-exports its small readers and the follow, so no import elsewhere breaks", async () => {

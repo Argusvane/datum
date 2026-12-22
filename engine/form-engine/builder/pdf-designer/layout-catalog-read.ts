@@ -1,8 +1,9 @@
 /**
  * The catalog's small readers: what a layout is called, the layouts a configuration declares and
- * the one a "Download PDF" prints. They reach no PDF theme and no derived layout, so a module
- * the builder loads at first (the Overview, a form rename) can read the catalog without the
- * editing side's `deriveDefaultPdfLayout`; `layout-catalog.ts` re-exports them.
+ * the one a "Download PDF" prints. They reach no PDF theme and no derived layout, so the
+ * rename follow (`seed-follow.ts`, which the builder loads at first while the PDF mode is not
+ * registered) and the Overview chunk can read the catalog without the editing side's
+ * `deriveDefaultPdfLayout`; `layout-catalog.ts` re-exports them.
  */
 import { addressOf, resolveText, type TextSources } from "../../core/localization/translations.js";
 import type { PdfConfiguration, PdfLayoutDocument } from "../../core/schema/pdf-layout.js";

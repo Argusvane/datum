@@ -11,9 +11,9 @@
 // Two more sentinels hold the sandbox's `test` op and the form-test judge out of both
 // eager entries: the op belongs in datum-wasm.js (the sandbox
 // program) and the judge in the Tests chunk. They could leak through the Tests runner's full
-// in-process host, whose `inspect` names `runInspect`: the kernel module is already in the entry,
-// so every statement a chunk reached from it would be kept there too. The panel's sentinel cannot see
-// that leak, and a budget raised from a measure would accept it.
+// in-process host, whose `inspect` names `runInspect`: an eager module that imports a helper through
+// portable-kernel.ts would bring the kernel module into the entry, and every statement a chunk reached
+// from it would be kept there too. The panel's sentinel cannot see that leak, and a budget raised from a measure would accept it.
 
 const TESTS_PANEL = "data-tests-run-all"; // builder-tests-panel.ts: the Run all button
 const JUDGE = "expect.withheld"; // core/form-tests/form-test-run.ts: the judge's withheld miss (the panel's words use it only as a key suffix)
@@ -24,7 +24,7 @@ const CODE_EDITOR = "cm-lineNumbers"; // CodeMirror (check-bundles.mjs spells it
 const CHUNK_BUDGETS_KB = [
   // The panel, with Record, Assert this, the rules view, the scaffold, coverage in the engine, the
   // form-test parser and the judge (the run-only host leaves the entry no path to them): measured
-  // 207,973 B (203.1 KB), plus 6%: 216 KB.
+  // 219,452 B (214.3 KB) of the 216 KB limit, which was set from 207,973 B (203.1 KB) plus 6%.
   [/^datum-builder-builder-tests-panel-.+\.js$/, 216],
   // The editor: measured 16,785 B (16.4 KB), plus 6%: 18 KB.
   [/^datum-builder-tests-editor-.+\.js$/, 18]
