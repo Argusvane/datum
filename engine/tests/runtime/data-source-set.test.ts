@@ -138,7 +138,7 @@ describe("host data sources in the render bridge", () => {
   it("with no set, answers through the runtime's own resolver without looking the component up", async () => {
     const runtime = makeRuntime(root, registered());
     const find = vi.fn(() => undefined);
-    const resolver = createHostDataSourceResolver(runtime, undefined, () => ({ find }));
+    const resolver = createHostDataSourceResolver(runtime, undefined, find);
     expect((await resolver.resolveDataSource({ componentId: "method" }))?.items).toEqual([
       { value: "email", label: "Email" }
     ]);
@@ -215,6 +215,106 @@ describe("host data sources in the render bridge", () => {
     });
     // What the build itself reads does not grow with the number of fields.
     expect(state.mock.calls.length).toBeLessThan(fields.length);
+  });
+
+  it("finds each component a build asks for without a search of the tree, a repeated id naming its first", async () => {
+    const plain = Array.from({ length: 50 }, (_unused, index) => ({
+      id: `field_${index}`,
+      type: "text",
+      configuration: { label: `Field ${index}` }
+    }));
+    const twice = ["countries", "nowhere"].map((sourceId) => ({
+      id: "country",
+      type: "select",
+      configuration: { label: "Country", data: { sourceId } }
+    }));
+    const content = [...plain, ...twice];
+    const runtime = makeRuntime({ id: "root", type: "form", configuration: {}, children: { content } });
+    const find = vi.spyOn(runtime.componentTree(), "find");
+    const output = await buildRuntimeRenderOutput(runtime, "interactive", {
+      dataSources: defineDataSources({ countries: COUNTRIES })
+    });
+    expect(find).not.toHaveBeenCalled();
+    expect(output.components.find((model) => model.id === "country")?.optionState.items).toEqual(COUNTRIES);
+  });
+
+  it("answers for a component without searching the tree for it each time", async () => {
+    const content = Array.from({ length: 50 }, (_unused, index) => ({
+      id: `field_${index}`,
+      type: "text",
+      configuration: { label: `Field ${index}` }
+    }));
+    const runtime = makeRuntime({ id: "root", type: "form", configuration: {}, children: { content } });
+    let reads = 0;
+    const slots = runtime.formRoot().children!;
+    const group = slots.content!;
+    Object.defineProperty(slots, "content", {
+      enumerable: true,
+      get: () => {
+        reads += 1;
+        return group;
+      }
+    });
+    for (const { id } of content) {
+      expect(await runtime.resolveDataSource({ componentId: id })).toBeUndefined();
+    }
+    expect(reads).toBe(1);
+    await expect(runtime.resolveDataSource({ componentId: "nobody" })).rejects.toThrow("Component not found: nobody");
+  });
+
+  describe("the answers a provisional build is drawn from", () => {
+    /** A select over a source each request of which the test answers, or fails, by hand. */
+    function asked() {
+      const requests: Array<{ answer: (label: string) => void; fail: () => void }> = [];
+      const options = {
+        dataSources: defineDataSources({
+          countries: () =>
+            new Promise((resolve, reject) => {
+              requests.push({
+                answer: (label) => resolve([{ value: label, label }]),
+                fail: () => reject(new Error("offline"))
+              });
+            })
+        }),
+        answerMemo: new Map()
+      };
+      const runtime = makeRuntime({
+        id: "root",
+        type: "form",
+        configuration: {},
+        children: { content: [root.children!.content![0]!] }
+      });
+      const drawn = (provisional = false) =>
+        buildRuntimeRenderOutput(runtime, "interactive", { ...options, provisional }).then(
+          (output) => output.components.find((model) => model.id === "country")!.optionState
+        );
+      return { requests, drawn };
+    }
+    const labels = (state: { items: ReadonlyArray<{ label: string }> }) => state.items.map((item) => item.label);
+
+    it("are the latest request's, when an older one's comes in after it", async () => {
+      const { requests, drawn } = asked();
+      const first = drawn();
+      const second = drawn();
+      requests[1]!.answer("Quebec City");
+      await second;
+      requests[0]!.answer("Toronto");
+      expect(labels(await first)).toEqual(["Toronto"]);
+      expect(labels(await drawn(true))).toEqual(["Quebec City"]);
+    });
+
+    it("are an older request's while the newer is out, and when it fails", async () => {
+      const { requests, drawn } = asked();
+      const builds = [drawn(), drawn(), drawn()];
+      requests[0]!.answer("Toronto");
+      await builds[0];
+      expect(labels(await drawn(true))).toEqual(["Toronto"]);
+      requests[2]!.fail();
+      expect((await builds[2]!).status).toBe("error");
+      requests[1]!.answer("Quebec City");
+      await builds[1];
+      expect(labels(await drawn(true))).toEqual(["Quebec City"]);
+    });
   });
 
   it("renders a select from a wiring-time set with no data-source runtime on the form at all", async () => {

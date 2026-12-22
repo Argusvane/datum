@@ -296,4 +296,6 @@ export interface RenderModelContext {
   entryKeys?: ReadonlyMap<string, readonly string[]> | undefined;
   /** The most rows a collection may hold (`FormRuntime.rowsCap`): no more entries are drawn. Absent, 500. */
   rowsCap?: number | undefined;
+  /** The engine type each plugin's or design system's type is drawn as: a type mapped to `file` holds files, one mapped to a text box counts its characters. */
+  kinds?: Readonly<Record<string, string>> | undefined;
 }

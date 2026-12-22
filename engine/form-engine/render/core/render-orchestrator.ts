@@ -140,6 +140,8 @@ export interface RenderOrchestratorRequest {
    * filled is read through it, as validation reads them, for where a `rows.min` error goes.
    */
   kinds?: Readonly<Record<string, string>> | undefined;
+  /** The map the form is drawn with, where it is wider than {@link kinds}: the binding's own types under the definition's (`drawingKindsOf`). Absent, {@link kinds}. */
+  drawnKinds?: Readonly<Record<string, string>> | undefined;
 }
 
 /**
@@ -267,6 +269,7 @@ export async function buildRenderOutput(request: RenderOrchestratorRequest): Pro
     ...request.accessibilityOptions
   };
   const { meta, fieldErrors } = buildMeta(request, errors, kit);
+  const drawnKinds = request.drawnKinds ?? request.kinds;
   // A journey page is worded by its journey's texts, and its page's, over the host's.
   const wording: ErrorWordingSources = {
     ...request.wording,
@@ -286,7 +289,8 @@ export async function buildRenderOutput(request: RenderOrchestratorRequest): Pro
     ...(request.valuePathOverrides ? { valuePathOverrides: request.valuePathOverrides } : {}),
     ...(request.workedOutComponents ? { workedOutComponents: request.workedOutComponents } : {}),
     ...(request.entryKeys ? { entryKeys: request.entryKeys } : {}),
-    ...(request.rowsCap !== undefined ? { rowsCap: request.rowsCap } : {})
+    ...(request.rowsCap !== undefined ? { rowsCap: request.rowsCap } : {}),
+    ...(drawnKinds !== undefined ? { kinds: drawnKinds } : {})
   };
 
   // The summary is worded against the finished models: a row's heading, a grid's cell error and

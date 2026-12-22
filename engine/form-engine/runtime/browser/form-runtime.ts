@@ -41,6 +41,7 @@ import { sameAnswer } from "../../core/state/answer-shape.js";
 import { parseComponentPath, stringifyComponentPath } from "../../core/tree/component-path.js";
 import { ComponentTree } from "../../core/tree/component-tree.js";
 import { buildRowKeys } from "../../core/tree/data-scope.js";
+import { firstNodesById } from "../../core/tree/walk.js";
 import { CollectionRuntime } from "./collection-runtime.js";
 import { CollectionRows, isRowList } from "./collection-rows.js";
 import { ServerErrors } from "./validation/server-errors.js";
@@ -293,6 +294,8 @@ export class FormRuntime {
   /** What the plugin platform installed for this runtime, when one was given. */
   private installedPluginsResult: PluginPlatformResult | undefined;
   private readonly tree: ComponentTree;
+  /** The form's components by id, indexed when one is first looked up: a render looks up every one. */
+  private nodesById: ReadonlyMap<string, ComponentNode> | undefined;
   /** The field a key names, an empty row, a stored answer read back, a wrong-shaped value refused. */
   private readonly answerShapes: AnswerShapes;
   private readonly orchestrator: RuntimeOrchestrator;
@@ -3713,28 +3716,7 @@ export class FormRuntime {
   }
 
   private findComponentById(componentId: string): ComponentNode | undefined {
-    const walk = (node: ComponentNode): ComponentNode | undefined => {
-      if (node.id === componentId) {
-        return node;
-      }
-
-      if (!node.children) {
-        return undefined;
-      }
-
-      for (const slotChildren of Object.values(node.children)) {
-        for (const child of slotChildren) {
-          const match = walk(child);
-          if (match) {
-            return match;
-          }
-        }
-      }
-
-      return undefined;
-    };
-
-    return walk(this.form.root);
+    return (this.nodesById ??= firstNodesById(this.form.root)).get(componentId);
   }
 
   private readConfigurationPath(configuration: unknown, path: string): unknown {

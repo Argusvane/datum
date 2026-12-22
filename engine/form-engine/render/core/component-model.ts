@@ -31,6 +31,7 @@ import { resolveFieldLocking } from "./render-policy.js";
 import { isBlockingError, wordComponentErrors } from "./error-wording.js";
 
 import { LAYOUT_CONTAINER_TYPES } from "../../registry/engine-component-types.js";
+import { baseTypeOf } from "../../registry/kinds.js";
 import { asRecord } from "../../core/util/values.js";
 import type {
   ContainerDescriptor,
@@ -251,9 +252,10 @@ export function buildComponentModels(
 
     const tooltip = text("tooltip");
 
+    const base = baseTypeOf(node.type, context.kinds);
     const lengths = readLengthLimits(node.configuration);
     // A counted field describes its limit to the control beside its description.
-    const characterCount = lengths.characterCount === true && (node.type === "text" || node.type === "textarea");
+    const characterCount = lengths.characterCount === true && (base === "text" || base === "textarea");
 
     const accessibility = buildAccessibilitySemantics({
       componentId: node.id,
@@ -340,7 +342,7 @@ export function buildComponentModels(
             }
           : undefined,
       file:
-        node.type === FILE_COMPONENT_TYPE
+        base === FILE_COMPONENT_TYPE
           ? {
               ...readFileUploadConfiguration(node.configuration),
               attachments: readFileAttachments(ownValue(state.values, valuePath))

@@ -1,6 +1,5 @@
 import type { DataSourceResult, DataSourceSet } from "../../core/schema/contracts.js";
 import type { ComponentNode } from "../../core/schema/types.js";
-import type { ComponentTree } from "../../core/tree/component-tree.js";
 import { readSourceId } from "../../core/schema/data-source-capability.js";
 import type { DataSourceResolver } from "./component-options.js";
 import type { RenderableRuntime } from "./runtime-render-bridge.js";
@@ -61,7 +60,7 @@ export function resolveThroughDataSourceSet(
  * The resolver a renderer builds over a runtime: the host's wiring-time data sources first,
  * then the runtime's own `resolveDataSource` for everything else — which is where a
  * component naming no source at all is answered with `undefined` (and its inline options,
- * if any, take over). With no set, this is the runtime's resolver and nothing more. `tree`
+ * if any, take over). With no set, this is the runtime's resolver and nothing more. `nodeOf`
  * finds the component a request is for; the values handed on are the runtime's form values
  * when it has them, else its state's. `locale` is the one a render for another language than
  * the runtime's draws in (a printed copy in French): both the host's sources and the runtime's
@@ -70,19 +69,18 @@ export function resolveThroughDataSourceSet(
 export function createHostDataSourceResolver(
   runtime: RenderableRuntime,
   dataSources: DataSourceSet | undefined,
-  tree: () => Pick<ComponentTree, "find"> = () => runtime.componentTree(),
+  nodeOf: (componentId: string) => ComponentNode | undefined = (id) => runtime.componentTree().find(id),
   locale?: string
 ): DataSourceResolver {
   return {
     resolveDataSource: (request) => {
       const asked = request.locale ?? locale;
-      // The component is looked up only when there is a set to ask: the lookup walks the tree,
-      // and a render asks once per component. The state is read only for a component whose
+      // The component is looked up only when there is a set to ask. The state is read only for a component whose
       // source the set holds: a read copies every answer, so one per component made a render's
       // cost grow with the square of the form's size.
       return (
         (dataSources &&
-          askDataSourceSet(dataSources, tree().find(request.componentId), request, () => ({
+          askDataSourceSet(dataSources, nodeOf(request.componentId), request, () => ({
             locale: asked ?? runtime.state().locale,
             values: runtime.formValues?.() ?? runtime.state().values
           }))) ??

@@ -627,6 +627,7 @@ export function mountLive(root: ShadowRoot, options: LiveMountOptions): LiveForm
 
   function renderOptions(): RuntimeRenderOptions {
     return {
+      kinds: drawingKindsOf(binding, runtime.definition?.().kinds),
       ...(options.journeyKit ? { journeyKit: options.journeyKit } : {}),
       ...(options.dataSources ? { dataSources: options.dataSources } : {}),
       ...(options.errorPresentation ? { errorPresentation: options.errorPresentation } : {}),
