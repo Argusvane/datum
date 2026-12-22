@@ -20,6 +20,9 @@ release across npm, Maven Central and PyPI. 0.1.0, 0.2.0, 0.3.0, 0.4.0 and 0.5.0
 - Builder: it loads less up front: the texts only the Header & footer panel, the PDF and Journeys modes and the quick add
   use load with them (about 2.9 KB gzip off `datum-builder.js` and its core). Their keys are unchanged.
 - Form: typing in a very long form is faster, most of all when the page gives it `dataSources`.
+- Builder: it is quicker on a large form. Dragging over the canvas, adding, duplicating or deleting a component, and
+  going back to Print each do less work, and typing in the properties panel no longer slows down once the Data
+  workspace has been opened.
 
 ### Fixed
 

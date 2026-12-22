@@ -21,7 +21,7 @@ import {
   registeredBindings
 } from "../../form-engine/render/live/binding-registry.js";
 import { createDatumBinding } from "../../form-engine/render/live/renderer.js";
-import { html } from "../../form-engine/render/live/lit.js";
+import { html, type TemplateResult } from "../../form-engine/render/live/lit.js";
 import { hideConstructedSheets } from "../setup/constructed-sheets.js";
 
 /*
@@ -258,6 +258,53 @@ describe("<datum-form-renderer> builder settings", () => {
     element.canvasHooks = undefined;
     await element.painted();
     expect(root.querySelector("[data-canvas-node]")).toBeNull();
+  });
+
+  it("draws the canvas hooks once, with the build a change of the form in the same task asked for", async () => {
+    const runtime = runtimeFor(definitionOf([name()]));
+    const { element, root } = await mount(runtime);
+    const live = element.live!;
+    const mark = (id: string) => ({
+      decorateField: (_model: unknown, content: TemplateResult) => html`<div data-canvas-mark=${id}>${content}</div>`
+    });
+    const marked = () => root.querySelector("[data-canvas-mark]")?.getAttribute("data-canvas-mark");
+    let from = live.draws();
+    live.request();
+    element.canvasHooks = mark("with a build");
+    await element.painted();
+    expect(live.draws() - from).toBe(1);
+    expect(marked()).toBe("with a build");
+    // No build asked for: drawn at once, from the last output.
+    from = live.draws();
+    element.canvasHooks = mark("alone");
+    expect(live.draws() - from).toBe(1);
+    expect(marked()).toBe("alone");
+  });
+
+  it("draws the canvas hooks from the last output when the build asked for with them fails", async () => {
+    const runtime = runtimeFor(definitionOf([name()]));
+    const { element, root } = await mount(runtime);
+    const live = element.live!;
+    const failures: string[] = [];
+    element.addEventListener("datum-binding-error", (event) =>
+      failures.push((event as CustomEvent<{ message: string }>).detail.message)
+    );
+    const errors = vi.spyOn(runtime, "errors").mockImplementation(() => {
+      throw new Error("no errors to read");
+    });
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    live.request();
+    element.canvasHooks = {
+      decorateField: (_model, content) => html`<div data-canvas-mark="kept">${content}</div>`
+    };
+    await wait();
+    expect(failures.join()).toContain("no errors to read");
+    expect(wrapper(root, "name")?.querySelector('[data-canvas-mark="kept"]')).not.toBeNull();
+    errors.mockRestore();
+    const from = live.draws();
+    live.request();
+    await element.painted();
+    expect(live.draws() - from).toBe(1);
   });
 
   it("draws the components a rule hides only while showHiddenComponents is on", async () => {

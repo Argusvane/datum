@@ -771,7 +771,7 @@ export class DatumBuilderLanguagesElement extends BuilderControllerElement {
     return main;
   }
 
-  private paint(texts?: LanguagesTexts): void {
+  protected paint(texts?: LanguagesTexts): void {
     if (!this.isConnected) {
       return;
     }

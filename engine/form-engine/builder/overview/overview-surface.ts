@@ -95,8 +95,8 @@ export class DatumBuilderOverviewElement extends BuilderControllerElement {
     return [
       controller.on("change", (event) => {
         // Hidden behind another workspace it waits: the shell refreshes it when it is shown again.
-        if (event.reason !== "select" && event.reason !== "preview" && this.parentElement?.hidden !== true) {
-          this.paint();
+        if (event.reason !== "select" && event.reason !== "preview") {
+          this.paintWhenShown();
         }
       })
     ];
@@ -170,10 +170,11 @@ export class DatumBuilderOverviewElement extends BuilderControllerElement {
 
   // --- painting ---------------------------------------------------------------------
 
-  private paint(): void {
+  protected paint(): void {
     if (!this.isConnected) {
       return;
     }
+    this.painted();
     const definition =
       this.definitionSource?.() ??
       (this.ctrl ? ({ id: "form", version: "1", root: this.ctrl.snapshot() } as FormDefinition) : undefined);

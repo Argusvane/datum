@@ -16,9 +16,10 @@ import { HTMLElementBase } from "../../render/web-component/custom-element-base.
  * disconnect callbacks: a panel starts listening as soon as a controller is assigned, connected or
  * not, and does not compare the new controller with the old (the shell assigns the same one on
  * every sync and relies on the repaint that follows); a surface listens only while connected,
- * ignores an assignment of the controller it has, and does its own work around the swap and
- * around connecting (Logic's leave guard and change stamp, Print's pending writes and observers,
- * Languages' pending cells). Unifying those would change what each does.
+ * does not start over for an assignment of the controller it has (Data and Logic, once shown, use
+ * it to draw what they missed while hidden: {@link makeUpPaint}), and does its own work around the
+ * swap and around connecting (Logic's leave guard and change stamp, Print's pending writes and
+ * observers, Languages' pending cells). Unifying those would change what each does.
  */
 export abstract class BuilderControllerElement extends HTMLElementBase {
   protected readonly root: ShadowRoot;
@@ -27,6 +28,8 @@ export abstract class BuilderControllerElement extends HTMLElementBase {
   protected readonly words: BuilderWords;
   /** What {@link listen} took from the controller, to give back in {@link unlisten}. */
   private offs: Array<() => void> = [];
+  /** A change came while the shell hid the element, and is not drawn yet ({@link paintWhenShown}). */
+  private paintOwed = false;
   /**
    * Where the element's own Undo and Redo keys go: the shell's one method, which asks
    * the mode's history first (a journey's Step view undoes over the form and the journey). No
@@ -88,6 +91,39 @@ export abstract class BuilderControllerElement extends HTMLElementBase {
   /** Whether the element is listening to a controller now. */
   protected get listening(): boolean {
     return this.offs.length > 0;
+  }
+
+  /** Draws the element from its controller as it stands. */
+  protected abstract paint(): void;
+
+  /** Whether the shell hides the host the element sits in: another workspace is on. */
+  protected get hostHidden(): boolean {
+    return this.parentElement?.hidden === true;
+  }
+
+  /**
+   * Draws a change; while the host is hidden nobody sees a paint, and a keystroke in Form would
+   * pay for a whole surface, so it is only noted, for {@link makeUpPaint}.
+   */
+  protected paintWhenShown(): void {
+    if (this.hostHidden) {
+      this.paintOwed = true;
+      return;
+    }
+    this.paint();
+  }
+
+  /** Draws once what {@link paintWhenShown} noted, if anything: for when the element is shown again, or its paint is read. */
+  protected makeUpPaint(): void {
+    if (this.paintOwed) {
+      this.painted();
+      this.paint();
+    }
+  }
+
+  /** The element is drawn as its controller stands: nothing noted waits. A `paint()` that `paintWhenShown` may put off calls it. */
+  protected painted(): void {
+    this.paintOwed = false;
   }
 
   /** The builder's own language for its words, not the form's. */

@@ -12,6 +12,7 @@ import { BuilderControllerElement } from "../../form-engine/builder/web-componen
 
 class Probe extends BuilderControllerElement {
   public wordsChanges = 0;
+  public paints = 0;
 
   public setController(controller: BuilderController | undefined): void {
     this.ctrl = controller;
@@ -31,6 +32,18 @@ class Probe extends BuilderControllerElement {
 
   public step(direction: "undo" | "redo"): void {
     this.stepHistory(direction);
+  }
+
+  public change(): void {
+    this.paintWhenShown();
+  }
+
+  public shownAgain(): void {
+    this.makeUpPaint();
+  }
+
+  protected paint(): void {
+    this.paints += 1;
   }
 
   public wordsInUse(): BuilderWords {
@@ -101,6 +114,24 @@ describe("BuilderControllerElement", () => {
     expect(probe.isListening()).toBe(false);
     probe.stop();
     expect(live()).toBe(0);
+  });
+
+  it("draws a change at once while its host is shown, and once for all of them after being hidden", () => {
+    const host = document.createElement("div");
+    const probe = new Probe();
+    host.append(probe);
+    probe.change();
+    expect(probe.paints).toBe(1);
+    probe.shownAgain();
+    expect(probe.paints).toBe(1);
+    host.hidden = true;
+    probe.change();
+    probe.change();
+    expect(probe.paints).toBe(1);
+    host.hidden = false;
+    probe.shownAgain();
+    probe.shownAgain();
+    expect(probe.paints).toBe(2);
   });
 
   it("steps through historyStep when the shell set one, else on the controller", () => {

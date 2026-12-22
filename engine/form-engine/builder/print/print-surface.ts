@@ -417,10 +417,17 @@ export class DatumBuilderPrintElement extends BuilderControllerElement {
     return this.printThemeValue;
   }
 
-  /** The shell's seams: Try it's answers, a journey's runtime, the canvas's renderer set-up. */
+  /**
+   * The shell's seams: Try it's answers, a journey's runtime, the canvas's renderer set-up. The
+   * shell hands over the same ones each time it syncs. Shown, Print draws again for them too, as
+   * what they answer moves with the modes (a journey arrives with the Journeys mode); hidden, it
+   * leaves them to the repaint of being shown ({@link shown}).
+   */
   public set sources(value: PrintWorkspaceSources | undefined) {
-    this.sourcesValue = value ?? {};
-    this.paint();
+    if (value !== this.sourcesValue || this.shownValue) {
+      this.sourcesValue = value ?? {};
+      this.paint();
+    }
   }
 
   public get sources(): PrintWorkspaceSources {
@@ -587,7 +594,7 @@ export class DatumBuilderPrintElement extends BuilderControllerElement {
     this.paint();
   }
 
-  private paint(): void {
+  protected paint(): void {
     if (!this.isConnected) {
       return;
     }

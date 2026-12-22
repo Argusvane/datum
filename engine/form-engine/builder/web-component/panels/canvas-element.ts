@@ -2165,6 +2165,14 @@ export class DatumBuilderCanvasElement extends BuilderPanelElement implements Te
     this.paint();
   }
 
+  /** Whether a change of the drawn form is the drag's insertion marker put in, moved or taken out, and nothing else. */
+  private movedMarkerOnly(record: MutationRecord): boolean {
+    return (
+      record.type === "childList" &&
+      [...record.addedNodes, ...record.removedNodes].every((node) => node === this.marker)
+    );
+  }
+
   /**
    * Watches the renderer element's shadow root: edit-mode inertness and the remote-picture guard.
    * Runs for every renderer element the canvas creates (a no-controller render drops it and a
@@ -2185,7 +2193,14 @@ export class DatumBuilderCanvasElement extends BuilderPanelElement implements Te
     }
     // Edit mode keeps the fields out of the Tab order across every repaint of the preview.
     if (typeof MutationObserver === "function") {
-      this.inertWatch = new MutationObserver(() => this.queueEditInertness());
+      this.inertWatch = new MutationObserver((records) => {
+        if (records.every((record) => this.movedMarkerOnly(record))) {
+          // A drag's marker shifts what is under it, and changes nothing else.
+          queueSelectionPlace(this.internals);
+        } else {
+          this.queueEditInertness();
+        }
+      });
       // `hidden` too: a step the form's own buttons open moves the stepper with it.
       this.inertWatch.observe(root, { childList: true, subtree: true, attributes: true, attributeFilter: ["hidden"] });
     }

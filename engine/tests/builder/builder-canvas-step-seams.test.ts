@@ -575,15 +575,14 @@ describe("swapping what the same controller is drawn as", () => {
     expect(await drawsDuring(renderer, () => s.form.setDraftProperty("email", "label", "E-mail"))).toBe(0);
     // The form's change reaches the journey's canvas as the mode forwards it (a repaint).
     expect(await drawsDuring(renderer, () => s.journey.repaintPreview())).toBe(1);
-    // Another step on the same hooks: its tree and its root id (the hooks' key) both move, which
-    // the Form canvas also draws twice (a tree change that moves the hooks); the step picker
-    // may want it at one.
+    // Another step on the same hooks: its tree and its root id (the hooks' key) both move, and
+    // the build the tree asks for draws the hooks too.
     expect(
       await drawsDuring(renderer, () => {
         s.page.id = s.pageNode("finish").id;
         s.journey.repaintPreview();
       })
-    ).toBe(2);
+    ).toBe(1);
     expect(heading(shadow())).toContain("Anything else");
     expect(renderer.live).toBe(mount);
     expect(s.journey.canvasRevision()).toBe(revision);
