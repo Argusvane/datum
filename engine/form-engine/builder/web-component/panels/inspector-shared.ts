@@ -64,6 +64,7 @@ export interface InspectorInternals extends HTMLElement {
   readonly modeActionsValue: DatumBuilderPropertiesElement["modeActionsValue"];
   readonly modeChoicesValue: DatumBuilderPropertiesElement["modeChoicesValue"];
   readonly modeFindingsValue: DatumBuilderPropertiesElement["modeFindingsValue"];
+  modelOf: DatumBuilderPropertiesElement["modelOf"];
   noteHelp: DatumBuilderPropertiesElement["noteHelp"];
   noteTabSubject: DatumBuilderPropertiesElement["noteTabSubject"];
   readonly openedSections: DatumBuilderPropertiesElement["openedSections"];

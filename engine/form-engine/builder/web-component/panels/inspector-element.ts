@@ -736,6 +736,11 @@ export class DatumBuilderPropertiesElement extends BuilderPanelElement {
   private formulaModule: FormulaEditorModule | undefined;
   /** What a formula on the subject may read, computed once per paint (see {@link formulaContext}). */
   private formulaContextMemo: { nodeId: string | undefined; context: FormulaContext } | undefined;
+  /** The subject's inspector model, composed once per paint (see {@link modelOf}). */
+  private paintModel:
+    { controller: BuilderController; id: string | undefined; model: InspectorModel | undefined } | undefined;
+  /** Whether a paint is under way, so {@link paintModel} may be kept for the rest of it. */
+  private keepPaintModel = false;
   /**
    * The rule this panel is writing to the draft from a keystroke in its box, for the length of
    * that write: its own `change` arrives while it is set, and is refreshed in place rather than
@@ -926,6 +931,40 @@ export class DatumBuilderPropertiesElement extends BuilderPanelElement {
   }
 
   /**
+   * The controller's inspector model of `id`. A paint reads it for the tabs, the body, the index
+   * and the Field tab's formulas, so it is composed once per paint and kept until the paint
+   * ends; outside a paint, and in a paint that another paint broke into (a write under it), it
+   * is composed afresh every time.
+   */
+  private modelOf(id: string | undefined): InspectorModel | undefined {
+    const controller = this.ctrl;
+    if (!controller) {
+      return undefined;
+    }
+    const kept = this.paintModel;
+    if (kept && kept.controller === controller && kept.id === id) {
+      return kept.model;
+    }
+    const model = controller.inspectorModel(id);
+    if (this.keepPaintModel) {
+      this.paintModel = { controller, id, model };
+    }
+    return model;
+  }
+
+  /** Runs `paint` with {@link modelOf} kept for its length. */
+  private keepingModel(paint: () => void): void {
+    this.paintModel = undefined;
+    this.keepPaintModel = true;
+    try {
+      paint();
+    } finally {
+      this.keepPaintModel = false;
+      this.paintModel = undefined;
+    }
+  }
+
+  /**
    * What the inspector index is built from for this panel's subject (`buildInspectorIndex`):
    * every row the tabs draw, as a paint draws it, worded and filtered as the paint words and
    * filters it, whichever tab is open. Undefined while there is no subject.
@@ -934,7 +973,7 @@ export class DatumBuilderPropertiesElement extends BuilderPanelElement {
     const controller = this.ctrl;
     const id = this.subjectId();
     const node = controller?.editedNode(id);
-    const shown = this.shownModel(drawnModel(controller?.inspectorModel(id)));
+    const shown = this.shownModel(drawnModel(this.modelOf(id)));
     if (!controller || id === undefined || !node || !shown) {
       return undefined;
     }
@@ -1478,7 +1517,7 @@ export class DatumBuilderPropertiesElement extends BuilderPanelElement {
       !!controller &&
       subjectId !== undefined &&
       subjectId !== controller.rootId() &&
-      hasStyleSections(drawnModel(controller.inspectorModel(subjectId)));
+      hasStyleSections(drawnModel(this.modelOf(subjectId)));
     const rules = this.subjectHasRules();
     // The form root's settings are not a field's: its first tab says Settings. A type may name
     // what it is instead of a field (a journey's step: Step).
@@ -1878,8 +1917,26 @@ export class DatumBuilderPropertiesElement extends BuilderPanelElement {
     }
   }
 
+  /**
+   * The Form panel edits the root whatever is selected, so a selection repaints it only when it
+   * took something the panel draws with it: a click-away held behind the root's draft, whose
+   * prompt is in {@link subjectStateKeys}. The inspector's subject is the selection itself.
+   */
+  protected override onSelectionChange(): void {
+    if (this.subjectValue === "root") {
+      const key = this.subjectStateKeys()?.full;
+      if (key !== undefined && key === this.subjectKey) {
+        return;
+      }
+    }
+    this.paint();
+  }
+
   protected override onControllerChange(reason: BuilderChangeReason, event?: BuilderChangeEvent): void {
-    if (reason === "edit") {
+    // A `select` change follows every selection, which this panel has painted already, and
+    // comes alone when a click-away is held or a prompt answered: the prompt is in the key, so
+    // only a change to what this panel draws repaints it.
+    if (reason === "edit" || reason === "select") {
       const keys = this.subjectStateKeys();
       const key = keys?.full;
       if (key !== undefined && key === this.subjectKey) {
@@ -1937,7 +1994,7 @@ export class DatumBuilderPropertiesElement extends BuilderPanelElement {
   private bodyInputs(controller: BuilderController | undefined, committedId: string | undefined): InspectorBodyInputs {
     // The boxes the panel draws: the model without the settings the canvas's binding does not
     // draw. The complete model is what the checks read, as the agent does.
-    const completeModel = controller?.inspectorModel(committedId);
+    const completeModel = this.modelOf(committedId);
     // The outline's view, built once for the title and the properties (a whole-tree build).
     let treeViewMemo: NestedTreeNodeView | undefined;
     const isRoot = !!controller && committedId === controller.rootId();
@@ -1986,6 +2043,17 @@ export class DatumBuilderPropertiesElement extends BuilderPanelElement {
       found && hints
         ? hints.filter((hint) => suggested !== undefined && hint === this.words.text(suggested.suggestKey))
         : hints;
+    // The Logic tab's rules are built only when the tab or a search draws them. Their working
+    // state follows the subject on every paint all the same: a visit to another component drops
+    // the choices and open rules left on this one.
+    let rules: ReturnType<typeof rulesTabOptions> | undefined;
+    if (committedId && controller && node && hasRules) {
+      if (this.tab === "rules" || found) {
+        rules = rulesTabOptions(this.internals, controller, committedId, node.type);
+      } else {
+        this.rules(committedId);
+      }
+    }
     return `${this.allHelpLineHtml(find)}${findingsCardHtml(this.internals)}${choicesHtml(this.internals)}
           ${withModeActions(
             this.internals,
@@ -2061,9 +2129,7 @@ export class DatumBuilderPropertiesElement extends BuilderPanelElement {
                       fileErrors: fileErrors(this.internals, committedId)
                     }
                   : {}),
-                ...(committedId && controller && node && hasRules
-                  ? { rules: rulesTabOptions(this.internals, controller, committedId, node.type) }
-                  : {}),
+                ...(rules ? { rules } : {}),
                 // The line under Required while its "Required when" rule is on, with the way to the rule.
                 ...(committedId && controller && node && hasRules
                   ? { requiredRule: requiredRuleView(this.internals, controller, committedId) }
@@ -2151,6 +2217,10 @@ export class DatumBuilderPropertiesElement extends BuilderPanelElement {
   }
 
   protected render(): void {
+    this.keepingModel(() => this.draw());
+  }
+
+  private draw(): void {
     const isRootPanel = this.subjectValue === "root";
     this.paintedDrawingKey = this.drawingKey();
     const subjectKeys = this.subjectStateKeys();
@@ -2443,6 +2513,10 @@ export class DatumBuilderPropertiesElement extends BuilderPanelElement {
    * drawn while the panel shows no body (folded to its stub, or nothing to inspect).
    */
   protected paintBody(): void {
+    this.keepingModel(() => this.drawBody());
+  }
+
+  private drawBody(): void {
     const body = this.root.querySelector<HTMLElement>(".inspector-body");
     if (!body) {
       return;

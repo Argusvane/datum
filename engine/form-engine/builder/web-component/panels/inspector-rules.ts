@@ -202,7 +202,7 @@ function ruleDescriptorFor(panel: InspectorInternals, nodeId: string, key: strin
  * unchanged. Empty for a node whose model has none.
  */
 export function fieldFormulaDescriptors(panel: InspectorInternals, nodeId: string): readonly RuleDescriptor[] {
-  const model = panel.ctrl?.inspectorModel(nodeId);
+  const model = panel.modelOf(nodeId);
   const out: RuleDescriptor[] = [];
   for (const section of model?.sections ?? []) {
     for (const field of section.fields) {
