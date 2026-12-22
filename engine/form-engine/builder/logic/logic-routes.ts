@@ -4,9 +4,9 @@
  * its place in its step's order.
  */
 import { JOURNEY_END } from "../../core/schema/journey.js";
-import type { BuilderTextKey } from "./builder-texts.js";
+import type { BuilderTextKey, BuilderTextOptions } from "./builder-texts.js";
 import type { LogicRouteRef } from "./logic-journey-host.js";
-import { LOGIC_EN } from "./logic-texts-en.js";
+import { builderOrdinal } from "./logic-texts-en.js";
 import type { LogicJourneySummary, LogicModel } from "./logic-types.js";
 import type { WorkingRoute } from "./logic-working-copy.js";
 
@@ -90,17 +90,7 @@ export function routeTargets(
   return choices;
 }
 
-/** 1 as "1st", 2 as "2nd", by `locale`'s plural rules for ordinals; a language the catalog has no ordinals for reads the number alone. */
-export function ordinalText(n: number, locale: string | undefined, text: LogicText): string {
-  let category: string;
-  try {
-    category = new Intl.PluralRules(locale ?? "en", { type: "ordinal" }).select(n);
-  } catch {
-    category = "other";
-  }
-  const key = `logic.order.ordinal.${category}`;
-  return text(
-    (Object.prototype.hasOwnProperty.call(LOGIC_EN, key) ? key : "logic.order.ordinal.other") as BuilderTextKey,
-    { n }
-  );
+/** 1 as "1st", 2 as "2nd", in the surface's words. */
+export function ordinalText(n: number, words: BuilderTextOptions): string {
+  return builderOrdinal("logic.order.ordinal", n, words);
 }

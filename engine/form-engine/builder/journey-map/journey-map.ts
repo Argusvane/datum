@@ -1372,29 +1372,31 @@ export function createJourneyMap(options: JourneyMapOptions): JourneyMap {
   rovingToolbar(bar);
 
   const syncBar = (): void => {
-    element.setAttribute("data-direction", layout.direction);
+    setAttr(element, "data-direction", layout.direction);
     for (const button of barButtons) {
       const { mapDirection } = button.dataset;
       if (mapDirection !== undefined) {
-        button.setAttribute("aria-pressed", String(mapDirection === layout.direction));
+        setAttr(button, "aria-pressed", String(mapDirection === layout.direction));
       } else if (button.dataset.mapZoom === "fit") {
-        button.title = say(layout.direction === "down" ? "journey.map.fit.title.down" : "journey.map.fit.title.right");
+        setAttr(
+          button,
+          "title",
+          say(layout.direction === "down" ? "journey.map.fit.title.down" : "journey.map.fit.title.right")
+        );
       }
     }
   };
   syncBar();
 
-  let labelled: { locale: string | undefined; catalog: unknown } | undefined;
-  /** The chrome's words, written when the builder's locale or its catalog moved (and at the start). */
+  const worded = [
+    ...element.querySelectorAll<HTMLElement>(
+      "[data-map-tx], [data-map-tx-title], [data-map-tx-aria-label], [data-map-tx-data-tip]"
+    )
+  ];
+  /** The chrome's words, read again at every draw (a host may add keys to the catalog it set) and written where they moved. */
   const relabel = (): void => {
     const text = textOf();
-    if (labelled !== undefined && labelled.locale === text?.locale && labelled.catalog === text?.catalog) {
-      return;
-    }
-    labelled = { locale: text?.locale, catalog: text?.catalog };
-    for (const el of element.querySelectorAll<HTMLElement>(
-      "[data-map-tx], [data-map-tx-title], [data-map-tx-aria-label], [data-map-tx-data-tip]"
-    )) {
+    for (const el of worded) {
       for (const attribute of [...el.attributes]) {
         if (attribute.name === "data-map-tx") {
           const value = builderText(attribute.value as BuilderTextKey, undefined, text);

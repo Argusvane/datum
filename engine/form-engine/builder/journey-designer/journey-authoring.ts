@@ -242,7 +242,7 @@ const OWN_FINDING_BOXES: Readonly<Record<string, string>> = {
   "field.goes-nowhere": "fills"
 };
 
-/** The label of a node, in the builder's locale; `undefined` when it has none. */
+/** The label of a node, in the language the form is previewed in; `undefined` when it has none. */
 function labelOf(node: ComponentNode, locale: string, sources: TextSources | undefined): string | undefined {
   // A page-only node is worded under its own id, as the renderer resolves it.
   return componentName(node, { keys: ["label"], locale, sources });

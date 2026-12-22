@@ -3089,7 +3089,8 @@ export class DatumFormBuilderElement extends ElementBase {
       // The Preview view runs the journey as this element's forms run: the page's
       // data sources, translations, components and plugins, and no draft store or sandbox,
       // which a preview has no use for. The journeys are the designer's, so it is a preview:
-      // nothing is checked against a server. The mode switches it to the builder's locale.
+      // nothing is checked against a server. The mode switches it to the language the form is
+      // previewed in.
       previewRuntime: ({ journeyConfiguration, journeyId, rowsCap }) =>
         createFormRuntime(this.definition, {
           ...(rowsCap !== undefined ? { rowsCap } : {}),

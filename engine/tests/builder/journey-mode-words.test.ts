@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { BuilderController } from "../../form-engine/builder/controller/builder-controller.js";
 import {
@@ -117,6 +117,11 @@ describe("the Journeys mode's own words", () => {
   it("follow a French builder while the form is previewed in English", async () => {
     const { mode, root } = await open("en", () => ({ locale: "fr", catalog: CATALOG }), JOURNEY);
     expect(steps(mode)).toEqual(["Étape 1 · About you", "Étape 2 · More"]);
+    // A route names the step it goes to in the same words.
+    const first = mode.controller.treeView().slots[0]!.children[0]!;
+    expect(first.slots.flatMap((slot) => slot.children.map((child) => child.label))).toContain(
+      "Route → Étape 2 · More"
+    );
     expect(pageType(mode)).toBe("Étape");
     expect(root.querySelector('[data-journey-view="map"]')?.textContent).toBe("Carte");
     expect(mode.rootChoices!()[0]?.label).toBe("Le formulaire s'ouvre en");
@@ -152,6 +157,22 @@ describe("the Journeys mode's own words", () => {
     expect(pageIdBox(mode)).toBe("Identifiant de l'étape");
     expect(root.querySelector('[data-journey-view="map"]')?.textContent).toBe("Carte");
     expect(mode.controller.canUndo()).toBe(true);
+  });
+
+  it("word the open map's own buttons again when the host adds keys to the catalog it set", async () => {
+    const fr: BuilderTextCatalog[string] = { "journey.mode.view.map": "Carte" };
+    const catalog: BuilderTextCatalog = { fr };
+    const { mode, surface } = await open("en", () => ({ locale: "fr", catalog }), JOURNEY);
+    mode.view = "map";
+    await vi.waitFor(() => expect(surface()?.querySelector("[data-map-add]")).toBeTruthy());
+    const map = surface()!;
+    expect(map.querySelector("[data-map-add]")?.textContent).toBe("Add step");
+    expect(map.querySelector('[data-map-zoom="in"]')?.getAttribute("aria-label")).toBe("Zoom in");
+    fr["journey.map.add"] = "Ajouter une étape";
+    fr["journey.map.zoom.in"] = "Agrandir";
+    mode.wordsChanged!();
+    await vi.waitFor(() => expect(map.querySelector("[data-map-add]")?.textContent).toBe("Ajouter une étape"));
+    expect(map.querySelector('[data-map-zoom="in"]')?.getAttribute("aria-label")).toBe("Agrandir");
   });
 
   it("word the add popover and the empty state when the builder and the preview are both in French", async () => {

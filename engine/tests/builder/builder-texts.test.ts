@@ -7,6 +7,7 @@ import {
   BUILDER_TEXTS_EN as CORE_TEXTS_EN,
   BuilderWords,
   areaText,
+  builderOrdinal,
   formatList,
   formulaErrorText,
   formulaProblemText,
@@ -20,6 +21,7 @@ import { DATA_EN, builderText as dataText } from "../../form-engine/builder/data
 import { LANGUAGES_EN } from "../../form-engine/builder/languages/languages-texts-en.js";
 import { PRINT_EN } from "../../form-engine/builder/print/print-texts-en.js";
 import { LOGIC_EN } from "../../form-engine/builder/logic/logic-texts-en.js";
+import { ordinalText } from "../../form-engine/builder/logic/logic-routes.js";
 import { OVERVIEW_EN } from "../../form-engine/builder/overview/overview-texts-en.js";
 import { PALETTE_EN } from "../../form-engine/builder/palette/palette-texts-en.js";
 import { FORMULA_EN } from "../../form-engine/builder/formula/formula-texts-en.js";
@@ -201,6 +203,27 @@ describe("builderPlural", () => {
     const partial: BuilderTextCatalog = { pl: { "problems.count.other": "{count} problemu" } };
     expect(builderPlural("problems.count", 3, undefined, { locale: "pl", catalog: partial })).toBe("3 problemu");
     expect(builderPlural("problems.count", 3, undefined, { locale: "en", catalog: polish })).toBe("3 problems");
+  });
+
+  it("uses them for a place in an order too, by the language's rules for ordinals", () => {
+    // Italian puts 8 and 11 in "many"; Welsh puts 0 in "zero".
+    const catalog: BuilderTextCatalog = {
+      it: {
+        "logic.order.ordinal.many": "l'{n}°",
+        "logic.order.ordinal.other": "il {n}°",
+        "pdf.ordinal.many": "all'{n}°",
+        "pdf.ordinal.other": "al {n}°"
+      },
+      cy: { "logic.order.ordinal.zero": "{n}fed", "logic.order.ordinal.other": "{n}ain" }
+    };
+    for (const locale of ["it", "it-CH"]) {
+      expect([2, 8, 11].map((n) => ordinalText(n, { locale, catalog }))).toEqual(["il 2°", "l'8°", "l'11°"]);
+      expect([2, 8].map((n) => builderOrdinal("pdf.ordinal", n, { locale, catalog }))).toEqual(["al 2°", "all'8°"]);
+    }
+    expect(ordinalText(0, { locale: "cy", catalog })).toBe("0fed");
+    // A form neither the catalog nor the English has reads as its .other.
+    expect(ordinalText(8, { locale: "it", catalog: { it: { "logic.order.ordinal.other": "{n}°" } } })).toBe("8°");
+    expect([1, 2, 3, 4, 11, 22].map((n) => ordinalText(n, {}))).toEqual(["1st", "2nd", "3rd", "4th", "11th", "22nd"]);
   });
 
   it("picks .one or .other by the locale's plural rules", () => {

@@ -53,7 +53,7 @@ export interface JourneyRulesHost {
   builtEntry(): JourneyEntry | undefined;
   /** The form's tree as committed. */
   formRoot(): ComponentNode;
-  /** The builder's locale. */
+  /** The language the form is previewed in. */
   locale(): string;
   /** A step's Go to rules, as its Logic tab lists them. */
   ways(nodeId: string): BuilderModeWays | undefined;

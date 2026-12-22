@@ -50,7 +50,7 @@ import { ruleExpression } from "../property-editor/rule-source.js";
 import type { InspectorChoice } from "../property-editor/inspector-model.js";
 import type { RuleDescriptor } from "../property-editor/rules-model.js";
 import { buildNestedTreeView, type NestedTreeNodeView } from "../tree-editor/nested-tree-view.js";
-import { builderText, type BuilderTextKey, type BuilderTextOptions } from "../logic/builder-texts.js";
+import { builderOrdinal, builderText, type BuilderTextOptions } from "../logic/builder-texts.js";
 import { effectivePdfDefaultLayoutId, pdfLayoutLabel, pdfLayoutsOf } from "./layout-catalog.js";
 import { asRecord, isRecord } from "../../core/util/values.js";
 import { componentName } from "../component-name.js";
@@ -363,24 +363,6 @@ export function pdfLayoutConditionFindings(
   return out;
 }
 
-const ORDINAL_KEYS: Record<string, BuilderTextKey> = {
-  one: "pdf.ordinal.one",
-  two: "pdf.ordinal.two",
-  few: "pdf.ordinal.few",
-  other: "pdf.ordinal.other"
-};
-
-/** "1st", "2nd", "3rd", "4th", "11th", "22nd": the locale's ordinal category picks the form. */
-function ordinal(n: number, text: BuilderTextOptions): string {
-  let category: string;
-  try {
-    category = new Intl.PluralRules(text.locale ?? "en", { type: "ordinal" }).select(n);
-  } catch {
-    category = "other";
-  }
-  return builderText(ORDINAL_KEYS[category] ?? "pdf.ordinal.other", { n }, text);
-}
-
 /** What a condition reads, in words: "Province equals “QC”", the printed formula with labels, or how it cannot be put that way. */
 function conditionWords(layout: PdfLayoutDocument, context: PdfLayoutConditionContext, index: FormIndex): string {
   const text = context.text ?? {};
@@ -466,7 +448,7 @@ export function pdfLayoutRulesNote(
   const isDefault = layout.id === defaultId;
   let where: string;
   if (place >= 0) {
-    const tried = { ordinal: ordinal(place + 1, text), count: conditional.length };
+    const tried = { ordinal: builderOrdinal("pdf.ordinal", place + 1, text), count: conditional.length };
     where = isDefault
       ? builderText("pdf.rulesNote.tried.default", tried, text)
       : builderText("pdf.rulesNote.tried", { ...tried, fallback: fallbackName }, text);

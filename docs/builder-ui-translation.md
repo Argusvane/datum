@@ -92,6 +92,9 @@ builder.textCatalog = {
 };
 ```
 
+A place in an order ("1st", "2nd") works the same way, by the locale's plural rules for ordinals:
+`logic.order.ordinal` and `pdf.ordinal`, with the place in `{n}`.
+
 ### Lists
 
 Where the builder joins items ("A, B or C"), it uses `Intl.ListFormat` for the locale, so the

@@ -209,7 +209,7 @@ describe("the PDF overview", () => {
     const listed = cards(element);
     expect(listed.map((card) => card[0])).toEqual(["Standard", "Canada copy"]);
     expect(listed[0]![1]).toBe("Generated · default");
-    expect(listed[1]![1]).toMatch(/^Generated · when /);
+    expect(listed[1]![1]).toBe("Generated · when Country is CA");
     expect([...overview(element).querySelectorAll(".out-index")].map((index) => index.textContent)).toEqual(["1", "2"]);
     expect(overview(element).querySelector('[data-overview-add="pdf"]')!.textContent).toBe("+ New layout");
     expect(overview(element).querySelector('[data-overview-open="journeys"]')).toBeNull();

@@ -779,7 +779,7 @@ export class DatumBuilderPropertiesElement extends BuilderPanelElement {
    */
   public formulaReferenceHref: string | undefined;
 
-  /** The words options: the builder's own locale and catalog when the host set them, else the form's locale. */
+  /** The words options: the builder's own locale and catalog when the host set them, else English. */
   private wordsFor(fallbackLocale: string | undefined): BuilderTextOptions {
     const locale = this.words.locale ?? fallbackLocale;
     return {

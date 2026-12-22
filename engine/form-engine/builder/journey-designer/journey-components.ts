@@ -60,7 +60,7 @@ export { JOURNEY_PALETTE_GROUP };
 /** One of the form's components, as the designer's faces and pickers name it. */
 export interface JourneyFormComponent {
   id: string;
-  /** Its label in the builder's locale; its id when it has none. */
+  /** Its label in the language the form is previewed in; its id when it has none. */
   label: string;
   type: string;
   /** Holds other components (a panel, tabs, a repeating section). */

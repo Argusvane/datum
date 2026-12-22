@@ -1718,7 +1718,9 @@ first preview (a `features` list without `pdf`, `features="-pdf"` for one, leave
 out and fetches neither). The bundle has no synchronous `createPdfBuilderMode`; it exports
 `loadPdfBuilderMode()` (`(await DatumBuilder.loadPdfBuilderMode()).createPdfBuilderMode(...)`),
 and `@argusvane/datum-engine` keeps the synchronous factory. `createPdfDesigner()` is there for a host that
-wants the raw `builderOptions` for its own `BuilderController`.
+wants the raw `builderOptions` for its own `BuilderController`: its `locale` words the form's
+content (field labels, layout names), and its `text` answers the builder's words
+(`text: () => ({ locale: "fr", catalog })`), English when absent.
 
 A layout's own text — its name, the document title, section headings, static text — is
 authored in the form's locales like the form's own: the mode reads the form's `localization`

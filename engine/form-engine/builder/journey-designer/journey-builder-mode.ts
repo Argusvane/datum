@@ -1073,8 +1073,8 @@ class JourneyBuilderModeImpl implements JourneyBuilderMode {
       // against whatever default comes next.
       delete next.name;
     } else if (typed !== (current ?? "")) {
-      // The box shows the name in the builder's locale, but what is typed is the default
-      // string: translations are written in the Languages workspace and nowhere else.
+      // The box shows the name in the language the form is previewed in, but what is typed is the
+      // default string: translations are written in the Languages workspace and nowhere else.
       next.name = typed;
     } else {
       return;

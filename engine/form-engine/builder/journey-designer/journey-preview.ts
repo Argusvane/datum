@@ -646,9 +646,9 @@ export function createJourneyPreviewSession(options: JourneyPreviewSessionOption
   };
 
   /**
-   * A runtime over the journey as it stands, in the builder's locale, `carry` replayed (typed
-   * answers alone: a calculation or a default is worked out again) and the journey started: the
-   * session's own, or a scratch one `check()` validates without marking the person's.
+   * A runtime over the journey as it stands, in the language the form is previewed in, `carry`
+   * replayed (typed answers alone: a calculation or a default is worked out again) and the journey
+   * started: the session's own, or a scratch one `check()` validates without marking the person's.
    */
   const open = (
     shown: JourneyPreviewSubject,
