@@ -353,11 +353,14 @@ export const CHROME_PANEL_STYLES = `
   /* Save / Cancel, pinned below the body as the inspector's are, across the drawer's whole width. */
   .inspector-footer {
     position: sticky; bottom: calc(-1 * var(--db-space-3)); z-index: 1;
-    display: flex; align-items: center; gap: var(--db-space-2);
+    display: flex; flex-wrap: wrap; align-items: center; gap: var(--db-space-2);
     margin: var(--db-space-3) calc(-1 * var(--db-space-4)) calc(-1 * var(--db-space-3)); padding: var(--db-space-3) var(--db-space-4);
     border-top: var(--db-border-w) solid var(--db-line-divider); background: var(--db-surface);
   }
   .inspector-footer .spacer { flex: 1; }
+  /* The panel is too narrow for one row: what is not applied, and the problems, are on a line above Discard and Apply. */
+  :host(:not([data-phone])) .inspector-footer .spacer:not(:first-child) { flex: 0 0 100%; margin-block-start: calc(-1 * var(--db-space-2)); }
+  .inspector-footer [data-inspector-cancel] { margin-inline-start: auto; }
   /* Apply in the strong selected fill, as the inspector's and the Form panel's. */
   .inspector-footer .btn.primary { background: var(--db-selected); border-color: var(--db-selected); color: var(--db-selected-ink); }
   .inspector-footer .btn.primary:hover:not(:disabled) { background: color-mix(in oklab, var(--db-selected) 84%, var(--db-surface)); border-color: var(--db-selected); }

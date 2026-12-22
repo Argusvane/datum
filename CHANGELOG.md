@@ -92,7 +92,8 @@ release across npm, Maven Central and PyPI. 0.1.0, 0.2.0, 0.3.0, 0.4.0 and 0.5.0
   focus on the first item, or the last for Up), walk with Down, Up, Home and End, close with Escape (also from the
   button) and with Tab. A mouse press still leaves focus in the box.
 - Builder: Data's "?" beside Checks on the server looks like the inspector's, pale when open, and has the inspector's
-  larger touch area on a phone; Header & footer's "Not applied" has the dot the other panels draw.
+  larger touch area on a phone; Header & footer's "Not applied" has the dot the other panels draw, on a line of its
+  own above Discard and Apply.
 - Builder: Escape during a drag on a template PDF's page, or a touch the browser takes back, cancels the drag instead
   of adding or moving an area, and a second finger no longer leaves a stray draft rectangle or changes the first
   finger's drag.
