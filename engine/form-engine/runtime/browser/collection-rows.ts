@@ -11,7 +11,7 @@ import type { ComponentTree } from "../../core/tree/component-tree.js";
 import { collectionPathOf } from "../../core/tree/data-scope.js";
 import type { CollectionRuntime } from "./collection-runtime.js";
 import { dataGridSettingsOf, isDataGrid, rowOperationsOf } from "../../core/schema/data-grid.js";
-import { kernelRowFields } from "../../validation/wasm/portable-kernel.js";
+import { kernelRowFields } from "../../validation/wasm/kernel/field-constraints.js";
 import type { RuntimeOrchestrator } from "./runtime-orchestrator.js";
 import { type AnswerShapes, entryKeyOf } from "./answer-shapes.js";
 

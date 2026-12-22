@@ -23,7 +23,7 @@ import { selectPdfLayout, type PdfConditionEvaluate, type PdfLayoutSelection } f
 import { kernelJsonAnswers } from "../../core/state/submittable-fold.js";
 import { buildCollectionOwners, buildComponentIdsByPath, valuesByComponentId } from "../../core/tree/data-scope.js";
 import { evaluateExpression, type RuleEvaluationContext } from "../../core/rules/evaluator/evaluator.js";
-import { kernelPartitionValues } from "../../validation/wasm/portable-kernel.js";
+import { kernelPartitionValues } from "../../validation/wasm/kernel/data-scope.js";
 import { pdfRegexCache } from "./template-text.js";
 
 /** The functions a plugin registered for formulas: name to a pure function of its arguments. */

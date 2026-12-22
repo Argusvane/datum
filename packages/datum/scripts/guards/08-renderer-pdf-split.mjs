@@ -1,4 +1,4 @@
-// The renderer's PDF glue split. datum-form.js must not carry two whole
+// The renderer's PDF glue split, and the builder's first load without the PDF theme. datum-form.js must not carry two whole
 // engine modules for a handful of symbols each: render/pdf/pdf-theme.ts (the theme merge, scale
 // and selection, 17.7 KB) and core/schema/pdf-layout.ts (every resolver of the layout schema,
 // 15.1 KB). Rollup places a module in one chunk, so the entry carried each module's whole
@@ -27,6 +27,19 @@ const SIGNATURE_READER_MODULE = "engine/form-engine/core/schema/pdf-signature-co
 // load, `themes.resolvePdf("default")` is DEFAULT_PDF_THEME itself).
 const EAGER = ["datum-pdf", "datum-plain"];
 
+// The builder's first load (datum-builder.js with its core chunk) holds the same theme code out, and the
+// layout catalog's derived layout (render/pdf/default-layout.ts): the PDF mode and Preview PDF load them. The
+// eager renderer and inspector files read layouts from pdf-layout-read.ts and pdf-layout-table.ts, the
+// catalog's small readers live in layout-catalog-read.ts and a form rename's follow in
+// layout-condition-rename.ts. pdf-theme-defaults.ts, which the theme registry registers when the bundle loads, stays.
+const BUILDER_FIRST_LOAD_ABSENT = [
+  "engine/form-engine/render/pdf/default-layout.ts",
+  "engine/form-engine/render/pdf/pdf-theme.ts",
+  "engine/form-engine/render/pdf/pdf-theme-merge.ts",
+  "engine/form-engine/render/pdf/pdf-theme-scale.ts",
+  "engine/form-engine/render/pdf/pdf-theme-select.ts"
+];
+
 // datum-form.js (with its core chunk) is held to the gzip gate in check-bundles.mjs.
 
 // The renderer's PDF service chunk carries the theme and layout logic: measured 91.4 KB (with the cut of
@@ -35,6 +48,13 @@ const EAGER = ["datum-pdf", "datum-plain"];
 const PDF_SERVICE_CHUNK_BUDGET_KB = 94;
 
 export default function guard({ entryText, read, chunksOf, expect, sizeKb, sourcesOf, coreOf }) {
+  const builderInitial = sourcesOf("datum-builder.js");
+  for (const module of BUILDER_FIRST_LOAD_ABSENT) {
+    expect(
+      !builderInitial.includes(module),
+      `datum-builder.js (with its core chunk) names ${module} in its source maps; the PDF theme and the derived default layout belong in the lazy PDF chunks, so an eager module must import a layout reader from pdf-layout-read.ts, pdf-layout-table.ts or layout-catalog-read.ts`
+    );
+  }
   const entry = entryText("datum-form.js");
   const initial = sourcesOf("datum-form.js");
   // The theme selection logic: not in the initial payload (the entry and its core chunk), once in a lazy chunk, and that chunk is the PDF service.

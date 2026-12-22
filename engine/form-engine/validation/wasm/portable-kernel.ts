@@ -531,8 +531,11 @@ export {
  * **The modules.** The kernel's functions are grouped by concern under `kernel/`, each module
  * exporting its functions and one `*_FUNCTIONS` list that {@link PORTABLE_KERNEL_FUNCTIONS}
  * spreads in composition order. This module keeps the entry ({@link runKernel},
- * {@link kernelRunInspect}) and re-exports the rest, so every importer reads the kernel from
- * here. The modules import each other and the shared engine modules, and take only types from
+ * {@link kernelRunInspect}) and re-exports the rest for the entries that want the whole kernel.
+ * A module the browser loads on first paint imports a helper from the `kernel/` module that
+ * defines it, never through here: this module reaches the `test` op and the form-test judge, and
+ * an eager importer would put them in the first load. The modules import each other and the
+ * shared engine modules, and take only types from
  * this one: the `test` op (`kernel/form-test-op.ts`), which runs {@link runKernel}, gets it as an
  * argument, so no module and this one import each other. `engine/tests/validation/portable-kernel-modules.test.ts`
  * holds each module to these rules.

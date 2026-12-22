@@ -13,7 +13,7 @@ import {
   isScalarAnswer
 } from "../../core/state/answer-shape.js";
 import type { ComponentTree } from "../../core/tree/component-tree.js";
-import { kernelRowFields } from "../../validation/wasm/portable-kernel.js";
+import { kernelRowFields } from "../../validation/wasm/kernel/field-constraints.js";
 import { kernelAnswerIsWrongShape, kernelAnswerKindCode, kernelIsEmptyValue } from "../../core/schema/answer-kinds.js";
 import { kernelKindBase } from "../../core/schema/component-kinds.js";
 import {

@@ -11,7 +11,7 @@ import {
   readAcceptTokens,
   type Base64FileAttachment
 } from "../../../core/schema/file-upload.js";
-import { readIccColorSpace } from "../../../core/schema/pdf-layout.js";
+import { readIccColorSpace } from "../../../core/schema/pdf-layout-read.js";
 import { embeddedBytesProblem } from "../../definition-budget.js";
 import { encodeBase64 } from "../../../render/core/file-storage.js";
 import {

@@ -1,5 +1,5 @@
 import { GRID_COMPONENT_TYPE, gridColumnSlotIds } from "../../core/schema/grid.js";
-import { PDF_TABLE_COMPONENT_TYPE, pdfTableSlotIds } from "../../core/schema/pdf-layout.js";
+import { PDF_TABLE_COMPONENT_TYPE, pdfTableSlotIds } from "../../core/schema/pdf-layout-table.js";
 import type { ComponentNode } from "../../core/schema/types.js";
 import { TABS_COMPONENT_TYPE, readTabDescriptors } from "./tab-descriptors.js";
 

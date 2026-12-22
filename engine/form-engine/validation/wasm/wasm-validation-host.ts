@@ -11,12 +11,8 @@ import type { ComponentNode } from "../../core/schema/types.js";
 import type { FormTranslations, TranslationCatalog } from "../../core/localization/translations.js";
 import type { FormulaErrorPolicy } from "../../core/expressions/expression.js";
 import type { DefinitionInspectRequest, DefinitionInspectResponse } from "../../core/expressions/inspect.js";
-import {
-  kernelStableStringify,
-  type KernelIndexRow,
-  type KernelLockedAnswersMode,
-  type KernelUnknownFieldsMode
-} from "./portable-kernel.js";
+import { kernelStableStringify } from "./kernel/serialization.js";
+import type { KernelIndexRow, KernelLockedAnswersMode, KernelUnknownFieldsMode } from "./portable-kernel.js";
 import type { KernelChoiceOptions, KernelOptionSnapshot } from "./portable-options.js";
 
 /** Per-run unknown-submitted-fields policy; see {@link KernelUnknownFieldsMode}. */

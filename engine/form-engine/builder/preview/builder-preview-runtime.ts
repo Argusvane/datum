@@ -25,7 +25,7 @@ import {
   normalizeDataGrids,
   rowOperationsOf
 } from "../../core/schema/data-grid.js";
-import { kernelRowFields } from "../../validation/wasm/portable-kernel.js";
+import { kernelRowFields } from "../../validation/wasm/kernel/field-constraints.js";
 import { kernelOwn } from "../../core/state/submittable-fold.js";
 import { applyHiddenValuePolicy } from "../../core/state/hidden-value-policy.js";
 import { walkNodes } from "../../core/tree/walk.js";

@@ -2,8 +2,8 @@ import { readdirSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 
-// Imported first, and before any kernel module: portable-kernel.ts is the one way into the
-// kernel's modules (see "the kernel's own modules" below).
+// Imported first, and before any kernel module, so the order the modules load in is the one a
+// server's entry gives them (see "the kernel's own modules" below).
 import { PORTABLE_KERNEL_FUNCTIONS } from "../../form-engine/validation/wasm/portable-kernel.js";
 import { PORTABLE_OPTIONS_FUNCTIONS } from "../../form-engine/validation/wasm/portable-options.js";
 

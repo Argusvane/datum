@@ -12,7 +12,6 @@
 import type { ComponentNode } from "../../core/schema/types.js";
 import { isPrototypeName } from "../../core/tree/prototype-names.js";
 import { kernelStructureMessage } from "../../core/expressions/definition-structure.js";
-import { addressOf, resolveText, type TextSources } from "../../core/localization/translations.js";
 import { builderText, type BuilderTextOptions } from "../logic/builder-texts.js";
 import {
   PDF_DOCUMENT_BODY_SLOT,
@@ -25,24 +24,9 @@ import {
   type PdfLayoutDocument
 } from "../../core/schema/pdf-layout.js";
 import { deriveDefaultPdfLayout } from "../../render/pdf/default-layout.js";
+import { effectivePdfDefaultLayoutId, pdfLayoutLabel, pdfLayoutsOf } from "./layout-catalog-read.js";
 
-/**
- * What a layout is called: its name in `locale` (the string, or its translation at
- * `pdf › <id> › name`), else its id, the way the renderer's picker shows it. `sources` are the
- * definition's translations and the host's catalog; without them the name is the one
- * authored.
- */
-export function pdfLayoutLabel(layout: PdfLayoutDocument, locale: string, sources: TextSources = {}): string {
-  if (typeof layout.name !== "string" || layout.name === "") {
-    return layout.id;
-  }
-  return resolveText(layout.name, addressOf.pdf(layout.id, ["name"]), locale, sources) || layout.id;
-}
-
-/** The layouts a configuration declares, in order — every one, unvalidated, since the catalog edits them as they are. */
-export function pdfLayoutsOf(configuration: PdfConfiguration | undefined): PdfLayoutDocument[] {
-  return configuration?.layouts ?? [];
-}
+export { effectivePdfDefaultLayoutId, pdfLayoutLabel, pdfLayoutsOf };
 
 /**
  * A layout id from a name a person typed: `"Client copy"` → `"client-copy"`, accents folded,
@@ -73,20 +57,6 @@ export function uniquePdfLayoutId(candidate: string, taken: Iterable<string>): s
     n += 1;
   }
   return `${candidate}-${n}`;
-}
-
-/**
- * The layout a "Download PDF" with no further choice produces when no layout's `when` holds:
- * the declared default when it names a layout the configuration has, else the first — the
- * rule `findPdfLayout` applies.
- */
-export function effectivePdfDefaultLayoutId(configuration: PdfConfiguration | undefined): string | undefined {
-  const layouts = pdfLayoutsOf(configuration);
-  const declared = configuration?.defaultLayoutId;
-  if (declared !== undefined && layouts.some((layout) => layout.id === declared)) {
-    return declared;
-  }
-  return layouts[0]?.id;
 }
 
 function requireId(id: string, kept?: string): string {
