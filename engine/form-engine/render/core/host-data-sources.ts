@@ -75,9 +75,9 @@ export function createHostDataSourceResolver(
   return {
     resolveDataSource: (request) => {
       const asked = request.locale ?? locale;
-      // The component is looked up only when there is a set to ask. The state is read only for a component whose
-      // source the set holds: a read copies every answer, so one per component made a render's
-      // cost grow with the square of the form's size.
+      // The component is looked up only when there is a set to ask, and the state read only for
+      // one whose source the set holds: a read copies every answer, so one per component would
+      // make a render's cost grow with the square of the form's size.
       return (
         (dataSources &&
           askDataSourceSet(dataSources, nodeOf(request.componentId), request, () => ({
