@@ -36,7 +36,8 @@ import tools.jackson.databind.node.ObjectNode;
  *
  * <p>Every provider call runs under {@code timeout}. A source that does not answer in time or throws is
  * never judged against: for validation that is {@link DataSourceUnavailableException} (503
- * {@code data_source.unavailable}); for a PDF render the source is left out, so its answers print as stored.
+ * {@code data_source.unavailable}), or the {@link DatumException} the provider threw on purpose; for a PDF render the
+ * source is left out whatever it threw, so its answers print as stored.
  */
 public final class DataSourceOptions {
 
@@ -143,7 +144,8 @@ public final class DataSourceOptions {
      * @param forValidation whether the snapshot judges answers
      * @param answers for validation, the values the run judges; null lists each source's items instead
      * @return {@code {sourceId: [{value, label?, description?}]}} in {@link #sourceIds} order
-     * @throws DataSourceUnavailableException for validation, when a source could not answer
+     * @throws DataSourceUnavailableException for validation, when a source could not answer; a {@link DatumException} a
+     *     provider throws on purpose goes on unchanged
      */
     public ObjectNode snapshotFor(
             JsonNode definition, Principal principal, boolean forValidation, ObjectNode answers, String locale) {
@@ -195,13 +197,14 @@ public final class DataSourceOptions {
                         id,
                         DataSourceItems.resolve(
                                 guarded(id, () -> provider.items(id, where, principal), deadline), where));
-            } catch (DataSourceUnavailableException e) {
+            } catch (RuntimeException e) {
                 if (forValidation) {
                     throw e;
                 }
-                // A PDF render does not need the source: its answers print as stored. This covers every call for
-                // the source, the exists() check included: once a hung source has spent the shared deadline, the
-                // next source's exists() runs on the 1 ms that remains and may time out as well.
+                // A PDF render does not need the source: its answers print as stored, whatever the provider threw
+                // (its own 403 or 404 included). This covers every call for the source, the exists() check included:
+                // once a hung source has spent the shared deadline, the next source's exists() runs on the 1 ms that
+                // remains and may time out as well.
             }
         }
         return snapshot;

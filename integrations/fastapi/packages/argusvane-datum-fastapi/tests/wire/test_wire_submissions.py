@@ -145,7 +145,7 @@ def test_boot_a_the_submissions_dry_run_and_flood_cases_pass(fixtures: Path, tmp
         )
         assert done.returncode == 0, done.stdout + done.stderr
         statuses = statuses_of(out)
-    for case in ("SUB-01", "SUB-02", "SUB-03", "SUB-04", "SUB-05", "SUB-06", "DRY-01", "FLD-01", "FLD-02"):
+    for case in (*(f"SUB-0{number}" for number in range(1, 9)), "DRY-01", "FLD-01", "FLD-02"):
         assert statuses.get(case) == "PASS", (case, statuses.get(case))
 
 

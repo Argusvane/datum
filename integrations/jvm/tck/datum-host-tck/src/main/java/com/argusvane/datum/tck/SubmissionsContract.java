@@ -19,7 +19,10 @@ import tools.jackson.databind.node.ObjectNode;
  * document twice is two receipts, and a {@code submissionKey} an older page still sends beside the document is ignored.
  * A journey check has the one verdict shape
  * ({@code errors} blocking only, {@code notes} for the rest, no null {@code field}) and a strict request (400 for a bare
- * document, a missing scope, a page beside a journey scope, a page check with no page). The host serves {@link TckFixtures#FORM} at version {@link TckFixtures#VERSION} and allows at least 20
+ * document, a missing scope, a page beside a journey scope, a page check with no page). The fixture's {@code born} is
+ * a type only the definition's {@code kinds} map gives a base, and an answer that base refuses is refused: a host that
+ * serves an older copy of the fixture, without it, fails that test and installs the fixture again. The host serves
+ * {@link TckFixtures#FORM} at version {@link TckFixtures#VERSION} and allows at least 20
  * submissions a minute from one address (the default is 60). Moved here from the Spring submissions example's IT.
  */
 public interface SubmissionsContract extends HostContract {

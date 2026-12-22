@@ -37,6 +37,8 @@ release across npm, Maven Central and PyPI. 0.1.0, 0.2.0, 0.3.0, 0.4.0 and 0.5.0
   `server.unavailable`, as one that fails in `items` or `allowed` does. The provider's own 403 or 404 reached the person
   filling the form. The sources of a request share one deadline, and each is asked `exists` and `validatesAnswers`
   once, not twice. `DataSourceOptions.forValidation` replaces `withAnswersFree`.
+- Spring Boot: a PDF is made when a data source provider answers with its own 403 or 404 (a `DatumException`): the
+  source's answers print as stored, as they do when it fails in any other way. The refusal ended the print.
 - Spring Boot: a PDF prints the label of a choice whose options come from a data source. It printed the stored value,
   unless the component's id was the source's.
 - FastAPI: a PDF is made under `datum.host.formula_errors` and `datum.host.risky_patterns`, as the check of its answers

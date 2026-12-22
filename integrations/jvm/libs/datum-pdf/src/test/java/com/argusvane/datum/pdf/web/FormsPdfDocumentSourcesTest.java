@@ -2,7 +2,9 @@ package com.argusvane.datum.pdf.web;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.argusvane.datum.core.DatumException;
 import com.argusvane.datum.core.contracts.sandbox.OptionItem;
+import com.argusvane.datum.forms.DataSourceNotFoundException;
 import com.argusvane.datum.forms.datasource.DataSourceOptions;
 import com.argusvane.datum.forms.datasource.DataSourceProvider;
 import com.argusvane.datum.forms.translation.InMemoryTranslationCatalogStore;
@@ -54,6 +56,30 @@ class FormsPdfDocumentSourcesTest {
         assertThat(snapshot(COUNTRIES)).isEqualTo(JSON.readTree("""
                 {"country":[{"value":"ca","label":"Canada (fr)"}],"origin":[{"value":"ca","label":"Canada (fr)"}]}
                 """));
+    }
+
+    @Test
+    void aSourceThatFailsIsLeftOutWhateverItsProviderThrows() {
+        for (RuntimeException failure : List.of(
+                new IllegalStateException("the directory is down"),
+                new DatumException("access.denied", 403, "Not for you."),
+                new DataSourceNotFoundException("towns"))) {
+            DataSourceProvider townsFail = new DataSourceProvider() {
+                @Override
+                public boolean exists(String id) {
+                    return true;
+                }
+
+                @Override
+                public List<OptionItem> items(String id, String locale, Principal principal) {
+                    if ("towns".equals(id)) {
+                        throw failure;
+                    }
+                    return COUNTRIES.items(id, locale, principal);
+                }
+            };
+            assertThat(snapshot(townsFail)).as(failure.toString()).isEqualTo(snapshot(COUNTRIES));
+        }
     }
 
     @Test

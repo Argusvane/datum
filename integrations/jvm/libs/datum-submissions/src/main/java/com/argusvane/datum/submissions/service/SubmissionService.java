@@ -253,13 +253,14 @@ public final class SubmissionService {
         return run(SubmissionMode.SUBMIT, form, document, null, null, context, choiceOptions);
     }
 
-    /** {@link #validate(FormRef, JsonNode, JourneyCheck, SubmissionContext)} of the whole journey. */
+    /** {@link #validate(FormRef, JsonNode, JourneyCheck, SubmissionContext)} of {@link JourneyCheck#journey()}. */
     public SubmissionOutcome validate(FormRef form, JsonNode document, SubmissionContext context) {
         return validate(form, document, JourneyCheck.journey(), context);
     }
 
     /**
-     * A journey's check: a page or the whole journey judged, nothing kept.
+     * A journey's check: a page or the whole journey judged (the whole form, when it has no journeys or opens as the
+     * form), nothing kept.
      *
      * @return {@link Checked}, or a refusal before the verdict
      */
@@ -839,7 +840,7 @@ public final class SubmissionService {
 
     // ------------------------------------------------------------------------------------------ a journey's check
 
-    /** A page or a whole journey judged, nothing kept, answered {@link Checked}. */
+    /** A page, a whole journey or the whole form judged, nothing kept, answered {@link Checked}. */
     private SubmissionOutcome check(
             Read read,
             CurrentDefinition current,

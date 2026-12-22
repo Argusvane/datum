@@ -1009,7 +1009,7 @@ A copy goes through the record's constructor, so it is checked as a new value is
 
 ```java
 SubmissionOutcome submit(FormRef form, JsonNode document, SubmissionContext context)
-SubmissionOutcome validate(FormRef form, JsonNode document, SubmissionContext context)          // the whole journey
+SubmissionOutcome validate(FormRef form, JsonNode document, SubmissionContext context)          // the whole journey, or the whole form when it has no journeys or opens as the form
 SubmissionOutcome validate(FormRef form, JsonNode document, JourneyCheck check, SubmissionContext context)
 SubmissionOutcome test(FormRef form, JsonNode document, SubmissionContext context)              // a dry run
 SubmissionOutcome test(FormRef form, JsonNode document, String logLevel, SubmissionContext context)
@@ -1162,7 +1162,7 @@ revoked meanwhile), before the handler.
 | `SubmissionValidatedEvent{submission, receipt}` (and `channel()`, the submission's) | a submission was accepted and handled |
 | `SubmissionRejectedEvent{formKey, errors, stage, remoteAddress, channel}` | a submission was refused |
 | `SubmissionThrottledEvent{key, kind, retryAfter, channel}` | the throttle said no |
-| `JourneyCheckedEvent{formKey, journeyId, pageId, accepted, channel}` | a page check ran |
+| `JourneyCheckedEvent{formKey, journeyId, pageId, accepted, channel}` | a check ran: of a page, of a whole journey, or of the whole form (no `journeyId`) when it has no journeys or opens as the form |
 | `SandboxRunInterruptedEvent{program, reason, elapsed}` | a run ended by a host fault |
 | `SandboxReadyEvent{engine, sandboxAbi, pdfAbi, warmUpMillis}` | the runtime proved its programs (`engine` is the engine's `EngineInfo`) |
 | `FormDefinitionSavedEvent{key, sha256, previousSha256}` | the builder saved a definition |

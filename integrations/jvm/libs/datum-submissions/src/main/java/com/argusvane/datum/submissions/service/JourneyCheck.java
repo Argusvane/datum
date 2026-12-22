@@ -3,7 +3,8 @@ package com.argusvane.datum.submissions.service;
 import java.util.Objects;
 
 /**
- * What a journey's check judges: one page of the journey, or the whole journey.
+ * What a journey's check judges: one page of the journey, or the whole journey (the whole form, when it has no journeys
+ * or opens as the form).
  *
  * @param scope {@code page} or {@code journey}
  * @param pageId the page a page check judges (an id the journey does not have is refused as malformed when the check
@@ -21,7 +22,10 @@ public record JourneyCheck(String scope, String pageId) {
         }
     }
 
-    /** The whole journey the document names (or the form's default one). */
+    /**
+     * The whole journey the document names, or the form's default one; or the whole form, when the document names none and
+     * the form has no journeys or opens as the form.
+     */
     public static JourneyCheck journey() {
         return new JourneyCheck(JOURNEY, null);
     }
