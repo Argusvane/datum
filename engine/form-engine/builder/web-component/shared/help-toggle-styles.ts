@@ -24,5 +24,8 @@ export const HELP_TOGGLE_STYLES = `
     .property-help-toggle { border: var(--db-border-w) solid ButtonText; }
     .property-help-toggle[aria-expanded="true"]:not(:focus-visible) { outline: 2px solid Highlight; outline-offset: -2px; }
   }
+  /* The phone's 44px target, drawn around the 24px chip. */
+  :host([data-phone]) .property-help-toggle { position: relative; }
+  :host([data-phone]) .property-help-toggle::after { content: ""; position: absolute; inset: -10px; }
   .property-help { margin: 0; font-size: var(--db-text-sm); line-height: 1.4; color: var(--db-ink-muted); }
 `;

@@ -4,7 +4,7 @@ import "../src/builder.js";
 import type { DatumFormBuilderElement } from "../src/builder.js";
 
 import { sampleDefinition, until } from "./helpers.js";
-import { hideConstructedSheets } from "./setup/constructed-sheets.js";
+import { hideConstructedSheets, rootCss } from "./setup/constructed-sheets.js";
 
 /**
  * The Data workspace: the schema table, its views, and the answer's storage settings
@@ -310,7 +310,13 @@ describe("the checks on the server", () => {
     expect(toggle().getAttribute("aria-label")).toBe("Help: Checks on the server");
     expect(toggle().getAttribute("aria-controls")).toBe("data-checks-help");
     expect(toggle().getAttribute("aria-expanded")).toBe("false");
-    expect(toggle().closest(".row-label-line")!.textContent).toContain("Checks on the server");
+    // The inspector's "?": its class names, so its pale open look, ring and phone hit area apply.
+    expect(toggle().classList.contains("property-help-toggle")).toBe(true);
+    expect(toggle().closest(".property-label")!.textContent).toContain("Checks on the server");
+    expect(note().classList.contains("property-help")).toBe(true);
+    const sheet = rootCss(data(element));
+    expect(sheet).toMatch(/\.property-help-toggle\[aria-expanded="true"\]\s*\{[^}]*--db-accent-soft/);
+    expect(sheet).toMatch(/data-phone[^{]*\.property-help-toggle::after/);
     expect(note().hidden).toBe(true);
     expect(note().textContent).toBe("The server runs the same checks when the form is sent.");
 
