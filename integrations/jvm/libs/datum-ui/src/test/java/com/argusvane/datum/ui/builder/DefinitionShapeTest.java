@@ -213,7 +213,7 @@ class DefinitionShapeTest {
                 .contains("own-type", "group", "form")
                 .doesNotContain("journey-field");
         assertThat(DefinitionShape.unknownTypes(definition, BuilderApiTest.TYPES))
-                .containsExactly("group", "own-type");
+                .containsExactly("gcds-date", "group", "own-type");
     }
 
     @Test

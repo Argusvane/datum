@@ -2,6 +2,7 @@
   "id": "datum-security-suite",
   "version": "1",
   "schemaVersion": "1",
+  "kinds": { "gcds-date": "date" },
   "root": {
     "id": "form",
     "type": "form",
@@ -44,6 +45,7 @@
         },
         { "id": "risky", "type": "text", "configuration": { "pattern": "(a|a?)+" } },
         { "id": "doc", "type": "file", "configuration": { "maxFileSizeMb": 0.001 } },
+        { "id": "born", "type": "gcds-date", "configuration": { "label": "Born", "min": "1900-01-01" } },
         {
           "id": "secret",
           "type": "text",
@@ -60,7 +62,7 @@
         "pages": [
           {
             "id": "p1",
-            "components": ["name", "code", "addr", "tags", "rows", "risky", "doc", "secret"],
+            "components": ["name", "code", "addr", "tags", "rows", "risky", "doc", "born", "secret"],
             "routes": [
               { "when": "name = \"STOPZZ\"", "to": "stop" },
               { "to": "$end" }

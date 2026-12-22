@@ -126,7 +126,12 @@ class WebFluxCapabilitiesTest {
                 .jsonPath("$.reference")
                 .isEqualTo("REQ-0001");
         assertThat(runtime.contexts()).isNotEmpty();
-        datum.validate(envelope, "page").expectStatus().isOk();
+        datum.validate(envelope, "journey")
+                .expectStatus()
+                .isOk()
+                .expectBody()
+                .jsonPath("$.accepted")
+                .isEqualTo(true);
         // Switched off by default: no mapping at all. The application's security comes first: it keeps both
         // routes for form admins, so a visitor is asked to sign in, and the author finds nothing there.
         assertThat(statusOfPost("/api/submissions/test", "{}")).isEqualTo(401);
