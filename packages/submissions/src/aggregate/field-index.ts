@@ -1,4 +1,12 @@
-import { ComponentTree, buildValuePaths, type ComponentNode, type FormDefinition } from "@argusvane/datum-engine";
+import {
+  ComponentTree,
+  buildRowCollections,
+  buildRowKeys,
+  buildValuePaths,
+  normalizeDataGrids,
+  type ComponentNode,
+  type FormDefinition
+} from "@argusvane/datum-engine";
 
 /**
  * The fields a form's answers have, as statistics see them: every
@@ -14,9 +22,13 @@ export interface FieldDescriptor {
   /**
    * Where the value sits in the answers — the flat key a submission's `values` hold it under:
    * the component's data key (else its id), prefixed by the data-scoping containers above it
-   * (`billing.street`).
+   * (`billing.street`). For a field of a row, its collection path: the rows' own path and the
+   * field's key within a row (`items.qty`), with no row index, since a record holds one answer
+   * per row (`items[0].qty`, `items[1].qty`).
    */
   valuePath: string;
+  /** For a field of a data grid's or repeating section's rows: where the rows are kept, and the field's key within one. */
+  row?: { collectionPath: string; key: string };
   type: string;
   kind: FieldKind;
   label?: string;
@@ -106,8 +118,11 @@ export function walkValueFields(
   definition: FormDefinition,
   classify: (node: ComponentNode) => FieldKind = classifyComponent
 ): FieldDescriptor[] {
-  const root = definition.root;
+  // A data grid with no binding of its own keeps its rows at its id, as every run reads it.
+  const root = normalizeDataGrids(definition.root);
   const paths = buildValuePaths(root);
+  const collections = buildRowCollections(root);
+  const rowKeys = buildRowKeys(root);
   const tree = new ComponentTree(root);
   const fields: FieldDescriptor[] = [];
   for (const node of tree.descendantsOf(root.id)) {
@@ -117,9 +132,12 @@ export function walkValueFields(
     }
     const label = labelOf(node);
     const options = optionsOf(node);
+    const collectionPath = collections.get(node.id);
+    const row = collectionPath === undefined ? undefined : { collectionPath, key: rowKeys.get(node.id) ?? node.id };
     fields.push({
       componentId: node.id,
-      valuePath: paths.get(node.id) ?? node.id,
+      valuePath: row ? `${row.collectionPath}.${row.key}` : (paths.get(node.id) ?? node.id),
+      ...(row ? { row } : {}),
       type: node.type,
       kind,
       ...(label ? { label } : {}),
