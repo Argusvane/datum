@@ -211,9 +211,9 @@
       "chrome-discard-ask": {
         "width": 1440,
         "height": 1000,
-        "dhash": "66c16c046400ee003e084c08c718cf806680c8602e002c08cc3078305c081800",
-        "grid": "k5CTlJeUk39mlJOTlpOVlZSTlJOQkJGTjo+OkZiUkYZ5kpGRk5GTlJOTko+RkZKTi5F8k52Vk5OTk5OTk5OTk5OTk5KTk5OUmIhTm5qWmJmbnp6enp6enp6enp6Tk5OUeo6Ojo+Ujo2Unp6enp6enp6enp6Tk5OUU3+KiomVh5Wanp6enp6enp6enp6Tk5OUlZOKjoqUlZSTmZubm5ubm5ubnp6Tk5OUlpONkJCUl52dnZ2dnZ2dnZ2dnp6Tk5OUlZOSmpuVk5qbm5ubm5ubm5ubnp6Tk5OUlpacnZ2WlZeZoaGhoaGhmpqanp6Tk5OUkpWUnZuWkZWZ3Nja6enon56enp6Tk5OUk5WTm5qVl5qf6+vs8PL/oJ6enp6Tk5OUk5WPmp6Wj5Ga+v/69vn7n56enp6Tk5OUk5aXm52WmZia5OPd0dvenp6enp6Tk5OUk5WYnJyWj5ecn5ycnJyfnJ6enp6Tk5OUk5WQkpiVjoiKlJycnJycnJycmJqTk5OUk5WRkpmWlpidnZ2dnZ2dnZ2cm5uTk5OUk5WWl5uWmJmcnJycnJycnJycnZyTk5OUk5SSl5CVm5adnZ2dnZaUnJ2dnZ2Tk5OUk5OVmZmUmJiZmZmZmZaWl5udnZ2Tk5OUk5KPk5KUnJubm5ubm5iYmJmcnJ2Tk5OUk5SXmpiVjI+cnJycnJycnJycnZ6Tk5OUk5OUj2qJnJ2dnZ2dnZ2dnZ2cnp6Tk5OUk5GRj2mHnJ6enp6enp6enp6dnp6Tk5OU",
-        "sha256": "aedeb79edb487bd628bcbc7a299ae6d27de013d9e1855225200f03204468d3c1"
+        "dhash": "66c16c046400ee003e084c08c718cf806680c8602e002c08cc3078304c089800",
+        "grid": "k5CTlJeUk39mlJOTlpOVlZSTlJOQkJGTjo+OkZiUkYZ5kpGRk5GTlJOTko+RkZKTi5F8k52Vk5OTk5OTk5OTk5OTk5KTk5OUmIhTm5qWmJmbnp6enp6enp6enp6Tk5OUeo6Ojo+Ujo2Unp6enp6enp6enp6Tk5OUU3+KiomVh5Wanp6enp6enp6enp6Tk5OUlZOKjoqUlZSTmZubm5ubm5ubnp6Tk5OUlpONkJCUl52dnZ2dnZ2dnZ2dnp6Tk5OUlZOSmpuVk5qbm5ubm5ubm5ubnp6Tk5OUlpacnZ2WlZeZoaGhoaGhmpqanp6Tk5OUkpWUnZuWkZWZ3Nja6enon56enp6Tk5OUk5WTm5qVl5qf6+vs8PL/oJ6enp6Tk5OUk5WPmp6Wj5Ga+v/69vn7n56enp6Tk5OUk5aXm52WmZia5OPd0dvenp6enp6Tk5OUk5WYnJyWj5ecn5ycnJyfnJ6enp6Tk5OUk5WQkpiVjoiKlJycnJycnJycmJqTk5OUk5WRkpmWlpidnZ2dnZ2dnZ2cm5uTk5OUk5WWl5uWmJmcnJycnJycnJycnZyTk5OUk5SSl5CVm5adnZ2dnZaUnJ2dnZ2Tk5OUk5OVmZmUmJiZmZmZmZaWl5udnZ2Tk5OUk5KPk5KUnJubm5ubm5iYmJmcnJ2Tk5OUk5OUl5eUjI+cnJycnJycnJycnZ6Tk5OUk5OVlnKMnJ2dnZ2dnZ2dnZ2cnp6Tk5OUk5GTjmSJnJ6enp6enp6enp6dnp6Tk5OU",
+        "sha256": "6fd44ea69660fa10b9f6d6c3d655e057fc18abc782c8f511bb07208a50f93927"
       },
       "panel-components": {
         "width": 1440,
@@ -1096,9 +1096,9 @@
       "chrome-discard-ask": {
         "width": 1070,
         "height": 640,
-        "dhash": "6541f70866006300e300ee002d80efc06e80bc80b3409a30438059808b804b80",
-        "grid": "lI+PlJiUlJSUlJOPlpKUlJSRlJSRj5KSmZWUlJ2UlJSUlJOSmZOUlJSRnJiVk5CSg5KQkZGamo2KlJSUlJSUlJSUkZKRkI6LhpVyjImenpORk5OTk5OTk5OTk5OTk5OTm5U3iZ6enJqenp6enp6enp6enp6enp6alJR1lJWVlpmOkpCenp6enp6enp6enp6cbYyNmpqampqOj4yenp6enp6enp6enp6cPnmUmZmZmZuenp6enp6enp6enp6enp6cgpGOmp6enJqUnZ2dnZ2dnZ6enp6enp6ckJOTj5menJnu7Ozx9vb29pucnJycnJycmJWenp6enJfp39vx/////5uenp6enp6clJWenp2dnJfs7fDz8PP5/5icnJycnJyck5WMnJycm5X7/P/8/Pz9/ZicnJycnJyclJWNgoOJmpX////cyvfW85qenp6enp2ckJKOjIuZm5f29vbz8/Pz9ZicnJycnJyclJOUjYmWnJZ3d3aCh4eHj5uenp6enp6clJSamZmZnJqXmZmZmZmZmp2enp6enp6clJOWlpiVmJqWnZ2dnZ2dnZ6enp6enp6clJOQj5iMl5mRlZ2enp6enp6enp6enp6clJKNjIyMjpmagJyWnp6enp6enp6enp6clJSTnZ6dnpmbnJucnp6enp6enp6enp6clJSTk5SFg5qampyanp6enp6enp6enp6clJOOkoEvKZV2mJ6enp6enp6enp6enp6clJGMkZB6d5iRi4+NnJycnJycnJyclpic",
-        "sha256": "e33f1fb3581622e9c855edc0baa10c76b723666794682b99863cc7900f0a639e"
+        "dhash": "6541f70866006300e300ee00ad80cfc0be80bc80b3401a30238061808b808b80",
+        "grid": "lI+PlJiUlJSUlJOPlpKUlJSRlJSRj5KSmZWUlJ2UlJSUlJOSmZOUlJSRnJiVk5CSg5KQkZGamo2KlJSUlJSUlJSUkZKRkI6LhpVyjImenpORk5OTk5OTk5OTk5OTk5OTm5U3iZ6enJqenp6enp6enp6enp6enp6alJR3lJWVlpmOkpCenp6enp6enp6enp6cbYyTnJycmZqOj4yenp6enp6enp6enp6cPnmTnp6enJuenp6enp6enp6enp6enp6cgpGQk5uenJqUnZ2dnZ2dnZ6enp6enp6ckJOXlJuenJnu7Ozx9vb29pucnJycnJycmJWenpycnJfp39vx/////5uenp6enp6clJWPnp6enJfs7fDz8PP5/5icnJycnJyck5WVkZKUmpX7/P/8/Pz9/ZicnJycnJyclJWZmZmZmpX////cyvfW85qenp6enp2ckJKQjIuYnJf29vbz8/Pz9ZicnJycnJyclJOUjYSWnJZ3d3aCh4eHj5uenp6enp6clJScnJycnJqXmZmZmZmZmp2enp6enp6clJOPjZeKlpqWnZ2dnZ2dnZ6enp6enp6clJKVlJeUl5mRlZ2enp6enp6enp6enp6clJSInp6enpmagJyWnp6enp6enp6enp6clJSQkZqampmbnJucnp6enp6enp6enp6clJKYlpyJk5mampyanp6enp6enp6enp6clJGejYg0RZN2mJ6enp6enp6enp6enp6clI6RjY1wgpeRi4+NnJycnJycnJyclpic",
+        "sha256": "f1d8011627196010ea959ff993f8e446b7d3f4f4dd45fb8c6803944507cb8fdd"
       },
       "panel-components": {
         "width": 1070,
