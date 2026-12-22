@@ -28,9 +28,9 @@ import tools.jackson.databind.node.JsonNodeFactory;
 import tools.jackson.databind.node.ObjectNode;
 
 /**
- * The sandbox run's context for one call, and its rule modules: the server's copy of the form, its translations and
- * the host's catalog, the answers and locale, the run settings after the {@link HostOptionsCustomizer}s, the journey
- * and page, the data sources' option snapshot, the {@link SandboxRulesProvider}s' modules, the
+ * The sandbox run's context for one call, and its rule modules: the form's translations and kinds map, the host's
+ * catalog, the answers and locale, the run settings after the {@link HostOptionsCustomizer}s, the server's copy of the
+ * form with its journey and page, the data sources' option snapshot, the {@link SandboxRulesProvider}s' modules, the
  * {@link SandboxContextContributor}s, then what only the host may set (the host context, the choice options, the
  * delivered document) so no contributor can replace it. A hook that fails with an {@link Exception} ends the call
  * ({@link Stop}); one that throws a {@link DatumException} of its own reaches the caller as thrown.
@@ -104,16 +104,17 @@ final class RunContextBuilder {
         ObjectNode context = NODES.objectNode();
         JsonNode id = definition.get("id");
         context.put("formId", id == null || id.isNull() || id.isContainer() ? "" : id.asString());
-        // A source set to not validate answers is marked answersFree on its choices rather than left out of the
-        // snapshot;
-        // an answersFree the author wrote is removed.
-        JsonNode root = dataSources.withAnswersFree(definition).get("root");
-        context.set("form", root == null ? NODES.nullNode() : root.deepCopy());
         // The definition's translations ride in the run context: the kernel reads the context, not the
         // definition, so a pattern message or a validation message answers in the filler's language.
         JsonNode translations = definition.get("translations");
         if (translations != null && translations.isObject() && !translations.isEmpty()) {
             context.set("translations", translations.deepCopy());
+        }
+        // The engine type each plugin or design-system type is read as: without the map the kernel checks an answer to
+        // such a field as nothing.
+        JsonNode kinds = definition.get("kinds");
+        if (kinds != null && kinds.isObject() && !kinds.isEmpty()) {
+            context.set("kinds", kinds.deepCopy());
         }
         // The host's catalog rides beside the map, and the kernel reads it before the map
         // under the same locale tag, as the browser does, so a server-worded message matches one a catalog overrides.
@@ -156,27 +157,16 @@ final class RunContextBuilder {
         if ("reset".equals(lockedAnswers)) {
             context.put("lockedAnswers", "reset");
         }
-        if (journey != null) {
-            // The journey the answers were given through; its pages may name free-answer sources too.
-            ObjectNode wrapper = NODES.objectNode();
-            wrapper.set("journey", journey.deepCopy());
-            context.set(
-                    "journey",
-                    dataSources.withAnswersFree(wrapper).get("journey").deepCopy());
-            if (pageId != null) {
-                // The page a check judges: the kernel answers with the components in scope for it.
-                context.put("page", pageId);
-            }
-        }
 
         // The options of the data sources the definition names, which the kernel holds choice answers to, as the person
-        // submitting may see them. A source that cannot answer refuses the request with server.unavailable,
-        // whatever it threw: the suite allows no other code on a submission's 503, and a provider's own 403 or 404
-        // would
-        // tell a filler about the source rather than the form.
-        ObjectNode snapshot;
+        // submitting may see them. A source set to not validate answers is marked answersFree on its choices rather
+        // than left out of the snapshot; an answersFree the author wrote is removed. A source that cannot answer
+        // refuses the request with server.unavailable, whichever of the provider's methods failed and whatever it
+        // threw: the suite allows no other code on a submission's 503, and a provider's own 403 or 404 would tell a
+        // filler about the source rather than the form.
+        DataSourceOptions.ForValidation sources;
         try {
-            snapshot = dataSources.snapshotFor(definition, submission.principal(), true, read.values(), read.locale());
+            sources = dataSources.forValidation(definition, submission.principal(), read.values(), read.locale());
         } catch (ProgramUnavailableException e) {
             throw Stop.unavailable(e);
         } catch (Exception e) {
@@ -185,8 +175,22 @@ final class RunContextBuilder {
                             + "was not checked: " + e.getMessage(),
                     e));
         }
-        if (snapshot != null && !snapshot.isEmpty()) {
-            context.set("optionSnapshot", snapshot);
+        ObjectNode marked = sources.definition();
+        JsonNode root = marked.get("root");
+        context.set("form", root == null ? NODES.nullNode() : root.deepCopy());
+        if (journey != null) {
+            // The journey the answers were given through, from the marked definition: its pages may name free-answer
+            // sources too.
+            context.set(
+                    "journey",
+                    Journeys.journey(marked, journey.path("id").stringValue()).deepCopy());
+            if (pageId != null) {
+                // The page a check judges: the kernel answers with the components in scope for it.
+                context.put("page", pageId);
+            }
+        }
+        if (!sources.snapshot().isEmpty()) {
+            context.set("optionSnapshot", sources.snapshot());
         }
 
         List<RuleModule> rules = new ArrayList<>();

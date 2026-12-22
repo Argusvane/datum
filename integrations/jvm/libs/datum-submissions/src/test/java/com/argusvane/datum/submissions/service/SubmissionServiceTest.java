@@ -10,6 +10,7 @@ import com.argusvane.datum.core.ProgramUnavailableException;
 import com.argusvane.datum.core.RequestTooLargeException;
 import com.argusvane.datum.core.canonical.CanonicalJson;
 import com.argusvane.datum.core.contracts.sandbox.OptionItem;
+import com.argusvane.datum.forms.DataSourceNotFoundException;
 import com.argusvane.datum.forms.DefinitionService;
 import com.argusvane.datum.forms.datasource.DataSourceOptions;
 import com.argusvane.datum.forms.datasource.DataSourceProvider;
@@ -501,6 +502,31 @@ class SubmissionServiceTest {
                     .isFalse();
         }
 
+        /** The map says which engine type a plugin's or a design system's type is checked as. */
+        @Test
+        void theDefinitionsKindsMapRidesInEveryRunsContextWhenItHasOne() {
+            ObjectNode mapped = Fixtures.contact();
+            mapped.set("kinds", Fixtures.json("{\"gcds-date\":\"date\"}"));
+            forms = new Fixtures.Repository(mapped);
+            SubmissionService service = service();
+            service.submit(FormRef.fromDocument(), contact(), bus());
+            service.validate(FormRef.fromDocument(), contact(), JourneyCheck.journey(), bus());
+            service.test(FormRef.fromDocument(), contact(), null, bus());
+            assertThat(runtime.contexts())
+                    .hasSize(3)
+                    .allSatisfy(context ->
+                            assertThat(context.path("kinds").toString()).isEqualTo("{\"gcds-date\":\"date\"}"));
+
+            setUp();
+            ObjectNode empty = Fixtures.contact();
+            empty.putObject("kinds");
+            forms = new Fixtures.Repository(empty);
+            service().submit(FormRef.fromDocument(), contact(), bus());
+            assertThat(runtime.contexts().get(0).has("kinds"))
+                    .as("an empty map is not sent")
+                    .isFalse();
+        }
+
         /**
          * The host's catalog rides beside the map as {@code catalog}, only when it holds
          * something; the kernel's worded message is not asserted here (the bundled program is regenerated separately).
@@ -629,6 +655,148 @@ class SubmissionServiceTest {
             assertThat(((Unavailable) outcome).cause()).isInstanceOf(ProgramUnavailableException.class);
             assertThat(runtime.validations()).isZero();
             assertThat(handled).isEmpty();
+        }
+
+        /**
+         * Whichever method of the provider fails, and whatever it throws, the answer is server.unavailable: for a
+         * delivery and a check, on a form's own source and on one only a journey's page names.
+         */
+        @Test
+        void everyFailureOfADataSourceProviderIsServerUnavailable() {
+            ObjectNode trip = Fixtures.trip();
+            ((ObjectNode) trip.path("journey")
+                            .path("journeys")
+                            .path(0)
+                            .path("pages")
+                            .path(0))
+                    .set(
+                            "components",
+                            Fixtures.json("{\"list\":[{\"id\":\"colour\",\"type\":\"select\",\"configuration\":"
+                                            + "{\"data\":{\"sourceId\":\"colours\"}}}]}")
+                                    .get("list"));
+            List<RuntimeException> thrown = List.of(
+                    new IllegalStateException("upstream down"),
+                    new DataSourceNotFoundException("colours"),
+                    new DatumException("access.denied", 403, "Not for you."));
+            for (ObjectNode form : List.of(Fixtures.sourced(), trip)) {
+                ObjectNode document = envelope(
+                        form.path("id").stringValue(), form.path("version").stringValue(), "{\"colour\":\"red\"}");
+                for (String method : List.of("exists", "validatesAnswers", "allowed")) {
+                    for (RuntimeException failure : thrown) {
+                        setUp();
+                        forms = new Fixtures.Repository(form);
+                        provider = failing(method, failure);
+                        String what = form.path("id") + " " + method + " " + failure;
+                        assertThat(List.of(
+                                        service().submit(FormRef.fromDocument(), document, bus()),
+                                        service()
+                                                .validate(
+                                                        FormRef.fromDocument(),
+                                                        document,
+                                                        JourneyCheck.journey(),
+                                                        bus())))
+                                .as(what)
+                                .allSatisfy(outcome -> {
+                                    assertThat(outcome).isInstanceOf(Unavailable.class);
+                                    assertThat(((Unavailable) outcome).code()).isEqualTo("server.unavailable");
+                                });
+                        assertThat(runtime.validations()).as(what).isZero();
+                    }
+                }
+            }
+        }
+
+        /** A provider of every source whose one method throws. */
+        private static DataSourceProvider failing(String method, RuntimeException failure) {
+            return new DataSourceProvider() {
+                private <T> T answer(String called, T value) {
+                    if (called.equals(method)) {
+                        throw failure;
+                    }
+                    return value;
+                }
+
+                @Override
+                public boolean exists(String id) {
+                    return answer("exists", true);
+                }
+
+                @Override
+                public boolean validatesAnswers(String id) {
+                    return answer("validatesAnswers", true);
+                }
+
+                @Override
+                public List<OptionItem> items(String id, String locale, Principal principal) {
+                    return List.of();
+                }
+
+                @Override
+                public List<String> allowed(String id, List<String> candidates, String locale, Principal principal) {
+                    return answer("allowed", candidates);
+                }
+            };
+        }
+
+        /** A source a journey's page names is marked free there too, and each source is asked about once per run. */
+        @Test
+        void aFreeSourceIsMarkedInTheFormAndInTheJourneyAndAskedAboutOnce() {
+            ObjectNode trip = Fixtures.trip();
+            tools.jackson.databind.node.ArrayNode content = (tools.jackson.databind.node.ArrayNode)
+                    trip.path("root").path("children").path("content");
+            ObjectNode choice = (ObjectNode) Fixtures.sourced()
+                    .path("root")
+                    .path("children")
+                    .path("content")
+                    .get(0);
+            content.add(choice);
+            ((ObjectNode) trip.path("journey")
+                            .path("journeys")
+                            .path(0)
+                            .path("pages")
+                            .path(0))
+                    .putArray("components")
+                    .add(choice.deepCopy());
+            forms = new Fixtures.Repository(trip);
+            List<String> asked = new ArrayList<>();
+            provider = new DataSourceProvider() {
+                @Override
+                public boolean exists(String id) {
+                    asked.add("exists:" + id);
+                    return true;
+                }
+
+                @Override
+                public boolean validatesAnswers(String id) {
+                    asked.add("validatesAnswers:" + id);
+                    return false;
+                }
+
+                @Override
+                public List<OptionItem> items(String id, String locale, Principal principal) {
+                    throw new AssertionError("a free source is not asked for its items");
+                }
+            };
+
+            assertThat(service().submit(FormRef.fromDocument(), envelope("trip", "2", "{\"colour\":\"any\"}"), bus()))
+                    .isInstanceOf(Accepted.class);
+
+            JsonNode context = runtime.contexts().get(0);
+            assertThat(List.of(
+                            context.path("form")
+                                    .path("children")
+                                    .path("content")
+                                    .path(2),
+                            context.path("journey")
+                                    .path("pages")
+                                    .path(0)
+                                    .path("components")
+                                    .path(0)))
+                    .allSatisfy(node -> assertThat(
+                                    node.path("configuration").path("data").toString())
+                            .isEqualTo("{\"sourceId\":\"colours\",\"answersFree\":true}"));
+            assertThat(context.has("optionSnapshot")).isFalse();
+            assertThat(asked).containsExactly("exists:colours", "validatesAnswers:colours");
         }
 
         @Test
@@ -868,6 +1036,70 @@ class SubmissionServiceTest {
                     .singleElement()
                     .satisfies(event -> assertThat(event.channel()).isEqualTo("bus"));
             assertThat(handled).isEmpty();
+        }
+
+        /** With no journey named and none required, a check judges the whole form, as a delivery is judged. */
+        @Test
+        void aCheckOfAFormWithoutAJourneyOrThatOpensAsAFormJudgesTheWholeForm() {
+            ObjectNode opensAsForm = Fixtures.trip();
+            ((ObjectNode) opensAsForm.get("journey")).put("opensAs", "form");
+            forms = new Fixtures.Repository(Fixtures.contact(), opensAsForm);
+            List<CandidateSubmission> judged = new ArrayList<>();
+            validators.add(candidate -> {
+                judged.add(candidate);
+                return ValidatorResult.OK;
+            });
+            for (ObjectNode document : List.of(contact(), envelope("trip", "2", "{\"name\":\"Ada\"}"))) {
+                SubmissionOutcome outcome =
+                        service().validate(FormRef.fromDocument(), document, JourneyCheck.journey(), bus());
+                assertThat(outcome).isEqualTo(new Checked(true, List.of(), List.of(), null, null));
+            }
+            assertThat(runtime.contexts()).hasSize(2).allSatisfy(context -> {
+                assertThat(context.has("journey")).isFalse();
+                assertThat(context.has("page")).isFalse();
+            });
+            assertThat(judged).hasSize(2).allSatisfy(candidate -> {
+                assertThat(candidate.scope().journeyId()).isNull();
+                assertThat(candidate.envelope().path("submission").has("journey"))
+                        .isFalse();
+            });
+            assertThat(eventsOf(JourneyCheckedEvent.class))
+                    .extracting(JourneyCheckedEvent::journeyId, JourneyCheckedEvent::accepted)
+                    .containsOnly(org.assertj.core.groups.Tuple.tuple(null, true));
+
+            runtime.outcome = context ->
+                    (ObjectNode) Fixtures.json("{\"errors\":[{\"componentId\":\"name\",\"code\":\"required\"}]}");
+            assertThat(service()
+                            .validate(
+                                    FormRef.fromDocument(),
+                                    envelope("contact", "1", "{}"),
+                                    JourneyCheck.journey(),
+                                    bus()))
+                    .isInstanceOfSatisfying(Checked.class, checked -> {
+                        assertThat(checked.accepted()).isFalse();
+                        assertThat(checked.errors())
+                                .extracting(SubmissionError::code)
+                                .containsExactly("required");
+                    });
+        }
+
+        @Test
+        void aPageCheckWithoutAJourneyIsMalformedAndAJourneyTheFormLacksIsUnknown() {
+            assertThat(service().validate(FormRef.fromDocument(), contact(), JourneyCheck.page("p1"), bus()))
+                    .isEqualTo(new Malformed("A page check names the journey its answers were given through."));
+
+            ObjectNode named = contact();
+            ((ObjectNode) named.get("submission")).putObject("journey").put("id", "main");
+            for (JourneyCheck check : List.of(JourneyCheck.journey(), JourneyCheck.page("p1"))) {
+                assertThat(service().validate(FormRef.fromDocument(), named, check, bus()))
+                        .isInstanceOfSatisfying(Checked.class, checked -> {
+                            assertThat(checked.accepted()).isFalse();
+                            assertThat(checked.errors())
+                                    .extracting(SubmissionError::code)
+                                    .containsExactly("journey.unknown");
+                        });
+            }
+            assertThat(runtime.validations()).isZero();
         }
 
         @Test

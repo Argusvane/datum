@@ -79,8 +79,9 @@ public sealed interface SubmissionOutcome
      *     when {@code accepted}
      * @param notes the findings that do not block, in the order the run and the server stage gave them: warnings, and the
      *     {@code server.skipped} note (severity {@code info}); the wire's {@code notes}
-     * @param journeyId the journey judged by, or null when the check named an unknown one
-     * @param pageId the page checked, or null for a whole-journey check
+     * @param journeyId the journey judged by, or null when the whole form was judged or the check was refused for its
+     *     journey ({@code journey.unknown}, {@code journey.required})
+     * @param pageId the page checked, or null for a whole-journey or whole-form check
      */
     record Checked(
             boolean accepted,

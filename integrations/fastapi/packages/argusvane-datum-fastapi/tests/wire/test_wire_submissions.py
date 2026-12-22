@@ -1,6 +1,6 @@
 """The submissions wire gate: the conformance kit against `submissions_app.py` and `hardening_app.py` under uvicorn.
 
-Boot A: `datum-host-check --capabilities submissions,submissions-test,flood` (SUB-01..06, DRY-01, FLD-01, FLD-02), the
+Boot A: `datum-host-check --capabilities submissions,submissions-test,flood` (SUB-01..08, DRY-01, FLD-01, FLD-02), the
 per-form limit at 30 so FLD-01 can exceed it and the address limit at the kit's 200 (`KIT_ADDRESS_LIMIT`): above the
 body posts of the whole run before FLD-02, below FLD-02's 400 bodies that do not parse. Boot B:
 `datum-security-check --endpoint` (the receiving profile: REC-01..16, SEC-05, the never-5xx rule), the per-form limit

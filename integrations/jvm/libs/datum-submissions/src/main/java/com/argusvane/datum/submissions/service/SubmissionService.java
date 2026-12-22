@@ -849,10 +849,23 @@ public final class SubmissionService {
         ObjectNode definition = current.definition();
         String named = read.journeyId() == null ? null : read.journeyId().stringValue();
 
-        // A check that names no journey is judged as a submission is: by the default journey, or answered
-        // journey.required when a form with journeys has none.
-        ObjectNode journey;
-        if (named == null && Journeys.required(definition)) {
+        // A check that names no journey is judged as a submission is: by the default journey, answered
+        // journey.required when a form with journeys has none, or by the whole form when it has no journeys or opens
+        // as the form.
+        ObjectNode journey = null;
+        if (named != null) {
+            journey = Journeys.journey(definition, named);
+            if (journey == null) {
+                return checked(
+                        read.formKey(),
+                        null,
+                        null,
+                        false,
+                        List.of(SubmissionError.error(null, "journey.unknown", null)),
+                        List.of(),
+                        context);
+            }
+        } else if (Journeys.required(definition)) {
             journey = Journeys.defaultJourney(definition);
             if (journey == null) {
                 return checked(
@@ -864,22 +877,13 @@ public final class SubmissionService {
                         List.of(),
                         context);
             }
-        } else {
-            journey = named != null ? Journeys.journey(definition, named) : null;
         }
-        if (journey == null) {
-            return checked(
-                    read.formKey(),
-                    null,
-                    null,
-                    false,
-                    List.of(SubmissionError.error(null, "journey.unknown", null)),
-                    List.of(),
-                    context);
-        }
-        String journeyId = journey.path("id").stringValue();
+        String journeyId = journey == null ? null : journey.path("id").stringValue();
         ObjectNode page = null;
         if (JourneyCheck.PAGE.equals(read.scope())) {
+            if (journey == null) {
+                throw Stop.malformed("A page check names the journey its answers were given through.");
+            }
             page = Journeys.page(journey, read.pageId());
             if (page == null) {
                 throw Stop.malformed("The check names no page of the journey.");
@@ -947,7 +951,9 @@ public final class SubmissionService {
             ObjectNode submission = envelope.putObject("submission");
             submission.put("locale", read.locale());
             submission.set("values", values.deepCopy());
-            submission.putObject("journey").put("id", journeyId);
+            if (journeyId != null) {
+                submission.putObject("journey").put("id", journeyId);
+            }
             ValidationScope scope =
                     new ValidationScope(read.scope(), journeyId, members != null ? pageId : null, members, false);
             CandidateSubmission candidate = new CandidateSubmission(

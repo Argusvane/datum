@@ -30,6 +30,29 @@ release across npm, Maven Central and PyPI. 0.1.0, 0.2.0, 0.3.0, 0.4.0 and 0.5.0
   turned to English.
 - Builder: a line break an input method asks for while composing a word in a Note on paper no longer writes the
   note before the word is done, as the inspector's boxes already wait.
+- Spring Boot: a check (`POST /submissions/validate`, `SubmissionService.validate`) of a form with no journeys, or one
+  that opens as the form, judges the whole form, as the other hosts do. It refused every such form with
+  `journey.unknown`. A page check with no journey to be judged by is 400 `bad_document`.
+- Spring Boot: a data source provider that fails in `exists` or `validatesAnswers` answers a submission with 503
+  `server.unavailable`, as one that fails in `items` or `allowed` does. The provider's own 403 or 404 reached the person
+  filling the form. The sources of a request share one deadline, and each is asked `exists` and `validatesAnswers`
+  once, not twice. `DataSourceOptions.forValidation` replaces `withAnswersFree`.
+- Spring Boot: a PDF prints the label of a choice whose options come from a data source. It printed the stored value,
+  unless the component's id was the source's.
+- FastAPI: a PDF is made under `datum.host.formula_errors` and `datum.host.risky_patterns`, as the check of its answers
+  is, so a form the host accepts under `warn` or `allow` can be printed. The day it prints for `today()` is the one in
+  `datum.host.time_zone`.
+- Spring Boot and FastAPI: a PDF prints a design system's or a plugin's field as the field it is based on (a
+  `gcds-checkbox` as a checkbox). It printed the bare value.
+
+### Security
+
+- Spring Boot and FastAPI check a design system's or a plugin's field (a `gcds-date`, a `gcds-checkbox`) as the field
+  it is based on. Both left the form's `kinds` map out of the check, so any answer to such a field was accepted: an
+  unticked required box, a date that is no date, a number out of range. Submissions these hosts wrongly accepted
+  before are now refused; forms without such fields are unaffected. The conformance suite holds every host to it
+  (CTX-07 against a live server, SUB-08 in `datum-host-check`): its fixture form has a new field, so install it again
+  before a run.
 
 ## [0.5.0] - 2026-12-21
 

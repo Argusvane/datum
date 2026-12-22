@@ -9,7 +9,7 @@ import tools.jackson.databind.node.ObjectNode;
  * catalog, and the data-sourced choices' labels resolved into {@code optionSnapshot} (the program never fetches).
  * The defaults give neither: the PDF then prints a
  * data-sourced choice by its value and every text in the definition's own words. A binding wires datum-forms'
- * {@code TranslationCatalogStore} and {@code DataSourceOptions.snapshotFor} here.
+ * {@code TranslationCatalogStore} and {@code DataSourceOptions} here.
  */
 public interface PdfDocumentSources {
 

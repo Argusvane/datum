@@ -10,6 +10,7 @@ import java.security.Principal;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
@@ -109,12 +110,28 @@ public final class DataSourceOptions {
     }
 
     /**
+     * The source each data-sourced component names, by component id: what turns a snapshot by source id into the PDF
+     * program's {@code optionSnapshot}, which is by component id.
+     */
+    public static Map<String, String> sourcesByComponent(JsonNode definition) {
+        Map<String, String> sources = new LinkedHashMap<>();
+        walk(definition, node -> {
+            String component = textOf(node.path("id"));
+            String source = textOf(node.path("configuration").path("data").path("sourceId"));
+            if (component != null && source != null && !source.isEmpty()) {
+                sources.putIfAbsent(component, source);
+            }
+        });
+        return sources;
+    }
+
+    /**
      * The options of the data sources a definition names, by source id: the
      * {@code optionSnapshot}, as the principal may see them.
      *
      * <p>For validation the kernel holds each choice answer to its source's entry and leaves a source the
      * snapshot lacks unchecked. So a source whose {@code validatesAnswers} is off is left out
-     * ({@link #withAnswersFree} marks its choices instead), a source the provider lacks is left out, and every
+     * ({@link #forValidation} marks its choices instead), a source the provider lacks is left out, and every
      * other one is given, an empty list when it allows none of the answers. Given the answers, a source is
      * asked through {@code allowed()}, afresh for the person submitting, about every text the answers hold
      * under the keys its choices store (see {@link #candidateTexts}); its entry holds exactly the answers it
@@ -130,6 +147,17 @@ public final class DataSourceOptions {
      */
     public ObjectNode snapshotFor(
             JsonNode definition, Principal principal, boolean forValidation, ObjectNode answers, String locale) {
+        return snapshot(definition, principal, forValidation, answers, locale, new LinkedHashSet<>());
+    }
+
+    /** {@link #snapshotFor}, with the sources set to not validate answers added to {@code free}. */
+    private ObjectNode snapshot(
+            JsonNode definition,
+            Principal principal,
+            boolean forValidation,
+            ObjectNode answers,
+            String locale,
+            Set<String> free) {
         ObjectNode snapshot = JsonNodeFactory.instance.objectNode();
         if (provider == null) {
             return snapshot;
@@ -140,8 +168,11 @@ public final class DataSourceOptions {
         Instant deadline = Instant.now().plus(timeout);
         for (String id : sourceIds(definition)) {
             try {
-                if (!guarded(id, () -> provider.exists(id), deadline)
-                        || (forValidation && !guarded(id, () -> provider.validatesAnswers(id), deadline))) {
+                if (!guarded(id, () -> provider.exists(id), deadline)) {
+                    continue;
+                }
+                if (forValidation && !guarded(id, () -> provider.validatesAnswers(id), deadline)) {
+                    free.add(id);
                     continue;
                 }
                 if (forValidation && answers != null) {
@@ -177,26 +208,33 @@ public final class DataSourceOptions {
     }
 
     /**
-     * A copy of a definition whose free-answer sources are marked as such: a choice that names a source set to
-     * not validate answers gets {@code configuration.data.answersFree = true}, so the
-     * kernel skips the option check. A source the provider lacks is left unmarked, so its answers are refused
-     * rather than let through.
+     * What a run that judges answers is given of a definition's data sources.
+     *
+     * @param definition the definition with its free-answer sources marked: the one asked about when nothing is to
+     *     be marked or removed, else a copy
+     * @param snapshot the {@code optionSnapshot} of every other source ({@link #snapshotFor})
+     */
+    public record ForValidation(ObjectNode definition, ObjectNode snapshot) {}
+
+    /**
+     * A definition and its option snapshot for a run that judges answers, each source asked once, all under one
+     * deadline. A choice that names a source set to not validate answers gets
+     * {@code configuration.data.answersFree = true}, so the kernel skips the option check. A source the provider lacks
+     * is left unmarked, so its answers are refused rather than let through.
      *
      * <p>The mark is the host's alone: an {@code answersFree} an author wrote anywhere
      * in the definition is removed, so the builder's switch changes nothing here.
      *
-     * @return the definition itself when nothing is to be marked or removed, else a copy
+     * @throws DataSourceUnavailableException when a source could not answer; a {@link DatumException} a provider throws
+     *     on purpose goes on unchanged
      */
-    public ObjectNode withAnswersFree(ObjectNode definition) {
+    public ForValidation forValidation(ObjectNode definition, Principal principal, ObjectNode answers, String locale) {
         Set<String> free = new LinkedHashSet<>();
-        if (provider != null) {
-            for (String id : sourceIds(definition)) {
-                if (guarded(id, () -> provider.exists(id), null)
-                        && !guarded(id, () -> provider.validatesAnswers(id), null)) {
-                    free.add(id);
-                }
-            }
-        }
+        ObjectNode snapshot = snapshot(definition, principal, true, answers, locale, free);
+        return new ForValidation(withAnswersFree(definition, free), snapshot);
+    }
+
+    private static ObjectNode withAnswersFree(ObjectNode definition, Set<String> free) {
         if (free.isEmpty() && !writesAnswersFree(definition)) {
             return definition;
         }

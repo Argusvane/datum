@@ -11,6 +11,7 @@ available > the receiver's dry run in PDF mode (`pdf_check`) > customizers > ker
 import dataclasses
 import logging
 from collections.abc import Callable, Mapping
+from datetime import UTC, datetime
 from typing import Any, cast
 
 import pytest
@@ -67,6 +68,19 @@ def test_the_program_is_asked_for_the_form_the_answers_and_the_locale_with_the_c
     assert request["env"]["documentId"]
     assert request["env"]["createdAt"]
     assert "layoutId" not in request
+
+
+def test_a_print_carries_the_hosts_formula_words_and_its_day_as_the_validation_run_does() -> None:
+    late = datetime(2026, 1, 1, 20, 0, tzinfo=UTC)
+    host = {"formula_errors": "warn", "risky_patterns": "allow", "time_zone": "Asia/Tokyo"}
+    with started_pdf({**NO_SEAL, "host": host}, now=lambda: late) as rig:
+        printed(rig.render())
+        printed(rig.render_submission())
+        requests = rig.runtime.requests("document")
+    assert len(requests) == 2
+    for request in requests:
+        assert (request["today"], request["formulaErrors"], request["riskyPatterns"]) == ("2026-01-02", "warn", "allow")
+        assert request["env"]["createdAt"].startswith("2026-01-01T20:00:00")
 
 
 def test_a_named_layout_is_sent_as_layout_id() -> None:
