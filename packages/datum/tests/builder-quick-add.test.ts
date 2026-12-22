@@ -84,6 +84,20 @@ describe("the quick add's +", () => {
 });
 
 describe("the quick add's card", () => {
+  it("reads the host's words for its texts, which load with the card, and English for a key the host leaves out", async () => {
+    const element = await mount();
+    element.textCatalog = {
+      fr: { "canvas.quickAdd.dialog": "Ajouter un composant", "canvas.quickAdd.filter": "Filtrer les composants" }
+    };
+    element.textLocale = "fr";
+    const opened = await open(element, "country");
+    expect(opened.getAttribute("aria-label")).toBe("Ajouter un composant");
+    expect(opened.querySelector<HTMLInputElement>("[data-quick-add-filter]")!.placeholder).toBe(
+      "Filtrer les composants…"
+    );
+    expect(opened.querySelector(".quick-add-where")!.textContent).toBe("Goes after Country");
+  });
+
   it("offers the common types that fit, says where the new one goes, and adds it straight after", async () => {
     const element = await mount();
     const opened = await open(element, "country");

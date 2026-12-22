@@ -17,6 +17,8 @@ release across npm, Maven Central and PyPI. 0.1.0, 0.2.0, 0.3.0, 0.4.0 and 0.5.0
   and its core, 0.4 KB off `datum-form.js` and its core).
 - Builder: it loads less up front: the options, messages and larger-text editors load when first opened (about
   7.4 KB gzip off `datum-builder.js` and its core). A host hears a `datum-error` (`file.unavailable`) when they do not load.
+- Builder: it loads less up front: the texts only the Header & footer panel, the PDF and Journeys modes and the quick add
+  use load with them (about 2.9 KB gzip off `datum-builder.js` and its core). Their keys are unchanged.
 
 ### Fixed
 

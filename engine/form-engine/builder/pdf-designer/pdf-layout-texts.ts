@@ -35,7 +35,8 @@ import { pdfFillTextAddress, pdfLayoutTextAddress, pdfNodeTextAddress } from "..
 import type { PdfConfiguration, PdfLayoutDocument } from "../../core/schema/pdf-layout.js";
 import type { ComponentNode } from "../../core/schema/types.js";
 import { collectNodes, findNode, walkNodes } from "../../core/tree/walk.js";
-import { builderText, type BuilderTextKey, type BuilderTextOptions } from "../logic/builder-texts.js";
+import type { BuilderTextKey, BuilderTextOptions } from "../logic/builder-texts.js";
+import { builderText } from "./pdf-mode-texts-en.js";
 import type { TranslatableText } from "../controller/builder-controller.js";
 import type { RenamedTextId } from "../controller/translation-rules.js";
 import type { BuilderCommand } from "../history/command-history.js";

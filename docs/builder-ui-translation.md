@@ -135,8 +135,9 @@ off for a form").
   builder needs at once.
 - Each lazily loaded area has its own English table beside its code, named
   `*-texts-en.ts` under `engine/form-engine/builder/` (Data, Languages, Print, Logic, Journeys,
-  PDF designer, Overview, Palette, Formula, Try it). They load with the area, which keeps the
-  main bundle small.
+  PDF designer, PDF mode, Overview, Palette, Formula, Try it, the Header & footer panel, the
+  canvas's quick add). They load with the area, which keeps the main bundle small. A key keeps
+  its name when its English moves to another table, so a host's catalog keeps working.
 
 For a host, none of this matters: `textCatalog` is **one flat map per locale** covering every
 key from every table.

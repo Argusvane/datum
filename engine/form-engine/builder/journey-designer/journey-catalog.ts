@@ -31,7 +31,8 @@ import { kernelStructureLimits, kernelStructureMessage } from "../../core/expres
 import { fitsComponentIdGrammar } from "../../core/tree/component-id.js";
 import { isPrototypeName } from "../../core/tree/prototype-names.js";
 import { readPropertyPath } from "../../core/tree/property-path.js";
-import { builderText, type BuilderTextKey, type BuilderTextOptions } from "../logic/builder-texts.js";
+import type { BuilderTextKey, BuilderTextOptions } from "../logic/builder-texts.js";
+import { builderText } from "./journey-mode-texts-en.js";
 import { asRecord, isRecord } from "../../core/util/values.js";
 
 /** What the form opens as when the host does not say: its default journey, or the whole form. */

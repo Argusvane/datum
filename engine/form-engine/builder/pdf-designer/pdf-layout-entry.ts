@@ -10,12 +10,8 @@ import type { PdfTemplateFieldInfo, PdfTemplateInfo } from "../../render/pdf/pdf
 import type { PdfPageRasterizer } from "../../render/pdf/pdf-pages.js";
 import type { BuilderController, BuilderControllerOptions } from "../controller/builder-controller.js";
 import { collectIds } from "../controller/controller-tree-shape.js";
-import {
-  builderPlural,
-  builderText,
-  type BuilderTextCatalog,
-  type BuilderTextOptions
-} from "../logic/builder-texts.js";
+import type { BuilderTextCatalog, BuilderTextOptions } from "../logic/builder-texts.js";
+import { builderPlural, builderText } from "./pdf-mode-texts-en.js";
 import type { PdfDesigner } from "./pdf-designer.js";
 import type { PdfDesignerModule } from "./pdf-designer-loader.js";
 import type { PdfTemplateDesigner } from "./pdf-template-designer.js";

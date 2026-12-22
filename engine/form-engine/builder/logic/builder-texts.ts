@@ -16,7 +16,9 @@
 /**
  * The shell chrome's words (the activity strip, the Outline, Components, Variables, Settings,
  * View, Header and footer panels, the Data and Languages surfaces), kept in one block of their
- * own and spread into the catalog below. English only here; a host adds its locales.
+ * own and spread into the catalog below. English only here; a host adds its locales. The Header
+ * & footer panel's own words load with that panel, in `chrome/chrome-texts-en.ts`; the part type
+ * names stay here, since the eager header and footer summary (`shared/markup.ts`) reads them too.
  */
 const SHELL_EN = {
   "shell.panel.form.label": "Form settings",
@@ -206,30 +208,6 @@ const SHELL_EN = {
   "variables.collection.title": "In {label}",
   "variables.collection.note.placeholders": "Inside a repeat or a table bound to this section",
   "variables.collection.note.entry": "Inside an entry of this section",
-  "chrome.title": "Header & footer",
-  "chrome.tablist": "Header and footer",
-  "chrome.tab.parts": "Parts",
-  "chrome.more": "More",
-  "chrome.viewJson": "View JSON",
-  "chrome.json.label": "Header and footer JSON (read only)",
-  "chrome.hint":
-    "What the form shows above and below its fields, each part on a row of its own, in this order; a group puts its parts side by side. Texts are in the default language — their translations are in Languages. The application showing the form may add parts of its own after these.",
-  "chrome.notPrimary": "The header and footer belong to the form. Open the form's tab to edit them.",
-  "chrome.region.header": "Header",
-  "chrome.region.footer": "Footer",
-  "chrome.empty.header": "Nothing in the header yet. Add a part below.",
-  "chrome.empty.footer": "Nothing in the footer yet. Add a part below.",
-  "chrome.group.empty": "Nothing in this group yet.",
-  "chrome.add.type": "Type of part to add",
-  "chrome.add.typeGroup": "Type of part to add to the group",
-  "chrome.add.button": "Add part",
-  "chrome.add.group": "Add to group",
-  "chrome.move.upLabel": "Move part {n} up",
-  "chrome.move.up": "Move up",
-  "chrome.move.downLabel": "Move part {n} down",
-  "chrome.move.down": "Move down",
-  "chrome.remove.label": "Remove part {n}",
-  "chrome.remove": "Remove",
   "chrome.partType.form-title": "Form title",
   "chrome.partType.form-description": "Form description",
   "chrome.partType.heading": "Heading",
@@ -237,41 +215,7 @@ const SHELL_EN = {
   "chrome.partType.html": "HTML",
   "chrome.partType.image": "Image",
   "chrome.partType.language-switcher": "Language switcher",
-  "chrome.partType.group": "Group (parts side by side)",
-  "chrome.field.part": "Part",
-  "chrome.field.place": "Place",
-  "chrome.field.label": "Label (default: Language)",
-  "chrome.field.hideLabel": "Hide the label (keep it for screen readers)",
-  "chrome.field.src": "Image URL",
-  "chrome.field.src.placeholder": "https://… or /logo.svg",
-  "chrome.field.alt": "Alternative text",
-  "chrome.field.href": "Link (optional)",
-  "chrome.field.width": "Width (px)",
-  "chrome.field.height": "Height (px)",
-  "chrome.field.text": "Text",
-  "chrome.field.html": "HTML (links, lists and emphasis are kept; scripts are not)",
-  "chrome.field.html.label": "HTML",
-  "chrome.field.level": "Level",
-  "chrome.field.spread": "Spread",
-  "chrome.field.lineUp": "Line up",
-  "chrome.field.description": "The description from Form settings.",
-  "chrome.choice.default": "Default",
-  "chrome.choice.start": "Start",
-  "chrome.choice.center": "Center",
-  "chrome.choice.end": "End",
-  "chrome.choice.levelDefault": "Default (h{level})",
-  "chrome.choice.spaceBetween": "Space between",
-  "chrome.choice.justifyDefault": "Default (space between)",
-  "chrome.choice.middleDefault": "Default (middle)",
-  "chrome.choice.top": "Top",
-  "chrome.choice.middle": "Middle",
-  "chrome.choice.bottom": "Bottom",
-  "chrome.notApplied": "Not applied",
-  "chrome.problems.title": "Open the Form panel at the problem",
-  "chrome.problems.one": "{count} problem",
-  "chrome.problems.other": "{count} problems",
-  "chrome.discard": "Discard",
-  "chrome.apply": "Apply"
+  "chrome.partType.group": "Group (parts side by side)"
 } as const;
 
 const EN = {
@@ -485,58 +429,6 @@ const EN = {
   "snippet.blank.number": "N",
   "snippet.blank.a": "a",
   "snippet.blank.b": "b",
-  // Journeys
-  "journey.designer.ui.when-the-server-cannot-be-reached": "When the server cannot be reached",
-  "journey.designer.ui.journey-name": "Journey name",
-  "journey.designer.ui.what-the-journey-picker-and-this-builder-s-list-ca":
-    "What the journey picker and this builder's list call it. Renaming keeps the journey's id.",
-  "journey.designer.ui.back-button": "Back button",
-  "journey.designer.ui.continue-button": "Continue button",
-  "journey.designer.ui.submit-button-the-last-page": "Submit button (the last step)",
-  "journey.designer.ui.page-count-caption": "Step count caption",
-  "journey.designer.ui.write-n-and-total-where-the-numbers-go": "Write {{n}} and {{total}} where the numbers go.",
-  "journey.designer.ui.while-the-server-checks": "While the server checks",
-  "journey.designer.ui.title": "Title",
-  "journey.designer.ui.the-page-s-heading-blank-its-first-question-s-labe":
-    "The step's heading. Blank: its first question's label.",
-  "journey.designer.ui.description": "Description",
-  "journey.designer.ui.submit-button": "Submit button",
-  "journey.designer.grid.label": "Label",
-  "journey.designer.grid.journey": "Journey “{name}”",
-  "journey.designer.grid.page": "{name} · Step {number} · {title}",
-  "journey.designer.grid.reviewRow": "Check answers row: {field}",
-  "journey.mode.view.group": "What the canvas shows",
-  "journey.mode.opensAs.label": "The form opens as",
-  "journey.mode.opensAs.whole": "The whole form",
-  "journey.mode.opensAs.rowLabel": "Opens as",
-  "journey.mode.opensAs.description":
-    "What the form opens as where the host names nothing; choosing a journey makes it the default. Whichever it is, any journey saved here is accepted by the server as a way to submit.",
-  "journey.mode.opensAs.default": "Default: {name}.",
-  "journey.mode.opensAs.open": "Open the journeys",
-  "journey.mode.view.map": "Map",
-  "journey.mode.view.mapTitle": "See every way a person can move through the steps",
-  "journey.mode.view.mapLoading": "Drawing the map…",
-  "journey.mode.view.step": "Step",
-  "journey.mode.view.stepTitle": "Edit one step as the person sees it: its fields, heading and buttons",
-  // Other texts
-  "dataModel.gen.noEntries": "Nothing on the form holds the entries of {path}.",
-  "dataModel.gen.noContainer": "No container on the form stands for {path}, so there is nowhere to put it.",
-  "dataModel.gen.notObject": "The form holds {path} as something other than an object.",
-  "dataModel.gen.nowhere": "Nowhere to put it.",
-  "dataModel.gen.nothingBuilt": "Nothing can be built for it.",
-  // Language lifecycle
-  "languages.pdf.group": "PDF layout · {name}",
-  "languages.pdf.name": "Layout name",
-  "languages.pdf.title": "Document title",
-  "languages.pdf.attachment": "Attachment description",
-  "languages.pdf.reason": "Signature reason",
-  "languages.pdf.heading": "Heading",
-  "languages.pdf.text": "Text",
-  "languages.pdf.fieldLabel": "Label override",
-  "languages.pdf.emptyText": "Text when empty",
-  "languages.pdf.alt": "Alternative text",
-  "languages.pdf.caption": "Signature caption",
-  "languages.pdf.fill": "Text filled into {name}",
   "shell.bar.undo": "Undo",
   "shell.bar.undo.tip": "Undo (Cmd/Ctrl+Z)",
   "shell.bar.redo": "Redo",
@@ -790,12 +682,6 @@ const EN = {
   "canvas.dragTitle": "Drag to move",
   "canvas.quickAdd.addAfter": "Add after {name}",
   "canvas.quickAdd.addBefore": "Add before {name}",
-  "canvas.quickAdd.dialog": "Add a component",
-  "canvas.quickAdd.filter": "Filter components",
-  "canvas.quickAdd.none": "No component that fits here matches.",
-  "canvas.quickAdd.all": "All components",
-  "canvas.quickAdd.after": "Goes after {name}",
-  "canvas.quickAdd.before": "Goes before {name}",
   "canvas.dropRoot": "Drop components here to build the form.",
   "canvas.drop": "Drop components here.",
   "tree.hidden": "hidden",
@@ -1095,16 +981,6 @@ const EN = {
     "Checked only in the browser: a server checking the submission has no {path}, so it does not hold this component to the rule.",
   "rules.note.neverWorked":
     "Never worked out: this component holds no data of its own, so there is nowhere to put the result. Turn it off.",
-  "pdf.bar.suggest": "Suggest mappings",
-  "pdf.bar.suggest.title": "Fill every unmapped field whose name matches a form component's id or label",
-  "pdf.bar.createFields": "Create form fields",
-  "pdf.bar.createFields.title": "Add a form field for every PDF field nothing fills, and fill the PDF field from it",
-  "pdf.bar.preview": "Preview PDF",
-  "pdf.bar.rendering": "Rendering…",
-  "pdf.bar.preview.noExecutor": "No PDF executor is available",
-  "pdf.bar.preview.layout": "Render this layout with the answers in Try it now (none once Try it has ended)",
-  "pdf.bar.preview.derived":
-    "Render the PDF printed without a layout, with the answers in Try it now (none once Try it has ended)",
   "pdf.newName.blank": "Blank layout",
   "pdf.newName.custom": "Custom layout",
   "pdf.newName.paper": "Paper form",
@@ -1113,61 +989,9 @@ const EN = {
   "pdf.add.error.heavy":
     '"{name}" ({size}) would make this form {total}. A form opens only up to {limit}, so it could be saved here and never opened again. Nothing was changed. Use a smaller PDF, or have your host offer this one as a template to choose from.',
   "pdf.copyName": "{name} (copy)",
-  "pdf.badge.conditional": "Conditional",
-  "pdf.settings.label": "Layout",
-  "pdf.order.label": "Which layout prints",
-  "pdf.order.open": "Open the PDF layouts",
-  "pdf.tryIt.derived": "PDF · derived from the form",
-  "pdf.paper.custom": "Custom",
-  "pdf.paper.landscape": "{size} landscape",
-  "pdf.provenance.uploaded": "uploaded; travels with the form",
-  "pdf.provenance.host": "provided by the host",
-  "pdf.unusable.one":
-    "{count} PDF layout in the definition is unusable and was left out; saving the form now removes it. {list}",
-  "pdf.unusable.other":
-    "{count} PDF layouts in the definition are unusable and were left out; saving the form now removes them. {list}",
-  "pdf.status.inspecting": "Inspecting the template…",
-  "pdf.status.waiting": "{name} ({provenance}) — waiting for the PDF executor to read its fields.",
-  "pdf.status.failed": "{name} ({provenance}) — {problem}",
-  "pdf.summary.lead": "{name} ({provenance}) · ",
-  "pdf.summary.pages.one": "{count} page",
-  "pdf.summary.pages.other": "{count} pages",
-  "pdf.summary.noFields": "no form fields on {pages} — draw areas on the pages to place answers",
-  "pdf.summary.fields.one": "{count} field on {pages} · areas can be drawn on the pages",
-  "pdf.summary.fields.other": "{count} fields on {pages} · areas can be drawn on the pages",
-  "pdf.summary.unplaced.one": " · {count} field has no page position and is not drawn on the pages",
-  "pdf.summary.unplaced.other": " · {count} fields have no page position and are not drawn on the pages",
-  "pdf.summary.xfa": " · XFA present (removed on fill)",
-  "pdf.summary.encrypted": " · encrypted",
-  "pdf.summary.scripts": " · This PDF carries scripts; they are kept and run only in the viewer",
-  "pdf.summary.pdfa": " · PDF/A-{level}",
-  "pdf.summary.notPdfa": " · not PDF/A",
-  "pdf.fill.noForm": "There is no populated form with fields to build from.",
-  "pdf.fill.formUnsaved": "The Form tab has unsaved edits to {id}: save or discard them there, then create the fields.",
-  "pdf.fill.layoutUnsaved": "This layout has unsaved edits: save or discard them, then create the fields.",
-  "pdf.fill.layoutUnsavedNamed": "This layout has unsaved edits to {id}: save or discard them, then create the fields.",
-  "pdf.fill.holding": "the Form tab is holding unsaved edits",
-  "pdf.fill.refused": "No form fields were created: {reason}.",
-  "pdf.fill.refusedDefault": "the form refused them",
-  "pdf.fill.nothingLeft": "Nothing to create. Left out: {list}.",
-  "pdf.fill.nothingAll": "Nothing to create: every field of this PDF is filled already.",
-  "pdf.fill.formFields.one": "{count} form field",
-  "pdf.fill.formFields.other": "{count} form fields",
-  "pdf.fill.pdfFields.one": "{count} PDF field",
-  "pdf.fill.pdfFields.other": "{count} PDF fields",
-  "pdf.fill.had": ", {count} of them from fields the form had",
-  "pdf.fill.left": " Left out: {list}.",
   "pdf.fill.more": "{count} more",
-  "pdf.fill.done":
-    "Added {added} and filled {filled}{had}.{left} Undo here takes the filling back; undo on the Form tab takes the fields back.",
   "pdf.rename.unparsed":
-    "A formula in {layout} ({where}) still names {from}, now {to}, but does not parse, so it was left as written: {formula}",
-  "pdf.empty.title": "No PDF layouts",
-  "pdf.empty.body":
-    "A layout sets how the form prints: a document built from the form and arranged here, or an existing PDF filled from the answers. Several layouts can be chosen between by the answers.",
-  "pdf.empty.hint":
-    "Until there is one, a PDF of this form is printed from the form as it stands; nothing is written into the definition for it. Preview PDF shows that one.",
-  "pdf.empty.add": "New layout…"
+    "A formula in {layout} ({where}) still names {from}, now {to}, but does not parse, so it was left as written: {formula}"
 } as const;
 
 /** The keys of the core table, the ones eager code may name. */
@@ -1195,6 +1019,10 @@ export type BuilderTextKey =
   | keyof typeof import("../pdf-designer/pdf-texts-en.js").PDF_EN
   | keyof typeof import("../drag-drop/move-texts-en.js").MOVE_EN
   | keyof typeof import("../web-component/panels/inspector-dialogs-texts-en.js").INSPECTOR_DIALOGS_EN
+  | keyof typeof import("../chrome/chrome-texts-en.js").CHROME_EN
+  | keyof typeof import("../pdf-designer/pdf-mode-texts-en.js").PDF_MODE_EN
+  | keyof typeof import("../journey-designer/journey-mode-texts-en.js").JOURNEY_MODE_EN
+  | keyof typeof import("../web-component/panels/quick-add-texts-en.js").QUICK_ADD_EN
   | keyof typeof import("../form-tests/tests-texts-en.js").TESTS_EN
   | keyof typeof import("../form-tests/tests-panel-texts-en.js").TESTS_PANEL_EN
   | keyof typeof import("../form-tests/tests-editor-texts-en.js").TESTS_EDITOR_EN

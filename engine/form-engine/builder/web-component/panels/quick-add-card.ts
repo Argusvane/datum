@@ -20,6 +20,7 @@ import { rootStyleMarkup } from "../../../render/web-component/root-styles.js";
 import { esc, paletteIconHtml } from "../shared/markup.js";
 import { readingOrder } from "./canvas-selection.js";
 import type { CanvasInternals } from "./canvas-shared.js";
+import { areaWords } from "./quick-add-texts-en.js";
 
 /** The types the card shows before anything is typed, most used first: the ones that fit, in this order. */
 export const QUICK_ADD_ORDER: readonly string[] = [
@@ -173,14 +174,15 @@ function openQuickAdd(
   if (!pane || !controller) {
     return;
   }
-  const t = (key: Parameters<typeof canvas.words.text>[0], params?: Record<string, string | number>): string =>
-    esc(canvas.words.text(key, params));
+  const words = areaWords(canvas.words);
+  const t = (key: Parameters<typeof words.text>[0], params?: Record<string, string | number>): string =>
+    esc(words.text(key, params));
   const name = readingOrder(controller.canvasTreeView()).find((entry) => entry.id === at.id)?.label || at.id;
   const card = document.createElement("div");
   card.className = "quick-add";
   card.dataset.quickAdd = "";
   card.setAttribute("role", "dialog");
-  card.setAttribute("aria-label", canvas.words.text("canvas.quickAdd.dialog"));
+  card.setAttribute("aria-label", words.text("canvas.quickAdd.dialog"));
   card.innerHTML = `${rootStyleMarkup(canvas.root, "quick-add", QUICK_ADD_STYLES)}<input type="search" class="quick-add-filter" data-quick-add-filter aria-label="${t("canvas.quickAdd.filter")}" placeholder="${t("canvas.quickAdd.filter")}…" autocomplete="off" spellcheck="false">
     <div class="quick-add-grid" role="group" aria-label="${t("canvas.quickAdd.dialog")}" data-quick-add-list></div>
     <p class="quick-add-none" data-quick-add-none hidden>${t("canvas.quickAdd.none")}</p>

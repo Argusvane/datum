@@ -24,6 +24,10 @@ import { TRY_EN } from "../form-engine/builder/try-it/try-texts-en.js";
 import { PDF_EN } from "../form-engine/builder/pdf-designer/pdf-texts-en.js";
 import { MOVE_EN } from "../form-engine/builder/drag-drop/move-texts-en.js";
 import { INSPECTOR_DIALOGS_EN } from "../form-engine/builder/web-component/panels/inspector-dialogs-texts-en.js";
+import { CHROME_EN } from "../form-engine/builder/chrome/chrome-texts-en.js";
+import { PDF_MODE_EN } from "../form-engine/builder/pdf-designer/pdf-mode-texts-en.js";
+import { JOURNEY_MODE_EN } from "../form-engine/builder/journey-designer/journey-mode-texts-en.js";
+import { QUICK_ADD_EN } from "../form-engine/builder/web-component/panels/quick-add-texts-en.js";
 import { AGENT_EN } from "../form-engine/builder/web-component/shared/agent-texts-en.js";
 
 export const ALL_BUILDER_TABLES: readonly Record<string, string>[] = [
@@ -42,6 +46,10 @@ export const ALL_BUILDER_TABLES: readonly Record<string, string>[] = [
   PDF_EN,
   MOVE_EN,
   INSPECTOR_DIALOGS_EN,
+  CHROME_EN,
+  PDF_MODE_EN,
+  JOURNEY_MODE_EN,
+  QUICK_ADD_EN,
   AGENT_EN
 ];
 

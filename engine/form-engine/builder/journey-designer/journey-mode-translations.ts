@@ -32,7 +32,8 @@ import {
 import type { ComponentNode } from "../../core/schema/types.js";
 import type { RenamedTextId } from "../controller/translation-rules.js";
 import type { TranslatableText } from "../controller/builder-controller.js";
-import { builderText, type BuilderTextOptions } from "../logic/builder-texts.js";
+import type { BuilderTextOptions } from "../logic/builder-texts.js";
+import { builderText } from "./journey-mode-texts-en.js";
 import { formTranslationsOf, ownNodeIdsOf, rewriteFormTranslations } from "./journey-texts.js";
 import { journeyLabel, journeyLabelText, type JourneyTextRow, journeyTranslatableTexts } from "./journey-catalog.js";
 import { asRecord, isRecord } from "../../core/util/values.js";

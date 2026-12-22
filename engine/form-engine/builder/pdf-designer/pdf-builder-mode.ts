@@ -61,13 +61,8 @@ import {
 } from "../../core/localization/locale-documents.js";
 import type { BuilderCommand } from "../history/command-history.js";
 import type { ValuePathMove } from "../formula/rename.js";
-import {
-  builderPlural,
-  builderText,
-  type BuilderTextCatalog,
-  type BuilderTextKey,
-  type BuilderTextOptions
-} from "../logic/builder-texts.js";
+import type { BuilderTextCatalog, BuilderTextKey, BuilderTextOptions } from "../logic/builder-texts.js";
+import { builderPlural, builderText } from "./pdf-mode-texts-en.js";
 import {
   formTranslationsOf,
   layoutTextChanges,

@@ -130,12 +130,8 @@ import type {
   BuilderPrintSession
 } from "../web-component/shell/builder-modes.js";
 import { holdsFocus } from "../web-component/shared/focus-key.js";
-import {
-  builderText,
-  type BuilderTextCatalog,
-  type BuilderTextKey,
-  type BuilderTextOptions
-} from "../logic/builder-texts.js";
+import type { BuilderTextCatalog, BuilderTextKey, BuilderTextOptions } from "../logic/builder-texts.js";
+import { builderText } from "./journey-mode-texts-en.js";
 import { registerLogicJourneyHost } from "../logic/logic-journey-host.js";
 import { appliedStep, formStepsOnPage } from "../history/form-steps-on-page.js";
 import { formTranslationsOf, rewriteFormTranslations, setJourneyDefaults } from "./journey-texts.js";
