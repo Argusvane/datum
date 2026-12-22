@@ -156,6 +156,24 @@ public interface SubmissionsContract extends HostContract {
                 .isEqualTo(400);
     }
 
+    /**
+     * The fixture's {@code born} is a {@code gcds-date}, a type only the definition's {@code kinds} map gives a base (a
+     * date): a host that leaves the map out of the run accepts any text there.
+     */
+    @Test
+    @Order(1108)
+    default void aTypeTheDefinitionMapsIsCheckedAsItsBase() {
+        ObjectNode values = TckFixtures.controlValues("CTL-01");
+        values.put("born", "not a date");
+        Reply refused = submit(delivered(TckFixtures.envelope(TckFixtures.VERSION, values)));
+        assertThat(refused.status()).as(refused.toString()).isEqualTo(422);
+        assertThat(codes(refused.json().path("errors"))).containsExactly("date@born");
+
+        values.put("born", "1990-05-01");
+        Reply accepted = submit(delivered(TckFixtures.envelope(TckFixtures.VERSION, values)));
+        assertThat(accepted.status()).as(accepted.toString()).isEqualTo(200);
+    }
+
     @Test
     @Order(1104)
     default void aStaleVersionTheWrongTypeAndAHugeBodyAreRefusedBeforeTheKernelIsAsked() {

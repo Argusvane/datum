@@ -89,7 +89,7 @@ function stripSecret(value: unknown): unknown {
   return out;
 }
 
-/** The three rules of the fixture the golden controls exercise. */
+/** The three rules of the fixture the golden controls exercise, and its mapped date's. */
 function judge(values: Record<string, unknown>): { field: string; code: string }[] {
   const errors: { field: string; code: string }[] = [];
   const name = values["name"];
@@ -97,6 +97,9 @@ function judge(values: Record<string, unknown>): { field: string; code: string }
   else if (name.length > 40) errors.push({ field: "name", code: "maxLength" });
   if (typeof values["code"] !== "string" || !/^[A-Z]{2}\d{4}$/.test(values["code"] as string))
     errors.push({ field: "code", code: "pattern" });
+  const born = values["born"];
+  if (born !== undefined && !(typeof born === "string" && /^\d{4}-\d{2}-\d{2}$/.test(born)))
+    errors.push({ field: "born", code: "date" });
   return errors;
 }
 

@@ -11,17 +11,18 @@ form's own routes. This folder holds that form.
 The form is small on purpose: `name` (required, 40 characters), `code` (a pattern), an `addr`
 container with a required `city` and a `pick` select (`ok` / `fine`), a `tags` checkbox group
 (`x` / `y`), a `rows` collection with a required `sku` and a number `n`, a `risky` text with a
-backtracking pattern, a `doc` file field with a tiny size limit, and a `secret` field that is
+backtracking pattern, a `doc` file field with a tiny size limit, a `born` field of type `gcds-date`
+(the definition's `kinds` map reads it as a date; its `min` is 1900-01-01), and a `secret` field that is
 required when `name` equals `ZZSECRETZZ` by a `server-secret` rule. A journey `main` with one page
 lists every field; that page routes the name `STOPZZ` to a second page `stop` of kind `exit` (the
 JRN vectors submit it to prove an exit page cannot be skipped), and every other answer to the end. Nothing in it needs a data source, a plugin or per-host configuration.
 
-## Reinstall the fixture for the live JRN rows
+## Reinstall the fixture for the live CTX-07 and JRN rows
 
-The live JRN-01, JRN-03 and JRN-07 rows (`--endpoint`) judge the form installed on the server, not the copy in this folder. The fixture changed at vector set `2026.10.15-1` (journey `main` routes `STOPZZ` to the exit page `stop`), so every installation made before that must be removed and installed again (`datum-security-check fixture` prints the current definition; paste it over the form's JSON in the builder and save, or delete the form and redo the install below). Recognise a missing or stale fixture by the run:
+The live CTX-07, JRN-01, JRN-03 and JRN-07 rows (`--endpoint`) judge the form installed on the server, not the copy in this folder. The fixture changed at vector set `2026.10.15-1` (journey `main` routes `STOPZZ` to the exit page `stop`) and at `2026.12.22-1` (the `born` field and the `kinds` map), so every installation made before the last change must be removed and installed again (`datum-security-check fixture` prints the current definition; paste it over the form's JSON in the builder and save, or delete the form and redo the install below). Recognise a missing or stale fixture by the run:
 
 - **INCONCLUSIVE, exit code 3**, before any vector runs: the preflight prints the setting to fix, for example `the form has no journey "main" (journey.unknown): install the fixture form` or `HTTP 400 bad_document for a well-formed check: the form is probably not the fixture`. Nothing was judged; install the fixture and run again. (A 429 the server will not wait out, an unreachable server and an incomplete builder cleanup also exit 3; the report's `inconclusive` list says which.)
-- **FAIL, exit code 1**, from an old installation that still has a `main` journey: JRN-01 fails on the row `check-the-exit-answers-through-main` (the exit answer was accepted) and the JRN-07 omission rows follow. That is the fixture, not the host: reinstall, then judge the result.
+- **FAIL, exit code 1**, from an old installation that still has a `main` journey: JRN-01 fails on the row `check-the-exit-answers-through-main` (the exit answer was accepted) and the JRN-07 omission rows follow; one with no `born` field fails CTX-07, and `datum-host-check`'s SUB-08. That is the fixture, not the host: reinstall, then judge the result.
 
 The builder profile (`--builder`) installs its own suite form and does not need this; its cleanup deletes the form with its records, so a form left by an aborted run is removed by `datum-security-check builder-cleanup`.
 

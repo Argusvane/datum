@@ -326,6 +326,26 @@ export const EARLIER_ENDPOINT_SPECS: Record<string, EndpointSpec> = {
       ["null", null]
     ].map(([id, locale]) => row(id as string, [check({ locale: locale as Json })], judgedOrRefused))
   },
+  "CTX-07": {
+    note: "The fixture form's `kinds` map reads `born` as a date: a host that leaves the map out of the run accepts any text there.",
+    rows: [
+      row(
+        "below-the-min",
+        [check({ values: withValues({ born: "1800-01-01" }) })],
+        all(accepted(false), exactly("date.min@born"))
+      ),
+      row(
+        "an-impossible-date",
+        [check({ values: withValues({ born: "2026-13-45" }) })],
+        all(accepted(false), exactly("date@born"))
+      ),
+      row(
+        "a-date-inside-the-bounds",
+        [check({ values: withValues({ born: "1990-05-01" }) })],
+        all(accepted(true), exactly())
+      )
+    ]
+  },
 
   "CAN-06": {
     note: "Writes: one record lands in the fixture form. The digest the server stores must be the independent reference's digest of the delivered document.",

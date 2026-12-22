@@ -368,10 +368,8 @@ export const CONTEXT_VECTORS: Vector[] = [
         { path: "engine/tests/agent/component-kinds.test.ts" }
       ]
     },
-    fixture: {
-      definition: "base+patch",
-      patch: addComponents({ id: "born", type: "gcds-date", configuration: { label: "Born", min: "1900-01-01" } })
-    },
+    // The fixture form's `born`; its definition holds the same map, which a live host must send with the run.
+    fixture: { definition: "base" },
     input: run(flatValid({ born: "1800-01-01" }), { kinds: { "gcds-date": "date" } }),
     expect: all(accepted(false), { op: "codes", exactly: ["date.min@born"] }),
     variants: [
@@ -386,7 +384,7 @@ export const CONTEXT_VECTORS: Vector[] = [
         expect: accepted(true)
       }
     ],
-    applies: { program: RUNS, endpoint: false, parity: false }
+    applies: { program: RUNS, endpoint: RUNS, parity: false }
   }),
   vector({
     id: "CTX-08",
