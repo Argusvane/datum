@@ -8,13 +8,8 @@ import type { ComponentNode } from "../../core/schema/types.js";
 import type { BuilderController, InsertComponentsResult } from "../controller/builder-controller.js";
 import { collectIds } from "../controller/controller-tree-shape.js";
 import { hold } from "../held.js";
-import {
-  builderPlural,
-  builderText,
-  formatListText,
-  type BuilderTextKey,
-  type BuilderTextOptions
-} from "../logic/builder-texts.js";
+import type { BuilderTextKey, BuilderTextOptions } from "../logic/builder-texts.js";
+import { builderPlural, builderText, formatListText } from "./pdf-mode-texts-en.js";
 import type {
   CreateFormFieldsOptions,
   CreateFormFieldsResult,

@@ -43,6 +43,7 @@ import {
   type BuilderTextOptions
 } from "../logic/builder-texts.js";
 import { JOURNEY_EN, builderPlural, builderText } from "./journey-texts-en.js";
+import { JOURNEY_MODE_EN, builderText as journeyModeText } from "./journey-mode-texts-en.js";
 import { writtenPageId, type JourneyCheck, type JourneyPageEntry, type JourneyTreeIndex } from "./journey-checks.js";
 import {
   JOURNEY_CONTENT_SLOT,
@@ -587,7 +588,7 @@ function rootDefinition(context: JourneyFacesContext): ComponentDefinition {
         select(
           "journey-unavailable",
           "validation.onUnavailable",
-          builderText("journey.designer.ui.when-the-server-cannot-be-reached", undefined, wordsOf(context))
+          journeyModeText("journey.designer.ui.when-the-server-cannot-be-reached", undefined, wordsOf(context))
         ),
         select(
           "journey-end",
@@ -715,7 +716,7 @@ function pageDefinition(context: JourneyFacesContext, contentTypes: readonly str
         select(
           "page-unavailable",
           "validation.onUnavailable",
-          builderText("journey.designer.ui.when-the-server-cannot-be-reached", undefined, wordsOf(context))
+          journeyModeText("journey.designer.ui.when-the-server-cannot-be-reached", undefined, wordsOf(context))
         ),
         textField("page", "texts-continue", wordsOf(context)),
         textField("page", "texts-submit", wordsOf(context)),
@@ -865,6 +866,9 @@ export function journeyIdleDefinitions(): ComponentDefinition[] {
 /** `choices` with the stored value written out as its own entry, when it is one of `stated`. */
 /** A choice's label: a builder key of the catalog (the fixed choices are keyed), in the builder's words. */
 function choiceText(label: string, text: BuilderTextOptions): string {
+  if (label in JOURNEY_MODE_EN) {
+    return journeyModeText(label as BuilderTextKey, undefined, text);
+  }
   return label in JOURNEY_EN || label in BUILDER_TEXTS_EN
     ? builderText(label as BuilderTextKey, undefined, text)
     : label;

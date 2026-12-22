@@ -242,7 +242,13 @@ export const DATA_EN = {
   "dataModel.input.tooBig": "This is {kb} KB; up to {mb} MB is read.",
   "dataModel.input.notJson": "This is not valid JSON: {message}",
   "dataModel.input.formDefinition":
-    "This looks like a Datum form definition. Open on the builder's bar (Open form file) opens it as a form; here it is read as data."
+    "This looks like a Datum form definition. Open on the builder's bar (Open form file) opens it as a form; here it is read as data.",
+  // The answer schema generator's refusals (data-model/generate.ts).
+  "dataModel.gen.noEntries": "Nothing on the form holds the entries of {path}.",
+  "dataModel.gen.noContainer": "No container on the form stands for {path}, so there is nowhere to put it.",
+  "dataModel.gen.notObject": "The form holds {path} as something other than an object.",
+  "dataModel.gen.nowhere": "Nowhere to put it.",
+  "dataModel.gen.nothingBuilt": "Nothing can be built for it."
 } as const;
 
 export const { builderText, builderPlural, builderTemplateParts, formatListText, areaWords } =

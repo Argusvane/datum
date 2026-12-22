@@ -10,7 +10,8 @@ import type { RenderableRuntime } from "../../render/core/runtime-render-bridge.
 import type { RenderFormPdfResult } from "../../render/pdf/pdf-service.js";
 import { deepActiveElement } from "../deep-active-element.js";
 import { hold, holds } from "../held.js";
-import { builderText, type BuilderTextOptions } from "../logic/builder-texts.js";
+import type { BuilderTextOptions } from "../logic/builder-texts.js";
+import { builderText } from "./pdf-mode-texts-en.js";
 import { MODAL_INSET, followModalBox } from "../web-component/shared/modal-place.js";
 import type { PdfPreviewReport, PdfPreviewReportOptions } from "./pdf-builder-mode-types.js";
 import type { PdfDesignerModule } from "./pdf-designer-loader.js";

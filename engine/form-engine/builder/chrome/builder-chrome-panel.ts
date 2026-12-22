@@ -30,7 +30,8 @@ import {
 import { kernelMaxComponentDepth } from "../../core/expressions/compile.js";
 import { isSafeSegment } from "../../core/localization/translations.js";
 import { canDefineCustomElements } from "../../render/web-component/custom-element-base.js";
-import { BuilderWords, type BuilderTextKey } from "../logic/builder-texts.js";
+import type { BuilderTextKey, BuilderWords } from "../logic/builder-texts.js";
+import { areaWords } from "./chrome-texts-en.js";
 import {
   BuilderPanelElement,
   PANEL_TITLE_STYLES,
@@ -85,7 +86,7 @@ export const CHROME_PANEL_REGIONS: readonly FormChromeRegion[] = ["header", "foo
 type EventTargetLike = Partial<Pick<Element, "closest">>;
 
 /** English words, for the editor's pure functions when no panel hands its own. */
-const ENGLISH_WORDS = new BuilderWords();
+const ENGLISH_WORDS = areaWords();
 
 /** A part type's name in the builder's words (the editor's picker and each part's Part box). */
 function partTypeChoices(nested: boolean, w: BuilderWords): Array<{ value: FormChromePartType; label: string }> {
@@ -254,9 +255,11 @@ function chromePartRowHtml(
 export function chromeRegionEditorHtml(
   region: FormChromeRegion,
   parts: FormChromePart[],
-  w: BuilderWords = ENGLISH_WORDS,
+  given: BuilderWords = ENGLISH_WORDS,
   pointer?: ChromePointer
 ): string {
+  // The caller's words reading this panel's English too, whatever words it hands.
+  const w = areaWords(given);
   const rows =
     parts.length === 0
       ? `<p class="db-chrome-empty">${esc(w.text(region === "header" ? "chrome.empty.header" : "chrome.empty.footer"))}</p>`
@@ -424,6 +427,10 @@ const FOCUS_KEY_ATTRIBUTES = [
 ] as const;
 
 export class DatumBuilderChromePanelElement extends BuilderPanelElement {
+  constructor() {
+    super(areaWords());
+  }
+
   private bound = false;
   /** What the panel drew last, cheap to recompute, so a change elsewhere in the form costs no markup. */
   private stateKey: string | undefined;

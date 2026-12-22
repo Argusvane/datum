@@ -15,7 +15,7 @@ import { JOURNEY_EN } from "../../form-engine/builder/journey-designer/journey-t
 import { JOURNEY_MAP_EN } from "../../form-engine/builder/journey-map/journey-map-texts-en.js";
 import { JOURNEY_PREVIEW_EN } from "../../form-engine/builder/journey-designer/journey-preview-texts-en.js";
 import { JOURNEY_AUTHORING_EN } from "../../form-engine/builder/journey-designer/journey-authoring-texts-en.js";
-import { DATA_EN } from "../../form-engine/builder/data/data-texts-en.js";
+import { DATA_EN, builderText as dataText } from "../../form-engine/builder/data/data-texts-en.js";
 import { LANGUAGES_EN } from "../../form-engine/builder/languages/languages-texts-en.js";
 import { PRINT_EN } from "../../form-engine/builder/print/print-texts-en.js";
 import { LOGIC_EN } from "../../form-engine/builder/logic/logic-texts-en.js";
@@ -26,6 +26,20 @@ import { TRY_EN } from "../../form-engine/builder/try-it/try-texts-en.js";
 import { PDF_EN } from "../../form-engine/builder/pdf-designer/pdf-texts-en.js";
 import { MOVE_EN } from "../../form-engine/builder/drag-drop/move-texts-en.js";
 import { INSPECTOR_DIALOGS_EN } from "../../form-engine/builder/web-component/panels/inspector-dialogs-texts-en.js";
+import { CHROME_EN, areaWords as chromeWords } from "../../form-engine/builder/chrome/chrome-texts-en.js";
+import {
+  PDF_MODE_EN,
+  builderPlural as pdfModePlural,
+  builderText as pdfModeText
+} from "../../form-engine/builder/pdf-designer/pdf-mode-texts-en.js";
+import {
+  JOURNEY_MODE_EN,
+  builderText as journeyModeText
+} from "../../form-engine/builder/journey-designer/journey-mode-texts-en.js";
+import {
+  QUICK_ADD_EN,
+  areaWords as quickAddWords
+} from "../../form-engine/builder/web-component/panels/quick-add-texts-en.js";
 import { TESTS_EN } from "../../form-engine/builder/form-tests/tests-texts-en.js";
 import { TESTS_PANEL_EN } from "../../form-engine/builder/form-tests/tests-panel-texts-en.js";
 import { TESTS_EDITOR_EN } from "../../form-engine/builder/form-tests/tests-editor-texts-en.js";
@@ -51,6 +65,10 @@ const BUILDER_TEXTS_EN = {
   ...PDF_EN,
   ...MOVE_EN,
   ...INSPECTOR_DIALOGS_EN,
+  ...CHROME_EN,
+  ...PDF_MODE_EN,
+  ...JOURNEY_MODE_EN,
+  ...QUICK_ADD_EN,
   ...TESTS_EN,
   ...TESTS_PANEL_EN,
   ...TESTS_EDITOR_EN,
@@ -470,6 +488,10 @@ describe("the area tables (each lazy surface's English in its own chunk)", () =>
     "pdf-texts-en": PDF_EN,
     "move-texts-en": MOVE_EN,
     "inspector-dialogs-texts-en": INSPECTOR_DIALOGS_EN,
+    "chrome-texts-en": CHROME_EN,
+    "pdf-mode-texts-en": PDF_MODE_EN,
+    "journey-mode-texts-en": JOURNEY_MODE_EN,
+    "quick-add-texts-en": QUICK_ADD_EN,
     "tests-texts-en": TESTS_EN,
     "tests-panel-texts-en": TESTS_PANEL_EN,
     "tests-editor-texts-en": TESTS_EDITOR_EN,
@@ -541,6 +563,73 @@ describe("the area tables (each lazy surface's English in its own chunk)", () =>
         expect(present, `${file} names ${key}, which no table defines`).toBe(true);
       }
     }
+  });
+});
+
+describe("the words only a lazy surface reads (the Header & footer panel, the PDF and Journeys modes, the quick add)", () => {
+  // Keys that moved out of the core table, each with the table it now loads with.
+  const moved: Array<[string, Record<string, string>]> = [
+    ["chrome.title", CHROME_EN],
+    ["chrome.problems.other", CHROME_EN],
+    ["pdf.bar.preview", PDF_MODE_EN],
+    ["pdf.empty.add", PDF_MODE_EN],
+    ["languages.pdf.group", PDF_MODE_EN],
+    ["journey.designer.ui.journey-name", JOURNEY_MODE_EN],
+    ["journey.designer.grid.page", JOURNEY_MODE_EN],
+    ["journey.mode.view.map", JOURNEY_MODE_EN],
+    ["canvas.quickAdd.dialog", QUICK_ADD_EN],
+    ["dataModel.gen.nowhere", DATA_EN]
+  ];
+
+  it("keeps each out of the core table, under the same key in its surface's table", () => {
+    for (const [key, table] of moved) {
+      expect(key in CORE_TEXTS_EN, key).toBe(false);
+      expect(table[key], key).toBeTruthy();
+      expect(builderText(key as keyof typeof BUILDER_TEXTS_EN), key).toBe(table[key]);
+    }
+  });
+
+  it("keeps in the core table the words first-load code builds or words for these surfaces", () => {
+    // The header and footer summary names a part by its type.
+    expect(CORE_TEXTS_EN["chrome.partType.language-switcher"]).toBe("Language switcher");
+    expect("chrome.partType.group" in CHROME_EN).toBe(false);
+    // The inspector's Runs menu reads each choice's line as its label's key plus ".hint".
+    expect(CORE_TEXTS_EN["run.both.hint"]).toBe("Checked while filling and again when submitted");
+    expect("run.both.hint" in LOGIC_EN).toBe(false);
+    // The shared size check words the PDF mode's refusal of a heavy upload from the key it is handed.
+    expect(CORE_TEXTS_EN["pdf.add.error.heavy"]).toContain("Use a smaller PDF");
+    expect("pdf.add.error.heavy" in PDF_MODE_EN).toBe(false);
+  });
+
+  it("reads a host's override of a moved key through the lookup its surface reads with", () => {
+    const fr: BuilderTextCatalog = {
+      fr: {
+        "chrome.title": "En-tête et pied de page",
+        "pdf.bar.preview": "Aperçu PDF",
+        "pdf.unusable.one": "{count} modèle illisible",
+        "journey.designer.ui.journey-name": "Nom du parcours",
+        "journey.mode.view.map": "Carte",
+        "canvas.quickAdd.dialog": "Ajouter un composant",
+        "dataModel.gen.nowhere": "Nulle part où le mettre."
+      }
+    };
+    const options = { locale: "fr-CA", catalog: fr };
+    const words = (lookup: typeof chromeWords) => {
+      const own = lookup();
+      own.locale = "fr-CA";
+      own.catalog = fr;
+      return own;
+    };
+    expect(words(chromeWords).text("chrome.title")).toBe("En-tête et pied de page");
+    expect(words(chromeWords).text("chrome.apply")).toBe("Apply");
+    expect(pdfModeText("pdf.bar.preview", undefined, options)).toBe("Aperçu PDF");
+    expect(pdfModePlural("pdf.unusable", 1, undefined, options)).toBe("1 modèle illisible");
+    expect(journeyModeText("journey.designer.ui.journey-name", undefined, options)).toBe("Nom du parcours");
+    expect(journeyModeText("journey.mode.view.map", undefined, options)).toBe("Carte");
+    expect(words(quickAddWords).text("canvas.quickAdd.dialog")).toBe("Ajouter un composant");
+    expect(dataText("dataModel.gen.nowhere", undefined, options)).toBe("Nulle part où le mettre.");
+    // Without the host's words, each reads its English.
+    expect(pdfModeText("pdf.bar.preview")).toBe(PDF_MODE_EN["pdf.bar.preview"]);
   });
 });
 

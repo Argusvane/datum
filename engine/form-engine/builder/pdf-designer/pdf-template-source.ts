@@ -4,7 +4,8 @@
  * lives apart from the panels (`pdf-designer-panels.ts`) that load with the chunk.
  */
 import type { PdfTemplateSource } from "../../core/schema/pdf-layout.js";
-import { builderText, type BuilderTextOptions } from "../logic/builder-texts.js";
+import type { BuilderTextOptions } from "../logic/builder-texts.js";
+import { builderText } from "./pdf-mode-texts-en.js";
 import { embeddedBytesProblem, type DefinitionBudget } from "../definition-budget.js";
 
 export type { DefinitionBudget };

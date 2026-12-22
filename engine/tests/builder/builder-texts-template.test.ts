@@ -16,6 +16,11 @@ describe("builder texts template", () => {
     // So are the inspector dialogs', which load with those dialogs.
     expect(template.fr?.["optionsEditor.discard.keep"]).toBe("Keep editing");
     expect(template.fr?.["textEditor.done"]).toBe("Done");
+    // And those of the Header & footer panel, the PDF and Journeys modes and the quick add, which load with them.
+    expect(template.fr?.["chrome.title"]).toBe("Header & footer");
+    expect(template.fr?.["pdf.bar.preview"]).toBe("Preview PDF");
+    expect(template.fr?.["journey.mode.view.map"]).toBe("Map");
+    expect(template.fr?.["canvas.quickAdd.dialog"]).toBe("Add a component");
     expect(template.fr?.["components.skip"]).toBe("Skip to canvas");
     expect(Object.keys(builderTextsTemplate())).toEqual(["xx"]);
   });
