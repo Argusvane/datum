@@ -10,6 +10,10 @@ release across npm, Maven Central and PyPI. 0.1.0, 0.2.0, 0.3.0, 0.4.0 and 0.5.0
 
 ## [Unreleased]
 
+### Changed
+
+- Builder: selecting a component and opening a phone's sheet are faster.
+
 ## [0.5.0] - 2026-12-21
 
 ### Added

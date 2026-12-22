@@ -225,6 +225,36 @@ describe("inspector tabs", () => {
     expect(inspector(element).querySelector("[data-not-applied]")!.textContent).toBe("Not applied");
   });
 
+  it("drops the Logic tab's open choices once another component is shown on its Field tab", async () => {
+    const element = await mountOn("fullName");
+    const controller = element.builder!.controller;
+    const logic = (): void =>
+      inspector(element).querySelector<HTMLButtonElement>('[data-inspector-tab="rules"]')!.click();
+    logic();
+    await until(() => inspector(element).querySelector('[data-rule][data-rule-mode="formula"]'));
+    // A rule with nothing stored yet, switched to Formula: a choice the draft does not hold.
+    const offRule = [...inspector(element).querySelectorAll<HTMLElement>("[data-rule][data-rule-mode=formula]")]
+      .map((button) => button.dataset.rule!)
+      .find((key) => !inspector(element).querySelector(`[data-rule="${key}"][data-rule-formula]`))!;
+    expect(offRule).toBeDefined();
+    inspector(element).querySelector<HTMLButtonElement>(`[data-rule="${offRule}"][data-rule-mode="formula"]`)!.click();
+    await until(() => inspector(element).querySelector(`[data-rule="${offRule}"][data-rule-formula]`));
+    expect(controller.hasPendingChanges("fullName")).toBe(false);
+
+    controller.select("email");
+    await until(() => inspector(element).querySelector<HTMLInputElement>('input[data-prop="id"]')?.value === "email");
+    expect(inspector(element).querySelector('[data-inspector-tab="properties"]')!.getAttribute("aria-selected")).toBe(
+      "true"
+    );
+    controller.select("fullName");
+    await until(
+      () => inspector(element).querySelector<HTMLInputElement>('input[data-prop="id"]')?.value === "fullName"
+    );
+    logic();
+    await until(() => inspector(element).querySelector(`[data-rule="${offRule}"][data-rule-mode="formula"]`));
+    expect(inspector(element).querySelector(`[data-rule="${offRule}"][data-rule-formula]`)).toBeNull();
+  });
+
   it("writes the reverted value into the same live box on Discard, though the markup is unchanged", async () => {
     const element = await mountOn("fullName");
     const label = inspector(element).querySelector<HTMLInputElement>('input[data-prop="label"]')!;

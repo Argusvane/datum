@@ -524,9 +524,6 @@ export function syncSheets(shell: ShellInternals): void {
   syncSheetTitle(shell);
   syncResultsSheet(shell, kind === "results");
   syncSheetGestures(shell, kind);
-  // The keyboard is followed while any sheet is up, after the sheet's height is drawn (keyboard-inset.ts).
-  syncKeyboardInset(shell, kind !== undefined);
-  syncDocumentLock(shell);
   // Nothing behind the sheet is reachable (Focus Not Obscured): the scrim covers it, inert keeps the keys off it.
   const bar = shell.rootNode.querySelector<HTMLElement>("[data-shell=bar]");
   const body = shell.rootNode.querySelector<HTMLElement>(".body");
@@ -546,6 +543,11 @@ export function syncSheets(shell: ShellInternals): void {
       part.toggleAttribute("inert", inert.has(part));
     }
   }
+  // The keyboard is followed while any sheet is up (keyboard-inset.ts). Measured once every
+  // attribute of the sheet is written, so the one style pass the measure forces is the one the
+  // focus below would force anyway.
+  syncKeyboardInset(shell, kind !== undefined);
+  syncDocumentLock(shell);
   if (kind === previous) {
     return;
   }

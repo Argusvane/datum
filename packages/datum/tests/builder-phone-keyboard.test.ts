@@ -174,6 +174,17 @@ describe("a phone's sheet and the on-screen keyboard", () => {
     expect(told(element)).toEqual(nothing);
   });
 
+  it("lifts a sheet opened over a keyboard already up as it opens, before any frame is drawn", async () => {
+    const { viewport } = standViewport(390, 844);
+    const element = await mount();
+    // A box on the canvas has the keyboard up before any sheet is.
+    viewport.keyboard(338, 844);
+    expect(told(element)).toEqual(nothing);
+    // Read in the same task as the click: no frame comes between.
+    await openSettings(element);
+    expect(told(element)).toEqual({ keyboard: true, inset: "338px", room: "506px" });
+  });
+
   it("puts the sheet back and stops listening when the sheet goes with the keyboard up", async () => {
     const { viewport, listening } = standViewport(390, 844);
     const element = await mount();
