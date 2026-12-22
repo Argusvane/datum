@@ -10,11 +10,10 @@
  */
 import { builderText, type BuilderTextOptions } from "../../logic/builder-texts.js";
 import { escapeHtml } from "../../../render/core/escape-html.js";
-import { formSectionHtml } from "../shared/markup.js";
 
 export type FormulaErrorsChoice = "fail" | "warn";
 
-/** What the section is drawn from; see {@link formulaSettingsSectionHtml}. */
+/** What the section's row is drawn from; see {@link formulaErrorsRowHtml}. */
 export interface FormulaSettingsView {
   /** The setting as the author sees it now: drafted, else committed, else `warn`. */
   value: FormulaErrorsChoice;
@@ -50,11 +49,4 @@ export function formulaErrorsRowHtml(view: FormulaSettingsView): string {
   return `<label class="property-row"><strong>${escapeHtml(builderText("settings.formulaErrors.label", undefined, texts))}</strong>
           <select data-formula-errors aria-describedby="formula-errors-hint">${options}</select></label>
         <p class="options-note" id="formula-errors-hint" data-formula-errors-hint>${escapeHtml(formulaErrorsHint(view.value, texts))}</p>`;
-}
-
-/** The section: its heading over {@link formulaErrorsRowHtml}. */
-export function formulaSettingsSectionHtml(view: FormulaSettingsView, open: boolean): string {
-  return formSectionHtml("formulas", builderText("settings.formulaErrors.title", undefined, view.texts), open, [
-    formulaErrorsRowHtml(view)
-  ]);
 }

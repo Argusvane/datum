@@ -5,7 +5,7 @@
  * options editor's frame, whose module (inspector-options-dialog.ts) also moves and maximizes it and
  * asks before a change in it is discarded; the state it keeps is the inspector's.
  */
-import type { InspectorField } from "../../property-editor/inspector-model.js";
+import { fieldAt, type InspectorField } from "../../property-editor/inspector-model.js";
 import { largerTextKind } from "../../property-editor/long-text-model.js";
 import { formLoad, hold } from "../../held.js";
 import { followTextLength } from "../shared/inspector-fields.js";
@@ -16,10 +16,7 @@ function textField(panel: InspectorInternals, path: string): InspectorField | un
   if (panel.managedSettingsValue.includes(path)) {
     return undefined;
   }
-  return panel.ctrl
-    ?.inspectorModel(panel.subjectId())
-    ?.sections.flatMap((section) => section.fields)
-    .find((field) => field.propertyPath === path);
+  return fieldAt(panel.ctrl?.inspectorModel(panel.subjectId()), path);
 }
 
 /** Opens the larger editor on the inspected component's drafted text at `path`. */

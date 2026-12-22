@@ -14,7 +14,6 @@ import {
   nextChromePartId,
   propertiesPanelHtml
 } from "../../form-engine/builder/web-component/builder-shared.js";
-import { buildNestedTreeView } from "../../form-engine/builder/tree-editor/nested-tree-view.js";
 import { FORM_CHROME_PART_TYPES, type FormChromePart } from "../../form-engine/core/schema/form-chrome.js";
 import type { ComponentNode, LocalizationConfiguration } from "../../form-engine/core/schema/types.js";
 
@@ -87,9 +86,6 @@ describe("inspector model — the form root's header and footer", () => {
     const model = buildInspectorModel(ROOT);
     const html = propertiesPanelHtml(model, ROOT, {
       tab: "properties",
-      treeView: buildNestedTreeView(ROOT),
-      hiddenIds: new Set<string>(),
-      idError: undefined,
       idEditable: true,
       isRoot: true
     });

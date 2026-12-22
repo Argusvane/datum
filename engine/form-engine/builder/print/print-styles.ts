@@ -8,6 +8,7 @@ import { studioLightValue } from "../web-component/shared/studio-tokens.js";
 import { SR_ONLY } from "../web-component/shared/sr-only.js";
 import { GROWING_TEXT_STYLES } from "../web-component/shared/growing-text.js";
 import { CHOICE_HELP_STYLES } from "../web-component/shared/choice-help-styles.js";
+import { HELP_TOGGLE_STYLES } from "../web-component/shared/help-toggle-styles.js";
 import { SETTING_PAIR_STYLES } from "../web-component/shared/setting-pair-styles.js";
 
 /** The tokens the sheet's own chrome reads, pinned to their light values. */
@@ -91,25 +92,12 @@ export function printStyles(): string {
     .property-row { display: grid; grid-template-columns: minmax(0, 1fr); gap: calc(var(--db-space-1) + var(--db-space-half)); min-width: 0; font-size: var(--db-text-md); }
     .group > .property-row + .property-row { margin-top: var(--db-space-2); }
     .property-row > strong, .property-label strong { font-size: var(--db-text-md); color: var(--db-ink); font-weight: 500; }
-    .property-label { display: flex; align-items: center; gap: var(--db-space-1); }
     .property-row:has(> input[type="checkbox"]) { grid-template-columns: auto minmax(0, 1fr); align-items: center; column-gap: var(--db-space-3); }
     .property-row > input[type="checkbox"] { justify-self: start; order: -1; }
     .property-row--help:has(> input[type="checkbox"]) > :is(.property-help, .field-error, .field-note) { grid-column: 1 / -1; }
-    .property-help { margin: 0; font-size: var(--db-text-sm); line-height: 1.4; color: var(--db-ink-muted); }
+    ${HELP_TOGGLE_STYLES}
     .property-help[hidden] { display: none; }
     ${CHOICE_HELP_STYLES}
-    .property-help-toggle {
-      flex: none; inline-size: 24px; block-size: 24px; min-inline-size: 24px; min-block-size: 24px; padding: 0;
-      border-radius: var(--db-radius-pill); border: 0;
-      background: var(--db-surface-sunken); color: var(--db-ink-muted); font: inherit; font-size: var(--db-text-xs); font-weight: 600;
-      line-height: 1; cursor: pointer; display: inline-flex; align-items: center; justify-content: center;
-      transition: background-color var(--db-motion-fast) var(--db-ease), color var(--db-motion-fast) var(--db-ease);
-    }
-    .property-help-toggle:hover { background: var(--db-surface-hover); color: var(--db-ink); }
-    .property-help-toggle[aria-expanded="true"] { background: var(--db-accent-soft); color: var(--db-accent-text); box-shadow: inset 0 0 0 var(--db-border-w) var(--db-accent); }
-    @media (forced-colors: active) {
-      .property-help-toggle[aria-expanded="true"]:not(:focus-visible) { outline: 2px solid Highlight; outline-offset: -2px; }
-    }
     ${SETTING_PAIR_STYLES}
     .group > .property-pair + .property-row, .group > .property-row + .property-pair { margin-top: var(--db-space-2); }
     /* Note on paper: the inspector's box that grows with its text. */

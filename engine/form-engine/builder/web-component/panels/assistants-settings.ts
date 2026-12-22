@@ -22,12 +22,11 @@ import {
 } from "../../../core/schema/agent-tools-setting.js";
 import { builderText, type BuilderTextOptions } from "../../logic/builder-texts.js";
 import { escapeHtml } from "../../../render/core/escape-html.js";
-import { formSectionHtml } from "../shared/markup.js";
 
 export const ASSISTANTS_CHOICES = ["unset", "allowed", "off"] as const;
 export type AssistantsChoice = (typeof ASSISTANTS_CHOICES)[number];
 
-/** What the section is drawn from; see {@link assistantsSettingsSectionHtml}. */
+/** What the section's row is drawn from; see {@link assistantsRowHtml}. */
 export interface AssistantsSettingsView {
   /** The setting as the author sees it now: drafted, else committed, else `unset`. */
   value: AssistantsChoice;
@@ -74,11 +73,4 @@ export function assistantsRowHtml(view: AssistantsSettingsView): string {
           <select data-agent-tools aria-describedby="agent-tools-hint agent-tools-note">${options}</select></label>
         <p class="options-note" id="agent-tools-hint" data-agent-tools-hint>${escapeHtml(assistantsHint(view.value, texts))}</p>
         <p class="options-note" id="agent-tools-note">${escapeHtml(builderText("settings.agentTools.hint", undefined, texts))}</p>`;
-}
-
-/** The section: its heading over {@link assistantsRowHtml}. */
-export function assistantsSettingsSectionHtml(view: AssistantsSettingsView, open: boolean): string {
-  return formSectionHtml("assistants", builderText("settings.agentTools.title", undefined, view.texts), open, [
-    assistantsRowHtml(view)
-  ]);
 }

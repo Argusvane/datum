@@ -5,9 +5,9 @@ import {
   ASSISTANTS_CHOICES,
   assistantsChoiceOf,
   assistantsDraftValue,
-  assistantsHint,
-  assistantsSettingsSectionHtml
+  assistantsHint
 } from "../../form-engine/builder/web-component/panels/assistants-settings.js";
+import { assistantsSectionMarkup } from "./panel-groups.js";
 import { BUILDER_TEXTS_EN, builderText } from "../../form-engine/builder/logic/builder-texts.js";
 
 // The Form panel's Browser assistants row: the markup and the three
@@ -52,10 +52,10 @@ describe("assistantsHint", () => {
   });
 });
 
-describe("assistantsSettingsSectionHtml", () => {
+describe("the Browser assistants section", () => {
   it("draws three options in order, the right one selected, and both hint lines the select describes", () => {
     for (const value of ASSISTANTS_CHOICES) {
-      const root = section(assistantsSettingsSectionHtml({ value, managed: false }, false));
+      const root = section(assistantsSectionMarkup({ value, managed: false }, false));
       const details = root.querySelector<HTMLElement>(
         'details.inspector-section[data-inspector-section="assistants"]'
       )!;
@@ -81,12 +81,12 @@ describe("assistantsSettingsSectionHtml", () => {
   });
 
   it("opens when asked", () => {
-    const root = section(assistantsSettingsSectionHtml({ value: "unset", managed: false }, true));
+    const root = section(assistantsSectionMarkup({ value: "unset", managed: false }, true));
     expect(root.querySelector("details")!.hasAttribute("open")).toBe(true);
   });
 
   it("draws the managed row, with no select, no value and no hint, when the site manages the setting", () => {
-    const root = section(assistantsSettingsSectionHtml({ value: "allowed", managed: true }, true));
+    const root = section(assistantsSectionMarkup({ value: "allowed", managed: true }, true));
     const row = root.querySelector('[data-managed-setting="agentTools"]')!;
     expect(row.querySelector(".field-label")!.textContent).toBe("Assistants in the browser");
     expect(row.querySelector(".field-note")!.textContent).toBe("Managed by the site.");
@@ -102,7 +102,7 @@ describe("assistantsSettingsSectionHtml", () => {
 
   it("escapes a host's catalog text", () => {
     const texts = { locale: "fr", catalog: { fr: { "settings.agentTools.title": 'A "<b>" & C' } } };
-    const html = assistantsSettingsSectionHtml({ value: "unset", managed: false, texts }, false);
+    const html = assistantsSectionMarkup({ value: "unset", managed: false, texts }, false);
     expect(html).toContain("A &quot;&lt;b&gt;&quot; &amp; C");
     expect(html).not.toContain("<b>");
   });

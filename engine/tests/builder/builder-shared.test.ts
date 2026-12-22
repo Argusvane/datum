@@ -10,8 +10,6 @@ import {
   idHelpText,
   insertionAxisForLayout,
   inspectorFooterHtml,
-  identitySectionHtml,
-  modeSettingsSectionHtml,
   paletteGlyphName,
   paletteGroupForEntry,
   paletteGroupsHtml,
@@ -25,12 +23,13 @@ import {
   ruleFieldOptions,
   ruleBoxDescription,
   ruleFeedbackHtml,
-  rulesTabHtml,
   savedAsHelpText,
   slotEmptyHintsByComponent,
   treeTabHtml,
-  type PropertiesPanelOptions
+  type PropertiesPanelOptions,
+  type RulesTabOptions
 } from "../../form-engine/builder/web-component/builder-shared.js";
+import { identitySectionMarkup, modeSectionMarkup, rulesTabMarkup } from "./panel-groups.js";
 import type { InspectorControl, InspectorModel } from "../../form-engine/builder/property-editor/inspector-model.js";
 import { buildRuleEditorState } from "../../form-engine/builder/property-editor/rules-model.js";
 import { buildNestedTreeView } from "../../form-engine/builder/tree-editor/nested-tree-view.js";
@@ -139,9 +138,6 @@ describe("json tab", () => {
   it("shows the selected component's own subtree, rules included", () => {
     const html = propertiesPanelHtml(undefined, node, {
       tab: "json",
-      treeView: buildNestedTreeView(node),
-      hiddenIds: new Set(),
-      idError: undefined,
       idEditable: true,
       isRoot: false
     });
@@ -157,9 +153,6 @@ describe("json tab", () => {
   it("draws the JSON as a box to edit when the panel hands over its text, the problem under it", () => {
     const options = {
       tab: "json" as const,
-      treeView: buildNestedTreeView(node),
-      hiddenIds: new Set<string>(),
-      idError: undefined,
       idEditable: true,
       isRoot: false
     };
@@ -193,9 +186,6 @@ describe("json tab", () => {
   it("says so when nothing is selected", () => {
     const html = propertiesPanelHtml(undefined, undefined, {
       tab: "json",
-      treeView: buildNestedTreeView(node),
-      hiddenIds: new Set(),
-      idError: undefined,
       idEditable: true,
       isRoot: false
     });
@@ -601,9 +591,6 @@ describe("expression control", () => {
     };
     return propertiesPanelHtml(model, node, {
       tab: "properties",
-      treeView: buildNestedTreeView(node),
-      hiddenIds: new Set(),
-      idError: undefined,
       idEditable: true,
       isRoot: false,
       ...extra
@@ -657,8 +644,8 @@ describe("rules tab", () => {
     }
   };
 
-  function tab(rule: unknown, extra: Partial<Parameters<typeof rulesTabHtml>[0]> = {}) {
-    return rulesTabHtml({
+  function tab(rule: unknown, extra: Partial<RulesTabOptions> = {}) {
+    return rulesTabMarkup({
       states: [buildRuleEditorState("visibleWhen", rule), buildRuleEditorState("value", undefined)],
       openRules: new Set(),
       errors: new Map(),
@@ -691,7 +678,7 @@ describe("rules tab", () => {
     // A condition is one line; a value rule's cases go one per line.
     expect(html).not.toContain("data-rule-multiline");
     expect(
-      rulesTabHtml({ states: [buildRuleEditorState("value", "a + b")], openRules: new Set(), errors: new Map() })
+      rulesTabMarkup({ states: [buildRuleEditorState("value", "a + b")], openRules: new Set(), errors: new Map() })
     ).toMatch(
       /<textarea class="rule-formula-box" data-rule="value" data-rule-formula rows="3"[^>]*aria-multiline="true" data-rule-multiline/
     );
@@ -713,7 +700,7 @@ describe("rules tab", () => {
   });
 
   it("fixes a browser-only key to a Browser chip that says why, and gives a mode's own rule no control", () => {
-    const html = rulesTabHtml({
+    const html = rulesTabMarkup({
       states: [buildRuleEditorState("defaultValue", 'coalesce(host.x, "")')],
       openRules: new Set(),
       errors: new Map()
@@ -729,7 +716,7 @@ describe("rules tab", () => {
       kind: "condition" as const,
       target: { propertyPath: "when" }
     };
-    const page = rulesTabHtml({ states: [buildRuleEditorState(when, "a")], openRules: new Set(), errors: new Map() });
+    const page = rulesTabMarkup({ states: [buildRuleEditorState(when, "a")], openRules: new Set(), errors: new Map() });
     expect(page).not.toContain("data-rule-run-menu");
     expect(page).not.toContain("data-rule-run-fixed");
   });
@@ -747,7 +734,7 @@ describe("rules tab", () => {
       words: undefined,
       notes: [{ message: "Checked in the browser only.", severity: "warning" as const }]
     };
-    const html = rulesTabHtml({
+    const html = rulesTabMarkup({
       states: [state],
       openRules: new Set(),
       errors: new Map(),
@@ -784,7 +771,7 @@ describe("rules tab", () => {
   });
 
   it("shows a parse failure against the rule it belongs to, under the box, and marks the box", () => {
-    const html = rulesTabHtml({
+    const html = rulesTabMarkup({
       states: [buildRuleEditorState("visibleWhen", undefined, { mode: "formula", text: "opt_in +" })],
       openRules: new Set(["visibleWhen"]),
       errors: new Map([["visibleWhen", "Expected a value."]])
@@ -803,7 +790,7 @@ describe("rules tab", () => {
   });
 
   it("draws the Reads as line, warnings, the Try one chips, Open in Logic and the editor's Retry", () => {
-    const html = rulesTabHtml({
+    const html = rulesTabMarkup({
       states: [
         {
           ...buildRuleEditorState("visibleWhen", 'employees > 0 or structure = "corp"'),
@@ -843,11 +830,11 @@ describe("rules tab", () => {
     expect(html).toContain('data-rule="visibleWhen" data-rule-editor-retry>Retry</button>');
     // The form's words at the top, the Variables panel named.
     expect(html).toContain("<code>row.</code>");
-    expect(rulesTabHtml({ states: [], openRules: new Set(), errors: new Map() })).not.toContain("Open in Logic");
+    expect(rulesTabMarkup({ states: [], openRules: new Set(), errors: new Map() })).not.toContain("Open in Logic");
   });
 
   it("lists a step's Go to rules in the rule rows' markup, each with Reads as and Open in Logic, the fall-through with neither link, New rule last", () => {
-    const html = rulesTabHtml({
+    const html = rulesTabMarkup({
       states: [],
       openRules: new Set(),
       errors: new Map(),
@@ -885,8 +872,6 @@ describe("a builder mode's seams on the panel", () => {
   const panel = (extra: Partial<PropertiesPanelOptions>): string =>
     propertiesPanelHtml(model, node, {
       tab: "properties",
-      treeView: buildNestedTreeView(node),
-      hiddenIds: new Set(),
       idEditable: true,
       isRoot: false,
       ...extra
@@ -900,7 +885,7 @@ describe("a builder mode's seams on the panel", () => {
       kind: "condition" as const,
       target: { propertyPath: "when" }
     };
-    const html = rulesTabHtml({
+    const html = rulesTabMarkup({
       states: [buildRuleEditorState(when, undefined)],
       openRules: new Set(),
       errors: new Map(),
@@ -944,7 +929,7 @@ describe("a builder mode's seams on the panel", () => {
         }
       ]
     };
-    const html = modeSettingsSectionHtml(group, true);
+    const html = modeSectionMarkup(group, true);
     expect(html).toContain('data-inspector-section="mode-journeys" data-mode-settings="journeys" open');
     expect(html).toContain("<summary>Journeys</summary>");
     // The description (what is at stake) and the note are read with the select.
@@ -959,17 +944,17 @@ describe("a builder mode's seams on the panel", () => {
       'id="mode-setting-journeys-opensAs-note" data-root-setting-note="journeys.opensAs">Default journey: About you</p>'
     );
     const { description: _description, note: _note, ...bare } = group.rows[0]!;
-    expect(modeSettingsSectionHtml({ ...group, rows: [bare] }, true)).toContain(
+    expect(modeSectionMarkup({ ...group, rows: [bare] }, true)).toContain(
       '<select data-root-setting="journeys.opensAs">'
     );
     expect(html).toContain(
       'data-root-setting-open="journeys" data-root-setting-document="short">Open Journeys</button>'
     );
     // A value the choices do not hold still shows, marked, rather than being rewritten.
-    expect(modeSettingsSectionHtml({ ...group, rows: [{ ...group.rows[0]!, value: "later" }] }, true)).toContain(
+    expect(modeSectionMarkup({ ...group, rows: [{ ...group.rows[0]!, value: "later" }] }, true)).toContain(
       '<option value="later" selected>later (unknown)</option>'
     );
-    expect(modeSettingsSectionHtml({ ...group, rows: [] }, true)).toBe("");
+    expect(modeSectionMarkup({ ...group, rows: [] }, true)).toBe("");
     // The panel draws them on the root only.
     expect(panel({ isRoot: true, modeSettings: [group] })).toContain('data-mode-settings="journeys"');
     expect(panel({ isRoot: false, modeSettings: [group] })).not.toContain("data-mode-settings");
@@ -999,8 +984,6 @@ describe("a builder mode's notes and folded sections on the panel", () => {
   const panel = (extra: Partial<PropertiesPanelOptions>): string =>
     propertiesPanelHtml(model, node, {
       tab: "properties",
-      treeView: buildNestedTreeView(node),
-      hiddenIds: new Set(),
       idEditable: false,
       isRoot: false,
       ...extra
@@ -1074,10 +1057,10 @@ describe("a builder mode's notes and folded sections on the panel", () => {
       errors: new Map<string, string>(),
       notes: new Map([["when", [{ message: "The condition reads a later page.", severity: "warning" as const }]]])
     };
-    expect(rulesTabHtml(options)).toContain(
+    expect(rulesTabMarkup(options)).toContain(
       'data-note="rules:when" data-severity="warning">The condition reads a later page.</p>'
     );
-    expect(rulesTabHtml({ ...options, errors: new Map([["when", "Not JSON."]]) })).not.toContain(
+    expect(rulesTabMarkup({ ...options, errors: new Map([["when", "Not JSON."]]) })).not.toContain(
       "The condition reads a later page."
     );
   });
@@ -1095,9 +1078,6 @@ describe("properties panel tabs", () => {
     expect(
       propertiesPanelHtml(undefined, node, {
         tab: "rules",
-        treeView: buildNestedTreeView(node),
-        hiddenIds: new Set(),
-        idError: undefined,
         idEditable: true,
         isRoot: false,
         rules
@@ -1107,9 +1087,6 @@ describe("properties panel tabs", () => {
     expect(
       propertiesPanelHtml(undefined, undefined, {
         tab: "rules",
-        treeView: buildNestedTreeView(node),
-        hiddenIds: new Set(),
-        idError: undefined,
         idEditable: true,
         isRoot: false,
         rules
@@ -1161,9 +1138,6 @@ describe("properties tab sections", () => {
   };
   const baseOptions = {
     tab: "properties" as const,
-    treeView: buildNestedTreeView(node),
-    hiddenIds: new Set<string>(),
-    idError: undefined,
     idEditable: true,
     isRoot: false
   };
@@ -1190,7 +1164,7 @@ describe("properties tab sections", () => {
   it("shows a blocking error under the field", () => {
     const html = propertiesPanelHtml(model, node, {
       ...baseOptions,
-      cssClassError: '"2cols" is not a valid class name.'
+      problems: [{ target: "cssClass", message: '"2cols" is not a valid class name.' }]
     });
     // Under its own box, which is marked invalid and described by the message.
     expect(html).toContain(
@@ -1233,9 +1207,6 @@ describe("field help", () => {
   });
   const baseOptions = {
     tab: "properties" as const,
-    treeView: buildNestedTreeView(node),
-    hiddenIds: new Set<string>(),
-    idError: undefined,
     idEditable: true,
     isRoot: false
   };
@@ -1373,8 +1344,6 @@ describe("the Field and Style tabs", () => {
   } as unknown as InspectorModel;
   const options: PropertiesPanelOptions = {
     tab: "properties",
-    treeView: buildNestedTreeView(field),
-    hiddenIds: new Set<string>(),
     idEditable: true,
     isRoot: false,
     dataPath: "street"
@@ -1436,8 +1405,6 @@ describe("ID and Saves to help", () => {
   const model: InspectorModel = { mode: "default", nodeId: "street", nodeType: "text", sections: [] };
   const baseOptions: PropertiesPanelOptions = {
     tab: "properties",
-    treeView: buildNestedTreeView(field),
-    hiddenIds: new Set<string>(),
     idEditable: true,
     isRoot: false
   };
@@ -1567,7 +1534,10 @@ describe("ID and Saves to help", () => {
 
 describe("identity section (form-level)", () => {
   it("renders a box per identity field, filled with the drafted value", () => {
-    const html = identitySectionHtml({ value: { id: "customer-intake", version: "1.2.0", schemaVersion: "1" } }, true);
+    const html = identitySectionMarkup(
+      { value: { id: "customer-intake", version: "1.2.0", schemaVersion: "1" } },
+      true
+    );
     expect(html).toContain('data-inspector-section="identity" open');
     expect(html).toContain("<summary>Identity</summary>");
     expect(html).toContain('data-identity-field="id" value="customer-intake"');
@@ -1578,7 +1548,7 @@ describe("identity section (form-level)", () => {
   });
 
   it("escapes what it renders and folds like any other section", () => {
-    const html = identitySectionHtml({ value: { id: 'a"b', version: "<1>", schemaVersion: "1" } }, false);
+    const html = identitySectionMarkup({ value: { id: 'a"b', version: "<1>", schemaVersion: "1" } }, false);
     expect(html).toContain('data-inspector-section="identity">');
     expect(html).not.toContain('data-inspector-section="identity" open');
     expect(html).toContain('value="a&quot;b"');
@@ -1590,9 +1560,6 @@ describe("identity section (form-level)", () => {
     const model: InspectorModel = { mode: "default", nodeId: "root", nodeType: "form", sections: [] };
     const options = {
       tab: "properties" as const,
-      treeView: buildNestedTreeView(root),
-      hiddenIds: new Set<string>(),
-      idError: undefined,
       idEditable: false,
       identity: { value: { id: "intake", version: "1.0.0", schemaVersion: "1" } }
     };
@@ -1664,9 +1631,6 @@ describe("file control", () => {
     };
     return propertiesPanelHtml(model, node, {
       tab: "properties",
-      treeView: buildNestedTreeView(node),
-      hiddenIds: new Set(),
-      idError: undefined,
       idEditable: true,
       isRoot: true,
       ...extra

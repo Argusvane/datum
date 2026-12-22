@@ -10,7 +10,7 @@ import { schemaTypeText } from "../../form-engine/builder/data/schema-rows.js";
 import { phoneMenuButtonName } from "../../form-engine/builder/web-component/shell/phone-menu.js";
 import { tryPanelHtml } from "../../form-engine/builder/try-it/try-it.js";
 import type { TryPanelView } from "../../form-engine/builder/try-it/try-it-types.js";
-import { formulaSettingsSectionHtml } from "../../form-engine/builder/web-component/panels/formula-settings.js";
+import { formulasSectionMarkup } from "./panel-groups.js";
 import { validateComponentCssClasses } from "../../form-engine/builder/property-editor/css-classes.js";
 import type { DataModelNode } from "../../form-engine/builder/data-model/data-model.js";
 
@@ -100,7 +100,7 @@ describe("builder surfaces read their words from the catalog", () => {
   });
 
   it("titles the Formulas section in the host's words", () => {
-    expect(formulaSettingsSectionHtml({ value: "fail", texts: { locale: "fr", catalog: FRENCH } }, false)).toContain(
+    expect(formulasSectionMarkup({ value: "fail", texts: { locale: "fr", catalog: FRENCH } }, false)).toContain(
       ">Formules</summary>"
     );
   });

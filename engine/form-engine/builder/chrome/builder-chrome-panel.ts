@@ -58,9 +58,17 @@ import {
 import type { BuilderLanguagesGotoDetail } from "../languages/languages-surface.js";
 import { showBuilderModal } from "../web-component/shared/modal-place.js";
 import { cssAttrValue } from "../web-component/shared/selectors.js";
-import { menuItemsOf, rovingIndex, selectListOpen } from "../web-component/shared/menu-keys.js";
+import { menuItemsOf, rovingIndex } from "../web-component/shared/menu-keys.js";
 import { findByFocusKey, focusWithCaret, keyedFocusOf, type KeyedFocus } from "../web-component/shared/focus-key.js";
-import { formLoad, hold, type Ticket } from "../held.js";
+import {
+  discardAnswerOf,
+  discardAsksAbout,
+  discardQuestion,
+  discardStands,
+  escapeMayAsk,
+  focusAfterAnswer,
+  type DiscardQuestion
+} from "../web-component/shared/discard-question.js";
 
 // Re-exported for the element's load check (`@argusvane/datum-engine` has no other door to the schema layer's reader).
 export { chromePartIdProblems } from "../../core/schema/form-chrome.js";
@@ -484,11 +492,10 @@ export class DatumBuilderChromePanelElement extends BuilderPanelElement {
   /** Whether the tabs' ⋯ menu is open; opening and closing it toggles markup in place, no repaint. */
   private menuOpen = false;
   /**
-   * The question Escape put over the form's unapplied changes, while it is up: the control Escape
-   * was pressed on (focus goes back there on either answer) and what it was asked on. Dropped
-   * once the draft is gone, another prompt is up, or another form is loaded.
+   * The question Escape put over the form's unapplied changes, while it is up (see
+   * `DiscardQuestion`). Dropped once the draft is gone, another prompt is up, or another form is loaded.
    */
-  private pendingDiscard: { focus: KeyedFocus | undefined; held: Ticket } | undefined;
+  private pendingDiscard: DiscardQuestion<KeyedFocus> | undefined;
   /**
    * The JSON tab's read-only editor while one is on screen. Every paint replaces the panel's
    * markup, so the editor is torn down before a paint and mounted again after it, its scroll
@@ -707,7 +714,7 @@ export class DatumBuilderChromePanelElement extends BuilderPanelElement {
     // Escape's question stands while the form's draft is unapplied, on the same form, and yields
     // to the unsaved-changes prompt.
     const asked = this.pendingDiscard;
-    const discarding = asked !== undefined && !held && asked.held() && controller.hasPendingChanges(rootId);
+    const discarding = asked !== undefined && discardStands(asked, controller, rootId, Boolean(held));
     if (asked && !discarding) {
       this.pendingDiscard = undefined;
     }
@@ -1020,14 +1027,13 @@ export class DatumBuilderChromePanelElement extends BuilderPanelElement {
    * `discardChangesPromptHtml`), and remembers the control the key was pressed on, with its
    * caret, to give focus back to on either answer.
    */
-  private askDiscard(): void {
-    this.pendingDiscard = {
-      focus: this.captureFocus(),
-      held: hold(
-        formLoad(() => this.ctrl),
-        () => this.ctrl?.rootId()
-      )
-    };
+  private askDiscard(rootId: string): void {
+    this.pendingDiscard = discardQuestion(
+      rootId,
+      this.captureFocus(),
+      () => this.ctrl,
+      () => this.ctrl?.rootId()
+    );
     this.paint();
   }
 
@@ -1040,17 +1046,14 @@ export class DatumBuilderChromePanelElement extends BuilderPanelElement {
   private answerDiscard(discard: boolean): void {
     const asked = this.pendingDiscard;
     this.pendingDiscard = undefined;
-    if (discard && asked?.held() && this.ctrl) {
-      this.ctrl.discardDraft(this.ctrl.rootId());
+    if (discard && asked && this.ctrl && discardAsksAbout(asked, this.ctrl.rootId())) {
+      this.ctrl.discardDraft(asked.subjectId);
     }
     this.paint();
     this.restoreFocus(asked?.focus);
     // A control the discard took away (a part the draft added), or one that cannot take focus now
     // (Apply with nothing to apply), or none at all: the panel's tab.
-    const active = this.root.activeElement;
-    if (!active || active.closest("dialog")) {
-      this.root.querySelector<HTMLElement>('.inspector-tablist [role="tab"]')?.focus();
-    }
+    focusAfterAnswer(this.root);
   }
 
   // --- events ---------------------------------------------------------------------
@@ -1071,12 +1074,9 @@ export class DatumBuilderChromePanelElement extends BuilderPanelElement {
         return;
       }
       // Then Escape's question about the draft.
-      if (target.closest?.("[data-discard-keep]")) {
-        this.answerDiscard(false);
-        return;
-      }
-      if (target.closest?.("[data-discard-confirm]")) {
-        this.answerDiscard(true);
+      const discardAnswer = discardAnswerOf(event.target);
+      if (discardAnswer) {
+        this.answerDiscard(discardAnswer === "discard");
         return;
       }
       // The tabs' ⋯ opens its menu; a click anywhere else in the panel closes it.
@@ -1188,15 +1188,14 @@ export class DatumBuilderChromePanelElement extends BuilderPanelElement {
         const rootId = this.ctrl.rootId();
         if (this.ctrl.hasPendingChanges(rootId)) {
           // Escape never throws changes away by itself: it asks. An Escape something already
-          // used is left alone, and so is one closing a select's open list (not taken either,
-          // which would keep the list open). Taken, always, when it asks: the browser would
-          // otherwise cancel the modal question in the same key press, and a phone's sheet
-          // would close under it.
-          if (keyEvent.defaultPrevented || selectListOpen(keyEvent.target)) {
+          // used is left alone, and so is one closing a select's open list (see `escapeMayAsk`).
+          // Taken, always, when it asks: the browser would otherwise cancel the modal question in
+          // the same key press, and a phone's sheet would close under it.
+          if (!escapeMayAsk(keyEvent)) {
             return;
           }
           keyEvent.preventDefault();
-          this.askDiscard();
+          this.askDiscard(rootId);
           return;
         }
         // Nothing to discard: the key is left for a phone's sheet, which goes on an Escape no

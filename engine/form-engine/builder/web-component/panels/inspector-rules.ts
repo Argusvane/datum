@@ -56,7 +56,7 @@ import { clashNotesOf, refreshFooterLive } from "./inspector-problems.js";
 import { loadChunk } from "../../retrying-import.js";
 import { attrSelector, cssAttrValue } from "../shared/selectors.js";
 import { requiredRuleLine } from "../../property-editor/required-rule-model.js";
-import { followRequiredRule, type RequiredRuleView } from "../shared/inspector-fields.js";
+import { followRequiredRule, setOrRemove, type RequiredRuleView } from "../shared/inspector-fields.js";
 
 /**
  * Why a "Required when" on `node` would never be enforced, or `undefined` where the
@@ -741,16 +741,8 @@ export function refreshRuleLive(panel: InspectorInternals, nodeId: string, key: 
   const box = panel.root.querySelector<HTMLTextAreaElement>(`textarea[data-rule-formula][data-rule="${quoted}"]`);
   if (box) {
     const description = ruleBoxDescription(key, options);
-    if (description.invalid) {
-      box.setAttribute("aria-invalid", "true");
-    } else {
-      box.removeAttribute("aria-invalid");
-    }
-    if (description.describedBy) {
-      box.setAttribute("aria-describedby", description.describedBy);
-    } else {
-      box.removeAttribute("aria-describedby");
-    }
+    setOrRemove(box, "aria-invalid", description.invalid ? "true" : undefined);
+    setOrRemove(box, "aria-describedby", description.describedBy);
     const mounted = panel.formulaEditors.get(key);
     if (mounted) {
       describeFormulaEditor(box, mounted.editor);

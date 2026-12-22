@@ -832,6 +832,17 @@ function drawingReport(
   return report;
 }
 
+/** The setting at `propertyPath` in `model`, in whichever section holds it. */
+export function fieldAt(model: InspectorModel | undefined, propertyPath: string): InspectorField | undefined {
+  for (const section of model?.sections ?? []) {
+    const field = section.fields.find((entry) => entry.propertyPath === propertyPath);
+    if (field) {
+      return field;
+    }
+  }
+  return undefined;
+}
+
 /**
  * The sections the properties panel draws: `model`'s, without the boxes its drawing report
  * says the surface does not draw (`hidden`). A section left empty by it is dropped; one that

@@ -12,7 +12,7 @@ import {
 import { mergeCssClasses, PANEL_LOOK_CLASSES, PANEL_LOOK_GROUP } from "../../form-engine/render/live/look-classes.js";
 import type { ComponentDefinition } from "../../form-engine/core/schema/contracts.js";
 import { BuilderController } from "../../form-engine/builder/controller/builder-controller.js";
-import { styleOptionsHtml } from "../../form-engine/builder/web-component/builder-shared.js";
+import { styleOptionsMarkup } from "./panel-groups.js";
 import { createDatumBinding } from "../../form-engine/render/live/datum/options.js";
 import type { LiveBinding } from "../../form-engine/render/live/contract.js";
 
@@ -130,7 +130,7 @@ describe("the controller's class vocabulary follows the chosen binding", () => {
       "panel-shaded",
       "panel-card"
     ]);
-    const html = styleOptionsHtml({ choices: ctrl.styleOptions(), active: ["govuk-label--l"] });
+    const html = styleOptionsMarkup({ choices: ctrl.styleOptions(), active: ["govuk-label--l"] });
     expect(html).toContain("<legend>Style options</legend>");
     expect(html).toContain('data-style-option="govuk-label--l" checked');
     ctrl.select("postcode");
@@ -142,7 +142,7 @@ describe("the controller's class vocabulary follows the chosen binding", () => {
     const ctrl = controller();
     expect(ctrl.styleOptions()).toEqual([]);
     expect(ctrl.cssClassNames()).toEqual([]);
-    expect(styleOptionsHtml({ choices: [], active: [] })).toBe("");
+    expect(styleOptionsMarkup({ choices: [], active: [] })).toBe("");
     ctrl.select("postcode");
     ctrl.setDraftProperty("postcode", "cssClass", "wide");
     expect(ctrl.cssClassWarning).toBeUndefined();
@@ -267,7 +267,7 @@ describe("the Style tab for a panel", () => {
   it("draws the looks as one radio group with a Default choice that is checked when none is set", () => {
     const ctrl = controller();
     const choices = ctrl.styleOptions("box");
-    const none = styleOptionsHtml({ choices, active: ["page-class"] });
+    const none = styleOptionsMarkup({ choices, active: ["page-class"] });
     expect(none).toContain("<legend>Look</legend>");
     expect(none).toContain('data-style-group="panel-look"');
     expect(none).toMatch(
@@ -275,11 +275,11 @@ describe("the Style tab for a panel", () => {
     );
     expect(none.match(/type="radio"/g)).toHaveLength(5);
     expect(none).not.toMatch(/data-style-option="panel-[a-z]+" checked/);
-    const card = styleOptionsHtml({ choices, active: ["panel-card"] });
+    const card = styleOptionsMarkup({ choices, active: ["panel-card"] });
     expect(card).toMatch(/data-style-option="panel-card" checked/);
     expect(card).not.toMatch(/data-style-group-clear="panel-look" checked/);
     // A group with one class offered has nothing to exclude: a toggle.
-    const single = styleOptionsHtml({ choices: [choices[0]!], active: [] });
+    const single = styleOptionsMarkup({ choices: [choices[0]!], active: [] });
     expect(single).toContain('type="checkbox" data-style-option="panel-plain"');
     expect(single).not.toContain("radio");
   });
@@ -398,7 +398,7 @@ describe("the Style tab's words and last-wins choice", () => {
   const choices = bindingClassChoices({ cssClasses: PANEL_LOOK_CLASSES }, { type: "panel" });
 
   it("words the four shared looks through the builder's text tables, so a host's translation reaches the radios", () => {
-    const html = styleOptionsHtml(
+    const html = styleOptionsMarkup(
       { choices, active: [] },
       {
         locale: "fr",
@@ -416,7 +416,7 @@ describe("the Style tab's words and last-wins choice", () => {
     expect(html).toContain("Une bordure, un bandeau et une surface.");
     // Untranslated words stay the English of the table.
     expect(html).toContain("<span>Outlined</span>");
-    expect(styleOptionsHtml({ choices, active: [] })).toContain("<span>Plain</span>");
+    expect(styleOptionsMarkup({ choices, active: [] })).toContain("<span>Plain</span>");
   });
 
   it("words a look the binding relabelled, and any other class, as the binding declares it", () => {
@@ -436,7 +436,7 @@ describe("the Style tab's words and last-wins choice", () => {
       },
       { type: "panel" }
     );
-    const html = styleOptionsHtml(
+    const html = styleOptionsMarkup(
       { choices: relabelled, active: [] },
       { locale: "fr", catalog: { fr: { "inspector.styleLook.plain": "Simple" } } }
     );
@@ -456,16 +456,16 @@ describe("the Style tab's words and last-wins choice", () => {
         { name: "y-b", group: "y-set" }
       ]
     });
-    const html = styleOptionsHtml({ choices: own, active: [] });
+    const html = styleOptionsMarkup({ choices: own, active: [] });
     expect(html).toContain('<fieldset class="style-option-group" data-style-group="x-width"><legend>Width</legend>');
     expect(html).toContain('<fieldset class="style-option-group" data-style-group="y-set"><legend>Choose one</legend>');
   });
 
   it("checks the last active class of a group when a hand-written list holds two", () => {
-    const html = styleOptionsHtml({ choices, active: ["panel-shaded", "page-class", "panel-card"] });
+    const html = styleOptionsMarkup({ choices, active: ["panel-shaded", "page-class", "panel-card"] });
     expect(html).toMatch(/data-style-option="panel-card" checked/);
     expect(html).not.toMatch(/data-style-option="panel-shaded" checked/);
-    const reversed = styleOptionsHtml({ choices, active: ["panel-card", "panel-shaded"] });
+    const reversed = styleOptionsMarkup({ choices, active: ["panel-card", "panel-shaded"] });
     expect(reversed).toMatch(/data-style-option="panel-shaded" checked/);
     expect(reversed).not.toMatch(/data-style-option="panel-card" checked/);
   });

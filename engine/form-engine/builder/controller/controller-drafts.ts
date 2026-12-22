@@ -10,7 +10,7 @@ import { DATA_KEY_PROPERTY } from "../../core/tree/data-scope.js";
 import { CompositeCommand, EditComponentCommand } from "../tree-editor/tree-editor.js";
 import type { BuilderCommand } from "../history/command-history.js";
 import { RenameStep } from "../history/rename-step.js";
-import { buildInspectorModel } from "../property-editor/inspector-model.js";
+import { buildInspectorModel, fieldAt } from "../property-editor/inspector-model.js";
 import { validateComponentCssClasses } from "../property-editor/css-classes.js";
 import { DraftRulesCommand } from "./controller-commands.js";
 import { SCOPE_DATA_PROPERTY, movesData, dataPlaceErrorFor, assertFitsAt } from "./controller-data-paths.js";
@@ -224,15 +224,16 @@ export function showsAsUnset(
   value: unknown
 ): boolean {
   const blank = value === undefined || value === null || value === "" || value === false;
-  const field = buildInspectorModel(
-    node,
-    controller.capabilitiesFor(node.type),
-    controller.componentEditorFor(node.type),
-    controller.locale,
-    {}
-  )
-    .sections.flatMap((section) => section.fields)
-    .find((entry) => entry.propertyPath === propertyPath);
+  const field = fieldAt(
+    buildInspectorModel(
+      node,
+      controller.capabilitiesFor(node.type),
+      controller.componentEditorFor(node.type),
+      controller.locale,
+      {}
+    ),
+    propertyPath
+  );
   const shown = field?.value;
   return shown === undefined || shown === null || shown === "" ? blank : canonicalJson(value) === canonicalJson(shown);
 }

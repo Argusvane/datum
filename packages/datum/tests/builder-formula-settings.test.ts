@@ -87,6 +87,15 @@ describe("the Form panel's Formulas section", () => {
     expect(element.controller.getProperty("root", "formulaErrors")).toBeUndefined();
   });
 
+  it("says what a new choice does in the builder's language", () => {
+    const element = mount();
+    element.textCatalog = { fr: { "settings.formulaErrors.warn.hint": "Le formulaire continue et note la formule." } };
+    element.textLocale = "fr";
+    const panel = formPanel(element);
+    choose(panel, "warn");
+    expect(hint(formPanel(element))).toBe("Le formulaire continue et note la formule.");
+  });
+
   it("is not on a component's inspector", () => {
     const element = mount();
     element.controller.select("fullName");
