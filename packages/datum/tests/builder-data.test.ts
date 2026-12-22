@@ -197,6 +197,45 @@ describe("the Data workspace", () => {
   });
 });
 
+describe("Copy in a JSON view", () => {
+  const clipboardDescriptor = Object.getOwnPropertyDescriptor(navigator, "clipboard");
+  afterEach(() => {
+    if (clipboardDescriptor) {
+      Object.defineProperty(navigator, "clipboard", clipboardDescriptor);
+    } else {
+      delete (navigator as unknown as Record<string, unknown>).clipboard;
+    }
+  });
+  const stub = (clipboard: unknown): void => {
+    Object.defineProperty(navigator, "clipboard", { value: clipboard, configurable: true });
+  };
+
+  it("says on the notice line whether it worked: copied, refused, or no clipboard at all", async () => {
+    const element = await mountInData();
+    data(element).querySelector<HTMLButtonElement>('[data-data-view="schema"]')!.click();
+    const copy = (): void => data(element).querySelector<HTMLButtonElement>(".json-bar [data-data-copy]")!.click();
+    const notice = (): string | undefined =>
+      data(element).querySelector("[data-data-notice]")?.textContent ?? undefined;
+
+    stub({ writeText: () => Promise.resolve() });
+    copy();
+    await until(() => notice() === "Copied.");
+
+    stub({ writeText: () => Promise.reject(new Error("denied")) });
+    copy();
+    await until(() => notice() === "Copying was refused; select the text instead.");
+
+    // A page served over plain http has no clipboard.
+    stub(undefined);
+    data(element).querySelector<HTMLButtonElement>('[data-data-view="example"]')!.click();
+    copy();
+    await until(() => notice() === "Copying was refused; select the text instead.");
+    expect(data(element).querySelector("[data-data-live]")!.textContent).toBe(
+      "Copying was refused; select the text instead."
+    );
+  });
+});
+
 describe("Import in the Data workspace", () => {
   it("opens its own dialog, never a drawer, with focus in the text box", async () => {
     const element = await mountInData();

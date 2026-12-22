@@ -263,6 +263,44 @@ describe("the answers tried in Try it", () => {
   });
 });
 
+describe("Copy in Try it", () => {
+  const clipboardDescriptor = Object.getOwnPropertyDescriptor(navigator, "clipboard");
+  afterEach(() => {
+    if (clipboardDescriptor) {
+      Object.defineProperty(navigator, "clipboard", clipboardDescriptor);
+    } else {
+      delete (navigator as unknown as Record<string, unknown>).clipboard;
+    }
+  });
+  const stub = (clipboard: unknown): void => {
+    Object.defineProperty(navigator, "clipboard", { value: clipboard, configurable: true });
+  };
+
+  it("says beside the button whether the answers were copied, refused, or there is no clipboard", async () => {
+    const element = await mount(formRoot([NAME, SEEDED_SUBMIT]));
+    canvasEl(element).previewing = true;
+    const panel = (): HTMLElement => canvasRoot(element).querySelector<HTMLElement>("[data-try-panel]")!;
+    await until(() => !panel().hidden && panel().querySelector("[data-try-copy]"));
+    const state = (): HTMLElement => panel().querySelector<HTMLElement>("[data-try-copy-state]")!;
+    expect(state().textContent).toBe("");
+
+    const writeText = vi.fn(() => Promise.resolve());
+    stub({ writeText });
+    panel().querySelector<HTMLButtonElement>("[data-try-copy]")!.click();
+    expect(writeText).toHaveBeenCalledWith(panel().querySelector("[data-try-data]")!.textContent);
+    await until(() => state().textContent === "Copied.");
+
+    stub({ writeText: () => Promise.reject(new Error("denied")) });
+    panel().querySelector<HTMLButtonElement>("[data-try-copy]")!.click();
+    await until(() => state().textContent === "Copying was refused; select the text instead.");
+    expect(state().dataset.tryCopyState).toBe("refused");
+
+    stub(undefined);
+    panel().querySelector<HTMLButtonElement>("[data-try-copy]")!.click();
+    await until(() => state().textContent === "Copying was refused; select the text instead.");
+  });
+});
+
 describe("a form with no Submit button in Try it", () => {
   const panelOf = (element: DatumBuilderElement): HTMLElement =>
     canvasRoot(element).querySelector<HTMLElement>("[data-try-panel]")!;

@@ -65,6 +65,7 @@ import {
   restoreFocusSnapshot,
   type FocusSnapshot
 } from "../web-component/shared/focus-snapshot.js";
+import { copyText } from "../web-component/shared/copy-text.js";
 import { DIRTY_FLAG_STYLES } from "../web-component/shared/dirty-flag-styles.js";
 import { HELP_TOGGLE_STYLES } from "../web-component/shared/help-toggle-styles.js";
 import { SR_ONLY } from "../web-component/shared/sr-only.js";
@@ -739,13 +740,12 @@ export class DatumBuilderDataElement extends BuilderControllerElement {
     }
     if (hit("[data-data-copy]")) {
       const text = JSON.stringify(this.jsonValue(), null, 2);
-      // Missing outside a secure context, and a stand-in clipboard may lack `writeText`.
-      const clipboard: Partial<Clipboard> | undefined =
-        typeof navigator !== "undefined" ? navigator.clipboard : undefined;
-      void clipboard?.writeText?.(text).then(
-        () => this.say(this.t("data.copied")),
-        () => this.say(this.t("data.copyRefused"))
-      );
+      void copyText(text).then((copied) => {
+        // On the notice line, where it can be seen, and in the live region, where it is heard.
+        this.notice = this.t(copied ? "data.copied" : "data.copyRefused");
+        this.paint();
+        this.say(this.notice);
+      });
       return;
     }
     const subject = this.subject();
