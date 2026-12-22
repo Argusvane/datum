@@ -9,6 +9,7 @@ import {
   type JourneyEntryDesign
 } from "../../form-engine/builder/journey-designer/journey-designer.js";
 import { builderText as authoringText } from "../../form-engine/builder/journey-designer/journey-authoring-texts-en.js";
+import type { BuilderTextOptions } from "../../form-engine/builder/logic/builder-texts.js";
 import {
   createJourneyBuilderMode,
   type JourneyBuilderMode
@@ -166,7 +167,11 @@ interface Design {
 }
 
 /** A journey's controller over the form, set up the way the mode sets one up, the page-only chunk in. */
-async function designFor(value: Journey, root: ComponentNode = formRoot()): Promise<Design> {
+async function designFor(
+  value: Journey,
+  root: ComponentNode = formRoot(),
+  text?: () => BuilderTextOptions
+): Promise<Design> {
   const form = new BuilderController({
     initialRoot: root,
     componentTypes: FORM_TYPES,
@@ -176,7 +181,8 @@ async function designFor(value: Journey, root: ComponentNode = formRoot()): Prom
     formRoot: () => form.snapshot(),
     locale: () => "en",
     formDefinitions: () => formDefinitions(),
-    formTypes: () => form.componentTypes()
+    formTypes: () => form.componentTypes(),
+    ...(text ? { text } : {})
   });
   await designer.loadAuthoring();
   const pageIds = new Map<string, string>();
@@ -367,6 +373,12 @@ describe("the inspector of a presentation's own nodes", () => {
     expect(controller.notesOf("m1")).toContainEqual({ target: "fills", message: KEPT_IN_BROWSER });
     expect(controller.notesOf("work_email").map((note) => note.message)).not.toContain(KEPT_IN_BROWSER);
     expect(controller.notesOf("income_total").map((note) => note.message)).not.toContain(KEPT_IN_BROWSER);
+  });
+
+  it("says it in the builder's words", async () => {
+    const catalog = { fr: { "journey.designer.own.keptNote": "Gardé dans le navigateur." } };
+    const { controller } = await designFor(applyJourney(), undefined, () => ({ locale: "fr", catalog }));
+    expect(controller.notesOf("m1")).toContainEqual({ target: "fills", message: "Gardé dans le navigateur." });
   });
 
   it("says in one line why Fills form field offers nothing but None, when it does not", async () => {

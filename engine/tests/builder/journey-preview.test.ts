@@ -620,6 +620,26 @@ describe("the session Try it runs", () => {
     expect(preview.card()).not.toContain(SUBMIT_NOTICE);
   });
 
+  it("words the card's note, and what a Submit and a link are answered with, in the builder's words", async () => {
+    const value = setup();
+    const catalog = {
+      fr: {
+        "journey.preview.note.server": "Aucune étape n'interroge le serveur.",
+        "journey.preview.note.engine": "Sans les vérifications de l'hôte.",
+        "journey.preview.submit": "Le parcours est complet.",
+        "journey.preview.link": "Le lien reste ici."
+      }
+    };
+    const preview = session(value, undefined, { ...withIndex(value), text: () => ({ locale: "fr", catalog }) });
+    expect(preview.card()).toContain("Aucune étape n&#39;interroge le serveur. Sans les vérifications de l&#39;hôte.");
+    preview.linkHeld();
+    expect(preview.card()).toContain("Le lien reste ici.");
+    const runtime = runtimeOf(preview);
+    runtime.setValue("fullName", "Ada");
+    expect((await preview.submit()).problems).toEqual([]);
+    expect(preview.card()).toContain("Le parcours est complet.");
+  });
+
   it("words the Journey card: the path, Restart and Open this step as the mode's actions, a link held, a journey that cannot run", () => {
     const value = setup();
     const preview = session(value, undefined, withIndex(value));

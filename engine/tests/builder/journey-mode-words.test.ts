@@ -84,7 +84,7 @@ async function open(preview: string, words: () => BuilderTextOptions, journey: J
       }
     }
   });
-  const mode = createJourneyBuilderMode({ form, journey, textWords: words });
+  const mode = createJourneyBuilderMode({ form, journey, textCatalog: () => words().catalog, textWords: words });
   modes.push(mode);
   const host = document.createElement("div");
   document.body.append(host);
@@ -154,6 +154,15 @@ describe("the Journeys mode's own words", () => {
     expect(mode.controller.canUndo()).toBe(true);
   });
 
+  it("word the add popover and the empty state when the builder and the preview are both in French", async () => {
+    const { mode, root, surface } = await open("fr", () => ({ locale: "fr", catalog: CATALOG }), undefined);
+    expect(surface()?.querySelector("h2")?.textContent).toBe("Aucun parcours");
+    await mode.openAdd();
+    const popover = root.querySelector<HTMLElement>("[data-journey-add-popover]")!;
+    expect(popover.getAttribute("aria-label")).toBe("Nouveau parcours");
+    expect(popover.querySelector("[data-journey-add-stakes]")?.textContent).toBe("Le serveur vérifie tout.");
+  });
+
   it("word the add popover, its name included, as they stand each time it opens, and the empty state", async () => {
     let words: BuilderTextOptions = { catalog: CATALOG };
     const { mode, root, surface } = await open("en", () => words, undefined);
@@ -168,7 +177,7 @@ describe("the Journeys mode's own words", () => {
     expect(surface()?.querySelector("[data-journey-empty-stakes]")?.textContent).toBe("Le serveur vérifie tout.");
     await mode.openAdd();
     expect(popover.getAttribute("aria-label")).toBe("Nouveau parcours");
-    expect(popover.querySelector(".jd-add__name")?.textContent?.trim()).toBe("Nom");
+    expect(popover.querySelector(".jd-add__name")?.textContent.trim()).toBe("Nom");
     expect(popover.querySelector("[data-journey-add-stakes]")?.textContent).toBe("Le serveur vérifie tout.");
   });
 });

@@ -113,7 +113,7 @@ async function openPdf(element: DatumFormBuilderElement): Promise<void> {
 }
 
 describe("the designers' words and the form's preview language", () => {
-  it("are the builder's own in French over a form previewed in English", async () => {
+  it("are the builder's own in French over a form previewed in English, in Journeys and its Try it card", async () => {
     const element = await mount("fr", "en");
     await openJourneys(element);
     expect(shell(element).querySelector('[data-journey-view="map"]')?.textContent).toBe("Carte");
@@ -131,8 +131,10 @@ describe("the designers' words and the form's preview language", () => {
     const card = canvas(element).querySelector("[data-try-journey]")!;
     expect(card.querySelector("#try-journey-title")?.textContent).toBe("Parcours");
     expect(card.textContent).toContain("Aucune étape n'interroge le serveur.");
-    shell(element).querySelector<HTMLElement>("[data-try-it]")!.click();
+  });
 
+  it("are the builder's own in French over an English form, in the PDF designer too", async () => {
+    const element = await mount("fr", "en");
     await openPdf(element);
     expect(shell(element).querySelector("[data-preview-pdf]")?.textContent).toBe("Aperçu PDF");
     expect(paletteLabel(element.pdfMode!, "pdf-text")).toBe("Texte");
@@ -159,14 +161,19 @@ describe("the designers' words and the form's preview language", () => {
     expect(paletteLabel(element.pdfMode!, "pdf-text")).toBe("Text");
   });
 
-  it("follow textLocale set while a designer is on the page", async () => {
+  it("follow textLocale set while a layout is on the page", async () => {
     const element = await mount(undefined, "en");
     await openPdf(element);
     expect(shell(element).querySelector("[data-preview-pdf]")?.textContent).toBe("Preview PDF");
     element.textLocale = "fr";
     expect(shell(element).querySelector("[data-preview-pdf]")?.textContent).toBe("Aperçu PDF");
     await until(() => paletteLabel(element.pdfMode!, "pdf-text") === "Texte");
+  });
+
+  it("follow textLocale taken away while a journey is on the page", async () => {
+    const element = await mount("fr", "en");
     await openJourneys(element);
+    expect(paletteLabel(element.journeyMode!, "journey-page")).toBe("Étape");
     element.textLocale = undefined;
     expect(shell(element).querySelector('[data-journey-view="map"]')?.textContent).toBe("Map");
     expect(paletteLabel(element.journeyMode!, "journey-page")).toBe("Step");
@@ -215,7 +222,7 @@ describe("the inspector's words", () => {
     box.value = "country =";
     box.dispatchEvent(new Event("input", { bubbles: true, composed: true }));
     await until(() =>
-      inspector().querySelector('[data-rule-feedback="requiredWhen"]')?.textContent?.includes("Il manque une valeur.")
+      inspector().querySelector('[data-rule-feedback="requiredWhen"]')?.textContent.includes("Il manque une valeur.")
     );
   });
 });

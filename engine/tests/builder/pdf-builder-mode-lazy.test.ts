@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import type { BuilderTextCatalog } from "../../form-engine/builder/logic/builder-texts.js";
+import type { BuilderTextCatalog, BuilderTextOptions } from "../../form-engine/builder/logic/builder-texts.js";
 import {
   createPdfBuilderMode,
   type PdfBuilderModeOptions
@@ -14,6 +14,7 @@ import type {
   PdfTemplateSource
 } from "../../form-engine/core/schema/pdf-layout.js";
 import type { ComponentNode } from "../../form-engine/core/schema/types.js";
+import type { PdfRenderProvider } from "../../form-engine/render/pdf/pdf-provider.js";
 import type { RenderableRuntime } from "../../form-engine/render/core/runtime-render-bridge.js";
 
 /**
@@ -33,6 +34,9 @@ const FORM: ComponentNode = {
 const FR: BuilderTextCatalog = {
   fr: {
     "themeClasses.invalid.one": "« bad!class » n'est pas un nom de classe.",
+    "pdf.summary.lead": "Le PDF {name} : ",
+    "pdf.page.drag": "Page {page} : glisser pour dessiner",
+    "pdfTemplate.name": "Nom de la mise en page",
     "pdf.bar.preview": "Aperçu PDF",
     "pdf.bar.suggest": "Suggérer les liaisons",
     "pdf.bar.preview.noExecutor": "Aucun moteur PDF",
@@ -144,6 +148,65 @@ describe("the PDF mode's shell reads the builder's words", () => {
     await until(() => palette() === "Texte");
     // The open layout is worded again, not built again: its history is kept.
     expect(added.controller.canUndo()).toBe(true);
+  });
+
+  it("rewords an open populated form in place: its status line, its pages and its inspector, its history kept", async () => {
+    let words: BuilderTextOptions = { catalog: FR };
+    const inspection = {
+      pageCount: 1,
+      pages: [{ index: 1, width: 612, height: 792 }],
+      fields: [
+        {
+          name: "Province",
+          kind: "text",
+          page: 1,
+          rect: { x: 10, y: 10, width: 90, height: 12 },
+          readOnly: false,
+          required: false
+        }
+      ],
+      hasXfa: false,
+      encrypted: false
+    };
+    const m = mode(
+      {
+        layouts: [
+          {
+            id: "paper",
+            kind: "template",
+            template: { storage: "base64", name: "paper.pdf", type: "application/pdf", size: 3, data: "AAA=" },
+            fields: []
+          }
+        ]
+      },
+      {
+        textWords: () => words,
+        support: {
+          provider: { id: "fake", abiVersion: "1.0.0", inspect: async () => inspection } as unknown as PdfRenderProvider
+        }
+      }
+    );
+    let surface: HTMLElement | undefined;
+    await m.activate!(context((shown) => (surface = shown)));
+    await until(() => m.templateDesigner?.inspection !== undefined);
+    const said = (): string => surface?.querySelector("[data-template-status]")?.textContent ?? "";
+    const page = (): string | null | undefined =>
+      surface?.querySelector("svg.dpd-page__overlay")?.getAttribute("aria-label");
+    const nameBox = (): string | undefined =>
+      m.controller
+        .inspectorModel(m.controller.rootId())
+        ?.sections.flatMap((section) => section.fields)
+        .find((field) => field.propertyPath === "name")?.label;
+    expect(said()).toContain("paper.pdf");
+    expect(nameBox()).toBe("Layout name");
+    m.controller.setProperty(m.controller.rootId(), "name", "Paper");
+
+    words = { locale: "fr", catalog: FR };
+    m.wordsChanged!();
+    await until(() => nameBox() === "Nom de la mise en page");
+    expect(said()).toMatch(/^Le PDF paper\.pdf/);
+    expect(page()).toBe("Page 1 : glisser pour dessiner");
+    expect(m.controller.canUndo()).toBe(true);
   });
 
   it("gives each layout's controller the builder's words for its own messages", async () => {
