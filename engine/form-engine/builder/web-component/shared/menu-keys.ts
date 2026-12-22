@@ -1,6 +1,6 @@
 /**
  * The keys of the builder's vertical menus (the chrome panel's ⋯, the inspector's, the file and document menus,
- * the tests panel's Add step, Print's Insert): where the arrows, Home and End move focus, and
+ * the tests panel's Add step, Print's Insert, the formula box's helper menus): where the arrows, Home and End move focus, and
  * which of a menu's items they can land on. Pure functions: each menu keeps its own listeners,
  * its own Escape and Tab, and its own open and closed state.
  */

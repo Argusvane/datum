@@ -9,6 +9,7 @@ import { STUDIO_DARK_TOKENS } from "./studio-dark-theme.js";
 import { GROWING_TEXT_STYLES } from "./growing-text.js";
 import { CHOICE_HELP_STYLES } from "./choice-help-styles.js";
 import { HELP_TOGGLE_STYLES } from "./help-toggle-styles.js";
+import { DIRTY_FLAG_STYLES } from "./dirty-flag-styles.js";
 import { SETTING_PAIR_STYLES } from "./setting-pair-styles.js";
 import { MODAL_BACKDROP_CLIP, MODAL_H, MODAL_INSET, MODAL_W } from "./modal-place.js";
 
@@ -1239,8 +1240,7 @@ export const PROPERTIES_STYLES = `
   .inspector-footer .btn.primary { background: var(--db-selected); border-color: var(--db-selected); color: var(--db-selected-ink); }
   .inspector-footer .btn.primary:hover:not(:disabled) { background: color-mix(in oklab, var(--db-selected) 84%, var(--db-surface)); border-color: var(--db-selected); }
   /* Waiting for Save: the warn ink and a dot, so the state is a word and a mark, not a hue alone. */
-  .dirty-flag { display: inline-flex; align-items: center; gap: var(--db-space-1); font-size: var(--db-text-sm); font-weight: 500; color: var(--db-warn); }
-  .dirty-flag::before { content: ""; inline-size: 8px; block-size: 8px; border-radius: 50%; background: currentColor; }
+${DIRTY_FLAG_STYLES}
   /*
    * The line above Save: what holds it back, and the way there. One problem shows its message;
    * several show their count, which opens their list.
@@ -1638,6 +1638,4 @@ ${FORMULA_EDITOR_STYLES}
   /* Hide, beside the line that says all help is shown: a 44px box too, the card's own padding giving back what it adds. */
   :host([data-phone]) .inspector-body > .inspector-all-help { align-items: center; padding-block: 0; }
   :host([data-phone]) .inspector-all-help .link-btn { display: inline-flex; align-items: center; justify-content: center; min-block-size: 44px; min-inline-size: 44px; }
-  :host([data-phone]) .property-help-toggle { position: relative; }
-  :host([data-phone]) .property-help-toggle::after { content: ""; position: absolute; inset: -10px; }
 `;

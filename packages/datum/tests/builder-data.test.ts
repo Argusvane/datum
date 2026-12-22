@@ -4,7 +4,7 @@ import "../src/builder.js";
 import type { DatumFormBuilderElement } from "../src/builder.js";
 
 import { sampleDefinition, until } from "./helpers.js";
-import { hideConstructedSheets } from "./setup/constructed-sheets.js";
+import { hideConstructedSheets, rootCss } from "./setup/constructed-sheets.js";
 
 /**
  * The Data workspace: the schema table, its views, and the answer's storage settings
@@ -197,6 +197,66 @@ describe("the Data workspace", () => {
   });
 });
 
+describe("Copy in a JSON view", () => {
+  const clipboardDescriptor = Object.getOwnPropertyDescriptor(navigator, "clipboard");
+  afterEach(() => {
+    if (clipboardDescriptor) {
+      Object.defineProperty(navigator, "clipboard", clipboardDescriptor);
+    } else {
+      delete (navigator as unknown as Record<string, unknown>).clipboard;
+    }
+  });
+  const stub = (clipboard: unknown): void => {
+    Object.defineProperty(navigator, "clipboard", { value: clipboard, configurable: true });
+  };
+
+  const open = async (): Promise<{
+    element: Awaited<ReturnType<typeof mountInData>>;
+    copy: () => void;
+    notice: () => string | undefined;
+  }> => {
+    const element = await mountInData();
+    data(element).querySelector<HTMLButtonElement>('[data-data-view="schema"]')!.click();
+    return {
+      element,
+      copy: () => data(element).querySelector<HTMLButtonElement>(".json-bar [data-data-copy]")!.click(),
+      notice: () => data(element).querySelector("[data-data-copy-notice]")?.textContent ?? undefined
+    };
+  };
+
+  it("says on the notice line whether it worked: copied, then refused", async () => {
+    const { copy, notice } = await open();
+    stub({ writeText: () => Promise.resolve() });
+    copy();
+    await until(() => notice() === "Copied.");
+    stub({ writeText: () => Promise.reject(new Error("denied")) });
+    copy();
+    await until(() => notice() === "Copying was refused; select the text instead.");
+  });
+
+  it("says it was refused when the page has no clipboard at all, and announces it", async () => {
+    // A page served over plain http has no clipboard.
+    const { element, copy, notice } = await open();
+    stub(undefined);
+    copy();
+    await until(() => notice() === "Copying was refused; select the text instead.");
+    expect(data(element).querySelector("[data-data-live]")!.textContent).toBe(
+      "Copying was refused; select the text instead."
+    );
+  });
+
+  it("leaves the viewer as it was, and drops the notice when the view changes", async () => {
+    const { element, copy, notice } = await open();
+    const bar = data(element).querySelector(".json-bar");
+    stub({ writeText: () => Promise.resolve() });
+    copy();
+    await until(() => notice() === "Copied.");
+    expect(data(element).querySelector(".json-bar")).toBe(bar);
+    data(element).querySelector<HTMLButtonElement>('[data-data-view="example"]')!.click();
+    expect(notice()).toBeUndefined();
+  });
+});
+
 describe("Import in the Data workspace", () => {
   it("opens its own dialog, never a drawer, with focus in the text box", async () => {
     const element = await mountInData();
@@ -310,7 +370,15 @@ describe("the checks on the server", () => {
     expect(toggle().getAttribute("aria-label")).toBe("Help: Checks on the server");
     expect(toggle().getAttribute("aria-controls")).toBe("data-checks-help");
     expect(toggle().getAttribute("aria-expanded")).toBe("false");
-    expect(toggle().closest(".row-label-line")!.textContent).toContain("Checks on the server");
+    // The inspector's "?": its class names, so its pale open look, ring and phone hit area apply.
+    expect(toggle().classList.contains("property-help-toggle")).toBe(true);
+    expect(toggle().closest(".property-label")!.textContent).toContain("Checks on the server");
+    expect(note().classList.contains("property-help")).toBe(true);
+    const sheet = rootCss(data(element));
+    expect(sheet).toMatch(/\.property-help-toggle\[aria-expanded="true"\]\s*\{[^}]*--db-accent-soft/);
+    // The hit area is the ::before: the ::after is the tooltip's (data-tip), which must stay out of the way.
+    expect(sheet).toMatch(/data-phone[^{]*\.property-help-toggle::before\s*\{[^}]*inset: -10px/);
+    expect(sheet).not.toMatch(/data-phone[^{]*\.property-help-toggle::after/);
     expect(note().hidden).toBe(true);
     expect(note().textContent).toBe("The server runs the same checks when the form is sent.");
 

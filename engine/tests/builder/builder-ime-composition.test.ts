@@ -8,14 +8,17 @@ import {
   type DatumBuilderChromePanelElement
 } from "../../form-engine/builder/chrome/builder-chrome-panel.js";
 import {
+  DATUM_BUILDER_CANVAS_TAG,
   DATUM_BUILDER_PROPERTIES_TAG,
   defineBuilderPanels,
+  type DatumBuilderCanvasElement,
   type DatumBuilderPropertiesElement
 } from "../../form-engine/builder/web-component/builder-panels.js";
 import {
   defineDatumBuilderElement,
   type DatumBuilderElement
 } from "../../form-engine/builder/web-component/default-builder-element.js";
+import type { DatumFormRendererElement } from "../../form-engine/render/web-component/form-renderer-element.js";
 import type { ComponentNode } from "../../form-engine/core/schema/types.js";
 import { AGENT_BUILDER_DEFINITIONS } from "../fixtures/agent-builder-definitions.js";
 import { languagesController } from "../fixtures/builder-languages.js";
@@ -335,6 +338,39 @@ describe("a language's rename box while text is composed", () => {
       expect(box()?.value).toBe("fr-CA");
       box()!.dispatchEvent(press("Escape"));
       expect(box()).toBeNull();
+    });
+  }
+});
+
+describe("the quick add's filter while text is composed", () => {
+  for (const [how, compose] of composing) {
+    it(`adds nothing on Enter and stays open on Escape (${how}), and adds the first match on the Enter after`, async () => {
+      const controller = new BuilderController({
+        initialRoot: form(),
+        componentDefinitions: AGENT_BUILDER_DEFINITIONS
+      });
+      controller.select("fullName");
+      const canvas = document.createElement(DATUM_BUILDER_CANVAS_TAG) as DatumBuilderCanvasElement;
+      canvas.controller = controller;
+      document.body.append(canvas);
+      const renderer = canvas.shadowRoot!.querySelector("[data-preview]") as DatumFormRendererElement;
+      await renderer.painted();
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      const card = (): HTMLElement | null => canvas.shadowRoot!.querySelector<HTMLElement>("[data-quick-add]");
+      canvas.openAddAfter();
+      for (let i = 0; i < 100 && card() === null; i += 1) {
+        await new Promise((resolve) => setTimeout(resolve, 20));
+      }
+      const filter = card()!.querySelector<HTMLInputElement>("[data-quick-add-filter]")!;
+      const count = (): number => controller.treeView().slots[0]?.children.length ?? 0;
+      const before = count();
+      type(filter, "text");
+      filter.dispatchEvent(compose("Enter"));
+      filter.dispatchEvent(compose("Escape"));
+      expect(count()).toBe(before);
+      expect(card()).not.toBeNull();
+      filter.dispatchEvent(press("Enter"));
+      expect(count()).toBe(before + 1);
     });
   }
 });

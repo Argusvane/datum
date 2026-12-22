@@ -6,6 +6,7 @@ import type { FormChromePart, FormDefinition, PdfGeneratedLayout } from "@argusv
 import type { DatumFormBuilderElement } from "../src/builder.js";
 
 import { sampleDefinition, until } from "./helpers.js";
+import { rootCss } from "./setup/constructed-sheets.js";
 
 afterEach(() => {
   document.body.innerHTML = "";
@@ -175,6 +176,9 @@ describe("the Header & footer panel", () => {
     expect(active.closest("[data-chrome-region]")).toBe(footer()); // …in the same region.
     expect((active as HTMLInputElement).selectionStart).toBe("Contact us".length);
     expect(panelRoot(element).querySelector(".dirty-flag")?.textContent).toBe("Not applied");
+    // Drawn with its dot, as the other panels' flags are: a word and a mark.
+    const sheet = rootCss(panelRoot(element));
+    expect(sheet).toMatch(/\.dirty-flag::before\s*\{[^}]*content: ""/);
     expect(panelRoot(element).querySelector("[data-inspector-save]")?.hasAttribute("disabled")).toBe(false);
 
     // Its place on the row.

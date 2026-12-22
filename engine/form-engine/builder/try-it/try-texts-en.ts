@@ -58,6 +58,8 @@ export const TRY_EN = {
   "try.server.refused": "The server refused the form.",
   "try.data.title": "Submission data",
   "try.copy": "Copy",
+  "try.copied": "Copied.",
+  "try.copyRefused": "Copying was refused; select the text instead.",
   "try.data.note": "The answers as a submission carries them.",
   // Show me: the bar's step control while a test's step is on the canvas.
   "try.showing.label": "Showing step {step} of {steps} · “{name}”",

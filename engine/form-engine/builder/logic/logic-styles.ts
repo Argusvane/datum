@@ -4,6 +4,7 @@
  * formula box's own rules come from `formula-editor-styles.ts`, appended after these.
  */
 import { SR_ONLY } from "../web-component/shared/sr-only.js";
+import { DIRTY_FLAG_STYLES } from "../web-component/shared/dirty-flag-styles.js";
 
 export const LOGIC_STYLES = `
   :host { display: block; height: 100%; min-height: 0; container-type: inline-size; }
@@ -139,9 +140,7 @@ export const LOGIC_STYLES = `
   .editor-foot .btn { white-space: nowrap; flex: none; }
   .editor-foot .btn.primary { background: var(--db-selected); border-color: var(--db-selected); color: var(--db-selected-ink); }
   .editor-foot .btn.primary:hover:not(:disabled) { background: color-mix(in oklab, var(--db-selected) 84%, var(--db-surface)); border-color: var(--db-selected); }
-  .dirty-flag { display: inline-flex; align-items: center; gap: var(--db-space-1); font-size: var(--db-text-sm); font-weight: 500; color: var(--db-warn); }
-  .dirty-flag::before { content: ""; inline-size: 8px; block-size: 8px; border-radius: 50%; background: currentColor; }
-  .dirty-flag[hidden] { display: none; }
+${DIRTY_FLAG_STYLES}
   /* Under 900px of surface the editor folds over the list, and the filters become a row. */
   @container (max-width: 899px) {
     .logic, .logic[data-editing] { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }

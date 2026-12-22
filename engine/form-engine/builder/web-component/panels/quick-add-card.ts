@@ -17,6 +17,7 @@
 import type { BuilderComponentType } from "../../controller/controller-types.js";
 import type { IconSet } from "../../../render/icons/icon-set.js";
 import { rootStyleMarkup } from "../../../render/web-component/root-styles.js";
+import { composingKey } from "../../composing-key.js";
 import { esc, paletteIconHtml } from "../shared/markup.js";
 import { readingOrder } from "./canvas-selection.js";
 import type { CanvasInternals } from "./canvas-shared.js";
@@ -365,6 +366,10 @@ function onClick(canvas: CanvasInternals, state: OpenCard, event: Event): void {
 }
 
 function onKey(canvas: CanvasInternals, state: OpenCard, event: KeyboardEvent): void {
+  // An input method's Enter picks a candidate and its Escape cancels the composition: neither adds or closes.
+  if (composingKey(event)) {
+    return;
+  }
   const card = state.card;
   if (event.key === "Escape") {
     event.preventDefault();

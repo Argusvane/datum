@@ -29,11 +29,6 @@
       "count": 2
     }
   },
-  "engine/form-engine/builder/try-it/try-it.ts": {
-    "@typescript-eslint/no-unnecessary-condition": {
-      "count": 1
-    }
-  },
   "engine/form-engine/builder/web-component/panels/toolbar-element.ts": {
     "@typescript-eslint/no-unnecessary-condition": {
       "count": 1

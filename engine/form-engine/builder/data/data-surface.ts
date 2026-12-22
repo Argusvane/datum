@@ -65,6 +65,9 @@ import {
   restoreFocusSnapshot,
   type FocusSnapshot
 } from "../web-component/shared/focus-snapshot.js";
+import { copyText } from "../web-component/shared/copy-text.js";
+import { DIRTY_FLAG_STYLES } from "../web-component/shared/dirty-flag-styles.js";
+import { HELP_TOGGLE_STYLES } from "../web-component/shared/help-toggle-styles.js";
 import { SR_ONLY } from "../web-component/shared/sr-only.js";
 
 export const DATUM_BUILDER_DATA_TAG = "datum-builder-data";
@@ -518,10 +521,10 @@ export class DatumBuilderDataElement extends BuilderControllerElement {
         <label class="choice"><input type="checkbox" data-data-pdf${excluded ? "" : " checked"}> ${esc(this.t("data.editor.pdf"))}</label>
         </div>
         <div class="card editor-section">
-          <div class="row-label-line"><h3 class="card-heading">${esc(this.t("data.editor.checks"))}</h3><button type="button" class="help-toggle" data-data-help="checks" data-tip="${esc(this.t("data.editor.checks.help"))}" data-tip-side="end"
+          <div class="property-label"><h3 class="card-heading">${esc(this.t("data.editor.checks"))}</h3><button type="button" class="property-help-toggle" data-data-help="checks" data-tip="${esc(this.t("data.editor.checks.help"))}" data-tip-side="end"
             aria-expanded="${this.checksHelpOpen}" aria-controls="data-checks-help" aria-label="${esc(this.t("data.editor.checks.help"))}">?</button></div>
           <p class="checks">${esc(this.checksText(row))}</p>
-          <p class="help" id="data-checks-help"${this.checksHelpOpen ? "" : " hidden"}>${esc(this.t("data.checks.help"))}</p>
+          <p class="property-help" id="data-checks-help"${this.checksHelpOpen ? "" : " hidden"}>${esc(this.t("data.checks.help"))}</p>
         </div>
         <div class="card editor-foot">
           <span class="spacer"></span>
@@ -737,13 +740,9 @@ export class DatumBuilderDataElement extends BuilderControllerElement {
     }
     if (hit("[data-data-copy]")) {
       const text = JSON.stringify(this.jsonValue(), null, 2);
-      // Missing outside a secure context, and a stand-in clipboard may lack `writeText`.
-      const clipboard: Partial<Clipboard> | undefined =
-        typeof navigator !== "undefined" ? navigator.clipboard : undefined;
-      void clipboard?.writeText?.(text).then(
-        () => this.say(this.t("data.copied")),
-        () => this.say(this.t("data.copyRefused"))
-      );
+      // Cleared first, so a repeated copy shows and is announced again.
+      this.showCopyNotice("");
+      void copyText(text).then((copied) => this.showCopyNotice(this.t(copied ? "data.copied" : "data.copyRefused")));
       return;
     }
     const subject = this.subject();
@@ -906,6 +905,22 @@ export class DatumBuilderDataElement extends BuilderControllerElement {
     this.say(message);
   }
 
+  /**
+   * The outcome of Copy, on the notice line where it can be seen and in the live region where it is
+   * heard. Set in place, not by a repaint, which would throw away the JSON viewer's folds and
+   * selection; the next repaint (another view, a change to the form) clears it, as the text it
+   * describes is gone by then.
+   */
+  private showCopyNotice(text: string): void {
+    this.root.querySelector("[data-data-copy-notice]")?.remove();
+    this.say(text);
+    if (text) {
+      this.root
+        .querySelector(".data-main .data-head")
+        ?.insertAdjacentHTML("afterend", `<p class="note" data-data-copy-notice>${esc(text)}</p>`);
+    }
+  }
+
   private say(text: string): void {
     const live = this.root.querySelector<HTMLElement>("[data-data-live]");
     if (live) {
@@ -1005,32 +1020,15 @@ const DATA_STYLES = `
   input[data-data-saves-to] { font-family: var(--db-font-mono); font-size: var(--db-text-sm); }
   .choice { display: flex; align-items: center; gap: var(--db-space-2); min-block-size: 24px; cursor: pointer; }
   .checks { margin: 0; color: var(--db-ink-muted); }
-  /*
-   * The "?" beside a row's label, as the inspector draws a property's (.property-help-toggle):
-   * a 24px round chip, pressed in the strong fill while its note is open, the note under the row.
-   */
-  .row-label-line { display: flex; align-items: center; gap: var(--db-space-1); }
-  .help-toggle {
-    flex: none; inline-size: 24px; block-size: 24px; min-inline-size: 24px; min-block-size: 24px; padding: 0;
-    border-radius: var(--db-radius-pill); border: 0;
-    background: var(--db-surface-sunken); color: var(--db-ink-muted); font: inherit; font-size: var(--db-text-xs); font-weight: 600;
-    line-height: 1; cursor: pointer; display: inline-flex; align-items: center; justify-content: center;
-    transition: background-color var(--db-motion-fast) var(--db-ease), color var(--db-motion-fast) var(--db-ease);
-  }
-  .help-toggle:hover { background: var(--db-surface-hover); color: var(--db-ink); }
-  .help-toggle[aria-expanded="true"] { background: var(--db-selected); color: var(--db-selected-ink); }
-  .help-toggle:focus-visible { outline: 2px solid var(--db-focus); outline-offset: 2px; }
-  .help { margin: 0; font-size: var(--db-text-sm); line-height: 1.4; color: var(--db-ink-muted); }
-  .help[hidden] { display: none; }
+  /* The "?" beside a row's label, and the note it opens under the row: the inspector's (help-toggle-styles.ts). */
+${HELP_TOGGLE_STYLES}
   .problem { margin: 0; color: var(--db-danger); font-size: var(--db-text-sm); }
   /* Apply and Discard are the stack's last card, pinned to its bottom edge at every width, as the inspector's footer is. */
   .editor-foot { position: sticky; bottom: 0; z-index: 1; display: flex; flex-wrap: wrap; align-items: center; gap: var(--db-space-2); padding: var(--db-space-3) var(--db-space-4); }
   .editor-foot .spacer { flex: 1; }
   .editor-foot .btn.primary { background: var(--db-selected); border-color: var(--db-selected); color: var(--db-selected-ink); }
   .editor-foot .btn.primary:hover:not(:disabled) { background: color-mix(in oklab, var(--db-selected) 84%, var(--db-surface)); border-color: var(--db-selected); }
-  .dirty-flag { display: inline-flex; align-items: center; gap: var(--db-space-1); font-size: var(--db-text-sm); font-weight: 500; color: var(--db-warn); }
-  .dirty-flag::before { content: ""; inline-size: 8px; block-size: 8px; border-radius: 50%; background: currentColor; }
-  .dirty-flag[hidden] { display: none; }
+${DIRTY_FLAG_STYLES}
   /* Under 900px of surface the editor folds over the table. */
   @container (max-width: 899px) {
     .data[data-editing] { grid-template-columns: minmax(0, 1fr); }
@@ -1086,7 +1084,6 @@ const DATA_STYLES = `
 
   @media (forced-colors: active) {
     tr.selected { outline: 2px solid Highlight; }
-    .help-toggle { border: var(--db-border-w) solid ButtonText; }
     .chip-btn[aria-pressed="true"] { outline: 2px solid Highlight; }
   }
 `;

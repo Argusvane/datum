@@ -83,6 +83,7 @@ import {
   type FormulaSnippet
 } from "./feel-functions.js";
 import { snapshotHistory } from "../web-component/shared/editor-history.js";
+import { menuItemsOf, rovingIndex } from "../web-component/shared/menu-keys.js";
 import { skipString } from "../web-component/shared/editor-stream.js";
 import { isKnownFormulaPath, type FormulaField } from "./formula-fields.js";
 import {
@@ -1299,6 +1300,18 @@ export function mountFormulaEditor(
     }
   };
 
+  const openMenu = (button: HTMLButtonElement, fill: () => void, focus: "first" | undefined): void => {
+    closeMenu();
+    openButton = button;
+    button.setAttribute("aria-expanded", "true");
+    fill();
+    menu.hidden = false;
+    root.getRootNode().addEventListener("pointerdown", onOutsidePress, true);
+    if (focus === "first") {
+      menuItemsOf(menu)[0]?.focus();
+    }
+  };
+
   const helper = (fill: (button: HTMLButtonElement) => void, action: string, open: () => void): HTMLButtonElement => {
     const button = doc.createElement("button");
     button.type = "button";
@@ -1308,17 +1321,23 @@ export function mountFormulaEditor(
     button.setAttribute("aria-expanded", "false");
     fill(button);
     button.addEventListener("mousedown", (event) => event.preventDefault());
-    button.addEventListener("click", () => {
+    button.addEventListener("click", (event) => {
       if (openButton === button) {
         closeMenu();
         return;
       }
-      closeMenu();
-      openButton = button;
-      button.setAttribute("aria-expanded", "true");
-      open();
-      menu.hidden = false;
-      root.getRootNode().addEventListener("pointerdown", onOutsidePress, true);
+      // A pointer press keeps the box's focus: only a key press moves it into the menu.
+      openMenu(button, open, event.detail === 0 ? "first" : undefined);
+    });
+    button.addEventListener("keydown", (event) => {
+      if ((event.key === "ArrowDown" || event.key === "ArrowUp") && !event.altKey && !event.ctrlKey && !event.metaKey) {
+        event.preventDefault();
+        if (openButton !== button) {
+          openMenu(button, open, undefined);
+        }
+        const items = menuItemsOf(menu);
+        items[event.key === "ArrowDown" ? 0 : items.length - 1]?.focus();
+      }
     });
     return button;
   };
@@ -1366,23 +1385,31 @@ export function mountFormulaEditor(
     help.appendChild(reference);
   }
   help.appendChild(menu);
-  menu.addEventListener("keydown", (event) => {
+  // The keys of an open menu, from its items and from the button that opened it.
+  help.addEventListener("keydown", (event) => {
+    if (openButton === undefined) {
+      return;
+    }
     if (event.key === "Escape") {
       event.preventDefault();
       const button = openButton;
       closeMenu();
-      button?.focus();
+      button.focus();
       return;
     }
-    if (event.key === "ArrowDown" || event.key === "ArrowUp") {
-      const items = [...menu.querySelectorAll<HTMLButtonElement>(".f-mi")];
-      const active = (root.getRootNode() as Document | ShadowRoot).activeElement;
-      const at = items.findIndex((item) => item === active);
-      const next = items[(at + (event.key === "ArrowDown" ? 1 : items.length - 1)) % Math.max(1, items.length)];
-      if (next !== undefined) {
-        event.preventDefault();
-        next.focus();
+    if (event.key === "Tab") {
+      // From an item, Tab goes on from the button, which stays where the menu was.
+      if (menu.contains(event.target as Node)) {
+        openButton.focus();
       }
+      closeMenu();
+      return;
+    }
+    const items = menuItemsOf(menu);
+    const next = rovingIndex(event.key, items.indexOf(event.target as HTMLElement), items.length);
+    if (next !== undefined && menu.contains(event.target as Node)) {
+      event.preventDefault();
+      items[next]?.focus();
     }
   });
   root.appendChild(help);

@@ -55,6 +55,7 @@ import type {
   TryWasmStatus
 } from "./try-it-types.js";
 import { formLoad, hold } from "../held.js";
+import { copyText } from "../web-component/shared/copy-text.js";
 import { walkNodes } from "../../core/tree/walk.js";
 
 // The view's type is declared beside the seam a mode's cards are drawn from.
@@ -535,7 +536,7 @@ export function tryPanelHtml(view: TryPanelDrawn, given: BuilderWords = ENGLISH_
       </div>
     </section>
     <section class="try-card try-card--data" aria-labelledby="try-data-title">
-      <div class="try-head"><h3 class="try-title" id="try-data-title">${esc(words.text("try.data.title"))}</h3><button type="button" class="btn" data-try-copy>${esc(words.text("try.copy"))}</button></div>
+      <div class="try-head"><h3 class="try-title" id="try-data-title">${esc(words.text("try.data.title"))}</h3><span class="try-head-end"><span class="try-copy-state" role="status" data-try-copy-state></span><button type="button" class="btn" data-try-copy>${esc(words.text("try.copy"))}</button></span></div>
       <p class="try-note">${esc(words.text("try.data.note"))}</p>
       <pre class="try-data" data-try-data tabindex="0" aria-labelledby="try-data-title">${esc(view.answers)}</pre>
     </section>`;
@@ -1583,6 +1584,14 @@ export function createTryIt(options: TryItOptions & TryItWordsOptions): TryItCon
     modeTry?.drawn?.(panel);
   }
 
+  function clearCopyState(panel: HTMLElement): void {
+    const state = panel.querySelector<HTMLElement>("[data-try-copy-state]");
+    if (state) {
+      state.textContent = "";
+      state.dataset.tryCopyState = "";
+    }
+  }
+
   /** An answer changed in Try it: the data follows at once, the checks a beat later when they run as answers change. */
   function answersChanged(): void {
     const panel = panelOf();
@@ -1592,6 +1601,8 @@ export function createTryIt(options: TryItOptions & TryItWordsOptions): TryItCon
     const data = panel.querySelector<HTMLElement>("[data-try-data]");
     if (data) {
       data.textContent = JSON.stringify(answers(), null, 2);
+      // What was copied is no longer what the block shows.
+      clearCopyState(panel);
     }
     const answered = panel.querySelector<HTMLElement>("[data-try-answered]");
     if (answered) {
@@ -2342,12 +2353,18 @@ export function createTryIt(options: TryItOptions & TryItWordsOptions): TryItCon
     }
     if (hit("tryCopy")) {
       const text = JSON.stringify(answers(), null, 2);
-      // The clipboard is missing outside a secure context, and a stand-in one may lack `writeText`.
-      void (
-        typeof navigator !== "undefined"
-          ? (navigator.clipboard as Partial<Clipboard> | undefined)?.writeText?.(text)
-          : undefined
-      )?.catch?.(() => undefined);
+      // Emptied first, so a repeated copy shows again.
+      const pressed = panelOf();
+      if (pressed) {
+        clearCopyState(pressed);
+      }
+      void copyText(text).then((copied) => {
+        const state = panelOf()?.querySelector<HTMLElement>("[data-try-copy-state]");
+        if (state) {
+          state.dataset.tryCopyState = copied ? "copied" : "refused";
+          state.textContent = words().text(copied ? "try.copied" : "try.copyRefused");
+        }
+      });
       return;
     }
     if (hit("tryClose")) {
@@ -2453,6 +2470,9 @@ export const TRY_PANEL_STYLES = `
   .try-head { display: flex; align-items: center; justify-content: space-between; gap: var(--db-space-2); }
   .try-title { margin: 0; font-size: var(--db-text-md); font-weight: 600; }
   .try-subtitle { margin: var(--db-space-1) 0 0; font-size: var(--db-text-sm); font-weight: 600; color: var(--db-ink-muted); }
+  .try-head-end { display: flex; align-items: center; gap: var(--db-space-2); }
+  .try-copy-state { font-size: var(--db-text-sm); color: var(--db-ok); }
+  .try-copy-state[data-try-copy-state="refused"] { color: var(--db-danger); }
   .try-note { margin: 0; font-size: var(--db-text-sm); color: var(--db-ink-muted); }
   /* Fill in or Read only: the shared segmented control (.seg), its two segments sharing the width. */
   .try-modes { display: flex; }

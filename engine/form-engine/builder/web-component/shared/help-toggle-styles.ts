@@ -1,6 +1,6 @@
 /**
  * A setting's name with its "?" and the help the "?" opens, for every stylesheet that draws the
- * inspector's rows (the inspector's own, the Print workspace's card). A property with a description
+ * inspector's rows (the inspector's own, the Print workspace's card, Data's). A property with a description
  * gets a "?" beside its label; the text is one click away (or a hover, through the button's title)
  * rather than always on screen: most rows do not need it, and a panel of hints would bury the
  * controls. See labeledRowHtml. The toggle is a 24px round chip (WCAG 2.5.8's floor). While its
@@ -24,5 +24,8 @@ export const HELP_TOGGLE_STYLES = `
     .property-help-toggle { border: var(--db-border-w) solid ButtonText; }
     .property-help-toggle[aria-expanded="true"]:not(:focus-visible) { outline: 2px solid Highlight; outline-offset: -2px; }
   }
+  /* The phone's 44px target, drawn around the 24px chip on ::before: Data's carries a tooltip on ::after. */
+  :host([data-phone]) .property-help-toggle { position: relative; }
+  :host([data-phone]) .property-help-toggle::before { content: ""; position: absolute; inset: -10px; }
   .property-help { margin: 0; font-size: var(--db-text-sm); line-height: 1.4; color: var(--db-ink-muted); }
 `;

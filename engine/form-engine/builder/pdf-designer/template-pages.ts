@@ -211,6 +211,8 @@ export function createTemplatePageViewer(options: TemplatePageViewerOptions): Te
   let observer: IntersectionObserver | undefined;
   let rerenderTimer: ReturnType<typeof setTimeout> | undefined;
   let drag: Drag | undefined;
+  /** The pointer that began `drag`: a second finger's release or cancel is not its end. */
+  let dragPointer: number | undefined;
   const objectUrls: string[] = [];
 
   const setStatus = (next: TemplatePageViewerStatus, text: string): void => {
@@ -560,12 +562,7 @@ export function createTemplatePageViewer(options: TemplatePageViewerOptions): Te
 
   // --- pointer interaction ---
 
-  const endDrag = (event?: PointerEvent): void => {
-    if (!drag) {
-      return;
-    }
-    const current = drag;
-    drag = undefined;
+  const releaseCapture = (current: Drag, event: PointerEvent | undefined): void => {
     if (event && typeof current.page.overlay.releasePointerCapture === "function") {
       try {
         current.page.overlay.releasePointerCapture(event.pointerId);
@@ -573,6 +570,30 @@ export function createTemplatePageViewer(options: TemplatePageViewerOptions): Te
         // Not captured.
       }
     }
+  };
+
+  /** Gives the drag up with nothing made, moved or resized: the draft goes, and a box under the pointer is drawn where it was. */
+  const abortDrag = (event?: PointerEvent): void => {
+    if (!drag) {
+      return;
+    }
+    const current = drag;
+    drag = undefined;
+    releaseCapture(current, event);
+    if (current.kind === "draw") {
+      current.draft.remove();
+    } else {
+      drawAreas();
+    }
+  };
+
+  const endDrag = (event?: PointerEvent): void => {
+    if (!drag || (event && dragPointer !== undefined && event.pointerId !== dragPointer)) {
+      return;
+    }
+    const current = drag;
+    drag = undefined;
+    releaseCapture(current, event);
     if (current.kind === "draw") {
       current.draft.remove();
       if (current.rect && current.rect.width >= MIN_AREA && current.rect.height >= MIN_AREA) {
@@ -591,6 +612,10 @@ export function createTemplatePageViewer(options: TemplatePageViewerOptions): Te
     // An event made as a plain `Event` (a DOM with no `PointerEvent`) has no button.
     const button = (event as Partial<PointerEvent>).button;
     if (button !== undefined && button !== 0) {
+      return;
+    }
+    // One gesture at a time: a second finger or button leaves the first alone.
+    if (drag) {
       return;
     }
     const target = event.target as Element | null;
@@ -641,6 +666,7 @@ export function createTemplatePageViewer(options: TemplatePageViewerOptions): Te
       drag = { kind: "draw", page, start, draft, rect: undefined };
     }
     event.preventDefault();
+    dragPointer = event.pointerId;
     if (typeof page.overlay.setPointerCapture === "function") {
       try {
         page.overlay.setPointerCapture(event.pointerId);
@@ -699,6 +725,12 @@ export function createTemplatePageViewer(options: TemplatePageViewerOptions): Te
 
   const onKeyDown = (page: PageEntry, event: KeyboardEvent): void => {
     if (event.key === "Escape") {
+      // During a drag Escape gives the drag up and leaves the selection as it was.
+      if (drag) {
+        abortDrag();
+        event.preventDefault();
+        return;
+      }
       if (selected !== undefined) {
         selected = undefined;
         drawAreas();
@@ -748,12 +780,16 @@ export function createTemplatePageViewer(options: TemplatePageViewerOptions): Te
     }
   });
   scroll.addEventListener("pointermove", (event) => {
-    if (drag) {
+    if (drag && (dragPointer === undefined || event.pointerId === dragPointer)) {
       onPointerMove(drag.page, event);
     }
   });
   scroll.addEventListener("pointerup", (event) => endDrag(event));
-  scroll.addEventListener("pointercancel", (event) => endDrag(event));
+  scroll.addEventListener("pointercancel", (event) => {
+    if (dragPointer === undefined || event.pointerId === dragPointer) {
+      abortDrag(event);
+    }
+  });
   scroll.addEventListener("keydown", (event) => {
     const overlay = (event.target as Element | null)?.closest<SVGSVGElement>(".dpd-page__overlay");
     const page = overlay ? pageAt(Number(overlay.getAttribute("data-page"))) : undefined;
