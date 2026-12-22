@@ -8,12 +8,13 @@ import type { CanvasMoveHost } from "../../drag-drop/move-ui.js";
 import type { BuilderTextKey } from "../../logic/builder-texts.js";
 import { treeViewDescendants, type NestedTreeNodeView } from "../../tree-editor/nested-tree-view.js";
 import { placeMarker, deleteConfirmHtml } from "../builder-shared.js";
-import { showBuilderModal } from "../shared/modal-place.js";
+import { builderModalUp, showBuilderModal } from "../shared/modal-place.js";
+import { isRendered } from "../shared/rendered.js";
 import { describeDelete, DATUM_BUILDER_PROPERTIES_TAG } from "./panel-shared.js";
 import type { DatumBuilderPropertiesElement } from "./inspector-element.js";
 import type { CanvasInternals } from "./canvas-shared.js";
 import { clearDropIndicator, ensureMarker } from "./canvas-drop.js";
-import { formLoad, hold } from "../../held.js";
+import { formLoad, hold, holds } from "../../held.js";
 import { loadChunk } from "../../retrying-import.js";
 
 /** The canvas's components in reading order (depth first, slot by slot), the root left out: what the arrow keys walk. */
@@ -222,12 +223,13 @@ export function withMover(canvas: CanvasInternals, run: (mover: CanvasMoveType) 
     run(canvas.mover);
     return;
   }
-  // Asked of the canvas as it stood: Try it turned on, the selection moved or another form loaded
-  // while the chunk came, and the ask is dropped.
+  // Asked of the canvas as it stood: Try it turned on, the selection moved, another form loaded or
+  // the canvas left the screen (another workspace) or a modal came up while the chunk came, and the ask is dropped.
   const ticket = hold(
     formLoad(() => canvas.ctrl),
     () => canvas.ctrl?.selectedComponentId(),
-    () => canvas.previewing
+    () => canvas.previewing,
+    holds(() => isRendered(canvas) && !builderModalUp())
   );
   void loadMoveUi().then(
     (module) => {

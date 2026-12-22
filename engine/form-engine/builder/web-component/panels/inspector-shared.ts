@@ -22,6 +22,7 @@ export interface InspectorInternals extends HTMLElement {
   answerDiscard: DatumBuilderPropertiesElement["answerDiscard"];
   askDiscard: DatumBuilderPropertiesElement["askDiscard"];
   clearFilter: DatumBuilderPropertiesElement["clearFilter"];
+  readonly collapsed: DatumBuilderPropertiesElement["collapsed"];
   readonly collapsedSections: DatumBuilderPropertiesElement["collapsedSections"];
   commitBoxEdit: DatumBuilderPropertiesElement["commitBoxEdit"];
   readonly ctrl: DatumBuilderPropertiesElement["ctrl"];

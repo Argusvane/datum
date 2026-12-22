@@ -23,6 +23,7 @@
  */
 import { keyboardBand } from "../shell/keyboard-inset-model.js";
 import { readViewport } from "../shell/keyboard-inset.js";
+import { isRendered } from "./rendered.js";
 
 /** The shell element whose box the dialogs keep to. */
 const FRAME_TAG = "datum-builder";
@@ -211,6 +212,27 @@ export function followModalBox(dialog: HTMLElement): void {
   dialog.addEventListener("close", stop);
 }
 
+/** The dialogs {@link showBuilderModal} opened and that may still be up; dropped as they close or leave the page. */
+const shown = new Set<HTMLDialogElement>();
+
+/**
+ * Whether a builder modal is up and drawn (a prompt, an editor, the palette, a Move to… dialog).
+ * Work that waited for its code asks this before it opens a dialog of its own, so it does not
+ * open over a question that is still to be answered. A dialog that is not drawn (its panel is on
+ * another workspace) is not counted: nothing on screen is waiting on it.
+ */
+export function builderModalUp(): boolean {
+  let up = false;
+  for (const dialog of shown) {
+    if (!dialog.isConnected || !dialog.hasAttribute("open")) {
+      shown.delete(dialog);
+    } else if (isRendered(dialog)) {
+      up = true;
+    }
+  }
+  return up;
+}
+
 /**
  * `dialog.showModal()` for a builder dialog: modal and in the top layer as ever, over the
  * builder's box. Returns whether this call opened the dialog; `false` when it was open already,
@@ -225,6 +247,7 @@ export function showBuilderModal(dialog: HTMLDialogElement): boolean {
   if (dialog.open) {
     return false;
   }
+  shown.add(dialog);
   if (typeof dialog.showModal === "function") {
     try {
       dialog.showModal();
