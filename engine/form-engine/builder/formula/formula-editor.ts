@@ -1326,7 +1326,7 @@ export function mountFormulaEditor(
         closeMenu();
         return;
       }
-      // A pointer press keeps the box's focus (ADR 0140): only a key press moves it into the menu.
+      // A pointer press keeps the box's focus: only a key press moves it into the menu.
       openMenu(button, open, event.detail === 0 ? "first" : undefined);
     });
     button.addEventListener("keydown", (event) => {
