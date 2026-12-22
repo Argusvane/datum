@@ -25,9 +25,6 @@ release across npm, Maven Central and PyPI. 0.1.0, 0.2.0, 0.3.0, 0.4.0 and 0.5.0
   7.4 KB gzip off `datum-builder.js` and its core). A host hears a `datum-error` (`file.unavailable`) when they do not load.
 - Builder: it loads less up front: the texts only the Header & footer panel, the PDF and Journeys modes and the quick add
   use load with them (about 2.9 KB gzip off `datum-builder.js` and its core). Their keys are unchanged.
-- Builder: it loads less up front. The form-test runner loads with the Form tests panel (about 11 KB gzip less when the
-  page opens; the first time you open Form tests it fetches about 11 KB more). The PDF theme code loads with the PDF
-  side, so a builder with its PDF side off loads about 7 KB gzip less again.
 - Form: typing in a very long form is faster, most of all when the page gives it `dataSources`.
 - Builder: it is quicker on a large form. Dragging over the canvas, adding, duplicating or deleting a component, and
   going back to Print each do less work, and typing in the properties panel no longer slows down once the Data
@@ -35,6 +32,9 @@ release across npm, Maven Central and PyPI. 0.1.0, 0.2.0, 0.3.0, 0.4.0 and 0.5.0
 - Engine: `createPdfDesigner`, `createPdfTemplateDesigner`, the PDF layout condition helpers, `createPreviewDialog`
   and `createAddPopover` take the builder's words as `text` (its `{ locale, catalog }`, or a function answering it) in
   place of `textCatalog`; their `locale` words the form's content only.
+- Builder: it loads less up front. The form-test runner loads with the Form tests panel (about 11 KB gzip less when the
+  page opens; the first time you open Form tests it fetches about 11 KB more). The PDF theme code loads with the PDF
+  side, so a builder with its PDF side off loads about 7 KB gzip less again.
 
 ### Fixed
 
