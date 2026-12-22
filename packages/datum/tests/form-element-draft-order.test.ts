@@ -29,6 +29,8 @@ const definition = {
 interface SlowStore extends DraftStore {
   /** What the store was asked and what it did, in order: `start one`, `done one`, `delete`. */
   log: string[];
+  /** How long after it is applied a save, by its answer, or `delete` is answered. */
+  answers: Record<string, number>;
   drafts: Map<string, FormDraft>;
 }
 
@@ -36,9 +38,13 @@ interface SlowStore extends DraftStore {
 function slowStore(...delays: number[]): SlowStore {
   const log: string[] = [];
   const drafts = new Map<string, FormDraft>();
+  const answers: Record<string, number> = {};
+  const answered = (what: string): Promise<void> | undefined =>
+    answers[what] === undefined ? undefined : new Promise((resolve) => setTimeout(resolve, answers[what]));
   let saves = 0;
   return {
     log,
+    answers,
     drafts,
     save: (draft) => {
       const delay = delays[Math.min(saves, delays.length - 1)] ?? 0;
@@ -50,7 +56,7 @@ function slowStore(...delays: number[]): SlowStore {
           setTimeout(() => {
             drafts.set(draft.id, structuredClone(draft));
             log.push(`done ${answer}`);
-            resolve();
+            resolve(answered(answer));
           }, delay);
         }
       });
@@ -66,6 +72,7 @@ function slowStore(...delays: number[]): SlowStore {
     delete: async (id) => {
       log.push("delete");
       drafts.delete(id);
+      await answered("delete");
     }
   };
 }
@@ -219,6 +226,132 @@ describe("draft writes in order", () => {
     await vi.advanceTimersByTimeAsync(30000);
     expect(store.log).toEqual(["start one", "start two", "done two", "done one", "start two", "done two"]);
     expect(stored(store)).toBe("two");
+  });
+
+  it("clears the draft again when an older save lands before the removal is answered", async () => {
+    const store = slowStore(20000);
+    store.answers.delete = 8000;
+    const { form } = await mount(store);
+    await typed(form, "one");
+    let hasDraft: boolean | undefined;
+    void form.clearDraft().then(async () => {
+      hasDraft = await form.hasDraft();
+    });
+    await vi.advanceTimersByTimeAsync(60000);
+    expect(store.log).toEqual(["start one", "delete", "done one", "delete"]);
+    // The caller is told once the draft is gone, not between the two removals.
+    expect(hasDraft).toBe(false);
+  });
+
+  it("saves the newest answers again when an older save lands before theirs is answered", async () => {
+    const store = slowStore(20000, 100);
+    store.answers.two = 8000;
+    const { form } = await mount(store);
+    await typed(form, "one");
+    await typed(form, "two");
+    await vi.advanceTimersByTimeAsync(60000);
+    expect(store.log).toEqual(["start one", "start two", "done two", "done one", "start two", "done two"]);
+    expect(stored(store)).toBe("two");
+  });
+
+  it("clears the draft again when the save sent after the removal fails", async () => {
+    const store = slowStore(20000);
+    const { form, errors } = await mount(store);
+    await typed(form, "one");
+    const cleared = form.clearDraft();
+    await vi.advanceTimersByTimeAsync(15000);
+    await cleared;
+    store.save = () => new Promise((_, reject) => setTimeout(() => reject(new Error("storage full")), 10000));
+    await typed(form, "two");
+    await vi.advanceTimersByTimeAsync(20000);
+    expect(store.log).toEqual(["start one", "delete", "done one", "delete"]);
+    expect(await form.hasDraft()).toBe(false);
+    expect(errors).toEqual(["draft.save-failed"]);
+  });
+
+  it("sends what waits as the page is left, and puts the store right when the page comes back", async () => {
+    const store = slowStore(1500, 100);
+    const { form } = await mount(store);
+    await typed(form, "one");
+    await typed(form, "two");
+    expect(store.log).toEqual(["start one"]);
+    window.dispatchEvent(new Event("pagehide"));
+    await vi.advanceTimersByTimeAsync(0);
+    expect(store.log).toEqual(["start one", "start two"]);
+    // Kept in the browser's memory, the page hears the older save land over the newer one.
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(store.log).toEqual(["start one", "start two", "done two", "done one", "start two", "done two"]);
+    expect(stored(store)).toBe("two");
+    window.dispatchEvent(new Event("pagehide"));
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(store.log).toHaveLength(6);
+  });
+
+  it("holds the same key in another store for another draft", async () => {
+    const before = slowStore(1500, 100);
+    const after = slowStore(100);
+    const { form } = await mount(before);
+    await typed(form, "one");
+    await typed(form, "two");
+    form.draftStore = after;
+    await vi.advanceTimersByTimeAsync(0);
+    await form.ready;
+    const cleared = form.clearDraft();
+    await vi.advanceTimersByTimeAsync(5000);
+    await cleared;
+    // The removal is the new store's alone: the save waiting for the old one still goes there.
+    expect(before.log[2]).toMatch(/^start /);
+    expect(before.log).toHaveLength(4);
+    expect(after.log).toEqual(["delete"]);
+  });
+
+  it("clears an old store's draft again there, not in the store that took its place", async () => {
+    const before = slowStore(20000);
+    const after = slowStore(100);
+    const { form } = await mount(before);
+    await typed(form, "one");
+    const cleared = form.clearDraft();
+    await vi.advanceTimersByTimeAsync(15000);
+    await cleared;
+    form.draftStore = after;
+    await vi.advanceTimersByTimeAsync(0);
+    await form.ready;
+    await typed(form, "two");
+    await vi.advanceTimersByTimeAsync(10000);
+    expect(before.log).toEqual(["start one", "delete", "done one", "delete"]);
+    expect(stored(before)).toBeUndefined();
+    expect(after.log).toEqual(["start two", "done two"]);
+  });
+
+  it("knows a `draft-store` server's draft again after the form is rebuilt", async () => {
+    const log: string[] = [];
+    vi.stubGlobal("fetch", (_: string, init?: RequestInit) => {
+      log.push(`start ${init?.method}`);
+      return new Promise<Response>((resolve) =>
+        setTimeout(() => {
+          log.push(`done ${init?.method}`);
+          resolve(new Response(null, { status: 204 }));
+        }, 1500)
+      );
+    });
+    try {
+      const { form } = await mount(slowStore(0));
+      form.setAttribute("draft-store", "server:/api/drafts");
+      form.draftStore = undefined;
+      await vi.advanceTimersByTimeAsync(0);
+      await form.ready;
+      await typed(form, "one");
+      await typed(form, "two");
+      form.definition = { ...definition, version: "1.0.1" };
+      await vi.advanceTimersByTimeAsync(0);
+      await form.ready;
+      const cleared = form.clearDraft();
+      await vi.advanceTimersByTimeAsync(5000);
+      await cleared;
+      expect(log).toEqual(["start PUT", "done PUT", "start DELETE", "done DELETE"]);
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 
   it("sends each save to the key and the store it was asked for, across a change of both", async () => {

@@ -8,7 +8,8 @@ Give the form a `draft` key. Then:
 
 - Every change saves to the browser's own storage after a short pause (300 ms).
 - `restoreDraft()` brings the draft back.
-- Saves go out one at a time. What changes while one is on its way is in the next, so the newest answers are the ones kept, however slow your store is.
+- Saves go out one at a time. What changes while one is on its way is in the next, so a slow save never replaces newer answers.
+- If the person leaves the page while a save is on its way, the one waiting behind it is sent at once.
 - Nothing restores by itself: the page calls `hasDraft()` and `restoreDraft()` when it wants the person's work back.
 
 ```html
@@ -71,6 +72,7 @@ With `draft-store="server:/api/drafts"`, the form sends four requests, where `<i
 - A 404 on a load is `draft.notFound`.
 - Any other status counts as the request failing, and the draft call rejects with a plain error that names the status.
 - A key that is empty, `.` or `..` cannot name a draft under the URL, and the call is refused before a request goes out.
+- Saves and removals are sent with `keepalive`, so they reach your server even when the person leaves the page meanwhile. Browsers limit how much a page may send that way, so a save goes without it when the saves on their way come to more than 48 KB, and may then be lost with the page.
 - Requests carry the page's own cookies, as `fetch` does for the same origin, and no other credential or header. For a token, a CSRF header or another origin, write a store.
 
 The draft body is:
@@ -103,6 +105,9 @@ form.draftStore = {
 ```
 
 `load` should throw an error whose `code` is `draft.notFound` when nothing is stored, so a page branching on `error.code` treats yours like the built-in stores. The store does nothing without a `draft` key.
+
+- Assign one store object and keep it. The form orders the saves and removals of one key in one store, and takes the same key in another object for another draft.
+- When the page is left, `save` can be called while an earlier one is still on its way. Use `keepalive: true` for a `fetch` in it, or the browser may drop the request with the page.
 
 A store also makes a draft file, one the person keeps and brings back from any machine, with no more than the page's own code:
 
@@ -173,7 +178,7 @@ if (await form.hasDraft()) {
 
 All four reject when the form has no `draft` key. A call made before the form is built waits for the build.
 
-`saveDraft()` and `clearDraft()` wait their turn behind a save already on its way. A store that has not answered after 15 seconds is no longer waited for. If its save arrives after all, the form repeats what it did since, so a cleared draft is deleted again.
+`saveDraft()` and `clearDraft()` wait their turn behind a save already on its way. A store that has not answered after 15 seconds is no longer waited for. If its save arrives after all, the form repeats what it did since, so a cleared draft is deleted again as long as the page is open.
 
 ## What a draft holds
 

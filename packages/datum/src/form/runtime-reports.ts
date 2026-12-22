@@ -41,8 +41,8 @@ function changedPathOf(event: { path?: ComponentPath; componentId?: string }): s
 export interface RuntimeReportsHost {
   /** The element: what is reported is dispatched on it. */
   element: HTMLElement;
-  /** The `draft` key, while the form has a store to save its drafts to. */
-  draftKey: () => string | undefined;
+  /** The draft the form saves to: its store and its key; none without a `draft` key. */
+  draft: () => { store: DraftStore; key: string } | undefined;
   /** `datum-page-change` for a move the runtime made. */
   emitPageChange: (runtime: FormRuntime, data: PageChangedEventData) => void;
 }
@@ -268,12 +268,12 @@ export class RuntimeReports {
   }
 
   private scheduleAutosave(runtime: FormRuntime): void {
-    const key = this.host.draftKey();
-    if (!key) {
+    const draft = this.host.draft();
+    if (!draft) {
       return;
     }
     clearTimeout(this.autosaveTimer);
-    this.autosaveTimer = setTimeout(() => this.drafts.autosave(runtime, key), AUTOSAVE_DEBOUNCE_MS);
+    this.autosaveTimer = setTimeout(() => this.drafts.autosave(runtime, draft.store, draft.key), AUTOSAVE_DEBOUNCE_MS);
   }
 
   /** Drops the autosave the last write armed, so it does not save over what was done since. */
@@ -284,18 +284,18 @@ export class RuntimeReports {
 
   /** Saves the draft now, not after the typing debounce: a page change is where a person leaves off. */
   private saveDraftNow(runtime: FormRuntime): void {
-    const key = this.host.draftKey();
-    if (!key) {
+    const draft = this.host.draft();
+    if (!draft) {
       return;
     }
     this.beforeSave(runtime);
-    this.drafts.autosave(runtime, key);
+    this.drafts.autosave(runtime, draft.store, draft.key);
   }
 
   /** The save `saveDraft()` makes, and its draft's summary. */
-  public saveDraftOf(runtime: FormRuntime, key: string): Promise<FormDraftSummary> {
+  public saveDraftOf(runtime: FormRuntime, store: DraftStore, key: string): Promise<FormDraftSummary> {
     this.beforeSave(runtime);
-    return this.drafts.save(runtime, key);
+    return this.drafts.save(runtime, store, key);
   }
 
   /**

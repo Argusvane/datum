@@ -272,6 +272,40 @@ describe("<datum-form draft-store>", () => {
     expect(drafts.size).toBe(0);
   });
 
+  it("sends saves and removals that outlive the page, within what a browser allows a page to have out", async () => {
+    const sent: Array<{ keepalive: boolean; answer: () => void }> = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(
+        (_: string, init?: RequestInit) =>
+          new Promise<Response>((resolve) => {
+            sent.push({
+              keepalive: init?.keepalive === true,
+              answer: () => resolve(new Response(null, { status: 204 }))
+            });
+          })
+      )
+    );
+    const store = createUrlDraftStore("/api/drafts");
+    const save = (kilobytes: number) =>
+      // Two bytes to the letter: the browser counts bytes.
+      store.save({ id: "k", values: { fullName: "é".repeat(kilobytes * 512) } } as unknown as FormDraft);
+    const first = save(30);
+    const second = save(30);
+    const removal = store.delete("k");
+    expect(sent.map((request) => request.keepalive)).toEqual([true, false, true]);
+    for (const request of sent) {
+      request.answer();
+    }
+    await Promise.all([first, second, removal]);
+    void save(30);
+    void save(60);
+    expect(sent.slice(3).map((request) => request.keepalive)).toEqual([true, false]);
+    for (const request of sent) {
+      request.answer();
+    }
+  });
+
   it("is ignored when the features list leaves drafts out: no request is made", async () => {
     const { calls } = stubService();
     vi.spyOn(console, "warn").mockImplementation(() => undefined);

@@ -59,8 +59,8 @@ release across npm, Maven Central and PyPI. 0.1.0, 0.2.0, 0.3.0, 0.4.0 and 0.5.0
 - Form: a field whose own type is mapped to `file`, by the definition's `kinds` or by the design system's, takes files
   as a `file` field does; before, it took none, so a required one could never be sent. A type mapped by the definition
   prints its files too. A type mapped to `text` or `textarea` shows its character count.
-- Form: with a slow draft store (`draft-store="server:…"` or your own), the newest answers are the ones kept. Saves
-  go out one at a time; an older one could finish last and replace them.
+- Form: with a slow draft store (`draft-store="server:…"` or your own), an older save no longer finishes last and
+  replaces newer answers. Saves go out one at a time, and one still waiting when the page is left is sent at once.
 - Form: `clearDraft()` waits for a save already on its way, so a cleared draft no longer comes back.
 - Form: while a data source is slow, a list shows the newest options it was given; it could go back to older ones that
   had arrived late.

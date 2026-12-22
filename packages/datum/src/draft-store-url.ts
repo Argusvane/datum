@@ -32,6 +32,32 @@ export function parseDraftStoreSpec(raw: string): DraftStoreSpec {
   throw new Error(`draft-store must be "server:<url>" or "local", not "${raw}"`);
 }
 
+/**
+ * What the saves under way may carry together and still outlive the page (`keepalive`). A browser
+ * refuses such a request once a page has more than 64 KB of them out; the rest is the page's own.
+ */
+const OUTLIVING_BYTES = 48 * 1024;
+let outlivingBytes = 0;
+
+/** Sends a save, so that it reaches the server though the page is left meanwhile, while there is room for that. */
+async function putDraft(url: string, body: string): Promise<Response> {
+  const bytes = new TextEncoder().encode(body).length;
+  const keepalive = outlivingBytes + bytes <= OUTLIVING_BYTES;
+  const counted = keepalive ? bytes : 0;
+  outlivingBytes += counted;
+  try {
+    return await fetch(url, {
+      method: "PUT",
+      headers: { "content-type": "application/json" },
+      body,
+      redirect: "error",
+      keepalive
+    });
+  } finally {
+    outlivingBytes -= counted;
+  }
+}
+
 /** A {@link DraftStore} over the four requests of the `server:<url>` grammar. */
 export function createUrlDraftStore(url: string): DraftStore {
   // The id goes on the pathname, so a base with a query (`/api/drafts?form=a`) keeps it:
@@ -59,12 +85,7 @@ export function createUrlDraftStore(url: string): DraftStore {
     new Error(`${what} failed: ${response.status} ${response.statusText}`.trim());
   return {
     async save(draft: FormDraft): Promise<void> {
-      const response = await fetch(at(draft.id), {
-        method: "PUT",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify(draft),
-        redirect: "error"
-      });
+      const response = await putDraft(at(draft.id), JSON.stringify(draft));
       if (!response.ok) {
         throw failed("Saving the draft", response);
       }
@@ -88,7 +109,7 @@ export function createUrlDraftStore(url: string): DraftStore {
       return [...summaries].sort((a, b) => b.updatedAt - a.updatedAt);
     },
     async delete(id: string): Promise<void> {
-      const response = await fetch(at(id), { method: "DELETE", redirect: "error" });
+      const response = await fetch(at(id), { method: "DELETE", redirect: "error", keepalive: true });
       if (!response.ok && response.status !== 404) {
         throw failed("Deleting the draft", response);
       }
