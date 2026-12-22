@@ -2600,17 +2600,15 @@ export class DatumFormElement extends ElementBase {
     return { updatedAt: draft.updatedAt, locale: runtime.state().locale, ...(dropped.length > 0 ? { dropped } : {}) };
   }
 
-  /** Deletes the draft stored under the `draft` key. */
+  /** Deletes the draft stored under the `draft` key, once a save still on its way to the store has ended. */
   public async clearDraft(): Promise<void> {
     const later = this.afterBuild(() => this.clearDraft());
     if (later) {
       return later;
     }
     const { store, key } = this.requireDraft();
-    // The autosave the last write armed would put the draft straight back 300 ms later, so a
-    // cleared draft (the person's or an agent's `drafts { action: "clear" }`) stays gone.
-    this.reports.cancelAutosave();
-    await store.delete(key);
+    // A cleared draft (the person's or an agent's `drafts { action: "clear" }`) stays gone.
+    await this.reports.clearDraftOf(store, key);
   }
 
   // --- internals ---------------------------------------------------------

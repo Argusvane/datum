@@ -1,0 +1,216 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+import "../src/form.js";
+import type { DatumFormElement } from "../src/form.js";
+import type { DraftStore, FormDraft, FormDefinition } from "@argusvane/datum-engine";
+
+/*
+ * The draft store's writes go out one at a time, in the order they were asked for: the newest
+ * answers are the ones stored, and a cleared draft stays cleared, however slow the store is.
+ */
+
+const definition = {
+  id: "order",
+  version: "1.0.0",
+  schemaVersion: "1.0.0",
+  root: {
+    id: "root",
+    type: "form",
+    configuration: {},
+    children: { content: [{ id: "name", type: "text", configuration: { label: "Name" } }] }
+  }
+} as FormDefinition;
+
+interface SlowStore extends DraftStore {
+  /** What the store was asked and what it did, in order: `start one`, `done one`, `delete`. */
+  log: string[];
+  drafts: Map<string, FormDraft>;
+}
+
+/** A store whose nth save takes the nth of `delays` (the last one's for the rest); `Infinity` never ends. */
+function slowStore(...delays: number[]): SlowStore {
+  const log: string[] = [];
+  const drafts = new Map<string, FormDraft>();
+  let saves = 0;
+  return {
+    log,
+    drafts,
+    save: (draft) => {
+      const delay = delays[Math.min(saves, delays.length - 1)] ?? 0;
+      saves += 1;
+      const answer = String(draft.values.name);
+      log.push(`start ${answer}`);
+      return new Promise<void>((resolve) => {
+        if (delay !== Infinity) {
+          setTimeout(() => {
+            drafts.set(draft.id, structuredClone(draft));
+            log.push(`done ${answer}`);
+            resolve();
+          }, delay);
+        }
+      });
+    },
+    load: async (id) => {
+      const draft = drafts.get(id);
+      if (!draft) {
+        throw new Error("no draft");
+      }
+      return draft;
+    },
+    list: async () => [],
+    delete: async (id) => {
+      log.push("delete");
+      drafts.delete(id);
+    }
+  };
+}
+
+async function mount(store: DraftStore, key = "k"): Promise<{ form: DatumFormElement; errors: string[] }> {
+  const form = document.createElement("datum-form") as DatumFormElement;
+  const errors: string[] = [];
+  form.addEventListener("datum-error", (event) => errors.push((event as CustomEvent).detail.code));
+  form.draft = key;
+  form.draftStore = store;
+  form.definition = definition;
+  document.body.append(form);
+  await vi.advanceTimersByTimeAsync(0);
+  await form.ready;
+  return { form, errors };
+}
+
+/** Types an answer and lets the autosave's pause pass, so its save has been asked for. */
+async function typed(form: DatumFormElement, answer: string): Promise<void> {
+  form.runtime!.setValue("name", answer);
+  await vi.advanceTimersByTimeAsync(300);
+}
+
+const stored = (store: SlowStore, key = "k"): unknown => store.drafts.get(key)?.values.name;
+
+beforeEach(() => {
+  vi.useFakeTimers();
+});
+
+afterEach(() => {
+  vi.useRealTimers();
+  document.body.innerHTML = "";
+});
+
+describe("draft writes in order", () => {
+  it("keeps the newest answers when an earlier save is the slower one", async () => {
+    const store = slowStore(1500, 100);
+    const { form } = await mount(store);
+    await typed(form, "one");
+    await typed(form, "two");
+    await typed(form, "three");
+    await vi.advanceTimersByTimeAsync(5000);
+    // What was asked while the first was out is one save, of the answers as they stood when it went.
+    expect(store.log).toEqual(["start one", "done one", "start three", "done three"]);
+    expect(stored(store)).toBe("three");
+  });
+
+  it("keeps a draft cleared when a save was still out", async () => {
+    const store = slowStore(1500);
+    const { form } = await mount(store);
+    await typed(form, "one");
+    await typed(form, "two");
+    const cleared = form.clearDraft();
+    await vi.advanceTimersByTimeAsync(5000);
+    await cleared;
+    expect(store.log).toEqual(["start one", "done one", "delete"]);
+    expect(await form.hasDraft()).toBe(false);
+  });
+
+  it("saves what is typed after a clear behind the removal", async () => {
+    const store = slowStore(1500, 100);
+    const { form } = await mount(store);
+    await typed(form, "one");
+    const cleared = form.clearDraft();
+    await typed(form, "two");
+    await vi.advanceTimersByTimeAsync(5000);
+    await cleared;
+    expect(store.log).toEqual(["start one", "done one", "delete", "start two", "done two"]);
+  });
+
+  it("puts saveDraft() in the same line, and resolves it once its answers are stored", async () => {
+    const store = slowStore(1500, 100);
+    const { form } = await mount(store);
+    await typed(form, "one");
+    form.runtime!.setValue("name", "two");
+    const saved = form.saveDraft();
+    const cleared = form.clearDraft();
+    await vi.advanceTimersByTimeAsync(5000);
+    expect((await saved).id).toBe("k");
+    await cleared;
+    expect(store.log).toEqual(["start one", "done one", "start two", "done two", "delete"]);
+    expect(await form.hasDraft()).toBe(false);
+  });
+
+  it("goes on past a store that does not answer, and tells the page once of a save that fails", async () => {
+    const store = slowStore(Infinity, 100);
+    const { form, errors } = await mount(store);
+    await typed(form, "one");
+    await typed(form, "two");
+    const cleared = form.clearDraft();
+    await vi.advanceTimersByTimeAsync(15000);
+    await cleared;
+    expect(store.log).toEqual(["start one", "delete"]);
+    await typed(form, "three");
+    await vi.advanceTimersByTimeAsync(100);
+    expect(stored(store)).toBe("three");
+    store.save = () => Promise.reject(new Error("storage full"));
+    await typed(form, "four");
+    expect(errors).toEqual(["draft.save-failed"]);
+  });
+
+  it("clears the draft again when a save it stopped waiting for lands after all", async () => {
+    const store = slowStore(20000);
+    const { form } = await mount(store);
+    await typed(form, "one");
+    const cleared = form.clearDraft();
+    await vi.advanceTimersByTimeAsync(15000);
+    await cleared;
+    await vi.advanceTimersByTimeAsync(10000);
+    expect(store.log).toEqual(["start one", "delete", "done one", "delete"]);
+    expect(await form.hasDraft()).toBe(false);
+  });
+
+  it("saves the newest answers again when an older save lands on them", async () => {
+    const store = slowStore(20000, 100);
+    const { form } = await mount(store);
+    await typed(form, "one");
+    await typed(form, "two");
+    await vi.advanceTimersByTimeAsync(30000);
+    expect(store.log).toEqual(["start one", "start two", "done two", "done one", "start two", "done two"]);
+    expect(stored(store)).toBe("two");
+  });
+
+  it("sends each save to the key and the store it was asked for, across a change of both", async () => {
+    const before = slowStore(1500, 100);
+    const after = slowStore(100);
+    const { form } = await mount(before);
+    await typed(form, "one");
+    form.runtime!.setValue("name", "two");
+    const saved = form.saveDraft();
+    form.draft = "next";
+    form.draftStore = after;
+    await vi.advanceTimersByTimeAsync(0);
+    await form.ready;
+    await typed(form, "three");
+    await vi.advanceTimersByTimeAsync(5000);
+    await saved;
+    expect(before.log).toEqual(["start one", "done one", "start two", "done two"]);
+    expect(stored(before)).toBe("two");
+    expect(after.log).toEqual(["start three", "done three"]);
+    expect(stored(after, "next")).toBe("three");
+  });
+
+  it("still drops an autosave that has not been asked for when the element is detached", async () => {
+    const store = slowStore(100);
+    const { form } = await mount(store);
+    form.runtime!.setValue("name", "one");
+    await vi.advanceTimersByTimeAsync(100);
+    form.remove();
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(store.log).toEqual([]);
+  });
+});
