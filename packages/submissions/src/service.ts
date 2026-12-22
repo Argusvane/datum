@@ -1620,64 +1620,70 @@ export function createSubmissionService(deps: SubmissionServiceDeps): Submission
     // delivery claimed meanwhile makes this signature a replay; all are given back if the record
     // is not stored after all.
     const recorded: SignatureUse[] = [];
-    if (guarded.pending.length > 0) {
-      const results = [...signatureReport.signatures];
-      for (const pending of guarded.pending) {
-        const use: SignatureUse = {
-          keySha256: pending.keySha256,
-          digest: pending.digest,
-          credentialId: pending.credentialId,
-          submission: id,
-          signCount: pending.signCount,
-          at: receivedAt
-        };
-        const outcome = await signatureUses.record(use);
-        if (outcome === "recorded") {
-          recorded.push(use);
-        } else {
-          const verdict = results[pending.index];
-          if (verdict) {
-            results[pending.index] = {
-              ...verdict,
-              status: "invalid",
-              reason: outcome === "replay" ? REPLAY_REASON : COUNTER_REASON
-            };
+    try {
+      if (guarded.pending.length > 0) {
+        const results = [...signatureReport.signatures];
+        for (const pending of guarded.pending) {
+          const use: SignatureUse = {
+            keySha256: pending.keySha256,
+            digest: pending.digest,
+            credentialId: pending.credentialId,
+            submission: id,
+            signCount: pending.signCount,
+            at: receivedAt
+          };
+          const outcome = await signatureUses.record(use);
+          if (outcome === "recorded") {
+            recorded.push(use);
+          } else {
+            const verdict = results[pending.index];
+            if (verdict) {
+              results[pending.index] = {
+                ...verdict,
+                status: "invalid",
+                reason: outcome === "replay" ? REPLAY_REASON : COUNTER_REASON
+              };
+            }
           }
         }
+        signatureReport = withVerdicts(signatureReport, results);
+        record.signatures = { ...record.signatures, envelope: signatureReport.summary };
       }
-      signatureReport = withVerdicts(signatureReport, results);
-      record.signatures = { ...record.signatures, envelope: signatureReport.summary };
-    }
 
-    if (accepted) {
-      try {
-        const result = await renderPdfFor(record, entry, hostContext);
-        if (result.pdf) {
-          record.pdf = result.pdf;
-        }
-        if (result.signatures) {
-          record.signatures = { envelope: signatureReport.summary, pdf: result.signatures };
-        }
-        if (result.warnings.length > 0 && !record.pdf) {
-          // No PDF to hang the warnings on: they go in the record's log instead.
+      if (accepted) {
+        try {
+          const result = await renderPdfFor(record, entry, hostContext);
+          if (result.pdf) {
+            record.pdf = result.pdf;
+          }
+          if (result.signatures) {
+            record.signatures = { envelope: signatureReport.summary, pdf: result.signatures };
+          }
+          if (result.warnings.length > 0 && !record.pdf) {
+            // No PDF to hang the warnings on: they go in the record's log instead.
+            record.logs = [
+              ...(record.logs ?? []),
+              ...result.warnings.map((message) => ({ level: "warn" as const, message }))
+            ];
+          }
+        } catch (error) {
           record.logs = [
             ...(record.logs ?? []),
-            ...result.warnings.map((message) => ({ level: "warn" as const, message }))
+            { level: "error", message: `pdf.failed: ${error instanceof Error ? error.message : String(error)}` }
           ];
         }
-      } catch (error) {
-        record.logs = [
-          ...(record.logs ?? []),
-          { level: "error", message: `pdf.failed: ${error instanceof Error ? error.message : String(error)}` }
-        ];
       }
-    }
 
-    try {
       await store.putRecord(record);
     } catch (error) {
-      for (const use of recorded) {
-        await signatureUses.release(use);
+      // Newest first, since each release puts back the counter its own use replaced: two uses of
+      // one passkey given back in the order they were claimed would leave its counter raised.
+      for (const use of recorded.reverse()) {
+        try {
+          await signatureUses.release(use);
+        } catch {
+          // The other uses are still given back, and what stopped the delivery is what is reported.
+        }
       }
       throw error;
     }
