@@ -8,6 +8,7 @@ Give the form a `draft` key. Then:
 
 - Every change saves to the browser's own storage after a short pause (300 ms).
 - `restoreDraft()` brings the draft back.
+- Saves go out one at a time. What changes while one is on its way is in the next, so the newest answers are the ones kept, however slow your store is.
 - Nothing restores by itself: the page calls `hasDraft()` and `restoreDraft()` when it wants the person's work back.
 
 ```html
@@ -161,7 +162,7 @@ A page that loads the bundle files uses a store like the one above and branches 
 | `hasDraft()` | Resolves `true` when a draft is stored under the key, and `false` when there is none or the store could not be read, a network failure included |
 | `saveDraft()` | Saves now, replacing the pending autosave, and resolves with the draft's summary |
 | `restoreDraft()` | Loads the draft into the form and resolves with `updatedAt`, `locale` and any `dropped` paths |
-| `clearDraft()` | Deletes the draft, and cancels an autosave that was about to put it back |
+| `clearDraft()` | Deletes the draft, and keeps an autosave from putting it back: one about to go out is cancelled, and one on its way to the store is waited for first |
 
 ```js
 const form = document.querySelector("datum-form");
@@ -171,6 +172,8 @@ if (await form.hasDraft()) {
 ```
 
 All four reject when the form has no `draft` key. A call made before the form is built waits for the build.
+
+`saveDraft()` and `clearDraft()` wait their turn behind a save already on its way. A store that has not answered after 15 seconds is no longer waited for. If its save arrives after all, the form repeats what it did since, so a cleared draft is deleted again.
 
 ## What a draft holds
 

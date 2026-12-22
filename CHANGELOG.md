@@ -13,6 +13,7 @@ release across npm, Maven Central and PyPI. 0.1.0, 0.2.0, 0.3.0, 0.4.0 and 0.5.0
 ### Changed
 
 - Builder: selecting a component and opening a phone's sheet are faster.
+- Form: typing in a very long form is faster, most of all when the page gives it `dataSources`.
 - The bundles are smaller: the CSS inside them is written more compactly (about 2.2 KB gzip off `datum-builder.js`
   and its core, 0.4 KB off `datum-form.js` and its core).
 - Builder: it loads less up front: the options, messages and larger-text editors load when first opened (about
@@ -55,6 +56,16 @@ release across npm, Maven Central and PyPI. 0.1.0, 0.2.0, 0.3.0, 0.4.0 and 0.5.0
   before are now refused; forms without such fields are unaffected. The conformance suite holds every host to it
   (CTX-07 against a live server, SUB-08 in `datum-host-check`): its fixture form has a new field, so install it again
   before a run.
+- Form: a field whose own type is mapped to `file`, by the definition's `kinds` or by the design system's, takes files
+  as a `file` field does, and shows and prints them. A required one could never be sent. A type mapped to `text` or
+  `textarea` shows its character count.
+- Form: with a slow draft store (`draft-store="server:…"` or your own), the newest answers are the ones kept. Saves
+  go out one at a time; an older one could finish last and replace them.
+- Form: `clearDraft()` waits for a save already on its way, so a cleared draft no longer comes back.
+- Form: while a data source is slow, a list shows the newest options it was given; it could go back to older ones that
+  had arrived late.
+- Docs: the `beforeValidation` and `afterValidation` hooks are described as they run: not for the check of one field as
+  the person leaves it.
 
 ## [0.5.0] - 2026-12-21
 

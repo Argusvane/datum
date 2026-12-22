@@ -17,7 +17,12 @@ const definition = {
     id: "root",
     type: "form",
     configuration: {},
-    children: { content: [{ id: "name", type: "text", configuration: { label: "Name" } }] }
+    children: {
+      content: [
+        { id: "name", type: "text", configuration: { label: "Name" } },
+        { id: "more", type: "text", configuration: { label: "More" } }
+      ]
+    }
   }
 } as FormDefinition;
 
@@ -65,13 +70,17 @@ function slowStore(...delays: number[]): SlowStore {
   };
 }
 
-async function mount(store: DraftStore, key = "k"): Promise<{ form: DatumFormElement; errors: string[] }> {
+async function mount(
+  store: DraftStore,
+  key = "k",
+  of = definition
+): Promise<{ form: DatumFormElement; errors: string[] }> {
   const form = document.createElement("datum-form") as DatumFormElement;
   const errors: string[] = [];
   form.addEventListener("datum-error", (event) => errors.push((event as CustomEvent).detail.code));
   form.draft = key;
   form.draftStore = store;
-  form.definition = definition;
+  form.definition = of;
   document.body.append(form);
   await vi.advanceTimersByTimeAsync(0);
   await form.ready;
@@ -143,6 +152,34 @@ describe("draft writes in order", () => {
     await cleared;
     expect(store.log).toEqual(["start one", "done one", "start two", "done two", "delete"]);
     expect(await form.hasDraft()).toBe(false);
+  });
+
+  it("puts the save a page change makes in the same line", async () => {
+    const store = slowStore(1500, 100);
+    const { form } = await mount(store, "k", {
+      ...definition,
+      journey: {
+        journeys: [
+          {
+            id: "j",
+            pages: [
+              { id: "first", components: ["name"] },
+              { id: "last", components: ["more"] }
+            ]
+          }
+        ]
+      }
+    } as FormDefinition);
+    form.journey = "j";
+    await vi.advanceTimersByTimeAsync(0);
+    await form.ready;
+    await typed(form, "one");
+    form.runtime!.setValue("name", "two");
+    await form.runtime!.nextPage();
+    expect(form.page).toBe("last");
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(store.log).toEqual(["start one", "done one", "start two", "done two"]);
+    expect(store.drafts.get("k")?.state.journey?.page).toBe("last");
   });
 
   it("goes on past a store that does not answer, and tells the page once of a save that fails", async () => {
