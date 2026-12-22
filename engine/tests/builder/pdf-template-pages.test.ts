@@ -10,19 +10,20 @@ import type { PdfPageRasterizer } from "../../form-engine/render/pdf/pdf-pages.j
 const LETTER = { pages: [{ index: 1, width: 612, height: 792 }], fields: [] } as unknown as PdfTemplateInfo;
 
 /** jsdom has no PointerEvent: a mouse event with the pointer fields the viewer reads. */
-function pointer(type: string, target: Element, x: number, y: number): void {
+function pointer(type: string, target: Element, x: number, y: number, id = 1): void {
   const event = new MouseEvent(type, { clientX: x, clientY: y, bubbles: true, cancelable: true, button: 0 });
-  Object.defineProperty(event, "pointerId", { value: 1 });
+  Object.defineProperty(event, "pointerId", { value: id });
   target.dispatchEvent(event);
 }
 
 /** A viewer showing one Letter page with `rect` as its selected area, and the rectangles it reported. */
 function rig(rect: PdfAreaRect) {
   const changes: PdfAreaRect[] = [];
+  const created: PdfAreaRect[] = [];
   const viewer = createTemplatePageViewer({
     escape: (value: string) => value,
     onSelect: () => undefined,
-    onAreaCreate: () => undefined,
+    onAreaCreate: (area) => created.push(area.rect),
     onAreaChange: (_id, next) => changes.push(next),
     onAreaRemove: () => undefined,
     onFieldClick: () => undefined
@@ -46,7 +47,7 @@ function rig(rect: PdfAreaRect) {
     pointer("pointermove", overlay, (startX + dx) * scale, (startY + dy) * scale);
     pointer("pointerup", overlay, (startX + dx) * scale, (startY + dy) * scale);
   };
-  return { viewer, changes, drag };
+  return { viewer, changes, created, overlay, scale, drag };
 }
 
 describe("createTemplatePageViewer drags", () => {
@@ -72,6 +73,69 @@ describe("createTemplatePageViewer drags", () => {
     moved.drag("move", 200, 0);
     expect(moved.changes.at(-1)).toEqual({ x: 562, y: 100, width: 50, height: 20 });
     moved.viewer.dispose();
+  });
+});
+
+describe("createTemplatePageViewer cancelled drags", () => {
+  const escape = (overlay: Element): void => {
+    overlay.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
+  };
+
+  it("makes no area when the browser takes a draw back, and keeps no draft", () => {
+    const { viewer, created, overlay, scale } = rig({ x: 300, y: 300, width: 50, height: 20 });
+    pointer("pointerdown", overlay, 20 * scale, 20 * scale);
+    pointer("pointermove", overlay, 120 * scale, 150 * scale);
+    expect(overlay.querySelector("[data-draft]")).not.toBeNull();
+    pointer("pointercancel", overlay, 120 * scale, 150 * scale);
+    expect(overlay.querySelector("[data-draft]")).toBeNull();
+    pointer("pointerup", overlay, 120 * scale, 150 * scale);
+    expect(created).toEqual([]);
+    viewer.dispose();
+  });
+
+  it("makes no area when Escape ends a draw, even with nothing selected", () => {
+    const { viewer, created, overlay, scale } = rig({ x: 300, y: 300, width: 50, height: 20 });
+    viewer.setAreas([], undefined);
+    pointer("pointerdown", overlay, 20 * scale, 20 * scale);
+    pointer("pointermove", overlay, 120 * scale, 150 * scale);
+    escape(overlay);
+    expect(overlay.querySelector("[data-draft]")).toBeNull();
+    pointer("pointerup", overlay, 120 * scale, 150 * scale);
+    expect(created).toEqual([]);
+    viewer.dispose();
+  });
+
+  it("puts a moved box back and keeps it selected when Escape or a cancel ends the move", () => {
+    const rect = { x: 100, y: 100, width: 50, height: 20 };
+    for (const end of ["escape", "pointercancel"]) {
+      const { viewer, changes, overlay, scale } = rig(rect);
+      const box = overlay.querySelector("[data-area='note'] .dpd-area__box")!;
+      pointer("pointerdown", box, 100 * scale, 100 * scale);
+      pointer("pointermove", overlay, 160 * scale, 140 * scale);
+      if (end === "escape") {
+        escape(overlay);
+      } else {
+        pointer("pointercancel", overlay, 160 * scale, 140 * scale);
+      }
+      pointer("pointerup", overlay, 160 * scale, 140 * scale);
+      expect(changes).toEqual([]);
+      expect(overlay.querySelector("[data-area='note'] .dpd-area__box")!.getAttribute("x")).toBe("100");
+      expect(overlay.querySelector("[data-area='note']")).not.toBeNull();
+      viewer.dispose();
+    }
+  });
+
+  it("refuses a second pointerdown during a draw, and a second finger's release does not end it", () => {
+    const { viewer, created, overlay, scale } = rig({ x: 300, y: 300, width: 50, height: 20 });
+    pointer("pointerdown", overlay, 20 * scale, 20 * scale, 1);
+    pointer("pointerdown", overlay, 200 * scale, 200 * scale, 2);
+    expect(overlay.querySelectorAll("[data-draft]")).toHaveLength(1);
+    pointer("pointerup", overlay, 200 * scale, 200 * scale, 2);
+    pointer("pointermove", overlay, 120 * scale, 150 * scale, 1);
+    pointer("pointerup", overlay, 120 * scale, 150 * scale, 1);
+    expect(created).toEqual([{ x: 20, y: 20, width: 100, height: 130 }]);
+    expect(overlay.querySelector("[data-draft]")).toBeNull();
+    viewer.dispose();
   });
 });
 
