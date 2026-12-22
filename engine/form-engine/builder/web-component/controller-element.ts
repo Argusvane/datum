@@ -27,6 +27,8 @@ export abstract class BuilderControllerElement extends HTMLElementBase {
   protected readonly words: BuilderWords;
   /** What {@link listen} took from the controller, to give back in {@link unlisten}. */
   private offs: Array<() => void> = [];
+  /** A change came while the shell hid the element, and is not drawn yet ({@link paintWhenShown}). */
+  private paintOwed = false;
   /**
    * Where the element's own Undo and Redo keys go: the shell's one method, which asks
    * the mode's history first (a journey's Step view undoes over the form and the journey). No
@@ -88,6 +90,30 @@ export abstract class BuilderControllerElement extends HTMLElementBase {
   /** Whether the element is listening to a controller now. */
   protected get listening(): boolean {
     return this.offs.length > 0;
+  }
+
+  /** Draws the element from its controller as it stands. */
+  protected abstract paint(): void;
+
+  /**
+   * Draws a change; while the shell hides the host the element sits in (another workspace is on)
+   * nobody sees a paint, and a keystroke in Form would pay for a whole surface, so it is only
+   * noted, for {@link makeUpPaint}.
+   */
+  protected paintWhenShown(): void {
+    if (this.parentElement?.hidden === true) {
+      this.paintOwed = true;
+      return;
+    }
+    this.paint();
+  }
+
+  /** Draws once what {@link paintWhenShown} noted, if anything: for when the element is shown again, or its paint is read. */
+  protected makeUpPaint(): void {
+    if (this.paintOwed) {
+      this.paintOwed = false;
+      this.paint();
+    }
   }
 
   /** The builder's own language for its words, not the form's. */

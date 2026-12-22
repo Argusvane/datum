@@ -347,7 +347,11 @@ export function zoneInsertion(
   return { index, before, after, axis };
 }
 
-/** Puts the insertion marker in `zone`, before `before`, after `after`, or at its end. */
+/**
+ * Puts the insertion marker in `zone`, before `before`, after `after`, or at its end. A marker
+ * already there stays untouched: every `dragover` asks, and putting it in again would lay the
+ * sheet out again.
+ */
 export function placeMarker(
   marker: HTMLElement,
   zone: HTMLElement,
@@ -356,13 +360,19 @@ export function placeMarker(
   axis: InsertionAxis
 ): void {
   marker.dataset.axis = axis;
+  let parent: ParentNode = zone;
+  let next: ChildNode | null = null;
   if (before?.parentNode) {
-    before.parentNode.insertBefore(marker, before);
+    parent = before.parentNode;
+    next = before;
   } else if (after?.parentNode) {
-    after.parentNode.insertBefore(marker, after.nextSibling);
-  } else {
-    zone.appendChild(marker);
+    parent = after.parentNode;
+    next = after.nextSibling;
   }
+  if (next === marker || (marker.parentNode === parent && marker.nextSibling === next)) {
+    return;
+  }
+  parent.insertBefore(marker, next);
 }
 
 /** The place of each component in its slot, read off the builder's tree view: what a drop counts in. */

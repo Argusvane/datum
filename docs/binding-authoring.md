@@ -238,9 +238,9 @@ overtakes is dropped, and a draw asked for while an IME composition is open wait
 `mountLive` returns a `LiveForm`, whose members include `ready` (resolves once the first draw is
 shown, rejects when the form could not be drawn), `updated()`, `focusField`, `focusErrors`,
 `reveal`, `settleInput`, `setBusy`, `selfCheck`, `unsupported`, `adapterOf`, `tree`, `fields`,
-`request` (build again) and `redraw` (draw the last output again). A mount's runtime, binding,
-assets, mode and features are read once; wording, data sources, canvas hooks and colour scheme are
-read at each build or draw.
+`request` (build again), `redraw` (draw the last output again) and `redrawWithBuild` (leave that draw
+to a build already asked for). A mount's runtime, binding, assets, mode and features are read once;
+wording, data sources, canvas hooks and colour scheme are read at each build or draw.
 
 Most of what the renderer does beyond drawing fields comes from `LiveFeature` modules the host
 lists in `features`: the error summary, tabs, data grids, steps, chrome, notices, files, tooltips,

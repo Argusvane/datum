@@ -208,6 +208,8 @@ export class DatumBuilderDataElement extends BuilderControllerElement {
 
   public set controller(value: BuilderController | undefined) {
     if (value === this.ctrl) {
+      // The shell hands the controller over each time Data is shown: changes made meanwhile are drawn now.
+      this.makeUpPaint();
       return;
     }
     this.unlisten();
@@ -262,7 +264,7 @@ export class DatumBuilderDataElement extends BuilderControllerElement {
       this.refreshLive();
       return;
     }
-    this.paint();
+    this.paintWhenShown();
   }
 
   // --- painting ---------------------------------------------------------------------
@@ -291,7 +293,7 @@ export class DatumBuilderDataElement extends BuilderControllerElement {
     return main;
   }
 
-  private paint(): void {
+  protected paint(): void {
     if (!this.isConnected) {
       return;
     }

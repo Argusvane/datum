@@ -273,6 +273,8 @@ export function mountLive(root: ShadowRoot, options: LiveMountOptions): LiveForm
   let requestWhileComposing = false;
   let drawingNow = false;
   let redrawQueued = false;
+  /** A setting a draw reads changed, and the draw of it is left to the build asked for (`redrawWithBuild`). */
+  let redrawOwed = false;
   let building: Promise<void> = Promise.resolve();
   /** Why the last build that failed before anything was drawn failed: what `ready` rejects with when no build drew. */
   let undrawn: { thrown: unknown } | undefined;
@@ -730,6 +732,9 @@ export function mountLive(root: ShadowRoot, options: LiveMountOptions): LiveForm
       } else if (draws === 0) {
         undrawn = { thrown };
       }
+      if (redrawOwed && ticket()) {
+        redraw();
+      }
       throw thrown;
     });
     // The first build's failure is the mount's to report; a later one is reported above.
@@ -747,6 +752,15 @@ export function mountLive(root: ShadowRoot, options: LiveMountOptions): LiveForm
           error({ hook: "render", message: messageOf(thrown) });
         }
       }
+    }
+  }
+
+  /** Leaves a draw to the build already asked for, else draws the last output again, now (`LiveForm.redrawWithBuild`). */
+  function redrawWithBuild(): void {
+    if (requested) {
+      redrawOwed = true;
+    } else {
+      redraw();
     }
   }
 
@@ -1857,6 +1871,7 @@ export function mountLive(root: ShadowRoot, options: LiveMountOptions): LiveForm
 
   function drawOnce(output: RenderOutput): void {
     lastOutput = output;
+    redrawOwed = false;
     const state = runtime.state();
     const locale = state.locale;
     const definitionKinds = runtime.definition?.().kinds;
@@ -2430,6 +2445,7 @@ export function mountLive(root: ShadowRoot, options: LiveMountOptions): LiveForm
     fields: () => lastFields,
     request,
     redraw,
+    redrawWithBuild,
     capabilitiesOf: (type) => fieldCapabilitiesOf(binding, datum, type, runtime.definition?.().kinds),
     unmount: () => {
       if (!mounted) {

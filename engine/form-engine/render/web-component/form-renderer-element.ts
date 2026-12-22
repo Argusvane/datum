@@ -988,14 +988,15 @@ export class DatumFormRendererElement extends HTMLElementBase {
    * (selection, drop targets), `renderContainer` draws a container in place of its adapter's
    * drawing given each slot drawn, `emptySlot` draws an empty slot (a drop zone). Set, every
    * paged container (steps) only shows the step a control names, and tabs keep their strip at
-   * every width: the author is reaching each panel's drop zones. Draws again.
+   * every width: the author is reaching each panel's drop zones. Draws again, with the build a
+   * change of the form in the same task has already asked for when there is one.
    */
   public set canvasHooks(value: CanvasHooks | undefined) {
     if (value === this.canvasHooksValue) {
       return;
     }
     this.canvasHooksValue = value;
-    this.liveForm?.redraw();
+    this.liveForm?.redrawWithBuild();
   }
 
   public get canvasHooks(): CanvasHooks | undefined {

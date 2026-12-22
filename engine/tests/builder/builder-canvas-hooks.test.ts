@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { BuilderController } from "../../form-engine/builder/controller/builder-controller.js";
 import { BUILDER_DRAG_MIME_TYPE } from "../../form-engine/builder/drag-drop/html5-drag-drop.js";
@@ -467,6 +467,72 @@ describe("a drop on the canvas", () => {
     const flow = controller.treeView().slots[0]!.children.find((child) => child.id === "flow")!;
     expect(flow.slots[0]!.children.map((child) => child.type)).toEqual(["text", "text", "text"]);
     expect(canvas.isConnected).toBe(true);
+  });
+});
+
+describe("an edit that moves the selection", () => {
+  it("draws the form once, the component added outlined as the selection", async () => {
+    const { controller, renderer, form } = await mount(tree(), "name");
+    const from = renderer.live!.draws();
+    controller.add("text", "flow", "content");
+    await settled(renderer);
+    const added = controller.selectedComponentId()!;
+    expect(added).not.toBe("name");
+    expect(renderer.live!.draws() - from).toBe(1);
+    expect(node(form, added).classList.contains("db-selected")).toBe(true);
+    expect(node(form, "name").classList.contains("db-selected")).toBe(false);
+  });
+});
+
+describe("a drag over the canvas", () => {
+  const over = (target: HTMLElement): void => {
+    const transfer = { types: [BUILDER_DRAG_MIME_TYPE], effectAllowed: "copy", dropEffect: "none", getData: () => "" };
+    target.dispatchEvent(
+      Object.assign(new Event("dragover", { bubbles: true, composed: true, cancelable: true }), {
+        dataTransfer: transfer,
+        clientX: 0,
+        clientY: 0
+      })
+    );
+  };
+  const tick = (): Promise<unknown> => new Promise((resolve) => setTimeout(resolve, 0));
+
+  it("moves the marker only when its place changes, and reads the whole form again for none of it", async () => {
+    const { canvas, form } = await mount();
+    const pass = vi.spyOn(canvas as unknown as { applyEditInertness(): void }, "applyEditInertness");
+    const moves: MutationRecord[] = [];
+    const watch = new MutationObserver((records) => void moves.push(...records));
+    watch.observe(form, { childList: true, subtree: true });
+    for (const id of ["zip", "zip2", "zip"]) {
+      over(node(form, id));
+      await tick();
+    }
+    // One place for the three (jsdom lays nothing out): the marker went in once and stayed.
+    expect(form.querySelector(".db-marker")!.previousElementSibling!.getAttribute("data-component-id")).toBe("zip2");
+    expect(moves).toHaveLength(1);
+    over(node(form, "city"));
+    await tick();
+    expect(form.querySelector(".db-marker")!.previousElementSibling!.getAttribute("data-component-id")).toBe("city");
+    expect(pass).not.toHaveBeenCalled();
+    watch.disconnect();
+  });
+
+  it("still reads a form that changes mid-drag, in the marker's own batch or not", async () => {
+    const { canvas, controller, renderer, form } = await mount();
+    over(node(form, "zip2"));
+    await tick();
+    const pass = vi.spyOn(canvas as unknown as { applyEditInertness(): void }, "applyEditInertness");
+    // The marker moves in the same task as something else goes in.
+    over(node(form, "city"));
+    zone(form, "flow", "content")!.append(document.createElement("p"));
+    await tick();
+    expect(pass).toHaveBeenCalledTimes(1);
+    pass.mockClear();
+    controller.add("text", "flow", "content");
+    await settled(renderer);
+    expect(pass).toHaveBeenCalled();
+    const added = [...form.querySelectorAll<HTMLElement>(".db-node[data-component-id] input")];
+    expect(added.every((input) => input.getAttribute("tabindex") === "-1")).toBe(true);
   });
 });
 

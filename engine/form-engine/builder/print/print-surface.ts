@@ -419,8 +419,10 @@ export class DatumBuilderPrintElement extends BuilderControllerElement {
 
   /** The shell's seams: Try it's answers, a journey's runtime, the canvas's renderer set-up. */
   public set sources(value: PrintWorkspaceSources | undefined) {
-    this.sourcesValue = value ?? {};
-    this.paint();
+    if (value !== this.sourcesValue) {
+      this.sourcesValue = value ?? {};
+      this.paint();
+    }
   }
 
   public get sources(): PrintWorkspaceSources {
@@ -587,7 +589,7 @@ export class DatumBuilderPrintElement extends BuilderControllerElement {
     this.paint();
   }
 
-  private paint(): void {
+  protected paint(): void {
     if (!this.isConnected) {
       return;
     }

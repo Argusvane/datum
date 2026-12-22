@@ -327,7 +327,8 @@ export interface CanvasHooks {
  * settings (the form element does): after changing one it asks for a new build (`LiveForm.request`)
  * for the wording, the data sources, the error presentation and the journey kit, or a draw
  * (`LiveForm.redraw`) for the colour scheme, the canvas hooks, the grid rows and the hidden
- * components.
+ * components. One that changes with the form in one task (the canvas hooks) asks for
+ * `LiveForm.redrawWithBuild`, which leaves the draw to the build the form's change asked for.
  */
 export interface LiveMountOptions {
   runtime: LiveRuntime;
@@ -476,6 +477,11 @@ export interface LiveForm {
   request(): void;
   /** Draws the last output again. */
   redraw(): void;
+  /**
+   * Draws a change of what a draw reads (the canvas hooks) once: with the build already asked for,
+   * else the last output again, now. A build asked for that fails leaves the last output to draw it.
+   */
+  redrawWithBuild(): void;
   /**
    * The drawing capabilities this form's binding answers for a field type or a data grid (the kind registry and
    * the adapter that would draw it, Datum's behind the binding; the definition's `kinds` map
