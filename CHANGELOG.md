@@ -86,6 +86,19 @@ release across npm, Maven Central and PyPI. 0.1.0, 0.2.0, 0.3.0, 0.4.0 and 0.5.0
 - Builder: a host's `textCatalog` can give the plural forms its language adds to English (`.zero`, `.two`, `.few`,
   `.many`), as the guide says, for counts and for places in an order ("1st"). They were ignored, so a Polish builder
   read "3 problemu" for "3 problemy". `BuilderTextCatalog` accepts them.
+- Builder: Quick add no longer adds a component, or closes, on the Enter or Escape that an input method (Chinese,
+  Japanese, Korean) uses to pick or cancel a candidate in its filter box.
+- Builder: the formula box's Field, Function and Helpers menus open with Enter, Space, Down or Up (the keyboard puts
+  focus on the first item, or the last for Up), walk with Down, Up, Home and End, close with Escape (also from the
+  button) and with Tab. A mouse press still leaves focus in the box.
+- Builder: Data's "?" beside Checks on the server looks like the inspector's, pale when open, and has the inspector's
+  larger touch area on a phone; Header & footer's "Not applied" has the dot the other panels draw.
+- Builder: Escape during a drag on a template PDF's page, or a touch the browser takes back, cancels the drag instead
+  of adding or moving an area, and a second finger no longer leaves a stray draft rectangle or changes the first
+  finger's drag.
+- Builder: Copy in Data and in Try it says whether it worked, including on a page with no clipboard (one not served
+  over https or from localhost); Data used to say nothing there. The message goes when the view or the answers change,
+  and Copy no longer redraws Data's JSON, so folds and a selection stay.
 
 ### Security
 
