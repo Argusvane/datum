@@ -13,13 +13,13 @@ release across npm, Maven Central and PyPI. 0.1.0, 0.2.0, 0.3.0, 0.4.0 and 0.5.0
 ### Changed
 
 - Builder: selecting a component and opening a phone's sheet are faster.
-- Form: typing in a very long form is faster, most of all when the page gives it `dataSources`.
 - The bundles are smaller: the CSS inside them is written more compactly (about 2.2 KB gzip off `datum-builder.js`
   and its core, 0.4 KB off `datum-form.js` and its core).
 - Builder: it loads less up front: the options, messages and larger-text editors load when first opened (about
   7.4 KB gzip off `datum-builder.js` and its core). A host hears a `datum-error` (`file.unavailable`) when they do not load.
 - Builder: it loads less up front: the texts only the Header & footer panel, the PDF and Journeys modes and the quick add
   use load with them (about 2.9 KB gzip off `datum-builder.js` and its core). Their keys are unchanged.
+- Form: typing in a very long form is faster, most of all when the page gives it `dataSources`.
 
 ### Fixed
 
@@ -47,15 +47,6 @@ release across npm, Maven Central and PyPI. 0.1.0, 0.2.0, 0.3.0, 0.4.0 and 0.5.0
   `datum.host.time_zone`.
 - Spring Boot and FastAPI: a PDF prints a design system's or a plugin's field as the field it is based on (a
   `gcds-checkbox` as a checkbox). It printed the bare value.
-
-### Security
-
-- Spring Boot and FastAPI check a design system's or a plugin's field (a `gcds-date`, a `gcds-checkbox`) as the field
-  it is based on. Both left the form's `kinds` map out of the check, so any answer to such a field was accepted: an
-  unticked required box, a date that is no date, a number out of range. Submissions these hosts wrongly accepted
-  before are now refused; forms without such fields are unaffected. The conformance suite holds every host to it
-  (CTX-07 against a live server, SUB-08 in `datum-host-check`): its fixture form has a new field, so install it again
-  before a run.
 - Form: a field whose own type is mapped to `file`, by the definition's `kinds` or by the design system's, takes files
   as a `file` field does; before, it took none, so a required one could never be sent. A type mapped by the definition
   prints its files too. A type mapped to `text` or `textarea` shows its character count.
@@ -66,6 +57,15 @@ release across npm, Maven Central and PyPI. 0.1.0, 0.2.0, 0.3.0, 0.4.0 and 0.5.0
   had arrived late.
 - Docs: the `beforeValidation` and `afterValidation` hooks are described as they run: not for the check of one field as
   the person leaves it.
+
+### Security
+
+- Spring Boot and FastAPI check a design system's or a plugin's field (a `gcds-date`, a `gcds-checkbox`) as the field
+  it is based on. Both left the form's `kinds` map out of the check, so any answer to such a field was accepted: an
+  unticked required box, a date that is no date, a number out of range. Submissions these hosts wrongly accepted
+  before are now refused; forms without such fields are unaffected. The conformance suite holds every host to it
+  (CTX-07 against a live server, SUB-08 in `datum-host-check`): its fixture form has a new field, so install it again
+  before a run.
 
 ## [0.5.0] - 2026-12-21
 
