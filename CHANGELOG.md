@@ -57,8 +57,8 @@ release across npm, Maven Central and PyPI. 0.1.0, 0.2.0, 0.3.0, 0.4.0 and 0.5.0
   (CTX-07 against a live server, SUB-08 in `datum-host-check`): its fixture form has a new field, so install it again
   before a run.
 - Form: a field whose own type is mapped to `file`, by the definition's `kinds` or by the design system's, takes files
-  as a `file` field does, and shows and prints them. A required one could never be sent. A type mapped to `text` or
-  `textarea` shows its character count.
+  as a `file` field does; before, it took none, so a required one could never be sent. A type mapped by the definition
+  prints its files too. A type mapped to `text` or `textarea` shows its character count.
 - Form: with a slow draft store (`draft-store="server:…"` or your own), the newest answers are the ones kept. Saves
   go out one at a time; an older one could finish last and replace them.
 - Form: `clearDraft()` waits for a save already on its way, so a cleared draft no longer comes back.
