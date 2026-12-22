@@ -141,6 +141,60 @@ function storeContract(name: string, make: () => SubmissionStore | Promise<Submi
       expect(await store.getBlob("blob-p")).toBeUndefined();
     });
 
+    it.each(["desc", "asc"] as const)(
+      "pages on from a position, not a record: %s, with the page's last record deleted",
+      async (order) => {
+        store = await make();
+        // Two share an instant, and one of their ids holds the cursor's own separator.
+        const ids = ["r1", "r2|a", "r2|b", "r4", "r5", "r6"];
+        for (const [index, id] of ids.entries()) {
+          await store.putRecord(record(id, `2026-09-15T10:0${id.startsWith("r2") ? 2 : index}:00.000Z`));
+        }
+        const expected = order === "asc" ? ids : [...ids].reverse();
+        const seen: string[] = [];
+        let cursor: string | undefined;
+        do {
+          const page = await store.listRecords({ order, limit: 2, ...(cursor ? { cursor } : {}) });
+          seen.push(...page.items.map((item) => item.id));
+          cursor = page.cursor;
+          await store.deleteRecord(page.items.at(-1)!.id);
+        } while (cursor !== undefined);
+        expect(seen).toEqual(expected);
+      }
+    );
+
+    it("starts past every record deleted after the cursor, and ends when nothing is left there", async () => {
+      store = await make();
+      for (let index = 1; index <= 5; index += 1) {
+        await store.putRecord(record(`r${index}`, `2026-09-15T10:0${index}:00.000Z`));
+      }
+      const first = await store.listRecords({ limit: 2 });
+      for (const id of ["r4", "r3"]) {
+        await store.deleteRecord(id);
+      }
+      // A record that arrived meanwhile is newer than the position, so it is not on a later page.
+      await store.putRecord(record("r9", "2026-09-15T10:09:00.000Z"));
+      const second = await store.listRecords({ limit: 2, cursor: first.cursor! });
+      expect(second.items.map((item) => item.id)).toEqual(["r2", "r1"]);
+      expect(second.cursor).toBeUndefined();
+      for (const id of ["r2", "r1"]) {
+        await store.deleteRecord(id);
+      }
+      expect(await store.listRecords({ limit: 2, cursor: first.cursor! })).toEqual({ items: [], total: 2 });
+    });
+
+    it.each(["nonsense", "|r1", "2026-09-15T10:01:00.000Z|", "|"])(
+      "answers a cursor that is none (%s) with an empty last page",
+      async (cursor) => {
+        store = await make();
+        await store.putRecord(record("r1", "2026-09-15T10:01:00.000Z"));
+        for (const order of ["desc", "asc"] as const) {
+          expect(await store.listRecords({ order, cursor })).toEqual({ items: [], total: 1 });
+        }
+        expect((await store.listRecords({ cursor: "" })).items).toHaveLength(1);
+      }
+    );
+
     it("hands back copies, not the stored objects", async () => {
       store = await make();
       const original = record("c", "2026-09-15T10:00:00.000Z");
@@ -177,4 +231,34 @@ let databases = 0;
 storeContract("IndexedDbSubmissionStore (fake-indexeddb)", () => {
   databases += 1;
   return new IndexedDbSubmissionStore(indexedDB, `datum-test-submissions-${databases}`);
+});
+
+describe("IndexedDbSubmissionStore: a database that did not open", () => {
+  it("is asked for again by the next call, once per failure", async () => {
+    let opens = 0;
+    const factory = {
+      open(name: string, version?: number): IDBOpenDBRequest {
+        opens += 1;
+        if (opens > 1) {
+          return indexedDB.open(name, version);
+        }
+        const failing = { error: new Error("quota") } as unknown as IDBOpenDBRequest;
+        queueMicrotask(() => failing.onerror?.(new Event("error")));
+        return failing;
+      }
+    } as IDBFactory;
+    const store = new IndexedDbSubmissionStore(factory, "datum-test-submissions-retry");
+    const [one, two] = await Promise.allSettled([store.listCatalog(), store.countRecords()]);
+    expect([one, two]).toMatchObject([
+      { status: "rejected", reason: { message: "quota" } },
+      { status: "rejected", reason: { message: "quota" } }
+    ]);
+    expect(opens).toBe(1);
+
+    await store.putRecord(record("r1", "2026-09-15T10:00:00.000Z"));
+    expect(await store.countRecords()).toBe(1);
+    // The connection that opened is kept.
+    expect(opens).toBe(2);
+    await store.close();
+  });
 });
