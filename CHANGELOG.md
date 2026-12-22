@@ -15,6 +15,8 @@ release across npm, Maven Central and PyPI. 0.1.0, 0.2.0, 0.3.0, 0.4.0 and 0.5.0
 - Builder: selecting a component and opening a phone's sheet are faster.
 - The bundles are smaller: the CSS inside them is written more compactly (about 2.2 KB gzip off `datum-builder.js`
   and its core, 0.4 KB off `datum-form.js` and its core).
+- Builder: it loads less up front: the options, messages and larger-text editors load when first opened (about
+  7.4 KB gzip off `datum-builder.js` and its core). A host hears a `datum-error` (`file.unavailable`) when they do not load.
 
 ### Fixed
 

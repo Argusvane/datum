@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, beforeAll, describe, expect, it } from "vitest";
 
 import "../src/builder.js";
 import type { ComponentNode, FormDefinition } from "@argusvane/datum-engine";
@@ -19,6 +19,17 @@ import { sampleDefinition, until } from "./helpers.js";
  */
 
 afterEach(() => {
+  document.body.innerHTML = "";
+});
+
+// The dialog is in a lazy chunk the first Open larger loads (a press while it loads is held to
+// account in the engine's inspector-dialogs-chunk-*.test.ts). It is loaded here once, by a press,
+// so each test below opens the dialog at once, as every open after the first one does.
+beforeAll(async () => {
+  const element = await mount();
+  await select(element, "notes");
+  button(element, "description")!.click();
+  await until(() => dialog(element));
   document.body.innerHTML = "";
 });
 

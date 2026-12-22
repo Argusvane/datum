@@ -7,7 +7,7 @@
 import { numberBoxValue } from "./inspector-shared.js";
 import { findByFocusKey, focusWithCaret, keyedFocusOf, type KeyedFocus } from "../shared/focus-key.js";
 import { syncGrowingTextToPainted } from "../shared/growing-text.js";
-import { syncOpenLarger } from "./inspector-text-dialog.js";
+import { syncOpenLarger } from "./inspector-open-larger.js";
 import { syncChoicesToPainted } from "../shared/inspector-fields.js";
 
 /**

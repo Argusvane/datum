@@ -10,7 +10,7 @@ import { composingKey } from "../builder-shared.js";
 import { rovingIndex, selectListOpen } from "../shared/menu-keys.js";
 import { escapeMayAsk } from "../shared/discard-question.js";
 import { asksForLineBreak, isWrappingText, refusesLineBreaks } from "../shared/growing-text.js";
-import { addOptionRow, escapeActiveDialog } from "./inspector-options-dialog.js";
+import { loadedDialogs } from "./inspector-dialogs-loader.js";
 import { onPhone } from "./inspector-problems.js";
 import type { InspectorInternals } from "./inspector-shared.js";
 
@@ -81,19 +81,21 @@ function moreMenu(panel: InspectorInternals, event: KeyboardEvent): boolean {
  * nothing in an option's boxes: Done is the button's.
  */
 function editorDialog(panel: InspectorInternals, event: KeyboardEvent): boolean {
-  if (!panel.optionsEditor && !panel.textEditor) {
+  // Only the dialogs' chunk opens one, so with a dialog up it is in.
+  const dialogs = loadedDialogs();
+  if ((!panel.optionsEditor && !panel.textEditor) || !dialogs) {
     return false;
   }
   const inAddRow = targetOf(event)?.dataset?.optionsNew !== undefined;
   if (event.key === "Enter" && inAddRow && !panel.optionsDiscard) {
     event.preventDefault();
-    addOptionRow(panel);
+    dialogs.addOptionRow(panel);
   } else if (event.key === "Enter" && refusesLineBreaks(event.target)) {
     event.preventDefault();
   } else if (event.key === "Escape") {
     // With changes, Escape asks before it discards them; over that question, it keeps editing.
     event.preventDefault();
-    escapeActiveDialog(panel);
+    dialogs.escapeActiveDialog(panel);
   }
   return true;
 }

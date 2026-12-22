@@ -66,8 +66,7 @@ import {
   STYLE_SECTION_IDS,
   styleOptionRows,
   unsavedChangesPromptHtml,
-  optionsEditorHtml,
-  OPTIONS_EDITOR_STYLES,
+  OPTIONS_ROW_STYLES,
   type TranslationCoverageEntry,
   translationCoverageOf,
   translationPointerText,
@@ -102,14 +101,9 @@ import {
 import { showBuilderModal } from "../shared/modal-place.js";
 import { findTreeNode, describeDelete, describeUnsavedChanges, type FormulaFunctionsSource } from "./panel-shared.js";
 import { BuilderPanelElement, PANEL_TITLE_STYLES } from "./panel-element.js";
-import {
-  captureOptionsFrame,
-  openOptionsEditor,
-  optionsDiscardHtml,
-  startOptionsEditor
-} from "./inspector-options-dialog.js";
-import { syncOpenLarger, textEditorStands } from "./inspector-text-dialog.js";
-import { textEditorHtml, type TextEditorView } from "../shared/markup.js";
+import { loadedDialogs, openDialog } from "./inspector-dialogs-loader.js";
+import { syncOpenLarger, textEditorStands } from "./inspector-open-larger.js";
+import type { TextEditorView } from "../shared/markup.js";
 import {
   fieldFormulaViews,
   liftFormulaEditors,
@@ -316,11 +310,12 @@ export class DatumBuilderPropertiesElement extends BuilderPanelElement {
 
   /**
    * Opens the options editor for `path` on `componentId` when that is what this panel inspects
-   * (the canvas's "No options yet"), as the row's Edit options button does. Whether it opened.
+   * (the canvas's "No options yet"), as the row's Edit options button does. The editor is a lazy
+   * chunk, so the first open waits for it: resolves to whether it opened, once it has or has not.
    */
-  public editOptions(componentId: string, path: string = INLINE_OPTIONS_PROPERTY): boolean {
+  public editOptions(componentId: string, path: string = INLINE_OPTIONS_PROPERTY): Promise<boolean> {
     if (this.subjectId() !== componentId || this.optionsEditor || this.textEditor) {
-      return false;
+      return Promise.resolve(false);
     }
     const offered = this.ctrl
       ?.inspectorModel(componentId)
@@ -328,11 +323,10 @@ export class DatumBuilderPropertiesElement extends BuilderPanelElement {
         section.fields.some((field) => field.propertyPath === path && field.control === "options")
       );
     if (!offered) {
-      return false;
+      return Promise.resolve(false);
     }
-    startOptionsEditor(this.internals, path);
-    // Read through the view startOptionsEditor wrote through: it may have opened nothing.
-    return this.internals.optionsEditor !== undefined;
+    // Read through the view startOptionsEditor writes through: it may open nothing.
+    return openDialog(this.internals, (dialogs) => dialogs.startOptionsEditor(this.internals, path));
   }
 
   /**
@@ -701,7 +695,7 @@ export class DatumBuilderPropertiesElement extends BuilderPanelElement {
   private footerDirty: boolean | undefined;
   /** Whether the footer was redrawn in place since the panel's markup was last written (see {@link render}). */
   private footerRedrawn = false;
-  // The options and messages dialog (inspector-options-dialog.ts).
+  // The options and messages dialog (inspector-options-dialog.ts, in the dialogs' lazy chunk).
   /**
    * The inline-options editor while it is open: the working copy of the selected component's
    * options (see `optionsEditorHtml`). Nothing reaches the form until Apply, which commits it
@@ -2375,7 +2369,10 @@ export class DatumBuilderPropertiesElement extends BuilderPanelElement {
 
     // A structural change to the options editor (a row added, removed or moved) repaints the
     // dialog; its geometry is read back first so a moved or resized window stays where it is.
-    captureOptionsFrame(this.internals);
+    // The dialogs are a lazy chunk (inspector-dialogs-loader.ts): until it is in, none is up, and
+    // their rules join the root's once it is.
+    const dialogs = loadedDialogs();
+    dialogs?.captureOptionsFrame(this.internals);
 
     // The ⋯ menu ends the name's row, so it is there whatever the body shows (the JSON view
     // included).
@@ -2406,7 +2403,7 @@ export class DatumBuilderPropertiesElement extends BuilderPanelElement {
     }
 
     const markup = `
-      ${rootStyleMarkup(this.root, "panel", `${builderTokens()}${PROPERTIES_STYLES}${OPTIONS_EDITOR_STYLES}${PANEL_TITLE_STYLES}${this.modeActionsValue.length > 0 ? INSPECTOR_MODE_ACTION_STYLES : ""}${this.modeFindingsValue.length > 0 ? MODE_FINDINGS_STYLES : ""}${this.modeChoicesValue.length > 0 ? MODE_CHOICE_STYLES : ""}`)}
+      ${rootStyleMarkup(this.root, "panel", `${builderTokens()}${PROPERTIES_STYLES}${OPTIONS_ROW_STYLES}${dialogs?.OPTIONS_EDITOR_STYLES ?? ""}${PANEL_TITLE_STYLES}${this.modeActionsValue.length > 0 ? INSPECTOR_MODE_ACTION_STYLES : ""}${this.modeFindingsValue.length > 0 ? MODE_FINDINGS_STYLES : ""}${this.modeChoicesValue.length > 0 ? MODE_CHOICE_STYLES : ""}`)}
       <div class="panel">
         <div class="inspector-top">
         ${head}
@@ -2436,7 +2433,7 @@ export class DatumBuilderPropertiesElement extends BuilderPanelElement {
         ${footerHtml(this.internals, controller, committedId, node, isRoot, problems)}
         <div class="sr-status" role="status" aria-live="polite" data-inspector-status></div>
         ${prompt ? unsavedChangesPromptHtml(prompt, this.wordsFor(undefined)) : deleteConfirmHtml(pending, this.wordsFor(undefined))}${discardChangesPromptHtml(discarding, this.wordsFor(undefined))}
-        ${this.optionsEditor ? optionsEditorHtml({ ...this.optionsEditor, words: this.wordsFor(undefined) }) : ""}${this.textEditor ? textEditorHtml(this.textEditor, this.wordsFor(undefined)) : ""}${optionsDiscardHtml(this.internals)}
+        ${dialogs && this.optionsEditor ? dialogs.optionsEditorHtml({ ...this.optionsEditor, words: this.wordsFor(undefined) }) : ""}${dialogs && this.textEditor ? dialogs.textEditorHtml(this.textEditor, this.wordsFor(undefined)) : ""}${dialogs?.optionsDiscardHtml(this.internals) ?? ""}
       </div>`;
     if (markup === this.shownMarkup()) {
       // Nothing this panel draws moved. The Form panel sits on the root while an author
@@ -2478,7 +2475,7 @@ export class DatumBuilderPropertiesElement extends BuilderPanelElement {
     mountJsonViewer(this.internals, node?.id, jsonLifted);
     mountFormulaEditors(this.internals, node?.id, formulaLifted);
     this.openPrompt();
-    openOptionsEditor(this.internals);
+    dialogs?.openOptionsEditor(this.internals);
   }
 
   /**

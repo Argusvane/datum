@@ -23,6 +23,7 @@ import { FORMULA_EN } from "../form-engine/builder/formula/formula-texts-en.js";
 import { TRY_EN } from "../form-engine/builder/try-it/try-texts-en.js";
 import { PDF_EN } from "../form-engine/builder/pdf-designer/pdf-texts-en.js";
 import { MOVE_EN } from "../form-engine/builder/drag-drop/move-texts-en.js";
+import { INSPECTOR_DIALOGS_EN } from "../form-engine/builder/web-component/panels/inspector-dialogs-texts-en.js";
 import { AGENT_EN } from "../form-engine/builder/web-component/shared/agent-texts-en.js";
 
 export const ALL_BUILDER_TABLES: readonly Record<string, string>[] = [
@@ -40,6 +41,7 @@ export const ALL_BUILDER_TABLES: readonly Record<string, string>[] = [
   TRY_EN,
   PDF_EN,
   MOVE_EN,
+  INSPECTOR_DIALOGS_EN,
   AGENT_EN
 ];
 

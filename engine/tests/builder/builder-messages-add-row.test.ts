@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { BuilderController } from "../../form-engine/builder/controller/builder-controller.js";
 import {
@@ -30,7 +30,7 @@ const form = (): ComponentNode =>
     children: { content: [{ id: "name", type: "text", configuration: { label: "Name" } }] }
   }) as ComponentNode;
 
-function openMessages(): { controller: BuilderController; root: ShadowRoot } {
+async function openMessages(): Promise<{ controller: BuilderController; root: ShadowRoot }> {
   const controller = new BuilderController({ initialRoot: form(), componentDefinitions: AGENT_BUILDER_DEFINITIONS });
   const panel = document.createElement(DATUM_BUILDER_PROPERTIES_TAG) as DatumBuilderPropertiesElement;
   panel.controller = controller;
@@ -38,6 +38,8 @@ function openMessages(): { controller: BuilderController; root: ShadowRoot } {
   controller.select("name");
   const root = panel.shadowRoot!;
   root.querySelector<HTMLElement>("[data-messages-edit]")!.click();
+  // The dialogs are a lazy chunk: the first open waits for it.
+  await vi.waitFor(() => expect(root.querySelector("dialog[data-options-dialog]")).not.toBeNull(), { timeout: 5000 });
   return { controller, root };
 }
 
@@ -55,16 +57,16 @@ function typeAddRow(root: ShadowRoot, code: string, message: string): void {
 const apply = (root: ShadowRoot): void => root.querySelector<HTMLElement>("[data-options-apply]")!.click();
 
 describe("the messages editor's add row on Apply", () => {
-  it("writes a code and message typed there without Add", () => {
-    const { controller, root } = openMessages();
+  it("writes a code and message typed there without Add", async () => {
+    const { controller, root } = await openMessages();
     typeAddRow(root, "custom.taken", "That name is taken.");
     apply(root);
     expect(root.querySelector("[data-options-apply]")).toBeNull();
     expect(controller.getProperty("name", "messages")).toEqual({ "custom.taken": "That name is taken." });
   });
 
-  it("refuses a code with no message, and says so", () => {
-    const { controller, root } = openMessages();
+  it("refuses a code with no message, and says so", async () => {
+    const { controller, root } = await openMessages();
     typeAddRow(root, "custom.taken", "");
     apply(root);
     expect(root.querySelector("[data-options-apply]")).not.toBeNull();
@@ -72,8 +74,8 @@ describe("the messages editor's add row on Apply", () => {
     expect(controller.getProperty("name", "messages")).toBeUndefined();
   });
 
-  it("refuses a message with no code, and says so", () => {
-    const { controller, root } = openMessages();
+  it("refuses a message with no code, and says so", async () => {
+    const { controller, root } = await openMessages();
     typeAddRow(root, "", "That name is taken.");
     apply(root);
     expect(root.querySelector("[data-options-apply]")).not.toBeNull();

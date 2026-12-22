@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { BuilderController } from "../../form-engine/builder/controller/builder-controller.js";
 import {
@@ -121,9 +121,13 @@ describe("the inspector while text is composed", () => {
       expect(controller.draftProperty("fullName", "label")).toBe("氏名");
     });
 
-    it(`adds no row from the options editor's add row on Enter, nor closes it on Escape (${how})`, () => {
+    it(`adds no row from the options editor's add row on Enter, nor closes it on Escape (${how})`, async () => {
       const { root } = inspector();
       root.querySelector<HTMLElement>("[data-messages-edit]")!.click();
+      // The dialogs are a lazy chunk: the first open waits for it.
+      await vi.waitFor(() => expect(root.querySelector("dialog[data-options-dialog]")).not.toBeNull(), {
+        timeout: 5000
+      });
       const code = root.querySelector<HTMLInputElement>('[data-options-new="value"]')!;
       type(code, "custom.taken");
       const message = root.querySelector<HTMLInputElement>('[data-options-new="label"]')!;

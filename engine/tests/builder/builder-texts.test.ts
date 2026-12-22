@@ -25,6 +25,7 @@ import { FORMULA_EN } from "../../form-engine/builder/formula/formula-texts-en.j
 import { TRY_EN } from "../../form-engine/builder/try-it/try-texts-en.js";
 import { PDF_EN } from "../../form-engine/builder/pdf-designer/pdf-texts-en.js";
 import { MOVE_EN } from "../../form-engine/builder/drag-drop/move-texts-en.js";
+import { INSPECTOR_DIALOGS_EN } from "../../form-engine/builder/web-component/panels/inspector-dialogs-texts-en.js";
 import { TESTS_EN } from "../../form-engine/builder/form-tests/tests-texts-en.js";
 import { TESTS_PANEL_EN } from "../../form-engine/builder/form-tests/tests-panel-texts-en.js";
 import { TESTS_EDITOR_EN } from "../../form-engine/builder/form-tests/tests-editor-texts-en.js";
@@ -49,6 +50,7 @@ const BUILDER_TEXTS_EN = {
   ...TRY_EN,
   ...PDF_EN,
   ...MOVE_EN,
+  ...INSPECTOR_DIALOGS_EN,
   ...TESTS_EN,
   ...TESTS_PANEL_EN,
   ...TESTS_EDITOR_EN,
@@ -467,6 +469,7 @@ describe("the area tables (each lazy surface's English in its own chunk)", () =>
     "try-texts-en": TRY_EN,
     "pdf-texts-en": PDF_EN,
     "move-texts-en": MOVE_EN,
+    "inspector-dialogs-texts-en": INSPECTOR_DIALOGS_EN,
     "tests-texts-en": TESTS_EN,
     "tests-panel-texts-en": TESTS_PANEL_EN,
     "tests-editor-texts-en": TESTS_EDITOR_EN,
