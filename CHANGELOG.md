@@ -60,15 +60,6 @@ release across npm, Maven Central and PyPI. 0.1.0, 0.2.0, 0.3.0, 0.4.0 and 0.5.0
 
 ### Fixed
 
-- Builder: moving a field into a data grid or a repeating section, by dragging, by Move to… or with the assistant,
-  keeps the formulas in that grid that read it working: `rate` becomes `row.rate`, in the same undo step. They kept the
-  old name, and the form could not be opened.
-- Builder: when a field moves into a grid and a calculation or a default outside the grid reads it, the builder says so
-  over the canvas, on the component with the rule and in Logic, with what to write instead. The form cannot open with
-  such a rule. Only Logic said anything, and it said that no field stored the value. The assistant's `check_form` lists
-  such a rule too; it called the form clean.
-- Builder: duplicating a group that holds a grid and its total gives a copy that adds up its own rows. The copy's
-  `pluck` named the original's column, so its total was always 0.
 - Builder: Move to… no longer leaves the page unresponsive when you change workspace while it loads for the first
   time. It now opens only if the canvas is still on screen, and not over a question that came up meanwhile.
 - Builder: the "?" beside a setting on the Print workspace's card has an edge in forced colours (Windows High
@@ -182,6 +173,15 @@ release across npm, Maven Central and PyPI. 0.1.0, 0.2.0, 0.3.0, 0.4.0 and 0.5.0
   it throws when it cannot check (no WebCrypto, no signer, an unknown algorithm or curve), where it answered `false`, so
   a host that calls it catches that. Its answers for the P-256, P-384 and RSA signatures over SHA-256 it already checked
   are the same.
+- Builder: moving a field into a data grid or a repeating section, by dragging, by Move to… or with the assistant,
+  keeps the formulas in that grid that read it working: `rate` becomes `row.rate`, in the same undo step. They kept the
+  old name, and the form could not be opened.
+- Builder: when a field moves into a grid and a calculation or a default outside the grid reads it, the builder says so
+  over the canvas, on the component with the rule and in Logic, with what to write instead. The form cannot open with
+  such a rule. Only Logic said anything, and it said that no field stored the value. The assistant's `check_form` lists
+  such a rule too; it called the form clean.
+- Builder: duplicating a group that holds a grid and its total gives a copy that adds up its own rows. The copy's
+  `pluck` named the original's column, so its total was always 0.
 
 ### Security
 
