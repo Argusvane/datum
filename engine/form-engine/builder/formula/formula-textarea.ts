@@ -52,7 +52,7 @@ export interface FormulaEditorOptions {
   /** The box's accessible name. */
   label: string;
   fields: FormulaField[];
-  /** The scope prefixes a formula may read besides fields (`row.`, `ancestor.`, `host.`, `component`); absent: all of them. */
+  /** The scope prefixes a formula may read besides fields (`row.`, `ancestor.`, `host.`, `component`); absent: all of them, `ancestor.` read without being suggested. */
   scopes?: string[];
   /** The merged function table (built-ins + plugins). */
   functions: FormulaFunctionRow[];

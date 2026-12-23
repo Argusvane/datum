@@ -461,15 +461,21 @@ export function committedFindings(shared: BuilderToolsShared, scope: BuilderCall
         if (note.code !== undefined) {
           continue;
         }
+        // A note names a rule as the panel's target does (`rules:<key>`), set_properties by its path.
+        const rule = note.target?.startsWith("rules:") ? `rules.${note.target.slice("rules:".length)}` : undefined;
+        const propertyPath = rule ?? note.target;
         push({
           severity: note.severity === "error" ? "error" : "warning",
           area: "content",
           code: "note",
           componentId: node.id,
           label: labelOf(node.id),
-          ...(note.target !== undefined ? { propertyPath: note.target } : {}),
+          ...(propertyPath !== undefined ? { propertyPath } : {}),
           message: note.message,
-          fix: `get_component { componentId: ${quoted(node.id)} } shows the note; set_properties changes the property it names.`
+          fix:
+            rule !== undefined
+              ? setFix(node.id, rule)
+              : `get_component { componentId: ${quoted(node.id)} } shows the note; set_properties changes the property it names.`
         });
       }
       if (css !== undefined) {

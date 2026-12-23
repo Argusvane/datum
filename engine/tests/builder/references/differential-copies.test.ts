@@ -83,11 +83,14 @@ describe(seeded("the copies and re-seats on the reference index copy as before")
         const original = find(root, id)!;
         const copied = copyOf(internals, original);
         const before = legacyCopyOf(internals, original);
-        // The copy's reads of its row's keys follow the copy's keys now (#59; fixed-kinds.ts): masked on both sides.
+        // The copy's reads of its rows' keys follow the copy's keys now (#59; fixed-kinds.ts): masked on both sides.
+        const copies = new Set(copied?.renames.values());
         expect(
-          JSON.stringify(copied && { node: withRowKeyReadsMasked(copied.node), renames: [...copied.renames] }),
+          JSON.stringify(copied && { node: withRowKeyReadsMasked(copied.node, copies), renames: [...copied.renames] }),
           `${name}: ${id}`
-        ).toBe(JSON.stringify(before && { node: withRowKeyReadsMasked(before.node), renames: [...before.renames] }));
+        ).toBe(
+          JSON.stringify(before && { node: withRowKeyReadsMasked(before.node, copies), renames: [...before.renames] })
+        );
         if (copied && original.rules) {
           const rules = repointRulePaths(original.rules, copied.renames);
           expect(JSON.stringify(rules), `${name}: ${id}`).toBe(

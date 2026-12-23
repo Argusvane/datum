@@ -7,6 +7,7 @@ import type {
 } from "../../core/schema/contracts.js";
 import type { ComponentNode, ComponentRules, LocalizationConfiguration } from "../../core/schema/types.js";
 import type { FormTestConfiguration } from "../../core/form-tests/form-test-types.js";
+import type { Expression } from "../../core/expressions/expression.js";
 import type { FormulaFunctionSignature } from "../../core/expressions/formula-types.js";
 import type { AdapterEntry, LiveAssets, LiveBinding } from "../../render/live/contract.js";
 import { bindingById, registeredBindings } from "../../render/live/binding-registry.js";
@@ -67,6 +68,7 @@ import {
 } from "../property-editor/inspector-model.js";
 import { createComponentEditorContext } from "../property-editor/component-editor-context.js";
 import { BuilderWords, type BuilderTextCatalog } from "../logic/builder-texts.js";
+import type { UnownedRead } from "../logic/unowned-reads.js";
 import { composePropertyEditor } from "../property-editor/editor-composer.js";
 import { normalizeTrySubmission, type TrySubmissionSettings, type TrySubmissionUpdate } from "./try-submission.js";
 import { dependentsOf, type Dependent, type DependentsSource } from "./dependents.js";
@@ -79,7 +81,7 @@ import {
   commitDraft,
   stepThroughHistory
 } from "./controller-drafts.js";
-import { applyDrop, performDrop } from "./controller-drop.js";
+import { applyDrop, performDrop, settleMoveWarning } from "./controller-drop.js";
 import {
   normalizeFormIdentity,
   normalizeTestsConfiguration,
@@ -425,10 +427,13 @@ export class BuilderController {
   private previewWidthsValue = true;
 
   /**
-   * Last slot-constraint rejection message, if any — or what an Undo or Redo could not do.
+   * Last slot-constraint rejection message, if any — or what an Undo or Redo could not do, or
+   * that a move just made left a calculation the form cannot open with.
    * Cleared by the next successful op.
    */
   public dropError: string | undefined;
+  /** What {@link dropError} was set to by a move that landed, and the rules it is about (`warnOfUnownedReads`). */
+  private moveWarning: { message: string; rules: ReadonlySet<string> } | undefined;
   /** What {@link dropError} was set to by the last Undo or Redo that could not be taken. */
   public failedStepError: string | undefined;
 
@@ -464,9 +469,18 @@ export class BuilderController {
   /** Bumped by every change, so what is derived from the drafts can be kept until the next one. */
   private revision = 0;
   /** {@link problemsOf} per component, as of {@link revision}. */
-  private problemCache: { revision: number; byId: Map<string, BuilderProblem[]>; twins?: Map<string, number> } = {
+  private problemCache: {
+    revision: number;
+    byId: Map<string, BuilderProblem[]>;
+    twins?: Map<string, number>;
+    /** The calculations and defaults that read a value no component stores (`unownedReads`). */
+    unowned?: readonly UnownedRead[];
+    /** The rules' formulas as last parsed, by their text, kept from one revision to the next. */
+    formulas: ReadonlyMap<string, Expression>;
+  } = {
     revision: -1,
-    byId: new Map()
+    byId: new Map(),
+    formulas: new Map()
   };
   /**
    * Advisory note that the selection's `cssClass` names classes the chosen binding does not
@@ -557,6 +571,7 @@ export class BuilderController {
 
   private emitChange(reason: BuilderChangeReason, meta: { live?: boolean } = {}): void {
     this.revision += 1;
+    settleMoveWarning(this.internals);
     const renamed = this.renamedToAnnounce;
     this.renamedToAnnounce = undefined;
     const renamedIds = this.renamedIdsToAnnounce;

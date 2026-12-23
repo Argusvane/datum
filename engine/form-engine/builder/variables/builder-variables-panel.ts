@@ -8,7 +8,7 @@
  *
  * The same form is described in two syntaxes. On the form side a rule addresses a field by its
  * id wherever it sits (`core/tree/data-scope.ts`), so the panel lists ids and the `row.` /
- * `ancestor.` / `host.` / `component` prefixes the evaluator reads. On a PDF layout a text
+ * `host.` / `component` prefixes the evaluator reads. On a PDF layout a text
  * block, a signature caption or a mapped field's text reads `{{path}}` placeholders
  * (`render/pdf/template-text.ts`), where the form scope is keyed by value path — a field inside
  * a data-scoping container is `{{applicant.email}}` — so the panel lists value paths in braces,
@@ -139,7 +139,6 @@ const ruleScopes = (text: BuilderTextOptions | undefined): VariableEntry[] => [
     label: builderText("variables.scope.row", undefined, text),
     note: builderText("variables.scope.row.note", undefined, text)
   },
-  { reference: "ancestor.containerId", label: builderText("variables.scope.ancestor", undefined, text) },
   { reference: "host.key", label: builderText("variables.scope.host", undefined, text), note: "hostContext" }
 ];
 

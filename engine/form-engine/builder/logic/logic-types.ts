@@ -128,10 +128,12 @@ export interface LogicDiagnostic {
     | "calculation-cycle"
     /**
      * A calculation or default reading a value no component stores (a host's extra, an unknown
-     * key): the form is refused when it is opened, and the server refuses it (`rule.readsUnownedKey`).
+     * key, a field of a section's rows read by its id): the form is refused when it is opened, and the server refuses it (`rule.readsUnownedKey`).
      */
     | "calculation-reads-unowned"
     | "reads-missing-field"
+    /** A read of `ancestor.` that names no container of the component storing an answer of its own: it always reads as unanswered. */
+    | "reads-empty-ancestor"
     | "reads-later-step"
     /** A stored formula the parser refuses; the rule is listed with its text. */
     | "formula-invalid"

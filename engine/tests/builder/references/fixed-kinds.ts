@@ -234,18 +234,26 @@ export function spellsScopeWordPlaceholder(text: string): boolean {
 }
 
 /**
- * For a duplicate (`copyOf`): the key each rule of the copy reads in its grid row (`row.<key>`).
- * A copied row field with no data key takes its row key from its id, which the copy renames, so
- * the copy's rules now read the copy's keys (#59); the frozen copy left them reading the
- * original's. Each such read is masked to `row.*`, in a copy of the copied subtree.
+ * For a duplicate (`copyOf`): the key each rule of the copy reads in its grid row (`row.<key>`), or
+ * in a section copied with it (`pluck(<copy>, "<key>")`). A copied row field with no data key takes
+ * its row key from its id, which the copy renames, so the copy's rules now read the copy's keys
+ * (#59); the frozen copy left them reading the original's. Each such read is masked to `row.*` or
+ * `pluck(<copy>, "*")`, in a copy of the copied subtree. The key plucked from a section that was
+ * not copied (`copies`: the ids of the copy) is no such read, and stays.
  */
-export function withRowKeyReadsMasked<T>(node: T): T {
-  return withRowKeyReadsMaskedIn(node, () => true);
+export function withRowKeyReadsMasked<T>(node: T, copies: ReadonlySet<string>): T {
+  return withRowKeyReadsMaskedIn(node, (id) => copies.has(id));
 }
 
-/** Each rule's `row.<key>` read masked to `row.*`, in place, in a rules object. */
-export function maskRowKeyReads(rules: Record<string, unknown>): void {
-  const mask = (text: string): string => text.replace(/(^|[^A-Za-z0-9_.`])row\.[A-Za-z_][A-Za-z0-9_-]*/g, "$1row.*");
+/** Each rule's `row.<key>` read masked to `row.*`, and the key each plucks from a section `copied` picks to `*`, in place, in a rules object. */
+export function maskRowKeyReads(rules: Record<string, unknown>, copied: (id: string) => boolean): void {
+  const mask = (text: string): string =>
+    text
+      .replace(/(^|[^A-Za-z0-9_.`])row\.[A-Za-z_][A-Za-z0-9_-]*/g, "$1row.*")
+      .replace(
+        /(\bpluck\(\s*`?([A-Za-z][A-Za-z0-9_-]*)`?\s*,\s*)("[^"\\]*"|'[^'\\]*')/g,
+        (whole, before: string, section: string) => (copied(section) ? `${before}"*"` : whole)
+      );
   for (const [key, rule] of Object.entries(rules)) {
     if (typeof rule === "string") {
       rules[key] = mask(rule);
@@ -267,7 +275,7 @@ export function withRowKeyReadsMaskedIn<T>(node: T, masked: (id: string) => bool
       return;
     }
     if (isRecord(value.rules) && typeof value.id === "string" && masked(value.id)) {
-      maskRowKeyReads(value.rules);
+      maskRowKeyReads(value.rules, masked);
     }
     for (const group of isRecord(value.children) ? Object.values(value.children) : []) {
       (Array.isArray(group) ? group : []).forEach(walk);

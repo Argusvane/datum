@@ -20,7 +20,7 @@ import { rewritePdfTextTranslations } from "../references/rewrite-translation-te
 import { movePrintSlotReferences } from "../references/rewrite-print.js";
 import { moveComponentTranslations } from "../references/rewrite-translations.js";
 import { renamePdfLayoutLanguage } from "../references/rewrite-pdf.js";
-import { moveRowKeysInRules, renameRules, ruleHolders } from "../references/rewrite-rules.js";
+import { moveRowKeysInRules, renameRules, repointRules, ruleHolders } from "../references/rewrite-rules.js";
 import { assertValidComponentId } from "../../core/tree/component-id.js";
 import { ComponentTree } from "../../core/tree/component-tree.js";
 import { buildDataPaths, buildRowCollections, holdsData } from "../../core/tree/data-scope.js";
@@ -264,10 +264,16 @@ export function executeMovingData(controller: ControllerInternals, command: Buil
   controller.editor.execute(step);
   const after = dataPlacesOf(tree);
   const moves: ValuePathMove[] = [];
+  const entered: EnteredRow[] = [];
   for (const [id, path] of before) {
     const now = after.get(id);
     if (now !== undefined && now !== path) {
-      moves.push({ from: path, to: now });
+      const move = { from: path, to: now };
+      moves.push(move);
+      const row = enteredRowOf(move);
+      if (row) {
+        entered.push({ id, ...row });
+      }
     }
   }
   const [first] = moves;
@@ -279,7 +285,7 @@ export function executeMovingData(controller: ControllerInternals, command: Buil
   controller.openRename = step;
   remember(controller, step);
   step.join(() => {
-    followRowKeys(controller, tree, moves);
+    followRowKeys(controller, tree, moves, entered);
     followPrintSlots(controller, tree, moves);
     followPdfTextTranslations(controller, "", "", moves);
     controller.dataMovedToAnnounce = moves;
@@ -341,17 +347,35 @@ export function followPdfTextTranslations(
   }
 }
 
+/** A component the form stored once that an edit put in a row: its id, the row's collection and its key there. */
+interface EnteredRow {
+  id: string;
+  collection: string;
+  key: string;
+}
+
+/** The row a move of data led into from outside every row (`rate` to `items[].rate`); `undefined` for any other move. */
+function enteredRowOf(move: ValuePathMove): { collection: string; key: string } | undefined {
+  const at = move.to.lastIndexOf("[].");
+  return at < 0 || move.from.includes("[")
+    ? undefined
+    : { collection: move.to.slice(0, at), key: move.to.slice(at + 3) };
+}
+
 /**
  * The rules inside a grid row read its fields by key (`row.<key>`), so they follow the keys
  * that moved in that row's collection, in the tree and in the open drafts: all of one edit's
  * keys as one map, so a swap stays a swap. So does a rule anywhere that reads a column of the
- * section by key (`pluck(items, "<key>")`). Run inside the step that moved them. The ids of the
- * components whose rules in the tree it rewrote.
+ * section by key (`pluck(items, "<key>")`). A component that `entered` a row is read there by its
+ * key as well: a rule of that row that reads it by id follows, one outside the row cannot (it
+ * names no one row's answer) and stays as written. Run inside the step that moved them. The ids
+ * of the components whose rules in the tree it rewrote.
  */
 export function followRowKeys(
   controller: ControllerInternals,
   tree: ComponentTree,
-  moves: readonly ValuePathMove[]
+  moves: readonly ValuePathMove[],
+  entered: readonly EnteredRow[] = []
 ): string[] {
   const keysByCollection = new Map<string, { from: string; to: string }[]>();
   for (const move of moves) {
@@ -378,7 +402,7 @@ export function followRowKeys(
   }
   const commands: BuilderCommand[] = [];
   const rewritten: string[] = [];
-  if (keysByCollection.size > 0 || leftByCollection.size > 0) {
+  if (keysByCollection.size > 0 || leftByCollection.size > 0 || entered.length > 0) {
     // A component's row is the innermost collection it sits in; a grid nested in a row reads that row.
     const rows = buildRowCollections(tree.getRoot());
     const plucked = pluckKeyMovesOf(tree.getRoot(), moves);
@@ -387,7 +411,9 @@ export function followRowKeys(
       const keys = collection === undefined ? undefined : keysByCollection.get(collection);
       const followed = !keys && plucked.length === 0 ? current : moveRowKeysInRules(current, keys, plucked);
       const left = collection === undefined ? undefined : leftByCollection.get(collection);
-      return left ? readLeftRowKeys(followed, left) : followed;
+      const inRow = left ? readLeftRowKeys(followed, left) : followed;
+      const joined = entered.filter((field) => field.collection === collection);
+      return joined.length > 0 ? readEnteredRowKeys(inRow, joined) : inRow;
     };
     for (const { node, rules: current } of ruleHolders(tree.getRoot())) {
       const next = follow(node.id, current);
@@ -426,6 +452,21 @@ function readLeftRowKeys(rules: ComponentRules, left: readonly { key: string; pa
   return Object.fromEntries(
     Object.entries(rules).map(([key, rule]) => [key, mapRuleSourcePaths(rule, map)])
   ) as ComponentRules;
+}
+
+/**
+ * `rules`, of a component in the row `entered` came into, with each read of one of those fields by
+ * id (`rate`, `rate.x`) reading its key in the row (`row.rate`); each rule the same when it reads none.
+ * The row bounds of a grid in that row stay as written: they belong to the whole grid, and no
+ * `row.` is read there.
+ */
+function readEnteredRowKeys(rules: ComponentRules, entered: readonly EnteredRow[]): ComponentRules {
+  const followed = repointRules(rules, new Map(entered.map(({ id, key }) => [id, `row.${key}`])));
+  return {
+    ...followed,
+    ...(rules.minRows !== undefined ? { minRows: rules.minRows } : {}),
+    ...(rules.maxRows !== undefined ? { maxRows: rules.maxRows } : {})
+  };
 }
 
 /**

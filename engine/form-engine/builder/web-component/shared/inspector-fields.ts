@@ -1444,8 +1444,9 @@ export function rulesTabFrameHtml(options: RulesTabOptions, rows: readonly strin
       ? esc(options.note)
       : htmlWith((slots) => builderText("rules.note", slots, options.words), {
           row: "<code>row.</code>",
-          ancestor: "<code>ancestor.</code>",
-          host: "<code>host.</code>"
+          host: "<code>host.</code>",
+          // The English names no `ancestor.`; a host's own wording of the line may.
+          ancestor: "<code>ancestor.</code>"
         });
   return `<p class="rules-note">${note}</p>
     ${rows.join("")}`;

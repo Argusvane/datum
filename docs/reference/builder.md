@@ -255,7 +255,7 @@ insert it into an editor of its own; a filter box narrows by reference or label,
 from the active mode's `BuilderMode.variables`, else `rules` on the form and `placeholders` on any
 other mode, and a `syntax` a host sets on the panel wins. `rules`: fields by id, a repeating section
 as itself with its fields as `row.<id>`, then the scopes (`component`, `component.part`, `row.key`,
-`ancestor.containerId`, `host.key`) and the evaluator's functions. `placeholders`: fields by value
+`host.key`) and the evaluator's functions. `placeholders`: fields by value
 path in braces (a field inside a data-scoping container is `{{applicant.email}}`), each repeating
 section's `{{$row.field}}` and the row names `{{$rowNumber}}`, `{{$rowIndex}}` and `{{$rowCount}}`,
 `{{$ancestor.<outer>.<field>}}` in a nested section, `{{$page}}` and `{{$pages}}` for a header or

@@ -146,7 +146,8 @@ const CALL_PATTERN = /\s*\(/y;
 const KEYWORDS = new Set(["if", "then", "else", "and", "or", "not", "between", "in"]);
 const LITERALS = new Set(["true", "false", "null"]);
 const KEYWORD_SUGGESTIONS = ["if", "then", "else", "and", "or", "not", "between", "in", "true", "false", "null"];
-const ALL_SCOPES = ["row.", "ancestor.", "host.", "component"];
+/** The scopes suggested when the host names none. `ancestor.` is read too, but in a form's rules it reads only a container that stores an answer, so it is not offered. */
+const SUGGESTED_SCOPES = ["row.", "host.", "component"];
 
 /** The end (exclusive) of the quoted string opening at `at`; the text's end when unterminated. */
 function stringEnd(text: string, at: number): number {
@@ -1047,7 +1048,7 @@ export function mountFormulaEditor(
 
   const env: FormulaCompletionEnv = {
     fieldsOf: () => fields,
-    scopes: options.scopes ?? ALL_SCOPES,
+    scopes: options.scopes ?? SUGGESTED_SCOPES,
     functions: options.functions,
     words
   };

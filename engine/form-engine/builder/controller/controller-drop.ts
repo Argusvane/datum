@@ -18,10 +18,12 @@ import { dataPathProblemAfter, dataPlacesOf, scratchTreeOf } from "./controller-
 import { holdUnlessClean, holdMoveUnlessClean } from "./controller-held-actions.js";
 import { beforeSeededSubmit, growthProblem } from "./controller-inserts.js";
 import type { ControllerInternals } from "./controller-internals.js";
+import { findUnownedReads, unownedReadMessage, unownedReads } from "./controller-problems.js";
 import { executeMovingData } from "./controller-renames.js";
 import { fixedMoveReason, isOwnPlace, moveIndexAfterRemoval } from "./controller-placement.js";
 import { isRecord } from "../../core/util/values.js";
 import type { HeldRun } from "./controller-types.js";
+import type { UnownedRead } from "../logic/unowned-reads.js";
 
 export function applyDrop(
   controller: ControllerInternals,
@@ -150,7 +152,7 @@ export function offersType(controller: ControllerInternals, type: string): boole
   }
 }
 
-/** Places the drop; whether it landed (a refusal sets {@link dropError}). */
+/** Places the drop; whether it landed (a refusal sets {@link dropError}, and so does a move that leaves the form unable to open). */
 export function performDrop(controller: ControllerInternals, intent: BuilderDropIntent): boolean {
   const grown = intent.kind === "insert-template" ? growthProblem(controller, [intent.component], []) : undefined;
   const clash =
@@ -171,8 +173,10 @@ export function performDrop(controller: ControllerInternals, intent: BuilderDrop
   // a data-key edit is: the moves announced, the row rules that read a moved key following, in
   // the same step of the history.
   let moved: RenameStep | undefined;
+  let unownedBefore: readonly UnownedRead[] = [];
   try {
     if (intent.kind === "move-existing" && movesDataPlaces(controller, intent)) {
+      unownedBefore = unownedReads(controller);
       moved = executeMovingData(
         controller,
         new MoveComponentCommand(
@@ -194,6 +198,9 @@ export function performDrop(controller: ControllerInternals, intent: BuilderDrop
     return false;
   }
   controller.dropError = undefined;
+  if (moved) {
+    warnOfUnownedReads(controller, unownedBefore);
+  }
   controller.selectedId = intent.kind === "insert-template" ? intent.component.id : intent.componentId;
   const reason = intent.kind === "insert-template" ? "add" : "move";
   // Heard inside the step a move of data opened, so a follow-up made as it is heard joins it.
@@ -203,6 +210,55 @@ export function performDrop(controller: ControllerInternals, intent: BuilderDrop
     controller.emitChange(reason);
   }
   return true;
+}
+
+/** The rule an unowned read is in, as a text to compare by. */
+const ruleOfRead = (read: UnownedRead): string => `${read.componentId}:${read.key}`;
+
+/**
+ * Says on the canvas ({@link BuilderController.dropError}) that the move just made leaves a
+ * calculation or a default reading a value no component stores, so the form no longer opens: a field
+ * that went into a data grid, read by a rule outside it. The move stands. `before` are the reads the
+ * form had already.
+ */
+function warnOfUnownedReads(controller: ControllerInternals, before: readonly UnownedRead[]): void {
+  const known = new Set(before.map(ruleOfRead));
+  sayMoveWarning(
+    controller,
+    findUnownedReads(controller).filter((read) => !known.has(ruleOfRead(read)))
+  );
+}
+
+/** The first of `reads` said in full, with how many more there are (each component's notes say its own); nothing for none. */
+function sayMoveWarning(controller: ControllerInternals, reads: readonly UnownedRead[]): void {
+  const [first, ...more] = reads;
+  if (first === undefined) {
+    controller.moveWarning = undefined;
+    controller.dropError = undefined;
+    return;
+  }
+  const said = unownedReadMessage(controller, first);
+  const message =
+    more.length === 0 ? said : `${said} ${controller.builderWords().plural("controller.moreUnread", more.length)}`;
+  controller.dropError = message;
+  controller.moveWarning = { message, rules: new Set(reads.map(ruleOfRead)) };
+}
+
+/** Brings the warning of {@link warnOfUnownedReads} up to date with the tree: off the canvas once no rule it was about reads such a value. */
+export function settleMoveWarning(controller: ControllerInternals): void {
+  const warning = controller.moveWarning;
+  if (warning === undefined) {
+    return;
+  }
+  if (controller.dropError !== warning.message) {
+    // Something else is said there now, or nothing: the selection moved, another drop was made.
+    controller.moveWarning = undefined;
+    return;
+  }
+  sayMoveWarning(
+    controller,
+    unownedReads(controller).filter((read) => warning.rules.has(ruleOfRead(read)))
+  );
 }
 
 /** Whether moving the component as `intent` says changes the data place of any component. */
