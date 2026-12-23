@@ -222,6 +222,25 @@ release across npm, Maven Central and PyPI. 0.1.0, 0.2.0, 0.3.0, 0.4.0 and 0.5.0
 - Browser assistants: `set_answers` and `try_it` can fill a single cell of a column that is shown by another value of the
   same row. They refused it as hidden.
 - Browser assistants: a table that holds a file column can be written whole. Any value for the file cell refused the table.
+- Builder: a dialog (Edit options…, Edit messages…, Open larger, Move to…, a delete question) closes when code or an
+  assistant changes the workspace under it. It stayed open where nobody could see it, and the page did not respond.
+  What was typed in it and not applied goes with it. The same goes for a dialog of a side panel that code closes, and
+  for the Unsaved changes question in Data when the page hides Data.
+- Builder: a dialog of the properties, Form, Header & footer or Tests panel stays open, with what is typed in it, when
+  you turn a tablet or make the window narrow. It was hidden there, and with a side panel's the page did not respond.
+- Builder: Try it does not start while a dialog of the builder is open. An assistant that started it hid the dialog, and
+  the page did not respond. The assistant is now told why, and what is typed in the dialog stays.
+- Builder: Ctrl+K no longer opens the command palette over a dialog. Going to another workspace from there left the
+  page unresponsive. `openPalette()` does nothing either while a dialog of the builder is open.
+- Builder: the properties panel names the component in the language you pick under Show the form in, at once.
+- Builder: Ctrl+K and Ctrl+S work after a click on a part of the builder that is no control, after a command that goes
+  to another workspace, and, in Safari, after a click on a button. The builder had lost the keyboard focus.
+- Builder: the keyboard focus stays on the row you press in the outline, so Ctrl+Z works there more than once, and on
+  the tab you press in the properties panel. It goes back to Delete when you cancel its question.
+- Builder: Enter on the canvas, and Edit on a phone, put focus on the first setting, not on its "?". Add logic puts it
+  on the first rule; it left it on the button.
+- Builder: the tabs of the properties panel and the Form panel are one Tab stop. Left, Right, Home and End move between
+  them, and Enter or Space opens one.
 
 ### Security
 
