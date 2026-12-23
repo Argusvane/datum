@@ -192,15 +192,32 @@ export function syncBarTry(shell: ShellInternals): void {
   }
 }
 
-/** Try it from the bar, the bottom bar or the drawer: unapplied edits are asked about first, a prompt in a drawer put away would go unseen. */
+/**
+ * Try it from the bar, the bottom bar, the drawer or the palette, each of which offers it only where
+ * there is something to try. Unapplied edits are asked about first: a prompt in a drawer put away would go unseen.
+ */
 export function toggleTryIt(shell: ShellInternals): void {
-  setTrying(shell, !shell.canvasEl.previewing);
+  if (shell.canvasEl.previewing) {
+    shell.canvasEl.previewing = false;
+  } else {
+    startTryIt(shell);
+  }
 }
 
 /**
- * Turns Try it on or off; whether it is so now. Not on while a dialog of the builder is up: Try it
- * puts the inspector and the side panel away, and what is typed in the dialog with them.
+ * Starts Try it; whether it is on now. Not while a dialog of the builder is up: Try it puts the inspector and
+ * the side panel away, and what is typed in the dialog with them.
  */
+function startTryIt(shell: ShellInternals): boolean {
+  if (builderModalUp()) {
+    return false;
+  }
+  return shell.activeMode.controller.requestLeave(() => {
+    shell.canvasEl.previewing = true;
+  });
+}
+
+/** Turns Try it on or off; whether it is so now. Not on over a dialog, nor where the bar would not offer it. */
 export function setTrying(shell: ShellInternals, on: boolean): boolean {
   const canvas = shell.canvasEl as DatumBuilderCanvasElement | undefined;
   if (!canvas) {
@@ -216,10 +233,5 @@ export function setTrying(shell: ShellInternals, on: boolean): boolean {
     canvas.previewing = false;
     return true;
   }
-  if (builderModalUp()) {
-    return false;
-  }
-  return shell.activeMode.controller.requestLeave(() => {
-    canvas.previewing = true;
-  });
+  return startTryIt(shell);
 }
