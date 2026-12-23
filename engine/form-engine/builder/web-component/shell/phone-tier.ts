@@ -15,7 +15,7 @@ import type { BuilderTextKey } from "../../logic/builder-texts.js";
 import { documentKind } from "./document-words.js";
 import { SHELL_PANELS, panelLabel } from "./strip-panels.js";
 import type { ShellInternals } from "./shell-internals.js";
-import { foldInspector, panelDialogUp, setPanel, switchPanel } from "./strip-panel-state.js";
+import { foldInspector, inspectorDialogUp, panelDialogUp, setPanel, switchPanel } from "./strip-panel-state.js";
 import { placeModeActions, isTabSelected, modeLabel } from "./modes-and-documents.js";
 import { workspaceLabel } from "./workspaces.js";
 import { canvasTryable, syncBarTry } from "./try-it-wiring.js";
@@ -96,7 +96,9 @@ export function setPhone(shell: ShellInternals, on: boolean): void {
     if (shell.activePanel !== undefined && !panelDialogUp(shell)) {
       setPanel(shell, undefined);
     }
-    foldInspector(shell, true);
+    if (!inspectorDialogUp(shell)) {
+      foldInspector(shell, true);
+    }
   } else {
     shell.menuOpen = false;
     shell.moreOpen = false;

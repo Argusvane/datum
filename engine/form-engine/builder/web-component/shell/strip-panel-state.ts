@@ -54,6 +54,11 @@ export function panelDialogUp(shell: ShellInternals): boolean {
   return Boolean(open?.shadowRoot?.querySelector("dialog[open]"));
 }
 
+/** The same of the inspector: folded, it would draw no dialog, and drop what is typed in one as the selection moves on. */
+export function inspectorDialogUp(shell: ShellInternals): boolean {
+  return Boolean(shell.propertiesEl.shadowRoot?.querySelector("dialog[open]"));
+}
+
 /**
  * The author's own move between side panels (a strip item, Add): a panel
  * that edits the root's draft — Form, Header & footer — asks about its unapplied edits before

@@ -232,6 +232,29 @@ describe("a dialog up as the workspace changes", () => {
     });
   }
 
+  for (const [from, to] of [
+    [1024, 768],
+    [768, 1024],
+    [1440, 390],
+    [390, 1024]
+  ] as const) {
+    it(`stays up in the inspector, with what is typed in it, as the builder goes from ${from}px to ${to}px and back`, async () => {
+      const element = await mount();
+      element.builder!.panel = "outline";
+      resize(element, from);
+      canvasPanelOf(element).host.dispatchEvent(new CustomEvent("canvas-edit-selection", EVENT));
+      click(propsOf(element), "[data-options-edit]");
+      const box = (): HTMLInputElement | null =>
+        propsOf(element).querySelector<HTMLInputElement>('dialog[open] [data-options-new="value"]');
+      await until(() => box());
+      keystroke(box()!, "typed text");
+      for (const width of [to, from]) {
+        resize(element, width);
+        expect(box()?.value, `${width}px`).toBe("typed text");
+      }
+    });
+  }
+
   it("holds Try it back, by the button and by code, and keeps what is typed in it", async () => {
     const element = await mount();
     const builder = element.builder!;
