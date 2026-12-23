@@ -34,23 +34,64 @@ export abstract class BuilderPanelElement extends BuilderControllerElement {
   private lastMarkup: string | undefined;
   /** Depth of {@link suspendPaints} calls: a caller setting several properties paints once. */
   private suspended = 0;
-  /** Set when a paint was skipped, so it is made up as soon as the panel can draw again. */
-  private missedPaint = false;
+  /** See {@link covered}. */
+  private coveredValue = false;
   /**
-   * Paints — unless there is nobody to paint to. A panel behind its strip item is not on
-   * screen, and a caller part-way through setting several properties has not finished saying
-   * what to draw; either way the paint is skipped and made up the moment the panel can draw
-   * again. Everything inside the panel asks for a paint this way, so the panel is drawn once
-   * per thing that actually changed rather than once per property that was assigned.
+   * Paints — unless there is nobody to paint to. A panel behind its strip item, or one another
+   * workspace's surface stands in place of ({@link covered}), is not on screen, and a caller
+   * part-way through setting several properties has not finished saying what to draw; either way
+   * the paint is skipped and made up the moment the panel can draw again. Everything inside the
+   * panel asks for a paint this way, so the panel is drawn once per thing that actually changed
+   * rather than once per property that was assigned.
    */
   protected paint(): void {
-    if (this.suspended > 0 || this.hidden) {
-      this.missedPaint = true;
+    if (this.suspended > 0 || this.hidden || this.coveredValue) {
+      this.owePaint();
+      if (this.coveredValue) {
+        this.passedOver();
+      }
       return;
     }
-    this.missedPaint = false;
+    this.painted();
     this.render();
   }
+
+  /**
+   * Whether the workspace on the page shows its own surface in this panel's place. The shell says
+   * so, and nothing else does: a panel used on its own is never covered. Covered, the panel draws
+   * nothing; uncovering it draws what it missed, once and before this returns, so the page never
+   * shows the panel as it was. What reads the drawing meanwhile asks {@link drawMissed} first.
+   */
+  public get covered(): boolean {
+    return this.coveredValue;
+  }
+
+  public set covered(value: boolean) {
+    if (value === this.coveredValue) {
+      return;
+    }
+    this.coveredValue = value;
+    if (!value) {
+      this.makeUpPaint();
+    }
+  }
+
+  /**
+   * Draws now what the panel missed while {@link covered}, if anything: for a reader of what the
+   * panel draws, or of what drawing works out, while nobody sees it.
+   */
+  protected drawMissed(): void {
+    if (this.coveredValue && this.owesPaint && this.suspended === 0 && !this.hidden) {
+      this.painted();
+      this.render();
+    }
+  }
+
+  /**
+   * A change passed over because the panel is {@link covered}: nothing by default. A panel whose
+   * paints also keep state that goes by every change, not by the last one, keeps it here.
+   */
+  protected passedOver(): void {}
 
   /**
    * Holds this panel's paints until the matching {@link resumePaints}. Synchronous, so a
@@ -63,8 +104,8 @@ export abstract class BuilderPanelElement extends BuilderControllerElement {
 
   public resumePaints(): void {
     this.suspended = Math.max(0, this.suspended - 1);
-    if (this.suspended === 0 && this.missedPaint) {
-      this.paint();
+    if (this.suspended === 0) {
+      this.makeUpPaint();
     }
   }
 

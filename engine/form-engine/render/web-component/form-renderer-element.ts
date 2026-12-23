@@ -1004,6 +1004,17 @@ export class DatumFormRendererElement extends HTMLElementBase {
   }
 
   /**
+   * The change of the form just made is drawn before the page's next frame, whatever a data source
+   * still has to answer (`LiveForm.drawBeforeFrame`): the builder canvas asks as it comes back on
+   * the page.
+   *
+   * @internal
+   */
+  public drawBeforeFrame(): void {
+    this.liveForm?.drawBeforeFrame();
+  }
+
+  /**
    * What the drawing's templates are copied into the page through (lit's `creationScope`); the
    * page's document when unset. The builder canvas sets it, before the element first draws, to hold
    * a definition's remote pictures before any `src` reaches the page. A later change applies to

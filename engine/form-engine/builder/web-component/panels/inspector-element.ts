@@ -279,6 +279,9 @@ export class DatumBuilderPropertiesElement extends BuilderPanelElement {
       return;
     }
     this.tab = value;
+    if (this.covered) {
+      this.leaveView();
+    }
     this.paint();
   }
 
@@ -397,7 +400,10 @@ export class DatumBuilderPropertiesElement extends BuilderPanelElement {
       return;
     }
     this.promptsElsewhereValue = value;
-    this.paint();
+    // It says who draws the prompt: with none up, there is nothing to draw differently.
+    if (this.ctrl?.unsavedChangesPrompt()) {
+      this.paint();
+    }
   }
 
   /** The mode's buttons for what this panel edits; see {@link modeActions}. */
@@ -1911,6 +1917,11 @@ export class DatumBuilderPropertiesElement extends BuilderPanelElement {
   private paintedDrawingKey: string | undefined;
 
   protected override onDrawingChange(): void {
+    if (this.covered) {
+      // Reading how it is drawn would have the canvas draw what it missed: read by the paint to come.
+      this.owePaint();
+      return;
+    }
     if (this.drawingKey() !== this.paintedDrawingKey) {
       this.paint();
     }
@@ -1982,8 +1993,55 @@ export class DatumBuilderPropertiesElement extends BuilderPanelElement {
         this.refreshSetOnlyStatus();
         return;
       }
+      if (this.covered) {
+        // No paint follows to note it, and the next change is compared with this one all the same.
+        this.subjectKey = key;
+        this.subjectKeyClean = keys?.clean;
+      }
     }
     this.paint();
+  }
+
+  /**
+   * A subject left while the panel is covered is left all the same: what the panel keeps for one
+   * subject (the filter's text, the scroll, the working copies of its rules and expressions, a
+   * question about it) goes as a paint of the next one takes it, though the paint to come may be
+   * of the subject drawn last.
+   */
+  protected override passedOver(): void {
+    this.dropMovedDialogs();
+    const id = this.subjectId();
+    if (this.collapsed || (this.filterSubject?.controller === this.ctrl && this.filterSubject?.id === id)) {
+      return;
+    }
+    this.followFilterSubject(this.ctrl, id);
+    this.pendingDeleteId = undefined;
+    this.pendingDiscard = undefined;
+    if (id !== undefined) {
+      this.expressions(id);
+      if (this.subjectHasRules()) {
+        this.rules(id);
+      }
+    }
+    this.leaveView();
+  }
+
+  /** Another view stood here since the last paint, undrawn: the next one is drawn from its top, though it is of the view drawn last. */
+  private leaveView(): void {
+    this.paintedView = undefined;
+    this.forgetMarkup();
+  }
+
+  /** Drops a dialog that no longer stands on what it was opened on, its text with it. */
+  private dropMovedDialogs(): void {
+    if (this.optionsEditor && !this.optionsEditor.held()) {
+      this.optionsEditor = undefined;
+      this.optionsDiscard = undefined;
+    }
+    if (this.textEditor && !textEditorStands(this.internals)) {
+      this.textEditor = undefined;
+      this.optionsDiscard = undefined;
+    }
   }
 
   /**
@@ -2226,14 +2284,7 @@ export class DatumBuilderPropertiesElement extends BuilderPanelElement {
     this.formulaContextMemo = undefined;
     // Before the paints that draw no dialog (nothing selected, the panel folded): one that no longer
     // stands on what it was opened on goes there too, or selecting its component again would bring it back.
-    if (this.optionsEditor && !this.optionsEditor.held()) {
-      this.optionsEditor = undefined;
-      this.optionsDiscard = undefined;
-    }
-    if (this.textEditor && !textEditorStands(this.internals)) {
-      this.textEditor = undefined;
-      this.optionsDiscard = undefined;
-    }
+    this.dropMovedDialogs();
     if (
       !isRootPanel &&
       this.collapsed &&

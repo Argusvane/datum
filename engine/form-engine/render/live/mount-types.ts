@@ -483,6 +483,13 @@ export interface LiveForm {
    */
   redrawWithBuild(): void;
   /**
+   * Has the build already asked for drawn in the same task, before the page draws a frame: a data
+   * source still out then leaves its field drawn from its last answer, or as loading, at once
+   * rather than a turn of the event loop later. For a form that comes back on the page changed,
+   * which must not show a frame of itself as it was. Nothing without a build asked for.
+   */
+  drawBeforeFrame(): void;
+  /**
    * The drawing capabilities this form's binding answers for a field type or a data grid (the kind registry and
    * the adapter that would draw it, Datum's behind the binding; the definition's `kinds` map
    * read): what the builder's inspector offers. `undefined` for a type nothing draws.

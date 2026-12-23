@@ -496,9 +496,7 @@ export function notesOf(controller: ControllerInternals, componentId: string | u
     ...tabLabelNotes(controller, edited),
     ...invertedLimitNotes(edited),
     ...openChoiceNotes(controller, edited),
-    ...(controller.drawingSource !== undefined
-      ? controller.drawingNotes(controller.composeInspectorModel(edited), componentId)
-      : [])
+    ...(controller.drawingSource !== undefined ? controller.drawingNotes(controller.composeInspectorModel(edited)) : [])
   ];
 }
 

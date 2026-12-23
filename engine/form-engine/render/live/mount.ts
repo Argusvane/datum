@@ -235,6 +235,16 @@ function defaultFocusTarget(root: ShadowRoot, wrapper: HTMLElement, state: Field
   );
 }
 
+/** The turns of the microtask queue a build is given to land when every data source has its answer in hand. */
+const BUILD_TURNS = 100;
+
+/** Resolves in this task, once `done` says so or a build with nothing to wait for would be over. */
+async function settledTurns(done: () => boolean): Promise<void> {
+  for (let turn = 0; turn < BUILD_TURNS && !done(); turn += 1) {
+    await Promise.resolve();
+  }
+}
+
 // ── mountLive ──────────────────────────────────────────────────────────────────────────────
 
 export function mountLive(root: ShadowRoot, options: LiveMountOptions): LiveForm {
@@ -259,6 +269,8 @@ export function mountLive(root: ShadowRoot, options: LiveMountOptions): LiveForm
   /** The slot each build is held in: a newer build supersedes the one in flight. */
   const builds = {};
   let requested = false;
+  /** The next build is drawn in the task that asked for it, a data source out or not (`drawBeforeFrame`). */
+  let atOnce = false;
   /**
    * The features are prepared and started and the first build is out: until then a request is
    * dropped, since that build reads everything a request would.
@@ -700,9 +712,12 @@ export function mountLive(root: ShadowRoot, options: LiveMountOptions): LiveForm
     );
     // A data source slow to answer must not hide what the change did (nor, unless the host asked
     // to wait, the form itself): after one turn of the event loop, a build from the answers known
-    // so far is drawn, the fields still waiting drawn as loading, until this one lands.
+    // so far is drawn, the fields still waiting drawn as loading, until this one lands. One asked
+    // for `atOnce` waits for no turn of the loop, where a frame would show the form as it was.
+    const now = atOnce;
+    atOnce = false;
     if (draws > 0 || options.dataSourceWait !== "all") {
-      setTimeout(() => {
+      const drawKnown = (): void => {
         if (answered || !ticket()) {
           return;
         }
@@ -724,7 +739,12 @@ export function mountLive(root: ShadowRoot, options: LiveMountOptions): LiveForm
           },
           () => undefined
         );
-      }, 0);
+      };
+      if (now) {
+        void settledTurns(() => answered).then(drawKnown);
+      } else {
+        setTimeout(drawKnown, 0);
+      }
     }
     building = next.catch((thrown: unknown) => {
       if (mounted && draws > 0) {
@@ -762,6 +782,11 @@ export function mountLive(root: ShadowRoot, options: LiveMountOptions): LiveForm
     } else {
       redraw();
     }
+  }
+
+  /** Has the build asked for drawn before the page is (`LiveForm.drawBeforeFrame`). */
+  function drawBeforeFrame(): void {
+    atOnce = requested;
   }
 
   async function updated(): Promise<void> {
@@ -2446,6 +2471,7 @@ export function mountLive(root: ShadowRoot, options: LiveMountOptions): LiveForm
     request,
     redraw,
     redrawWithBuild,
+    drawBeforeFrame,
     capabilitiesOf: (type) => fieldCapabilitiesOf(binding, datum, type, runtime.definition?.().kinds),
     unmount: () => {
       if (!mounted) {

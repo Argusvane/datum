@@ -223,6 +223,35 @@ export function onOverview(shell: ShellInternals): boolean {
   return isDesignerWorkspace(shell.workspaceValue) && shell.activeMode.id === PRIMARY_BUILDER_MODE;
 }
 
+/** Whether the workspace on the page puts the canvas and the inspector away (the styles' `display: none` for these). */
+export function canvasPutAway(shell: ShellInternals): boolean {
+  const workspace = shell.workspaceValue;
+  return (
+    workspace === "logic" ||
+    workspace === "data" ||
+    workspace === "languages" ||
+    workspace === "print" ||
+    onOverview(shell)
+  );
+}
+
+/**
+ * Tells the canvas and the inspector whether the workspace on the page puts them away
+ * (`BuilderPanelElement.covered`): put away they draw nothing, and brought back they draw what they
+ * missed before this returns. The canvas first, since the inspector reads how it draws the
+ * selection. A shell under the wide layout never covers them: there the panels are sheets and
+ * drawers that come and go over one another, and each stays drawn.
+ */
+export function syncCovered(shell: ShellInternals): void {
+  const { canvasEl, propertiesEl } = drawnParts(shell);
+  const covered = canvasPutAway(shell) && !shell.phone && !shell.narrow && !shell.medium;
+  for (const panel of [canvasEl, propertiesEl]) {
+    if (panel) {
+      panel.covered = covered;
+    }
+  }
+}
+
 /**
  * Puts the form back on the page from a designer. `toOverview`: the workspace stays a designer's,
  * on its overview ("‹ Layouts", the other designer's tab); otherwise reflectMode takes the form's
