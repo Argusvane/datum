@@ -9,6 +9,12 @@ import { inspectPdfSignatures } from "../src/signatures/pdf.js";
 
 const subtle = globalThis.crypto.subtle;
 const ECDSA_SHA256 = "1.2.840.10045.4.3.2";
+const DIGEST_OIDS = {
+  "SHA-256": "2.16.840.1.101.3.4.2.1",
+  "SHA-384": "2.16.840.1.101.3.4.2.2",
+  "SHA-512": "2.16.840.1.101.3.4.2.3"
+};
+type Hash = keyof typeof DIGEST_OIDS;
 
 function base64(bytes: ArrayBuffer | Uint8Array): string {
   return Buffer.from(bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes)).toString("base64");
@@ -17,8 +23,8 @@ function base64(bytes: ArrayBuffer | Uint8Array): string {
 async function keyPair() {
   const pair = await subtle.generateKey({ name: "ECDSA", namedCurve: "P-256" }, true, ["sign", "verify"]);
   const publicKey = base64(await subtle.exportKey("spki", pair.publicKey));
-  const sign = async (data: Uint8Array) =>
-    base64(await subtle.sign({ name: "ECDSA", hash: "SHA-256" }, pair.privateKey, data as BufferSource));
+  const sign = async (data: Uint8Array, hash: Hash = "SHA-256") =>
+    base64(await subtle.sign({ name: "ECDSA", hash }, pair.privateKey, data as BufferSource));
   return { publicKey, sign };
 }
 
@@ -33,12 +39,15 @@ const signerOf = (publicKey: string) => ({
   notAfter: "2026-06-30T00:00:00Z"
 });
 
-async function reportWith(tsaSignature: "genuine" | "forged"): Promise<PdfSignatureReport> {
+async function reportWith(
+  tsaSignature: "genuine" | "forged",
+  token: { hash: Hash; signatureAlgorithm: string } = { hash: "SHA-256", signatureAlgorithm: ECDSA_SHA256 }
+): Promise<PdfSignatureReport> {
   const signer = await keyPair();
   const tsa = await keyPair();
   const toBeVerified = new Uint8Array([0x31, 0x03, 0x02, 0x01, 0x07]);
   const tokenAttributes = new Uint8Array([0x31, 0x03, 0x02, 0x01, 0x09]);
-  const tokenSignature = await (tsaSignature === "genuine" ? tsa : await keyPair()).sign(tokenAttributes);
+  const tokenSignature = await (tsaSignature === "genuine" ? tsa : await keyPair()).sign(tokenAttributes, token.hash);
   return {
     field: "Signature1",
     subFilter: "ETSI.CAdES.detached",
@@ -58,9 +67,9 @@ async function reportWith(tsaSignature: "genuine" | "forged"): Promise<PdfSignat
     timestamp: {
       time: "2026-03-01T00:00:00Z",
       coversSignature: true,
-      digestAlgorithm: "2.16.840.1.101.3.4.2.1",
+      digestAlgorithm: DIGEST_OIDS[token.hash],
       toBeVerified: base64(tokenAttributes),
-      signatureAlgorithm: ECDSA_SHA256,
+      signatureAlgorithm: token.signatureAlgorithm,
       signature: "",
       signatureP1363: tokenSignature,
       signer: signerOf(tsa.publicKey),
@@ -86,6 +95,18 @@ describe("a timestamp token's time", () => {
     expect(verdict.checks.signatureValid).toBe(true);
     expect(verdict.checks.timestampVerified).toBe(true);
     expect(verdict.checks.validAtSigning).toBe(true);
+  });
+
+  it.each([
+    ["SHA-384", "1.2.840.10045.4.3.3"],
+    ["SHA-512", "1.2.840.10045.4.3.4"],
+    // id-ecPublicKey names no hash: the token's own digest algorithm does.
+    ["SHA-512", "1.2.840.10045.2.1"]
+  ] as const)("is checked with the hash the token was signed with (%s, %s)", async (hash, signatureAlgorithm) => {
+    const genuine = await inspect(await reportWith("genuine", { hash, signatureAlgorithm }));
+    expect(genuine.checks.timestampVerified).toBe(true);
+    const forged = await inspect(await reportWith("forged", { hash, signatureAlgorithm }));
+    expect(forged.checks.timestampVerified).toBe(false);
   });
 
   it("is only a claim when the TSA's signature does not verify", async () => {

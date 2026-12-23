@@ -4,7 +4,7 @@ import {
   type PdfSignatureReport,
   type PdfWarning
 } from "@argusvane/datum-engine";
-import { parseCertificate } from "@argusvane/datum-pdf-kernel";
+import { parseCertificate, signedDigestsOf } from "@argusvane/datum-pdf-kernel";
 
 import { base64ToHex } from "../digest.js";
 import { SUBMISSION_ATTACHMENT_NAME, base64ToBytes } from "../pdf/submission-attachment.js";
@@ -23,7 +23,10 @@ export interface PdfVerifierDeps {
   verify: (
     bytes: Uint8Array
   ) => Promise<{ signatures: PdfSignatureReport[]; attachments: PdfAttachmentReport[]; warnings: PdfWarning[] }>;
-  /** Certificates this verifier trusts outright, DER base64: the server's own first. */
+  /**
+   * Signers' certificates this verifier trusts outright, DER base64: the server's own first. Only the
+   * signer's certificate is looked for here, never the others a signature carries.
+   */
   trusted?: readonly string[];
   /** The server's own certificate, DER base64, when the verifier is the server. */
   own?: string;
@@ -45,8 +48,13 @@ export interface PdfSignatureVerdict {
   reason?: string;
   checks: {
     coversDocument: boolean;
-    digestMatches: boolean;
-    certificateMatches: boolean;
+    /** The document's bytes are what was signed. Undefined when the digest is not SHA-256, the one the kernel checks. */
+    digestMatches: boolean | undefined;
+    /**
+     * The signing-certificate attribute names the signer's certificate. Undefined when there is no
+     * signer certificate, or the attribute names it by a hash other than SHA-256.
+     */
+    certificateMatches: boolean | undefined;
     /** The signature value under the signer's public key — WebCrypto's verdict, or undefined when it could not be run. */
     signatureValid: boolean | undefined;
     /** The signing time inside the certificate's validity. */
@@ -101,10 +109,15 @@ export interface PdfSignatureReportSet {
 
 const ALGORITHM_WORDS: Record<string, string> = {
   "1.2.840.113549.1.1.11": "sha256WithRSAEncryption",
+  "1.2.840.113549.1.1.12": "sha384WithRSAEncryption",
+  "1.2.840.113549.1.1.13": "sha512WithRSAEncryption",
   "1.2.840.113549.1.1.1": "rsaEncryption",
   "1.2.840.10045.4.3.2": "ecdsa-with-SHA256",
-  "1.2.840.10045.4.3.3": "ecdsa-with-SHA384"
+  "1.2.840.10045.4.3.3": "ecdsa-with-SHA384",
+  "1.2.840.10045.4.3.4": "ecdsa-with-SHA512"
 };
+
+const SHA256 = "2.16.840.1.101.3.4.2.1";
 
 export function algorithmWord(oid: string): string {
   return ALGORITHM_WORDS[oid] ?? oid;
@@ -133,7 +146,8 @@ function trustOf(report: PdfSignatureReport, deps: PdfVerifierDeps): { trust: Pd
   if (deps.own !== undefined && leaf === deps.own) {
     return { trust: "this-server", selfSigned };
   }
-  if (deps.trusted?.includes(leaf) || report.certificates.some((certificate) => deps.trusted?.includes(certificate))) {
+  // The leaf alone: the other certificates a signature carries are covered by nothing, so anyone can add one.
+  if (deps.trusted?.includes(leaf)) {
     return { trust: "trusted", selfSigned };
   }
   return { trust: selfSigned ? "self-signed" : "unknown", selfSigned };
@@ -147,7 +161,7 @@ async function timestampHolds(
   if (!timestamp) {
     return undefined;
   }
-  const { toBeVerified, signature, signatureAlgorithm, signer } = timestamp;
+  const { toBeVerified, signature, signatureAlgorithm, digestAlgorithm, signer } = timestamp;
   if (
     !timestamp.coversSignature ||
     timestamp.messageDigestMatches !== true ||
@@ -166,6 +180,7 @@ async function timestampHolds(
         toBeVerified,
         signature: signature ?? "",
         signatureAlgorithm,
+        ...(digestAlgorithm !== undefined ? { digestAlgorithm } : {}),
         signer,
         ...(timestamp.signatureP1363 !== undefined ? { signatureP1363: timestamp.signatureP1363 } : {})
       },
@@ -191,9 +206,16 @@ export async function inspectPdfSignatures(bytes: Uint8Array, deps: PdfVerifierD
   const report = await deps.verify(bytes);
   const signatures: PdfSignatureVerdict[] = [];
   for (const signature of report.signatures) {
+    // The kernel compares with SHA-256 only, so its `false` over another hash is not a finding.
+    const signed = signedDigestsOf(base64ToBytes(signature.toBeVerified));
+    const digestUnchecked = signed.messageDigest !== undefined && signed.messageDigest !== SHA256;
+    const bindingUnchecked = signed.signingCertificate !== undefined && signed.signingCertificate !== SHA256;
     let signatureValid: boolean | undefined;
     try {
-      signatureValid = await verifyWithWebCrypto(signature, deps.subtle);
+      signatureValid = await verifyWithWebCrypto(
+        { ...signature, ...(signed.messageDigest !== undefined ? { digestAlgorithm: signed.messageDigest } : {}) },
+        deps.subtle
+      );
     } catch {
       signatureValid = undefined;
     }
@@ -211,8 +233,8 @@ export async function inspectPdfSignatures(bytes: Uint8Array, deps: PdfVerifierD
       : undefined;
     const checks = {
       coversDocument: signature.coversDocument,
-      digestMatches: signature.digestMatches,
-      certificateMatches: signature.certificateMatches,
+      digestMatches: signature.digestMatches || (digestUnchecked ? undefined : false),
+      certificateMatches: signature.certificateMatches || (bindingUnchecked || !signature.signer ? undefined : false),
       signatureValid,
       validAtSigning,
       timestampCoversSignature: signature.timestamp ? signature.timestamp.coversSignature : undefined,
@@ -220,13 +242,13 @@ export async function inspectPdfSignatures(bytes: Uint8Array, deps: PdfVerifierD
     };
     let status: PdfSignatureVerdict["status"] = "valid";
     let reason: string | undefined;
-    if (!checks.digestMatches) {
+    if (checks.digestMatches === false) {
       status = "invalid";
       reason = "the document's bytes are not what was signed";
     } else if (!checks.coversDocument) {
       status = "invalid";
       reason = "bytes were added after this signature";
-    } else if (!checks.certificateMatches) {
+    } else if (checks.certificateMatches === false) {
       status = "invalid";
       reason = "the signing-certificate attribute names another certificate";
     } else if (checks.signatureValid === false) {
@@ -238,18 +260,24 @@ export async function inspectPdfSignatures(bytes: Uint8Array, deps: PdfVerifierD
     } else if (checks.validAtSigning === false) {
       status = "invalid";
       reason = "the certificate was not valid at the time of signing";
-    } else if (checks.signatureValid === undefined) {
+    } else if (checks.digestMatches === undefined) {
       status = "unverifiable";
-      reason = "the signature value could not be checked here (no WebCrypto, or an algorithm it lacks)";
+      reason = "the document's digest could not be checked here (only SHA-256 is)";
     } else if (!signature.signer) {
       status = "unverifiable";
       reason = "the signature carries no certificate";
+    } else if (checks.certificateMatches === undefined) {
+      status = "unverifiable";
+      reason = "the signing-certificate attribute could not be checked here (only SHA-256 is)";
+    } else if (checks.signatureValid === undefined) {
+      status = "unverifiable";
+      reason = "the signature value could not be checked here (no WebCrypto, or an algorithm it lacks)";
     } else if (trust === "unknown" || trust === "self-signed") {
       status = "unverifiable";
       reason =
         trust === "self-signed"
           ? "every check holds, but the certificate is self-signed by a party not trusted here"
-          : "every check holds, but the certificate's issuer is not trusted here";
+          : "every check holds, but the certificate is not one trusted here";
     }
     signatures.push({
       field: signature.field,

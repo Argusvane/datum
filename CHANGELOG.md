@@ -145,9 +145,27 @@ release across npm, Maven Central and PyPI. 0.1.0, 0.2.0, 0.3.0, 0.4.0 and 0.5.0
 - PDFs: a choice named `toString` prints its own options in a form that also has a choice from a data source.
 - Builder: the properties panel says what draws a component you have just added ("Drawn by …") when the one selected
   before it was of the same type. The line was missing until the panel was next redrawn.
+- `@argusvane/datum-submissions`: a genuine PDF signature is no longer called invalid because it could not be checked.
+  Signatures by a P-521 key are checked. One over a SHA-384 or SHA-512 digest, with an algorithm this verifier does not
+  know, or read where there is no WebCrypto (a page served over plain http) is `unverifiable`, with the reason, and so is
+  one that carries no signer certificate. `checks.digestMatches` and `checks.certificateMatches` are `undefined` when
+  they were not checked. Datum checks the document's digest with SHA-256 only, so a PDF signed over SHA-384 or SHA-512
+  and changed afterwards inside the signed bytes is `unverifiable` too, not `invalid`.
+- `@argusvane/datum-submissions`: a timestamp signed with SHA-384 or SHA-512 is checked with that hash
+  (`checks.timestampVerified`). It was always reported as not holding.
+- Engine: `verifyWithWebCrypto` also checks P-521 keys and SHA-384 and SHA-512 signatures, and takes a
+  `digestAlgorithm` for a signature algorithm that names no hash. `false` now means only that the value does not verify:
+  it throws when it cannot check (no WebCrypto, no signer, an unknown algorithm or curve), where it answered `false`, so
+  a host that calls it catches that. Its answers for the P-256, P-384 and RSA signatures over SHA-256 it already checked
+  are the same.
 
 ### Security
 
+- `@argusvane/datum-submissions`: a PDF signature is trusted only when the signer's own certificate is this server's or
+  one you list in `trustedCertificates`. Any trusted certificate the file merely carried was enough, so a signature made
+  with a stranger's key read `valid` and `trusted` once the server's public certificate was put beside it. If you listed
+  an issuer's certificate, the signatures of those it issued certificates to are no longer trusted and read
+  `unverifiable`: list each signer's certificate instead.
 - Spring Boot and FastAPI check a design system's or a plugin's field (a `gcds-date`, a `gcds-checkbox`) as the field
   it is based on. Both left the form's `kinds` map out of the check, so any answer to such a field was accepted: an
   unticked required box, a date that is no date, a number out of range. Submissions these hosts wrongly accepted
