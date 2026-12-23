@@ -38,6 +38,7 @@ import { componentTextOf } from "./component-text.js";
 import { datumStepsAdapter } from "./datum/steps.js";
 import { html, nothing, repeat, type TemplateResult } from "./lit.js";
 import type { DrawContext, LiveContext, LiveFeature } from "./mount.js";
+import { reducedMotion } from "./summary.js";
 import { messageOf } from "../core/thrown.js";
 
 const OWNER = "steps";
@@ -127,7 +128,7 @@ function focusHeading(live: LiveContext, containerKey: string, stepId: string): 
   if (heading instanceof HTMLElement) {
     live.focusElement(heading);
     if (typeof heading.scrollIntoView === "function") {
-      heading.scrollIntoView({ block: "start", behavior: "smooth" });
+      heading.scrollIntoView({ block: "start", behavior: reducedMotion() ? "auto" : "smooth" });
     }
   }
 }
