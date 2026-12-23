@@ -92,10 +92,8 @@ describe("held work in the builder", () => {
       "Calls the panel only while the Tests panel is still the one open after the load, read live (the switch may itself be held).",
     "shell/tests-wiring.ts: loadTestsPanel().then(":
       "feedTestsPins: `settle` asks the ticket of the newest request (`newest`) before it lands.",
-    "shell/try-it-wiring.ts: shell.activeMode.controller.requestLeave(() => {":
-      "Turns Try it on for the canvas on the page; a newer switch of workspace or mode replaces the held run in the controller's slot.",
     "shell/try-it-wiring.ts: return shell.activeMode.controller.requestLeave(() => {":
-      "As above, from the host's setTrying."
+      "Turns Try it on for the canvas on the page; a newer switch of workspace or mode replaces the held run in the controller's slot."
   };
 
   it("holds every wait and every prompt-held run in the shell through a ticket, or says why not", () => {
