@@ -263,6 +263,10 @@ const service = createSubmissionService({
   provider's result to treat it as down.
 - A provider that throws or rejects refuses the call: `validator_unavailable` (503), nothing kept.
 - `receive` and `validate` both use it, so a journey's checks and the final delivery agree.
+- The record's PDF prints the labels of the same lists ("Canada", not `CA`), in the submission's
+  locale; the provider is not asked again. A choice whose source is not in them, or an item with no
+  label, prints as stored. A renderer of your own finds them, by component id, in `render`'s
+  `optionSnapshot`.
 
 ### Options the page draws: `choiceOptions`
 
