@@ -256,7 +256,9 @@ describe("undo keeps the person's rows whatever index they hold", () => {
     expect((undone.restored as Row[]).map((entry) => entry.path)).toEqual(["grid"]);
     expect(setup.runtime.rows("grid").map((row) => row.amount)).toEqual([1]);
     const redone = await setup.ok("undo_agent_changes", { scope: "last" });
-    expect(redone.restored).toEqual([{ path: "grid", value: [{ amount: 5 }, { amount: 6 }], display: "2 rows" }]);
+    expect(redone.restored).toEqual([
+      { path: "grid", value: [5, 6].map((amount) => ({ when: null, amount, category: null })), display: "2 rows" }
+    ]);
     expect(redone.kept).toEqual([]);
     expect(setup.runtime.rows("grid").map((row) => row.amount)).toEqual([5, 6]);
     // And 'last' once more undoes the redo; the undo's own entries never count as agent writes for 'all'.

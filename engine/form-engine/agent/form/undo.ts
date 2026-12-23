@@ -5,10 +5,10 @@
 import type { FormTextResolver } from "../../core/localization/form-texts.js";
 import { rowOperationsOf } from "../../core/schema/data-grid.js";
 import type { FormRuntime } from "../../runtime/browser/form-runtime.js";
-import { kindOf } from "../answers/index.js";
+import { answerView, kindOf, rowsView } from "../answers/index.js";
 import { ToolRefusal, type AgentTool, type ToolData } from "../tool-types.js";
 import { READ_BUDGET_MS, PATHS_CAP, HANDLE_PROPERTY, type Input, type FormToolsShared } from "./context.js";
-import { ensureMemo, pageContext, type RenderMemo } from "./describe.js";
+import { ensureMemo, pageContext, shownAt, tableOf, type RenderMemo } from "./describe.js";
 import { displayOf } from "./display.js";
 import { collectionModel, refProblem, resolveRef, rowPathOf } from "./guards.js";
 import type { FormAgentHost } from "./host.js";
@@ -26,7 +26,7 @@ import {
 import { badInput, tooLarge, busySubmission, checkSignal } from "./refusals.js";
 
 export interface UndoRun {
-  restored: Array<{ path: string; value: unknown; display: string }>;
+  restored: Array<{ path: string; value?: unknown; display?: string; hidden?: true; withheld?: true | string[] }>;
   rowsRemoved: Array<{ collection: string; index: number }>;
   rowsRestored: Array<{ collection: string; index: number }>;
   kept: Array<Record<string, unknown>>;
@@ -156,13 +156,30 @@ export function undoReplay(shared: FormToolsShared): UndoReplay {
         });
       }
     }
-    const restored = outcome.restored.map(({ path, value }) => {
-      const model = memo.modelByPath.get(path);
-      const display =
-        model !== undefined
-          ? displayOf(model, kindOf(model, memo.kinds), value === null ? undefined : value, locale, texts)
-          : "";
-      return { path, value, display };
+    // What the person sees again, judged now that every entry is replayed: a table as it stands,
+    // and a field or a cell hidden by now without its value. The journal keeps the rows whole.
+    const restored = outcome.restored.map(({ path, value }): UndoRun["restored"][number] => {
+      const owner = collectionModel(memo, path);
+      const model = owner ?? memo.modelByPath.get(path);
+      const kind = model !== undefined ? kindOf(model, memo.kinds) : "text";
+      if (owner !== undefined && runtime.effectiveState(owner.id)?.visible !== false) {
+        const view = rowsView(runtime.rows(path), tableOf(owner, memo), runtime);
+        return {
+          path,
+          value: view.rows,
+          display: displayOf(owner, kind, view.rows, locale, texts),
+          ...(view.withheld.length > 0 ? { withheld: view.withheld } : {})
+        };
+      }
+      const shown = owner !== undefined ? false : shownAt(path, runtime, memo);
+      if (shown !== true) {
+        return shown === false ? { path, hidden: true } : { path, withheld: true };
+      }
+      return {
+        path,
+        value: answerView(kind, value),
+        display: model !== undefined ? displayOf(model, kind, value === null ? undefined : value, locale, texts) : ""
+      };
     });
     return {
       restored,

@@ -29,7 +29,21 @@ import { TRY_SUBMISSION_FAILED_MESSAGE } from "../../builder/controller/try-subm
 import type { TryCheckOutcome, TrySubmitOutcome } from "../../builder/try-it/try-it-types.js";
 import type { JourneyNavigationResult, JourneyView } from "../../core/journey/journey-types.js";
 import type { FieldKind } from "../../registry/kinds.js";
-import { coerceAnswer, coerceRowsAnswer, kindOfNode, isNestedCollection, type FieldColumn } from "../answers/index.js";
+import type { RenderComponentModel } from "../../render/core/component-model.js";
+import {
+  coerceAnswer,
+  coerceRowsAnswer,
+  holdsFile,
+  isNestedCollection,
+  kindOfNode,
+  readsColumn,
+  settleTables,
+  type RefusedCell,
+  type SettledTable,
+  type SettledTables,
+  type TableWrite,
+  type WhyNotWritable
+} from "../answers/index.js";
 import type { ToolBody } from "../lazy-tool.js";
 import { cutString } from "../result-caps.js";
 import { ToolRefusal, type ToolContext, type ToolData } from "../tool-types.js";
@@ -41,6 +55,7 @@ import {
   acceptsFreeText,
   answerRefusal,
   canonicalJson,
+  cellStatesOf,
   checkProblems,
   collectionOf,
   columnsOf,
@@ -64,14 +79,16 @@ import {
   rowsLockedRefusal,
   rowsOf,
   shownNow,
-  typedCounts,
+  shownRows,
+  tableOf,
   unknownFieldRefusal,
   writabilityOfPath,
+  type TriedIndex,
   type TypedAnswers
 } from "./try-fields.js";
 import { planSettings, previewSubmission, reverseOf, sourcesState, submissionChanges } from "./try-settings.js";
 import { badInput, featureOff, tooLarge } from "./refusals.js";
-import { nonEmptyAnswer } from "./tried-split.js";
+import { CARRIED, nonEmptyAnswer, typedCounts } from "./tried-split.js";
 import type { ItemRefusal, TryItAction, TryItResult, TryProblem } from "./types.js";
 
 type Input = Record<string, unknown>;
@@ -125,6 +142,9 @@ const READS: Record<string, readonly string[]> = {
 /** The `note` when a `fill` wrote fields of a journey page other than the one shown. */
 const OFF_PAGE_NOTE =
   "Some fields are on other pages; they were written in place and their page checks run when you navigate there.";
+
+/** The `note` when a table filled with fewer rows dropped one that held an uploaded file. */
+const DROPPED_FILE_NOTE = "A row that held an uploaded file is gone; Try it has no undo. Tell the person.";
 
 /** The `note` when this call turned Try it on. */
 const STARTED_NOTE =
@@ -491,18 +511,30 @@ export function tryItBody(shared: BuilderToolsShared): ToolBody<Record<string, u
     ui.announce(announce);
   };
 
-  /** Records what the agent left at each written key (`memory.tried`): its value, or nothing once cleared. */
-  const remember = (runtime: TriedRuntime, keys: Iterable<string>): void => {
+  /**
+   * Records what the agent left at each written key (`memory.tried`): its value, or nothing once
+   * cleared. A cell its table write `kept` as it was is the agent's only where it was already.
+   */
+  const remember = (runtime: TriedRuntime, keys: Iterable<string>, kept?: ReadonlySet<string>): void => {
     const values = runtime.state().values;
     for (const key of keys) {
       const value = values[key];
       if (nonEmptyAnswer(value)) {
-        memory.tried.set(key, canonicalJson(value));
+        const json = canonicalJson(value);
+        if (!kept?.has(key)) {
+          memory.tried.set(key, json);
+        } else if (memory.tried.get(key) !== json) {
+          memory.tried.set(key, CARRIED + json);
+        }
       } else {
         memory.tried.delete(key);
       }
     }
   };
+
+  /** A table's rows as the tried answers hold them. */
+  const rowsNow = (runtime: TriedRuntime, collection: string): Record<string, unknown>[] =>
+    rowsOf(runtime.state().values, collection, runtime.rowsCap?.());
 
   /** A table's own cells as the answers hold them, keyed `items[0].qty`. */
   const tableKeys = (runtime: TriedRuntime, collection: string): string[] => {
@@ -557,8 +589,8 @@ export function tryItBody(shared: BuilderToolsShared): ToolBody<Record<string, u
     kind: FieldKind;
     value: unknown;
     matched?: "label";
-    /** A whole table: its rows, its columns' keys and the rows it holds now. */
-    table?: { collection: string; rows: Record<string, unknown>[]; keys: string[]; have: number };
+    /** A whole table: the rows given for it and the rows it holds now. */
+    table?: TableWrite;
     label: string;
   }
 
@@ -575,7 +607,6 @@ export function tryItBody(shared: BuilderToolsShared): ToolBody<Record<string, u
     checkSignal(scope.ctx, started);
     const locale = index.locale;
     const focused = adapter.focusedPath();
-    const typed = typedOf(adapter);
     const refused: Array<ItemRefusal & { path: string }> = [];
     const accepted: Accepted[] = [];
     const refuse = (path: string, item: ItemRefusal): void => {
@@ -598,7 +629,7 @@ export function tryItBody(shared: BuilderToolsShared): ToolBody<Record<string, u
           noSuchRowRefusal(
             resolved.row.collection,
             resolved.row.index,
-            rowsOf(typed.values, resolved.row.collection, runtime.rowsCap?.()).length
+            rowsNow(runtime, resolved.row.collection).length
           )
         );
         continue;
@@ -608,19 +639,25 @@ export function tryItBody(shared: BuilderToolsShared): ToolBody<Record<string, u
       const label = model.label;
       if (kind === "collection") {
         const collection = collectionOf(model);
-        const columns: FieldColumn[] = columnsOf(model, index);
-        const rows = coerceRowsAnswer(raw, collection, columns, (column) => index.modelById.get(column.id), {
-          locale,
-          acceptsFreeText: (column) => {
-            const template = index.modelById.get(column.id);
-            return template !== undefined && acceptsFreeText(template.node);
+        const rows = coerceRowsAnswer(
+          raw,
+          collection,
+          columnsOf(model, index),
+          (column) => index.modelById.get(column.id),
+          {
+            locale,
+            acceptsFreeText: (column) => {
+              const template = index.modelById.get(column.id);
+              return template !== undefined && acceptsFreeText(template.node);
+            }
           }
-        });
+        );
         if (!rows.ok) {
           refuse(collection, answerRefusal(rows.problem));
           continue;
         }
-        const have = rowsOf(typed.values, collection, runtime.rowsCap?.()).length;
+        const before = rowsNow(runtime, collection);
+        const have = before.length;
         const operations = rowOperationsOf(model.node);
         if ((rows.rows.length > have && !operations.add) || (rows.rows.length < have && !operations.remove)) {
           refuse(collection, rowsLockedRefusal(collection, "replace"));
@@ -648,7 +685,7 @@ export function tryItBody(shared: BuilderToolsShared): ToolBody<Record<string, u
           id: model.id,
           kind,
           value: rows.rows,
-          table: { collection, rows: rows.rows, keys: columns.map((column) => column.key), have },
+          table: tableWrite(model, index, before, 0, rows.rows),
           label
         });
         continue;
@@ -671,17 +708,15 @@ export function tryItBody(shared: BuilderToolsShared): ToolBody<Record<string, u
       }
       accepted.push(item);
     }
-    if (accepted.length === 0) {
-      throw new ToolRefusal(
+    const nothingWritten = (more: Record<string, number> = {}): ToolRefusal =>
+      new ToolRefusal(
         "nothing-written",
-        started
-          ? "Every answer was refused; nothing was written (Try it is now on)."
-          : "Every answer was refused; nothing was written.",
+        `Every answer was refused; nothing was written${started ? " (Try it is now on)" : ""}.`,
         "See each refusal's hint.",
-        {
-          refused
-        }
+        { refused, ...more }
       );
+    if (accepted.length === 0) {
+      throw nothingWritten();
     }
     checkSignal(scope.ctx, started);
     // Copied now: a runtime may keep one map and fold the next recompute into it.
@@ -689,14 +724,23 @@ export function tryItBody(shared: BuilderToolsShared): ToolBody<Record<string, u
     const requiredBefore = new Map(runtime.requiredMap());
     const written: NonNullable<TryItResult["written"]> = [];
     const writtenIds: string[] = [];
+    const settled = settle(
+      runtime,
+      new Map(accepted.map((item) => [item.path, item.value])),
+      accepted.flatMap((item) => (item.table !== undefined ? [item.table] : []))
+    );
+    for (const cell of settled.refused) {
+      refuse(cell.path, refusedCell(cell));
+    }
     for (const item of accepted) {
       try {
         if (item.table !== undefined) {
-          writeTable(runtime, item.table);
-          for (const key of tableKeys(runtime, item.table.collection)) {
-            memory.tried.delete(key);
+          const { rows, kept, refusedWhole } = settled.tables.get(item.path) as SettledTable;
+          if (refusedWhole) {
+            continue;
           }
-          remember(runtime, tableKeys(runtime, item.table.collection));
+          writeTable(runtime, item.table, rows);
+          remember(runtime, tableKeys(runtime, item.path), new Set(kept));
         } else {
           runtime.setValue(item.path, item.value);
           remember(runtime, [item.path]);
@@ -712,15 +756,16 @@ export function tryItBody(shared: BuilderToolsShared): ToolBody<Record<string, u
         });
         continue;
       }
-      const stored =
-        item.table !== undefined
-          ? rowsOf(runtime.state().values, item.table.collection, runtime.rowsCap?.())
-          : runtime.state().values[item.path];
-      const entry: NonNullable<TryItResult["written"]>[number] = {
-        path: item.path,
-        value: item.table !== undefined ? stored : echoed(stored)
-      };
       const model = index.modelById.get(item.id);
+      const stored = runtime.state().values[item.path];
+      const entry: NonNullable<TryItResult["written"]>[number] = { path: item.path, value: echoed(stored) };
+      if (item.table !== undefined && model !== undefined) {
+        const view = shownRows(rowsNow(runtime, item.path), model, index);
+        entry.value = view.rows;
+        if (view.withheld.length > 0) {
+          entry.withheld = view.withheld;
+        }
+      }
       const display = model !== undefined ? displayOf(model, item.kind, stored) : undefined;
       if (display !== undefined) {
         entry.display = display;
@@ -732,12 +777,7 @@ export function tryItBody(shared: BuilderToolsShared): ToolBody<Record<string, u
       writtenIds.push(item.id);
     }
     if (written.length === 0) {
-      throw new ToolRefusal(
-        "nothing-written",
-        "Every answer was refused; nothing was written.",
-        "See each refusal's hint.",
-        { refused }
-      );
+      throw nothingWritten(settled.moreRefused > 0 ? { moreRefused: settled.moreRefused } : {});
     }
     // What the answers changed around them: fields shown or made required (paths, in document order).
     const statesAfter = runtime.effectiveStatesMap();
@@ -804,8 +844,14 @@ export function tryItBody(shared: BuilderToolsShared): ToolBody<Record<string, u
     if (shownIds.length < writtenIds.length) {
       fields.note = [OFF_PAGE_NOTE];
     }
+    if (accepted.some(({ table }) => table?.before.slice(table.rows.length).some(holdsFile))) {
+      fields.note = [...(fields.note ?? []), DROPPED_FILE_NOTE];
+    }
     if (refused.length > 0) {
       fields.refused = refused;
+    }
+    if (settled.moreRefused > 0) {
+      fields.moreRefused = settled.moreRefused;
     }
     if (revealed.length > 0) {
       fields.revealed = revealed;
@@ -821,17 +867,49 @@ export function tryItBody(shared: BuilderToolsShared): ToolBody<Record<string, u
     return finish("fill", adapter, fields, started);
   };
 
+  /** Rows given for a table, to be held to the cells an assistant may write ({@link settle}). */
+  const tableWrite = (
+    model: RenderComponentModel,
+    index: TriedIndex,
+    before: Record<string, unknown>[],
+    from: number,
+    rows: Record<string, unknown>[]
+  ): TableWrite => ({
+    table: tableOf(model, index),
+    models: index.modelById,
+    before,
+    from,
+    rows
+  });
+
+  /** The rows to write for each table, every cell the tried form locks or hides left as it is, worked out before anything is written. */
+  const settle = (runtime: TriedRuntime, batch: ReadonlyMap<string, unknown>, tables: TableWrite[]): SettledTables =>
+    settleTables({
+      stored: runtime.state().values,
+      batch,
+      tables,
+      trial: (values) => runtime.trialStates?.(values) ?? cellStatesOf(runtime)
+    });
+
+  /** A cell of a row that may not be written, in the words of a fill of that cell alone. */
+  const refusedCell = ({ path, writability }: RefusedCell): ItemRefusal =>
+    notWritableRefusal(path, writability.why as WhyNotWritable, writability.unfillableKind);
+
   /**
-   * A whole table written as the person would: the rows it keeps are rewritten cell by cell
-   * (a column the row object leaves out is cleared), extra rows are added with their answers,
-   * rows past the new count are removed from the end.
+   * A whole table written as the person would: the rows it keeps are rewritten cell by cell, extra
+   * rows are added with their answers, rows past the new count are removed from the end.
    */
-  const writeTable = (runtime: TriedRuntime, table: NonNullable<Accepted["table"]>): void => {
-    const { collection, rows, keys, have } = table;
+  const writeTable = (
+    runtime: TriedRuntime,
+    { table, before }: TableWrite,
+    rows: readonly Record<string, unknown>[]
+  ): void => {
+    const { collection, columns } = table;
+    const have = before.length;
     const kept = Math.min(rows.length, have);
     for (let row = 0; row < kept; row += 1) {
       const entry = rows[row] as Record<string, unknown>;
-      for (const key of keys) {
+      for (const { key } of columns) {
         runtime.setValue(`${collection}[${row}].${key}`, entry[key]);
       }
     }
@@ -890,7 +968,8 @@ export function tryItBody(shared: BuilderToolsShared): ToolBody<Record<string, u
     }
     const operations = rowOperationsOf(model.node);
     const bounds = rowBoundsOf(model, runtime);
-    const have = rowsOf(runtime.state().values, collection, runtime.rowsCap?.()).length;
+    const before = rowsNow(runtime, collection);
+    const have = before.length;
     const fields: Partial<TryItResult> & { changed: boolean } = { changed: true };
     if (input.rowAction === "add") {
       if (!operations.add || runtime.addRow === undefined) {
@@ -903,7 +982,7 @@ export function tryItBody(shared: BuilderToolsShared): ToolBody<Record<string, u
       }
       const values = (input.values as Record<string, unknown> | undefined) ?? {};
       const columns = columnsOf(model, index);
-      const first: Record<string, unknown> = {};
+      const given: Record<string, unknown> = {};
       const refused: Array<ItemRefusal & { path: string }> = [];
       for (const [key, raw] of Object.entries(values)) {
         const column = columns.find((candidate) => candidate.key === key);
@@ -913,8 +992,8 @@ export function tryItBody(shared: BuilderToolsShared): ToolBody<Record<string, u
           continue;
         }
         const template = index.modelById.get(column.id);
-        if (template === undefined) {
-          first[key] = raw;
+        if (template === undefined || !readsColumn(column)) {
+          given[key] = raw;
           continue;
         }
         const read = coerceAnswer(template, column.kind, raw, cellPath, {
@@ -925,9 +1004,14 @@ export function tryItBody(shared: BuilderToolsShared): ToolBody<Record<string, u
           refused.push({ path: cellPath, ...answerRefusal(read.problem) });
           continue;
         }
-        first[key] = read.value;
+        given[key] = read.value;
       }
       checkSignal(scope.ctx, started);
+      const settled = settle(runtime, new Map([[collection, undefined]]), [
+        tableWrite(model, index, before, have, [given])
+      ]);
+      const first = settled.tables.get(collection)?.rows[have] ?? {};
+      refused.push(...settled.refused.map((cell) => ({ path: cell.path, ...refusedCell(cell) })));
       let added: number;
       try {
         added = runtime.addRow(collection, first);
@@ -955,7 +1039,7 @@ export function tryItBody(shared: BuilderToolsShared): ToolBody<Record<string, u
       }
       fields.rows = {
         collection,
-        count: rowsOf(runtime.state().values, collection, runtime.rowsCap?.()).length,
+        count: rowsNow(runtime, collection).length,
         added: 1
       };
       fields.next = [NEXT.rowAdded];
@@ -984,7 +1068,7 @@ export function tryItBody(shared: BuilderToolsShared): ToolBody<Record<string, u
       shiftTried(collection, row);
       fields.rows = {
         collection,
-        count: rowsOf(runtime.state().values, collection, runtime.rowsCap?.()).length,
+        count: rowsNow(runtime, collection).length,
         removed: 1
       };
       fields.next = [NEXT.fill[0]];

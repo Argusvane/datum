@@ -956,7 +956,7 @@
             "type": "string"
           },
           "answers": {
-            "description": "fill only: value path (from get_form) to value: text, numbers, YYYY-MM-DD dates, true/false, an option value or its exact label in the shown language, an array for several choices, an array of row objects for a whole table; a cell of an existing row is items[0].qty; null clears an answer. At most 200 paths.",
+            "description": "fill only: value path (from get_form) to value: text, numbers, YYYY-MM-DD dates, true/false, an option value or its exact label in the shown language, an array for several choices, an array of row objects for a whole table (a column you may not write keeps what that row number held); a cell of an existing row is items[0].qty; null clears an answer. At most 200 paths.",
             "type": "object"
           },
           "builder": {
@@ -1553,7 +1553,7 @@
             "type": "string"
           },
           "scope": {
-            "description": "'visible' (default): every visible field. 'page': the current page or step only. 'all': hidden fields too, listed with hidden:true and without their values.",
+            "description": "'visible' (default): every visible field. 'page': the current page or step only. 'all': hidden fields and table cells too, listed with hidden:true and without their values.",
             "enum": [
               "page",
               "visible",
@@ -1636,7 +1636,7 @@
     },
     {
       "annotations": {},
-      "description": "Fill one or more fields in one go: `answers` maps each field `path` (from describe_form) to its value. Text as strings, numbers as numbers, dates as YYYY-MM-DD, yes/no as true/false, a choice by its option value or exact label, multi-choice as an array, a whole table as an array of row objects; null clears a field. Fields that belong to a journey page's own presentation (paths starting with @, listed by describe_form) are written the same way. Fields that cannot be written are refused one by one while the others are written. Returns what was written or refused and why, the problems now on those fields, and fields the form revealed or made required. Never moves the person to another page or step.",
+      "description": "Fill one or more fields in one go: `answers` maps each field `path` (from describe_form) to its value. Text as strings, numbers as numbers, dates as YYYY-MM-DD, yes/no as true/false, a choice by its option value or exact label, multi-choice as an array, a whole table as an array of row objects, where a column you may not write keeps what that row number held; null clears a field. Fields that belong to a journey page's own presentation (paths starting with @, listed by describe_form) are written the same way. Fields that cannot be written are refused one by one while the others are written. Returns what was written or refused and why, the problems now on those fields, and fields the form revealed or made required. Never moves the person to another page or step.",
       "inputSchema": {
         "properties": {
           "answers": {
@@ -1703,7 +1703,7 @@
             "type": "integer"
           },
           "values": {
-            "description": "For 'add': column key to value for the first new row, same value rules as set_answers. Missing columns stay empty.",
+            "description": "For 'add': column key to value for the first new row, same value rules as set_answers. Missing columns, and any you may not write, stay empty.",
             "type": "object"
           }
         },

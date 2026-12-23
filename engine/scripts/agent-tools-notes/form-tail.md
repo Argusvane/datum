@@ -20,7 +20,8 @@ interface Field {
   hasRules?: ("visibleWhen" | "requiredWhen" | "enabledWhen" | "readonlyWhen" | "validWhen" | "value")[];   // names only
   lastWriter?: "agent" | "other";
   // detail "full" and visible fields only:
-  value?: unknown;
+  value?: unknown;                      // a table: its rows, each without the cells hidden in that row; files as { name, type, size }[]
+  withheld?: string[];                  // a table: row keys left out of value because nothing says whether the person sees them (a table inside the row, a stored key with no column)
   display?: string;
   constraints?: { min?: number | string; max?: number | string; step?: number; minLength?: number; maxLength?: number; pattern?: string;
                   accept?: string[]; maxFileSize?: number; maxFiles?: number; multiple?: boolean };

@@ -285,7 +285,7 @@ Input schema:
         "visible",
         "all"
       ],
-      "description": "'visible' (default): every visible field. 'page': the current page or step only. 'all': hidden fields too, listed with hidden:true and without their values."
+      "description": "'visible' (default): every visible field. 'page': the current page or step only. 'all': hidden fields and table cells too, listed with hidden:true and without their values."
     },
     "paths": {
       "type": "array",
@@ -328,7 +328,7 @@ interface GetAnswersResult extends AgentOk {
   errorsShown: WordedError[];
   outstanding: { errors: number; requiredEmpty: number; onPages: string[] };   // the whole form
   unknown?: string[];                   // refs in `paths` that matched nothing
-  presentation?: { id: string; label: string; value: unknown; display: string; page?: string;
+  presentation?: { id: string; label: string; value?: unknown; display?: string; hidden?: true; page?: string;
                    path?: string; writable?: boolean; lastWriter?: "agent" | "other" }[];   // path: the `@` key set_answers writes
 }
 interface Answer {
@@ -336,13 +336,18 @@ interface Answer {
   page?: string; pageTitle?: string; group?: string;
   value?: unknown;                      // files as { name, type, size }[], never their bytes
   display?: string;                     // what the person sees: option labels, formatted dates and numbers
-  hidden?: true;                        // scope "all": a hidden field, listed without value or display
+  hidden?: true;                        // scope "all", or a cell named in `paths`: a hidden field or table cell, listed without value or display
+  withheld?: true | string[];           // true: nothing says whether the person sees this answer, so it is not given; a table: such row keys, left out of value
   calculated?: true;
   lastWriter?: "agent" | "other";
   errors?: WordedError[];
   valueTruncated?: true;
 }
 ```
+
+A table's `value` holds, row by row, the cells the person sees in that row; a hidden cell has no key.
+An answer stored under a key no field of the form has (a prefill) is given when `paths` names it,
+unless it is inside a row or belongs to a presentation that is not running: then it is `withheld`.
 
 Failure modes: `bad-input`, `too-large`, `form-required`, `form-unknown`, `form-not-ready`, `agent-off`, `cancelled`, `internal`.
 
@@ -428,7 +433,7 @@ interface GetOptionsResult extends AgentOk {
   status: "ready" | "loading" | "error";
   acceptsFreeText: boolean;
   listTruncatedBySource?: { total: number };
-  current: string[];                    // the values picked now
+  current: string[];                    // the values picked now; [] with a warning for a hidden field
 }
 ```
 
@@ -543,7 +548,7 @@ Example, the whole journey:
 - Annotations: none (a write: shown, recorded and undoable)
 - Description (exact):
 
-> Fill one or more fields in one go: `answers` maps each field `path` (from describe_form) to its value. Text as strings, numbers as numbers, dates as YYYY-MM-DD, yes/no as true/false, a choice by its option value or exact label, multi-choice as an array, a whole table as an array of row objects; null clears a field. Fields that belong to a journey page's own presentation (paths starting with @, listed by describe_form) are written the same way. Fields that cannot be written are refused one by one while the others are written. Returns what was written or refused and why, the problems now on those fields, and fields the form revealed or made required. Never moves the person to another page or step.
+> Fill one or more fields in one go: `answers` maps each field `path` (from describe_form) to its value. Text as strings, numbers as numbers, dates as YYYY-MM-DD, yes/no as true/false, a choice by its option value or exact label, multi-choice as an array, a whole table as an array of row objects, where a column you may not write keeps what that row number held; null clears a field. Fields that belong to a journey page's own presentation (paths starting with @, listed by describe_form) are written the same way. Fields that cannot be written are refused one by one while the others are written. Returns what was written or refused and why, the problems now on those fields, and fields the form revealed or made required. Never moves the person to another page or step.
 
 Input schema:
 
@@ -576,15 +581,17 @@ Result:
 ```ts
 interface SetAnswersResult extends AgentOk {
   written: { path: string; id: string; value: unknown; previous: unknown; display: string;
-             matched?: "value" | "label" | "free"; coerced?: true; rows?: { replaced: number } }[];
+             matched?: "value" | "label" | "free"; coerced?: true; rows?: { replaced: number };
+             withheld?: string[] }[];   // a table: row keys left out of value and previous, as in Field
   refused: { path: string; code: string; message: string; hint: string; details?: Record<string, unknown> }[];
+  moreRefused?: number;                 // refused cells of whole tables past the 50 listed
   errors: WordedError[];                // problems now on the written fields (not shown to the person)
   revealed: Field[];                    // fields the answers made visible
   nowRequired: string[];                // paths the answers made required
   nowHidden: string[];                  // paths the answers hid
   page: PageRef & { changed: false };   // the page or step still shown: a write never moves it
   elsewhere?: { path: string; id: string; page?: string; step?: string }[];   // written on another page or step
-  workedOut?: { path: string; display: string; from: string }[];   // form fields a presentation's own field fed (from = the own field's path)
+  workedOut?: { path: string; display?: string; hidden?: true; from: string }[];   // form fields a presentation's own field fed (from = the own field's path); hidden: without its display
   undoable: true;
 }
 ```
@@ -596,6 +603,20 @@ How values are read: text as a string (a number or boolean is turned into text a
 an array; a table as an array of row objects keyed by column; `null` or `""` clears. A row cell
 is written as `items[0].amount` and its row must exist. Files, signatures, buttons, static
 content, calculated fields and tables inside another table's rows are refused `not-writable`.
+
+A table written whole is written cell by cell. Each cell is judged in the row as it will stand, so a
+column shown by another value of the same row is written with it. A cell the assistant may not write
+(hidden, disabled, read-only, calculated, a file) is left as it is: a value given for it is refused
+under the cell's own path (`items[0].approved_by`), and the value that row number holds stays, or
+none in a new row. It stays with the row number, not with the row: when rows are sent in another
+order, their locked cells do not move. A column a row leaves out is cleared where the assistant may
+write it and kept elsewhere. When every value given is refused and the table stays as it was, the
+table is not listed as written; with nothing else written the call answers `nothing-written`. A result's `note` says so when a shorter table drops a row that held an
+uploaded file; `undo_agent_changes` brings the file back.
+
+In `value` and `previous` a row holds only the cells the person sees in that row, and a file as its
+name, type and size.
+
 A journey presentation's own fields (paths that start with `@`, listed by `describe_form` and
 `get_answers`) are written the same way while their page is shown; the form fields they feed are
 reported as `workedOut` and put back together with them by `undo_agent_changes`. On a form that
@@ -731,7 +752,7 @@ Input schema:
     },
     "values": {
       "type": "object",
-      "description": "For 'add': column key to value for the first new row, same value rules as set_answers. Missing columns stay empty."
+      "description": "For 'add': column key to value for the first new row, same value rules as set_answers. Missing columns, and any you may not write, stay empty."
     },
     "count": {
       "type": "integer",
@@ -771,15 +792,17 @@ interface EditRowsResult extends AgentOk {
   rows: { count: number; min: number; max: number | null; canAdd: boolean; canRemove: boolean };
   rowPaths?: Record<string, string>[];  // add: per new row, column key → path
   refusedValues?: { path: string; code: string; message: string; hint: string; details?: Record<string, unknown> }[];
-  removed?: Record<string, unknown>;    // remove: the row's values
+  removed?: Record<string, unknown>;    // remove: the row's values, without its hidden cells; files as { name, type, size }[]
+  withheld?: string[];                  // remove: row keys left out of `removed`, as in Field
   errors: WordedError[];                // problems now on the touched rows
   elsewhere?: { page?: string; step?: string };   // the table is on another page or step
   undoable: true;
 }
 ```
 
-A cell value that does not fit is listed in `refusedValues` and the row is still added with the
-cell empty. A row the person typed in is removed only with `force: true`, after asking them.
+A cell value that does not fit, or is for a column the assistant may not write in that row, is listed
+in `refusedValues` and the row is still added with the cell empty. A column shown by another value of
+the same row can be filled with it. A row the person typed in is removed only with `force: true`, after asking them.
 
 Failure modes: `bad-input`, `too-large`, `form-required`, `form-unknown`, `form-not-ready`, `agent-off`, `stopped`, `busy`, `stale`, `unknown-field`, `not-a-table`, `not-writable`, `field-in-use`, `rows-locked`, `rows-limit`, `no-such-row`, `person-data`, `cancelled`, `internal`.
 
@@ -1126,7 +1149,9 @@ Result:
 
 ```ts
 interface UndoResult extends AgentOk {
-  restored: { path: string; value: unknown; display: string }[];
+  restored: { path: string; value?: unknown; display?: string;
+              hidden?: true;            // the person does not see it now: put back, its value not given
+              withheld?: true | string[] }[];   // as in Answer
   rowsRemoved: { collection: string; index: number }[];
   rowsRestored: { collection: string; index: number }[];
   kept: { path?: string; collection?: string; index?: number;
@@ -1140,7 +1165,8 @@ interface UndoResult extends AgentOk {
 A field is put back only while it still holds the assistant's value; one the person changed
 afterwards is left as they set it and listed in `kept`. An added row is removed only while
 nothing in it is the person's. `undo_agent_changes` keeps working after the person pressed Stop.
-A value given back goes to whoever wrote it before (the person's value is the person's again). A
+The answers go back whole; a table in `restored` is shown as it stands after the undo, without its
+hidden cells or its files' bytes. A value given back goes to whoever wrote it before (the person's value is the person's again). A
 draft restored with `drafts { action: 'restore' }` starts a new record: until the assistant writes
 again the call answers `draft-restored`, since changes from before the restore cannot be undone.
 
@@ -1734,7 +1760,8 @@ interface Field {
   hasRules?: ("visibleWhen" | "requiredWhen" | "enabledWhen" | "readonlyWhen" | "validWhen" | "value")[];   // names only
   lastWriter?: "agent" | "other";
   // detail "full" and visible fields only:
-  value?: unknown;
+  value?: unknown;                      // a table: its rows, each without the cells hidden in that row; files as { name, type, size }[]
+  withheld?: string[];                  // a table: row keys left out of value because nothing says whether the person sees them (a table inside the row, a stored key with no column)
   display?: string;
   constraints?: { min?: number | string; max?: number | string; step?: number; minLength?: number; maxLength?: number; pattern?: string;
                   accept?: string[]; maxFileSize?: number; maxFiles?: number; multiple?: boolean };
@@ -4008,7 +4035,7 @@ Input schema:
     },
     "answers": {
       "type": "object",
-      "description": "fill only: value path (from get_form) to value: text, numbers, YYYY-MM-DD dates, true/false, an option value or its exact label in the shown language, an array for several choices, an array of row objects for a whole table; a cell of an existing row is items[0].qty; null clears an answer. At most 200 paths."
+      "description": "fill only: value path (from get_form) to value: text, numbers, YYYY-MM-DD dates, true/false, an option value or its exact label in the shown language, an array for several choices, an array of row objects for a whole table (a column you may not write keeps what that row number held); a cell of an existing row is items[0].qty; null clears an answer. At most 200 paths."
     },
     "collection": {
       "type": "string",
@@ -4223,8 +4250,9 @@ interface TryItResult extends AgentOk {
     sources: { sourceId: string; state: "simulated" | "host" | "missing"; usedBy: string[]; simulatedOptions?: number }[];
   };
   // fill, edit_rows
-  written?: { path: string; value: unknown; display?: string; matched?: "label" }[];
+  written?: { path: string; value: unknown; display?: string; matched?: "label"; withheld?: string[] }[];
   refused?: { path: string; code: string; message: string; hint: string; details?: Record<string, unknown> }[];
+  moreRefused?: number;                 // refused cells of whole tables past the 50 listed
   revealed?: string[];                  // paths the answers made visible (at most 50)
   nowRequired?: string[];               // paths the answers made required (at most 50)
   rows?: { collection: string; count: number; added?: number; removed?: number };
@@ -4244,13 +4272,15 @@ interface TryItResult extends AgentOk {
   reverse?: { tool: "try_it"; input: Record<string, unknown> };   // settings only
 }
 interface TriedField { path: string; componentId: string; label: string; type: string; visible: boolean; required: boolean; enabled: boolean; readonly: boolean;
-  value?: unknown; display?: string; typedBy?: "person" | "assistant"; errors?: string[] }
+  value?: unknown;                      // a table's rows without their hidden cells; files as { name, type, size }[]
+  withheld?: string[];                  // row keys left out of value because nothing says whether the form shows them (a table inside the row)
+  display?: string; typedBy?: "person" | "assistant"; errors?: string[] }
 ```
 
 How each action behaves:
 
 - `fill`, `edit_rows`, `navigate`, `check` and `submit` turn Try it on first when it is off (`started: true` and a note), so the person sees what is tried; `open { tryIt: false }` turns it off and clears the tried answers. Where Try it cannot run (the Logic, Data and Languages workspaces, a designer overview, the journey map, an empty designer) they answer `not-tryable`.
-- `fill` types answers by value path with the same grammar and the same per-path refusals as the renderer's `set_answers`, one outcome per path: an answer the person is typing is `field-in-use`, a hidden, disabled, read-only, calculated or unfillable field is `not-writable`. It writes through the tried runtime, so every rule, calculation and check runs as it would for a respondent, and `revealed` and `nowRequired` say what the answers changed. An answer matched by its label says so (`matched: "label"`). A whole table is rewritten cell by cell; a table holding cells the person typed is refused `person-data`.
+- `fill` types answers by value path with the same grammar and the same per-path refusals as the renderer's `set_answers`, one outcome per path: an answer the person is typing is `field-in-use`, a hidden, disabled, read-only, calculated or unfillable field is `not-writable`. It writes through the tried runtime, so every rule, calculation and check runs as it would for a respondent, and `revealed` and `nowRequired` say what the answers changed. An answer matched by its label says so (`matched: "label"`). A whole table is rewritten cell by cell; a table holding cells the person typed is refused `person-data`. As in the form, a cell the assistant may not write in that row keeps what that row number holds (none in a new row) and a value given for it is refused under the cell's path (`nothing-written` when that leaves nothing to write), and a note says when a shorter table drops a row that held an uploaded file.
 - `submit` presses Submit against the builder's stand-in server, which sends nothing anywhere. The stand-in answers as `settings` set it up (accept with a receipt, refuse with a message, or behave as a server that did not answer), after the delay set there. A submit whose outcome is `invalid`, `refused` or `failed` is still `ok: true`: Submit was pressed and the stand-in answered. When the person turned on Try it's server checks, those run first on the tried answers, as they do for them; the tool reads that switch (`serverChecks`) and never turns it on, loads it or retries it.
 - `check` runs the form's checks (a journey page's, on a journey) and draws the problems in the Try panel for the person, exactly as their Check button does. The labels, choices and messages a result carries are the form's own wording, through its translations alone: where the site's translation catalog words them differently, the person sees the catalog's and the result never carries it, as in `get_form`.
 - `navigate` moves a journey preview to `next` (which runs the page's checks as Continue does), `back` or a page id; on a plain form it answers `not-a-journey`. It never moves focus the person has elsewhere.

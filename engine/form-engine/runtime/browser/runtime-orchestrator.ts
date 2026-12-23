@@ -1,4 +1,4 @@
-import type { EventBus } from "../../core/events/event-bus.js";
+import { EventBus } from "../../core/events/event-bus.js";
 import { FormEventType } from "../../core/events/event-types.js";
 import type { ComponentNode, ComponentRules } from "../../core/schema/types.js";
 import type { ComponentTree } from "../../core/tree/component-tree.js";
@@ -21,6 +21,7 @@ import {
   kernelFoldRowEntryOf,
   kernelFoldRowStateOf,
   kernelFoldStateAt,
+  kernelRowReadShape,
   kernelPutBackWithheld,
   kernelRecord,
   kernelSettleWithheld,
@@ -217,6 +218,20 @@ export interface PresentationNodeState {
   /** The node's own Required or Required-when alone: what its own validation holds it to. */
   ownRequired: boolean;
 }
+
+/** Each node's state over one set of answers, as `FormRuntime.effectiveState` and `rowState` read it ({@link RuntimeOrchestrator.trial}). */
+export interface AnswerStates {
+  effectiveState(componentId: string): EffectiveNodeState | undefined;
+  /** The node's state in one entry (`items[0]`); `undefined` where {@link effectiveState} is its state in every entry. */
+  rowState(entry: string, componentId: string): EffectiveNodeState | undefined;
+  /** The answer the rules leave at a value path: a calculation's or a default's where one wrote it, else the one given. */
+  valueAt(path: string): unknown;
+  /** {@link RuntimeOrchestrator.stateReadsItself}. */
+  stateReadsItself(componentId: string): boolean;
+}
+
+/** The rules a node's state, or the answer another rule reads from it, rests on. */
+const STATE_RULES = ["visibleWhen", "enabledWhen", "readonlyWhen", "value", "defaultValue"] as const;
 
 /** What {@link RuntimeOrchestrator.stateOf} answers: a node's state, whichever side owns it. */
 export interface MergedNodeState {
@@ -443,8 +458,10 @@ export class RuntimeOrchestrator {
    * runtime refuses the submission for it, as the kernel does ({@link ruleFailures}).
    */
   private readonly functions: Record<string, (args: unknown[]) => unknown> | undefined;
-  /** The formula warnings already said, so a rule re-read on every keystroke says each once. */
-  private readonly warnedFormula = new Set<string>();
+  /** What {@link stateReadsItself} follows, read once. */
+  private stateInputs: Map<string, readonly string[] | "any"> | undefined;
+  /** The formula warnings already said, so a rule re-read on every keystroke says each once ({@link trial}s included). */
+  private warnedFormula = new Set<string>();
   /**
    * The patterns `matches` compiled, one object for the runtime: every rule context shares it.
    * It refuses a pattern of a catastrophic shape built at run time, as the sandbox kernel does,
@@ -773,6 +790,97 @@ export class RuntimeOrchestrator {
       result.journeyTrace = fold.trace;
     }
     return result;
+  }
+
+  /**
+   * What the rules would come to over `state`'s answers, by an orchestrator of its own: nothing is
+   * written back (a calculation's value, what a worked-out value wrote), nothing is published, and
+   * this one's own views stand. A rule that calls a host's formula function does run it, and a
+   * formula warning said here is not said again by this one. For a caller that must know a cell's
+   * state before it writes.
+   */
+  public trial(state: FormState): AnswerStates {
+    const { recordWritten: _written, hostContext: _host, ...deps } = this.deps;
+    const worked = new Map<string, unknown>();
+    const trial = new RuntimeOrchestrator(this.tree, {
+      ...deps,
+      ...(this.hostKnown ? { hostContext: this.hostContext } : {}),
+      applyComputedValue: (path, value) => void worked.set(path, value),
+      eventBus: new EventBus()
+    });
+    trial.warnedFormula = this.warnedFormula;
+    trial.recompute(state);
+    return {
+      effectiveState: (id) => trial.stateOf(id)?.effective,
+      rowState: (entry, id) => trial.rowNodeStateOf(entry, id),
+      valueAt: (path) => (worked.has(path) ? worked.get(path) : kernelOwn(state.values, path)),
+      stateReadsItself: (id) => this.stateReadsItself(id)
+    };
+  }
+
+  /**
+   * Whether what a field answers may show, hide or lock the field itself: a rule of its own or of a
+   * container around it reads that answer, directly or through the rules of what it reads (a
+   * calculation, a default, what hides an answer). Errs on yes where a rule's reads cannot all be
+   * named: a journey's path, a host's own resolver, `ancestor.`, a `row.` read of no column. How many
+   * rows a section holds is not counted as one of its fields' answers.
+   */
+  public stateReadsItself(componentId: string): boolean {
+    if (this.deps.semanticStateResolver !== undefined || this.deps.journey?.() !== undefined) {
+      return true;
+    }
+    this.stateInputs ??= this.readStateInputs();
+    const own = this.pathOf(componentId);
+    const seen = new Set<string>();
+    const queue = [componentId];
+    for (const id of queue) {
+      for (let at: string | undefined = id; at !== undefined && !seen.has(at); at = kernelOwn(this.foldParentOf, at)) {
+        seen.add(at);
+        const inputs = this.stateInputs.get(at) ?? [];
+        if (inputs === "any" || inputs.some((input) => this.pathOf(input) === own)) {
+          return true;
+        }
+        queue.push(...inputs);
+      }
+    }
+    return false;
+  }
+
+  /** What the {@link STATE_RULES} of each node read, by component id; `"any"` where one reads what no id names. */
+  private readStateInputs(): Map<string, readonly string[] | "any"> {
+    const graph = new DependencyGraph();
+    const unnamed: string[] = [];
+    const rowFields = this.rowFieldsOf();
+    const columns = kernelFoldRowFieldIds(rowFields) ?? {};
+    for (const key of STATE_RULES) {
+      for (const node of this.nodesInOrder) {
+        const rule = this.ruleOf(node.rules, key);
+        if (!rule) {
+          continue;
+        }
+        graph.registerRule(node.id, rule, true);
+        const collection = kernelOwn(rowFields, node.id)?.collection ?? "";
+        for (const read of kernelExprReadPaths(rule)) {
+          if (read === "component" || read.startsWith("component.")) {
+            graph.registerCalculationInput(node.id, node.id);
+          } else if (read.startsWith("ancestor.")) {
+            unnamed.push(node.id);
+          } else if (read.startsWith("row.") && !kernelOwn(columns, kernelRowReadShape(collection, read) ?? "")) {
+            unnamed.push(node.id);
+          }
+        }
+      }
+      registerCalculationInputs(graph, {
+        nodes: this.nodesInOrder,
+        ruleOf: (node, asked) => (asked === "value" ? this.ruleOf(node.rules, key) : undefined),
+        rowFields,
+        collectionOwners: this.foldCollectionOwners
+      });
+    }
+    const { ids, inputs } = graph.calculationEdges();
+    const out = new Map<string, readonly string[] | "any">(ids.map((id, at) => [id, inputs[at] ?? []]));
+    unnamed.forEach((id) => out.set(id, "any"));
+    return out;
   }
 
   /**

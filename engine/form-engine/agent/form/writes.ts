@@ -6,7 +6,19 @@
 import { rowOperationsOf } from "../../core/schema/data-grid.js";
 import { collectionPathOf } from "../../core/tree/data-scope.js";
 import type { FieldKind } from "../../registry/kinds.js";
-import { isNestedCollection, kindOf } from "../answers/index.js";
+import {
+  isNestedCollection,
+  kindOf,
+  holdsFile,
+  readsColumn,
+  rowView,
+  rowsView,
+  settleTables,
+  type FieldColumn,
+  type RefusedCell,
+  type RowView,
+  type TableWrite
+} from "../answers/index.js";
 import { ToolRefusal, type AgentTool, type ToolData } from "../tool-types.js";
 import { coerceRows, coerceScalar, type Refusal } from "./coerce.js";
 import {
@@ -28,18 +40,19 @@ import {
 } from "./context.js";
 import {
   acceptsFreeText,
-  columnsOf,
   ensureMemo,
   fieldModels,
   fieldOf,
   pageContext,
-  rowAsJson,
   rowsInfo,
+  shownAt,
+  tableOf,
   titleOf,
   type Field
 } from "./describe.js";
 import { displayOf } from "./display.js";
 import {
+  featureOff,
   fieldInUse,
   noSuchRow,
   notWritable,
@@ -93,15 +106,47 @@ interface Accepted {
   rows?: Record<string, unknown>[];
 }
 
+/** The `note` when a table written with fewer rows dropped one that held an uploaded file. */
+const DROPPED_FILE_NOTE =
+  "A row that held an uploaded file is gone from the table. Tell the person; undo_agent_changes brings the file back.";
+
 /** set_answers and edit_rows, in catalogue order. */
 export function writeTools(shared: FormToolsShared): AgentTool<Input, FormAgentHost>[] {
   const { host, read, writing, dryRun, afterWrite, noteAutosave } = shared;
+
+  /** The columns whose choices come from a data source the page lets no assistant read: never written, as a single cell is not. */
+  const closedColumns = (columns: readonly FieldColumn[], memo: Reading["memo"]): Set<string> =>
+    new Set(
+      host.allows("data-sources")
+        ? []
+        : columns
+            .filter((column) => memo.modelById.get(column.id)?.optionState.sourceId !== undefined)
+            .map((column) => column.key)
+    );
+
+  /** A cell of a row that may not be written, in the words of a write of that cell alone. */
+  const refusedCell = ({ path, writability }: RefusedCell): RefusedWrite =>
+    refusedOf(
+      path,
+      writability.why === undefined
+        ? featureOff("data-sources")
+        : notWritable(path, writability.why, writability.unfillableKind)
+    );
+
+  const nothingWritten = (refused: RefusedWrite[], moreRefused = 0): never => {
+    throw new ToolRefusal(
+      "nothing-written",
+      "Every field was refused; nothing was written.",
+      "See each refusal's hint.",
+      moreRefused > 0 ? { refused, moreRefused } : { refused }
+    );
+  };
 
   const setAnswers: AgentTool<Input, FormAgentHost> = {
     name: "set_answers",
     title: "Fill in fields",
     description:
-      "Fill one or more fields in one go: `answers` maps each field `path` (from describe_form) to its value. Text as strings, numbers as numbers, dates as YYYY-MM-DD, yes/no as true/false, a choice by its option value or exact label, multi-choice as an array, a whole table as an array of row objects; null clears a field. Fields that belong to a journey page's own presentation (paths starting with @, listed by describe_form) are written the same way. Fields that cannot be written are refused one by one while the others are written. Returns what was written or refused and why, the problems now on those fields, and fields the form revealed or made required. Never moves the person to another page or step.",
+      "Fill one or more fields in one go: `answers` maps each field `path` (from describe_form) to its value. Text as strings, numbers as numbers, dates as YYYY-MM-DD, yes/no as true/false, a choice by its option value or exact label, multi-choice as an array, a whole table as an array of row objects, where a column you may not write keeps what that row number held; null clears a field. Fields that belong to a journey page's own presentation (paths starting with @, listed by describe_form) are written the same way. Fields that cannot be written are refused one by one while the others are written. Returns what was written or refused and why, the problems now on those fields, and fields the form revealed or made required. Never moves the person to another page or step.",
     annotations: {},
     inputSchema: {
       type: "object",
@@ -127,6 +172,7 @@ export function writeTools(shared: FormToolsShared): AgentTool<Input, FormAgentH
       const focused = ctx.session === undefined ? host.focusedValuePath() : undefined;
       const refused: RefusedWrite[] = [];
       const accepted = new Map<string, Accepted>();
+      const tables = new Map<string, TableWrite>();
       for (const [ref, raw] of entries) {
         const problem = refProblem(ref);
         if (problem !== undefined) {
@@ -155,13 +201,16 @@ export function writeTools(shared: FormToolsShared): AgentTool<Input, FormAgentH
         const kind = kindOf(resolved.model, memo.kinds);
         if (kind === "collection") {
           const collection = collectionPathOf(resolved.model.node) ?? resolved.model.valuePath;
-          const columns = columnsOf(resolved.model, memo);
+          const table = tableOf(resolved.model, memo);
+          const { columns } = table;
+          const closed = closedColumns(columns, memo);
           const rows = coerceRows(raw, resolved.path, columns, (column) => memo.modelById.get(column.id), {
             locale: reading.locale,
             acceptsFreeText: (column) => {
               const template = memo.modelById.get(column.id);
               return template !== undefined && acceptsFreeText(template.node);
-            }
+            },
+            closed
           });
           if ("refusal" in rows) {
             refused.push(refusedOf(resolved.path, rows.refusal));
@@ -191,6 +240,14 @@ export function writeTools(shared: FormToolsShared): AgentTool<Input, FormAgentH
             continue;
           }
           accepted.set(collection, { ref, resolved, kind, value: list, rows: list });
+          tables.set(collection, {
+            table,
+            models: memo.modelById,
+            before: reading.fields.rowsOf(collection),
+            from: 0,
+            rows: list,
+            closed
+          });
           continue;
         }
         const read_ = coerceScalar(resolved.model, kind, raw, resolved.path, {
@@ -211,12 +268,7 @@ export function writeTools(shared: FormToolsShared): AgentTool<Input, FormAgentH
         accepted.set(resolved.path, item);
       }
       if (accepted.size === 0) {
-        throw new ToolRefusal(
-          "nothing-written",
-          "Every field was refused; nothing was written.",
-          "See each refusal's hint.",
-          { refused }
-        );
+        nothingWritten(refused);
       }
       checkSignal(ctx);
       // Every stored answer, own `@` keys included (`formValues()` strips them), and the
@@ -228,12 +280,34 @@ export function writeTools(shared: FormToolsShared): AgentTool<Input, FormAgentH
       const pageBefore = runtime.journeyView()?.pageId;
       const stepBefore = reading.state.navigation.currentStepId;
       const rowsBefore = new Map<string, Record<string, unknown>[]>();
+      // The rows as a result shows them, read before the write: a cell is judged by the row it was in.
+      const previousRows = new Map<string, ReturnType<typeof rowsView>>();
       const batch: Record<string, unknown> = {};
       for (const [path, item] of accepted) {
         batch[path] = item.value;
-        if (item.rows !== undefined) {
-          rowsBefore.set(path, reading.fields.rowsOf(path));
+      }
+      const settled = settleTables({
+        stored: valuesBefore,
+        batch: new Map(Object.entries(batch)),
+        tables: [...tables.values()],
+        trial: (values) => runtime.trialStates(values)
+      });
+      refused.push(...settled.refused.map(refusedCell));
+      // A table every value of which was refused stands as it was: nothing of it is written, journaled or announced.
+      for (const [path, { refusedWhole }] of settled.tables) {
+        if (refusedWhole) {
+          accepted.delete(path);
+          tables.delete(path);
+          delete batch[path];
         }
+      }
+      if (accepted.size === 0) {
+        nothingWritten(refused, settled.moreRefused);
+      }
+      for (const [path, { table, before }] of tables) {
+        batch[path] = settled.tables.get(path)?.rows;
+        rowsBefore.set(path, [...before]);
+        previousRows.set(path, rowsView(before, table, runtime));
       }
       const failed = writing(() => runtime.setValues(batch));
       for (const failure of failed) {
@@ -255,12 +329,7 @@ export function writeTools(shared: FormToolsShared): AgentTool<Input, FormAgentH
         );
       }
       if (accepted.size === 0) {
-        throw new ToolRefusal(
-          "nothing-written",
-          "Every field was refused; nothing was written.",
-          "See each refusal's hint.",
-          { refused }
-        );
+        nothingWritten(refused, settled.moreRefused);
       }
       // The journal: scalars in one values entry, each table in its own rows-replaced entry,
       // each with the writers its paths had before the write.
@@ -272,6 +341,7 @@ export function writeTools(shared: FormToolsShared): AgentTool<Input, FormAgentH
       for (const [path, item] of accepted) {
         if (item.rows !== undefined) {
           const after = runtime.rows(path);
+          const { kept = [], defaults } = settled.tables.get(path) ?? {};
           record(shared.store.journal, {
             call,
             at: Date.now(),
@@ -281,9 +351,10 @@ export function writeTools(shared: FormToolsShared): AgentTool<Input, FormAgentH
             collection: path,
             before: rowsBefore.get(path) ?? [],
             after,
+            ...(kept.length > 0 ? { kept } : {}),
             writersBefore: tableWritersOf(marksBefore, path)
           });
-          markRowsAgent(shared.store.lastWriter, path, after);
+          markRowsAgent(shared.store.lastWriter, path, after, kept, marksBefore, defaults);
           continue;
         }
         before[path] = valueAt(runtime, path, valuesBefore);
@@ -362,10 +433,11 @@ export function writeTools(shared: FormToolsShared): AgentTool<Input, FormAgentH
           touchedIds.add(item.resolved.id);
         }
         touchedPaths.add(path);
-        const stored =
-          item.rows !== undefined ? runtime.rows(path).map(rowAsJson) : valueAt(runtime, path, valuesAfter);
-        const previous =
-          item.rows !== undefined ? (rowsBefore.get(path) ?? []).map(rowAsJson) : valueAt(runtime, path, valuesBefore);
+        const table = tables.get(path)?.table;
+        const now = table !== undefined ? rowsView(runtime.rows(path), table, runtime) : undefined;
+        const was = previousRows.get(path);
+        const stored = now !== undefined ? now.rows : valueAt(runtime, path, valuesAfter);
+        const previous = was !== undefined ? was.rows : valueAt(runtime, path, valuesBefore);
         const entry: Record<string, unknown> = {
           path,
           id: item.resolved.id,
@@ -381,6 +453,10 @@ export function writeTools(shared: FormToolsShared): AgentTool<Input, FormAgentH
         }
         if (item.rows !== undefined) {
           entry.rows = { replaced: item.rows.length };
+          const withheld = [...new Set([...(was?.withheld ?? []), ...(now?.withheld ?? [])])];
+          if (withheld.length > 0) {
+            entry.withheld = withheld;
+          }
         }
         written.push(entry);
       }
@@ -405,8 +481,14 @@ export function writeTools(shared: FormToolsShared): AgentTool<Input, FormAgentH
         reading.texts.plural("agentFilled", count, { count })
       );
       const result: ToolData = { written, refused, errors, revealed, nowRequired, nowHidden, page, undoable: true };
+      if (settled.moreRefused > 0) {
+        result.moreRefused = settled.moreRefused;
+      }
       if (workedOut.length > 0) {
         result.workedOut = workedOut.map(({ path, from, value }) => {
+          if (shownAt(path, runtime, fresh) !== true) {
+            return { path, from, hidden: true };
+          }
           const model = fresh.modelByPath.get(path);
           let display = "";
           if (model !== undefined) {
@@ -420,6 +502,11 @@ export function writeTools(shared: FormToolsShared): AgentTool<Input, FormAgentH
       if (elsewhere.length > 0) {
         result.elsewhere = elsewhere;
         result.note = [ELSEWHERE_NOTE];
+      }
+      if (
+        [...tables].some(([path, { before, rows }]) => accepted.has(path) && before.slice(rows.length).some(holdsFile))
+      ) {
+        result.note = [...((result.note as string[] | undefined) ?? []), DROPPED_FILE_NOTE];
       }
       noteAutosave(result);
       return result;
@@ -445,7 +532,7 @@ export function writeTools(shared: FormToolsShared): AgentTool<Input, FormAgentH
         values: {
           type: "object",
           description:
-            "For 'add': column key to value for the first new row, same value rules as set_answers. Missing columns stay empty."
+            "For 'add': column key to value for the first new row, same value rules as set_answers. Missing columns, and any you may not write, stay empty."
         },
         count: {
           type: "integer",
@@ -530,7 +617,8 @@ export function writeTools(shared: FormToolsShared): AgentTool<Input, FormAgentH
       const operations = rowOperationsOf(model.node);
       const cap = rowsCapOf(reading, model);
       const rows = runtime.rows(collection);
-      const columns = columnsOf(model, memo);
+      const table = tableOf(model, memo);
+      const { columns } = table;
       const label = model.label;
       const call = shared.store.journal.nextCall;
       shared.store.journal.nextCall += 1;
@@ -546,16 +634,17 @@ export function writeTools(shared: FormToolsShared): AgentTool<Input, FormAgentH
         if (rows.length + count > cap.max) {
           refuse(rowsLimit(collection, cap.min, cap.max, rows.length, rows.length + count));
         }
-        const first: Record<string, unknown> = {};
+        const given: Record<string, unknown> = {};
         const refusedValues: RefusedWrite[] = [];
+        const closed = closedColumns(columns, memo);
         for (const column of columns) {
           if (!Object.prototype.hasOwnProperty.call(values, column.key)) {
             continue;
           }
           const template = memo.modelById.get(column.id);
           const cellPath = `${collection}[${rows.length}].${column.key}`;
-          if (template === undefined) {
-            first[column.key] = values[column.key];
+          if (template === undefined || !readsColumn(column) || closed.has(column.key)) {
+            given[column.key] = values[column.key];
             continue;
           }
           const read_ = coerceScalar(template, column.kind, values[column.key], cellPath, {
@@ -566,13 +655,30 @@ export function writeTools(shared: FormToolsShared): AgentTool<Input, FormAgentH
             refusedValues.push(refusedOf(cellPath, read_.refusal));
             continue;
           }
-          first[column.key] = read_.value;
+          given[column.key] = read_.value;
         }
         for (const key of Object.keys(values)) {
           if (!columns.some((column) => column.key === key)) {
             refusedValues.push(refusedOf(`${collection}[${rows.length}].${key}`, unknownField(key, memo)));
           }
         }
+        const added = settleTables({
+          stored: storedValues(runtime),
+          batch: new Map([[collection, undefined]]),
+          tables: [
+            {
+              table,
+              models: memo.modelById,
+              before: rows,
+              from: rows.length,
+              rows: [given, ...Array.from({ length: count - 1 }, () => ({}))],
+              closed
+            }
+          ],
+          trial: (values) => runtime.trialStates(values)
+        });
+        const first = added.tables.get(collection)?.rows[rows.length] ?? {};
+        refusedValues.push(...added.refused.map(refusedCell));
         const writersBefore = writersOf(shared.store.lastWriter, [collection]);
         try {
           indexes = writing(() =>
@@ -646,10 +752,8 @@ export function writeTools(shared: FormToolsShared): AgentTool<Input, FormAgentH
             }
           );
         }
-        const removed: Record<string, unknown> = {};
-        for (const [key, value] of Object.entries(row)) {
-          removed[key] = value === undefined ? null : value;
-        }
+        // The row as a result shows it, judged while it is still the row at `index`.
+        const removed: RowView = rowView(row, index, table, runtime);
         // The removed row's cell marks and the table's own, for the undo to give back.
         const rowPrefix = `${collection}[${index}].`;
         const writersBefore: WritersBefore = writersOf(shared.store.lastWriter, [collection]);
@@ -682,7 +786,10 @@ export function writeTools(shared: FormToolsShared): AgentTool<Input, FormAgentH
         });
         indexes = [index];
         result.indexes = indexes;
-        result.removed = removed;
+        result.removed = removed.values;
+        if (removed.withheld.length > 0) {
+          result.withheld = removed.withheld;
+        }
       }
       const fresh = await ensureMemo(shared.store.memo, host, runtime, ctx.revision(), READ_BUDGET_MS);
       const freshReading: Reading = {

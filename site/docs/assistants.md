@@ -73,7 +73,7 @@ The form's tools. `describe_form`, `get_answers`, `get_options` and `check` only
 | `get_answers` | Each answered field with its raw value and display text, in page order, plus the required fields still empty and the errors shown. |
 | `get_options` | The choices of a select, radio or checkbox group: the exact `value` to write and the label. `query` filters; results are paged. |
 | `check` | Runs the form's checks without changing anything or showing new errors; lists every problem with its path and message. |
-| `set_answers` | Fills fields: `answers` maps each path to a value (text as strings, dates as `YYYY-MM-DD`, a choice by value or exact label, a whole table as rows, `null` to clear). Fields that cannot be written are refused one by one. |
+| `set_answers` | Fills fields: `answers` maps each path to a value (text as strings, dates as `YYYY-MM-DD`, a choice by value or exact label, a whole table as rows, `null` to clear). Fields that cannot be written are refused one by one; in a table written as rows, such a cell keeps what that row number held. |
 | `edit_rows` | Adds `count` rows to a table, or removes the row at `index`. |
 | `navigate` | `to` is `next` (the page's checks must pass, as for Continue), `back`, or a page or step id. `reveal` opens the tab holding a field. |
 | `set_locale` | Switches the form to one of its languages. Answers do not change. |
@@ -119,7 +119,7 @@ The complete inputs, results and refusal codes are generated from the catalogue 
 - Printing.
 - Buttons, images and fields the person cannot fill either: hidden, disabled, read-only and calculated ones.
 - The page's own configuration, such as `features`, `agent-access`, data sources and the draft store.
-- Hidden fields' values, and the draft key, never appear in a result.
+- Hidden fields' values, hidden cells of a table, what an uploaded file contains, and the draft key never appear in a result.
 
 ## What the person sees
 

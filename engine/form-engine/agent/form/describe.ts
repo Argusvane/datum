@@ -47,19 +47,24 @@ import type { FieldKind } from "../../registry/kinds.js";
 import {
   DESCRIPTION_CAP,
   LABEL_CAP,
+  answerView,
+  cellStateOf,
   isNestedCollection,
   kindOf,
   optionsOf,
+  rowView,
+  rowsView,
   unfillableStaticKind,
   writabilityOf,
   type FieldColumn,
   type Option,
+  type TableShape,
   type UnfillableKind,
   type WhyNotWritable
 } from "../answers/index.js";
 import { cutString } from "../result-caps.js";
 import { displayOf } from "./display.js";
-import { placeOf } from "./guards.js";
+import { collectionModel, placeOf, rowPathOf } from "./guards.js";
 import type { FormAgentHost } from "./host.js";
 import { wordErrors, type MessageContext, type WordedError } from "./messages.js";
 
@@ -98,6 +103,8 @@ export interface Field {
   hasRules?: RuleName[];
   lastWriter?: "agent" | "other";
   value?: unknown;
+  /** Row keys left out of `value` because nothing says whether the person sees them (a table inside the row). */
+  withheld?: string[];
   display?: string;
   constraints?: {
     min?: number | string;
@@ -639,10 +646,19 @@ export function constraintsOf(model: RenderComponentModel, kind: FieldKind): Fie
   return Object.keys(out).length > 0 ? out : undefined;
 }
 
-/** The collection's columns from its row template (`buildRowKeys`), with each column's kind. */
+/** The collection's columns from its row template (`buildRowKeys`), with each column's kind; a table inside the row keeps its own. */
 export function columnsOf(model: RenderComponentModel, memo: RenderMemo): FieldColumn[] {
   const columns: FieldColumn[] = [];
+  const nested = new Set<string>();
   for (const node of memo.tree.descendantsOf(model.id)) {
+    if (nested.has(node.id)) {
+      continue;
+    }
+    if (node.collection !== undefined) {
+      for (const inside of memo.tree.descendantsOf(node.id)) {
+        nested.add(inside.id);
+      }
+    }
     const key = memo.rowKeys.get(node.id);
     const template = memo.modelById.get(node.id);
     if (key === undefined || template === undefined) {
@@ -665,12 +681,38 @@ export function columnsOf(model: RenderComponentModel, memo: RenderMemo): FieldC
   return columns;
 }
 
+/** A collection as the answers module judges its cells. */
+export function tableOf(model: RenderComponentModel, memo: RenderMemo): TableShape {
+  return {
+    collection: collectionPathOf(model.node) ?? model.valuePath,
+    ownerId: model.id,
+    columns: columnsOf(model, memo)
+  };
+}
+
+/**
+ * Whether the answer at a value path (a row's cell included) is on a component shown now;
+ * `undefined` when no component says.
+ */
+export function shownAt(path: string, runtime: FormRuntime, memo: RenderMemo): boolean | undefined {
+  const row = rowPathOf(path);
+  const owner = row !== undefined ? collectionModel(memo, row.collection) : undefined;
+  if (row !== undefined && owner !== undefined) {
+    const column = columnsOf(owner, memo).find((candidate) => candidate.key === row.key);
+    const state =
+      column !== undefined ? cellStateOf(runtime, owner.id, `${row.collection}[${row.index}]`, column.id) : undefined;
+    return state !== undefined ? state.visible !== false : undefined;
+  }
+  const model = memo.modelByPath.get(path);
+  return model !== undefined ? runtime.effectiveState(model.id)?.visible : undefined;
+}
+
 export function rowsInfo(model: RenderComponentModel, context: FieldContext, withEntries: boolean): FieldRows {
-  const collection = collectionPathOf(model.node) ?? model.valuePath;
+  const table = tableOf(model, context.memo);
+  const { collection, columns } = table;
   const operations = rowOperationsOf(model.node);
   const bounds = context.bounds[model.id];
   const rows = context.rowsOf(collection);
-  const columns = columnsOf(model, context.memo);
   const info: FieldRows = {
     collection,
     count: rows.length,
@@ -678,20 +720,21 @@ export function rowsInfo(model: RenderComponentModel, context: FieldContext, wit
     max: bounds?.maxRows ?? null,
     canAdd: operations.add,
     canRemove: operations.remove,
-    columns
+    columns: [...columns]
   };
   if (withEntries) {
     const entries = rows.slice(0, INLINE_ROWS_CAP).map((row, index) => {
-      const values: Record<string, unknown> = {};
+      const { values } = rowView(row, index, table, context.runtime);
       const display: Record<string, string> = {};
       for (const column of columns) {
+        if (!Object.prototype.hasOwnProperty.call(values, column.key)) {
+          continue;
+        }
         const cell =
           context.memo.modelByPath.get(`${collection}[${index}].${column.key}`) ??
           context.memo.modelById.get(column.id);
-        const value = Object.prototype.hasOwnProperty.call(row, column.key) ? row[column.key] : undefined;
-        values[column.key] = value === undefined ? null : value;
         display[column.key] =
-          cell !== undefined ? displayOf(cell, column.kind, value, context.locale, context.texts) : "";
+          cell !== undefined ? displayOf(cell, column.kind, row[column.key], context.locale, context.texts) : "";
       }
       return { index, values, display };
     });
@@ -703,38 +746,23 @@ export function rowsInfo(model: RenderComponentModel, context: FieldContext, wit
   return info;
 }
 
-/** A row with every unanswered cell as `null`, so it survives JSON as a row with its keys. */
-export function rowAsJson(row: Record<string, unknown>): Record<string, unknown> {
-  const out: Record<string, unknown> = {};
-  for (const [key, value] of Object.entries(row)) {
-    out[key] = value === undefined ? null : value;
-  }
-  return out;
-}
-
 /** Whether a row holds any answer. */
 export function rowAnswered(row: Record<string, unknown>): boolean {
   return Object.values(row).some((value) => value !== undefined && value !== null && value !== "");
 }
 
-/** A field's stored value as the agent reads it: rows for a collection, `null` for unanswered, files without bytes. */
-export function valueOf(model: RenderComponentModel, kind: FieldKind, context: FieldContext): unknown {
+/** A field's stored value as a result holds it: a collection's rows without the cells it may not show, `null` for unanswered, files without bytes. */
+export function valueOf(
+  model: RenderComponentModel,
+  kind: FieldKind,
+  context: FieldContext
+): { value: unknown; withheld: string[] } {
   if (kind === "collection") {
-    return context.rowsOf(collectionPathOf(model.node) ?? model.valuePath).map(rowAsJson);
+    const table = tableOf(model, context.memo);
+    const { rows, withheld } = rowsView(context.rowsOf(table.collection), table, context.runtime);
+    return { value: rows, withheld };
   }
-  const value = model.value;
-  if (value === undefined) {
-    return null;
-  }
-  if (kind === "file") {
-    return (Array.isArray(value) ? value : [value])
-      .filter((item): item is Record<string, unknown> => typeof item === "object" && item !== null)
-      .map((item) => ({ name: item.name ?? "", type: item.type ?? "", size: item.size ?? 0 }));
-  }
-  if (typeof value === "number" && !Number.isFinite(value)) {
-    return null;
-  }
-  return value;
+  return { value: model.value === undefined ? null : answerView(kind, model.value), withheld: [] };
 }
 
 /** `value` with strings over the value cap cut; reports whether it was. */
@@ -843,7 +871,10 @@ export function fieldOf(model: RenderComponentModel, context: FieldContext, opti
   if (options.detail !== "full" || !options.withValues || !model.visible) {
     return field;
   }
-  const raw = valueOf(model, kind, context);
+  const { value: raw, withheld } = valueOf(model, kind, context);
+  if (withheld.length > 0) {
+    field.withheld = withheld;
+  }
   const capped = cappedValue(raw);
   field.value = capped.value;
   if (capped.truncated) {

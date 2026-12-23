@@ -235,7 +235,7 @@ without a second call.
 | `rows-limit` | The table's row bounds would be broken. | `{ collection, min, max, rows, asked }` | "The table allows between {min} and {max} rows; it has {rows}." |
 | `field-in-use` | The person is typing in that field right now (the window has focus and the field's text box is the focused element), outside a session. | `{ path }` | "Write the other fields now and retry this one, or call begin_session to pause the person's typing first." |
 | `person-data` | The row holds entries the person typed, and `force` is not set. | `{ collection, index, paths }` | "Removing the person's own entries needs their say; ask them, then pass force: true." |
-| `nothing-written` | Every path in `set_answers` was refused. | `{ refused }` | "See each refusal's hint." |
+| `nothing-written` | Every path in `set_answers` was refused, or every value given for a table's cells was, so nothing changed. | `{ refused, moreRefused? }` | "See each refusal's hint." |
 | `locale-unsupported` | Not one of the form's languages. | `{ locale, supported }` | "Use one of the listed locale codes." |
 | `unknown-page` | `navigate.to` names no page or step. | `{ to, pages }` | "Use 'next', 'back', or one of the listed page ids." |
 | `unreachable` | A page or step the person could not jump to yet. | `{ to, frontier }` | "Move with 'next' until {frontier}; later pages open as earlier pages pass their checks." |
@@ -525,7 +525,7 @@ reference.
 | Signing (WebAuthn, PIV agent, certificate file, PDF signatures), `signWith`, `signing`, `pdfSigner`, `pdfSignature`, `signingProvider`, timestamp requests | Needs user activation; the person's legal act (ADR 0061-0063) | `submit` → `signature-required`; `download_pdf` → `signature-required { because: "pdf-signer" }` whenever the page holds a signer, before anything renders; no tool has the argument |
 | Choosing a file | A user gesture; file bytes never flow through a tool | `set_answers` → `not-writable { unfillable, file }` |
 | A `signature` component, buttons, `html`, images | Nothing to type | `not-writable { unfillable }` |
-| Hidden, disabled, read-only, calculated fields | Invisible or locked for the person too | `not-writable { hidden / disabled / readonly / calculated }` |
+| Hidden, disabled, read-only, calculated fields, alone or as cells of a table or row written whole | Invisible or locked for the person too | `not-writable { hidden / disabled / readonly / calculated }`; in a table the cell keeps what that row number holds, in a new row it stays empty |
 | A collection nested in another's row | Drawn as a plain group; no row runtime | `not-writable { unfillable, nested-rows }` |
 | Submitting past an exit page, before the last journey page, twice, or mid-flight | The person could not either | `exit-page`, `not-at-end`, `already-submitted`, `busy` |
 | `goToPage(direction: "error")`, `startJourney`, `leaveJourney`, `setErrors`, `validate()` as a tool, `next()` without the step check | Host seams or guard-less runtime paths | No tool reaches them; `navigate` replicates the renderer's own sequence |
@@ -540,6 +540,8 @@ reference.
 | Filling a form the author turned off, or has not allowed under `agent-access="definition"` | The author's choice and the site's policy, not the assistant's | `agent-off { by }`; `describe_form` says the form is the person's to fill |
 
 Never in a result: a file's `data`, raw `staticHtml`, option `meta`, node JSON, rules or formula text (`hasRules` names only), `canonicalSubmission`, `signatures`, `signed`, handler or data-source error text, anything from `pdfSigner` / `signingProvider`, WASM options, server secrets, the DOM. Hidden fields' **values** never appear: `get_answers { scope: "all" }` and `describe_form { scope: "all" }` list hidden paths with `hidden: true` / `visible: false` and no value (withheld on purpose: host prefills such as case ids stay out of the agent's view).
+
+The cells of a table follow the same rule, each judged in its own row: a column that one row shows and another hides is given for the first alone. A hidden cell has no key in any row a tool returns (`describe_form`, `get_answers`, the `value` and `previous` of `set_answers`, the row `edit_rows` removed, the tables `undo_agent_changes` put back), and a file is its name, type and size. What is picked in a hidden choice (`get_options`) and a hidden answer of a journey page's own (`get_answers.presentation`) are left out too. Where nothing says whether the person sees an answer (a table inside a row, a stored key with no column) the value is left out and its key is listed under `withheld`. The undo keeps the whole rows, so what a result leaves out still comes back.
 
 The same holds for the draft key (a host may build it from a user or case id), a draft's
 values, a store's URL or origin or its error text, a PDF's bytes, the fill reports (they quote
@@ -573,6 +575,7 @@ Never in a builder result: the person's unsaved edit, with one exception: `get_c
 `properties[].value` is the value the inspector shows, the person's unsaved edit applied, and
 `committedValue` beside it is the form's own value where the two differ (`hasUnsavedDraft` and
 `draftComponentId` say an edit exists). Nor a host listener's error text,
+a tried file's bytes, the tried answers the form hides (a table's hidden cells included),
 `pdfSigner`, `signingProvider`, WASM options, server secrets, the DOM, a stack trace or a file
 path (`internal`'s `details.message` is the error's message only), kernel or template text
 (a PDF warning is its code and component id), a PDF's bytes, and the body of a site's reply to a

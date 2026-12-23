@@ -54,7 +54,7 @@ import { readTypedMonth } from "../../core/localization/typed-answers.js";
 import type { CollectionOperations } from "../../core/schema/collection.js";
 import { rowsCapOf, normalizeDataGrids } from "../../core/schema/data-grid.js";
 import { kernelUnownedRuleReads } from "../../validation/wasm/kernel/rules.js";
-import { RuntimeOrchestrator } from "./runtime-orchestrator.js";
+import { RuntimeOrchestrator, type AnswerStates } from "./runtime-orchestrator.js";
 import { type DraftStore, type FormDraftSummary } from "../../persistence/core/draft-store.js";
 import { type DraftCompatibilityPolicy } from "../../persistence/core/draft-compatibility.js";
 import { type CanonicalSubmission, type SubmissionVersionContext } from "../../core/submission/canonical-submission.js";
@@ -986,6 +986,16 @@ export class FormRuntime {
   }
 
   /**
+   * Each node's state as it would be with `values` for the answers ({@link state}'s keys: a row's
+   * cell under `items[0].sku`): what {@link effectiveState} and {@link rowState} would answer after
+   * such a write. Writes nothing and publishes nothing, so a caller can tell which cells of a row
+   * would be shown, or locked, before it writes the row.
+   */
+  public trialStates(values: Record<string, unknown>): AnswerStates {
+    return this.orchestrator.trial({ ...this.stateStore.snapshot(), values });
+  }
+
+  /**
    * Whether a field is required in one entry (its `configuration.required`, or its
    * `requiredWhen` read for that entry), before the hidden-required policy; `undefined` where
    * {@link isRequired} is its requiredness in every entry.
@@ -1760,7 +1770,15 @@ export class FormRuntime {
     // reports the rows as they now stand.
     if (this.collectionRuntime.collections.has(key) && isRowList(value)) {
       this.answerShapes.assertScalarCells(key, value, 0);
-      const rows = this.answerShapes.rightShapeCells(key, this.answerShapes.storedRows(key, value), 0, refused);
+      const stored = this.stateStore.readView().values;
+      const rows = this.answerShapes.rightShapeCells(
+        key,
+        this.answerShapes.storedRows(key, value),
+        0,
+        refused,
+        // A cell written back as it stands is kept, whatever its shape (a host's `setValue` checks none).
+        (path, cell) => cell !== undefined && sameAnswer(ownValue(stored, path), cell)
+      );
       if (this.rowsStored(key, rows)) {
         return false;
       }

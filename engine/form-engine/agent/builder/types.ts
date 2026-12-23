@@ -658,6 +658,8 @@ export interface TriedField {
   enabled: boolean;
   readonly: boolean;
   value?: unknown;
+  /** Row keys left out of `value` because nothing says whether the form shows them (a table inside the row). */
+  withheld?: string[];
   /** Visible fields only. */
   display?: string;
   typedBy?: "person" | "assistant";
@@ -724,8 +726,10 @@ export interface TryItResult extends AgentOk, FoldedResult<TryItAction> {
     }>;
   };
   // fill, edit_rows
-  written?: Array<{ path: string; value: unknown; display?: string; matched?: "label" }>;
+  written?: Array<{ path: string; value: unknown; display?: string; matched?: "label"; withheld?: string[] }>;
   refused?: Array<ItemRefusal & { path: string }>;
+  /** Refused cells of whole tables past the 50 listed. */
+  moreRefused?: number;
   /** Paths the answers made visible (at most 50). */
   revealed?: string[];
   /** Paths the answers made required (at most 50). */

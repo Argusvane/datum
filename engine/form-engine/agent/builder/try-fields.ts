@@ -37,12 +37,17 @@ import type { TryCheckProblem } from "../../builder/try-it/try-it-types.js";
 import type { FieldKind } from "../../registry/kinds.js";
 import {
   STRING_VALUE_CAP,
+  answerView,
+  cellStateOf,
   isNestedCollection,
   kindOfNode,
+  rowsView,
   unfillableStaticKind,
   writabilityOfState,
   type AnswerProblem,
+  type CellStates,
   type FieldColumn,
+  type TableShape,
   type UnfillableKind,
   type WhyNotWritable,
   type Writability,
@@ -50,9 +55,8 @@ import {
 } from "../answers/index.js";
 import { cutString } from "../result-caps.js";
 import type { TriedRuntime } from "./host.js";
-import { nonEmptyAnswer } from "./tried-split.js";
+import { typedByOf } from "./tried-split.js";
 import type { ItemRefusal, TriedField, TryProblem } from "./types.js";
-import { stableJsonOrEmpty } from "../../core/util/values.js";
 export { stableJsonOrEmpty as canonicalJson } from "../../core/util/values.js";
 
 /** The runtime's own path grammar (the form's value paths), at most 256 characters. */
@@ -217,57 +221,6 @@ export function shownNow(index: TriedIndex, model: RenderComponentModel, visible
 export interface TypedAnswers {
   values: Record<string, unknown>;
   dirty: ReadonlySet<string>;
-}
-
-/**
- * Who gave each typed answer: a key the agent wrote and that still
- * holds its value is the assistant's; any other non-empty key the person typed (a dirty key, or a
- * cell of a table whose rows they changed) is the person's. Calculations and defaults are nobody's.
- */
-export function typedCounts(
-  typed: TypedAnswers,
-  tried: ReadonlyMap<string, string>
-): { byPerson: number; byAssistant: number; personKeys: string[] } {
-  let byAssistant = 0;
-  const personKeys: string[] = [];
-  for (const [key, value] of Object.entries(typed.values)) {
-    if (!nonEmptyAnswer(value)) {
-      continue;
-    }
-    if (tried.get(key) === stableJsonOrEmpty(value)) {
-      byAssistant += 1;
-      continue;
-    }
-    if (typedByPerson(key, typed.dirty)) {
-      personKeys.push(key);
-    }
-  }
-  return { byPerson: personKeys.length, byAssistant, personKeys };
-}
-
-/** A key the person typed: dirty itself, or a cell of a table whose rows they added or removed. */
-function typedByPerson(key: string, dirty: ReadonlySet<string>): boolean {
-  if (dirty.has(key)) {
-    return true;
-  }
-  const bracket = key.indexOf("[");
-  return bracket > 0 && dirty.has(key.slice(0, bracket));
-}
-
-/** Whose answer a key holds now, for a tried field's `typedBy`. */
-export function typedByOf(
-  key: string,
-  value: unknown,
-  typed: TypedAnswers,
-  tried: ReadonlyMap<string, string>
-): "person" | "assistant" | undefined {
-  if (!nonEmptyAnswer(value)) {
-    return undefined;
-  }
-  if (tried.get(key) === stableJsonOrEmpty(value)) {
-    return "assistant";
-  }
-  return typedByPerson(key, typed.dirty) ? "person" : undefined;
 }
 
 // ---- rows -----------------------------------------------------------------------------------
@@ -499,19 +452,24 @@ function placeOf(model: RenderComponentModel, runtime: TriedRuntime): Writabilit
   return { ownFieldOnPage: own && page !== undefined && page === runtime.journeyView?.()?.pageId };
 }
 
+/** Where the tried form's cells are judged: its states as they stand. */
+export function cellStatesOf(runtime: TriedRuntime): CellStates {
+  const states = runtime.effectiveStatesMap();
+  return {
+    effectiveState: (id) => states.get(id),
+    rowState: (entry, id) => runtime.rowState?.(entry, id)
+  };
+}
+
 /** Writability now: the static reasons (an own field placed on its page), then the effective state read fresh from the tried runtime. */
 export function writabilityOfPath(resolved: ResolvedPath, index: TriedIndex): Writability {
-  const states = index.runtime.effectiveStatesMap();
-  const stateId = resolved.row !== undefined ? resolved.row.ownerId : resolved.model.id;
-  const effective = states.get(stateId) ?? states.get(resolved.model.id);
-  const cell = resolved.row !== undefined ? states.get(resolved.model.id) : undefined;
-  return writabilityOfState(
-    resolved.model,
-    kindOfNode(resolved.model),
-    effective,
-    cell,
-    placeOf(resolved.model, index.runtime)
-  );
+  const { model, row } = resolved;
+  const states = cellStatesOf(index.runtime);
+  const stateId = row !== undefined ? row.ownerId : model.id;
+  const effective = states.effectiveState(stateId) ?? states.effectiveState(model.id);
+  const cell =
+    row !== undefined ? cellStateOf(states, stateId, `${row.collection}[${row.index}]`, model.id) : undefined;
+  return writabilityOfState(model, kindOfNode(model), effective, cell, placeOf(model, index.runtime));
 }
 
 // ---- Try it's words for a refused path ---------------------------------------------------------
@@ -795,6 +753,24 @@ export function echoed(value: unknown): unknown {
   return typeof value === "string" ? cutString(value, VALUE_CAP) : value;
 }
 
+/** A table as the answers module judges its cells. */
+export function tableOf(model: RenderComponentModel, index: TriedIndex): TableShape {
+  return { collection: collectionOf(model), ownerId: model.id, columns: columnsOf(model, index) };
+}
+
+/** A table's rows as a result echoes them: no cell the tried form hides, no file's bytes, long strings cut. */
+export function shownRows(
+  rows: readonly Record<string, unknown>[],
+  model: RenderComponentModel,
+  index: TriedIndex
+): { rows: Record<string, unknown>[]; withheld: string[] } {
+  const view = rowsView(rows, tableOf(model, index), cellStatesOf(index.runtime));
+  return {
+    ...view,
+    rows: view.rows.map((row) => Object.fromEntries(Object.entries(row).map(([key, value]) => [key, echoed(value)])))
+  };
+}
+
 /** The error codes the tried form shows on a component now. */
 function errorCodesOf(errors: readonly FormError[], id: string): string[] | undefined {
   const codes = [...new Set(errors.filter((error) => error.componentId === id).map((error) => error.code))];
@@ -829,14 +805,16 @@ export function readFields(
       if (kind === "collection") {
         const collection = collectionOf(model);
         const rows = rowsOf(typed.values, collection, index.runtime.rowsCap?.());
-        field.value = rows.map((row) =>
-          Object.fromEntries(Object.entries(row).map(([key, value]) => [key, echoed(value)]))
-        );
+        const view = shownRows(rows, model, index);
+        field.value = view.rows;
+        if (view.withheld.length > 0) {
+          field.withheld = view.withheld;
+        }
         let person = false;
         let assistant = false;
         for (const [row, entry] of rows.entries()) {
           for (const [key, value] of Object.entries(entry)) {
-            const by = typedByOf(`${collection}[${row}].${key}`, value, typed, tried);
+            const by = typedByOf(`${collection}[${row}].${key}`, value, tried, typed.dirty);
             person ||= by === "person";
             assistant ||= by === "assistant";
           }
@@ -847,12 +825,12 @@ export function readFields(
       } else {
         const value = typed.values[model.valuePath];
         if (value !== undefined) {
-          field.value = echoed(value);
+          field.value = echoed(answerView(kind, value));
           const display = displayOf(model, kind, value);
           if (display !== undefined) {
             field.display = display;
           }
-          const by = typedByOf(model.valuePath, value, typed, tried);
+          const by = typedByOf(model.valuePath, value, tried, typed.dirty);
           if (by !== undefined) {
             field.typedBy = by;
           }

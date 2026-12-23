@@ -109,7 +109,7 @@ function tryItDescriptor(): Descriptor {
         answers: {
           type: "object",
           description:
-            "fill only: value path (from get_form) to value: text, numbers, YYYY-MM-DD dates, true/false, an option value or its exact label in the shown language, an array for several choices, an array of row objects for a whole table; a cell of an existing row is items[0].qty; null clears an answer. At most 200 paths."
+            "fill only: value path (from get_form) to value: text, numbers, YYYY-MM-DD dates, true/false, an option value or its exact label in the shown language, an array for several choices, an array of row objects for a whole table (a column you may not write keeps what that row number held); a cell of an existing row is items[0].qty; null clears an answer. At most 200 paths."
         },
         collection: {
           type: "string",

@@ -10,7 +10,7 @@ interface GetOptionsResult extends AgentOk {
   status: "ready" | "loading" | "error";
   acceptsFreeText: boolean;
   listTruncatedBySource?: { total: number };
-  current: string[];                    // the values picked now
+  current: string[];                    // the values picked now; [] with a warning for a hidden field
 }
 ```
 

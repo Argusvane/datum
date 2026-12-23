@@ -2,7 +2,9 @@ Result:
 
 ```ts
 interface UndoResult extends AgentOk {
-  restored: { path: string; value: unknown; display: string }[];
+  restored: { path: string; value?: unknown; display?: string;
+              hidden?: true;            // the person does not see it now: put back, its value not given
+              withheld?: true | string[] }[];   // as in Answer
   rowsRemoved: { collection: string; index: number }[];
   rowsRestored: { collection: string; index: number }[];
   kept: { path?: string; collection?: string; index?: number;
@@ -16,7 +18,8 @@ interface UndoResult extends AgentOk {
 A field is put back only while it still holds the assistant's value; one the person changed
 afterwards is left as they set it and listed in `kept`. An added row is removed only while
 nothing in it is the person's. `undo_agent_changes` keeps working after the person pressed Stop.
-A value given back goes to whoever wrote it before (the person's value is the person's again). A
+The answers go back whole; a table in `restored` is shown as it stands after the undo, without its
+hidden cells or its files' bytes. A value given back goes to whoever wrote it before (the person's value is the person's again). A
 draft restored with `drafts { action: 'restore' }` starts a new record: until the assistant writes
 again the call answers `draft-restored`, since changes from before the restore cannot be undone.
 

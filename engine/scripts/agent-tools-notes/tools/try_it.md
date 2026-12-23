@@ -31,8 +31,9 @@ interface TryItResult extends AgentOk {
     sources: { sourceId: string; state: "simulated" | "host" | "missing"; usedBy: string[]; simulatedOptions?: number }[];
   };
   // fill, edit_rows
-  written?: { path: string; value: unknown; display?: string; matched?: "label" }[];
+  written?: { path: string; value: unknown; display?: string; matched?: "label"; withheld?: string[] }[];
   refused?: { path: string; code: string; message: string; hint: string; details?: Record<string, unknown> }[];
+  moreRefused?: number;                 // refused cells of whole tables past the 50 listed
   revealed?: string[];                  // paths the answers made visible (at most 50)
   nowRequired?: string[];               // paths the answers made required (at most 50)
   rows?: { collection: string; count: number; added?: number; removed?: number };
@@ -52,13 +53,15 @@ interface TryItResult extends AgentOk {
   reverse?: { tool: "try_it"; input: Record<string, unknown> };   // settings only
 }
 interface TriedField { path: string; componentId: string; label: string; type: string; visible: boolean; required: boolean; enabled: boolean; readonly: boolean;
-  value?: unknown; display?: string; typedBy?: "person" | "assistant"; errors?: string[] }
+  value?: unknown;                      // a table's rows without their hidden cells; files as { name, type, size }[]
+  withheld?: string[];                  // row keys left out of value because nothing says whether the form shows them (a table inside the row)
+  display?: string; typedBy?: "person" | "assistant"; errors?: string[] }
 ```
 
 How each action behaves:
 
 - `fill`, `edit_rows`, `navigate`, `check` and `submit` turn Try it on first when it is off (`started: true` and a note), so the person sees what is tried; `open { tryIt: false }` turns it off and clears the tried answers. Where Try it cannot run (the Logic, Data and Languages workspaces, a designer overview, the journey map, an empty designer) they answer `not-tryable`.
-- `fill` types answers by value path with the same grammar and the same per-path refusals as the renderer's `set_answers`, one outcome per path: an answer the person is typing is `field-in-use`, a hidden, disabled, read-only, calculated or unfillable field is `not-writable`. It writes through the tried runtime, so every rule, calculation and check runs as it would for a respondent, and `revealed` and `nowRequired` say what the answers changed. An answer matched by its label says so (`matched: "label"`). A whole table is rewritten cell by cell; a table holding cells the person typed is refused `person-data`.
+- `fill` types answers by value path with the same grammar and the same per-path refusals as the renderer's `set_answers`, one outcome per path: an answer the person is typing is `field-in-use`, a hidden, disabled, read-only, calculated or unfillable field is `not-writable`. It writes through the tried runtime, so every rule, calculation and check runs as it would for a respondent, and `revealed` and `nowRequired` say what the answers changed. An answer matched by its label says so (`matched: "label"`). A whole table is rewritten cell by cell; a table holding cells the person typed is refused `person-data`. As in the form, a cell the assistant may not write in that row keeps what that row number holds (none in a new row) and a value given for it is refused under the cell's path (`nothing-written` when that leaves nothing to write), and a note says when a shorter table drops a row that held an uploaded file.
 - `submit` presses Submit against the builder's stand-in server, which sends nothing anywhere. The stand-in answers as `settings` set it up (accept with a receipt, refuse with a message, or behave as a server that did not answer), after the delay set there. A submit whose outcome is `invalid`, `refused` or `failed` is still `ok: true`: Submit was pressed and the stand-in answered. When the person turned on Try it's server checks, those run first on the tried answers, as they do for them; the tool reads that switch (`serverChecks`) and never turns it on, loads it or retries it.
 - `check` runs the form's checks (a journey page's, on a journey) and draws the problems in the Try panel for the person, exactly as their Check button does. The labels, choices and messages a result carries are the form's own wording, through its translations alone: where the site's translation catalog words them differently, the person sees the catalog's and the result never carries it, as in `get_form`.
 - `navigate` moves a journey preview to `next` (which runs the page's checks as Continue does), `back` or a page id; on a plain form it answers `not-a-journey`. It never moves focus the person has elsewhere.

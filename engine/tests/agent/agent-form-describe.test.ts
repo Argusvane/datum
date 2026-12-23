@@ -619,7 +619,7 @@ describe("get_options", () => {
       })
     });
     const hidden = await setup.ok("get_options", { field: "hidden_choice" });
-    expect(hidden.warnings).toEqual(["This field is hidden right now."]);
+    expect(hidden.warnings).toEqual(["This field is hidden right now; what is picked in it is not given."]);
     expect(hidden.total).toBe(1);
     const broken = await setup.ok("get_options", { field: "broken" });
     expect(broken.status).toBe("error");

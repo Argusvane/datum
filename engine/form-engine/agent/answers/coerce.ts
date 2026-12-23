@@ -151,13 +151,21 @@ export interface RowsCoerceOptions {
   locale: string;
   /** Whether a column's choice takes free text. */
   acceptsFreeText: (column: FieldColumn) => boolean;
+  /** The columns whose cells are never written: their values are not read, only refused later. */
+  closed?: ReadonlySet<string>;
+}
+
+/** Whether a column's cells are ever read from what an assistant sends: a file, a signature or a table in a row is not. */
+export function readsColumn(column: FieldColumn): boolean {
+  return column.kind !== "file" && column.kind !== "signature" && column.kind !== "collection";
 }
 
 /**
  * A table written whole: an array of row objects, each cell read by its column's kind through
  * {@link coerceAnswer} (the cell's path is `<path>[<row>].<key>`). Keys that name no column are
- * dropped; a column whose cell has no model keeps its value as given. The first cell that does
- * not read refuses the whole table.
+ * dropped; a column whose cell has no model, or that is never written ({@link readsColumn},
+ * `closed`), keeps its value as given, for `settleTables` to refuse in its place. The first cell
+ * that does not read refuses the whole table.
  */
 export function coerceRowsAnswer(
   raw: unknown,
@@ -178,7 +186,7 @@ export function coerceRowsAnswer(
       }
       const model = cellModel(column);
       const cellPath = `${path}[${index}].${column.key}`;
-      if (model === undefined) {
+      if (model === undefined || !readsColumn(column) || options.closed?.has(column.key) === true) {
         out[column.key] = row[column.key];
         continue;
       }

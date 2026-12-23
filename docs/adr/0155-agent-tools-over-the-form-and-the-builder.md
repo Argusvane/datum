@@ -118,7 +118,9 @@ announcement) with no off switch. A write never steals focus from a focused fiel
 the person's step or page: a field written on another journey page or step is written in place and
 named in the result (`elsewhere`). Hidden fields' values are withheld: `describe_form` and
 `get_answers` list a hidden field's path with `hidden: true` and never its value, so host prefills
-such as case ids stay out of the assistant's view. The person's screen is not changed behind their
+such as case ids stay out of the assistant's view. A table's cells follow the same two rules, each
+judged in its own row: a hidden one is in no result, and a table or a row written whole changes no
+cell a write of that cell alone is refused. The person's screen is not changed behind their
 back: `download_pdf` runs the dry check first and returns the problems instead of painting them on
 the form, `drafts { restore }` never replaces entered answers without the person's say, and a
 repeated consequential act at an unchanged revision answers "already done" unless the person asked
