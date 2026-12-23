@@ -202,7 +202,8 @@ collapsed part must also not keep what it holds off the paper.
     builder's Print workspace, draws that. The host's stylesheets and fonts are the same `assets`
     list the binding draws with (ADR 0164). Datum's own print themes need nothing from the host,
     so no host file is linked for them. The frame parses the document with `DOMParser` and brings
-    its nodes in; nothing goes through `document.write`.
+    its nodes in. `document.write` writes the doctype alone, through the `datum-print` policy, so
+    the frame is in standards mode and a table takes the theme's text size and line height.
 
 18. **The print themes Datum ships.** `basicPrintTheme` is system fonts, black on white, with
     drawn choice marks. It is the default (`printTheme` unset) and the fallback behind every

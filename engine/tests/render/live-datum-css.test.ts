@@ -192,6 +192,63 @@ describe("the Datum stylesheet", () => {
     expect(DATUM_STYLES).not.toContain("datum-form__fields");
   });
 
+  it("draws a native select's box and arrow itself, at one class of specificity, after the box's own rules", () => {
+    const rules = styleRules(parseCssRules(datumCss()));
+    const drawn = rules.findIndex(
+      (rule) =>
+        rule.selectorText.startsWith(".datum-form__control--select:where(") &&
+        rule.declarations.some(({ property, value }) => property === "appearance" && value === "none")
+    );
+    expect(drawn).toBeGreaterThan(-1);
+    const { selectorText, declarations: box } = rules[drawn]!;
+    // Everything past the class sits in :where(), so a host's `.datum-form__control--select { … }` wins by order.
+    expect(selectorText.match(/^\.datum-form__control--select:where\((.*)\)$/)?.[1]).toBeDefined();
+    expect(box.find(({ property }) => property === "background-image")?.value).toContain("currentColor");
+    expect(box.some(({ property }) => property === "padding-inline-end")).toBe(true);
+    // A later shorthand of the sheet's own at that specificity would take the arrow or its room away.
+    const drawnOver = rules
+      .slice(drawn + 1)
+      .filter((rule) => /control--select|language-switcher-select/.test(rule.selectorText))
+      .flatMap((rule) => rule.declarations.map(({ property }) => property))
+      .filter((property) => /^(?:background|padding)$/.test(property));
+    expect(drawnOver).toEqual([]);
+
+    const select = (markup: string): Element => {
+      const at = document.createElement("div");
+      at.innerHTML = markup;
+      return at.querySelector(".datum-form__control--select")!;
+    };
+    const own = 'class="datum-form__control datum-form__control--select"';
+    expect(select(`<select ${own}></select>`).matches(selectorText)).toBe(true);
+    // The language switcher's select is one of them; a drawn face's has its glyph already, a list box takes no arrow.
+    expect(
+      select(`<select class="datum-form__language-switcher-select datum-form__control--select"></select>`).matches(
+        selectorText
+      )
+    ).toBe(true);
+    expect(select(`<span class="datum-form__select-face"><select ${own}></select></span>`).matches(selectorText)).toBe(
+      false
+    );
+    expect(select(`<select multiple ${own}></select>`).matches(selectorText)).toBe(false);
+    expect(select(`<button ${own}></button>`).matches(selectorText)).toBe(false);
+  });
+
+  it("points a native select's arrow at the other edge right to left, and gives the browser's back in forced colours", () => {
+    const of = (text: string): string[] =>
+      styleRules(parseCssRules(text))
+        .filter((rule) => rule.selectorText.startsWith(".datum-form__control--select:where(select"))
+        .map((rule) => `${rule.selectorText} ${rule.body}`);
+    expect(of(DATUM_STYLES).some((rule) => rule.includes(":dir(rtl)") && rule.includes("background-position"))).toBe(
+      true
+    );
+    const forced = DATUM_STYLES.split("@media (forced-colors: active)").slice(1);
+    expect(
+      forced.some((text) =>
+        of(text.slice(text.indexOf("{") + 1))[0]?.includes("appearance: auto; background-image: none")
+      )
+    ).toBe(true);
+  });
+
   it("styles the marks the renderer's modules find, next to the classes the old tooltip carried", () => {
     expect(DATUM_STYLES).toContain("[data-tooltip-mark]");
     expect(DATUM_STYLES).toContain("[data-tooltip-text]");

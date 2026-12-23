@@ -61,7 +61,6 @@ export class RuntimeReports {
    */
   private lastWrite: { interim: boolean; before: Map<string, unknown> } | undefined;
   private unsub: Array<() => void> = [];
-  private autosaveTimer: ReturnType<typeof setTimeout> | undefined;
 
   private readonly drafts: DraftWrites;
 
@@ -179,7 +178,7 @@ export class RuntimeReports {
       off();
     }
     this.unsub = [];
-    this.cancelAutosave();
+    this.drafts.cancelAutosave();
     // Dropped, not reported: the runtime these belong to is going (a rebuild discards its
     // values), the way the autosave above is dropped.
     for (const path of [...this.pendingChanges.keys()]) {
@@ -269,17 +268,9 @@ export class RuntimeReports {
 
   private scheduleAutosave(runtime: FormRuntime): void {
     const draft = this.host.draft();
-    if (!draft) {
-      return;
+    if (draft) {
+      this.drafts.autosaveAfter(AUTOSAVE_DEBOUNCE_MS, runtime, draft.store, draft.key);
     }
-    clearTimeout(this.autosaveTimer);
-    this.autosaveTimer = setTimeout(() => this.drafts.autosave(runtime, draft.store, draft.key), AUTOSAVE_DEBOUNCE_MS);
-  }
-
-  /** Drops the autosave the last write armed, so it does not save over what was done since. */
-  private cancelAutosave(): void {
-    clearTimeout(this.autosaveTimer);
-    this.autosaveTimer = undefined;
   }
 
   /** Saves the draft now, not after the typing debounce: a page change is where a person leaves off. */
@@ -303,13 +294,13 @@ export class RuntimeReports {
    * not two, and what is still being typed reported.
    */
   private beforeSave(runtime: FormRuntime): void {
-    this.cancelAutosave();
+    this.drafts.cancelAutosave();
     this.flushPendingChanges(runtime);
   }
 
   /** Removes the draft and keeps it so: neither the autosave the last write armed nor a save still out puts it back. */
   public clearDraftOf(store: DraftStore, key: string): Promise<void> {
-    this.cancelAutosave();
+    this.drafts.cancelAutosave();
     return this.drafts.clear(store, key);
   }
 }

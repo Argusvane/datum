@@ -182,6 +182,22 @@ release across npm, Maven Central and PyPI. 0.1.0, 0.2.0, 0.3.0, 0.4.0 and 0.5.0
   such a rule too; it called the form clean.
 - Builder: duplicating a group that holds a grid and its total gives a copy that adds up its own rows. The copy's
   `pluck` named the original's column, so its total was always 0.
+- Form: with a `draft` key, the last words typed before the person follows a link, reloads or closes the tab are saved.
+  Everything typed since the last pause of 300 ms was lost, in the browser's storage and on a server. An autosave that
+  `clearDraft()` cancelled is not sent as the page is left. The save can overtake an earlier one still on its way, so a
+  server should keep the draft with the later `updatedAt` (see Drafts in the docs).
+- Form: in Safari, a dropdown of Datum's own look, the language switcher's too, is as tall as the text boxes and has their
+  corners and padding (it was 22 px high, under the 24 px a target needs). Its arrow is now drawn by Datum in every
+  browser, in the text's colour; in forced colours the browser's own is kept. A rule of yours on any class of the
+  dropdown (`.datum-form__control`, `.datum-form__control--box` or `.datum-form__control--select`) can now affect the
+  arrow. One that sets `background` removes it: set `background-color` instead. One that sets `padding` removes the
+  room kept for it, so long text runs under it: set `padding-block` and `padding-inline-start` instead. The
+  `color-input-bg` and `control-padding` tokens keep both.
+- Print: tables print in the print theme's text size and line height, as in the document `datum-print` hands a host. They
+  printed at the browser's own. The rows of a printed data grid are about 13% taller, so page breaks can move.
+- Form: moving between steps no longer scrolls smoothly for a person who asked for reduced motion.
+- Docs: the security header pages name `frame-src blob:`, which the builder's PDF preview needs. Under the policies they
+  gave, the preview was an empty panel.
 
 ### Security
 

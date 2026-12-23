@@ -192,7 +192,8 @@ function stillDrawing(box: HTMLElement): boolean {
   );
 }
 
-function reducedMotion(): boolean {
+/** Whether the person asked for less motion (or nothing can say): a scroll then jumps. */
+export function reducedMotion(): boolean {
   try {
     return typeof matchMedia === "function" ? matchMedia("(prefers-reduced-motion: reduce)").matches : true;
   } catch {

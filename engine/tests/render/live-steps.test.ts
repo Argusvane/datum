@@ -320,6 +320,42 @@ describe("live steps: a runtime that navigates", () => {
     expect(runtime.state().navigation.currentStepId).not.toBe("where");
   });
 
+  it.each([
+    [true, "auto"],
+    [false, "smooth"]
+  ] as const)(
+    "scrolls to the new step's heading as the person's motion preference says (reduced: %s)",
+    async (reduce, behavior) => {
+      quiet();
+      const proto = Element.prototype as { scrollIntoView?: (options?: ScrollIntoViewOptions) => void };
+      const real = proto.scrollIntoView;
+      const scrolled: Array<ScrollIntoViewOptions | undefined> = [];
+      proto.scrollIntoView = (options) => {
+        scrolled.push(options);
+      };
+      vi.stubGlobal("matchMedia", (query: string) => ({
+        matches: reduce && query.includes("prefers-reduced-motion"),
+        addEventListener: () => undefined,
+        removeEventListener: () => undefined
+      }));
+      try {
+        const { root, form } = await mounted(steppedForm());
+        type(input(root, "name"), "Ada");
+        await settled(form);
+        click(root, ".next");
+        await until(form, () => shown(root)[0] === "where" && scrolled.length > 0);
+        expect(scrolled).toEqual([{ block: "start", behavior }]);
+      } finally {
+        vi.unstubAllGlobals();
+        if (real) {
+          proto.scrollIntoView = real;
+        } else {
+          delete proto.scrollIntoView;
+        }
+      }
+    }
+  );
+
   it("opens the next step when the step is clean, records the step as completed, and focuses the new step's heading", async () => {
     quiet();
     const { root, form, runtime } = await mounted(steppedForm());

@@ -25,17 +25,17 @@
       },
       "default@1024": {
         "width": 1024,
-        "height": 2285,
-        "dhash": "e00080208020c020a0006000600080607800c0008020c0808030c160c000ab6e",
-        "grid": "5+Lp6v/////////////////////9/f399fX2+/v7+/v7+/v7+/v7+v//////////5fr9/f39/f39/f39/fvl7P//////////+///////////////////+///////////5OXr////////////////////////////+fn6+/v7+/v7+/v7+/v7/f//////////+/v6+vz/////////////////////////8O/39vn+////////////////////////7er8/v7/////////////////////////8PH+////////////////////////////8/f6+vr6+vr6+vr6+vr6+v//////////7/X5+fn5+fn5+fn5+fn5+///////////09fY5f//////////////////////////9O7+////////////////////////////5fT7////////////////////////////7/n5+fn5+fn5+fn5+fn5+///////////0e///////////////f7/////////////8vHy8/Pz8/Pz8/Pz8/Pz8/Pz8/Pz8/Pz+P///////////////////f3////////8+fv7/P39/f39/f39/f39/f39/f39/f391Nzl5+fn5+fn5+fo7e3x8vLy8vLy8vLy6/T8////////////////////////////2uL7////////////////////////////hqOVgpCogqWNjaa+hoXK3uFuY9L6////",
-        "sha256": "558b0b408a838dc728000a4baf04d2f4cd9d9bd104b9377b023e6f8c73e889f5"
+        "height": 2286,
+        "dhash": "e00080208020c020a0006000600080607800c0008020c0808010c160c000ab4e",
+        "grid": "5uHo6f/////////////////////9/f399fb2+vr6+vr6+vr6+vr6+v//////////5Pr9/f39/f39/f39/fvl7P//////////+///////////////////+///////////5OXr////////////////////////////+Pj5+vr6+vr6+vr6+vr6/P//////////+vr6+vz/////////////////////////8e/39fn+////////////////////////7ur8/v7/////////////////////////8PH+////////////////////////////8/f6+vr6+vr6+vr6+vr6+v//////////7/b6+vr6+vr6+vr6+vr6+///////////0tbY5P//////////////////////////9O3+////////////////////////////5fX9////////////////////////////7/n5+fn5+fn5+fn5+fn5+///////////0e///////////////f7/////////////8vHy8/Pz8/Pz8/Pz8/Pz8/Pz8/Pz8/Pz+P///////////////////f3////////8+Pv7/P39/f39/f39/f39/f39/f39/f3909zm6Ojo6Ojo6Ojp7O3x8/Pz8/Pz8/Pz7PT7////////////////////////////2uH7////////////////////////////iaWXg5Kqg6ePj6i/iIfL3+FwZdP6////",
+        "sha256": "16f8d71c31365cb465366eeb1b2ea788353d46b0a65194ecc850e28635e800d3"
       },
       "invalid@360": {
         "width": 360,
-        "height": 2584,
-        "dhash": "37018000a000e400da4015802700e0003020e000e00000013600e000e00063a0",
-        "grid": "+Pz8/fb0+vz99P7/////////////////7+3t7e3t7e3t7e3t7e3t7e3t7e3t7e3v7Ovr6+vr6+vr6+vr6+vr6+vr6+vr6+vr8fHx+Pj4+Pj4+Pj4+Pj4+Pj4+Pju8fHx9f/////////////////////////////39Pf39/f39/f39/f39/f39/f39/f39/f0qr///7CmqvnpntX/////////////////6eDi3uDg9Njh2N3e1Pn/////////////8O/T5e7/////////////////////////8fj/////////////////////////////8fb/////+///////////////////////8vPz8/Pz8/Pz8/Pz8/Pz8/Pz8/Pz8/PywdHhzNbS3dLM1tjr2s/Z5///////////QUFBQUFBQUH/////////////////////9f/////////////////////////////37ff49///////////////////////////zOPg////////////////////////////5+7r7e3u7u7u7u7u7u7u7u7u7u7u7u7o+/n5+fn9////////////////////////9f/////////////////////////////3yNjNzur/////////////////////////25mYmJi8+///////////////////////gWVnYFveyWFkYGJZZVrH211oYl5Xvv//69/X2Ov6iiMrMTIo++Ta9///////////",
-        "sha256": "d7d3e0554a1e4b72ab80f2d91bdde13b9ee0ee9019e07a99b9e3f747674d7b8d"
+        "height": 2585,
+        "dhash": "27018000a000e400da401d802700e0003020e000e00000003600e000e00061a0",
+        "grid": "9fr5+vHw9/r77/7/////////////////7+vr6+vr6+vr6+vr6+vr6+vr6+vr6+vu8PT09PT09fX09PX19fX19fX19fX19fXx+Pn5/f39/f39/f39/f39/f39/f33+fn49f/////////////////////////////39/7+/v7+/v7+/v7+/v7+/v7+/v7+/v74yMX//8S2uPvqr9n/////////////////6NfR0tPR9MfUycfLvfT/////////////7/Hh6/H/////////////////////////9/r7+/r/////////////////////////6evu8/Pv7vX/////////////////////8/f39/f39/f39/f39/f39/f39/f39/f0z9nl2tvY4dzU4eDw4Nbg7f//////////QUFBQUFBQUH/////////////////////9f/////////////////////////////33Ovw6v//////////////////////////3ubm////////////////////////////5N3V3ODe5u7u7u7u7u7u7u7u7u7u7u7o+/n5+fn9////////////////////////9f/////////////////////////////309/Y1e//////////////////////////3rKysrLF/P//////////////////////fl5fW1nex11dWltWXljG2llgWldTvf//69/a2uv6kSIoLi4v++nh+f//////////",
+        "sha256": "be5651fffae518e193bb76ec5a43e51870e4863241ffb3e5a9b3321cccb88007"
       },
       "invalid@1024": {
         "width": 1024,
@@ -53,10 +53,10 @@
       },
       "readonly@1024": {
         "width": 1024,
-        "height": 2362,
-        "dhash": "e0008020c0206000e000c000c0206020c000802080808030801080308020ab6e",
-        "grid": "6OTr6v/////////////////////9/f399PT3+/v7+/v7+/v7+/v7+v//////////5/n8/Pz8/Pz8/Pz8/Pro7///////////9ff4/Pz8/Pz8/Pz8/Pz8+///////////7vP6+vr6+vr6+vr6+vr69///////////7/L17v3/////////////////////////6/Ly+P//////////////////////////9fH4+fz/////////////////////////9fj7/f//////////////////////////8vb6/Pz8/Pz8/Pz8/Pz8/P//////////3PP+/v7+/v7+/v7+/v7+/v//////////yczP3f7+/v7+/v7+/v7+/v//////////+PP+////////////////////////////5vX+/v7+/v7+/v7+/v7+/v//////////7/v7+/v7+/v7+/v7+/v7+///////////3/3+/v7+/v7+/v796Pj+/v7+/v7+/v792tPt8/Pz8/Pz8/Pz8/Pz8/Pz8/Pz8/Px8fL09PT09PT09PT09PT09Pf39/f39/f28PT7/Pz8/Pz8/Pz8/Pz8/P7////////84uz29vb29vb29vb29vb29vb29vb29vbz4u77/Pz8/Pz8/Pz8/Pz8/P39/f39/f385vT8////////////////////////////7fb8/Pz8/Pz8/Pz8/Pz8/P//////////xdPMw8nWw9TJydTgxcXm7vC7ten8////",
-        "sha256": "70141e32b3cff53d89670b3254f41cd4be43a438416f4aab94e6a7daffc09e75"
+        "height": 2363,
+        "dhash": "e0008020c0206000a000c000c060e060c000802080c08030803080308020ab6e",
+        "grid": "5+Pq6v/////////////////////9/f399PX3+/v7+/v7+/v7+/v7+v//////////5/n8/Pz8/Pz8/Pz8/Pro7///////////9ff4/Pz8/Pz8/Pz8/Pz8+///////////7PT6+/v7+/v7+/v7+/v6+P//////////7/L07f3/////////////////////////6vHy+P//////////////////////////9fL4+fz/////////////////////////9fj7/f//////////////////////////8fX5/Pz8/Pz8/Pz8/Pz8/P//////////3PL+/v7+/v7+/v7+/v7+/v//////////zNDT3/7+/v7+/v7+/v7+/v//////////+PT+////////////////////////////5vb+/v7+/v7+/v7+/v7+/v//////////7vr6+vr6+vr6+vr6+vr6/P//////////3v3+/v7+/v7+/v795/f+/v7+/v7+/v792dPu8/Pz8/Pz8/Pz8/Pz8/Pz8/Pz8/Px8fL09PT09PT09PT09PT09Pf39/f39/f28fT7/Pz8/Pz8/Pz8/Pz8+/7////////84uv29vb29vb29vb29vb29vb29vb29vbz4e37/Pz8/Pz8/Pz8/Pz8/P39/f39/f385fT8////////////////////////////7vb8/Pz8/Pz8/Pz8/Pz8/P//////////xtTNxMrXxNXKytXhxsbm7/C7t+n8////",
+        "sha256": "dd4efe2334d88307b2e8b4fa1ef79988961184b46289a700ab0b56c6788c49ba"
       },
       "fr-CA@360": {
         "width": 360,
@@ -83,17 +83,17 @@
       },
       "default@1024": {
         "width": 1024,
-        "height": 2285,
-        "dhash": "0000004000000000c000000000000000000000000000008180000000000054a0",
-        "grid": "LTMrKhYWFhYWFhYWFhYWFhYWFhYWGBgYJSUjISEhISEhISEhISEhHBYWFhYWFhYWSyclJSUlJSUlJSUlJSdMOBYWFhYWFhYWJiQkJCQkJCQkJCQkJCQkIBYWFhYWFhYWLCwmFhYWFhYWFhYWFhYWFhYWFhYWFhYWGxsaGhoaGhoaGhoaGhoaFxYWFhYWFhYWJSIgJh0WFhYWFhYWFhYWFhYWFhYWFhYWJSccHhsWFhYWFhYWFhYWFhYWFhYWFhYWLSsYFxYWFhYWFhYWFhYWFhYWFhYWFhYWKyQWFhYWFhYWFhYWFhYWFhYWFhYWFhYWJCMhISEhISEhISEhISEhHBYWFhYWFhYWJR8cHBwcHBwcHBwcHBwcGBYWFhYWFhYWPz07LxYWFhYWFhYWFhYWFhYWFhYWFhYWICgWFhYWFhYWFhYWFhYWFhYWFhYWFhYWLR4WFhYWFhYWFhYWFhYWFhYWFhYWFhYWJx4eHh4eHh4eHh4eHh4eGRYWFhYWFhYWRSYWFhYWFhYWFhYWFxYWFhYWFhYWFhYWHyEfHx8fHx8fHx8fHx8fHx8fHx8fHx8eJSQkJCQkJCQkJCQkJCQkIyEgICAgICAhGxkXFhYWFhYWFhYWFhYWFhYWFhYWFhYWNzMoJycnJycnJycmJSIeHh4eHh4eHh4eKh8YFhYWFhYWFhYWFhYWFhYWFhYWFhYWNi4YFhYWFhYWFhYWFhYWFhYWFhYWFhYWdV9xhnhQZ1JvcGRMfoBDTDg4QCMZFhYW",
-        "sha256": "d65c0843735375507eda7bd87468590c1e018e8dc50407a909284a5ac8903fc4"
+        "height": 2286,
+        "dhash": "0000004000000040c000000000000000000000000000008000000000000054a0",
+        "grid": "LjQsKxYWFhYWFhYWFhYWFhYWFhYXGBgYJCUjISEhISEhISEhISEhHBYWFhYWFhYWTCclJSUlJSUlJSUlJSZNOBYWFhYWFhYWJiQkJCQkJCQkJCQkJCQkIBYWFhYWFhYWLCwmFhYWFhYWFhYWFhYWFhYWFhYWFhYWHBsbGxsbGxsbGxsbGxsbFxYWFhYWFhYWJSIgJh0WFhYWFhYWFhYWFhYWFhYWFhYWJCcdHhsWFhYWFhYWFhYWFhYWFhYWFhYWLSoYFxYWFhYWFhYWFhYWFhYWFhYWFhYWKiQWFhYWFhYWFhYWFhYWFhYWFhYWFhYWJCIhISEhISEhISEhISEhHBYWFhYWFhYWJR8cHBwcHBwcHBwcHBwcGBYWFhYWFhYWQD08LxYWFhYWFhYWFhYWFhYWFhYWFhYWICgWFhYWFhYWFhYWFhYWFhYWFhYWFhYWLR4WFhYWFhYWFhYWFhYWFhYWFhYWFhYWJh4eHh4eHh4eHh4eHh4eGRYWFhYWFhYWRSYWFhYWFhYWFhYWFxYWFhYWFhYWFhYWICIgICAgICAgICAgICAgICAgICAgICAeJiQkJCQkJCQkJCQkJCQkIyEgICAgICAhHBkXFhYWFhYWFhYWFhYWFhYWFhYWFhYWOTQoJycnJycnJyclJSIeHR0dHR0dHR0dKh8YFhYWFhYWFhYWFhYWFhYWFhYWFhYWNS4YFhYWFhYWFhYWFhYWFhYWFhYWFhYWdF5vhHZPZlBubmJKfH5CSzg4PyMZFhYW",
+        "sha256": "bbf6a90834e84972f5b6edb8ea68eb0a793250ba731a264b796a97175adf29fe"
       },
       "invalid@360": {
         "width": 360,
-        "height": 2584,
-        "dhash": "c8000001400000002400620058000000c000000000008000c800000000008800",
-        "grid": "HBgYGB8gGhgXIRYWFhYWFhYWFhYWFhYWHB4eHh4eHh4eHh4eHh4eHh4eHh4eHh4cKSwsLCwsLCwsLCwsLCwsLCwsLCwsLCwpKi8nICAgICAgICAgICAgICAgICAtLy8rKiQkJCQkJCQkJCQkJCQkJCQkJCQkJCQpJCUlJSUlJSUlJSUlJSUlJSUlJSUlJSUkc1wWFm15cx0tgkcWFhYWFhYWFhYWFhYWMDk5PDo6IUA2QDw6RRwWFhYWFhYWFhYWOCZEMSgWFhYWFhYWFhYWFhYWFhYWFhYWKB0WFhYWFhYWFhYWFhYWFhYWFhYWFhYWIx8WFhYWGRYWFhYWFhYWFhYWFhYWFhYWIyYmJiYmJiYmJiYmJiYmJiYmJiYmJiYkWUg1TzM1MEhNREAsPks9LxYWFhYWFhYWQUFBQUFBQUEWFhYWFhYWFhYWFhYWFhYWKiQkJCQkJCQkJCQkJCQkJCQkJCQkJCQpJx0dHhYWFhYWFhYWFhYWFhYWFhYWFhYWSzQ1FhYWFhYWFhYWFhYWFhYWFhYWFhYWLCkrKSkpKSkpKSkpKSkpKSkpKSkpKSksFxkZGRkWFhYWFhYWFhYWFhYWFhYWFhYWKiQkJCQkJCQkJCQkJCQkJCQkJCQkJCQpTT5HSCsWFhYWFhYWFhYWFhYWFhYWFhYWMWdnZ2dJFxYWFhYWFhYWFhYWFhYWFhYWeZKRlpguQ6GgpKKpoKdGK355fH6CPhYWQFdcXUsdJUFHTEw0FioyGhYWFhYWFhYW",
-        "sha256": "11e15ea754b537fdf98cfca1d3ed2b35db5a69e16606ff182bcce739ee0278f7"
+        "height": 2585,
+        "dhash": "48000001400000002400a20058000000c000000000008000c800000000008880",
+        "grid": "HxsbGiQlHRoaJhYWFhYWFhYWFhYWFhYWHSAgICAgICAgICAgICAgICAgICAgICAdJiUlJiUlJSUlJSUlJSUlJSUlJSUlJSUlISIeGhoaGhoaGhoaGhoaGhoaGhoiIiIhKiQkJCQkJCQkJCQkJCQkJCQkJCQkJCQpJCAgICAgICAgICAgICAgICAgICAgICAjU1YWFlhnZBsrcEAWFhYWFhYWFhYWFhYWMUFGRUVGIlREUFVRXiEWFhYWFhYWFhYWOCU1KyYWFhYWFhYWFhYWFhYWFhYWFhYWIRsaGhoWFhYWFhYWFhYWFhYWFhYWFhYWLCsoIyMmKCAWFhYWFhYWFhYWFhYWFhYWJiUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlSj8xPzAxLT1FODgnOUM2KhYWFhYWFhYWQUFBQUFBQUEWFhYWFhYWFhYWFhYWFhYWKiQkJCQkJCQkJCQkJCQkJCQkJCQkJCQpOSsmLhYWFhYWFhYWFhYWFhYWFhYWFhYWODEwFhYWFhYWFhYWFhYWFhYWFhYWFhYWLzpBOjY4MCkpKSkpKSkpKSkpKSkpKSksGBkZGRkXFhYWFhYWFhYWFhYWFhYWFhYWKiQkJCQkJCQkJCQkJCQkJCQkJCQkJCQpQzc9QiYWFhYWFhYWFhYWFhYWFhYWFhYWL1NTU1NDFxYWFhYWFhYWFhYWFhYWFhYWe5iXmpsvRqWmqKespqlHLIB+gIOFPxYWPlZaW0scJEBFSkozFiYsGhYWFhYWFhYW",
+        "sha256": "adcd47634e6bf22ffb354a3faf912f74df511dcb0ec56d20191f4ffa27f20014"
       },
       "invalid@1024": {
         "width": 1024,
@@ -111,10 +111,10 @@
       },
       "readonly@1024": {
         "width": 1024,
-        "height": 2362,
-        "dhash": "000000c0000080000000000000000000000000000081000000000001000044a0",
-        "grid": "LDEpKhYWFhYWFhYWFhYWFhYWFhYXGRkYJCUjICAgICAgICAgICAgHBYWFhYWFhYWRCYjIyMjIyMjIyMjIyREMhYWFhYWFhYWJCMiHx8fHx8fHx8fHx8fGxYWFhYWFhYWLSkiIiIiIiIiIiIiIiIiHxYWFhYWFhYWKiUiLBkWFhYWFhYWFhYWFhYWFhYWFhYWKCMiHBYWFhYWFhYWFhYWFhYWFhYWFhYWISIbGhcWFhYWFhYWFhYWFhYWFhYWFhYWIRwZFxYWFhYWFhYWFhYWFhYWFhYWFhYWIiAdGxsbGxsbGxsbGxsbGBYWFhYWFhYWOyQYGBgYGBgYGBgYGBgYFhYWFhYWFhYWSUZDNhYWFhYWFhYWFhYWFhYWFhYWFhYWHCIWFhYWFhYWFhYWFhYWFhYWFhYWFhYWLyAXFxcXFxcXFxcXFxcXFhYWFhYWFhYWKB0dHR0dHR0dHR0dHR0dGRYWFhYWFhYWOBoZGRkZGRkZGRkYLh8ZGRkZGRkZGRkZPUUqJiYmJiYmJiYmJiYmJiYmJiYmJiYmJickJCQkJCQkJCQkJCQkJCIhISEhISEhLCskJCQkJCQkJCQkJCQkIyAgICAgICAhNS0kJCQkJCQkJCQkJCQkJCQkJCQkJCQlNCkcGxsbGxsbGxsbGxsbGxoaGhoaGhoaLyAYFhYWFhYWFhYWFhYWFhYWFhYWFhYWKSAaGhoaGhoaGhoaGhoaGBYWFhYWFhYWQjdASUMwOjA/PjkuRkYqLyQkKBsXFhYW",
-        "sha256": "c531ab3365701505cf5d61403ae7810e1cc9196d07e37aebb18cf59a0dffbecb"
+        "height": 2363,
+        "dhash": "000000c0000080000000000000000000000000000081000000000000000044a0",
+        "grid": "LTIqKxYWFhYWFhYWFhYWFhYWFhYXGBgYJCUjISEhISEhISEhISEhHBYWFhYWFhYWRSYjIyMjIyMjIyMjIyREMxYWFhYWFhYWIyMiHx8fHx8fHx8fHx8fGxYWFhYWFhYWLyghISEhISEhISEhISEhIBYWFhYWFhYWKyUiLBkWFhYWFhYWFhYWFhYWFhYWFhYWKSMiHBYWFhYWFhYWFhYWFhYWFhYWFhYWICEaGhcWFhYWFhYWFhYWFhYWFhYWFhYWIRwZFxYWFhYWFhYWFhYWFhYWFhYWFhYWIx8dGxsbGxsbGxsbGxsbGBYWFhYWFhYWOyQYGBgYGBgYGBgYGBgYFhYWFhYWFhYWRkNAMxYWFhYWFhYWFhYWFhYWFhYWFhYWHCEWFhYWFhYWFhYWFhYWFhYWFhYWFhYWLh8XFxcXFxcXFxcXFxcXFhYWFhYWFhYWKR0dHR0dHR0dHR0dHR0dGRYWFhYWFhYWORoZGRkZGRkZGRkYLx8ZGRkZGRkZGRkZPUUqJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiclJSUlJSUlJSUlJSUlJCIhISEhISEhLCskIyMjIyMjIyMjIyMjIyAgICAgICAhNi4kJCQkJCQkJCQkJCQkJCQkJCQkJCQlNSkbGxsbGxsbGxsbGxsbGxkZGRkZGRkZMCAYFhYWFhYWFhYWFhYWFhYWFhYWFhYWKCAbGxsbGxsbGxsbGxsbGBYWFhYWFhYWQDc/SEIvOTA9PTgtREUpLiQkKBsXFhYW",
+        "sha256": "2e814602cb56c63271f06c26ff1c2fb46de285a00ace03d2cf8b6ac3a1666073"
       },
       "fr-CA@360": {
         "width": 360,

@@ -5,7 +5,7 @@ import type { ComponentNode, FormDefinition } from "../../form-engine/core/schem
 import { SubmissionModeRegistry } from "../../form-engine/core/submission/submission-modes.js";
 import { ValidationPipeline } from "../../form-engine/validation/core/validation-pipeline.js";
 import { FormRuntime } from "../../form-engine/runtime/browser/form-runtime.js";
-import { PRINT_FRAME_ATTR } from "../../form-engine/render/web-component/print-frame.js";
+import { PRINT_FRAME_ATTR, writePrintDocument } from "../../form-engine/render/web-component/print-frame.js";
 import {
   DATUM_FORM_RENDERER_TAG,
   defineDatumFormRendererElement,
@@ -28,6 +28,22 @@ afterEach(() => {
 const frames = (): HTMLIFrameElement[] => [
   ...document.querySelectorAll<HTMLIFrameElement>(`iframe[${PRINT_FRAME_ATTR}]`)
 ];
+
+it("writes the print document into a standards-mode frame", () => {
+  const frame = document.createElement("iframe");
+  document.body.append(frame);
+  const doc = frame.contentDocument!;
+  for (const text of ["one", "two"]) {
+    writePrintDocument(
+      doc,
+      frame.contentWindow!,
+      `<!doctype html><html lang="en"><head><title>T</title></head><body><p>${text}</p></body></html>`,
+      document
+    );
+    expect(doc.compatMode).toBe("CSS1Compat");
+    expect([doc.querySelectorAll("html, head, body").length, doc.title, doc.body.textContent]).toEqual([3, "T", text]);
+  }
+});
 
 /** A textarea, a file, two tabs and a button: everything the print rendition treats specially. */
 function printForm(locale = "en"): FormDefinition {

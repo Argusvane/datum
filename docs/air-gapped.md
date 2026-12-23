@@ -85,15 +85,17 @@ Content-Security-Policy:
   style-src 'self';
   connect-src 'self';
   font-src 'self';
-  img-src 'self' data:
+  img-src 'self' data:;
+  frame-src blob:
 ```
 
 `'wasm-unsafe-eval'` is needed only where the page runs the validation sandbox
-(`wasm="auto"`). Under this policy, measured in Chromium, the form, the form with its PDF
-module and sandbox, the builder and the form under each of the nine packs all come up. The
-policy refuses an inline style in four of them: the builder, and the GC Design System, Alberta
-and Ontario packs, whose own components add one. The pages come up regardless. Try a policy
-before you set it:
+(`wasm="auto"`), and `frame-src blob:` only where it runs the builder, whose PDF preview is a
+frame of a `blob:` address: without it the preview is an empty panel. Under this policy, measured
+in Chromium, the form, the form with its PDF module and sandbox, the builder and the form under
+each of the nine packs all come up. The policy refuses an inline style under three packs, the GC
+Design System, Alberta and Ontario, whose own components add one. The pages come up regardless.
+Try a policy before you set it:
 
 ```
 npm run offline:check -- --csp "default-src 'self'; script-src 'self'; style-src 'self'"

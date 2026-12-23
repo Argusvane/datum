@@ -10,11 +10,12 @@ import { PRINT_TRUSTED_TYPES_POLICY } from "./print-policy.js";
  * (`script-src 'none'`).
  *
  * The frame holds under a strict host policy:
- * - The document is parsed off to one side (`DOMParser`) and its nodes brought into the frame, so
- *   nothing is written through `document.write`. Under Trusted Types
- *   (`require-trusted-types-for 'script'`) the parse goes through a policy named `datum-print`,
- *   which a host allows beside lit-html's: `trusted-types lit-html datum-print`. Its one input is
- *   the print document, whose every value the `printHtml` tag escaped.
+ * - The document is parsed off to one side (`DOMParser`) and its nodes brought into the frame.
+ *   `document.write` writes the doctype alone, which no other call can give a document: without it
+ *   the frame is in quirks mode, where a table inherits neither text size nor line height. Under
+ *   Trusted Types (`require-trusted-types-for 'script'`) both go through a policy named
+ *   `datum-print`, which a host allows beside lit-html's: `trusted-types lit-html datum-print`. Its
+ *   inputs are the doctype and the print document, whose every value the `printHtml` tag escaped.
  * - The document's `<style>` sheets are applied as constructed sheets (`adoptedStyleSheets`), which
  *   a `style-src` without `'unsafe-inline'` allows, as it allows the live form's; the host's own
  *   stylesheet links load under its `style-src` as on the page.
@@ -119,7 +120,7 @@ function printPolicy(win: Window): TrustedHtmlPolicy | null {
   }
   let policy: TrustedHtmlPolicy | null;
   try {
-    // The input is the print document: static markup whose every value `printHtml` escaped.
+    // The input is the doctype or the print document: static markup whose every value `printHtml` escaped.
     policy = factory.createPolicy(PRINT_TRUSTED_TYPES_POLICY, { createHTML: (input) => input });
   } catch {
     // The page's `trusted-types` directive does not name it: a page that enforces them refuses the parse below.
@@ -232,7 +233,7 @@ function copyAttributes(from: Element, to: Element): void {
 }
 
 /**
- * Puts the print document into the frame without an HTML sink in the frame: parsed off to one
+ * Puts the print document into the frame, whose own HTML sink takes the doctype alone: parsed off to one
  * side, its policy meta first (so nothing after it runs a handler), then the other head nodes,
  * the sheets as constructed ones (as `<style>` only where a browser has no `adoptedStyleSheets`),
  * and the body. Exported for a frame of the caller's own that shows the document on screen (the
@@ -248,8 +249,11 @@ export function writePrintDocument(
 ): void {
   const parsed = parsePrintDocument(html, hostDocument);
   prepare?.(parsed);
-  // A fresh, empty document in the same frame (the Document and its window stay): no write needed.
+  // A fresh, empty document in the same frame (the Document and its window stay), in standards mode.
+  const doctype = "<!doctype html>";
+  const policy = hostDocument.defaultView && printPolicy(hostDocument.defaultView);
   doc.open();
+  doc.write((policy ? policy.createHTML(doctype) : doctype) as string);
   doc.close();
   // Some engines leave the closed document without its elements (jsdom); others parse html, head and body.
   const root = (doc.documentElement as HTMLElement | null) ?? doc.appendChild(doc.createElement("html"));
