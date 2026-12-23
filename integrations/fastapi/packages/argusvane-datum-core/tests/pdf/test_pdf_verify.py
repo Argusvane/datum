@@ -45,6 +45,7 @@ from tsa_support import make_authority
 from datum_core.pdf import PdfTrustPolicy, PdfVerifyReport
 from datum_core.pdf.outcomes import NotAPdf, Unreadable, Verified
 from datum_core.pdf.protocols import PdfValidationTime
+from datum_core.pdf.verify import LaterRevisions, RevisionChange
 from datum_core.submissions import Throttled, TooLarge, Unavailable
 from datum_core.testing.tsa_pki import (
     EXPIRED_LEAF_SIGNED_AT,
@@ -198,6 +199,24 @@ def test_ecdsa_values_over_sha384_and_sha512_are_checked_too(pki: DocumentPki, h
         good = first(rig, signature_report(pki.ec, to_be_verified=tbv, signature=value, algorithm_oid=oid))
         bad = first(rig, signature_report(pki.ec, to_be_verified=tbv, signature=other, algorithm_oid=oid))
     assert (good.value, bad.value) == ("valid", "invalid")
+
+
+def test_an_rsa_value_labelled_rsa_encryption_is_checked_over_sha256(pki: DocumentPki) -> None:
+    """rsaEncryption names no digest (RFC 3370 section 3.2); it is what `openssl cms` writes."""
+    rsa_encryption, tbv = "1.2.840.113549.1.1.1", b"signed attributes of openssl cms"
+    value = rsa_sign(pki.signer.key, tbv, "sha256")
+    other = rsa_sign(pki.signer.key, tbv + b"!", "sha256")
+    with started_pdf(pdf_trust_policy=policy(pki)) as rig:
+        good = first(
+            rig, signature_report(pki.signer, to_be_verified=tbv, signature=value, algorithm_oid=rsa_encryption)
+        )
+        bad = first(
+            rig, signature_report(pki.signer, to_be_verified=tbv, signature=other, algorithm_oid=rsa_encryption)
+        )
+        over_ec = first(rig, signature_report(pki.ec, algorithm_oid=rsa_encryption))
+    assert (good.value, good.intact, good.trust) == ("valid", True, "trusted")
+    assert (bad.value, bad.intact, bad.trust) == ("invalid", False, "unknown")
+    assert (over_ec.value, over_ec.intact) == ("unchecked", False)
 
 
 def test_a_value_the_host_cannot_check_is_unchecked_and_never_intact(pki: DocumentPki) -> None:
@@ -366,6 +385,124 @@ def test_every_relied_on_entry_is_checked_not_just_the_first(pki: DocumentPki) -
         report = verified(rig, certifying, good, bad)
     assert report.signatures[0].intact is False
     assert report.signatures[1].intact is True
+
+
+# -- what followed -----------------------------------------------------------------------------------------------------
+def state_of(pki: DocumentPki, report: dict[str, Any], *others: dict[str, Any]) -> Any:
+    with started_pdf(pdf_trust_policy=policy(pki)) as rig:
+        return verified(rig, report, *others).signatures[0]
+
+
+def test_what_followed_a_co_signed_approval_signature_is_told_though_it_reads_not_intact(pki: DocumentPki) -> None:
+    """The client can tell a file signed twice from a broken one: the facts hold, and `later_revisions` says why."""
+    later = later_revisions(permitted=None)
+    later["changes"] = [{"ref": "9 0 R", "kind": "signature-field", "detail": "Signature2"}, {"ref": "x"}, "no change"]
+    verdict = state_of(pki, signature_report(pki.signer, covers_document=False, later_revisions=later))
+    assert (verdict.value, verdict.digest_matches, verdict.certificate_matches) == ("valid", True, True)
+    assert (verdict.intact, verdict.trust) == (False, "unknown")
+    assert verdict.certification_state is None, "an approval signature certifies nothing"
+    assert verdict.later_revisions == LaterRevisions(
+        revisions=1,
+        changes=(RevisionChange("9 0 R", "signature-field", "Signature2"),),
+        permitted=None,
+        relied_on_signatures=(),
+    )
+
+
+@pytest.mark.parametrize("record", [None, [], {"changes": []}, {"revisions": "1"}, {"revisions": True}])
+def test_later_revisions_that_cannot_be_read_are_none_and_the_certification_changed(
+    pki: DocumentPki, record: object
+) -> None:
+    report = signature_report(pki.signer, covers_document=False, certification="formFilling")
+    report["laterRevisions"] = record
+    verdict = state_of(pki, report)
+    assert (verdict.later_revisions, verdict.certification_state, verdict.intact) == (None, "changed", False)
+
+
+def test_a_signature_over_the_whole_file_has_no_later_revisions_and_keeps_its_certification(pki: DocumentPki) -> None:
+    report = signature_report(pki.signer, certification="noChanges", later_revisions=later_revisions(permitted=True))
+    verdict = state_of(pki, report)
+    assert (verdict.later_revisions, verdict.certification_state) == (None, "kept")
+
+
+@pytest.mark.parametrize(
+    ("certification", "permitted", "state"),
+    [
+        ("noChanges", True, "broken"),  # bytes follow a certification that allows none
+        ("formFilling", True, "allowed"),
+        ("annotations", False, "broken"),
+        ("formFilling", None, "changed"),
+    ],
+)
+def test_a_certification_with_something_after_it_reads_as_the_other_hosts_read_it(
+    pki: DocumentPki, certification: str, permitted: object, state: str
+) -> None:
+    report = signature_report(
+        pki.signer,
+        covers_document=False,
+        certification=certification,
+        later_revisions=later_revisions(permitted=permitted),
+    )
+    assert state_of(pki, report).certification_state == state
+
+
+def test_a_signature_whose_own_dictionary_changed_afterwards_breaks_its_certification(pki: DocumentPki) -> None:
+    rewritten = later_revisions(permitted=True)
+    rewritten["changes"] = [{"ref": "5 0 R", "kind": "signature-dictionary"}]
+    by_kind = signature_report(
+        pki.signer, covers_document=False, certification="formFilling", later_revisions=rewritten
+    )
+    by_entry = signature_report(
+        pki.signer, covers_document=False, certification="formFilling", later_revisions=later_revisions(permitted=True)
+    )
+    by_entry["changedAfter"] = {"reason": "Another reason"}
+    assert [state_of(pki, report).certification_state for report in (by_kind, by_entry)] == ["broken", "broken"]
+
+
+def test_the_certification_is_the_signed_revisions_not_what_a_later_update_says(pki: DocumentPki) -> None:
+    report = signature_report(
+        pki.signer, covers_document=False, certification="annotations", later_revisions=later_revisions(permitted=True)
+    )
+    report["signedRevision"] = {"certification": {"permissions": "noChanges"}}
+    assert state_of(pki, report).certification_state == "broken"
+    report["details"] = "current"  # the signed revision could not be read: the file's own entries are all there is
+    assert state_of(pki, report).certification_state == "allowed"
+
+
+def test_a_certification_is_allowed_only_while_the_later_signature_it_rests_on_holds(pki: DocumentPki) -> None:
+    assert state_of(pki, *relied(pki)).certification_state == "allowed"
+    assert state_of(pki, *relied(pki, second_forged=True)).certification_state == "broken"
+    assert state_of(pki, *relied(pki, second_digest=False)).certification_state == "broken"
+    unmatched = {"field": "Signature2", "byteRange": [0, 10, 40, 51]}
+    assert state_of(pki, *relied(pki, entry=unmatched)).certification_state == "broken"
+    assert state_of(pki, *relied(pki, entry={"field": "Signature2"})).certification_state == "broken"
+
+
+def test_with_no_named_signature_every_one_made_after_the_certification_must_hold(pki: DocumentPki) -> None:
+    unnamed = later_revisions(permitted=True)
+    del unnamed["reliedOnSignatures"]
+    certifying = signature_report(
+        pki.signer,
+        covers_document=False,
+        certification="formFilling",
+        later_revisions=unnamed,
+        byte_range=[0, 10, 20, 30],
+    )
+    after = signature_report(pki.email, field_name="Signature2", byte_range=[0, 50, 60, 9], forge=True)
+    before = signature_report(pki.email, field_name="Signature2", byte_range=[0, 5, 8, 9], forge=True)
+    assert state_of(pki, certifying, after).certification_state == "broken"
+    verdict = state_of(pki, certifying, before)
+    assert verdict.certification_state == "allowed"
+    assert verdict.later_revisions.relied_on_signatures is None
+
+
+def test_a_later_signature_that_was_itself_co_signed_leaves_the_certification_allowed(pki: DocumentPki) -> None:
+    """`certification_state` asks for the digest, the binding and the value of each later signature, no more."""
+    certifying, later = relied(pki)
+    later["coversDocument"] = False
+    later["laterRevisions"] = later_revisions(permitted=None)
+    verdict = state_of(pki, certifying, later)
+    assert (verdict.certification_state, verdict.intact) == ("allowed", False)
 
 
 def test_a_kernel_refusal_of_a_readable_file_is_unreadable_and_nothing_is_reported(pki: DocumentPki) -> None:
