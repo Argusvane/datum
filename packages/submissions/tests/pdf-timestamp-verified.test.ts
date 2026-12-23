@@ -28,8 +28,11 @@ async function keyPair() {
   return { publicKey, sign };
 }
 
-const signerOf = (publicKey: string) => ({
-  certificate: base64(new Uint8Array([1, 2, 3])),
+const SIGNER_CERTIFICATE = base64(new Uint8Array([1, 2, 3]));
+const TSA_CERTIFICATE = base64(new Uint8Array([4, 5, 6]));
+
+const signerOf = (publicKey: string, certificate = SIGNER_CERTIFICATE) => ({
+  certificate,
   publicKey,
   subject: "CN=Signer",
   issuer: "CN=Signer",
@@ -72,7 +75,7 @@ async function reportWith(
       signatureAlgorithm: token.signatureAlgorithm,
       signature: "",
       signatureP1363: tokenSignature,
-      signer: signerOf(tsa.publicKey),
+      signer: signerOf(tsa.publicKey, TSA_CERTIFICATE),
       signerSource: "token",
       messageDigestMatches: true,
       contentTypeMatches: true,
@@ -81,9 +84,12 @@ async function reportWith(
   } as unknown as PdfSignatureReport;
 }
 
-async function inspect(report: PdfSignatureReport) {
+async function inspect(report: PdfSignatureReport, trusted: string[] = [TSA_CERTIFICATE], own?: string) {
   const result = await inspectPdfSignatures(new Uint8Array(), {
     verify: async () => ({ signatures: [report], attachments: [], warnings: [] }),
+    trusted,
+    ...(own !== undefined ? { own } : {}),
+    clock: () => new Date("2026-12-01T00:00:00Z"),
     subtle
   });
   return result.signatures[0]!;
@@ -107,6 +113,44 @@ describe("a timestamp token's time", () => {
     expect(genuine.checks.timestampVerified).toBe(true);
     const forged = await inspect(await reportWith("forged", { hash, signatureAlgorithm }));
     expect(forged.checks.timestampVerified).toBe(false);
+  });
+
+  it("stands alone only for an authority whose certificate is listed or this server's", async () => {
+    const report = await reportWith("genuine");
+    // Signed after the certificate expired by the signer's own account; the token says before.
+    for (const trusted of [[], [SIGNER_CERTIFICATE]]) {
+      const verdict = await inspect(report, trusted);
+      expect(verdict.checks.timestampVerified).toBe(true);
+      expect(verdict.checks.validAtSigning).toBe(false);
+      expect(verdict).toMatchObject({
+        status: "invalid",
+        reason: "the certificate was not valid at the time of signing"
+      });
+    }
+    expect((await inspect(report, [SIGNER_CERTIFICATE, TSA_CERTIFICATE])).status).toBe("valid");
+    expect((await inspect(report, [SIGNER_CERTIFICATE], TSA_CERTIFICATE)).checks.validAtSigning).toBe(true);
+  });
+
+  it("of an unlisted authority has to hold beside the time the signer gives", async () => {
+    const at = async (claimed: string | undefined, stamped: string) => {
+      const report = await reportWith("genuine");
+      return (
+        await inspect(
+          {
+            ...report,
+            signingTime: claimed ?? null,
+            signingTimeAttribute: claimed,
+            timestamp: { ...report.timestamp!, time: stamped }
+          } as PdfSignatureReport,
+          [SIGNER_CERTIFICATE]
+        )
+      ).status;
+    };
+    expect(await at("2026-02-28T00:00:00Z", "2026-03-01T00:00:00Z")).toBe("valid");
+    expect(await at("2026-02-28T00:00:00Z", "2026-09-01T00:00:00Z")).toBe("invalid");
+    // No time of the signer's own, or one that is no date: judged now, after the expiry.
+    expect(await at(undefined, "2026-03-01T00:00:00Z")).toBe("invalid");
+    expect(await at("not a date", "2026-03-01T00:00:00Z")).toBe("invalid");
   });
 
   it("is only a claim when the TSA's signature does not verify", async () => {

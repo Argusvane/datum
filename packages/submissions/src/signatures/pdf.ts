@@ -61,7 +61,11 @@ export interface PdfSignatureVerdict {
     certificateMatches: boolean | undefined;
     /** The signature value under the signer's public key — WebCrypto's verdict, or undefined when it could not be run. */
     signatureValid: boolean | undefined;
-    /** The signing time inside the certificate's validity. */
+    /**
+     * The signing time inside the certificate's validity: a verified timestamp's, else the signer's
+     * own, else now. With a timestamp of an authority not trusted here, both the timestamp's time and
+     * the signer's own (now, when it gives none).
+     */
     validAtSigning: boolean | undefined;
     /** The timestamp token covers this signature value, when there is one. */
     timestampCoversSignature: boolean | undefined;
@@ -70,8 +74,9 @@ export interface PdfSignatureVerdict {
      * under the certificate the token names (WebCrypto), the messageDigest is the TSTInfo's, the
      * content type is TSTInfo, the signing-certificate attribute binds that certificate, and the
      * imprint is this signature value's. Only then is its time used as the signing time;
-     * otherwise it is a claim. It says nothing of who the authority is: any will do, listed here or
-     * not. Undefined when there is no token, or its signature could not be checked here (no
+     * otherwise it is a claim. It says nothing of who the authority is. The time of one whose own
+     * certificate is trusted here stands alone; anyone can run another, and add its token after the
+     * fact, so there the signer's own time has to hold as well (see `validAtSigning`). Undefined when there is no token, or its signature could not be checked here (no
      * WebCrypto, or an algorithm or curve it lacks); a token whose digest is one the kernel does
      * not compute (SHA-224, SHA3) reads `false`.
      */
@@ -164,6 +169,11 @@ function trustOf(report: PdfSignatureReport, deps: PdfVerifierDeps): { trust: Pd
     return { trust: "trusted", selfSigned };
   }
   return { trust: selfSigned ? "self-signed" : "unknown", selfSigned };
+}
+
+/** Whether a certificate, DER base64, is this server's own or one listed as trusted. */
+function isTrusted(certificate: string | undefined, deps: PdfVerifierDeps): boolean {
+  return certificate !== undefined && (certificate === deps.own || (deps.trusted?.includes(certificate) ?? false));
 }
 
 /** Whether the signature's timestamp token holds whole (see `timestampVerified`). */
@@ -270,15 +280,17 @@ export async function inspectPdfSignatures(bytes: Uint8Array, deps: PdfVerifierD
     // A token's time counts only once the TSA's signature over it holds; until then it is a claim
     // like any other, and the signer's own claims are what is left.
     const timestampVerified = await timestampHolds(signature.timestamp, subtle);
-    const claimed = [
-      timestampVerified === true ? signature.timestamp?.time : undefined,
-      signature.signingTimeAttribute,
-      signature.signingTime
-    ];
+    const stamped = timestampVerified === true ? [signature.timestamp?.time].filter(isInstant) : [];
     // A time that cannot be read is no time: the certificate is then judged now, as when none is given.
-    const signingInstant = claimed.find(isInstant) ?? (deps.clock ?? (() => new Date()))().toISOString();
-    const validAtSigning = signature.signer
-      ? within(signingInstant, signature.signer.notBefore, signature.signer.notAfter)
+    const claimed =
+      [signature.signingTimeAttribute, signature.signingTime].find(isInstant) ??
+      (deps.clock ?? (() => new Date()))().toISOString();
+    // The signature does not cover its token, so a stranger's adds a condition and never lifts one.
+    const instants =
+      stamped.length > 0 && isTrusted(signature.timestamp?.signer?.certificate, deps) ? stamped : [...stamped, claimed];
+    const { signer } = signature;
+    const validAtSigning = signer
+      ? instants.every((instant) => within(instant, signer.notBefore, signer.notAfter))
       : undefined;
     const checks = {
       coversDocument: signature.coversDocument,

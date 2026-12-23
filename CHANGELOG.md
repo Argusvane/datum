@@ -167,9 +167,8 @@ release across npm, Maven Central and PyPI. 0.1.0, 0.2.0, 0.3.0, 0.4.0 and 0.5.0
   takes it for that one, and so does a document timestamp (`ETSI.RFC3161`).
 - `@argusvane/datum-submissions`: a timestamp signed with SHA-384 or SHA-512 is checked with that hash
   (`checks.timestampVerified`). It was always reported as not holding. As with a SHA-256 timestamp, its time is now used
-  as the signing time whoever the timestamp authority is, listed or not. So a PDF signed after its certificate expired
-  can go from `invalid` to `valid` when it carries such a timestamp from before the expiry, and one whose timestamp is
-  from after the expiry can go from `valid` to `invalid`.
+  as the signing time, under the rule for timestamp authorities below (Security). So a PDF whose timestamp is from after
+  its certificate expired can go from `valid` to `invalid`.
 - `@argusvane/datum-submissions`: a PDF whose signing time is not a real date is judged by whether the certificate is
   valid now, as one without a signing time is. The certificate's dates were not looked at, so an expired one could read
   `valid`.
@@ -212,6 +211,12 @@ release across npm, Maven Central and PyPI. 0.1.0, 0.2.0, 0.3.0, 0.4.0 and 0.5.0
 
 ### Security
 
+- `@argusvane/datum-submissions`: a timestamp of an authority you do not list no longer makes up for an expired
+  certificate. A signature does not cover its timestamp, so anyone could add one from before the expiry, by an authority
+  of their own, and the PDF read `valid`. The time the signer gives must now fall inside the certificate's validity too
+  (the time of the check, when the signer gives none). To rely on an authority's time alone, put its certificate in
+  `trustedCertificates`, which also trusts it as a signer. A signer who backdates the time they give is still not caught
+  by this.
 - `@argusvane/datum-submissions`: a PDF signature is trusted only when the signer's own certificate is this server's or
   one you list in `trustedCertificates`. Any trusted certificate the file merely carried was enough, so a signature made
   with a stranger's key read `valid` and `trusted` once the server's public certificate was put beside it. If you listed
