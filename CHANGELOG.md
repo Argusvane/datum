@@ -40,6 +40,15 @@ release across npm, Maven Central and PyPI. 0.1.0, 0.2.0, 0.3.0, 0.4.0 and 0.5.0
   page opens; the first time you open Form tests it fetches about 11 KB more). The PDF theme code loads with the PDF
   side, so a builder with its PDF side off loads about 7 KB gzip less again.
 
+### Removed
+
+- `verifyRegistration` is no longer exported from `datum-form.js` or `datum-builder.js` (or `window.DatumForm` and
+  `window.DatumBuilder`, and the package's `./form` and root entries). This is a breaking change for a host that
+  imported it from there. It is a server's check, and it kept about 5.1 KB gzip of code in every form page (3.6 KB in
+  the builder). Import it from `@argusvane/datum/webauthn` (`datum-webauthn.js`) instead, where it is unchanged and
+  synchronous: `import { verifyRegistration } from "@argusvane/datum/webauthn";`. The types `RegistrationVerdict` and
+  `VerifyRegistrationOptions` come from there too (`RegistrationVerdict` is still exported by `datum-form.js`).
+
 ### Fixed
 
 - Builder: Move to… no longer leaves the page unresponsive when you change workspace while it loads for the first

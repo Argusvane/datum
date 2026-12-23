@@ -9,6 +9,15 @@
 // render/webauthn): their messages, spelled by no module that stays in the bundle.
 const WEBAUTHN_SIGNING = "No passkey or security key is registered to sign with.";
 const WEBAUTHN_CEREMONY = "The challenge or the user handle is not base64url.";
+// verifyRegistration, a server's check (registration-verify.ts): the public key check's wording. It
+// is exported by datum-webauthn.js alone, so no page bundle, entry or chunk, carries the COSE key,
+// SPKI and authenticator data readers for it.
+const WEBAUTHN_REGISTRATION_CHECK = "the public key is not the attested credential key";
+// The modules the signature verifiers and that check need, as an entry's source map names them. The
+// builder's eager journeys runtime (journey-server-check.ts) uses sha256.ts itself, so only the form
+// is held to that one.
+const WEBAUTHN_VERIFIER_SOURCES = /\/render\/webauthn\/(?:registration-verify|cose-key|spki|authenticator-data)\.ts$/;
+const SHA256_SOURCE = /\/core\/crypto\/sha256\.ts$/;
 // The class and the error wording stay in the bundle (an instanceof target, a sync helper); the
 // chunk imports them rather than carrying a second copy.
 // Matched in any quotes: the minifier may print a string literal as a template literal.
@@ -23,17 +32,18 @@ const VALIDATOR_ERROR_CLASS = /["'`]JourneyValidationHttpError["'`]/;
 // with a tenth of room. datum-form.js (with its core chunk) is held to the gzip gate in check-bundles.mjs.
 
 /**
- * Lazy chunk budgets in KB: measured 10.1 KB (WebAuthn, with the key-type policy and the verdicts of
- * unreadable signatures) and 1.5 KB (server validator), plus a tenth, rounded up.
+ * Lazy chunk budgets in KB: measured 13.5 KB (WebAuthn, with the key-type policy and the verdicts of
+ * unreadable signatures, and the SHA-256, COSE key, SPKI and authenticator data readers, which left
+ * the entry's first load with verifyRegistration) and 1.5 KB (server validator), plus a tenth, rounded up.
  */
 const CHUNK_BUDGETS_KB = [
-  [/^datum-form-webauthn-.+\.js$/, 12],
-  [/^datum-builder-webauthn-.+\.js$/, 12],
+  [/^datum-form-webauthn-.+\.js$/, 15],
+  [/^datum-builder-webauthn-.+\.js$/, 15],
   [/^datum-form-server-validator-.+\.js$/, 2],
   [/^datum-builder-server-validator-.+\.js$/, 2]
 ];
 
-export default function guard({ entryText, files, read, chunksOf, expect, sizeKb }) {
+export default function guard({ entryText, files, read, chunksOf, expect, sizeKb, sourcesOf }) {
   const sentinels = [
     ["WebAuthn signing provider", WEBAUTHN_SIGNING],
     ["WebAuthn registration ceremony", WEBAUTHN_CEREMONY],
@@ -76,6 +86,21 @@ export default function guard({ entryText, files, read, chunksOf, expect, sizeKb
         `${name} carries a second JourneyValidationHttpError class; it imports the bundle's`
       );
     }
+  }
+  for (const entry of ["datum-form.js", "datum-builder.js"]) {
+    const carried = sourcesOf(entry).filter(
+      (source) => WEBAUTHN_VERIFIER_SOURCES.test(source) || (entry === "datum-form.js" && SHA256_SOURCE.test(source))
+    );
+    expect(
+      carried.length === 0,
+      `${entry} (with its core chunk) carries ${carried.join(", ")}; the signature verifiers and verifyRegistration load in the lazy WebAuthn chunk`
+    );
+  }
+  for (const name of files.filter((name) => /^datum-(?:form|builder)(?:-.+)?\.js$/.test(name))) {
+    expect(
+      !read(name).includes(WEBAUTHN_REGISTRATION_CHECK),
+      `${name} carries verifyRegistration (a server's check, exported by datum-webauthn.js alone)`
+    );
   }
   for (const [pattern, limit] of CHUNK_BUDGETS_KB) {
     for (const name of files.filter((name) => pattern.test(name))) {

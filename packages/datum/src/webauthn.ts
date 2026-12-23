@@ -6,10 +6,8 @@
  * fetches it then. Nothing may import this statically from the bundle's entry, and `form.ts`
  * must not re-export the ceremony code from the engine, or it rides in the bundle again.
  *
- * It is also the entry of `datum-webauthn.js`, the package's `./webauthn` subpath export (built
- * by `--mode webauthn`, one file with no chunks): an npm host that wants the real functions
- * without the lazy hop, in a page, a worker or Node, imports them from there, and gets the
- * engine's own code.
+ * `verifyRegistration`, a server's check, is not here: it would ride in this chunk. The entry of
+ * `datum-webauthn.js` is `webauthn-entry.ts`, which exports these and it.
  */
 export {
   COSE_ALGORITHM,
@@ -28,18 +26,15 @@ export {
   signalUnknownCredential,
   toWebAuthnError,
   verifyAssertion,
-  verifyRegistration,
   verifyWebAuthnSubmission,
   webAuthnAlgorithmName,
   type AssertionVerdict,
   type AuthenticatorFlags,
   type ParsedAuthenticatorData,
   type RegisterCredentialOptions,
-  type RegistrationVerdict,
   type RequestAssertionOptions,
   type SignalOutcome,
   type VerifyAssertionOptions,
-  type VerifyRegistrationOptions,
   type VerifyWebAuthnSubmissionOptions,
   type WebAuthnAssertion,
   type WebAuthnCredentialRecord,

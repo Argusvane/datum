@@ -166,7 +166,8 @@ const errors = await runtime.validate();
 | Name | What it is | Page |
 |---|---|---|
 | `createWebAuthnSigningProvider`, `registerCredential`, `requestAssertion` | The passkey signing provider, and the registration and assertion ceremonies. | [Signing with a passkey](/passkey-signing) |
-| `verifyWebAuthnSubmission`, `verifyAssertion`, `verifyRegistration` | Verify a signed submission, an assertion and a registration. | [Signing with a passkey](/passkey-signing) |
+| `verifyWebAuthnSubmission`, `verifyAssertion` | Verify a signed submission and an assertion. | [Signing with a passkey](/passkey-signing) |
+| `verifyRegistration` | Not in `datum-form.js` or `datum-builder.js`: a server's check of a registration, exported by `datum-webauthn.js` (`@argusvane/datum/webauthn`) with its types `RegistrationVerdict` and `VerifyRegistrationOptions`. | [Signing with a passkey](/passkey-signing#registering-a-passkey) |
 | `WebAuthnError`, `describeWebAuthnError` | The error class of a failed ceremony, and a function that words one. | [Signing with a passkey](/passkey-signing) |
 | `signalApiAvailable`, `signalUnknownCredential`, `signalAllAcceptedCredentials`, `signalCurrentUserDetails` | The browser's Signal API helpers, which tell the browser what the server accepts. | [Signing](/signing) |
 | `canonicalizeJcs`, `signedCanonicalOf`, `signedCanonicalForSignature` | The canonical text of a value (RFC 8785), the text a signature covers, and the text one delivered signature covers. | [Submissions and replies](/submissions#the-canonical-form-and-the-digest) |

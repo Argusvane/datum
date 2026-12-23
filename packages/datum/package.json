@@ -55,7 +55,7 @@
       "import": "./dist/datum-wasm.js"
     },
     "./webauthn": {
-      "types": "./dist/types/packages/datum/src/webauthn.d.ts",
+      "types": "./dist/types/packages/datum/src/webauthn-entry.d.ts",
       "import": "./dist/datum-webauthn.js"
     },
     "./package.json": "./package.json",

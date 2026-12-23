@@ -99,7 +99,7 @@ provider is configured (the `signing-*` and `sign-with` attributes, or `signingP
 that never signs never downloads it (ADR 0143). Keep the `datum-form-webauthn-*.js` chunk beside
 `datum-form.js`; if it is missing the form reports a `datum-error` and signing rejects with a
 clear error, and the rest of the form keeps working. A host that imports the provider itself uses
-the `./webauthn` subpath (`createWebAuthnSigningProvider`, `verifyWebAuthnSubmission`). With a
+the `./webauthn` subpath (`createWebAuthnSigningProvider`, `verifyWebAuthnSubmission`, `verifyRegistration`). With a
 `features` list, `signing` must be in it.
 
 ```html

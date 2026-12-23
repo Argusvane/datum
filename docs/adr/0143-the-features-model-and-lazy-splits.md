@@ -145,3 +145,14 @@ the host controls and stay unrestricted.
 - The entries are smaller (modes and panels leave); the cost is async first paint of the PDF and
   Journeys sides and two panels, and the loader API in section 4.
 - Not gated by a token: formula controls in the inspector load the formula editor chunk when drawn.
+
+## Amendment: `verifyRegistration` is not in the page bundles
+
+Section 4 kept the WebAuthn helpers exported from `form.ts`, and `verifyRegistration` stayed in the entry as the
+engine's own synchronous function, since a function that returns a verdict cannot sit behind a lazy chunk. It is a
+server's check of a registration, and with the COSE key, SPKI, SHA-256 and authenticator data readers it needs it cost
+every form page about 5 KB gzip. `datum-form.js` and `datum-builder.js` no longer export it. It is exported, unchanged
+and synchronous, by `datum-webauthn.js` (the package's `./webauthn`), where a server imports it with its types
+(`RegistrationVerdict`, `VerifyRegistrationOptions`). `RegistrationVerdict` is still exported as a type from
+`datum-form.js`. A host that called it from a page bundle changes its import; there is no lazy wrapper or alias.
+`scripts/guards/04-renderer-lazy.mjs` holds that neither entry carries it.
