@@ -399,7 +399,8 @@ function tableEdited(
  * paths are reported, the person's value stands), with one exception: a `values` entry whose
  * paths were left out for `field-in-use` (the caret is in the control, the agent's value still
  * stands) or by the `paths` filter (never considered) is narrowed to those paths and stays on
- * record, so a later undo, Stop or Undo all can still put the person's value back. Never throws:
+ * record, so a later undo, Stop or Undo all can still put the person's value back; so does every
+ * entry of a table that would be written whole while the caret is in it. Never throws:
  * a runtime refusal of a row operation becomes a `kept` entry.
  */
 export function replay(
@@ -418,11 +419,24 @@ export function replay(
   };
   const calls = new Set<number>();
   const { runtime } = context;
+  /** The table the person is typing in, once an entry of it was left on record for that. */
+  let held: string | undefined;
   for (const entry of entries) {
     if (filter !== undefined && !entryTouches(entry, filter)) {
       continue;
     }
     calls.add(entry.call);
+    // Putting rows back writes the table whole, never under the caret: the entry waits for the next
+    // undo, and with it every older one of that table, whose indexes count on it.
+    if (
+      entry.kind !== "values" &&
+      (held === entry.collection ||
+        (entry.kind !== "rows-added" && context.focused?.startsWith(`${entry.collection}[`) === true))
+    ) {
+      held = entry.collection;
+      outcome.kept.push({ collection: held, reason: "field-in-use" });
+      continue;
+    }
     // The paths of a values entry that stay on record after this pass (see the docblock).
     const pending: string[] = [];
     if (entry.kind === "values") {
@@ -435,7 +449,7 @@ export function replay(
         }
         // An own answer of a journey presentation (an `@` key) is read from the state.
         const current = valueAt(runtime, path, values);
-        if (context.focused !== undefined && context.focused === path) {
+        if (context.focused === path || (held !== undefined && path.startsWith(`${held}[`))) {
           outcome.kept.push({ path, reason: "field-in-use" });
           pending.push(path);
           continue;

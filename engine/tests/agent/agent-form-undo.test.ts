@@ -559,6 +559,29 @@ describe("a table is put back as it was", () => {
     expect(answered(setup)).toEqual(opening);
   });
 
+  it("leaves the table the person is typing in, and puts it back once the caret has left", async () => {
+    let focused: string | undefined;
+    const setup = agentSetup(table(), { host: { focusedValuePath: () => focused } });
+    setup.runtime.setValues({ grid: [{ what: "a" }, { what: "b" }, { what: "c" }] });
+    const opening = answered(setup);
+    await setup.ok("set_answers", { answers: { "grid[2].what": "agent" } });
+    await setup.ok("edit_rows", { collection: "grid", action: "add", values: { what: "agent" } });
+    await setup.ok("edit_rows", { collection: "grid", action: "remove", index: 0, force: true });
+    focused = "grid[0].amount";
+    const stands = answered(setup);
+    const kept = await setup.ok("undo_agent_changes");
+    // The older changes of the table wait too: their row numbers count on the row that is gone.
+    expect(kept.kept).toEqual([
+      { collection: "grid", reason: "field-in-use" },
+      { collection: "grid", reason: "field-in-use" },
+      { path: "grid[2].what", reason: "field-in-use" }
+    ]);
+    expect(answered(setup)).toEqual(stands);
+    focused = undefined;
+    expect((await setup.ok("undo_agent_changes")).kept).toEqual([]);
+    expect(answered(setup)).toEqual(opening);
+  });
+
   it("end_session names what its undo left: a locked table's row, and what the person changed", async () => {
     const setup = agentSetup(table({ canAdd: false }));
     setup.runtime.setValues({ grid: [{ what: "P0" }] });
