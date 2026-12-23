@@ -8,7 +8,8 @@ signer's chain:
 - `site` when the leaf is, byte for byte, one of the server's own certificates; `site_retired` for a replaced one (an
   expired retired certificate included: it was the server's when it signed). Neither consults the revocation checker.
 - `trusted`, with the instant the chain was judged at, when a path builds from the leaf to an anchor at that instant
-  (and, with a checker, its status there is `good`).
+  (and, with a checker, its status there is `good`), or when the leaf is, byte for byte, itself one of the anchors and
+  valid at that instant: naming the certificate is the trust, so no usage or end-entity rule is asked of it.
 - `self_signed` for a self-issued leaf that builds no path; `unknown` for everything else (no path, an unreadable
   chain, a status that is `revoked` or `unknown`, a checker that raises or answers another word).
 
@@ -173,7 +174,11 @@ class PdfTrustPolicy:
         parsed = _certificates(chain)
         if parsed is None or (authority and _TSA_RULES.problems(chain[0])):
             return PdfTrustVerdict("unknown")
-        path = self._path(parsed[0], parsed[1:], moment, authority=authority)
+        path = (
+            (chain[0],)  # the bytes, never the name or the key: a look-alike must build a path of its own
+            if chain[0] in self.anchors and _valid_at(parsed[0], moment)
+            else self._path(parsed[0], parsed[1:], moment, authority=authority)
+        )
         if path is None:
             return PdfTrustVerdict("self_signed" if _self_signed(parsed[0]) else "unknown")
         if self.revocation is not None and (
@@ -257,6 +262,10 @@ _AUTHORITY_POLICIES: Final = (_ca_policy(_AUTHORITY_USAGES), _ee_policy(_AUTHORI
 def _require_aware(moment: dt.datetime, name: str) -> None:
     if moment.tzinfo is None or moment.utcoffset() is None:
         raise ValueError(f"{name} must be timezone-aware")
+
+
+def _valid_at(certificate: x509.Certificate, moment: dt.datetime) -> bool:
+    return certificate.not_valid_before_utc <= moment <= certificate.not_valid_after_utc
 
 
 def _may_sign_documents(leaf: x509.Certificate) -> bool:

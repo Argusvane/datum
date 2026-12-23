@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 import java.net.URLDecoder;
 import java.nio.charset.StandardCharsets;
+import java.util.Arrays;
 import org.junit.jupiter.api.Order;
 import org.junit.jupiter.api.Test;
 import tools.jackson.databind.JsonNode;
@@ -162,6 +163,52 @@ public interface PdfContract extends HostContract {
                         .isFalse();
             }
         }
+    }
+
+    @Test
+    @Order(1407)
+    default void aChangedFileVouchesForNoSignerAndAnAddedUpdateIsTold() {
+        assumeTrue(target().pdfSigning(), "the host holds no signing key (datum.tck.pdf-signing)");
+        Reply reply = post("/pdf", TckFixtures.wrapped(TckFixtures.envelope("CTL-01")));
+        assertThat(reply.status()).as(reply.toString()).isEqualTo(200);
+        // One bit of the header's binary comment: the file still reads, and no longer hashes to what was signed.
+        byte[] changed = reply.body().clone();
+        int at = 0;
+        while (at < changed.length && (changed[at] & 0x80) == 0) {
+            at++;
+        }
+        assertThat(at).as("the PDF has a binary comment in its header").isLessThan(64);
+        changed[at] ^= 0x01;
+        JsonNode broken = onlySignature(changed);
+        assertThat(broken.path("digestMatches").asBoolean(true))
+                .as(broken.toString())
+                .isFalse();
+        assertThat(broken.path("intact").asBoolean(true)).as(broken.toString()).isFalse();
+        assertThat(broken.path("trust").asString())
+                .as("a signature that is not intact places no signer: " + broken)
+                .isEqualTo("unknown");
+
+        byte[] tail = "\n% added after the signature\n".getBytes(StandardCharsets.US_ASCII);
+        byte[] added = Arrays.copyOf(reply.body(), reply.body().length + tail.length);
+        System.arraycopy(tail, 0, added, reply.body().length, tail.length);
+        JsonNode followed = onlySignature(added);
+        assertThat(followed.path("coversDocument").asBoolean(true))
+                .as(followed.toString())
+                .isFalse();
+        assertThat(followed.path("laterRevisions").isObject())
+                .as("laterRevisions says what followed: " + followed)
+                .isTrue();
+        assertThat(followed.path("certificationState").asString(""))
+                .as("something follows the signature: " + followed)
+                .isNotEqualTo("kept");
+    }
+
+    private JsonNode onlySignature(byte[] pdf) {
+        Reply report = http().post(target().api("/pdf/verify"), "application/pdf", pdf);
+        assertThat(report.status()).as(report.toString()).isEqualTo(200);
+        JsonNode signatures = report.json().path("signatures");
+        assertThat(signatures).as(report.toString()).hasSize(1);
+        return signatures.path(0);
     }
 
     /** The PDF theme {@code host.json}'s {@code bindings} gives a form route: its binding's catalog entry (else the default's). */

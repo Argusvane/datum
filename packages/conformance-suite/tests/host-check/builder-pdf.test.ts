@@ -175,6 +175,8 @@ describe("BLD", () => {
 interface PdfFaults {
   server500?: boolean;
   unsealed?: boolean;
+  /** What the verify route says of a PDF in place of the right answer. */
+  verdict?: ((pdf: Buffer) => Record<string, unknown>) | undefined;
   /** host.json publishes the bindings table of two routes (the pdf-bindings case); false: it publishes none. */
   bindings?: {
     routes: Record<string, string>;
@@ -183,7 +185,23 @@ interface PdfFaults {
   };
 }
 
-const PDF = Buffer.from("%PDF-1.7\n%%EOF\n", "latin1");
+const PDF = Buffer.from("%PDF-1.7\n%\x81\x81\x81\x81\n%%EOF\n", "latin1");
+
+/** What a host reports of the one signature over {@link PDF}: whole, changed, or followed by an update. */
+function verdictOf(pdf: Buffer): Record<string, unknown> {
+  const signed = pdf.subarray(0, PDF.length).equals(PDF);
+  const whole = signed && pdf.length === PDF.length;
+  return {
+    field: "Signature1",
+    value: "valid",
+    digestMatches: signed,
+    coversDocument: whole,
+    intact: signed,
+    trust: signed ? "self_signed" : "unknown",
+    laterRevisions: whole ? null : { revisions: 0, changes: [], permitted: null, reliedOnSignatures: [] },
+    certificationState: whole ? "kept" : "broken"
+  };
+}
 
 /** A PDF whose one content stream (Flate, as the PDF program writes it) draws its text in this fill colour. */
 function pdfFilling(fill: string): Buffer {
@@ -264,7 +282,7 @@ async function pdfHost(faults: PdfFaults = {}): Promise<string> {
     if (url === "/api/pdf/verify") {
       if (type === "application/pdf")
         return body.toString("latin1").startsWith("%PDF-")
-          ? ok({ signatures: faults.unsealed === true ? [] : [{ intact: true }] })
+          ? ok({ signatures: faults.unsealed === true ? [] : [{ ...verdictOf(body), ...faults.verdict?.(body) }] })
           : err(400, "pdf.notAPdf");
       return err(415, "media.unsupported");
     }
@@ -273,19 +291,42 @@ async function pdfHost(faults: PdfFaults = {}): Promise<string> {
 }
 
 describe("PDF", () => {
-  it("passes the five with --pdf-signing and skips the per-route case without --pdf-bindings", async () => {
+  it("passes the six with --pdf-signing and skips the per-route case without --pdf-bindings", async () => {
     const result = await run(["--endpoint", await pdfHost(), "--capabilities", "pdf", "--pdf-signing"]);
     expect(result.code, result.out).toBe(0);
-    expect(result.out).toContain("== pdf: 5 passed, 0 failed, 1 skipped");
+    expect(result.out).toContain("== pdf: 6 passed, 0 failed, 1 skipped");
     expect(result.out).toMatch(/SKIP PDF-06/);
   });
 
-  it("skips the two seal cases without --pdf-signing, never passes them", async () => {
+  it("skips the three seal cases without --pdf-signing, never passes them", async () => {
     const result = await run(["--endpoint", await pdfHost(), "--capabilities", "pdf"]);
     expect(result.code, result.out).toBe(0);
-    expect(result.out).toContain("== pdf: 3 passed, 0 failed, 3 skipped");
+    expect(result.out).toContain("== pdf: 3 passed, 0 failed, 4 skipped");
     expect(result.out).toMatch(/SKIP PDF-03/);
     expect(result.out).toMatch(/SKIP PDF-05/);
+    expect(result.out).toMatch(/SKIP PDF-07/);
+  });
+
+  const only07 = async (verdict: PdfFaults["verdict"]) =>
+    run(["--endpoint", await pdfHost({ verdict }), "--capabilities", "pdf", "--pdf-signing", "--only", "PDF-07"]);
+
+  it.each([
+    ["places the signer of a changed file", { trust: "site" }, /trust of a signature that is not intact/],
+    ["calls the signature of a changed file intact", { intact: true }, /the signature of a changed file is intact/]
+  ])("PDF-07 fails a host that %s", async (_what, wrong, message) => {
+    const result = await only07((pdf) => (pdf.length === PDF.length && !pdf.equals(PDF) ? wrong : {}));
+    expect(result.code, result.out).toBe(1);
+    expect(result.out).toMatch(/FAIL PDF-07/);
+    expect(result.out).toMatch(message);
+  });
+
+  it.each([
+    ["does not say what followed a signature", { laterRevisions: undefined }, /laterRevisions does not say/],
+    ["keeps a certification that something follows", { certificationState: "kept" }, /certificationState is kept/]
+  ])("PDF-07 fails a host that %s", async (_what, wrong, message) => {
+    const result = await only07((pdf) => (pdf.length > PDF.length ? wrong : {}));
+    expect(result.code, result.out).toBe(1);
+    expect(result.out).toMatch(message);
   });
 
   const routed = (): PdfFaults => ({

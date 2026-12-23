@@ -106,6 +106,8 @@ public final class DatumOpenApiCustomizer implements OpenApiCustomizer {
         Schema<?> schema;
         if ("array:string".equals(property.type())) {
             schema = new ArraySchema().items(new StringSchema());
+        } else if ("array:integer".equals(property.type())) {
+            schema = new ArraySchema().items(new IntegerSchema());
         } else if (property.type().startsWith("array:")) {
             schema = new ArraySchema()
                     .items(new Schema<>().$ref(SCHEMAS + property.type().substring("array:".length())));

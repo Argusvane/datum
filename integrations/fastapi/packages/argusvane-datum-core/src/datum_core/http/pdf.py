@@ -70,7 +70,7 @@ from datum_sandbox.protocol import PdfKernelError
 
 if TYPE_CHECKING:
     from datum_core.pdf.outcomes import PdfOutcome, Printed, VerifyOutcome
-    from datum_core.pdf.verify import PdfVerifyReport, SignatureVerdict
+    from datum_core.pdf.verify import LaterRevisions, PdfVerifyReport, SignatureVerdict
 
 __all__ = [
     "FILL_OPERATION",
@@ -354,6 +354,18 @@ def _instant(moment: datetime) -> str:
     return aware.astimezone(UTC).isoformat().replace("+00:00", "Z")
 
 
+def _later_revisions(later: "LaterRevisions") -> dict[str, JsonValue]:
+    relied = later.relied_on_signatures
+    return {
+        "revisions": later.revisions,
+        "changes": [{"ref": change.ref, "kind": change.kind, "detail": change.detail} for change in later.changes],
+        "permitted": later.permitted,
+        "reliedOnSignatures": None
+        if relied is None
+        else [{"field": entry.field, "byteRange": list(entry.byte_range)} for entry in relied],
+    }
+
+
 def _verdict(verdict: "SignatureVerdict") -> dict[str, JsonValue]:
     item: dict[str, JsonValue] = {
         "field": verdict.field,
@@ -364,6 +376,8 @@ def _verdict(verdict: "SignatureVerdict") -> dict[str, JsonValue]:
         "intact": verdict.intact,
         "trust": verdict.trust,
         "signingTime": verdict.signing_time,
+        "laterRevisions": None if verdict.later_revisions is None else _later_revisions(verdict.later_revisions),
+        "certificationState": verdict.certification_state,
     }
     if verdict.trusted_at is not None:
         item["trustedAt"] = _instant(verdict.trusted_at)

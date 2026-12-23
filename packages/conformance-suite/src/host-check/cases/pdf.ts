@@ -35,9 +35,10 @@ import { CSRF_TOKEN, FIXTURE_FORM, REACHABLE } from "../preflight.js";
 
 /**
  * PDF: the server PDF routes over the fixture form with the real PDF program (the Java kit's
- * PdfContract, @Order 1401-1405): posted answers print, refused answers do not, sign seals and the
+ * PdfContract, @Order 1401-1407): posted answers print, refused answers do not, sign seals and the
  * server's chain is public, the refusals come in order (404 layout.notFound, 415, 400 pdf.notAPdf),
- * and posted answers are sealed with a test certificate, never the server's key. The two signing
+ * posted answers are sealed with a test certificate, never the server's key, and verify vouches for no
+ * signer of a file that was changed and says what was added to one. The three signing
  * cases are assumptions on --pdf-signing: without it they are SKIPPED, never passed. The Java
  * kit reads a PDF as text (the %PDF- header, the media type, the verify route's report); so does
  * this one, and a pdf-lib parse is not needed to hold the host to the same bytes.
@@ -55,6 +56,19 @@ function decoded(reply: Reply, header: string): string | undefined {
     // URLDecoder throws on a malformed escape and the Java case fails; so does this one.
     throw new CaseFailure(`${header} ${JSON.stringify(value)} has a malformed percent escape`);
   }
+}
+
+/** The one signature the verify route reports of a PDF. */
+async function onlySignature(context: CaseContext, pdf: Uint8Array): Promise<Readonly<Record<string, unknown>>> {
+  const report = await context.http.send("POST", context.api("/pdf/verify"), {
+    contentType: "application/pdf",
+    body: pdf
+  });
+  expectStatus(report, 200, "verify");
+  const signatures = path(report.json(), "signatures");
+  const only = Array.isArray(signatures) && signatures.length === 1 ? (signatures[0] as unknown) : undefined;
+  if (!isRecord(only)) throw new CaseFailure(`verify: expected one signature in ${report.describe()}`);
+  return only;
 }
 
 const PDF_ROUTE: Probe = {
@@ -286,6 +300,46 @@ export const PDF: CapabilityModule = {
             );
           }
         }
+      }
+    }),
+    hostCase({
+      id: "PDF-07",
+      capability: "pdf",
+      order: 1407,
+      oracle: "PdfContract#aChangedFileVouchesForNoSignerAndAnAddedUpdateIsTold",
+      expects:
+        "(needs --pdf-signing) POST <api>/pdf {document: CTL-01} -> 200, then POST <api>/pdf/verify twice: with one bit of the header changed -> digestMatches false, intact false, trust unknown; with a comment added after the signature -> coversDocument false, laterRevisions an object, certificationState not kept",
+      async run(context) {
+        assume(context.target.pdfSigning, NEEDS_KEY);
+        const reply = await post(context, "/pdf", wrapped(envelope("CTL-01")));
+        expectStatus(reply, 200);
+        // One bit of the header's binary comment: the file still reads, and no longer hashes to what was signed.
+        const changed = Uint8Array.from(reply.body);
+        const at = changed.findIndex((byte) => byte >= 0x80);
+        check(at !== -1 && at < 64, () => "the PDF has no binary comment in its header");
+        changed[at] = (changed[at] ?? 0) ^ 0x01;
+        const broken = await onlySignature(context, changed);
+        check(
+          broken.digestMatches === false,
+          () => `a changed file still matches its digest: ${JSON.stringify(broken)}`
+        );
+        check(broken.intact === false, () => `the signature of a changed file is intact: ${JSON.stringify(broken)}`);
+        expectEqual(broken.trust, "unknown", "trust of a signature that is not intact");
+
+        const added = Uint8Array.from([...reply.body, ...new TextEncoder().encode("\n% added after the signature\n")]);
+        const followed = await onlySignature(context, added);
+        check(
+          followed.coversDocument === false,
+          () => `the signature covers bytes added after it: ${JSON.stringify(followed)}`
+        );
+        check(
+          isRecord(followed.laterRevisions),
+          () => `laterRevisions does not say what followed: ${JSON.stringify(followed)}`
+        );
+        check(
+          followed.certificationState !== "kept",
+          () => `certificationState is kept though something follows: ${JSON.stringify(followed)}`
+        );
       }
     })
   ]

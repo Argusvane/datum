@@ -37,6 +37,7 @@ import com.argusvane.datum.web.monitoring.DatumCapability;
 import com.argusvane.datum.web.monitoring.DatumHealthCheck;
 import com.argusvane.datum.web.monitoring.DatumHealthContributors;
 import java.net.URI;
+import java.net.URISyntaxException;
 import java.net.http.HttpClient;
 import java.security.cert.X509Certificate;
 import java.time.Clock;
@@ -468,7 +469,7 @@ public final class DatumPdfAutoConfiguration {
             }
             try {
                 return new TimestampClient(
-                        URI.create(tsa.url().strip()),
+                        serverUrl(tsa.url().strip()),
                         tsa.timeout(),
                         credentials,
                         transport == null ? new JdkTsaTransport() : transport,
@@ -476,6 +477,16 @@ public final class DatumPdfAutoConfiguration {
             } catch (IllegalArgumentException e) {
                 throw new DatumConfigurationException(
                         "datum.pdf.signing.tsa", "datum.pdf.signing.tsa: " + e.getMessage(), e);
+            }
+        }
+
+        /** The URL, read. What cannot be is refused by its place: the JDK's own message, or its cause, would quote the text. */
+        private static URI serverUrl(String url) {
+            try {
+                return new URI(url);
+            } catch (URISyntaxException e) {
+                throw new IllegalArgumentException("The timestamp server URL " + TimestampClient.withoutUserInfo(url)
+                        + " cannot be read: " + e.getReason() + ".");
             }
         }
     }

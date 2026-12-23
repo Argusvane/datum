@@ -435,6 +435,12 @@ abstract class PdfWebContract {
         assertThat(doc.at("/components/schemas/PdfSignatureVerdict/properties/trustedAt/type")
                         .asString())
                 .isEqualTo("string");
+        JsonNode verdict = doc.at("/components/schemas/PdfSignatureVerdict/properties");
+        assertThat(verdict.at("/certificationState/type").asString()).isEqualTo("string");
+        assertThat(verdict.at("/laterRevisions/$ref").asString()).isEqualTo("#/components/schemas/PdfLaterRevisions");
+        assertThat(doc.at("/components/schemas/PdfReliedOnSignature/properties/byteRange/items/type")
+                        .asString())
+                .isEqualTo("integer");
     }
 
     /** The document holds to the library's endpoint catalog (integrations/jvm/README.md "Libraries and bindings"), on this stack. */

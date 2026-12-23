@@ -18,7 +18,7 @@ import org.springframework.core.io.Resource;
  * datum.pdf.fonts=default                     # default (Sans + Bold) | standard (five faces) | all (seven)
  * datum.pdf.signing.ssl-bundle=pdf-signer    # a Spring Boot SSL bundle (spring.ssl.bundle.jks.pdf-signer.* or .pem.*)
  * datum.pdf.signing.retired-certificates=    # PEM resource: certificates the server signed with before
- * datum.pdf.signing.trust-anchors=           # PEM resource: signers and TSAs that chain to these are "trusted"
+ * datum.pdf.signing.trust-anchors=           # PEM resource: TSAs, and signers that may sign documents, chaining to these are "trusted"
  * datum.pdf.signing.tsa.url=                 # a timestamp server; empty: the in-process authority when active
  * datum.pdf.signing.tsa.timeout=10s
  * datum.pdf.signing.tsa.policy=            # the reqPolicy OID every request asks for (unset: none)

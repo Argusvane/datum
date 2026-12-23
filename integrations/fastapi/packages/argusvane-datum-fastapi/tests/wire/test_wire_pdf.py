@@ -4,12 +4,13 @@ Boot G (`pdf_app.py`: `routers.forms` and `routers.pdf(dependencies=[])`; the ki
 `datum.forms.locations`; the five PDF switches and the definition switch; a PKCS#12 key the test builds in
 `DATUM_PDF__SIGNING__PKCS12_FILE`; `DATUM_PDF__SEAL__ENABLED=true` and `..__TIMESTAMP=true` with the in-process
 authority `DATUM_TSA__ENABLED=true`, `..__SIGNER__SELF_SIGNED=true`, `..__ALLOW_MEMORY_STORES=true` and a
-labelled-placeholder `DATUM_TSA__POLICY`): `datum-host-check --capabilities pdf --pdf-signing` exits 0 with PDF-01..05.
+labelled-placeholder `DATUM_TSA__POLICY`): `datum-host-check --capabilities pdf --pdf-signing` exits 0 with PDF-01..05
+and PDF-07.
 The same boot answers the checks the kit has no case for: posted answers verify as exactly one intact signature read
 `self_signed`, a sealed `/api/pdf/sign` names the key's subject and reads `site` with a timestamp,
 `/api/server/certificate` is the key's chain, `openssl cms -verify` accepts the signature over its ByteRange bytes and
 pyHanko finds it intact, valid and trusted against the key's root. Boot H (no key, seal off): the same run without
-`--pdf-signing` exits 0 with PDF-03 and PDF-05 SKIPPED and `/api/server/certificate` is 404. Program mode:
+`--pdf-signing` exits 0 with PDF-03, PDF-05 and PDF-07 SKIPPED and `/api/server/certificate` is 404. Program mode:
 `datum-security-check --pdf-program` passes OUT-01..15 against the packaged program (OUT-11 skips exactly when veraPDF
 is absent, OUT-12 without openssl, each with the reason).
 
@@ -307,7 +308,7 @@ def test_boot_g_the_kit_passes_pdf_01_to_05_with_the_signing_key(
         )
         assert done.returncode == 0, done.stdout + done.stderr
         text = report_text(done, out)
-    for case in ("PDF-01", "PDF-02", "PDF-03", "PDF-04", "PDF-05"):
+    for case in ("PDF-01", "PDF-02", "PDF-03", "PDF-04", "PDF-05", "PDF-07"):
         assert status_of_case(text, case) == "PASS", case
 
 
@@ -460,7 +461,7 @@ def test_boot_h_without_a_key_pdf_03_and_pdf_05_are_skipped_and_the_certificate_
         assert "x-signed-by" not in headers
     for case in ("PDF-01", "PDF-02", "PDF-04"):
         assert status_of_case(text, case) == "PASS", case
-    for case in ("PDF-03", "PDF-05"):
+    for case in ("PDF-03", "PDF-05", "PDF-07"):
         assert status_of_case(text, case) == "SKIP", case
     assert pdf.startswith(b"%PDF-")
 

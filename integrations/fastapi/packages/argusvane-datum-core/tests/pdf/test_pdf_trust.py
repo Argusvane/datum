@@ -193,6 +193,7 @@ def test_a_self_signed_leaf_that_is_no_anchor_and_no_site_certificate_reads_self
 def test_a_self_signed_certificate_in_the_anchors_is_not_just_self_signed() -> None:
     key = rsa.generate_private_key(65537, 2048)
     der = make_root("Datum anchor", key).public_bytes(serialization.Encoding.DER)
+    assert PdfTrustPolicy(anchors=(der,)).judge((der,), now=NOW) == PdfTrustVerdict("trusted", NOW)
     assert PdfTrustPolicy(anchors=(der,), site_certificates=(der,)).judge((der,), now=NOW).word == "site"
 
 
@@ -319,12 +320,12 @@ def test_an_intermediate_restricted_to_another_usage_builds_no_path() -> None:
 
 
 # -- anchors that are the signer -------------------------------------------------------------------------------------
-def self_signed_signer(*, ca: bool) -> bytes:
+def self_signed_signer(*, ca: bool, key: rsa.RSAPrivateKey | None = None) -> bytes:
     """A self-issued certificate: a CA root when `ca`, else a plain document signer (no CA flag, digitalSignature).
 
     The signer names its own key identifier as its authority's, as the WebPKI end-entity rules ask of every leaf.
     """
-    key = rsa.generate_private_key(65537, 2048)
+    key = key or rsa.generate_private_key(65537, 2048)
     if ca:
         return make_root("Test self-signed CA", key).public_bytes(serialization.Encoding.DER)
     name = x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, "Test self-signed signer")])
@@ -352,10 +353,56 @@ def test_a_self_signed_signer_listed_as_an_anchor_is_trusted() -> None:
     assert PdfTrustPolicy(anchors=()).judge((der,), now=NOW) == PdfTrustVerdict("self_signed")
 
 
-def test_a_ca_certificate_signing_as_the_leaf_is_no_document_signer_even_as_an_anchor() -> None:
-    """The end-entity rules refuse a CA flag on the leaf; listing the root as an anchor trusts what it issues."""
+def test_a_ca_certificate_that_signed_itself_is_trusted_when_it_is_the_anchor() -> None:
+    """What `openssl req -x509` makes carries the CA flag: the end-entity rules do not judge a listed certificate."""
     der = self_signed_signer(ca=True)
-    assert PdfTrustPolicy(anchors=(der,)).judge((der,), now=NOW) == PdfTrustVerdict("self_signed")
+    assert PdfTrustPolicy(anchors=(der,)).judge((der,), now=NOW) == PdfTrustVerdict("trusted", NOW)
+
+
+@pytest.mark.parametrize("ca", [True, False], ids=["ca", "plain"])
+def test_a_certificate_with_the_name_and_key_of_an_anchor_is_not_that_anchor(ca: bool) -> None:
+    """Another certificate over the same name and key was never listed: only the whole certificate is compared."""
+    key = rsa.generate_private_key(65537, 2048)
+    listed, twin = self_signed_signer(ca=ca, key=key), self_signed_signer(ca=ca, key=key)
+    assert listed != twin
+    parsed = [x509.load_der_x509_certificate(item) for item in (listed, twin)]
+    assert parsed[0].subject == parsed[1].subject
+    assert parsed[0].public_key() == parsed[1].public_key()
+    assert PdfTrustPolicy(anchors=(listed,)).judge((listed,), now=NOW).word == "trusted"
+    for chain in ((twin,), (twin, listed)):
+        assert PdfTrustPolicy(anchors=(listed,)).judge(chain, now=NOW) == PdfTrustVerdict("self_signed")
+
+
+def test_a_certificate_with_only_the_name_of_an_anchor_is_not_that_anchor() -> None:
+    listed, stranger = self_signed_signer(ca=False), self_signed_signer(ca=False)
+    assert PdfTrustPolicy(anchors=(listed,)).judge((stranger,), now=NOW) == PdfTrustVerdict("self_signed")
+    assert PdfTrustPolicy(anchors=(listed,)).judge((stranger, listed), now=NOW) == PdfTrustVerdict("self_signed")
+
+
+@pytest.mark.parametrize(
+    ("days", "expected"), [(-31, "self_signed"), (-30, "trusted"), (30, "trusted"), (31, "self_signed")]
+)
+def test_a_listed_signer_is_trusted_only_while_it_is_valid(days: int, expected: str) -> None:
+    der = self_signed_signer(ca=False)
+    moment = NOW + dt.timedelta(days=days)
+    assert PdfTrustPolicy(anchors=(der,)).judge((der,), now=moment).word == expected
+
+
+def test_an_issued_signer_listed_as_an_anchor_is_trusted_without_its_issuer(pki: DocumentPki) -> None:
+    policy = PdfTrustPolicy(anchors=(pki.signer.leaf_der,))
+    assert word(policy, pki.signer) == PdfTrustVerdict("trusted", NOW)
+    assert word(policy, pki.email) == PdfTrustVerdict("unknown")
+    assert word(policy, pki.expired) == PdfTrustVerdict("unknown")
+
+
+def test_a_listed_authority_certificate_is_trusted_only_under_the_timestamp_rules(
+    pki: DocumentPki, tsa_pki: TsaPki
+) -> None:
+    authority = PdfTrustPolicy(anchors=(tsa_pki.rsa.leaf_der,))
+    assert authority.judge_authority((tsa_pki.rsa.leaf_der,), now=NOW) == PdfTrustVerdict("trusted", NOW)
+    assert policy_for(pki, anchors=(pki.signer.leaf_der,)).judge_authority((pki.signer.leaf_der,), now=NOW).word == (
+        "unknown"
+    )
 
 
 # -- the record refuses what it cannot use ---------------------------------------------------------------------------
@@ -825,7 +872,7 @@ def test_a_proven_time_equal_to_now_is_usable_and_carries_no_reason(pki: Documen
 
 
 def key_encipherment_only_signer() -> bytes:
-    """A self-issued leaf whose key usage is keyEncipherment alone: it may not sign documents."""
+    """A self-issued leaf whose key usage is keyEncipherment alone."""
     key = rsa.generate_private_key(65537, 2048)
     name = x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, "Test key-encipherment signer")])
     certificate = (
@@ -846,9 +893,11 @@ def key_encipherment_only_signer() -> bytes:
     return certificate.public_bytes(serialization.Encoding.DER)
 
 
-def test_a_self_issued_key_encipherment_only_leaf_listed_as_an_anchor_reads_self_signed() -> None:
+def test_a_listed_signer_is_asked_for_no_key_usage() -> None:
+    """Naming the certificate itself is the trust; one that is not named still needs a usage that allows signing."""
     der = key_encipherment_only_signer()
-    assert PdfTrustPolicy(anchors=(der,)).judge((der,), now=NOW) == PdfTrustVerdict("self_signed")
+    assert PdfTrustPolicy(anchors=(der,)).judge((der,), now=NOW) == PdfTrustVerdict("trusted", NOW)
+    assert PdfTrustPolicy(anchors=(self_signed_signer(ca=True),)).judge((der,), now=NOW).word == "self_signed"
 
 
 def test_the_checker_is_asked_about_the_built_path_whatever_order_the_chain_came_in() -> None:

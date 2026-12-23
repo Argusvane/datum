@@ -134,7 +134,7 @@ public final class DatumEndpointCatalog {
      *
      * @param name        the member name
      * @param type        {@code string}, {@code integer}, {@code boolean}, {@code ref:<Schema>} for an object of a shared schema,
-     *                    {@code array:<Schema>} for an array of a shared schema, or {@code array:string}
+     *                    {@code array:<Schema>} for an array of a shared schema, {@code array:string} or {@code array:integer}
      * @param description the text, or null
      * @param nullable    whether null is allowed
      * @param example     an example value, or null
@@ -597,6 +597,51 @@ public final class DatumEndpointCatalog {
                                     "now")),
                     List.of("name", "revocationChecking", "validationTime")),
             new SchemaDef(
+                    "PdfRevisionChange",
+                    "One object that an update after a signature added, changed or freed.",
+                    List.of(
+                            new Property("ref", "string", "The object's reference in the file.", false, "12 0 R"),
+                            new Property(
+                                    "kind",
+                                    "string",
+                                    "What the object is: field-value, signature-field, annotation, other, ...",
+                                    false,
+                                    "field-value"),
+                            new Property("detail", "string", "A short description of the change.", true, null)),
+                    List.of("ref", "kind")),
+            new SchemaDef(
+                    "PdfReliedOnSignature",
+                    "A later signature that the judgement of the changes relied on.",
+                    List.of(
+                            new Property("field", "string", "Its signature field.", false, null),
+                            new Property("byteRange", "array:integer", "The integers of its /ByteRange.", false, null)),
+                    List.of("field", "byteRange")),
+            new SchemaDef(
+                    "PdfLaterRevisions",
+                    "What the updates after a signature changed.",
+                    List.of(
+                            new Property(
+                                    "revisions", "integer", "How many revisions follow the signed one.", false, null),
+                            new Property(
+                                    "changes",
+                                    "array:PdfRevisionChange",
+                                    "Each object they added, changed or freed.",
+                                    false,
+                                    null),
+                            new Property(
+                                    "permitted",
+                                    "boolean",
+                                    "Whether the certification permits every change; null for an approval signature.",
+                                    true,
+                                    null),
+                            new Property(
+                                    "reliedOnSignatures",
+                                    "array:PdfReliedOnSignature",
+                                    "The later signatures that permitted relies on, or null when the program names none.",
+                                    true,
+                                    null)),
+                    List.of("revisions", "changes")),
+            new SchemaDef(
                     "PdfSignatureVerdict",
                     "One signature of a verify report, checked and placed; the members named here, among the others the report carries.",
                     List.of(
@@ -625,11 +670,18 @@ public final class DatumEndpointCatalog {
                                     false,
                                     null),
                             new Property("coversDocument", "boolean", "Nothing was appended after it.", false, null),
-                            new Property("intact", "boolean", "Digest, binding and value all hold.", false, null),
+                            new Property(
+                                    "intact",
+                                    "boolean",
+                                    "The digest, the binding and the value all hold, whatever follows the signature. A stricter host "
+                                            + "also asks that nothing follows it, or only what its certification permits. "
+                                            + "certificationState and laterRevisions say what followed.",
+                                    false,
+                                    null),
                             new Property(
                                     "trust",
                                     "string",
-                                    "site, site_retired, trusted, self_signed or unknown.",
+                                    "site, site_retired, trusted, self_signed or unknown; unknown for a signature that is not intact.",
                                     false,
                                     "site"),
                             new Property(
@@ -644,7 +696,21 @@ public final class DatumEndpointCatalog {
                                     "The instant (ISO 8601) the chain to an anchor was judged at; only for a trusted chain, "
                                             + "and optional (an addition of this host, which other hosts need not send).",
                                     true,
-                                    null)),
+                                    null),
+                            new Property(
+                                    "laterRevisions",
+                                    "ref:PdfLaterRevisions",
+                                    "What the updates after the signature changed; null when it covers the whole file or they could not be judged.",
+                                    true,
+                                    null),
+                            new Property(
+                                    "certificationState",
+                                    "string",
+                                    "Whether a certification still holds: kept (nothing follows it), allowed (it permits what follows), "
+                                            + "broken, or changed (what follows could not be judged, never a pass); null for a "
+                                            + "signature that certifies nothing.",
+                                    true,
+                                    "kept")),
                     List.of("field", "value", "intact", "trust")),
             new SchemaDef(
                     "PdfVerifyReport",
@@ -664,6 +730,9 @@ public final class DatumEndpointCatalog {
                             new Property("warnings", "array:string", "The program's warning messages.", false, null),
                             new Property("trustPolicy", "ref:PdfTrustPolicySummary", null, false, null)),
                     List.of("sha256", "bytes", "signatures")));
+
+    /** The property types that name no shared schema. */
+    private static final Set<String> SCALARS = Set.of("string", "integer", "boolean", "array:string", "array:integer");
 
     private static final List<HeaderDef> HEADERS = List.of(
             new HeaderDef(
@@ -1012,15 +1081,13 @@ public final class DatumEndpointCatalog {
                 String type = property.type();
                 String named = type.startsWith("ref:")
                         ? type.substring("ref:".length())
-                        : type.startsWith("array:") && !type.equals("array:string")
+                        : type.startsWith("array:") && !SCALARS.contains(type)
                                 ? type.substring("array:".length())
                                 : null;
                 if (named != null && !schemaNames.contains(named)) {
                     out.add(schema.name() + "." + property.name() + " names the schema " + named
                             + " which is not shared");
-                } else if (named == null
-                        && !Set.of("string", "integer", "boolean", "array:string")
-                                .contains(type)) {
+                } else if (named == null && !SCALARS.contains(type)) {
                     out.add(schema.name() + "." + property.name() + " has the type " + type + " no writer knows");
                 }
             }

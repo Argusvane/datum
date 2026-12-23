@@ -5,6 +5,7 @@ import com.argusvane.datum.core.io.ResourceHandle;
 import com.argusvane.datum.pdf.PdfFonts;
 import com.argusvane.datum.pdf.SealPreset;
 import com.argusvane.datum.timestamp.PemCertificates;
+import com.argusvane.datum.timestamp.TimestampClient;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.UncheckedIOException;
@@ -220,6 +221,18 @@ public record PdfSettings(boolean enabled, String fonts, Signing signing, Seal s
 
         public static Tsa defaults() {
             return new Tsa(null, DEFAULT_TIMEOUT, null, null, null, null);
+        }
+
+        /** The settings without their secrets: the token and the password masked, the URL without its user-info. */
+        @Override
+        public String toString() {
+            return "Tsa[url=" + (url == null ? null : TimestampClient.withoutUserInfo(url)) + ", timeout=" + timeout
+                    + ", bearerToken=" + masked(bearerToken) + ", basicUser=" + basicUser + ", basicPassword="
+                    + masked(basicPassword) + ", policy=" + policy + "]";
+        }
+
+        private static String masked(String secret) {
+            return secret == null || secret.isEmpty() ? secret : "***";
         }
     }
 

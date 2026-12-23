@@ -4,6 +4,7 @@ import com.argusvane.datum.timestamp.transport.JdkTsaTransport;
 import com.argusvane.datum.timestamp.transport.TsaTransport;
 import com.argusvane.datum.timestamp.transport.TsaTransportException;
 import java.net.URI;
+import java.net.URISyntaxException;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.ArrayList;
@@ -13,6 +14,8 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import org.bouncycastle.asn1.ASN1BitString;
 import org.bouncycastle.asn1.cmp.PKIFreeText;
 import org.bouncycastle.asn1.cmp.PKIStatusInfo;
@@ -24,14 +27,18 @@ import org.bouncycastle.asn1.tsp.TimeStampResp;
  * <p>Posts the TimeStampReq ({@code Content-Type: application/timestamp-query}, {@code Accept:
  * application/timestamp-reply}) through a {@link TsaTransport} and takes the reply only when the server answers 200
  * with a PKIStatus of granted (0) or granted with modifications (1); anything else is a
- * {@link TimestampClientException} whose message names the server and the problem. What the token holds is checked
- * by whoever reads it ({@link TimestampToken}).
+ * {@link TimestampClientException} whose message names the server and the problem. {@link #stamp} also checks the token
+ * it was given: it vouches for the bytes sent, its signature verifies with a certificate it carries, and it names that
+ * certificate ({@link TimestampToken#verifyOver}). A token signed in a way {@link TimestampToken} does not check
+ * (RSASSA-PSS, Ed25519) is refused too, with a message that says so. Whether that certificate is to be trusted is for
+ * whoever reads the token.
  *
  * <p>The HTTP client is the transport's: the default {@link JdkTsaTransport} sends plain HTTP/1.1,
  * follows no redirect and bounds the whole exchange, headers and body, by the
  * timeout; a host supplies its own client through {@code JdkTsaTransport(HttpClient)} or its own transport (the Spring
  * binding's rides {@code RestClient.Builder}). Credentials, when the server asks for them: a bearer token or HTTP
- * Basic, sent only to the URL named.
+ * Basic, sent only to the URL named. User-info in the URL ({@code https://user:password@host/}) is not used and not kept:
+ * it reaches no transport, no message and no log.
  */
 public final class TimestampClient implements Timestamper {
 
@@ -122,14 +129,15 @@ public final class TimestampClient implements Timestamper {
      * @throws IllegalArgumentException when the URL is not one the client can post to or the policy is not an object identifier
      */
     public TimestampClient(URI url, Duration timeout, Credentials credentials, TsaTransport transport, String policy) {
-        this.url = Objects.requireNonNull(url, "url");
+        Objects.requireNonNull(url, "url");
         String scheme = url.getScheme() == null ? "" : url.getScheme().toLowerCase(Locale.ROOT);
         if (!(scheme.equals("http") || scheme.equals("https"))
                 || url.getHost() == null
                 || url.getHost().isEmpty()) {
-            throw new IllegalArgumentException(
-                    "The timestamp server URL " + url + " is not an http or https URL with a host.");
+            throw new IllegalArgumentException("The timestamp server URL " + withoutUserInfo(url.toString())
+                    + " is not an http or https URL with a host.");
         }
+        this.url = url.getRawUserInfo() == null ? url : URI.create(withoutUserInfo(url.toString()));
         Duration chosen =
                 timeout == null || timeout.isZero() || timeout.isNegative() ? Duration.ofSeconds(10) : timeout;
         this.timeout = chosen.compareTo(Duration.ofSeconds(1)) < 0 ? Duration.ofSeconds(1) : chosen;
@@ -143,7 +151,32 @@ public final class TimestampClient implements Timestamper {
         this.policy = asked;
     }
 
-    /** The timestamp server asked. */
+    private static final Pattern SCHEME = Pattern.compile("[A-Za-z][A-Za-z0-9+.-]*://");
+
+    /**
+     * A URL as a message may name it: without the user-info before its host, which may hold a password. Text that is no URL
+     * with a host loses everything between its scheme and its last {@code @}, since any of it may be a credential.
+     * User-info is what a URL reads as such: a bare {@code /}, {@code ?} or {@code #} in a password must be percent-encoded,
+     * or it ends the host and the rest reads as a path, a query or a fragment.
+     */
+    public static String withoutUserInfo(String url) {
+        int at = url.lastIndexOf('@');
+        try {
+            URI read = new URI(url.strip());
+            if (read.getHost() != null) {
+                at = read.getRawUserInfo() == null ? -1 : url.indexOf('@');
+            }
+        } catch (URISyntaxException e) {
+            // Not a URL: the last @ decides.
+        }
+        if (at < 0) {
+            return url;
+        }
+        Matcher scheme = SCHEME.matcher(url);
+        return (scheme.lookingAt() ? scheme.group() : "") + url.substring(at + 1);
+    }
+
+    /** The timestamp server asked, without any user-info its URL was given with. */
     public URI url() {
         return url;
     }
@@ -155,44 +188,62 @@ public final class TimestampClient implements Timestamper {
 
     /**
      * A granted timestamp over data: a SHA-256 imprint, the server's certificate asked for, no nonce, the configured policy (if any).
+     * RFC 3161 section 2.2 has the requester check what it was given: the token's policy when one was asked, then the
+     * token over the data ({@link TimestampToken#verifyOver}), with the certificates it carries.
      *
      * @param channel unused by a remote server; kept for {@link Timestamper}
-     * @throws TimestampClientException when none came
+     * @throws TimestampClientException when none came, or the token does not hold
      */
     @Override
     public byte[] stamp(byte[] data, String channel) {
         byte[] reply = request(TimestampQuery.forData(data, TimestampQuery.SHA256, true, null, policy));
-        if (policy != null) {
-            // RFC 3161 2.4.2: a server asked for a reqPolicy issues under it or rejects the request. One that grants
-            // under
-            // its own default instead would put a token under a policy nobody asked for into the seal, so it is no
-            // token.
-            // The token is read here only when a policy was asked: otherwise what it holds is checked by
-            // whoever reads it, as before.
-            String issued;
-            try {
-                issued = TimestampToken.fromResponse(reply).policy();
-            } catch (RuntimeException e) {
-                issued = null;
-            }
-            if (!policy.equals(issued)) {
-                throw new TimestampClientException(
-                        200,
-                        String.format(
-                                "No timestamp from %s: %s.",
-                                url,
-                                issued == null
-                                        ? "it granted a timestamp whose policy cannot be read, and the policy " + policy
-                                                + " was asked for"
-                                        : "it granted a timestamp under the policy " + issued + ", not the policy "
-                                                + policy + " asked for"));
-            }
+        String problem = problemOf(reply, data);
+        if (problem != null) {
+            throw new TimestampClientException(200, String.format("No timestamp from %s: %s.", url, problem));
         }
         return reply;
     }
 
+    /** What does not hold of the token a granted reply carries, over the data sent, or {@code null}. */
+    private String problemOf(byte[] reply, byte[] data) {
+        TimestampToken token;
+        TimestampToken.Problem problem;
+        try {
+            token = TimestampToken.fromResponse(reply);
+            problem = token.verifyOver(data, List.of()).problem();
+        } catch (RuntimeException e) {
+            return "it granted a timestamp whose token cannot be read";
+        }
+        // RFC 3161 2.4.2: a server asked for a reqPolicy issues under it or rejects the request. A token under the
+        // server's own default instead would put a policy nobody asked for into the seal.
+        if (policy != null && !policy.equals(token.policy())) {
+            return "it granted a timestamp under the policy " + token.policy() + ", not the policy " + policy
+                    + " asked for";
+        }
+        if (problem == null) {
+            return null;
+        }
+        return switch (problem) {
+            case IMPRINT -> "it granted a timestamp over other data than was sent";
+            case SIGNATURE -> signatureProblemOf(token);
+            case BINDING -> "its token does not name the certificate that signed it";
+            case TIME -> "its token's time is outside the validity of the certificate that signed it";
+        };
+    }
+
+    private static String signatureProblemOf(TimestampToken token) {
+        if (token.certificates().isEmpty()) {
+            return "its token carries no certificate to check its signature with, though the request asked for it";
+        }
+        String unchecked = token.uncheckedAlgorithm();
+        return unchecked == null
+                ? "its token's signature does not verify"
+                : "its token is signed in a way this host does not check (" + unchecked + ")";
+    }
+
     /**
-     * Posts a TimeStampReq and returns the granted TimeStampResp.
+     * Posts a TimeStampReq and returns the granted TimeStampResp. The token in it is not checked here: {@link #stamp}
+     * checks the one it asks for.
      *
      * @throws TimestampClientException when none came
      */
@@ -290,8 +341,8 @@ public final class TimestampClient implements Timestamper {
 
     /**
      * Whether a TimeStampResp's status is granted (0) or granted with modifications (1): the first INTEGER inside
-     * the second SEQUENCE. Read leniently (BER lengths taken): only the status is decided here, and what the token
-     * holds is checked by whoever reads it.
+     * the second SEQUENCE. Read leniently (BER lengths taken): only the status is decided here, never what the token
+     * holds.
      */
     public static boolean granted(byte[] der) {
         if (der == null) {

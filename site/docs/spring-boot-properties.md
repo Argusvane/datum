@@ -218,8 +218,8 @@ The catalog starts with the `datum` binding the bundles carry, which suggests th
 | `datum.pdf.fonts` | `default` | The fonts a request carries unless the caller asks for another pack. `default`: DejaVu Sans and Sans Bold. `standard`: five faces (sans, bold, oblique, mono, mono bold). `all`: all seven faces. |
 | `datum.pdf.signing.ssl-bundle` | none | The name of a Spring Boot SSL bundle (`spring.ssl.bundle.jks.<name>` or `.pem.<name>`) whose key store holds the server's PDF signing key and chain. The bundle's `key.alias` and `key.password` pick and unlock the key. |
 | `datum.pdf.signing.retired-certificates` | none | A PEM resource with certificates the server signed with before a rotation; a signature by one verifies as `site_retired`. |
-| `datum.pdf.signing.trust-anchors` | none | A PEM resource of trust anchors; signers and timestamp authorities that chain to one verify as `trusted`. |
-| `datum.pdf.signing.tsa.url` | none | The URL of a named timestamp server. Empty uses the in-process authority when it is active. |
+| `datum.pdf.signing.trust-anchors` | none | A PEM resource of trust anchors. A timestamp authority that chains to one verifies as `trusted`, and so does a signer whose certificate may sign documents (or is itself listed). |
+| `datum.pdf.signing.tsa.url` | none | The URL of a named timestamp server. Empty uses the in-process authority when it is active. Credentials go in the properties below: any in the URL are not sent. |
 | `datum.pdf.signing.tsa.timeout` | `10s` | How long a whole timestamp request may take. At least `1s`. |
 | `datum.pdf.signing.tsa.ssl-bundle` | JDK trust | A Spring Boot SSL bundle for the TLS connection to the timestamp server: its trust store checks the server, and its key store, when it has one, presents a client certificate. |
 | `datum.pdf.signing.tsa.bearer-token` | none | A bearer token sent in the `Authorization` header. Never logged. |

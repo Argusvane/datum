@@ -15,10 +15,12 @@ import java.util.Map;
  * @param digestMatches the file still hashes to what was signed (the program's check)
  * @param certificateMatches the signed attributes name the signer's certificate (the program's check)
  * @param coversDocument nothing was appended after it
- * @param intact digest, binding and value all hold
+ * @param intact digest, binding and value all hold, whatever follows the signature ({@code laterRevisions} and
+ *     {@code certificationState} say what does)
  * @param signer the signer's certificate, or null
  * @param signerSource {@code signature}, {@code known} or null
- * @param trust {@code site}, {@code site_retired}, {@code trusted}, {@code self_signed} or {@code unknown}
+ * @param trust {@code site}, {@code site_retired}, {@code trusted}, {@code self_signed} or {@code unknown};
+ *     {@code unknown} for a signature that is not intact
  * @param signedDocumentId the {@code /ID} of the revision it covers, lowercase hex, or null
  * @param certification the DocMDP permissions the signed revision gives ({@code noChanges}, {@code formFilling},
  *     {@code annotations}), or null for an approval signature

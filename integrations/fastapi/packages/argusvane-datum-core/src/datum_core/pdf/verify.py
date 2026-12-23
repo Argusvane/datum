@@ -11,6 +11,9 @@ fails closed on everything it cannot judge:
 - `intact`: the value is valid, the digest and the binding hold, and either nothing follows the signature or the
   program says the changes that follow are permitted (`permitted` the boolean true) and every signature they rely on
   (matched by field AND byte range) is itself intact; a missing or unreadable list of them is not intact;
+- `later_revisions` and `certification_state`: what the program found the updates after a signature changed, and
+  whether a certification still holds for the file as it is, in the words every host uses. They say why a signature
+  with a sound digest, binding and value reads not intact (one co-signed later, say); neither makes one intact;
 - the token: `timestamped` only when every fact the program reports holds
   (`coversSignature`, `messageDigestMatches`, `certificateMatches`, `contentTypeMatches`) AND
   `TimestampToken.verify_over(value, known)` finds nothing, the certificate the program names as the token's signer is
@@ -48,9 +51,27 @@ from datum_core.timestamp.token import TimestampToken
 from datum_sandbox.json import JsonValue
 from datum_sandbox.protocol import PdfVerified
 
-__all__ = ["PdfVerifyReport", "SignatureVerdict", "assemble_report"]
+__all__ = [
+    "CertificationState",
+    "LaterRevisions",
+    "PdfVerifyReport",
+    "ReliedOnSignature",
+    "RevisionChange",
+    "SignatureVerdict",
+    "assemble_report",
+]
+
+type CertificationState = Literal["kept", "allowed", "broken", "changed"]
+"""Whether a certification still holds for the file as it is.
+
+`kept`: nothing follows it. `allowed`: its permissions allow what follows. `broken`: they do not, or a later signature
+it rests on does not hold. `changed`: something follows and the program could not judge it, which is never a pass.
+"""
 
 _RSA_HASHES: Final[Mapping[str, type[hashes.HashAlgorithm]]] = {
+    # rsaEncryption names no digest (RFC 3370 section 3.2, what `openssl cms` writes): SHA-256, the one digest the
+    # program reports `digestMatches` for
+    "1.2.840.113549.1.1.1": hashes.SHA256,
     "1.2.840.113549.1.1.11": hashes.SHA256,  # sha256WithRSAEncryption
     "1.2.840.113549.1.1.12": hashes.SHA384,
     "1.2.840.113549.1.1.13": hashes.SHA512,
@@ -67,6 +88,37 @@ _UNKNOWN: Final = PdfTrustVerdict("unknown")
 
 
 @dataclass(frozen=True, slots=True)
+class RevisionChange:
+    """One object a later update added, changed or freed: its reference, its kind and the program's short detail."""
+
+    ref: str
+    kind: str
+    detail: str | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class ReliedOnSignature:
+    """A later signature the program relied on, by field and byte range (empty for what could not be read)."""
+
+    field: str
+    byte_range: tuple[int, ...]
+
+
+@dataclass(frozen=True, slots=True)
+class LaterRevisions:
+    """What the updates after a signature changed.
+
+    `permitted` is whether the certification's permissions allow every change, None for an approval signature.
+    `relied_on_signatures` is None when the program names none.
+    """
+
+    revisions: int
+    changes: tuple[RevisionChange, ...]
+    permitted: bool | None
+    relied_on_signatures: tuple[ReliedOnSignature, ...] | None
+
+
+@dataclass(frozen=True, slots=True)
 class SignatureVerdict:
     """One signature, checked and placed (the catalog's `PdfSignatureVerdict`).
 
@@ -75,7 +127,9 @@ class SignatureVerdict:
     the signed revision's `/M`, the signer's own claim, never used. `timestamped` and `timestamp_time` (the token's
     genTime) are set only for a token both the program and the host accept, and only on an intact signature.
     `trust_reason` is the policy's note when the chain was not judged as asked (a proven time later than now was not
-    used); None otherwise. It is the report's own member: no event carries it.
+    used); None otherwise. It is the report's own member: no event carries it. `later_revisions` is what the updates
+    after the signature changed, None when it covers the file or they could not be read; `certification_state` whether a
+    certification still holds, None for an approval signature.
     """
 
     field: str
@@ -90,6 +144,8 @@ class SignatureVerdict:
     timestamped: bool = False
     timestamp_time: datetime | None = None
     trust_reason: str | None = None
+    later_revisions: LaterRevisions | None = None
+    certification_state: CertificationState | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -121,6 +177,7 @@ class _Facts:
     digest_matches: bool
     certificate_matches: bool
     covers_document: bool
+    later: LaterRevisions | None
 
 
 @dataclass(frozen=True, slots=True)
@@ -146,7 +203,7 @@ def assemble_report(
     """
     reports = tuple(verified.signatures)
     facts = tuple(_facts_of(report) for report in reports)
-    intact = _intact_all(reports, facts)
+    intact = _intact_all(facts)
     warnings: list[str] = [warning.message for warning in verified.warnings]
     verdicts: list[SignatureVerdict] = []
     known = tuple(known_certificates)
@@ -171,6 +228,8 @@ def assemble_report(
                 timestamped=stamp is not None,
                 timestamp_time=stamp.gen_time if stamp is not None else None,
                 trust_reason=trust.reason,
+                later_revisions=None if fact.covers_document else fact.later,
+                certification_state=_certification_state(report, fact, facts),
             )
         )
     document_id, source = _document_id(reports, intact, verified.document_id)
@@ -221,6 +280,7 @@ def _facts_of(report: Mapping[str, JsonValue]) -> _Facts:
         digest_matches=_flag(report, "digestMatches"),
         certificate_matches=_flag(report, "certificateMatches"),
         covers_document=_flag(report, "coversDocument"),
+        later=_later_revisions(report.get("laterRevisions")),
     )
 
 
@@ -262,7 +322,7 @@ def _value_of(report: Mapping[str, JsonValue]) -> PdfValueVerdict:  # noqa: PLR0
 # -- intact ------------------------------------------------------------------------------------------------------------
 
 
-def _intact_all(reports: Sequence[Mapping[str, JsonValue]], facts: Sequence[_Facts]) -> tuple[bool, ...]:
+def _intact_all(facts: Sequence[_Facts]) -> tuple[bool, ...]:
     """Whether each signature holds, each one judged once.
 
     The relied-on signatures form a graph the file chooses. A depth-first walk keeps every answer it reaches and the
@@ -273,25 +333,19 @@ def _intact_all(reports: Sequence[Mapping[str, JsonValue]], facts: Sequence[_Fac
     """
     judged: dict[int, bool] = {}
     path: set[int] = set()
-    for index in range(len(reports)):
-        _intact(index, reports, facts, judged, path)
-    return tuple(judged[index] for index in range(len(reports)))
+    for index in range(len(facts)):
+        _intact(index, facts, judged, path)
+    return tuple(judged[index] for index in range(len(facts)))
 
 
-def _intact(
-    index: int,
-    reports: Sequence[Mapping[str, JsonValue]],
-    facts: Sequence[_Facts],
-    judged: dict[int, bool],
-    path: set[int],
-) -> bool:
+def _intact(index: int, facts: Sequence[_Facts], judged: dict[int, bool], path: set[int]) -> bool:
     """Whether signature `index` holds, following the signatures its permitted later changes rely on."""
     known = judged.get(index)
     if known is not None:
         return known
     path.add(index)
     try:
-        whole = _holds(index, reports, facts, judged, path)
+        whole = _holds(index, facts, judged, path)
     finally:
         path.discard(index)
     judged[index] = whole
@@ -299,39 +353,129 @@ def _intact(
 
 
 def _holds(  # noqa: PLR0911 - one answer per refusal
-    index: int,
-    reports: Sequence[Mapping[str, JsonValue]],
-    facts: Sequence[_Facts],
-    judged: dict[int, bool],
-    path: set[int],
+    index: int, facts: Sequence[_Facts], judged: dict[int, bool], path: set[int]
 ) -> bool:
     fact = facts[index]
-    if fact.value != "valid" or not fact.digest_matches or not fact.certificate_matches:
+    if not _sound(fact):
         return False
     if fact.covers_document:
         return True
-    later = reports[index].get("laterRevisions")
-    if not isinstance(later, dict) or later.get("permitted") is not True:
-        return False  # nothing tells what followed, or the certification does not permit it
-    relied = later.get("reliedOnSignatures")  # required by the ABI: a missing list is an answer we cannot judge
-    if not isinstance(relied, list):
+    later = fact.later
+    if later is None or later.permitted is not True or later.relied_on_signatures is None:
+        # nothing tells what followed, the certification does not permit it, or the signatures it relies on (required by
+        # the ABI) are not named
         return False
-    for entry in relied:
-        if not isinstance(entry, dict):
-            return False
-        name, byte_range = entry.get("field"), _byte_range(entry.get("byteRange"))
-        if not isinstance(name, str) or not name or byte_range is None:
+    for entry in later.relied_on_signatures:
+        if not entry.field:
             return False  # an entry the program could not match counts as an invalid signature
         matches = [
             other
             for other, candidate in enumerate(facts)
-            if other != index and candidate.field == name and candidate.byte_range == byte_range
+            if other != index and candidate.field == entry.field and candidate.byte_range == entry.byte_range
         ]
         if not matches or any(other in path for other in matches):
             return False  # unmatched, or a signature on the current path: a cycle
-        if not all(_intact(other, reports, facts, judged, path) for other in matches):
+        if not all(_intact(other, facts, judged, path) for other in matches):
             return False
     return True
+
+
+def _sound(fact: _Facts) -> bool:
+    """Whether the digest, the binding and the value hold, whatever follows the signature."""
+    return fact.value == "valid" and fact.digest_matches and fact.certificate_matches
+
+
+# -- what follows a signature ------------------------------------------------------------------------------------------
+
+
+def _later_revisions(value: object) -> LaterRevisions | None:
+    """Read the program's `laterRevisions`; None when it is no such record."""
+    if not isinstance(value, dict):
+        return None
+    record = cast("dict[str, object]", value)
+    revisions = record.get("revisions")
+    if not isinstance(revisions, int) or isinstance(revisions, bool):
+        return None
+    relied, permitted = record.get("reliedOnSignatures"), record.get("permitted")
+    return LaterRevisions(
+        revisions=revisions,
+        changes=tuple(
+            RevisionChange(ref=_text(change.get("ref")) or "", kind=kind, detail=_text(change.get("detail")))
+            for change in _records(record.get("changes"))
+            if (kind := _text(change.get("kind"))) is not None
+        ),
+        permitted=permitted if isinstance(permitted, bool) else None,
+        relied_on_signatures=tuple(map(_relied_on, _list(cast("object", relied))))
+        if isinstance(relied, list)
+        else None,
+    )
+
+
+def _relied_on(entry: object) -> ReliedOnSignature:
+    """Read one `reliedOnSignatures` entry; one that cannot be read names no signature."""
+    record = cast("dict[str, object]", entry) if isinstance(entry, dict) else {}
+    return ReliedOnSignature(_text(record.get("field")) or "", _byte_range(record.get("byteRange")) or ())
+
+
+def _records(value: object) -> list[dict[str, object]]:
+    return [cast("dict[str, object]", item) for item in _list(value) if isinstance(item, dict)]
+
+
+def _text(value: object) -> str | None:
+    return value if isinstance(value, str) else None
+
+
+def _certification(report: Mapping[str, JsonValue], *, covers_document: bool) -> tuple[str | None, bool]:
+    """Return the DocMDP permissions the signed revision gives, and whether the signature's own entries changed since.
+
+    A later update may define the signature's dictionary again: what was signed is the program's `signedRevision`.
+    """
+    signed = report.get("details") != "current"  # `current`: the signed revision could not be read
+    entries: Mapping[str, JsonValue] = report
+    revision = report.get("signedRevision")
+    if signed and not covers_document and isinstance(revision, dict):
+        entries = revision
+    certification = entries.get("certification")
+    permissions = _text(certification.get("permissions")) if isinstance(certification, dict) else None
+    changed = report.get("changedAfter")
+    return permissions, signed and isinstance(changed, dict) and bool(changed)
+
+
+def _certification_state(
+    report: Mapping[str, JsonValue], fact: _Facts, facts: Sequence[_Facts]
+) -> CertificationState | None:
+    """Whether a certification still holds (ISO 32000-1 section 12.8.2.2, DocMDP); None for an approval signature."""
+    permissions, rewritten = _certification(report, covers_document=fact.covers_document)
+    if permissions is None:
+        return None
+    if fact.covers_document:
+        return "kept"
+    if rewritten or permissions == "noChanges" or not _later_signatures_hold(fact, facts):
+        return "broken"
+    later = fact.later
+    if later is None:
+        return "changed"
+    if later.permitted is False or any(change.kind == "signature-dictionary" for change in later.changes):
+        return "broken"
+    return "allowed" if later.permitted else "changed"
+
+
+def _later_signatures_hold(fact: _Facts, facts: Sequence[_Facts]) -> bool:
+    """Whether the digest, the binding and the value of every later signature a certification rests on hold.
+
+    Those are the ones the program names; when it names none, every signature whose `/Contents` starts after the end of
+    this one's signed revision.
+    """
+    if fact.later is not None and fact.later.relied_on_signatures is not None:
+        for entry in fact.later.relied_on_signatures:
+            found = [other for other in facts if other.byte_range is not None and other.byte_range == entry.byte_range]
+            if not found or not all(map(_sound, found)):
+                return False
+        return True
+    if fact.byte_range is None:
+        return True
+    end = fact.byte_range[2] + fact.byte_range[3]
+    return all(_sound(other) for other in facts if other.byte_range is not None and other.byte_range[1] >= end)
 
 
 # -- the token ---------------------------------------------------------------------------------------------------------
