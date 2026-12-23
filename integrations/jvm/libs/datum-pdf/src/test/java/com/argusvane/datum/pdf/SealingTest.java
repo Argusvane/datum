@@ -5,11 +5,14 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.argusvane.datum.pdf.verify.Certificates;
 import com.argusvane.datum.timestamp.TimestampAuthority;
+import com.argusvane.datum.timestamp.TimestampClient;
 import com.argusvane.datum.timestamp.TimestampClientException;
 import com.argusvane.datum.timestamp.TimestampToken;
 import com.argusvane.datum.timestamp.Timestamper;
 import com.argusvane.datum.timestamp.TsaKeyMaterial;
 import com.argusvane.datum.timestamp.store.InMemoryTsaLog;
+import com.argusvane.datum.timestamp.transport.TsaTransport;
+import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.security.Signature;
 import java.security.cert.X509Certificate;
@@ -370,6 +373,35 @@ class SealingTest {
             assertThat(w.path("message").asString())
                     .isEqualTo(
                             "The timestamp server https://tsa.example.com/tsr answered 503. The PDF is sealed without one.");
+        });
+        assertThat(runtime.requests("complete").get(0).path("signing").has("timestamp"))
+                .isFalse();
+    }
+
+    /** The named server's client checks the token it gets, so the seal claims no timestamp that would not verify. */
+    @Test
+    void aCorruptedTokenFromANamedServerCostsTheTimestampNotTheSeal() {
+        ScriptedPdfRuntime runtime = new ScriptedPdfRuntime();
+        TimestampAuthority authority = authority();
+        Timestamper client = new TimestampClient(
+                URI.create("https://datum:s3cret@tsa.example.com/tsr"), null, null, (url, query, headers, timeout) -> {
+                    byte[] reply = authority.respond(query, null).body();
+                    reply[reply.length - 1] ^= 0x01;
+                    return new TsaTransport.Reply(200, "application/timestamp-reply", reply);
+                });
+        PdfService pdf = builder(runtime)
+                .signer(TestAssets.signer("rsa2048"))
+                .seal(SealPreset.on())
+                .timestamper(client, "server")
+                .build();
+        PdfResult result = pdf.renderSubmission(definition(), values(), "en", "copy", PdfOptions.defaults());
+        assertThat(result.seal().timestamped()).isFalse();
+        assertThat(result.timestamped()).isFalse();
+        assertThat(result.warnings()).anySatisfy(w -> {
+            assertThat(w.path("code").asString()).isEqualTo("sealing.timestamp");
+            assertThat(w.path("message").asString())
+                    .isEqualTo("No timestamp from https://tsa.example.com/tsr: its token's signature does not verify. "
+                            + "The PDF is sealed without one.");
         });
         assertThat(runtime.requests("complete").get(0).path("signing").has("timestamp"))
                 .isFalse();

@@ -802,4 +802,16 @@ public record PasskeySettings(
                 store,
                 consequence);
     }
+
+    /** The settings with the secret masked. */
+    @Override
+    public String toString() {
+        return "PasskeySettings[enabled=" + enabled + ", rpId=" + rpId + ", rpName=" + rpName + ", origins=" + origins
+                + ", anonymous=" + anonymous + ", registerAtSubmit=" + registerAtSubmit + ", window=" + window
+                + ", challengeTtl=" + challengeTtl + ", path=" + path + ", passkeys=" + passkeys + ", secret="
+                + (secret == null || secret.isEmpty() ? secret : "***") + ", labelPath=" + labelPath + ", keepYears="
+                + keepYears + ", siteSigning=" + siteSigning + ", forms=" + forms + ", allowMemoryStores="
+                + allowMemoryStores + ", residentKey=" + residentKey + ", challengeSkew=" + challengeSkew
+                + ", signedAtSkew=" + signedAtSkew + ", anonymousGrace=" + anonymousGrace + "]";
+    }
 }

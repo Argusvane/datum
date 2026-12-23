@@ -57,6 +57,28 @@ class PdfSettingsTest {
         assertThat(warnings).isEmpty();
     }
 
+    /** A settings record in a debug line or a failed assertion shows no credential of the timestamp server. */
+    @Test
+    void theSettingsTextCarriesNoCredential() {
+        PdfSettings.Tsa tsa = PdfSettings.Tsa.defaults()
+                .withUrl("https://datum:url-secret@tsa.example/tsa")
+                .withBearerToken("token-secret")
+                .withBasicUser("intake")
+                .withBasicPassword("password-secret")
+                .withPolicy("1.2.3.4");
+        assertThat(tsa)
+                .hasToString("Tsa[url=https://tsa.example/tsa, timeout=PT10S, bearerToken=***, basicUser=intake, "
+                        + "basicPassword=***, policy=1.2.3.4]");
+        PdfSettings.Signing signing = PdfSettings.Signing.defaults().withTsa(tsa);
+        assertThat(signing.toString() + PdfSettings.defaults().withSigning(signing))
+                .contains("https://tsa.example/tsa")
+                .doesNotContain("secret");
+        assertThat(PdfSettings.Tsa.defaults())
+                .as("what is not set reads as not set")
+                .hasToString("Tsa[url=null, timeout=PT10S, bearerToken=null, basicUser=null, basicPassword=null, "
+                        + "policy=null]");
+    }
+
     @Test
     void theRecordRefusesAValueThatDidNotComeThroughTheClamp() {
         assertThatThrownBy(() -> PdfSettings.defaults().withVerifyMaxBytes(0))

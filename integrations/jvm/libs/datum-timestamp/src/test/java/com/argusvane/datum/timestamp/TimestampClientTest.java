@@ -6,6 +6,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import com.argusvane.datum.timestamp.store.InMemoryTsaLog;
 import com.argusvane.datum.timestamp.transport.JdkTsaTransport;
 import com.argusvane.datum.timestamp.transport.TsaTransport;
+import com.argusvane.datum.timestamp.transport.TsaTransportException;
 import com.sun.net.httpserver.HttpServer;
 import java.io.IOException;
 import java.io.OutputStream;
@@ -287,9 +288,110 @@ class TimestampClientTest {
                         e -> assertThat(e.status()).isEqualTo(200))
                 .hasMessage("No timestamp from " + base + "/ignoring: it granted a timestamp under the policy "
                         + issuing + ", not the policy 1.2.3.4 asked for.");
-        // No policy asked: the same token is taken, as before.
+        // No policy asked: the same token is taken.
         assertThat(TimestampClient.granted(new TimestampClient(url("/ignoring")).stamp(DATA, "sealing")))
                 .isTrue();
+    }
+
+    /** A client whose server answers what {@code reply} makes of the request. */
+    private static TimestampClient answering(java.util.function.UnaryOperator<byte[]> reply) {
+        return new TimestampClient(
+                URI.create("https://tsa.example/stamp"),
+                null,
+                null,
+                (target, query, headers, timeout) ->
+                        new TsaTransport.Reply(200, "application/timestamp-reply", reply.apply(query)));
+    }
+
+    /**
+     * RFC 3161 section 2.2: the requester checks the token it was given. One that does not hold over the data sent is no
+     * token, on every channel.
+     */
+    @Test
+    void aGrantedTokenThatDoesNotHoldOverTheDataSentIsNoToken() {
+        byte[] other = "another signature value".getBytes(StandardCharsets.US_ASCII);
+        for (String channel : List.of("sealing", "receipt")) {
+            assertThat(TimestampClient.granted(
+                            answering(query -> authority.stamp(DATA, channel)).stamp(DATA, channel)))
+                    .isTrue();
+            assertThatThrownBy(() ->
+                            answering(query -> authority.stamp(other, channel)).stamp(DATA, channel))
+                    .isInstanceOfSatisfying(
+                            TimestampClientException.class,
+                            e -> assertThat(e.status()).isEqualTo(200))
+                    .hasMessage(
+                            "No timestamp from https://tsa.example/stamp: it granted a timestamp over other data than was sent.");
+            // The signature is the reply's last bytes.
+            TimestampClient corrupted = answering(query -> {
+                byte[] reply = authority.stamp(DATA, channel);
+                reply[reply.length - 1] ^= 0x01;
+                return reply;
+            });
+            assertThatThrownBy(() -> corrupted.stamp(DATA, channel))
+                    .isInstanceOf(TimestampClientException.class)
+                    .hasMessage("No timestamp from https://tsa.example/stamp: its token's signature does not verify.");
+        }
+    }
+
+    @Test
+    void aGrantedReplyWithNoReadableTokenOrNoCertificateIsNoToken() {
+        assertThatThrownBy(() ->
+                        answering(query -> Fixtures.unhex("30053003020100")).stamp(DATA, "sealing"))
+                .isInstanceOf(TimestampClientException.class)
+                .hasMessage(
+                        "No timestamp from https://tsa.example/stamp: it granted a timestamp whose token cannot be read.");
+        // A server that ignores certReq leaves nothing to check its signature with.
+        TimestampClient bare = answering(query -> authority
+                .respond(TimestampQuery.forData(DATA, TimestampQuery.SHA256, false, null, null), null)
+                .body());
+        assertThatThrownBy(() -> bare.stamp(DATA, "sealing"))
+                .isInstanceOf(TimestampClientException.class)
+                .hasMessage(
+                        "No timestamp from https://tsa.example/stamp: its token carries no certificate to check its "
+                                + "signature with, though the request asked for it.");
+    }
+
+    /** User-info in the server's URL may be a password: no message, no transport and no accessor carries it. */
+    @Test
+    void theUserInfoOfTheServersUrlReachesNoMessageAndNoTransport() {
+        List<URI> asked = new java.util.ArrayList<>();
+        TimestampClient client = new TimestampClient(
+                URI.create("https://datum:s3cret@tsa.example:8443/stamp?a=b@c"),
+                null,
+                null,
+                (target, query, headers, timeout) -> {
+                    asked.add(target);
+                    // As Spring's RestClient words a failed request.
+                    throw new TsaTransportException(0, "I/O error on POST request for \"" + target + "\"");
+                });
+        assertThatThrownBy(() -> client.stamp(DATA, "sealing"))
+                .hasMessage("No timestamp from https://tsa.example:8443/stamp?a=b@c: I/O error on POST request for "
+                        + "\"https://tsa.example:8443/stamp?a=b@c\".");
+        assertThat(asked).containsExactly(URI.create("https://tsa.example:8443/stamp?a=b@c"));
+        assertThat(client.url()).isEqualTo(asked.get(0));
+        for (String url : List.of(
+                "ftp://datum:s3cret@tsa.example/x",
+                "https://datum:s3cret@tsa_example/x",
+                "https://datum:s3cret@/x",
+                "https:/datum:s3cret@tsa.example/x",
+                "datum:s3cret@tsa.example/x")) {
+            assertThatThrownBy(() -> new TimestampClient(URI.create(url)))
+                    .as(url)
+                    .isInstanceOf(IllegalArgumentException.class)
+                    .hasMessageContaining("is not an http or https URL with a host")
+                    .satisfies(e -> assertThat(e.getMessage()).doesNotContain("s3cret"));
+        }
+    }
+
+    @Test
+    void aUrlIsNamedWithoutItsUserInfo() {
+        assertThat(TimestampClient.withoutUserInfo("https://tsa.example/a@b?c=d@e"))
+                .isEqualTo("https://tsa.example/a@b?c=d@e");
+        assertThat(TimestampClient.withoutUserInfo("https://key@tsa.example/a@b"))
+                .isEqualTo("https://tsa.example/a@b");
+        assertThat(TimestampClient.withoutUserInfo("https://datum:s3 cret/@x@tsa.example/"))
+                .isEqualTo("https://tsa.example/");
+        assertThat(TimestampClient.withoutUserInfo("")).isEmpty();
     }
 
     /** The server's statusString is its text: it reaches the message on one line, its control characters as spaces. */
@@ -310,7 +412,7 @@ class TimestampClientTest {
         assertThat(TimestampClient.granted(Fixtures.unhex("30053003020100"))).isTrue();
         assertThat(TimestampClient.granted(Fixtures.unhex("30053003020101"))).isTrue();
         assertThat(TimestampClient.granted(Fixtures.unhex("30053003020102"))).isFalse();
-        // BER lengths are taken: the token is checked by whoever reads it.
+        // BER lengths are taken: only the status is read here.
         assertThat(TimestampClient.granted(Fixtures.unhex("308200053081030201000000")))
                 .isTrue();
         assertThat(TimestampClient.granted(new byte[0])).isFalse();

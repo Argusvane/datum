@@ -254,6 +254,27 @@ class DatumPdfAutoConfigurationTest {
                 .run(context -> assertThat(context).hasFailed());
     }
 
+    /** A credential written into the timestamp server's URL reaches neither the source's name nor a refused start. */
+    @Test
+    void theUserInfoOfTheTimestampServersUrlIsNeverNamed() {
+        runner.withPropertyValues("datum.pdf.signing.tsa.url=https://datum:s3cret@tsa.example.org/tsa")
+                .run(context -> assertThat(context.getBean(PdfService.class).timestampSource())
+                        .isEqualTo("https://tsa.example.org/tsa"));
+        // The first is no http URL; the second cannot be read as a URL at all.
+        for (String url : java.util.List.of(
+                "ftp://datum:s3cret@tsa.example.org/tsa", "https://datum:s3cret^@tsa.example.org/tsa")) {
+            runner.withPropertyValues("datum.pdf.signing.tsa.url=" + url).run(context -> {
+                assertThat(context).hasFailed();
+                java.io.StringWriter trace = new java.io.StringWriter();
+                context.getStartupFailure().printStackTrace(new java.io.PrintWriter(trace));
+                assertThat(trace.toString())
+                        .contains("datum.pdf.signing.tsa: The timestamp server URL ")
+                        .contains("tsa.example.org/tsa")
+                        .doesNotContain("s3cret");
+            });
+        }
+    }
+
     @Test
     void theTimestampSourceIsANamedServerElseTheSitesOwnAuthority() {
         runner.withPropertyValues(
