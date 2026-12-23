@@ -233,6 +233,27 @@ describe("the Datum stylesheet", () => {
     expect(select(`<button ${own}></button>`).matches(selectorText)).toBe(false);
   });
 
+  it.each([
+    ["a select, whose smallest width is its longest option", ".datum-form__control--select"],
+    ["a box with a prefix or suffix", ".datum-form__control-group"],
+    ["the language switcher", ".datum-form__language-switcher"]
+  ])("lets %s shrink, so its grid track cannot grow past the form", (_name, selector) => {
+    // jsdom has no layout: this holds the declaration, and the Chromium check in scripts/visual-browser.mjs holds the widths.
+    const rules = styleRules(parseCssRules(datumCss()));
+    const shrink = rules.findIndex(
+      (rule) =>
+        rule.selectorText === selector &&
+        rule.declarations.some(({ property, value }) => property === "min-width" && value === "0")
+    );
+    expect(shrink).toBeGreaterThanOrEqual(0);
+    // No later rule of the sheet's own at that specificity gives it a minimum back.
+    const after = rules
+      .slice(shrink + 1)
+      .filter((rule) => rule.selectorText === selector || rule.selectorText.startsWith(`${selector},`))
+      .flatMap((rule) => rule.declarations.map(({ property }) => property));
+    expect(after).not.toContain("min-width");
+  });
+
   it("points a native select's arrow at the other edge right to left, and gives the browser's back in forced colours", () => {
     const of = (text: string): string[] =>
       styleRules(parseCssRules(text))

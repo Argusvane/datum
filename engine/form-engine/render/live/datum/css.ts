@@ -121,11 +121,18 @@ export const DATUM_STYLES = `
   }
   .datum-form__control--textarea { resize: vertical; min-height: var(--textarea-min-height, 72px); }
   /*
+   * A select's smallest width is its longest option's, so one in a field's grid track (an auto
+   * column) grows the track and the box past the field, and past a phone's edge. Left free to
+   * shrink it takes the field's width, and the ellipsis cuts the text before the arrow.
+   */
+  .datum-form__control--select { min-width: 0; }
+  /*
    * A box between its prefix and suffix: one row, the affixes drawn as the box's
    * own edges — same border, the light fill, the muted text — and the corners between them
-   * squared so the three read as one control. The box takes the rest of the row.
+   * squared so the three read as one control. The box takes the rest of the row. min-width: 0
+   * lets the row shrink in a narrow field, as a select's does above.
    */
-  .datum-form__control-group { display: flex; align-items: stretch; max-width: var(--control-max-width, none); }
+  .datum-form__control-group { display: flex; align-items: stretch; max-width: var(--control-max-width, none); min-width: 0; }
   .datum-form__control-group > .datum-form__control { flex: 1 1 auto; min-width: 0; max-width: none; }
   .datum-form__affix {
     display: inline-flex; align-items: center; flex: 0 0 auto; white-space: nowrap;
@@ -411,7 +418,8 @@ export const DATUM_STYLES = `
   .datum-form__chrome-heading { margin: 0; font-family: var(--font-family-heading, inherit); font-size: var(--font-size-heading, 17px); font-weight: var(--font-weight-heading, 600); line-height: var(--line-height-heading, 1.3); }
   .datum-form__chrome-text { margin: 0; font-size: var(--font-size-chrome-text, 14px); line-height: var(--line-height-chrome-text, 1.5); }
   .datum-form__chrome-description { margin: 0; font-size: var(--font-size-chrome-text, 14px); line-height: var(--line-height-chrome-text, 1.5); color: var(--color-muted, #536b7f); }
-  .datum-form__language-switcher { display: inline-flex; align-items: center; gap: var(--spacing-language-switcher-gap, 6px); }
+  /* min-width: 0 so a long language name cannot widen the chrome row's grid track past the form. */
+  .datum-form__language-switcher { display: inline-flex; align-items: center; gap: var(--spacing-language-switcher-gap, 6px); min-width: 0; }
   .datum-form__language-switcher-label { font-weight: var(--font-weight-language-switcher, 600); font-size: var(--font-size-language-switcher, 13px); }
   .datum-form__language-switcher-select {
     border: var(--control-border-width, 1px) solid var(--color-input-border, var(--color-border, #7e95ab)); border-radius: var(--radius-control, 8px); padding: var(--padding-language-switcher, 5px 8px);
