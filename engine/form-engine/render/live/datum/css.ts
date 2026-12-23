@@ -956,17 +956,17 @@ export const DATUM_STYLES = `
 
 // ── The sheet a form is adopted with ───────────────────────────────────────────────────────
 
-/** The drawn controls a form opts into (each a root class the sheet's opt-in rules hang off); the native control otherwise. */
+/** The drawn controls a form opts into, each a root class the sheet's opt-in rules hang off. */
 export interface DatumDrawnControls {
-  /** Checkboxes and radios drawn from the control tokens and a masked tick or dot. */
+  /** Checkboxes and radios drawn from the control tokens and a masked tick or dot; `native`, by the browser. */
   choiceMarks?: "native" | "drawn";
-  /** A select drawn with a chevron of its own. */
+  /** A select in a face with a chevron of its own; `native`, a plain arrow drawn on the select itself. */
   selectChevron?: "native" | "drawn";
   /** An inline error led by a drawn icon, so colour is not its only cue (WCAG 1.4.1). */
   errorIcon?: "native" | "drawn";
 }
 
-/** Datum's own choice: native marks and chevron, a drawn error icon. */
+/** Datum's own choice: the browser's marks, a plain arrow on the select itself, a drawn error icon. */
 export const DATUM_DRAWN_CONTROLS: Readonly<Required<DatumDrawnControls>> = Object.freeze({
   choiceMarks: "native",
   selectChevron: "native",

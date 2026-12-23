@@ -2,7 +2,8 @@
 // browser, under a strict Content-Security-Policy. A static server lays the built folder out as the npm package does
 // (`/pkg/dist/...` and `/pkg/integrity.json` beside it) and serves each page with a policy that
 // names nothing but its own origin, `blob:` for the modules and the worker imported from the bytes
-// checked and for the frame of the builder's PDF preview, and `'wasm-unsafe-eval'` for the image decoders. Headless Chromium, through Playwright:
+// checked and for the frame of the builder's PDF preview, and `'wasm-unsafe-eval'` for the image
+// decoders. Headless Chromium, through Playwright:
 //
 //   form          <datum-form pdf="auto" pdf-integrity pdf-manifest-integrity> renders a PDF: datum-pdf.js
 //                 is fetched (never imported by its URL), its fonts are fetched and checked, no
@@ -16,8 +17,8 @@
 //                 refused with the reason, rather than hanging;
 //   builder-drawn <datum-form-builder> attached and drawn under the same policy (style-src 'self', no
 //                 'unsafe-inline'): every workspace, the docked panels, a selection, a journey and a
-//                 PDF layout opened, Try it and the command palette, with its rules in force (the
-//                 shell's bar is laid out by its own sheet) and no policy violation at all.
+//                 PDF layout opened and previewed, Try it and the command palette, with its rules in
+//                 force (the shell's bar is laid out by its own sheet) and no policy violation at all.
 //
 // Needs `npm run build` first (exit 2 otherwise). Exit 1 when a row fails.
 //
@@ -168,6 +169,13 @@ window.__result = (async () => {
     await step("select fullName", () => builder.controller.select("fullName"));
     await step("journey intake", () => builder.setWorkspace("journeys") && builder.selectDocument("journeys", "intake"), 1500);
     await step("PDF layout standard", () => builder.setWorkspace("pdf") && builder.selectDocument("pdf", "standard"), 1500);
+    await step("PDF preview", async () => {
+      const shell = builder.shadowRoot;
+      shell.querySelector("[data-preview-pdf]").click();
+      const frame = () => shell.querySelector("[data-preview-dialog][open] iframe");
+      await until(() => frame()?.src.startsWith("blob:"), 30000);
+    }, 1500);
+    await step("close the PDF preview", () => builder.shadowRoot.querySelector("[data-preview-dialog]").close());
     await step("Try it", () => builder.setWorkspace("form") && builder.setTrying(true), 1500);
     await step("command palette", () => builder.openPalette());
     const bar = builder.shadowRoot.querySelector("[data-shell='bar']");

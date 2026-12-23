@@ -75,6 +75,7 @@ With `draft-store="server:/api/drafts"`, the form sends four requests, where `<i
 - A key that is empty, `.` or `..` cannot name a draft under the URL, and the call is refused before a request goes out.
 - Saves and removals are sent with `keepalive`, so they reach your server even when the person leaves the page meanwhile. Browsers limit how much a page may send that way, so a save goes without it when the saves on their way come to more than 48 KB, and may then be lost with the page.
 - When the person leaves the page, a save can be sent while an earlier one is still on its way. Keep the draft with the later `updatedAt`, so that one which reaches you late does not replace it.
+- A removal carries no `updatedAt`. If the page is left before `clearDraft()` resolves, an earlier save can still reach you after the removal and store the draft again. Await `clearDraft()` before moving to another page. On the server, note when a draft was removed and refuse a save whose `updatedAt` is earlier than that. `updatedAt` comes from the clock of the person's device, which may differ from yours.
 - Requests carry the page's own cookies, as `fetch` does for the same origin, and no other credential or header. For a token, a CSRF header or another origin, write a store.
 
 The draft body is:
@@ -227,7 +228,7 @@ The form's own version is not part of the check. A draft saved under an older ve
 ## What is stored, and when it goes
 
 - A draft lives until it is cleared.
-- Accepting a submission does not clear it: call `clearDraft()` when the delivery succeeds, or the person's old answers come back on the next visit.
+- Accepting a submission does not clear it: call `clearDraft()` when the delivery succeeds, or the person's old answers come back on the next visit. Await it before moving to another page, such as a thank-you page: `await form.clearDraft()`.
 - A failure to save, a full browser storage or a 4xx or 5xx from your server, is reported as `datum-error` with the message "Autosave failed", and the form carries on.
 - Where you keep drafts on a server, delete them on your own schedule: nothing expires one.
 

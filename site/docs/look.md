@@ -132,7 +132,12 @@ What the renderer owns stays outside a part: the field's wrapper and its state a
 | `date` | an object | The date's controls: `control` (`parts` or `native`), `month` (`text` or `select`), `monthLabel` (`long` or `numbered`), `sizes`, `partClass`, `autocomplete`, `partHints`. The parts complete with the `autocomplete` token and their own suffix (`bday` and `bday-day` both give `bday-day`, `bday-month` and `bday-year`), `off` and `on` stay as they are, and the `native` box takes the token without a suffix (`bday`). The month select names the Gregorian months in every locale. |
 | `languageLinks` | an object | Draws the language switcher as links. `current` (`omit`, `text`, `link`), `heading`, `abbreviation`, `separator`, `names`, `className`, `linkClass`. |
 
-Datum draws the arrow of a `native` select as a background image. A rule of your own that sets `background` on `.datum-form__control--select` takes the arrow away with it: set `background-color`, or draw an arrow of your own. A select in a face, and one with `multiple` or `size`, has no such image.
+Datum draws the arrow of a `native` select as a background image. A rule of your own on any of the select's classes (`.datum-form__control`, `.datum-form__control--box`, `.datum-form__control--select`) can affect it, a rule for all your boxes included:
+
+- One that sets `background` removes the arrow. Set `background-color`, or draw an arrow of your own.
+- One that sets `padding` removes the room kept for the arrow, so long text runs under it. Set `padding-block` and `padding-inline-start`.
+
+The `color-input-bg` and `control-padding` tokens keep the arrow and its room. A select in a face, and one with `multiple` or `size`, has no such image.
 
 ## Chrome
 
