@@ -100,6 +100,8 @@ release across npm, Maven Central and PyPI. 0.1.0, 0.2.0, 0.3.0, 0.4.0 and 0.5.0
   arrow. One that sets `background` removes it: set `background-color` instead. One that sets `padding` removes the
   room kept for it, so long text runs under it: set `padding-block` and `padding-inline-start` instead. The
   `color-input-bg` and `control-padding` tokens keep both.
+- Print: tables print in the print theme's text size and line height, as in the document `datum-print` hands a host. They
+  printed at the browser's own. The rows of a printed data grid are about 13% taller, so page breaks can move.
 - Form: moving between steps no longer scrolls smoothly for a person who asked for reduced motion.
 - Form: `clearDraft()` waits for a save already on its way, so a cleared draft no longer comes back.
 - Form: while a data source is slow, a list shows the newest options it was given; it could go back to older ones that

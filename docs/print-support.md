@@ -486,8 +486,8 @@ binding](binding-authoring.md), section 12, covers writing one.
   it is drawn from and the theme id (`PreparedPrint`), with no frame, no `datum-print` event and no
   dialog. It is what the builder's Print workspace previews.
 - **The hidden frame.** `presentPrintDocument` parses the document with `DOMParser` and brings its
-  nodes into an `about:blank` frame appended to `document.body` (nothing goes through
-  `document.write`), waits for its stylesheets, fonts and images (4 seconds at most, then prints
+  nodes into an `about:blank` frame appended to `document.body` (`document.write` writes the
+  doctype alone, so the frame is in standards mode), waits for its stylesheets, fonts and images (4 seconds at most, then prints
   anyway), and calls the frame's `print()`. The frame is removed on `afterprint`, on the next
   print, or when the element leaves the page, never on a timer, which would tear a still-open
   dialog's document away. A print a newer `print()` superseded, or whose element left the page
