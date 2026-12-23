@@ -81,7 +81,6 @@ import {
   shownNow,
   shownRows,
   tableOf,
-  typedCounts,
   unknownFieldRefusal,
   writabilityOfPath,
   type TriedIndex,
@@ -89,7 +88,7 @@ import {
 } from "./try-fields.js";
 import { planSettings, previewSubmission, reverseOf, sourcesState, submissionChanges } from "./try-settings.js";
 import { badInput, featureOff, tooLarge } from "./refusals.js";
-import { nonEmptyAnswer } from "./tried-split.js";
+import { CARRIED, nonEmptyAnswer, typedCounts } from "./tried-split.js";
 import type { ItemRefusal, TryItAction, TryItResult, TryProblem } from "./types.js";
 
 type Input = Record<string, unknown>;
@@ -512,13 +511,21 @@ export function tryItBody(shared: BuilderToolsShared): ToolBody<Record<string, u
     ui.announce(announce);
   };
 
-  /** Records what the agent left at each written key (`memory.tried`): its value, or nothing once cleared. */
-  const remember = (runtime: TriedRuntime, keys: Iterable<string>): void => {
+  /**
+   * Records what the agent left at each written key (`memory.tried`): its value, or nothing once
+   * cleared. A cell its table write `kept` as it was is the agent's only where it was already.
+   */
+  const remember = (runtime: TriedRuntime, keys: Iterable<string>, kept?: ReadonlySet<string>): void => {
     const values = runtime.state().values;
     for (const key of keys) {
       const value = values[key];
       if (nonEmptyAnswer(value)) {
-        memory.tried.set(key, canonicalJson(value));
+        const json = canonicalJson(value);
+        if (!kept?.has(key)) {
+          memory.tried.set(key, json);
+        } else if (memory.tried.get(key) !== json) {
+          memory.tried.set(key, CARRIED + json);
+        }
       } else {
         memory.tried.delete(key);
       }
@@ -701,17 +708,15 @@ export function tryItBody(shared: BuilderToolsShared): ToolBody<Record<string, u
       }
       accepted.push(item);
     }
-    if (accepted.length === 0) {
-      throw new ToolRefusal(
+    const nothingWritten = (more: Record<string, number> = {}): ToolRefusal =>
+      new ToolRefusal(
         "nothing-written",
-        started
-          ? "Every answer was refused; nothing was written (Try it is now on)."
-          : "Every answer was refused; nothing was written.",
+        `Every answer was refused; nothing was written${started ? " (Try it is now on)" : ""}.`,
         "See each refusal's hint.",
-        {
-          refused
-        }
+        { refused, ...more }
       );
+    if (accepted.length === 0) {
+      throw nothingWritten();
     }
     checkSignal(scope.ctx, started);
     // Copied now: a runtime may keep one map and fold the next recompute into it.
@@ -730,14 +735,12 @@ export function tryItBody(shared: BuilderToolsShared): ToolBody<Record<string, u
     for (const item of accepted) {
       try {
         if (item.table !== undefined) {
-          const { rows, kept } = settled.tables.get(item.path) as SettledTable;
+          const { rows, kept, refusedWhole } = settled.tables.get(item.path) as SettledTable;
+          if (refusedWhole) {
+            continue;
+          }
           writeTable(runtime, item.table, rows);
-          // A cell left as it was goes on being whose it was.
-          const others = new Set(kept);
-          remember(
-            runtime,
-            tableKeys(runtime, item.path).filter((key) => !others.has(key))
-          );
+          remember(runtime, tableKeys(runtime, item.path), new Set(kept));
         } else {
           runtime.setValue(item.path, item.value);
           remember(runtime, [item.path]);
@@ -774,12 +777,7 @@ export function tryItBody(shared: BuilderToolsShared): ToolBody<Record<string, u
       writtenIds.push(item.id);
     }
     if (written.length === 0) {
-      throw new ToolRefusal(
-        "nothing-written",
-        "Every answer was refused; nothing was written.",
-        "See each refusal's hint.",
-        { refused }
-      );
+      throw nothingWritten(settled.moreRefused > 0 ? { moreRefused: settled.moreRefused } : {});
     }
     // What the answers changed around them: fields shown or made required (paths, in document order).
     const statesAfter = runtime.effectiveStatesMap();

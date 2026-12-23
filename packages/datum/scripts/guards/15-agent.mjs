@@ -96,8 +96,8 @@ export const CHUNK_BUDGETS_KB = [
   // Measured 245,452 B (239.7 KB), plus 3 KB, rounded up.
   [/^datum-builder-agent-.+\.js$/, 243],
   // The three body chunks (agent/builder/agentpart-<area>.ts), each loaded on first use of its tools.
-  // Try it body: measured 45,509 B (44.4 KB; 16,158 B gzip), budget 48 KB. agentpart-try.ts 21.0 KB, try-fields.ts 13.5 KB,
-  // try-settings.ts 3.9 KB, agent/answers/ 5.7 KB.
+  // Try it body: measured 49,150 B (48.0 KB; 17,144 B gzip), budget 48 KB. agentpart-try.ts 21.3 KB, try-fields.ts 12.8 KB,
+  // try-settings.ts 3.7 KB, agent/answers/ 9.6 KB (rows.ts 4.0 KB).
   [/^datum-builder-agentpart-try-.+\.js$/, 48],
   // Languages body: measured 15,038 B (14.7 KB; 5,903 B gzip), plus 3 KB, rounded up. LanguagesModel is a
   // shared chunk (datum-builder-languages-model-*.js, core in feature-files.json), not counted.

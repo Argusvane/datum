@@ -55,9 +55,8 @@ import {
 } from "../answers/index.js";
 import { cutString } from "../result-caps.js";
 import type { TriedRuntime } from "./host.js";
-import { nonEmptyAnswer } from "./tried-split.js";
+import { typedByOf } from "./tried-split.js";
 import type { ItemRefusal, TriedField, TryProblem } from "./types.js";
-import { stableJsonOrEmpty } from "../../core/util/values.js";
 export { stableJsonOrEmpty as canonicalJson } from "../../core/util/values.js";
 
 /** The runtime's own path grammar (the form's value paths), at most 256 characters. */
@@ -222,57 +221,6 @@ export function shownNow(index: TriedIndex, model: RenderComponentModel, visible
 export interface TypedAnswers {
   values: Record<string, unknown>;
   dirty: ReadonlySet<string>;
-}
-
-/**
- * Who gave each typed answer: a key the agent wrote and that still
- * holds its value is the assistant's; any other non-empty key the person typed (a dirty key, or a
- * cell of a table whose rows they changed) is the person's. Calculations and defaults are nobody's.
- */
-export function typedCounts(
-  typed: TypedAnswers,
-  tried: ReadonlyMap<string, string>
-): { byPerson: number; byAssistant: number; personKeys: string[] } {
-  let byAssistant = 0;
-  const personKeys: string[] = [];
-  for (const [key, value] of Object.entries(typed.values)) {
-    if (!nonEmptyAnswer(value)) {
-      continue;
-    }
-    if (tried.get(key) === stableJsonOrEmpty(value)) {
-      byAssistant += 1;
-      continue;
-    }
-    if (typedByPerson(key, typed.dirty)) {
-      personKeys.push(key);
-    }
-  }
-  return { byPerson: personKeys.length, byAssistant, personKeys };
-}
-
-/** A key the person typed: dirty itself, or a cell of a table whose rows they added or removed. */
-function typedByPerson(key: string, dirty: ReadonlySet<string>): boolean {
-  if (dirty.has(key)) {
-    return true;
-  }
-  const bracket = key.indexOf("[");
-  return bracket > 0 && dirty.has(key.slice(0, bracket));
-}
-
-/** Whose answer a key holds now, for a tried field's `typedBy`. */
-export function typedByOf(
-  key: string,
-  value: unknown,
-  typed: TypedAnswers,
-  tried: ReadonlyMap<string, string>
-): "person" | "assistant" | undefined {
-  if (!nonEmptyAnswer(value)) {
-    return undefined;
-  }
-  if (tried.get(key) === stableJsonOrEmpty(value)) {
-    return "assistant";
-  }
-  return typedByPerson(key, typed.dirty) ? "person" : undefined;
 }
 
 // ---- rows -----------------------------------------------------------------------------------
@@ -866,7 +814,7 @@ export function readFields(
         let assistant = false;
         for (const [row, entry] of rows.entries()) {
           for (const [key, value] of Object.entries(entry)) {
-            const by = typedByOf(`${collection}[${row}].${key}`, value, typed, tried);
+            const by = typedByOf(`${collection}[${row}].${key}`, value, tried, typed.dirty);
             person ||= by === "person";
             assistant ||= by === "assistant";
           }
@@ -882,7 +830,7 @@ export function readFields(
           if (display !== undefined) {
             field.display = display;
           }
-          const by = typedByOf(model.valuePath, value, typed, tried);
+          const by = typedByOf(model.valuePath, value, tried, typed.dirty);
           if (by !== undefined) {
             field.typedBy = by;
           }

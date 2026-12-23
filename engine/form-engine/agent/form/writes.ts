@@ -133,6 +133,15 @@ export function writeTools(shared: FormToolsShared): AgentTool<Input, FormAgentH
         : notWritable(path, writability.why, writability.unfillableKind)
     );
 
+  const nothingWritten = (refused: RefusedWrite[], moreRefused = 0): never => {
+    throw new ToolRefusal(
+      "nothing-written",
+      "Every field was refused; nothing was written.",
+      "See each refusal's hint.",
+      moreRefused > 0 ? { refused, moreRefused } : { refused }
+    );
+  };
+
   const setAnswers: AgentTool<Input, FormAgentHost> = {
     name: "set_answers",
     title: "Fill in fields",
@@ -259,12 +268,7 @@ export function writeTools(shared: FormToolsShared): AgentTool<Input, FormAgentH
         accepted.set(resolved.path, item);
       }
       if (accepted.size === 0) {
-        throw new ToolRefusal(
-          "nothing-written",
-          "Every field was refused; nothing was written.",
-          "See each refusal's hint.",
-          { refused }
-        );
+        nothingWritten(refused);
       }
       checkSignal(ctx);
       // Every stored answer, own `@` keys included (`formValues()` strips them), and the
@@ -289,6 +293,17 @@ export function writeTools(shared: FormToolsShared): AgentTool<Input, FormAgentH
         trial: (values) => runtime.trialStates(values)
       });
       refused.push(...settled.refused.map(refusedCell));
+      // A table every value of which was refused stands as it was: nothing of it is written, journaled or announced.
+      for (const [path, { refusedWhole }] of settled.tables) {
+        if (refusedWhole) {
+          accepted.delete(path);
+          tables.delete(path);
+          delete batch[path];
+        }
+      }
+      if (accepted.size === 0) {
+        nothingWritten(refused, settled.moreRefused);
+      }
       for (const [path, { table, before }] of tables) {
         batch[path] = settled.tables.get(path)?.rows;
         rowsBefore.set(path, [...before]);
@@ -314,12 +329,7 @@ export function writeTools(shared: FormToolsShared): AgentTool<Input, FormAgentH
         );
       }
       if (accepted.size === 0) {
-        throw new ToolRefusal(
-          "nothing-written",
-          "Every field was refused; nothing was written.",
-          "See each refusal's hint.",
-          { refused }
-        );
+        nothingWritten(refused, settled.moreRefused);
       }
       // The journal: scalars in one values entry, each table in its own rows-replaced entry,
       // each with the writers its paths had before the write.
@@ -331,7 +341,7 @@ export function writeTools(shared: FormToolsShared): AgentTool<Input, FormAgentH
       for (const [path, item] of accepted) {
         if (item.rows !== undefined) {
           const after = runtime.rows(path);
-          const kept = settled.tables.get(path)?.kept ?? [];
+          const { kept = [], defaults } = settled.tables.get(path) ?? {};
           record(shared.store.journal, {
             call,
             at: Date.now(),
@@ -344,7 +354,7 @@ export function writeTools(shared: FormToolsShared): AgentTool<Input, FormAgentH
             ...(kept.length > 0 ? { kept } : {}),
             writersBefore: tableWritersOf(marksBefore, path)
           });
-          markRowsAgent(shared.store.lastWriter, path, after, kept, marksBefore);
+          markRowsAgent(shared.store.lastWriter, path, after, kept, marksBefore, defaults);
           continue;
         }
         before[path] = valueAt(runtime, path, valuesBefore);

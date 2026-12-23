@@ -174,6 +174,8 @@ export interface RenderHostRuntime extends LiveRuntime {
   trialStates?(values: Record<string, unknown>): {
     effectiveState(componentId: string): EffectiveNodeState | undefined;
     rowState(entry: string, componentId: string): EffectiveNodeState | undefined;
+    valueAt(path: string): unknown;
+    stateReadsItself(componentId: string): boolean;
   };
   /**
    * The component definitions the runtime was built with: a host's or a plugin's own types, each

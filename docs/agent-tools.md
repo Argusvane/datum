@@ -235,7 +235,7 @@ without a second call.
 | `rows-limit` | The table's row bounds would be broken. | `{ collection, min, max, rows, asked }` | "The table allows between {min} and {max} rows; it has {rows}." |
 | `field-in-use` | The person is typing in that field right now (the window has focus and the field's text box is the focused element), outside a session. | `{ path }` | "Write the other fields now and retry this one, or call begin_session to pause the person's typing first." |
 | `person-data` | The row holds entries the person typed, and `force` is not set. | `{ collection, index, paths }` | "Removing the person's own entries needs their say; ask them, then pass force: true." |
-| `nothing-written` | Every path in `set_answers` was refused. | `{ refused }` | "See each refusal's hint." |
+| `nothing-written` | Every path in `set_answers` was refused, or every value given for a table's cells was, so nothing changed. | `{ refused, moreRefused? }` | "See each refusal's hint." |
 | `locale-unsupported` | Not one of the form's languages. | `{ locale, supported }` | "Use one of the listed locale codes." |
 | `unknown-page` | `navigate.to` names no page or step. | `{ to, pages }` | "Use 'next', 'back', or one of the listed page ids." |
 | `unreachable` | A page or step the person could not jump to yet. | `{ to, frontier }` | "Move with 'next' until {frontier}; later pages open as earlier pages pass their checks." |

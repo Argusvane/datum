@@ -25,6 +25,14 @@ export interface CellStates {
   rowState(entry: string, id: string): WritableState | undefined;
 }
 
+/** The states over a trial set of answers, and what the rules make of those answers (`FormRuntime.trialStates`). */
+export interface TrialStates extends CellStates {
+  /** The answer at a value path once the calculations and defaults are worked out. */
+  valueAt?(path: string): unknown;
+  /** Whether a field's state may rest on its own answer; taken to when absent. */
+  stateReadsItself?(id: string): boolean;
+}
+
 /** A table: where its rows live, the component that owns them, and its columns. */
 export interface TableShape {
   collection: string;
@@ -147,6 +155,10 @@ export interface SettledTable {
   rows: Row[];
   /** The paths of the answers that stay another writer's: cells carried over as they were, a calculation's aside. */
   kept: string[];
+  /** Those of `kept` that hold what the column's default comes to in their row: nobody's, unless someone is known to have given it. */
+  defaults: ReadonlySet<string>;
+  /** Nothing to write: the rows are the ones the table holds, and a value given for a cell was refused. */
+  refusedWhole: boolean;
 }
 
 export interface SettledTables {
@@ -164,7 +176,7 @@ export interface TablesWrite {
   batch: ReadonlyMap<string, unknown>;
   tables: readonly TableWrite[];
   /** The states over a full set of answers, nothing written (`FormRuntime.trialStates`). */
-  trial(values: Row): CellStates;
+  trial(values: Row): TrialStates;
 }
 
 function blank(value: unknown): boolean {
@@ -173,10 +185,9 @@ function blank(value: unknown): boolean {
 
 interface Cell {
   write: TableWrite;
-  /** The cell's column in its table: what {@link settleTables} judges together. */
-  group: string;
   row: Row;
   entry: string;
+  /** Its table's own column object: the cells {@link settleTables} judges together share it. */
   column: FieldColumn;
   /** The row object names the column. */
   given: boolean;
@@ -187,6 +198,10 @@ interface Cell {
   changes: boolean;
   written: boolean;
   why?: Writability;
+}
+
+function pathOf(cell: Cell): string {
+  return `${cell.entry}.${cell.column.key}`;
 }
 
 function place(cell: Cell, value: unknown): void {
@@ -229,7 +244,6 @@ function cellsOf(write: TableWrite): { rows: Row[]; cells: Cell[] } {
           : sameAnswer(next ?? undefined, was ?? undefined);
       cells.push({
         write,
-        group: `${write.table.collection}\n${column.key}`,
         row,
         entry: `${write.table.collection}[${at}]`,
         column,
@@ -254,14 +268,16 @@ function cellsOf(write: TableWrite): { rows: Row[]; cells: Cell[] } {
  * A cell is held to its state in the row as it will stand, so a column the same row shows
  * (`{ kind: "other", other: "x" }`) is written: the cells open now are taken first, then those they
  * open, until none is left to take. A cell the finished row locks is then put back, unless only its
- * own new value locks it (a status that closes its row). A column a row leaves out is cleared where
- * an assistant may write it, before and after; elsewhere it keeps its value.
+ * own new value locks it (a status that closes its row): asked by a trial without that value, and
+ * only of a column whose state rests on its own answer, so the trials do not grow with the columns a
+ * status locks. A column a row leaves out is cleared where an assistant may write it, before and
+ * after; elsewhere it keeps its value.
  */
 export function settleTables(input: TablesWrite): SettledTables {
   const work = new Map(input.tables.map((write) => [write.table.collection, { write, ...cellsOf(write) }]));
   const cells = [...work.values()].flatMap((table) => table.cells);
 
-  const states = (): CellStates => {
+  const states = (): TrialStates => {
     const values: Row = { ...input.stored };
     for (const [path, value] of input.batch) {
       const table = work.get(path);
@@ -307,13 +323,14 @@ export function settleTables(input: TablesWrite): SettledTables {
     now = states();
   }
   for (;;) {
-    const locked = cells.filter((cell) => cell.written && !writabilityOfCell(cell, now).writable);
-    const back: Cell[] = [];
-    for (const group of new Set(locked.map((cell) => cell.group))) {
-      const column = locked.filter((cell) => cell.group === group);
-      column.forEach((cell) => place(cell, cell.was));
+    const locked = cells.filter((cell) => cell.written && !(cell.why = writabilityOfCell(cell, now)).writable);
+    const back = locked.filter((cell) => now.stateReadsItself?.(cell.column.id) === false);
+    // The cells their row locks go back first: what is left is asked over the row without them.
+    for (const column of new Set(back.length > 0 ? [] : locked.map((cell) => cell.column))) {
+      const same = locked.filter((cell) => cell.column === column);
+      same.forEach((cell) => place(cell, cell.was));
       const without = states();
-      for (const cell of column) {
+      for (const cell of same) {
         const why = writabilityOfCell(cell, without);
         if (!why.writable) {
           cell.why = why;
@@ -332,16 +349,32 @@ export function settleTables(input: TablesWrite): SettledTables {
     now = states();
   }
 
+  const defaults = new Set<string>();
+  const mayDefault = cells.filter(
+    (cell) => !cell.written && !blank(cell.was) && cell.write.models.get(cell.column.id)?.node.rules?.defaultValue
+  );
+  if (mayDefault.length > 0) {
+    mayDefault.forEach((cell) => place(cell, undefined));
+    const filled = states();
+    for (const cell of mayDefault) {
+      place(cell, cell.was);
+      if (sameAnswer(filled.valueAt?.(pathOf(cell)), cell.was)) {
+        defaults.add(pathOf(cell));
+      }
+    }
+  }
+
   const tables = new Map<string, SettledTable>();
   const refused: RefusedCell[] = [];
   for (const [collection, table] of work) {
     const kept: string[] = [];
+    const refusedBefore = refused.length;
     const keys = new Set(table.write.table.columns.map((column) => column.key));
     for (const cell of table.cells) {
       if (cell.written) {
         continue;
       }
-      const path = `${cell.entry}.${cell.column.key}`;
+      const path = pathOf(cell);
       const writability = writabilityOfCell(cell, now);
       const hidden =
         cellStateOf(now, cell.write.table.ownerId, cell.entry, cell.column.id)?.visible === false && cell.existing;
@@ -360,7 +393,13 @@ export function settleTables(input: TablesWrite): SettledTables {
         }
       }
     });
-    tables.set(collection, { rows: table.rows, kept });
+    const changed = table.rows.length !== table.write.before.length || table.cells.some((cell) => cell.written);
+    tables.set(collection, {
+      rows: table.rows,
+      kept,
+      defaults,
+      refusedWhole: !changed && refused.length > refusedBefore
+    });
   }
   return {
     tables,

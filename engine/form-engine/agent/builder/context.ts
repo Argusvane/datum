@@ -219,7 +219,8 @@ export interface BuilderMemory {
 
   /**
    * The tried answers the agent wrote while Try it is on: path → canonical JSON of the value it
-   * wrote. A dirty path whose value no longer matches is the person's. Emptied when Try it ends
+   * wrote, or that JSON after `CARRIED` (tried-split.ts) for a cell its table write left as it was.
+   * A dirty path whose value no longer matches is the person's. Emptied when Try it ends
    * (the next call that finds it off) and on a reseed.
    */
   tried: Map<string, string>;

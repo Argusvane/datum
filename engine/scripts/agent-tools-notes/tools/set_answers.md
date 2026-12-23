@@ -32,7 +32,8 @@ column shown by another value of the same row is written with it. A cell the ass
 under the cell's own path (`items[0].approved_by`), and the value that row number holds stays, or
 none in a new row. It stays with the row number, not with the row: when rows are sent in another
 order, their locked cells do not move. A column a row leaves out is cleared where the assistant may
-write it and kept elsewhere. A result's `note` says so when a shorter table drops a row that held an
+write it and kept elsewhere. When every value given is refused and the table stays as it was, the
+table is not listed as written; with nothing else written the call answers `nothing-written`. A result's `note` says so when a shorter table drops a row that held an
 uploaded file; `undo_agent_changes` brings the file back.
 
 In `value` and `previous` a row holds only the cells the person sees in that row, and a file as its

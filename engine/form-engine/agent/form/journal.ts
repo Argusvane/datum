@@ -353,15 +353,17 @@ export function rowTypedByPerson(
 
 /**
  * Marks every non-empty cell of `rows` as the agent's: what a whole-table write of its own leaves
- * behind. A cell the write kept as it was (`kept`) goes on being whose it was in `before`, another
- * writer's when it carried no mark.
+ * behind. A cell the write kept as it was (`kept`) goes on being whose it was in `before`; with no
+ * mark there it is another writer's, unless it holds the column's own default (`defaults`), which
+ * no one gave: that is marked as the default of a row the write added is.
  */
 export function markRowsAgent(
   lastWriter: Map<string, Writer>,
   collection: string,
   rows: readonly Record<string, unknown>[],
   kept: readonly string[] = [],
-  before: ReadonlyMap<string, Writer> = new Map()
+  before: ReadonlyMap<string, Writer> = new Map(),
+  defaults: ReadonlySet<string> = new Set()
 ): void {
   rows.forEach((row, index) => {
     for (const [key] of cellsOf(row)) {
@@ -369,7 +371,7 @@ export function markRowsAgent(
     }
   });
   for (const path of kept) {
-    lastWriter.set(path, before.get(path) ?? "other");
+    lastWriter.set(path, before.get(path) ?? (defaults.has(path) ? "agent" : "other"));
   }
 }
 

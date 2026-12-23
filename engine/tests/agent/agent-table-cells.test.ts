@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { FormEventType } from "../../form-engine/core/events/event-types.js";
 import type { ComponentNode, FormDefinition } from "../../form-engine/core/schema/types.js";
@@ -62,6 +62,15 @@ function formOf(content: ComponentNode[]): FormDefinition {
     root: { id: "form", type: "form", configuration: { label: "Cells" }, children: { content } }
   } as FormDefinition;
 }
+
+/** A table that opens with one row, whose locked `status` the form fills in itself. */
+const DRAFTS: ComponentNode = {
+  id: "drafts",
+  type: "dataGrid",
+  configuration: { label: "Drafts" },
+  collection: {},
+  children: { content: [text("task"), text("status", { defaultValue: '"draft"' }, { readOnly: true })] }
+} as ComponentNode;
 
 /** Orders, each with its own table of lines: an assistant fills the orders, never the lines. */
 const ORDERS: ComponentNode = {
@@ -336,9 +345,9 @@ describe("a table or a row written whole changes no cell the assistant may not w
   it("counts the call's other answers: a field that unlocks the column in the same call", async () => {
     const setup = agentSetup(formOf([text("mode"), itemsTable([text("rate", { readonlyWhen: 'mode != "edit"' })])]));
     setup.runtime.setValues({ items: [{ cat: "a", rate: "1" }] });
-    const locked = await setup.ok("set_answers", { answers: { items: [{ cat: "a", rate: "2" }] } });
+    const locked = await setup.ok("set_answers", { answers: { items: [{ cat: "b", rate: "2" }] } });
     expect(refusals(locked.refused)).toEqual({ "items[0].rate": "readonly" });
-    const open = await setup.ok("set_answers", { answers: { mode: "edit", items: [{ cat: "a", rate: "3" }] } });
+    const open = await setup.ok("set_answers", { answers: { mode: "edit", items: [{ cat: "b", rate: "3" }] } });
     expect(open.refused).toEqual([]);
     expect(setup.runtime.rows("items")[0]?.rate).toBe("3");
   });
@@ -346,8 +355,10 @@ describe("a table or a row written whole changes no cell the assistant may not w
   it("refuses a value for a hidden cell even when it is the one held, so a guess tells nothing", async () => {
     const setup = heldForm();
     for (const guess of ["CASE-0", "CASE-1", null]) {
-      const result = await setup.ok("set_answers", { answers: { items: [{ cat: "a", sec: guess }] } });
+      const result = await setup.ok("set_answers", { answers: { items: [{ cat: String(guess), sec: guess }] } });
       expect(refusals(result.refused)).toEqual({ "items[0].sec": "hidden" });
+      const alone = await setup.refused("set_answers", { answers: { items: [{ cat: String(guess), sec: guess }] } });
+      expect(refusals((alone.details as Row).refused)).toEqual({ "items[0].sec": "hidden" });
     }
     expect(rowsNow(setup)[0]?.sec).toBe("CASE-0");
   });
@@ -453,6 +464,188 @@ describe("a table or a row written whole changes no cell the assistant may not w
     expect(rowsNow(setup)[0]).toMatchObject({ cat: "other", ro: "Director" });
   });
 
+  it("a default the form filled in is no one's entry: the assistant removes a row of its own without asking", async () => {
+    const setup = agentSetup(formOf([DRAFTS]));
+    expect(setup.runtime.rows("drafts")).toEqual([{ status: "draft" }]);
+    await setup.ok("set_answers", { answers: { drafts: [{ task: "a" }, { task: "b" }] } });
+    await setup.ok("set_answers", { answers: { drafts: [{ task: "c" }, { task: "d" }] } });
+    await setup.ok("edit_rows", { collection: "drafts", action: "remove", index: 0 });
+    expect(setup.runtime.rows("drafts").map(answered)).toEqual([{ task: "d", status: "draft" }]);
+    await setup.ok("undo_agent_changes", { scope: "all" });
+    expect(setup.runtime.rows("drafts").map(answered)).toEqual([{ status: "draft" }]);
+  });
+
+  it("a value the page gave in place of the default is another writer's, and removing its row asks", async () => {
+    const setup = heldForm(
+      [{ cat: "a", owner: "Ana" }],
+      [text("owner", { defaultValue: "row.cat" }, { readOnly: true })]
+    );
+    await setup.ok("set_answers", { answers: { items: [{ cat: "c" }] } });
+    const refusal = await setup.refused("edit_rows", { collection: "items", action: "remove", index: 0 });
+    expect([refusal.code, (refusal.details as Row).paths]).toEqual(["person-data", ["items[0].owner"]]);
+    // So is the very default, where the person typed it.
+    const typed = heldForm(
+      [{ cat: "a", owner: "Ana" }],
+      [text("owner", { defaultValue: "row.cat" }, { readOnly: true })]
+    );
+    personTypes(typed.runtime, { "items[0].owner": "a" });
+    await typed.ok("set_answers", { answers: { items: [{ cat: "a", qty: 5 }] } });
+    expect((await typed.refused("edit_rows", { collection: "items", action: "remove", index: 0 })).code).toBe(
+      "person-data"
+    );
+  });
+
+  it("a table every given value of which is refused is not written: no change, no undo step, no announcement", async () => {
+    const setup = heldForm();
+    const before = structuredClone(rowsNow(setup));
+    const refused = await setup.refused("set_answers", {
+      answers: { items: [{ cat: "a", qty: 2, ro: "H", sec: "H" }] }
+    });
+    expect(refused.code).toBe("nothing-written");
+    expect(refusals((refused.details as Row).refused)).toEqual({ "items[0].ro": "readonly", "items[0].sec": "hidden" });
+    // Beside an answer that is written, the table is left out of what was.
+    const partly = await setup.ok("set_answers", {
+      answers: { note: "n", items: [{ cat: "a", qty: 2, ro: "H" }] }
+    });
+    expect((partly.written as Row[]).map((entry) => entry.path)).toEqual(["note"]);
+    expect(refusals(partly.refused)).toEqual({ "items[0].ro": "readonly" });
+    expect(countEvents(setup.events, FormEventType.COLLECTION_CHANGED)).toBe(0);
+    expect(setup.host.calls.filter((call) => call.method === "announce")).toHaveLength(1);
+    expect(setup.registration.provenance("agent")?.paths).toEqual(["note"]);
+    expect((await setup.ok("undo_agent_changes", { scope: "all" })).undoneCalls).toBe(1);
+    expect(rowsNow(setup)).toEqual(before);
+  });
+
+  it("counts the refused cells past fifty when nothing was written too", async () => {
+    const setup = heldForm(
+      Array.from({ length: 60 }, () => ({ cat: "a" })),
+      [],
+      200
+    );
+    const refused = await setup.refused("set_answers", {
+      answers: { items: Array.from({ length: 60 }, () => ({ cat: "a", ro: "H" })) }
+    });
+    const details = refused.details as Row;
+    expect([refused.code, (details.refused as Row[]).length, details.moreRefused]).toEqual(["nothing-written", 50, 10]);
+  });
+
+  describe("a row that locks itself", () => {
+    const approvals = (columns: number): AgentSetup =>
+      heldForm(
+        [{ cat: "a" }],
+        [
+          text("state", { readonlyWhen: 'row.state = "approved"' }),
+          ...Array.from({ length: columns }, (_, at) => text(`c${at}`, { readonlyWhen: 'row.state = "approved"' }))
+        ]
+      );
+    const trialsOf = async (columns: number, tool: string): Promise<number> => {
+      const setup = approvals(columns);
+      const trials = vi.spyOn(setup.runtime, "trialStates");
+      const row = {
+        state: "approved",
+        ...Object.fromEntries(Array.from({ length: columns }, (_, at) => [`c${at}`, "x"]))
+      };
+      const result =
+        tool === "add"
+          ? await setup.ok("edit_rows", { collection: "items", action: "add", values: row })
+          : await setup.ok("set_answers", { answers: { items: [{ cat: "a" }, row] } });
+      expect(((tool === "add" ? result.refusedValues : result.refused) as Row[]).length).toBe(columns);
+      expect(answered(rowsNow(setup)[1])).toEqual({ state: "approved" });
+      return trials.mock.calls.length;
+    };
+
+    it("tries the rules as often for twenty columns as for two, whatever the row's status locks", async () => {
+      for (const tool of ["add", "set"]) {
+        const few = await trialsOf(2, tool);
+        expect(await trialsOf(20, tool)).toBe(few);
+        expect(few).toBeLessThanOrEqual(4);
+      }
+    });
+
+    it("puts back two columns that lock each other", async () => {
+      const setup = heldForm(
+        [{ cat: "a" }],
+        [text("p", { readonlyWhen: 'row.q = "x"' }), text("q", { readonlyWhen: 'row.p = "x"' })]
+      );
+      const result = await setup.ok("set_answers", { answers: { items: [{ cat: "b", p: "x", q: "x" }] } });
+      expect(refusals(result.refused)).toEqual({ "items[0].p": "readonly", "items[0].q": "readonly" });
+      expect(answered(rowsNow(setup)[0])).toEqual({ cat: "b" });
+    });
+
+    it("knows which columns' states rest on their own answers", () => {
+      const columns: Array<[string, string, boolean]> = [
+        ["plain", 'row.cat = "x"', false],
+        ["place", "rowIndex() > 3", false],
+        ["other column's total", 'sum(pluck(items, "qty")) > 5', false],
+        ["its own total", 'sum(pluck(items, "it")) > 5', true],
+        ["itself", 'row.it = "x"', true],
+        ["component", 'component = "x"', true],
+        ["a calculation over it", "row.length > 3", true],
+        ["a cell it hides", 'row.near = "x"', true],
+        ["an ancestor", 'ancestor.items = "x"', true]
+      ];
+      for (const [name, rule, rests] of columns) {
+        const setup = heldForm(
+          [{ cat: "a" }],
+          [
+            text("it", { readonlyWhen: rule }),
+            text("near", { visibleWhen: 'row.it = "x"' }),
+            {
+              id: "length",
+              type: "number",
+              configuration: { label: "length" },
+              rules: { value: "len(row.it)" }
+            } as ComponentNode
+          ]
+        );
+        const { values } = setup.runtime.state();
+        expect(setup.runtime.trialStates(values as Row).stateReadsItself("it"), name).toBe(rests);
+      }
+      // The table around the column hidden by what the column answers.
+      const table = itemsTable([text("it")]);
+      const around = agentSetup(
+        formOf([{ ...table, rules: { visibleWhen: 'sum(pluck(items, "it")) < 5' } } as ComponentNode])
+      );
+      expect(around.runtime.trialStates({}).stateReadsItself("it")).toBe(true);
+      expect(around.runtime.trialStates({}).stateReadsItself("ro")).toBe(false);
+    });
+
+    it("writes a cell its own value locks through a calculation, a total, a hidden cell or the table around it", async () => {
+      const number = (id: string, rules: Row): ComponentNode =>
+        ({ id, type: "number", configuration: { label: id }, rules }) as ComponentNode;
+      const cases: Array<[Row, ComponentNode[]]> = [
+        [
+          { amount: 9 },
+          [number("double", { value: "row.amount * 2" }), number("amount", { readonlyWhen: "row.double > 10" })]
+        ],
+        [{ amount: 9 }, [number("amount", { readonlyWhen: 'sum(pluck(items, "amount")) > 5' })]],
+        [{ amount: 9 }, [number("amount", { readonlyWhen: "component > 5" })]],
+        [
+          { amount: 9, seen: "y" },
+          [text("seen", { visibleWhen: "row.amount < 5" }), number("amount", { readonlyWhen: 'row.seen != "y"' })]
+        ]
+      ];
+      for (const [given, columns] of cases) {
+        const setup = heldForm([{ cat: "a", ...given, amount: 1 }], columns);
+        await setup.ok("set_answers", { answers: { items: [{ cat: "a", ...given }] } });
+        expect(rowsNow(setup)[0]?.amount, JSON.stringify(columns)).toBe(9);
+      }
+    });
+  });
+
+  it("a formula warning is said once, however often the rules are tried", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    try {
+      const setup = heldForm([{ cat: "a" }], [text("padded", { value: 'padStart(row.cat, 20000, "x")' })]);
+      for (const cat of ["b", "c", "d"]) {
+        await setup.ok("set_answers", { answers: { items: [{ cat, ro: "H" }] } });
+      }
+      expect(warn.mock.calls.filter(([line]) => String(line).includes("padStart"))).toHaveLength(1);
+    } finally {
+      warn.mockRestore();
+    }
+  });
+
   it("lists the first 50 refused cells of a long table and counts the rest, so the result fits", async () => {
     const setup = heldForm([{ cat: "a" }], [], 200);
     const result = await setup.ok("set_answers", {
@@ -546,6 +739,53 @@ describe("try_it holds a tried table to the same rules", () => {
   });
 });
 
+describe("try_it: whose a tried cell is once a table was filled", () => {
+  const act = async (tried: TryPage, input: Row): Promise<Row> =>
+    okOf<Row>((await tried.builder.execute("try_it", input)) as never);
+  const pageOf = (table: ComponentNode): TryPage => tryPage({ root: formOf([table]).root, tryIt: { trying: true } });
+
+  it("a table filled again and again is never the person's while nobody types", async () => {
+    const tried = pageOf(DRAFTS);
+    for (const drafts of [[{ task: "a" }], [{ task: "b" }, { task: "b2" }], [{ task: "c" }, { task: "c2" }]]) {
+      const result = await act(tried, { action: "fill", answers: { drafts } });
+      expect((result.answered as Row).byPerson).toBe(0);
+    }
+    await act(tried, { action: "edit_rows", collection: "drafts", rowAction: "remove", index: 0 });
+  });
+
+  it("cells the page gave stay nobody's when a fill adds or removes rows, until the person types there", async () => {
+    const tried = pageOf(itemsTable());
+    const runtime = tried.tryIt.runtime as unknown as { replaceValues(values: Row): void };
+    runtime.replaceValues(
+      Object.fromEntries(
+        [0, 1].flatMap((row) => Object.entries(HELD).map(([key, value]) => [`items[${row}].${key}`, value]))
+      )
+    );
+    const added = await act(tried, { action: "fill", answers: { items: [{ cat: "b" }, { cat: "b" }, { cat: "b" }] } });
+    expect(added.answered).toEqual({ byPerson: 0, byAssistant: 3 });
+    // The marks follow the rows an edit moves up.
+    const removed = await act(tried, { action: "edit_rows", collection: "items", rowAction: "remove", index: 0 });
+    expect(removed.answered).toEqual({ byPerson: 0, byAssistant: 2 });
+    tried.tryIt.runtime.setValue("items[0].ro", "Typed");
+    const refused = (await tried.builder.execute("try_it", {
+      action: "fill",
+      answers: { items: [{ cat: "c" }] }
+    })) as unknown as Row;
+    expect((((refused.details as Row).refused as Row[])[0]?.details as Row).paths).toEqual(["items[0].ro"]);
+  });
+
+  it("a fill every value of which is refused writes nothing and says so", async () => {
+    const tried = pageOf(DRAFTS);
+    const refused = (await tried.builder.execute("try_it", {
+      action: "fill",
+      answers: { drafts: [{ status: "H" }] }
+    })) as unknown as Row;
+    expect(refused.code).toBe("nothing-written");
+    expect(refusals((refused.details as Row).refused)).toEqual({ "drafts[0].status": "readonly" });
+    expect((await act(tried, { action: "read" })).answered).toEqual({ byPerson: 0, byAssistant: 0 });
+  });
+});
+
 /** A row's answered cells alone. */
 function answered(row: Row | undefined): Row {
   return Object.fromEntries(Object.entries(row ?? {}).filter(([, value]) => value !== undefined));
@@ -562,19 +802,22 @@ describe("random table sessions", () => {
     qty: () => true,
     ro: () => true,
     dis: () => true,
+    status: () => true,
     rate: () => true
   };
   /** Whether an assistant may write it, in a row that ends as `row`. */
   const open = (key: string, row: Row): boolean =>
-    !["ro", "dis", "file", "ghost"].includes(key) &&
+    !["ro", "dis", "file", "ghost", "status"].includes(key) &&
     SHOWN[key]?.(row) === true &&
     (key !== "rate" || row.cat !== "fixed");
-  const GIVEN = ["cat", "other", "late", "qty", "rate", "sec", "ro", "dis", "file"];
+  const GIVEN = ["cat", "other", "late", "qty", "rate", "sec", "ro", "dis", "file", "status"];
 
-  const form = formOf([
-    itemsTable([text("late", { visibleWhen: "row.qty > 5" }), text("rate", { readonlyWhen: 'row.cat = "fixed"' })]),
-    ORDERS
-  ]);
+  const COLUMNS = [
+    text("late", { visibleWhen: "row.qty > 5" }),
+    text("rate", { readonlyWhen: 'row.cat = "fixed"' }),
+    text("status", { defaultValue: '"draft"' }, { readOnly: true })
+  ];
+  const form = formOf([itemsTable(COLUMNS), ORDERS]);
 
   it(
     seeded("no result holds a value the person's form hides, and no locked cell changes"),
@@ -716,6 +959,9 @@ describe("random table sessions", () => {
                 if (open(key, now) && (key in wanted || (was !== undefined && open(key, was)))) {
                   expected = wanted[key];
                 }
+                if (key === "status" && Object.keys(answered(now)).length > 0) {
+                  expected = "draft";
+                }
                 expect(now[key], `${label}: items[${at}].${key}`).toEqual(expected);
               }
             });
@@ -731,6 +977,69 @@ describe("random table sessions", () => {
       }
       // The sessions did hold values to leak.
       expect(secrets).toBeGreaterThan(1_000);
+    },
+    120_000
+  );
+
+  it(
+    seeded("try_it: no fill is refused for entries no one typed, tells a hidden value, or changes a locked cell"),
+    async () => {
+      for (let session = 0; session < runsOf(25); session += 1) {
+        let seed = seedFor(104729 * (session + 1));
+        const random = (below: number): number => {
+          seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+          return Math.floor((seed / 4294967296) * below);
+        };
+        let tokens = 0;
+        const token = (by: string): string => `${by}#${(tokens += 1)}.`;
+        const cat = (): string => ["a", "other", "fixed"][random(3)] as string;
+        const tried = tryPage({ root: formOf([itemsTable(COLUMNS)]).root, tryIt: { trying: true } });
+        const runtime = tried.tryIt.runtime as unknown as {
+          replaceValues(values: Row): void;
+          state(): { values: Row };
+        };
+        // Given by the page, typed by no one.
+        const given: Row = {};
+        for (let row = 0; row < 1 + random(3); row += 1) {
+          given[`items[${row}].cat`] = cat();
+          for (const key of ["other", "late", "rate", "sec", "ro", "dis"]) {
+            given[`items[${row}].${key}`] = token("P");
+          }
+        }
+        runtime.replaceValues(given);
+        for (let step = 0; step < 8; step += 1) {
+          const before = { ...runtime.state().values };
+          const items = Array.from({ length: 1 + random(4) }, () => {
+            const row: Row = { cat: cat() };
+            for (const key of ["other", "late", "rate", "sec", "ro", "dis", "status"]) {
+              if (random(3) === 0) {
+                row[key] = token("A");
+              }
+            }
+            return row;
+          });
+          const input = { action: "fill", answers: { items } };
+          const result = (await tried.builder.execute("try_it", input)) as unknown as Row;
+          const after = runtime.state().values;
+          const label = `session ${session}, step ${step}: ${JSON.stringify(input)}`;
+          if (result.ok === true) {
+            expect((result.answered as Row).byPerson, label).toBe(0);
+          } else {
+            // Every value given was refused, each for its own cell: the table stands as it was.
+            const codes = ((result.details as Row).refused as Row[]).map((entry) => entry.code);
+            expect(new Set(codes), label).toEqual(new Set(["not-writable"]));
+            expect(after, label).toEqual(before);
+          }
+          items.forEach((_, row) => {
+            for (const key of ["sec", "ro", "dis"]) {
+              const path = `items[${row}].${key}`;
+              expect(after[path], `${label}: ${path}`).toBe(before[path]);
+            }
+            const hidden = after[`items[${row}].sec`];
+            expect(hidden !== undefined && JSON.stringify(result).includes(hidden as string), label).toBe(false);
+          });
+        }
+      }
     },
     120_000
   );

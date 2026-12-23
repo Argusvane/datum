@@ -26,10 +26,62 @@ export function nonEmptyAnswer(value: unknown): boolean {
 }
 
 /**
+ * What `memory.tried` holds before the value of a cell the assistant's table write left as it was:
+ * nobody typed it, though the write changed the rows around it.
+ */
+export const CARRIED = "=";
+
+/**
+ * Whose answer a key holds: the assistant's while it holds the value the assistant wrote there; the
+ * person's when they typed it, which is a dirty key or a cell of a table whose rows changed (every
+ * key without a `dirty`). A calculation's, a default's and a carried-over cell's are nobody's.
+ */
+export function typedByOf(
+  key: string,
+  value: unknown,
+  tried: ReadonlyMap<string, string>,
+  dirty: ReadonlySet<string> | undefined
+): "person" | "assistant" | undefined {
+  if (!nonEmptyAnswer(value)) {
+    return undefined;
+  }
+  const held = tried.get(key);
+  if (held !== undefined) {
+    const now = stableJsonOrEmpty(value);
+    if (held === now) {
+      return "assistant";
+    }
+    if (held === CARRIED + now) {
+      return undefined;
+    }
+  }
+  const bracket = key.indexOf("[");
+  return dirty === undefined || dirty.has(key) || (bracket > 0 && dirty.has(key.slice(0, bracket)))
+    ? "person"
+    : undefined;
+}
+
+/** Who gave each typed answer ({@link typedByOf}), and the keys the person's are under. */
+export function typedCounts(
+  typed: { values: Readonly<Record<string, unknown>>; dirty?: ReadonlySet<string> },
+  tried: ReadonlyMap<string, string>
+): { byPerson: number; byAssistant: number; personKeys: string[] } {
+  let byAssistant = 0;
+  const personKeys: string[] = [];
+  for (const [key, value] of Object.entries(typed.values)) {
+    const by = typedByOf(key, value, tried, typed.dirty);
+    if (by === "assistant") {
+      byAssistant += 1;
+    } else if (by === "person") {
+      personKeys.push(key);
+    }
+  }
+  return { byPerson: personKeys.length, byAssistant, personKeys };
+}
+
+/**
  * Try it's typed answers now, split by who typed them,
- * the way the try body counts them: a key the assistant wrote that still holds its value
- * (`memory.tried`, canonical JSON) is the assistant's; any other non-empty key the person typed
- * (dirty, or a cell of a table whose rows they changed) is the person's. Read from the Try it
+ * the way the try body counts them ({@link typedByOf}). Read from the Try it
  * adapter's tried runtime, which during a journey's Try it is the session's, not the canvas
  * preview; a page without an adapter counts the shell's tried answers, all typed. Nothing while
  * Try it is off. `open` leaves Try it on this count, and `describe_builder` reports it.
@@ -39,29 +91,7 @@ export function triedSplit(shared: BuilderToolsShared): { byPerson: number; byAs
   if (ui === undefined || !ui.trying()) {
     return { byPerson: 0, byAssistant: 0, total: 0 };
   }
-  const tried = shared.memory.tried;
-  const adapter = ui.tryIt?.();
-  const typed = adapter !== undefined ? adapter.typed() : undefined;
-  const values = typed?.values ?? ui.triedAnswers();
-  const dirty = (key: string): boolean => {
-    if (typed === undefined) {
-      return true;
-    }
-    const bracket = key.indexOf("[");
-    return typed.dirty.has(key) || (bracket > 0 && typed.dirty.has(key.slice(0, bracket)));
-  };
-  let byPerson = 0;
-  let byAssistant = 0;
-  for (const [key, value] of Object.entries(values)) {
-    if (!nonEmptyAnswer(value)) {
-      continue;
-    }
-    const wrote = tried.get(key);
-    if (wrote !== undefined && wrote === stableJsonOrEmpty(value)) {
-      byAssistant += 1;
-    } else if (dirty(key)) {
-      byPerson += 1;
-    }
-  }
+  const typed = ui.tryIt?.()?.typed() ?? { values: ui.triedAnswers() };
+  const { byPerson, byAssistant } = typedCounts(typed, shared.memory.tried);
   return { byPerson, byAssistant, total: byPerson + byAssistant };
 }
