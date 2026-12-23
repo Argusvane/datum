@@ -212,13 +212,13 @@ release across npm, Maven Central and PyPI. 0.1.0, 0.2.0, 0.3.0, 0.4.0 and 0.5.0
 
 ### Security
 
-- `@argusvane/datum-submissions`: a timestamp of an authority you do not list no longer makes up for a certificate that
-  was expired, or not valid yet, at the time the signer gives. A signature does not cover its timestamp, so anyone could add one from before the expiry, by an authority
-  of their own, and the PDF read `valid`. The time the signer gives must now fall inside the certificate's validity too
-  (the time of the check, when the signer gives none). Such a PDF is now `invalid`. To rely on an authority's time
-  alone, put its certificate in `trustedCertificates`. The list is one for both: that also trusts it as a signer, and
-  a timestamp by a signer you list counts as a listed authority's. A signer who backdates the time they give is still not caught
-  by this.
+- `@argusvane/datum-submissions`: a timestamp of an authority you do not list no longer makes up for a certificate
+  that was expired, or not valid yet, at the time the signer gives. A signature does not cover its timestamp, so
+  anyone could add one from before the expiry, by an authority of their own, and the PDF read `valid`. The time the
+  signer gives must now fall inside the certificate's validity too (the time of the check, when the signer gives
+  none). Such a PDF is now `invalid`. To rely on an authority's time alone, put its certificate in
+  `trustedCertificates`. The list is one for both: that also trusts it as a signer, and a timestamp by a signer you
+  list counts as a listed authority's. A signer who backdates the time they give is still not caught by this.
 - `@argusvane/datum-submissions`: a PDF signature is trusted only when the signer's own certificate is this server's or
   one you list in `trustedCertificates`. Any trusted certificate the file merely carried was enough, so a signature made
   with a stranger's key read `valid` and `trusted` once the server's public certificate was put beside it. If you listed
