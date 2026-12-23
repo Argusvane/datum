@@ -48,6 +48,12 @@ export function shellPanelElements(shell: ShellInternals): Array<[ShellPanel["id
   return SHELL_PANELS.map((panel) => [panel.id, elements[panel.id]]);
 }
 
+/** Whether the open side panel has a dialog up. A person can still change the builder's width under it, which must not put the panel away. */
+export function panelDialogUp(shell: ShellInternals): boolean {
+  const open = shellPanelElements(shell).find(([id]) => id === shell.activePanel)?.[1];
+  return Boolean(open?.shadowRoot?.querySelector("dialog[open]"));
+}
+
 /**
  * The author's own move between side panels (a strip item, Add): a panel
  * that edits the root's draft — Form, Header & footer — asks about its unapplied edits before

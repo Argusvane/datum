@@ -55,11 +55,20 @@ const wrapOf = (element: DatumFormBuilderElement): HTMLElement => shellOf(elemen
 const paletteUp = (element: DatumFormBuilderElement): boolean =>
   shellOf(element).querySelector("datum-builder-palette")?.shadowRoot?.querySelector("dialog")?.open === true;
 
-/** Every dialog open in the canvas, the inspector and the Form panel. */
+/** Every dialog open in a panel or a workspace's surface, by the element it is drawn in. */
 const dialogsUp = (element: DatumFormBuilderElement): string[] =>
-  [canvasPanelOf(element), propsOf(element), formPanelOf(element)].flatMap((root) =>
-    [...root.querySelectorAll("dialog[open]")].map((dialog) => dialog.getAttributeNames().join(" "))
+  [...shellOf(element).querySelectorAll("*")].flatMap((part) =>
+    [...(part.shadowRoot?.querySelectorAll("dialog[open]") ?? [])].map(
+      (dialog) => `${part.localName}: ${dialog.getAttributeNames().join(" ")}`
+    )
   );
+
+/** Gives the builder a size, as the person's window does. */
+function resize(element: DatumFormBuilderElement, width: number, height = 900): void {
+  wrapOf(element).getBoundingClientRect = () =>
+    ({ width, height, x: 0, y: 0, top: 0, left: 0, right: width, bottom: height, toJSON: () => ({}) }) as DOMRect;
+  window.dispatchEvent(new Event("resize"));
+}
 
 async function mount(): Promise<DatumFormBuilderElement> {
   const element = await mountBuilder(definition() as never);
@@ -100,9 +109,7 @@ describe("a dialog up as the workspace changes", () => {
   for (const width of [1440, 1100, 390]) {
     it(`closes with the canvas and the inspector at ${width}px, and does not come back with them`, async () => {
       const element = await mount();
-      wrapOf(element).getBoundingClientRect = () =>
-        ({ width, height: 900, x: 0, y: 0, top: 0, left: 0, right: width, bottom: 900, toJSON: () => ({}) }) as DOMRect;
-      window.dispatchEvent(new Event("resize"));
+      resize(element, width);
       for (const [name, open] of MODALS) {
         // A phone comes back to Form with no sheet up: Edit opens the inspector's.
         canvasPanelOf(element).host.dispatchEvent(new CustomEvent("canvas-edit-selection", EVENT));
@@ -130,6 +137,38 @@ describe("a dialog up as the workspace changes", () => {
     expect(dialogsUp(element)).toEqual([]);
   });
 
+  it("leaves the prompt to the inspector alone when the page takes Data away, and draws it in Data again once that is back", async () => {
+    const element = await mount();
+    const controller = element.builder!.controller;
+    const inData = expect.stringMatching(/^datum-builder-data: .*data-unsaved-prompt/);
+    element.builder!.setWorkspace("data");
+    await until(() => shellOf(element).querySelector("datum-builder-data"));
+    controller.setDraftProperty("pick", "label", "Changed");
+    controller.requestSelect("name");
+    expect(dialogsUp(element)).toEqual([inData]);
+    element.hiddenWorkspaces = ["data"];
+    await until(() => element.builder!.workspace === "form");
+    expect(dialogsUp(element)).toEqual([expect.stringMatching(/^datum-builder-properties: .*data-unsaved-prompt/)]);
+    element.hiddenWorkspaces = [];
+    element.hiddenWorkspaces = element.builder!.availableWorkspaces().filter((id) => id !== "data");
+    await until(() => element.builder!.workspace === "data");
+    expect(dialogsUp(element)).toEqual([inData]);
+  });
+
+  it("closes the question about typed translations when the page takes Languages away", async () => {
+    const element = await mount();
+    element.builder!.setWorkspace("languages");
+    const surface = (): ShadowRoot | null | undefined =>
+      shellOf(element).querySelector("datum-builder-languages")?.shadowRoot;
+    await until(() => surface()?.querySelector("input[data-languages-cell]"));
+    keystroke(surface()!.querySelector<HTMLInputElement>("input[data-languages-cell]")!, "Traduit");
+    element.builder!.setWorkspace("form");
+    expect(dialogsUp(element)).toEqual([expect.stringMatching(/^datum-builder-languages: .*data-unsaved-prompt/)]);
+    element.hiddenWorkspaces = ["languages"];
+    await until(() => element.builder!.workspace === "form");
+    expect(dialogsUp(element)).toEqual([]);
+  });
+
   it("closes a dialog of the Form panel when code opens another panel in its place", async () => {
     const element = await mount();
     element.builder!.panel = "form";
@@ -137,6 +176,79 @@ describe("a dialog up as the workspace changes", () => {
     await until(() => formPanelOf(element).querySelector("dialog[open]"));
     element.builder!.panel = "outline";
     expect(dialogsUp(element)).toEqual([]);
+  });
+
+  it("closes the questions of the Header & footer and Tests panels when code opens another in their place", async () => {
+    const element = await mount();
+    const builder = element.builder!;
+    const rootOf = (tag: string): ShadowRoot | null | undefined => shellOf(element).querySelector(tag)?.shadowRoot;
+
+    builder.panel = "chrome";
+    await until(() => rootOf("datum-builder-chrome-panel")?.querySelector("[data-chrome-body]"));
+    builder.controller.setDraftProperty("root", "title", "Changed");
+    press(rootOf("datum-builder-chrome-panel")!.querySelector<HTMLElement>("[data-chrome-body]")!, "Escape");
+    expect(dialogsUp(element)).toEqual([expect.stringContaining("data-discard-prompt")]);
+    builder.panel = "outline";
+    expect(dialogsUp(element)).toEqual([]);
+    // The next visit does not go on asking about an Escape long past.
+    builder.panel = "chrome";
+    expect(dialogsUp(element)).toEqual([]);
+    builder.controller.discardDraft("root");
+
+    builder.panel = "tests";
+    await until(() => rootOf("datum-builder-tests-panel")?.querySelector("[data-tests-new]"));
+    const tests = rootOf("datum-builder-tests-panel")!;
+    click(tests, "[data-tests-new]");
+    keystroke(tests.querySelector<HTMLTextAreaElement>("textarea")!, 'test "Typed"\n  check');
+    click(tests, "[data-tests-close]");
+    expect(dialogsUp(element)).toEqual([expect.stringContaining("data-unsaved-prompt")]);
+    builder.panel = "outline";
+    expect(dialogsUp(element)).toEqual([]);
+    // The test is still open and not applied, so its question is asked again.
+    builder.panel = "tests";
+    expect(dialogsUp(element)).toEqual([expect.stringContaining("data-unsaved-prompt")]);
+  });
+
+  for (const [from, to] of [
+    [1024, 768],
+    [768, 1024],
+    [1024, 390],
+    [1440, 1100]
+  ] as const) {
+    it(`stays, with what is typed in it, as the builder goes from ${from}px to ${to}px and back`, async () => {
+      const element = await mount();
+      resize(element, from);
+      element.builder!.panel = "form";
+      click(formPanelOf(element), "[data-messages-edit]");
+      await until(() => formPanelOf(element).querySelector("dialog[open]"));
+      const box = (): HTMLInputElement =>
+        formPanelOf(element).querySelector<HTMLInputElement>('dialog[open] [data-options-new="value"]')!;
+      keystroke(box(), "typed text");
+      for (const width of [to, from]) {
+        resize(element, width);
+        expect(element.builder!.panel, `${width}px`).toBe("form");
+        expect(box()?.value, `${width}px`).toBe("typed text");
+      }
+    });
+  }
+
+  it("holds Try it back, by the button and by code, and keeps what is typed in it", async () => {
+    const element = await mount();
+    const builder = element.builder!;
+    for (const [name, open] of MODALS) {
+      open(element);
+      await until(() => dialogsUp(element).length > 0);
+      const up = dialogsUp(element);
+      expect(builder.setTrying(true), name).toBe(false);
+      click(shellOf(element), "[data-try-it]");
+      expect(builder.trying, name).toBe(false);
+      expect(dialogsUp(element), name).toEqual(up);
+      builder.setWorkspace("data");
+      builder.setWorkspace("form");
+      builder.controller.select("pick");
+    }
+    expect(builder.setTrying(true)).toBe(true);
+    expect(builder.trying).toBe(true);
   });
 
   it("does not open the command palette over a dialog, and keeps the rows typed in it", async () => {
@@ -209,6 +321,15 @@ describe("focus across a repaint", () => {
     box.focus();
     element.builder!.controller.select("name");
     expect(outlineOf(element).activeElement).toBeNull();
+  });
+
+  it("is on the outline's row and the inspector's tab a pointer pressed, in a browser that gives a button none", async () => {
+    const element = await mount();
+    element.builder!.panel = "outline";
+    click(outlineOf(element), '[data-tree-select="name"]');
+    expect((outlineOf(element).activeElement as HTMLElement | null)?.dataset.treeSelect).toBe("name");
+    click(propsOf(element), '.inspector-tablist [data-inspector-tab="style"]');
+    expect((propsOf(element).activeElement as HTMLElement | null)?.dataset.inspectorTab).toBe("style");
   });
 
   it("stays on the inspector's tab that was pressed, and on the ⋯ whose menu opened the JSON view", async () => {
@@ -347,6 +468,72 @@ describe("focus that falls to the page", () => {
     expect(shellOf(element).activeElement).toBe(wrapOf(element));
     press(wrapOf(element), "Tab");
     expect(propsOf(element).activeElement).toBe(help);
+  });
+
+  it("lends the box around the click the keys that scroll it, and rests again once the key is up", async () => {
+    const element = await mount();
+    drop();
+    const wrap = wrapOf(element);
+    // Safari: the button pressed has no focus, and Space must not press it again.
+    const help = propsOf(element).querySelector<HTMLElement>("[data-help-toggle]")!;
+    const body = help.closest<HTMLElement>(".inspector-body")!;
+    const size = (name: string, value: number): void => {
+      Object.defineProperty(body, name, { configurable: true, value });
+    };
+    body.style.overflowX = "auto";
+    body.style.overflowY = "auto";
+    size("clientHeight", 100);
+    size("clientWidth", 100);
+    help.click();
+    await settled();
+    const down = ["PageDown", "PageUp", "ArrowDown", "ArrowUp", "Home", "End", " "];
+    const across = ["ArrowLeft", "ArrowRight"];
+    const lentBy = (keys: string[]): string[] =>
+      keys.filter((key) => {
+        expect(shellOf(element).activeElement, key).toBe(wrap);
+        press(wrap, key);
+        const lent = propsOf(element).activeElement === body;
+        body.dispatchEvent(new KeyboardEvent("keyup", { key, ...EVENT }));
+        return lent;
+      });
+    // Nothing more in it than it shows: the page may scroll.
+    expect(lentBy([...down, ...across])).toEqual([]);
+    size("scrollHeight", 300);
+    expect(lentBy([...down, ...across])).toEqual(down);
+    size("scrollWidth", 300);
+    expect(lentBy([...down, ...across])).toEqual([...down, ...across]);
+    expect(body.hasAttribute("tabindex")).toBe(false);
+    expect(body.style.outline).toBe("");
+    // Not a key's release in a box of the panel's own.
+    press(wrap, "PageDown");
+    const box = propsOf(element).querySelector<HTMLElement>('[data-prop="label"]')!;
+    box.focus();
+    box.dispatchEvent(new KeyboardEvent("keyup", { key: "a", ...EVENT }));
+    expect(propsOf(element).activeElement).toBe(box);
+  });
+
+  it("rests again when the palette opened from there is closed, and goes to the tab of a workspace it opened", async () => {
+    const element = await mount();
+    drop();
+    propsOf(element).querySelector("[data-inspector-title]")!.dispatchEvent(new MouseEvent("click", EVENT));
+    await settled();
+    const open = async (): Promise<HTMLInputElement> => {
+      ctrlK(wrapOf(element));
+      await until(() => paletteUp(element));
+      const palette = shellOf(element).querySelector("datum-builder-palette")!.shadowRoot!;
+      return palette.querySelector<HTMLInputElement>("[data-palette-input]")!;
+    };
+    (await open()).closest("dialog")!.dispatchEvent(new Event("cancel", { cancelable: true }));
+    drop();
+    await settled();
+    expect(paletteUp(element)).toBe(false);
+    expect(shellOf(element).activeElement).toBe(wrapOf(element));
+    const input = await open();
+    keystroke(input, "logic work");
+    press(input, "Enter");
+    drop();
+    await settled();
+    expect((shellOf(element).activeElement as HTMLElement | null)?.dataset.workspaceTab).toBe("logic");
   });
 
   it("leaves text just selected as it is", async () => {

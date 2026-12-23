@@ -273,6 +273,8 @@ export interface BuilderToolUi {
   setTrying(on: boolean): boolean;
   /** Whether the person could turn Try it on here: the try-it feature, the form mode and a workspace that has Try it. */
   canTry(): boolean;
+  /** shell.dialogUp: a dialog of the builder waits for the person, and Try it does not start over it. Absent: none does. */
+  dialogUp?(): boolean;
   triedAnswers(): Record<string, unknown>;
   clearTriedAnswers(): void;
   dirty(): boolean;

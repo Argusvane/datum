@@ -834,8 +834,21 @@ export class DatumBuilderDataElement extends BuilderControllerElement {
     dialog.querySelector<HTMLElement>("[data-model-input]")?.focus();
   }
 
-  /** Closes Import; focus goes back to the Import button, which every view draws. */
-  /** Closes the Import dialog, if it is open; the shell calls it when Data leaves the page. */
+  /**
+   * Closes what Data has up over the page, as Data leaves it: Import, and its copy of the
+   * unsaved-changes prompt, which is the controller's and is drawn by what takes Data's place.
+   */
+  public closeDialogs(): void {
+    this.closeImport();
+    const prompt = this.root.querySelector("dialog[data-prompt]");
+    if (prompt) {
+      prompt.remove();
+      // Still asked when Data is back, it is drawn again.
+      this.owePaint();
+    }
+  }
+
+  /** Closes the Import dialog, if it is open; focus goes back to the Import button, which every view draws. */
   public closeImport(): void {
     const dialog = this.importDialog();
     if (!dialog || !this.importOpen()) {

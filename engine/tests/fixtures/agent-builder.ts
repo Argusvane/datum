@@ -134,6 +134,8 @@ export interface UiStubState {
   canTry: boolean;
   /** What `setTrying` answers (false: the shell refused). */
   setTryingAnswers: boolean;
+  /** A dialog of the builder is up (`dialogUp`). */
+  dialogUp: boolean;
   /** What `setWorkspace` answers. */
   setWorkspaceAnswers: boolean;
   triedAnswers: Record<string, unknown>;
@@ -184,6 +186,7 @@ export function uiStub(initial: Partial<UiStubState> = {}): UiStub {
     trying: false,
     canTry: true,
     setTryingAnswers: true,
+    dialogUp: false,
     setWorkspaceAnswers: true,
     triedAnswers: {},
     dirty: false,
@@ -243,6 +246,7 @@ export function uiStub(initial: Partial<UiStubState> = {}): UiStub {
       return true;
     },
     canTry: () => record("canTry", [], state.canTry),
+    dialogUp: () => state.dialogUp,
     triedAnswers: () => record("triedAnswers", [], { ...state.triedAnswers }),
     clearTriedAnswers: () => {
       record("clearTriedAnswers", [], undefined);

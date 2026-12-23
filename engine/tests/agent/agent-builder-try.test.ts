@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { TRY_IT_DIALOG_UP } from "../../form-engine/agent/builder/context.js";
 import { BuilderController } from "../../form-engine/builder/controller/builder-controller.js";
 import type { TrySubmitOutcome } from "../../form-engine/builder/try-it/try-it-types.js";
 import type { ComponentNode } from "../../form-engine/core/schema/types.js";
@@ -194,6 +195,13 @@ describe("try_it: turning Try it on", () => {
     const page = tryPage({ tryIt: { startAnswers: false } });
     expect(refusalOf(await tried(page, { action: "fill", answers: { full_name: "Ana" } })).code).toBe("not-tryable");
     expect(page.controller.unsavedChangesPrompt()).toBeUndefined();
+  });
+
+  it("says a dialog of the person's holds Try it back, and does not send the assistant to the form", async () => {
+    const page = tryPage({ tryIt: { startAnswers: false }, stub: { dialogUp: true } });
+    const refused = refusalOf(await tried(page, { action: "fill", answers: { full_name: "Ana" } }));
+    expect(refused).toMatchObject({ code: "not-tryable", message: TRY_IT_DIALOG_UP });
+    expect(refused.hint).not.toContain("workspace");
   });
 
   it("refuses try-it-busy while the person records a test or Try it shows one, before anything is written", async () => {

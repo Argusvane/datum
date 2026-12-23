@@ -13,6 +13,7 @@ import type { DatumBuilderCanvasElement } from "../builder-panels.js";
 import { isDesignerWorkspace } from "./workspace-ids.js";
 import type { ShellInternals } from "./shell-internals.js";
 import { drawnParts } from "./shell-dom.js";
+import { builderModalUp } from "../shared/modal-place.js";
 
 /**
  * Ends Try it at the start of a mode, document or workspace switch, so `data-trying`
@@ -193,16 +194,13 @@ export function syncBarTry(shell: ShellInternals): void {
 
 /** Try it from the bar, the bottom bar or the drawer: unapplied edits are asked about first, a prompt in a drawer put away would go unseen. */
 export function toggleTryIt(shell: ShellInternals): void {
-  const canvas = shell.canvasEl;
-  if (canvas.previewing) {
-    canvas.previewing = false;
-    return;
-  }
-  shell.activeMode.controller.requestLeave(() => {
-    canvas.previewing = true;
-  });
+  setTrying(shell, !shell.canvasEl.previewing);
 }
 
+/**
+ * Turns Try it on or off; whether it is so now. Not on while a dialog of the builder is up: Try it
+ * puts the inspector and the side panel away, and what is typed in the dialog with them.
+ */
 export function setTrying(shell: ShellInternals, on: boolean): boolean {
   const canvas = shell.canvasEl as DatumBuilderCanvasElement | undefined;
   if (!canvas) {
@@ -217,6 +215,9 @@ export function setTrying(shell: ShellInternals, on: boolean): boolean {
   if (!on) {
     canvas.previewing = false;
     return true;
+  }
+  if (builderModalUp()) {
+    return false;
   }
   return shell.activeMode.controller.requestLeave(() => {
     canvas.previewing = true;

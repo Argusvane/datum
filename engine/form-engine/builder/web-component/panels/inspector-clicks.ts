@@ -237,8 +237,11 @@ function onClick(panel: InspectorInternals, event: Event): void {
     panel.setAllHelp(false);
     return;
   }
-  const tab = target.closest<HTMLElement>("[data-inspector-tab]")?.dataset.inspectorTab as InspectorTab | undefined;
+  const pressed = target.closest<HTMLElement>("[data-inspector-tab]");
+  const tab = pressed?.dataset.inspectorTab as InspectorTab | undefined;
   if (tab && panel.tabShown(tab)) {
+    // Safari gives a button pressed with the pointer no focus; the repaint keeps it on the tab.
+    pressed!.focus({ preventScroll: true });
     panel.tab = tab;
     panel.noteTabSubject();
     panel.paint();

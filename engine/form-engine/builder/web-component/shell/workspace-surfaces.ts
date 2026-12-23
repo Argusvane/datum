@@ -442,8 +442,8 @@ const dataSurface: LazySurface<DataSurfaceModule, DatumBuilderDataElement> = {
   tag: (module) => module.DATUM_BUILDER_DATA_TAG,
   on: (shell) => shell.workspaceValue === "data",
   hidden: (shell) => {
-    // A modal Import dialog must not outlive its host's hiding, as Languages' exchange dialogs do not.
-    shell.dataEl?.closeImport();
+    // A modal dialog must not outlive its host's hiding, as Languages' do not.
+    shell.dataEl?.closeDialogs();
   },
   element: "dataEl",
   loading: "dataLoading",

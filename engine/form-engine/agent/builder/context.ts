@@ -49,6 +49,10 @@ export const SENTINEL_TOOLS = {
   listComponentTypes: "list_component_types"
 } as const;
 
+/** Why Try it did not start, for `open` and `try_it`: it would take the dialog, and what is typed in it, off the page. */
+export const TRY_IT_DIALOG_UP =
+  "Try it did not start: a dialog of the builder is open, and the person may be typing in it.";
+
 /** One tool call's view of the builder: the controller read once, the words widened with AGENT_EN, a per-call cache. */
 export interface BuilderCallScope {
   ctx: ToolContext<BuilderToolHost>;

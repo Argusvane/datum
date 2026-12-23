@@ -18,7 +18,7 @@ import type { BuilderWorkspace } from "../../builder/web-component/default-build
 import { ToolRefusal, type AgentTool, type ToolContext } from "../tool-types.js";
 import { cutString } from "../result-caps.js";
 import { readAgentToolsSetting } from "../../core/schema/agent-tools-setting.js";
-import { draftRefusal, historyStepper, promptRefusal, type BuilderToolsShared } from "./context.js";
+import { TRY_IT_DIALOG_UP, draftRefusal, historyStepper, promptRefusal, type BuilderToolsShared } from "./context.js";
 import type { BuilderToolHost } from "./host.js";
 import { builderHandleProperty } from "./reads.js";
 import { triedSplit } from "./tried-split.js";
@@ -275,11 +275,12 @@ export function uiTools(shared: BuilderToolsShared): Tool[] {
         if (!host.featureOn("try-it") || !ui.canTry()) {
           notDone.push({ what: "tryIt", reason: "not-tryable", message: "Try it is not available here." });
         } else if (!ui.setTrying(true)) {
-          // The draft pre-check passed, so a false is the race, or a place without Try it.
+          // The draft pre-check passed, so a false is the race, a dialog of the person's, or a place without Try it.
           if (controller.unsavedChangesPrompt() !== undefined) {
             raceRefusal();
           }
-          notDone.push({ what: "tryIt", reason: "not-tryable", message: "Try it is not available here." });
+          const message = ui.dialogUp?.() === true ? TRY_IT_DIALOG_UP : "Try it is not available here.";
+          notDone.push({ what: "tryIt", reason: "not-tryable", message });
         }
       } else if (tryIt === false && ui.trying()) {
         const tried = triedSplit(shared);

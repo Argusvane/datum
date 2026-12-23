@@ -11,7 +11,7 @@ import type { ShellInternals } from "./shell-internals.js";
 import { drawnParts } from "./shell-dom.js";
 import { syncFileActions } from "./file-actions.js";
 import { setPhone, syncPhone } from "./phone-tier.js";
-import { setPanel, foldInspector } from "./strip-panel-state.js";
+import { setPanel, foldInspector, panelDialogUp } from "./strip-panel-state.js";
 import { syncCovered } from "./workspace-surfaces.js";
 
 /**
@@ -216,11 +216,13 @@ export function shortCoarseViewport(): boolean {
 
 export function applyNarrow(shell: ShellInternals, narrow: boolean): void {
   if (narrow) {
-    // Going narrow: keep what the author had, then put both drawers away for the canvas.
+    // Going narrow: keep what the author had, then put both drawers away for the canvas (a side panel whose dialog is up stays).
     shell.wideState = { panel: shell.activePanel, propsCollapsed: shell.propertiesEl.collapsed };
     shell.narrow = true;
     shell.wrapEl.toggleAttribute("data-narrow", true);
-    setPanel(shell, undefined);
+    if (!panelDialogUp(shell)) {
+      setPanel(shell, undefined);
+    }
     foldInspector(shell, true);
   } else {
     shell.narrow = false;
@@ -230,7 +232,9 @@ export function applyNarrow(shell: ShellInternals, narrow: boolean): void {
     if (wide) {
       // The fold first: setPanel writes the record, and must see the inspector as it will be.
       foldInspector(shell, wide.propsCollapsed);
-      setPanel(shell, wide.panel);
+      if (!panelDialogUp(shell)) {
+        setPanel(shell, wide.panel);
+      }
     }
   }
 }

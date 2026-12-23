@@ -108,8 +108,11 @@ export class DatumBuilderOutlineElement extends BuilderPanelElement {
     }
     this.bound = true;
     this.root.addEventListener("click", (event) => {
-      const id = (event.target as Partial<Element>).closest?.<HTMLElement>("[data-tree-select]")?.dataset.treeSelect;
+      const row = (event.target as Partial<Element>).closest?.<HTMLElement>("[data-tree-select]");
+      const id = row?.dataset.treeSelect;
       if (id !== undefined) {
+        // Safari gives a button pressed with the pointer no focus, and Undo is heard on the row.
+        row!.focus({ preventScroll: true });
         // Asks first when the selection has unsaved edits — the prompt shows in the
         // properties panel, where Save and Cancel live.
         this.ctrl?.requestSelect(id);

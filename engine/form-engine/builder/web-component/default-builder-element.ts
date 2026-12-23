@@ -59,6 +59,7 @@ import {
   readSchemeMemory,
   type BuilderScheme
 } from "./shell/panel-memory.js";
+import { builderModalUp } from "./shared/modal-place.js";
 import { DATUM_DARK_BUILDER_THEME } from "./shared/studio-dark-theme.js";
 import {
   featureOn,
@@ -1823,10 +1824,21 @@ export class DatumBuilderElement extends HTMLElementBase {
    * are answered, so with a draft open the shell asks the person first and Try it waits for the
    * answer. Answers whether the change happened now (also when there was nothing to change).
    * Never on where the person has no Try it: a workspace with no canvas would be left previewing
-   * with no Back to editing, so that answers false and changes nothing.
+   * with no Back to editing, so that answers false and changes nothing. Never on while a dialog of
+   * the builder is up ({@link dialogUp}) either: Try it would take it off the page.
    */
   public setTrying(on: boolean): boolean {
     return setTrying(this.internals, on);
+  }
+
+  /**
+   * Whether a dialog of the builder waits for the person (a question, an editor, the palette), for
+   * an assistant to say why Try it did not start.
+   *
+   * @internal
+   */
+  public get dialogUp(): boolean {
+    return builderModalUp();
   }
 
   /** Whether a strip panel is left off: by the `features` list or by `hidden-panels`. A host's own panels never are. */

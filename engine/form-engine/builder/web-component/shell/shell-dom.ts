@@ -76,7 +76,7 @@ import { applyPanelControllers } from "./inspection.js";
 import { applyLayout } from "./layout-and-scheme.js";
 import { onClick, onChange, onKeyDown, onFocusOut } from "./shell-events.js";
 import { hold, holds } from "./held-facts.js";
-import { restFallenFocus, tabFromRest } from "./fallen-focus.js";
+import { keyFromRest, restFallenFocus } from "./fallen-focus.js";
 
 /**
  * Widths the bar offers, named for the devices they stand for, so "does this form work on a
@@ -647,7 +647,7 @@ export function buildDom(shell: ShellInternals): void {
   listen(shell.rootNode, "click", (event) => restFallenFocus(shell, event));
   listen(shell.rootNode, "change", (event) => onChange(shell, event));
   listen(shell.rootNode, "keydown", (event) => onKeyDown(shell, event as KeyboardEvent));
-  listen(shell.rootNode, "keydown", (event) => tabFromRest(shell, event as KeyboardEvent));
+  listen(shell.rootNode, "keydown", (event) => keyFromRest(shell, event as KeyboardEvent));
   listen(shell.rootNode, "focusout", (event) => onFocusOut(shell, event as FocusEvent));
   // The bar's locale switcher moves the form's locale; the event is composed, so it is heard here.
   listen(shell.rootNode, "locale-change", (event) => {
