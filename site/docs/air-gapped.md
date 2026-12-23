@@ -59,12 +59,14 @@ Content-Security-Policy:
   style-src 'self';
   connect-src 'self';
   font-src 'self';
-  img-src 'self' data:
+  img-src 'self' data:;
+  frame-src blob:
 ```
 
 - `'wasm-unsafe-eval'` is needed only where the page runs the validation sandbox.
+- `frame-src blob:` is needed only where the page runs the builder, whose PDF preview is a frame of a `blob:` address. Without it the preview is an empty panel.
 - Under this policy, measured in Chromium, every page of the check comes up.
-- The policy refuses an inline style in the builder and in the GC Design System, Alberta and Ontario packs, whose components add one.
+- The policy refuses an inline style under the GC Design System, Alberta and Ontario packs, whose components add one.
 
 [Security headers](/security-headers) explains each directive.
 

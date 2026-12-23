@@ -22,6 +22,7 @@ beyond that is the design system's business.
 | The design system's scripts (`assets.scripts`) | a `<script>` element in the document's `<head>`; a module unless `classic: true` | `script-src`, and the `datum-assets` Trusted Types policy (below) |
 | The print document | a hidden `about:blank` frame, which takes the page's policy | below |
 | The validation sandbox (`<datum-form wasm>`, `datum-wasm.js`) | QuickJS compiled from WebAssembly bytes in the module | `script-src 'wasm-unsafe-eval'` |
+| The builder's PDF preview | an `<iframe>` of a `blob:` address | `frame-src blob:` |
 | The PDF fonts (`<datum-form pdf>`, `fonts/` beside `datum-pdf.js`) and the images a PDF embeds | `fetch()` | `connect-src` |
 
 So a strict `style-src 'self'` without `'unsafe-inline'` does not stop the form's own sheets or
@@ -32,7 +33,9 @@ it measures through the CSSOM, never a `style` attribute (`npm run integrity:bro
 
 Without `'wasm-unsafe-eval'` in `script-src`, the validation sandbox does not load: the form
 draws and raises `datum-error` ("The validation sandbox could not be loaded"). Without
-`connect-src` for the fonts' address, `renderPdf()` rejects ("Failed to fetch").
+`connect-src` for the fonts' address, `renderPdf()` rejects ("Failed to fetch"). Without
+`blob:` in `frame-src`, which falls back to `default-src`, the builder's PDF preview is an empty
+panel; its Download and Open in a new tab still work.
 
 ### A policy to start from
 

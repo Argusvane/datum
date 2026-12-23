@@ -100,6 +100,8 @@ release across npm, Maven Central and PyPI. 0.1.0, 0.2.0, 0.3.0, 0.4.0 and 0.5.0
 - Form: `clearDraft()` waits for a save already on its way, so a cleared draft no longer comes back.
 - Form: while a data source is slow, a list shows the newest options it was given; it could go back to older ones that
   had arrived late.
+- Docs: the security header pages name `frame-src blob:`, which the builder's PDF preview needs. Under the policies they
+  gave, the preview was an empty panel.
 - Docs: the `beforeValidation` and `afterValidation` hooks are described as they run: not for the check of one field as
   the person leaves it.
 - Builder: the Journeys and PDF designers are worded in the builder's language (`textLocale`), like the rest of the

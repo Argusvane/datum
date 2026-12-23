@@ -2,7 +2,7 @@
 // browser, under a strict Content-Security-Policy. A static server lays the built folder out as the npm package does
 // (`/pkg/dist/...` and `/pkg/integrity.json` beside it) and serves each page with a policy that
 // names nothing but its own origin, `blob:` for the modules and the worker imported from the bytes
-// checked, and `'wasm-unsafe-eval'` for the image decoders. Headless Chromium, through Playwright:
+// checked and for the frame of the builder's PDF preview, and `'wasm-unsafe-eval'` for the image decoders. Headless Chromium, through Playwright:
 //
 //   form          <datum-form pdf="auto" pdf-integrity pdf-manifest-integrity> renders a PDF: datum-pdf.js
 //                 is fetched (never imported by its URL), its fonts are fetched and checked, no
@@ -43,7 +43,7 @@ const MANIFEST_SRI = `sha384-${createHash("sha384").update(manifestText).digest(
 const sri = (path) => manifest.files[path];
 
 const STRICT =
-  "default-src 'none'; script-src 'self' blob: 'wasm-unsafe-eval'; worker-src blob:; connect-src 'self'; style-src 'self'; img-src 'self' blob: data:; font-src 'self' blob: data:";
+  "default-src 'none'; script-src 'self' blob: 'wasm-unsafe-eval'; worker-src blob:; frame-src blob:; connect-src 'self'; style-src 'self'; img-src 'self' blob: data:; font-src 'self' blob: data:";
 const NO_BLOB_WORKER = STRICT.replace("worker-src blob:", "worker-src 'self'");
 
 const TYPES = {

@@ -26,6 +26,7 @@ Content-Security-Policy:
 |---|---|---|
 | In-page sandbox (`wasm="auto"`) | `script-src 'wasm-unsafe-eval'` | The sandbox is compiled from WebAssembly bytes. Without it the form draws, and raises `datum-error` that the validation sandbox could not be loaded |
 | PDF kernel (`pdf="auto"`) | `connect-src` for the font and image addresses | Fonts under `fonts/` and the images a PDF embeds are fetched. Without it `renderPdf()` rejects with "Failed to fetch" |
+| The builder's PDF preview | `frame-src blob:` | The preview shows the PDF in a frame, from a `blob:` address. Without it the preview's panel is empty and nothing says why; **Download** and **Open in a new tab** beside it still work |
 | A module or the manifest held to a hash (`wasm-integrity`, `pdf-integrity`, `pdf-pages-integrity`, `pdf-manifest-integrity`) | `script-src blob:`, and `worker-src blob:` for the builder's page images | See [Subresource integrity](#subresource-integrity) |
 | A definition or module on another origin | `connect-src` or `script-src` for that origin, and `allow-origins` | See below |
 | A design-system binding | `connect-src`, `font-src`, `img-src`, `script-src` | See below |
@@ -93,6 +94,7 @@ Content-Security-Policy:
   default-src 'none';
   script-src 'self' blob: 'wasm-unsafe-eval';
   worker-src blob:;
+  frame-src blob:;
   connect-src 'self';
   style-src 'self';
   img-src 'self' blob: data:;
@@ -101,7 +103,7 @@ Content-Security-Policy:
 
 The same run attaches `<datum-form-builder>` and draws it under this policy: every workspace, the docked panels, a selection, a journey, a PDF layout, Try it and the command palette, with no violation. The builder adopts its rules as constructed sheets and sets the sizes it measures through the CSSOM, never a `style` attribute, so `style-src 'self'` without `'unsafe-inline'` holds for it as it does for the form.
 
-`'wasm-unsafe-eval'` is for the viewer's image decoders, as without pinning. Without `blob:` in `worker-src`, opening a PDF in the area editor fails, saying so, and the editor draws blank sheets. Without pinning, the viewer starts its worker from its URL: `worker-src` then names the folder's origin, and a folder on another origin is started through a `blob:` wrapper the viewer writes, so `blob:` as well.
+`frame-src blob:` is for the builder's PDF preview; a page with a form alone leaves it out. `'wasm-unsafe-eval'` is for the viewer's image decoders, as without pinning. Without `blob:` in `worker-src`, opening a PDF in the area editor fails, saying so, and the editor draws blank sheets. Without pinning, the viewer starts its worker from its URL: `worker-src` then names the folder's origin, and a folder on another origin is started through a `blob:` wrapper the viewer writes, so `blob:` as well.
 
 ## `allow-origins`
 
