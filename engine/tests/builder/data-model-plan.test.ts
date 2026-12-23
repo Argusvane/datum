@@ -285,17 +285,21 @@ describe("formDataModel, the classifier and the generate options moved without a
       { id: "a", type: "text", configuration: {} },
       { id: "b", type: "host-rating", configuration: {} },
       { id: "c", type: "host-badge", configuration: {} },
-      { id: "d", type: "host-group", configuration: {}, children: { content: [] } },
-      { id: "e", type: "nobody-knows", configuration: {} }
+      { id: "d", type: "host-group", configuration: {}, children: { content: [] } }
     ];
     expect(nodes.map(now)).toEqual(nodes.map(before));
     expect(nodes.map(now)).toEqual([
       undefined,
       { role: "value", kind: "unknown" },
       { role: "none" },
-      { role: "group" },
-      { role: "none" }
+      { role: "group" }
     ]);
+    // A type the page has no definition of may hold an answer: the model's own reading keeps its place.
+    const unknown: ComponentNode = { id: "e", type: "nobody-knows", configuration: {} };
+    expect(now(unknown)).toBeUndefined();
+    expect(dataModelFromForm({ ...unknown, id: "root", children: { content: [unknown] } }).root.children).toMatchObject(
+      [{ path: "e", kind: "unknown" }]
+    );
   });
 
   it("hands the generator the ids the form claims, its types and templates, and the words", () => {

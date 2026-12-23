@@ -819,3 +819,249 @@ describe("a calculated field whose id the Tests language reads as a word of its 
     ]);
   });
 });
+
+// Each form is small, and each scaffold is run as well as read: a line that sets the wrong field, or
+// one the form calculates, reads well and fails.
+describe("what a scaffold may set", () => {
+  const field = (
+    id: string,
+    type: string,
+    rules?: Record<string, unknown>,
+    configuration?: Record<string, unknown>
+  ): Record<string, unknown> => ({
+    id,
+    type,
+    configuration: { label: id, ...configuration },
+    ...(rules !== undefined ? { rules } : {})
+  });
+  const grid = (content: unknown[], id = "items"): Record<string, unknown> => ({
+    id,
+    type: "dataGrid",
+    configuration: { label: id },
+    collection: { collectionPath: id },
+    children: { content }
+  });
+  const formOf = (content: unknown[], extra: Record<string, unknown> = {}): FormDefinition =>
+    ({
+      id: "f",
+      version: "1",
+      schemaVersion: "1",
+      ...extra,
+      root: { id: "form", type: "form", configuration: {}, children: { content } }
+    }) as unknown as FormDefinition;
+  /** The lines under each scenario's name, and how the scenario ran in the browser's runtime. */
+  const written = async (form: FormDefinition, id: string): Promise<Array<{ lines: string[]; status: string }>> => {
+    const texts = sources(form, id);
+    const results = await run(form, texts);
+    return texts.map((source, at) => ({
+      lines: source
+        .split("\n")
+        .slice(1)
+        .map((line) => line.trim()),
+      status: results[at]!.status
+    }));
+  };
+  const PICK = "Some values could not be chosen from the rule; fill in the lines marked with a comment.";
+
+  describe("a cell read by its key (`row.<key>`)", () => {
+    const cells = (rules: Record<string, unknown>): unknown =>
+      grid([field("item_sku", "text", undefined, { dataKey: "sku" }), field("note", "text", rules)]);
+
+    it("sets the cell stored under the key, never the form's field of that name", async () => {
+      const form = formOf([field("sku", "text"), cells({ visibleWhen: 'row.sku = "A"' })]);
+      const shown = await written(form, "form:note:visibleWhen");
+      expect(shown.map((entry) => entry.lines)).toEqual([
+        ['set items[0].sku = "A"', "expect items[0].note visible"],
+        ['set items[0].sku = "x"', "expect items[0].note hidden"]
+      ]);
+      // The case that holds is the documented limit: the browser reads the row's template, not the row.
+      expect(shown.map((entry) => entry.status)).toEqual(["failed", "passed"]);
+      const checked = formOf([field("sku", "text"), cells({ validWhen: 'row.sku = "A"' })]);
+      expect(await written(checked, "form:note:validWhen")).toEqual([
+        {
+          lines: ['set items[0].sku = "A"', 'set items[0].note = "x"', "check", "expect no error on items[0].note"],
+          status: "passed"
+        },
+        {
+          lines: ['set items[0].sku = "x"', 'set items[0].note = "x"', "check", "expect error on items[0].note: rule"],
+          status: "passed"
+        }
+      ]);
+    });
+
+    it("does not read a cell by its id where it is stored under another key", () => {
+      const form = formOf([cells({ visibleWhen: 'row.item_sku = "A"' })]);
+      expect(sources(form, "form:note:visibleWhen")[0]).not.toContain("set ");
+      expect(scaffold(form, "form:note:visibleWhen").note).toBe(PICK);
+    });
+
+    it("reads the target's own collection, where another one holds the same key", () => {
+      const form = formOf([
+        grid([field("other_sku", "text", undefined, { dataKey: "sku" })], "others"),
+        cells({ visibleWhen: 'row.sku = "A"' })
+      ]);
+      expect(sources(form, "form:note:visibleWhen")[0]).toContain('set items[0].sku = "A"');
+      // A rule outside every collection reads no row.
+      const outside = formOf([cells({}), field("top", "text", { visibleWhen: 'row.sku = "A"' })]);
+      expect(sources(outside, "form:top:visibleWhen")[0]).not.toContain("set ");
+    });
+
+    it("marks the cells of a condition it cannot solve", () => {
+      const form = formOf([cells({ visibleWhen: "len(row.sku) > 2" })]);
+      expect(sources(form, "form:note:visibleWhen")[0]).toContain(
+        'set items[0].sku = ""  # pick a value that makes "len(row.sku) > 2" true'
+      );
+    });
+
+    it("gives a calculation over keyed cells their values, one in a container of the row included", async () => {
+      const form = formOf([
+        grid([
+          field("line_qty", "number", undefined, { dataKey: "qty" }),
+          { ...field("size", "container"), children: { content: [field("km", "number")] } },
+          field("cost", "number", { value: "row.qty * row.size.km" })
+        ])
+      ]);
+      expect(await written(form, "form:cost:value")).toEqual([
+        { lines: ["set items[0].qty = 2", "set items[0].size.km = 3", "expect items[0].cost = 6"], status: "passed" }
+      ]);
+    });
+  });
+
+  describe("a field the form calculates", () => {
+    const form = formOf([
+      field("a", "number"),
+      field("flag", "checkbox"),
+      field("b", "number", { value: "a + 1", validWhen: "flag = true" }),
+      field("c", "text", { visibleWhen: "b > 5" }),
+      field("d", "number", { value: "b * 2" }),
+      field("e", "text", { visibleWhen: "b > 5 or flag = true" }),
+      grid([
+        field("qty", "number"),
+        field("sub", "number", { value: "row.qty * 2" }),
+        field("tax", "number", { value: "row.sub * 0.5" })
+      ]),
+      { ...grid([field("name", "text")], "pets"), rules: { minRows: "b" } }
+    ]);
+
+    it("is never set: the answers its formula reads are, marked for the author", async () => {
+      const entries = await written(form, "form:c:visibleWhen");
+      expect(entries.map((entry) => entry.lines)).toEqual([
+        ['set a = ""  # pick a value that makes "b > 5" true', "expect c visible"],
+        ['set a = ""  # pick a value that makes "b > 5" false', "expect c hidden"]
+      ]);
+      expect(scaffold(form, "form:c:visibleWhen").note).toBe(PICK);
+      // The author's part, and the test holds.
+      const [source] = sources(form, "form:c:visibleWhen");
+      expect((await run(form, [source!.replace('""', "5")]))[0]!.status).toBe("passed");
+    });
+
+    it("leaves the other side of an `or` to hold the condition", async () => {
+      expect((await written(form, "form:e:visibleWhen"))[0]).toEqual({
+        lines: ["set flag = true", "expect e visible"],
+        status: "passed"
+      });
+    });
+
+    it("gives a calculation over it the numbers behind it", async () => {
+      expect(await written(form, "form:d:value")).toEqual([
+        { lines: ["set a = 2", "expect d = b * 2"], status: "passed" }
+      ]);
+    });
+
+    it("marks a row's calculation over a calculated cell, whose value it does not know", () => {
+      expect(sources(form, "form:tax:value")[0]).toContain(
+        '\n  set items[0].qty = 2\n  expect items[0].tax = ""  # pick a value that makes "row.sub * 0.5" true'
+      );
+      expect(scaffold(form, "form:tax:value").note).toBe(PICK);
+    });
+
+    it("answers what it is calculated from before its own check is run", async () => {
+      expect(await written(form, "form:b:validWhen")).toEqual([
+        { lines: ["set flag = true", "set a = 1", "check", "expect no error on b"], status: "passed" },
+        { lines: ["set flag = false", "set a = 1", "check", "expect error on b: rule"], status: "passed" }
+      ]);
+    });
+
+    it("is no number to give a row limit", () => {
+      const limit = sources(form, "form:pets:minRows");
+      expect(limit).toHaveLength(1);
+      expect(limit[0]).toContain('# pick answers that make "b" a limit above 0');
+      expect(limit[0]).not.toContain("set b");
+    });
+  });
+
+  describe("a row's calculation that reads no cell of its row", () => {
+    it("answers a plain cell, since a row that holds no answer calculates nothing", async () => {
+      const form = formOf([
+        field("rate", "number"),
+        grid([
+          field("scan", "file"),
+          field("tags", "checkboxes", undefined, { options: OPTIONS }),
+          field("kind", "select", undefined, { options: OPTIONS }),
+          field("fee", "number", { value: "rate * 2" }),
+          field("seven", "number", { value: "7" }),
+          field("points", "number", { value: 'if row.kind = "bronze" then 1 else 2' })
+        ])
+      ]);
+      expect(await written(form, "form:fee:value")).toEqual([
+        {
+          lines: ["set rate = 2", 'set items[0].kind = "bronze"', "expect items[0].fee = 4"],
+          status: "passed"
+        }
+      ]);
+      expect(await written(form, "form:seven:value")).toEqual([
+        { lines: ['set items[0].kind = "bronze"', "expect items[0].seven = 7"], status: "passed" }
+      ]);
+      // The cell answered is one the formula reads: the expected value is worked out with it.
+      expect(await written(form, "form:points:value")).toEqual([
+        { lines: ['set items[0].kind = "bronze"', "expect items[0].points = 1"], status: "passed" }
+      ]);
+    });
+
+    it("marks the line where the row has no cell to answer", () => {
+      const form = formOf([field("rate", "number"), grid([field("fee", "number", { value: "rate * 2" })])]);
+      expect(sources(form, "form:fee:value")[0]).toContain(
+        '\n  set rate = 2\n  expect items[0].fee = ""  # pick a value that makes "rate * 2" true'
+      );
+      expect(scaffold(form, "form:fee:value").note).toBe(PICK);
+    });
+
+    it("marks the line where the value turns on a default or on the rows themselves", () => {
+      const form = formOf([
+        grid([
+          field("qty", "number"),
+          field("kind", "text", { defaultValue: '"a"' }),
+          field("x", "number", { value: 'if row.kind = "a" then row.qty else 9' }),
+          field("y", "number", { value: "count(items)" })
+        ])
+      ]);
+      expect(sources(form, "form:x:value")[0]).toContain('expect items[0].x = ""  # pick');
+      expect(sources(form, "form:y:value")[0]).toContain('expect items[0].y = ""  # pick');
+    });
+  });
+
+  it("reads a design system's type as the base the definition's kinds map gives it", async () => {
+    const form = formOf(
+      [
+        field("born", "gcds-date"),
+        field("until", "gcds-date", { validWhen: 'born != "2020-01-01"' }),
+        field("count", "acme-number"),
+        field("next", "number", { value: "count + 1" })
+      ],
+      { kinds: { "gcds-date": "date", "acme-number": "number" } }
+    );
+    expect(await written(form, "form:until:validWhen")).toEqual([
+      {
+        lines: ['set born = @"2020-01-02"', 'set until = @"2026-01-01"', "check", "expect no error on until"],
+        status: "passed"
+      },
+      {
+        lines: ['set born = @"2020-01-01"', 'set until = @"2026-01-01"', "check", "expect error on until: rule"],
+        status: "passed"
+      }
+    ]);
+    expect(await written(form, "form:next:value")).toEqual([
+      { lines: ["set count = 2", "expect next = count + 1"], status: "passed" }
+    ]);
+  });
+});

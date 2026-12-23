@@ -244,7 +244,10 @@ form's own model in three views:
   repeating section's fields are rows inside its entries. Marks beside a row say it is shown by
   a rule (its own or its container's), is calculated, or has a data-key warning. Chips narrow the
   rows by step, and a menu by a journey's page, grouped by journey: a page takes in every answer
-  inside a component it draws.
+  inside a component it draws. A plugin's or a design system's type is read as the type the form's
+  `kinds` map gives it, here and in the schema and the example: a `gcds-date` is a "Date". A type
+  with no entry there is a "Value". One that holds no answer (its inspector offers no Data key: a
+  notice, a banner) has no row and is not exported.
 - as a **JSON Schema** (draft 2020-12), with a Copy button. Objects are closed with
   `additionalProperties: false`, because the sandbox strips keys the form does not define, and a
   file is `$defs/attachment`; a schema exported and read back in compares as the same model.
@@ -411,6 +414,10 @@ if (read.ok) {
 
 const schema = dataModelToJsonSchema(dataModelFromForm(controller.snapshot()));
 ```
+
+`dataModelFromForm` reads each type by its own name, so a type the engine does not know is a place of
+unknown kind. Pass `classify` to say what such a type is: the workspace passes one that follows the
+form's `kinds` map. `formulaFieldsOf` takes the map itself, as `kinds`.
 
 `BuilderController.insertComponents` and `replaceContent` check every id in every subtree,
 every child's slot and every place in the data before placing anything, and refuse through

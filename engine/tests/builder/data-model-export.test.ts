@@ -6,6 +6,7 @@ import {
   dataModelExample,
   dataModelFromForm,
   dataModelToJsonSchema,
+  planAddMissing,
   readDataModelInput
 } from "../../form-engine/builder/data-model/index.js";
 import type { Journey } from "../../form-engine/core/schema/journey.js";
@@ -232,6 +233,55 @@ describe("a data model as a JSON Schema", () => {
       { value: "FR", label: "France" }
     ]);
     expect(comparison.byPath.get("fullName")?.incoming?.pattern).toBe("[A-Za-z ]+");
+  });
+
+  // An option's value is a key of the group's answer, and need not be a data key.
+  it.each([
+    ["a space, a symbol or a plain word", ["under 18", "65+", "other"]],
+    ["digits only", ["1", "2"]],
+    ["the key another one's value is read as", ["a b", "a_b", "a.b", "constructor"]]
+  ])("reads back a checkboxes group whose option values hold %s", (_name, values) => {
+    const group: ComponentNode = {
+      id: "ages",
+      type: "checkboxes",
+      configuration: { label: "Ages", options: values.map((value) => ({ value, label: `Option ${value}` })) }
+    };
+    const root: ComponentNode = {
+      id: "root",
+      type: "form",
+      configuration: {},
+      children: {
+        content: [
+          group,
+          {
+            id: "people",
+            type: "dataGrid",
+            configuration: { label: "People" },
+            collection: { collectionPath: "people" },
+            children: { content: [{ ...group, id: "band" }] }
+          }
+        ]
+      }
+    };
+    const formModel = dataModelFromForm(root);
+    for (const document of [dataModelToJsonSchema(formModel), dataModelExample(formModel)]) {
+      const read = readDataModelInput(JSON.stringify(document));
+      expect(read.ok).toBe(true);
+      if (!read.ok) {
+        return;
+      }
+      const comparison = compareDataModels(formModel, read.model);
+      expect(comparison.entries.filter((entry) => entry.status !== "present")).toEqual([]);
+      expect(comparison.entries).toHaveLength(3 + 2 * values.length);
+      const options = { hasType: () => true };
+      expect(planAddMissing(root, formModel, comparison, options)).toMatchObject({ entries: [], skipped: [] });
+    }
+    // An option the group does not hold is still new, whatever key it is read under.
+    const more = readDataModelInput(JSON.stringify({ ages: { [values[0]!]: false, "not one": false } }));
+    const statuses = more.ok
+      ? compareDataModels(formModel, more.model).entries.map((entry) => [entry.path, entry.status])
+      : [];
+    expect(statuses).toContainEqual(["ages.not_one", "new"]);
   });
 });
 

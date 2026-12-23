@@ -6,7 +6,12 @@
  */
 import { journeyPageFormIds } from "../../core/schema/journey.js";
 import type { ComponentNode, FormDefinition } from "../../core/schema/types.js";
-import { dataModelFromForm, walkDataModel, type DataModelNode } from "../data-model/index.js";
+import {
+  dataModelFromForm,
+  walkDataModel,
+  type DataModelFromFormOptions,
+  type DataModelNode
+} from "../data-model/index.js";
 import { expressionText } from "../logic/logic-model.js";
 import { ruleExpression } from "../property-editor/rule-source.js";
 import type { BuilderWords } from "../logic/builder-texts.js";
@@ -55,6 +60,8 @@ export interface SchemaTableOptions {
   words?: BuilderWords | undefined;
   /** The whole definition, for the journeys' pages. */
   definition?: FormDefinition | undefined;
+  /** How a type the engine does not know takes part (`dataModelClassifier`); absent, the data model's own reading. */
+  classify?: DataModelFromFormOptions["classify"] | undefined;
 }
 
 /** A definition text as the table names things by: the string in the form's default language. */
@@ -144,7 +151,7 @@ export function schemaTypeText(node: DataModelNode, repeating: boolean, words: B
 export function buildSchemaTable(root: ComponentNode, options: SchemaTableOptions = {}): SchemaTable {
   const locale = options.locale ?? "en";
   const words = areaWords(options.words);
-  const model = dataModelFromForm(root, { locale });
+  const model = dataModelFromForm(root, { locale, ...(options.classify ? { classify: options.classify } : {}) });
 
   // The tree, by id, with each node's parent: rules up the tree, the step a field is on.
   const nodeById = new Map<string, ComponentNode>();

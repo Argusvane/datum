@@ -142,11 +142,13 @@ export class JourneyRulesTab {
    */
   private ruleFormulaFields(nodeId: string): FormulaField[] {
     const choices = this.ruleFieldOptions(nodeId);
-    const labels = treeViewLabels(this.host.options.form.treeView());
+    const form = this.host.options.form;
+    const labels = treeViewLabels(form.treeView());
     const known = new Map(
       formulaFieldsOf(this.host.formRoot(), {
         labelOf: (componentId) => labels.get(componentId),
-        locale: this.host.locale()
+        locale: this.host.locale(),
+        kinds: form.definitionKinds(form.openedKinds?.())
       }).map((field) => [field.path, field])
     );
     return choices.map(

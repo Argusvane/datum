@@ -1473,12 +1473,14 @@ class PdfBuilderModeImpl implements PdfBuilderMode {
 
   /** The form a layout's condition reads, as the builder names its components. */
   private conditionContext(): PdfLayoutConditionContext {
+    const form = this.options.form?.();
     return {
       formRoot: this.options.formRoot(),
       locale: this.locale(),
       translations: this.formMap(),
       catalog: this.options.translations?.(),
-      text: this.words()
+      text: this.words(),
+      kinds: form?.definitionKinds(form.openedKinds?.())
     };
   }
 

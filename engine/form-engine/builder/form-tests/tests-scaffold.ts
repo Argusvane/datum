@@ -13,8 +13,10 @@
  *   (`between 3 and 5` sets a value inside), choosing among the bounds, a step beside them, the
  *   field's own options and a few plain samples, so the literal is always one the condition
  *   accepts or refuses as the case says.
- * - Anything else (a path compared with another path, a function call, a row or ancestor scope)
- *   writes the `set` lines with an empty text and a trailing `# pick a value that makes "..."`
+ *   A `row.` read is the cell stored under that key in the target's own row.
+ * - Anything else (a path compared with another path, a function call, an `ancestor.` read, a
+ *   field the form calculates, whose own formula's answers are the ones to set) writes the `set`
+ *   lines with an empty text and a trailing `# pick a value that makes "..."`
  *   comment, and the scaffold's `note` says so. The empty text is a literal the parser reads, so
  *   the source still parses; the author fills it in.
  *
@@ -25,6 +27,7 @@
  */
 import type { Expression } from "../../core/expressions/expression.js";
 import { kernelCompileDefinition } from "../../core/expressions/compile.js";
+import { isScopedExpressionPath } from "../../core/expressions/condition-shape.js";
 import { kernelParseFormula } from "../../core/expressions/formula.js";
 import type { FormulaFunctionSignature } from "../../core/expressions/formula-types.js";
 import { kernelFormTestIsIsoDay, kernelParseFormTests } from "../../core/form-tests/form-test-parse.js";
@@ -33,9 +36,11 @@ import { dataGridSettingsOf, isDataGrid } from "../../core/schema/data-grid.js";
 import { readInlineOptions } from "../../core/schema/inline-options.js";
 import { readJourneys } from "../../core/schema/journey.js";
 import type { ComponentNode, FormDefinition } from "../../core/schema/types.js";
-import { buildDataPaths, holdsData } from "../../core/tree/data-scope.js";
+import { buildDataPaths, buildRowCollections, buildRowKeys, holdsData } from "../../core/tree/data-scope.js";
 import { evaluateExpression, kernelExprReadsClock } from "../../core/rules/evaluator/evaluator.js";
+import { withBaseTypes } from "../../registry/kinds.js";
 import type { BuilderTextOptions } from "../logic/builder-texts.js";
+import { ruleExpression } from "../property-editor/rule-source.js";
 import { COVERABLE_KINDS } from "../logic/coverage.js";
 import { conditionSentence } from "../logic/logic-model.js";
 import type { LogicRule, LogicRuleKind } from "../logic/logic-types.js";
@@ -79,7 +84,10 @@ interface Context {
   naming: TestsNaming;
   signatures: FormulaFunctionSignature[];
   text: BuilderTextOptions | undefined;
+  /** Every component by id, a design system's type read as its base in the definition's `kinds` map. */
   nodes: Map<string, ComponentNode>;
+  /** The cells of the row the rule's target sits in, by the key `row.` reads them by; empty outside a collection. */
+  cells: Map<string, string>;
   dataPaths: Map<string, string>;
   hasJourneys: boolean;
 }
@@ -165,33 +173,41 @@ function valueOf(expression: Expression): Scalar | undefined {
   return undefined;
 }
 
-/**
- * A path the scaffold can set or give: a component id, `row.<id>` (a sibling in the same row, set
- * in the row the target is checked in), or `host.<key>`. Ancestor and component scopes are not.
- */
-function settableKey(path: string): boolean {
-  if (path === "component" || path.startsWith("component.") || path.startsWith("ancestor.")) {
-    return false;
-  }
-  return path !== "" && path !== "host." && path !== "row.";
+/** Whether a test can set the component's answer: not a collection, nor a field the form calculates. */
+function settable(node: ComponentNode | undefined): node is ComponentNode {
+  return node !== undefined && holdsData(node) && node.collection === undefined && node.rules?.value === undefined;
 }
 
-/** The component id a settable key stands for. */
-function idOfKey(key: string): string {
-  return key.startsWith("row.") ? key.slice(4) : key;
+/** The component a path reads: by its id, or by its key in the target's own row (`row.<key>`). */
+function nodeAt(path: string, ctx: Context): ComponentNode | undefined {
+  if (path.startsWith("row.")) {
+    return ctx.nodes.get(ctx.cells.get(path.slice(4)) ?? "");
+  }
+  return path === "component" ? undefined : ctx.nodes.get(path);
+}
+
+/** What the scaffold sets or gives for a path: the id of the component it reads, or `host.<key>`; `undefined` when it can do neither. */
+function settableKey(path: string, ctx: Context): string | undefined {
+  if (path.startsWith("host.")) {
+    return path === "host." ? undefined : path;
+  }
+  const node = nodeAt(path, ctx);
+  return settable(node) && node.type !== "checkboxes" ? node.id : undefined;
 }
 
 /** Collects the constraints that make `expression` evaluate to `want`; false when its shape is not one the scaffold reads. */
-function collect(expression: Expression, want: boolean, out: Constraint[]): boolean {
+function collect(expression: Expression, want: boolean, out: Constraint[], ctx: Context): boolean {
   switch (expression.kind) {
-    case "path":
-      if (!settableKey(expression.path)) {
+    case "path": {
+      const key = settableKey(expression.path, ctx);
+      if (key === undefined) {
         return false;
       }
-      out.push({ key: expression.path, op: "eq", value: want });
+      out.push({ key, op: "eq", value: want });
       return true;
+    }
     case "unary":
-      return collect(expression.operand, !want, out);
+      return collect(expression.operand, !want, out, ctx);
     case "binary": {
       let path: string | undefined;
       let value: Scalar | undefined;
@@ -202,10 +218,11 @@ function collect(expression: Expression, want: boolean, out: Constraint[]): bool
         path = expression.right.path;
         op = FLIPPED[op];
       }
-      if (path === undefined || value === undefined || !settableKey(path)) {
+      const key = path !== undefined ? settableKey(path, ctx) : undefined;
+      if (key === undefined || value === undefined) {
         return false;
       }
-      out.push({ key: path, op: want ? op : INVERSE[op], value });
+      out.push({ key, op: want ? op : INVERSE[op], value });
       return true;
     }
     case "logical": {
@@ -213,11 +230,11 @@ function collect(expression: Expression, want: boolean, out: Constraint[]): bool
       // truths need both sides. Where the preferred side is not readable, the other may be.
       const both = expression.operator === "and" ? want : !want;
       if (both) {
-        return collect(expression.left, want, out) && collect(expression.right, want, out);
+        return collect(expression.left, want, out, ctx) && collect(expression.right, want, out, ctx);
       }
       for (const side of [expression.left, expression.right]) {
         const attempt: Constraint[] = [];
-        if (collect(side, want, attempt)) {
+        if (collect(side, want, attempt, ctx)) {
           out.push(...attempt);
           return true;
         }
@@ -319,10 +336,10 @@ function candidatesFor(constraints: readonly Constraint[], node: ComponentNode |
 /**
  * An answer a field can hold, for a field the condition does not decide: its first option, else
  * one plain value of its type. `undefined` for an answer no literal spells as one value (a list,
- * a collection, a container).
+ * a file, a collection, a container) and for a field the form calculates.
  */
 function sampleAnswer(node: ComponentNode): Scalar | undefined {
-  if (!holdsData(node) || node.collection !== undefined || node.type === "checkboxes") {
+  if (!settable(node) || node.type === "checkboxes" || node.type === "file") {
     return undefined;
   }
   const first = readInlineOptions(node.configuration)[0]?.value;
@@ -356,14 +373,7 @@ function solve(constraints: readonly Constraint[], ctx: Context): Array<{ key: s
   const solved: Array<{ key: string; value: Scalar }> = [];
   for (const key of order) {
     const list = byKey.get(key) as Constraint[];
-    const node = key.startsWith("host.") ? undefined : ctx.nodes.get(idOfKey(key));
-    if (
-      !key.startsWith("host.") &&
-      (node === undefined || !holdsData(node) || node.collection !== undefined || node.type === "checkboxes")
-    ) {
-      return undefined;
-    }
-    const value = candidatesFor(list, node).find((candidate) =>
+    const value = candidatesFor(list, ctx.nodes.get(key)).find((candidate) =>
       list.every((constraint) => satisfies(candidate, constraint))
     );
     if (value === undefined || testsLiteral(value) === undefined) {
@@ -404,7 +414,8 @@ function conditionLines(rule: LogicRule, condition: Expression | undefined, want
     lines.givens.push(`given today = ${testsLiteral(SCAFFOLD_DAY) as string}`);
   }
   const constraints: Constraint[] = [];
-  const solved = condition !== undefined && collect(condition, want, constraints) ? solve(constraints, ctx) : undefined;
+  const solved =
+    condition !== undefined && collect(condition, want, constraints, ctx) ? solve(constraints, ctx) : undefined;
   if (solved !== undefined) {
     for (const { key, value } of solved) {
       const literal = testsLiteral(value) as string;
@@ -413,8 +424,8 @@ function conditionLines(rule: LogicRule, condition: Expression | undefined, want
         lines.host[key.slice(5)] = value;
         continue;
       }
-      lines.values[idOfKey(key)] = value;
-      const placed = pathOf(ctx, idOfKey(key));
+      lines.values[key] = value;
+      const placed = pathOf(ctx, key);
       addRows(lines, placed.rows);
       lines.sets.push(`set ${placed.path} = ${literal}`);
     }
@@ -422,17 +433,14 @@ function conditionLines(rule: LogicRule, condition: Expression | undefined, want
   }
   lines.picks = true;
   const comment = `# ${builderText(want ? "tests.scaffold.pick.true" : "tests.scaffold.pick.false", { formula: oneLine(rule.formula).replace(/"/g, "'") }, ctx.text)}`;
-  const reads = rule.reads.filter((path) => {
-    const node = ctx.nodes.get(path);
-    return node !== undefined && holdsData(node) && node.collection === undefined;
-  });
+  const reads = nodesRead(condition, ctx);
   if (reads.length === 0) {
     // Nothing to set (a rule that reads only the host or the clock): the comment stands alone.
     lines.sets.push(comment);
     return lines;
   }
-  reads.forEach((id, index) => {
-    const placed = pathOf(ctx, id);
+  reads.forEach((node, index) => {
+    const placed = pathOf(ctx, node.id);
     addRows(lines, placed.rows);
     lines.sets.push(`set ${placed.path} = ""${index === 0 ? `  ${comment}` : ""}`);
   });
@@ -518,19 +526,25 @@ function validateEntries(rule: LogicRule, expression: Expression | undefined, ct
   const sentence = wordedCondition(expression, ctx);
   const placed = pathOf(ctx, rule.target.id);
   const entries: Entry[] = [];
+  // A `validWhen` is not run on an empty answer: a condition that reads another field leaves the
+  // target to answer (what its formula reads, when the form calculates it), or the refused case
+  // could never fail.
   const node = ctx.nodes.get(rule.target.id);
+  const answers = nodesRead(ruleExpression(node?.rules?.value, ctx.signatures), ctx);
+  if (settable(node)) {
+    answers.push(node);
+  }
   for (const holds of [true, false]) {
     const lines = conditionLines(rule, expression, holds, ctx);
     addRows(lines, placed.rows);
-    // A `validWhen` is not run on an empty answer: a condition that reads another field leaves the
-    // target to answer, or the refused case could never fail.
-    const sample =
-      node !== undefined && !lines.sets.some((line) => line.startsWith(`set ${placed.path} =`))
-        ? sampleAnswer(node)
-        : undefined;
-    if (sample !== undefined) {
-      lines.values[rule.target.id] = sample;
-      lines.sets.push(`set ${placed.path} = ${testsLiteral(sample) as string}`);
+    for (const node of answers) {
+      const read = pathOf(ctx, node.id);
+      const sample = lines.sets.some((line) => line.startsWith(`set ${read.path} =`)) ? undefined : sampleAnswer(node);
+      if (sample !== undefined) {
+        addRows(lines, read.rows);
+        lines.values[node.id] = sample;
+        lines.sets.push(`set ${read.path} = ${testsLiteral(sample) as string}`);
+      }
     }
     lines.steps.push("check", holds ? `expect no error on ${placed.path}` : `expect error on ${placed.path}: rule`);
     const name = builderText(
@@ -543,8 +557,11 @@ function validateEntries(rule: LogicRule, expression: Expression | undefined, ct
   return entries;
 }
 
-/** The component ids an expression reads through `row.` or `ancestor.` (`row.qty` reads `qty`), in the order they appear. */
-function scopedReads(expression: Expression | undefined): string[] {
+/**
+ * Every path an expression reads, as written, each once, in the order they appear, a field the
+ * form calculates followed by what its own formula reads: those are the answers a test can set.
+ */
+function pathsRead(expression: Expression | undefined, ctx: Context): string[] {
   const out: string[] = [];
   const walk = (value: unknown): void => {
     if (Array.isArray(value)) {
@@ -556,9 +573,9 @@ function scopedReads(expression: Expression | undefined): string[] {
     }
     const node = value as { kind?: unknown; path?: unknown };
     if (node.kind === "path" && typeof node.path === "string") {
-      const scoped = /^(?:row|ancestor)\.([^.[]+)/.exec(node.path);
-      if (scoped !== null && !out.includes(scoped[1] as string)) {
-        out.push(scoped[1] as string);
+      if (!out.includes(node.path)) {
+        out.push(node.path);
+        walk(ruleExpression(nodeAt(node.path, ctx)?.rules?.value, ctx.signatures));
       }
       return;
     }
@@ -566,6 +583,13 @@ function scopedReads(expression: Expression | undefined): string[] {
   };
   walk(expression);
   return out;
+}
+
+/** The components among {@link pathsRead} that a test can set. */
+function nodesRead(expression: Expression | undefined, ctx: Context): ComponentNode[] {
+  return pathsRead(expression, ctx)
+    .map((path) => nodeAt(path, ctx))
+    .filter(settable);
 }
 
 function calculateEntries(rule: LogicRule, expression: Expression | undefined, ctx: Context): Entry[] {
@@ -578,40 +602,53 @@ function calculateEntries(rule: LogicRule, expression: Expression | undefined, c
     lines.givens.push(`given today = ${testsLiteral(SCAFFOLD_DAY) as string}`);
   }
   // Give the numbers the formula reads a value, so the check compares a sum and not two empty answers.
-  // The Logic model's reads are form-scoped only: a row's or an ancestor's read is taken from the formula.
   const given: Record<string, unknown> = {};
-  const reads = [...rule.reads];
-  for (const path of scopedReads(expression)) {
-    if (!reads.includes(path)) {
-      reads.push(path);
-    }
-  }
-  for (const path of reads) {
-    const node = ctx.nodes.get(path);
-    if (node !== undefined && node.type === "number" && holdsData(node) && node.collection === undefined) {
-      const read = pathOf(ctx, path);
+  const cells: Record<string, unknown> = {};
+  // Whether the formula reads what the lines do not say: a calculated answer, a default, a list.
+  let unknown = false;
+  for (const path of pathsRead(expression, ctx)) {
+    const node = nodeAt(path, ctx);
+    if (settable(node) && node.type === "number") {
+      const read = pathOf(ctx, node.id);
+      const value = 2 + lines.sets.length;
       addRows(lines, read.rows);
-      given[path] = 2 + lines.sets.length;
-      lines.sets.push(`set ${read.path} = ${given[path] as number}`);
+      lines.sets.push(`set ${read.path} = ${value}`);
+      if (path.startsWith("row.")) {
+        cells[path.slice(4)] = value;
+      } else {
+        given[path] = value;
+      }
+    } else if (
+      node === undefined
+        ? !isScopedExpressionPath(path)
+        : node.collection !== undefined || (node.rules?.value ?? node.rules?.defaultValue) !== undefined
+    ) {
+      unknown = true;
     }
   }
   // The judge reads no row scope (`row.`, `ancestor.`): a row's calculation, or one inside a
   // collection, is checked against the value the lines' answers give, at the row's path.
   const inRow = placed.path.includes("[") || /(^|[^A-Za-z0-9_.])(row|ancestor)\./.test(rule.formula);
+  // A row that holds no answer calculates nothing: one the formula reads no cell of answers another.
+  const row = placed.path.slice(0, placed.path.lastIndexOf("[0].") + 4);
+  if (placed.path.includes("[0].") && !lines.sets.some((line) => line.startsWith(`set ${row}`))) {
+    const fill = rowFillOf(ctx, row);
+    if (fill !== undefined) {
+      lines.sets.push(`set ${row}${fill.key} = ${fill.literal}`);
+      cells[fill.key] = fill.answer;
+    } else {
+      unknown = true;
+    }
+  }
   let picks = false;
-  if (expression !== undefined && expression.kind === "literal" && expression.value !== null) {
+  if (!unknown && expression !== undefined && expression.kind === "literal" && expression.value !== null) {
     lines.steps.push(`${testsValueCheckHead(placed.path)} ${testsLiteral(expression.value) as string}`);
   } else if (inRow) {
     let worked: unknown;
     try {
       worked =
-        expression !== undefined
-          ? evaluateExpression(expression, {
-              values: given,
-              rowValues: given,
-              ancestorValues: given,
-              today: SCAFFOLD_DAY
-            })
+        expression !== undefined && !unknown
+          ? evaluateExpression(expression, { values: given, rowValues: cells, today: SCAFFOLD_DAY })
           : undefined;
     } catch {
       worked = undefined;
@@ -642,13 +679,13 @@ function calculateEntries(rule: LogicRule, expression: Expression | undefined, c
 }
 
 /**
- * The cell a row-limit scenario answers in each row so the row holds an answer: the first field
- * of the section's rows (not one of a section nested in them) that a sample answer fits and that
- * no rule or setting keeps from being set. `key` is its path within a row, `literal` the answer
- * as a test writes it; `undefined` when the rows have no such cell.
+ * The cell a scenario answers so a row holds an answer: the first field of the rows at `row`
+ * (`items[0].`; not one of a section nested in them) that a sample answer fits and that no rule or
+ * setting keeps from being set. `key` is its path within a row, `literal` the answer as a test
+ * writes it; `undefined` when the rows have no such cell.
  */
-function rowFillOf(ctx: Context, sectionId: string): { key: string; literal: string } | undefined {
-  const prefix = `${ctx.dataPaths.get(sectionId) ?? sectionId}[].`;
+function rowFillOf(ctx: Context, row: string): { key: string; answer: Scalar; literal: string } | undefined {
+  const prefix = row.replaceAll("[0]", "[]");
   for (const [id, path] of ctx.dataPaths) {
     const node = ctx.nodes.get(id);
     const key = path.startsWith(prefix) ? path.slice(prefix.length) : "";
@@ -660,9 +697,8 @@ function rowFillOf(ctx: Context, sectionId: string): { key: string; literal: str
       continue;
     }
     const answer = sampleAnswer(node);
-    const literal = answer !== undefined ? testsLiteral(answer) : undefined;
-    if (literal !== undefined) {
-      return { key, literal };
+    if (answer !== undefined) {
+      return { key, answer, literal: testsLiteral(answer) as string };
     }
   }
   return undefined;
@@ -702,14 +738,14 @@ function rowEntries(
   if (limit === undefined && expression !== undefined && expression.kind === "path") {
     // A limit that is one number answer: give it a value, and the limit is that value.
     const node = ctx.nodes.get(expression.path);
-    if (node !== undefined && node.type === "number" && holdsData(node) && node.collection === undefined) {
+    if (settable(node) && node.type === "number") {
       const read = pathOf(ctx, expression.path);
       addRows(setup, read.rows);
       setup.sets.push(`set ${read.path} = 1`);
       limit = 1;
     }
   }
-  const fill = rowFillOf(ctx, rule.target.id);
+  const fill = rowFillOf(ctx, `${placed.path}[0].`);
   const make = (count: number, fails: boolean): Entry => {
     const lines: Lines = {
       ...emptyLines(),
@@ -883,13 +919,26 @@ export function scaffoldTestsForRule(
   if (!scaffoldableKinds.includes(rule.kind)) {
     return { entries: [], note: builderText("tests.scaffold.note.unsupported", undefined, text) };
   }
+  const nodes = nodeIndex(withBaseTypes(root, definition.kinds));
+  const collections = buildRowCollections(root);
+  const collection = rule.source.mode === "form" ? collections.get(rule.target.id) : undefined;
+  const cells = new Map<string, string>();
+  if (collection !== undefined) {
+    for (const [id, key] of buildRowKeys(root)) {
+      // A fieldset has a key too, but `row.` reads the answer stored there.
+      if (collections.get(id) === collection && !cells.has(key) && holdsData(nodes.get(id) as ComponentNode)) {
+        cells.set(key, id);
+      }
+    }
+  }
   const ctx: Context = {
     root,
     definition,
     naming,
     signatures: signatures.slice(),
     text,
-    nodes: nodeIndex(root),
+    nodes,
+    cells,
     dataPaths: buildDataPaths(root),
     hasJourneys: readJourneys(definition).length > 0
   };

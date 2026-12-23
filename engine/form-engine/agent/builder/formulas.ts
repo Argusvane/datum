@@ -154,7 +154,11 @@ function fieldsOf(scope: BuilderCallScope): FormulaNames {
   }
   const controller = scope.controller;
   const root = controller.snapshot();
-  const fields = formulaFieldsOf(root, { locale: controller.currentLocale(), translations: controller.translations() });
+  const fields = formulaFieldsOf(root, {
+    locale: controller.currentLocale(),
+    translations: controller.translations(),
+    kinds: controller.definitionKinds(controller.openedKinds?.())
+  });
   const holders = new Map<string, string>();
   for (const field of fields) {
     const path = controller.dataPathOf(field.path);

@@ -132,6 +132,22 @@ describe("formulaFieldsOf", () => {
     expect(sku.path).toBe("items[].sku");
   });
 
+  it("reads a type the definition's kinds map gives a base as that base, with its options", () => {
+    const mapped = node("form", "form", {}, [
+      node("when", "gcds-date"),
+      node("pick", "qc-select", { options: [{ value: "QC", label: "Quebec" }] }),
+      node("stars", "x-stars")
+    ]);
+    const kinds = { "gcds-date": "date", "qc-select": "select" };
+    expect(formulaFieldsOf(mapped, { kinds }).map((field) => [field.path, field.kind, field.options])).toEqual([
+      ["when", "date", []],
+      ["pick", "choice", [{ value: "QC", label: "Quebec" }]],
+      ["stars", "other", []]
+    ]);
+    // A form with no mapped type is listed the same with a map as without one.
+    expect(JSON.stringify(formulaFieldsOf(root, { kinds }))).toBe(JSON.stringify(formulaFieldsOf(root)));
+  });
+
   it("maps types to kinds, other for the rest", () => {
     expect(formulaFieldKind("checkboxes")).toBe("flags");
     expect(formulaFieldKind("multiselect")).toBe("list");
