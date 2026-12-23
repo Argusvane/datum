@@ -32,11 +32,11 @@ const text = (id: string, rules?: Row, configuration: Row = {}): ComponentNode =
   }) as ComponentNode;
 
 /** A table with a column of every kind an assistant is held back from, beside ones it may write. */
-function itemsTable(extra: ComponentNode[] = []): ComponentNode {
+function itemsTable(extra: ComponentNode[] = [], maxRows = 9): ComponentNode {
   return {
     id: "items",
     type: "dataGrid",
-    configuration: { label: "Items", minRows: 0, maxRows: 9 },
+    configuration: { label: "Items", minRows: 0, maxRows },
     collection: {},
     children: {
       content: [
@@ -85,8 +85,8 @@ const ORDERS: ComponentNode = {
 
 const HELD: Row = { cat: "a", other: "OTHER-0", sec: "CASE-0", ro: "Manager", dis: "D-0", file: RECEIPT, qty: 2 };
 
-function heldForm(rows: Row[] = [HELD], extra: ComponentNode[] = []): AgentSetup {
-  const setup = agentSetup(formOf([itemsTable(extra), text("note")]));
+function heldForm(rows: Row[] = [HELD], extra: ComponentNode[] = [], maxRows = 9): AgentSetup {
+  const setup = agentSetup(formOf([itemsTable(extra, maxRows), text("note")]));
   setup.runtime.setValues({ items: rows });
   setup.events.length = 0;
   return setup;
@@ -407,6 +407,7 @@ describe("a table or a row written whole changes no cell the assistant may not w
 
   it("writes once: one change, one announcement, one undo step, and no moment holds a refused value", async () => {
     const setup = heldForm();
+    const { file: _file, ...given } = LOCKED;
     const seen: unknown[] = [];
     setup.runtime.events().subscribe("*", (event) => {
       seen.push(structuredClone([setup.runtime.state().values, event.data ?? null]));
@@ -414,15 +415,15 @@ describe("a table or a row written whole changes no cell the assistant may not w
     await setup.ok("set_answers", {
       answers: {
         items: [
-          { cat: "b", ...LOCKED },
-          { cat: "c", ...LOCKED }
+          { cat: "b", ...given },
+          { cat: "c", ...given }
         ]
       }
     });
     expect(countEvents(setup.events, FormEventType.COLLECTION_CHANGED)).toBe(1);
     expect(countEvents(setup.events, FormEventType.COMPONENT_CHANGED)).toBe(1);
     expect(setup.host.calls.filter((call) => call.method === "announce")).toHaveLength(1);
-    await setup.ok("edit_rows", { collection: "items", action: "add", values: { cat: "d", ...LOCKED } });
+    await setup.ok("edit_rows", { collection: "items", action: "add", values: { cat: "d", ...given } });
     expect(countEvents(setup.events, FormEventType.COLLECTION_CHANGED)).toBe(2);
     expect(seen.length).toBeGreaterThan(0);
     expect(JSON.stringify(seen)).not.toMatch(/"H"|99/u);
@@ -438,11 +439,27 @@ describe("a table or a row written whole changes no cell the assistant may not w
     const setup = heldForm();
     await setup.ok("set_answers", { answers: { items: [{ cat: "b", qty: 3 }] } });
     expect(setup.registration.provenance("agent")?.paths).toEqual(["items[0].cat", "items[0].qty", "items[0].twice"]);
+    // A hidden cell the write shows and leaves out keeps its value, which is not the assistant's either.
+    await setup.ok("set_answers", { answers: { items: [{ cat: "other", qty: 3 }] } });
+    expect(rowsNow(setup)[0]?.other).toBe("OTHER-0");
+    expect(setup.registration.provenance("agent")?.paths).not.toContain("items[0].other");
     // The host changes the locked cell after the write: the undo would take that back, so it is kept.
     setup.runtime.setValue("items[0].ro", "Director");
     const kept = await setup.ok("undo_agent_changes");
-    expect(kept.kept).toEqual([{ collection: "items", reason: "person-edited" }]);
-    expect(rowsNow(setup)[0]).toMatchObject({ cat: "b", ro: "Director" });
+    expect(kept.kept).toEqual([
+      { collection: "items", reason: "person-edited" },
+      { collection: "items", reason: "person-edited" }
+    ]);
+    expect(rowsNow(setup)[0]).toMatchObject({ cat: "other", ro: "Director" });
+  });
+
+  it("lists the first 50 refused cells of a long table and counts the rest, so the result fits", async () => {
+    const setup = heldForm([{ cat: "a" }], [], 200);
+    const result = await setup.ok("set_answers", {
+      answers: { items: Array.from({ length: 200 }, () => ({ cat: "b", ro: "H", dis: "H" })) }
+    });
+    expect([(result.refused as Row[]).length, result.moreRefused]).toEqual([50, 350]);
+    expect(rowsNow(setup).some((row) => row.ro !== undefined || row.dis !== undefined)).toBe(false);
   });
 
   it("warns when a shorter table drops a row that holds an uploaded file", async () => {
@@ -524,9 +541,7 @@ describe("try_it holds a tried table to the same rules", () => {
     const tried = page([HELD, HELD]);
     const read = await act(tried, { action: "read", include: "all" });
     const result = await act(tried, { action: "fill", answers: { items: [{ cat: "b" }] } });
-    expect(result.note).toEqual([
-      "A row that held an uploaded file is gone from the table, and Try it has no undo: tell the person."
-    ]);
+    expect(result.note).toEqual(["A row that held an uploaded file is gone; Try it has no undo. Tell the person."]);
     expect(JSON.stringify([read, result])).not.toMatch(/CASE-0|OTHER-0|U0VDUkVU/u);
   });
 });

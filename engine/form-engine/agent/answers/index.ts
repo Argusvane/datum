@@ -48,6 +48,7 @@ export {
   type Row,
   type RowView,
   type SettledTable,
+  type SettledTables,
   type TableShape,
   type TableWrite
 } from "./rows.js";

@@ -728,6 +728,8 @@ export interface TryItResult extends AgentOk, FoldedResult<TryItAction> {
   // fill, edit_rows
   written?: Array<{ path: string; value: unknown; display?: string; matched?: "label"; withheld?: string[] }>;
   refused?: Array<ItemRefusal & { path: string }>;
+  /** Refused cells of whole tables past the 50 listed. */
+  moreRefused?: number;
   /** Paths the answers made visible (at most 50). */
   revealed?: string[];
   /** Paths the answers made required (at most 50). */

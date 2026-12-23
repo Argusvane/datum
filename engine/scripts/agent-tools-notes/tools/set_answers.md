@@ -6,6 +6,7 @@ interface SetAnswersResult extends AgentOk {
              matched?: "value" | "label" | "free"; coerced?: true; rows?: { replaced: number };
              withheld?: string[] }[];   // a table: row keys left out of value and previous, as in Field
   refused: { path: string; code: string; message: string; hint: string; details?: Record<string, unknown> }[];
+  moreRefused?: number;                 // refused cells of whole tables past the 50 listed
   errors: WordedError[];                // problems now on the written fields (not shown to the person)
   revealed: Field[];                    // fields the answers made visible
   nowRequired: string[];                // paths the answers made required

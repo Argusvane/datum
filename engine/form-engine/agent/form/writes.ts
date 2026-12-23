@@ -233,7 +233,7 @@ export function writeTools(shared: FormToolsShared): AgentTool<Input, FormAgentH
           accepted.set(collection, { ref, resolved, kind, value: list, rows: list });
           tables.set(collection, {
             table,
-            template: (column) => memo.modelById.get(column.id),
+            models: memo.modelById,
             before: reading.fields.rowsOf(collection),
             from: 0,
             rows: list,
@@ -282,24 +282,17 @@ export function writeTools(shared: FormToolsShared): AgentTool<Input, FormAgentH
       for (const [path, item] of accepted) {
         batch[path] = item.value;
       }
-      const settled =
-        tables.size === 0
-          ? undefined
-          : settleTables({
-              stored: valuesBefore,
-              batch: new Map(Object.entries(batch)),
-              tables: [...tables.values()],
-              trial: (values) => runtime.trialStates(values)
-            });
+      const settled = settleTables({
+        stored: valuesBefore,
+        batch: new Map(Object.entries(batch)),
+        tables: [...tables.values()],
+        trial: (values) => runtime.trialStates(values)
+      });
+      refused.push(...settled.refused.map(refusedCell));
       for (const [path, { table, before }] of tables) {
-        const { rows, refused: cells } = settled?.get(path) as {
-          rows: Record<string, unknown>[];
-          refused: RefusedCell[];
-        };
-        batch[path] = rows;
+        batch[path] = settled.tables.get(path)?.rows;
         rowsBefore.set(path, [...before]);
         previousRows.set(path, rowsView(before, table, runtime));
-        refused.push(...cells.map(refusedCell));
       }
       const failed = writing(() => runtime.setValues(batch));
       for (const failure of failed) {
@@ -338,7 +331,7 @@ export function writeTools(shared: FormToolsShared): AgentTool<Input, FormAgentH
       for (const [path, item] of accepted) {
         if (item.rows !== undefined) {
           const after = runtime.rows(path);
-          const kept = settled?.get(path)?.kept ?? [];
+          const kept = settled.tables.get(path)?.kept ?? [];
           record(shared.store.journal, {
             call,
             at: Date.now(),
@@ -478,6 +471,9 @@ export function writeTools(shared: FormToolsShared): AgentTool<Input, FormAgentH
         reading.texts.plural("agentFilled", count, { count })
       );
       const result: ToolData = { written, refused, errors, revealed, nowRequired, nowHidden, page, undoable: true };
+      if (settled.moreRefused > 0) {
+        result.moreRefused = settled.moreRefused;
+      }
       if (workedOut.length > 0) {
         result.workedOut = workedOut.map(({ path, from, value }) => {
           if (shownAt(path, runtime, fresh) !== true) {
@@ -662,7 +658,7 @@ export function writeTools(shared: FormToolsShared): AgentTool<Input, FormAgentH
           tables: [
             {
               table,
-              template: (column) => memo.modelById.get(column.id),
+              models: memo.modelById,
               before: rows,
               from: rows.length,
               rows: [given, ...Array.from({ length: count - 1 }, () => ({}))],
@@ -670,9 +666,9 @@ export function writeTools(shared: FormToolsShared): AgentTool<Input, FormAgentH
             }
           ],
           trial: (values) => runtime.trialStates(values)
-        }).get(collection);
-        const first = added?.rows[rows.length] ?? {};
-        refusedValues.push(...(added?.refused ?? []).map(refusedCell));
+        });
+        const first = added.tables.get(collection)?.rows[rows.length] ?? {};
+        refusedValues.push(...added.refused.map(refusedCell));
         const writersBefore = writersOf(shared.store.lastWriter, [collection]);
         try {
           indexes = writing(() =>

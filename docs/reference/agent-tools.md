@@ -584,6 +584,7 @@ interface SetAnswersResult extends AgentOk {
              matched?: "value" | "label" | "free"; coerced?: true; rows?: { replaced: number };
              withheld?: string[] }[];   // a table: row keys left out of value and previous, as in Field
   refused: { path: string; code: string; message: string; hint: string; details?: Record<string, unknown> }[];
+  moreRefused?: number;                 // refused cells of whole tables past the 50 listed
   errors: WordedError[];                // problems now on the written fields (not shown to the person)
   revealed: Field[];                    // fields the answers made visible
   nowRequired: string[];                // paths the answers made required
@@ -4250,6 +4251,7 @@ interface TryItResult extends AgentOk {
   // fill, edit_rows
   written?: { path: string; value: unknown; display?: string; matched?: "label"; withheld?: string[] }[];
   refused?: { path: string; code: string; message: string; hint: string; details?: Record<string, unknown> }[];
+  moreRefused?: number;                 // refused cells of whole tables past the 50 listed
   revealed?: string[];                  // paths the answers made visible (at most 50)
   nowRequired?: string[];               // paths the answers made required (at most 50)
   rows?: { collection: string; count: number; added?: number; removed?: number };

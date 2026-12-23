@@ -515,25 +515,13 @@ export function cellStatesOf(runtime: TriedRuntime): CellStates {
 
 /** Writability now: the static reasons (an own field placed on its page), then the effective state read fresh from the tried runtime. */
 export function writabilityOfPath(resolved: ResolvedPath, index: TriedIndex): Writability {
-  const states = index.runtime.effectiveStatesMap();
-  const stateId = resolved.row !== undefined ? resolved.row.ownerId : resolved.model.id;
-  const effective = states.get(stateId) ?? states.get(resolved.model.id);
+  const { model, row } = resolved;
+  const states = cellStatesOf(index.runtime);
+  const stateId = row !== undefined ? row.ownerId : model.id;
+  const effective = states.effectiveState(stateId) ?? states.effectiveState(model.id);
   const cell =
-    resolved.row !== undefined
-      ? cellStateOf(
-          cellStatesOf(index.runtime),
-          stateId,
-          `${resolved.row.collection}[${resolved.row.index}]`,
-          resolved.model.id
-        )
-      : undefined;
-  return writabilityOfState(
-    resolved.model,
-    kindOfNode(resolved.model),
-    effective,
-    cell,
-    placeOf(resolved.model, index.runtime)
-  );
+    row !== undefined ? cellStateOf(states, stateId, `${row.collection}[${row.index}]`, model.id) : undefined;
+  return writabilityOfState(model, kindOfNode(model), effective, cell, placeOf(model, index.runtime));
 }
 
 // ---- Try it's words for a refused path ---------------------------------------------------------
@@ -830,8 +818,8 @@ export function shownRows(
 ): { rows: Record<string, unknown>[]; withheld: string[] } {
   const view = rowsView(rows, tableOf(model, index), cellStatesOf(index.runtime));
   return {
-    rows: view.rows.map((row) => Object.fromEntries(Object.entries(row).map(([key, value]) => [key, echoed(value)]))),
-    withheld: view.withheld
+    ...view,
+    rows: view.rows.map((row) => Object.fromEntries(Object.entries(row).map(([key, value]) => [key, echoed(value)])))
   };
 }
 

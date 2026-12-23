@@ -33,6 +33,7 @@ interface TryItResult extends AgentOk {
   // fill, edit_rows
   written?: { path: string; value: unknown; display?: string; matched?: "label"; withheld?: string[] }[];
   refused?: { path: string; code: string; message: string; hint: string; details?: Record<string, unknown> }[];
+  moreRefused?: number;                 // refused cells of whole tables past the 50 listed
   revealed?: string[];                  // paths the answers made visible (at most 50)
   nowRequired?: string[];               // paths the answers made required (at most 50)
   rows?: { collection: string; count: number; added?: number; removed?: number };
