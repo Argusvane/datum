@@ -399,9 +399,17 @@ options box.
 
 **The PDF a server makes** prints the label of a source-backed choice from the same lists. FastAPI, the JVM
 host's PDF routes and `@argusvane/datum-submissions` do it with no more setup than the check needs. The labels are in the
-PDF's locale, and a source that cannot be read when an accepted submission is printed leaves its answers printed as
-stored. A host that calls the PDF program itself sends the lists as that request's `optionSnapshot`, keyed by
-component id and not by source id. Options passed as `choiceOptions` are not printed: those answers print as stored.
+PDF's locale; an option with no label, or a blank one, prints its value. A source that cannot be read when an accepted
+submission is printed leaves its answers printed as stored. Options passed as `choiceOptions` are not printed: those
+answers print as stored. A host that calls the PDF program itself sends the lists as that request's `optionSnapshot`,
+keyed by component id and not by source id.
+
+**Long lists in a PDF.** FastAPI and `@argusvane/datum-submissions` give the PDF a list of up to 500 options whole. Of a
+longer one it gets only the options the answers name, so a radio group or a fillable field shows only those, and an
+answer anywhere in the list prints its label. All the lists of one PDF share about 1 MB of text, the chosen options first;
+when they do not fit, FastAPI logs it on `datum.pdf` and `@argusvane/datum-submissions` puts a `pdf.options` warning on
+the record. The JVM host sends every list whole, and the PDF reads the first 5,000 options of each: a later answer prints
+as stored.
 
 A server that sends neither refuses every answer to a source-backed choice. A server host that
 is not `@argusvane/datum-submissions` (Java, .NET, Python) puts `optionSnapshot` in the context it

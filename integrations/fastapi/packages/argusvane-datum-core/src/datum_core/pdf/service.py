@@ -24,10 +24,11 @@ owner's stop (its scoped dispatcher closed) every call is `Unavailable` and no k
 The request: `today`, `formulaErrors` and `riskyPatterns` are the host's (`datum.host.*`), as the validation run was
 given them; `kinds` is the definition's; `optionSnapshot` gives each choice that names a data source its source's items,
 so the PDF prints an answer's label (posted answers: the items their dry run was held to; `render_submission` asks the
-providers itself, under one deadline, and a source that fails leaves its answers printed as stored; no customizer sees
-it); `env.documentId` is a fresh `secrets.token_hex(16)` for posted answers and the
-submission's digest for an accepted one, `env.createdAt` the clock's instant in UTC; the fonts are `datum.pdf.fonts`'
-faces; a layout named by id must be in the definition, a fill's must be a template layout, and a template must be
+providers itself once the layout is known to print, under one deadline, and a source that fails leaves its answers
+printed as stored; no customizer sees it; of a long list only the options the answers name are sent);
+`env.documentId` is a fresh `secrets.token_hex(16)` for posted answers and the submission's digest for an accepted one,
+`env.createdAt` the clock's instant in UTC; the fonts are `datum.pdf.fonts`' faces; a layout named by id must be in
+the definition, a fill's must be a template layout, and a template must be
 inline base64 (any other source is `LayoutNotFound`, the reason logged). A customizer changes the draft's `env`,
 `options`, `host_context`, `attachments` and `fonts`, never the ABI, the operation or the program: the kernel service
 stamps those. The draft's `host_context` starts as a copy of the context the answers were judged with
@@ -43,7 +44,7 @@ import base64
 import copy
 import logging
 from collections.abc import Callable, Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime
 from typing import Final, cast
 
@@ -295,7 +296,7 @@ class PdfService:
         """Return the items of the sources the form's choices name; one that fails or is late is left out."""
         if self._data_sources is None:
             return None
-        sources = [source for _component, source in sourced_components(definition)]
+        sources = [component.source_id for component in sourced_components(definition)]
         return self._data_sources.available(sources, form_key=form_key, locale=locale)
 
     # -- what the service is built with ------------------------------------------------------------------------------
@@ -376,21 +377,19 @@ class PdfService:
                 held = stored.definition.get("version")
                 current = str(held) if isinstance(held, str | int) and not isinstance(held, bool) else ""
                 return Outdated(current, stored.sha256)
-            locale = accepted.locale or "en"
             job = _Job(
                 op="render_submission",
                 form_key=accepted.form_key,
                 definition=stored.definition,
                 values=accepted.values,
-                locale=locale,
+                locale=accepted.locale or "en",
                 principal=accepted.principal,
                 layout_id=layout_id,
                 document_id=accepted.digest,
                 catalog=self._catalog_of(accepted.form_key),
                 host_context=accepted.host_context,
-                source_items=self._source_items_of(accepted.form_key, stored.definition, locale),
             )
-            return self._print(kernel, job)
+            return self._print(kernel, job, ask_sources=True)
         except _Stop as stop:
             return stop.outcome
 
@@ -479,13 +478,16 @@ class PdfService:
         except _Stop as stop:
             return stop.outcome
 
-    def _print(self, kernel: PdfKernel, job: _Job) -> PdfOutcome:
+    def _print(self, kernel: PdfKernel, job: _Job, *, ask_sources: bool = False) -> PdfOutcome:
+        """Print `job`; `ask_sources` for one whose answers no dry run judged, so nothing asked its sources yet."""
         refused = self._layout_refusal(job)
         if refused is not None:
             return refused
         if job.op == "sign" and self._seal.server_signer is None:  # never the test seal
             logger.warning("a PDF was to be signed and the server has no signing key (datum.pdf.signing)")
             return _unavailable(_UNAVAILABLE)
+        if ask_sources:
+            job = replace(job, source_items=self._source_items_of(job.form_key, job.definition, job.locale))
         draft = PdfRequestDraft(
             op=job.op,
             form_key=job.form_key,
@@ -678,6 +680,17 @@ def _form_key_of(form: FormRef, document: object) -> str | None:
     return form_id if isinstance(form_id, str) else None
 
 
+def _options_of(job: _Job) -> dict[str, JsonValue]:
+    """Return the job's option snapshot; items it cannot be made from never stop the print."""
+    if not job.source_items:
+        return {}
+    try:
+        return option_snapshot(job.definition, job.source_items, job.values)
+    except Exception as error:
+        logger.warning("a PDF is printed without its option labels (%s)", type(error).__name__)
+        return {}
+
+
 def _document_request(job: _Job, draft: PdfRequestDraft, host: HostOptions) -> dict[str, JsonValue]:
     """Return the `document` request of a job after its customizers (the kernel service adds `abi` and `op`)."""
     request: dict[str, JsonValue] = {
@@ -700,7 +713,7 @@ def _document_request(job: _Job, draft: PdfRequestDraft, host: HostOptions) -> d
     if isinstance(kinds, dict) and kinds:
         # The engine type each plugin or design-system type is printed as.
         request["kinds"] = kinds
-    snapshot = option_snapshot(job.definition, job.source_items) if job.source_items else {}
+    snapshot = _options_of(job)
     if snapshot:
         request["optionSnapshot"] = snapshot
     if job.catalog:

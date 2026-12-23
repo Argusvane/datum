@@ -16,7 +16,7 @@ public final class DataSourceItems {
     /**
      * The items with label and description as plain strings. A data source's item text is host data, not form content:
      * a {@code LocalizedText} resolved by locale alone (exact, then primary subtag, then the text's
-     * {@code default}), never through a translation catalog. A missing label reads as the value. Values are untouched.
+     * {@code default}), never through a translation catalog. A missing or blank label reads as the value. Values are untouched.
      *
      * @return {@code [{value, label, description?}]}
      */
@@ -27,7 +27,7 @@ public final class DataSourceItems {
             ObjectNode resolved = plain.addObject();
             resolved.put("value", value);
             String label = plainText(item.label(), locale);
-            resolved.put("label", label != null ? label : value);
+            resolved.put("label", label != null && !label.isBlank() ? label : value);
             String description = plainText(item.description(), locale);
             if (description != null && !description.isEmpty()) {
                 resolved.put("description", description);

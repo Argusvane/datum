@@ -8,6 +8,7 @@ last tests (marker `runtime`) read the words back from PDFs the real program mad
 """
 
 import io
+import json
 import logging
 import re
 import threading
@@ -21,8 +22,8 @@ from submissions_support import Repository, ThreadLoopAwaiter, bus, envelope
 from datum_core import Datum, DatumConfig
 from datum_core.forms import DataSourceRequest, DataSourceService
 from datum_core.hooks import HookProblem, HookRefusedError, HookRefusedKind
-from datum_core.pdf.outcomes import Printed
-from datum_core.pdf.request import option_snapshot
+from datum_core.pdf.outcomes import LayoutNotFound, Printed
+from datum_core.pdf.request import font_resources, option_snapshot
 from datum_core.submissions import FormRef
 from datum_sandbox.checks import DatumConfigurationError
 
@@ -189,14 +190,94 @@ def test_an_item_is_sent_as_the_program_takes_it() -> None:
         {"value": "y", "label": {"default": "Why", "locales": {"de": "Warum", "fr": 3}}},
         {"value": True, "label": "no text"},
         {"label": "no value"},
+        {"value": "blank", "label": "", "description": " "},
+        {"value": "half", "label": {"default": " ", "locales": {"de": "Halb", "fr": ""}}},
+        {"value": 10**400, "label": "no number"},
+        {"value": "\ud800", "label": "no Unicode"},
+        {"value": "torn", "label": "E\ud800x"},
     ]
-    assert option_snapshot(form, {"one": rows, "unused": rows}) == {
+    assert option_snapshot(form, {"one": rows, "unused": rows}, {}) == {
         "a": [
             {"value": "x", "label": "x"},
             {"value": "7", "label": "Seven", "description": "the number"},
             {"value": "y", "label": {"default": "Why", "locales": {"de": "Warum"}}},
+            {"value": "blank", "label": "blank"},
+            {"value": "half", "label": {"default": "half", "locales": {"de": "Halb"}}},
+            {"value": "torn", "label": "E\ufffdx"},
         ]
     }
+
+
+def towns(count: int) -> list[dict[str, Any]]:
+    return [{"value": f"t{number}", "label": f"Town {number}"} for number in range(count)]
+
+
+def test_of_a_long_list_only_the_options_the_choices_own_answers_name_are_sent_in_the_lists_order() -> None:
+    listed = towns(6000)
+    renamed = choice("home", "towns")
+    renamed["configuration"]["dataKey"] = "from"
+    grid = {"id": "stops", "type": "dataGrid", "children": {"content": [choice("stop", "towns")]}}
+    content = [choice("town", "towns"), renamed, choice("seen", "towns", "checkboxes"), grid, choice("empty", "towns")]
+    form: dict[str, Any] = {"root": {"children": {"content": content}}}
+    snapshot = option_snapshot(
+        form,
+        {"towns": listed},
+        {
+            "town": "t5500",
+            "from": "t7",
+            "seen": {"t5999": True, "t12": True},
+            "stops[0].stop": "t5501",
+            "stops[1].stop": ["t3", 10**400, None],
+        },
+    )
+    assert snapshot == {
+        "town": [listed[5500]],
+        "home": [listed[7]],
+        "seen": [listed[12], listed[5999]],
+        "stop": [listed[3], listed[5501]],
+        "empty": [],
+    }
+
+
+def test_the_options_of_one_print_stay_within_a_size_the_chosen_ones_first(caplog: pytest.LogCaptureFixture) -> None:
+    ids = [f"c{number}" for number in range(80)]
+    form: dict[str, Any] = {"root": {"children": {"content": [choice(name, "towns") for name in ids]}}}
+    with caplog.at_level(logging.WARNING, logger="datum.pdf"):
+        snapshot: Any = option_snapshot(form, {"towns": towns(500)}, dict.fromkeys(ids, "t499"))
+    assert len(json.dumps(snapshot)) < 1024 * 1024
+    assert len(snapshot["c0"]) == 500
+    assert snapshot["c79"] == [{"value": "t499", "label": "Town 499"}]
+    cut = sum(len(items) == 1 for items in snapshot.values())
+    (record,) = caplog.records
+    assert record.getMessage() == (
+        f"The form's option lists are too long together for one PDF; {cut} of its choices list only the chosen "
+        "options, or print as stored."
+    )
+
+
+def test_items_no_snapshot_can_be_made_from_never_stop_the_print(caplog: pytest.LogCaptureFixture) -> None:
+    class Odd(dict[str, Any]):
+        def get(self, key: str, default: Any = None) -> Any:
+            raise RuntimeError("password=ZZSECRETZZ")
+
+    class OddRows(DataSourceService):
+        def available(self, *_args: Any, **_more: Any) -> Any:
+            return {"countries": [Odd()]}
+
+    with started_pdf(NO_SEAL, form=FORM) as rig, caplog.at_level(logging.WARNING, logger="datum.pdf"):
+        rig.service._data_sources = OddRows()
+        assert isinstance(rig.render_submission(), Printed)
+        assert "optionSnapshot" not in rig.runtime.requests("document")[0]
+    assert [record.getMessage() for record in caplog.records] == [
+        "a PDF is printed without its option labels (RuntimeError)"
+    ]
+
+
+def test_a_layout_the_form_lacks_is_refused_before_any_source_is_asked() -> None:
+    lists = Lists()
+    with started_pdf(NO_SEAL, form=FORM, data_sources=[lists]) as rig:
+        assert isinstance(rig.render_submission(layout_id="nowhere"), LayoutNotFound)
+    assert lists.asked == []
 
 
 # -- the sources of a print --------------------------------------------------------------------------------------------
@@ -234,6 +315,15 @@ def test_the_sources_of_a_print_share_one_deadline_and_a_late_one_is_left_out(
     release.set()
     assert found == {"countries": ITEMS["countries"]}
     assert [record.getMessage() for record in caplog.records] == ["Data source 'sizes' ran past its deadline."]
+
+
+def test_a_provider_whose_own_call_times_out_has_failed_and_is_not_late(
+    service_of: Callable[..., DataSourceService], caplog: pytest.LogCaptureFixture
+) -> None:
+    lists = Lists({"sizes": TimeoutError("connect timed out")})
+    with caplog.at_level(logging.WARNING, logger="datum.forms"):
+        service_of(lists, timeout=30).available(["sizes"], form_key=None, locale="en")
+    assert [record.getMessage() for record in caplog.records] == ["Data source 'sizes' failed (TimeoutError)."]
 
 
 def test_a_provider_that_is_not_set_up_never_stops_a_print(service_of: Callable[..., DataSourceService]) -> None:
@@ -320,3 +410,38 @@ def test_the_real_program_prints_the_stored_answer_of_a_source_that_fails(real: 
     assert re.search(r"\bca\b", words)
     assert "Canada" not in words
     assert "Cabin bag" in words
+
+
+@pytest.mark.runtime
+def test_the_real_program_prints_an_answer_far_down_a_long_list_and_many_choices_on_one(
+    real: tuple[Datum, Lists], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    datum, _lists = real
+    service = datum.pdf_service
+    assert service is not None
+    ids = [f"c{number}" for number in range(100)]
+    form = {**FORM, "root": {**FORM["root"], "children": {"content": [choice(name, "sizes") for name in ids]}}}
+    monkeypatch.setattr(service, "_repository", Repository([], form))
+    monkeypatch.setitem(ITEMS, "sizes", towns(6000))
+    printed = service.render_submission(accepted_submission(values=dict.fromkeys(ids, "t5500")))
+    assert isinstance(printed, Printed), printed
+    assert words_of(printed.data).count("Town 5500") == len(ids)
+    assert printed.warnings == ()
+
+
+@pytest.mark.runtime
+def test_the_real_program_reads_a_list_longer_than_the_engine_offers(real: tuple[Datum, Lists]) -> None:
+    datum, _lists = real
+    service = datum.pdf_service
+    assert service is not None
+    request: dict[str, Any] = {
+        "form": {**FORM["root"], "children": {"content": [choice("town", "towns")]}},
+        "values": {"town": "t77"},
+        "locale": "en",
+        "env": {"documentId": "d", "createdAt": "2026-01-01T00:00:00Z"},
+        "fonts": list(font_resources("default")),
+        "optionSnapshot": {"town": towns(6000)},
+    }
+    produced = service._kernel().document(request)
+    assert "Town 77" in words_of(produced.pdf)
+    assert produced.warnings == ()

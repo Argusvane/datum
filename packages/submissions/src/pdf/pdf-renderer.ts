@@ -61,7 +61,7 @@ export interface SubmissionPdfRenderInput {
   /**
    * The options of the choices that name a data source, by component id, labels as plain text in
    * `locale`: what an answer's label is read from. Absent, or without a choice's id, that choice's
-   * answer prints as stored.
+   * answer prints as stored. Of a list over 500 options, only those the answers name.
    */
   optionSnapshot?: NonNullable<PdfDocumentInputs["optionSnapshot"]>;
   /** Files to embed — `submission.json` among them. */

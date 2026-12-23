@@ -1421,7 +1421,15 @@ export function createSubmissionService(deps: SubmissionServiceDeps): Submission
       }
     }
     const envelope = submissionEnvelopeOf(record.document);
-    const optionSnapshot = pdfOptionSnapshot(entry.definition, judgedOptions);
+    // The answers the verdict judged, not the delivered ones: an answer the fold withheld was
+    // never validated, and the server does not print (or sign) it.
+    const values = recordValuesOf(record);
+    const { optionSnapshot, cut } = pdfOptionSnapshot(entry.definition, judgedOptions, values);
+    if (cut > 0) {
+      warnings.push(
+        `pdf.options: the form's option lists are too long together for one PDF; ${cut} of its choices list only the chosen options, or print as stored`
+      );
+    }
     const rendered = await deps.pdf.render({
       // The definition as registered, not whatever the author has changed since: its layouts'
       // conditions choose the layout unless the operator named one, which overrides them.
@@ -1437,9 +1445,7 @@ export function createSubmissionService(deps: SubmissionServiceDeps): Submission
       // The options the verdict held the sourced choices to, so an answer prints its label.
       ...(optionSnapshot !== undefined ? { optionSnapshot } : {}),
       ...(settings.layoutId ? { layoutId: settings.layoutId } : {}),
-      // The answers the verdict judged, not the delivered ones: an answer the fold withheld was
-      // never validated, and the server does not print (or sign) it.
-      values: recordValuesOf(record),
+      values,
       locale: envelope.submission.locale,
       ...(settings.attachSubmission ? { attachments: [buildSubmissionAttachment(record.document, record.id)] } : {}),
       ...(signer ? { signer } : {}),

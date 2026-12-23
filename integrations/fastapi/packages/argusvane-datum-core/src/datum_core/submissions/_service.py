@@ -945,7 +945,7 @@ def sandbox_run(
 
 def sourced_choices(definition: Mapping[str, JsonValue]) -> list[str]:
     """List the source ids of the form tree's data-sourced choices, each once, in tree order."""
-    return list(dict.fromkeys(source for _component, source in sourced_components(definition)))
+    return list(dict.fromkeys(component.source_id for component in sourced_components(definition)))
 
 
 def _snapshot_of(source_items: OptionSnapshot) -> dict[str, JsonValue]:

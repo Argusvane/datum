@@ -28,7 +28,7 @@ from collections.abc import Awaitable, Callable, Iterator, Mapping, Sequence
 from concurrent.futures import Future, ThreadPoolExecutor, wait
 from concurrent.futures import TimeoutError as FutureTimeout
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, Final, cast
+from typing import TYPE_CHECKING, Final, NamedTuple, cast
 
 from datum_core.forms.outcomes import DataSourceNotFound, DataSourceOutcome, DataSourceUnavailable, Items
 from datum_core.forms.protocols import DataSourceProvider, DataSourceRequest
@@ -40,7 +40,14 @@ from datum_sandbox.json import JsonValue
 if TYPE_CHECKING:
     from asyncio import AbstractEventLoop
 
-__all__ = ["CompositeDataSourceProvider", "DataSourceService", "Deadline", "OptionSnapshot", "sourced_components"]
+__all__ = [
+    "CompositeDataSourceProvider",
+    "DataSourceService",
+    "Deadline",
+    "OptionSnapshot",
+    "SourcedComponent",
+    "sourced_components",
+]
 
 logger = logging.getLogger(FORMS)
 
@@ -50,11 +57,16 @@ type OptionSnapshot = dict[str, list[dict[str, JsonValue]]]
 """The items of every source a snapshot found, by source id; a source no provider serves is left out."""
 
 
-def sourced_components(definition: Mapping[str, JsonValue]) -> Iterator[tuple[str | None, str]]:
-    """Yield each node of the form tree that names a data source (`configuration.data.sourceId`), in tree order.
+class SourcedComponent(NamedTuple):
+    """A node that names a data source: its component id and its data key (each None when it has none), the source."""
 
-    A node is given as its component id (None when it has none) and the source id.
-    """
+    id: str | None
+    data_key: str | None
+    source_id: str
+
+
+def sourced_components(definition: Mapping[str, JsonValue]) -> Iterator[SourcedComponent]:
+    """Yield each node of the form tree that names a data source (`configuration.data.sourceId`), in tree order."""
     stack: list[object] = [definition.get("root")]
     while stack:
         node = stack.pop()
@@ -64,12 +76,17 @@ def sourced_components(definition: Mapping[str, JsonValue]) -> Iterator[tuple[st
         if not isinstance(node, dict):
             continue
         record = cast("dict[str, object]", node)
-        configuration = record.get("configuration")
-        data = cast("dict[str, object]", configuration).get("data") if isinstance(configuration, dict) else None
+        given = record.get("configuration")
+        configuration = cast("dict[str, object]", given) if isinstance(given, dict) else {}
+        data = configuration.get("data")
         source = cast("dict[str, object]", data).get("sourceId") if isinstance(data, dict) else None
         if isinstance(source, str) and source:
-            component = record.get("id")
-            yield (component if isinstance(component, str) else None), source
+            component, data_key = record.get("id"), configuration.get("dataKey")
+            yield SourcedComponent(
+                component if isinstance(component, str) else None,
+                data_key if isinstance(data_key, str) else None,
+                source,
+            )
         stack.extend(reversed(list(record.values())))
 
 
@@ -242,13 +259,12 @@ class DataSourceService:
         """`_gathered`, each source answering for itself."""
 
         async def answer(ask: DataSourceRequest) -> DataSourceOutcome:
+            limit = asyncio.timeout(deadline.remaining())
             try:
-                async with asyncio.timeout(deadline.remaining()):
+                async with limit:
                     return await self._chain_on(asyncio.get_running_loop(), ask)
-            except TimeoutError:
-                return _left_out(ask, None)
             except Exception as error:
-                return _left_out(ask, error)
+                return _left_out(ask, None if limit.expired() else error)  # a provider may raise its own TimeoutError
 
         async def gather() -> list[DataSourceOutcome]:
             return list(await asyncio.gather(*(answer(ask) for ask in asked)))

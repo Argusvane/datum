@@ -819,7 +819,8 @@ A choice whose options come from a data source prints its label ("Canada", not `
 `data_sources` providers. `render`, `fill` and `sign` use the items the dry run checked the answers against, so each
 source is asked once; as for a submission, a source that fails there refuses the print (503 `server.unavailable`).
 `render_submission` asks the sources itself, once each, all under one `datum.forms.data_sources.timeout`, and a source
-that fails or is late never stops the print: its answers print as stored and the failure is logged on `datum.forms`. A
+that fails or is late never stops the print: its answers print as stored and the failure is logged on `datum.forms`. Of
+a list over 500 options the PDF gets only the ones the answers name (see [data sources](data-sources.md)). A
 `PdfService` you build yourself takes them as `data_sources=`, a `DataSourceService`. `choice_options` only check the
 answers: a PDF prints those as stored.
 

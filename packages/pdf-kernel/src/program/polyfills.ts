@@ -135,13 +135,16 @@ export function installPdfProgramPolyfills(
     };
     scope.clearTimeout = (): void => undefined;
   }
-  // pdf-lib reports through `console.warn` (the XFA it strips from a template, an object it
-  // cannot parse) and the sandbox has no console: without one a warning nobody can read would
-  // surface as a ReferenceError and fail the request. What matters is in the kernel's own
-  // `warnings` (`template.xfa_removed`), so the stand-in says nothing.
-  if (typeof scope.console === "undefined") {
-    const silent = (): void => undefined;
-    scope.console = { log: silent, info: silent, warn: silent, error: silent, debug: silent, trace: silent };
+  // The program reports through `console.warn` (pdf-lib: the XFA it strips from a template, an
+  // object it cannot parse; the engine: an option list it cut), and a sandbox has no console, or
+  // one that only logs: a warning nobody can read would throw and fail what it was about. What
+  // matters is in the kernel's own `warnings` (`template.xfa_removed`), so each method the scope
+  // lacks says nothing.
+  const console = (scope.console ??= {}) as Record<string, unknown>;
+  for (const method of ["log", "info", "warn", "error", "debug", "trace"]) {
+    if (typeof console[method] !== "function") {
+      console[method] = (): void => undefined;
+    }
   }
   // The sandbox disables the clock for determinism. pdf-lib's PNG decoder reads `Date.now()`
   // purely to time itself, so where the clock throws, it becomes one that never moves — still

@@ -10,7 +10,7 @@ host's to supply and that no customizer chooses for it:
 - the document's identity and time (`env`): a fresh `secrets.token_hex(16)` for posted answers, the
   submission's digest for an accepted one; `createdAt` the clock's instant in UTC;
 - the layouts of a definition and whether a template is inline base64, the only supported source;
-- the option snapshot: the labels of the choices that name a data source, by component id;
+- the option snapshot: the labels of the choices that name a data source, by component id, within a size;
 - the known certificates of a verify request, within the program's caps (at most 64, each at most 16 KiB of DER);
 - the program's warnings as `HookProblem`s.
 
@@ -24,9 +24,10 @@ import hashlib
 import importlib.resources
 import importlib.util
 import json
+import logging
 import math
 import secrets
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Iterable, Iterator, Mapping, Sequence
 from datetime import UTC, datetime
 from importlib.resources.abc import Traversable
 from typing import Final, cast
@@ -35,6 +36,7 @@ from datum_core.canonical.jcs import format_number
 from datum_core.config.models import PdfFonts
 from datum_core.forms.sources import sourced_components
 from datum_core.hooks import HookProblem
+from datum_core.loggers import PDF
 from datum_sandbox.checks import DatumConfigurationError
 from datum_sandbox.json import JsonValue
 from datum_sandbox.protocol import PdfWarning
@@ -53,10 +55,19 @@ __all__ = [
     "template_problem",
 ]
 
+logger = logging.getLogger(PDF)
+
 KNOWN_CERTIFICATE_COUNT: Final = 64
 """The most certificates a verify request may name (the program refuses more)."""
 KNOWN_CERTIFICATE_BYTES: Final = 16 * 1024
 """The largest DER certificate a verify request may name (the program refuses larger)."""
+
+_WHOLE_LIST_ITEMS: Final = 500
+"""The longest option list sent whole; of a longer one, only the options the choice's own answers name."""
+_SNAPSHOT_CHARS: Final = 1024 * 1024
+"""The most text the options of one print hold in all: every choice carries its own copy of its list."""
+_ITEM_CHARS: Final = 40
+"""What an option weighs beside its texts: its keys and punctuation."""
 
 _PROGRAMS: Final = "datum_programs"
 _RESOURCES: Final = "resources"
@@ -180,46 +191,159 @@ def template_problem(layout: Mapping[str, JsonValue]) -> str | None:
 # -- the options of sourced choices ------------------------------------------------------------------------------------
 
 
+type _Item = dict[str, JsonValue]
+
+
 def option_snapshot(
-    definition: Mapping[str, JsonValue], source_items: Mapping[str, Sequence[Mapping[str, JsonValue]]]
+    definition: Mapping[str, JsonValue],
+    source_items: Mapping[str, Sequence[Mapping[str, JsonValue]]],
+    values: Mapping[str, JsonValue],
 ) -> dict[str, JsonValue]:
     """Return the program's `optionSnapshot`: `source_items` (by source id) by the id of each choice naming one.
 
-    A choice whose source is not among them is left out, and its answer prints as stored.
+    A choice whose source is not among them is left out, and its answer prints as stored. A list of up to
+    `_WHOLE_LIST_ITEMS` is sent whole; of a longer one only the options the choice's answers in `values` name, which
+    also keeps them from the engine's own cut of a long list. All of them together stay within `_SNAPSHOT_CHARS`: the
+    options the answers name go first, then whole lists in tree order while there is room (logged when there is not).
     """
-    items = {
-        source: [item for row in rows if (item := _printable(row)) is not None] for source, rows in source_items.items()
-    }
-    snapshot: dict[str, JsonValue] = {}
-    for component, source in sourced_components(definition):
-        if component is not None and source in items:
-            snapshot.setdefault(component, cast("JsonValue", items[source]))
-    return snapshot
+    lists: dict[str, _SourceList] = {}
+    answers = _texts_by_key(values)
+    sent: dict[str, list[_Item]] = {}
+    whole: list[tuple[str, _SourceList, int]] = []
+    cut: set[str] = set()
+    room = _SNAPSHOT_CHARS
+    for component, data_key, source in sourced_components(definition):
+        if component is None or component in sent or source not in source_items:
+            continue
+        if source not in lists:
+            lists[source] = _SourceList(source_items[source])
+        options = lists[source]
+        picked = options.named([*answers.get(component, ()), *answers.get(data_key or "", ())])
+        size = _size(picked)
+        if size > room:
+            cut.add(component)
+            continue
+        room -= size
+        sent[component] = picked
+        if len(options.items) <= _WHOLE_LIST_ITEMS:
+            whole.append((component, options, size))
+    for component, options, size in whole:
+        more = options.size - size
+        if more > room:
+            cut.add(component)
+            continue
+        room -= more
+        sent[component] = options.items
+    if cut:
+        logger.warning(
+            "The form's option lists are too long together for one PDF; %d of its choices list only the chosen "
+            "options, or print as stored.",
+            len(cut),
+        )
+    return cast("dict[str, JsonValue]", sent)
 
 
-def _printable(row: Mapping[str, JsonValue]) -> dict[str, JsonValue] | None:
+class _SourceList:
+    """The options of a source as the program takes them, and where each value first stands."""
+
+    __slots__ = ("items", "positions", "size")
+
+    def __init__(self, rows: Sequence[Mapping[str, JsonValue]]) -> None:
+        self.items = [item for row in rows if (item := _printable(row)) is not None]
+        self.size = _size(self.items)
+        self.positions: dict[JsonValue, int] = {}
+        for index, item in enumerate(self.items):
+            self.positions.setdefault(item["value"], index)
+
+    def named(self, texts: Iterable[str]) -> list[_Item]:
+        """Return the options `texts` name, in the list's order."""
+        return [self.items[at] for at in sorted({self.positions[text] for text in texts if text in self.positions})]
+
+
+def _size(items: Iterable[_Item]) -> int:
+    return sum(_ITEM_CHARS + sum(_length(text) for text in item.values()) for item in items)
+
+
+def _length(text: JsonValue) -> int:
+    if isinstance(text, dict):
+        return sum(len(key) + _length(words) for key, words in text.items())
+    return len(text) if isinstance(text, str) else 0
+
+
+def _texts_by_key(values: Mapping[str, JsonValue]) -> dict[str, set[str]]:
+    """Return the answers' texts by the key they are stored under: the last segment of the path (`bags[0].size`)."""
+    by_key: dict[str, set[str]] = {}
+    for path, answer in values.items():
+        key = path.rpartition(".")[2].partition("[")[0]
+        by_key.setdefault(key, set()).update(_texts(answer))
+    return by_key
+
+
+def _texts(answer: JsonValue) -> Iterator[str]:
+    """Yield the texts an answer can pick an option with: a scalar's, those of a list, a checkboxes object's keys."""
+    if isinstance(answer, dict):
+        yield from answer
+    for entry in answer if isinstance(answer, list) else (answer,):
+        text = _scalar_text(entry)
+        if text is not None:
+            yield text
+
+
+def _scalar_text(value: JsonValue) -> str | None:
+    """Return the text the program compares a value by, or None when it has none."""
+    if isinstance(value, bool):
+        return "true" if value else "false"
+    if isinstance(value, int | float):
+        try:
+            return format_number(value) if math.isfinite(value) else None
+        except OverflowError:  # an integer no double holds
+            return None
+    return value if isinstance(value, str) else None
+
+
+def _printable(row: Mapping[str, JsonValue]) -> _Item | None:
     """Shape an item as the program takes it: a text value, a label (the value when it has none), a description."""
-    value = row.get("value")
-    if isinstance(value, int | float) and not isinstance(value, bool) and math.isfinite(value):
-        value = format_number(value)  # the validation run compares a number as its text
-    if not isinstance(value, str):
+    given = row.get("value")
+    value = None if isinstance(given, bool) else _scalar_text(given)
+    if value is None or _encodable(value) != value:  # no answer holds a text that is not Unicode
         return None
-    label, description = _words(row.get("label")), _words(row.get("description"))
-    item: dict[str, JsonValue] = {"value": value, "label": value if label is None else label}
+    item: _Item = {"value": value, "label": _words(row.get("label"), value) or value}
+    description = _words(row.get("description"), "")
     if description is not None:
         item["description"] = description
     return item
 
 
-def _words(text: JsonValue) -> JsonValue:
-    """Return an item's text: a string, or `{default, locales}`, which the program reads in the PDF's locale."""
+def _words(text: JsonValue, blank: str) -> JsonValue:
+    """Return an item's text: a string, or `{default, locales}`, which the program reads in the PDF's locale.
+
+    None when it is no text, or a blank string; a blank `default` beside `locales` reads as `blank`.
+    """
     if isinstance(text, str):
-        return text
-    if not isinstance(text, dict) or not isinstance(text.get("default"), str):
+        return _encodable(text) if text.strip() else None
+    if not isinstance(text, dict):
         return None
-    locales = text.get("locales")
-    known = locales.items() if isinstance(locales, dict) else ()
-    return {"default": text["default"], "locales": {tag: words for tag, words in known if isinstance(words, str)}}
+    default, locales = text.get("default"), text.get("locales")
+    if not isinstance(default, str):
+        return None
+    known = cast("Mapping[object, object]", locales).items() if isinstance(locales, dict) else ()
+    return {
+        "default": _encodable(default) if default.strip() else blank,
+        "locales": {
+            _encodable(tag): _encodable(words)
+            for tag, words in known
+            if isinstance(tag, str) and isinstance(words, str) and words.strip()
+        },
+    }
+
+
+def _encodable(text: str) -> str:
+    """Return `text` with each lone surrogate, which no JSON request can carry, as U+FFFD."""
+    try:
+        text.encode()
+    except UnicodeEncodeError:
+        return text.encode("utf-16-le", "surrogatepass").decode("utf-16-le", "replace")
+    return text
 
 
 # -- verify ------------------------------------------------------------------------------------------------------------

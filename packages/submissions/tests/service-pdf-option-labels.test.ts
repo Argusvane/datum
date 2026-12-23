@@ -94,8 +94,10 @@ async function deliver(
     locale?: string;
     optionSnapshot?: SubmissionServiceDeps["optionSnapshot"];
     validation?: SubmissionSettings["validation"];
+    form?: FormDefinition;
   }
 ) {
+  const form = options.form ?? FORM;
   const store = new InMemorySubmissionStore();
   const inner = createProviderPdfRenderer({
     provider: createInProcessPdfProvider(),
@@ -109,7 +111,7 @@ async function deliver(
     pdf: { ...inner, render: (input) => (inputs.push(input), inner.render(input)) },
     ...(options.optionSnapshot ? { optionSnapshot: options.optionSnapshot } : {})
   });
-  await service.register(FORM, {
+  await service.register(form, {
     pdf: { enabled: true, sign: false, attachSubmission: false },
     ...(options.validation ? { validation: options.validation } : {})
   });
@@ -155,19 +157,24 @@ describe("a sourced choice in the record's PDF", () => {
     expect(text).toContain("Canada");
   });
 
-  it("prints the value of an item with no label, reads a number as its text, and leaves out what is no item or no list", async () => {
+  it("prints the value of an item with no label or a blank one, reads a number as its text, and leaves out what is no item or no list", async () => {
     const { input, text, record } = await deliver(
       { country: "ca", origin: "7", town: "ott" },
       {
         optionSnapshot: () =>
-          ({ countries: [{ value: "ca" }, { value: 7, label: "Seven" }, null, "x", {}], towns: "down" }) as never
+          ({
+            countries: [{ value: "ca", label: "" }, { value: 7, label: "Seven" }, null, "x", {}, { value: "de" }],
+            towns: "down"
+          }) as never
       }
     );
     const countries = [
       { value: "ca", label: "ca" },
-      { value: "7", label: "Seven" }
+      { value: "7", label: "Seven" },
+      { value: "de", label: "de" }
     ];
     expect(input?.optionSnapshot).toEqual({ country: countries, origin: countries });
+    expect(text).toContain("COUNTRY ca");
     expect(text).toContain("Seven");
     expect(record.pdf?.warnings.join()).not.toContain("options.unavailable");
   });
@@ -176,5 +183,73 @@ describe("a sourced choice in the record's PDF", () => {
     const { input } = await deliver({ town: "ott" }, {});
     expect(input).toBeDefined();
     expect(input && "optionSnapshot" in input).toBe(false);
+  });
+
+  it("sends of a long list only what the choice's own answers name, in the list's order, past the engine's cap too", async () => {
+    const form: FormDefinition = {
+      ...FORM,
+      root: {
+        ...FORM.root,
+        children: {
+          content: [
+            sourced("town", "towns"),
+            sourced("home", "towns", { dataKey: "from" }),
+            sourced("seen", "towns", {}, "checkboxes"),
+            {
+              id: "stops",
+              type: "dataGrid",
+              configuration: { label: "Stops" },
+              collection: { collectionPath: "stops", itemFields: ["stop"] },
+              children: { content: [sourced("stop", "towns")] }
+            },
+            sourced("unanswered", "towns")
+          ]
+        }
+      }
+    };
+    const towns = Array.from({ length: 6000 }, (_, i) => ({ value: `t${i}`, label: `Town ${i}` }));
+    const item = (i: number) => ({ value: `t${i}`, label: `Town ${i}` });
+    const { input, text, record } = await deliver(
+      {
+        town: "t5500",
+        from: "t7",
+        seen: { t5999: true, t12: true },
+        "stops[0].stop": "t5501",
+        "stops[1].stop": "t3"
+      },
+      { form, optionSnapshot: () => ({ towns }) }
+    );
+    expect(input?.optionSnapshot).toEqual({
+      town: [item(5500)],
+      home: [item(7)],
+      seen: [item(12), item(5999)],
+      stop: [item(3), item(5501)],
+      unanswered: []
+    });
+    for (const label of ["Town 5500", "Town 7", "Town 12", "Town 5999", "Town 3", "Town 5501"]) {
+      expect(text).toContain(label);
+    }
+    expect(record.pdf?.warnings).toEqual([]);
+  });
+
+  it("keeps all the options of one print within a size, the chosen ones first, and says when it left some out", async () => {
+    const ids = Array.from({ length: 80 }, (_, i) => `c${i}`);
+    const form: FormDefinition = {
+      ...FORM,
+      root: { ...FORM.root, children: { content: ids.map((id) => sourced(id, "towns")) } }
+    };
+    const towns = Array.from({ length: 500 }, (_, i) => ({ value: `t${i}`, label: `Town ${i}` }));
+    const { input, text, record } = await deliver(Object.fromEntries(ids.map((id) => [id, "t499"])), {
+      form,
+      optionSnapshot: () => ({ towns })
+    });
+    const sizes = ids.map((id) => input?.optionSnapshot?.[id]?.length);
+    expect(JSON.stringify(input?.optionSnapshot).length).toBeLessThan(1024 * 1024);
+    expect(sizes[0]).toBe(500);
+    expect(sizes.at(-1)).toBe(1);
+    expect(text.match(/Town 499/g)).toHaveLength(ids.length);
+    expect(record.pdf?.warnings.join()).toContain(
+      `pdf.options: the form's option lists are too long together for one PDF; ${sizes.filter((size) => size === 1).length} of its choices`
+    );
   });
 });
