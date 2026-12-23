@@ -74,8 +74,19 @@ jobs:
         with:
           distribution: temurin
           java-version: 21
-          cache: maven
-          cache-dependency-path: integrations/jvm/**/pom.xml
+
+      # Read only: the jvm job on main saves it.
+      - name: Restore the Maven downloads
+        if: steps.cache.outputs.cache-hit != 'true'
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.m2/repository
+            ~/.m2/wrapper/dists
+          key: maven-jvm-25-${{ hashFiles('integrations/jvm/**/pom.xml', 'integrations/jvm/.mvn/wrapper/maven-wrapper.properties') }}
+          restore-keys: |
+            maven-jvm-25-
+            maven-jvm-
 
       # The runtime module up to compile, with the modules it depends on: the download of the pinned qjs-wasi.wasm
       # and the Endive compile. Not generate-sources: the stack guard's exec at initialize resolves the module's
@@ -134,8 +145,21 @@ jobs:
         with:
           distribution: temurin
           java-version: ${{ matrix.java }}
-          cache: maven
-          cache-dependency-path: integrations/jvm/**/pom.xml
+
+      # The reactor's own cache, not setup-java's `cache: maven`: that key is made of the poms alone, so ci.yml's
+      # formatting job shares it, saves its few plugins under it first, and leaves this build to download the rest from
+      # Maven Central on every run, which then refuses some of them (HTTP 429). A cache is never overwritten.
+      - name: Restore the Maven downloads
+        id: maven-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.m2/repository
+            ~/.m2/wrapper/dists
+          key: maven-jvm-${{ matrix.java }}-${{ hashFiles('integrations/jvm/**/pom.xml', 'integrations/jvm/.mvn/wrapper/maven-wrapper.properties') }}
+          restore-keys: |
+            maven-jvm-${{ matrix.java }}-
+            maven-jvm-
 
       # `clean` runs on its own first so that the cache below restores AFTER it: a restored
       # target/ would otherwise be deleted by the `clean` of the build that follows. The key and
@@ -325,6 +349,17 @@ jobs:
           node packages/conformance-suite/dist/host-check.mjs --endpoint http://localhost:18088 --capabilities passkeys --signing-form petition \
             --person-header "Authorization=Basic $(printf 'ada:ada' | base64)" --other-person-header "Authorization=Basic $(printf 'grace:grace' | base64)" \
             --csrf cookie:XSRF-TOKEN:X-XSRF-TOKEN --out jvm-reports/host-check-passkeys
+
+      # Last, so that it holds what every step above downloaded. On main alone: a pull request reads main's cache, and a
+      # copy saved by one could be read by that pull request only, while counting against the repository's cache limit.
+      - name: Save the Maven downloads
+        if: github.ref == 'refs/heads/main' && steps.maven-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.m2/repository
+            ~/.m2/wrapper/dists
+          key: ${{ steps.maven-cache.outputs.cache-primary-key }}
 
       - name: Upload the reports
         if: always()
