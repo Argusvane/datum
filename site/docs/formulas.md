@@ -80,7 +80,7 @@ Inside a data grid row, two prefixes reach beyond the field itself:
 | `row.amount` | A sibling in the same row. |
 | `host.region` | A value the host supplies, not an answer (see [Values from the host](#values-from-the-host)). |
 
-A field outside the grid needs no prefix from inside it: write its id, `total`, as anywhere else in the form. It works one way only: a field in the grid has an answer in every row, so a formula outside the grid reads its whole column with `pluck`, below.
+A field that is in no grid needs no prefix from inside one: write its id, `total`, as anywhere else in the form. It works one way only: a field in a grid has an answer in every row, so a formula outside the grid, or in another grid inside its rows, reads its whole column with `pluck`, below.
 
 Other ways to read a row:
 

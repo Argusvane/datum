@@ -46,6 +46,11 @@ export interface RowField {
   key: string;
 }
 
+/** How a formula reads a field of a section's rows in all of them: its column, by its key (`key`, or a part under it). */
+export function columnRead(field: RowField, key: string = field.key): string {
+  return `pluck(${feelName(field.section)}, "${key}")`;
+}
+
 /** Each component under `root` that stores its answer in the rows of a data grid or a repeating section, by id. */
 export function rowFieldsOf(root: ComponentNode): Map<string, RowField> {
   const keys = buildRowKeys(root);
@@ -98,7 +103,7 @@ export function unownedReadText(
       rule,
       field: labelOf(lead),
       section: labelOf(field.section),
-      column: `pluck(${feelName(field.section)}, "${key}")`
+      column: columnRead(field, key)
     },
     text
   );

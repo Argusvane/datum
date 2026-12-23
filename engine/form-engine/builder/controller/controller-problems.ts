@@ -297,8 +297,9 @@ export function unownedReadMessage(controller: ControllerInternals, read: Unowne
 /**
  * The note under a calculation or a default that reads a value no component stores: the form does
  * not open with it. A note, not a problem: the rule may have been left behind by a move, and
- * must not hold back a Save of anything else about the component. It carries no code: a reader that
- * lists the definition check's findings beside the notes has no other word of this one.
+ * must not hold back a Save of anything else about the component. It carries no code: no
+ * other finding says that the form does not open. The assistant's formula check names a path that
+ * is no field at all too, as a warning, with where it stands in the formula and the name it may mean.
  */
 export function unownedReadNotes(
   controller: ControllerInternals,

@@ -61,6 +61,8 @@ export const LOGIC_EN = {
   "logic.diag.readsAncestor":
     "{target}'s {rule} reads {path}, which never has an answer. Read a field by its id, without ancestor.",
   "logic.diag.readsAncestorField": "{target}'s {rule} reads {path}, which never has an answer. Write {read} instead.",
+  "logic.diag.readsAncestorRows":
+    "{target}'s {rule} reads {path}, which never has an answer. Every row of {section} has its own {field}, and this rule cannot read just one of them; {column} reads them all.",
   "logic.diag.readsLaterStep": "{target}'s rule reads {field}, which is on a later step.",
   "logic.diag.formulaInvalid": "{target}'s {rule} has a formula that does not parse, so it is left out: {message}",
   "logic.diag.renameUnparsed":

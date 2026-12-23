@@ -125,6 +125,19 @@ describe("a field moved into a data grid", () => {
     });
   });
 
+  it("leaves the row bounds of a grid in that row as written, which read no row", () => {
+    const controller = rowBuilder(
+      field("rate"),
+      grid("items", [
+        grid("parts", [field("cost")], { visibleWhen: "rate > 1", minRows: "rate", maxRows: { formula: "rate + 1" } })
+      ])
+    );
+    into(controller, "rate", "items");
+    expect(rulesOf(controller)).toEqual({
+      parts: { visibleWhen: "row.rate > 1", minRows: "rate", maxRows: { formula: "rate + 1" } }
+    });
+  });
+
   it("is followed in an unsaved draft, which Undo puts back as it was", () => {
     const controller = order();
     controller.select("qty");
@@ -225,16 +238,34 @@ describe("a calculation outside the grid a field went into", () => {
     ]);
   });
 
-  it("is an error of the assistant's check", async () => {
-    const builder = agentBuilder({ controller: moved() });
-    const checked = (await builder.execute("check_form", {})) as unknown as {
-      clean: boolean;
-      findings: Array<{ severity: string; componentId?: string; propertyPath?: string; message: string }>;
+  it("is an error of the assistant's check, whose fix writes the rule", async () => {
+    const controller = moved();
+    const builder = agentBuilder({ controller });
+    const errors = async (): Promise<unknown[]> => {
+      const checked = (await builder.execute("check_form", {})) as unknown as {
+        clean: boolean;
+        findings: Array<{ severity: string }>;
+      };
+      const found = checked.findings.filter((finding) => finding.severity === "error");
+      expect(checked.clean).toBe(found.length === 0);
+      return found;
     };
-    expect(checked.clean).toBe(false);
-    expect(checked.findings.filter((finding) => finding.severity === "error")).toEqual([
-      expect.objectContaining({ componentId: "out", propertyPath: "rules:value", message: READS_ROWS })
+    expect(await errors()).toEqual([
+      expect.objectContaining({
+        componentId: "out",
+        propertyPath: "rules.value",
+        message: READS_ROWS,
+        fix: 'set_properties { componentId: "out", propertyPath: "rules.value" }'
+      })
     ]);
+    const value = 'sum(pluck(items, "rate"))';
+    const written = await builder.execute("set_properties", {
+      edits: [{ componentId: "out", propertyPath: "rules.value", value }]
+    });
+    expect(written.ok).toBe(true);
+    expect(rulesOf(controller).out).toEqual({ value });
+    expect(await errors()).toEqual([]);
+    expect(() => runtimeFor(definitionOf(controller))).not.toThrow();
   });
 });
 

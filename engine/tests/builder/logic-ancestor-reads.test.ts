@@ -120,10 +120,85 @@ describe("a rule that reads `ancestor.` where it never has an answer", () => {
       [
         "reads-empty-ancestor",
         // A field of rows the rule is not in: there is no one answer to name.
-        "TOTAL's visibility rule reads ancestor.qty, which never has an answer. Read a field by its id, without ancestor.",
+        'TOTAL\'s visibility rule reads ancestor.qty, which never has an answer. Every row of ITEMS has its own QTY, and this rule cannot read just one of them; pluck(items, "n") reads them all.',
         ["form:total:visibleWhen"]
       ]
     ]);
+  });
+});
+
+describe("a rule that reads `ancestor.` for a field in the rows of another section", () => {
+  /** `items` holds `rate`, a fieldset and an inner grid; `out` is in no grid. Each named component has its rules. */
+  const nested = (rules: Record<string, Record<string, unknown>>): FormDefinition => ({
+    id: "f",
+    version: "1",
+    schemaVersion: "1",
+    root: {
+      id: "form",
+      type: "form",
+      configuration: {},
+      children: {
+        content: [
+          field("out", rules.out),
+          grid("items", [
+            field("rate", undefined, { dataKey: "r" }),
+            { ...group("fieldset", "block", [field("inside")]), ...(rules.block ? { rules: rules.block } : {}) },
+            grid("parts", [field("cost", rules.cost), field("made")], rules.parts)
+          ])
+        ]
+      }
+    }
+  });
+  const messages = (definition: FormDefinition): string[] =>
+    buildLogicModel(definition.root, { definition }).diagnostics.map((diagnostic) => diagnostic.message);
+  const open = (definition: FormDefinition): ReturnType<typeof runtimeFor> => {
+    const runtime = runtimeFor(definition);
+    runtime.addRow("items");
+    runtime.addRow("parts");
+    runtime.setValue("items[0].r", 5);
+    runtime.setValue("parts[0].made", 1);
+    return runtime;
+  };
+  const column = (label: string, rule: string, path: string): string =>
+    `${label}'s ${rule} reads ${path}, which never has an answer. Every row of ITEMS has its own RATE, and this rule cannot read just one of them; pluck(items, "r") reads them all.`;
+
+  it("is given the field's column, which a calculation may read where its id stops the form from opening", () => {
+    for (const [id, at] of [
+      ["cost", "parts[0].cost"],
+      ["out", "out"]
+    ] as const) {
+      for (const path of ["ancestor.items.rate", "ancestor.rate"]) {
+        expect(messages(nested({ [id]: { value: path } })), `${id} ${path}`).toEqual([
+          column(id.toUpperCase(), "calculation", path)
+        ]);
+      }
+      expect(() => open(nested({ [id]: { value: "rate" } })), id).toThrow("a value no component");
+      const mended = nested({ [id]: { value: 'pluck(items, "r")' } });
+      expect(open(mended).state().values[at], id).toEqual([5]);
+      expect(messages(mended), id).toEqual([]);
+    }
+  });
+
+  it("is given the row the path counts to", () => {
+    expect(messages(nested({ cost: { value: "ancestor.items.0.rate" } }))).toEqual([
+      "COST's calculation reads ancestor.items.0.rate, which never has an answer. Write items.0.r instead."
+    ]);
+    const mended = nested({ cost: { value: "items.0.r" } });
+    expect(open(mended).state().values["parts[0].cost"]).toBe(5);
+    expect(messages(mended)).toEqual([]);
+  });
+
+  it("is given the row's key where a group or a grid of that row has the rule, and the column for the grid's row bounds", () => {
+    const read = { visibleWhen: "ancestor.items.rate > 1" };
+    expect(messages(nested({ block: read, parts: { ...read, minRows: "ancestor.items.rate" } }))).toEqual([
+      "BLOCK's visibility rule reads ancestor.items.rate, which never has an answer. Write row.r instead.",
+      "PARTS's visibility rule reads ancestor.items.rate, which never has an answer. Write row.r instead.",
+      column("PARTS", "minimum rows formula", "ancestor.items.rate")
+    ]);
+    const runtime = open(nested({ block: { visibleWhen: "row.r > 1" } }));
+    expect(runtime.rowState("items[0]", "inside")?.visible).toBe(true);
+    runtime.setValue("items[0].r", 0);
+    expect(runtime.rowState("items[0]", "inside")?.visible).toBe(false);
   });
 });
 

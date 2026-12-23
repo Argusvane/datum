@@ -457,9 +457,16 @@ function readLeftRowKeys(rules: ComponentRules, left: readonly { key: string; pa
 /**
  * `rules`, of a component in the row `entered` came into, with each read of one of those fields by
  * id (`rate`, `rate.x`) reading its key in the row (`row.rate`); each rule the same when it reads none.
+ * The row bounds of a grid in that row stay as written: they belong to the whole grid, and no
+ * `row.` is read there.
  */
 function readEnteredRowKeys(rules: ComponentRules, entered: readonly EnteredRow[]): ComponentRules {
-  return repointRules(rules, new Map(entered.map(({ id, key }) => [id, `row.${key}`])));
+  const followed = repointRules(rules, new Map(entered.map(({ id, key }) => [id, `row.${key}`])));
+  return {
+    ...followed,
+    ...(rules.minRows !== undefined ? { minRows: rules.minRows } : {}),
+    ...(rules.maxRows !== undefined ? { maxRows: rules.maxRows } : {})
+  };
 }
 
 /**

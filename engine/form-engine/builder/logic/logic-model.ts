@@ -82,7 +82,7 @@ import type {
   LogicRuleKind,
   LogicToken
 } from "./logic-types.js";
-import { leadingId, rowFieldsOf, unownedReadText, unownedReadsOf, type RowField } from "./unowned-reads.js";
+import { columnRead, leadingId, rowFieldsOf, unownedReadText, unownedReadsOf, type RowField } from "./unowned-reads.js";
 import { isRecord } from "../../core/util/values.js";
 import { componentName } from "../component-name.js";
 import { collectNodes } from "../../core/tree/walk.js";
@@ -1761,15 +1761,10 @@ function emptyAncestorReads(rules: LogicRule[], context: WordContext): LogicDiag
       if (container !== undefined && ancestorMayAnswer(container, context)) {
         continue;
       }
-      const params = { target: rule.target.label, rule: ruleName(rule.ruleKey, context), path };
-      const instead = readInsteadOfAncestor(rule.target.id, rest, context);
       diagnostics.push({
         code: "reads-empty-ancestor",
         severity: "warning",
-        message:
-          instead === undefined
-            ? builderText("logic.diag.readsAncestor", params, context.text)
-            : builderText("logic.diag.readsAncestorField", { ...params, read: instead }, context.text),
+        message: emptyAncestorText(rule, path, readInsteadOfAncestor(rule, rest, context), context),
         ruleIds: [rule.id]
       });
     }
@@ -1787,14 +1782,48 @@ function ancestorOf(componentId: string, id: string, context: WordContext): Comp
   return undefined;
 }
 
+/** What to write in place of an `ancestor.` path: the read itself, or the column of a field in other rows. */
+type InsteadOfAncestor = { read: string } | { field: string; section: string; column: string };
+
+/** `rule`'s read of the `ancestor.` path that never has an answer, in words, with what to write instead. */
+function emptyAncestorText(
+  rule: LogicRule,
+  path: string,
+  instead: InsteadOfAncestor | undefined,
+  context: WordContext
+): string {
+  const params = { target: rule.target.label, rule: ruleName(rule.ruleKey, context), path };
+  if (instead === undefined) {
+    return builderText("logic.diag.readsAncestor", params, context.text);
+  }
+  return "read" in instead
+    ? builderText("logic.diag.readsAncestorField", { ...params, ...instead }, context.text)
+    : builderText("logic.diag.readsAncestorRows", { ...params, ...instead }, context.text);
+}
+
+/** The section whose row `rule` is worked out in; a grid's row bounds are the whole grid's, in no row. */
+function rowSectionOf(rule: LogicRule, context: WordContext): string | undefined {
+  if (rule.ruleKey === "minRows" || rule.ruleKey === "maxRows") {
+    return undefined;
+  }
+  for (let at = context.index.parentOf.get(rule.target.id); at !== undefined; at = context.index.parentOf.get(at)) {
+    if (context.index.nodeById.get(at)?.collection !== undefined) {
+      return at;
+    }
+  }
+  return undefined;
+}
+
 /**
- * How a rule of `componentId` reads the field an `ancestor.` path meant (`total`, or `city` of
- * `addr.city`): by its id, or by its key where it is in the same row. `undefined` when the path
- * names no field, or one in rows the rule is not in.
+ * How `rule` reads the field an `ancestor.` path meant (`total`, or `city` of `addr.city`): by its
+ * id, by its key where it is in the same row, or in the row the path counts to (`items.0.rate`).
+ * A field in rows the rule is not in has no one answer to read, nor an id a calculation may read:
+ * then its section, its name and its column. `undefined` when the path names no field.
  */
-function readInsteadOfAncestor(componentId: string, path: string, context: WordContext): string | undefined {
+function readInsteadOfAncestor(rule: LogicRule, path: string, context: WordContext): InsteadOfAncestor | undefined {
   const fields = context.rowFields();
   let rest = path;
+  let counted: { section: string; row: string } | undefined;
   for (;;) {
     const id = leadingId(rest);
     const node = context.index.nodeById.get(id);
@@ -1809,13 +1838,28 @@ function readInsteadOfAncestor(componentId: string, path: string, context: WordC
         return undefined;
       }
       rest = inside.slice(1);
+      const row = node.collection === undefined ? undefined : /^\d+(?=\.)/.exec(rest)?.[0];
+      if (row !== undefined) {
+        counted = { section: id, row };
+        rest = rest.slice(row.length + 1);
+      }
       continue;
     }
     const field = fields.get(id);
     if (field === undefined) {
-      return feelName(rest);
+      return { read: feelName(rest) };
     }
-    return fields.get(componentId)?.section === field.section ? feelName(`row.${field.key}${inside}`) : undefined;
+    if (counted?.section === field.section) {
+      return { read: feelName(`${field.section}.${counted.row}.${field.key}${inside}`) };
+    }
+    if (rowSectionOf(rule, context) === field.section) {
+      return { read: feelName(`row.${field.key}${inside}`) };
+    }
+    return {
+      field: context.labelOf(id),
+      section: context.labelOf(field.section),
+      column: columnRead(field, field.key + inside)
+    };
   }
 }
 

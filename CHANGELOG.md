@@ -43,8 +43,8 @@ release across npm, Maven Central and PyPI. 0.1.0, 0.2.0, 0.3.0, 0.4.0 and 0.5.0
   is quicker on a large form. The canvas and the properties panel behind them are drawn when you go back to the form, not
   at every change, so going back takes a little longer when something changed there.
 - Builder: the formula box, the Variables panel and the line at the top of the Logic tab no longer offer `ancestor.` for
-  a form's rules, and the formula guides no longer teach it: from inside a grid, a field outside it is read by its id
-  alone. `ancestor.` still works where it did: in a PDF layout's nested repeats, and for a container type of your own
+  a form's rules, and the formula guides no longer teach it: from inside a grid, a field that is in no grid is read by
+  its id alone. `ancestor.` still works where it did: in a PDF layout's nested repeats, and for a container type of your own
   that stores an answer. The builder text `variables.scope.ancestor` is gone, and `rules.note` no longer uses its
   `{ancestor}` slot, which a translation may keep.
 - Builder: Logic warns when a rule reads `ancestor.` something that never has an answer, and says what to write instead.
