@@ -37,7 +37,7 @@ The top layer is laid out against the window, so an embedded builder would centr
 
 The page outside the builder is not dimmed but stays inert until the prompt is answered: that is what keeps it a prompt.
 
-A dialog goes when what drew it leaves the screen: drawn in a hidden host it would keep the page inert with nothing to answer. A workspace surface closes its own when it is hidden, and `closeDialogs()` closes a panel's when the panel is hidden or a workspace puts the canvas and the inspector away, at every width. Only code can do either under a modal dialog (a host, an assistant), and what was typed in it and not applied goes with it. An unsaved-changes prompt is the controller's, and is drawn again by whatever is on the page.
+A dialog goes when what drew it leaves the screen: drawn in a hidden host it would keep the page inert with nothing to answer. A workspace surface closes its own when it is hidden (its copy of the unsaved-changes prompt too), and `closeDialogs()` closes a panel's when the panel is hidden or a workspace puts the canvas and the inspector away, at every width. What was typed in it and not applied goes with it, so a person must never cause it. A modal dialog keeps every control behind it out of reach, which leaves two things. The width: a side panel with a dialog up stays open as the builder crosses between the wide, narrow and phone layouts. And Try it, which an assistant can start: `setTrying(true)` answers `false` while a dialog of the builder is up. What is left is code only: a host or an assistant that changes the workspace or the panel. An unsaved-changes prompt is the controller's, and is drawn again by whatever is on the page.
 
 ### 4. Leaving the page
 
