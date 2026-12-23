@@ -459,7 +459,7 @@ button on its bar, opens a box that lists every command: the workspaces, the com
 the components to go to, the edits on the selection, the documents and the views. Typing
 filters them, and Enter runs the highlighted one through the same path as its control. Add
 your page's own commands with `builder.registerCommands({ commands: () => [...] })`, or open it
-with `builder.openPalette()`. It loads from a `datum-builder-command-palette-*.js` chunk the
+with `builder.openPalette()`. Neither opens it while another dialog of the builder is up. It loads from a `datum-builder-command-palette-*.js` chunk the
 first time it opens (a failed load is tried again on the next open).
 
 A command is `{ id, label, group, keywords?, shortcut?, enabled?, run }`. `group` is one of
@@ -480,7 +480,7 @@ then group order; a disabled command lists after the enabled ones of its rank. W
 typed the list is Recent (the last five run, kept for the page's life), then every group. Up and
 Down, Home and End move over the enabled rows, Enter runs, and Tab stays in the box. The box is a
 combobox over a listbox, and the count of matches is announced. Ctrl+K and Cmd+K are handled only
-when the event happens inside the builder, and the `palette` feature gates the key, the bar's
+when the event happens inside the builder (a click that leaves focus on nothing puts it in the builder), and the `palette` feature gates the key, the bar's
 button and `openPalette()`: a page that wants the key for itself leaves the feature off. Every
 command calls the control's own guarded method, so an unapplied edit still prompts and a fixed
 widget still refuses deletion; the palette closes first, so a prompt never sits under it.

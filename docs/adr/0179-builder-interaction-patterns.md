@@ -19,7 +19,7 @@ Every bar of tools (`role="toolbar"`: the canvas's row, the selection bar, the j
 - **The Tab stop.** It stays on the tool last focused while that tool still shows, else on the first that does. A bar with nothing showing yet keeps the stop it had.
 - **When it is put right.** When a tool is added or removed, when its `hidden` or `disabled` attribute changes, and when a tool takes focus; for a bar whose tools a container query folds (the canvas's row), also when the bar changes size and when its `⋯` card is put away. A tool hidden by CSS alone is skipped from the next of those on.
 - **Folded tools.** A tool folded into a card (the canvas's `⋯`) is reached by opening the card, which takes focus to its first tool.
-- **Tabs.** The workspace tabs are a tablist with the same keys.
+- **Tabs.** The workspace tabs and the inspector's tabs (the Form panel's too) are tablists with the same keys. Moving opens nothing; Enter and Space do.
 - **Add.** The Add button over the strip is one button, its own Tab stop, before the strip's tablist.
 
 ### 2. A modal dialog for what Undo cannot restore or where a choice is needed first; an inline note for an undoable removal; nothing for a small undoable edit
@@ -36,6 +36,8 @@ Every prompt and editor the builder raises (unapplied edits, a delete, a file co
 The top layer is laid out against the window, so an embedded builder would centre its prompt in the window, away from the field being edited, and dim a page that is not its own. The dialog therefore stays modal and is told where the builder is. `modal-place.ts` writes the visible part of the shell's box onto the dialog as `--db-modal-inset` (its four insets from the window's edges), `--db-modal-w` and `--db-modal-h`; every dialog's styles place and size by them, and the backdrop is clipped to the same box, so only the builder dims. The box is followed while the dialog is open, because the page still scrolls under a modal dialog. When too little of the builder is in view to hold a dialog, the window is the box, as it is for a builder that fills the window.
 
 The page outside the builder is not dimmed but stays inert until the prompt is answered: that is what keeps it a prompt.
+
+A dialog goes when what drew it leaves the screen: drawn in a hidden host it would keep the page inert with nothing to answer. A workspace surface closes its own when it is hidden, and `closeDialogs()` closes a panel's when the panel is hidden or a workspace puts the canvas and the inspector away, at every width. Only code can do either under a modal dialog (a host, an assistant), and what was typed in it and not applied goes with it. An unsaved-changes prompt is the controller's, and is drawn again by whatever is on the page.
 
 ### 4. Leaving the page
 
