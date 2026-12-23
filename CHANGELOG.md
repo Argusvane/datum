@@ -275,6 +275,20 @@ release across npm, Maven Central and PyPI. 0.1.0, 0.2.0, 0.3.0, 0.4.0 and 0.5.0
   cell stored as `sku` in its own row; it could set a field outside the grid with that name, or nothing. A calculation in
   a grid that reads no cell of its row answers one, since an empty row calculates nothing. Where the calculation or a
   field it reads may be hidden by a show rule, the expected value is left for you to fill in.
+- Builder: moving a field out of a data grid or a repeating section keeps the formulas that read it working: `row.rate`
+  becomes the field's id. It became the place the answer is stored, so with a data key, or in a container that groups
+  its answers, the formula was always empty. A field and a formula that reads it may also move together, out of a grid,
+  into one, from one grid to another, or into and out of a grid inside a row. So may a component that stores no answer,
+  such as a text block or a fieldset: its rule reads the field in the row it moves into.
+- Builder: moving a field from one grid to another no longer changes formulas there that read a different field with the
+  same data key.
+- Builder: when a field moves into a grid and a rule outside the grid that is not a calculation reads it (Visible when,
+  Enabled when, Read-only when, Required when, Valid when, an option filter, a step gate or a row limit), the builder
+  warns over the canvas, on the component with the rule, in Logic and in the assistant's `check_form`, with what to write
+  instead. The form opens, but the rule never finds an answer to read, and nothing said so.
+- Builder: renaming a field in a grid, giving it a data key or duplicating a group that holds the grid is followed in
+  formulas that read one row by its place (`items.0.rate`), as it is in `pluck(items, "rate")`. Removing the field lists
+  those formulas among the rules that use it.
 
 ### Security
 
