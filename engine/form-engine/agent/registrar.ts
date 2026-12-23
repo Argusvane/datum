@@ -18,6 +18,7 @@ import type { AgentProvenance } from "../core/events/hooks.js";
 import { bindTools, detectModelContext, type BindingState } from "./model-context-binding.js";
 import {
   RESULT_BYTE_LIMIT,
+  WARNING_CHARS,
   capRefusal,
   capResult,
   capWarnings,
@@ -211,6 +212,19 @@ export const QUEUE_TIMEOUT_MS = 10_000;
 const RING_SIZE = 50;
 const ALSO_CHANGED_CAP = 20;
 const EVENT_STRING_CAP = 1_024;
+/** The items a result cut short names per list, and what it keeps of each (its messages and hints are the bulk). */
+const LEFT_OUT_CAP = 20;
+const LEFT_OUT_KEYS = [
+  "path",
+  "collection",
+  "index",
+  "componentId",
+  "propertyPath",
+  "textId",
+  "language",
+  "code",
+  "reason"
+] as const;
 
 /** The longest element id taken as a handle (the unknown-handle refusal quotes a handle cut to 128). */
 const HANDLE_MAX = 128;
@@ -1884,8 +1898,46 @@ class Registrar implements AgentRegistrar {
   }
 
   /**
-   * The ok envelope of a write whose own result is over the output cap: what it touched, how it is
-   * undone and where to read it. `undefined` when the call changed nothing (`changed` is Try it's
+   * What a write was asked for and did not do, for {@link changedInShort}: the first items its result
+   * lists as `refused`, `kept` or `skipped`, and how many more there are. A `kept` of plain ids
+   * (`replace_form`) and a part removed with its parent (`nested`) are not that.
+   */
+  private leftOut(envelope: Record<string, unknown>): Record<string, unknown> {
+    const out: Record<string, unknown> = {};
+    const { dataModel } = envelope;
+    for (const [key, more] of [
+      ["refused", "moreRefused"],
+      ["kept", "moreKept"],
+      ["skipped", "moreSkipped"]
+    ] as const) {
+      const listed = envelope[key] ?? (isRecord(dataModel) ? dataModel[key] : undefined);
+      const items = (Array.isArray(listed) ? listed : []).filter(
+        (item): item is Record<string, unknown> => isRecord(item) && item.reason !== "nested"
+      );
+      if (items.length === 0) {
+        continue;
+      }
+      out[key] = items.slice(0, LEFT_OUT_CAP).map((item) => {
+        // A formula left out carries its code in its `problem`.
+        const from: Record<string, unknown> = isRecord(item.problem) ? { code: item.problem.code, ...item } : item;
+        return Object.fromEntries(
+          LEFT_OUT_KEYS.filter((name) => from[name] !== undefined).map((name) => {
+            const value = from[name];
+            return [name, typeof value === "string" ? cutString(value, WARNING_CHARS) : value];
+          })
+        );
+      });
+      const unlisted = Math.max(0, items.length - LEFT_OUT_CAP) + (Number(envelope[more]) || 0);
+      if (unlisted > 0) {
+        out[more] = unlisted;
+      }
+    }
+    return out;
+  }
+
+  /**
+   * The ok envelope of a write whose own result is over the output cap: what it touched, what it
+   * left out ({@link leftOut}), how it is undone and where to read it. `undefined` when the call changed nothing (`changed` is Try it's
    * own word for it: its answers are not the builder's, so the ring holds none of them).
    */
   private changedInShort(
@@ -1902,6 +1954,9 @@ class Registrar implements AgentRegistrar {
       target.kind === "form"
         ? ["paths", "get_answers"]
         : ["componentIds", "get_form, or with this tool's own read action where it has one"];
+    const leftOut = this.leftOut(envelope);
+    const lists = ["refused", "kept", "skipped"].filter((key) => key in leftOut);
+    const made = lists.length > 0 ? `Part of the change was made; see ${lists.join(" and ")}` : "The change was made";
     return {
       ok: true,
       tool,
@@ -1911,8 +1966,9 @@ class Registrar implements AgentRegistrar {
       ...(undoable !== undefined ? { undoable } : {}),
       truncated: true,
       [paths as string]: touched,
+      ...leftOut,
       ...(alsoChanged !== undefined ? { alsoChanged } : {}),
-      note: [`The change was made; its result was too long to return. Do not send it again; read it with ${where}.`]
+      note: [`${made}; its result was too long to return. Do not send it again; read it with ${where}.`]
     };
   }
 

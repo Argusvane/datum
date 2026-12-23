@@ -547,6 +547,30 @@ describe("a table is put back as it was", () => {
     ).toMatchObject({ paths: ["grid[0].status"] });
   });
 
+  it("a calculation an undone write brought into the person's row is not the assistant's afterwards", async () => {
+    const setup = agentSetup(table());
+    const { runtime } = setup;
+    const writer = async (path: string): Promise<unknown> =>
+      ((await setup.ok("get_answers")).answers as Row[]).find((answer) => answer.path === path)?.lastWriter;
+    personTypes(runtime, { grid: [{ what: "a" }] });
+    await setup.ok("set_answers", { answers: { "grid[0].amount": 2 } });
+    await setup.ok("undo_agent_changes");
+    personTypes(runtime, { "grid[0].amount": 9 });
+    expect(runtime.rows("grid")[0]).toMatchObject({ twice: 18 });
+    expect([await writer("grid[0].amount"), await writer("grid[0].twice")]).toEqual(["other", "other"]);
+  });
+
+  it("undoing an undo gives the calculation back to the assistant, so its row can still go", async () => {
+    const setup = agentSetup(table());
+    await setup.ok("edit_rows", { collection: "grid", action: "add", values: { what: "a" } });
+    await setup.ok("set_answers", { answers: { "grid[0].amount": 2 } });
+    await setup.ok("undo_agent_changes", { scope: "last" });
+    await setup.ok("undo_agent_changes", { scope: "last" });
+    expect(setup.runtime.rows("grid")[0]).toMatchObject({ amount: 2, twice: 4 });
+    await setup.ok("edit_rows", { collection: "grid", action: "remove", index: 0 });
+    expect(answered(setup)).toEqual({});
+  });
+
   it("puts a row back beside a cell whose stored value is not of its column's kind", async () => {
     const setup = agentSetup(table());
     setup.runtime.setValues({ grid: [{ what: "a" }, { what: "b" }, { what: "c" }] });

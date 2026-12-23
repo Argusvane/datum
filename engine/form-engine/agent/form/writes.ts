@@ -128,20 +128,24 @@ export function writeTools(shared: FormToolsShared): AgentTool<Input, FormAgentH
   /**
    * Marks as the agent's what the form filled in itself in a row the agent just wrote: a default or
    * a calculation in a cell that held nothing in `before` and that no one is known to have given.
+   * Returns the cells it marked.
    */
   const markFilled = (
     runtime: FormRuntime,
     collection: string,
     index: number,
     before: Record<string, unknown>
-  ): void => {
+  ): string[] => {
     const { lastWriter } = shared.store;
+    const filled: string[] = [];
     for (const [key, value] of Object.entries(runtime.rows(collection)[index] ?? {})) {
       const path = `${collection}[${index}].${key}`;
       if (nonEmpty(value) && !nonEmpty(before[path]) && !lastWriter.has(path)) {
         lastWriter.set(path, "agent");
+        filled.push(path);
       }
     }
+    return filled;
   };
 
   /** A cell of a row that may not be written, in the words of a write of that cell alone. */
@@ -357,6 +361,7 @@ export function writeTools(shared: FormToolsShared): AgentTool<Input, FormAgentH
       shared.store.journal.nextCall += 1;
       const before: Record<string, unknown> = {};
       const after: Record<string, unknown> = {};
+      const filled: string[] = [];
       const valuesAfter = storedValues(runtime);
       for (const [path, item] of accepted) {
         if (item.rows !== undefined) {
@@ -381,7 +386,7 @@ export function writeTools(shared: FormToolsShared): AgentTool<Input, FormAgentH
         after[path] = valueAt(runtime, path, valuesAfter);
         const { row } = item.resolved;
         if (row !== undefined) {
-          markFilled(runtime, row.collection, row.index, valuesBefore);
+          filled.push(...markFilled(runtime, row.collection, row.index, valuesBefore));
         }
       }
       // Worked-out values: a presentation's `journey-value` writes the form
@@ -422,7 +427,8 @@ export function writeTools(shared: FormToolsShared): AgentTool<Input, FormAgentH
           tool: "set_answers",
           before,
           after,
-          writersBefore: writersOf(marksBefore, Object.keys(after))
+          writersBefore: writersOf(marksBefore, Object.keys(after)),
+          ...(filled.length > 0 ? { filledBefore: writersOf(marksBefore, filled) } : {})
         });
       }
       // The fold ran inside setValues: the maps after are fresh.

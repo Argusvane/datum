@@ -112,6 +112,7 @@ export function undoReplay(shared: FormToolsShared): UndoReplay {
     }
     const outcome = writing(() => replay(shared.store.journal, entries, replayContext(runtime, memo, focused), filter));
     const valuesAfter = storedValues(runtime);
+    const filled = entries.flatMap((entry) => (entry.kind === "values" ? Object.keys(entry.filledBefore ?? {}) : []));
     if (outcome.restored.length > 0) {
       const before: Record<string, unknown> = {};
       const after: Record<string, unknown> = {};
@@ -145,7 +146,8 @@ export function undoReplay(shared: FormToolsShared): UndoReplay {
           tool: "undo_agent_changes",
           before,
           after,
-          writersBefore: writersOf(marksBefore, Object.keys(after))
+          writersBefore: writersOf(marksBefore, Object.keys(after)),
+          filledBefore: writersOf(marksBefore, filled)
         });
       }
     }

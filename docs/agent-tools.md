@@ -461,8 +461,11 @@ Two forms on one page run independently.
   lists drop to counts, and as a last resort the result becomes `too-large { what: "result" }`.
 - That last step is for a call that changed nothing, such as a read. A write that did change something
   never answers `too-large`: the change stands, so it answers `ok: true` in short, with `truncated: true`,
-  the first 20 `paths` (`componentIds` on a builder) it touched, `undoable` or `undo`, and a `note` that the
-  change was made and where to read it. Do not send such a call again.
+  up to 20 of the `paths` (`componentIds` on a builder) it touched, not always the first ones, `undoable` or
+  `undo`, and a `note` that the change was made and where to read it. Do not send such a call again.
+  What the call left out is still named: the first 20 items of `refused`, `kept` (an undo) and `skipped`,
+  each with its path or id and its code or reason only, and the number not listed in `moreRefused`,
+  `moreKept` and `moreSkipped`. The `note` then starts "Part of the change was made".
 - Inputs: 256 KB in all (512 KB for the builder's `add_components`, `replace_form`, `try_it` and `languages`); `answers` at most 200 fields; a text value 10 000 characters; a table
   500 rows; an `edit_rows` row 100 columns; `paths` 200 entries; `query` 200 characters.
 

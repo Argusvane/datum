@@ -37,6 +37,8 @@ export type JournalEntry =
       before: Record<string, unknown>;
       after: Record<string, unknown>;
       writersBefore?: WritersBefore;
+      /** The marks before the write of the cells the form filled in itself in the rows it wrote. */
+      filledBefore?: WritersBefore;
     }
   | {
       seq: number;
@@ -483,6 +485,15 @@ export function replay(
             if (entry.writersBefore !== undefined) {
               putWriter(context.lastWriter, path, entry.writersBefore[path]);
             }
+          }
+        }
+        // A cell the form filled in beside a restored one is its earlier writer's once it is empty again;
+        // while it still holds something, that is the form's own and the mark stays.
+        const rowOf = (path: string): string => path.slice(0, path.lastIndexOf("]") + 1);
+        const rows = new Set(paths.filter((path) => !failedPaths.has(path)).map(rowOf));
+        for (const [path, by] of Object.entries(entry.filledBefore ?? {})) {
+          if (rows.has(rowOf(path)) && (by !== null || !nonEmptyCell(valueAt(runtime, path)))) {
+            putWriter(context.lastWriter, path, by);
           }
         }
       }
