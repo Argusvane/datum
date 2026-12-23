@@ -5,8 +5,9 @@ import java.security.cert.X509Certificate;
 import java.util.List;
 
 /**
- * Whether a certificate's own extensions let its key sign documents. RFC 5280 limits a certificate to the purposes its
- * extended key usage names (section 4.2.1.12), and its key usage says whether the key may sign data (section 4.2.1.3).
+ * Whether a certificate's own extensions let its key sign documents. A certificate serves only the purposes its extended
+ * key usage names (RFC 5280 section 4.2.1.12), and its key usage says whether the key may sign data (RFC 5280 section
+ * 4.2.1.3).
  *
  * <ul>
  *   <li>An extended key usage, when there is one, names documentSigning (RFC 9336) or emailProtection. A web server's
