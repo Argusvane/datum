@@ -1420,6 +1420,99 @@
       ]
     },
     {
+      "name": "PdfRevisionChange",
+      "description": "One object that an update after a signature added, changed or freed.",
+      "properties": [
+        {
+          "name": "ref",
+          "type": "string",
+          "description": "The object's reference in the file.",
+          "nullable": false,
+          "example": "12 0 R"
+        },
+        {
+          "name": "kind",
+          "type": "string",
+          "description": "What the object is: field-value, signature-field, annotation, other, ...",
+          "nullable": false,
+          "example": "field-value"
+        },
+        {
+          "name": "detail",
+          "type": "string",
+          "description": "A short description of the change.",
+          "nullable": true,
+          "example": null
+        }
+      ],
+      "required": [
+        "ref",
+        "kind"
+      ]
+    },
+    {
+      "name": "PdfReliedOnSignature",
+      "description": "A later signature that the judgement of the changes relied on.",
+      "properties": [
+        {
+          "name": "field",
+          "type": "string",
+          "description": "Its signature field.",
+          "nullable": false,
+          "example": null
+        },
+        {
+          "name": "byteRange",
+          "type": "array:integer",
+          "description": "The integers of its /ByteRange.",
+          "nullable": false,
+          "example": null
+        }
+      ],
+      "required": [
+        "field",
+        "byteRange"
+      ]
+    },
+    {
+      "name": "PdfLaterRevisions",
+      "description": "What the updates after a signature changed.",
+      "properties": [
+        {
+          "name": "revisions",
+          "type": "integer",
+          "description": "How many revisions follow the signed one.",
+          "nullable": false,
+          "example": null
+        },
+        {
+          "name": "changes",
+          "type": "array:PdfRevisionChange",
+          "description": "Each object they added, changed or freed.",
+          "nullable": false,
+          "example": null
+        },
+        {
+          "name": "permitted",
+          "type": "boolean",
+          "description": "Whether the certification permits every change; null for an approval signature.",
+          "nullable": true,
+          "example": null
+        },
+        {
+          "name": "reliedOnSignatures",
+          "type": "array:PdfReliedOnSignature",
+          "description": "The later signatures that permitted relies on, or null when the program names none.",
+          "nullable": true,
+          "example": null
+        }
+      ],
+      "required": [
+        "revisions",
+        "changes"
+      ]
+    },
+    {
       "name": "PdfSignatureVerdict",
       "description": "One signature of a verify report, checked and placed; the members named here, among the others the report carries.",
       "properties": [
@@ -1461,14 +1554,14 @@
         {
           "name": "intact",
           "type": "boolean",
-          "description": "Digest, binding and value all hold.",
+          "description": "The digest, the binding and the value all hold, whatever follows the signature. A stricter host also asks that nothing follows it, or only what its certification permits. certificationState and laterRevisions say what followed.",
           "nullable": false,
           "example": null
         },
         {
           "name": "trust",
           "type": "string",
-          "description": "site, site_retired, trusted, self_signed or unknown.",
+          "description": "site, site_retired, trusted, self_signed or unknown; unknown for a signature that is not intact.",
           "nullable": false,
           "example": "site"
         },
@@ -1485,6 +1578,20 @@
           "description": "The instant (ISO 8601) the chain to an anchor was judged at; only for a trusted chain, and optional (an addition of this host, which other hosts need not send).",
           "nullable": true,
           "example": null
+        },
+        {
+          "name": "laterRevisions",
+          "type": "ref:PdfLaterRevisions",
+          "description": "What the updates after the signature changed; null when it covers the whole file or they could not be judged.",
+          "nullable": true,
+          "example": null
+        },
+        {
+          "name": "certificationState",
+          "type": "string",
+          "description": "Whether a certification still holds: kept (nothing follows it), allowed (it permits what follows), broken, or changed (what follows could not be judged, never a pass); null for a signature that certifies nothing.",
+          "nullable": true,
+          "example": "kept"
         }
       ],
       "required": [

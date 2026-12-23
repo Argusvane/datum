@@ -591,7 +591,14 @@ def test_pdf_verify_answers_the_report_schema_of_the_catalog(pdf_doc: dict[str, 
     assert ok["application/json"]["schema"]["$ref"].endswith("/PdfVerifyReport")
     schemas = pdf_doc["components"]["schemas"]
     wanted = {item["name"]: item for item in catalog()["schemas"] if item["name"].startswith("Pdf")}
-    assert set(wanted) == {"PdfTrustPolicySummary", "PdfSignatureVerdict", "PdfVerifyReport"}
+    assert set(wanted) == {
+        "PdfTrustPolicySummary",
+        "PdfRevisionChange",
+        "PdfReliedOnSignature",
+        "PdfLaterRevisions",
+        "PdfSignatureVerdict",
+        "PdfVerifyReport",
+    }
     for name, spec in wanted.items():
         assert name in schemas, name
         assert set(schemas[name]["required"]) == set(spec["required"]), name

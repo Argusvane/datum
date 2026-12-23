@@ -21,7 +21,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from pdf_support import fake_pdf, signature_report, started_pdf, verify_reply
+from pdf_support import fake_pdf, later_revisions, signature_report, started_pdf, verify_reply
 
 from datum_core.hooks import HookProblem
 from datum_core.http.admission import Refused
@@ -741,6 +741,36 @@ def test_trusted_at_is_written_in_utc_with_a_z_and_never_a_numeric_offset(
     (item,) = body_of(answer)["signatures"]
     assert item["trustedAt"] == written
     assert "+" not in item["trustedAt"]
+
+
+def test_each_signature_says_what_followed_it_in_the_catalogs_names(pki: DocumentPki) -> None:
+    second = [0, 10, 40, 50]
+    later = later_revisions(permitted=True, relied_on=[{"field": "Signature2", "byteRange": second}])
+    later["changes"] = [
+        {"ref": "9 0 R", "kind": "signature-field", "detail": "Signature2"},
+        {"ref": "4 0 R", "kind": "acroform"},
+    ]
+    answer, _ = verified_answer(
+        pki,
+        signature_report(pki.signer, covers_document=False, certification="formFilling", later_revisions=later),
+        signature_report(pki.signer, field_name="Signature2", byte_range=second),
+    )
+    certifying, approval = body_of(answer)["signatures"]
+    assert certifying["certificationState"] == "allowed"
+    assert certifying["laterRevisions"] == {
+        "revisions": 1,
+        "changes": [
+            {"ref": "9 0 R", "kind": "signature-field", "detail": "Signature2"},
+            {"ref": "4 0 R", "kind": "acroform", "detail": None},
+        ],
+        "permitted": True,
+        "reliedOnSignatures": [{"field": "Signature2", "byteRange": second}],
+    }
+    assert (approval["certificationState"], approval["laterRevisions"]) == (None, None)
+    schemas = {item["name"]: {prop["name"] for prop in item["properties"]} for item in CATALOG["schemas"]}
+    assert set(certifying["laterRevisions"]) == schemas["PdfLaterRevisions"]
+    assert set(certifying["laterRevisions"]["changes"][0]) == schemas["PdfRevisionChange"]
+    assert set(certifying["laterRevisions"]["reliedOnSignatures"][0]) == schemas["PdfReliedOnSignature"]
 
 
 def test_the_report_carries_no_certificate_key_signature_value_or_attribute_bytes(pki: DocumentPki) -> None:

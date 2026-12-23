@@ -69,6 +69,9 @@ __all__ = [
     "ErrorItem",
     "ErrorsBody",
     "OperationDoc",
+    "PdfLaterRevisions",
+    "PdfReliedOnSignature",
+    "PdfRevisionChange",
     "PdfSignatureVerdict",
     "PdfTrustPolicySummary",
     "PdfVerifyReport",
@@ -128,7 +131,7 @@ class ProblemDetail(DatumWireModel):
     errors: list[ErrorItem]
 
 
-# ---- the verify report (the catalog's three schemas) --------------------------------------------------------------
+# ---- the verify report (the catalog's schemas) --------------------------------------------------------------------
 class _Documented(DatumWireModel):
     """A wire model whose members' docstrings are their schema descriptions (pydantic's own option)."""
 
@@ -146,6 +149,39 @@ class PdfTrustPolicySummary(_Documented):
     """When chains were judged."""
 
 
+class PdfRevisionChange(_Documented):
+    """One object that an update after a signature added, changed or freed."""
+
+    ref: str
+    """The object's reference in the file."""
+    kind: str
+    """What the object is: `field-value`, `signature-field`, `annotation`, `other`, ..."""
+    detail: str | None = None
+    """A short description of the change."""
+
+
+class PdfReliedOnSignature(_Documented):
+    """A later signature that the judgement of the changes relied on."""
+
+    field: str
+    """Its signature field."""
+    byte_range: tuple[int, ...]
+    """The integers of its /ByteRange."""
+
+
+class PdfLaterRevisions(_Documented):
+    """What the updates after a signature changed."""
+
+    revisions: int
+    """How many revisions follow the signed one."""
+    changes: tuple[PdfRevisionChange, ...]
+    """Each object they added, changed or freed."""
+    permitted: bool | None = None
+    """Whether the certification permits every change; null for an approval signature."""
+    relied_on_signatures: tuple[PdfReliedOnSignature, ...] | None = None
+    """The later signatures that `permitted` relies on, or null when the program names none."""
+
+
 class PdfSignatureVerdict(_Documented):
     """One signature of a verify report, checked and placed."""
 
@@ -160,13 +196,20 @@ class PdfSignatureVerdict(_Documented):
     covers_document: bool = False
     """Nothing was appended after it."""
     intact: bool
-    """The digest, the binding and the value all hold (and any later change is one the signature allows)."""
+    """The digest, the binding and the value all hold, and either nothing follows the signature or its certification
+    permits what does and every signature that relies on is itself intact. So a signature that was co-signed later reads
+    false: `laterRevisions` says what followed."""
     trust: Literal["site", "site_retired", "trusted", "self_signed", "unknown"]
-    """Where the signer's chain stands."""
+    """Where the signer's chain stands; `unknown` for a signature that is not intact."""
     signing_time: str | None = None
     """The signed revision's /M: the signer's own claim, never used for trust."""
     trusted_at: datetime | None = None
     """The instant the chain to an anchor was judged at; only for a trusted chain."""
+    later_revisions: PdfLaterRevisions | None = None
+    """What the updates after the signature changed; null when it covers the whole file or they could not be judged."""
+    certification_state: Literal["kept", "allowed", "broken", "changed"] | None = None
+    """Whether a certification still holds: `kept` (nothing follows it), `allowed` (it permits what follows), `broken`,
+    or `changed` (what follows could not be judged, never a pass); null for a signature that certifies nothing."""
 
 
 class PdfVerifyReport(_Documented):
