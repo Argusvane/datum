@@ -168,7 +168,8 @@ release across npm, Maven Central and PyPI. 0.1.0, 0.2.0, 0.3.0, 0.4.0 and 0.5.0
 - `@argusvane/datum-submissions`: a timestamp signed with SHA-384 or SHA-512 is checked with that hash
   (`checks.timestampVerified`). It was always reported as not holding. As with a SHA-256 timestamp, its time is now used
   as the signing time, under the rule for timestamp authorities below (Security). So a PDF whose timestamp is from after
-  its certificate expired can go from `valid` to `invalid`.
+  its certificate expired can go from `valid` to `invalid`, and, when you list the timestamp's authority, one whose
+  timestamp is from before the expiry can go from `invalid` to `valid`.
 - `@argusvane/datum-submissions`: a PDF whose signing time is not a real date is judged by whether the certificate is
   valid now, as one without a signing time is. The certificate's dates were not looked at, so an expired one could read
   `valid`.
@@ -211,11 +212,12 @@ release across npm, Maven Central and PyPI. 0.1.0, 0.2.0, 0.3.0, 0.4.0 and 0.5.0
 
 ### Security
 
-- `@argusvane/datum-submissions`: a timestamp of an authority you do not list no longer makes up for an expired
-  certificate. A signature does not cover its timestamp, so anyone could add one from before the expiry, by an authority
+- `@argusvane/datum-submissions`: a timestamp of an authority you do not list no longer makes up for a certificate that
+  was expired, or not valid yet, at the time the signer gives. A signature does not cover its timestamp, so anyone could add one from before the expiry, by an authority
   of their own, and the PDF read `valid`. The time the signer gives must now fall inside the certificate's validity too
-  (the time of the check, when the signer gives none). To rely on an authority's time alone, put its certificate in
-  `trustedCertificates`, which also trusts it as a signer. A signer who backdates the time they give is still not caught
+  (the time of the check, when the signer gives none). Such a PDF is now `invalid`. To rely on an authority's time
+  alone, put its certificate in `trustedCertificates`. The list is one for both: that also trusts it as a signer, and
+  a timestamp by a signer you list counts as a listed authority's. A signer who backdates the time they give is still not caught
   by this.
 - `@argusvane/datum-submissions`: a PDF signature is trusted only when the signer's own certificate is this server's or
   one you list in `trustedCertificates`. Any trusted certificate the file merely carried was enough, so a signature made

@@ -24,8 +24,9 @@ export interface PdfVerifierDeps {
     bytes: Uint8Array
   ) => Promise<{ signatures: PdfSignatureReport[]; attachments: PdfAttachmentReport[]; warnings: PdfWarning[] }>;
   /**
-   * Signers' certificates this verifier trusts outright, DER base64: the server's own first. Only the
-   * signer's certificate is looked for here, never the others a signature carries.
+   * Certificates this verifier trusts outright, DER base64: the server's own first. The signer's is
+   * looked for here, never the others a signature carries, and so is a timestamp authority's: the
+   * time of a timestamp by one of these is taken as the signing time on its own.
    */
   trusted?: readonly string[];
   /** The server's own certificate, DER base64, when the verifier is the server. */
@@ -70,15 +71,15 @@ export interface PdfSignatureVerdict {
     /** The timestamp token covers this signature value, when there is one. */
     timestampCoversSignature: boolean | undefined;
     /**
-     * The timestamp token holds whole: the TSA's signature over its signed attributes verifies
-     * under the certificate the token names (WebCrypto), the messageDigest is the TSTInfo's, the
-     * content type is TSTInfo, the signing-certificate attribute binds that certificate, and the
-     * imprint is this signature value's. Only then is its time used as the signing time;
-     * otherwise it is a claim. It says nothing of who the authority is. The time of one whose own
-     * certificate is trusted here stands alone; anyone can run another, and add its token after the
-     * fact, so there the signer's own time has to hold as well (see `validAtSigning`). Undefined when there is no token, or its signature could not be checked here (no
-     * WebCrypto, or an algorithm or curve it lacks); a token whose digest is one the kernel does
-     * not compute (SHA-224, SHA3) reads `false`.
+     * The timestamp token holds whole: the TSA's signature over its signed attributes verifies under
+     * the certificate the token names (WebCrypto), the messageDigest is the TSTInfo's, the content
+     * type is TSTInfo, the signing-certificate attribute binds that certificate, and the imprint is
+     * this signature value's. Only then is its time used as the signing time; otherwise it is a
+     * claim. It says nothing of who the authority is. The time of one whose own certificate is
+     * trusted here stands alone; anyone can run another, and add its token after the fact, so there
+     * the signer's own time has to hold as well (see `validAtSigning`). Undefined when there is no
+     * token, or its signature could not be checked here (no WebCrypto, or an algorithm or curve it
+     * lacks); a token whose digest is one the kernel does not compute (SHA-224, SHA3) reads `false`.
      */
     timestampVerified: boolean | undefined;
   };

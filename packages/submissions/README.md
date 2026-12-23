@@ -100,9 +100,11 @@ it("keeps a submission only when the sandbox accepts it", async () => {
   genuine signature still read `invalid`: one over a hash as long as a SHA-2 one that is taken for it
   (SHA3, SHA-512/256), and a document timestamp (`ETSI.RFC3161`). A timestamp's time is used as the
   signing time when `checks.timestampVerified` is `true`, which does not say that you trust its
-  authority. When the authority's own certificate is not in `trustedCertificates`, the time the signer
-  gives must fall inside the signer's certificate's validity too (the time of the check, when the
-  signer gives none). A certificate you list for its timestamps is also trusted as a signer's.
+  authority. When the authority's own certificate is neither in `trustedCertificates` nor this server's, the
+  time the signer gives must fall inside the signer's certificate's validity too (the time of the
+  check, when the signer gives none). There is one list for both: a certificate you list for its
+  timestamps is also trusted as a signer's, and a timestamp by a signer you list counts as a listed
+  authority's, for other signers' PDFs too.
 - `aggregate(key, spec)` / `exportRecords(key, "csv" | "json")` — counts per day, choices,
   numbers, completion, locale / version / source.
   A field of a data grid or a repeating section is one CSV column named by where its rows are kept
