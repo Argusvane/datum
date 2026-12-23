@@ -371,7 +371,9 @@ For a host that is not Spring, `JdkTsaTransport` takes the JDK's own knobs: `new
 redirects is refused), passed to `new TimestampClient(url, timeout, credentials, transport)`.
 
 Give the server's credentials as `tsa.bearer-token` or `tsa.basic-user` and `tsa.basic-password`. User-info written into the
-URL (`https://user:password@host/`) is not sent, and no message, log line or warning shows it.
+URL (`https://user:password@host/`) is not sent, and no message, log line or warning shows it. This needs a
+`/`, `?` or `#` in it to be percent-encoded: a bare one ends the host there, so the rest is read as the URL's path, query or
+fragment, and can be sent and shown.
 
 ### Storage
 
@@ -526,9 +528,12 @@ no body of another status, so a 4xx reads as the status alone). The
 in-process `TimestampAuthority` is a `Timestamper` too but never counts as yours. Two beans of yours stop the start unless
 one is `@Primary`. `info.datum.timestamp` says `custom`, `server`, `site` or `none`. The named server's client checks the
 token it is given (RFC 3161 section 2.2): it must be over the bytes that were sent, carry the certificate that signed it,
-verify with it, name it, and fall within its validity. One that does not is a `sealing.timestamp` warning and a seal
-without a timestamp, and a `TimestampClientException` where you call `stamp` yourself. A token from a `Timestamper` bean of
-yours is checked when the PDF is verified like any other: the binding does not take its word.
+verify with it, name it, and fall within its validity. It must be signed with RSA (PKCS #1 v1.5), ECDSA (P-256, P-384 or
+P-521) or DSA, over SHA-256, SHA-384 or SHA-512 (SHA-1 is still read): a server that signs another way, with RSASSA-PSS or
+Ed25519 say, costs the timestamp, and the message says that its token is signed in a way this host does not check. A token
+that does not hold is a `sealing.timestamp` warning and a seal without a timestamp, and a `TimestampClientException` where
+you call `stamp` yourself. A token from a `Timestamper` bean of yours is checked when the PDF is verified like any other:
+the binding does not take its word.
 
 **PdfTrustPolicy.** Verification places a signer (and a timestamp authority) as `trusted` when the JDK's PKIX path build
 reaches one of the policy's anchors. The default is `PdfTrustPolicy.standard()`: the anchors of

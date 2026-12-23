@@ -183,7 +183,7 @@ A server host offers the same through its PDF routes: render, fill, sign and ver
 - The certification level.
 - Any timestamp.
 - What followed it, when something did, and whether its certification still holds (`laterRevisions`, `certificationState`).
-- Whether the signer's certificate is trusted: `unknown` for a signature that is not intact, and for a certificate that may not sign documents, such as a web server's.
+- Whether the signer's certificate is trusted: `unknown` for a signature that is not intact, and never `trusted` for a certificate that may not sign documents, such as a web server's, unless you list that certificate itself as an anchor.
 
 The host decides trust from the anchors you configure. For a record certified with `noChanges`, `coversDocument: true` is the check that nothing changed. The report's fields are in [Running the PDF program](/pdf-program#verify).
 

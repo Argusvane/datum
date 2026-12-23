@@ -212,7 +212,7 @@ A refusal reaches your handler as it was raised, and the handler decides whether
 
 ## Verifying a timestamp
 
-A built host checks the token of a [named server](#asking-for-a-timestamp) as it arrives: one that is over other data, or whose signature does not verify, costs a `sealing.timestamp` warning and never goes into the PDF. A token is checked again when the PDF is verified, never taken on trust. The [verify report](/signing#verifying) gives each token's time, its authority, whether it covers the signature, and the token's own signature and signer.
+A built host checks the token of a [named server](#asking-for-a-timestamp) as it arrives: one that is over other data, or whose signature does not verify, costs a `sealing.timestamp` warning and never goes into the PDF. So does one signed in a way the host does not check, such as RSASSA-PSS or Ed25519: name a server that signs with RSA (PKCS #1 v1.5) or ECDSA over SHA-256, SHA-384 or SHA-512. A token is checked again when the PDF is verified, never taken on trust. The [verify report](/signing#verifying) gives each token's time, its authority, whether it covers the signature, and the token's own signature and signer.
 
 - Pass your timestamp authority's certificates as `knownCertificates`, so a token that carries none can still name its signer. `GET /tsa/certificates` serves them for the host's own server. Knowing a certificate is not trusting it.
 - An authority is `trusted` only when its certificate chains to one of the host's trust anchors (`datum.pdf.signing.trust-anchors`), or is one.

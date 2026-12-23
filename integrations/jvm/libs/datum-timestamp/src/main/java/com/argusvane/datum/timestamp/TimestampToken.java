@@ -2,6 +2,7 @@ package com.argusvane.datum.timestamp;
 
 import java.io.ByteArrayInputStream;
 import java.nio.charset.StandardCharsets;
+import java.security.AlgorithmParameters;
 import java.security.GeneralSecurityException;
 import java.security.MessageDigest;
 import java.security.PublicKey;
@@ -9,15 +10,21 @@ import java.security.Signature;
 import java.security.cert.CertificateEncodingException;
 import java.security.cert.CertificateFactory;
 import java.security.cert.X509Certificate;
+import java.security.interfaces.ECPublicKey;
+import java.security.spec.ECGenParameterSpec;
+import java.security.spec.ECParameterSpec;
 import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HexFormat;
 import java.util.List;
 import java.util.Map;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import org.bouncycastle.asn1.ASN1ObjectIdentifier;
+import org.bouncycastle.operator.DefaultAlgorithmNameFinder;
 
 /**
  * An RFC 3161 TimeStampToken, read: what it vouches for, when, and by whom; like the PDF kernel's
@@ -66,6 +73,32 @@ public final class TimestampToken {
             "2.16.840.1.101.3.4.2.2", new Digest("sha384", "SHA-384", "SHA384"),
             "2.16.840.1.101.3.4.2.3", new Digest("sha512", "SHA-512", "SHA512"),
             "1.3.14.3.2.26", new Digest("sha1", "SHA-1", "SHA1"));
+
+    private static final String OID_RSASSA_PSS = "1.2.840.113549.1.1.10";
+
+    /**
+     * The SignerInfo signature algorithms {@link #verifies} checks, each with the digest it names; empty when it names
+     * none and the SignerInfo's digestAlgorithm decides.
+     */
+    private static final Map<String, String> SIGNATURES = Map.ofEntries(
+            Map.entry("1.2.840.113549.1.1.1", ""),
+            Map.entry("1.2.840.113549.1.1.5", "1.3.14.3.2.26"),
+            Map.entry("1.2.840.113549.1.1.11", "2.16.840.1.101.3.4.2.1"),
+            Map.entry("1.2.840.113549.1.1.12", "2.16.840.1.101.3.4.2.2"),
+            Map.entry("1.2.840.113549.1.1.13", "2.16.840.1.101.3.4.2.3"),
+            Map.entry("1.2.840.10045.2.1", ""),
+            Map.entry("1.2.840.10045.4.1", "1.3.14.3.2.26"),
+            Map.entry("1.2.840.10045.4.3.2", "2.16.840.1.101.3.4.2.1"),
+            Map.entry("1.2.840.10045.4.3.3", "2.16.840.1.101.3.4.2.2"),
+            Map.entry("1.2.840.10045.4.3.4", "2.16.840.1.101.3.4.2.3"),
+            Map.entry("1.2.840.10040.4.1", ""),
+            Map.entry("1.2.840.10040.4.3", "1.3.14.3.2.26"),
+            Map.entry("2.16.840.1.101.3.4.3.2", "2.16.840.1.101.3.4.2.1"),
+            Map.entry("2.16.840.1.101.3.4.3.3", "2.16.840.1.101.3.4.2.2"),
+            Map.entry("2.16.840.1.101.3.4.3.4", "2.16.840.1.101.3.4.2.3"));
+
+    /** The curves the JDK's ECDSA verifies over. */
+    private static final List<String> CURVES = List.of("secp256r1", "secp384r1", "secp521r1");
 
     private static final Pattern GENERALIZED_TIME =
             Pattern.compile("^(\\d{4})(\\d{2})(\\d{2})(\\d{2})(\\d{2})(\\d{2})(?:\\.(\\d+))?Z$");
@@ -122,6 +155,7 @@ public final class TimestampToken {
     private final byte[] messageDigest;
     private final String signerDigest;
     private final byte[] signature;
+    private final String uncheckedAlgorithm;
     private final String contentType;
     private final EssCertificate essCertificate;
     private final byte[] nonce;
@@ -141,6 +175,7 @@ public final class TimestampToken {
             byte[] messageDigest,
             String signerDigest,
             byte[] signature,
+            String uncheckedAlgorithm,
             String contentType,
             EssCertificate essCertificate,
             byte[] nonce) {
@@ -158,6 +193,7 @@ public final class TimestampToken {
         this.messageDigest = messageDigest;
         this.signerDigest = signerDigest;
         this.signature = signature;
+        this.uncheckedAlgorithm = uncheckedAlgorithm;
         this.contentType = contentType;
         this.essCertificate = essCertificate;
         this.nonce = nonce;
@@ -368,9 +404,39 @@ public final class TimestampToken {
                 messageDigest,
                 DIGESTS.containsKey(digestOid) ? digestOid : null,
                 Der.contents(der, signatureNode),
+                uncheckedAlgorithm(der, signer.get(next), digestOid),
                 contentType,
                 essCertificate,
                 nonce);
+    }
+
+    /**
+     * The name of the algorithm a SignerInfo is signed with when it is not one checked here; {@code null} when it is, or
+     * when the field cannot be read.
+     */
+    private static String uncheckedAlgorithm(byte[] der, Der.Node signatureAlgorithm, String digestOid) {
+        String signatureOid;
+        try {
+            signatureOid =
+                    Der.readOid(der, Der.children(der, signatureAlgorithm).get(0));
+        } catch (RuntimeException e) {
+            return null;
+        }
+        String named = SIGNATURES.get(signatureOid);
+        if (named == null) {
+            return signatureOid.equals(OID_RSASSA_PSS) ? "RSASSA-PSS" : algorithmName(signatureOid);
+        }
+        if (!DIGESTS.containsKey(digestOid)) {
+            return algorithmName(digestOid);
+        }
+        return named.isEmpty() || named.equals(digestOid)
+                ? null
+                : algorithmName(signatureOid) + " with a " + algorithmName(digestOid) + " digest";
+    }
+
+    /** An algorithm's usual name, or its object identifier. */
+    private static String algorithmName(String oid) {
+        return new DefaultAlgorithmNameFinder().getAlgorithmName(new ASN1ObjectIdentifier(oid));
     }
 
     /**
@@ -485,7 +551,8 @@ public final class TimestampToken {
 
     /**
      * The certificate whose key signed the token, among its own certificates and the ones given; {@code null}
-     * when none of them did, or the signed attributes do not hold.
+     * when none of them did, or the signed attributes do not hold. The one its signingCertificate(V2) attribute names is
+     * tried first: several certificates may share the key, a renewed one beside the old.
      *
      * @param candidates more certificates to try: the host's own timestamp server's
      */
@@ -499,6 +566,7 @@ public final class TimestampToken {
         }
         List<X509Certificate> all = new ArrayList<>(certificates);
         all.addAll(candidates);
+        all.sort(Comparator.comparing(certificate -> !names(certificate)));
         for (X509Certificate certificate : all) {
             if (verifies(certificate.getPublicKey(), digest)) {
                 return certificate;
@@ -548,6 +616,41 @@ public final class TimestampToken {
             problem = null;
         }
         return new Verification(covers, signer, problem);
+    }
+
+    /**
+     * What the token is signed with when that is not checked here, for a message: an algorithm, or an elliptic curve the JDK
+     * does not verify over. {@code null} when it is signed in a way that is checked, so a signature no certificate verifies
+     * does not hold.
+     */
+    String uncheckedAlgorithm() {
+        if (uncheckedAlgorithm != null) {
+            return uncheckedAlgorithm;
+        }
+        return certificates.stream().filter(this::names).anyMatch(TimestampToken::onAnotherCurve)
+                ? "ECDSA on a curve other than P-256, P-384 and P-521"
+                : null;
+    }
+
+    private static boolean onAnotherCurve(X509Certificate certificate) {
+        if (!(certificate.getPublicKey() instanceof ECPublicKey key)) {
+            return false;
+        }
+        try {
+            for (String curve : CURVES) {
+                AlgorithmParameters parameters = AlgorithmParameters.getInstance("EC");
+                parameters.init(new ECGenParameterSpec(curve));
+                if (parameters
+                        .getParameterSpec(ECParameterSpec.class)
+                        .getCurve()
+                        .equals(key.getParams().getCurve())) {
+                    return false;
+                }
+            }
+            return true;
+        } catch (GeneralSecurityException e) {
+            return false;
+        }
     }
 
     /** Whether the token's signingCertificate(V2) attribute names a certificate. */

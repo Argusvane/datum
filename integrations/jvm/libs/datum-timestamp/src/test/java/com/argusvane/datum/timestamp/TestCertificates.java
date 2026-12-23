@@ -10,23 +10,40 @@ import java.security.cert.CertificateFactory;
 import java.security.cert.X509Certificate;
 import java.security.spec.ECGenParameterSpec;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.Date;
 import java.util.HexFormat;
 import java.util.List;
 import org.bouncycastle.asn1.ASN1ObjectIdentifier;
 import org.bouncycastle.asn1.DERUTF8String;
+import org.bouncycastle.asn1.nist.NISTObjectIdentifiers;
 import org.bouncycastle.asn1.x500.AttributeTypeAndValue;
 import org.bouncycastle.asn1.x500.X500Name;
 import org.bouncycastle.asn1.x500.X500NameBuilder;
 import org.bouncycastle.asn1.x500.style.BCStyle;
+import org.bouncycastle.asn1.x509.AlgorithmIdentifier;
 import org.bouncycastle.asn1.x509.BasicConstraints;
 import org.bouncycastle.asn1.x509.ExtendedKeyUsage;
 import org.bouncycastle.asn1.x509.Extension;
 import org.bouncycastle.asn1.x509.KeyPurposeId;
 import org.bouncycastle.asn1.x509.KeyUsage;
+import org.bouncycastle.asn1.x509.SubjectPublicKeyInfo;
 import org.bouncycastle.cert.X509CertificateHolder;
+import org.bouncycastle.cert.X509v3CertificateBuilder;
 import org.bouncycastle.cert.jcajce.JcaX509v3CertificateBuilder;
+import org.bouncycastle.cms.SignerInfoGeneratorBuilder;
+import org.bouncycastle.cms.jcajce.JcaSimpleSignerInfoVerifierBuilder;
+import org.bouncycastle.jce.provider.BouncyCastleProvider;
+import org.bouncycastle.operator.ContentSigner;
+import org.bouncycastle.operator.DigestCalculatorProvider;
 import org.bouncycastle.operator.jcajce.JcaContentSignerBuilder;
+import org.bouncycastle.operator.jcajce.JcaDigestCalculatorProviderBuilder;
+import org.bouncycastle.tsp.TSPAlgorithms;
+import org.bouncycastle.tsp.TimeStampRequest;
+import org.bouncycastle.tsp.TimeStampResponse;
+import org.bouncycastle.tsp.TimeStampResponseGenerator;
+import org.bouncycastle.tsp.TimeStampTokenGenerator;
+import org.bouncycastle.util.CollectionStore;
 
 /**
  * Certificates made in the tests, where the committed openssl fixtures cannot show a case: a three-certificate RSA
@@ -116,6 +133,58 @@ final class TestCertificates {
         return new TsaKey(
                 keys.getPrivate(),
                 List.of(resign(HexFormat.of().parseHex(hex.replace(sorted, swapped)), keys.getPrivate())));
+    }
+
+    /**
+     * A granted reply over the data as another vendor's server would make it: a new self-signed timestamp key, signed by
+     * Bouncy Castle, which also checks the token is genuine.
+     *
+     * @param key {@code RSA}, {@code Ed25519} or a curve's name
+     * @param algorithm how the token is signed
+     * @param twinFirst whether the token carries, ahead of the certificate it names, another over the same key
+     */
+    static byte[] foreignReply(String key, String algorithm, byte[] data, boolean twinFirst) throws Exception {
+        BouncyCastleProvider provider = new BouncyCastleProvider();
+        boolean curve = !key.equals("RSA") && !key.equals("Ed25519");
+        KeyPairGenerator generator = KeyPairGenerator.getInstance(curve ? "EC" : key, provider);
+        if (curve) {
+            generator.initialize(new ECGenParameterSpec(key));
+        } else if (key.equals("RSA")) {
+            generator.initialize(2048);
+        }
+        KeyPair keys = generator.generateKeyPair();
+        ContentSigner signer =
+                new JcaContentSignerBuilder(algorithm).setProvider(provider).build(keys.getPrivate());
+        List<X509CertificateHolder> certificates = new ArrayList<>();
+        // The certificates are a DER SET, sorted: the lower serial number comes first.
+        for (long serial : twinFirst ? new long[] {10, 20} : new long[] {20}) {
+            X500Name name = new X500Name("CN=Another vendor TSA,O=Datum tests");
+            X509v3CertificateBuilder builder = new X509v3CertificateBuilder(
+                    name,
+                    BigInteger.valueOf(serial),
+                    Date.from(NOT_BEFORE),
+                    Date.from(NOT_AFTER),
+                    name,
+                    SubjectPublicKeyInfo.getInstance(keys.getPublic().getEncoded()));
+            builder.addExtension(
+                    Extension.extendedKeyUsage, true, new ExtendedKeyUsage(KeyPurposeId.id_kp_timeStamping));
+            certificates.add(builder.build(signer));
+        }
+        X509CertificateHolder named = certificates.get(certificates.size() - 1);
+        DigestCalculatorProvider digests =
+                new JcaDigestCalculatorProviderBuilder().setProvider(provider).build();
+        TimeStampTokenGenerator tokens = new TimeStampTokenGenerator(
+                new SignerInfoGeneratorBuilder(digests).build(signer, named),
+                digests.get(new AlgorithmIdentifier(NISTObjectIdentifiers.id_sha256)),
+                new ASN1ObjectIdentifier("1.2.3.4"));
+        tokens.addCertificates(new CollectionStore<>(certificates));
+        TimeStampResponse reply = new TimeStampResponseGenerator(tokens, TSPAlgorithms.ALLOWED)
+                .generate(new TimeStampRequest(TimestampQuery.forData(data)), BigInteger.TEN, new Date());
+        reply.getTimeStampToken()
+                .validate(new JcaSimpleSignerInfoVerifierBuilder()
+                        .setProvider(provider)
+                        .build(named));
+        return reply.getEncoded();
     }
 
     private static int unique(String hex, String pattern) {

@@ -29,8 +29,9 @@ import org.bouncycastle.asn1.tsp.TimeStampResp;
  * with a PKIStatus of granted (0) or granted with modifications (1); anything else is a
  * {@link TimestampClientException} whose message names the server and the problem. {@link #stamp} also checks the token
  * it was given: it vouches for the bytes sent, its signature verifies with a certificate it carries, and it names that
- * certificate ({@link TimestampToken#verifyOver}). Whether that certificate is to be trusted is for whoever reads the
- * token.
+ * certificate ({@link TimestampToken#verifyOver}). A token signed in a way {@link TimestampToken} does not check
+ * (RSASSA-PSS, Ed25519) is refused too, with a message that says so. Whether that certificate is to be trusted is for
+ * whoever reads the token.
  *
  * <p>The HTTP client is the transport's: the default {@link JdkTsaTransport} sends plain HTTP/1.1,
  * follows no redirect and bounds the whole exchange, headers and body, by the
@@ -155,6 +156,8 @@ public final class TimestampClient implements Timestamper {
     /**
      * A URL as a message may name it: without the user-info before its host, which may hold a password. Text that is no URL
      * with a host loses everything between its scheme and its last {@code @}, since any of it may be a credential.
+     * User-info is what a URL reads as such: a bare {@code /}, {@code ?} or {@code #} in a password must be percent-encoded,
+     * or it ends the host and the rest reads as a path, a query or a fragment.
      */
     public static String withoutUserInfo(String url) {
         int at = url.lastIndexOf('@');
@@ -222,13 +225,20 @@ public final class TimestampClient implements Timestamper {
         }
         return switch (problem) {
             case IMPRINT -> "it granted a timestamp over other data than was sent";
-            case SIGNATURE ->
-                token.certificates().isEmpty()
-                        ? "its token carries no certificate to check its signature with, though the request asked for it"
-                        : "its token's signature does not verify";
+            case SIGNATURE -> signatureProblemOf(token);
             case BINDING -> "its token does not name the certificate that signed it";
             case TIME -> "its token's time is outside the validity of the certificate that signed it";
         };
+    }
+
+    private static String signatureProblemOf(TimestampToken token) {
+        if (token.certificates().isEmpty()) {
+            return "its token carries no certificate to check its signature with, though the request asked for it";
+        }
+        String unchecked = token.uncheckedAlgorithm();
+        return unchecked == null
+                ? "its token's signature does not verify"
+                : "its token is signed in a way this host does not check (" + unchecked + ")";
     }
 
     /**

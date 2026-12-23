@@ -333,6 +333,46 @@ class TimestampClientTest {
         }
     }
 
+    /**
+     * A server may sign in a way {@link TimestampToken} does not check. Its token is refused, and the message says why:
+     * its signature is not called wrong.
+     */
+    @Test
+    void aGenuineTokenSignedInAWayNotCheckedIsRefusedByThatName() throws Exception {
+        for (String[] signed : new String[][] {
+            {"RSA", "SHA256withRSAandMGF1", "RSASSA-PSS"},
+            {"Ed25519", "Ed25519", "ED25519"},
+            {"RSA", "SHA3-256withRSA", "SHA3-256WITHRSA"},
+            {"brainpoolP256r1", "SHA256withECDSA", "ECDSA on a curve other than P-256, P-384 and P-521"},
+        }) {
+            byte[] reply = TestCertificates.foreignReply(signed[0], signed[1], DATA, false);
+            assertThatThrownBy(() -> answering(query -> reply).stamp(DATA, "sealing"))
+                    .as(signed[1])
+                    .isInstanceOf(TimestampClientException.class)
+                    .hasMessage("No timestamp from https://tsa.example/stamp: its token is signed in a way this host "
+                            + "does not check (" + signed[2] + ").");
+        }
+        for (String[] signed : new String[][] {{"RSA", "SHA512withRSA"}, {"secp384r1", "SHA384withECDSA"}}) {
+            byte[] reply = TestCertificates.foreignReply(signed[0], signed[1], DATA, false);
+            assertThat(answering(query -> reply).stamp(DATA, "sealing"))
+                    .as(signed[1])
+                    .isEqualTo(reply);
+        }
+    }
+
+    /** A renewed certificate over the same key may be carried ahead of the one the token names. */
+    @Test
+    void theCertificateTheTokenNamesIsItsSignerWhereverItIsCarried() throws Exception {
+        byte[] reply = TestCertificates.foreignReply("RSA", "SHA256withRSA", DATA, true);
+        TimestampToken token = TimestampToken.fromResponse(reply);
+        assertThat(token.certificates()).hasSize(2);
+        assertThat(token.names(token.certificates().get(0))).isFalse();
+        assertThat(token.verifyOver(DATA, List.of()))
+                .isEqualTo(new TimestampToken.Verification(
+                        true, token.certificates().get(1), null));
+        assertThat(answering(query -> reply).stamp(DATA, "sealing")).isEqualTo(reply);
+    }
+
     @Test
     void aGrantedReplyWithNoReadableTokenOrNoCertificateIsNoToken() {
         assertThatThrownBy(() ->
