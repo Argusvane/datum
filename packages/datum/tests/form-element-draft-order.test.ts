@@ -296,6 +296,9 @@ describe("draft writes in order", () => {
     await vi.advanceTimersByTimeAsync(100);
     expect(store.log).toEqual([]);
     window.dispatchEvent(new Event("pagehide"));
+    // At once: no timer runs in a page that is gone.
+    await vi.advanceTimersByTimeAsync(0);
+    expect(store.log).toEqual(["start one"]);
     await vi.advanceTimersByTimeAsync(5000);
     expect(store.log).toEqual(["start one", "done one"]);
     expect(stored(store)).toBe("one");
@@ -341,6 +344,8 @@ describe("draft writes in order", () => {
     const { form } = await mount(store);
     form.runtime!.setValue("name", "one");
     window.dispatchEvent(new Event("pagehide"));
+    await vi.advanceTimersByTimeAsync(0);
+    expect(store.log).toEqual(["start one"]);
     await vi.advanceTimersByTimeAsync(1000);
     await typed(form, "two");
     await vi.advanceTimersByTimeAsync(1000);
