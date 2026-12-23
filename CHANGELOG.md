@@ -145,9 +145,36 @@ release across npm, Maven Central and PyPI. 0.1.0, 0.2.0, 0.3.0, 0.4.0 and 0.5.0
 - PDFs: a choice named `toString` prints its own options in a form that also has a choice from a data source.
 - Builder: the properties panel says what draws a component you have just added ("Drawn by …") when the one selected
   before it was of the same type. The line was missing until the panel was next redrawn.
+- `@argusvane/datum-submissions`: most genuine PDF signatures that could not be checked are no longer called invalid.
+  Signatures by a P-521 key are checked. These are now `unverifiable`, with the reason: one over a SHA-384 or SHA-512
+  digest, one with an algorithm this verifier does not know, one read where there is no WebCrypto (a page served over
+  plain http), one that carries no signer certificate, and one Datum cannot read at all (its signer named by key
+  identifier, no signed attributes, damaged, or prepared and never completed). `checks.digestMatches` and
+  `checks.certificateMatches` are `undefined` when they were not checked. A PDF signed over SHA-384 or SHA-512 and
+  changed afterwards is still `invalid`, unless its signature value cannot be checked either. A genuine signature over
+  a hash as long as one of the SHA-2 hashes, such as SHA3-256 or SHA-512/256, can still read `invalid`, because Datum
+  takes it for that one, and so does a document timestamp (`ETSI.RFC3161`).
+- `@argusvane/datum-submissions`: a timestamp signed with SHA-384 or SHA-512 is checked with that hash
+  (`checks.timestampVerified`). It was always reported as not holding. As with a SHA-256 timestamp, its time is now used
+  as the signing time whoever the timestamp authority is, listed or not. So a PDF signed after its certificate expired
+  can go from `invalid` to `valid` when it carries such a timestamp from before the expiry, and one whose timestamp is
+  from after the expiry can go from `valid` to `invalid`.
+- `@argusvane/datum-submissions`: a PDF whose signing time is not a real date is judged by whether the certificate is
+  valid now, as one without a signing time is. The certificate's dates were not looked at, so an expired one could read
+  `valid`.
+- Engine: `verifyWithWebCrypto` also checks P-521 keys and SHA-384 and SHA-512 signatures, and takes a
+  `digestAlgorithm` for a signature algorithm that names no hash. `false` now means only that the value does not verify:
+  it throws when it cannot check (no WebCrypto, no signer, an unknown algorithm or curve), where it answered `false`, so
+  a host that calls it catches that. Its answers for the P-256, P-384 and RSA signatures over SHA-256 it already checked
+  are the same.
 
 ### Security
 
+- `@argusvane/datum-submissions`: a PDF signature is trusted only when the signer's own certificate is this server's or
+  one you list in `trustedCertificates`. Any trusted certificate the file merely carried was enough, so a signature made
+  with a stranger's key read `valid` and `trusted` once the server's public certificate was put beside it. If you listed
+  an issuer's certificate, the signatures of those it issued certificates to are no longer trusted and read
+  `unverifiable`: list each signer's certificate instead.
 - Spring Boot and FastAPI check a design system's or a plugin's field (a `gcds-date`, a `gcds-checkbox`) as the field
   it is based on. Both left the form's `kinds` map out of the check, so any answer to such a field was accepted: an
   unticked required box, a date that is no date, a number out of range. Submissions these hosts wrongly accepted

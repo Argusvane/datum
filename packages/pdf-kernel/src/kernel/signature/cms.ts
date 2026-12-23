@@ -244,7 +244,7 @@ export interface ParsedCms {
   commitment?: { typeOid: string; statement?: string };
 }
 
-function attributesOf(bytes: Uint8Array, set: Tlv): Map<string, Tlv> {
+export function attributesOf(bytes: Uint8Array, set: Tlv): Map<string, Tlv> {
   const out = new Map<string, Tlv>();
   for (const attr of children(bytes, set, 4)) {
     const [type, values] = children(bytes, expect(attr, TAG.sequence, "an attribute"), 5);
@@ -476,7 +476,7 @@ function accuracyOf(tst: Uint8Array, node: Tlv): NonNullable<ParsedTimestamp["ac
  * `ESSCertIDv2 ::= SEQUENCE { hashAlgorithm DEFAULT sha256, certHash OCTET STRING, issuerSerial OPTIONAL }`
  * and an ESSCertID has no algorithm (SHA-1). RFC 2634 §5.4: the first one names the signer.
  */
-function essCertIdOf(bytes: Uint8Array, value: Tlv, v2: boolean): ParsedTimestampSigner["essCertId"] {
+export function essCertIdOf(bytes: Uint8Array, value: Tlv, v2: boolean): ParsedTimestampSigner["essCertId"] {
   try {
     const certs = children(bytes, expect(value, TAG.sequence, "a SigningCertificate"), 7)[0];
     const first = certs ? children(bytes, expect(certs, TAG.sequence, "an ESSCertID list"), 8)[0] : undefined;

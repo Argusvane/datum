@@ -122,7 +122,10 @@ export interface SubmissionServiceDeps {
    * than one, or keeps records past a restart, hands in a store over its database.
    */
   signatureUses?: SignatureUseStore;
-  /** Certificates this server trusts on PDFs beside its own, DER base64. */
+  /**
+   * Signers' certificates this server trusts on PDFs beside its own, DER base64. Each vouches for the
+   * signatures made with its own key: listing an issuer does not make the certificates it issued trusted.
+   */
   trustedCertificates?: readonly string[];
   /**
    * The server's own checks: hooks that need what only the server holds — its

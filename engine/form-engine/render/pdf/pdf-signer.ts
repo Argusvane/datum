@@ -59,42 +59,80 @@ export function createWebCryptoPdfSigner(options: WebCryptoPdfSignerOptions): Pd
   };
 }
 
-/** Verifies a signature the kernel reported, with WebCrypto, from the signer's SPKI the report carries. */
+const SHA256 = "2.16.840.1.101.3.4.2.1";
+
+/** The digests a signature is checked with, by dotted OID. */
+const DIGESTS: ReadonlyMap<string, string> = new Map([
+  [SHA256, "SHA-256"],
+  ["2.16.840.1.101.3.4.2.2", "SHA-384"],
+  ["2.16.840.1.101.3.4.2.3", "SHA-512"]
+]);
+
+/** The signature algorithms checked, by dotted OID; one without a hash takes the SignerInfo's digest algorithm. */
+const SIGNATURE_ALGORITHMS: ReadonlyMap<string, { name: "RSASSA-PKCS1-v1_5" | "ECDSA"; hash?: string }> = new Map([
+  ["1.2.840.113549.1.1.1", { name: "RSASSA-PKCS1-v1_5" }],
+  ["1.2.840.113549.1.1.11", { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" }],
+  ["1.2.840.113549.1.1.12", { name: "RSASSA-PKCS1-v1_5", hash: "SHA-384" }],
+  ["1.2.840.113549.1.1.13", { name: "RSASSA-PKCS1-v1_5", hash: "SHA-512" }],
+  ["1.2.840.10045.2.1", { name: "ECDSA" }],
+  ["1.2.840.10045.4.3.2", { name: "ECDSA", hash: "SHA-256" }],
+  ["1.2.840.10045.4.3.3", { name: "ECDSA", hash: "SHA-384" }],
+  ["1.2.840.10045.4.3.4", { name: "ECDSA", hash: "SHA-512" }]
+]);
+
+/**
+ * Verifies a signature the kernel reported, with WebCrypto, from the signer's SPKI the report
+ * carries: RSA PKCS#1 v1.5, or ECDSA on P-256, P-384 or P-521, over SHA-256, SHA-384 or SHA-512.
+ * `false` says the value was checked and does not verify. A signature that cannot be checked (no
+ * WebCrypto, no signer, another algorithm, or a curve this WebCrypto lacks) throws.
+ */
 export async function verifyWithWebCrypto(
   report: {
     toBeVerified: string;
     signature: string;
     signatureP1363?: string;
     signatureAlgorithm: string;
+    /**
+     * The SignerInfo's digest algorithm, dotted OID: the hash of a signature algorithm that names
+     * none (`rsaEncryption`, `id-ecPublicKey`). Default: SHA-256.
+     */
+    digestAlgorithm?: string;
     signer: { publicKey: string } | null;
   },
   subtle: SubtleCrypto | undefined = (globalThis as { crypto?: { subtle?: SubtleCrypto } }).crypto?.subtle
 ): Promise<boolean> {
-  if (!subtle || !report.signer) {
-    return false;
+  if (!subtle) {
+    throw new Error("WebCrypto is not available here; the signature was not checked");
+  }
+  if (!report.signer) {
+    throw new Error("The signature names no signer certificate; it was not checked");
+  }
+  const algorithm = SIGNATURE_ALGORITHMS.get(report.signatureAlgorithm);
+  const hash = algorithm?.hash ?? DIGESTS.get(report.digestAlgorithm ?? SHA256);
+  if (!algorithm || !hash) {
+    throw new Error(
+      `The signature algorithm ${report.signatureAlgorithm || "?"} (digest ${report.digestAlgorithm || "?"}) is not checked here`
+    );
   }
   const spki = base64ToBytes(report.signer.publicKey) as BufferSource;
   const data = base64ToBytes(report.toBeVerified) as BufferSource;
-  if (report.signatureAlgorithm === "1.2.840.113549.1.1.11" || report.signatureAlgorithm === "1.2.840.113549.1.1.1") {
-    const key = await subtle.importKey("spki", spki, { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" }, false, ["verify"]);
-    return subtle.verify({ name: "RSASSA-PKCS1-v1_5" }, key, base64ToBytes(report.signature) as BufferSource, data);
+  if (algorithm.name === "RSASSA-PKCS1-v1_5") {
+    const key = await subtle.importKey("spki", spki, { name: algorithm.name, hash }, false, ["verify"]);
+    return subtle.verify({ name: algorithm.name }, key, base64ToBytes(report.signature) as BufferSource, data);
   }
-  if (report.signatureP1363) {
-    for (const namedCurve of ["P-256", "P-384"] as const) {
-      try {
-        const key = await subtle.importKey("spki", spki, { name: "ECDSA", namedCurve }, false, ["verify"]);
-        return await subtle.verify(
-          { name: "ECDSA", hash: "SHA-256" },
-          key,
-          base64ToBytes(report.signatureP1363) as BufferSource,
-          data
-        );
-      } catch {
-        // the other curve
-      }
+  for (const namedCurve of ["P-256", "P-384", "P-521"]) {
+    let key: CryptoKey;
+    try {
+      key = await subtle.importKey("spki", spki, { name: algorithm.name, namedCurve }, false, ["verify"]);
+    } catch {
+      continue; // the key is on another curve
     }
+    // On a curve known here, a value the kernel could not read as `r‖s` is no signature of this key's.
+    return report.signatureP1363
+      ? subtle.verify({ name: algorithm.name, hash }, key, base64ToBytes(report.signatureP1363) as BufferSource, data)
+      : false;
   }
-  return false;
+  throw new Error("The signer's key is on a curve this WebCrypto does not have; the signature was not checked");
 }
 
 /** A timestamper that POSTs the kernel's request to an RFC 3161 authority over HTTP. */

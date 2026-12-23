@@ -91,7 +91,16 @@ it("keeps a submission only when the sandbox accepts it", async () => {
   one side of it) answers an empty last page. A `SubmissionStore` of your own keeps to the same.
 - `inspectRecord(id)` / `inspectDocument({ kind: "json" | "pdf" })` — every signature, check by
   check: WebAuthn checks on an envelope, structure / digest / certificate / signature value /
-  validity / trust / timestamp on a PDF; `unverifiable` apart from `invalid`.
+  validity / trust / timestamp on a PDF; `unverifiable` apart from `invalid`. A PDF signature is
+  `trusted` when the signer's own certificate is this server's or one of `trustedCertificates`; the
+  other certificates it carries lend it nothing, and listing an issuer does not make the
+  certificates it issued trusted. What cannot be checked here is `unverifiable`: a signature that
+  cannot be read, a document digest other than SHA-256, a signature algorithm or curve this verifier
+  or its WebCrypto does not have, or no WebCrypto at all (a page served over plain http). Two kinds of
+  genuine signature still read `invalid`: one over a hash as long as a SHA-2 one that is taken for it
+  (SHA3, SHA-512/256), and a document timestamp (`ETSI.RFC3161`). A timestamp's time is used as the
+  signing time when `checks.timestampVerified` is `true`, which does not say that you trust its
+  authority.
 - `aggregate(key, spec)` / `exportRecords(key, "csv" | "json")` — counts per day, choices,
   numbers, completion, locale / version / source.
   A field of a data grid or a repeating section is one CSV column named by where its rows are kept

@@ -26,6 +26,7 @@ export {
   type PreparedSignature
 } from "./kernel/signature/sign.js";
 export { verifySignatures, type VerifiedSignatures } from "./kernel/signature/verify.js";
+export { signedDigestsOf, type SignedDigests } from "./kernel/signature/signed-digests.js";
 export { parseCertificate, type ParsedCertificate } from "./kernel/signature/x509.js";
 export {
   ecdsaSignatureToDer,
