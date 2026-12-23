@@ -39,7 +39,8 @@ import tools.jackson.databind.node.ObjectNode;
  * signature value itself is checked here with {@code java.security} over the signed attributes and the signer's key
  * ({@link #checkValue}); the signer is placed ({@link #trust}): this server's certificate (now, or a retired one), one
  * that chains to a trust anchor (PKIX, under the {@link PdfTrustPolicy}: its anchors, revocation checking and validation
- * time), a self-signed one, or unknown.
+ * time) and may sign documents ({@link DocumentSignerRules}), a self-signed one, or unknown. A signature that is not
+ * intact vouches for no one: its signer is unknown.
  *
  * <p>A timestamp is never taken on its word: rather than verify the TSA's signature from the pieces the program
  * reports (the signed attributes and the value), the token itself (the report's {@code token}) is read again with datum-timestamp's {@link TimestampToken} and checked as a whole by
@@ -293,7 +294,7 @@ public class PdfVerifier {
                 : null;
         boolean intact = digest && binding && "valid".equals(value.state());
         Instant at = chainTime(timestamp, timestampNode);
-        String standing = certificate == null ? "unknown" : trust(certificate, carried, at);
+        String standing = certificate == null || !intact ? "unknown" : trust(certificate, carried, at);
         // The time is the claim "a chain to an anchor held at this instant", so it is written only when one did:
         // a site signer, a self-signed or an unknown one had no chain judged, and a time there would be a false claim
         // (and
@@ -638,7 +639,11 @@ public class PdfVerifier {
         return trust(certificate, carried, trust.clock().instant());
     }
 
-    /** Where a signer's certificate stands, a chain to an anchor judged at the time given (the policy's). */
+    /**
+     * Where a signer's certificate stands, a chain to an anchor judged at the time given (the policy's). A certificate that
+     * chains to an anchor is trusted only when it may sign documents ({@link DocumentSignerRules}); one that is itself an
+     * anchor was named for what it is, so no usage is asked of it.
+     */
     String trust(X509Certificate certificate, List<X509Certificate> carried, Instant at) {
         String fingerprint = Certificates.fingerprint(certificate);
         for (X509Certificate current : nonNull(trust.siteSigners().get())) {
@@ -651,7 +656,8 @@ public class PdfVerifier {
                 return "site_retired";
             }
         }
-        if (chainsToAnchor(certificate, carried, at)) {
+        if (chainsToAnchor(certificate, carried, at)
+                && (isAnchor(certificate) || DocumentSignerRules.maySignDocuments(certificate))) {
             return "trusted";
         }
         return Certificates.selfSigned(certificate) ? "self_signed" : "unknown";
@@ -663,7 +669,8 @@ public class PdfVerifier {
     }
 
     /**
-     * Whether a certificate chains to a trust anchor, for any purpose: a PKIX path build from the carried certificates (and the policy's stores) to one of
+     * Whether a certificate chains to a trust anchor, for any purpose (what its key usages allow is the caller's to ask: a
+     * signer's and a timestamp authority's differ): a PKIX path build from the carried certificates (and the policy's stores) to one of
      * the policy's anchors, signatures, validity at the time given and CA constraints checked. Revocation is checked when
      * the policy asks, by the JDK's {@link PKIXRevocationChecker} as the policy sets it up (the standard policy checks
      * none). An anchor that is the certificate itself holds while the certificate is valid at that time (an
@@ -675,12 +682,10 @@ public class PdfVerifier {
         if (anchors.isEmpty()) {
             return false;
         }
-        String fingerprint = Certificates.fingerprint(certificate);
-        for (X509Certificate anchor : anchors) {
-            if (Certificates.fingerprint(anchor).equals(fingerprint)) {
-                return Certificates.validAt(certificate, at);
-            }
+        if (isAnchor(certificate)) {
+            return Certificates.validAt(certificate, at);
         }
+        String fingerprint = Certificates.fingerprint(certificate);
         try {
             Set<TrustAnchor> trusted = new HashSet<>();
             for (X509Certificate anchor : anchors) {
@@ -717,6 +722,13 @@ public class PdfVerifier {
         } catch (GeneralSecurityException | RuntimeException e) {
             return false;
         }
+    }
+
+    /** Whether a certificate is itself one of the policy's anchors: the whole certificate, never its name or key alone. */
+    private boolean isAnchor(X509Certificate certificate) {
+        String fingerprint = Certificates.fingerprint(certificate);
+        return anchors().stream()
+                .anyMatch(anchor -> Certificates.fingerprint(anchor).equals(fingerprint));
     }
 
     /** Certificates a report carries, read; the ones that do not read are skipped. */

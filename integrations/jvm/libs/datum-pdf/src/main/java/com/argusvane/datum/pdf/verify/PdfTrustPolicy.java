@@ -13,7 +13,8 @@ import java.util.Set;
  * chain must reach, whether the chain is checked for revocation, and at what time it must hold.
  *
  * <p>The chain itself is always the JDK's PKIX path build ({@code CertPathBuilder "PKIX"}: signatures, validity, CA
- * constraints). The policy chooses only the inputs the JDK exposes for it:
+ * constraints), and a signer whose certificate may not sign documents by its own key usage or extended key usage is not
+ * trusted whatever its chain reaches. The policy chooses only the inputs the JDK exposes for the build:
  * <ul>
  *   <li>{@link #anchors} the trust anchors; by default the configured ones ({@link PdfTrust#anchors()},
  *       {@code datum.pdf.signing.trust-anchors});</li>

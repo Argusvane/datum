@@ -29,10 +29,13 @@ import java.time.ZoneOffset;
 import java.util.Base64;
 import java.util.Date;
 import java.util.List;
+import org.bouncycastle.asn1.ASN1ObjectIdentifier;
 import org.bouncycastle.asn1.x500.X500Name;
 import org.bouncycastle.asn1.x509.BasicConstraints;
 import org.bouncycastle.asn1.x509.CRLReason;
+import org.bouncycastle.asn1.x509.ExtendedKeyUsage;
 import org.bouncycastle.asn1.x509.Extension;
+import org.bouncycastle.asn1.x509.KeyPurposeId;
 import org.bouncycastle.asn1.x509.KeyUsage;
 import org.bouncycastle.cert.X509v2CRLBuilder;
 import org.bouncycastle.cert.jcajce.JcaX509CRLConverter;
@@ -262,6 +265,110 @@ class PdfTrustPolicyTest {
         ObjectNode other = timestamped(EXPIRED);
         ((ObjectNode) other.get("timestamp")).put("coversSignature", false);
         assertThat(anchoredBoth.signature(other).trust()).isEqualTo("unknown");
+    }
+
+    // -------------------------------------------------------------------------------------------- what a signer's
+    // certificate may do
+
+    /** A certificate of the CA with the extensions given: no key usage for zero, no extended key usage for none. */
+    private static Issued issued(KeyPair keys, int keyUsage, KeyPurposeId... purposes) throws Exception {
+        JcaX509v3CertificateBuilder builder = new JcaX509v3CertificateBuilder(
+                new X500Name(CA.certificate().getSubjectX500Principal().getName()),
+                BigInteger.valueOf(System.nanoTime()),
+                Date.from(Instant.parse("2024-01-01T00:00:00Z")),
+                Date.from(Instant.parse("2044-01-01T00:00:00Z")),
+                new X500Name("CN=www.example.org"),
+                keys.getPublic());
+        if (keyUsage != 0) {
+            builder.addExtension(Extension.keyUsage, true, new KeyUsage(keyUsage));
+        }
+        if (purposes.length > 0) {
+            builder.addExtension(Extension.extendedKeyUsage, true, new ExtendedKeyUsage(purposes));
+        }
+        return new Issued(
+                keys,
+                new JcaX509CertificateConverter()
+                        .getCertificate(builder.build(new JcaContentSignerBuilder("SHA256withRSA")
+                                .build(CA.keys().getPrivate()))));
+    }
+
+    private static final KeyPurposeId DOCUMENT_SIGNING =
+            KeyPurposeId.getInstance(new ASN1ObjectIdentifier("1.3.6.1.5.5.7.3.36"));
+
+    /** The purposes and usages FastAPI's trust policy accepts, and no other: a chain to an anchor is not enough. */
+    @Test
+    void aCertificateThatMayNotSignDocumentsIsNoTrustedSignerThoughItChainsToAnAnchor() throws Exception {
+        PdfVerifier standard = verifier(anchored(CA.certificate()), PdfTrustPolicy.standard());
+        KeyPair keys = rsa();
+        List<Issued> refused = List.of(
+                issued(keys, KeyUsage.keyEncipherment, KeyPurposeId.id_kp_serverAuth),
+                issued(keys, KeyUsage.digitalSignature, KeyPurposeId.id_kp_serverAuth, KeyPurposeId.id_kp_clientAuth),
+                issued(keys, KeyUsage.digitalSignature, KeyPurposeId.id_kp_timeStamping),
+                issued(keys, KeyUsage.digitalSignature, KeyPurposeId.anyExtendedKeyUsage),
+                issued(keys, 0, KeyPurposeId.id_kp_serverAuth),
+                issued(keys, KeyUsage.keyEncipherment, DOCUMENT_SIGNING),
+                issued(keys, KeyUsage.keyAgreement | KeyUsage.dataEncipherment));
+        for (Issued signer : refused) {
+            SignatureVerdict verdict = standard.signature(report(signer));
+            assertThat(verdict.intact()).as("the signature itself holds").isTrue();
+            assertThat(verdict.trust())
+                    .as(String.valueOf(signer.certificate().getExtendedKeyUsage()))
+                    .isEqualTo("unknown");
+            assertThat(verdict.trustedAt()).isNull();
+        }
+        List<Issued> accepted = List.of(
+                issued(keys, KeyUsage.digitalSignature, DOCUMENT_SIGNING),
+                issued(keys, KeyUsage.nonRepudiation, KeyPurposeId.id_kp_emailProtection),
+                issued(keys, 0, KeyPurposeId.id_kp_serverAuth, KeyPurposeId.id_kp_emailProtection),
+                issued(keys, KeyUsage.digitalSignature | KeyUsage.keyEncipherment),
+                issued(keys, 0));
+        for (Issued signer : accepted) {
+            assertThat(standard.signature(report(signer)).trust())
+                    .as(String.valueOf(signer.certificate().getExtendedKeyUsage()))
+                    .isEqualTo("trusted");
+        }
+    }
+
+    /** An anchor was named for what it is, whatever its usages say; a certificate with only its name and key was not. */
+    @Test
+    void aCertificateThatIsItselfAnAnchorIsTrustedWhateverItsUsagesSay() throws Exception {
+        KeyPair keys = rsa();
+        Issued listed = issued(keys, KeyUsage.keyEncipherment, KeyPurposeId.id_kp_serverAuth);
+        Issued twin = issued(keys, KeyUsage.keyEncipherment, KeyPurposeId.id_kp_serverAuth);
+        assertThat(verifier(anchored(listed.certificate()), PdfTrustPolicy.standard())
+                        .signature(report(listed))
+                        .trust())
+                .isEqualTo("trusted");
+        PdfVerifier both = verifier(anchored(listed.certificate(), CA.certificate()), PdfTrustPolicy.standard());
+        assertThat(both.signature(report(listed)).trust()).isEqualTo("trusted");
+        assertThat(both.signature(report(twin)).trust()).isEqualTo("unknown");
+    }
+
+    /** A signature that is not intact vouches for no one, whoever's certificate it carries. */
+    @Test
+    void theSignerOfASignatureThatIsNotIntactIsUnknown() throws Exception {
+        PdfVerifier anchored = verifier(anchored(CA.certificate()), PdfTrustPolicy.standard());
+        X509Certificate own = CURRENT.certificate();
+        PdfVerifier site = verifier(
+                new PdfTrust(() -> List.of(own), List.of(), List.of(), List::of, Clock.systemUTC()),
+                PdfTrustPolicy.standard());
+        for (String fact : List.of("digestMatches", "certificateMatches")) {
+            ObjectNode report = report(CURRENT);
+            assertThat(anchored.signature(report).trust()).isEqualTo("trusted");
+            assertThat(site.signature(report).trust()).isEqualTo("site");
+            report.put(fact, false);
+            for (PdfVerifier verifier : List.of(anchored, site)) {
+                SignatureVerdict verdict = verifier.signature(report);
+                assertThat(verdict.value()).isEqualTo("valid");
+                assertThat(verdict.intact()).isFalse();
+                assertThat(verdict.trust()).as(fact).isEqualTo("unknown");
+                assertThat(verdict.trustedAt()).isNull();
+            }
+        }
+        ObjectNode forged = report(CURRENT);
+        forged.put("signature", b64(sign(EXPIRED)));
+        assertThat(anchored.signature(forged).trust()).isEqualTo("unknown");
+        assertThat(site.signature(forged).trust()).isEqualTo("unknown");
     }
 
     @Test
