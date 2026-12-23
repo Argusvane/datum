@@ -1,11 +1,11 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import "../src/form.js";
+import * as formEntry from "../src/form.js";
 import {
   WebAuthnError,
   createWebAuthnSigningProvider,
   describeWebAuthnError,
-  verifyRegistration,
   verifyWebAuthnSubmission,
   type CanonicalSubmission,
   type DatumFormElement,
@@ -84,7 +84,11 @@ describe("the WebAuthn chunk", () => {
     expect(error).toBeInstanceOf(Error);
     expect(error.code).toBe("cancelled");
     expect(describeWebAuthnError(error)).toContain("Try again right after clicking");
-    expect(typeof verifyRegistration).toBe("function");
+    expect(chunk.imports).toBe(0);
+  });
+
+  it("leaves verifyRegistration, a server's check, to the ./webauthn entry", () => {
+    expect(Object.keys(formEntry)).not.toContain("verifyRegistration");
     expect(chunk.imports).toBe(0);
   });
 

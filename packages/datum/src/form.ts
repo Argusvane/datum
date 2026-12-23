@@ -159,8 +159,9 @@ export type { CreateWasmValidationHostOptions } from "./wasm.js";
 
 // WebAuthn keeps its names here and leaves its code in a chunk: the
 // ceremony and the signing provider are light wrappers that load the chunk on first use, and the
-// class, the error wording, `verifyRegistration` and the Signal API helpers (small, and sync or
-// instanceof-shaped) come straight from the engine. The real functions, no hop, are the
+// class, the error wording and the Signal API helpers (small, and sync or instanceof-shaped) come
+// straight from the engine. A server's check of a registration, `verifyRegistration`, is not in
+// this bundle at all. The real functions, no hop, `verifyRegistration` among them, are the
 // package's `./webauthn` subpath, the built `datum-webauthn.js`.
 export {
   createWebAuthnSigningProvider,
@@ -211,7 +212,6 @@ export {
   signedCanonicalOf,
   standardFieldCapabilities,
   svgIconSet,
-  verifyRegistration,
   type AssertionVerdict,
   type RegistrationVerdict,
   type CanonicalSubmission,

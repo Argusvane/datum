@@ -166,7 +166,13 @@ It resolves with the record:
 - `createdAt`.
 - For the server's checks, `userHandle` and `response` (`clientDataJSON`, `authenticatorData`, `attestationObject`, `transports`).
 
-A server that handed out the challenge checks the registration with `verifyRegistration(result, { expectedChallenge, expectedOrigins, rpId, requireUserVerification })`, where `result` carries the `id`, the `publicKey` (and the `algorithm`, when known) and the `response`. It returns:
+A server that handed out the challenge checks the registration with `verifyRegistration(result, { expectedChallenge, expectedOrigins, rpId, requireUserVerification })`. It is a server's check, so `datum-form.js` and `datum-builder.js` do not export it: import it from `@argusvane/datum/webauthn` (the file `datum-webauthn.js`), which loads in Node with no DOM.
+
+```js
+import { verifyRegistration } from "@argusvane/datum/webauthn";
+```
+
+The `result` carries the `id`, the `publicKey` (and the `algorithm`, when known) and the `response`. It returns:
 
 - `valid`.
 - Per-check `checks`: `type`, `challenge`, `origin`, `crossOrigin` (not made in a cross-origin frame), `rpId`, `userPresent`, `userVerified`, `backupState` (not backed up without being backup eligible), `attestedCredential`, `credentialId`, `publicKey` (ES256 with a point on P-256, or RS256 of at least 2048 bits with an odd public exponent from 3 to 2^32 − 1, matching `algorithm` and the key the authenticator data carries; with the extension-data flag set, exactly one well-formed CBOR extensions map may follow that key, and nothing else).

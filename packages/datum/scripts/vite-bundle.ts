@@ -113,13 +113,16 @@ export const moduleSideEffects = (id: string): boolean => id.includes("/node_mod
  * are made of, read from the source maps of a first build of the same entry
  * (scripts/build-bundles.mjs runs it and passes the list in DATUM_CORE_MODULES). A list from the
  * module graph will not do: it names modules the build then shakes out of the entry, and a group
- * over those pulls them in again. The bundler's own runtime helpers count too. Without the list
+ * over those pulls them in again. The bundler's own runtime helpers count too, and so does SHA-256
+ * (the journey engine chunk and the WebAuthn chunk both import it): a chunk of its own would be
+ * one more file a retry cannot ask for again, as the loader only changes the URL of the chunk it
+ * names (retryableChunkImports, vite.config.ts). Without the list
  * (a bundle with no lazy chunks, a plugin's) only the runtime helpers are named.
  */
 export function coreModules(): (id: string) => boolean {
   const listed = process.env["DATUM_CORE_MODULES"];
   const ids = new Set<string>(listed === undefined ? [] : (JSON.parse(readFileSync(listed, "utf8")) as string[]));
-  return (id) => ids.has(id) || id.includes("rolldown:runtime");
+  return (id) => ids.has(id) || id.includes("rolldown:runtime") || id.endsWith("/core/crypto/sha256.ts");
 }
 
 type RolldownOutput = Exclude<

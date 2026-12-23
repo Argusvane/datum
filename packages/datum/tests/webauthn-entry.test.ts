@@ -8,7 +8,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 /**
- * `datum-webauthn.js` (src/webauthn.ts): the WebAuthn functions with no element. Built here with the
+ * `datum-webauthn.js` (src/webauthn-entry.ts): the WebAuthn functions with no element. Built here with the
  * package's own settings (`--mode webauthn`) into a temp folder, then imported by a plain `node`
  * child with no jsdom and no DOM globals: what a server or a worker does.
  */

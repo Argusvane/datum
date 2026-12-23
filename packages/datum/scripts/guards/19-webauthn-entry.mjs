@@ -1,4 +1,4 @@
-// The WebAuthn entry, datum-webauthn.js (src/webauthn.ts): the ceremony and verifier functions with
+// The WebAuthn entry, datum-webauthn.js (src/webauthn-entry.ts): the ceremony and verifier functions with
 // no element, for a host's own code in a page, a worker or plain Node. What the guard holds:
 //   - it is one file: no chunk of its own, no static or dynamic import of another file;
 //   - its text names no DOM global (document, window, customElements, HTMLElement) at all, so

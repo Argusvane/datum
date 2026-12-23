@@ -1,9 +1,8 @@
 /**
  * A relying party's checks over a registration, apart from
  * `registration.ts` so a bundle that only verifies a delivered registration does not carry the
- * ceremony (`registerCredential`) with it. The renderer bundle keeps this half
- * eager, since `verifyRegistration` is synchronous and cannot sit behind a lazy chunk, and
- * loads the ceremony and the signing provider on first use.
+ * ceremony (`registerCredential`) with it. The page bundles do not carry it either: it is a
+ * server's check, and `datum-webauthn.js` (the package's `./webauthn`) exports it, synchronous.
  */
 import { sha256 } from "../../core/crypto/sha256.js";
 import { base64ToBytes } from "../../core/schema/file-upload.js";

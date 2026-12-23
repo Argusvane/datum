@@ -100,10 +100,10 @@ const ENTRIES = {
   // The runtime with no element (src/engine.ts): a module only, one file with no chunks, which
   // Node and a worker import with no DOM. Its own build, so the other bundles are not touched.
   engine: { entry: "src/engine.ts", name: "DatumEngine", base: "datum-engine", formats: ["es"] },
-  // The WebAuthn functions with no element (src/webauthn.ts): a module only, one file with no
+  // The WebAuthn functions with no element (src/webauthn-entry.ts): a module only, one file with no
   // chunks, for a host's own code in a page, a worker or Node. The page-side lazy chunks
   // (`datum-form-webauthn-*.js`) are the form and builder bundles' own and are not this file.
-  webauthn: { entry: "src/webauthn.ts", name: "DatumWebAuthn", base: "datum-webauthn", formats: ["es"] }
+  webauthn: { entry: "src/webauthn-entry.ts", name: "DatumWebAuthn", base: "datum-webauthn", formats: ["es"] }
 } satisfies Record<
   string,
   { entry: string; name: string; base: string; formats: readonly ("es" | "iife")[]; target?: string }

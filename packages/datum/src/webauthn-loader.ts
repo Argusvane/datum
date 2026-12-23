@@ -16,10 +16,12 @@ import { ChunkLoadError } from "./chunk-load-error.js";
  * - `verifyWebAuthnSubmission`, `requestAssertion`, `verifyAssertion` and `registerCredential`
  *   were async already and load the chunk before they run.
  * - The small, synchronous or error-shaped names stay in the bundle as they were
- *   (`WebAuthnError`, `describeWebAuthnError`, `verifyRegistration`, the Signal API helpers):
+ *   (`WebAuthnError`, `describeWebAuthnError`, the Signal API helpers):
  *   `form.ts` exports them straight from the engine, since a class that `instanceof` names, or a
  *   function that returns a value rather than a promise, cannot sit behind a load. They share
  *   their modules with the chunk, so the chunk imports them from the bundle: one copy, not two.
+ * - `verifyRegistration` is a server's check and is not in the bundle: it is exported from `webauthn-entry.ts`
+ *   only, so a server imports it from `./webauthn` (`datum-webauthn.js`).
  */
 type WebAuthnModule = typeof import("./webauthn.js");
 type Engine = typeof import("@argusvane/datum-engine");
