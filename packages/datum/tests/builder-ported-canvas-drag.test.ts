@@ -186,6 +186,40 @@ describe("what the canvas panel says and the element re-emits", () => {
     expect(notice!.textContent).toMatch(/max|multiple/i);
   });
 
+  it("warns over the canvas of a move that leaves a condition no answer, and gives an error for a calculation", async () => {
+    const number = (id: string, rules?: Record<string, unknown>) => ({
+      id,
+      type: "number",
+      configuration: { label: id },
+      ...(rules ? { rules } : {})
+    });
+    for (const [rules, tone] of [
+      [{ visibleWhen: "rate > 1" }, "warning"],
+      [{ value: "rate * 2" }, "error"]
+    ] as const) {
+      const element = await mountBuilder(
+        formOf([
+          number("rate"),
+          number("out", rules),
+          {
+            id: "items",
+            type: "dataGrid",
+            configuration: { label: "Items" },
+            collection: { collectionPath: "items" },
+            children: { content: [number("qty")] }
+          }
+        ])
+      );
+      element.builder!.activeController!.move("rate", { parentId: "items", slotId: "content", index: 0 });
+      const drawn = (): HTMLElement | null =>
+        canvasPanelOf(element).querySelector<HTMLElement>("[data-drop-error] .drop-error");
+      await until(() => drawn());
+      expect(drawn()!.dataset.tone).toBe(tone);
+      expect(drawn()!.textContent).toContain("out's");
+      element.remove();
+    }
+  });
+
   it("re-emits builder-change and builder-mutation from the builder element", async () => {
     const element = await mountBuilder(formOf([]));
     const builder = element.builder!;
