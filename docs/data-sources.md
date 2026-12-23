@@ -397,6 +397,12 @@ on `@argusvane/datum-submissions`, `choice_options=` on the FastAPI `SubmissionS
 (see [FastAPI](fastapi.md) and [Spring](spring.md)). The builder notes an open choice under its
 options box.
 
+**The PDF a server makes** prints the label of a source-backed choice from the same lists. FastAPI, the JVM
+host's PDF routes and `@argusvane/datum-submissions` do it with no more setup than the check needs. The labels are in the
+PDF's locale, and a source that cannot be read when an accepted submission is printed leaves its answers printed as
+stored. A host that calls the PDF program itself sends the lists as that request's `optionSnapshot`, keyed by
+component id and not by source id. Options passed as `choiceOptions` are not printed: those answers print as stored.
+
 A server that sends neither refuses every answer to a source-backed choice. A server host that
 is not `@argusvane/datum-submissions` (Java, .NET, Python) puts `optionSnapshot` in the context it
 hands the program, as the samples do.

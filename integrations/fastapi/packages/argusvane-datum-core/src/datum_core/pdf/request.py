@@ -10,6 +10,7 @@ host's to supply and that no customizer chooses for it:
 - the document's identity and time (`env`): a fresh `secrets.token_hex(16)` for posted answers, the
   submission's digest for an accepted one; `createdAt` the clock's instant in UTC;
 - the layouts of a definition and whether a template is inline base64, the only supported source;
+- the option snapshot: the labels of the choices that name a data source, by component id;
 - the known certificates of a verify request, within the program's caps (at most 64, each at most 16 KiB of DER);
 - the program's warnings as `HookProblem`s.
 
@@ -23,13 +24,16 @@ import hashlib
 import importlib.resources
 import importlib.util
 import json
+import math
 import secrets
 from collections.abc import Iterable, Mapping, Sequence
 from datetime import UTC, datetime
 from importlib.resources.abc import Traversable
 from typing import Final, cast
 
+from datum_core.canonical.jcs import format_number
 from datum_core.config.models import PdfFonts
+from datum_core.forms.sources import sourced_components
 from datum_core.hooks import HookProblem
 from datum_sandbox.checks import DatumConfigurationError
 from datum_sandbox.json import JsonValue
@@ -44,6 +48,7 @@ __all__ = [
     "iso_instant",
     "known_certificates",
     "new_document_id",
+    "option_snapshot",
     "problems_of",
     "template_problem",
 ]
@@ -170,6 +175,51 @@ def template_problem(layout: Mapping[str, JsonValue]) -> str | None:
     if not isinstance(template.get("data"), str) or not template.get("data"):
         return "its template carries no inline base64 data"
     return None
+
+
+# -- the options of sourced choices ------------------------------------------------------------------------------------
+
+
+def option_snapshot(
+    definition: Mapping[str, JsonValue], source_items: Mapping[str, Sequence[Mapping[str, JsonValue]]]
+) -> dict[str, JsonValue]:
+    """Return the program's `optionSnapshot`: `source_items` (by source id) by the id of each choice naming one.
+
+    A choice whose source is not among them is left out, and its answer prints as stored.
+    """
+    items = {
+        source: [item for row in rows if (item := _printable(row)) is not None] for source, rows in source_items.items()
+    }
+    snapshot: dict[str, JsonValue] = {}
+    for component, source in sourced_components(definition):
+        if component is not None and source in items:
+            snapshot.setdefault(component, cast("JsonValue", items[source]))
+    return snapshot
+
+
+def _printable(row: Mapping[str, JsonValue]) -> dict[str, JsonValue] | None:
+    """Shape an item as the program takes it: a text value, a label (the value when it has none), a description."""
+    value = row.get("value")
+    if isinstance(value, int | float) and not isinstance(value, bool) and math.isfinite(value):
+        value = format_number(value)  # the validation run compares a number as its text
+    if not isinstance(value, str):
+        return None
+    label, description = _words(row.get("label")), _words(row.get("description"))
+    item: dict[str, JsonValue] = {"value": value, "label": value if label is None else label}
+    if description is not None:
+        item["description"] = description
+    return item
+
+
+def _words(text: JsonValue) -> JsonValue:
+    """Return an item's text: a string, or `{default, locales}`, which the program reads in the PDF's locale."""
+    if isinstance(text, str):
+        return text
+    if not isinstance(text, dict) or not isinstance(text.get("default"), str):
+        return None
+    locales = text.get("locales")
+    known = locales.items() if isinstance(locales, dict) else ()
+    return {"default": text["default"], "locales": {tag: words for tag, words in known if isinstance(words, str)}}
 
 
 # -- verify ------------------------------------------------------------------------------------------------------------

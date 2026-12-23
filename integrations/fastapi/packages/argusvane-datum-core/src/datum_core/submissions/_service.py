@@ -40,6 +40,7 @@ from datum_core.events import DatumEvent, EventDispatcher
 from datum_core.forms import DataSourceService, DataSourceUnavailable, FormDefinitionRepository, StoredDefinition
 from datum_core.forms.keys import version_matches
 from datum_core.forms.protocols import TranslationCatalogStore
+from datum_core.forms.sources import OptionSnapshot, sourced_components
 from datum_core.hooks import Awaiter, Hook, HookFindings, HookProblem, HookRefusedError, call_hook, resolve
 from datum_core.loggers import SUBMISSIONS
 from datum_core.submissions import _report
@@ -468,7 +469,7 @@ class SubmissionService:
         host_context = self._host_context_of(delivery.form_key, context)
         drawn = self._drawn_options(delivery.form_key, context, choice_options)
         settings = self._customized(delivery.form_key, stored, context, log_level)
-        snapshot = self._snapshot(stored, delivery)
+        source_items = self._source_items(stored, delivery)
         rules = self._rules(delivery.form_key, stored, context)
         result = sandbox_run(
             sandbox,
@@ -478,7 +479,7 @@ class SubmissionService:
             scope=scope,
             host=host,
             settings=settings,
-            snapshot=snapshot,
+            snapshot=None if source_items is None else _snapshot_of(source_items),
             rules=rules,
             catalog=self._catalog_of(delivery.form_key),
             host_context=host_context,
@@ -501,6 +502,7 @@ class SubmissionService:
                 stored.definition,
                 warnings,
                 host_context,
+                source_items,
             )
         if mode is SubmissionMode.TEST:
             report: dict[str, JsonValue] = {
@@ -673,17 +675,15 @@ class SubmissionService:
             settings.log_level = log_level
         return settings
 
-    def _snapshot(self, stored: StoredDefinition, delivery: Delivery) -> dict[str, JsonValue] | None:
+    def _source_items(self, stored: StoredDefinition, delivery: Delivery) -> OptionSnapshot | None:
+        """Ask the sources of the form's sourced choices for their items; None when it has no such choice."""
         sources = sourced_choices(stored.definition)
         if not sources or self._data_sources is None:
             return None if not sources else {}
         found = self._data_sources.snapshot(sources, form_key=delivery.form_key, locale=delivery.locale)
         if isinstance(found, DataSourceUnavailable):
             raise _Stop(_unavailable_code("server.unavailable", None))
-        return {
-            source: cast("JsonValue", [_option(row) for row in rows if "value" in row])
-            for source, rows in found.items()
-        }
+        return found
 
     def _rules(self, form_key: str, stored: StoredDefinition, context: SubmissionContext) -> tuple[RuleModule, ...]:
         modules: list[RuleModule] = []
@@ -944,24 +944,16 @@ def sandbox_run(
 
 
 def sourced_choices(definition: Mapping[str, JsonValue]) -> list[str]:
-    """List the source ids of the form tree's data-sourced choices (`configuration.data.sourceId`), in tree order."""
-    found: list[str] = []
-    stack: list[object] = [definition.get("root")]
-    while stack:
-        node = stack.pop()
-        if isinstance(node, list):
-            stack.extend(reversed(cast("list[object]", node)))
-            continue
-        if not isinstance(node, dict):
-            continue
-        record = cast("dict[str, object]", node)
-        configuration = record.get("configuration")
-        data = cast("dict[str, object]", configuration).get("data") if isinstance(configuration, dict) else None
-        source = cast("dict[str, object]", data).get("sourceId") if isinstance(data, dict) else None
-        if isinstance(source, str) and source and source not in found:
-            found.append(source)
-        stack.extend(reversed(list(record.values())))
-    return found
+    """List the source ids of the form tree's data-sourced choices, each once, in tree order."""
+    return list(dict.fromkeys(source for _component, source in sourced_components(definition)))
+
+
+def _snapshot_of(source_items: OptionSnapshot) -> dict[str, JsonValue]:
+    """Return the run's `optionSnapshot`: each source's items as the program takes them."""
+    return {
+        source: cast("JsonValue", [_option(row) for row in rows if "value" in row])
+        for source, rows in source_items.items()
+    }
 
 
 def _option(row: Mapping[str, JsonValue]) -> JsonValue:

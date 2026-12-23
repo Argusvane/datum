@@ -15,6 +15,10 @@ release across npm, Maven Central and PyPI. 0.1.0, 0.2.0, 0.3.0, 0.4.0 and 0.5.0
 - Builder: a mode of your own (`addMode()`) is lent the builder's words: `textWords()` answers its language and
   catalog, beside `textCatalog()`, and `wordsChanged()`, when the mode has one, is called when they change. The
   Journeys and PDF modes take `textWords` as an option too.
+- `@argusvane/datum-submissions`: a PDF renderer of your own (`SubmissionPdfRenderer`) is given the options of the
+  form's data sources, by component id, as `optionSnapshot`.
+- FastAPI: a `PdfService` you build yourself takes `data_sources`, a `DataSourceService`, for the labels
+  `render_submission` prints.
 
 ### Changed
 
@@ -57,6 +61,10 @@ release across npm, Maven Central and PyPI. 0.1.0, 0.2.0, 0.3.0, 0.4.0 and 0.5.0
   source's answers print as stored, as they do when it fails in any other way. The refusal ended the print.
 - Spring Boot: a PDF prints the label of a choice whose options come from a data source. It printed the stored value,
   unless the component's id was the source's.
+- FastAPI and `@argusvane/datum-submissions`: a PDF prints the label of a choice whose options come from a data source,
+  in the PDF's language ("Canada", not `ca`), as Spring Boot does. A host that already gives its sources
+  (`data_sources`, `optionSnapshot`) changes nothing. In FastAPI, `render_submission` now asks those sources, and prints
+  the stored value of one that fails or is late.
 - FastAPI: a PDF is made under `datum.host.formula_errors` and `datum.host.risky_patterns`, as the check of its answers
   is, so a form the host accepts under `warn` or `allow` can be printed. The day it prints for `today()` is the one in
   `datum.host.time_zone`.

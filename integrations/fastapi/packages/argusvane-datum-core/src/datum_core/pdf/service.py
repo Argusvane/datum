@@ -22,7 +22,10 @@ raised. A run the engine could not make (`SandboxError`, a program that failed i
 owner's stop (its scoped dispatcher closed) every call is `Unavailable` and no key is used.
 
 The request: `today`, `formulaErrors` and `riskyPatterns` are the host's (`datum.host.*`), as the validation run was
-given them; `kinds` is the definition's; `env.documentId` is a fresh `secrets.token_hex(16)` for posted answers and the
+given them; `kinds` is the definition's; `optionSnapshot` gives each choice that names a data source its source's items,
+so the PDF prints an answer's label (posted answers: the items their dry run was held to; `render_submission` asks the
+providers itself, under one deadline, and a source that fails leaves its answers printed as stored; no customizer sees
+it); `env.documentId` is a fresh `secrets.token_hex(16)` for posted answers and the
 submission's digest for an accepted one, `env.createdAt` the clock's instant in UTC; the fonts are `datum.pdf.fonts`'
 faces; a layout named by id must be in the definition, a fill's must be a template layout, and a template must be
 inline base64 (any other source is `LayoutNotFound`, the reason logged). A customizer changes the draft's `env`,
@@ -50,6 +53,7 @@ from datum_core.events import EventDispatcher, PdfRenderedEvent, PdfVerifiedEven
 from datum_core.forms import FormDefinitionRepository
 from datum_core.forms.keys import version_matches
 from datum_core.forms.protocols import TranslationCatalogStore
+from datum_core.forms.sources import DataSourceService, sourced_components
 from datum_core.hooks import Awaiter, HookFindings, HookProblem, HookRefusedError, call_hook, resolve
 from datum_core.loggers import PDF
 from datum_core.pdf.outcomes import (
@@ -79,6 +83,7 @@ from datum_core.pdf.request import (
     iso_instant,
     known_certificates,
     new_document_id,
+    option_snapshot,
     problems_of,
     template_problem,
 )
@@ -161,6 +166,8 @@ class _Job:
     catalog: Mapping[str, JsonValue] | None = None
     host_context: Mapping[str, JsonValue] | None = None
     """The host context the answers were judged with (`Datum(host_context=...)`), `None` when none was supplied."""
+    source_items: Mapping[str, Sequence[Mapping[str, JsonValue]]] | None = None
+    """The items of the form's data sources, by source id: the labels a sourced choice prints."""
 
 
 def _unavailable(code: str, cause: BaseException | None = None) -> Unavailable:
@@ -199,6 +206,7 @@ class PdfService:
         "_awaiter",
         "_bindings",
         "_customizers",
+        "_data_sources",
         "_events",
         "_fonts",
         "_host_options",
@@ -235,8 +243,12 @@ class PdfService:
         translation_store: TranslationCatalogStore | None = None,
         bindings: HostBindings | None = None,
         host_options: HostOptions | None = None,
+        data_sources: DataSourceService | None = None,
     ) -> None:
         """Keep the seams; the fonts are read here, once.
+
+        `data_sources` gives `render_submission` the labels of the choices that name a data source (posted answers
+        print those their dry run asked for). Without it their answers print as stored.
 
         `host_options` are the words the answers are judged under (`datum.host.*`): every print carries their `today`,
         `formulaErrors` and `riskyPatterns`. Without them the program's own defaults stand, with the day in UTC.
@@ -255,6 +267,7 @@ class PdfService:
         self._policy = trust_policy
         self._events = events
         self._now = now
+        self._data_sources = data_sources
         self._host_options = host_options or HostOptions(now=now)
         self._max_verify = verify_max_bytes
         self._fonts = font_resources(fonts)
@@ -275,6 +288,15 @@ class PdfService:
         store = self._translation_store
         stored = _read("the translation catalog store (stores.translations)", lambda: store.read(form_key))
         return cast("Mapping[str, JsonValue]", stored.catalog) if stored is not None and stored.catalog else None
+
+    def _source_items_of(
+        self, form_key: str, definition: Mapping[str, JsonValue], locale: str
+    ) -> Mapping[str, Sequence[Mapping[str, JsonValue]]] | None:
+        """Return the items of the sources the form's choices name; one that fails or is late is left out."""
+        if self._data_sources is None:
+            return None
+        sources = [source for _component, source in sourced_components(definition)]
+        return self._data_sources.available(sources, form_key=form_key, locale=locale)
 
     # -- what the service is built with ------------------------------------------------------------------------------
     @property
@@ -354,17 +376,19 @@ class PdfService:
                 held = stored.definition.get("version")
                 current = str(held) if isinstance(held, str | int) and not isinstance(held, bool) else ""
                 return Outdated(current, stored.sha256)
+            locale = accepted.locale or "en"
             job = _Job(
                 op="render_submission",
                 form_key=accepted.form_key,
                 definition=stored.definition,
                 values=accepted.values,
-                locale=accepted.locale or "en",
+                locale=locale,
                 principal=accepted.principal,
                 layout_id=layout_id,
                 document_id=accepted.digest,
                 catalog=self._catalog_of(accepted.form_key),
                 host_context=accepted.host_context,
+                source_items=self._source_items_of(accepted.form_key, stored.definition, locale),
             )
             return self._print(kernel, job)
         except _Stop as stop:
@@ -449,6 +473,7 @@ class PdfService:
                 notes=checked.warnings,
                 catalog=self._catalog_of(checked.form_key),
                 host_context=checked.host_context,
+                source_items=checked.source_items,
             )
             return self._print(kernel, job)
         except _Stop as stop:
@@ -675,6 +700,9 @@ def _document_request(job: _Job, draft: PdfRequestDraft, host: HostOptions) -> d
     if isinstance(kinds, dict) and kinds:
         # The engine type each plugin or design-system type is printed as.
         request["kinds"] = kinds
+    snapshot = option_snapshot(job.definition, job.source_items) if job.source_items else {}
+    if snapshot:
+        request["optionSnapshot"] = snapshot
     if job.catalog:
         request["translations"] = dict(job.catalog)
     if job.layout_id is not None:

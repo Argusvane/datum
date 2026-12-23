@@ -221,7 +221,7 @@ user-info replaced, and a too-short secret is reported by its length.
 | `datum.forms.snapshots.max_entries` | `500` | the in-memory snapshot store's bound (least recently used goes first) |
 | `datum.forms.snapshots.public_copy_cache_size` | `256` | public copies kept, by stored hash |
 | `datum.forms.translations.max_entries` | `1000` | forms the in-memory translation store holds catalogs for |
-| `datum.forms.data_sources.timeout` | `15 s` | one deadline for the whole option snapshot of a submission |
+| `datum.forms.data_sources.timeout` | `15 s` | one deadline for the whole option snapshot of a submission, and one for all the sources `render_submission` asks |
 | `datum.forms.data_sources.max_threads` | `16` | threads for providers that are not `async` |
 | `datum.forms.cache.definition` | `no-store` | the `Cache-Control` of a definition answer |
 | `datum.builder.enabled` | `false` | serve the builder bundle and register the write routes |
@@ -814,6 +814,14 @@ your handler) uses the server's key and never the test seal; `sign` uses the ser
 and answers 503 `server.unavailable` before anything runs when there is none. The routes `render`, `fill` and `sign` run
 the application's `dependencies` first; `verify` and the certificate are public (they never run your `principal`
 dependency, so their throttle key is the client address alone).
+
+A choice whose options come from a data source prints its label ("Canada", not `ca`), in the PDF's locale, from the
+`data_sources` providers. `render`, `fill` and `sign` use the items the dry run checked the answers against, so each
+source is asked once; as for a submission, a source that fails there refuses the print (503 `server.unavailable`).
+`render_submission` asks the sources itself, once each, all under one `datum.forms.data_sources.timeout`, and a source
+that fails or is late never stops the print: its answers print as stored and the failure is logged on `datum.forms`. A
+`PdfService` you build yourself takes them as `data_sources=`, a `DataSourceService`. `choice_options` only check the
+answers: a PDF prints those as stored.
 
 ### Timestamp server: `POST /tsa`
 

@@ -8,7 +8,9 @@ through the awaiter on the calling thread, bounded by the same deadline (asyncio
 The option snapshot of a validation (`snapshot`) asks every data-sourced choice's source together under ONE deadline,
 `datum.forms.data_sources.timeout`, for the whole snapshot: with no awaiter the sources run side by side on the pool;
 with one, the whole snapshot crosses it once (one coroutine gathering every source, async methods awaited on the loop
-and sync ones sent to the same pool), never once per provider call.
+and sync ones sent to the same pool), never once per provider call. The options of a print (`available`) are asked for
+the same way, under one deadline too, but a source that fails or is late is left out instead: a PDF is made without its
+labels.
 
 Built on: `concurrent.futures.ThreadPoolExecutor` is the pool and the bounded wait (a hung call cannot be
 killed, only abandoned: documented); `asyncio.timeout` bounds an awaitable and `asyncio.TaskGroup` gathers the
@@ -38,7 +40,7 @@ from datum_sandbox.json import JsonValue
 if TYPE_CHECKING:
     from asyncio import AbstractEventLoop
 
-__all__ = ["CompositeDataSourceProvider", "DataSourceService", "Deadline", "OptionSnapshot"]
+__all__ = ["CompositeDataSourceProvider", "DataSourceService", "Deadline", "OptionSnapshot", "sourced_components"]
 
 logger = logging.getLogger(FORMS)
 
@@ -46,6 +48,29 @@ _LOGGED_ID: Final = 64
 
 type OptionSnapshot = dict[str, list[dict[str, JsonValue]]]
 """The items of every source a snapshot found, by source id; a source no provider serves is left out."""
+
+
+def sourced_components(definition: Mapping[str, JsonValue]) -> Iterator[tuple[str | None, str]]:
+    """Yield each node of the form tree that names a data source (`configuration.data.sourceId`), in tree order.
+
+    A node is given as its component id (None when it has none) and the source id.
+    """
+    stack: list[object] = [definition.get("root")]
+    while stack:
+        node = stack.pop()
+        if isinstance(node, list):
+            stack.extend(reversed(cast("list[object]", node)))
+            continue
+        if not isinstance(node, dict):
+            continue
+        record = cast("dict[str, object]", node)
+        configuration = record.get("configuration")
+        data = cast("dict[str, object]", configuration).get("data") if isinstance(configuration, dict) else None
+        source = cast("dict[str, object]", data).get("sourceId") if isinstance(data, dict) else None
+        if isinstance(source, str) and source:
+            component = record.get("id")
+            yield (component if isinstance(component, str) else None), source
+        stack.extend(reversed(list(record.values())))
 
 
 @dataclass(frozen=True, slots=True)
@@ -172,6 +197,64 @@ class DataSourceService:
                     return outcome
         return snapshot
 
+    def available(self, source_ids: Sequence[str], *, form_key: str | None, locale: str) -> OptionSnapshot:
+        """Ask every source of a print together under ONE deadline (this service's `timeout`); it never raises.
+
+        A PDF needs no source to be made, so one no provider serves, one that fails, whatever it raised, and one that
+        is late are left out; a failure is logged.
+        """
+        asked = [DataSourceRequest(source_id, form_key, locale) for source_id in dict.fromkeys(source_ids)]
+        if not asked:
+            return {}
+        deadline = Deadline.after(self.timeout)
+        try:
+            found = (
+                self._gathered_apart(asked, deadline)
+                if self._awaiter is not None
+                else self._pooled_apart(asked, deadline)
+            )
+        except Exception as error:
+            logger.warning("The options of %d sources could not be asked for (%s).", len(asked), type(error).__name__)
+            return {}
+        return {
+            ask.source_id: outcome.items
+            for ask, outcome in zip(asked, found, strict=True)
+            if isinstance(outcome, Items)
+        }
+
+    def _pooled_apart(self, asked: Sequence[DataSourceRequest], deadline: Deadline) -> list[DataSourceOutcome]:
+        """`_pooled`, each source answering for itself."""
+        futures = [self._submit(self._chain, ask) for ask in asked]
+        wait(futures, timeout=deadline.remaining())
+        found: list[DataSourceOutcome] = []
+        for ask, future in zip(asked, futures, strict=True):
+            if not future.done():
+                future.cancel()
+                found.append(_left_out(ask, None))
+                continue
+            try:
+                found.append(cast("DataSourceOutcome", future.result()))
+            except Exception as error:
+                found.append(_left_out(ask, error))
+        return found
+
+    def _gathered_apart(self, asked: Sequence[DataSourceRequest], deadline: Deadline) -> list[DataSourceOutcome]:
+        """`_gathered`, each source answering for itself."""
+
+        async def answer(ask: DataSourceRequest) -> DataSourceOutcome:
+            try:
+                async with asyncio.timeout(deadline.remaining()):
+                    return await self._chain_on(asyncio.get_running_loop(), ask)
+            except TimeoutError:
+                return _left_out(ask, None)
+            except Exception as error:
+                return _left_out(ask, error)
+
+        async def gather() -> list[DataSourceOutcome]:
+            return list(await asyncio.gather(*(answer(ask) for ask in asked)))
+
+        return resolve(gather(), self._awaiter, what="the options of a print")
+
     def _pooled(self, asked: Sequence[DataSourceRequest], deadline: Deadline) -> list[DataSourceOutcome]:
         """Every source's provider chain on the pool, side by side, waited for until the deadline."""
         futures = [self._submit(self._chain, ask) for ask in asked]
@@ -268,6 +351,15 @@ class DataSourceService:
 
     def _submit(self, method: Callable[[object], object], argument: object) -> Future[object]:
         return self._executor().submit(method, argument)
+
+
+def _left_out(ask: DataSourceRequest, error: Exception | None) -> DataSourceUnavailable:
+    """Log why a print goes without a source's labels (no error: it was late)."""
+    if error is None:
+        logger.warning("Data source %s ran past its deadline.", _shown(ask.source_id))
+    else:
+        logger.warning("Data source %s failed (%s).", _shown(ask.source_id), type(error).__name__)
+    return DataSourceUnavailable()
 
 
 def _rows(found: object, source_id: str) -> DataSourceOutcome:
