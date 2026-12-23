@@ -69,12 +69,6 @@ release across npm, Maven Central and PyPI. 0.1.0, 0.2.0, 0.3.0, 0.4.0 and 0.5.0
 
 ### Fixed
 
-- A dropdown with a long option no longer runs past its form. On a narrow page, such as a phone, it grew as wide as
-  its longest option and off the screen, while the text box above it stayed in the column. It now takes the column's
-  width, and the text is cut before the arrow. A dropdown with short options is the width it was.
-- The language switcher, alone or in a header or footer group, and a text or number box with a prefix or suffix no
-  longer run past a narrow form either. A long prefix or suffix now wraps onto more lines, leaving room to type;
-  inside a data grid cell it stays on one line, as before.
 - Builder: Move to… no longer leaves the page unresponsive when you change workspace while it loads for the first
   time. It now opens only if the canvas is still on screen, and not over a question that came up meanwhile.
 - Builder: the "?" beside a setting on the Print workspace's card has an edge in forced colours (Windows High
@@ -295,6 +289,12 @@ release across npm, Maven Central and PyPI. 0.1.0, 0.2.0, 0.3.0, 0.4.0 and 0.5.0
 - Builder: renaming a field in a grid, giving it a data key or duplicating a group that holds the grid is followed in
   formulas that read one row by its place (`items.0.rate`), as it is in `pluck(items, "rate")`. Removing the field lists
   those formulas among the rules that use it.
+- A dropdown with a long option no longer runs past its form. On a narrow page, such as a phone, it grew as wide as
+  its longest option and off the screen, while the text box above it stayed in the column. It now takes the column's
+  width, and the text is cut before the arrow. A dropdown with short options is the width it was.
+- The language switcher, alone or in a header or footer group, and a text or number box with a prefix or suffix no
+  longer run past a narrow form either. A long prefix or suffix now wraps onto more lines, leaving room to type;
+  inside a data grid cell it stays on one line, as before.
 
 ### Security
 
