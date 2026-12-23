@@ -165,11 +165,6 @@ release across npm, Maven Central and PyPI. 0.1.0, 0.2.0, 0.3.0, 0.4.0 and 0.5.0
   changed afterwards is still `invalid`, unless its signature value cannot be checked either. A genuine signature over
   a hash as long as one of the SHA-2 hashes, such as SHA3-256 or SHA-512/256, can still read `invalid`, because Datum
   takes it for that one, and so does a document timestamp (`ETSI.RFC3161`).
-- `@argusvane/datum-submissions`: a timestamp signed with SHA-384 or SHA-512 is checked with that hash
-  (`checks.timestampVerified`). It was always reported as not holding. As with a SHA-256 timestamp, its time is now used
-  as the signing time whoever the timestamp authority is, listed or not. So a PDF signed after its certificate expired
-  can go from `invalid` to `valid` when it carries such a timestamp from before the expiry, and one whose timestamp is
-  from after the expiry can go from `valid` to `invalid`.
 - `@argusvane/datum-submissions`: a PDF whose signing time is not a real date is judged by whether the certificate is
   valid now, as one without a signing time is. The certificate's dates were not looked at, so an expired one could read
   `valid`.
@@ -209,6 +204,11 @@ release across npm, Maven Central and PyPI. 0.1.0, 0.2.0, 0.3.0, 0.4.0 and 0.5.0
   and other tools write it. Such a signature read `unchecked` and not intact.
 - FastAPI: a signer whose own certificate is listed in `datum.pdf.signing.trust_anchors` reads `trusted` while the
   certificate is valid, as on Spring Boot. A self-signed one, such as another Datum server's seal, read `self_signed`.
+- `@argusvane/datum-submissions`: a timestamp signed with SHA-384 or SHA-512 is checked with that hash
+  (`checks.timestampVerified`). It was always reported as not holding. As with a SHA-256 timestamp, its time is now used
+  as the signing time, under the rule for timestamp authorities below (Security). So a PDF whose timestamp is from after
+  its certificate expired can go from `valid` to `invalid`, and, when you list the timestamp's authority, one whose
+  timestamp is from before the expiry can go from `invalid` to `valid`.
 
 ### Security
 
@@ -241,6 +241,13 @@ release across npm, Maven Central and PyPI. 0.1.0, 0.2.0, 0.3.0, 0.4.0 and 0.5.0
   reach the log, the PDF's warnings or a failed start's message. This needs a `/`, `?` or `#` in the password to be
   percent-encoded: a bare one ends the host, and the rest can still be shown. The text of the settings records
   (`PdfSettings.Tsa`, `PasskeySettings`) masks the bearer token, the password and the passkey secret.
+- `@argusvane/datum-submissions`: a timestamp of an authority you do not list no longer makes up for a certificate
+  that was expired, or not valid yet, at the time the signer gives. A signature does not cover its timestamp, so
+  anyone could add one from before the expiry, by an authority of their own, and the PDF read `valid`. The time the
+  signer gives must now fall inside the certificate's validity too (the time of the check, when the signer gives
+  none). Such a PDF is now `invalid`. To rely on an authority's time alone, put its certificate in
+  `trustedCertificates`. The list is one for both: that also trusts it as a signer, and a timestamp by a signer you
+  list counts as a listed authority's. A signer who backdates the time they give is still not caught by this.
 
 ## [0.5.0] - 2026-12-21
 
