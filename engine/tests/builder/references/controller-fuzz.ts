@@ -376,7 +376,7 @@ export function controllerFuzz(seed: number, steps: number, extended = false, pr
             }
             const rules = structuredClone(ctrl.draftRules(id) ?? null) as Record<string, unknown> | null;
             if (rules && copies.has(id)) {
-              maskRowKeyReads(rules);
+              maskRowKeyReads(rules, (copy) => copies.has(copy));
             }
             return [id, rules];
           }),

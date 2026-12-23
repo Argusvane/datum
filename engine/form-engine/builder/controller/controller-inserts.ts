@@ -15,7 +15,7 @@ import {
   holdsData,
   isDataScopeContainer
 } from "../../core/tree/data-scope.js";
-import { rowKeyMoveOf } from "../formula/rename.js";
+import { pluckKeyMovesOf, rowKeyMoveOf, type ValuePathMove } from "../formula/rename.js";
 import { kernelStructureLimits, kernelStructureMessage } from "../../core/expressions/definition-structure.js";
 import { sizeWords } from "../definition-budget.js";
 import { supportedLocaleCodes } from "../../core/localization/supported-locales.js";
@@ -606,10 +606,12 @@ export function copyOf(
 }
 
 /**
- * The rules in `copy` that read a row key (`row.<key>`) of a copied row field read the copy's key:
- * a field with no data key of its own takes its row key from its id, which the copy renamed. The
- * keys are read where the copy lands, beside `original`, in place; nothing changes when the copy
- * cannot be placed there (the insert says why).
+ * The rules in `copy` that read a row key of a copied row field read the copy's key: `row.<key>`
+ * in the field's own row, and `pluck(<section>, "<key>")` of a section copied with it. A `pluck` of
+ * a section outside the copy still reads that section's rows. A field with no data key of
+ * its own takes its row key from its id, which the copy renamed. The keys are read where the copy
+ * lands, beside `original`, in place; nothing changes when the copy cannot be placed there (the
+ * insert says why).
  */
 function followCopiedRowKeys(
   controller: ControllerInternals,
@@ -630,28 +632,39 @@ function followCopiedRowKeys(
   }
   const paths = buildDataPaths(scratch.getRoot());
   const keysByCollection = new Map<string, { from: string; to: string }[]>();
+  const moves: ValuePathMove[] = [];
   for (const [from, to] of renames) {
     // Only a component that stores answers is a row key (a container that scopes no data is none).
     const copied = scratch.find(to);
     const before = paths.get(from);
     const after = paths.get(to);
-    const key =
-      before === undefined || after === undefined || !copied || !holdsData(copied)
-        ? undefined
-        : rowKeyMoveOf({ from: before, to: after });
+    if (before === undefined || after === undefined || !copied || !holdsData(copied)) {
+      continue;
+    }
+    const move = { from: before, to: after };
+    const key = rowKeyMoveOf(move);
     if (key && key.from !== key.to) {
       keysByCollection.set(key.collection, [...(keysByCollection.get(key.collection) ?? []), key]);
+      moves.push(move);
     }
   }
   if (keysByCollection.size === 0) {
     return;
   }
   const rows = buildRowCollections(scratch.getRoot());
+  const copies = new Set(renames.values());
+  const plucked = pluckKeyMovesOf(scratch.getRoot(), moves).map((move) => ({
+    ...move,
+    sections: move.sections.filter((id) => copies.has(id))
+  }));
   for (const node of collectNodes(copy)) {
-    const collection = rows.get(node.id);
-    const keys = collection === undefined ? undefined : keysByCollection.get(collection);
-    if (keys && node.rules) {
-      node.rules = moveRowKeysInRules(node.rules, keys, []);
+    if (node.rules) {
+      const collection = rows.get(node.id);
+      node.rules = moveRowKeysInRules(
+        node.rules,
+        collection === undefined ? undefined : keysByCollection.get(collection),
+        plucked
+      );
     }
   }
 }

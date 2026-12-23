@@ -30,7 +30,10 @@ const GOLDEN = join(dirname(fileURLToPath(import.meta.url)), "golden", "controll
 /**
  * The extended run (duplicates, languages renamed, PDF layouts and a journey open in their
  * designers with drafts) against the code before its followers moved onto the index:
- * `golden/controller-fuzz-extended.json` was recorded on that code.
+ * `golden/controller-fuzz-extended.json` was recorded on that code, but for one step. A duplicate's
+ * rule that plucks a column of a section copied with it reads the copy's key (masked in the digests,
+ * `fixed-kinds.ts`), so it follows a later rename of that key and the rename announces it (seed 23,
+ * step 18, `renamed.rules`), where that code named nothing: that step is as the code under test gives it.
  */
 const EXTENDED_GOLDEN = join(dirname(fileURLToPath(import.meta.url)), "golden", "controller-fuzz-extended.json");
 
