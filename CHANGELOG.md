@@ -241,6 +241,27 @@ release across npm, Maven Central and PyPI. 0.1.0, 0.2.0, 0.3.0, 0.4.0 and 0.5.0
   on the first rule; it left it on the button.
 - Builder: the tabs of the properties panel and the Form panel are one Tab stop. Left, Right, Home and End move between
   them, and Enter or Space opens one.
+- Browser assistants: a change whose result is too long to return (over 64 KB: some 370 components added at once, or 200
+  answers of 100 characters) answers `ok: true` in short, with `truncated: true`, some of what it touched, what it
+  refused or could not undo, and where to read it.
+  It answered `too-large`, as if nothing had happened, so an assistant could add the same components twice.
+- Browser assistants: undoing puts a removed table row back where it was, whether or not the table's rows can be
+  reordered. It went to the end, so Undo all and Stop could leave the assistant's own row in the table.
+- Browser assistants: a row added with `edit_rows` to a table with a default or a calculated column can be undone, and
+  removed again. The values the form filled in counted as the person's. In the builder's Try it (`try_it`) such a row, a
+  recalculated cell, or a row added beside ones the page gave, made the next fill of the table refuse with `person-data`.
+- Browser assistants: `end_session { undo: true }` on a form names each change it could not undo in `warnings`, as it does
+  on a builder.
+- Browser assistants: `navigate` checks its `reveal` field before it moves. A wrong one moved the page and then answered
+  `unknown-field`, so a second try moved it twice.
+- Browser assistants: in the Journeys and PDF designers, `open` is refused `unsaved-draft` while an edit there is not
+  applied. It opened the Save or Discard question over the person's work and said the workspace was not available.
+- Browser assistants: a table that keeps its rows under another name than its id (its Saved as setting) goes by either name
+  in every form tool and in `try_it`, and `describe_form` counts its rows as answered.
+- Browser assistants: `add_components` and `replace_form` refuse a label, or another text setting, that is not a string,
+  as `set_properties` does. Translations are written with the `languages` tool.
+- Browser assistants: the builder tools' descriptions name the data grid by its type id, `dataGrid`, and
+  `list_component_types` with `detail: "full"` answers in pages (`truncated`, `nextOffset`) instead of `too-large`.
 
 ### Security
 
