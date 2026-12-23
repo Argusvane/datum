@@ -24,6 +24,10 @@ release across npm, Maven Central and PyPI. 0.1.0, 0.2.0, 0.3.0, 0.4.0 and 0.5.0
   both hosts.
 - `datum-host-check` and the Java host kit: a new case, PDF-07, checks what a host's verify route says of a sealed PDF
   that was changed or added to.
+- Browser assistants: `set_answers` and `try_it` say so in `note` when a table written with fewer rows drops one that
+  held an uploaded file.
+- Engine: `FormRuntime.trialStates(values)` answers each field's state (shown, disabled, read-only), per row too, as it
+  would be with those answers, and writes nothing.
 
 ### Changed
 
@@ -209,6 +213,15 @@ release across npm, Maven Central and PyPI. 0.1.0, 0.2.0, 0.3.0, 0.4.0 and 0.5.0
   as the signing time, under the rule for timestamp authorities below (Security). So a PDF whose timestamp is from after
   its certificate expired can go from `valid` to `invalid`, and, when you list the timestamp's authority, one whose
   timestamp is from before the expiry can go from `invalid` to `valid`.
+- Browser assistants: a whole table written with `set_answers`, or a row added with `edit_rows`, no longer fills or
+  empties the cells an assistant may not write: read-only, disabled, hidden, calculated and file columns, and a table
+  inside the row. Such a cell keeps what that row number held, or stays empty in a new row, and a value given for it is
+  refused under the cell's own path (`items[0].approved_by`). An uploaded file or a prefilled value in the row is no
+  longer lost. When every value given is refused and the table stays as it was, the call answers `nothing-written`. Try
+  it in the builder (`try_it`) follows the same rule.
+- Browser assistants: `set_answers` and `try_it` can fill a single cell of a column that is shown by another value of the
+  same row. They refused it as hidden.
+- Browser assistants: a table that holds a file column can be written whole. Any value for the file cell refused the table.
 
 ### Security
 
@@ -248,6 +261,12 @@ release across npm, Maven Central and PyPI. 0.1.0, 0.2.0, 0.3.0, 0.4.0 and 0.5.0
   none). Such a PDF is now `invalid`. To rely on an authority's time alone, put its certificate in
   `trustedCertificates`. The list is one for both: that also trusts it as a signer, and a timestamp by a signer you
   list counts as a listed authority's. A signer who backdates the time they give is still not caught by this.
+- Browser assistants: no tool result holds a value the form hides in a table, or what an uploaded file contains.
+  `describe_form`, `get_answers`, `set_answers`, `edit_rows` and `undo_agent_changes` returned the rows of a table whole,
+  with the hidden cells and the bytes of uploaded files, and so did `try_it` in the builder. Each cell is now judged in
+  its own row: a hidden one is left out, a file is its name, type and size, and an answer no field of the table answers
+  for is listed under `withheld`. `get_answers` also no longer gives a journey page's own answer while it is hidden, nor
+  `get_options` what is picked in a hidden choice. Forms without browser assistants (`agent` in `features`) are not affected.
 
 ## [0.5.0] - 2026-12-21
 
