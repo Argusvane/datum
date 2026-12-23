@@ -29,6 +29,7 @@ import { syncPhone } from "./phone-tier.js";
 import { failedCard, reportFailure } from "./workspace-surfaces.js";
 import { feedVariablesFunctions } from "./words-and-glyphs.js";
 import { hold } from "./held-facts.js";
+import { focusRests } from "../shared/resting-focus.js";
 
 /** Each of SHELL_PANELS with the element it shows. */
 export function shellPanelElements(shell: ShellInternals): Array<[ShellPanel["id"], HTMLElement | undefined]> {
@@ -304,7 +305,11 @@ export function adoptLazyPanelSafely(
     return;
   }
   // The card that held focus is gone: focus the panel's heading, so the keyboard stays in the drawer (Escape still reaches the shell).
-  if (hadFocus && lazyPanelHost(shell, id) === host && shell.rootNode.activeElement === null) {
+  if (
+    hadFocus &&
+    lazyPanelHost(shell, id) === host &&
+    (shell.rootNode.activeElement === null || focusRests(shell.wrapEl))
+  ) {
     const heading = host.shadowRoot?.querySelector<HTMLElement>(".chrome-head, .variables-head, .tests-head");
     if (heading) {
       heading.tabIndex = -1;

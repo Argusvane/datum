@@ -72,6 +72,8 @@ ${Object.entries(PANEL_DRAWER_WIDTHS)
       min-height: 460px;
       overflow: hidden;
     }
+    /* Focus that fell to the page rests here (fallen-focus.ts), on nothing in particular: no ring round the whole builder. */
+    .wrap[data-focus-resting] { outline: none; }
     .wrap[data-layout="contained"] {
       position: absolute;
       top: 0; left: 0; right: 0; bottom: 0;

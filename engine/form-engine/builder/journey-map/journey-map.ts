@@ -91,6 +91,7 @@ import { journeyMapSvg } from "./journey-map-svg.js";
 import { rovingToolbar } from "../web-component/shared/toolbar-roving.js";
 import { JOURNEY_MAP_ROOT_CLASS, JOURNEY_MAP_STYLES, journeyMapStylesInto } from "./journey-map-styles.js";
 import { holdsFocus } from "../web-component/shared/focus-key.js";
+import { focusRests } from "../web-component/shared/resting-focus.js";
 import { attrSelector } from "../web-component/shared/selectors.js";
 
 // What a second root needs to hold a map (its stylesheet), and the ids its state names.
@@ -1040,7 +1041,13 @@ export function createJourneyMap(options: JourneyMapOptions): JourneyMap {
   /** Whether focus is nowhere in particular: on the page, the canvas that holds the map, or the map itself. */
   const focusLost = (): boolean => {
     const active = (element.getRootNode() as Document | ShadowRoot).activeElement;
-    return !active || active === document.body || active.classList.contains("canvas-page") || element.contains(active);
+    return (
+      !active ||
+      active === document.body ||
+      focusRests(active) ||
+      active.classList.contains("canvas-page") ||
+      element.contains(active)
+    );
   };
 
   /** The selected step's bar is one Tab stop over its enabled buttons; this puts the stop right at once. */

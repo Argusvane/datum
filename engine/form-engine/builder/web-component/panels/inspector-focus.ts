@@ -44,6 +44,9 @@ const FOCUS_KEY_ATTRIBUTES = [
   "ruleTry",
   "ruleEditorRetry",
   "propertyFilter",
+  // The tabs and Delete, so a repaint a press on one caused keeps focus on it.
+  "inspectorTab",
+  "inspectorDelete",
   // The Values section's row selects, its Show all and its Match by order button.
   "valueMapRow",
   "valueMapAll",

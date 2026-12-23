@@ -207,8 +207,7 @@ function onClick(panel: InspectorInternals, event: Event): void {
     return;
   }
   if (target.closest("[data-confirm-cancel]")) {
-    panel.pendingDeleteId = undefined;
-    panel.paint();
+    panel.keepComponent();
     return;
   }
   // Then Escape's question about the draft.
@@ -243,6 +242,10 @@ function onClick(panel: InspectorInternals, event: Event): void {
     panel.tab = tab;
     panel.noteTabSubject();
     panel.paint();
+    if (target.closest("[data-inspector-menu]")) {
+      // The JSON view, chosen from the ⋯ menu, which is put away: focus goes back to its button.
+      panel.root.querySelector<HTMLElement>("[data-inspector-more]")?.focus();
+    }
     return;
   }
 

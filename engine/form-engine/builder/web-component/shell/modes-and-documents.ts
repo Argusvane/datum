@@ -23,6 +23,7 @@ import { documentNoun, documentKind, capitalized } from "./document-words.js";
 import type { ShellInternals } from "./shell-internals.js";
 import { drawnParts } from "./shell-dom.js";
 import { deepActiveElement, syncTopRow, fitDesignerSoon, syncPhone } from "./phone-tier.js";
+import { focusRests } from "../shared/resting-focus.js";
 import { rescueFocus, onOverview, shownDeep, shownFocus } from "./workspace-surfaces.js";
 import { applyPanelControllers, holdInspected } from "./inspection.js";
 import { enterWorkspace, formWorkspaceToReturn, modeExcluded, workspaceLabel } from "./workspaces.js";
@@ -77,6 +78,7 @@ export function addMode(shell: ShellInternals, mode: BuilderMode, options: { bef
           // Focus on the Delete pressed, or already dropped with its menu, lands on the overview.
           const focusHere =
             deepActiveElement(shell) !== undefined ||
+            focusRests(shell.wrapEl) ||
             document.activeElement === null ||
             document.activeElement === document.body;
           shell.returningToOverview = workspaceForMode(mode.id) === shell.workspaceValue;

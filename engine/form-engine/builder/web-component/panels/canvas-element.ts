@@ -712,6 +712,12 @@ export class DatumBuilderCanvasElement extends BuilderPanelElement implements Te
     fitIfOverflowing(this.internals);
   }
 
+  /** The canvas's dialogs (the delete question, Move to...) close as their Cancel does; the sheet is not drawn again for them. */
+  public override closeDialogs(): void {
+    closeDeleteConfirm(this.internals);
+    this.mover?.closeDialog();
+  }
+
   /** Says a change in the canvas's live region (the zoom's level, where the selection landed). */
   private announce(text: string): void {
     const region = this.root.querySelector<HTMLElement>("[data-canvas-announce]");

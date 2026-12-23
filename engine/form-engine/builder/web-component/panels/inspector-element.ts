@@ -184,6 +184,9 @@ const INSPECTOR_TABS: Array<{ id: InspectorTab; label: BuilderTextKey }> = [
   { id: "rules", label: "inspector.tab.rules" }
 ];
 
+/** Every control the panel draws, to give focus to. */
+const PANEL_CONTROLS = 'input:not([type="hidden"]), select, textarea, button';
+
 /** What a {@link DatumBuilderPropertiesElement} edits; see its `subject`. */
 export type InspectorSubject = "selection" | "root";
 
@@ -295,20 +298,32 @@ export class DatumBuilderPropertiesElement extends BuilderPanelElement {
   private noteTabSubject(): void {
     this.tabSubject = { controller: this.ctrl, id: this.subjectId() };
   }
-  /** Focus the first control of the open tab (Enter on the canvas). Whether one took it. */
+  /**
+   * Focus the first control of the open tab that can be used as it is drawn (Enter on the canvas),
+   * or, with every section folded (Logic with no rule set), the first section's heading, which
+   * Enter opens. Whether one took it.
+   */
   public focusFirstField(): boolean {
     // The JSON view's editor stands in for the textarea it hides.
     if (this.tab === "json" && this.jsonViewer) {
       this.jsonViewer.viewer.focus();
       return true;
     }
-    const target = this.root
-      .querySelector(".inspector-body")
-      ?.querySelector<HTMLElement>(
-        'input:not([type="hidden"]):not(:disabled), select:not(:disabled), textarea:not(:disabled), button:not(:disabled), [tabindex="0"]'
-      );
+    const body = this.root.querySelector(".inspector-body");
+    const target =
+      this.usableControls(body, `${PANEL_CONTROLS}, [tabindex="0"]`)[0] ?? body?.querySelector<HTMLElement>("summary");
     target?.focus();
     return target !== undefined && target !== null;
+  }
+
+  /** What `selector` finds in `body` that can be used now: not disabled, no "?" toggle, nothing the filter hides or a folded section holds. */
+  private usableControls(body: Element | null, selector: string): HTMLElement[] {
+    return [...(body?.querySelectorAll<HTMLElement>(selector) ?? [])].filter(
+      (control) =>
+        !(control as HTMLInputElement).disabled &&
+        control.dataset.helpToggle === undefined &&
+        !control.closest("[hidden], details:not([open])")
+    );
   }
 
   /**
@@ -343,18 +358,9 @@ export class DatumBuilderPropertiesElement extends BuilderPanelElement {
     if (!body || !label) {
       return;
     }
-    const controls = [...body.querySelectorAll<HTMLElement>('input:not([type="hidden"]), select, textarea, button')];
-    const next = controls.slice(controls.indexOf(label) + 1).find((control) => {
-      if (
-        (control as HTMLInputElement).disabled ||
-        control.classList.contains("property-help-toggle") ||
-        control.closest("[hidden]")
-      ) {
-        return false;
-      }
-      const section = control.closest("details");
-      return !section || section.open;
-    });
+    const next = this.usableControls(body, PANEL_CONTROLS).find(
+      (control) => label.compareDocumentPosition(control) & Node.DOCUMENT_POSITION_FOLLOWING
+    );
     (next ?? label).focus();
   }
 
@@ -1885,6 +1891,8 @@ export class DatumBuilderPropertiesElement extends BuilderPanelElement {
       // A clash of two settings: the note under their boxes comes and goes as one is typed.
       clashNotesOf(this.internals, id),
       controller.cssClassWarningOf(id),
+      // The head names the component in the language the form is shown in.
+      controller.currentLocale(),
       isRoot ? controller.draftIdentity() : null,
       // The pointer line under the texts: the languages the form declares and which
       // map the coverage was read from (an identity, so no walk of the map per keystroke).
@@ -2030,6 +2038,21 @@ export class DatumBuilderPropertiesElement extends BuilderPanelElement {
   private leaveView(): void {
     this.paintedView = undefined;
     this.forgetMarkup();
+  }
+
+  /**
+   * Closes what the panel has up over the page (an options, messages or larger text editor, the
+   * delete question, Escape's) as the panel leaves the screen: a modal dialog in a panel that is
+   * not drawn leaves the page inert with nothing to answer. An unsaved-changes prompt is the
+   * controller's: what takes the panel's place draws it, and so does the panel's next paint.
+   */
+  public override closeDialogs(): void {
+    this.optionsEditor = undefined;
+    this.textEditor = undefined;
+    this.optionsDiscard = undefined;
+    this.pendingDeleteId = undefined;
+    this.pendingDiscard = undefined;
+    super.closeDialogs();
   }
 
   /** Drops a dialog that no longer stands on what it was opened on, its text with it. */
@@ -2453,6 +2476,10 @@ export class DatumBuilderPropertiesElement extends BuilderPanelElement {
       head = `<div class="inspector-title">${more}</div>`;
     }
 
+    // One Tab stop: the open tab, or the first while the JSON view, no tab of the list, is open.
+    const tabs = this.inspectorTabs();
+    const tabStop = (tabs.find((tab) => tab.id === this.tab) ?? tabs[0])?.id;
+
     const markup = `
       ${rootStyleMarkup(this.root, "panel", `${builderTokens()}${PROPERTIES_STYLES}${OPTIONS_ROW_STYLES}${dialogs?.OPTIONS_EDITOR_STYLES ?? ""}${PANEL_TITLE_STYLES}${this.modeActionsValue.length > 0 ? INSPECTOR_MODE_ACTION_STYLES : ""}${this.modeFindingsValue.length > 0 ? MODE_FINDINGS_STYLES : ""}${this.modeChoicesValue.length > 0 ? MODE_CHOICE_STYLES : ""}`)}
       <div class="panel">
@@ -2461,7 +2488,7 @@ export class DatumBuilderPropertiesElement extends BuilderPanelElement {
         ${filter}
         <div class="inspector-tabs"${find.found ? " hidden" : ""}>
           <div class="inspector-tablist" role="tablist" aria-label="${esc(this.words.text("inspector.tabs"))}">
-          ${this.inspectorTabs()
+          ${tabs
             .map((tab) => {
               const count =
                 tab.id === "rules"
@@ -2470,7 +2497,7 @@ export class DatumBuilderPropertiesElement extends BuilderPanelElement {
               // The visible "Rules 2" (the space keeps the label and the badge two words, WCAG 2.5.3 Label in
               // Name; the tab is an inline-flex box, so it draws nothing) sits in order inside "Rules, 2 rules".
               const name = count > 0 ? this.words.plural("inspector.tabRules", count, { label: tab.label }) : tab.label;
-              return `<button type="button" role="tab" class="inspector-tab ${this.tab === tab.id ? "active" : ""}" data-inspector-tab="${tab.id}" aria-selected="${this.tab === tab.id}"${
+              return `<button type="button" role="tab" class="inspector-tab ${this.tab === tab.id ? "active" : ""}" data-inspector-tab="${tab.id}" aria-selected="${this.tab === tab.id}" tabindex="${tab.id === tabStop ? 0 : -1}"${
                 name !== tab.label ? ` aria-label="${esc(name)}"` : ""
               }>${esc(tab.label)}${count > 0 ? ` <span class="inspector-tab-count" aria-hidden="true">${count}</span>` : ""}</button>`;
             })
@@ -2669,6 +2696,17 @@ export class DatumBuilderPropertiesElement extends BuilderPanelElement {
     }
   }
 
+  /**
+   * Cancel on the delete question: it goes, and focus goes back to Delete, or to the ⋯ whose menu
+   * holds it (a phone). The dialog had focus, so the repaint has no control to put it back on.
+   */
+  private keepComponent(): void {
+    this.pendingDeleteId = undefined;
+    this.paint();
+    const pressed = this.root.querySelector<HTMLElement>("[data-inspector-delete]");
+    (pressed?.closest("[hidden]") ? this.root.querySelector<HTMLElement>("[data-inspector-more]") : pressed)?.focus();
+  }
+
   /** Closes whichever prompt is up without acting on it: Escape, or a browser close request. */
   private dismissPrompt(): void {
     if (this.ctrl?.unsavedChangesPrompt()) {
@@ -2676,8 +2714,7 @@ export class DatumBuilderPropertiesElement extends BuilderPanelElement {
       // Escape is Keep editing: back to the box, not to nowhere.
       this.keepEditing();
     } else if (this.pendingDeleteId) {
-      this.pendingDeleteId = undefined;
-      this.paint();
+      this.keepComponent();
     } else if (this.pendingDiscard) {
       this.answerDiscard(false);
     }

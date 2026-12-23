@@ -15,6 +15,8 @@ import { BuilderPanelElement } from "../builder-panels.js";
 import { applyTreeIndents, builderTokens, esc, treeTabHtml, TREE_STYLES } from "../builder-shared.js";
 import { rootStyleMarkup } from "../../../render/web-component/root-styles.js";
 import { historyKeyStep } from "../shared/history-key.js";
+import { captureFocusSnapshot, restoreFocusSnapshot } from "../shared/focus-snapshot.js";
+import { attrSelector } from "../shared/selectors.js";
 
 export const DATUM_BUILDER_OUTLINE_TAG = "datum-builder-outline";
 
@@ -70,6 +72,10 @@ export class DatumBuilderOutlineElement extends BuilderPanelElement {
       return;
     }
     this.signature = signature;
+    // A row that has focus keeps it, so the next Undo is heard; focus elsewhere is left there.
+    const focus = captureFocusSnapshot(this.root, (row) =>
+      row.dataset.treeSelect === undefined ? undefined : attrSelector("data-tree-select", row.dataset.treeSelect)
+    );
     this.root.innerHTML = `
       ${rootStyleMarkup(this.root, "panel", `${builderTokens()}${TREE_STYLES}${this.iconCss()}`)}
       <div class="panel card-stack">
@@ -89,6 +95,10 @@ export class DatumBuilderOutlineElement extends BuilderPanelElement {
     const active = this.root.querySelector<HTMLElement>(".tree-select.active");
     if (active && typeof active.scrollIntoView === "function") {
       active.scrollIntoView({ block: "nearest" });
+    }
+    if (focus && !restoreFocusSnapshot(this.root, focus)) {
+      // Its component is gone (an Undo of an add): the selected row, else the form's.
+      (active ?? this.root.querySelector<HTMLElement>("[data-tree-select]"))?.focus();
     }
   }
 
