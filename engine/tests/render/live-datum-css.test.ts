@@ -236,7 +236,8 @@ describe("the Datum stylesheet", () => {
   it.each([
     ["a select, whose smallest width is its longest option", ".datum-form__control--select"],
     ["a box with a prefix or suffix", ".datum-form__control-group"],
-    ["the language switcher", ".datum-form__language-switcher"]
+    ["the language switcher", ".datum-form__language-switcher"],
+    ["a chrome group, which may hold the switcher", ".datum-form__chrome-group"]
   ])("lets %s shrink, so its grid track cannot grow past the form", (_name, selector) => {
     // jsdom has no layout: this holds the declaration, and the Chromium check in scripts/visual-browser.mjs holds the widths.
     const rules = styleRules(parseCssRules(datumCss()));
@@ -252,6 +253,23 @@ describe("the Datum stylesheet", () => {
       .filter((rule) => rule.selectorText === selector || rule.selectorText.startsWith(`${selector},`))
       .flatMap((rule) => rule.declarations.map(({ property }) => property));
     expect(after).not.toContain("min-width");
+  });
+
+  it("wraps a long affix outside a data grid cell, and the switcher's label before its select gives up width", () => {
+    const rules = styleRules(parseCssRules(datumCss()));
+    const of = (selector: string): Record<string, string> =>
+      Object.fromEntries(
+        rules
+          .filter((rule) => rule.selectorText === selector)
+          .flatMap((rule) => rule.declarations.map(({ property, value }) => [property, value]))
+      );
+    expect(of(".datum-form__affix")).toMatchObject({ "max-width": "max(8ch, 35%)", "overflow-wrap": "anywhere" });
+    expect(of(".datum-form__affix")["white-space"]).toBeUndefined();
+    expect(of(".datum-form__datagrid-cell .datum-form__affix")).toEqual({
+      "max-width": "none",
+      "white-space": "nowrap"
+    });
+    expect(of(".datum-form__language-switcher-label")["flex-shrink"]).toBe("1000");
   });
 
   it("points a native select's arrow at the other edge right to left, and gives the browser's back in forced colours", () => {

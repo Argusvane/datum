@@ -130,12 +130,13 @@ export const DATUM_STYLES = `
    * A box between its prefix and suffix: one row, the affixes drawn as the box's
    * own edges — same border, the light fill, the muted text — and the corners between them
    * squared so the three read as one control. The box takes the rest of the row. min-width: 0
-   * lets the row shrink in a narrow field, as a select's does above.
+   * lets the row shrink in a narrow field, as a select's does above. A long affix is capped and
+   * wraps, so the box keeps room for what is typed; a short one stays whole under the 8ch floor.
    */
   .datum-form__control-group { display: flex; align-items: stretch; max-width: var(--control-max-width, none); min-width: 0; }
   .datum-form__control-group > .datum-form__control { flex: 1 1 auto; min-width: 0; max-width: none; }
   .datum-form__affix {
-    display: inline-flex; align-items: center; flex: 0 0 auto; white-space: nowrap;
+    display: inline-flex; align-items: center; flex: 0 0 auto; max-width: max(8ch, 35%); overflow-wrap: anywhere;
     padding: var(--control-padding, 7px 9px);
     border: var(--control-border-width, 1px) solid var(--color-input-border, var(--color-border, #7e95ab));
     border-radius: var(--radius-control, 8px);
@@ -405,7 +406,8 @@ export const DATUM_STYLES = `
   .datum-form__chrome-row > .datum-form__chrome-html,
   .datum-form__chrome-row > .datum-form__chrome-text,
   .datum-form__chrome-row > .datum-form__chrome-description { justify-self: stretch; }
-  .datum-form__chrome-group { display: flex; flex-wrap: wrap; gap: var(--spacing-chrome-group-gap, 8px 16px); }
+  /* min-width: 0 as the language switcher's below, which a group would otherwise hold at its full width. */
+  .datum-form__chrome-group { display: flex; flex-wrap: wrap; gap: var(--spacing-chrome-group-gap, 8px 16px); min-width: 0; }
   .datum-form__chrome-group--start { justify-content: flex-start; }
   .datum-form__chrome-group--center { justify-content: center; }
   .datum-form__chrome-group--end { justify-content: flex-end; }
@@ -420,7 +422,8 @@ export const DATUM_STYLES = `
   .datum-form__chrome-description { margin: 0; font-size: var(--font-size-chrome-text, 14px); line-height: var(--line-height-chrome-text, 1.5); color: var(--color-muted, #536b7f); }
   /* min-width: 0 so a long language name cannot widen the chrome row's grid track past the form. */
   .datum-form__language-switcher { display: inline-flex; align-items: center; gap: var(--spacing-language-switcher-gap, 6px); min-width: 0; }
-  .datum-form__language-switcher-label { font-weight: var(--font-weight-language-switcher, 600); font-size: var(--font-size-language-switcher, 13px); }
+  /* The label wraps between its words before the select gives up width. */
+  .datum-form__language-switcher-label { flex-shrink: 1000; font-weight: var(--font-weight-language-switcher, 600); font-size: var(--font-size-language-switcher, 13px); }
   .datum-form__language-switcher-select {
     border: var(--control-border-width, 1px) solid var(--color-input-border, var(--color-border, #7e95ab)); border-radius: var(--radius-control, 8px); padding: var(--padding-language-switcher, 5px 8px);
     color: inherit; background: var(--color-input-bg, #fff); cursor: pointer;
@@ -859,6 +862,8 @@ export const DATUM_STYLES = `
   .datum-form__datagrid-rownum, .datum-form__datagrid-actions { width: 1%; white-space: nowrap; }
   .datum-form__datagrid-actions { vertical-align: top; }
   .datum-form__datagrid-cell :is(.datum-form__control--text, .datum-form__control--number, .datum-form__control--date, .datum-form__control--select, .datum-form__control--textarea, .datum-form__control-group) { width: 100%; min-width: 0; box-sizing: border-box; }
+  /* A table's columns size to their affixes, and the table scrolls: a cell's affix stays on one line. */
+  .datum-form__datagrid-cell .datum-form__affix { max-width: none; white-space: nowrap; }
   /* A date's parts keep their own widths in a cell, side by side, rather than each taking the cell's width. */
   .datum-form__datagrid-cell .datum-form__date-part :is(.datum-form__control--text, .datum-form__control--select) { width: auto; }
   .datum-form__datagrid-add { justify-self: start; }
