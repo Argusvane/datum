@@ -414,8 +414,10 @@ checked when the PDF is verified like any other: Datum does not take a `Timestam
 
 **PdfTrustPolicy.** Verification places a signer (and a timestamp authority) as `trusted` when a path builds from its
 certificate to one of the policy's anchors. The default, `PdfTrustPolicy.standard(signing, site_certificates=...)`, uses
-the anchors of `datum.pdf.signing.trust_anchors`, no revocation checking and every chain judged now. A policy of your
-own changes that:
+the anchors of `datum.pdf.signing.trust_anchors`, no revocation checking and every chain judged now. A certificate that is
+itself listed as an anchor (another server's self-signed seal, say) is `trusted` while it is valid; the whole certificate is
+compared, never its name or its key, and no key usage is asked of it. Under a policy with a revocation checker it reads
+`unknown`, because it has no issuer to give a status. A policy of your own changes that:
 
 ```python
 from datum_core.pdf import CertvalidatorRevocationChecker, PdfTrustPolicy
@@ -804,7 +806,11 @@ dependencies -> admission (415) -> address limit (429) -> body (413, 400) -> thr
 A refused PDF costs no signature, no timestamp and no serial, and announces no `PdfRenderedEvent`. The body of the three
 printing routes is `{document, layoutId?}` (`layoutId` is required for a fill); `POST /pdf/verify` takes the raw
 `application/pdf` bytes up to `datum.runtime.verify_max_bytes` and answers the verify report: each signature with its
-trust word, the document id, the warnings and the policy. A file that is not a PDF is 400 `pdf.notAPdf` (it costs no
+trust word, the document id, the warnings and the policy. `intact` asks for the digest, the binding and the value, and also
+that nothing follows the signature, or that its certification permits what does and every later signature it rests on is
+intact (Spring Boot asks for the first three alone). So a file signed twice reads `intact: false` for the first signature:
+its `laterRevisions` says what followed, and `certificationState` whether a certification still holds (`kept`, `allowed`,
+`broken` or `changed`; null for a signature that certifies nothing). A file that is not a PDF is 400 `pdf.notAPdf` (it costs no
 throttle check and no run), an unreadable one 400 `pdf.unreadable`. `GET /server/certificate` answers the server's chain
 as PEM text, 404 `certificate.notFound` without a key.
 

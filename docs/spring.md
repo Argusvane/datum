@@ -232,7 +232,7 @@ stdout, 64 KiB stderr, 8 MiB outcome) are not configurable.
 |---|---|---|
 | `datum.pdf.enabled` / `fonts` | `true` / `default` | `default` (Sans and Sans Bold), `standard` (five faces), `all` (seven) |
 | `datum.pdf.signing.ssl-bundle` | none | the server's signing key, as a Spring Boot SSL bundle (`spring.ssl.bundle.jks.<name>` or `.pem.<name>`); see "Signing keys" |
-| `datum.pdf.signing.retired-certificates` / `trust-anchors` | none | PEM resources: earlier server certificates; anchors that make a signer or timestamp authority "trusted" |
+| `datum.pdf.signing.retired-certificates` / `trust-anchors` | none | PEM resources: earlier server certificates; anchors that make a signer or timestamp authority "trusted" (a signer's certificate must also be one that may sign documents, unless it is itself listed) |
 | `datum.pdf.signing.tsa.url` / `timeout` / `bearer-token` / `basic-user` / `basic-password` | none / `10s` | a named timestamp server for seals (the timeout is at least `1s`); empty uses the in-process authority when it is on |
 | `datum.pdf.signing.tsa.policy` | none | the `reqPolicy` object identifier every request to that server asks for (for a server that issues under several policies); unset asks for none. A value that is no object identifier stops the start |
 | `datum.pdf.signing.tsa.ssl-bundle` | none | the SSL bundle for the TLS connection to that server (its trust store checks the server, its key store presents a client certificate); see "Outbound HTTP" |
@@ -369,6 +369,9 @@ the content type and the bytes. The binding supplies one, `@ConditionalOnMissing
 For a host that is not Spring, `JdkTsaTransport` takes the JDK's own knobs: `new JdkTsaTransport(HttpClient.newBuilder()
 .proxy(...).sslContext(...).executor(...).authenticator(...).followRedirects(Redirect.NEVER).build())` (a client that follows
 redirects is refused), passed to `new TimestampClient(url, timeout, credentials, transport)`.
+
+Give the server's credentials as `tsa.bearer-token` or `tsa.basic-user` and `tsa.basic-password`. User-info written into the
+URL (`https://user:password@host/`) is not sent, and no message, log line or warning shows it.
 
 ### Storage
 
@@ -521,12 +524,21 @@ policy is no token (RFC 3161 says a server issues under the policy asked or refu
 failure bits (`unacceptedPolicy`, ...) and the server's words when the reply is a 200 `TimeStampResp` (both transports read
 no body of another status, so a 4xx reads as the status alone). The
 in-process `TimestampAuthority` is a `Timestamper` too but never counts as yours. Two beans of yours stop the start unless
-one is `@Primary`. `info.datum.timestamp` says `custom`, `server`, `site` or `none`. The token is checked when the PDF is
-verified like any other: the binding does not take a `Timestamper`'s word.
+one is `@Primary`. `info.datum.timestamp` says `custom`, `server`, `site` or `none`. The named server's client checks the
+token it is given (RFC 3161 section 2.2): it must be over the bytes that were sent, carry the certificate that signed it,
+verify with it, name it, and fall within its validity. One that does not is a `sealing.timestamp` warning and a seal
+without a timestamp, and a `TimestampClientException` where you call `stamp` yourself. A token from a `Timestamper` bean of
+yours is checked when the PDF is verified like any other: the binding does not take its word.
 
 **PdfTrustPolicy.** Verification places a signer (and a timestamp authority) as `trusted` when the JDK's PKIX path build
 reaches one of the policy's anchors. The default is `PdfTrustPolicy.standard()`: the anchors of
-`datum.pdf.signing.trust-anchors`, no revocation checking, every chain judged now. A bean of yours changes that:
+`datum.pdf.signing.trust-anchors`, no revocation checking, every chain judged now. A chain is not enough for a signer: its
+certificate must also be one that may sign documents. An extended key usage, when it has one, must name documentSigning
+(1.3.6.1.5.5.7.3.36) or emailProtection, and a key usage, when it has one, must carry digitalSignature or nonRepudiation.
+Any other signer reads `unknown`, so the key of a web server certificate your CA issued signs no trusted document, and
+neither does a certificate whose only document-signing purpose is a vendor's own. A certificate that is itself an anchor is
+exempt: listing it is the trust. The rule reads the signer's certificate alone; FastAPI asks the same of it, and also refuses
+a chain through a CA certificate whose own extended key usage allows neither purpose. A bean of yours changes the policy:
 
 ```java
 @Bean
@@ -550,7 +562,10 @@ timestamp authority's own chain is always judged now. Under `SIGNING_TIME` the r
 takes only a CRL or OCSP reply that was valid at that time, so today's CRL does not serve a chain judged in 2020, and
 such a chain reads `unknown` (fail closed) unless the policy's `certStores` hold the archived CRL of that time. The verify
 report names the policy (`"trustPolicy": {"name", "revocationChecking", "validationTime"}`) and each `trusted` signature the
-instant its chain was judged at (`trustedAt`; absent for a site, self-signed or unknown signer, where no chain was judged). A `PdfVerifier` bean of yours (it is not final: extend it to log or add to the report) is used as given;
+instant its chain was judged at (`trustedAt`; absent for a site, self-signed or unknown signer, where no chain was judged).
+A signature that is not `intact` vouches for no one, so its `trust` is `unknown`. `intact` is the digest, the binding and the
+value, whatever follows the signature (FastAPI also asks that nothing follows it, or only what its certification permits);
+`coversDocument`, `laterRevisions` and `certificationState` say what followed. A `PdfVerifier` bean of yours (it is not final: extend it to log or add to the report) is used as given;
 build its trust with `PdfTrust.withSiteSigner(signer.leaf())` or the server's own seals read as unknown (the start WARNs).
 
 **RunLog.** A real submission's guest log goes to your `RunLog` bean (default: one line per entry on the logger

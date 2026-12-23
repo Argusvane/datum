@@ -249,10 +249,14 @@ Each signature carries:
 | `digestMatches` | The file still hashes to what was signed. |
 | `certificateMatches` | The signed attributes name the signer's certificate. |
 | `coversDocument` | Nothing was appended after the signature. |
-| `intact` | Digest, binding and value all hold. |
-| `trust` | `site` (the server's own key), `site_retired`, `trusted` (a chain to a configured anchor), `self_signed` or `unknown`. |
+| `intact` | Digest, binding and value all hold. The hosts differ on a signature that something follows: see below. |
+| `trust` | `site` (the server's own key), `site_retired`, `trusted` (a configured anchor, or a chain from one to a certificate that may sign documents), `self_signed` or `unknown`. A signature that is not intact is always `unknown`. |
 | `signingTime` | The signer's claim, ISO 8601, or null. |
 | `trustedAt` | When the chain was judged, for a trusted chain. |
+| `laterRevisions` | What the updates after the signature changed, or null when it covers the whole file or they could not be judged: `revisions` (how many), `changes` (each with `ref`, `kind` and `detail`), `permitted` (whether the certification permits all of them, null for a signature that certifies nothing) and `reliedOnSignatures` (`field` and `byteRange` of each later signature that judgement rests on). |
+| `certificationState` | Whether a certification still holds: `kept` (nothing follows it), `allowed` (it permits what follows), `broken` (it does not, or a later signature it rests on does not hold), `changed` (what follows could not be judged, never a pass). Null for a signature that certifies nothing. |
+
+Spring Boot reads `intact` from the digest, the binding and the value alone, whatever follows the signature; FastAPI also asks that nothing follows it, or that its certification permits what does and the later signatures it rests on are intact. So the first of two ordinary signatures on one file is intact on Spring Boot and not on FastAPI, where its `trust` is then `unknown`. On either host, read `coversDocument`, `laterRevisions` and `certificationState` before you accept a signature that does not cover the whole file.
 
 ### GET /api/server/certificate
 

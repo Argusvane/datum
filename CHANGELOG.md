@@ -19,6 +19,11 @@ release across npm, Maven Central and PyPI. 0.1.0, 0.2.0, 0.3.0, 0.4.0 and 0.5.0
   form's data sources, by component id, as `optionSnapshot`.
 - FastAPI: a `PdfService` you build yourself takes `data_sources`, a `DataSourceService`, for the labels
   `render_submission` prints.
+- FastAPI: the verify report gives each signature `laterRevisions` and `certificationState`, as Spring Boot does, so a
+  client can tell a PDF that was signed again from one that was tampered with. The report's OpenAPI schema lists both, on
+  both hosts.
+- `datum-host-check` and the Java host kit: a new case, PDF-07, checks what a host's verify route says of a sealed PDF
+  that was changed or added to.
 
 ### Changed
 
@@ -60,6 +65,10 @@ release across npm, Maven Central and PyPI. 0.1.0, 0.2.0, 0.3.0, 0.4.0 and 0.5.0
 
 ### Fixed
 
+- FastAPI: the verify route checks an RSA signature labelled with the plain `rsaEncryption` identifier, as `openssl cms`
+  and other tools write it. Such a signature read `unchecked` and not intact.
+- FastAPI: a signer whose own certificate is listed in `datum.pdf.signing.trust_anchors` reads `trusted` while the
+  certificate is valid, as on Spring Boot. A self-signed one, such as another Datum server's seal, read `self_signed`.
 - Builder: Move to… no longer leaves the page unresponsive when you change workspace while it loads for the first
   time. It now opens only if the canvas is still on screen, and not over a question that came up meanwhile.
 - Builder: the "?" beside a setting on the Print workspace's card has an edge in forced colours (Windows High
@@ -212,6 +221,20 @@ release across npm, Maven Central and PyPI. 0.1.0, 0.2.0, 0.3.0, 0.4.0 and 0.5.0
   before are now refused; forms without such fields are unaffected. The conformance suite holds every host to it
   (CTX-07 against a live server, SUB-08 in `datum-host-check`): its fixture form has a new field, so install it again
   before a run.
+- Spring Boot: the verify report no longer calls a signer `trusted` only because its certificate chains to one of your
+  `datum.pdf.signing.trust-anchors`: the certificate must also be one that may sign documents. The key of a web server
+  certificate from the same CA could sign a PDF that read `trusted`. **Some signers that read `trusted` now read
+  `unknown`**: a certificate with an extended key usage that names neither documentSigning nor emailProtection (a vendor's
+  own purpose included), or with a key usage without digitalSignature and nonRepudiation. To keep trusting one, list the
+  certificate itself as an anchor. FastAPI already asked this.
+- Spring Boot: the signer of a signature that is not intact reads `unknown` in the verify report, as on FastAPI. A
+  changed file could still show its signer as `trusted` or `site`.
+- Spring Boot: the client of a named timestamp server (`datum.pdf.signing.tsa.url`, `TimestampClient`) checks the token
+  it is given. A token over other data, with a signature that does not verify, or without the certificate that signed it
+  is now a `sealing.timestamp` warning; before, it went into the seal and the reply said `X-Timestamped: true`.
+- Spring Boot: credentials written into the address of the timestamp server (`https://user:password@host/`) no longer
+  reach the log, the PDF's warnings or a failed start's message. The text of the settings records (`PdfSettings.Tsa`,
+  `PasskeySettings`) masks the bearer token, the password and the passkey secret.
 
 ## [0.5.0] - 2026-12-21
 
