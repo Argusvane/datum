@@ -133,6 +133,21 @@ function rowSectionsOf(root: ComponentNode): Map<string, string> {
   return sections;
 }
 
+/**
+ * The id of the section whose row the rules of `componentId` read as `row.`: none outside every
+ * row, and none for a section, whose own rules (its row bounds too) are the whole section's and
+ * read no row it sits in.
+ */
+export function rowReadBy(root: ComponentNode, componentId: string): string | undefined {
+  let section: string | undefined;
+  walkNodes(root, (node) => {
+    if (node.id === componentId && collectionPathOf(node) === undefined) {
+      section = rowSectionsOf(root).get(componentId);
+    }
+  });
+  return section;
+}
+
 /** Each component under `root` that stores its answer in the rows of a data grid or a repeating section, by id. */
 export function rowFieldsOf(root: ComponentNode): Map<string, RowField> {
   const keys = buildRowKeys(root);
@@ -184,9 +199,7 @@ export function unownedReadText(
   }
   const rest = read.path.slice(lead.length);
   const key = field.key + (rest.startsWith(".") ? rest : "");
-  // A grid's row bounds belong to the whole grid, so they are in no row.
-  const inRow = read.key !== "minRows" && read.key !== "maxRows";
-  const ownRow = inRow && rowSectionsOf(root).get(read.componentId) === field.section;
+  const ownRow = rowReadBy(root, read.componentId) === field.section;
   if (!refusesForm(read)) {
     // The field has an answer in its own row, only not by its id, so there the id is what is named.
     return ownRow

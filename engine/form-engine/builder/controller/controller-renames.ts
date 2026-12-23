@@ -24,7 +24,13 @@ import { renamePdfLayoutLanguage } from "../references/rewrite-pdf.js";
 import { moveRowKeysInRules, renameRules, ruleHolders } from "../references/rewrite-rules.js";
 import { assertValidComponentId } from "../../core/tree/component-id.js";
 import { ComponentTree } from "../../core/tree/component-tree.js";
-import { buildDataPaths, buildRowCollections, buildRowKeys, holdsData } from "../../core/tree/data-scope.js";
+import {
+  buildDataPaths,
+  buildRowCollections,
+  buildRowKeys,
+  collectionPathOf,
+  holdsData
+} from "../../core/tree/data-scope.js";
 import { isScopedExpressionPath } from "../../core/expressions/condition-shape.js";
 import { isSafeSegment } from "../../core/localization/translations.js";
 import { CompositeCommand, SetPropertyCommand, SetRulesCommand } from "../tree-editor/tree-editor.js";
@@ -250,10 +256,11 @@ export function renameWith(
 
 /**
  * Runs `command` (an edit that may move where answers are stored) as a step of the history.
- * When it moved a data-holding component's value path, the step stays open to the follow-ups
- * like a rename's ({@link followRename}): the rules that read a field of a grid row, before the
- * edit or after it, follow at once, the moves are announced ({@link BuilderChangeEvent.dataMoved}), and the
- * step is returned so the caller announces its change inside it. `undefined` otherwise.
+ * When it moved a data-holding component's value path, or put any component in another row, the
+ * step stays open to the follow-ups like a rename's ({@link followRename}): the rules that read a
+ * field of a grid row, before the edit or after it, follow at once, the moves of data, if any, are
+ * announced ({@link BuilderChangeEvent.dataMoved}), and the step is returned so the caller announces
+ * its change inside it. `undefined` otherwise.
  */
 export function executeMovingData(controller: ControllerInternals, command: BuilderCommand): RenameStep | undefined {
   const tree = controller.editor.componentTree();
@@ -275,15 +282,20 @@ export function executeMovingData(controller: ControllerInternals, command: Buil
     }
   }
   const [first] = moves;
-  if (!first) {
+  if (!first && sameEntries(rowsBefore.rowOf, buildRowCollections(tree.getRoot()))) {
     return undefined;
   }
-  step.rename = first;
-  step.dataMoved = moves;
   controller.openRename = step;
-  remember(controller, step);
+  if (first) {
+    step.rename = first;
+    step.dataMoved = moves;
+    remember(controller, step);
+  }
   step.join(() => {
     followRowReads(controller, tree, moves, rowsBefore);
+    if (!first) {
+      return;
+    }
     followPrintSlots(controller, tree, moves);
     followPdfTextTranslations(controller, "", "", moves);
     controller.dataMovedToAnnounce = moves;
@@ -345,6 +357,11 @@ export function followPdfTextTranslations(
   }
 }
 
+/** Whether two maps hold the same entries. */
+export function sameEntries(one: ReadonlyMap<string, string>, other: ReadonlyMap<string, string>): boolean {
+  return one.size === other.size && [...one].every(([id, value]) => other.get(id) === value);
+}
+
 /** Which row each component's rules read as `row.` (its section's collection path), and which fields each row holds, by their keys. */
 interface RowFields {
   rowOf: ReadonlyMap<string, string>;
@@ -373,7 +390,8 @@ function rowFieldsIn(tree: ComponentTree): RowFields {
  * tree and in the open drafts, each path read once so a swap of keys stays a swap. A rule and a
  * field that were in one row (`row.<key>`) and still are read it by its key there now; where the
  * field is in no row any more the rule reads it by its id, as every rule does outside a row. A
- * rule that comes to share a row with a field it reads by id reads it by its key. A field in rows
+ * rule that comes to share a row with a field it reads by id reads it by its key, unless it is a
+ * section's own, which reads no row the section sits in. A field in rows
  * the rule is not in has no one answer to read, so that read stays as written. A column read by
  * key follows a key that moved within its section ({@link renamePluckKeysInRuleSource}). `before` are the rows as they were
  * before the edit. Run inside the step that moved them.
@@ -385,15 +403,15 @@ function followRowReads(
   before: RowFields
 ): void {
   const after = rowFieldsIn(tree);
-  const same = (one: ReadonlyMap<string, string>, other: ReadonlyMap<string, string>): boolean =>
-    one.size === other.size && [...one].every(([id, value]) => other.get(id) === value);
   // An edit that left every component in its row, under its key, moved nothing a rule names.
-  if (same(before.rowOf, after.rowOf) && same(before.keyOf, after.keyOf)) {
+  if (sameEntries(before.rowOf, after.rowOf) && sameEntries(before.keyOf, after.keyOf)) {
     return;
   }
   const columns = pluckKeyMovesOf(tree.getRoot(), moves);
   rewriteRules(controller, tree, (id, rules) => {
-    const map = movedReadOf(before.rowOf.get(id), after.rowOf.get(id), before, after);
+    const holder = tree.find(id);
+    const ownsRows = holder !== undefined && collectionPathOf(holder) !== undefined;
+    const map = movedReadOf(before.rowOf.get(id), after.rowOf.get(id), ownsRows, before, after);
     return Object.fromEntries(
       Object.entries(rules).map(([key, rule]) => {
         // A grid's row bounds belong to the whole grid: no `row.` is read there.
@@ -404,10 +422,14 @@ function followRowReads(
   });
 }
 
-/** How a rule that read the row `was` and now reads the row `now` (`undefined` for no row) names what it read, for {@link followRowReads}. */
+/**
+ * How a rule of a component that was in the row `was` and is now in the row `now` (`undefined` for no
+ * row) names what it read, for {@link followRowReads}. `ownsRows` for a section's own rule.
+ */
 function movedReadOf(
   was: string | undefined,
   now: string | undefined,
+  ownsRows: boolean,
   before: RowFields,
   after: RowFields
 ): (path: string) => string {
@@ -432,7 +454,7 @@ function movedReadOf(
       }
       return row === now ? `row.${after.keyOf.get(field.id) ?? field.key}${rest}` : path;
     }
-    if (now === undefined || isScopedExpressionPath(path)) {
+    if (now === undefined || ownsRows || isScopedExpressionPath(path)) {
       return path;
     }
     const id = leadingId(path);

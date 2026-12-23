@@ -87,6 +87,7 @@ import {
   leadingId,
   refusesForm,
   rowFieldsOf,
+  rowReadBy,
   unansweredReadText,
   unownedReadText,
   unownedReadsOf,
@@ -1808,19 +1809,6 @@ function emptyAncestorText(
     : unansweredReadText(params, instead, context.text);
 }
 
-/** The section whose row `rule` is worked out in; a grid's row bounds are the whole grid's, in no row. */
-function rowSectionOf(rule: LogicRule, context: WordContext): string | undefined {
-  if (rule.ruleKey === "minRows" || rule.ruleKey === "maxRows") {
-    return undefined;
-  }
-  for (let at = context.index.parentOf.get(rule.target.id); at !== undefined; at = context.index.parentOf.get(at)) {
-    if (context.index.nodeById.get(at)?.collection !== undefined) {
-      return at;
-    }
-  }
-  return undefined;
-}
-
 /**
  * How `rule` reads the field an `ancestor.` path meant (`total`, or `city` of `addr.city`): by its
  * id, by its key where it is in the same row, or in the row the path counts to (`items.0.rate`).
@@ -1859,7 +1847,7 @@ function readInsteadOfAncestor(rule: LogicRule, path: string, context: WordConte
     if (counted?.section === field.section) {
       return { read: feelName(`${field.section}.${counted.row}.${field.key}${inside}`) };
     }
-    if (rowSectionOf(rule, context) === field.section) {
+    if (rowReadBy(context.index.root, rule.target.id) === field.section) {
       return { read: feelName(`row.${field.key}${inside}`) };
     }
     return {
@@ -1870,8 +1858,12 @@ function readInsteadOfAncestor(rule: LogicRule, path: string, context: WordConte
   }
 }
 
-/** Form rules on a step reading an answer given on a later step of the same `steps` container. */
-function laterStepReads(rules: LogicRule[], context: WordContext): LogicDiagnostic[] {
+/**
+ * Form rules on a step reading an answer given on a later step of the same `steps` container. A rule
+ * in `unowned` (those {@link unownedReads} names) reads a field of a section's rows by its id, which
+ * has no answer on any step, so such a read is left to that finding.
+ */
+function laterStepReads(rules: LogicRule[], context: WordContext, unowned: ReadonlySet<string>): LogicDiagnostic[] {
   const diagnostics: LogicDiagnostic[] = [];
   for (const rule of rules) {
     if (rule.source.mode !== "form") {
@@ -1886,6 +1878,9 @@ function laterStepReads(rules: LogicRule[], context: WordContext): LogicDiagnost
     for (const path of rule.reads) {
       const resolved = componentOfPath(context.index, path);
       if (!resolved || said.has(resolved.id)) {
+        continue;
+      }
+      if (unowned.has(rule.id) && context.rowFields().has(leadingId(path))) {
         continue;
       }
       const readStep = context.index.stepOf.get(resolved.id);
@@ -2277,7 +2272,7 @@ function buildLogicModelIn(context: WordContext, options: LogicModelOptions): Lo
       new Set(unowned.flatMap((entry) => (entry.severity === "error" ? entry.ruleIds : [])))
     ),
     ...emptyAncestorReads(rules, context),
-    ...laterStepReads(rules, context),
+    ...laterStepReads(rules, context, new Set(unowned.flatMap((entry) => entry.ruleIds))),
     ...choiceComparedWithNonText(rules, context),
     ...scopeFindings(rules, context)
   ];

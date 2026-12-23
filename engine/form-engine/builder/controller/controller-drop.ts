@@ -4,6 +4,7 @@
  * selection the drop changes.
  */
 import type { ComponentNode } from "../../core/schema/types.js";
+import { buildRowCollections } from "../../core/tree/data-scope.js";
 import {
   applyDropIntent,
   readDragPayload,
@@ -19,7 +20,7 @@ import { holdUnlessClean, holdMoveUnlessClean } from "./controller-held-actions.
 import { beforeSeededSubmit, growthProblem } from "./controller-inserts.js";
 import type { ControllerInternals } from "./controller-internals.js";
 import { findUnownedReads, unownedReadMessage, unownedReads } from "./controller-problems.js";
-import { executeMovingData } from "./controller-renames.js";
+import { executeMovingData, sameEntries } from "./controller-renames.js";
 import { fixedMoveReason, isOwnPlace, moveIndexAfterRemoval } from "./controller-placement.js";
 import { isRecord } from "../../core/util/values.js";
 import type { HeldRun } from "./controller-types.js";
@@ -169,13 +170,13 @@ export function performDrop(controller: ControllerInternals, intent: BuilderDrop
     controller.emitChange("edit");
     return false;
   }
-  // A move that changes where the component's answers (or those under it) are stored is run as
-  // a data-key edit is: the moves announced, the row rules that read a moved key following, in
-  // the same step of the history.
+  // A move that changes where the component's answers (or those under it) are stored, or the row
+  // its rules read, is run as a data-key edit is: the moves announced, the rules that read a
+  // row's field following, in the same step of the history.
   let moved: RenameStep | undefined;
   let unownedBefore: readonly UnownedRead[] = [];
   try {
-    if (intent.kind === "move-existing" && movesDataPlaces(controller, intent)) {
+    if (intent.kind === "move-existing" && movesPlaces(controller, intent)) {
       unownedBefore = unownedReads(controller);
       moved = executeMovingData(
         controller,
@@ -261,12 +262,13 @@ export function settleMoveWarning(controller: ControllerInternals): void {
   );
 }
 
-/** Whether moving the component as `intent` says changes the data place of any component. */
-function movesDataPlaces(
+/** Whether moving the component as `intent` says changes the data place of any component, or the row its rules read. */
+function movesPlaces(
   controller: ControllerInternals,
   intent: Extract<BuilderDropIntent, { kind: "move-existing" }>
 ): boolean {
-  const before = dataPlacesOf(controller.editor.componentTree());
+  const tree = controller.editor.componentTree();
+  const before = dataPlacesOf(tree);
   const scratch = scratchTreeOf(controller.editor.snapshot());
   try {
     scratch.move(intent.componentId, intent.target.parentId, intent.target.slotId, intent.target.index);
@@ -275,5 +277,8 @@ function movesDataPlaces(
     return false;
   }
   const after = dataPlacesOf(scratch);
-  return [...before].some(([id, path]) => after.has(id) && after.get(id) !== path);
+  return (
+    [...before].some(([id, path]) => after.has(id) && after.get(id) !== path) ||
+    !sameEntries(buildRowCollections(tree.getRoot()), buildRowCollections(scratch.getRoot()))
+  );
 }

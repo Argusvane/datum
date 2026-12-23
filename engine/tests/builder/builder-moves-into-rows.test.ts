@@ -110,10 +110,10 @@ describe("a field moved into a data grid", () => {
       );
     const outer = nested();
     into(outer, "rate", "items");
-    // The inner grid is a part of the outer row; its cells read their own row, where the field is not.
+    // The inner grid's own rule reads no row, and its cells read their own, where the field is not.
     expect(rulesOf(outer)).toEqual({
       line: { value: "row.rate" },
-      parts: { visibleWhen: "row.rate > 1" },
+      parts: { visibleWhen: "rate > 1" },
       cost: { value: "rate" }
     });
     const inner = nested();
@@ -125,7 +125,7 @@ describe("a field moved into a data grid", () => {
     });
   });
 
-  it("leaves the row bounds of a grid in that row as written, which read no row", () => {
+  it("leaves the rules of a grid in that row as written, its row bounds too, which read no row", () => {
     const controller = rowBuilder(
       field("rate"),
       grid("items", [
@@ -134,7 +134,7 @@ describe("a field moved into a data grid", () => {
     );
     into(controller, "rate", "items");
     expect(rulesOf(controller)).toEqual({
-      parts: { visibleWhen: "row.rate > 1", minRows: "rate", maxRows: { formula: "rate + 1" } }
+      parts: { visibleWhen: "rate > 1", minRows: "rate", maxRows: { formula: "rate + 1" } }
     });
   });
 

@@ -182,7 +182,7 @@ describe("which reads are warned of", () => {
     }
   });
 
-  it("tells a group and a grid in the row to read the row, and the grid's row bounds the column", () => {
+  it("tells a group in the row to read the row, and a grid in it, which reads no row of the outer one, the column", () => {
     const controller = rowBuilder(
       grid("items", [
         field("rate"),
@@ -190,11 +190,9 @@ describe("which reads are warned of", () => {
         grid("parts", [field("p")], { visibleWhen: "rate > 1", minRows: "rate" })
       ])
     );
-    const own = (target: string): string =>
-      `${target}'s visibility rule reads rate, which never has an answer. Write row.rate instead.`;
     expect(said(controller).map((entry) => entry.message)).toEqual([
-      own("SET"),
-      own("PARTS"),
+      "SET's visibility rule reads rate, which never has an answer. Write row.rate instead.",
+      rows("visibility rule", "PARTS").replace('"r"', '"rate"'),
       rows("minimum rows formula", "PARTS").replace('"r"', '"rate"')
     ]);
   });
@@ -202,5 +200,28 @@ describe("which reads are warned of", () => {
   it("says of a rule that also reads what is no field that no field stores it, and nothing else twice", () => {
     const controller = form("out", "rate > 1 or ghost = 1 or rate < 0");
     expect(said(controller).map((entry) => entry.code)).toEqual(["condition-reads-unowned", "reads-missing-field"]);
+  });
+
+  it("says nothing of step order where the field is in a grid on a later step, and does of the grid", () => {
+    const step = (id: string, ...content: ReturnType<typeof field>[]): ReturnType<typeof field> => ({
+      id,
+      type: "step",
+      configuration: { title: id },
+      children: { content }
+    });
+    const codes = (rules: Record<string, unknown>): string[] => {
+      const wizard: ReturnType<typeof field> = {
+        id: "wizard",
+        type: "steps",
+        configuration: {},
+        children: {
+          content: [step("one", field("out", rules)), step("two", grid("items", [field("rate"), field("qty")]))]
+        }
+      };
+      return said(rowBuilder(wizard)).map((entry) => entry.code);
+    };
+    expect(codes({ visibleWhen: "rate > 1 and qty > 1" })).toEqual(["condition-reads-unowned"]);
+    expect(codes({ value: "rate * 2" })).toEqual(["calculation-reads-unowned"]);
+    expect(codes({ visibleWhen: "count(items) > 1" })).toEqual(["reads-later-step"]);
   });
 });

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { BuilderController } from "../../form-engine/builder/controller/builder-controller.js";
+import type { ComponentNode, ComponentRules } from "../../form-engine/core/schema/types.js";
 import type { FormRuntime } from "../../form-engine/runtime/browser/form-runtime.js";
 import { fill, runtimeFor, type Step } from "../both-sides-harness.js";
 import { definitionOf, field, grid, group, rowBuilder, rulesOf } from "../fixtures/row-forms.js";
@@ -160,7 +161,8 @@ describe("a field and a rule that reads it, moved together", () => {
     );
     move(controller, "box", "items");
     const outer = {
-      parts: { visibleWhen: "row.p > 1" },
+      // A nested grid's own rule reads no row of the outer one.
+      parts: { visibleWhen: "price > 1" },
       line: { visibleWhen: "row.p > 1" },
       price: { validWhen: "row.p > 0" },
       gross: { value: "row.p * row.qty" }
@@ -214,5 +216,66 @@ describe("a field moved from one grid into another", () => {
     expect(rulesOf(controller).line).toEqual({ value: "row.rate * 2" });
     const runtime = filled(controller, row("others"), set("others[0].rate", 5));
     expect(runtime.state().values["others[0].line"]).toBe(10);
+  });
+});
+
+describe("a rule on a component that stores no answer", () => {
+  /** A note: `field` and the rest of the fixtures store an answer. */
+  const note = (id: string, rules?: Record<string, unknown>): ComponentNode => field(id, rules, {}, "html");
+  const rate = (): ComponentNode => field("rate", undefined, { dataKey: "r" });
+
+  it("reads a field by its key once a move puts the two in one row, in one step of Undo", () => {
+    const forms: Array<[string, ComponentNode]> = [
+      ["note", note("note", { visibleWhen: "rate > 1" })],
+      ["set", { ...group("fieldset", "set", [note("text")]), rules: { visibleWhen: "rate > 1" } as ComponentRules }]
+    ];
+    for (const [id, holder] of forms) {
+      const controller = rowBuilder(holder, grid("items", [rate(), field("qty")]));
+      const before = JSON.stringify(controller.snapshot());
+      const moved: unknown[] = [];
+      controller.on("change", (event) => moved.push(event.dataMoved));
+      expect(move(controller, id, "items"), id).toBe(true);
+      expect(rulesOf(controller), id).toEqual({ [id]: { visibleWhen: "row.r > 1" } });
+      expect(controller.dropError, id).toBeUndefined();
+      const runtime = filled(controller, row("items"), set("items[0].r", 5), row("items"), set("items[1].r", 1));
+      expect(runtime.rowState("items[0]", id)?.visible, id).toBe(true);
+      expect(runtime.rowState("items[1]", id)?.visible, id).toBe(false);
+      controller.undo();
+      expect(JSON.stringify(controller.snapshot()), id).toBe(before);
+      expect(controller.canUndo(), id).toBe(false);
+      controller.redo();
+      expect(rulesOf(controller), id).toEqual({ [id]: { visibleWhen: "row.r > 1" } });
+      // No answer moved, so none is announced.
+      expect(moved, id).toEqual([undefined, undefined, undefined]);
+    }
+  });
+
+  it("stays as written on a grid that goes into the row, whose own rules read no row it sits in", () => {
+    const controller = rowBuilder(
+      grid("parts", [field("p")], { visibleWhen: "rate > 1" }),
+      grid("items", [rate(), field("qty")])
+    );
+    move(controller, "parts", "items");
+    expect(rulesOf(controller)).toEqual({ parts: { visibleWhen: "rate > 1" } });
+    expect(controller.notesOf("parts").map((entry) => entry.message)).toEqual([
+      "PARTS's visibility rule reads RATE, which never has an answer. Every row of ITEMS has its own RATE, " +
+        'and this rule cannot read just one of them; pluck(items, "r") reads them all.'
+    ]);
+    const visible = (): boolean | undefined =>
+      filled(controller, row("items"), set("items[0].r", 5)).effectiveState("parts")?.visible;
+    controller.setRules("parts", { visibleWhen: "row.r > 1" });
+    expect(visible()).toBe(false);
+    controller.setRules("parts", { visibleWhen: 'max(pluck(items, "r")) > 1' });
+    expect(visible()).toBe(true);
+  });
+
+  it("is followed in an unsaved draft too", () => {
+    const controller = rowBuilder(note("note"), grid("items", [rate()]));
+    controller.select("note");
+    controller.setDraftRules("note", { visibleWhen: "rate > 2" });
+    move(controller, "note", "items");
+    expect(controller.draftRules("note")).toEqual({ visibleWhen: "row.r > 2" });
+    controller.undo();
+    expect(controller.draftRules("note")).toEqual({ visibleWhen: "rate > 2" });
   });
 });

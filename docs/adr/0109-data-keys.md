@@ -99,14 +99,20 @@ mirroring of a row write into its collection.
     conditions follow the new path, all in the same undo step as the edit. Undo puts the key and
     every reader back together.
 
-    A move is followed the same way. A field that goes into a repeating section or a data grid is
-    read by its key in the rules of that row (`rate` becomes `row.rate`), and one that leaves every
-    row by its id, as decision 3 has every rule read a field, whatever its data key. What counts is where the rule and
-    the field are after the move, so a field and a rule that move together are followed too, between
-    two sections as well. A rule in no row the field is in cannot follow it, since it names no one
-    row: the move stands, and the canvas, Logic and the rule's own component say what to write
-    instead. With a calculation or a default that is an error, as the form no longer opens; with any
-    other rule a warning, as the form opens but the read never has an answer.
+    A move is followed the same way. A field that goes into a repeating section or a data grid
+    is read by its key in the rules of that row (`rate` becomes `row.rate`), and one that leaves
+    every row by its id, as decision 3 has every rule read a field, whatever its data key. What
+    counts is where the rule and the field are after the move, so a field and a rule that move
+    together are followed too, between two sections as well, and so is a rule on a component
+    that stores no answer. A nested section's own rules read no row it sits in, so they count as
+    in no row. A rule that reads the field by its id and is in no row the field is in cannot
+    follow it, since it names no one row: the move stands, and the canvas, Logic and the rule's
+    own component say what to write instead. With a calculation or a default that is an error,
+    as the form no longer opens; with any other rule a warning, as the form opens but the read
+    never has an answer. A rule that read the field by its key (`row.<key>`) and that a move
+    parts from it, with the field still in a row, stays as written, even if the field leaves its
+    row later, and no message says so: the read has no answer, or that of a field with the same
+    key in the row the rule went to.
 
     A key that moves within a section's rows is followed wherever a formula names it: `row.<key>` in
     that row, and `pluck(<section>, "<key>")` and `<section>.0.<key>` anywhere.

@@ -188,11 +188,11 @@ describe("a rule that reads `ancestor.` for a field in the rows of another secti
     expect(messages(mended)).toEqual([]);
   });
 
-  it("is given the row's key where a group or a grid of that row has the rule, and the column for the grid's row bounds", () => {
+  it("is given the row's key where a group of that row has the rule, and the column for a grid in it, whose own rules read no row", () => {
     const read = { visibleWhen: "ancestor.items.rate > 1" };
     expect(messages(nested({ block: read, parts: { ...read, minRows: "ancestor.items.rate" } }))).toEqual([
       "BLOCK's visibility rule reads ancestor.items.rate, which never has an answer. Write row.r instead.",
-      "PARTS's visibility rule reads ancestor.items.rate, which never has an answer. Write row.r instead.",
+      column("PARTS", "visibility rule", "ancestor.items.rate"),
       column("PARTS", "minimum rows formula", "ancestor.items.rate")
     ]);
     const runtime = open(nested({ block: { visibleWhen: "row.r > 1" } }));
