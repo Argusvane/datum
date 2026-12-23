@@ -1413,8 +1413,8 @@ font, the DocMDP reference carries no `DigestMethod`), which veraPDF confirms in
 `/Contents` it names (else the warning `signature.byteRange`), `coversDocument` (the range reaches
 the end of the file), the digest against the CMS's `messageDigest` (`digestMatches`; SHA-256 only,
 another algorithm is the warning `signature.digestAlgorithm`, and its `false` means not checked;
-`signedDigestsOf(toBeVerified)` in `@argusvane/datum-pdf-kernel` tells a host which hash was
-signed), the signing-certificate attribute
+`signedDigestsOf(toBeVerified)` in `@argusvane/datum-pdf-kernel` gives a host the signed digest and
+its hash, told among the SHA-2 hashes by its length), the signing-certificate attribute
 against the certificate carried (`certificateMatches`; a signature without the attribute warns
 `signature.noSigningCertificate`, one whose signer no certificate holds `signature.signerMissing`),
 the certification level and a timestamp's imprint. It hands back the signer's certificate and

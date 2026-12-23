@@ -1,7 +1,9 @@
 /**
  * PDFs signed the ways other tools sign them and Datum's own signer does not: another hash, a P-521
- * or RSA key, a signature algorithm that names no hash, certificates carried beside the signer's.
+ * or RSA key, a signature algorithm that names no hash, certificates carried beside the signer's, a
+ * signer named by key identifier, a value over the document itself.
  */
+import { createHash } from "node:crypto";
 import {
   ecdsaSignatureToDer,
   mintSelfSignedCertificate,
@@ -19,7 +21,8 @@ import {
   octetString,
   oid,
   sequence,
-  setOf
+  setOf,
+  tlv
 } from "../../../pdf-kernel/src/kernel/signature/der.js";
 import { bytesToBase64 } from "../../src/index.js";
 
@@ -80,6 +83,14 @@ export interface CmsOptions {
   hash?: Hash;
   /** The hash the signing-certificate attribute alone uses. */
   certificateHash?: Hash;
+  /** The document's digest by another hash than `hash`, by its node:crypto name. */
+  documentHash?: string;
+  /** The signer named by subject key identifier, as `openssl cms -keyid` writes it. */
+  byKeyIdentifier?: boolean;
+  /** No signed attributes, as `openssl cms -noattr` writes it: the value is over the document. */
+  withoutAttributes?: boolean;
+  /** The text of the signature dictionary's `/M`, as long as the date it replaces (`D:YYYYMMDDHHmmSSZ`). */
+  signingTime?: string;
   /** The SignerInfo's signature algorithm, dotted OID. */
   signatureAlgorithm: string;
   /** Every certificate the CMS carries; the signer's alone when absent. */
@@ -99,6 +110,14 @@ export async function signPdfAs(pdf: Uint8Array, signer: TestSigner, options: Cm
   const env = { createdAt: "2026-09-15T12:00:00.000Z", documentId: "signed-pdf" };
   const { bytes, signing } = await prepareSignature(pdf, { certificates: [framing.der], appearance: false }, [], env);
   const [start, length, after, rest] = signing.byteRange;
+  if (options.signingTime !== undefined) {
+    const at = Buffer.from(bytes).lastIndexOf("/M (D:20260915120000Z)");
+    if (at < 0 || options.signingTime.length !== "D:20260915120000Z".length) {
+      throw new Error("The signing time does not fit the one it replaces");
+    }
+    bytes.set(new TextEncoder().encode(options.signingTime), at + 4);
+  }
+  const covered = concat([bytes.subarray(start, start + length), bytes.subarray(after, after + rest)]);
   const hash = options.hash ?? "SHA-256";
   const certificateHash = options.certificateHash ?? hash;
   const { certificate } = signer;
@@ -112,7 +131,9 @@ export async function signPdfAs(pdf: Uint8Array, signer: TestSigner, options: Cm
     attribute(
       OID.messageDigest,
       octetString(
-        await digest(hash, concat([bytes.subarray(start, start + length), bytes.subarray(after, after + rest)]))
+        options.documentHash
+          ? new Uint8Array(createHash(options.documentHash).update(covered).digest())
+          : await digest(hash, covered)
       )
     ),
     attribute(OID.signingCertificateV2, sequence(sequence(essCertId)))
@@ -129,12 +150,14 @@ export async function signPdfAs(pdf: Uint8Array, signer: TestSigner, options: Cm
         implicit(0, setOf((options.certificates ?? [signer]).map((entry) => entry.certificate.der))),
         setOf([
           sequence(
-            integer(1),
-            sequence(certificate.issuerTlv, certificate.serialTlv),
+            integer(options.byKeyIdentifier ? 3 : 1),
+            options.byKeyIdentifier
+              ? tlv(0x80, createHash("sha1").update(certificate.spki).digest())
+              : sequence(certificate.issuerTlv, certificate.serialTlv),
             digestAlgorithm,
-            implicit(0, signedAttributes),
+            ...(options.withoutAttributes ? [] : [implicit(0, signedAttributes)]),
             sequence(oid(options.signatureAlgorithm), ...(signer.kind === "RSA" ? [NULL] : [])),
-            octetString(await signer.sign(signedAttributes, hash))
+            octetString(await signer.sign(options.withoutAttributes ? covered : signedAttributes, hash))
           )
         ])
       )

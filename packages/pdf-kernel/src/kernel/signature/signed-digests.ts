@@ -10,10 +10,14 @@ import { OID, TAG, content, expect, read } from "./der.js";
 
 export interface SignedDigests {
   /**
-   * The hash the messageDigest attribute was made with, dotted OID, told by its length (SHA-256,
-   * SHA-384 or SHA-512); `""` for any other length. Absent when the attributes carry none.
+   * The hash the messageDigest attribute was made with, dotted OID: a guess among the SHA-2 hashes
+   * by its length (SHA-256, SHA-384 or SHA-512), since the attribute names none; `""` for any other
+   * length. Another hash as long as one of those (SHA3, SHA-512/256) is taken for it. Absent when
+   * the attributes carry none.
    */
   messageDigest?: string;
+  /** The messageDigest attribute itself: the document's digest, as it was signed. */
+  messageDigestValue?: Uint8Array;
   /** The hash a signingCertificateV2 attribute names, dotted OID. Absent when there is none or it cannot be read. */
   signingCertificate?: string;
 }
@@ -31,10 +35,9 @@ export function signedDigestsOf(toBeVerified: Uint8Array): SignedDigests {
     const digest = attributes.get(OID.messageDigest);
     const signingCertificate = attributes.get(OID.signingCertificateV2);
     const named = signingCertificate ? essCertIdOf(toBeVerified, signingCertificate, true) : undefined;
+    const value = digest?.tag === TAG.octetString ? content(toBeVerified, digest) : undefined;
     return {
-      ...(digest?.tag === TAG.octetString
-        ? { messageDigest: DIGEST_BY_LENGTH.get(content(toBeVerified, digest).length) ?? "" }
-        : {}),
+      ...(value ? { messageDigest: DIGEST_BY_LENGTH.get(value.length) ?? "", messageDigestValue: value } : {}),
       ...(named ? { signingCertificate: named.algorithm } : {})
     };
   } catch {

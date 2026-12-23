@@ -4,9 +4,9 @@ import {
   type PdfSignatureReport,
   type PdfWarning
 } from "@argusvane/datum-engine";
-import { parseCertificate, signedDigestsOf } from "@argusvane/datum-pdf-kernel";
+import { parseCertificate, signedDigestsOf, type SignedDigests } from "@argusvane/datum-pdf-kernel";
 
-import { base64ToHex } from "../digest.js";
+import { base64ToHex, bytesToHex } from "../digest.js";
 import { SUBMISSION_ATTACHMENT_NAME, base64ToBytes } from "../pdf/submission-attachment.js";
 import type { SignatureStatus, SignatureStatusSummary } from "../types.js";
 import { summarize } from "./envelope.js";
@@ -48,7 +48,11 @@ export interface PdfSignatureVerdict {
   reason?: string;
   checks: {
     coversDocument: boolean;
-    /** The document's bytes are what was signed. Undefined when the digest is not SHA-256, the one the kernel checks. */
+    /**
+     * The document's bytes are what was signed. Undefined when that was not settled: the kernel could
+     * not read the signature, or the digest is not SHA-256, the one the kernel checks. Over SHA-384 or
+     * SHA-512, bytes that differ from what was signed are still `false`.
+     */
     digestMatches: boolean | undefined;
     /**
      * The signing-certificate attribute names the signer's certificate. Undefined when there is no
@@ -66,7 +70,10 @@ export interface PdfSignatureVerdict {
      * under the certificate the token names (WebCrypto), the messageDigest is the TSTInfo's, the
      * content type is TSTInfo, the signing-certificate attribute binds that certificate, and the
      * imprint is this signature value's. Only then is its time used as the signing time;
-     * otherwise it is a claim. Undefined when there is no token or WebCrypto could not run.
+     * otherwise it is a claim. It says nothing of who the authority is: any will do, listed here or
+     * not. Undefined when there is no token, or its signature could not be checked here (no
+     * WebCrypto, or an algorithm or curve it lacks); a token whose digest is one the kernel does
+     * not compute (SHA-224, SHA3) reads `false`.
      */
     timestampVerified: boolean | undefined;
   };
@@ -118,6 +125,12 @@ const ALGORITHM_WORDS: Record<string, string> = {
 };
 
 const SHA256 = "2.16.840.1.101.3.4.2.1";
+
+/** The document digests the kernel does not check and WebCrypto can compute, by dotted OID. */
+const OTHER_DIGESTS = new Map([
+  ["2.16.840.1.101.3.4.2.2", "SHA-384"],
+  ["2.16.840.1.101.3.4.2.3", "SHA-512"]
+]);
 
 export function algorithmWord(oid: string): string {
   return ALGORITHM_WORDS[oid] ?? oid;
@@ -191,30 +204,64 @@ async function timestampHolds(
   }
 }
 
-function within(instant: string | null | undefined, notBefore: string, notAfter: string): boolean | undefined {
-  if (!instant) {
+/**
+ * What is known of the document's digest (see `digestMatches`). The kernel's `true` is a comparison
+ * made; its `false` is one only where it read the signature and the digest is SHA-256.
+ */
+async function documentDigestHolds(
+  bytes: Uint8Array,
+  report: PdfSignatureReport,
+  signed: SignedDigests,
+  signatureValid: boolean | undefined,
+  subtle: SubtleCrypto | undefined
+): Promise<boolean | undefined> {
+  if (report.digestMatches) {
+    return true;
+  }
+  if (report.toBeVerified === "") {
     return undefined;
   }
+  if (signed.messageDigest === undefined || signed.messageDigest === SHA256) {
+    return false;
+  }
+  // The hash is a guess by length until the signature value verifies with it, so only then is a difference a finding.
+  const hash = OTHER_DIGESTS.get(signed.messageDigest);
+  if (!hash || !signed.messageDigestValue || signatureValid !== true || !subtle) {
+    return undefined;
+  }
+  const [start, length, after, rest] = report.byteRange;
+  const before = bytes.subarray(start, start + length);
+  const behind = bytes.subarray(after, after + rest);
+  const covered = new Uint8Array(before.length + behind.length);
+  covered.set(before);
+  covered.set(behind, before.length);
+  const digest = bytesToHex(new Uint8Array(await subtle.digest(hash, covered)));
+  // Equal digests say nothing of whether the range frames the signature, which the kernel does not report apart.
+  return digest === bytesToHex(signed.messageDigestValue) ? undefined : false;
+}
+
+function isInstant(value: string | null | undefined): value is string {
+  return !!value && !Number.isNaN(Date.parse(value));
+}
+
+function within(instant: string, notBefore: string, notAfter: string): boolean {
   const at = Date.parse(instant);
-  if (Number.isNaN(at)) {
-    return undefined;
-  }
   return at >= Date.parse(notBefore) && at <= Date.parse(notAfter);
 }
 
 export async function inspectPdfSignatures(bytes: Uint8Array, deps: PdfVerifierDeps): Promise<PdfSignatureReportSet> {
   const report = await deps.verify(bytes);
+  const subtle = deps.subtle ?? (globalThis as { crypto?: { subtle?: SubtleCrypto } }).crypto?.subtle;
   const signatures: PdfSignatureVerdict[] = [];
   for (const signature of report.signatures) {
-    // The kernel compares with SHA-256 only, so its `false` over another hash is not a finding.
     const signed = signedDigestsOf(base64ToBytes(signature.toBeVerified));
-    const digestUnchecked = signed.messageDigest !== undefined && signed.messageDigest !== SHA256;
+    // The kernel compares with SHA-256 only, so its `false` over another hash is not a finding.
     const bindingUnchecked = signed.signingCertificate !== undefined && signed.signingCertificate !== SHA256;
     let signatureValid: boolean | undefined;
     try {
       signatureValid = await verifyWithWebCrypto(
         { ...signature, ...(signed.messageDigest !== undefined ? { digestAlgorithm: signed.messageDigest } : {}) },
-        deps.subtle
+        subtle
       );
     } catch {
       signatureValid = undefined;
@@ -222,18 +269,20 @@ export async function inspectPdfSignatures(bytes: Uint8Array, deps: PdfVerifierD
     const { trust, selfSigned } = trustOf(signature, deps);
     // A token's time counts only once the TSA's signature over it holds; until then it is a claim
     // like any other, and the signer's own claims are what is left.
-    const timestampVerified = await timestampHolds(signature.timestamp, deps.subtle);
-    const signingInstant =
-      (timestampVerified === true ? signature.timestamp?.time : undefined) ??
-      signature.signingTimeAttribute ??
-      signature.signingTime ??
-      (deps.clock ?? (() => new Date()))().toISOString();
+    const timestampVerified = await timestampHolds(signature.timestamp, subtle);
+    const claimed = [
+      timestampVerified === true ? signature.timestamp?.time : undefined,
+      signature.signingTimeAttribute,
+      signature.signingTime
+    ];
+    // A time that cannot be read is no time: the certificate is then judged now, as when none is given.
+    const signingInstant = claimed.find(isInstant) ?? (deps.clock ?? (() => new Date()))().toISOString();
     const validAtSigning = signature.signer
       ? within(signingInstant, signature.signer.notBefore, signature.signer.notAfter)
       : undefined;
     const checks = {
       coversDocument: signature.coversDocument,
-      digestMatches: signature.digestMatches || (digestUnchecked ? undefined : false),
+      digestMatches: await documentDigestHolds(bytes, signature, signed, signatureValid, subtle),
       certificateMatches: signature.certificateMatches || (bindingUnchecked || !signature.signer ? undefined : false),
       signatureValid,
       validAtSigning,
@@ -260,6 +309,10 @@ export async function inspectPdfSignatures(bytes: Uint8Array, deps: PdfVerifierD
     } else if (checks.validAtSigning === false) {
       status = "invalid";
       reason = "the certificate was not valid at the time of signing";
+    } else if (signature.toBeVerified === "") {
+      // Not CMS the kernel reads (no signed attributes, a signer named by key identifier, damage), or never completed.
+      status = "unverifiable";
+      reason = "the signature could not be read here";
     } else if (checks.digestMatches === undefined) {
       status = "unverifiable";
       reason = "the document's digest could not be checked here (only SHA-256 is)";

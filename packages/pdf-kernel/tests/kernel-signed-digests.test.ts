@@ -11,10 +11,22 @@ const certificateBy = (...algorithm: Uint8Array[]) =>
 
 describe("signedDigestsOf", () => {
   it("tells the document's hash by the length of the signed messageDigest", () => {
-    expect(signedDigestsOf(setOf([digestOf(32)]))).toEqual({ messageDigest: OID.sha256 });
-    expect(signedDigestsOf(setOf([digestOf(48)]))).toEqual({ messageDigest: OID.sha384 });
-    expect(signedDigestsOf(setOf([digestOf(64)]))).toEqual({ messageDigest: OID.sha512 });
-    expect(signedDigestsOf(setOf([digestOf(20)]))).toEqual({ messageDigest: "" });
+    expect(signedDigestsOf(setOf([digestOf(32)]))).toEqual({
+      messageDigest: OID.sha256,
+      messageDigestValue: new Uint8Array(32)
+    });
+    expect(signedDigestsOf(setOf([digestOf(48)]))).toEqual({
+      messageDigest: OID.sha384,
+      messageDigestValue: new Uint8Array(48)
+    });
+    expect(signedDigestsOf(setOf([digestOf(64)]))).toEqual({
+      messageDigest: OID.sha512,
+      messageDigestValue: new Uint8Array(64)
+    });
+    expect(signedDigestsOf(setOf([digestOf(20)]))).toEqual({
+      messageDigest: "",
+      messageDigestValue: new Uint8Array(20)
+    });
   });
 
   it("reads the hash the signing-certificate attribute names, SHA-256 when it names none", () => {

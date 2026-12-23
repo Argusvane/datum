@@ -9,6 +9,7 @@ import {
   handlePdfRequest,
   loadFontPack,
   parseCertificate,
+  prepareSignature,
   verifySignatures
 } from "@argusvane/datum-pdf-kernel";
 import {
@@ -30,6 +31,7 @@ const RSASSA_PSS = "1.2.840.113549.1.1.10";
 const ECDSA_SHA256 = "1.2.840.10045.4.3.2";
 const ECDSA_SHA384 = "1.2.840.10045.4.3.3";
 const ECDSA_SHA512 = "1.2.840.10045.4.3.4";
+const ECDSA_SHA3_384 = "2.16.840.1.101.3.4.3.11";
 
 let unsigned: Uint8Array;
 
@@ -143,6 +145,76 @@ describe("a signature this verifier can or cannot check", () => {
     expect(verdict.checks.digestMatches).toBeUndefined();
     expect(verdict.checks.certificateMatches).toBeUndefined();
     expect(verdict.reason).toBe("the document's digest could not be checked here (only SHA-256 is)");
+  });
+
+  it.each([
+    ["P-384", "SHA-384", ECDSA_SHA384],
+    ["P-521", "SHA-512", ECDSA_SHA512],
+    ["RSA", "SHA-512", RSA_ENCRYPTION]
+  ] as const)("calls %s over a %s document digest invalid once the bytes changed", async (kind, hash, algorithm) => {
+    const signer = await testSigner(kind, "Signer");
+    const altered = await signPdfAs(unsigned, signer, { hash, signatureAlgorithm: algorithm });
+    altered[10] = altered[10]! ^ 1;
+    expect(await read(serviceTrusting(signer).service, altered)).toMatchObject({
+      status: "invalid",
+      reason: "the document's bytes are not what was signed",
+      checks: { digestMatches: false, signatureValid: true }
+    });
+  });
+
+  it("does not take another hash as long as SHA-384 for a changed document", async () => {
+    const signer = await testSigner("P-384", "Signer");
+    const verdict = await verdictOn(signer, {
+      hash: "SHA-384",
+      documentHash: "sha3-384",
+      signatureAlgorithm: ECDSA_SHA3_384
+    });
+    expect(verdict.status).toBe("unverifiable");
+    expect(verdict.checks.digestMatches).toBeUndefined();
+  });
+
+  it("calls a signature the kernel cannot read unverifiable, and one the file went on after invalid", async () => {
+    const signer = await testSigner("RSA", "Signer");
+    const { service } = serviceTrusting(signer);
+    const byKeyIdentifier = await signPdfAs(unsigned, signer, {
+      signatureAlgorithm: RSA_ENCRYPTION,
+      byKeyIdentifier: true
+    });
+    const withoutAttributes = await signPdfAs(unsigned, signer, {
+      signatureAlgorithm: RSA_ENCRYPTION,
+      withoutAttributes: true
+    });
+    const unfinished = await prepareSignature(unsigned, { certificates: [signer.der], appearance: false }, [], {
+      createdAt: "2026-09-15T12:00:00.000Z",
+      documentId: "unfinished"
+    });
+    for (const bytes of [byKeyIdentifier, withoutAttributes, unfinished.bytes]) {
+      const verdict = await read(service, bytes);
+      expect(verdict).toMatchObject({ status: "unverifiable", reason: "the signature could not be read here" });
+      expect(verdict.checks.digestMatches).toBeUndefined();
+      expect(verdict.checks.certificateMatches).toBeUndefined();
+      expect(verdict.checks.signatureValid).toBeUndefined();
+    }
+    const longer = new Uint8Array(byKeyIdentifier.length + 1);
+    longer.set(byKeyIdentifier);
+    expect(await read(service, longer)).toMatchObject({
+      status: "invalid",
+      reason: "bytes were added after this signature"
+    });
+  });
+
+  it("judges the certificate now when the signing time given cannot be read", async () => {
+    const options = { signatureAlgorithm: ECDSA_SHA256, signingTime: "D:99999999164557Z" };
+    const expired = await testSigner("P-256", "Expired", {
+      notBefore: "2020-01-01T00:00:00Z",
+      notAfter: "2021-01-01T00:00:00Z"
+    });
+    expect(await verdictOn(expired, options)).toMatchObject({
+      status: "invalid",
+      reason: "the certificate was not valid at the time of signing",
+      checks: { validAtSigning: false }
+    });
+    expect((await verdictOn(await testSigner("P-256", "Current"), options)).status).toBe("valid");
   });
 
   it("calls a signing-certificate attribute over another hash unverifiable, never another certificate's", async () => {
