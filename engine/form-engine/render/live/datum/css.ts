@@ -417,6 +417,25 @@ export const DATUM_STYLES = `
     border: var(--control-border-width, 1px) solid var(--color-input-border, var(--color-border, #7e95ab)); border-radius: var(--radius-control, 8px); padding: var(--padding-language-switcher, 5px 8px);
     color: inherit; background: var(--color-input-bg, #fff); cursor: pointer;
   }
+  /*
+   * A native select is drawn as the other boxes are: left to itself Safari keeps its own height,
+   * padding and corners on it, whatever the box rules say. The arrow is two gradients in the box's
+   * own ink. After every rule that sets the box's background or padding, which would take the arrow
+   * or its room away, and at one class of specificity, so a host's bare class rule still wins; not
+   * the select in a drawn face, whose glyph is the face's own.
+   */
+  .datum-form__control--select:where(select:not([multiple], [size], .datum-form__select-face > *)) {
+    appearance: none;
+    background-image: linear-gradient(45deg, transparent 50%, currentColor 50%), linear-gradient(135deg, currentColor 50%, transparent 50%);
+    background-repeat: no-repeat; background-size: 5px 5px;
+    background-position: calc(100% - 17px) 50%, calc(100% - 12px) 50%;
+    padding-inline-end: 32px; text-overflow: ellipsis;
+  }
+  .datum-form__control--select:where(select:not([multiple], [size], .datum-form__select-face > *):dir(rtl)) { background-position: 12px 50%, 17px 50%; }
+  /* Forced colours take the drawn arrow's ink away, so the browser's own arrow comes back. */
+  @media (forced-colors: active) {
+    .datum-form__control--select:where(select:not([multiple], [size], .datum-form__select-face > *)) { appearance: auto; background-image: none; }
+  }
   /* Hidden from sight, still announced — see containerLabelHtml. */
   .datum-form__visually-hidden {
     position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0;

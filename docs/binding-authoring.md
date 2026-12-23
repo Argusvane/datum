@@ -580,6 +580,12 @@ What a host's CSS and tests can hold on to in the Datum binding.
   the font, and state rules are written as `.datum-form__control--text:where([aria-invalid="true"])`,
   so a host's bare class wins by cascade order alone. The read-only mode's rules stay strong: they
   are a mode, not a look.
+- **A native select's arrow.** A single select is drawn with `appearance: none`, so it is as tall as the
+  text boxes in every browser, and its arrow is a background image in the text's colour. The rule is one
+  class of specificity (`.datum-form__control--select:where(…)`), so a host's bare class rule wins: one that
+  sets the `background` shorthand draws its own arrow or sets `background-color` instead. It leaves
+  out a select in `datum-form__select-face`, one with `multiple` or `size`, and a control that is not a
+  `<select>`. In forced colours the browser's own arrow is back.
 - **Field state is on the field.** The renderer writes the state hooks on every field wrapper
   (section 3). Datum's field shell also carries `datum-form__field--<kind>` and the modifiers
   `--required`, `--invalid`, `--disabled`, `--readonly` and `--over-limit` (`fieldClassNames`), so a

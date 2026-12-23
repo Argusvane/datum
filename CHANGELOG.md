@@ -89,6 +89,14 @@ release across npm, Maven Central and PyPI. 0.1.0, 0.2.0, 0.3.0, 0.4.0 and 0.5.0
   prints its files too. A type mapped to `text` or `textarea` shows its character count.
 - Form: with a slow draft store (`draft-store="server:…"` or your own), an older save no longer finishes last and
   replaces newer answers. Saves go out one at a time, and one still waiting when the page is left is sent at once.
+- Form: with a `draft` key, the last words typed before the person follows a link, reloads or closes the tab are saved.
+  Everything typed since the last pause of 300 ms was lost, in the browser's storage and on a server. A cleared draft
+  stays cleared.
+- Form: in Safari, a dropdown of Datum's own look, the language switcher's too, is as tall as the text boxes and has their
+  corners and padding (it was 22 px high, under the 24 px a target needs). Its arrow is now drawn by Datum in every
+  browser, in the text's colour; in forced colours the browser's own is kept. A rule of yours that sets `background` on
+  `.datum-form__control--select` takes the arrow away: set `background-color` instead.
+- Form: moving between steps no longer scrolls smoothly for a person who asked for reduced motion.
 - Form: `clearDraft()` waits for a save already on its way, so a cleared draft no longer comes back.
 - Form: while a data source is slow, a list shows the newest options it was given; it could go back to older ones that
   had arrived late.
