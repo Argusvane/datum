@@ -416,9 +416,11 @@ export function resolveTried(ref: string, index: TriedIndex): ResolvedPath | und
     }
     return { model: byPath, path: byPath.valuePath, id: byPath.id };
   }
+  const tableAt = (collection: string): RenderComponentModel | undefined =>
+    index.models.find((model) => model.rows !== undefined && collectionOf(model) === collection);
   const parsed = rowPathOf(ref);
   if (parsed !== undefined) {
-    const owner = index.models.find((model) => model.rows !== undefined && collectionOf(model) === parsed.collection);
+    const owner = tableAt(parsed.collection);
     if (owner !== undefined) {
       for (const [id, key] of index.rowKeys) {
         const template = index.modelById.get(id);
@@ -428,7 +430,9 @@ export function resolveTried(ref: string, index: TriedIndex): ResolvedPath | und
       }
     }
   }
-  return undefined;
+  // Last, so a field whose own path is another table's collection path keeps its name.
+  const table = tableAt(ref);
+  return table !== undefined ? { model: table, path: table.valuePath, id: table.id } : undefined;
 }
 
 /**

@@ -3,7 +3,8 @@ import { describe, expect, it } from "vitest";
 import type { AgentActionDetail, AgentSessionUi } from "../../form-engine/agent/index.js";
 import type { ComponentNode, FormDefinition } from "../../form-engine/core/schema/types.js";
 import type { FormDraft } from "../../form-engine/persistence/core/draft-store.js";
-import { AGENT_SINGLE_FORM, agentSetup, personTypes } from "../fixtures/agent-form.js";
+import { AGENT_SINGLE_FORM, agentSetup, personTypes, type AgentSetup } from "../fixtures/agent-form.js";
+import { reportSeedOnFailure, runsOf, seeded, seedFor } from "../fuzz-seed.js";
 
 /**
  * undo_agent_changes: the journal's replay, scope
@@ -114,9 +115,10 @@ describe("undo_agent_changes", () => {
     const noReorder = agentSetup(withGrid({}));
     personTypes(noReorder.runtime, { "grid[0].amount": 10, "grid[1].amount": 20 });
     await noReorder.ok("edit_rows", { collection: "grid", action: "remove", index: 0, force: true });
-    const appended = await noReorder.ok("undo_agent_changes");
-    expect(appended.rowsRestored).toEqual([{ collection: "grid", index: 1 }]);
-    expect(noReorder.runtime.rows("grid").map((row) => row.amount)).toEqual([20, 10]);
+    // Whether or not the person may reorder the table: the undo puts back what was there.
+    const back = await noReorder.ok("undo_agent_changes");
+    expect(back.rowsRestored).toEqual([{ collection: "grid", index: 0 }]);
+    expect(noReorder.runtime.rows("grid").map((row) => row.amount)).toEqual([10, 20]);
 
     const locked = agentSetup(withGrid({ canAdd: false }));
     personTypes(locked.runtime, { "grid[0].amount": 10 });
@@ -391,10 +393,10 @@ describe("writers before, own @ answers, a restored draft", () => {
     await setup.ok("edit_rows", { collection: "grid", action: "remove", index: 0, force: true });
     expect(setup.runtime.rows("grid").map((row) => row.amount)).toEqual([9]);
     await setup.ok("undo_agent_changes", { scope: "last" });
-    // This table does not reorder, so the row is appended; its marks follow it to where it landed.
-    expect(setup.runtime.rows("grid").map((row) => row.amount)).toEqual([9, 4]);
-    expect(await writerOf(setup, "grid[0].amount")).toBe("agent");
-    expect(await writerOf(setup, "grid[1].amount")).toBe("other");
+    // The row is back at its index, and the marks of the rows from there on moved down with their cells.
+    expect(setup.runtime.rows("grid").map((row) => row.amount)).toEqual([4, 9]);
+    expect(await writerOf(setup, "grid[0].amount")).toBe("other");
+    expect(await writerOf(setup, "grid[1].amount")).toBe("agent");
   });
 
   it("the undo description says a restored draft starts a new record (exact, appended)", async () => {
@@ -477,4 +479,156 @@ describe("writers before, own @ answers, a restored draft", () => {
     expect(setup.registration.provenance("page")?.tables).toEqual([]);
     expect(await writerOf(setup, "grid")).toBe("other");
   });
+});
+
+describe("a table is put back as it was", () => {
+  /** A table with what the form fills in itself beside what is typed: a default, a calculation, a locked column, one a row shows. */
+  function table(configuration: Row = {}): FormDefinition {
+    const column = (id: string, type: string, rules?: Row, more: Row = {}): ComponentNode =>
+      ({ id, type, configuration: { label: id, ...more }, ...(rules !== undefined ? { rules } : {}) }) as ComponentNode;
+    return withGridNode({
+      id: "grid",
+      type: "dataGrid",
+      configuration: { label: "Expenses", minRows: 0, maxRows: 12, initialRows: 0, ...configuration },
+      collection: {},
+      children: {
+        content: [
+          column("what", "text"),
+          column("amount", "number"),
+          column("twice", "number", { value: "row.amount * 2" }),
+          column("status", "text", { defaultValue: '"draft"' }),
+          column("owner", "text", undefined, { readOnly: true }),
+          column("why", "text", { visibleWhen: "row.amount > 5" })
+        ]
+      }
+    } as ComponentNode);
+  }
+  function withGridNode(node: ComponentNode): FormDefinition {
+    const content = [{ id: "note", type: "text", configuration: { label: "Note" } } as ComponentNode, node];
+    return { ...AGENT_SINGLE_FORM, root: { ...AGENT_SINGLE_FORM.root, children: { content } } };
+  }
+  const answered = (setup: AgentSetup): Row =>
+    Object.fromEntries(Object.entries(setup.runtime.state().values).filter(([, value]) => value !== undefined));
+  const writers = async (setup: AgentSetup): Promise<unknown> =>
+    ((await setup.ok("get_answers")).answers as Row[]).map((answer) => [answer.path, answer.lastWriter]);
+
+  it("Undo all takes the assistant's own row away and leaves the person's, in a table that does not reorder", async () => {
+    const setup = agentSetup(table());
+    setup.runtime.addRow("grid", { what: "P0" });
+    const opening = answered(setup);
+    await setup.ok("begin_session", { purpose: "Tidy" });
+    await setup.ok("edit_rows", { collection: "grid", action: "add", values: { what: "agent" } });
+    await setup.ok("edit_rows", { collection: "grid", action: "remove", index: 0, force: true });
+    const ended = await setup.ok("end_session", { summary: "Done.", undo: true });
+    expect(answered(setup)).toEqual(opening);
+    expect(ended.session).toMatchObject({ undone: 2 });
+    expect(ended.warnings).toBeUndefined();
+  });
+
+  it("a row the assistant added goes, whatever default and calculation the form filled in", async () => {
+    for (const count of [1, 3]) {
+      const setup = agentSetup(table());
+      await setup.ok("edit_rows", { collection: "grid", action: "add", values: { what: "a" }, count });
+      // A calculation that comes with a later write of its row is no one's entry either.
+      await setup.ok("set_answers", { answers: { "grid[0].amount": 2 } });
+      expect(setup.runtime.rows("grid")[0]).toMatchObject({ twice: 4, status: "draft" });
+      const undone = await setup.ok("undo_agent_changes");
+      expect(undone.kept).toEqual([]);
+      expect(answered(setup)).toEqual({});
+      await setup.ok("edit_rows", { collection: "grid", action: "add", values: { amount: 2 }, count });
+      await setup.ok("edit_rows", { collection: "grid", action: "remove", index: count - 1 });
+    }
+    // What the person typed over a default is theirs.
+    const typed = agentSetup(table());
+    await typed.ok("edit_rows", { collection: "grid", action: "add", values: { what: "a" } });
+    personTypes(typed.runtime, { "grid[0].status": "final" });
+    expect(
+      (await typed.refused("edit_rows", { collection: "grid", action: "remove", index: 0 })).details
+    ).toMatchObject({ paths: ["grid[0].status"] });
+  });
+
+  it("puts a row back beside a cell whose stored value is not of its column's kind", async () => {
+    const setup = agentSetup(table());
+    setup.runtime.setValues({ grid: [{ what: "a" }, { what: "b" }, { what: "c" }] });
+    setup.runtime.setValue("grid[2].amount", "about ten");
+    const opening = answered(setup);
+    expect(opening["grid[2].amount"]).toBe("about ten");
+    await setup.ok("edit_rows", { collection: "grid", action: "remove", index: 0, force: true });
+    const undone = await setup.ok("undo_agent_changes");
+    expect(undone.rowsRestored).toEqual([{ collection: "grid", index: 0 }]);
+    expect(answered(setup)).toEqual(opening);
+  });
+
+  it("end_session names what its undo left: a locked table's row, and what the person changed", async () => {
+    const setup = agentSetup(table({ canAdd: false }));
+    setup.runtime.setValues({ grid: [{ what: "P0" }] });
+    await setup.ok("begin_session", { purpose: "Tidy" });
+    await setup.ok("set_answers", { answers: { note: "agent" } });
+    await setup.ok("set_answers", { answers: { note: "agent again" } });
+    await setup.ok("edit_rows", { collection: "grid", action: "remove", index: 0, force: true });
+    setup.runtime.setValue("note", "person");
+    const ended = await setup.ok("end_session", { summary: "Done.", undo: true });
+    expect(ended.warnings).toEqual([
+      "not undone: row 0 of 'grid' could not be put back: the table takes no more rows",
+      "not undone: 'note' was edited by the person"
+    ]);
+    expect(setup.runtime.rows("grid")).toEqual([]);
+    // Said once: the next session's end has nothing of it.
+    await setup.ok("begin_session", { purpose: "Again" });
+    expect((await setup.ok("end_session", { summary: "Done." })).warnings).toBeUndefined();
+  });
+
+  reportSeedOnFailure(import.meta.url);
+
+  it(
+    seeded("a session of one to five writes ends with undo as it began, with reordering off and on"),
+    async () => {
+      let removals = 0;
+      for (const canReorder of [false, true]) {
+        for (let session = 0; session < runsOf(30); session += 1) {
+          let seed = seedFor(7919 * (session + 1));
+          const random = (below: number): number => {
+            seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+            return Math.floor((seed / 4294967296) * below);
+          };
+          let tokens = 0;
+          const row = (by: string): Row => ({
+            ...(random(4) > 0 ? { what: `${by}${(tokens += 1)}` } : {}),
+            ...(random(3) > 0 ? { amount: random(12) } : {}),
+            ...(random(3) === 0 ? { why: `${by}${(tokens += 1)}` } : {}),
+            ...(random(3) === 0 ? { status: `${by}${(tokens += 1)}` } : {})
+          });
+          const setup = agentSetup(table({ canReorder }));
+          const { runtime } = setup;
+          runtime.setValues({ grid: Array.from({ length: random(4) }, () => ({ ...row("P"), owner: "Ana" })) });
+          const opening = [answered(setup), await writers(setup)];
+          await setup.ok("begin_session", { purpose: "Fill" });
+          const done: string[] = [];
+          for (let write = 0; write <= random(5); write += 1) {
+            const rows = runtime.rows("grid").length;
+            const kind = random(4);
+            let call: [string, Row];
+            if (kind === 0) {
+              call = ["edit_rows", { collection: "grid", action: "add", values: row("A"), count: 1 + random(2) }];
+            } else if (kind === 1 && rows > 0) {
+              call = ["edit_rows", { collection: "grid", action: "remove", index: random(rows), force: true }];
+              removals += 1;
+            } else if (kind === 2 && rows > 0) {
+              call = ["set_answers", { answers: { [`grid[${random(rows)}].what`]: `A${(tokens += 1)}`, note: "A" } }];
+            } else {
+              call = ["set_answers", { answers: { grid: Array.from({ length: random(4) }, () => row("A")) } }];
+            }
+            done.push(JSON.stringify(call));
+            await setup.ok(...call);
+          }
+          const label = `reorder ${canReorder}, session ${session}: ${done.join(" ")}`;
+          const ended = await setup.ok("end_session", { summary: "Done.", undo: true });
+          expect(ended.warnings, label).toBeUndefined();
+          expect([answered(setup), await writers(setup)], label).toEqual(opening);
+        }
+      }
+      expect(removals).toBeGreaterThan(10);
+    },
+    60_000
+  );
 });

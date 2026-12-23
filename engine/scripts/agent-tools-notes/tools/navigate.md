@@ -15,7 +15,9 @@ interface NavigateResult extends AgentOk {
 `next` runs the page's checks exactly as the person's Continue does, and a failure is shown to
 the person as it would be for them. A page or step the person could not reach yet is
 `unreachable`. `reveal` opens the tab that holds a field on the current page or step; a field
-elsewhere is reported with its `page` or `step`, and only `to` moves.
+elsewhere is reported with its `page` or `step`, and only `to` moves. A `reveal` that names no field
+is `unknown-field` before anything moves. When the move itself takes the field out of the form, the
+call is still `ok` and says so in `warnings`.
 
 Failure modes: `bad-input`, `form-required`, `form-unknown`, `form-not-ready`, `agent-off`, `feature-off`, `stopped`, `busy`, `stale`, `unknown-field`, `unknown-page`, `unreachable`, `blocked`, `at-end`, `at-start`, `exit-page`, `timeout`, `cancelled`, `internal`.
 

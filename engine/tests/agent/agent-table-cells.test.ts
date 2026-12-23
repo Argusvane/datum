@@ -743,6 +743,7 @@ describe("try_it: whose a tried cell is once a table was filled", () => {
   const act = async (tried: TryPage, input: Row): Promise<Row> =>
     okOf<Row>((await tried.builder.execute("try_it", input)) as never);
   const pageOf = (table: ComponentNode): TryPage => tryPage({ root: formOf([table]).root, tryIt: { trying: true } });
+  const cell = (tried: TryPage, path: string): unknown => tried.tryIt.runtime.state().values[path];
 
   it("a table filled again and again is never the person's while nobody types", async () => {
     const tried = pageOf(DRAFTS);
@@ -772,6 +773,57 @@ describe("try_it: whose a tried cell is once a table was filled", () => {
       answers: { items: [{ cat: "c" }] }
     })) as unknown as Row;
     expect((((refused.details as Row).refused as Row[])[0]?.details as Row).paths).toEqual(["items[0].ro"]);
+  });
+
+  it("what the form fills in beside the assistant's row or cell is no one's, so the table can be filled again", async () => {
+    const table = itemsTable([text("status", { defaultValue: '"draft"' })]);
+    const add = { action: "edit_rows", collection: "items", rowAction: "add", values: { cat: "a", qty: 2 } };
+    const fill = { action: "fill", answers: { items: [{ cat: "b", qty: 3 }] } };
+    const tried = pageOf(table);
+    expect((await act(tried, add)).answered).toEqual({ byPerson: 0, byAssistant: 2 });
+    expect([cell(tried, "items[1].status"), cell(tried, "items[1].twice")]).toEqual(["draft", 4]);
+    await act(tried, fill);
+    // A calculation worked out again after a write of one cell of its row.
+    expect(((await act(tried, { action: "fill", answers: { "items[0].qty": 7 } })).answered as Row).byPerson).toBe(0);
+    await act(tried, fill);
+    await act(tried, add);
+    await act(tried, { action: "edit_rows", collection: "items", rowAction: "remove", index: 1 });
+    // The cells the page gave stay nobody's when the assistant adds or removes a row beside them.
+    const given = pageOf(table);
+    const runtime = given.tryIt.runtime as unknown as { replaceValues(values: Row): void };
+    runtime.replaceValues({ "items[0].cat": "p", "items[1].cat": "q", "items[1].ro": "Manager" });
+    expect((await act(given, add)).answered).toEqual({ byPerson: 0, byAssistant: 2 });
+    const removed = await act(given, { action: "edit_rows", collection: "items", rowAction: "remove", index: 0 });
+    expect(removed.answered).toEqual({ byPerson: 0, byAssistant: 2 });
+  });
+
+  it("what the person typed stays theirs through the assistant's adds, fills and removals", async () => {
+    const tried = pageOf(itemsTable([text("status", { defaultValue: '"draft"' })]));
+    await act(tried, { action: "edit_rows", collection: "items", rowAction: "add", values: { cat: "a" } });
+    await act(tried, { action: "edit_rows", collection: "items", rowAction: "add", values: { cat: "b" } });
+    tried.tryIt.runtime.setValue("items[1].qty", 4);
+    await act(tried, { action: "edit_rows", collection: "items", rowAction: "add", values: { cat: "c" } });
+    await act(tried, { action: "fill", answers: { "items[1].cat": "b2" } });
+    await act(tried, { action: "edit_rows", collection: "items", rowAction: "remove", index: 0 });
+    const refused = (await tried.builder.execute("try_it", {
+      action: "edit_rows",
+      collection: "items",
+      rowAction: "remove",
+      index: 0
+    })) as unknown as Row;
+    expect(refused.code).toBe("person-data");
+    expect((refused.details as Row).paths).toContain("items[0].qty");
+    // The row the assistant added after it has nothing of theirs.
+    await act(tried, { action: "edit_rows", collection: "items", rowAction: "remove", index: 1 });
+  });
+
+  it("a table is named by the path it keeps its rows under as well as by its id", async () => {
+    const tried = pageOf({ ...itemsTable(), id: "grid", collection: { collectionPath: "items" } } as ComponentNode);
+    const written = (await act(tried, { action: "fill", answers: { grid: [{ cat: "a" }] } })).written as Row[];
+    expect(written[0]?.path).toBe("items");
+    await act(tried, { action: "fill", answers: { items: [{ cat: "b" }] } });
+    await act(tried, { action: "edit_rows", collection: "items", rowAction: "add", values: { cat: "c" } });
+    expect([cell(tried, "items[0].cat"), cell(tried, "items[1].cat")]).toEqual(["b", "c"]);
   });
 
   it("a fill every value of which is refused writes nothing and says so", async () => {
@@ -847,8 +899,8 @@ describe("random table sessions", () => {
         });
         runtime.setValue("orders[0].lines[0].cost", token("NESTED"));
         const opening = structuredClone(runtime.state().values);
-        // A row added or removed: agent-form-undo.test.ts holds how that is taken back.
-        let reshaped = false;
+        // What the person changed since is theirs, so the undo leaves it.
+        let edited = false;
 
         const hidden = (rows: Row[]): string[] =>
           rows.flatMap((row) =>
@@ -911,17 +963,15 @@ describe("random table sessions", () => {
           } else if (tool === "add") {
             name = "edit_rows";
             from = before.length;
-            reshaped = true;
             rows = [givenRow()];
             input = { collection: "items", action: "add", values: rows[0] };
           } else if (tool === "person") {
             name = "describe_form";
-            reshaped = true;
+            edited = true;
             runtime.setValue(`items[${row}].cat`, pick(["a", "other", "fixed"]));
             before = structuredClone(runtime.rows("items"));
           } else if (tool === "remove") {
             name = "edit_rows";
-            reshaped = true;
             input = { collection: "items", action: "remove", index: row, force: true };
           }
           const result = await setup.execute(name, input);
@@ -971,7 +1021,7 @@ describe("random table sessions", () => {
         const submitted = JSON.stringify(runtime.submittableValues());
         expect(submitted).not.toContain("GHOST");
         await setup.execute("undo_agent_changes", { scope: "all" });
-        if (!reshaped) {
+        if (!edited) {
           expect(answered(runtime.state().values as Row), `session ${session}: undo`).toEqual(answered(opening));
         }
       }

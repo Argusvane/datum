@@ -26,8 +26,8 @@ export function nonEmptyAnswer(value: unknown): boolean {
 }
 
 /**
- * What `memory.tried` holds before the value of a cell the assistant's table write left as it was:
- * nobody typed it, though the write changed the rows around it.
+ * What `memory.tried` holds before the value of a cell the assistant's write left as it was, or that
+ * the form filled in itself: nobody typed it, though the write changed the rows around it.
  */
 export const CARRIED = "=";
 
@@ -77,6 +77,76 @@ export function typedCounts(
     }
   }
   return { byPerson: personKeys.length, byAssistant, personKeys };
+}
+
+/**
+ * Records what the assistant left at each written key: its value, or nothing once cleared. A cell
+ * its table write `kept` as it was is the assistant's only where it was already.
+ */
+export function rememberTried(
+  values: Readonly<Record<string, unknown>>,
+  tried: Map<string, string>,
+  keys: Iterable<string>,
+  kept?: ReadonlySet<string>
+): void {
+  for (const key of keys) {
+    const value = values[key];
+    if (nonEmptyAnswer(value)) {
+      const json = stableJsonOrEmpty(value);
+      if (!kept?.has(key)) {
+        tried.set(key, json);
+      } else if (tried.get(key) !== json) {
+        tried.set(key, CARRIED + json);
+      }
+    } else {
+      tried.delete(key);
+    }
+  }
+}
+
+/** A key of `collection` once its row `removed` went: the rows below move up one, and the removed row's keys are gone. */
+function afterRemoval(key: string, collection: string, removed: number): string | undefined {
+  const prefix = `${collection}[`;
+  const close = key.indexOf("]", prefix.length);
+  const row = Number(key.slice(prefix.length, close));
+  if (!key.startsWith(prefix) || !Number.isInteger(row) || row < removed) {
+    return key;
+  }
+  return row > removed ? `${prefix}${row - 1}${key.slice(close)}` : undefined;
+}
+
+/**
+ * Taken before the assistant writes tried answers and called once it has: what the write made the
+ * form fill in or work out (a new row's default, a calculation, the cells the page gave beside a new
+ * row) stays nobody's, and only what the person had typed is theirs. `gone` is a row the write
+ * removed: the marks of the rows below it move up with them.
+ */
+export function triedBefore(
+  typed: () => { values: Readonly<Record<string, unknown>>; dirty?: ReadonlySet<string> },
+  tried: Map<string, string>
+): (gone?: { collection: string; row: number }) => void {
+  const theirs = typedCounts(typed(), tried).personKeys;
+  return (gone) => {
+    const moved = (key: string): string | undefined =>
+      gone === undefined ? key : afterRemoval(key, gone.collection, gone.row);
+    if (gone !== undefined) {
+      const marks = [...tried];
+      tried.clear();
+      for (const [key, json] of marks) {
+        const now = moved(key);
+        if (now !== undefined) {
+          tried.set(now, json);
+        }
+      }
+    }
+    const still = new Set(theirs.map(moved));
+    const now = typed();
+    for (const key of typedCounts(now, tried).personKeys) {
+      if (!still.has(key)) {
+        tried.set(key, CARRIED + stableJsonOrEmpty(now.values[key]));
+      }
+    }
+  };
 }
 
 /**

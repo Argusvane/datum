@@ -17,7 +17,8 @@ interface UndoResult extends AgentOk {
 
 A field is put back only while it still holds the assistant's value; one the person changed
 afterwards is left as they set it and listed in `kept`. An added row is removed only while
-nothing in it is the person's. `undo_agent_changes` keeps working after the person pressed Stop.
+nothing in it is the person's (a default or a calculation the form filled in is not). A removed row
+goes back to the place it had, whether or not the person may reorder the table. `undo_agent_changes` keeps working after the person pressed Stop.
 The answers go back whole; a table in `restored` is shown as it stands after the undo, without its
 hidden cells or its files' bytes. A value given back goes to whoever wrote it before (the person's value is the person's again). A
 draft restored with `drafts { action: 'restore' }` starts a new record: until the assistant writes

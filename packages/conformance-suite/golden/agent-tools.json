@@ -102,7 +102,7 @@
             "type": "string"
           },
           "detail": {
-            "description": "'summary' (default): type, label, group, container and slots. 'full': adds the default configuration and the property list of a fresh instance (large for the whole list).",
+            "description": "'summary' (default): type, label, group, container and slots. 'full': adds the default configuration and the property list of a fresh instance; a list too long for one result stops early with `truncated` and `nextOffset`.",
             "enum": [
               "summary",
               "full"
@@ -213,11 +213,11 @@
                       "type": "string"
                     },
                     "maxRows": {
-                      "description": "data-grid only.",
+                      "description": "dataGrid only.",
                       "type": "string"
                     },
                     "minRows": {
-                      "description": "data-grid only.",
+                      "description": "dataGrid only.",
                       "type": "string"
                     },
                     "readonlyWhen": {
@@ -249,7 +249,7 @@
                   "type": "object"
                 },
                 "type": {
-                  "description": "Component type id from list_component_types (text, number, select, checkbox, checkboxes, radio, textarea, date, file, fieldset, panel, tabs, steps, step, grid, data-grid, button-group, button, html, image, …).",
+                  "description": "Component type id from list_component_types (text, number, select, checkbox, checkboxes, radio, textarea, date, file, fieldset, panel, tabs, steps, step, grid, dataGrid, button-group, button, html, image, …).",
                   "type": "string"
                 }
               },

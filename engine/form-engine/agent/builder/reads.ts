@@ -69,6 +69,8 @@ const SHAPES: Readonly<Record<string, string>> = {
 
 /** A value string over this is cut. */
 const VALUE_STRING_CAP = 2_000;
+/** The bytes a page of component types may weigh: the result cap less room for what stands around the list. */
+const TYPES_BUDGET = RESULT_BYTE_LIMIT - 8_192;
 
 /** The rule keys every component takes (`ruleKeys`). */
 const BASE_RULE_KEYS: readonly string[] = [
@@ -95,7 +97,7 @@ const TYPE_RULES = {
   id: "A letter, then letters, digits, _ or -; at most 128 characters; unique across the form.",
   dataKey: "Letters, digits, _ or -; not digits only; at most 128; unique within its data scope.",
   slots:
-    "Containers hold children by slot id; most have one slot named content. tabs: one slot per entry of configuration.tabs (its id). grid: column_1..column_N. steps takes only step children; button-group only button; data-grid only leaf fields."
+    "Containers hold children by slot id; most have one slot named content. tabs: one slot per entry of configuration.tabs (its id). grid: column_1..column_N. steps takes only step children; button-group only button; dataGrid only leaf fields."
 };
 
 function intOf(value: unknown, fallback: number): number {
@@ -832,7 +834,7 @@ export function readTools(shared: BuilderToolsShared): Tool[] {
           type: "string",
           enum: ["summary", "full"],
           description:
-            "'summary' (default): type, label, group, container and slots. 'full': adds the default configuration and the property list of a fresh instance (large for the whole list)."
+            "'summary' (default): type, label, group, container and slots. 'full': adds the default configuration and the property list of a fresh instance; a list too long for one result stops early with `truncated` and `nextOffset`."
         },
         offset: { type: "integer", minimum: 0, description: "Paging: skip this many types (default 0)." },
         limit: {
@@ -869,8 +871,11 @@ export function readTools(shared: BuilderToolsShared): Tool[] {
         entries = entries.filter((entry) => entry.info.group === group);
       }
       const full = input.detail === "full" || type !== undefined;
-      const page = pageOf(entries, intOf(input.offset, 0), intOf(input.limit, 200));
-      const types = page.items.map((entry) => {
+      const offset = intOf(input.offset, 0);
+      const page = pageOf(entries, offset, intOf(input.limit, 200));
+      const types: ComponentTypeInfo[] = [];
+      let bytes = 0;
+      for (const entry of page.items) {
         const info: ComponentTypeInfo = structuredClone(entry.info);
         if (full) {
           info.defaults = isRecord(entry.template.configuration)
@@ -878,8 +883,14 @@ export function readTools(shared: BuilderToolsShared): Tool[] {
             : {};
           info.properties = propertyInfos(entry.model);
         }
-        return info;
-      });
+        bytes += jsonByteLength(info);
+        if (types.length > 0 && bytes > TYPES_BUDGET) {
+          page.truncated = true;
+          page.nextOffset = offset + types.length;
+          break;
+        }
+        types.push(info);
+      }
       const view = committedView(scope);
       const result: ToolFields<ListComponentTypesResult> & { truncated?: true; nextOffset?: number } = {
         types,

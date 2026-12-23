@@ -4,7 +4,7 @@
  * `undo_agent_changes`, Stop and `end_session { undo: true }` can put the person's answers
  * back: a value whose current reading still equals what the agent wrote is restored, one the
  * person edited since is kept and named, a row the agent added is removed while nobody typed
- * in it, a row the agent removed is appended and moved back. The journal lives in memory only
+ * in it, a row the agent removed goes back at its index. The journal lives in memory only
  * (never in a draft), holds 200 entries, and is cleared by an accepted submit and by a restored
  * draft.
  *
@@ -127,6 +127,14 @@ function putWriter(lastWriter: Map<string, Writer>, path: string, by: Writer | n
   }
 }
 
+/** Puts a table's recorded marks back ({@link tableWritersOf}), in place of any its cells carry now. */
+function putTableWriters(lastWriter: Map<string, Writer>, collection: string, marks: WritersBefore): void {
+  remapCellMarks(lastWriter, collection, () => undefined);
+  for (const [path, by] of Object.entries(marks)) {
+    putWriter(lastWriter, path, by);
+  }
+}
+
 export const JOURNAL_CAP = 200;
 
 /** Whether an entry records an undo's own restore (a `values` or `rows-replaced` entry of `undo_agent_changes`). */
@@ -231,22 +239,6 @@ export function afterRowRemoved(removed: number): (index: number) => number | un
       return undefined;
     }
     return index > removed ? index - 1 : index;
-  };
-}
-
-/** The index map after the row at `from` moved to `to` (the runtime's `reorderRow`). */
-export function afterRowMoved(from: number, to: number): (index: number) => number | undefined {
-  return (index) => {
-    if (index === from) {
-      return to;
-    }
-    if (from < to && index > from && index <= to) {
-      return index - 1;
-    }
-    if (to < from && index >= to && index < from) {
-      return index + 1;
-    }
-    return index;
   };
 }
 
@@ -525,19 +517,30 @@ export function replay(
       }
     } else if (entry.kind === "row-removed") {
       const operations = context.operationsOf(entry.collection);
-      const rows = runtime.rows(entry.collection).length;
+      const rows = runtime.rows(entry.collection) as Record<string, unknown>[];
       const max = context.maxRowsOf(entry.collection);
-      if (operations?.add === false || (max !== undefined && rows + 1 > max)) {
+      if (operations?.add === false || (max !== undefined && rows.length + 1 > max)) {
         outcome.kept.push({ collection: entry.collection, index: entry.index, reason: "rows-not-addable" });
         continue;
       }
-      try {
-        let index = runtime.addRow(entry.collection, entry.values);
-        if (operations?.reorder === true && entry.index < index) {
-          runtime.reorderRow(entry.collection, index, entry.index);
-          remapCellMarks(context.lastWriter, entry.collection, afterRowMoved(index, entry.index));
-          index = entry.index;
+      // The table is written whole, the row at the index it was removed from: an added row goes last,
+      // and only a table whose author allows it can be reordered. Every older entry counts on that index.
+      const index = Math.min(entry.index, rows.length);
+      const marks = tableWritersOf(context.lastWriter, entry.collection);
+      rows.splice(index, 0, entry.values);
+      const failed = runtime.setValues({ [entry.collection]: rows });
+      if (failed.some(({ path }) => path === entry.collection)) {
+        outcome.kept.push({ collection: entry.collection, index: entry.index, reason: "rows-not-addable" });
+      } else {
+        // A cell whose stored value is not of its column's kind is left out of rows written whole once it moves.
+        for (const { path } of failed) {
+          const cell = /^\[(\d+)\]\.(.+)$/u.exec(path.slice(entry.collection.length));
+          if (cell !== null) {
+            runtime.setValue(path, rows[Number(cell[1])]?.[cell[2] as string]);
+          }
         }
+        putTableWriters(context.lastWriter, entry.collection, marks);
+        remapCellMarks(context.lastWriter, entry.collection, (at) => (at < index ? at : at + 1));
         if (entry.writersBefore !== undefined) {
           // The row's cells carry the marks they had when the agent removed it, at the index it
           // landed on; the table's own mark goes back to its writer before the removal.
@@ -551,8 +554,6 @@ export function replay(
         }
         outcome.rowsRestored.push({ collection: entry.collection, index });
         outcome.touched.push(entry.collection);
-      } catch {
-        outcome.kept.push({ collection: entry.collection, index: entry.index, reason: "rows-not-addable" });
       }
     } else {
       // The table goes back whole only while no cell has a later write of the person's:
@@ -576,15 +577,7 @@ export function replay(
           if (entry.writersBefore !== undefined) {
             // The table and its cells go back to the writers they had before the write:
             // the person's rows are theirs again, so an undo of this undo keeps them.
-            const prefix = `${entry.collection}[`;
-            for (const path of [...context.lastWriter.keys()]) {
-              if (path.startsWith(prefix)) {
-                context.lastWriter.delete(path);
-              }
-            }
-            for (const [path, by] of Object.entries(entry.writersBefore)) {
-              putWriter(context.lastWriter, path, by);
-            }
+            putTableWriters(context.lastWriter, entry.collection, entry.writersBefore);
           } else {
             // The runtime reports the replace at the collection path alone, so the
             // cells this restore filled are marked here, as set_answers marks its own: an undo of

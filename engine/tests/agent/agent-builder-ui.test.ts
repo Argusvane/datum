@@ -391,6 +391,80 @@ describe("open's prompt refusal", () => {
   });
 });
 
+describe("open in a designer", () => {
+  /** A PDF or Journeys designer on the page: its own controller, with a draft of the person's, and a shell that asks before leaving it. */
+  function inDesigner(): { builder: AgentBuilder; designer: BuilderController; stub: ReturnType<typeof uiStub> } {
+    const designer = new BuilderController({
+      initialRoot: {
+        id: "root",
+        type: "form",
+        configuration: {},
+        children: { content: [{ id: "title", type: "text", configuration: { label: "Title" } }] }
+      },
+      componentDefinitions: AGENT_BUILDER_DEFINITIONS
+    });
+    const stub = uiStub({ workspace: "pdf", available: ["form", "logic", "pdf"], activeController: designer });
+    const { setWorkspace, setTrying } = stub.ui;
+    stub.ui.setWorkspace = (id) => {
+      let left = false;
+      designer.requestLeave(() => {
+        left = setWorkspace(id);
+      });
+      return left;
+    };
+    stub.ui.setTrying = (on) => {
+      let done = false;
+      designer.requestLeave(() => {
+        done = setTrying(on);
+      });
+      return done;
+    };
+    stub.ui.setPanel = (id) => void designer.requestLeave(() => (stub.state.panel = id));
+    stub.ui.panelMovesWorkspace = (id) => id === "variables";
+    const builder = agentBuilder({ ui: stub });
+    designer.select("title");
+    designer.setDraftProperty("title", "label", "typed");
+    return { builder, designer, stub };
+  }
+
+  it.each([[{ workspace: "form" }], [{ workspace: "logic" }], [{ tryIt: true }], [{ panel: "variables" }]])(
+    "%j is refused for the person's edit there, with no dialog raised",
+    async (input) => {
+      const { builder, designer, stub } = inDesigner();
+      const refused = refusalOf(await builder.execute("open", input));
+      expect(refused).toMatchObject({ code: "unsaved-draft", details: { reason: "draft", componentId: "title" } });
+      expect(designer.unsavedChangesPrompt()).toBeUndefined();
+      expect(stub.state).toMatchObject({ workspace: "pdf", panel: "components", trying: false });
+      // With the edit gone the same call goes through.
+      designer.discardDraft();
+      expect(okOf(await builder.execute("open", input)).notDone).toBeUndefined();
+    }
+  );
+
+  it("still selects a component of the form, which leaves nothing", async () => {
+    const { builder, designer } = inDesigner();
+    expect(okOf(await builder.execute("open", { componentId: "message" })).shown).toMatchObject({
+      componentId: "message"
+    });
+    expect(designer.hasPendingChanges()).toBe(true);
+  });
+
+  it("never answers a dialog the person has up, and takes back one its own call raised", async () => {
+    const up = inDesigner();
+    up.designer.requestLeave(() => undefined);
+    for (const input of [{ panel: "outline" }, { componentId: "message" }]) {
+      expect(refusalOf(await up.builder.execute("open", input)).details).toMatchObject({ reason: "prompt" });
+      expect(up.designer.unsavedChangesPrompt()).toBeDefined();
+    }
+    // An edit the checks could not see: the shell asks, and the dialog is answered `stay`.
+    const raced = inDesigner();
+    vi.spyOn(raced.designer, "hasPendingChanges").mockReturnValueOnce(false);
+    expect(refusalOf(await raced.builder.execute("open", { workspace: "form" })).code).toBe("unsaved-draft");
+    expect(raced.designer.unsavedChangesPrompt()).toBeUndefined();
+    expect(raced.stub.state.workspace).toBe("pdf");
+  });
+});
+
 describe("open { binding }", () => {
   it("previews a binding through the shell's seam, never the controller alone, and shows it", async () => {
     const stub = uiStub();
