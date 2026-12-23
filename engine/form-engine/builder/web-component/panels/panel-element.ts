@@ -94,6 +94,25 @@ export abstract class BuilderPanelElement extends BuilderControllerElement {
   protected passedOver(): void {}
 
   /**
+   * Takes the dialogs the panel drew off the page. The shell calls it as the panel leaves the
+   * screen, and hiding the panel does: what is not drawn cannot be answered, and a modal dialog
+   * would keep the rest of the page inert behind it. A panel whose own state puts a dialog up
+   * clears it too.
+   */
+  public closeDialogs(): void {
+    const dialogs = this.root.querySelectorAll("dialog");
+    if (dialogs.length === 0) {
+      return;
+    }
+    for (const dialog of dialogs) {
+      dialog.remove();
+    }
+    // The markup last written is no longer what the panel shows.
+    this.forgetMarkup();
+    this.owePaint();
+  }
+
+  /**
    * Holds this panel's paints until the matching {@link resumePaints}. Synchronous, so a
    * caller that sets a controller, an icon set and a label in a row still leaves the panel
    * painted by the time it returns — just once instead of three times.
@@ -199,7 +218,10 @@ export abstract class BuilderPanelElement extends BuilderControllerElement {
     return ["collapsed", "hidden"];
   }
 
-  public attributeChangedCallback(_name: string): void {
+  public attributeChangedCallback(name: string): void {
+    if (name === "hidden" && this.hidden) {
+      this.closeDialogs();
+    }
     // `hidden` coming off is what makes a deferred paint due; `paint` works that out itself.
     this.paint();
   }

@@ -1906,6 +1906,12 @@ export class DatumBuilderTestsPanelElement extends BuilderPanelElement {
     return "";
   }
 
+  /** The prompt's region is written again on the panel's next paint, if it still stands. */
+  public override closeDialogs(): void {
+    this.regions.delete("prompt");
+    super.closeDialogs();
+  }
+
   private openPrompt(): void {
     const dialog = this.root.querySelector<HTMLDialogElement>("dialog[data-prompt]");
     if (dialog && showBuilderModal(dialog)) {

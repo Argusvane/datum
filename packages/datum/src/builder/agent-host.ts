@@ -461,6 +461,7 @@ export function elementBuilderHost(wrapper: DatumFormBuilderElement): BuilderToo
     // more; the shell's own gate says false on Logic, Data, Languages, an overview and the map.
     // Tree writes still refuse `wrong-mode` in a designer.
     canTry: () => wrapper.featureEnabled("try-it") && wrapper.builder?.tryable === true,
+    dialogUp: () => wrapper.builder?.dialogUp ?? false,
     triedAnswers: () => wrapper.triedAnswers(),
     clearTriedAnswers: () => wrapper.clearTriedAnswers(),
     dirty: () => wrapper.dirty,

@@ -8,13 +8,14 @@ Some of these keys are named in tooltips (Undo, Redo, Search commands, Move to�
 
 | Keys | Does |
 |---|---|
-| Ctrl+K | Opens the command palette. Without the `palette` feature the key is left to the page. |
+| Ctrl+K | Opens the command palette, except while a dialog is open. Without the `palette` feature the key is left to the page. |
 | Ctrl+S | Saves, when the page has given the builder a Save. Without one the key is left to the page. See [Saving](/builder-element#saving). |
 | Ctrl+Z | Undoes the last change on the side you are working on (the form, a PDF layout or a journey). Works on the canvas and in the outline. |
 | Ctrl+Shift+Z | Redoes it. |
 | Escape | Closes the menu, card, popover or dialog that has focus and returns focus to the control that opened it. On a phone it closes the open sheet or drawer, unless a panel in it used the key: an Escape that asks before discarding a panel's edits, closes its menu or clears its filter leaves the sheet open, and once nothing is left to discard the next Escape closes it. |
 
 - Ctrl+K and Ctrl+S ignore the key when Alt or Shift is also held.
+- Ctrl+K and Ctrl+S need focus in the builder. A click anywhere in the builder is enough. If you just selected text by dragging, click once more.
 - Redo is Ctrl+Shift+Z in the builder itself.
 - Ctrl+Y redoes only inside the formula box, the test editor and the JSON box, which keep a history of their own, together with Ctrl+Z and Ctrl+Shift+Z.
 - In a field of the form you are trying, undo is the field's own and never the builder's.
@@ -84,7 +85,7 @@ These keys work with focus on the canvas page. Right and Left swap in a right-to
 | M | Start Move mode on the selected component. |
 | A | Open the quick add card under the selected component, to add after it. |
 | Delete, Backspace | Delete the selected component, after a confirmation. |
-| Enter | Move focus to the inspector to edit the selected component's settings. |
+| Enter | Move focus to the inspector, to the first setting of the selected component. |
 | Escape | Clear the selection. |
 | + or = | Zoom in, by a quarter of the current size at a time, up to 200%. |
 | - or _ | Zoom out, down to 25%. |
@@ -124,17 +125,22 @@ The width buttons (and a designer's tools) that fold behind ⋯ on a narrow canv
 
 ## The inspector
 
+The tabs (Field, Style and Logic, and those of the Form panel) are one Tab stop.
+
 | Keys | Does |
 |---|---|
+| Left, Right (on a tab) | Move to the previous or next tab, wrapping at the ends. They swap when the builder reads right to left. |
+| Home, End (on a tab) | Move to the first or last tab. |
+| Enter, Space (on a tab) | Open the tab in focus. |
 | Enter | Applies the edits waiting in the panel. Not in a multi-line box (a text area such as an HTML block's Content, or the JSON box), not in the filter box, not on a button, where Enter presses the button, and not on a section heading, where Enter opens or closes the section. |
 | Enter in the Label box | Applies, and moves on to the next control. |
 | Enter in a text that grows (Description, Tooltip, Note on paper, Empty text, Pattern message, Alternative text) | Applies, as in a one-line box. It never starts a new line, and a pasted line break becomes a space. |
 | Escape | Asks before it discards the edits waiting in the panel: "Discard changes?", with Keep editing (in focus) and Discard. Either answer puts focus back on the control you were on. Not in a multi-line box (a text area such as an HTML block's Content, the JSON box or a formula box), not in the filter box, and not on a section heading, except on a phone, where Escape on a section heading or in an empty filter box asks the same, rather than leaving it to the sheet. Escape closes the ⋯ menu first when it is open. The panel's Discard button discards without asking. |
 | Escape in the filter box | Clears the filter. The edits waiting in the panel stay. |
-| Escape over a prompt | Answers it with Keep editing, never with Discard. |
+| Escape over a prompt | Answers it with Keep editing, never with Discard. Over the delete question it deletes nothing, with focus back on Delete (on a phone, on the ⋯ button). |
 | Down, Up on the ⋯ button | Open its menu with the first or last item in focus. |
 | Down, Up, Home, End (⋯ menu open) | Move between its items, wrapping. On a phone Delete is the last item. |
-| Enter, Space on a ⋯ menu item | Choose it. On Show all help, turns it on or off, with focus back on the ⋯ button. |
+| Enter, Space on a ⋯ menu item | Choose it. On Edit JSON and Show all help, focus goes back to the ⋯ button. |
 | Tab (⋯ menu open) | Closes the menu and moves on. |
 | Enter in an options editor's add row | Adds the option. |
 | Escape in the options editor | Closes it, asking first when it holds changes. |

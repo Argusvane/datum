@@ -207,8 +207,7 @@ function onClick(panel: InspectorInternals, event: Event): void {
     return;
   }
   if (target.closest("[data-confirm-cancel]")) {
-    panel.pendingDeleteId = undefined;
-    panel.paint();
+    panel.keepComponent();
     return;
   }
   // Then Escape's question about the draft.
@@ -238,11 +237,18 @@ function onClick(panel: InspectorInternals, event: Event): void {
     panel.setAllHelp(false);
     return;
   }
-  const tab = target.closest<HTMLElement>("[data-inspector-tab]")?.dataset.inspectorTab as InspectorTab | undefined;
+  const pressed = target.closest<HTMLElement>("[data-inspector-tab]");
+  const tab = pressed?.dataset.inspectorTab as InspectorTab | undefined;
   if (tab && panel.tabShown(tab)) {
+    // Safari gives a button pressed with the pointer no focus; the repaint keeps it on the tab.
+    pressed!.focus({ preventScroll: true });
     panel.tab = tab;
     panel.noteTabSubject();
     panel.paint();
+    if (target.closest("[data-inspector-menu]")) {
+      // The JSON view, chosen from the ⋯ menu, which is put away: focus goes back to its button.
+      panel.root.querySelector<HTMLElement>("[data-inspector-more]")?.focus();
+    }
     return;
   }
 

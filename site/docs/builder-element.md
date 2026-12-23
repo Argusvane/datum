@@ -42,6 +42,7 @@ The builder has two ways of saying where the author is, and one of them is enoug
   - Call `setWorkspace(id)` to move.
   - Listen to `datum-builder-workspace-change` (`detail.workspace` and `detail.previous`).
   - A switch goes through the unsaved-edits guard, so `setWorkspace()` returns `false` for a workspace that is off or hidden, and `true` when the switch has started, which includes waiting for the question the guard asks.
+  - The switch closes a dialog open over the form, such as Edit options…, and what was typed in it and not applied is lost. A person cannot switch while a dialog is open: only the page or an assistant can.
 - **`mode`** is lower level: which document designer is on the canvas, `form`, `pdf` or `journeys`. Journeys and PDF are both a workspace and a mode, but opening the workspace shows its list of journeys or layouts with the form still the mode, and the mode changes only when one of them is opened.
   - `datum-builder-mode-change` (`detail.mode` and `detail.previous`) and the `mode` field of `datum-builder-change` use it.
   - `modes` lists the ones on offer.
@@ -268,7 +269,7 @@ A page that keeps anything keyed by answer path (drafts, tests, a catalogue) fol
 | `setMode(id)` | Opens a document designer by its mode id. Returns `false` for one that is off or hidden. |
 | `featureEnabled(name)` | Whether a part named in `features` is on, such as `pdf` or `tests`. |
 | `undo()`, `redo()` | Undo and redo on the side the author is looking at. |
-| `openPalette()` | Opens the command palette, as Ctrl+K or Cmd+K does inside the builder. See [Keyboard shortcuts](/shortcuts). |
+| `openPalette()` | Opens the command palette, as Ctrl+K or Cmd+K does inside the builder. Does nothing while a dialog of the builder is open. See [Keyboard shortcuts](/shortcuts). |
 | `registerCommands(source)` | Adds the page's own commands to the palette, such as Publish. `source` is `{ commands() }` and is read each time the palette opens. Returns a function that removes them. |
 | `triedAnswers()` | The answers the author typed in Try it, by value path, without the page's `values`. |
 | `clearTriedAnswers()` | Empties them, as the Try panel's Clear answers does. |

@@ -54,6 +54,7 @@ export interface InspectorInternals extends HTMLElement {
   inspectorMenuItems: DatumBuilderPropertiesElement["inspectorMenuItems"];
   jsonState: DatumBuilderPropertiesElement["jsonState"];
   jsonViewer: DatumBuilderPropertiesElement["jsonViewer"];
+  keepComponent: DatumBuilderPropertiesElement["keepComponent"];
   keepEditing: DatumBuilderPropertiesElement["keepEditing"];
   leftBox: DatumBuilderPropertiesElement["leftBox"];
   readonly liveBoxPending: DatumBuilderPropertiesElement["liveBoxPending"];

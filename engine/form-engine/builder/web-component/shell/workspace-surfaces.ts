@@ -27,6 +27,7 @@ import { feedTestsPins, flushPendingRuleOpen } from "./tests-wiring.js";
 import { applyFormulaFunctions, applyPanelTexts } from "./words-and-glyphs.js";
 import { activateMode } from "./modes-and-documents.js";
 import { deepActiveElement } from "./phone-tier.js";
+import { rescueFallenFocus } from "./fallen-focus.js";
 import { setPanel } from "./strip-panel-state.js";
 import { deliverLanguagesFocus } from "./workspaces.js";
 import { hold, holds, shellDom, whileHeld } from "./held-facts.js";
@@ -241,12 +242,27 @@ export function canvasPutAway(shell: ShellInternals): boolean {
  * missed before this returns. The canvas first, since the inspector reads how it draws the
  * selection. A shell under the wide layout never covers them: there the panels are sheets and
  * drawers that come and go over one another, and each stays drawn.
+ *
+ * Put away at any width, their dialogs close first, as Data's and Languages' do when those are left
+ * (the Form panel's close as it is hidden): a modal dialog must not outlive what it is drawn in,
+ * and a covered panel would not draw it closed.
  */
 export function syncCovered(shell: ShellInternals): void {
-  const { canvasEl, propertiesEl } = drawnParts(shell);
-  const covered = canvasPutAway(shell) && !shell.phone && !shell.narrow && !shell.medium;
+  const { canvasEl, propertiesEl, formSettingsEl } = drawnParts(shell);
+  const away = canvasPutAway(shell);
+  if (
+    away &&
+    [canvasEl, propertiesEl, formSettingsEl].some((panel) => panel?.shadowRoot?.activeElement?.closest("dialog"))
+  ) {
+    // Only code can switch under a modal dialog. The keyboard was in it, and goes to the workspace's tab.
+    rescueFallenFocus(shell);
+  }
+  const covered = away && !shell.phone && !shell.narrow && !shell.medium;
   for (const panel of [canvasEl, propertiesEl]) {
     if (panel) {
+      if (away) {
+        panel.closeDialogs();
+      }
       panel.covered = covered;
     }
   }
@@ -426,8 +442,8 @@ const dataSurface: LazySurface<DataSurfaceModule, DatumBuilderDataElement> = {
   tag: (module) => module.DATUM_BUILDER_DATA_TAG,
   on: (shell) => shell.workspaceValue === "data",
   hidden: (shell) => {
-    // A modal Import dialog must not outlive its host's hiding, as Languages' exchange dialogs do not.
-    shell.dataEl?.closeImport();
+    // A modal dialog must not outlive its host's hiding, as Languages' do not.
+    shell.dataEl?.closeDialogs();
   },
   element: "dataEl",
   loading: "dataLoading",

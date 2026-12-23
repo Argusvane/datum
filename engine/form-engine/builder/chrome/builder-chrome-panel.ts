@@ -1011,6 +1011,12 @@ export class DatumBuilderChromePanelElement extends BuilderPanelElement {
 
   // --- the prompts ----------------------------------------------------------------
 
+  /** Escape's question goes with the panel; its next visit does not ask it again. */
+  public override closeDialogs(): void {
+    this.pendingDiscard = undefined;
+    super.closeDialogs();
+  }
+
   /** Shows the prompt that is up modally, as the inspector does; Escape is "not now", never an answer. */
   private openPrompt(): void {
     const dialog = this.root.querySelector<HTMLDialogElement>("dialog[data-prompt]");

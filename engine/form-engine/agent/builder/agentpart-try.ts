@@ -47,7 +47,13 @@ import {
 import type { ToolBody } from "../lazy-tool.js";
 import { cutString } from "../result-caps.js";
 import { ToolRefusal, type ToolContext, type ToolData } from "../tool-types.js";
-import { SENTINEL_TOOLS, draftRefusal, type BuilderCallScope, type BuilderToolsShared } from "./context.js";
+import {
+  SENTINEL_TOOLS,
+  TRY_IT_DIALOG_UP,
+  draftRefusal,
+  type BuilderCallScope,
+  type BuilderToolsShared
+} from "./context.js";
 import type { BuilderToolHost, BuilderToolUi, TriedRuntime, TryItAdapter } from "./host.js";
 import {
   TRY_PATH_MAX,
@@ -181,13 +187,12 @@ function noUi(): ToolRefusal {
   );
 }
 
-function notTryable(ui: BuilderToolUi, message = "Try it cannot run where the person is."): ToolRefusal {
-  return new ToolRefusal(
-    "not-tryable",
-    message,
-    "Try it runs on the form or an open journey or PDF template page; call open { workspace: 'form' } first, or tell the person.",
-    { workspace: ui.workspace(), mode: ui.mode() }
-  );
+function notTryable(
+  ui: BuilderToolUi,
+  message = "Try it cannot run where the person is.",
+  hint = "Try it runs on the form or an open journey or PDF template page; call open { workspace: 'form' } first, or tell the person."
+): ToolRefusal {
+  return new ToolRefusal("not-tryable", message, hint, { workspace: ui.workspace(), mode: ui.mode() });
 }
 
 function tryItBusy(because: "recording" | "showing"): ToolRefusal {
@@ -415,6 +420,9 @@ export function tryItBody(shared: BuilderToolsShared): ToolBody<Record<string, u
           controller.answerUnsavedChangesPrompt("stay");
           throw draftRefusal(prompt.componentId);
         }
+      }
+      if (ui.dialogUp?.() === true) {
+        throw notTryable(ui, TRY_IT_DIALOG_UP, "Tell the person, and call again once the dialog is closed.");
       }
       throw notTryable(ui);
     }

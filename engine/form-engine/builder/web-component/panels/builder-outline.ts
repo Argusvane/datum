@@ -15,6 +15,8 @@ import { BuilderPanelElement } from "../builder-panels.js";
 import { applyTreeIndents, builderTokens, esc, treeTabHtml, TREE_STYLES } from "../builder-shared.js";
 import { rootStyleMarkup } from "../../../render/web-component/root-styles.js";
 import { historyKeyStep } from "../shared/history-key.js";
+import { captureFocusSnapshot, restoreFocusSnapshot } from "../shared/focus-snapshot.js";
+import { attrSelector } from "../shared/selectors.js";
 
 export const DATUM_BUILDER_OUTLINE_TAG = "datum-builder-outline";
 
@@ -70,6 +72,10 @@ export class DatumBuilderOutlineElement extends BuilderPanelElement {
       return;
     }
     this.signature = signature;
+    // A row that has focus keeps it, so the next Undo is heard; focus elsewhere is left there.
+    const focus = captureFocusSnapshot(this.root, (row) =>
+      row.dataset.treeSelect === undefined ? undefined : attrSelector("data-tree-select", row.dataset.treeSelect)
+    );
     this.root.innerHTML = `
       ${rootStyleMarkup(this.root, "panel", `${builderTokens()}${TREE_STYLES}${this.iconCss()}`)}
       <div class="panel card-stack">
@@ -90,6 +96,10 @@ export class DatumBuilderOutlineElement extends BuilderPanelElement {
     if (active && typeof active.scrollIntoView === "function") {
       active.scrollIntoView({ block: "nearest" });
     }
+    if (focus && !restoreFocusSnapshot(this.root, focus)) {
+      // Its component is gone (an Undo of an add): the selected row, else the form's.
+      (active ?? this.root.querySelector<HTMLElement>("[data-tree-select]"))?.focus();
+    }
   }
 
   private bind(): void {
@@ -98,8 +108,11 @@ export class DatumBuilderOutlineElement extends BuilderPanelElement {
     }
     this.bound = true;
     this.root.addEventListener("click", (event) => {
-      const id = (event.target as Partial<Element>).closest?.<HTMLElement>("[data-tree-select]")?.dataset.treeSelect;
+      const row = (event.target as Partial<Element>).closest?.<HTMLElement>("[data-tree-select]");
+      const id = row?.dataset.treeSelect;
       if (id !== undefined) {
+        // Safari gives a button pressed with the pointer no focus, and Undo is heard on the row.
+        row!.focus({ preventScroll: true });
         // Asks first when the selection has unsaved edits — the prompt shows in the
         // properties panel, where Save and Cancel live.
         this.ctrl?.requestSelect(id);

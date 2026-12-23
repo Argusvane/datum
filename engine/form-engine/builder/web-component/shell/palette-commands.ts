@@ -17,6 +17,9 @@ import { setPanel } from "./strip-panel-state.js";
 import { canvasTryable, toggleTryIt } from "./try-it-wiring.js";
 import { textKey } from "./features.js";
 import { hold, shellDom } from "./held-facts.js";
+import { rescueFallenFocus } from "./fallen-focus.js";
+import { builderModalUp } from "../shared/modal-place.js";
+import { focusRests } from "../shared/resting-focus.js";
 
 export async function openPalette(shell: ShellInternals): Promise<void> {
   // Without the `palette` feature there is no palette: a no-op, resolving with
@@ -24,7 +27,12 @@ export async function openPalette(shell: ShellInternals): Promise<void> {
   if (!shell.featureEnabled("palette")) {
     return;
   }
+  // Not over a question or an editor of the builder's: the palette's commands would act behind it, or take it off the page.
+  if (builderModalUp()) {
+    return;
+  }
   const opener = (shell.rootNode.activeElement as HTMLElement | null) ?? (document.activeElement as HTMLElement | null);
+  const rested = focusRests(opener);
   const ticket = hold(shellDom(shell));
   if (!shell.paletteEl) {
     let module: Awaited<ReturnType<typeof loadCommandPalette>>;
@@ -51,7 +59,8 @@ export async function openPalette(shell: ShellInternals): Promise<void> {
       applyPanelTexts(shell);
     }
   }
-  if (shell.paletteEl.isOpen) {
+  // Asked again: a dialog may have come up while the chunk loaded. The palette itself, open, is one.
+  if (shell.paletteEl.isOpen || builderModalUp()) {
     return;
   }
   shell.paletteEl.open({
@@ -64,6 +73,8 @@ export async function openPalette(shell: ShellInternals): Promise<void> {
       if (opener?.isConnected) {
         opener.focus();
       }
+      // The command runs next, and may take the opener off the page with its workspace.
+      rescueFallenFocus(shell, rested);
     }
   });
 }

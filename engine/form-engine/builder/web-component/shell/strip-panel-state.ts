@@ -29,6 +29,7 @@ import { syncPhone } from "./phone-tier.js";
 import { failedCard, reportFailure } from "./workspace-surfaces.js";
 import { feedVariablesFunctions } from "./words-and-glyphs.js";
 import { hold } from "./held-facts.js";
+import { focusRests } from "../shared/resting-focus.js";
 
 /** Each of SHELL_PANELS with the element it shows. */
 export function shellPanelElements(shell: ShellInternals): Array<[ShellPanel["id"], HTMLElement | undefined]> {
@@ -45,6 +46,17 @@ export function shellPanelElements(shell: ShellInternals): Array<[ShellPanel["id
     settings: shell.settingsPanelEl
   };
   return SHELL_PANELS.map((panel) => [panel.id, elements[panel.id]]);
+}
+
+/** Whether the open side panel has a dialog up. A person can still change the builder's width under it, which must not put the panel away. */
+export function panelDialogUp(shell: ShellInternals): boolean {
+  const open = shellPanelElements(shell).find(([id]) => id === shell.activePanel)?.[1];
+  return Boolean(open?.shadowRoot?.querySelector("dialog[open]"));
+}
+
+/** The same of the inspector: folded, it would draw no dialog, and drop what is typed in one as the selection moves on. */
+export function inspectorDialogUp(shell: ShellInternals): boolean {
+  return Boolean(shell.propertiesEl.shadowRoot?.querySelector("dialog[open]"));
 }
 
 /**
@@ -304,7 +316,11 @@ export function adoptLazyPanelSafely(
     return;
   }
   // The card that held focus is gone: focus the panel's heading, so the keyboard stays in the drawer (Escape still reaches the shell).
-  if (hadFocus && lazyPanelHost(shell, id) === host && shell.rootNode.activeElement === null) {
+  if (
+    hadFocus &&
+    lazyPanelHost(shell, id) === host &&
+    (shell.rootNode.activeElement === null || focusRests(shell.wrapEl))
+  ) {
     const heading = host.shadowRoot?.querySelector<HTMLElement>(".chrome-head, .variables-head, .tests-head");
     if (heading) {
       heading.tabIndex = -1;

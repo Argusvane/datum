@@ -192,6 +192,36 @@ function sectionHeading(panel: InspectorInternals, event: KeyboardEvent): boolea
   );
 }
 
+/**
+ * The tabs are one Tab stop: Left and Right move between them in the direction they read,
+ * wrapping, and Home and End go to the ends. Moving opens nothing: Enter and Space do.
+ */
+function tabList(panel: InspectorInternals, event: KeyboardEvent): boolean {
+  const list = targetOf(event)?.closest?.('[role="tablist"]');
+  if (!list || event.altKey || event.ctrlKey || event.metaKey) {
+    return false;
+  }
+  const tabs = [...list.querySelectorAll<HTMLElement>("[data-inspector-tab]")];
+  const at = tabs.indexOf(event.target as HTMLElement);
+  const rtl = getComputedStyle(panel).direction === "rtl";
+  const steps: Partial<Record<string, string>> = {
+    ArrowRight: rtl ? "ArrowUp" : "ArrowDown",
+    ArrowLeft: rtl ? "ArrowDown" : "ArrowUp",
+    Home: "Home",
+    End: "End"
+  };
+  const next = at < 0 ? undefined : rovingIndex(steps[event.key] ?? "", at, tabs.length);
+  if (next === undefined) {
+    return false;
+  }
+  event.preventDefault();
+  for (const [index, tab] of tabs.entries()) {
+    tab.tabIndex = index === next ? 0 : -1;
+  }
+  tabs[next]!.focus();
+  return true;
+}
+
 /** Enter and Escape act on this panel's own subject, not on whatever else is drafted. */
 function noSubject(panel: InspectorInternals): boolean {
   return panel.subjectId() === undefined;
@@ -284,6 +314,8 @@ const KEY_CLAIMS: readonly KeyClaim[] = [
   // The filter box neither applies nor discards: after the dialogs and prompts, which still take their Escape.
   // Empty, on a phone over a waiting change, its Escape goes on to Escape asks.
   filterBox,
+  // The tabs' arrows: after the prompts, whose dialogs are over them; no other claim reads an arrow there.
+  tabList,
   // Enter on a button presses it: before Enter applies, which would lose the press; Escape goes on.
   enterOnButton,
   // A section heading keeps Enter and Escape: before the subject's keys, as it is the panel's furniture.

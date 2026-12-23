@@ -509,6 +509,8 @@ describe("palette Move to, the native unsaved cue, the Settings label and the Do
     expect(entry!.textContent).toContain("M");
     // Nothing selected: listed, not offered.
     expect(entry!.getAttribute("aria-disabled")).toBe("true");
+    // Its palette is modal, and no other opens over it.
+    idle.remove();
 
     const element = await mount(formRoot([NAME, SEEDED_SUBMIT], "other"));
     const run = vi
