@@ -607,8 +607,8 @@ export function copyOf(
 
 /**
  * The rules in `copy` that read a row key of a copied row field read the copy's key: `row.<key>`
- * in the field's own row, and `pluck(<section>, "<key>")` of a section copied with it. A `pluck` of
- * a section outside the copy still reads that section's rows. A field with no data key of
+ * in the field's own row, and `pluck(<section>, "<key>")` or `<section>.0.<key>` of a section copied
+ * with it. A read of a section outside the copy still reads that section's rows. A field with no data key of
  * its own takes its row key from its id, which the copy renamed. The keys are read where the copy
  * lands, beside `original`, in place; nothing changes when the copy cannot be placed there (the
  * insert says why).
@@ -642,10 +642,10 @@ function followCopiedRowKeys(
       continue;
     }
     const move = { from: before, to: after };
+    moves.push(move);
     const key = rowKeyMoveOf(move);
     if (key && key.from !== key.to) {
       keysByCollection.set(key.collection, [...(keysByCollection.get(key.collection) ?? []), key]);
-      moves.push(move);
     }
   }
   if (keysByCollection.size === 0) {

@@ -60,9 +60,6 @@ export const LOGIC_EN = {
   "logic.diag.readsMissing": "{target}'s rule reads {path}, which no field in the form stores.",
   "logic.diag.readsAncestor":
     "{target}'s {rule} reads {path}, which never has an answer. Read a field by its id, without ancestor.",
-  "logic.diag.readsAncestorField": "{target}'s {rule} reads {path}, which never has an answer. Write {read} instead.",
-  "logic.diag.readsAncestorRows":
-    "{target}'s {rule} reads {path}, which never has an answer. Every row of {section} has its own {field}, and this rule cannot read just one of them; {column} reads them all.",
   "logic.diag.readsLaterStep": "{target}'s rule reads {field}, which is on a later step.",
   "logic.diag.formulaInvalid": "{target}'s {rule} has a formula that does not parse, so it is left out: {message}",
   "logic.diag.renameUnparsed":
@@ -79,16 +76,6 @@ export const LOGIC_EN = {
     '{target}\'s {rule} compares {field} with {value}, which is not text, but {field} stores its options as text, so the two are never equal. Write "{value}" to compare with an option.',
   "logic.diag.showThem": "Show them",
   "logic.diag.modelFailed": "The rules could not be listed, so none are shown: {message}",
-  // The rule keys as the findings name them.
-  "logic.ruleName.visibleWhen": "visibility rule",
-  "logic.ruleName.enabledWhen": "enabled rule",
-  "logic.ruleName.readonlyWhen": "read-only rule",
-  "logic.ruleName.requiredWhen": "required rule",
-  "logic.ruleName.validWhen": "check",
-  "logic.ruleName.filter": "filter",
-  "logic.ruleName.minRows": "minimum rows formula",
-  "logic.ruleName.maxRows": "maximum rows formula",
-  "logic.ruleName.navigationGating": "step gate",
   "logic.hidden.exclude": "Left out (default)",
   "logic.hidden.clear": "Sent empty",
   "logic.hidden.retain": "Kept and sent",

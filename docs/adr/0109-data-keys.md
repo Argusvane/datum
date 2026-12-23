@@ -101,10 +101,15 @@ mirroring of a row write into its collection.
 
     A move is followed the same way. A field that goes into a repeating section or a data grid is
     read by its key in the rules of that row (`rate` becomes `row.rate`), and one that leaves every
-    row by its place on the form in the rules it left. A calculation or a default outside the
-    section cannot follow a field into it, since it names no one row: the move stands, the canvas
-    says the form no longer opens with that rule, and Logic and the rule's own component say what to
-    write instead.
+    row by its id, as decision 3 has every rule read a field, whatever its data key. What counts is where the rule and
+    the field are after the move, so a field and a rule that move together are followed too, between
+    two sections as well. A rule in no row the field is in cannot follow it, since it names no one
+    row: the move stands, and the canvas, Logic and the rule's own component say what to write
+    instead. With a calculation or a default that is an error, as the form no longer opens; with any
+    other rule a warning, as the form opens but the read never has an answer.
+
+    A key that moves within a section's rows is followed wherever a formula names it: `row.<key>` in
+    that row, and `pluck(<section>, "<key>")` and `<section>.0.<key>` anywhere.
 
     An Apply that changes a field's id and its data key together makes one history entry. Rules
     inside a repeating section follow the moved data key (the path the answer now has), never the

@@ -1619,7 +1619,7 @@ export class DatumBuilderCanvasElement extends BuilderPanelElement implements Te
     const errorSlot = this.root.querySelector("[data-drop-error]");
     if (errorSlot) {
       errorSlot.innerHTML = controller.dropError
-        ? `<p class="note drop-error" data-tone="error" role="alert">${esc(controller.dropError)}</p>`
+        ? `<p class="note drop-error" data-tone="${controller.dropErrorTone()}" role="alert">${esc(controller.dropError)}</p>`
         : "";
     }
 

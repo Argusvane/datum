@@ -82,7 +82,17 @@ import type {
   LogicRuleKind,
   LogicToken
 } from "./logic-types.js";
-import { columnRead, leadingId, rowFieldsOf, unownedReadText, unownedReadsOf, type RowField } from "./unowned-reads.js";
+import {
+  columnRead,
+  leadingId,
+  refusesForm,
+  rowFieldsOf,
+  unansweredReadText,
+  unownedReadText,
+  unownedReadsOf,
+  type InsteadOfRead,
+  type RowField
+} from "./unowned-reads.js";
 import { isRecord } from "../../core/util/values.js";
 import { componentName } from "../component-name.js";
 import { collectNodes } from "../../core/tree/walk.js";
@@ -1656,15 +1666,17 @@ function calculationCycles(rules: LogicRule[], context: WordContext): LogicDiagn
 const CALCULATION_RULE_KEYS: readonly string[] = ["value", "defaultValue"];
 
 /**
- * Calculations and defaults that read a value no component stores, which the form is refused
- * for when it is opened (and the server refuses as `rule.readsUnownedKey`). Read through the
- * runtime's own check ({@link unownedReadsOf}), over the rules as this model parses them, so
- * a rule is named here exactly when the form would not open. One finding per rule, naming the
- * first such read; {@link missingReads} leaves these rules to it.
+ * Rules of the form's components that read a value no component stores ({@link unownedReadsOf}), over
+ * the rules as this model parses them. A calculation or a default is an error: the form is refused
+ * for it when it is opened (and the server refuses it as `rule.readsUnownedKey`), and the runtime's
+ * own check finds it, so one is named here exactly when the form would not open. Any other rule that
+ * reads a field of a section's rows by its id is a warning: the form opens, but the read never has an
+ * answer. One finding per rule, naming the first such read; {@link missingReads} leaves the
+ * calculations and defaults to it, and names a field that is in a section's rows for no rule.
  */
-function unownedCalculationReads(rules: LogicRule[], context: WordContext): LogicDiagnostic[] {
+function unownedReads(rules: LogicRule[], context: WordContext): LogicDiagnostic[] {
   const byId = new Map(rules.map((rule) => [rule.id, rule]));
-  if (!rules.some((rule) => rule.source.mode === "form" && CALCULATION_RULE_KEYS.includes(rule.ruleKey))) {
+  if (!rules.some((rule) => rule.source.mode === "form")) {
     return [];
   }
   const trees = new Map<unknown, Expression | undefined>();
@@ -1679,10 +1691,11 @@ function unownedCalculationReads(rules: LogicRule[], context: WordContext): Logi
     if (rule === undefined) {
       return [];
     }
+    const refused = refusesForm(read);
     return [
       {
-        code: "calculation-reads-unowned" as const,
-        severity: "error" as const,
+        code: refused ? ("calculation-reads-unowned" as const) : ("condition-reads-unowned" as const),
+        severity: refused ? ("error" as const) : ("warning" as const),
         message: unownedReadText(context.index.root, read, context.labelOf, context.text),
         ruleIds: [rule.id]
       }
@@ -1692,7 +1705,7 @@ function unownedCalculationReads(rules: LogicRule[], context: WordContext): Logi
 
 /**
  * Reads of a form-scoped path no component stores an answer at: it always reads as unanswered.
- * The rules in `refused` (named by {@link unownedCalculationReads}) are left out.
+ * The rules in `refused` (the calculations and defaults {@link unownedReads} names) are left out.
  */
 function missingReads(rules: LogicRule[], context: WordContext, refused: ReadonlySet<string>): LogicDiagnostic[] {
   const diagnostics: LogicDiagnostic[] = [];
@@ -1782,23 +1795,17 @@ function ancestorOf(componentId: string, id: string, context: WordContext): Comp
   return undefined;
 }
 
-/** What to write in place of an `ancestor.` path: the read itself, or the column of a field in other rows. */
-type InsteadOfAncestor = { read: string } | { field: string; section: string; column: string };
-
 /** `rule`'s read of the `ancestor.` path that never has an answer, in words, with what to write instead. */
 function emptyAncestorText(
   rule: LogicRule,
   path: string,
-  instead: InsteadOfAncestor | undefined,
+  instead: InsteadOfRead | undefined,
   context: WordContext
 ): string {
   const params = { target: rule.target.label, rule: ruleName(rule.ruleKey, context), path };
-  if (instead === undefined) {
-    return builderText("logic.diag.readsAncestor", params, context.text);
-  }
-  return "read" in instead
-    ? builderText("logic.diag.readsAncestorField", { ...params, ...instead }, context.text)
-    : builderText("logic.diag.readsAncestorRows", { ...params, ...instead }, context.text);
+  return instead === undefined
+    ? builderText("logic.diag.readsAncestor", params, context.text)
+    : unansweredReadText(params, instead, context.text);
 }
 
 /** The section whose row `rule` is worked out in; a grid's row bounds are the whole grid's, in no row. */
@@ -1820,7 +1827,7 @@ function rowSectionOf(rule: LogicRule, context: WordContext): string | undefined
  * A field in rows the rule is not in has no one answer to read, nor an id a calculation may read:
  * then its section, its name and its column. `undefined` when the path names no field.
  */
-function readInsteadOfAncestor(rule: LogicRule, path: string, context: WordContext): InsteadOfAncestor | undefined {
+function readInsteadOfAncestor(rule: LogicRule, path: string, context: WordContext): InsteadOfRead | undefined {
   const fields = context.rowFields();
   let rest = path;
   let counted: { section: string; row: string } | undefined;
@@ -2257,14 +2264,18 @@ function buildLogicModelIn(context: WordContext, options: LogicModelOptions): Lo
       }))
     : [];
 
-  const unowned = unownedCalculationReads(rules, context);
+  const unowned = unownedReads(rules, context);
   const diagnostics = [
     ...visibilityCycles(rules, context),
     ...calculationCycles(rules, context),
     ...unowned,
     ...invalidFormulas(rules, sources, context),
     ...(options.renameNotes ? renameUnparsed(rules, sources, options.renameNotes, context) : []),
-    ...missingReads(rules, context, new Set(unowned.flatMap((diagnostic) => diagnostic.ruleIds))),
+    ...missingReads(
+      rules,
+      context,
+      new Set(unowned.flatMap((entry) => (entry.severity === "error" ? entry.ruleIds : [])))
+    ),
     ...emptyAncestorReads(rules, context),
     ...laterStepReads(rules, context),
     ...choiceComparedWithNonText(rules, context),

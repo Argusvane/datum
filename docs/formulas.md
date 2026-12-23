@@ -142,7 +142,8 @@ A field that is in no section needs no prefix from inside one: `total` reads the
 entry. The other way round there is no one answer to read: outside a section's entries, and in the
 entries of a section nested in them, a field of theirs is read as a column, `pluck(items, "amount")`,
 and a calculation or a default that names it by its id is refused with the form
-(`rule.readsUnownedKey`).
+(`rule.readsUnownedKey`). A condition that does so opens but never has an answer to read, and the
+builder warns of it.
 
 `ancestor.` is read too. In a PDF layout's expressions, inside nested repeats, `ancestor.orders.ref` is
 a key of the enclosing entry, by its collection path (`docs/pdf-rendering.md`). In a form's rules

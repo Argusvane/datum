@@ -10,7 +10,8 @@
  * `ancestor.amount`). `host.` and `component` paths name no field and never change.
  *
  * One text follows that is not a path: the key of `pluck(items, "amount")`, a row key of the
- * section the call names. It follows a move of that key as `row.amount` does
+ * section the call names. It follows a move of that key as `row.amount` does, and so does the
+ * key in a read of one entry, `items.0.amount`
  * ({@link pluckKeyMovesOf}, {@link renamePluckKeysInRuleSource}).
  */
 import { isScopedExpressionPath } from "../../core/expressions/condition-shape.js";
@@ -149,10 +150,9 @@ function renamePlaceholderFieldPath(path: string, from: string, to: string, data
 function rowKeyMovesIn(moves: ValuePathMoves, collection: string): { from: string; to: string }[] {
   const list: readonly ValuePathMove[] = Array.isArray(moves) ? moves : [moves as ValuePathMove];
   const out: { from: string; to: string }[] = [];
-  for (const move of list) {
-    const row = rowKeyMoveOf(move);
+  for (const row of rowKeyMovesWithin(list)) {
     // The repeat's path as it was, or as it is once the same edit moved it too (a caller that reads it after).
-    if (row && (row.collectionBefore === collection || row.collection === collection) && row.from !== row.to) {
+    if ((row.collectionBefore === collection || row.collection === collection) && row.from !== row.to) {
       out.push({ from: row.from, to: row.to });
     }
   }
@@ -215,6 +215,22 @@ export function rowKeyMoveOf(
   return from.includes("[") || to.includes("[")
     ? undefined
     : { collection: move.to.slice(0, atTo), collectionBefore: move.from.slice(0, at), from, to };
+}
+
+/**
+ * The keys one edit's `moves` moved within the rows of a section ({@link rowKeyMoveOf}): a section whose own path
+ * moved with them (its `items` to `lines`, among the moves) keeps its rows. A field that went from
+ * one section's rows into another's is a new column there, not a key of it that moved.
+ */
+function rowKeyMovesWithin(moves: readonly ValuePathMove[]): NonNullable<ReturnType<typeof rowKeyMoveOf>>[] {
+  return moves
+    .map(rowKeyMoveOf)
+    .filter(
+      (row): row is NonNullable<typeof row> =>
+        row !== undefined &&
+        (row.collection === row.collectionBefore ||
+          moves.some((move) => move.from === row.collectionBefore && move.to === row.collection))
+    );
 }
 
 /**
@@ -466,8 +482,8 @@ export function renameRowKeysInRuleSource<T extends RuleSource | unknown>(
 }
 
 /**
- * A row key that moved in the entries of a section: what `pluck(<section>, "<key>")` reads. A
- * formula names the section by id, so the move carries the ids of the sections whose entries
+ * A row key that moved in the entries of a section: what `pluck(<section>, "<key>")` and
+ * `<section>.0.<key>` read. A formula names the section by id, so the move carries the ids of the sections whose entries
  * hold the key (more than one only where a hand-written form gives two sections one collection
  * path).
  */
@@ -480,12 +496,11 @@ export interface PluckKeyMove {
 /**
  * The row keys `moves` moved ({@link rowKeyMoveOf}), each with the sections under `root` whose
  * entries live at the row's collection after the move, for {@link renamePluckKeysInRuleSource}.
- * A move outside a row, or in a collection no section of `root` keeps, gives none.
+ * A move outside a row, from one section's rows into another's, or in a collection no section of
+ * `root` keeps, gives none. `moves` are all the moves of the edit, a section's own among them.
  */
 export function pluckKeyMovesOf(root: ComponentNode, moves: readonly ValuePathMove[]): PluckKeyMove[] {
-  const keys = moves
-    .map(rowKeyMoveOf)
-    .filter((move): move is NonNullable<typeof move> => move !== undefined && move.from !== move.to);
+  const keys = rowKeyMovesWithin(moves).filter((move) => move.from !== move.to);
   if (keys.length === 0) {
     return [];
   }
@@ -676,9 +691,23 @@ function applyEdits(text: string, edits: ReadonlyArray<{ start: number; end: num
   return result;
 }
 
+/** `path` with the key in a read of one entry (`items.0.amount`, `items.0.address.city`) following `moves`, each read once. */
+function moveEntryKey(path: string, moves: readonly PluckKeyMove[]): string {
+  const entry = /^([^.[]+)(?:\.\d+|\[\d+\])\./.exec(path);
+  if (entry === null) {
+    return path;
+  }
+  const key = moveRowKey(
+    path.slice(entry[0].length),
+    moves.filter((move) => move.sections.includes(entry[1]!))
+  );
+  return key === undefined ? path : entry[0] + key;
+}
+
 /**
  * A stored rule (a formula, or the object form's `formula`) with each `pluck(<section>, "<key>")`
- * reading the key it moved to ({@link pluckKeyEdits}), the rest byte for byte. The same reference
+ * and each read of one entry (`<section>.0.<key>`) reading the key it moved to
+ * ({@link pluckKeyEdits}, {@link moveEntryKey}), the rest byte for byte. The same reference
  * comes back when nothing changed.
  */
 export function renamePluckKeysInRuleSource<T extends RuleSource | unknown>(
@@ -686,18 +715,18 @@ export function renamePluckKeysInRuleSource<T extends RuleSource | unknown>(
   moves: readonly PluckKeyMove[],
   signatures: readonly FormulaFunctionSignature[] = formulaFunctionSignatures()
 ): T {
-  if (moves.length === 0) {
+  const text = isRecord(source) ? source.formula : source;
+  // Looked at lexically first: a formula that spells none of the sections is not parsed.
+  if (typeof text !== "string" || !moves.some((move) => move.sections.some((section) => text.includes(section)))) {
     return source;
   }
-  if (typeof source === "string") {
-    const edits = pluckKeyEdits(source, moves, signatures);
-    return (edits.length > 0 ? applyEdits(source, edits) : source) as T;
-  }
-  if (!isRecord(source) || typeof source.formula !== "string") {
+  const edits = pluckKeyEdits(text, moves, signatures);
+  const plucked = edits.length > 0 ? applyEdits(text, edits) : text;
+  const formula = mapPathsInFormula(plucked, (path) => moveEntryKey(path, moves), signatures);
+  if (formula === text) {
     return source;
   }
-  const edits = pluckKeyEdits(source.formula, moves, signatures);
-  return edits.length > 0 ? ({ ...source, formula: applyEdits(source.formula, edits) } as T) : source;
+  return (isRecord(source) ? { ...source, formula } : formula) as T;
 }
 
 /**
