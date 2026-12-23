@@ -15,6 +15,10 @@ release across npm, Maven Central and PyPI. 0.1.0, 0.2.0, 0.3.0, 0.4.0 and 0.5.0
 - Builder: a mode of your own (`addMode()`) is lent the builder's words: `textWords()` answers its language and
   catalog, beside `textCatalog()`, and `wordsChanged()`, when the mode has one, is called when they change. The
   Journeys and PDF modes take `textWords` as an option too.
+- `@argusvane/datum-submissions`: a PDF renderer of your own (`SubmissionPdfRenderer`) is given the options of the
+  form's data sources, by component id, as `optionSnapshot`.
+- FastAPI: a `PdfService` you build yourself takes `data_sources`, a `DataSourceService`, for the labels
+  `render_submission` prints.
 
 ### Changed
 
@@ -119,6 +123,14 @@ release across npm, Maven Central and PyPI. 0.1.0, 0.2.0, 0.3.0, 0.4.0 and 0.5.0
   a replay or a copied passkey.
 - `@argusvane/datum-submissions`: `IndexedDbSubmissionStore` tries to open its database again on the next call after
   an open failed. Every call failed until the page was reloaded.
+- FastAPI and `@argusvane/datum-submissions`: a PDF prints the label of a choice whose options come from a data source,
+  in the PDF's language ("Canada", not `ca`), as Spring Boot does. A host that already gives its sources
+  (`data_sources`, `optionSnapshot`) changes nothing. In FastAPI, `render_submission` now asks those sources, and prints
+  the stored value of one that fails or is late. Of a list over 500 options, the PDF is given only the chosen ones.
+- Spring Boot: a PDF prints the stored value of an option whose label is blank. It printed nothing for the answer.
+- Spring Boot: in a PDF, a choice from a list over 5,000 options prints the label of an answer among the first 5,000. The
+  PDF listed none of the options and warned that the source had failed.
+- PDFs: a choice named `toString` prints its own options in a form that also has a choice from a data source.
 
 ### Security
 

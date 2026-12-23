@@ -44,6 +44,7 @@ import {
 
 import type { ServerKeys } from "./crypto/server-key.js";
 import { bytesDigest, submissionDigest } from "./digest.js";
+import { pdfOptionSnapshot } from "./pdf/option-labels.js";
 import type { SubmissionPdfRenderer } from "./pdf/pdf-renderer.js";
 import { SUBMISSION_ATTACHMENT_NAME, buildSubmissionAttachment } from "./pdf/submission-attachment.js";
 import { recordValuesOf } from "./record-values.js";
@@ -139,6 +140,7 @@ export interface SubmissionServiceDeps {
    * locale or the day. Merged over `settings.validation.optionSnapshot` (the provider's list wins
    * per source). Neither given, the sandbox gets no snapshot and refuses every answer to a choice
    * that names a data source. A provider that throws refuses the call (`validator_unavailable`).
+   * The record's PDF prints the labels of the same lists, so the provider is asked once per delivery.
    */
   optionSnapshot?: OptionSnapshotProvider;
   /**
@@ -1118,6 +1120,8 @@ export function createSubmissionService(deps: SubmissionServiceDeps): Submission
     serverRules?: string[];
     /** Components whose own visibility rule the sandbox could not replay; they were treated as hidden for requiredness. */
     visibilitySkipped?: string[];
+    /** The options the sourced choices were held to, by source id, labels in the submission's locale; absent when the host gave none. */
+    optionSnapshot?: OptionSnapshot;
   }> {
     const { settings, definition } = entry;
     // The compiled copy of the full definition as registered (secret rules included) is what the
@@ -1352,7 +1356,8 @@ export function createSubmissionService(deps: SubmissionServiceDeps): Submission
         : {}),
       ...(Array.isArray(outcome.visibilitySkipped) && outcome.visibilitySkipped.length > 0
         ? { visibilitySkipped: [...outcome.visibilitySkipped] }
-        : {})
+        : {}),
+      ...(optionSnapshot !== undefined ? { optionSnapshot } : {})
     };
   }
 
@@ -1396,7 +1401,8 @@ export function createSubmissionService(deps: SubmissionServiceDeps): Submission
   async function renderPdfFor(
     record: SubmissionRecord,
     entry: FormCatalogEntry,
-    hostContext?: Record<string, unknown>
+    hostContext?: Record<string, unknown>,
+    judgedOptions?: OptionSnapshot
   ): Promise<{ pdf?: StoredPdf; signatures?: SignatureStatusSummary; warnings: string[] }> {
     const settings = entry.settings.pdf;
     if (!settings?.enabled) {
@@ -1415,6 +1421,15 @@ export function createSubmissionService(deps: SubmissionServiceDeps): Submission
       }
     }
     const envelope = submissionEnvelopeOf(record.document);
+    // The answers the verdict judged, not the delivered ones: an answer the fold withheld was
+    // never validated, and the server does not print (or sign) it.
+    const values = recordValuesOf(record);
+    const { optionSnapshot, cut } = pdfOptionSnapshot(entry.definition, judgedOptions, values);
+    if (cut > 0) {
+      warnings.push(
+        `pdf.options: the form's option lists are too long together for one PDF; ${cut} of its choices list only the chosen options, or print as stored`
+      );
+    }
     const rendered = await deps.pdf.render({
       // The definition as registered, not whatever the author has changed since: its layouts'
       // conditions choose the layout unless the operator named one, which overrides them.
@@ -1427,10 +1442,10 @@ export function createSubmissionService(deps: SubmissionServiceDeps): Submission
       ...(entry.settings.validation.riskyPatterns !== undefined
         ? { riskyPatterns: entry.settings.validation.riskyPatterns }
         : {}),
+      // The options the verdict held the sourced choices to, so an answer prints its label.
+      ...(optionSnapshot !== undefined ? { optionSnapshot } : {}),
       ...(settings.layoutId ? { layoutId: settings.layoutId } : {}),
-      // The answers the verdict judged, not the delivered ones: an answer the fold withheld was
-      // never validated, and the server does not print (or sign) it.
-      values: recordValuesOf(record),
+      values,
       locale: envelope.submission.locale,
       ...(settings.attachSubmission ? { attachments: [buildSubmissionAttachment(record.document, record.id)] } : {}),
       ...(signer ? { signer } : {}),
@@ -1652,7 +1667,7 @@ export function createSubmissionService(deps: SubmissionServiceDeps): Submission
 
       if (accepted) {
         try {
-          const result = await renderPdfFor(record, entry, hostContext);
+          const result = await renderPdfFor(record, entry, hostContext, verdict.optionSnapshot);
           if (result.pdf) {
             record.pdf = result.pdf;
           }

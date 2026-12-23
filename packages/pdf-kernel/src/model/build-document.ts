@@ -54,8 +54,9 @@ function stateFrom(inputs: PdfDocumentInputs): FormState {
 function snapshotResolver(snapshot: PdfDocumentInputs["optionSnapshot"]): DataSourceResolver {
   return {
     resolveDataSource: async ({ componentId }) => {
-      const items = snapshot?.[componentId];
-      return items ? { items } : undefined;
+      // Own keys only: a component named `toString` has no options here, and must not read Object.prototype's.
+      const own = snapshot !== undefined && Object.prototype.hasOwnProperty.call(snapshot, componentId);
+      return own && snapshot[componentId] ? { items: snapshot[componentId] } : undefined;
     }
   };
 }

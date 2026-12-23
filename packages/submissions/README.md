@@ -263,6 +263,12 @@ const service = createSubmissionService({
   provider's result to treat it as down.
 - A provider that throws or rejects refuses the call: `validator_unavailable` (503), nothing kept.
 - `receive` and `validate` both use it, so a journey's checks and the final delivery agree.
+- The record's PDF prints the labels of the same lists ("Canada", not `CA`), in the submission's
+  locale; the provider is not asked again. A choice whose source is not in them, or an item with no
+  label or a blank one, prints as stored. A renderer of your own finds them, by component id, in
+  `render`'s `optionSnapshot`. Of a list over 500 options it gets only the ones the answers name. All
+  the lists of one PDF share about 1 MB of text, the chosen options first; when they do not fit, the
+  record's PDF carries a `pdf.options` warning.
 
 ### Options the page draws: `choiceOptions`
 

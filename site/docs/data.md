@@ -231,6 +231,8 @@ In the page, a form with a sandbox wired (`wasm`, or a `wasmValidationHost`) bui
 - A source that fails or times out is left out of the snapshot, which is how an unreachable source ends in `option.sourceUnavailable` instead of a pass.
 - Without a sandbox the page does not compare an answer to the list; the server does.
 
+A PDF the server makes prints the label of such an answer ("Canada", not `ca`), in the PDF's language, from the same lists. If a source cannot be read when an accepted submission is printed, its answers print as stored. With FastAPI and the submissions package, a list of more than 500 options is not printed whole: the PDF shows only the options that were chosen.
+
 ### Options the host draws
 
 A page may fill a choice's list from a source it names somewhere other than `data.sourceId`: a data source capability's `sourcePropertyPath`, or the React renderer's `sourcePathByComponentId`. The definition then carries no options and no `data.sourceId` for that choice, so the server cannot know its list.

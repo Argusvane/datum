@@ -169,6 +169,7 @@ def build_services(
             events=events,
             awaiter=awaiter,
             bindings=bindings,
+            data_sources=data_sources,
             ready=ready,
         )
     )

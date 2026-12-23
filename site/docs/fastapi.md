@@ -252,7 +252,7 @@ Everything you plug in is a keyword of `Datum(...)`. A hook is a plain callable,
 | `builder_save_customizers`, `builder_save_validators` | Adjust or judge a definition before it is stored |
 | `pdf_request_customizers`, `pdf_result_validators` | Adjust a PDF request, or judge the PDF before it leaves |
 | `form_repository`, `snapshot_store`, `translation_store` | Where forms, versions and translations live |
-| `data_sources` | Providers for option lists |
+| `data_sources` | Providers for option lists: what a form loads, what an answer is checked against and the labels a PDF prints |
 | `throttle` | Your own rate limiter, in place of the one built from `datum.web.throttle` |
 | `pdf_signer`, `timestamper` | The seal key and where seals get their timestamps |
 | `signature_check` | Checks a signed submission's signature (the passkey routes are not served, so a signed wrapper, or an envelope with embedded signatures, answers 503 `signing.not_set_up` by default) |

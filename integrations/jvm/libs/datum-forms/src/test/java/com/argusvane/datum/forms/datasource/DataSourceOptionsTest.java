@@ -562,4 +562,20 @@ class DataSourceOptionsTest {
                         Fixtures.parse(DEFINITION), null, true, Fixtures.parse("{\"country\":\"ca\"}"), "en"))
                 .isInstanceOf(DataSourceUnavailableException.class);
     }
+
+    @Test
+    void anItemWithNoLabelOrABlankOneReadsAsItsValue() {
+        List<OptionItem> items = new ArrayList<>();
+        for (JsonNode label : new JsonNode[] {
+            null,
+            JsonNodeFactory.instance.stringNode(""),
+            JsonNodeFactory.instance.stringNode(" "),
+            Fixtures.node("{\"default\":\"\",\"locales\":{\"fr\":\"\"}}")
+        }) {
+            items.add(new OptionItem("x", label, null, null, null));
+        }
+        assertThat(DataSourceItems.resolve(items, "fr"))
+                .hasSize(4)
+                .allSatisfy(item -> assertThat(item.path("label").stringValue()).isEqualTo("x"));
+    }
 }

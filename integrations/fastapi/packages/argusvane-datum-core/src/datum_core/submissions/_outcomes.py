@@ -5,7 +5,7 @@ service caller closes them with `match` and `typing.assert_never`. What a hook r
 the caller as raised.
 """
 
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import Final
 
@@ -94,7 +94,8 @@ class PdfChecked:
 
     `digest` is the submission's canonical digest, `definition` the stored form the answers were judged against,
     `warnings` the validators' non-blocking findings and `host_context` the host context the answers were judged with
-    (`None` when none was supplied): the PDF is drawn with the same one.
+    (`None` when none was supplied): the PDF is drawn with the same one. `source_items` are the items the form's data
+    sources gave for the run, by source id (`None` when no choice names a source): the PDF prints their labels.
     """
 
     values: Mapping[str, JsonValue]
@@ -105,6 +106,7 @@ class PdfChecked:
     definition: Mapping[str, JsonValue]
     warnings: tuple[HookProblem, ...] = ()
     host_context: Mapping[str, JsonValue] | None = None
+    source_items: Mapping[str, Sequence[Mapping[str, JsonValue]]] | None = field(default=None, repr=False)
 
 
 @dataclass(frozen=True, slots=True)

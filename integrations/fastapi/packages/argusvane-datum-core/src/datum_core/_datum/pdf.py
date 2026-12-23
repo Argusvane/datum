@@ -22,7 +22,7 @@ from datum_core.checks import (
 )
 from datum_core.config import DatumConfig
 from datum_core.events import EventDispatcher
-from datum_core.forms import FormDefinitionRepository, TranslationCatalogStore
+from datum_core.forms import DataSourceService, FormDefinitionRepository, TranslationCatalogStore
 from datum_core.health import ComponentHealth
 from datum_core.hooks import Awaiter
 from datum_core.observe import observed_repository
@@ -186,6 +186,7 @@ def build_pdf_service(
     events: EventDispatcher,
     awaiter: Awaiter | None,
     bindings: HostBindings,
+    data_sources: DataSourceService,
     ready: Callable[[], bool],
 ) -> "PdfService":
     """Build the PDF service over the running PDF kernel (read at each call: the runtime may be down).
@@ -221,6 +222,7 @@ def build_pdf_service(
         translation_store=owner.translation_store,
         bindings=bindings,
         host_options=owner.sandbox_settings.host.options(owner.now),
+        data_sources=data_sources,
     )
 
 

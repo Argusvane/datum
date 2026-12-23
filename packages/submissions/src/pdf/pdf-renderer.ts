@@ -58,6 +58,12 @@ export interface SubmissionPdfRenderInput {
   formulaErrors?: FormulaErrorPolicy;
   /** `"refuse"` (the default) or `"allow"` a `matches` pattern of a catastrophic shape in a layout formula (PDF inputs `riskyPatterns`). */
   riskyPatterns?: "refuse" | "allow";
+  /**
+   * The options of the choices that name a data source, by component id, labels as plain text in
+   * `locale`: what an answer's label is read from. Absent, or without a choice's id, that choice's
+   * answer prints as stored. Of a list over 500 options, only those the answers name.
+   */
+  optionSnapshot?: NonNullable<PdfDocumentInputs["optionSnapshot"]>;
   /** Files to embed — `submission.json` among them. */
   attachments?: PdfDocumentAttachment[];
   /** Sign with this key; the layout's `signature` settings shape the field and the policy. */
@@ -149,7 +155,8 @@ export function createProviderPdfRenderer(deps: ProviderPdfRendererDeps): Submis
         ...(input.today !== undefined ? { today: input.today } : {}),
         ...(input.hostContext !== undefined ? { hostContext: input.hostContext } : {}),
         ...(input.formulaErrors !== undefined ? { formulaErrors: input.formulaErrors } : {}),
-        ...(input.riskyPatterns !== undefined ? { riskyPatterns: input.riskyPatterns } : {})
+        ...(input.riskyPatterns !== undefined ? { riskyPatterns: input.riskyPatterns } : {}),
+        ...(input.optionSnapshot !== undefined ? { optionSnapshot: input.optionSnapshot } : {})
       };
       const built = await deps.build({ abi: PDF_ABI_VERSION, op: "build", ...inputs });
       if (built.ok !== true || built.op !== "build") {
