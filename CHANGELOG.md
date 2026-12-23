@@ -65,12 +65,6 @@ release across npm, Maven Central and PyPI. 0.1.0, 0.2.0, 0.3.0, 0.4.0 and 0.5.0
 
 ### Fixed
 
-- Spring Boot: a timestamp token that carries two certificates over the same key, a renewed one beside the old, is
-  judged by the one it names. It could read as a token that does not name its signer.
-- FastAPI: the verify route checks an RSA signature labelled with the plain `rsaEncryption` identifier, as `openssl cms`
-  and other tools write it. Such a signature read `unchecked` and not intact.
-- FastAPI: a signer whose own certificate is listed in `datum.pdf.signing.trust_anchors` reads `trusted` while the
-  certificate is valid, as on Spring Boot. A self-signed one, such as another Datum server's seal, read `self_signed`.
 - Builder: Move to… no longer leaves the page unresponsive when you change workspace while it loads for the first
   time. It now opens only if the canvas is still on screen, and not over a question that came up meanwhile.
 - Builder: the "?" beside a setting on the Print workspace's card has an edge in forced colours (Windows High
@@ -209,6 +203,12 @@ release across npm, Maven Central and PyPI. 0.1.0, 0.2.0, 0.3.0, 0.4.0 and 0.5.0
 - Form: moving between steps no longer scrolls smoothly for a person who asked for reduced motion.
 - Docs: the security header pages name `frame-src blob:`, which the builder's PDF preview needs. Under the policies they
   gave, the preview was an empty panel.
+- Spring Boot: a timestamp token that carries two certificates over the same key, a renewed one beside the old, is
+  judged by the one it names. It could read as a token that does not name its signer.
+- FastAPI: the verify route checks an RSA signature labelled with the plain `rsaEncryption` identifier, as `openssl cms`
+  and other tools write it. Such a signature read `unchecked` and not intact.
+- FastAPI: a signer whose own certificate is listed in `datum.pdf.signing.trust_anchors` reads `trusted` while the
+  certificate is valid, as on Spring Boot. A self-signed one, such as another Datum server's seal, read `self_signed`.
 
 ### Security
 
