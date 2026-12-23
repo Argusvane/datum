@@ -85,8 +85,10 @@ export const CHUNK_BUDGETS_KB = [
   // Measured 154,707 B (151.1 KB; 50,789 B gzip), plus 3 KB, rounded up. Largest sources: form/tools.ts 70.1 KB,
   // registrar.ts 25.9 KB, form/describe.ts 13.0 KB, src/agent-host.ts 6.7 KB.
   // Raised to 157 for the registrar's refusal of an input nested past the levels a form may hold, before anything
-  // walks it, and its event echo's depth cap (155.6 KB measured with them).
-  [/^datum-form-agent-.+\.js$/, 157],
+  // walks it, and its event echo's depth cap (155.6 KB measured with them). Raised to 165 for a table judged cell by
+  // cell, in what a result shows and in what a write changes (agent/answers/rows.ts): 165,887 B (162.0 KB; 53,931 B
+  // gzip) measured with it, plus 3 KB, rounded up.
+  [/^datum-form-agent-.+\.js$/, 165],
   // The builder's main agent chunk: lazy and opt-in, with the bodies split out. The map names agent/builder/ (writes.ts
   // 37.4 KB, reads.ts 24.0 KB, tools.ts 20.9 KB, components.ts 14.8 KB, tests-tools.ts 14.1 KB, checks.ts 13.5 KB,
   // outside-journal.ts 10.6 KB, context.ts 9.3 KB, ui-tools.ts 8.6 KB), registrar.ts (25.8 KB, with the shared gate, the
@@ -96,9 +98,9 @@ export const CHUNK_BUDGETS_KB = [
   // Measured 245,452 B (239.7 KB), plus 3 KB, rounded up.
   [/^datum-builder-agent-.+\.js$/, 243],
   // The three body chunks (agent/builder/agentpart-<area>.ts), each loaded on first use of its tools.
-  // Try it body: measured 49,150 B (48.0 KB; 17,144 B gzip), budget 48 KB. agentpart-try.ts 21.3 KB, try-fields.ts 12.8 KB,
-  // try-settings.ts 3.7 KB, agent/answers/ 9.6 KB (rows.ts 4.0 KB).
-  [/^datum-builder-agentpart-try-.+\.js$/, 48],
+  // Try it body: measured 49,150 B (48.0 KB; 17,144 B gzip), plus 3 KB, rounded up. agentpart-try.ts 21.3 KB,
+  // try-fields.ts 12.8 KB, try-settings.ts 3.7 KB, agent/answers/ 9.6 KB (rows.ts 4.0 KB).
+  [/^datum-builder-agentpart-try-.+\.js$/, 51],
   // Languages body: measured 15,038 B (14.7 KB; 5,903 B gzip), plus 3 KB, rounded up. LanguagesModel is a
   // shared chunk (datum-builder-languages-model-*.js, core in feature-files.json), not counted.
   [/^datum-builder-agentpart-languages-.+\.js$/, 18],
