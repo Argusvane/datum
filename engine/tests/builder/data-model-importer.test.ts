@@ -6,7 +6,10 @@ import {
   type BuilderDataModelApplyDetail,
   type DataModelImporterHost
 } from "../../form-engine/builder/data/data-model-import.js";
-import { standardFieldCapabilities } from "../../form-engine/registry/capabilities/field-capabilities.js";
+import {
+  cssClassCapability,
+  standardFieldCapabilities
+} from "../../form-engine/registry/capabilities/field-capabilities.js";
 import type { ComponentDefinition } from "../../form-engine/core/schema/contracts.js";
 
 /**
@@ -163,7 +166,7 @@ describe("the shared data model import", () => {
     const definitions: ComponentDefinition[] = [
       ...DEFINITIONS,
       leaf("host-rating"),
-      leaf("host-badge", { capabilities: [] })
+      leaf("host-badge", { capabilities: [cssClassCapability] })
     ];
     const controller = new BuilderController({
       initialRoot: {
