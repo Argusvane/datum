@@ -19,7 +19,12 @@ import { LogicFormReads } from "../../form-engine/builder/logic/logic-form-reads
 import { pdfConditionFormulaFields } from "../../form-engine/builder/pdf-designer/layout-conditions.js";
 import type { ComponentDefinition } from "../../form-engine/core/schema/contracts.js";
 import type { ComponentNode, FormDefinition } from "../../form-engine/core/schema/types.js";
-import { standardFieldCapabilities } from "../../form-engine/registry/capabilities/field-capabilities.js";
+import {
+  cssClassCapability,
+  labelCapability,
+  requiredCapability,
+  standardFieldCapabilities
+} from "../../form-engine/registry/capabilities/field-capabilities.js";
 import { FORM_TESTS_CLOCK_FIXTURE, FORM_TESTS_FIXTURE } from "../form-tests/fixtures/form-tests-fixture.js";
 
 /*
@@ -46,7 +51,11 @@ const DEFINITIONS: ComponentDefinition[] = [
   definition("acme-date", { base: "date" }),
   definition("acme-select", { base: "select" }),
   definition("acme-stars"),
-  definition("acme-notice", { capabilities: [] })
+  definition("acme-notice", { capabilities: [cssClassCapability] }),
+  // No capabilities: the inspector offers its own fields, a Data key and Required among them.
+  definition("acme-bare", { capabilities: undefined }),
+  definition("acme-empty", { capabilities: [] }),
+  definition("acme-required", { capabilities: [labelCapability, requiredCapability] })
 ];
 
 const OPTIONS = [
@@ -170,6 +179,21 @@ describe("the Data workspace over a design system's types", () => {
       expect(plan.entries).toEqual([]);
       expect(plan.comparison.counts).toMatchObject({ new: 0, "kind-differs": 0, "form-only": 0 });
     }
+  });
+});
+
+describe("a plugin's type whose definition declares no Data key", () => {
+  it.each(["acme-bare", "acme-empty", "acme-required"])("stays an answer where it offers Required: %s", (type) => {
+    const controller = controllerOf(formOf([leaf("stars", type, { required: true }), leaf("tip", "acme-notice")]));
+    const shadow = mount(controller);
+    const rows = [...shadow.querySelectorAll<HTMLTableRowElement>("tbody tr")].map((row) => row.textContent);
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toContain("stars");
+    expect(rows[0]).toContain("Value");
+    const schema = jsonView(shadow, "schema") as { properties: Record<string, unknown>; required: string[] };
+    expect(Object.keys(schema.properties)).toEqual(["stars"]);
+    expect(schema.required).toEqual(["stars"]);
+    expect(Object.keys(jsonView(shadow, "example"))).toEqual(["stars"]);
   });
 });
 

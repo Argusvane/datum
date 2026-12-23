@@ -89,6 +89,8 @@ interface Context {
   /** The cells of the row the rule's target sits in, by the key `row.` reads them by; empty outside a collection. */
   cells: Map<string, string>;
   dataPaths: Map<string, string>;
+  /** The components a show rule may hide, their own or that of one they sit in: a hidden answer has no value to calculate with. */
+  hideable: Set<string>;
   hasJourneys: boolean;
 }
 
@@ -604,10 +606,12 @@ function calculateEntries(rule: LogicRule, expression: Expression | undefined, c
   // Give the numbers the formula reads a value, so the check compares a sum and not two empty answers.
   const given: Record<string, unknown> = {};
   const cells: Record<string, unknown> = {};
-  // Whether the formula reads what the lines do not say: a calculated answer, a default, a list.
-  let unknown = false;
+  // Whether the formula reads what the lines do not say: a calculated answer, a default, a list, or whether
+  // a field, the row's own calculation included, is shown.
+  let unknown = placed.path.includes("[") && ctx.hideable.has(rule.target.id);
   for (const path of pathsRead(expression, ctx)) {
     const node = nodeAt(path, ctx);
+    unknown ||= node !== undefined && ctx.hideable.has(node.id);
     if (settable(node) && node.type === "number") {
       const read = pathOf(ctx, node.id);
       const value = 2 + lines.sets.length;
@@ -940,6 +944,11 @@ export function scaffoldTestsForRule(
     nodes,
     cells,
     dataPaths: buildDataPaths(root),
+    hideable: new Set(
+      collectNodes(root)
+        .filter((node) => node.rules?.visibleWhen !== undefined)
+        .flatMap((node) => collectNodes(node).map(({ id }) => id))
+    ),
     hasJourneys: readJourneys(definition).length > 0
   };
   const expression = expressionOf(rule, ctx);

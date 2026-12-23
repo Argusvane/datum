@@ -246,8 +246,9 @@ form's own model in three views:
   rows by step, and a menu by a journey's page, grouped by journey: a page takes in every answer
   inside a component it draws. A plugin's or a design system's type is read as the type the form's
   `kinds` map gives it, here and in the schema and the example: a `gcds-date` is a "Date". A type
-  with no entry there is a "Value". One that holds no answer (its inspector offers no Data key: a
-  notice, a banner) has no row and is not exported.
+  with no entry there is a "Value". One that holds no answer (its inspector offers neither a Data
+  key nor Required: a notice, a banner) has no row and is not exported. A type that declares no
+  capabilities is offered both, so it is an answer.
 - as a **JSON Schema** (draft 2020-12), with a Copy button. Objects are closed with
   `additionalProperties: false`, because the sandbox strips keys the form does not define, and a
   file is `$defs/attachment`; a schema exported and read back in compares as the same model.

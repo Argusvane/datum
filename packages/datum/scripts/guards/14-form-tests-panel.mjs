@@ -24,7 +24,7 @@ const CODE_EDITOR = "cm-lineNumbers"; // CodeMirror (check-bundles.mjs spells it
 const CHUNK_BUDGETS_KB = [
   // The panel, with Record, Assert this, the rules view, the scaffold, coverage in the engine, the
   // form-test parser and the judge (the run-only host leaves the entry no path to them): measured
-  // 220,010 B (214.9 KB) of the 216 KB limit, which was set from 207,973 B (203.1 KB) plus 6%.
+  // 220,197 B (215.0 KB) of the 216 KB limit, which was set from 207,973 B (203.1 KB) plus 6%.
   [/^datum-builder-builder-tests-panel-.+\.js$/, 216],
   // The editor: measured 16,785 B (16.4 KB), plus 6%: 18 KB.
   [/^datum-builder-tests-editor-.+\.js$/, 18]

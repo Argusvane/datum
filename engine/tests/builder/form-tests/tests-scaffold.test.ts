@@ -1040,6 +1040,66 @@ describe("what a scaffold may set", () => {
     });
   });
 
+  describe("an answer the lines cannot be sure of", () => {
+    it("marks a row's calculation over a field a show rule may hide", async () => {
+      const rows = grid([field("t", "text"), field("x", "number", { value: "a + 1" })]);
+      const own = formOf([field("on", "checkbox"), field("a", "number", { visibleWhen: "on" }), rows]);
+      const [entry] = await written(own, "form:x:value");
+      expect(entry!.lines).toEqual([
+        "set a = 2",
+        'set items[0].t = "x"',
+        'expect items[0].x = ""  # pick a value that makes "a + 1" true'
+      ]);
+      expect(scaffold(own, "form:x:value").note).toBe(PICK);
+      // The author's part: the field shown, and the value it then gives.
+      const source = sources(own, "form:x:value")[0]!
+        .replace("  set a", "  set on = true\n  set a")
+        .replace('.x = ""', ".x = 3");
+      expect((await run(own, [source]))[0]!.status).toBe("passed");
+      // The rule of a container the field sits in hides it too.
+      const box = {
+        ...field("box", "container", { visibleWhen: "on" }),
+        children: { content: [field("a", "number")] }
+      };
+      const within = formOf([field("on", "checkbox"), box, rows]);
+      expect(sources(within, "form:x:value")[0]).toContain('expect items[0].x = ""  # pick');
+      expect(scaffold(within, "form:x:value").note).toBe(PICK);
+    });
+
+    it("marks a row's calculation that a show rule may hide, by its own rule or its grid's", () => {
+      const calculated = (rules: Record<string, unknown>): unknown =>
+        field("x", "number", { value: "a + 1", ...rules });
+      const own = grid([field("t", "text"), calculated({ visibleWhen: "on" })]);
+      const whole = { ...grid([field("t", "text"), calculated({})]), rules: { visibleWhen: "on" } };
+      for (const rows of [own, whole]) {
+        const form = formOf([field("on", "checkbox"), field("a", "number"), rows]);
+        expect(sources(form, "form:x:value")[0]).toContain('expect items[0].x = ""  # pick');
+        expect(scaffold(form, "form:x:value").note).toBe(PICK);
+      }
+    });
+
+    it("leaves the row answers to the author where a calculated total reads a grid's rows", async () => {
+      const form = formOf([
+        grid([field("qty", "number"), field("sub", "number", { value: "row.qty * 2" })]),
+        field("total", "number", { value: 'sum(pluck(items, "sub"))' }),
+        field("c", "text", { visibleWhen: "total > 5" })
+      ]);
+      expect(sources(form, "form:c:visibleWhen").map((source) => source.split("\n").slice(1))).toEqual([
+        ['  # pick a value that makes "total > 5" true', "  expect c visible"],
+        ['  # pick a value that makes "total > 5" false', "  expect c hidden"]
+      ]);
+      expect(scaffold(form, "form:c:visibleWhen").note).toBe(PICK);
+      // Left as written, the counterpart passes on an empty grid; with a row answered, so does the case that holds.
+      const [holds, fails] = sources(form, "form:c:visibleWhen");
+      const answered = holds!.replace("  expect", "  set items[0].qty = 3\n  expect");
+      expect((await run(form, [holds!, fails!, answered])).map((result) => result.status)).toEqual([
+        "failed",
+        "passed",
+        "passed"
+      ]);
+    });
+  });
+
   it("reads a design system's type as the base the definition's kinds map gives it", async () => {
     const form = formOf(
       [

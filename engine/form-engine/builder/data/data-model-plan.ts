@@ -51,9 +51,9 @@ export type { DataModelPlan, DataModelReplacement, GeneratedComponent, SkippedPl
 /**
  * How a type the engine does not know takes part. A type with children is a group. A type the
  * form's `kinds` map gives a base (a design system's `gcds-date`) is what its base is. Any other
- * is an answer of unknown kind when its inspector offers a Data key (it holds a value), nothing
- * when it does not (a notice), and left to the model's own reading, an answer of unknown kind,
- * when the page has no definition of the type to ask.
+ * is an answer of unknown kind when its inspector offers a Data key or Required, as it does for a
+ * definition that declares no capabilities, and nothing when it offers neither (a notice). A type
+ * the page has no definition of is left to the model's own reading, an answer of unknown kind.
  */
 export function dataModelClassifier(
   controller: BuilderController
@@ -73,7 +73,10 @@ export function dataModelClassifier(
     if (controller.offersDataKey(node.type)) {
       return { role: "value", kind: "unknown" };
     }
-    return controller.hasComponentType(node.type) ? { role: "none" } : undefined;
+    if (!controller.hasComponentType(node.type)) {
+      return undefined;
+    }
+    return controller.typeOffersRequired(node.type) ? { role: "value", kind: "unknown" } : { role: "none" };
   };
 }
 
