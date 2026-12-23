@@ -11,6 +11,7 @@
 export {
   coerceAnswer,
   coerceRowsAnswer,
+  readsColumn,
   STRING_VALUE_CAP,
   type CoerceOptions,
   type RowsCoerceOptions
@@ -35,6 +36,21 @@ export {
   type AnswerProblemCode,
   type AnswerResult
 } from "./problems.js";
+export {
+  answerView,
+  cellStateOf,
+  holdsFile,
+  rowView,
+  rowsView,
+  settleTables,
+  type CellStates,
+  type RefusedCell,
+  type Row,
+  type RowView,
+  type SettledTable,
+  type TableShape,
+  type TableWrite
+} from "./rows.js";
 export {
   writabilityOf,
   writabilityOfState,

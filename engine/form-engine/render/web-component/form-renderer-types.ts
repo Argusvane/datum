@@ -170,6 +170,11 @@ export interface RenderHostRuntime extends LiveRuntime {
   requiredRowMap?(): Record<string, boolean>;
   /** A node's state in one entry of a section (`FormRuntime.rowState`): what builder Try it hides a row's errors by. */
   rowState?(entry: string, componentId: string): EffectiveNodeState | undefined;
+  /** Each node's state as it would be with `values` for the answers, nothing written (`FormRuntime.trialStates`): what an assistant's row is held to before it is written. */
+  trialStates?(values: Record<string, unknown>): {
+    effectiveState(componentId: string): EffectiveNodeState | undefined;
+    rowState(entry: string, componentId: string): EffectiveNodeState | undefined;
+  };
   /**
    * The component definitions the runtime was built with: a host's or a plugin's own types, each
    * drawn by its `adapter` laid over the binding. `FormRuntime` has it; a runtime

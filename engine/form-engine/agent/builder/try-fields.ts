@@ -37,12 +37,17 @@ import type { TryCheckProblem } from "../../builder/try-it/try-it-types.js";
 import type { FieldKind } from "../../registry/kinds.js";
 import {
   STRING_VALUE_CAP,
+  answerView,
+  cellStateOf,
   isNestedCollection,
   kindOfNode,
+  rowsView,
   unfillableStaticKind,
   writabilityOfState,
   type AnswerProblem,
+  type CellStates,
   type FieldColumn,
+  type TableShape,
   type UnfillableKind,
   type WhyNotWritable,
   type Writability,
@@ -499,12 +504,29 @@ function placeOf(model: RenderComponentModel, runtime: TriedRuntime): Writabilit
   return { ownFieldOnPage: own && page !== undefined && page === runtime.journeyView?.()?.pageId };
 }
 
+/** Where the tried form's cells are judged: its states as they stand. */
+export function cellStatesOf(runtime: TriedRuntime): CellStates {
+  const states = runtime.effectiveStatesMap();
+  return {
+    effectiveState: (id) => states.get(id),
+    rowState: (entry, id) => runtime.rowState?.(entry, id)
+  };
+}
+
 /** Writability now: the static reasons (an own field placed on its page), then the effective state read fresh from the tried runtime. */
 export function writabilityOfPath(resolved: ResolvedPath, index: TriedIndex): Writability {
   const states = index.runtime.effectiveStatesMap();
   const stateId = resolved.row !== undefined ? resolved.row.ownerId : resolved.model.id;
   const effective = states.get(stateId) ?? states.get(resolved.model.id);
-  const cell = resolved.row !== undefined ? states.get(resolved.model.id) : undefined;
+  const cell =
+    resolved.row !== undefined
+      ? cellStateOf(
+          cellStatesOf(index.runtime),
+          stateId,
+          `${resolved.row.collection}[${resolved.row.index}]`,
+          resolved.model.id
+        )
+      : undefined;
   return writabilityOfState(
     resolved.model,
     kindOfNode(resolved.model),
@@ -795,6 +817,24 @@ export function echoed(value: unknown): unknown {
   return typeof value === "string" ? cutString(value, VALUE_CAP) : value;
 }
 
+/** A table as the answers module judges its cells. */
+export function tableOf(model: RenderComponentModel, index: TriedIndex): TableShape {
+  return { collection: collectionOf(model), ownerId: model.id, columns: columnsOf(model, index) };
+}
+
+/** A table's rows as a result echoes them: no cell the tried form hides, no file's bytes, long strings cut. */
+export function shownRows(
+  rows: readonly Record<string, unknown>[],
+  model: RenderComponentModel,
+  index: TriedIndex
+): { rows: Record<string, unknown>[]; withheld: string[] } {
+  const view = rowsView(rows, tableOf(model, index), cellStatesOf(index.runtime));
+  return {
+    rows: view.rows.map((row) => Object.fromEntries(Object.entries(row).map(([key, value]) => [key, echoed(value)]))),
+    withheld: view.withheld
+  };
+}
+
 /** The error codes the tried form shows on a component now. */
 function errorCodesOf(errors: readonly FormError[], id: string): string[] | undefined {
   const codes = [...new Set(errors.filter((error) => error.componentId === id).map((error) => error.code))];
@@ -829,9 +869,11 @@ export function readFields(
       if (kind === "collection") {
         const collection = collectionOf(model);
         const rows = rowsOf(typed.values, collection, index.runtime.rowsCap?.());
-        field.value = rows.map((row) =>
-          Object.fromEntries(Object.entries(row).map(([key, value]) => [key, echoed(value)]))
-        );
+        const view = shownRows(rows, model, index);
+        field.value = view.rows;
+        if (view.withheld.length > 0) {
+          field.withheld = view.withheld;
+        }
         let person = false;
         let assistant = false;
         for (const [row, entry] of rows.entries()) {
@@ -847,7 +889,7 @@ export function readFields(
       } else {
         const value = typed.values[model.valuePath];
         if (value !== undefined) {
-          field.value = echoed(value);
+          field.value = echoed(answerView(kind, value));
           const display = displayOf(model, kind, value);
           if (display !== undefined) {
             field.display = display;

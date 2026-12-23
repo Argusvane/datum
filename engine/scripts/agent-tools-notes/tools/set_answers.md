@@ -3,7 +3,8 @@ Result:
 ```ts
 interface SetAnswersResult extends AgentOk {
   written: { path: string; id: string; value: unknown; previous: unknown; display: string;
-             matched?: "value" | "label" | "free"; coerced?: true; rows?: { replaced: number } }[];
+             matched?: "value" | "label" | "free"; coerced?: true; rows?: { replaced: number };
+             withheld?: string[] }[];   // a table: row keys left out of value and previous, as in Field
   refused: { path: string; code: string; message: string; hint: string; details?: Record<string, unknown> }[];
   errors: WordedError[];                // problems now on the written fields (not shown to the person)
   revealed: Field[];                    // fields the answers made visible
@@ -11,7 +12,7 @@ interface SetAnswersResult extends AgentOk {
   nowHidden: string[];                  // paths the answers hid
   page: PageRef & { changed: false };   // the page or step still shown: a write never moves it
   elsewhere?: { path: string; id: string; page?: string; step?: string }[];   // written on another page or step
-  workedOut?: { path: string; display: string; from: string }[];   // form fields a presentation's own field fed (from = the own field's path)
+  workedOut?: { path: string; display?: string; hidden?: true; from: string }[];   // form fields a presentation's own field fed (from = the own field's path); hidden: without its display
   undoable: true;
 }
 ```
@@ -23,6 +24,19 @@ How values are read: text as a string (a number or boolean is turned into text a
 an array; a table as an array of row objects keyed by column; `null` or `""` clears. A row cell
 is written as `items[0].amount` and its row must exist. Files, signatures, buttons, static
 content, calculated fields and tables inside another table's rows are refused `not-writable`.
+
+A table written whole is written cell by cell. Each cell is judged in the row as it will stand, so a
+column shown by another value of the same row is written with it. A cell the assistant may not write
+(hidden, disabled, read-only, calculated, a file) is left as it is: a value given for it is refused
+under the cell's own path (`items[0].approved_by`), and the value that row number holds stays, or
+none in a new row. It stays with the row number, not with the row: when rows are sent in another
+order, their locked cells do not move. A column a row leaves out is cleared where the assistant may
+write it and kept elsewhere. A result's `note` says so when a shorter table drops a row that held an
+uploaded file; `undo_agent_changes` brings the file back.
+
+In `value` and `previous` a row holds only the cells the person sees in that row, and a file as its
+name, type and size.
+
 A journey presentation's own fields (paths that start with `@`, listed by `describe_form` and
 `get_answers`) are written the same way while their page is shown; the form fields they feed are
 reported as `workedOut` and put back together with them by `undo_agent_changes`. On a form that

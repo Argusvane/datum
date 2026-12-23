@@ -70,6 +70,8 @@ export type JournalEntry =
       collection: string;
       before: Record<string, unknown>[];
       after: Record<string, unknown>[];
+      /** The cells the write left as they were (an assistant may not write them): another writer's, whatever their marks. */
+      kept?: string[];
       writersBefore?: WritersBefore;
     };
 
@@ -325,8 +327,12 @@ export function deepEqual(a: unknown, b: unknown): boolean {
   return true;
 }
 
+function nonEmptyCell(value: unknown): boolean {
+  return value !== undefined && value !== null && value !== "";
+}
+
 function cellsOf(row: Record<string, unknown>): Array<[string, unknown]> {
-  return Object.entries(row).filter(([, value]) => value !== undefined && value !== null && value !== "");
+  return Object.entries(row).filter(([, value]) => nonEmptyCell(value));
 }
 
 /**
@@ -345,17 +351,52 @@ export function rowTypedByPerson(
   return cellsOf(row).some(([key]) => lastWriter.get(`${collection}[${index}].${key}`) !== "agent");
 }
 
-/** Marks every non-empty cell of `rows` as the agent's: what a whole-table write of its own leaves behind. */
+/**
+ * Marks every non-empty cell of `rows` as the agent's: what a whole-table write of its own leaves
+ * behind. A cell the write kept as it was (`kept`) goes on being whose it was in `before`, another
+ * writer's when it carried no mark.
+ */
 export function markRowsAgent(
   lastWriter: Map<string, Writer>,
   collection: string,
-  rows: readonly Record<string, unknown>[]
+  rows: readonly Record<string, unknown>[],
+  kept: readonly string[] = [],
+  before: ReadonlyMap<string, Writer> = new Map()
 ): void {
   rows.forEach((row, index) => {
     for (const [key] of cellsOf(row)) {
       lastWriter.set(`${collection}[${index}].${key}`, "agent");
     }
   });
+  for (const path of kept) {
+    lastWriter.set(path, before.get(path) ?? "other");
+  }
+}
+
+/**
+ * Whether the person changed a table since the agent wrote it whole: a cell marked `other`, or a
+ * non-empty one the catalogue did not mark. The cells that write kept carry their earlier writer's
+ * marks, so they are asked by value: changed only when no longer what the write left.
+ */
+function tableEdited(
+  entry: Extract<JournalEntry, { kind: "rows-replaced" }>,
+  rows: readonly Record<string, unknown>[],
+  lastWriter: ReadonlyMap<string, Writer>
+): boolean {
+  const kept = new Set(entry.kept);
+  const cell = (list: readonly Record<string, unknown>[], index: number, key: string): unknown => list[index]?.[key];
+  const inTable = `${entry.collection}[`;
+  if ([...lastWriter].some(([path, by]) => by === "other" && path.startsWith(inTable) && !kept.has(path))) {
+    return true;
+  }
+  return rows.some((row, index) =>
+    [...new Set([...Object.keys(row), ...Object.keys(entry.after[index] ?? {})])].some((key) => {
+      const path = `${entry.collection}[${index}].${key}`;
+      return kept.has(path)
+        ? !deepEqual(cell(rows, index, key), cell(entry.after, index, key))
+        : nonEmptyCell(row[key]) && lastWriter.get(path) !== "agent";
+    })
+  );
 }
 
 /**
@@ -522,9 +563,7 @@ export function replay(
       const edited =
         entry.tool === "undo_agent_changes" && entry.writersBefore !== undefined
           ? !deepEqual(rows, entry.after)
-          : [...context.lastWriter.entries()].some(
-              ([path, by]) => by === "other" && path.startsWith(`${entry.collection}[`)
-            ) || rows.some((row, index) => rowTypedByPerson(context.lastWriter, entry.collection, index, row));
+          : tableEdited(entry, rows, context.lastWriter);
       if (edited) {
         outcome.kept.push({ collection: entry.collection, reason: "person-edited" });
       } else {

@@ -17,6 +17,7 @@ import type { RenderComponentModel } from "../../render/core/component-model.js"
 import type { FormRuntime } from "../../runtime/browser/form-runtime.js";
 import type { FieldKind } from "../../registry/kinds.js";
 import {
+  cellStateOf,
   isNestedCollection,
   kindOf,
   unfillableStaticKind,
@@ -363,7 +364,10 @@ export function writeGuard(
   // the shared answers module judges it after the static reasons no state lifts.
   const stateId = resolved.row !== undefined ? resolved.row.ownerId : model.id;
   const effective = runtime.effectiveState(stateId) ?? runtime.effectiveState(model.id);
-  const cellEffective = resolved.row !== undefined ? runtime.effectiveState(model.id) : undefined;
+  const cellEffective =
+    resolved.row !== undefined
+      ? cellStateOf(runtime, stateId, `${resolved.row.collection}[${resolved.row.index}]`, model.id)
+      : undefined;
   const writability = writabilityOfState(model, kind, effective, cellEffective, placeOf(model, runtime));
   if (!writability.writable) {
     // An own value field refused for its place is on another page: the hint names navigate.

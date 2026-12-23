@@ -9,7 +9,7 @@ import { ComponentTree } from "../../core/tree/component-tree.js";
 import { parseComponentPath } from "../../core/tree/component-path.js";
 import { EventBus } from "../../core/events/event-bus.js";
 import { FormEventType } from "../../core/events/event-types.js";
-import { RuntimeOrchestrator } from "../../runtime/browser/runtime-orchestrator.js";
+import { RuntimeOrchestrator, type AnswerStates } from "../../runtime/browser/runtime-orchestrator.js";
 import type { DataSourceResolver } from "../../render/core/component-options.js";
 import type { RenderHostRuntime } from "../../render/web-component/form-renderer-element.js";
 import type { DataSourceSet, TranslationCatalog } from "../../core/schema/contracts.js";
@@ -781,6 +781,11 @@ export class BuilderPreviewRuntime implements RenderHostRuntime {
    */
   public rowState(entry: string, componentId: string): EffectiveNodeState | undefined {
     return this.orchestrator.rowNodeStateOf(entry, componentId);
+  }
+
+  /** Each node's state as it would be with `values` for the answers; nothing is written. As `FormRuntime.trialStates`. */
+  public trialStates(values: Record<string, unknown>): AnswerStates {
+    return this.orchestrator.trial({ ...this.store.snapshot(), values });
   }
 
   /** A field's requiredness in one entry, where read per entry; `undefined` where {@link requiredMap} stands. */

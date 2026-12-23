@@ -727,7 +727,7 @@ describe("agent/answers stays hint-free and catalogue-free", () => {
 
   it("holds the module files", () => {
     expect(files.sort()).toEqual(
-      expect.arrayContaining(["coerce.ts", "index.ts", "kinds.ts", "match.ts", "writability.ts"])
+      expect.arrayContaining(["coerce.ts", "index.ts", "kinds.ts", "match.ts", "rows.ts", "writability.ts"])
     );
   });
 

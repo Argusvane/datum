@@ -23,7 +23,8 @@ import {
   STRING_VALUE_CAP,
   type AnswerProblem,
   type AnswerResult,
-  type FieldColumn
+  type FieldColumn,
+  type RowsCoerceOptions
 } from "../answers/index.js";
 import type { RenderComponentModel } from "../../render/core/component-model.js";
 
@@ -159,7 +160,7 @@ export function coerceRows(
   path: string,
   columns: readonly FieldColumn[],
   cellModel: (column: FieldColumn) => RenderComponentModel | undefined,
-  options: Omit<CoerceOptions, "acceptsFreeText"> & { acceptsFreeText: (column: FieldColumn) => boolean }
+  options: RowsCoerceOptions
 ): CoercedRows | { refusal: Refusal } {
   const read = coerceRowsAnswer(raw, path, columns, cellModel, options);
   return read.ok ? { rows: read.rows } : { refusal: refusalOf(read.problem) };

@@ -9,7 +9,7 @@ interface GetAnswersResult extends AgentOk {
   errorsShown: WordedError[];
   outstanding: { errors: number; requiredEmpty: number; onPages: string[] };   // the whole form
   unknown?: string[];                   // refs in `paths` that matched nothing
-  presentation?: { id: string; label: string; value: unknown; display: string; page?: string;
+  presentation?: { id: string; label: string; value?: unknown; display?: string; hidden?: true; page?: string;
                    path?: string; writable?: boolean; lastWriter?: "agent" | "other" }[];   // path: the `@` key set_answers writes
 }
 interface Answer {
@@ -17,13 +17,18 @@ interface Answer {
   page?: string; pageTitle?: string; group?: string;
   value?: unknown;                      // files as { name, type, size }[], never their bytes
   display?: string;                     // what the person sees: option labels, formatted dates and numbers
-  hidden?: true;                        // scope "all": a hidden field, listed without value or display
+  hidden?: true;                        // scope "all", or a cell named in `paths`: a hidden field or table cell, listed without value or display
+  withheld?: true | string[];           // true: nothing says whether the person sees this answer, so it is not given; a table: such row keys, left out of value
   calculated?: true;
   lastWriter?: "agent" | "other";
   errors?: WordedError[];
   valueTruncated?: true;
 }
 ```
+
+A table's `value` holds, row by row, the cells the person sees in that row; a hidden cell has no key.
+An answer stored under a key no field of the form has (a prefill) is given when `paths` names it,
+unless it is inside a row or belongs to a presentation that is not running: then it is `withheld`.
 
 Failure modes: `bad-input`, `too-large`, `form-required`, `form-unknown`, `form-not-ready`, `agent-off`, `cancelled`, `internal`.
 

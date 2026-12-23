@@ -1,4 +1,4 @@
-import type { EventBus } from "../../core/events/event-bus.js";
+import { EventBus } from "../../core/events/event-bus.js";
 import { FormEventType } from "../../core/events/event-types.js";
 import type { ComponentNode, ComponentRules } from "../../core/schema/types.js";
 import type { ComponentTree } from "../../core/tree/component-tree.js";
@@ -216,6 +216,13 @@ export interface PresentationNodeState {
   required: boolean;
   /** The node's own Required or Required-when alone: what its own validation holds it to. */
   ownRequired: boolean;
+}
+
+/** Each node's state over one set of answers, as `FormRuntime.effectiveState` and `rowState` read it ({@link RuntimeOrchestrator.trial}). */
+export interface AnswerStates {
+  effectiveState(componentId: string): EffectiveNodeState | undefined;
+  /** The node's state in one entry (`items[0]`); `undefined` where {@link effectiveState} is its state in every entry. */
+  rowState(entry: string, componentId: string): EffectiveNodeState | undefined;
 }
 
 /** What {@link RuntimeOrchestrator.stateOf} answers: a node's state, whichever side owns it. */
@@ -773,6 +780,25 @@ export class RuntimeOrchestrator {
       result.journeyTrace = fold.trace;
     }
     return result;
+  }
+
+  /**
+   * What the rules would come to over `state`'s answers, by an orchestrator of its own: nothing is
+   * written back (a calculation's value, what a worked-out value wrote), nothing is published, and
+   * this one's own views stand. For a caller that must know a cell's state before it writes.
+   */
+  public trial(state: FormState): AnswerStates {
+    const { applyComputedValue: _write, recordWritten: _written, hostContext: _host, ...deps } = this.deps;
+    const trial = new RuntimeOrchestrator(this.tree, {
+      ...deps,
+      ...(this.hostKnown ? { hostContext: this.hostContext } : {}),
+      eventBus: new EventBus()
+    });
+    trial.recompute(state);
+    return {
+      effectiveState: (id) => trial.stateOf(id)?.effective,
+      rowState: (entry, id) => trial.rowNodeStateOf(entry, id)
+    };
   }
 
   /**

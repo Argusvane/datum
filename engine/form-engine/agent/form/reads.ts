@@ -4,10 +4,9 @@
  */
 import type { FormError } from "../../core/errors/form-error.js";
 import { addressOf, resolveText } from "../../core/localization/translations.js";
-import { collectionPathOf } from "../../core/tree/data-scope.js";
 import type { FieldKind } from "../../registry/kinds.js";
 import type { RenderComponentModel } from "../../render/core/component-model.js";
-import { isNestedCollection, kindOf, writabilityOfState } from "../answers/index.js";
+import { answerView, cellStateOf, isNestedCollection, kindOf, rowsView, writabilityOfState } from "../answers/index.js";
 import { pageOf } from "../result-caps.js";
 import { AGENT_TOOLSET_VERSION, ToolRefusal, type AgentTool, type ToolData } from "../tool-types.js";
 import {
@@ -31,16 +30,15 @@ import {
 import {
   ERRORS_CAP,
   acceptsFreeText,
-  columnsOf,
   fieldOf,
   guidanceFor,
   isBlocking,
   type GuidanceExtras,
   localesOf,
   rowAnswered,
-  rowAsJson,
   serverChecksOf,
   submitInfo,
+  tableOf,
   titleOf,
   type RenderMemo,
   type WordedError
@@ -75,6 +73,8 @@ interface Answer {
   value?: unknown;
   display?: string;
   hidden?: true;
+  /** `true` when nothing says whether the person sees the answer; for a table, the row keys left out of `value` for that reason. */
+  withheld?: true | string[];
   calculated?: true;
   lastWriter?: "agent" | "other";
   errors?: WordedError[];
@@ -145,20 +145,10 @@ export function readTools(shared: FormToolsShared): AgentTool<Input, FormAgentHo
       answer.hidden = true;
       return answer;
     }
-    const stored = value === undefined ? null : value;
+    const stored = answerView(kind, value);
     if (typeof stored === "string" && stored.length > 2_000) {
       answer.value = `${stored.slice(0, 1_997)}…`;
       answer.valueTruncated = true;
-    } else if (kind === "file") {
-      let files: unknown[] = [stored];
-      if (Array.isArray(stored)) {
-        files = stored;
-      } else if (stored === null) {
-        files = [];
-      }
-      answer.value = files
-        .filter((item): item is Record<string, unknown> => typeof item === "object" && item !== null)
-        .map((item) => ({ name: item.name ?? "", type: item.type ?? "", size: item.size ?? 0 }));
     } else {
       answer.value = stored;
     }
@@ -403,7 +393,7 @@ export function readTools(shared: FormToolsShared): AgentTool<Input, FormAgentHo
           type: "string",
           enum: ["page", "visible", "all"],
           description:
-            "'visible' (default): every visible field. 'page': the current page or step only. 'all': hidden fields too, listed with hidden:true and without their values."
+            "'visible' (default): every visible field. 'page': the current page or step only. 'all': hidden fields and table cells too, listed with hidden:true and without their values."
         },
         paths: {
           type: "array",
@@ -490,26 +480,36 @@ export function readTools(shared: FormToolsShared): AgentTool<Input, FormAgentHo
           if (isNestedCollection(model)) {
             continue;
           }
-          const collection = collectionPathOf(model.node) ?? model.valuePath;
+          const table = tableOf(model, memo);
+          const { collection } = table;
           const rows = reading.fields.rowsOf(collection);
           if (
             accepts(model.valuePath, model.id) &&
             (includeEmpty || rows.some(rowAnswered)) &&
             (wantedPaths === undefined || wantedPaths.has(model.valuePath) || wantedIds?.has(model.id))
           ) {
-            // The rows as JSON, an empty cell `null`, never
-            // an `undefined` member, as describe_form copies them.
-            answers.push(answerOf(reading, model, kind, model.valuePath, rows.map(rowAsJson), !hidden));
+            const view = rowsView(rows, table, runtime);
+            const answer = answerOf(reading, model, kind, model.valuePath, view.rows, !hidden);
+            if (!hidden && view.withheld.length > 0) {
+              answer.withheld = view.withheld;
+            }
+            answers.push(answer);
           }
           if (hidden) {
             continue;
           }
-          const columns = columnsOf(model, memo);
           rows.forEach((row, index) => {
-            for (const column of columns) {
+            for (const column of table.columns) {
               const path = `${collection}[${index}].${column.key}`;
               const cell = memo.modelByPath.get(path) ?? memo.modelById.get(column.id);
               if (cell === undefined || !accepts(path, column.id)) {
+                continue;
+              }
+              if (cellStateOf(runtime, model.id, `${collection}[${index}]`, column.id)?.visible !== true) {
+                // Listed as a hidden field is, or when the call names the cell.
+                if (scope === "all" || wantedPaths?.has(path) === true) {
+                  answers.push(answerOf(reading, cell, column.kind, path, undefined, false));
+                }
                 continue;
               }
               const value = Object.prototype.hasOwnProperty.call(row, column.key) ? row[column.key] : undefined;
@@ -539,14 +539,15 @@ export function readTools(shared: FormToolsShared): AgentTool<Input, FormAgentHo
       // A stored key no component draws (a prefill of an unknown path), asked for by path.
       for (const ref of unknown) {
         if (Object.prototype.hasOwnProperty.call(values, ref) && nonEmpty(values[ref])) {
-          answers.push({
-            path: ref,
-            id: "",
-            label: "",
-            kind: "text",
-            value: values[ref],
-            display: typeof values[ref] === "string" ? (values[ref] as string) : ""
-          });
+          const answer: Answer = { path: ref, id: "", label: "", kind: "text" };
+          if (ref.includes("[") || ref.startsWith("@")) {
+            // Inside a row, or of a presentation not running: a component may hide it, and none here says.
+            answer.withheld = true;
+          } else {
+            answer.value = answerView("text", values[ref]);
+            answer.display = typeof values[ref] === "string" ? (values[ref] as string) : "";
+          }
+          answers.push(answer);
         }
       }
       const paged = pageOf(
@@ -591,6 +592,7 @@ export function readTools(shared: FormToolsShared): AgentTool<Input, FormAgentHo
       if (own.length > 0) {
         result.presentation = own.map((id) => {
           const value = presentation[id];
+          const shown = runtime.effectiveState(id)?.visible === true;
           const node = index?.nodeById[id];
           const configuration = node?.configuration as { label?: unknown } | undefined;
           const label =
@@ -609,8 +611,7 @@ export function readTools(shared: FormToolsShared): AgentTool<Input, FormAgentHo
           const entry: Record<string, unknown> = {
             id,
             label,
-            value: value === undefined ? null : value,
-            display
+            ...(shown ? { value: answerView("text", value), display } : { hidden: true })
           };
           const page = index?.pageOf[id];
           if (page !== undefined) {
@@ -705,7 +706,7 @@ export function readTools(shared: FormToolsShared): AgentTool<Input, FormAgentHo
       }
       const warnings: string[] = [];
       if (!model.visible) {
-        warnings.push("This field is hidden right now.");
+        warnings.push("This field is hidden right now; what is picked in it is not given.");
       }
       if (state.status === "loading") {
         warnings.push(`options for ${path} still loading`);
@@ -714,7 +715,7 @@ export function readTools(shared: FormToolsShared): AgentTool<Input, FormAgentHo
         warnings.push(`options for ${path} failed to load`);
       }
       const query = typeof input.query === "string" ? input.query.trim().toLowerCase() : "";
-      const current = pickedValues(model.value);
+      const current = model.visible ? pickedValues(model.value) : [];
       const all = state.items
         .filter(
           (item) => query === "" || item.label.toLowerCase().includes(query) || item.value.toLowerCase().includes(query)

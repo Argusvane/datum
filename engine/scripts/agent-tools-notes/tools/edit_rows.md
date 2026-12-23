@@ -8,15 +8,17 @@ interface EditRowsResult extends AgentOk {
   rows: { count: number; min: number; max: number | null; canAdd: boolean; canRemove: boolean };
   rowPaths?: Record<string, string>[];  // add: per new row, column key → path
   refusedValues?: { path: string; code: string; message: string; hint: string; details?: Record<string, unknown> }[];
-  removed?: Record<string, unknown>;    // remove: the row's values
+  removed?: Record<string, unknown>;    // remove: the row's values, without its hidden cells; files as { name, type, size }[]
+  withheld?: string[];                  // remove: row keys left out of `removed`, as in Field
   errors: WordedError[];                // problems now on the touched rows
   elsewhere?: { page?: string; step?: string };   // the table is on another page or step
   undoable: true;
 }
 ```
 
-A cell value that does not fit is listed in `refusedValues` and the row is still added with the
-cell empty. A row the person typed in is removed only with `force: true`, after asking them.
+A cell value that does not fit, or is for a column the assistant may not write in that row, is listed
+in `refusedValues` and the row is still added with the cell empty. A column shown by another value of
+the same row can be filled with it. A row the person typed in is removed only with `force: true`, after asking them.
 
 Failure modes: `bad-input`, `too-large`, `form-required`, `form-unknown`, `form-not-ready`, `agent-off`, `stopped`, `busy`, `stale`, `unknown-field`, `not-a-table`, `not-writable`, `field-in-use`, `rows-locked`, `rows-limit`, `no-such-row`, `person-data`, `cancelled`, `internal`.
 

@@ -576,7 +576,7 @@ describe("try_it { action: 'fill' }", () => {
         path: "items",
         value: [
           { qty: 1, note: "a" },
-          { qty: 2, note: undefined }
+          { qty: 2, note: null }
         ]
       }
     ]);

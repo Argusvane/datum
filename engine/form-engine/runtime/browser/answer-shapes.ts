@@ -136,13 +136,14 @@ export class AnswerShapes {
    * fields' kinds ({@link wrongShapeAnswer}), each cell named by the entry key it will take
    * (`first` for the first of `rows`). Without `refused` the first cell of the wrong shape is
    * thrown; with it each one is taken out of its row (the rows edited in place) and handed back.
-   * The rows, as given.
+   * A cell `held` says the answers already hold is not judged again. The rows, as given.
    */
   public rightShapeCells<T extends Record<string, unknown>>(
     collectionPath: string,
     rows: ReadonlyArray<T>,
     first: number,
-    refused?: Array<{ path: string; error: unknown }>
+    refused?: Array<{ path: string; error: unknown }>,
+    held?: (path: string, value: unknown) => boolean
   ): ReadonlyArray<T> {
     rows.forEach((row, offset) => {
       const cells =
@@ -150,7 +151,7 @@ export class AnswerShapes {
       for (const field of Object.keys(cells)) {
         const path = `${collectionPath}[${first + offset}].${field}`;
         const wrong = this.wrongShapeAnswer(path, cells[field]);
-        if (wrong === undefined) {
+        if (wrong === undefined || held?.(path, cells[field]) === true) {
           continue;
         }
         if (refused === undefined) {
