@@ -2,7 +2,8 @@
  * What <datum-form> writes to its draft store: the saves and the removals, one at a time and in
  * the order they were asked for, so the store ends up as the last one leaves it. A save slower
  * than the next never lands over it, and one still out never puts a cleared draft back. When the
- * page is left, what still waits goes out at once: an order that may go wrong beats answers lost.
+ * page is left, the autosave typing holds back and what still waits go out at once: an order that
+ * may go wrong beats answers lost.
  */
 import type { DraftStore, FormDraftSummary, FormRuntime } from "@argusvane/datum-engine";
 
@@ -45,6 +46,8 @@ export class DraftWrites {
   /** Every write the store has not answered, the ones no longer waited for included. */
   private readonly out = new Set<DraftWrite>();
   private sends = 0;
+  /** The autosave typing holds back until it pauses: its timer, and the save it asks for. */
+  private held: { timer: ReturnType<typeof setTimeout>; save: () => void } | undefined;
   private readonly failed: (error: unknown) => void;
 
   /** `failed` hears a save nobody awaits fail. */
@@ -55,6 +58,24 @@ export class DraftWrites {
   /** Saves the runtime's draft; a failure goes to `failed`. */
   public autosave(runtime: FormRuntime, store: DraftStore, key: string): void {
     this.report(this.saving(runtime, store, key));
+  }
+
+  /** Saves the runtime's draft in `pause` milliseconds, or as the page is left before then; asked again, the wait starts over. */
+  public autosaveAfter(pause: number, runtime: FormRuntime, store: DraftStore, key: string): void {
+    this.cancelAutosave();
+    const save = (): void => {
+      this.cancelAutosave();
+      this.autosave(runtime, store, key);
+    };
+    this.held = { timer: setTimeout(save, pause), save };
+    this.listen();
+  }
+
+  /** Drops the autosave held back, so it does not save over what was done since. */
+  public cancelAutosave(): void {
+    clearTimeout(this.held?.timer);
+    this.held = undefined;
+    this.listen();
   }
 
   /** Saves the runtime's draft, and resolves with its summary. */
@@ -118,20 +139,25 @@ export class DraftWrites {
         this.send(write);
       }
     }
-    // Heard only while something waits, so the window never holds an element that is done with.
-    if (this.waiting.length > 0) {
+    this.listen();
+  }
+
+  /** Hears the page being left only while something waits, so the window never holds an element that is done with. */
+  private listen(): void {
+    if (this.held || this.waiting.length > 0) {
       window.addEventListener("pagehide", this.leave);
     } else {
       window.removeEventListener("pagehide", this.leave);
     }
   }
 
-  /** The page is being left, and nothing in it may run again: what waits goes out now, in its order. */
+  /** The page is being left, and nothing in it may run again: what waits goes out now, in its order, the autosave held back last. */
   private readonly leave = (): void => {
+    this.held?.save();
     for (const write of this.waiting.splice(0)) {
       this.send(write);
     }
-    window.removeEventListener("pagehide", this.leave);
+    this.listen();
   };
 
   private send(write: DraftWrite): void {

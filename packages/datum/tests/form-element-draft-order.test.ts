@@ -287,6 +287,102 @@ describe("draft writes in order", () => {
     expect(store.log).toHaveLength(6);
   });
 
+  it("saves what was typed since the last pause as the page is left, once", async () => {
+    const store = slowStore(100);
+    const { form } = await mount(store);
+    form.runtime!.setValue("name", "on");
+    await vi.advanceTimersByTimeAsync(100);
+    form.runtime!.setValue("name", "one");
+    await vi.advanceTimersByTimeAsync(100);
+    expect(store.log).toEqual([]);
+    window.dispatchEvent(new Event("pagehide"));
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(store.log).toEqual(["start one", "done one"]);
+    expect(stored(store)).toBe("one");
+  });
+
+  it("keeps a cleared draft cleared as the page is left, with an autosave armed when it was cleared", async () => {
+    const store = slowStore(0);
+    const { form } = await mount(store);
+    form.runtime!.setValue("name", "one");
+    await vi.advanceTimersByTimeAsync(100);
+    await form.clearDraft();
+    window.dispatchEvent(new Event("pagehide"));
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(store.log).toEqual(["delete"]);
+    expect(await form.hasDraft()).toBe(false);
+  });
+
+  it("sends the newest answers last, and once, as the page is left with an earlier save still out", async () => {
+    const store = slowStore(1500, 100);
+    const { form } = await mount(store);
+    await typed(form, "one");
+    form.runtime!.setValue("name", "two");
+    window.dispatchEvent(new Event("pagehide"));
+    await vi.advanceTimersByTimeAsync(0);
+    expect(store.log).toEqual(["start one", "start two"]);
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(stored(store)).toBe("two");
+    // With a save waiting behind the one out, what is typed since goes with it.
+    store.log.length = 0;
+    store.answers.three = 1500;
+    await typed(form, "three");
+    await typed(form, "four");
+    form.runtime!.setValue("name", "five");
+    window.dispatchEvent(new Event("pagehide"));
+    await vi.advanceTimersByTimeAsync(0);
+    expect(store.log.filter((line) => line.startsWith("start"))).toEqual(["start three", "start five"]);
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(stored(store)).toBe("five");
+  });
+
+  it("goes on saving in a page that was left and came back", async () => {
+    const store = slowStore(100);
+    const { form } = await mount(store);
+    form.runtime!.setValue("name", "one");
+    window.dispatchEvent(new Event("pagehide"));
+    await vi.advanceTimersByTimeAsync(1000);
+    await typed(form, "two");
+    await vi.advanceTimersByTimeAsync(1000);
+    form.runtime!.setValue("name", "three");
+    window.dispatchEvent(new Event("pagehide"));
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(store.log).toEqual(["start one", "done one", "start two", "done two", "start three", "done three"]);
+  });
+
+  it("listens for the page being left only while an autosave is armed or a write waits", async () => {
+    const heard = new Set<unknown>();
+    const add = vi.spyOn(window, "addEventListener").mockImplementation((type, listener) => {
+      if (type === "pagehide") {
+        heard.add(listener);
+      }
+    });
+    const remove = vi.spyOn(window, "removeEventListener").mockImplementation((type, listener) => {
+      if (type === "pagehide") {
+        heard.delete(listener);
+      }
+    });
+    try {
+      const { form } = await mount(slowStore(0));
+      expect(heard.size).toBe(0);
+      form.runtime!.setValue("name", "one");
+      expect(heard.size).toBe(1);
+      await vi.advanceTimersByTimeAsync(1000);
+      expect(heard.size).toBe(0);
+      form.runtime!.setValue("name", "two");
+      await form.clearDraft();
+      expect(heard.size).toBe(0);
+      form.runtime!.setValue("name", "three");
+      expect(heard.size).toBe(1);
+      form.remove();
+      await vi.advanceTimersByTimeAsync(0);
+      expect(heard.size).toBe(0);
+    } finally {
+      add.mockRestore();
+      remove.mockRestore();
+    }
+  });
+
   it("holds the same key in another store for another draft", async () => {
     const before = slowStore(1500, 100);
     const after = slowStore(100);
@@ -380,6 +476,8 @@ describe("draft writes in order", () => {
     form.runtime!.setValue("name", "one");
     await vi.advanceTimersByTimeAsync(100);
     form.remove();
+    await vi.advanceTimersByTimeAsync(0);
+    window.dispatchEvent(new Event("pagehide"));
     await vi.advanceTimersByTimeAsync(5000);
     expect(store.log).toEqual([]);
   });

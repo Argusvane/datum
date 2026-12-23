@@ -9,7 +9,8 @@ Give the form a `draft` key. Then:
 - Every change saves to the browser's own storage after a short pause (300 ms).
 - `restoreDraft()` brings the draft back.
 - Saves go out one at a time. What changes while one is on its way is in the next, so a slow save never replaces newer answers.
-- If the person leaves the page while a save is on its way, the one waiting behind it is sent at once.
+- If the person leaves the page before the pause is over (a link, a reload, a closed tab), the save is made as they leave, so the last words typed are kept.
+- If they leave while a save is on its way, the newest answers are sent at once, behind it.
 - Nothing restores by itself: the page calls `hasDraft()` and `restoreDraft()` when it wants the person's work back.
 
 ```html
@@ -73,6 +74,7 @@ With `draft-store="server:/api/drafts"`, the form sends four requests, where `<i
 - Any other status counts as the request failing, and the draft call rejects with a plain error that names the status.
 - A key that is empty, `.` or `..` cannot name a draft under the URL, and the call is refused before a request goes out.
 - Saves and removals are sent with `keepalive`, so they reach your server even when the person leaves the page meanwhile. Browsers limit how much a page may send that way, so a save goes without it when the saves on their way come to more than 48 KB, and may then be lost with the page.
+- When the person leaves the page, a save can be sent while an earlier one is still on its way. Keep the draft with the later `updatedAt`, so that one which reaches you late does not replace it.
 - Requests carry the page's own cookies, as `fetch` does for the same origin, and no other credential or header. For a token, a CSRF header or another origin, write a store.
 
 The draft body is:
@@ -107,7 +109,7 @@ form.draftStore = {
 `load` should throw an error whose `code` is `draft.notFound` when nothing is stored, so a page branching on `error.code` treats yours like the built-in stores. The store does nothing without a `draft` key.
 
 - Assign one store object and keep it. The form orders the saves and removals of one key in one store, and takes the same key in another object for another draft.
-- When the page is left, `save` can be called while an earlier one is still on its way. Use `keepalive: true` for a `fetch` in it, or the browser may drop the request with the page.
+- When the page is left, `save` can be called while an earlier one is still on its way, and nothing after it runs once the page is gone: start the write in `save` itself, without waiting for something else first. Use `keepalive: true` for a `fetch` in it, or the browser may drop the request with the page.
 
 A store also makes a draft file, one the person keeps and brings back from any machine, with no more than the page's own code:
 
