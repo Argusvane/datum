@@ -48,7 +48,7 @@ function placingOf(canvas: CanvasInternals): Placing {
 
 /** A component's box on the canvas, its `.db-node`, by id (ids are compared, not put in a selector). */
 export function nodeBox(canvas: CanvasInternals, componentId: string): HTMLElement | undefined {
-  return [...(canvas.previewRoot()?.querySelectorAll<HTMLElement>(".db-node[data-component-id]") ?? [])].find(
+  return [...(canvas.rendererEl?.shadowRoot?.querySelectorAll<HTMLElement>(".db-node[data-component-id]") ?? [])].find(
     (node) => node.dataset.componentId === componentId
   );
 }
@@ -186,7 +186,9 @@ function coveredPluses(canvas: CanvasInternals, box: HTMLElement, bar: Span, rtl
   ) {
     cover(box, rect, PLUS_BEFORE);
   }
-  const nodes = [...(canvas.previewRoot()?.querySelectorAll<HTMLElement>(".db-node[data-component-id]") ?? [])];
+  const nodes = [
+    ...(canvas.rendererEl?.shadowRoot?.querySelectorAll<HTMLElement>(".db-node[data-component-id]") ?? [])
+  ];
   let before: HTMLElement | undefined;
   for (let at = nodes.indexOf(box) - 1; at >= 0; at--) {
     if (!nodes[at]!.contains(box)) {
@@ -212,7 +214,7 @@ function coveredPluses(canvas: CanvasInternals, box: HTMLElement, bar: Span, rtl
 
 /** Moves the covered +s to their new place, and lets every other go back. */
 function slidePluses(canvas: CanvasInternals, covered: readonly Covered[]): void {
-  const root = canvas.previewRoot();
+  const root = canvas.rendererEl?.shadowRoot;
   for (const node of root?.querySelectorAll<HTMLElement>(`[${PLUS_AFTER}], [${PLUS_BEFORE}]`) ?? []) {
     for (const name of [PLUS_AFTER, PLUS_BEFORE]) {
       if (node.hasAttribute(name) && !covered.some(([box, mark]) => box === node && mark === name)) {

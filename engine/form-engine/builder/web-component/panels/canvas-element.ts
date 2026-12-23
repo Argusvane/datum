@@ -15,6 +15,7 @@ import {
 import type { BuilderMode, BuilderTrySession, CanvasSurfaceOptions } from "../shell/builder-modes.js";
 import type { PdfConfiguration } from "../../../core/schema/pdf-layout.js";
 import type { ComponentNode } from "../../../core/schema/types.js";
+import { walkNodes } from "../../../core/tree/walk.js";
 import type { BuilderTextKey, BuilderTextOptions } from "../../logic/builder-texts.js";
 import {
   SEAMLESS_FRAME_ID,
@@ -277,6 +278,18 @@ export interface CanvasTryForm {
   workspace?: string | undefined;
 }
 
+/** `root`, a tree of the caller's own, with no calculated answer in it. */
+function withoutCalculations(root: ComponentNode): ComponentNode {
+  walkNodes(root, (node) => {
+    if (node.rules?.value !== undefined) {
+      // The rules object is the form's own, shared with the copy: replaced, never written.
+      const { value: _calculation, ...rules } = node.rules;
+      node.rules = rules;
+    }
+  });
+  return root;
+}
+
 export class DatumBuilderCanvasElement extends BuilderPanelElement implements TestsCanvasRecording {
   /** The phone tier is the shell's to say: the canvas redraws its chrome when it does. */
   static override get observedAttributes(): string[] {
@@ -351,8 +364,16 @@ export class DatumBuilderCanvasElement extends BuilderPanelElement implements Te
   /** The selection the preview was last asked to show, so only a *change* of selection opens
    * the tab or step it sits on — see {@link render}. */
   private revealedSelectionId: string | undefined;
-  /** The controller whose tree the sheet last drew, so a move to another's is drawn in one go — see {@link render}. */
+  /** The components selected since the last paint, in order: each one's tab or step is opened when it lands. */
+  private readonly toReveal: string[] = [];
+  /** The controller whose tree the sheet last drew, or passed over while covered, so a move to another's is drawn in one go — see {@link render}. */
   private paintedController: BuilderController | undefined;
+  /** Another controller's tree stood here since the last paint, though the one drawn last may be back: it is drawn afresh. */
+  private treePassed = false;
+  /** Changes were passed over since the last paint ({@link passedOver}). */
+  private changesPassed = false;
+  /** The preview runtime does not hold the tree and the options as they stand: more than the selection moved since the last paint. */
+  private previewBehind = false;
   /** That controller's {@link BuilderController.canvasRevision} when last drawn: another is a sheet of another kind over it. */
   private paintedCanvasRevision: number | undefined;
   /** A change since the last paint added a component (and selected it): the paint scrolls it into view. */
@@ -468,7 +489,10 @@ export class DatumBuilderCanvasElement extends BuilderPanelElement implements Te
    * the mounted form's adapters, the binding's capability answers and the name it draws under.
    */
   private readonly drawingSource: BuilderDrawingSource = {
-    adapterOf: (id) => this.rendererEl?.live?.adapterOf(id),
+    adapterOf: (id) => {
+      this.drawMissed();
+      return this.rendererEl?.live?.adapterOf(id);
+    },
     capabilitiesOf: (type) => this.rendererEl?.capabilitiesOf(type),
     bindingLabel: () => {
       const given = this.rendererEl?.binding;
@@ -509,6 +533,7 @@ export class DatumBuilderCanvasElement extends BuilderPanelElement implements Te
   }
 
   public override set controller(controller: BuilderController | undefined) {
+    this.previewBehind ||= controller !== this.ctrl;
     super.controller = controller;
     // Another controller's tree under the prompt (a mode switch): it named a component of the old one.
     syncDeleteConfirm(this.internals);
@@ -520,6 +545,8 @@ export class DatumBuilderCanvasElement extends BuilderPanelElement implements Te
   }
 
   protected override onControllerChange(reason: BuilderChangeReason, event?: BuilderChangeEvent): void {
+    // A selection changes what is drawn around the form, never what the form is.
+    this.previewBehind ||= reason !== "select";
     if (event?.live) {
       // A formula box still being typed into (the inspector's Logic tab): the draft changed,
       // but a half-written rule is nothing to preview by. The panel that made the write sends
@@ -697,13 +724,23 @@ export class DatumBuilderCanvasElement extends BuilderPanelElement implements Te
    * The shadow root the previewed form lives in. The canvas mounts a real
    * `<datum-form-renderer>`, so the rendered fields sit one boundary deeper than the panel's
    * own root — this is the supported way in for a host that needs to inspect or measure them.
+   * A canvas that is {@link covered} draws what it missed first (the form's draw lands as any
+   * change's does, see `painted`).
    */
   public previewRoot(): ShadowRoot | undefined {
+    this.drawMissed();
     return this.rendererEl?.shadowRoot ?? undefined;
   }
 
-  /** The design-time runtime backing the preview, once the canvas has a controller. */
+  /**
+   * The design-time runtime backing the preview, once the canvas has a controller: over the form as
+   * it stands, so a canvas that is {@link covered} takes the edits it missed first. The canvas's
+   * own code reads the field, never this: a read must not draw a canvas nobody asked about.
+   */
   public previewRuntime(): BuilderPreviewRuntime | undefined {
+    if (this.previewBehind || !this.preview) {
+      this.drawMissed();
+    }
     return this.preview;
   }
 
@@ -843,6 +880,8 @@ export class DatumBuilderCanvasElement extends BuilderPanelElement implements Te
    * panel's own when its chunk is in, else the shared store emptied and a session started over.
    */
   public clearTriedAnswers(): void {
+    // Clearing draws the form: as it stands, once.
+    this.drawMissed();
     clearTriedAnswers(this.internals);
   }
 
@@ -1137,7 +1176,7 @@ export class DatumBuilderCanvasElement extends BuilderPanelElement implements Te
   /** Component ids the preview is currently hiding, for the properties panel's Tree tab. */
   public hiddenComponentIds(): ReadonlySet<string> {
     const hidden = new Set<string>();
-    for (const [id, state] of this.preview?.effectiveStatesMap() ?? []) {
+    for (const [id, state] of this.previewRuntime()?.effectiveStatesMap() ?? []) {
       if (!state.visible) {
         hidden.add(id);
       }
@@ -1145,10 +1184,64 @@ export class DatumBuilderCanvasElement extends BuilderPanelElement implements Te
     return hidden;
   }
 
+  /**
+   * What goes by every change, not by the last one, for a change passed over while covered: a
+   * keyboard move ends, each selection has its tab or step opened in its turn, and a mode's tree
+   * that came and went leaves the sheet to be drawn afresh. An add there scrolls nothing and takes
+   * no focus: the author is at work elsewhere. Another controller's tree, or a change of what the
+   * form is drawn with (another binding, its files), is drawn at once: the renderer mounts for it,
+   * and files and data sources load, so the form must be ready when the canvas is back.
+   */
+  protected override passedOver(): void {
+    this.mover?.end(true);
+    this.addedSincePaint = false;
+    this.changesPassed = true;
+    const controller = this.ctrl;
+    if (!controller) {
+      return;
+    }
+    if (controller !== this.paintedController) {
+      this.paintedController = controller;
+      this.treePassed = true;
+      this.toReveal.length = 0;
+    }
+    this.followSelection(controller);
+    const renderer = this.rendererEl;
+    if (
+      renderer &&
+      (this.treePassed ||
+        renderer.binding !== this.canvasBindingOf(controller) ||
+        renderer.assets !== controller.canvasAssets())
+    ) {
+      this.drawMissed();
+    }
+  }
+
+  /** Notes a change of selection, whose tab or step the next paint opens. */
+  private followSelection(controller: BuilderController): void {
+    const selectedId = controller.selectedComponentId();
+    if (selectedId === this.revealedSelectionId) {
+      return;
+    }
+    this.revealedSelectionId = selectedId;
+    if (selectedId === undefined) {
+      return;
+    }
+    const before = this.toReveal.indexOf(selectedId);
+    if (before >= 0) {
+      this.toReveal.splice(before, 1);
+    }
+    this.toReveal.push(selectedId);
+  }
+
   protected render(): void {
     // A change from anywhere else (an edit, an undo, a click, Try it) ends a keyboard move.
     this.mover?.end(true);
     syncQuickAdd(this.internals);
+    const changesPassed = this.changesPassed;
+    this.changesPassed = false;
+    const edited = this.previewBehind;
+    this.previewBehind = false;
     if (!this.ctrl) {
       this.root.innerHTML = `${rootStyleMarkup(this.root, "panel", builderTokens())}<div class="panel"><p class="empty">${esc(this.words.text("shell.noController"))}</p></div>`;
       this.rendererEl = undefined;
@@ -1175,7 +1268,8 @@ export class DatumBuilderCanvasElement extends BuilderPanelElement implements Te
      * from the new tree, with everything new. An edit on the same tree keeps the runtime, and
      * with it the tab or step the author had open.
      */
-    const otherTree = controller !== this.paintedController;
+    const otherTree = this.treePassed || controller !== this.paintedController;
+    this.treePassed = false;
     const swapping = this.rendererEl !== undefined && otherTree;
     /*
      * The same controller drawing its tree as another sheet (a journey step in its cards' place:
@@ -1360,7 +1454,12 @@ export class DatumBuilderCanvasElement extends BuilderPanelElement implements Te
       // locale is the canvas's own (the bar's language, the chrome's switcher), whichever tree.
       // The journey page the tree is drawn as, from the controller drawn (never a tried form's
       // mode's): taken with the tree, so a change of either is drawn once.
-      preview.setFormRoot(previewRoot, { journeyView });
+      if (!preview.setFormRoot(previewRoot, { journeyView }) && changesPassed) {
+        // Calculations that feed one another: the preview goes on drawing the last tree it could
+        // work out, and one passed over it never saw. Drawn without its calculations instead, so
+        // the other edits made meanwhile show.
+        preview.setFormRoot(withoutCalculations(controller.canvasSnapshot()), { journeyView });
+      }
       followShowingRoot(this.internals, otherTree);
       // A test shown with its own `given locale` keeps that language while it is shown.
       preview.setLocale(this.showingGivens?.locale ?? this.ctrl.currentLocale());
@@ -1470,18 +1569,33 @@ export class DatumBuilderCanvasElement extends BuilderPanelElement implements Te
     // a *change* of selection does this — editing the selected component's properties
     // repaints too, and must not pull the canvas back from a step the author opened to look at
     // (the renderer keeps that step across the repaint on its own).
-    const selectedId = controller.selectedComponentId();
     // Not while the form is tried over a mode's tree: the selection is the mode's, kept for after.
-    if (!trying && selectedId !== this.revealedSelectionId) {
-      this.revealedSelectionId = selectedId;
-      if (selectedId !== undefined) {
-        this.rendererEl.revealComponent(selectedId);
-        if (this.addedSincePaint) {
-          this.scrollToAdded(selectedId);
+    if (!trying) {
+      this.followSelection(controller);
+      const selected = this.toReveal.splice(0);
+      const last = selected.at(-1);
+      const inPlace = changesPassed && !detaching;
+      let again = edited || !inPlace;
+      for (const id of selected) {
+        // Coming back, what the form had drawn already is opened now, not once the draw has landed:
+        // a slow data source would hold the tab back while the author looks on. After an edit, and
+        // from the first one not drawn yet, each is asked for again all the same, so that they open
+        // in order over the form as edited (a step open for being the first may be moved).
+        const shown = inPlace && this.rendererEl.live?.reveal(id) === true;
+        again ||= !shown;
+        if (again || id === last) {
+          this.rendererEl.revealComponent(id);
         }
+      }
+      if (last !== undefined && this.addedSincePaint) {
+        this.scrollToAdded(last);
       }
     }
     this.addedSincePaint = false;
+    if (changesPassed) {
+      // The canvas is coming back: never a frame of the form as it was.
+      this.rendererEl.drawBeforeFrame();
+    }
 
     this.syncCanvasChrome(controller);
     // Once this change is drawn: the drop zones, the leaves out of the Tab order and the sheet's
@@ -1769,12 +1883,17 @@ export class DatumBuilderCanvasElement extends BuilderPanelElement implements Te
   /**
    * Wakes the inspector when the draw that just landed moved how the selection is drawn: its
    * adapter (the first draw of a component just added, a binding picked) or what the binding
-   * answers for its type. Said once per change, so a draw that moved nothing repaints nothing.
+   * answers for its type. Said once per change and component, since the inspector may have read a
+   * component before its first draw landed; it compares the answers with those it drew.
    */
   private syncDrawing(controller: BuilderController): void {
+    if (this.covered && this.owesPaint) {
+      // An earlier draw landed late: what it drew is behind, and nobody sees it. The paint to come says it.
+      return;
+    }
     const id = controller.selectedComponentId();
     const drawn = controller.drawingOf(id);
-    const signal = JSON.stringify([controller.drawnByLine(id) ?? null, drawn?.answers ?? null]);
+    const signal = JSON.stringify([id ?? null, controller.drawnByLine(id) ?? null, drawn?.answers ?? null]);
     if (signal !== this.drawingSignal) {
       this.drawingSignal = signal;
       controller.drawingChanged();

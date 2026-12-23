@@ -1613,10 +1613,10 @@ export class BuilderController {
    * a setting the binding does not draw that the component still holds says the value is kept.
    * Read off the inspector model, so the boxes and the notes cannot disagree.
    */
-  private drawingNotes(model: InspectorModel, componentId: string): BuilderNote[] {
+  private drawingNotes(model: InspectorModel): BuilderNote[] {
     const report = model.drawing;
-    const drawn = report === undefined ? undefined : this.drawingOf(componentId);
-    if (report === undefined || drawn === undefined) {
+    const binding = this.drawingSource?.bindingLabel();
+    if (report === undefined || binding === undefined) {
       return [];
     }
     const words = this.builderWords();
@@ -1624,13 +1624,13 @@ export class BuilderController {
     for (const entry of report.degraded) {
       notes.push({
         target: entry.propertyPath,
-        message: words.text(`inspector.drawing.degraded.${entry.capability}`, { binding: drawn.binding })
+        message: words.text(`inspector.drawing.degraded.${entry.capability}`, { binding })
       });
     }
     for (const entry of report.kept) {
       notes.push({
         target: entry.propertyPath,
-        message: words.text("inspector.drawing.kept", { binding: drawn.binding })
+        message: words.text("inspector.drawing.kept", { binding })
       });
     }
     return notes;

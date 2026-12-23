@@ -27,7 +27,8 @@ import {
  * - a field checked again on its own keeps its place in `errors()` and in the summary (SUM-02);
  * - a validation run that throws says so (`VALIDATION_FAILED`), and the form's busy state clears;
  * - the worked-out note's id, folded into the hint, is never left in `describedBy`;
- * - a slow data source does not hold the first draw back (a provisional draw, fields loading);
+ * - a slow data source does not hold the first draw back (a provisional draw, fields loading), nor,
+ *   when the host asks, a change past the task that made it;
  * - the binding's form-level `connect`: once per mount, an Element scope, its cleanup on unmount,
  *   a failure reported as `datum-binding-error`;
  * - the renderer's entry gives the one Datum feature list.
@@ -386,6 +387,60 @@ describe("the first draw while a data source is out", () => {
     await form.ready;
     expect(wrapper(root, "city").hasAttribute("data-source")).toBe(false);
     form.unmount();
+  });
+
+  /** Runs what is queued in this task: no turn of the event loop passes, so no frame is drawn. */
+  const thisTask = async (): Promise<void> => {
+    for (let turn = 0; turn < 1000; turn += 1) {
+      await Promise.resolve();
+    }
+  };
+
+  it("draws a change in its own task when asked to, though a source is out (drawBeforeFrame)", async () => {
+    const slow = slowSources();
+    const { root, form } = await mounted(definition(), {
+      dataSources: slow.sources,
+      binding: createDatumBinding(),
+      features: createDatumFeatures()
+    });
+    const from = form.draws();
+    form.request();
+    await thisTask();
+    expect(form.draws() - from).toBe(0);
+    form.request();
+    form.drawBeforeFrame();
+    await thisTask();
+    expect(form.draws() - from).toBe(1);
+    expect(wrapper(root, "city").getAttribute("data-source")).toBe("loading");
+    slow.answer();
+    await settled(form);
+    expect(wrapper(root, "city").hasAttribute("data-source")).toBe(false);
+  });
+
+  it("draws once when asked to and every source has its answer in hand, however many there are", async () => {
+    const ids = Array.from({ length: 12 }, (_, index) => `list${index}`);
+    const { form } = await mounted(
+      definitionOf(
+        ids.map((id) => ({ id, type: "select", configuration: { label: id, data: { sourceId: id } } }) as ComponentNode)
+      ),
+      {
+        dataSources: {
+          has: (id) => ids.includes(id),
+          ids: () => ids,
+          load: async () => ({ items: [{ value: "a", label: "Alpha" }] })
+        },
+        binding: createDatumBinding(),
+        features: createDatumFeatures()
+      }
+    );
+    const from = form.draws();
+    form.request();
+    form.drawBeforeFrame();
+    await settled(form);
+    expect(form.draws() - from).toBe(1);
+    // Asked with no build asked for, it is nothing to the next one.
+    form.drawBeforeFrame();
+    expect(form.draws() - from).toBe(1);
   });
 
   it("draws nothing provisional for a source that answers in time", async () => {

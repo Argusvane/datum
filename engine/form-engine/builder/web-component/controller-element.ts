@@ -28,7 +28,7 @@ export abstract class BuilderControllerElement extends HTMLElementBase {
   protected readonly words: BuilderWords;
   /** What {@link listen} took from the controller, to give back in {@link unlisten}. */
   private offs: Array<() => void> = [];
-  /** A change came while the shell hid the element, and is not drawn yet ({@link paintWhenShown}). */
+  /** A change came while the element was off screen, and is not drawn yet ({@link owePaint}). */
   private paintOwed = false;
   /**
    * Where the element's own Undo and Redo keys go: the shell's one method, which asks
@@ -107,10 +107,20 @@ export abstract class BuilderControllerElement extends HTMLElementBase {
    */
   protected paintWhenShown(): void {
     if (this.hostHidden) {
-      this.paintOwed = true;
+      this.owePaint();
       return;
     }
     this.paint();
+  }
+
+  /** Notes a change that is not drawn now, for {@link makeUpPaint}. */
+  protected owePaint(): void {
+    this.paintOwed = true;
+  }
+
+  /** Whether a change noted with {@link owePaint} still waits to be drawn. */
+  protected get owesPaint(): boolean {
+    return this.paintOwed;
   }
 
   /** Draws once what {@link paintWhenShown} noted, if anything: for when the element is shown again, or its paint is read. */

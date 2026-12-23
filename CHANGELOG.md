@@ -39,6 +39,9 @@ release across npm, Maven Central and PyPI. 0.1.0, 0.2.0, 0.3.0, 0.4.0 and 0.5.0
 - Builder: it loads less up front. The form-test runner loads with the Form tests panel (about 11 KB gzip less when the
   page opens; the first time you open Form tests it fetches about 11 KB more). The PDF theme code loads with the PDF
   side, so a builder with its PDF side off loads about 7 KB gzip less again.
+- Builder: in a builder at least 1,280 px wide, selecting and editing in the Data, Logic, Languages and Print workspaces
+  is quicker on a large form. The canvas and the properties panel behind them are drawn when you go back to the form, not
+  at every change, so going back takes a little longer when something changed there.
 
 ### Removed
 
@@ -140,6 +143,8 @@ release across npm, Maven Central and PyPI. 0.1.0, 0.2.0, 0.3.0, 0.4.0 and 0.5.0
 - Spring Boot: in a PDF, a choice from a list over 5,000 options prints the label of an answer among the first 5,000. The
   PDF listed none of the options and warned that the source had failed.
 - PDFs: a choice named `toString` prints its own options in a form that also has a choice from a data source.
+- Builder: the properties panel says what draws a component you have just added ("Drawn by …") when the one selected
+  before it was of the same type. The line was missing until the panel was next redrawn.
 
 ### Security
 

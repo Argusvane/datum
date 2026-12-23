@@ -419,14 +419,16 @@ export class BuilderPreviewRuntime implements RenderHostRuntime {
    * one that could goes on being drawn, with the view it was drawn as, and nothing is thrown at
    * the paint. Two nodes under one id are taken, not refused (the Form canvas draws a loaded
    * definition's duplicate as two boxes and goes on drawing every edit).
+   *
+   * Answers whether the preview draws `root`: `false` for a tree not taken.
    */
-  public setFormRoot(root: ComponentNode, options: BuilderPreviewRootOptions = {}): void {
+  public setFormRoot(root: ComponentNode, options: BuilderPreviewRootOptions = {}): boolean {
     const nextKey = JSON.stringify(root);
     const journeyView = options.journeyView;
     const nextViewKey = journeyView === undefined ? "null" : JSON.stringify(journeyView);
     const treeChanged = nextKey !== this.rootKey;
     if (!treeChanged && nextViewKey === this.journeyViewKey) {
-      return;
+      return true;
     }
     if (treeChanged) {
       // A tree holding an id twice is taken as it always was (a definition loaded whole is never
@@ -436,7 +438,7 @@ export class BuilderPreviewRuntime implements RenderHostRuntime {
       try {
         nextTree = new ComponentTree(root);
       } catch {
-        return;
+        return false;
       }
       const previousTree = this.tree;
       const previousOrchestrator = this.orchestrator;
@@ -446,7 +448,7 @@ export class BuilderPreviewRuntime implements RenderHostRuntime {
       } catch {
         this.tree = previousTree;
         this.orchestrator = previousOrchestrator;
-        return;
+        return false;
       }
       this.root = root;
       this.rootKey = nextKey;
@@ -458,6 +460,7 @@ export class BuilderPreviewRuntime implements RenderHostRuntime {
     this.journeyViewValue = journeyView;
     this.journeyViewKey = nextViewKey;
     this.publish(FormEventType.FORM_INITIALIZED);
+    return true;
   }
 
   /**

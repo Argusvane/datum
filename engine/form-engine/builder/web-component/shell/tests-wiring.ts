@@ -30,7 +30,7 @@ import type { ShellInternals } from "./shell-internals.js";
 import { enterWorkspace } from "./workspaces.js";
 import { setPanel, switchPanel, ensureLazyPanel } from "./strip-panel-state.js";
 import { panelOff } from "./features.js";
-import { reportFailure } from "./workspace-surfaces.js";
+import { canvasPutAway, reportFailure } from "./workspace-surfaces.js";
 import { hold, newest, offered, testsTurn, whileHeld } from "./held-facts.js";
 
 /**
@@ -131,18 +131,6 @@ export function recordingCanvas(shell: ShellInternals): TestsCanvasRecording | u
   return typeof canvas?.recordTry === "function" && typeof canvas.assertSnapshot === "function"
     ? (canvas as TestsCanvasRecording)
     : undefined;
-}
-
-/** Whether the workspace on the page puts the canvas away (the styles' `display: none` for these). */
-export function canvasPutAway(shell: ShellInternals): boolean {
-  const workspace = shell.workspaceValue;
-  return (
-    workspace === "logic" ||
-    workspace === "data" ||
-    workspace === "languages" ||
-    workspace === "print" ||
-    shell.overviewShown
-  );
 }
 
 /** Listens to the panel's events on its host, which outlives the upgrade; the markup redraw makes a new host and listens again. */

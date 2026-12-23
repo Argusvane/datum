@@ -124,6 +124,7 @@ import {
 import { applyFeatures, panelOff, syncFeatures } from "./shell/features.js";
 import { unwatchBarFold } from "./shell/bar-fold.js";
 import {
+  canvasPutAway,
   syncOverviewBack,
   hostCatalogData,
   languagesExtraTexts,
@@ -145,7 +146,6 @@ import { unbindBar, pickBinding } from "./shell/bar-controls.js";
 import { setPanel, settlePalette, restorePanels, savePanels } from "./shell/strip-panel-state.js";
 import {
   recordingCanvas,
-  canvasPutAway,
   feedTestsPins,
   followRenameInTests,
   followDataMovedInTests,

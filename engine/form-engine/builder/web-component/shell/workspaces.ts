@@ -25,6 +25,7 @@ import {
   syncLanguages,
   syncPrint,
   syncOverview,
+  syncCovered,
   onOverview
 } from "./workspace-surfaces.js";
 import { drawnParts, hostPanels, renderAddRail, hostStripItems } from "./shell-dom.js";
@@ -213,6 +214,27 @@ export function enterWorkspace(
     // A phone opens every workspace with no sheet up: the Form's inspector, Try it and its results stay behind.
     putPhoneSheetsAway(shell);
   }
+  // One paint for the whole move, the tab it opens on included.
+  const inspector = drawnParts(shell).propertiesEl;
+  inspector?.suspendPaints();
+  try {
+    showWorkspace(shell, id, fromOverview);
+  } finally {
+    inspector?.resumePaints();
+  }
+  reflectWorkspace(shell);
+  savePanels(shell);
+  shell.dispatchEvent(
+    new CustomEvent<BuilderWorkspaceChangeDetail>("builder-workspace-change", {
+      detail: { workspace: id, previous },
+      bubbles: true,
+      composed: true
+    })
+  );
+}
+
+/** The workspace just entered put on the page: its surface or its canvas, its panel and the inspector's tab. */
+function showWorkspace(shell: ShellInternals, id: BuilderWorkspace, fromOverview: boolean): void {
   shell.applyWorkspace();
   // The open panel stays when the new workspace offers it too (the palette from Form into a PDF
   // layout); otherwise the workspace's own: the one last open there, else its default.
@@ -233,15 +255,6 @@ export function enterWorkspace(
   if (drawnParts(shell).propertiesEl) {
     shell.propertiesEl.inspectorTab = id === "logic" ? "rules" : "properties";
   }
-  reflectWorkspace(shell);
-  savePanels(shell);
-  shell.dispatchEvent(
-    new CustomEvent<BuilderWorkspaceChangeDetail>("builder-workspace-change", {
-      detail: { workspace: id, previous },
-      bubbles: true,
-      composed: true
-    })
-  );
 }
 
 export function applyWorkspace(shell: ShellInternals): void {
@@ -288,6 +301,8 @@ export function applyWorkspace(shell: ShellInternals): void {
       panel.languagesWorkspace = available.includes("languages");
     }
   }
+  // Once the workspace is drawn: a panel it brings back is measured where it stands.
+  syncCovered(shell);
   for (const item of [
     ...shell.rootNode.querySelectorAll<HTMLElement>("[data-strip] [data-panel]"),
     ...hostStripItems(shell)

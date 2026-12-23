@@ -16,6 +16,7 @@ import { modeSettingsGroups, modeLabel } from "./modes-and-documents.js";
 import { workspaceLabel } from "./workspaces.js";
 import { applyPanelIcons } from "./words-and-glyphs.js";
 import { drawnParts, renderAddRail } from "./shell-dom.js";
+import { syncCovered } from "./workspace-surfaces.js";
 import { hold, whileHeld } from "./held-facts.js";
 
 /**
@@ -49,6 +50,8 @@ export function applyPanelControllers(shell: ShellInternals): void {
     panel.suspendPaints();
   }
   try {
+    // Before they are pointed anywhere: panels the workspace has put away draw nothing for it.
+    syncCovered(shell);
     applyPanelControllersInner(shell, controller);
     // Where the inspector edits, in the same paint: the mode's say, once it is on the page.
     listenModeInspect(shell);

@@ -12,6 +12,7 @@ import { drawnParts } from "./shell-dom.js";
 import { syncFileActions } from "./file-actions.js";
 import { setPhone, syncPhone } from "./phone-tier.js";
 import { setPanel, foldInspector } from "./strip-panel-state.js";
+import { syncCovered } from "./workspace-surfaces.js";
 
 /**
  * Under this wrap width (px) the side column and the inspector become drawers over the canvas;
@@ -179,6 +180,7 @@ export function syncNarrow(shell: ShellInternals): void {
   setPointer(shell, typeof window.matchMedia === "function" && window.matchMedia("(pointer: coarse)").matches);
   // Inside narrow: the drawers are already put away when a phone comes up.
   setPhone(shell, phone);
+  syncCovered(shell);
   if (small !== shell.smallPhone) {
     shell.smallPhone = small;
     // The inspector's sheet is tall by default here: redraw the sheet that is up.

@@ -247,7 +247,7 @@ function moverHost(canvas: CanvasInternals): CanvasMoveHost {
   return {
     controller: () => canvas.ctrl,
     root: canvas.root,
-    previewRoot: () => canvas.previewRoot(),
+    previewRoot: () => canvas.rendererEl?.shadowRoot ?? undefined,
     words: () => canvas.words,
     announce: (text) => canvas.announce(text),
     revealComponent: (componentId) => canvas.rendererEl?.revealComponent(componentId),

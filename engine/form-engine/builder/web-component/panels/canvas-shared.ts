@@ -48,7 +48,6 @@ export interface CanvasInternals extends HTMLElement {
   readonly preview: DatumBuilderCanvasElement["preview"];
   previewing: DatumBuilderCanvasElement["previewing"];
   readonly previewingValue: DatumBuilderCanvasElement["previewingValue"];
-  previewRoot: DatumBuilderCanvasElement["previewRoot"];
   recordingListener: DatumBuilderCanvasElement["recordingListener"];
   readonly rendererEl: DatumBuilderCanvasElement["rendererEl"];
   readonly root: DatumBuilderCanvasElement["root"];
