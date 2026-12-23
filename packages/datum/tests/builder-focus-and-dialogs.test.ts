@@ -227,7 +227,7 @@ describe("a dialog up as the workspace changes", () => {
       for (const width of [to, from]) {
         resize(element, width);
         expect(element.builder!.panel, `${width}px`).toBe("form");
-        expect(box()?.value, `${width}px`).toBe("typed text");
+        expect(box().value, `${width}px`).toBe("typed text");
       }
     });
   }
