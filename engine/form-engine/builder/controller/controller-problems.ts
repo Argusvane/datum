@@ -23,8 +23,11 @@ import { TABS_COMPONENT_TYPE, readTabDescriptors } from "../../render/core/tab-d
 import { FORM_ROOT_COMPONENT_TYPE } from "../property-editor/inspector-model.js";
 import { kernelParseFormula } from "../../core/expressions/formula.js";
 import { formulaFunctionSignatures } from "../../core/expressions/function-table.js";
-import { ruleText } from "../property-editor/rule-source.js";
+import type { Expression } from "../../core/expressions/expression.js";
+import { ruleExpression, ruleText } from "../property-editor/rule-source.js";
+import { componentName } from "../component-name.js";
 import { formulaErrorText } from "../logic/builder-texts.js";
+import { unownedReadText, unownedReadsOf, type UnownedRead } from "../logic/unowned-reads.js";
 import {
   SCOPE_DATA_PROPERTY,
   rowBoundOf,
@@ -155,10 +158,7 @@ export function problemsOf(controller: ControllerInternals, componentId: string 
   if (componentId === undefined || !controller.editor.componentTree().find(componentId)) {
     return [];
   }
-  if (controller.problemCache.revision !== controller.revision) {
-    controller.problemCache = { revision: controller.revision, byId: new Map() };
-  }
-  const cached = controller.problemCache.byId.get(componentId);
+  const cached = problemCacheOf(controller).byId.get(componentId);
   if (cached) {
     return cached.map((problem) => ({ ...problem }));
   }
@@ -211,6 +211,111 @@ export function problemsOf(controller: ControllerInternals, componentId: string 
   }
   controller.problemCache.byId.set(componentId, problems);
   return problems.map((problem) => ({ ...problem }));
+}
+
+/** What the checks have worked out at the controller's revision: started afresh at a new one, but for the parsed formulas. */
+function problemCacheOf(controller: ControllerInternals): ControllerInternals["problemCache"] {
+  if (controller.problemCache.revision !== controller.revision) {
+    controller.problemCache = {
+      revision: controller.revision,
+      byId: new Map(),
+      formulas: controller.problemCache.formulas
+    };
+  }
+  return controller.problemCache;
+}
+
+/**
+ * The calculations and defaults of the form that read a value no component stores, with each open
+ * draft's rules in place of the stored ones, worked out once per revision ({@link findUnownedReads}).
+ */
+export function unownedReads(controller: ControllerInternals): readonly UnownedRead[] {
+  const cache = problemCacheOf(controller);
+  cache.unowned ??= findUnownedReads(controller);
+  return cache.unowned;
+}
+
+/**
+ * {@link unownedReads} of the tree as it stands, for a caller in the middle of an edit no revision
+ * counts yet. None for a tree that is not a form's: a journey's or a layout's nodes read the form's
+ * answers, not each other's.
+ */
+export function findUnownedReads(controller: ControllerInternals): UnownedRead[] {
+  const root = controller.editor.snapshot();
+  if (root.type !== FORM_ROOT_COMPONENT_TYPE) {
+    return [];
+  }
+  const cache = controller.problemCache;
+  const formulas = new Map<string, Expression>();
+  const signatures = controller.formulaSignaturesSource?.();
+  const found = unownedReadsOf(withDraftedRules(controller, root), (source) => {
+    const text = ruleText(source);
+    const tree = (text === undefined ? undefined : cache.formulas.get(text)) ?? ruleExpression(source, signatures);
+    if (text !== undefined && tree !== undefined) {
+      formulas.set(text, tree);
+    }
+    return tree;
+  });
+  cache.formulas = formulas;
+  return found;
+}
+
+/** `root` with the rules of each component that has an open draft as the draft holds them. */
+function withDraftedRules(controller: ControllerInternals, root: ComponentNode): ComponentNode {
+  if (controller.drafts.size === 0) {
+    return root;
+  }
+  const visit = (node: ComponentNode): ComponentNode => {
+    const draft = controller.drafts.get(node.id);
+    const { rules, children, ...own } = node;
+    const held = draft ? draft.rules : rules;
+    return {
+      ...own,
+      ...(held ? { rules: held } : {}),
+      ...(children
+        ? { children: Object.fromEntries(Object.entries(children).map(([slot, group]) => [slot, group.map(visit)])) }
+        : {})
+    };
+  };
+  return visit(root);
+}
+
+/** An unowned read of the form's ({@link unownedReads}) in words, each component by its label, else its id. */
+export function unownedReadMessage(controller: ControllerInternals, read: UnownedRead): string {
+  const tree = controller.editor.componentTree();
+  return unownedReadText(
+    controller.editor.snapshot(),
+    read,
+    (id) => {
+      const node = tree.find(id);
+      return (node && componentName(node, { keys: ["label", "title"] })) ?? id;
+    },
+    controller.builderWords().options()
+  );
+}
+
+/**
+ * The note under a calculation or a default that reads a value no component stores: the form does
+ * not open with it. A note, not a problem: the rule may have been left behind by a move, and
+ * must not hold back a Save of anything else about the component. It carries no code: a reader that
+ * lists the definition check's findings beside the notes has no other word of this one.
+ */
+export function unownedReadNotes(
+  controller: ControllerInternals,
+  edited: ComponentNode,
+  componentId: string
+): BuilderNote[] {
+  const rules = asRecord(edited.rules);
+  if ((rules.value ?? rules.defaultValue ?? undefined) === undefined) {
+    return [];
+  }
+  return unownedReads(controller)
+    .filter((read) => read.componentId === componentId)
+    .map((read) => ({
+      target: `rules:${read.key}`,
+      message: unownedReadMessage(controller, read),
+      severity: "error" as const
+    }));
 }
 
 /** How many components of the committed tree carry `componentId` (counted once per revision). */
@@ -495,6 +600,7 @@ export function notesOf(controller: ControllerInternals, componentId: string | u
     ...unwordedErrorNotes(controller, edited, tree, componentId),
     ...tabLabelNotes(controller, edited),
     ...invertedLimitNotes(edited),
+    ...unownedReadNotes(controller, edited, componentId),
     ...openChoiceNotes(controller, edited),
     ...(controller.drawingSource !== undefined ? controller.drawingNotes(controller.composeInspectorModel(edited)) : [])
   ];

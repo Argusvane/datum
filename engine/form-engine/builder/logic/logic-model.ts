@@ -25,7 +25,12 @@ import { isEvaluableExpression, isScopedExpressionPath } from "../../core/expres
 import { kernelParseFormula } from "../../core/expressions/formula.js";
 import type { FormulaFunctionSignature } from "../../core/expressions/formula-types.js";
 import { formulaFunctionSignatures } from "../../core/expressions/function-table.js";
-import { kernelEngineKind, kernelKindBase } from "../../core/schema/component-kinds.js";
+import {
+  kernelContainerBase,
+  kernelEngineKind,
+  kernelIsAnswerBase,
+  kernelKindBase
+} from "../../core/schema/component-kinds.js";
 import { readInlineOptions, type InlineOption } from "../../core/schema/inline-options.js";
 import {
   JOURNEY_END,
@@ -45,8 +50,17 @@ import {
   type TextSources
 } from "../../core/localization/translations.js";
 import type { HiddenValueBehavior } from "../../core/state/effective-state.js";
-import { buildComponentIdsByPath, buildDataPaths, collectionPathOf, holdsData } from "../../core/tree/data-scope.js";
+import {
+  buildComponentIdsByPath,
+  buildDataPaths,
+  collectionPathOf,
+  holdsData,
+  isDataScopeContainer,
+  isGroupNode
+} from "../../core/tree/data-scope.js";
+import { extractDependencies } from "../../core/rules/dependencies/dependency-extractor.js";
 import { kernelExprReadsClock, kernelExprReadsHost } from "../../core/rules/evaluator/evaluator.js";
+import { feelName } from "../formula/feel-functions.js";
 import { printFormula, printFormulaTokens } from "../formula/feel-print.js";
 import { ruleExpression, ruleRun, ruleText } from "../property-editor/rule-source.js";
 import { DATA_GRID_ROW_BOUND_DESCRIPTORS, RULE_DESCRIPTORS } from "../property-editor/rules-model.js";
@@ -68,14 +82,13 @@ import type {
   LogicRuleKind,
   LogicToken
 } from "./logic-types.js";
+import { leadingId, rowFieldsOf, unownedReadText, unownedReadsOf, type RowField } from "./unowned-reads.js";
 import { isRecord } from "../../core/util/values.js";
 import { componentName } from "../component-name.js";
 import { collectNodes } from "../../core/tree/walk.js";
-import { kernelComponentTreeFault, kernelRuleRunsOn } from "../../core/expressions/compile.js";
+import { kernelRuleRunsOn } from "../../core/expressions/compile.js";
 import { calculationGraph } from "../../core/rules/dependencies/calculation-graph.js";
 import { kernelRowFields } from "../../validation/wasm/kernel/field-constraints.js";
-import { kernelUnownedRuleReads } from "../../validation/wasm/kernel/rules.js";
-import { normalizeDataGrids } from "../../core/schema/data-grid.js";
 
 export interface LogicModelOptions {
   /** Supplies the journeys and PDF layouts, listed read-only. Absent: the form's rules alone. */
@@ -261,6 +274,8 @@ interface WordContext {
   signatures: FormulaFunctionSignature[];
   /** The definition's `kinds` map, so a custom type reads as the engine type it stands for. */
   kinds: unknown;
+  /** The fields that sit in a section's rows, worked out when first asked for. */
+  rowFields: () => ReadonlyMap<string, RowField>;
 }
 
 /** A definition text as the Logic workspace names things by: the string in the form's default language. */
@@ -320,6 +335,7 @@ function createWordContext(
     return componentId === root.id ? builderText("logic.group.form", undefined, text) : componentId;
   };
   const signatures = options.signatures !== undefined ? [...options.signatures] : formulaFunctionSignatures();
+  let rowFields: ReadonlyMap<string, RowField> | undefined;
   return {
     index,
     locale,
@@ -328,7 +344,8 @@ function createWordContext(
     labelOf,
     authoredKinds: options.authoredKinds,
     signatures,
-    kinds: options.definition?.kinds
+    kinds: options.definition?.kinds,
+    rowFields: () => (rowFields ??= rowFieldsOf(root))
   };
 }
 
@@ -1641,22 +1658,17 @@ const CALCULATION_RULE_KEYS: readonly string[] = ["value", "defaultValue"];
 /**
  * Calculations and defaults that read a value no component stores, which the form is refused
  * for when it is opened (and the server refuses as `rule.readsUnownedKey`). Read through the
- * runtime's own check (`kernelUnownedRuleReads`), over the rules as this model parses them, so
+ * runtime's own check ({@link unownedReadsOf}), over the rules as this model parses them, so
  * a rule is named here exactly when the form would not open. One finding per rule, naming the
  * first such read; {@link missingReads} leaves these rules to it.
  */
 function unownedCalculationReads(rules: LogicRule[], context: WordContext): LogicDiagnostic[] {
   const byId = new Map(rules.map((rule) => [rule.id, rule]));
-  // A tree no walk survives is refused for that when the form is opened, before this check.
-  if (
-    !rules.some((rule) => rule.source.mode === "form" && CALCULATION_RULE_KEYS.includes(rule.ruleKey)) ||
-    kernelComponentTreeFault(context.index.root) !== undefined
-  ) {
+  if (!rules.some((rule) => rule.source.mode === "form" && CALCULATION_RULE_KEYS.includes(rule.ruleKey))) {
     return [];
   }
   const trees = new Map<unknown, Expression | undefined>();
-  // The tree as the runtime reads it: a data grid with no binding bound at its id.
-  const found = kernelUnownedRuleReads(normalizeDataGrids(context.index.root), (source) => {
+  const found = unownedReadsOf(context.index.root, (source) => {
     if (!trees.has(source)) {
       trees.set(source, ruleExpression(source, context.signatures));
     }
@@ -1671,11 +1683,7 @@ function unownedCalculationReads(rules: LogicRule[], context: WordContext): Logi
       {
         code: "calculation-reads-unowned" as const,
         severity: "error" as const,
-        message: builderText(
-          "logic.diag.readsUnowned",
-          { target: rule.target.label, rule: ruleName(read.key, context), path: read.path },
-          context.text
-        ),
+        message: unownedReadText(context.index.root, read, context.labelOf, context.text),
         ruleIds: [rule.id]
       }
     ];
@@ -1706,6 +1714,109 @@ function missingReads(rules: LogicRule[], context: WordContext, refused: Readonl
     }
   }
   return diagnostics;
+}
+
+/**
+ * Whether a container reached by `ancestor.<id>` may hold an answer of its own to read. The engine's
+ * own containers hold none: a data grid's rows and a scoping container's fields are stored under it,
+ * never at it. A host's own type that holds components as well as an answer may, unless it sits in
+ * a row (the scope reads the form's answers, not the row's).
+ */
+function ancestorMayAnswer(node: ComponentNode, context: WordContext): boolean {
+  const { children: _children, ...alone } = node;
+  if (
+    node === context.index.root ||
+    node.collection !== undefined ||
+    isGroupNode(alone as ComponentNode) ||
+    kernelContainerBase(node.type, context.kinds) !== node.type
+  ) {
+    return false;
+  }
+  for (let at = context.index.parentOf.get(node.id); at !== undefined; at = context.index.parentOf.get(at)) {
+    if (context.index.nodeById.get(at)?.collection !== undefined) {
+      return false;
+    }
+  }
+  return kernelEngineKind(node.type) === undefined || kernelIsAnswerBase(node.type);
+}
+
+/**
+ * Form rules reading `ancestor.` where it never has an answer: the scope reaches the containers the
+ * component sits in, each by its id, and one that stores no answer of its own reads as unanswered,
+ * as does a name that is no container of it. Each read is named once per rule, with what to write
+ * instead when it names a field: a field is read by its id, from inside a row too.
+ */
+function emptyAncestorReads(rules: LogicRule[], context: WordContext): LogicDiagnostic[] {
+  const diagnostics: LogicDiagnostic[] = [];
+  for (const rule of rules) {
+    if (rule.source.mode !== "form" || rule.expression === undefined) {
+      continue;
+    }
+    for (const path of extractDependencies(rule.expression)) {
+      if (!path.startsWith("ancestor.")) {
+        continue;
+      }
+      const rest = path.slice("ancestor.".length);
+      const container = ancestorOf(rule.target.id, leadingId(rest), context);
+      if (container !== undefined && ancestorMayAnswer(container, context)) {
+        continue;
+      }
+      const params = { target: rule.target.label, rule: ruleName(rule.ruleKey, context), path };
+      const instead = readInsteadOfAncestor(rule.target.id, rest, context);
+      diagnostics.push({
+        code: "reads-empty-ancestor",
+        severity: "warning",
+        message:
+          instead === undefined
+            ? builderText("logic.diag.readsAncestor", params, context.text)
+            : builderText("logic.diag.readsAncestorField", { ...params, read: instead }, context.text),
+        ruleIds: [rule.id]
+      });
+    }
+  }
+  return diagnostics;
+}
+
+/** The container of `componentId` whose id is `id`, at any height; `undefined` when none is. */
+function ancestorOf(componentId: string, id: string, context: WordContext): ComponentNode | undefined {
+  for (let at = context.index.parentOf.get(componentId); at !== undefined; at = context.index.parentOf.get(at)) {
+    if (at === id) {
+      return context.index.nodeById.get(at);
+    }
+  }
+  return undefined;
+}
+
+/**
+ * How a rule of `componentId` reads the field an `ancestor.` path meant (`total`, or `city` of
+ * `addr.city`): by its id, or by its key where it is in the same row. `undefined` when the path
+ * names no field, or one in rows the rule is not in.
+ */
+function readInsteadOfAncestor(componentId: string, path: string, context: WordContext): string | undefined {
+  const fields = context.rowFields();
+  let rest = path;
+  for (;;) {
+    const id = leadingId(rest);
+    const node = context.index.nodeById.get(id);
+    if (node === undefined) {
+      return undefined;
+    }
+    const inside = rest.slice(id.length);
+    const holdsOthers =
+      node === context.index.root || isDataScopeContainer(node) || (node.collection !== undefined && inside !== "");
+    if (holdsOthers || !holdsData(node)) {
+      if (!inside.startsWith(".")) {
+        return undefined;
+      }
+      rest = inside.slice(1);
+      continue;
+    }
+    const field = fields.get(id);
+    if (field === undefined) {
+      return feelName(rest);
+    }
+    return fields.get(componentId)?.section === field.section ? feelName(`row.${field.key}${inside}`) : undefined;
+  }
 }
 
 /** Form rules on a step reading an answer given on a later step of the same `steps` container. */
@@ -2110,6 +2221,7 @@ function buildLogicModelIn(context: WordContext, options: LogicModelOptions): Lo
     ...invalidFormulas(rules, sources, context),
     ...(options.renameNotes ? renameUnparsed(rules, sources, options.renameNotes, context) : []),
     ...missingReads(rules, context, new Set(unowned.flatMap((diagnostic) => diagnostic.ruleIds))),
+    ...emptyAncestorReads(rules, context),
     ...laterStepReads(rules, context),
     ...choiceComparedWithNonText(rules, context),
     ...scopeFindings(rules, context)

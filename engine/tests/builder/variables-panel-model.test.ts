@@ -97,13 +97,8 @@ describe("the Variables panel's model", () => {
     expect(refs(model.groups, "collection:items")).toEqual(["row.qty"]);
     expect(refs(model.groups, "collection:lines")).toEqual(["row.sku"]);
     expect(group(model.groups, "collection:items").title).toBe("In Items");
-    expect(refs(model.groups, "scopes")).toEqual([
-      "component",
-      "component.part",
-      "row.key",
-      "ancestor.containerId",
-      "host.key"
-    ]);
+    // `ancestor.` is read too, but in a form's rules it reads only a container that stores an answer: not offered.
+    expect(refs(model.groups, "scopes")).toEqual(["component", "component.part", "row.key", "host.key"]);
     expect(refs(model.groups, "functions:number")).toContain("roundTo(number, scale)");
     // The host names no page: the intro carries no link.
     expect(model.introLink).toBeUndefined();

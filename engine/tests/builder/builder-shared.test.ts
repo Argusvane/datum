@@ -829,7 +829,9 @@ describe("rules tab", () => {
     );
     expect(html).toContain('data-rule="visibleWhen" data-rule-editor-retry>Retry</button>');
     // The form's words at the top, the Variables panel named.
-    expect(html).toContain("<code>row.</code>");
+    expect(html).toContain(
+      "reference a field by its id, or use a <code>row.</code> or <code>host.</code> prefix; the strip&#39;s Variables panel lists them."
+    );
     expect(rulesTabMarkup({ states: [], openRules: new Set(), errors: new Map() })).not.toContain("Open in Logic");
   });
 

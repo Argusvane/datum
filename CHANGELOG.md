@@ -42,6 +42,12 @@ release across npm, Maven Central and PyPI. 0.1.0, 0.2.0, 0.3.0, 0.4.0 and 0.5.0
 - Builder: in a builder at least 1,280 px wide, selecting and editing in the Data, Logic, Languages and Print workspaces
   is quicker on a large form. The canvas and the properties panel behind them are drawn when you go back to the form, not
   at every change, so going back takes a little longer when something changed there.
+- Builder: the formula box, the Variables panel and the line at the top of the Logic tab no longer offer `ancestor.` for
+  a form's rules, and the formula guides no longer teach it: from inside a grid, a field outside it is read by its id
+  alone. `ancestor.` still works where it did: in a PDF layout's nested repeats, and for a container type of your own
+  that stores an answer. The builder text `variables.scope.ancestor` is gone, and `rules.note` no longer uses its
+  `{ancestor}` slot, which a translation may keep.
+- Builder: Logic warns when a rule reads `ancestor.` something that never has an answer, and says what to write instead.
 
 ### Removed
 
@@ -54,6 +60,15 @@ release across npm, Maven Central and PyPI. 0.1.0, 0.2.0, 0.3.0, 0.4.0 and 0.5.0
 
 ### Fixed
 
+- Builder: moving a field into a data grid or a repeating section, by dragging, by Move to… or with the assistant,
+  keeps the formulas in that grid that read it working: `rate` becomes `row.rate`, in the same undo step. They kept the
+  old name, and the form could not be opened.
+- Builder: when a field moves into a grid and a calculation or a default outside the grid reads it, the builder says so
+  over the canvas, on the component with the rule and in Logic, with what to write instead. The form cannot open with
+  such a rule. Only Logic said anything, and it said that no field stored the value. The assistant's `check_form` lists
+  such a rule too; it called the form clean.
+- Builder: duplicating a group that holds a grid and its total gives a copy that adds up its own rows. The copy's
+  `pluck` named the original's column, so its total was always 0.
 - Builder: Move to… no longer leaves the page unresponsive when you change workspace while it loads for the first
   time. It now opens only if the canvas is still on screen, and not over a question that came up meanwhile.
 - Builder: the "?" beside a setting on the Print workspace's card has an edge in forced colours (Windows High

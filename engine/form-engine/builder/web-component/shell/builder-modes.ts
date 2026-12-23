@@ -152,8 +152,8 @@ export interface BuilderModeRules {
    */
   formulaFields?(nodeId: string): FormulaField[];
   /**
-   * The line at the top of the tab, in place of the form's (which offers `row.`, `ancestor.` and
-   * `host.` paths). A function is asked on every paint for the node being edited, so a line that
+   * The line at the top of the tab, in place of the form's (which offers `row.` and `host.`
+   * paths). A function is asked on every paint for the node being edited, so a line that
    * says where the document stands among the others (a PDF layout's place in the order)
    * stays current; `undefined` from it keeps the form's line.
    */

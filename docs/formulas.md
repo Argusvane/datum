@@ -135,9 +135,20 @@ Components in a repeating section (a data grid's rows are one, ADR 0153) are rea
 | Prefix | Reads |
 |---|---|
 | `row.amount` | A sibling in the same entry of the repeating section: in a rule or a calculation on a cell, the entry that cell sits in (see "Rules inside a row"). Not read in a grid's `rules.minRows` / `rules.maxRows`: the bound belongs to the whole grid, so a `row.` read there is the warning `rule.unsupportedScope`. |
-| `ancestor.total` | A field outside the current section, from inside it. |
 | `host.region` | A value the host page supplies, not an answer (`host.` reads are never replayed on a server that was not given them). |
 | `component` (or `component.x`) | The component being evaluated. |
+
+A field outside the section needs no prefix from inside it: `total` reads the form's `total` in every
+entry. The other way round there is no one answer to read: outside the section, a field of its
+entries is read as a column, `pluck(items, "amount")`, and a calculation or a default that names it by
+its id is refused with the form (`rule.readsUnownedKey`).
+
+`ancestor.` is read too. In a PDF layout's expressions, inside nested repeats, `ancestor.orders.ref` is
+a key of the enclosing entry, by its collection path (`docs/pdf-rendering.md`). In a form's rules
+`ancestor.<id>` is the answer of a container the component sits in, and Datum's own containers store
+none: only a host's container type that holds an answer of its own, outside every repeating section,
+gives it one. So the formula box and the Variables panel do not offer it in a form's rules, and the
+Logic list warns of a read that never has an answer (`reads-empty-ancestor`).
 
 A **repeating section** or a **data grid** named by its id is the list of its entries, in order:
 each entry an object of its answers keyed as the entry stores them (`amount`, or `address.city`
@@ -890,7 +901,7 @@ sentence rather than code.
   shows only when the host sets `formulaReferenceHref`.
 - **Suggestions while typing.** Fields first (the label and the id, matched on either), then
   functions with their argument names, then keywords. After a choice field and `=`, `!=` or
-  `in (` come its options. The scoped paths (`row.`, `ancestor.`, `host.`, `component`) are
+  `in (` come its options. The scoped paths (`row.`, `host.`, `component`) are
   offered when the host allows them.
 - **Problems.** A formula that does not parse is underlined at its span with the message under the
   box, worded from the builder's catalog; a path that names nothing the form stores gets its own

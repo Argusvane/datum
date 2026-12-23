@@ -180,7 +180,6 @@ const SHELL_EN = {
   "variables.scope.part.note": "when the value is an object",
   "variables.scope.row": "A field of the current entry, by its key within the entry",
   "variables.scope.row.note": "inside a repeating section",
-  "variables.scope.ancestor": "The value of a container this component is inside",
   "variables.scope.host": "A value the host passes in",
   "variables.group.fields": "Fields",
   "variables.group.scopes": "Scopes",
@@ -579,6 +578,9 @@ const EN = {
   "controller.printFooterEnd": "Print footer, end",
   "controller.idInvalid": "Invalid ID.",
   "controller.notAllowed": "Component not allowed here.",
+  // After the first calculation a move left unable to open the form, on the canvas.
+  "controller.moreUnread.one": "{count} more rule has the same problem.",
+  "controller.moreUnread.other": "{count} more rules have the same problem.",
   "controller.notAllowedMany": "Components not allowed here.",
   "controller.renameFailed": "Unable to rename this component.",
   "controller.undoFailed": "This step could not be undone, nor can the ones before it.",
@@ -829,7 +831,7 @@ const EN = {
   "savedAsHelp.answer": "Where this answer is stored in the submitted data.",
   "savedAsHelp.tail": "Submissions, exports and the Data workspace all use this path.",
   "rules.note":
-    "Rules run against the live form. Every rule is a formula: reference a field by its id, or use a {row} / {ancestor} / {host} prefix; the strip's Variables panel lists them.",
+    "Rules run against the live form. Every rule is a formula: reference a field by its id, or use a {row} or {host} prefix; the strip's Variables panel lists them.",
   "rules.runsValue": "Runs: {scope}",
   "rules.off": "Off",
   "rules.formula": "Formula",
@@ -977,6 +979,15 @@ const EN = {
   "panel.json.problem": "Line {line}, column {column}: {message}",
   "panel.problem.json": "JSON",
   "panel.problem.rules": "Rules · {label}",
+  // A calculation or a default that reads a value no field stores: the note under the rule, and the Logic list's.
+  "logic.diag.readsUnowned":
+    "{target}'s {rule} reads {path}, which no field in the form stores, so the form cannot open. Read it from the host (host.) or add a field for it.",
+  "logic.diag.readsRows":
+    "{target}'s {rule} reads {field}, but every row of {section} has its own {field}, so the form cannot open. Read them all with {column}, for example inside sum(), or move {field} out of {section}.",
+  "logic.diag.readsOwnRow":
+    "{target}'s {rule} reads {field}, which is in the same row, by its id, so the form cannot open. Write {read} instead.",
+  "logic.ruleName.value": "calculation",
+  "logic.ruleName.defaultValue": "default value",
   "rules.note.browserOnly":
     "Checked only in the browser: a server checking the submission has no {path}, so it does not hold this component to the rule.",
   "rules.note.neverWorked":

@@ -73,13 +73,14 @@ startDate in [@"2026-01-01"..@"2026-12-31"]
 
 A bare name reads a field by its id: `quantity`, or `address.city` for a part of an address field's answer. A data key changes only where the answer is stored, so a field with the id `billing_street` stored at `billing.street` is still `billing_street` in a formula. A name that is not a plain identifier goes in backticks: `` `first name` ``. A hyphen inside a name belongs to it, so write `price - discount` with spaces to subtract.
 
-Inside a data grid row, three prefixes reach beyond the field itself:
+Inside a data grid row, two prefixes reach beyond the field itself:
 
 | Prefix | Reads |
 |---|---|
 | `row.amount` | A sibling in the same row. |
-| `ancestor.total` | A field outside the grid, from inside it. |
 | `host.region` | A value the host supplies, not an answer (see [Values from the host](#values-from-the-host)). |
+
+A field outside the grid needs no prefix from inside it: write its id, `total`, as anywhere else in the form. It works one way only: a field in the grid has an answer in every row, so a formula outside the grid reads its whole column with `pluck`, below.
 
 Other ways to read a row:
 

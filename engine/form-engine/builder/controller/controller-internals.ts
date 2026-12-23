@@ -42,6 +42,7 @@ export interface ControllerInternals {
   emitChange: BuilderController["emitChange"];
   executeJoining: BuilderController["executeJoining"];
   failedStepError: BuilderController["failedStepError"];
+  readonly formulaSignaturesSource: BuilderController["formulaSignaturesSource"];
   getProperty: BuilderController["getProperty"];
   hasPendingChanges: BuilderController["hasPendingChanges"];
   heldAction: BuilderController["heldAction"];
@@ -62,6 +63,7 @@ export interface ControllerInternals {
   localizationValue: BuilderController["localizationValue"];
   markLocalesSaved: BuilderController["markLocalesSaved"];
   move: BuilderController["move"];
+  moveWarning: BuilderController["moveWarning"];
   newNodeForType: BuilderController["newNodeForType"];
   openRename: BuilderController["openRename"];
   readonly outsideDocuments: BuilderController["outsideDocuments"];

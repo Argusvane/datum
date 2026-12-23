@@ -6,7 +6,7 @@
  * editor tests stub them, since CodeMirror asks for both once it has a caret to place.
  */
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
-import { CompletionContext } from "@codemirror/autocomplete";
+import { CompletionContext, currentCompletions, startCompletion } from "@codemirror/autocomplete";
 import { EditorState } from "@codemirror/state";
 import { EditorView } from "@codemirror/view";
 
@@ -295,6 +295,20 @@ describe("the formula editor", () => {
       expect(typeof power.apply).toBe("function");
       expect(result.labels).toContain("between");
       // The list is filtered by CodeMirror's matcher as the author types; the raw source holds every item.
+    });
+
+    it("offers row., host. and component where the host names no scopes, and takes a typed ancestor. as read", async () => {
+      const editor = mount({ text: "" });
+      const view = EditorView.findFromDOM(editor.dom.querySelector<HTMLElement>(".cm-editor")!)!;
+      editor.focus();
+      startCompletion(view);
+      await vi.waitFor(() => expect(currentCompletions(view.state).length).toBeGreaterThan(0));
+      const scopes = currentCompletions(view.state)
+        .filter((option) => option.type === "scope")
+        .map((option) => option.label);
+      expect(scopes.sort()).toEqual(["component", "host.", "row."]);
+      editor.setText("ancestor.wrap = 1");
+      expect(editor.getState().problems).toEqual([]);
     });
 
     it("offers a choice field's options as quoted strings after = and inside in (…)", () => {

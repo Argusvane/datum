@@ -99,6 +99,13 @@ mirroring of a row write into its collection.
     conditions follow the new path, all in the same undo step as the edit. Undo puts the key and
     every reader back together.
 
+    A move is followed the same way. A field that goes into a repeating section or a data grid is
+    read by its key in the rules of that row (`rate` becomes `row.rate`), and one that leaves every
+    row by its place on the form in the rules it left. A calculation or a default outside the
+    section cannot follow a field into it, since it names no one row: the move stands, the canvas
+    says the form no longer opens with that rule, and Logic and the rule's own component say what to
+    write instead.
+
     An Apply that changes a field's id and its data key together makes one history entry. Rules
     inside a repeating section follow the moved data key (the path the answer now has), never the
     id, and the change reports the rename and, for the moves the new id alone does not explain,
