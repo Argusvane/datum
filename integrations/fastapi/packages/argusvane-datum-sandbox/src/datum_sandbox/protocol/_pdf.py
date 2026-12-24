@@ -620,7 +620,7 @@ class PdfKernelService:
         """Prove the program answers for `PDF_ABI_MIN`, once per program SHA-256; a refusal is never remembered.
 
         Raises `ProgramUnavailableError` (with the rebuild hint) when the reply is not a `capabilities` answer or its
-        ABI is older than the floor or of another major; and `SandboxError` (`BUSY`, `INTERRUPTED`) or
+        ABI is older than the floor or of another major; and `SandboxError` (`BUSY`, `INTERRUPTED`),
         `StrayBoundError` or `SandboxForkedError` when the probe could not run at all.
         """
         if os.getpid() != self._pid:  # every run passes here first, before the probe takes its lock

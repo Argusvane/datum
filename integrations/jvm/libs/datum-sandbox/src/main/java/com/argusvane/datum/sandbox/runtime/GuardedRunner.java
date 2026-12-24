@@ -297,8 +297,7 @@ final class GuardedRunner implements ProgramRunner {
             }
             throw new ProgramUnavailableException("The runtime failed: " + cause, cause);
         } catch (CancellationException e) {
-            // Cancelled at shutdown: nothing was judged. The caller's slot is held until the guest ends, or it counts
-            // as
+            // Cancelled at shutdown: nothing was judged. The caller holds its slot until the guest ends or counts as
             // stuck, so a start after the stop never runs more guests than there are slots.
             task.abandon(stopGrace);
             return interrupted();

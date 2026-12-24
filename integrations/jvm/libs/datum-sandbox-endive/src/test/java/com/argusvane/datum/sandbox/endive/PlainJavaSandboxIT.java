@@ -72,6 +72,13 @@ class PlainJavaSandboxIT {
             assertThat(sandbox.explain().toString())
                     .startsWith("Datum sandbox settings:")
                     .contains("datum.runtime.engine = endive (default)");
+
+            // The same engine again after a stop: a restart makes no new one.
+            sandbox.stop();
+            assertThat(sandbox.status().isUp()).isFalse();
+            sandbox.start();
+            assertThat(blocking(sandbox.sandbox().validate(context(form, BAD), List.of(), false)))
+                    .containsExactly("required@name");
         }
 
         assertThat(liveDatumThreads())

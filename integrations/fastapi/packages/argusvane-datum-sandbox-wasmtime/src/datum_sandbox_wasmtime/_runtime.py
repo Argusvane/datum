@@ -227,7 +227,7 @@ class WasmtimeGuestRuntime:
     """
 
     _built_in: ClassVar[int | None] = None
-    """The process that built the first runtime, inherited by the ones forked from it."""
+    """The process that last made an engine, inherited by the ones forked from it."""
 
     def __init__(
         self,
@@ -241,7 +241,6 @@ class WasmtimeGuestRuntime:
         """Verify and compile the guest, check the reservation with a throwaway store, start the clock and pools."""
         if WasmtimeGuestRuntime._built_in not in {None, os.getpid()}:
             raise EngineForkedError
-        WasmtimeGuestRuntime._built_in = os.getpid()
         self._settings = settings or EngineSettings()
         began = time.perf_counter()
         # The location the application gave this class wins; else the one the limits carry (datum.runtime.qjs_*).
@@ -257,6 +256,7 @@ class WasmtimeGuestRuntime:
         config.memory_reservation = reserved
         config.memory_reservation_for_growth = growth
         self._guard = _guarded(qjs, allow_unguarded=limits.allow_unguarded_stack)
+        WasmtimeGuestRuntime._built_in = os.getpid()
         self._engine = wasmtime.Engine(config)
         self._module = wasmtime.Module(self._engine, qjs.data if self._guard is None else self._guard.module)
         compiled = time.perf_counter()
