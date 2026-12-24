@@ -92,8 +92,8 @@ public final class JdkTsaTransport implements TsaTransport {
             }
             throw TsaTransportException.failed(cause);
         } catch (IllegalArgumentException e) {
-            // A header value the JDK refuses (a credential with a line break, say): no request was sent.
-            throw new TsaTransportException(0, "the request could not be made: " + e.getMessage(), e);
+            // A header value the JDK refuses (one with a line break, say): no request was sent.
+            throw TsaTransportException.failed(e);
         } catch (InterruptedException e) {
             if (exchange != null) {
                 exchange.cancel(true);

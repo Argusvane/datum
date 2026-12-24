@@ -138,4 +138,30 @@ class TsaTransportTest {
                 .hasMessageContaining("one.two")
                 .hasMessageContaining("object identifier");
     }
+
+    /** The JDK quotes a header value it refuses, which may be a credential: neither the message nor a cause repeats it. */
+    @Test
+    void aHeaderTheJdkRefusesIsNotRepeated() {
+        assertThatThrownBy(() -> new JdkTsaTransport()
+                        .post(
+                                URI.create("http://127.0.0.1:9/tsa"),
+                                new byte[] {1},
+                                Map.of("Authorization", "Bearer made-up-token\n"),
+                                Duration.ofSeconds(1)))
+                .isInstanceOf(TsaTransportException.class)
+                .hasMessage("the request could not be made (IllegalArgumentException)")
+                .hasNoCause();
+    }
+
+    /** The same behind another failure, as an HTTP client that wraps its own errors reports it; any other keeps its words. */
+    @Test
+    void aFailureNamesAnIllegalArgumentByItsClassOnly() {
+        TsaTransportException refused = TsaTransportException.failed(
+                new IllegalStateException("made-up-token", new IllegalArgumentException("made-up-token")));
+        assertThat(refused).hasMessageNotContaining("made-up").hasNoCause();
+        java.io.IOException down = new java.io.IOException("Connection refused");
+        assertThat(TsaTransportException.failed(down))
+                .hasMessage("Connection refused")
+                .hasCause(down);
+    }
 }

@@ -3,8 +3,10 @@ package com.argusvane.datum.timestamp;
 import com.argusvane.datum.timestamp.transport.JdkTsaTransport;
 import com.argusvane.datum.timestamp.transport.TsaTransport;
 import com.argusvane.datum.timestamp.transport.TsaTransportException;
+import java.net.InetAddress;
 import java.net.URI;
 import java.net.URISyntaxException;
+import java.net.UnknownHostException;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.ArrayList;
@@ -38,7 +40,8 @@ import org.bouncycastle.asn1.tsp.TimeStampResp;
  * timeout; a host supplies its own client through {@code JdkTsaTransport(HttpClient)} or its own transport (the Spring
  * binding's rides {@code RestClient.Builder}). Credentials, when the server asks for them: a bearer token or HTTP
  * Basic, sent only to the URL named. User-info in the URL ({@code https://user:password@host/}) is not used and not kept:
- * it reaches no transport, no message and no log.
+ * it reaches no transport, no message and no log. Credentials over plain http are refused unless the server is on this
+ * machine (localhost, 127.0.0.0/8 or ::1): anyone on the way could read them.
  */
 public final class TimestampClient implements Timestamper {
 
@@ -54,8 +57,13 @@ public final class TimestampClient implements Timestamper {
 
     /** {@code Authorization: Bearer <token>}. */
     public record Bearer(String token) implements Credentials {
+        /** @throws IllegalArgumentException when the token holds anything but printable ASCII; the message never quotes it */
         public Bearer {
             Objects.requireNonNull(token, "token");
+            if (!token.chars().allMatch(c -> c >= ' ' && c <= '~')) {
+                throw new IllegalArgumentException("The timestamp server's bearer token holds a line break or another "
+                        + "character that is not printable ASCII, which a header cannot carry.");
+            }
         }
 
         @Override
@@ -105,7 +113,8 @@ public final class TimestampClient implements Timestamper {
      * @param url the timestamp server: an absolute http or https URL with a host
      * @param timeout how long a whole request may take, a second at least ({@code null}: 10 seconds)
      * @param credentials how to authenticate, or {@code null}
-     * @throws IllegalArgumentException when the URL is not one the client can post to
+     * @throws IllegalArgumentException when the URL is not one the client can post to, or credentials are given for a plain
+     *     http URL whose host is not this machine
      */
     public TimestampClient(URI url, Duration timeout, Credentials credentials) {
         this(url, timeout, credentials, new JdkTsaTransport());
@@ -117,7 +126,8 @@ public final class TimestampClient implements Timestamper {
      * @param credentials how to authenticate, or {@code null}
      * @param transport what carries the request: {@link JdkTsaTransport} over the host's own {@code HttpClient}, or a
      *     host's own
-     * @throws IllegalArgumentException when the URL is not one the client can post to
+     * @throws IllegalArgumentException when the URL is not one the client can post to, or credentials are given for a plain
+     *     http URL whose host is not this machine
      */
     public TimestampClient(URI url, Duration timeout, Credentials credentials, TsaTransport transport) {
         this(url, timeout, credentials, transport, null);
@@ -126,7 +136,8 @@ public final class TimestampClient implements Timestamper {
     /**
      * @param policy the {@code reqPolicy} every request carries, dotted (a server that issues under several policies picks by
      *     it, and refuses another with unacceptedPolicy); {@code null} or blank asks for none, the server's own
-     * @throws IllegalArgumentException when the URL is not one the client can post to or the policy is not an object identifier
+     * @throws IllegalArgumentException when the URL is not one the client can post to, credentials are given for a
+     *     plain http URL whose host is not this machine, or the policy is not an object identifier
      */
     public TimestampClient(URI url, Duration timeout, Credentials credentials, TsaTransport transport, String policy) {
         Objects.requireNonNull(url, "url");
@@ -136,6 +147,12 @@ public final class TimestampClient implements Timestamper {
                 || url.getHost().isEmpty()) {
             throw new IllegalArgumentException("The timestamp server URL " + withoutUserInfo(url.toString())
                     + " is not an http or https URL with a host.");
+        }
+        if (credentials != null && scheme.equals("http") && !loopback(url.getHost())) {
+            throw new IllegalArgumentException("The timestamp server URL " + withoutUserInfo(url.toString())
+                    + " is plain http to another machine, so "
+                    + "the credentials set for it would cross the network unprotected: use an https URL, or "
+                    + "remove the credentials.");
         }
         this.url = url.getRawUserInfo() == null ? url : URI.create(withoutUserInfo(url.toString()));
         Duration chosen =
@@ -149,6 +166,22 @@ public final class TimestampClient implements Timestamper {
                     "The requested timestamp policy " + asked + " is not an object identifier.");
         }
         this.policy = asked;
+    }
+
+    private static final Pattern LOOPBACK_IPV4 = Pattern.compile("127(\\.\\d{1,3}){3}");
+
+    /** Whether a URL's host is {@code localhost} or a loopback address (127.0.0.0/8, ::1); no name is resolved. */
+    private static boolean loopback(String host) {
+        if (host.startsWith("[")) {
+            try {
+                // An address between brackets is parsed, never looked up.
+                return InetAddress.getByName(host).isLoopbackAddress();
+            } catch (UnknownHostException e) {
+                return false;
+            }
+        }
+        String name = host.endsWith(".") ? host.substring(0, host.length() - 1) : host;
+        return name.equalsIgnoreCase("localhost") || LOOPBACK_IPV4.matcher(name).matches();
     }
 
     private static final Pattern SCHEME = Pattern.compile("[A-Za-z][A-Za-z0-9+.-]*://");
