@@ -769,7 +769,6 @@ export class DataModelImporter {
     }
     const model = read.model;
     const options = dataModelGenerateOptions(controller, this.words);
-    const classify = dataModelClassifier(controller);
     let skipped: SkippedPlace[] = [];
     const finish = (result: InsertComponentsResult): void => {
       this.heldBuild = undefined;
@@ -811,7 +810,10 @@ export class DataModelImporter {
       ran = controller.requestInsertComponents(
         () => {
           const committed = controller.snapshot();
-          const formModel = dataModelFromForm(committed, { locale: controller.currentLocale(), classify });
+          const formModel = dataModelFromForm(committed, {
+            locale: controller.currentLocale(),
+            classify: dataModelClassifier(controller)
+          });
           const plan = planAddMissing(
             committed,
             formModel,

@@ -33,13 +33,8 @@ import { BuilderControllerElement } from "../web-component/controller-element.js
 import { defaultHiddenValueBehaviorFor, type HiddenValueBehavior } from "../../core/state/effective-state.js";
 import type { FormDefinition } from "../../core/schema/types.js";
 import { DATA_KEY_PROPERTY } from "../../core/tree/data-scope.js";
-import {
-  dataModelExample,
-  dataModelFromForm,
-  dataModelToJsonSchema,
-  indexDataModel,
-  type DataModelNode
-} from "../data-model/index.js";
+import { dataModelExample, dataModelToJsonSchema, indexDataModel, type DataModelNode } from "../data-model/index.js";
+import { dataModelClassifier, formDataModel } from "./data-model-plan.js";
 import { buildSchemaTable, filterSchemaRows, type SchemaRow, type SchemaTable } from "./schema-rows.js";
 import {
   DATA_MODEL_IMPORT_FOCUS_KEYS,
@@ -316,6 +311,7 @@ export class DatumBuilderDataElement extends BuilderControllerElement {
     this.table = buildSchemaTable(controller.previewSnapshot(), {
       locale,
       words: this.words,
+      classify: dataModelClassifier(controller),
       ...(definition ? { definition } : {})
     });
     const known =
@@ -465,10 +461,7 @@ export class DatumBuilderDataElement extends BuilderControllerElement {
     const controller = this.ctrl!;
     // The journeys say which answers a path may pass over, and so are not always required.
     const journeys = this.definitionSource?.()?.journey?.journeys;
-    const model = dataModelFromForm(controller.previewSnapshot(), {
-      locale: controller.currentLocale(),
-      ...(journeys ? { journeys } : {})
-    });
+    const model = formDataModel(controller, journeys);
     return this.view === "schema" ? dataModelToJsonSchema(model) : dataModelExample(model);
   }
 
@@ -537,10 +530,7 @@ export class DatumBuilderDataElement extends BuilderControllerElement {
 
   /** What the server checks of the answer when the form is sent, in words (the fold's rules). */
   private checksText(row: SchemaRow): string {
-    const model = dataModelFromForm(this.ctrl!.previewSnapshot(), {
-      locale: this.ctrl!.currentLocale()
-    });
-    const node: DataModelNode | undefined = indexDataModel(model).get(row.path);
+    const node: DataModelNode | undefined = indexDataModel(formDataModel(this.ctrl!)).get(row.path);
     const parts: string[] = [];
     if (row.required === "yes") {
       parts.push(this.t("data.checks.required"));

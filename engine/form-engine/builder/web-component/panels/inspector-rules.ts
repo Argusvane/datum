@@ -483,7 +483,11 @@ function formulaContext(panel: InspectorInternals, nodeId: string | undefined): 
         .map((choice) => ({ path: choice.value, label: choice.label, kind: "other", options: [] }));
     } else {
       const labels = treeViewLabels(controller.treeView());
-      fields = formulaFieldsOf(controller.snapshot(), { labelOf: (componentId) => labels.get(componentId), locale });
+      fields = formulaFieldsOf(controller.snapshot(), {
+        labelOf: (componentId) => labels.get(componentId),
+        locale,
+        kinds: controller.definitionKinds(controller.openedKinds?.())
+      });
     }
   }
   const context: FormulaContext = {

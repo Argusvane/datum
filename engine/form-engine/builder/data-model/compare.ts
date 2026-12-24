@@ -106,6 +106,10 @@ export function compareDataModels(
   const differing = new Set<string>();
 
   const visit = (node: DataModelNode, parentPath: string, depth: number, underNew: boolean): void => {
+    // A checkboxes group's keys are its option values, which need not be data keys (`under 18`,
+    // `65+`): what comes in is matched to them by the name its source gives it.
+    const group = formIndex.get(node.path);
+    const flags = group?.format === "flags" ? group.children : undefined;
     for (const child of childrenOf(node)) {
       if (child.key === "") {
         // A list's entry node: its places are compared, not the entry itself.
@@ -116,7 +120,12 @@ export function compareDataModels(
       seen.add(child.path);
       const inEntry = child.path.includes("[]");
       const fit = mappingFor(child, hasType, inEntry).fit;
-      const formNode = underNew ? undefined : formIndex.get(child.path);
+      let formNode: DataModelNode | undefined;
+      if (!underNew) {
+        formNode = flags
+          ? flags.find((option) => option.key === (child.sourceKey ?? child.key))
+          : formIndex.get(child.path);
+      }
       if (!formNode) {
         entries.push({ path: child.path, status: "new", fit, incoming: child, parentPath, depth });
         visit(child, child.path, depth + 1, true);

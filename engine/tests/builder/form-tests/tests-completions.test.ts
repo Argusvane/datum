@@ -196,6 +196,39 @@ describe("the lists the editor offers", () => {
     expect(fixture.kindOf("nope")).toBeUndefined();
   });
 
+  it("reads a design system's type as the base the definition's kinds map gives it", () => {
+    const root = {
+      id: "form",
+      type: "form",
+      configuration: {},
+      children: {
+        content: [
+          { id: "when", type: "gcds-date", configuration: { label: "When" } },
+          {
+            id: "pick",
+            type: "qc-select",
+            configuration: { label: "Pick", options: [{ value: "on", label: "Ontario" }] }
+          },
+          { id: "stars", type: "x-stars", configuration: { label: "Stars" } }
+        ]
+      }
+    } as unknown as ComponentNode;
+    const lists = createTestsCompletions(
+      () => root,
+      () => ({ ...FORM_TESTS_FIXTURE, root, kinds: { "gcds-date": "date", "qc-select": "select" } }),
+      () => []
+    );
+    expect(lists.kindOf("when")).toBe("date");
+    expect(lists.kindOf("pick")).toBe("choice");
+    expect(lists.optionsOf("pick")).toEqual([{ value: "on", label: "Ontario" }]);
+    expect(lists.kindOf("stars")).toBe("other");
+    // The bare contract carries the same reading, so a list lifted from it agrees.
+    const { fields, pages, journeys, layouts, codes } = lists;
+    const lifted = liftCompletions({ fields, pages, journeys, layouts, codes });
+    expect(lifted.kindOf("when")).toBe("date");
+    expect(lifted.kindOf("pick")).toBe("choice");
+  });
+
   it("reads a tree that changed since the last call", () => {
     let root: ComponentNode = {
       id: "form",

@@ -7,7 +7,8 @@
  * `dataPathOf`. The kind follows the component type the way the data model does
  * (`builder/data-model/from-form.ts`): a checkbox group stores flags, a multiselect a list, a
  * select or radio one choice, a checkbox or toggle a boolean; numbers, dates and text-like
- * types as named; anything else (a file, an address, a repeating section) is `other`, or
+ * types as named, and a design system's type as the engine type the definition's `kinds` map
+ * gives it; anything else (a file, an address, a repeating section) is `other`, or
  * `list` for a repeating section since a formula reads its entries as one.
  */
 import { readInlineOptions } from "../../core/schema/inline-options.js";
@@ -23,6 +24,7 @@ import {
 import { holdsData } from "../../core/tree/data-scope.js";
 import { isRecord } from "../../core/util/values.js";
 import { componentName } from "../component-name.js";
+import { baseTypeOf } from "../../registry/kinds.js";
 
 export type FormulaFieldKind = "boolean" | "choice" | "flags" | "list" | "number" | "date" | "text" | "other";
 
@@ -49,6 +51,8 @@ export interface FormulaFieldsOptions {
   translations?: FormTranslations | undefined;
   /** The host's translation catalog, over the form's translations. */
   translationCatalog?: TranslationCatalog | undefined;
+  /** The definition's `kinds` map: a type it gives a base is of that base's kind. Absent: a type is read by its own name. */
+  kinds?: Readonly<Record<string, string>> | undefined;
 }
 
 const KIND_BY_TYPE: Readonly<Record<string, FormulaFieldKind>> = {
@@ -109,7 +113,8 @@ export function formulaFieldsOf(root: ComponentNode, options: FormulaFieldsOptio
       given !== undefined && given !== ""
         ? given
         : (componentName(node, { keys: ["label", "title"], locale, sources }) ?? node.id);
-    const kind: FormulaFieldKind = node.collection !== undefined ? "list" : formulaFieldKind(node.type);
+    const kind: FormulaFieldKind =
+      node.collection !== undefined ? "list" : formulaFieldKind(baseTypeOf(node.type, options.kinds));
     const optionsList =
       kind === "choice" || kind === "flags" || kind === "list"
         ? readInlineOptions(node.configuration).map((option) => ({

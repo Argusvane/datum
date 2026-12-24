@@ -260,7 +260,7 @@ export interface TestsEditorProblem {
 
 /** What the completions offer, read from the form when the list opens (the tree may have changed). */
 export interface TestsCompletions {
-  /** Every field a test may name: its value path (what the language reads), its label and type. */
+  /** Every field a test may name: its value path (what the language reads), its label and the engine type it is read as. */
   fields(): ReadonlyArray<{
     path: string;
     label: string;

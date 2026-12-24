@@ -62,7 +62,8 @@ export class LogicFormReads {
       labelOf: (id) => labels.get(id),
       locale,
       translations: controller.translations(),
-      translationCatalog: controller.translationCatalog()
+      translationCatalog: controller.translationCatalog(),
+      kinds: controller.definitionKinds(controller.openedKinds?.())
     });
     this.fieldsMemo = { stamp, ctrl: controller, locale, fields };
     return fields;

@@ -262,6 +262,19 @@ release across npm, Maven Central and PyPI. 0.1.0, 0.2.0, 0.3.0, 0.4.0 and 0.5.0
   as `set_properties` does. Translations are written with the `languages` tool.
 - Browser assistants: the builder tools' descriptions name the data grid by its type id, `dataGrid`, and
   `list_component_types` with `detail: "full"` answers in pages (`truncated`, `nextOffset`) instead of `too-large`.
+- Builder: Data reads a design system's or a plugin's field as the field it is based on. A GCDS, Ontario or Alberta
+  date and a Quebec select showed as "Value", and had no type, format or choices in the JSON Schema. A component that
+  holds no answer, such as a notice, is no longer listed or exported as one. The formula box, and the test editor's
+  suggestions, offer such a field's options and values too. Forms without such fields read as before.
+- Builder: a form's own JSON Schema or example, read back in Data's import, shows a checkboxes group's options as on the
+  form when a value has a space or a symbol, or is a number ("under 18", "65+", "1"). They were listed as new, and
+  could not be added.
+- Builder: Write a test no longer sets a field the form calculates, which made a test that could only fail. For a rule on
+  a calculated field it writes the answers the calculation reads, for you to fill in; where the
+  calculation reads a grid's rows, it writes only a comment, and you add the row answers. A rule on `row.sku` sets the
+  cell stored as `sku` in its own row; it could set a field outside the grid with that name, or nothing. A calculation in
+  a grid that reads no cell of its row answers one, since an empty row calculates nothing. Where the calculation or a
+  field it reads may be hidden by a show rule, the expected value is left for you to fill in.
 
 ### Security
 

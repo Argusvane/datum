@@ -100,6 +100,8 @@ export interface PdfLayoutConditionContext {
   text?: BuilderTextOptions | undefined;
   /** Which leaves carry no answer (a host's own static components). Absent: the engine's. */
   isValueless?: ((node: ComponentNode) => boolean) | undefined;
+  /** The definition's `kinds` map: the engine type a design system's type is read as. */
+  kinds?: Readonly<Record<string, string>> | undefined;
 }
 
 /** The sources a name is translated from: the definition's map and the host's catalog. */
@@ -160,6 +162,7 @@ export function pdfConditionFormulaFields(context: PdfLayoutConditionContext): F
       const node = index.nodes.get(componentId)?.node;
       return node ? componentLabel(node, context) : undefined;
     },
+    kinds: context.kinds,
     ...(context.locale !== undefined ? { locale: context.locale } : {})
   }).filter((field) => offered.has(field.path));
 }

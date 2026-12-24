@@ -25,6 +25,7 @@ import { DATA_GRID_COMPONENT_TYPE } from "../../core/schema/data-grid.js";
 import type { Journey } from "../../core/schema/journey.js";
 import type { ComponentNode, FormDefinition } from "../../core/schema/types.js";
 import { buildRowKeys, buildValuePaths, collectionPathOf, holdsData } from "../../core/tree/data-scope.js";
+import { withBaseTypes } from "../../registry/kinds.js";
 import { formulaFieldKind, type FormulaFieldKind } from "../formula/formula-fields.js";
 import type { TestsCompletions } from "./tests-model.js";
 import { isRecord } from "../../core/util/values.js";
@@ -73,7 +74,8 @@ function nameOf(node: ComponentNode, locale: string): string {
  * the value path for a field (data keys and data-scoping containers applied), the collection
  * path for a repeating section, and `collection[0].key` for a field inside a section's row.
  * Buttons, static HTML, images and grouping containers claim no data (`holdsData`), so they are
- * not offered.
+ * not offered. A field's `type` is the engine type it is read as: the one the definition's `kinds`
+ * map gives a design system's type, else its own.
  */
 function fieldEntries(root: ComponentNode, locale: string): FieldEntry[] {
   const valuePaths = buildValuePaths(root);
@@ -136,7 +138,7 @@ export function createTestsCompletions(
   hostCodes: () => readonly string[]
 ): TestsCompletionLists {
   const localeOf = (): string => definition()?.localization?.defaultLocale ?? "en";
-  const entriesOf = (): FieldEntry[] => fieldEntries(root(), localeOf());
+  const entriesOf = (): FieldEntry[] => fieldEntries(withBaseTypes(root(), definition()?.kinds), localeOf());
   const entryOf = (path: string): FieldEntry | undefined => entriesOf().find((entry) => entry.path === path);
 
   // Read as the author's file holds it: a journey there may have no `pages` yet.
