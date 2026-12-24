@@ -66,8 +66,8 @@ for the whole reactor, shared with the other hosts. The renderer and the builder
   (`FormsApi`, `SubmissionsApi`, `BuilderApi`, `PdfApi`, `PasskeysApi`, `TsaEndpoint`); the
   servlet MVC and WebFlux classes only move bytes.
 - Seams stand in for what a framework supplies: `DatumEventPublisher` (events without a bus
-  type), `DatumOrdering` (one order for every ordered hook: explicit order first, unordered
-  last, ties by class name), `DatumStartupCheck`, `FormSources.Resolver` (`file:` locations are
+  type), hooks taken as a list already in order (each `*-spring` binding reads the beans in the
+  framework's own order), `DatumStartupCheck`, `FormSources.Resolver` (`file:` locations are
   resolved by the library as `java.nio` globs, class path locations by the binding), a settings
   record per capability onto which the Spring `@ConfigurationProperties` map, and `DatumSandbox`
   as a plain class with a lifecycle wrapper in the binding.

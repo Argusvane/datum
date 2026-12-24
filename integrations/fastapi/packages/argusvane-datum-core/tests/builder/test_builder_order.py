@@ -23,6 +23,8 @@ from builder_support import (
 )
 
 from datum_core.builder import (
+    MAX_COMPONENTS,
+    MAX_OPTIONS,
     CatalogSaved,
     Declined,
     Exists,
@@ -34,6 +36,7 @@ from datum_core.builder import (
     Saved,
     TooLarge,
     Unavailable,
+    read_shape,
 )
 from datum_core.hooks import HookFindings, HookProblem
 from datum_core.stores import catalog_etag
@@ -189,13 +192,38 @@ def test_step_5_more_components_than_the_floor_allows_is_refused_without_the_ker
     assert rig.trail == []
 
 
+def test_step_5_the_component_floor_does_not_count_the_root() -> None:
+    def form(below: int) -> dict[str, Any]:
+        fields = [{"id": f"c{n}", "type": "text", "configuration": {}} for n in range(below)]
+        return {"root": {"id": "root", "type": "form", "children": {"content": fields}}}
+
+    assert read_shape(form(MAX_COMPONENTS)) is None
+    assert codes(read_shape(form(MAX_COMPONENTS + 1))) == ["definition.tooManyComponents"]
+
+
+def test_step_5_more_options_in_all_than_the_floor_allows_is_refused_option_total_too_many() -> None:
+    def form(sizes: list[int]) -> dict[str, Any]:
+        fields = [
+            {
+                "id": f"pick{at}",
+                "type": "select",
+                "configuration": {"options": [{"value": str(n), "label": str(n)} for n in range(size)]},
+            }
+            for at, size in enumerate(sizes)
+        ]
+        return {"root": {"id": "root", "type": "form", "children": {"content": fields}}}
+
+    assert read_shape(form([MAX_OPTIONS] * 25)) is None
+    assert codes(read_shape(form([MAX_OPTIONS] * 25 + [1]))) == ["option.total.tooMany"]
+
+
 def test_step_5_more_options_than_the_floor_allows_is_refused_without_the_kernel() -> None:
     with started_builder() as rig:
         value = definition()
         options = [{"value": str(n), "label": str(n)} for n in range(2001)]
         content_of(value).append({"id": "pick", "type": "select", "configuration": {"options": options}})
         outcome = rig.save(value)
-    assert "option.tooMany" in codes(outcome)
+    assert codes(outcome) == ["option.tooMany"]
     assert rig.trail == []
 
 

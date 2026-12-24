@@ -397,6 +397,59 @@ describe("try_it { action: 'fill' }", () => {
     ]);
   });
 
+  it("reads and writes a design system's date, number and checkbox as their bases, by the kinds map the form saves with", async () => {
+    const mapped = (id: string, type: string): ComponentNode => ({ id, type, configuration: { label: id } });
+    const root: ComponentNode = {
+      id: "root",
+      type: "form",
+      configuration: {},
+      children: {
+        content: [
+          mapped("born", "x-date"),
+          mapped("due", "x-date"),
+          mapped("dogs", "x-number"),
+          mapped("agree", "x-checkbox"),
+          {
+            id: "items",
+            type: "dataGrid",
+            configuration: { label: "Items", minRows: 1, maxRows: 3 },
+            collection: {},
+            children: { content: [mapped("qty", "x-number"), mapped("paid", "x-checkbox")] }
+          }
+        ]
+      }
+    };
+    const page = tryPage({ root, tryIt: { trying: true } });
+    page.controller.openedKinds = () => ({ "x-date": "date", "x-number": "number", "x-checkbox": "checkbox" });
+    const result = okOf<Result>(
+      await tried(page, {
+        action: "fill",
+        answers: { born: "2001-02-03", due: "next week", dogs: "5", agree: "yes", items: [{ qty: "2", paid: "no" }] }
+      })
+    );
+    expect(result.refused).toMatchObject([{ path: "due", code: "invalid-value" }]);
+    expect(page.tryIt.runtime.state().values).toMatchObject({
+      born: "2001-02-03",
+      dogs: 5,
+      agree: true,
+      "items[0].qty": 2,
+      "items[0].paid": false
+    });
+    expect(page.tryIt.runtime.state().values.due).toBeUndefined();
+
+    okOf(await tried(page, { action: "edit_rows", collection: "items", rowAction: "add", values: { qty: "7" } }));
+    expect(page.tryIt.runtime.state().values["items[1].qty"]).toBe(7);
+
+    const read = okOf<Result>(await tried(page, { action: "read" }));
+    expect(read.fields).toMatchObject([
+      { path: "born", type: "x-date", value: "2001-02-03" },
+      { path: "due", type: "x-date" },
+      { path: "dogs", type: "x-number", value: 5 },
+      { path: "agree", type: "x-checkbox", value: true },
+      { path: "items", value: [{ qty: 2, paid: false }, { qty: 7 }] }
+    ]);
+  });
+
   it("neither highlights nor reveals while the person types in a text control, but still announces (recorded reading c)", async () => {
     const page = tryPage({ root: tableRoot(), tryIt: { trying: true }, stub: { focusInTextControl: true } });
     okOf(await tried(page, { action: "fill", answers: { full_name: "Ana" } }));

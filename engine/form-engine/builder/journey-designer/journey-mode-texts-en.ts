@@ -1,7 +1,8 @@
 /**
  * The Journeys mode's English shared by the journey catalog and the mode: the journey's and a
  * page's text boxes (`journey.designer.ui.*`, the labels `JOURNEY_TEXT_FIELDS` names), the Languages
- * grid's rows for a journey (`journey.designer.grid.*`) and the mode's own bar (`journey.mode.*`).
+ * grid's rows for a journey (`journey.designer.grid.*`), and the mode's own bar and its settings'
+ * headings (`journey.mode.*`).
  * `journey-catalog.ts` imports it, so it rides in the catalog's lazy chunk, which the mode, the
  * designer and the Overview already load; none of it is in the builder's first load. Read through
  * this module's `builderText` by `journey-catalog.ts`, `journey-mode-translations.ts`,
@@ -31,6 +32,8 @@ export const JOURNEY_MODE_EN = {
   "journey.designer.grid.journey": "Journey “{name}”",
   "journey.designer.grid.page": "{name} · Step {number} · {title}",
   "journey.designer.grid.reviewRow": "Check answers row: {field}",
+  "journey.mode.settings.label": "Journey",
+  "journey.mode.settings.title": "Journeys",
   "journey.mode.view.group": "What the canvas shows",
   "journey.mode.opensAs.label": "The form opens as",
   "journey.mode.opensAs.whole": "The whole form",

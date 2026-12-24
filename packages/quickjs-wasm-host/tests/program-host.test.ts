@@ -240,7 +240,11 @@ describe("QuickJsProgramHost: the request bound and a poisoned runtime", () => {
   });
 
   it("a host-side stack overflow that still escapes a call (the bound lifted) is a typed error, marks the host poisoned, and dispose does not abort", async () => {
-    const host = await createQuickJsProgramHost({ hardening: false, limits: { maxRequestDepth: 1_000_000 } });
+    // The deadline is not under test: a slow machine must reach the overflow, not the interrupt.
+    const host = await createQuickJsProgramHost({
+      hardening: false,
+      limits: { maxRequestDepth: 1_000_000, maxEvalMs: 30_000 }
+    });
     host.evaluate(buildSandboxProgram(), "sandbox-program");
     const context = JSON.stringify({ formId: "p", values: { name: "DEEP" }, locale: "en", form: FORM }).replace(
       '"DEEP"',

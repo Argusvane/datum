@@ -450,7 +450,15 @@ class JourneyBuilderModeImpl implements JourneyBuilderMode {
       locale: () => this.locale(),
       ways: (nodeId) => this.logic.stepWays(nodeId)
     });
-    this.inspector = { rules: this.rulesTab.rules, settingsLabel: "Journey" };
+    // Both headings are read each time the shell asks: they follow the builder's language.
+    const settingsLabel = (): string => builderText("journey.mode.settings.label", undefined, this.words());
+    const settingsTitle = (): string => builderText("journey.mode.settings.title", undefined, this.words());
+    this.inspector = {
+      rules: this.rulesTab.rules,
+      get settingsLabel(): string {
+        return settingsLabel();
+      }
+    };
 
     // Try it runs the journey on the page; the Journey card leads the panel.
     this.tryIt = {
@@ -487,7 +495,9 @@ class JourneyBuilderModeImpl implements JourneyBuilderMode {
     };
 
     this.formSettings = {
-      title: "Journeys",
+      get title(): string {
+        return settingsTitle();
+      },
       rows: () => this.settingsRows(),
       subscribe: (listener) => this.settingsListeners.add(listener)
     };
@@ -1665,7 +1675,8 @@ class JourneyBuilderModeImpl implements JourneyBuilderMode {
   }
 
   private signatureOfSettings(): string {
-    return JSON.stringify(this.settingsRows().map(({ get, set: _set, ...row }) => ({ ...row, value: get() })));
+    const rows = this.settingsRows().map(({ get, set: _set, ...row }) => ({ ...row, value: get() }));
+    return JSON.stringify([this.formSettings.title, rows]);
   }
 
   /** Tells the shell what moved: the documents, the Form panel's rows, the bar's count. */

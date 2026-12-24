@@ -393,7 +393,7 @@ describe("the definition's kinds in the agent and the PDF", () => {
       optionState: { items: [] },
       value: null
     } as unknown as RenderComponentModel;
-    expect(kindOfNode(model)).toBe("text");
+    expect(kindOfNode(model, undefined)).toBe("text");
     expect(kindOfNode(model, KINDS)).toBe("date");
   });
 

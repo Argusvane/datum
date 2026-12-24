@@ -317,7 +317,7 @@ describe("kinds, options and static writability (agent/answers)", () => {
       const where = `${label(group)} ${JSON.stringify(run.target)}`;
       const model = modelOf(memo, run.target as Target, run.override as Override | undefined);
       expect(model.valuePath, where).toBe(run.path);
-      const kind = kindOf(model);
+      const kind = kindOf(model, undefined);
       const renderer = {
         kindOf: kind,
         writabilityOf: writabilityOf(model, kind),
@@ -327,8 +327,8 @@ describe("kinds, options and static writability (agent/answers)", () => {
       };
       expectSameJson(renderer, run.result, where);
       const shared = {
-        kindOf: kindOfNode(model),
-        writabilityOf: writabilityOf(model, kindOfNode(model)),
+        kindOf: kindOfNode(model, undefined),
+        writabilityOf: writabilityOf(model, kindOfNode(model, undefined)),
         optionsOf: optionsOf(model),
         unfillableStaticKind: unfillableStaticKind(model),
         isNestedCollection: isNestedCollection(model)
@@ -435,7 +435,7 @@ describe("writeGuard (renderer wording) and writabilityOfState (hint-free)", () 
       const stateId = resolved.row !== undefined ? resolved.row.ownerId : resolved.model.id;
       const effective = runtime.effectiveState(stateId) ?? runtime.effectiveState(resolved.model.id);
       const cell = resolved.row !== undefined ? runtime.effectiveState(resolved.model.id) : undefined;
-      const writability = writabilityOfState(resolved.model, kindOfNode(resolved.model), effective, cell);
+      const writability = writabilityOfState(resolved.model, kindOfNode(resolved.model, undefined), effective, cell);
       const refusal = run.result as GoldenRefusal | { $undefined: true };
       if ("code" in refusal && refusal.code === "not-writable") {
         const details = refusal.details as { reason: string; unfillableKind?: string };
@@ -469,7 +469,7 @@ describe("writabilityOfState reads the fresh state the memo lags (writeGuard's e
     if (resolved === undefined) {
       throw new Error(`no ref ${ref}`);
     }
-    const kind = kindOfNode(resolved.model);
+    const kind = kindOfNode(resolved.model, undefined);
     expect(writabilityOf(resolved.model, kind), `${ref}: the memo, built before the change`).toEqual({
       writable: true
     });
@@ -666,7 +666,7 @@ describe("writabilityOfState: each flag on its own, from the field's state or th
     const found = modelOf(scenarioOf(scenario).memo, { id });
     const model = (override === undefined ? found : { ...found, ...override }) as RenderComponentModel;
     expect(model.visible && !model.disabled, `${title}: the memo's model is visible and enabled`).toBe(true);
-    expect(writabilityOfState(model, kindOfNode(model), state, cell), title).toEqual(expected);
+    expect(writabilityOfState(model, kindOfNode(model, undefined), state, cell), title).toEqual(expected);
   });
 });
 

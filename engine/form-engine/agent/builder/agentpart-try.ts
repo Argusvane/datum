@@ -519,6 +519,10 @@ export function tryItBody(shared: BuilderToolsShared): ToolBody<Record<string, u
     ui.announce(announce);
   };
 
+  /** What Try it draws now, its fields read through the `kinds` map the form saves with. */
+  const indexOf = ({ controller }: BuilderCallScope, runtime: TriedRuntime): Promise<TriedIndex> =>
+    indexTried(runtime, controller.definitionKinds(controller.openedKinds?.()));
+
   /** Records what the agent left at each written key ({@link rememberTried}). */
   const remember = (runtime: TriedRuntime, keys: Iterable<string>, kept?: ReadonlySet<string>): void =>
     rememberTried(runtime.state().values, memory.tried, keys, kept);
@@ -545,7 +549,7 @@ export function tryItBody(shared: BuilderToolsShared): ToolBody<Record<string, u
     const runtime = triedRuntime(adapter);
     const fields: Partial<TryItResult> & { changed: boolean } = { changed: false };
     if (runtime !== undefined) {
-      const index = await indexTried(runtime);
+      const index = await indexOf(scope, runtime);
       const include = input.include === "all" ? "all" : "visible";
       const offset = typeof input.offset === "number" ? input.offset : 0;
       const limit = typeof input.limit === "number" ? input.limit : READ_LIMIT;
@@ -594,7 +598,7 @@ export function tryItBody(shared: BuilderToolsShared): ToolBody<Record<string, u
   ): Promise<ToolData> => {
     const answers = input.answers as Record<string, unknown>;
     const runtime = runtimeOf(ui, adapter);
-    const index = await indexTried(runtime);
+    const index = await indexOf(scope, runtime);
     checkSignal(scope.ctx, started);
     const locale = index.locale;
     const focused = adapter.focusedPath();
@@ -626,7 +630,7 @@ export function tryItBody(shared: BuilderToolsShared): ToolBody<Record<string, u
         continue;
       }
       const model = resolved.model;
-      const kind = kindOfNode(model);
+      const kind = kindOfNode(model, index.kinds);
       const label = model.label;
       if (kind === "collection") {
         const collection = collectionOf(model);
@@ -779,7 +783,7 @@ export function tryItBody(shared: BuilderToolsShared): ToolBody<Record<string, u
     const nowRequired: string[] = [];
     const visibleAfter = (id: string, fallback: boolean): boolean => statesAfter.get(id)?.visible ?? fallback;
     for (const model of listedModels(index)) {
-      const path = kindOfNode(model) === "collection" ? collectionOf(model) : model.valuePath;
+      const path = kindOfNode(model, index.kinds) === "collection" ? collectionOf(model) : model.valuePath;
       const wasVisible = shownNow(index, model, visibleBefore.get(model.id) ?? model.visible);
       const isVisible = shownNow(index, model, visibleAfter(model.id, model.visible));
       if (!wasVisible && isVisible && revealed.length < LISTED_PATHS_CAP) {
@@ -799,7 +803,7 @@ export function tryItBody(shared: BuilderToolsShared): ToolBody<Record<string, u
     }
     // The problems now on the written fields: the errors the tried form shows on them, and a
     // required one left empty (what Submit would refuse); the full check is `check`'s.
-    const after = await indexTried(runtime);
+    const after = await indexOf(scope, runtime);
     const ids = new Set(writtenIds);
     const { problems } = errorProblems(after, ids);
     const values = runtime.state().values;
@@ -930,7 +934,7 @@ export function tryItBody(shared: BuilderToolsShared): ToolBody<Record<string, u
     started: boolean
   ): Promise<ToolData> => {
     const runtime = runtimeOf(ui, adapter);
-    const index = await indexTried(runtime);
+    const index = await indexOf(scope, runtime);
     checkSignal(scope.ctx, started);
     const ref = input.collection as string;
     const resolved = resolveTried(ref, index);
@@ -939,7 +943,7 @@ export function tryItBody(shared: BuilderToolsShared): ToolBody<Record<string, u
     }
     const model =
       resolved.row !== undefined ? (index.modelById.get(resolved.row.ownerId) ?? resolved.model) : resolved.model;
-    if (kindOfNode(model) !== "collection") {
+    if (kindOfNode(model, index.kinds) !== "collection") {
       throw badInput([
         {
           key: "collection",
@@ -1173,7 +1177,7 @@ export function tryItBody(shared: BuilderToolsShared): ToolBody<Record<string, u
         case "no-journey":
           throw notAJourney(workspace);
         default: {
-          const index = await indexTried(runtime);
+          const index = await indexOf(scope, runtime);
           const members = new Set(now.members);
           const { problems } = errorProblems(index, members);
           const details: Record<string, unknown> = {
@@ -1207,7 +1211,7 @@ export function tryItBody(shared: BuilderToolsShared): ToolBody<Record<string, u
     checkSignal(scope.ctx, started);
     const outcome: TryCheckOutcome = await act(ui, adapter, () => adapter.check(), CHECK_BUDGET_MS, "check");
     const runtime = triedRuntime(adapter);
-    const index = runtime !== undefined ? await indexTried(runtime) : undefined;
+    const index = runtime !== undefined ? await indexOf(scope, runtime) : undefined;
     const problems: TryProblem[] = checkProblems(outcome.problems, index);
     const problemCount = outcome.problems.length;
     memory.tryLast.lastCheck = { at: Date.now(), problemCount };
@@ -1273,7 +1277,7 @@ export function tryItBody(shared: BuilderToolsShared): ToolBody<Record<string, u
     if (outcome.outcome === "invalid") {
       const runtime = triedRuntime(adapter);
       if (runtime !== undefined) {
-        const { problems, problemCount } = errorProblems(await indexTried(runtime));
+        const { problems, problemCount } = errorProblems(await indexOf(scope, runtime));
         fields.problems = problems;
         fields.problemCount = problemCount;
       }

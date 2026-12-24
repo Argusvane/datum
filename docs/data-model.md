@@ -390,7 +390,9 @@ repeating section's entry is required at each entry.
 
 ### Doing it from code
 
-Everything the Data workspace's import does is exported from `@argusvane/datum-engine`, pure and DOM-free:
+Everything the Data workspace's import does is a function of the engine, pure and DOM-free. These helpers are internal:
+the published package (`@argusvane/datum`) does not export them. Code in this repository imports them from the private
+engine package:
 
 ```ts
 import {

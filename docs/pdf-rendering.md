@@ -1308,7 +1308,7 @@ serve a file under the pseudo-slot `file`, the key read and dropped per signatur
 engine's client turns it into a `PdfSigner`:
 
 ```ts
-import { createAgentPdfSigner, listAgentCertificates, agentPdfSignerFor } from "@argusvane/datum-engine"; // or datum-form.js
+import { createAgentPdfSigner, listAgentCertificates, agentPdfSignerFor } from "@argusvane/datum/form"; // datum-form.js
 
 form.pdfSigner = await createAgentPdfSigner({ url: "http://127.0.0.1:7391", slot: "9c", context: { title } });
 const { signature } = await form.downloadPdf();   // the kernel prepares, the agent asks for the PIN and signs, the kernel embeds
@@ -1578,14 +1578,16 @@ decoys, so the classifier reads as a reader does and does not trust the attacker
 ### Browser / Node, in process
 
 ```ts
-import { createInProcessPdfProvider, createDefaultFontProvider } from "@argusvane/datum-pdf-kernel";
-import { renderFormPdf } from "@argusvane/datum-engine";
+import { createPdfSupport, renderPdf } from "@argusvane/datum/pdf"; // datum-pdf.js
 
-const { bytes, pageCount, warnings } = await renderFormPdf(runtime, {
-  provider: createInProcessPdfProvider(),
-  fonts: createDefaultFontProvider({ baseUrl: "/fonts/" })   // DejaVu pack, fetched on first use
-}, { layoutId: "record" });
+const { bytes, pageCount, warnings } = await renderPdf(runtime, {
+  support: await createPdfSupport({ fontsUrl: "/fonts/" }),   // DejaVu pack; left out, `fonts/` beside datum-pdf.js
+  layoutId: "record"
+});
 ```
+
+`renderPdf` is what the published package exports. It calls the engine's `renderFormPdf(runtime, dependencies, options)`,
+which is internal to this repository.
 
 A host that edits a layout keeps it behind a ref: `FormRuntimeDependencies.pdfConfiguration` may
 be a function read on every render, so the runtime is never rebuilt (which would wipe what has
@@ -1597,8 +1599,8 @@ The PDF is rendered in the form's current locale unless `locale` names another: 
 submission becomes an English and a French PDF without switching the live form.
 
 ```ts
-const english = await renderFormPdf(runtime, deps, { layoutId: "record", locale: "en" });
-const french = await renderFormPdf(runtime, deps, { layoutId: "record", locale: "fr" });
+const english = await renderPdf(runtime, { layoutId: "record", locale: "en" });
+const french = await renderPdf(runtime, { layoutId: "record", locale: "fr" });
 // english.fileName → "intake-record-en-20260908-101112.pdf", french.fileName → "…-fr-…"
 ```
 
@@ -1863,7 +1865,7 @@ definition; moving between layouts is `datum-pdf-layout-select`; moving between 
 `datum-builder-mode-change`. The list is also driven programmatically through the mode
 (`builder.pdfMode`, or the `PdfBuilderMode` a host registered): `layouts`, `newLayout()`,
 `addLayout()`, `replaceLayout()`, `duplicateLayout()`, `removeLayout()`, `setDefaultLayout()`,
-`selectLayout()`, `openLayouts()`, `openTemplate()`, `previewPdf()`, `renderPdf({ layoutId })`.
+`selectLayout()`, `previewPdf()`, `renderPdf({ layoutId })`.
 
 **Preview PDF** opens the builder's shared dialog frame (`dialog-frame.ts`: drag, resize, maximize,
 Escape) over the rendered bytes, with Download and Open in a new tab. A side column holds the

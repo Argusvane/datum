@@ -19,6 +19,8 @@ const CATALOG: BuilderTextCatalog = {
     "journey.mode.view.map": "Carte",
     "journey.designer.palette.page": "Étape",
     "journey.designer.page.ref": "Étape {number} · {name}",
+    "journey.mode.settings.label": "Réglages du parcours",
+    "journey.mode.settings.title": "Les parcours",
     "journey.preview.title": "Parcours",
     "journey.preview.note.server": "Aucune étape n'interroge le serveur.",
     "pdf.bar.preview": "Aperçu PDF",
@@ -177,6 +179,21 @@ describe("the designers' words and the form's preview language", () => {
     element.textLocale = undefined;
     expect(shell(element).querySelector('[data-journey-view="map"]')?.textContent).toBe("Map");
     expect(paletteLabel(element.journeyMode!, "journey-page")).toBe("Step");
+  });
+
+  it("name what the Form panel edits, when textLocale or textCatalog is set while a journey is on the page", async () => {
+    const element = await mount(undefined, "en");
+    await openJourneys(element);
+    shell(element).querySelector<HTMLElement>('[data-strip] [data-panel="form"]')!.click();
+    const heading = (): string | null | undefined =>
+      shell(element).querySelector(".form-settings")!.shadowRoot!.querySelector(".panel-title strong")?.textContent;
+    await until(() => heading() === "Journey");
+    element.textLocale = "fr";
+    expect(heading()).toBe("Réglages du parcours");
+    element.textCatalog = { fr: { ...CATALOG.fr, "journey.mode.settings.label": "Parcours choisi" } };
+    expect(heading()).toBe("Parcours choisi");
+    element.textLocale = undefined;
+    expect(heading()).toBe("Journey");
   });
 
   it("word what the PDF overview finds, and the layouts a loaded form left out", async () => {

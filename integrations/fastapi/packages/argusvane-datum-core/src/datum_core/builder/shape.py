@@ -29,7 +29,7 @@ __all__ = [
 ]
 
 MAX_COMPONENTS: Final = 10_000
-"""The most components a definition holds, the root's included."""
+"""The most components a definition holds below its root."""
 MAX_OPTIONS: Final = 2000
 """The most options one component lists."""
 MAX_OPTIONS_IN_ALL: Final = 50_000
@@ -112,14 +112,15 @@ def read_shape(value: object) -> Refused | None:
 
 
 def _components(root: Mapping[str, object]) -> list[HookProblem]:
-    """Walk the component tree from the root: ids, types, the component and option floors."""
+    """Walk the component tree from the root: ids, types, the component (the root is not counted) and option floors."""
     problems: list[HookProblem] = []
     count = 0
     options_in_all = 0
     stack = [_Component(root, 1, None, "", "root")]
     while stack and len(problems) < MAX_PROBLEMS:
         top = stack.pop()
-        count += 1
+        if top.parent is not None:
+            count += 1
         if count > MAX_COMPONENTS:
             problems.append(
                 HookProblem(
@@ -144,7 +145,9 @@ def _components(root: Mapping[str, object]) -> list[HookProblem]:
                 )
             if options_in_all > MAX_OPTIONS_IN_ALL:
                 problems.append(
-                    HookProblem(_WHOLE, "option.tooMany", f"A form lists at most {MAX_OPTIONS_IN_ALL} options in all.")
+                    HookProblem(
+                        _WHOLE, "option.total.tooMany", f"A form lists at most {MAX_OPTIONS_IN_ALL} options in all."
+                    )
                 )
                 break
         stack.extend(_children(top))
