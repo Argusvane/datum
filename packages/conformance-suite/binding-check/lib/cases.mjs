@@ -874,7 +874,9 @@ def(
   async (c) => {
     await c.mount("grid");
     await c.click(ADD, "the Add button (#lines__add)");
-    await c.settle(300);
+    // The new row is painted and focused in its own time; what follows says where the focus is if it never comes.
+    await c.until(`bc.active().field?.id === "item"`);
+    await c.settle();
     c.eq(await c.ev(`bc.fieldCount("item")`), 3, "rows after Add");
     c.eq(await c.ev(`bc.fieldCount("quantity")`), 3, "rows (quantity fields)");
     const active = await c.active();

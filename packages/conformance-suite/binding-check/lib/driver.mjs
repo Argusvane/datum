@@ -166,6 +166,16 @@ export async function openCase(browser, { hostUrl, bindingUrl, assets, pageLang,
       return c.console;
     },
     settle: (ms) => page.evaluate(`bc.settle(${ms ?? 150})`),
+    /** Waits, polling in the page, until `expr` is truthy; false once `timeoutMs` have gone by, for the case to say what it found instead. */
+    async until(expr, timeoutMs = 5000) {
+      try {
+        await page.waitForFunction(expr, undefined, { polling: 50, timeout: timeoutMs });
+        return true;
+      } catch (error) {
+        if (error?.name !== "TimeoutError") throw error;
+        return false;
+      }
+    },
     validate: () => page.evaluate("bc.validate()"),
     values: () => page.evaluate("bc.values()"),
     errors: () => page.evaluate("bc.errors()"),
