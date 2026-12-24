@@ -1425,8 +1425,11 @@ runtime overrides `engineInfo()` to say what it is (the default reports its clas
 **Programs compiled once.** At start and at a recheck the host compiles each program in one run of the runtime
 (`op=compile` in the trace) and keeps the result in memory; every later run loads it in place of the program's text (ADR
 0185). A runtime must therefore run every guest on the same module. One whose guest module cannot compile needs nothing:
-its runs load the text, several times slower, and `sandboxProgram` in health says so. (This is QuickJS's own compiled form;
-the engine mode `bytecode` below is Endive running the engine as JVM bytecode.)
+its runs load the text, more slowly, and `sandboxProgram` in health says so. A stand-in runtime that answers runs itself,
+in a test for example, sees one extra run per program at start and at each recheck. It must answer that run with nothing (a
+clean exit, no output) to be given the text; any other answer fails the start or is tried again.
+`ProgramCompiler.isCompile(run)` tells which run it is. (This is QuickJS's own compiled form; the engine mode `bytecode`
+below is Endive running the engine as JVM bytecode.)
 
 **Bytecode.** An engine whose `EngineInfo` says mode `bytecode` (Endive with no native code for the platform, or with no
 runner it can use) stops the start unless `datum.runtime.allow-bytecode=true`. `DatumSandbox.start()` decides it on the

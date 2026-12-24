@@ -12,7 +12,8 @@ the PDF program. Most of what a run cost was QuickJS parsing that text. The smok
 million WebAssembly instructions, of which 91 million were left once the text was no longer parsed.
 
 QuickJS can write a compiled program as bytecode and read it back (`bjson`). It does not check bytecode it reads: bytes
-it did not write itself can corrupt the guest's memory. That is why the run script removes `bjson` before any form code.
+it did not write itself can corrupt the guest's memory. The run script removes the `bjson` global before any form code. A
+rule module can still import `qjs:bjson`, as it can `qjs:std`, which is one reason rule modules are host-trusted code.
 
 ## Decision
 
@@ -32,8 +33,15 @@ it did not write itself can corrupt the guest's memory. That is why the run scri
    output limits are unchanged.
 
 4. **A runtime that cannot compile runs the text.** An application's own runtime, or a guest module without `bjson`, ends
-   the compile run before its started marker, or refuses it. Every run then loads the text. Health and the start-up
-   report say how each program is loaded (`sandboxProgram`, `pdfProgram`: `compiled`, or `text` with the reason).
+   the compile run cleanly and prints nothing. Every run then loads the text. Health and the start-up report say how each
+   program is loaded (`sandboxProgram`, `pdfProgram`: `compiled`, or `text` with the reason). An application's stand-in
+   runtime tells the compile run by `ProgramCompiler.isCompile(run)` (Java) or `datum_sandbox.protocol.is_compile(run)`
+   (Python).
+
+   A compile run that is refused, or stopped before its started marker, says nothing of the runtime. The host proves the
+   program and compiles once more. If that ends the same way, the runs keep what they loaded before: at a recheck, the
+   bytecode this process made of the same text on the same runtime, else the text, with how the compile ended as the
+   reason. A refusal because stopped runs are still alive is answered as itself, as the proof's would be.
 
 5. **A program that starts to compile and fails stops the start,** as one that does not answer its probe does. A
    cancelled compile judges nothing.
@@ -48,16 +56,22 @@ it did not write itself can corrupt the guest's memory. That is why the run scri
 - **The bytecode in a run's `/app`.** Wasmtime gives files to a guest from the host's file system, so its runtime writes
   each run's files to a new private directory (mode 0700) and removes it after the run, as it does for the text. A
   process that could change the file there could change the program's text there too. Nothing is read back from it.
-- **Form code cannot reach it.** Rule modules are imported after `run.js` removed `std` and `bjson`, and QuickJS offers no
-  other way to read or write bytecode. A definition is data to the program. The hardening contracts of both hosts look for a
-  way back from a rule module, and find none.
+- **What form code can do with it.** A definition is data to the program and reaches no bytecode. A rule module can: it is
+  evaluated after `run.js` removed the `std` and `bjson` globals, but it can import `qjs:std` and `qjs:bjson`, read the
+  program's file and have QuickJS read any bytes as bytecode. That was so before this decision, and it is why rule modules
+  stay host-trusted. What protects the other runs is not the removal: each run has a fresh instance, its `/app` is private
+  and read-only, and nothing is read back from a run but its framed answer, so what a module does ends with its own run.
+  The hardening contracts of both hosts run such a module and check that the next run answers as before.
 
 ## Consequences
 
-- The smoke run takes 91 million instructions in place of 429 million, and 1.5 MB of guest memory in place of 4.5 MB. A
-  validation takes about a quarter to a third of the time it took (24 ms in place of 92 on Wasmtime, 32 to 35 in place of
-  108 to 112 on Endive, on one laptop), a PDF run less than half. Endive's JVM bytecode mode gains the least, about a
-  quarter.
+- The smoke run takes 91 million instructions in place of 429 million, and 1.5 MB of guest memory in place of 4.5 MB. It
+  takes about a quarter to a third of the time it took (24 ms in place of 92 on Wasmtime, 32 to 35 in place of 108 to 112
+  on Endive, on one laptop). Endive's JVM bytecode mode gains the least, about a quarter.
+- A run saves the time it took to read the text and no more, so the larger the work, the smaller the share. The PDF
+  program's `capabilities` call, which renders nothing, takes less than half the time (about 0.2 s in place of 0.4 to
+  0.6). A render of the contract kits' `datum-pdf` document with its seven fonts gains about a tenth: 2.8 s in place of 3.0
+  on Wasmtime, 2.4 to 2.5 in place of 2.7 to 2.8 on Endive. Without the fonts it is 0.6 to 0.7 s in place of 0.8 to 0.9.
 - A start costs one compile per program, which its faster proof runs give back: a start is no slower than before on
   either host. The process holds the bytecode beside the text (0.4 MB for the sandbox program, 1.8 MB for the PDF
   program).

@@ -9,6 +9,7 @@ import com.argusvane.datum.sandbox.protocol.SandboxException;
 import com.argusvane.datum.sandbox.runtime.DatumSandbox.RunObserver;
 import com.argusvane.datum.sandbox.wasi.Budget;
 import com.argusvane.datum.sandbox.wasi.RunOutput;
+import com.argusvane.datum.sandbox.wasi.StrayBoundException;
 import com.argusvane.datum.sandbox.wasi.Termination;
 import java.time.Duration;
 import java.util.List;
@@ -264,8 +265,9 @@ final class GuardedRunner implements ProgramRunner {
         if (stuck.get() >= stuckLimit) {
             // A fault of the runtime (it did not stop its guests), so 503 server.unavailable, not the retryable
             // server.busy of slot exhaustion.
-            throw new ProgramUnavailableException("Every run slot's guest is still going after its cancel ("
-                    + stuck.get() + " stuck run(s)); no new run starts until they end.");
+            throw ProgramRunner.unavailable(
+                    new StrayBoundException("Every run slot's guest is still going after its cancel (" + stuck.get()
+                            + " stuck run(s)); no new run starts until they end."));
         }
         Tracked task = new Tracked(() -> runner.run(program, runScript, argv, stdin, budget), program.kind());
         // In flight before the pool thread can start it: a stop() that lands between the submit and the

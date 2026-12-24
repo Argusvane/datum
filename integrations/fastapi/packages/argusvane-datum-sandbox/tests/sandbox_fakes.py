@@ -13,8 +13,7 @@ import threading
 from dataclasses import dataclass, field
 
 from datum_sandbox.json import JsonValue
-from datum_sandbox.protocol import APP_RUN_SCRIPT, marker
-from datum_sandbox.protocol._compile import COMPILE_SCRIPT
+from datum_sandbox.protocol import APP_RUN_SCRIPT, is_compile, marker
 from datum_sandbox.wasi import EngineInfo, GuestRun, RunEnd, RunResult, RunTimings
 
 SECRET: str = "ANSWER-MARKER-7f3c"
@@ -45,7 +44,7 @@ class FakeRuntime:
         self.closed += 1
 
     def run(self, job: GuestRun, /) -> RunResult:
-        if job.app_files[APP_RUN_SCRIPT] == COMPILE_SCRIPT.encode("utf-8"):
+        if is_compile(job):
             return self._compile(job)
         with self.lock:
             self.runs.append(job)

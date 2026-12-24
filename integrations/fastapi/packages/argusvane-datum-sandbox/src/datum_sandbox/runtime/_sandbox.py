@@ -361,10 +361,11 @@ class DatumSandbox:
             "sandboxAbi": sandbox_abi,
             "pdfAbi": pdf_abi,
         }
-        if self._own is not None:
-            details["sandboxProgram"] = self._own.code.describe()
-        if self._own_pdf is not None:
-            details["pdfProgram"] = self._own_pdf.code.describe()
+        own, own_pdf = self._own, self._own_pdf  # read once: a stop on another thread clears them
+        if own is not None:
+            details["sandboxProgram"] = own.code.describe()
+        if own_pdf is not None:
+            details["pdfProgram"] = own_pdf.code.describe()
         if not runnable:
             details["pdfUnavailable"] = f"the {info.id} engine cannot run the PDF program"
         elif self._pdf_down is not None:
@@ -725,7 +726,7 @@ class DatumSandbox:
     def _prove_pdf(self, own: PdfKernelService, *, soft: bool) -> str | None:
         try:
             with self._unobserved():
-                own.compile(self.settings.lifecycle.startup_budget)
+                own.compile(self.settings.lifecycle.startup_budget, last=self._own_pdf)
                 own.prove_abi()
         except (ProgramUnavailableError, SandboxError) as error:
             if not soft:

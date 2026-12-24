@@ -16,6 +16,7 @@ from typing import TYPE_CHECKING
 import pytest
 
 from datum_sandbox.protocol import (
+    APP_PROGRAM,
     REMOVED_GLOBALS,
     SANDBOX_ABI_MIN,
     AbiProbe,
@@ -30,6 +31,7 @@ from datum_sandbox.protocol import (
     SandboxResult,
     SandboxService,
 )
+from datum_sandbox.protocol._compile import APP_BYTECODE
 from datum_sandbox.testing._base import ContractBase
 from datum_sandbox.testing.fixtures import hardening_rules, stale_program
 from datum_sandbox.testing.runtime_capabilities import Capability, requires
@@ -103,7 +105,7 @@ class SandboxHardeningContract(ContractBase):
         assert code.compiled is self.compiled, code.describe()
 
     def test_a_rule_module_finds_no_way_back_to_the_program_or_its_loader(self, runtime: GuestRuntime) -> None:
-        """Through `qjs:std` and `qjs:bjson` a module still cannot change `/app`, and no global of the loader is left.
+        """Through `qjs:std` a module still cannot change `/app`, and no global of the loader is left.
 
         A run's program is a file of its own `/app`, which is read-only; the next run answers as before.
         """
@@ -122,6 +124,32 @@ class SandboxHardeningContract(ContractBase):
                 "m.out.flush(); } }), { validators: [] })"
             )
             assert _codes(sandbox.validate(context(), _rule(writes, "writes"), real=False)) == [], name
+        assert _codes(sandbox.validate(context(""), real=False)) == ["required"]
+
+    def test_a_rule_module_that_uses_bjson_changes_only_its_own_run(self, runtime: GuestRuntime) -> None:
+        """A module can import `qjs:bjson`, read the program's file and evaluate bytecode; the next run is unaffected.
+
+        `run.js` removes the `bjson` global, not the module, so a rule module is host-trusted code. This one replaces
+        the entry point in its own instance through bytecode it made there, then prints, which refuses its run.
+        """
+        sandbox = self._service(runtime)
+        source = (
+            "(import('qjs:bjson').then(function (b) { return import('qjs:std').then(function (m) { "
+            f"var held = m.loadFile('/app/{APP_BYTECODE if self.compiled else APP_PROGRAM}', {{ binary: true }}); "
+            "var made = b.write(m.evalScript('globalThis.__datum_run = function () { return 1; }; 7', "
+            "{ compile_only: true }), b.WRITE_OBJ_BYTECODE); "
+            "var ran = m.evalScript(b.read(made, 0, made.byteLength, b.READ_OBJ_BYTECODE), { eval_function: true }); "
+            "if (held.byteLength > 0 && ran === 7) { m.out.puts('USED-BJSON'); m.out.flush(); } }); }), "
+            "{ validators: [] })"
+        )
+        if self.compiled:
+            with pytest.raises(SandboxError) as used:
+                sandbox.validate(context(), _rule(source, "bjson"), real=False)
+            assert _failure(used) is SandboxFailure.FRAME, "it reached bjson, and what it printed refused its run"
+        else:  # a guest module that cannot compile may have no bjson to import
+            with contextlib.suppress(SandboxError):
+                sandbox.validate(context(), _rule(source, "bjson"), real=False)
+        assert _codes(sandbox.validate(context(), real=False)) == []
         assert _codes(sandbox.validate(context(""), real=False)) == ["required"]
 
     # -- the ABI gate --------------------------------------------------------------------------------------------------

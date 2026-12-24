@@ -20,7 +20,9 @@ import tools.jackson.databind.json.JsonMapper;
  * {@code packages/quickjs-wasm-host/src/sandbox-program.ts}); prints the "started" marker; evaluates each rule module as a global
  * expression and registers it; calls the entry point; and prints the answer between the begin and end
  * markers. A rule module therefore cannot reach stdin, print or std by name, nor print a verdict without the
- * nonce; it can still import {@code qjs:std} and {@code qjs:os}, so it is host-trusted code, and the strict frame ({@link Frame}) refuses anything it prints.
+ * nonce; it can still import {@code qjs:std}, {@code qjs:os} and {@code qjs:bjson} (which reads bytecode QuickJS does not
+ * check), so it is host-trusted code; what it does stays in its own run's instance, and the strict frame ({@link Frame})
+ * refuses anything it prints.
  *
  * <p>The order inside the function is the hardening: the entry point and the registration function are captured
  * before the globals are removed (so a module that replaces {@code __datum_run} changes nothing), the globals are

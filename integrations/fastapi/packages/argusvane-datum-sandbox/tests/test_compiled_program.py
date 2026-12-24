@@ -10,6 +10,8 @@ from datum_sandbox import DatumSandbox, SandboxSettings, SandboxState
 from datum_sandbox.protocol import (
     APP_PROGRAM,
     APP_RUN_SCRIPT,
+    PDF_ABI_MIN,
+    AbiProbe,
     PdfKernelService,
     PoolKind,
     Program,
@@ -17,11 +19,13 @@ from datum_sandbox.protocol import (
     ProgramLimits,
     ProgramUnavailableError,
     SandboxService,
+    StrayBoundError,
+    is_compile,
     marker,
 )
 from datum_sandbox.protocol._compile import APP_BYTECODE, APP_LOADER, COMPILE_ARGV, LOAD_ARGV
 from datum_sandbox.testing.fixtures import sandbox_program
-from datum_sandbox.wasi import EngineBusyError, GuestRun, RunEnd, RunResult
+from datum_sandbox.wasi import EngineBusyError, EngineStrayBoundError, GuestRun, RunEnd, RunResult
 
 MIB = 1024 * 1024
 FELL_BACK = "text (the runtime cannot compile it)"
@@ -97,14 +101,105 @@ def test_a_runtime_that_cannot_compile_runs_the_text_and_the_status_and_the_log_
         assert sandbox.status().details["sandboxProgram"] == FELL_BACK
         assert f"sandbox program loaded as: {FELL_BACK}" in str(sandbox.explain())
     assert all(run.app_files[APP_PROGRAM] == sandbox_program().data for run in runtime.runs)
-    assert "the runtime cannot compile the sandbox program (refused)" in caplog.text
+    assert "the runtime cannot compile the sandbox program: every run reads its text" in caplog.text
 
 
-@pytest.mark.parametrize("end", [RunEnd.EXIT, RunEnd.TRAP, RunEnd.MEMORY, RunEnd.BUDGET, RunEnd.OUTPUT_CAP])
-def test_a_compile_that_ends_before_it_starts_leaves_the_text_and_its_probe_judges(end: RunEnd) -> None:
-    with sandbox_over(CompileEnds(end, started=False)) as sandbox:
+@pytest.mark.parametrize("end", [RunEnd.TRAP, RunEnd.MEMORY, RunEnd.BUDGET, RunEnd.OUTPUT_CAP])
+def test_a_compile_that_ends_twice_before_it_starts_leaves_the_text_and_the_status_says_how(
+    end: RunEnd, caplog: pytest.LogCaptureFixture
+) -> None:
+    word = end.value.replace("-", "_")
+    runtime = CompileEnds(end, started=False)
+    with caplog.at_level(logging.WARNING, logger="datum.runtime"), sandbox_over(runtime) as sandbox:
         assert sandbox.status().is_up
-        assert sandbox.status().details["sandboxProgram"] == FELL_BACK
+        assert sandbox.status().details["sandboxProgram"] == f"text (the compile failed: {word})"
+    assert len(runtime.compiles) == 2
+    assert f"the compile of the sandbox program failed twice before it started ({word})" in caplog.text
+
+
+def test_a_runtime_that_answers_the_compile_with_other_output_is_not_said_to_be_unable() -> None:
+    class Prints(FakeRuntime):
+        def _compile(self, job: GuestRun) -> RunResult:
+            self.compiles.append(job)
+            return RunResult(RunEnd.CLEAN, b"{}", b"", elapsed=0.01)
+
+    with sandbox_over(Prints()) as sandbox:
+        assert sandbox.status().details["sandboxProgram"] == "text (the compile failed: no_outcome)"
+
+
+class FirstCompileTraps(FakeRuntime):
+    """Traps before the started marker on the next `traps` compiles; compiles after them."""
+
+    traps = 1
+
+    def _compile(self, job: GuestRun) -> RunResult:
+        if self.traps:
+            self.traps -= 1
+            self.compiles.append(job)
+            return RunResult(RunEnd.TRAP, b"", b"", elapsed=0.01)
+        return super()._compile(job)
+
+
+@pytest.mark.parametrize("raises", [False, True])
+def test_one_passing_failure_of_the_compile_is_tried_again_after_the_probe(raises: bool) -> None:
+    runtime = FakeRuntime(fail_compile_with=RuntimeError("no memory just now")) if raises else FirstCompileTraps()
+    with sandbox_over(runtime) as sandbox:
+        assert sandbox.status().details["sandboxProgram"] == "compiled"
+    assert len(runtime.compiles) == 2
+    assert "__datum_inspect" in runtime.runs[0].app_files[APP_RUN_SCRIPT].decode(), "the probe ran between the two"
+    assert APP_PROGRAM in runtime.runs[0].app_files
+    assert APP_BYTECODE in runtime.runs[1].app_files
+
+
+def test_a_recheck_whose_compile_fails_twice_keeps_the_program_compiled_before(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    runtime = FirstCompileTraps()
+    runtime.traps = 0
+    with caplog.at_level(logging.WARNING, logger="datum.runtime"), sandbox_over(runtime) as sandbox:
+        runtime.traps = 2
+        status = sandbox.recheck()
+        assert (status.is_up, status.reason) == (True, None)
+        assert status.details["sandboxProgram"] == "compiled"
+        sandbox.sandbox.validate(context("Ada"), real=False)
+        assert runtime.runs[-1].app_files[APP_BYTECODE] == COMPILED
+        assert "the runs go on loading the program compiled before" in caplog.text
+        runtime.cannot_compile = True
+        assert sandbox.recheck().details["sandboxProgram"] == FELL_BACK, "a clean, silent end is the runtime's word"
+
+
+def test_a_pdf_kernel_keeps_the_bytecode_of_the_same_text_on_the_same_runtime_only() -> None:
+    runtime = FirstCompileTraps(pools=frozenset({"validation", "pdf"}))
+    runtime.traps = 0
+    program = Program(ProgramKind.PDF, b"/* pdf */")
+    before = PdfKernelService(runtime, program)
+    before.compile()
+    other = FirstCompileTraps(pools=runtime.pools)
+    for engine, data, kept in (
+        (runtime, b"/* pdf */", True),
+        (runtime, b"/* new */", False),
+        (other, b"/* pdf */", False),
+    ):
+        engine.traps = 2
+        proved = AbiProbe()
+        text = Program(ProgramKind.PDF, data)
+        proved.remember(text.sha256, PDF_ABI_MIN, kind="pdf")
+        kernel = PdfKernelService(engine, text, probe=proved)
+        kernel.compile(last=before)
+        assert kernel.code.compiled is kept
+
+
+def test_a_stray_bound_refusal_of_the_compile_is_answered_as_itself() -> None:
+    runtime = FakeRuntime(fail_compile_with=EngineStrayBoundError(1, 1))
+    with pytest.raises(StrayBoundError):
+        sandbox_over(runtime).start()
+
+
+def test_is_compile_tells_the_compile_from_every_other_run() -> None:
+    runtime = FakeRuntime()
+    with sandbox_over(runtime):
+        assert [is_compile(run) for run in runtime.compiles] == [True]
+        assert not any(is_compile(run) for run in runtime.runs)
 
 
 @pytest.mark.parametrize(
@@ -179,3 +274,24 @@ def test_the_pdf_program_is_compiled_in_the_pdf_pool() -> None:
     assert kernel.code.describe() == "compiled"
     assert runtime.compiles[0].budget.pool is PoolKind.PDF
     assert runtime.compiles[0].budget.memory_bytes == ProgramLimits().pdf_memory
+
+
+def test_a_status_read_while_a_stop_clears_the_programs_still_answers() -> None:
+    class StoppedBetweenReads(DatumSandbox):
+        """Hands each program out once after `racing` is set, then `None`, as a stop on another thread leaves it."""
+
+        racing = False
+
+        def __getattribute__(self, name: str) -> object:
+            value = super().__getattribute__(name)
+            if name in {"_own", "_own_pdf"} and super().__getattribute__("racing"):
+                object.__setattr__(self, name, None)
+            return value
+
+    runtime = FakeRuntime()
+    sandbox = StoppedBetweenReads(SandboxSettings.build(report=False), runtime=runtime)
+    sandbox.start()
+    sandbox.racing = True
+    assert sandbox.status().details["sandboxProgram"] == "compiled"
+    assert "sandboxProgram" not in sandbox.status().details
+    sandbox.stop()

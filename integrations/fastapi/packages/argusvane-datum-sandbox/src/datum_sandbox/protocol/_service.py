@@ -366,16 +366,20 @@ class SandboxService:
 
         The run gets at least `seconds` (the start's budget). Raises `ProgramUnavailableError` when the program does not
         compile, and as `prove_abi` when the run could not be made; the runs then go on loading what they did.
-        """
-        if self._recorder is None:
-            self._compile(seconds)
-            return
-        with self._watched("compile"):
-            self._compile(seconds)
 
-    def _compile(self, seconds: float) -> None:
+        The runs go on loading what they did if the compile is refused or stopped before it starts, twice: the program
+        is proved between the two tries.
+        """
+        self._compile_once(seconds, again=False)
+        if not self._code.settled:
+            self.prove_abi()
+            self._compile_once(seconds, again=True)
+
+    def _compile_once(self, seconds: float, *, again: bool) -> None:
+        recorder = self._recorder
         budget = self._limits.compile_budget(PoolKind.VALIDATION, seconds)
-        self._code = ProgramCode.compile(self._program, budget, self._run, timed=self._recorder is not None)
+        with nullcontext() if recorder is None else self._watched("compile"):
+            self._code = ProgramCode.compile(self._code, budget, self._run, timed=recorder is not None, again=again)
 
     def prove_abi(self) -> None:
         """Prove the program answers for `SANDBOX_ABI_MIN`, once per program SHA-256; a refusal is never remembered.

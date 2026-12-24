@@ -1228,7 +1228,10 @@ notes), which health, `/info` and `DatumRuntimeReadyEvent` carry, and may name t
 program runs only on a runtime that serves the PDF pool and whose report answers (`pdfCapable` in health). At start the
 host compiles each program in one run of the runtime (`op=compile` in the trace) and every later run loads the result, so a
 runtime must run every guest on the same module. A runtime whose guest module cannot compile needs nothing: its runs load
-the text, several times slower, and `sandboxProgram` in health says so (ADR 0185).
+the text, more slowly, and `sandboxProgram` in health says so (ADR 0185). A stand-in runtime that answers runs itself, in a
+test for example, sees one extra run per program at start and at each recheck. It must answer that run with nothing (a clean
+end, no output) to be given the text; any other answer fails the start or is tried again.
+`datum_sandbox.protocol.is_compile(run)` tells which run it is.
 `GuestRuntimes.discover()` lists what is installed (a provider whose import fails is listed as broken and never hides the
 others) and `select(id)` picks one.
 

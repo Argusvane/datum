@@ -29,7 +29,7 @@ import os
 from collections.abc import Callable, Mapping, Sequence
 from contextlib import AbstractContextManager, nullcontext
 from dataclasses import dataclass, field
-from typing import Final, Literal, Protocol, cast, final
+from typing import Final, Literal, Protocol, Self, cast, final
 
 from datum_sandbox.json import BadDocumentError, JsonValue, read
 from datum_sandbox.protocol._abi import (
@@ -624,21 +624,27 @@ class PdfKernelService:
         with self._watched("inspect"):
             return _inspected(self._call("inspect", request), "inspect")
 
-    def compile(self, seconds: float = 0.0) -> None:
+    def compile(self, seconds: float = 0.0, *, last: Self | None = None) -> None:
         """Compile the program on this runtime, for the runs from here on to load; a runtime that cannot runs its text.
 
         The run gets at least `seconds` (the start's budget). Raises `ProgramUnavailableError` when the program does not
-        compile, and as `prove_abi` when the run could not be made.
-        """
-        if self._recorder is None:
-            self._compile(seconds)
-            return
-        with self._watched("compile"):
-            self._compile(seconds)
+        compile, and as `prove_abi` when the run could not be made; the runs then go on loading what they did.
 
-    def _compile(self, seconds: float) -> None:
+        The runs go on loading what they did (`last`'s, when that service ran the same text on the same runtime) if the
+        compile is refused or stopped before it starts, twice: the program is proved between the two tries.
+        """
+        if last is not None and last._runtime is self._runtime and last._program.sha256 == self._program.sha256:
+            self._code = last._code
+        self._compile_once(seconds, again=False)
+        if not self._code.settled:
+            self.prove_abi()
+            self._compile_once(seconds, again=True)
+
+    def _compile_once(self, seconds: float, *, again: bool) -> None:
+        recorder = self._recorder
         budget = self._limits.compile_budget(PoolKind.PDF, seconds)
-        self._code = ProgramCode.compile(self._program, budget, self._run, timed=self._recorder is not None)
+        with nullcontext() if recorder is None else self._watched("compile"):
+            self._code = ProgramCode.compile(self._code, budget, self._run, timed=recorder is not None, again=again)
 
     def prove_abi(self) -> None:
         """Prove the program answers for `PDF_ABI_MIN`, once per program SHA-256; a refusal is never remembered.

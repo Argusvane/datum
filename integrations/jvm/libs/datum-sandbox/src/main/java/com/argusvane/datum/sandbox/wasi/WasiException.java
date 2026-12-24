@@ -7,7 +7,8 @@ package com.argusvane.datum.sandbox.wasi;
  * status or a configuration property.
  *
  * <ul>
- *   <li>{@link GuestUnavailableException}: the engine is missing or broken, or a run cannot start;</li>
+ *   <li>{@link GuestUnavailableException}: the engine is missing or broken, or a run cannot start
+ *       ({@link StrayBoundException}: too many stopped runs are still alive);</li>
  *   <li>{@link EngineConfigurationException}: limits the engine cannot honour ({@link MemoryFloorException});</li>
  *   <li>{@link EngineSelectionException}: no engine can be used for the id asked for.</li>
  * </ul>

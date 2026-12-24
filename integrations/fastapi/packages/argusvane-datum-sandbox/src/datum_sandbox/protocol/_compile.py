@@ -1,7 +1,7 @@
 """The program compiled once at start, and how a run loads it.
 
-Reading a program's text is most of what a run costs, and every run reads it in an instance of its own. So the host
-compiles the text once, at start and again at a recheck, in one run of the runtime's own guest module
+Reading a program's text is most of what a small validation costs, and every run reads it in an instance of its own. So
+the host compiles the text once, at start and again at a recheck, in one run of the runtime's own guest module
 (`COMPILE_SCRIPT`), and keeps the QuickJS bytecode in this process's memory. A run then finds `/app/program.bc` and
 `/app/load.js` where a run on the text finds `/app/program.js`: `load.js` reads the bytecode and evaluates it, before
 `run.js` captures the entry points and removes `std` and `bjson`. The instance is as fresh as ever, and `run.js`, the
@@ -13,8 +13,11 @@ program's own hash-checked text. It is never cached on disk, nor read from a fil
 from a caller; a run gets its copy as it gets the text, in the run's own private `/app`. No rule module or other guest
 input is ever anything but text.
 
-A runtime that cannot compile (an application's own, or a guest module without `bjson`) runs the text, and
-`ProgramCode.describe()` says so. A program that starts to compile and fails is a program that cannot be used:
+A runtime that cannot compile (an application's own, or a guest module without `bjson`) ends the compile run cleanly and
+prints nothing; its runs load the text, and `ProgramCode.describe()` says so. A compile run that is refused, or stopped
+before its started marker, says nothing of the runtime: the service proves the program and compiles once more, and what
+the runs load stays what it was if that ends the same way (the bytecode this process already made of the same text on
+the same runtime, else the text). A program that starts to compile and fails is a program that cannot be used:
 `ProgramUnavailableError`, which the start treats as a program that does not answer its probe.
 """
 
@@ -88,18 +91,24 @@ class ProgramCode:
     Only `compile` makes one with bytecode; there is no other way to give a run any.
     """
 
-    __slots__ = ("_bytecode", "_program", "_why_text")
+    __slots__ = ("_bytecode", "_program", "_settled", "_why_text")
 
     def __init__(self, program: Program, *, why_text: str = "not compiled") -> None:
         """Load `program` as its text; `why_text` is the reason `describe` gives."""
         self._program = program
         self._bytecode: bytes | None = None
         self._why_text = why_text
+        self._settled = True
 
     @property
     def compiled(self) -> bool:
         """Whether the runs load the compiled form."""
         return self._bytecode is not None
+
+    @property
+    def settled(self) -> bool:
+        """Whether the compile run told how this runtime loads the program; false after one refused or stopped early."""
+        return self._settled
 
     @property
     def size(self) -> int:
@@ -124,14 +133,24 @@ class ProgramCode:
 
     @classmethod
     def compile(
-        cls, program: Program, budget: RunBudget, run: Callable[[GuestRun], RunResult], *, timed: bool = False
+        cls,
+        now: Self,
+        budget: RunBudget,
+        run: Callable[[GuestRun], RunResult],
+        *,
+        timed: bool = False,
+        again: bool = False,
     ) -> Self:
-        """Compile `program` in one run on the runtime `run` runs on, the one that will read the bytecode.
+        """Compile the program of `now` in one run on the runtime `run` runs on, the one that will read the bytecode.
+
+        `now` is what that runtime's runs load today: they go on loading it when the run is refused or stopped before it
+        starts to compile, and the answer is then not `settled`. `again` says that this is the second and last try.
 
         Raises `ProgramUnavailableError` when the program does not compile, and what `run` raises when the run was not
         made (`SandboxError` `BUSY` or `INTERRUPTED`, `StrayBoundError`, `SandboxForkedError`): that says nothing about
         the program.
         """
+        program = now._program
         nonce = new_nonce()
         job = GuestRun(
             app_files={APP_PROGRAM: program.data, APP_RUN_SCRIPT: _COMPILE},
@@ -145,14 +164,17 @@ class ProgramCode:
         except (StrayBoundError, SandboxForkedError):
             raise
         except ProgramUnavailableError:  # a runtime that raises: the probe's run says whether it can run anything
-            return cls._on_text(program, UNAVAILABLE)
+            return cls._as_before(now, UNAVAILABLE, again=again)
         try:
             bytecode = _bytecode(sandbox_answer(result, nonce, budget))
         except SandboxError as error:
             if error.reason is SandboxFailure.INTERRUPTED:
                 raise
             if not started(result.stdout, nonce):
-                return cls._on_text(program, REFUSED if result.end is RunEnd.CLEAN else error.reason.value)
+                clean = result.end is RunEnd.CLEAN or (result.end is RunEnd.EXIT and result.exit_code == 0)
+                if clean and not result.stdout:
+                    return cls._cannot(program)
+                return cls._as_before(now, error.reason.value, again=again)
             raise ProgramUnavailableError(
                 f"The {program.kind.value} program could not be compiled ({error.reason}). Rebuild the program assets "
                 "(npm run fastapi:assets) or install a argusvane-datum-programs release that ships them."
@@ -169,14 +191,38 @@ class ProgramCode:
         return code
 
     @classmethod
-    def _on_text(cls, program: Program, outcome: str) -> Self:
-        note_outcome(outcome)
+    def _cannot(cls, program: Program) -> Self:
+        note_outcome(REFUSED)
         logger.warning(
-            "the runtime cannot compile the %s program (%s): every run reads its text, several times slower",
+            "the runtime cannot compile the %s program: every run reads its text, which is slower",
             program.kind.value,
-            outcome,
         )
         return cls(program, why_text="the runtime cannot compile it")
+
+    @classmethod
+    def _as_before(cls, now: Self, outcome: str, *, again: bool) -> Self:
+        note_outcome(outcome)
+        code = cls(now._program, why_text=f"the compile failed: {outcome}")
+        code._bytecode = now._bytecode
+        code._settled = False
+        if again:
+            logger.warning(
+                "the compile of the %s program failed twice before it started (%s): %s; a recheck tries again",
+                now._program.kind.value,
+                outcome,
+                "the runs go on loading the program compiled before"
+                if code.compiled
+                else "every run reads its text, which is slower",
+            )
+        return code
+
+
+def is_compile(run: GuestRun) -> bool:
+    """Say whether a run is a program's compile, which the host makes once per program at start and at a recheck.
+
+    For a stand-in runtime: one that answers it with nothing (a clean end, no output) is given the program's text.
+    """
+    return run.app_files.get(APP_RUN_SCRIPT) == _COMPILE
 
 
 def _bytecode(answer: bytes) -> bytes:
