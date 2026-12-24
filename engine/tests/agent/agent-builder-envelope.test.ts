@@ -123,11 +123,13 @@ const BUILDER_ITEM_CODES: Readonly<Record<string, ReadonlySet<string>>> = {
     "no-such-option",
     "option-ambiguous",
     "options-loading",
+    "options-failed",
     "no-such-row",
     "rows-locked",
     "rows-limit",
     "person-data",
-    "field-in-use"
+    "field-in-use",
+    "too-large"
   ]),
   languages: new Set(["unknown-text", "read-only-text", "locale-unsupported", "chunk-unavailable"])
 };
@@ -907,19 +909,17 @@ describe("builder envelope", () => {
   });
 
   /**
-   * A fill path (agent/builder/try-fields.ts): refused for a string over 10 000
-   * characters answers the per-item code `too-large` (and a failed data source `options-failed`),
-   * neither in the per-item list `try_it` documents. Pinned with `it.fails` until the body
-   * maps them or the list (and BUILDER_ITEM_CODES above) includes them; then make it `it`.
+   * A fill path (agent/builder/try-fields.ts) refused for a string over 10 000 characters
+   * answers the per-item code `too-large`.
    */
-  it.fails("a try_it fill refused per item for a too-long string carries a code from the per-item list", async () => {
+  it("a try_it fill refused per item for a too-long string carries a code from the per-item list", async () => {
     const builder = fullPage().page.builder;
     const result = (await builder.execute("try_it", {
       action: "fill",
       answers: { full_name: "x".repeat(10_001) }
     })) as Row;
     const items = (result.refused ?? (result.details as Row | undefined)?.refused) as Row[] | undefined;
-    expect(items?.length ?? 0).toBeGreaterThan(0);
+    expect(items?.map((item) => item.code)).toEqual(["too-large"]);
     expectItemRefusals(result, "try_it fill too long");
   });
 
