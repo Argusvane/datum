@@ -548,6 +548,7 @@ export const CANVAS_PANEL_STYLES = `
     margin-right: min(var(--db-props-w, 0px), max(0px, calc(100% - 240px)));
   }
   [data-drop-error] .drop-error { box-shadow: var(--db-shadow-pill); }
+  [data-drop-error] .drop-error[data-tone="warning"] { color: inherit; }
   .canvas-surface {
     position: relative;
     margin: 0 auto;

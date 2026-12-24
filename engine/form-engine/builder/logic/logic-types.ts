@@ -131,6 +131,8 @@ export interface LogicDiagnostic {
      * key, a field of a section's rows read by its id): the form is refused when it is opened, and the server refuses it (`rule.readsUnownedKey`).
      */
     | "calculation-reads-unowned"
+    /** Any other rule of a component reading a field of a section's rows by its id: the form opens, and the read never has an answer. */
+    | "condition-reads-unowned"
     | "reads-missing-field"
     /** A read of `ancestor.` that names no container of the component storing an answer of its own: it always reads as unanswered. */
     | "reads-empty-ancestor"

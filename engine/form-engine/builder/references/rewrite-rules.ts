@@ -3,7 +3,7 @@
  * a copy. A component's rename reaches every rule that reads its id (`renameIdInRuleSource`: over
  * the parser's spans, a grid row's `row.<key>` reads left to the keys) and every repeating
  * section that lists it among its row fields; a move of row keys reaches the rules inside that
- * row (`row.<key>`) and, anywhere, a `pluck(<section>, "<key>")` of the section; a copy's rules
+ * row (`row.<key>`) and, anywhere, a `pluck(<section>, "<key>")` or a `<section>.0.<key>` of the section; a copy's rules
  * and row fields read the copies. The rules and the row fields are the reference index's: each
  * component that has any, in tree order.
  */
@@ -65,7 +65,7 @@ export function renameRules(
 
 /**
  * `rules` with each rule's reads of its row's keys following `keys` (the keys that moved in the
- * row the rules sit in, none when they sit in no such row) and each `pluck` of a section's column
+ * row the rules sit in, none when they sit in no such row) and each read of a section's column
  * following `plucked`: a copy of every entry, each the same rule when nothing in it moved.
  */
 export function moveRowKeysInRules(

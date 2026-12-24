@@ -17,9 +17,9 @@ import {
   formulaMentionsField,
   placeholderFieldPath,
   placeholderPathNamesField,
-  pluckKeyEdits,
   renameFormulaPath,
   renameIdInRuleSource,
+  renamePluckKeysInRuleSource,
   renameRowKeysInRuleSource,
   renameValuePathByMove,
   unparsedFormulaNaming,
@@ -221,13 +221,13 @@ export function ruleReads(rule: unknown, ids: ReadonlySet<string>, rowKeys: read
   return false;
 }
 
-/** Whether the formula `text` reads a column of a section the removal takes a field of (`pluck(items, "<key>")`). */
+/** Whether the formula `text` reads a column of a section the removal takes a field of (`pluck(items, "<key>")`, `items.0.<key>`). */
 function plucksRemoval(text: string, ids: ReadonlySet<string>): boolean {
   const plucked = PLUCK_KEYS.get(ids) ?? [];
   const spelt = plucked.filter(
     (key) => text.includes(key.from) && key.sections.some((section) => formulaMentionsField(text, section))
   );
-  return spelt.length > 0 && text.includes("pluck") && pluckKeyEdits(text, spelt).length > 0;
+  return spelt.length > 0 && renamePluckKeysInRuleSource(text, spelt) !== text;
 }
 
 /**

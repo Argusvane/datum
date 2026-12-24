@@ -15,12 +15,13 @@ import {
 import { standardFieldCapabilities } from "../../form-engine/registry/capabilities/field-capabilities.js";
 import type { ComponentDefinition } from "../../form-engine/core/schema/contracts.js";
 import type { ComponentNode } from "../../form-engine/core/schema/types.js";
+import { runtimeFor } from "../both-sides-harness.js";
 import type { FormTestConfiguration } from "../../form-engine/core/form-tests/form-test-types.js";
 
 /**
- * `pluck(items, "amount")` reads a column of a section by its row key: the key follows a rename
- * or a data key edit of the row field, as `row.amount` does, and a removal of the field counts
- * the rule among the field's dependents.
+ * `pluck(items, "amount")` reads a column of a section by its row key, and `items.0.amount` one
+ * entry's: the key follows a rename or a data key edit of the row field, as `row.amount` does, and a
+ * removal of the field counts the rule among the field's dependents.
  */
 
 const holder = (type: string, slot = "content"): ComponentDefinition => ({
@@ -168,6 +169,58 @@ describe("a pluck key follows the row key it reads", () => {
       visibleWhen: "count(pluck(`items`, 'cost')) > 0"
     });
     expect(ctrl.draftRules("other")).toEqual({ visibleWhen: 'sum(pluck(items, "cost")) > 1' });
+  });
+
+  it("follows in the read of one entry by its place, bare or by its stored path, and in nothing like it", () => {
+    const moves = [
+      { sections: ["items"], from: "amount", to: "price" },
+      { sections: ["items"], from: "price", to: "amount" },
+      { sections: ["items"], from: "box", to: "crate" },
+      { sections: ["items"], from: "box.x", to: "x" }
+    ];
+    for (const [read, now] of [
+      ["items.0.amount", "items.0.price"],
+      ["items.12.amount.part + 1", "items.12.price.part + 1"],
+      ["`items[0].amount` * 2", "`items[0].price` * 2"],
+      // A swap stays a swap, and the most specific key wins.
+      ["items.0.price - items.1.amount", "items.0.amount - items.1.price"],
+      ["items.0.box.x + items.0.box.y", "items.0.x + items.0.crate.y"],
+      ['items.0.amount + sum(pluck(items, "amount"))', 'items.0.price + sum(pluck(items, "price"))'],
+      ["items.0.amounts", "items.0.amounts"],
+      ["other.0.amount", "other.0.amount"],
+      ["items.amount", "items.amount"],
+      ['len("items.0.amount")', 'len("items.0.amount")'],
+      ["items.0.amount +", "items.0.amount +"]
+    ]) {
+      expect(renamePluckKeysInRuleSource(read, moves), read).toBe(now);
+    }
+  });
+
+  it("a rename and a data key of the row field reach a rule and a draft that read one entry, in one step", () => {
+    const ctrl = make();
+    ctrl.setRules("total", { value: "items.0.amount * 2" });
+    ctrl.setDraftRules("other", { visibleWhen: "items.1.amount > 1" });
+    const answered = (key: string): unknown => {
+      const runtime = runtimeFor({ id: "f", version: "1", schemaVersion: "1", root: ctrl.snapshot() });
+      runtime.addRow("items");
+      runtime.setValue(`items[0].${key}`, 4);
+      return runtime.state().values.total;
+    };
+    ctrl.renameId("amount", "price");
+    expect(rulesOf(ctrl, "total")).toEqual({ value: "items.0.price * 2" });
+    expect(ctrl.draftRules("other")).toEqual({ visibleWhen: "items.1.price > 1" });
+    expect(answered("price")).toBe(8);
+    ctrl.setProperty("price", "dataKey", "cost");
+    expect(rulesOf(ctrl, "total")).toEqual({ value: "items.0.cost * 2" });
+    expect(answered("cost")).toBe(8);
+    ctrl.undo();
+    ctrl.undo();
+    expect(rulesOf(ctrl, "total")).toEqual({ value: "items.0.amount * 2" });
+    expect(ctrl.draftRules("other")).toEqual({ visibleWhen: "items.1.amount > 1" });
+    // And a removal of the field counts the rule, as it counts a pluck.
+    expect(
+      dependentsOf({ root: ctrl.snapshot() }, "amount").map((entry) => entry.kind === "rule" && entry.componentId)
+    ).toContain("total");
   });
 
   it("a removal of the row field counts every rule plucking its key as a dependent", () => {

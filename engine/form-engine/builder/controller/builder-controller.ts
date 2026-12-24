@@ -428,18 +428,23 @@ export class BuilderController {
 
   /**
    * Last slot-constraint rejection message, if any — or what an Undo or Redo could not do, or
-   * that a move just made left a calculation the form cannot open with.
+   * that a move just made left a rule reading what no field stores.
    * Cleared by the next successful op.
    */
   public dropError: string | undefined;
-  /** What {@link dropError} was set to by a move that landed, and the rules it is about (`warnOfUnownedReads`). */
-  private moveWarning: { message: string; rules: ReadonlySet<string> } | undefined;
+  /** What {@link dropError} was set to by a move that landed, and the rules it is about (`warnOfUnownedReads`); `opens`: the form opens with them all. */
+  private moveWarning: { message: string; rules: ReadonlySet<string>; opens: boolean } | undefined;
   /** What {@link dropError} was set to by the last Undo or Redo that could not be taken. */
   public failedStepError: string | undefined;
 
   /** Whether the message in {@link dropError} is that of an Undo or Redo that could not be taken. */
   public historyStepFailed(): boolean {
     return this.dropError !== undefined && this.dropError === this.failedStepError;
+  }
+
+  /** How grave the message in {@link dropError} is: a warning when a move landed and the form still opens with what it left. */
+  public dropErrorTone(): "error" | "warning" {
+    return this.moveWarning?.opens === true && this.moveWarning.message === this.dropError ? "warning" : "error";
   }
 
   /** While Undo or Redo steps: listeners are {@link emit}'s `guarded`. */
@@ -473,7 +478,7 @@ export class BuilderController {
     revision: number;
     byId: Map<string, BuilderProblem[]>;
     twins?: Map<string, number>;
-    /** The calculations and defaults that read a value no component stores (`unownedReads`). */
+    /** The rules that read a value no component stores (`unownedReads`). */
     unowned?: readonly UnownedRead[];
     /** The rules' formulas as last parsed, by their text, kept from one revision to the next. */
     formulas: ReadonlyMap<string, Expression>;

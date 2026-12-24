@@ -63,6 +63,31 @@ describe("a duplicate of a group that holds a grid and its total", () => {
   });
 });
 
+describe("a duplicate of a group whose total reads one entry by its place", () => {
+  it("reads the copy's key in the copied grid's entry, and gives a value", () => {
+    const controller = rowBuilder(
+      group("fieldset", "block", [
+        grid("items", [field("line")]),
+        field("total", { value: 'items.0.line + sum(pluck(items, "line"))' })
+      ])
+    );
+    controller.duplicate("block");
+    expect(rulesOf(controller)).toEqual({
+      total: { value: 'items.0.line + sum(pluck(items, "line"))' },
+      total_2: { value: 'items_2.0.line_2 + sum(pluck(items_2, "line_2"))' }
+    });
+    const runtime = runtimeFor(definitionOf(controller));
+    fill(runtime, [
+      { do: "addRow", at: "items_2" },
+      { do: "set", path: "items_2[0].line_2", value: 4 }
+    ]);
+    expect(runtime.state().values.total_2).toBe(8);
+    // A copied total alone still reads the entry of the grid beside it.
+    controller.duplicate("total");
+    expect(rulesOf(controller).total_3).toEqual({ value: 'items.0.line + sum(pluck(items, "line"))' });
+  });
+});
+
 describe("a duplicate that copies no section, or reads one it did not copy", () => {
   it("follows a cell that plucks a column of its own grid when the grid is copied", () => {
     const controller = rowBuilder(

@@ -979,15 +979,29 @@ const EN = {
   "panel.json.problem": "Line {line}, column {column}: {message}",
   "panel.problem.json": "JSON",
   "panel.problem.rules": "Rules · {label}",
-  // A calculation or a default that reads a value no field stores: the note under the rule, and the Logic list's.
+  // A rule that reads a value no field stores: the note under the rule, and the Logic list's.
   "logic.diag.readsUnowned":
     "{target}'s {rule} reads {path}, which no field in the form stores, so the form cannot open. Read it from the host (host.) or add a field for it.",
   "logic.diag.readsRows":
     "{target}'s {rule} reads {field}, but every row of {section} has its own {field}, so the form cannot open. Read them all with {column}, for example inside sum(), or move {field} out of {section}.",
   "logic.diag.readsOwnRow":
     "{target}'s {rule} reads {field}, which is in the same row, by its id, so the form cannot open. Write {read} instead.",
+  // The same of a rule the form opens with, whatever it reads.
+  "logic.diag.readsUnanswered": "{target}'s {rule} reads {path}, which never has an answer. Write {read} instead.",
+  "logic.diag.readsUnansweredRows":
+    "{target}'s {rule} reads {path}, which never has an answer. Every row of {section} has its own {field}, and this rule cannot read just one of them; {column} reads them all.",
+  // The rule keys as the findings name them.
   "logic.ruleName.value": "calculation",
   "logic.ruleName.defaultValue": "default value",
+  "logic.ruleName.visibleWhen": "visibility rule",
+  "logic.ruleName.enabledWhen": "enabled rule",
+  "logic.ruleName.readonlyWhen": "read-only rule",
+  "logic.ruleName.requiredWhen": "required rule",
+  "logic.ruleName.validWhen": "check",
+  "logic.ruleName.filter": "filter",
+  "logic.ruleName.minRows": "minimum rows formula",
+  "logic.ruleName.maxRows": "maximum rows formula",
+  "logic.ruleName.navigationGating": "step gate",
   "rules.note.browserOnly":
     "Checked only in the browser: a server checking the submission has no {path}, so it does not hold this component to the rule.",
   "rules.note.neverWorked":

@@ -4,6 +4,7 @@
  * selection the drop changes.
  */
 import type { ComponentNode } from "../../core/schema/types.js";
+import { buildRowCollections } from "../../core/tree/data-scope.js";
 import {
   applyDropIntent,
   readDragPayload,
@@ -19,11 +20,11 @@ import { holdUnlessClean, holdMoveUnlessClean } from "./controller-held-actions.
 import { beforeSeededSubmit, growthProblem } from "./controller-inserts.js";
 import type { ControllerInternals } from "./controller-internals.js";
 import { findUnownedReads, unownedReadMessage, unownedReads } from "./controller-problems.js";
-import { executeMovingData } from "./controller-renames.js";
+import { executeMovingData, sameEntries } from "./controller-renames.js";
 import { fixedMoveReason, isOwnPlace, moveIndexAfterRemoval } from "./controller-placement.js";
 import { isRecord } from "../../core/util/values.js";
 import type { HeldRun } from "./controller-types.js";
-import type { UnownedRead } from "../logic/unowned-reads.js";
+import { refusesForm, type UnownedRead } from "../logic/unowned-reads.js";
 
 export function applyDrop(
   controller: ControllerInternals,
@@ -152,7 +153,7 @@ export function offersType(controller: ControllerInternals, type: string): boole
   }
 }
 
-/** Places the drop; whether it landed (a refusal sets {@link dropError}, and so does a move that leaves the form unable to open). */
+/** Places the drop; whether it landed (a refusal sets {@link dropError}, and so does a move that leaves a rule reading what no field stores). */
 export function performDrop(controller: ControllerInternals, intent: BuilderDropIntent): boolean {
   const grown = intent.kind === "insert-template" ? growthProblem(controller, [intent.component], []) : undefined;
   const clash =
@@ -169,13 +170,13 @@ export function performDrop(controller: ControllerInternals, intent: BuilderDrop
     controller.emitChange("edit");
     return false;
   }
-  // A move that changes where the component's answers (or those under it) are stored is run as
-  // a data-key edit is: the moves announced, the row rules that read a moved key following, in
-  // the same step of the history.
+  // A move that changes where the component's answers (or those under it) are stored, or the row
+  // its rules read, is run as a data-key edit is: the moves announced, the rules that read a
+  // row's field following, in the same step of the history.
   let moved: RenameStep | undefined;
   let unownedBefore: readonly UnownedRead[] = [];
   try {
-    if (intent.kind === "move-existing" && movesDataPlaces(controller, intent)) {
+    if (intent.kind === "move-existing" && movesPlaces(controller, intent)) {
       unownedBefore = unownedReads(controller);
       moved = executeMovingData(
         controller,
@@ -216,10 +217,10 @@ export function performDrop(controller: ControllerInternals, intent: BuilderDrop
 const ruleOfRead = (read: UnownedRead): string => `${read.componentId}:${read.key}`;
 
 /**
- * Says on the canvas ({@link BuilderController.dropError}) that the move just made leaves a
- * calculation or a default reading a value no component stores, so the form no longer opens: a field
- * that went into a data grid, read by a rule outside it. The move stands. `before` are the reads the
- * form had already.
+ * Says on the canvas ({@link BuilderController.dropError}) that the move just made leaves a rule
+ * reading a value no component stores: a field that went into a data grid, read by a rule outside
+ * it. With a calculation or a default the form no longer opens; any other rule never has an answer
+ * to read. The move stands. `before` are the reads the form had already.
  */
 function warnOfUnownedReads(controller: ControllerInternals, before: readonly UnownedRead[]): void {
   const known = new Set(before.map(ruleOfRead));
@@ -241,7 +242,7 @@ function sayMoveWarning(controller: ControllerInternals, reads: readonly Unowned
   const message =
     more.length === 0 ? said : `${said} ${controller.builderWords().plural("controller.moreUnread", more.length)}`;
   controller.dropError = message;
-  controller.moveWarning = { message, rules: new Set(reads.map(ruleOfRead)) };
+  controller.moveWarning = { message, rules: new Set(reads.map(ruleOfRead)), opens: !reads.some(refusesForm) };
 }
 
 /** Brings the warning of {@link warnOfUnownedReads} up to date with the tree: off the canvas once no rule it was about reads such a value. */
@@ -261,12 +262,13 @@ export function settleMoveWarning(controller: ControllerInternals): void {
   );
 }
 
-/** Whether moving the component as `intent` says changes the data place of any component. */
-function movesDataPlaces(
+/** Whether moving the component as `intent` says changes the data place of any component, or the row its rules read. */
+function movesPlaces(
   controller: ControllerInternals,
   intent: Extract<BuilderDropIntent, { kind: "move-existing" }>
 ): boolean {
-  const before = dataPlacesOf(controller.editor.componentTree());
+  const tree = controller.editor.componentTree();
+  const before = dataPlacesOf(tree);
   const scratch = scratchTreeOf(controller.editor.snapshot());
   try {
     scratch.move(intent.componentId, intent.target.parentId, intent.target.slotId, intent.target.index);
@@ -275,5 +277,8 @@ function movesDataPlaces(
     return false;
   }
   const after = dataPlacesOf(scratch);
-  return [...before].some(([id, path]) => after.has(id) && after.get(id) !== path);
+  return (
+    [...before].some(([id, path]) => after.has(id) && after.get(id) !== path) ||
+    !sameEntries(buildRowCollections(tree.getRoot()), buildRowCollections(scratch.getRoot()))
+  );
 }

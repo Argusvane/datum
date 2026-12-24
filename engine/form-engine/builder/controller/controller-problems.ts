@@ -27,7 +27,7 @@ import type { Expression } from "../../core/expressions/expression.js";
 import { ruleExpression, ruleText } from "../property-editor/rule-source.js";
 import { componentName } from "../component-name.js";
 import { formulaErrorText } from "../logic/builder-texts.js";
-import { unownedReadText, unownedReadsOf, type UnownedRead } from "../logic/unowned-reads.js";
+import { refusesForm, unownedReadText, unownedReadsOf, type UnownedRead } from "../logic/unowned-reads.js";
 import {
   SCOPE_DATA_PROPERTY,
   rowBoundOf,
@@ -226,7 +226,7 @@ function problemCacheOf(controller: ControllerInternals): ControllerInternals["p
 }
 
 /**
- * The calculations and defaults of the form that read a value no component stores, with each open
+ * The rules of the form that read a value no component stores, with each open
  * draft's rules in place of the stored ones, worked out once per revision ({@link findUnownedReads}).
  */
 export function unownedReads(controller: ControllerInternals): readonly UnownedRead[] {
@@ -295,10 +295,11 @@ export function unownedReadMessage(controller: ControllerInternals, read: Unowne
 }
 
 /**
- * The note under a calculation or a default that reads a value no component stores: the form does
- * not open with it. A note, not a problem: the rule may have been left behind by a move, and
+ * The note under a rule that reads a value no component stores: an error under a calculation or a
+ * default, as the form does not open with it, and a warning under any other rule, whose read never
+ * has an answer. A note, not a problem: the rule may have been left behind by a move, and
  * must not hold back a Save of anything else about the component. It carries no code: no
- * other finding says that the form does not open. The assistant's formula check names a path that
+ * other finding says so. The assistant's formula check names a path that
  * is no field at all too, as a warning, with where it stands in the formula and the name it may mean.
  */
 export function unownedReadNotes(
@@ -306,8 +307,7 @@ export function unownedReadNotes(
   edited: ComponentNode,
   componentId: string
 ): BuilderNote[] {
-  const rules = asRecord(edited.rules);
-  if ((rules.value ?? rules.defaultValue ?? undefined) === undefined) {
+  if (Object.keys(asRecord(edited.rules)).length === 0) {
     return [];
   }
   return unownedReads(controller)
@@ -315,7 +315,7 @@ export function unownedReadNotes(
     .map((read) => ({
       target: `rules:${read.key}`,
       message: unownedReadMessage(controller, read),
-      severity: "error" as const
+      severity: refusesForm(read) ? ("error" as const) : ("warning" as const)
     }));
 }
 
