@@ -1,6 +1,7 @@
 # Development commands and audits
 
-The per-unit commands, the dev loops and the accessibility audit. There is no root install: each unit
+The per-unit commands, the dev loops and the accessibility audit. Installing the root (Prettier and ESLint)
+does not install the units: each unit
 (the engine, every folder under `packages/`, `plugins/`, `bindings/` and `site/`) has its own `package.json` and lockfile,
 and a unit that imports another through a `file:` dependency links to it without installing the other's own
 dependencies, so each unit it builds from needs its own `npm ci`. `npm run setup` at the repository root does that, in

@@ -96,7 +96,7 @@ but not shown until the source is cleared.
 The shortest route from a list to a rendered `select`:
 
 ```ts
-import { defineDataSources, RemoteDataSourceProvider } from "@argusvane/datum-engine";
+import { defineDataSources } from "@argusvane/datum/engine"; // datum-form.js exports it too
 
 const dataSources = defineDataSources({
   // A fixed list.
@@ -109,7 +109,7 @@ const dataSources = defineDataSources({
   cities: async ({ query }, { values, locale }) =>
     fetchCities({ country: values.country, locale, ...query }),
   // A full provider (see section 4).
-  products: new RemoteDataSourceProvider("products", "https://api.example.com/options")
+  products: new LookupProvider()
 });
 
 host.dataSources = dataSources;      // <datum-form-host>, forwarded to <datum-form-renderer>
@@ -167,7 +167,9 @@ redefined, since a set defined at wiring time is asked first and would shadow th
 
 ## 3. Data sources registered on the runtime (host developers)
 
-The registered route, for sources shared across forms and used by validation:
+The registered route, for sources shared across forms and used by validation. Its registries, runtimes and ready-made
+providers are internal to this repository: the published package does not export them, and a page that uses it passes a
+set from `defineDataSources` (section 2).
 
 ```ts
 const providers = new DataSourceProviderRegistry();
@@ -218,19 +220,25 @@ rendering and validation.
 A provider is anything with an `id` and a `load(request, context)` returning `{ items }`:
 
 ```ts
-import type { DataSourceProvider, DataSourceRequest, DataSourceContext, DataSourceResult } from "@argusvane/datum-engine";
+import type { DataSourceInputs } from "@argusvane/datum/engine";
+
+// What defineDataSources takes, less the lists and the loader functions.
+type DataSourceProvider = Extract<DataSourceInputs[string], { load: unknown }>;
 
 class LookupProvider implements DataSourceProvider {
   readonly id = "lookup";
-  readonly environments = ["server"] as const;     // omit to allow both
+  readonly environments: Array<"client" | "server"> = ["client"];   // omit to allow both
   readonly privileges = { network: true };          // advisory, for host policy review
 
-  async load(request: DataSourceRequest, context: DataSourceContext): Promise<DataSourceResult> {
+  readonly load: DataSourceProvider["load"] = async (request, context) => {
     const rows = await lookup(request.sourceId, request.query, context.locale);
     return { items: rows.map((row) => ({ value: row.code, label: row.name, meta: row })) };
-  }
+  };
 }
 ```
+
+`DataSourceProvider`, and its request, context and result types, are the engine's own names; the published package
+exports them only through `DataSourceInputs`.
 
 | Field | Meaning |
 |---|---|
@@ -239,7 +247,7 @@ class LookupProvider implements DataSourceProvider {
 | `privileges` | Declared, not enforced: a `client` provider that needs `network` says so, for review. |
 | `load` | Returns `{ items: [{ value, label, meta? }] }`. `meta` is carried but not rendered. |
 
-Two ship with the engine:
+Two are in the engine, internal to this repository:
 
 - `StaticDataSourceProvider(id, items)` — a fixed list, copied on every load.
 - `RemoteDataSourceProvider(id, baseUrl, fetcher?)` — POSTs `{ query, values, environment }` to
