@@ -24,7 +24,6 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 import java.util.concurrent.locks.LockSupport;
 import java.util.function.Supplier;
-import java.util.regex.Pattern;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.node.ArrayNode;
 import tools.jackson.databind.node.JsonNodeFactory;
@@ -53,8 +52,6 @@ public final class DataSourceOptions {
 
     /** The longest candidate text, in bytes: an option value is a short key. */
     public static final int MAX_CANDIDATE_BYTES = 512;
-
-    private static final Pattern DATA_KEY = Pattern.compile("^[A-Za-z0-9_-]+$");
 
     /** How often a rejected submission is retried, and the pause between tries (about 20 ms in all). */
     private static final int SUBMIT_ATTEMPTS = 20;
@@ -396,15 +393,6 @@ public final class DataSourceOptions {
             }
         }
         return new ArrayList<>(texts);
-    }
-
-    /** The stored segment of a node: its data key, else its id. Exposed for the submission walks. */
-    public static String storedKey(JsonNode node) {
-        String key = textOf(node.path("configuration").path("dataKey"));
-        if (key != null && DATA_KEY.matcher(key).matches() && !key.chars().allMatch(Character::isDigit)) {
-            return key;
-        }
-        return textOf(node.path("id"));
     }
 
     // ---------------------------------------------------------------- calls

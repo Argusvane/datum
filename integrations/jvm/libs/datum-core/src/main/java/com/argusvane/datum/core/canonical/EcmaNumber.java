@@ -9,11 +9,12 @@ import java.math.RoundingMode;
  * the one formatter {@link CanonicalJson} and {@link Jcs} share so the host's digest and signed text equal the
  * sandbox program's and the browser's byte for byte.
  *
- * <p>It does not lean on {@link Double#toString}: before JDK 19 that is not always the shortest digit string and
- * its exponent thresholds differ, and this must be identical on JDK 17, 21 and 25. The digits come from exact
- * arithmetic instead: the interval of reals that read back as the double (half way to each neighbour, ends
+ * <p>{@link Double#toString} is only an upper bound on the length: its text always reads back, but before JDK 19 it is
+ * not always the shortest digit string and its exponent thresholds differ, and this must be identical on JDK 17, 21 and
+ * 25. The digits come from exact arithmetic: the interval of reals that read back as the double (half way to each neighbour, ends
  * included only when the mantissa is even, as round-half-even reads them) is held as {@link BigDecimal}s, and
- * the first precision with a decimal inside it supplies the digits. When both the round-down and the round-up
+ * the smallest precision with a decimal inside it supplies the digits. A decimal of p digits is also one of p + 1, so the
+ * search walks down from the bound and stops at the first precision with none. When both the round-down and the round-up
  * decimal at that precision read back, the closer one wins and an exact tie takes the even last digit, which is
  * the specification's own tie rule (and the case a nearest-decimal search misses: just above a power of two the
  * nearest p-digit decimal may fall outside the narrower lower half of the interval).
@@ -70,30 +71,35 @@ final class EcmaNumber {
         BigDecimal low = exact.subtract(new BigDecimal(Math.ulp(Math.nextDown(v))).multiply(HALF));
         BigDecimal high = exact.add(new BigDecimal(Math.ulp(v)).multiply(HALF));
         boolean evenMantissa = (Double.doubleToRawLongBits(v) & 1L) == 0;
-        for (int precision = 1; precision <= 17; precision++) {
-            BigDecimal down = exact.round(new MathContext(precision, RoundingMode.FLOOR));
-            BigDecimal up = exact.round(new MathContext(precision, RoundingMode.CEILING));
-            boolean downReads = reads(down, low, high, evenMantissa);
-            boolean upReads = reads(up, low, high, evenMantissa);
-            if (downReads && upReads && down.compareTo(up) != 0) {
-                int closer = exact.subtract(down).compareTo(up.subtract(exact));
-                if (closer < 0) {
-                    return down;
-                }
-                if (closer > 0) {
-                    return up;
-                }
-                return lastDigitEven(down) ? down : up;
+        int bound = Math.min(
+                17, new BigDecimal(Double.toString(v)).stripTrailingZeros().precision());
+        // 17 significant digits always identify a double: the fallback when no precision were to read back.
+        BigDecimal shortest = exact.round(new MathContext(17, RoundingMode.HALF_EVEN));
+        for (int precision = bound; precision >= 1; precision--) {
+            BigDecimal candidate = closestThatReads(exact, precision, low, high, evenMantissa);
+            if (candidate == null) {
+                break;
             }
-            if (downReads) {
-                return down;
-            }
-            if (upReads) {
-                return up;
-            }
+            shortest = candidate;
         }
-        // 17 significant digits always identify a double; reaching here would mean the interval is wrong.
-        return exact.round(new MathContext(17, RoundingMode.HALF_EVEN));
+        return shortest;
+    }
+
+    /** The decimal of {@code precision} digits closest to {@code exact} that reads back, or null when none does. */
+    private static BigDecimal closestThatReads(
+            BigDecimal exact, int precision, BigDecimal low, BigDecimal high, boolean endsIncluded) {
+        BigDecimal down = exact.round(new MathContext(precision, RoundingMode.FLOOR));
+        BigDecimal up = exact.round(new MathContext(precision, RoundingMode.CEILING));
+        boolean downReads = reads(down, low, high, endsIncluded);
+        boolean upReads = reads(up, low, high, endsIncluded);
+        if (downReads && upReads) {
+            int closer = exact.subtract(down).compareTo(up.subtract(exact));
+            return closer < 0 || (closer == 0 && lastDigitEven(down)) ? down : up;
+        }
+        if (downReads) {
+            return down;
+        }
+        return upReads ? up : null;
     }
 
     private static boolean reads(BigDecimal candidate, BigDecimal low, BigDecimal high, boolean endsIncluded) {

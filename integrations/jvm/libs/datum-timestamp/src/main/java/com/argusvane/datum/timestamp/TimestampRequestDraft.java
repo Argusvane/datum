@@ -67,11 +67,6 @@ public final class TimestampRequestDraft {
         return query.certReq();
     }
 
-    /** Whether the request carries a nonce (read only). */
-    public boolean hasNonce() {
-        return query.nonce() != null;
-    }
-
     /** The policies the server issues under, the issuing one first ({@code datum.tsa.policy}, {@code datum.tsa.accepted-policies}). */
     public Set<String> acceptedPolicies() {
         return acceptedPolicies;

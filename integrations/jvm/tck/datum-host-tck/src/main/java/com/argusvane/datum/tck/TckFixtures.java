@@ -142,13 +142,6 @@ public final class TckFixtures {
         return read("fixture-form.json", FORM_IN_REPO);
     }
 
-    /** The fixture definition under {@link #FORM_B}, to copy into a host's forms location beside the first. */
-    public static byte[] formBBytes() {
-        ObjectNode copy = form();
-        copy.put("id", FORM_B);
-        return (copy.toPrettyString() + "\n").getBytes(java.nio.charset.StandardCharsets.UTF_8);
-    }
-
     /** The host context fixture's definition ({@link #HOST_CONTEXT_FORM_RESOURCE}). */
     public static ObjectNode hostContextForm() {
         try (InputStream in = TckFixtures.class.getClassLoader().getResourceAsStream(HOST_CONTEXT_FORM_RESOURCE)) {

@@ -124,6 +124,5 @@ RUN apk add --no-cache libgcc
 ## Versions
 
 wasmtime-py releases a major about monthly; this distribution allows one tested major at a time, `>=50,<51`. The floor
-is the first release that ships the thread-safe handle table of upstream PR #344 (50.0.1). The test suite's slab canary is two tests: a
-deterministic shape test, a strict expected failure on 49.0.0's free-list table, and the 16 x 200 stress test, skipped
-on that table (a known race decides nothing) and a hard requirement on #344's.
+is the first release that ships the thread-safe handle table of upstream PR #344 (50.0.1). The test suite's slab canary
+(16 threads x 200 cycles) is a hard requirement on that table, and fails on a release that keeps another one.

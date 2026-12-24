@@ -26,11 +26,6 @@ import com.argusvane.datum.submissions.spi.HostContextProvider;
 import com.argusvane.datum.submissions.spi.SubmissionThrottle;
 import com.argusvane.datum.web.WebSettings;
 import com.argusvane.datum.web.json.DatumJsonMapper;
-import io.swagger.v3.oas.annotations.Operation;
-import io.swagger.v3.oas.annotations.media.Content;
-import io.swagger.v3.oas.annotations.media.Schema;
-import io.swagger.v3.oas.annotations.parameters.RequestBody;
-import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import org.springdoc.core.annotations.RouterOperation;
 import org.springdoc.core.annotations.RouterOperations;
 import org.springframework.beans.factory.ObjectProvider;
@@ -154,7 +149,6 @@ final class PdfWebConfiguration {
         // path), so the operations are annotated at the default base path; DatumPdfOpenApiAutoConfiguration moves
         // the document's path keys to the configured datum.web.api.path.
         private static final String API = "/api";
-        private static final String ERRORS = "#/components/schemas/ErrorsBody";
 
         /** A bean, because springdoc looks the handler class up in the context to read the operation's method. */
         @Bean
@@ -168,363 +162,27 @@ final class PdfWebConfiguration {
                     path = API + "/pdf",
                     method = RequestMethod.POST,
                     beanClass = PdfWebFluxHandlers.class,
-                    beanMethod = "pdf",
-                    operation =
-                            @Operation(
-                                    operationId = "renderPdf",
-                                    summary = "The form's PDF of posted answers",
-                                    tags = "datum-pdf",
-                                    description =
-                                            "Body {document, layoutId?, locale?, options?}: the answers are judged first (the receiver's dry run, nothing kept) and the PDF prints the sanitized values. Sealed with a throwaway test certificate unless datum.pdf.seal.posted-answers is on. Headers: X-Page-Count, X-Datum-Layout, X-Datum-Pdf-Theme (the PDF theme the route's binding suggests), X-Signed-By, X-Signature-Field, X-Timestamped.",
-                                    requestBody =
-                                            @RequestBody(
-                                                    required = true,
-                                                    content =
-                                                            @Content(
-                                                                    mediaType = "application/json",
-                                                                    schema = @Schema(type = "object"))),
-                                    responses = {
-                                        @ApiResponse(
-                                                responseCode = "200",
-                                                description = "The PDF (application/pdf).",
-                                                content =
-                                                        @Content(
-                                                                mediaType = "application/pdf",
-                                                                schema = @Schema(type = "string", format = "binary"))),
-                                        @ApiResponse(
-                                                responseCode = "400",
-                                                description = "Malformed request (bad_request, bad_document).",
-                                                content =
-                                                        @Content(
-                                                                mediaType = "application/json",
-                                                                schema = @Schema(ref = ERRORS))),
-                                        @ApiResponse(
-                                                responseCode = "403",
-                                                description =
-                                                        "Refused by the application's security (access.denied when it installs DatumSecurityResponses).",
-                                                content =
-                                                        @Content(
-                                                                mediaType = "application/json",
-                                                                schema = @Schema(ref = ERRORS))),
-                                        @ApiResponse(
-                                                responseCode = "404",
-                                                description =
-                                                        "No such form or layout (form.notFound, layout.notFound).",
-                                                content =
-                                                        @Content(
-                                                                mediaType = "application/json",
-                                                                schema = @Schema(ref = ERRORS))),
-                                        @ApiResponse(
-                                                responseCode = "413",
-                                                description = "Body too large (bad_document).",
-                                                content =
-                                                        @Content(
-                                                                mediaType = "application/json",
-                                                                schema = @Schema(ref = ERRORS))),
-                                        @ApiResponse(
-                                                responseCode = "415",
-                                                description = "Not JSON.",
-                                                content =
-                                                        @Content(
-                                                                mediaType = "application/json",
-                                                                schema = @Schema(ref = ERRORS))),
-                                        @ApiResponse(
-                                                responseCode = "422",
-                                                description = "The server does not accept the answers (errors).",
-                                                content =
-                                                        @Content(
-                                                                mediaType = "application/json",
-                                                                schema = @Schema(ref = ERRORS))),
-                                        @ApiResponse(
-                                                responseCode = "429",
-                                                description = "Too many requests (flood).",
-                                                content =
-                                                        @Content(
-                                                                mediaType = "application/json",
-                                                                schema = @Schema(ref = ERRORS))),
-                                        @ApiResponse(
-                                                responseCode = "503",
-                                                description =
-                                                        "PDF cannot be made now (server.unavailable, server.busy with Retry-After; a run that gave no answer is wasm.execution_error, outcome_too_large or, for a form nested too deep, definition.tooDeep, none with Retry-After).",
-                                                content =
-                                                        @Content(
-                                                                mediaType = "application/json",
-                                                                schema = @Schema(ref = ERRORS)))
-                                    })),
+                    beanMethod = "pdf"),
             @RouterOperation(
                     path = API + "/pdf/fill",
                     method = RequestMethod.POST,
                     beanClass = PdfWebFluxHandlers.class,
-                    beanMethod = "fill",
-                    operation =
-                            @Operation(
-                                    operationId = "fillPdf",
-                                    summary = "Posted answers written into a template layout's PDF",
-                                    tags = "datum-pdf",
-                                    description =
-                                            "Body {document, layoutId, locale?, options?, template?: {data: base64}}: the layout must be a template layout. A posted template is never sealed with the server's key.",
-                                    requestBody =
-                                            @RequestBody(
-                                                    required = true,
-                                                    content =
-                                                            @Content(
-                                                                    mediaType = "application/json",
-                                                                    schema = @Schema(type = "object"))),
-                                    responses = {
-                                        @ApiResponse(
-                                                responseCode = "200",
-                                                description = "The filled PDF (application/pdf).",
-                                                content =
-                                                        @Content(
-                                                                mediaType = "application/pdf",
-                                                                schema = @Schema(type = "string", format = "binary"))),
-                                        @ApiResponse(
-                                                responseCode = "400",
-                                                description =
-                                                        "Malformed request (bad_request, bad_document, layout.notTemplate).",
-                                                content =
-                                                        @Content(
-                                                                mediaType = "application/json",
-                                                                schema = @Schema(ref = ERRORS))),
-                                        @ApiResponse(
-                                                responseCode = "403",
-                                                description =
-                                                        "Refused by the application's security (access.denied when it installs DatumSecurityResponses).",
-                                                content =
-                                                        @Content(
-                                                                mediaType = "application/json",
-                                                                schema = @Schema(ref = ERRORS))),
-                                        @ApiResponse(
-                                                responseCode = "404",
-                                                description =
-                                                        "No such form or layout (form.notFound, layout.notFound).",
-                                                content =
-                                                        @Content(
-                                                                mediaType = "application/json",
-                                                                schema = @Schema(ref = ERRORS))),
-                                        @ApiResponse(
-                                                responseCode = "413",
-                                                description = "Body too large (bad_document).",
-                                                content =
-                                                        @Content(
-                                                                mediaType = "application/json",
-                                                                schema = @Schema(ref = ERRORS))),
-                                        @ApiResponse(
-                                                responseCode = "415",
-                                                description = "Not JSON.",
-                                                content =
-                                                        @Content(
-                                                                mediaType = "application/json",
-                                                                schema = @Schema(ref = ERRORS))),
-                                        @ApiResponse(
-                                                responseCode = "422",
-                                                description = "The server does not accept the answers (errors).",
-                                                content =
-                                                        @Content(
-                                                                mediaType = "application/json",
-                                                                schema = @Schema(ref = ERRORS))),
-                                        @ApiResponse(
-                                                responseCode = "429",
-                                                description = "Too many requests (flood).",
-                                                content =
-                                                        @Content(
-                                                                mediaType = "application/json",
-                                                                schema = @Schema(ref = ERRORS))),
-                                        @ApiResponse(
-                                                responseCode = "503",
-                                                description =
-                                                        "PDF cannot be made now (server.unavailable, server.busy with Retry-After; a run that gave no answer is wasm.execution_error, outcome_too_large or, for a form nested too deep, definition.tooDeep, none with Retry-After).",
-                                                content =
-                                                        @Content(
-                                                                mediaType = "application/json",
-                                                                schema = @Schema(ref = ERRORS)))
-                                    })),
+                    beanMethod = "fill"),
             @RouterOperation(
                     path = API + "/pdf/sign",
                     method = RequestMethod.POST,
                     beanClass = PdfWebFluxHandlers.class,
-                    beanMethod = "sign",
-                    operation =
-                            @Operation(
-                                    operationId = "signPdf",
-                                    summary = "The form's PDF of posted answers, always sealed",
-                                    tags = "datum-pdf",
-                                    description =
-                                            "As POST /pdf, but always sealed: with a throwaway test certificate unless datum.pdf.seal.posted-answers is on. 503 when the server has no signing key.",
-                                    requestBody =
-                                            @RequestBody(
-                                                    required = true,
-                                                    content =
-                                                            @Content(
-                                                                    mediaType = "application/json",
-                                                                    schema = @Schema(type = "object"))),
-                                    responses = {
-                                        @ApiResponse(
-                                                responseCode = "200",
-                                                description = "The sealed PDF (application/pdf).",
-                                                content =
-                                                        @Content(
-                                                                mediaType = "application/pdf",
-                                                                schema = @Schema(type = "string", format = "binary"))),
-                                        @ApiResponse(
-                                                responseCode = "400",
-                                                description = "Malformed request (bad_request, bad_document).",
-                                                content =
-                                                        @Content(
-                                                                mediaType = "application/json",
-                                                                schema = @Schema(ref = ERRORS))),
-                                        @ApiResponse(
-                                                responseCode = "403",
-                                                description =
-                                                        "Refused by the application's security (access.denied when it installs DatumSecurityResponses).",
-                                                content =
-                                                        @Content(
-                                                                mediaType = "application/json",
-                                                                schema = @Schema(ref = ERRORS))),
-                                        @ApiResponse(
-                                                responseCode = "404",
-                                                description =
-                                                        "No such form or layout (form.notFound, layout.notFound).",
-                                                content =
-                                                        @Content(
-                                                                mediaType = "application/json",
-                                                                schema = @Schema(ref = ERRORS))),
-                                        @ApiResponse(
-                                                responseCode = "413",
-                                                description = "Body too large (bad_document).",
-                                                content =
-                                                        @Content(
-                                                                mediaType = "application/json",
-                                                                schema = @Schema(ref = ERRORS))),
-                                        @ApiResponse(
-                                                responseCode = "415",
-                                                description = "Not JSON.",
-                                                content =
-                                                        @Content(
-                                                                mediaType = "application/json",
-                                                                schema = @Schema(ref = ERRORS))),
-                                        @ApiResponse(
-                                                responseCode = "422",
-                                                description = "The server does not accept the answers (errors).",
-                                                content =
-                                                        @Content(
-                                                                mediaType = "application/json",
-                                                                schema = @Schema(ref = ERRORS))),
-                                        @ApiResponse(
-                                                responseCode = "429",
-                                                description = "Too many requests (flood).",
-                                                content =
-                                                        @Content(
-                                                                mediaType = "application/json",
-                                                                schema = @Schema(ref = ERRORS))),
-                                        @ApiResponse(
-                                                responseCode = "503",
-                                                description =
-                                                        "No signing key, or PDF cannot be made now (server.unavailable, server.busy with Retry-After; a run that gave no answer is wasm.execution_error, outcome_too_large or, for a form nested too deep, definition.tooDeep, none with Retry-After).",
-                                                content =
-                                                        @Content(
-                                                                mediaType = "application/json",
-                                                                schema = @Schema(ref = ERRORS)))
-                                    })),
+                    beanMethod = "sign"),
             @RouterOperation(
                     path = API + "/pdf/verify",
                     method = RequestMethod.POST,
                     beanClass = PdfWebFluxHandlers.class,
-                    beanMethod = "verify",
-                    operation =
-                            @Operation(
-                                    operationId = "verifyPdf",
-                                    summary = "Check the signatures of a posted PDF",
-                                    tags = "datum-pdf",
-                                    description =
-                                            "Body: the PDF itself (application/pdf), up to datum.runtime.verify-max-bytes. Answers the verification report. Who may verify is the application's security (DatumRequestMatchers.pdfVerify()), or switch the route off.",
-                                    requestBody =
-                                            @RequestBody(
-                                                    required = true,
-                                                    content =
-                                                            @Content(
-                                                                    mediaType = "application/pdf",
-                                                                    schema =
-                                                                            @Schema(
-                                                                                    type = "string",
-                                                                                    format = "binary"))),
-                                    responses = {
-                                        @ApiResponse(
-                                                responseCode = "200",
-                                                description =
-                                                        "The report {sha256, bytes, signatures, ..., trustPolicy}.",
-                                                content =
-                                                        @Content(
-                                                                mediaType = "application/json",
-                                                                schema =
-                                                                        @Schema(
-                                                                                ref =
-                                                                                        "#/components/schemas/PdfVerifyReport"))),
-                                        @ApiResponse(
-                                                responseCode = "400",
-                                                description = "Not a PDF (pdf.notAPdf, pdf.unreadable).",
-                                                content =
-                                                        @Content(
-                                                                mediaType = "application/json",
-                                                                schema = @Schema(ref = ERRORS))),
-                                        @ApiResponse(
-                                                responseCode = "413",
-                                                description = "Larger than the cap (bad_document).",
-                                                content =
-                                                        @Content(
-                                                                mediaType = "application/json",
-                                                                schema = @Schema(ref = ERRORS))),
-                                        @ApiResponse(
-                                                responseCode = "415",
-                                                description = "Not application/pdf.",
-                                                content =
-                                                        @Content(
-                                                                mediaType = "application/json",
-                                                                schema = @Schema(ref = ERRORS))),
-                                        @ApiResponse(
-                                                responseCode = "429",
-                                                description = "Too many requests (flood).",
-                                                content =
-                                                        @Content(
-                                                                mediaType = "application/json",
-                                                                schema = @Schema(ref = ERRORS))),
-                                        @ApiResponse(
-                                                responseCode = "503",
-                                                description =
-                                                        "PDF cannot be checked now (server.unavailable, server.busy with Retry-After; a run that gave no answer is wasm.execution_error or outcome_too_large, with none).",
-                                                content =
-                                                        @Content(
-                                                                mediaType = "application/json",
-                                                                schema = @Schema(ref = ERRORS)))
-                                    })),
+                    beanMethod = "verify"),
             @RouterOperation(
                     path = API + "/server/certificate",
                     method = RequestMethod.GET,
                     beanClass = PdfWebFluxHandlers.class,
-                    beanMethod = "certificate",
-                    operation =
-                            @Operation(
-                                    operationId = "serverCertificate",
-                                    summary = "The server's PDF signing certificate chain",
-                                    tags = "datum-pdf",
-                                    description =
-                                            "PEM, leaf first. 404 certificate.notFound when the server has no signing key.",
-                                    responses = {
-                                        @ApiResponse(
-                                                responseCode = "200",
-                                                description = "The chain (application/x-pem-file).",
-                                                content =
-                                                        @Content(
-                                                                mediaType = "application/x-pem-file",
-                                                                schema = @Schema(type = "string"))),
-                                        @ApiResponse(
-                                                responseCode = "404",
-                                                description = "The server has no signing key (certificate.notFound).",
-                                                content =
-                                                        @Content(
-                                                                mediaType = "application/json",
-                                                                schema = @Schema(ref = ERRORS)))
-                                    }))
+                    beanMethod = "certificate")
         })
         RouterFunction<ServerResponse> datumPdfRouterFunction(
                 PdfRoutes routes, PdfWebFluxHandlers handlers, DatumRouteRegistry registry, DatumMethodRules methods) {

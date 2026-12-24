@@ -86,8 +86,6 @@ public record PdfSettings(boolean enabled, String fonts, Signing signing, Seal s
     public static final long VERIFY_MAX_BYTES = 100 * 1_048_576L;
     /** The default verify cap: 20 MiB. */
     public static final long VERIFY_DEFAULT_BYTES = 20 * 1_048_576L;
-    /** The property of the verify cap, shared with the other hosts under {@code datum.runtime}. */
-    public static final String VERIFY_MAX_BYTES_KEY = "datum.runtime.verify-max-bytes";
 
     /**
      * {@code datum.runtime.verify-max-bytes} as the cap in force: the default for none, the default (with a WARN) for a value of

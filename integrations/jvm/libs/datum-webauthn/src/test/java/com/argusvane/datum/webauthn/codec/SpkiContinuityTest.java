@@ -120,22 +120,26 @@ class SpkiContinuityTest {
         BigInteger[] exponents = {
             RSAKeyGenParameterSpec.F4, RSAKeyGenParameterSpec.F0, BigInteger.valueOf(65539), BigInteger.valueOf(17)
         };
-        for (int i = 0; i < 40; i++) {
-            BigInteger exponent = exponents[i % exponents.length];
-            generator.initialize(new RSAKeyGenParameterSpec(i % 5 == 4 ? 3072 : 2048, exponent));
-            RSAPublicKey key = (RSAPublicKey) generator.generateKeyPair().getPublic();
-            byte[] n = unsigned(key.getModulus());
-            byte[] e = unsigned(key.getPublicExponent());
-            // Some authenticators write the modulus with a leading zero byte: the same key.
-            byte[] written = i % 3 == 0 ? concat(new byte[] {0}, n) : n;
-            Map<Object, Object> cose = new LinkedHashMap<>();
-            cose.put(1L, 3L);
-            cose.put(3L, (long) CoseKey.RS256);
-            cose.put(-1L, new TestCbor.Bytes(written));
-            cose.put(-2L, new TestCbor.Bytes(e));
-            CoseKey.Spki spki = CoseKey.fromCose(read(cose));
-            assertThat(spki.spki()).isEqualTo(referenceRs256(written, e)).isEqualTo(key.getEncoded());
-            assertThat(spki.algorithm()).isEqualTo(CoseKey.RS256);
+        for (BigInteger exponent : exponents) {
+            for (int size : new int[] {2048, 3072}) {
+                generator.initialize(new RSAKeyGenParameterSpec(size, exponent));
+                RSAPublicKey key = (RSAPublicKey) generator.generateKeyPair().getPublic();
+                byte[] n = unsigned(key.getModulus());
+                byte[] e = unsigned(key.getPublicExponent());
+                // Some authenticators write the modulus with a leading zero byte: the same key.
+                for (byte[] written : new byte[][] {n, concat(new byte[] {0}, n)}) {
+                    Map<Object, Object> cose = new LinkedHashMap<>();
+                    cose.put(1L, 3L);
+                    cose.put(3L, (long) CoseKey.RS256);
+                    cose.put(-1L, new TestCbor.Bytes(written));
+                    cose.put(-2L, new TestCbor.Bytes(e));
+                    CoseKey.Spki spki = CoseKey.fromCose(read(cose));
+                    assertThat(spki.spki())
+                            .isEqualTo(referenceRs256(written, e))
+                            .isEqualTo(key.getEncoded());
+                    assertThat(spki.algorithm()).isEqualTo(CoseKey.RS256);
+                }
+            }
         }
     }
 

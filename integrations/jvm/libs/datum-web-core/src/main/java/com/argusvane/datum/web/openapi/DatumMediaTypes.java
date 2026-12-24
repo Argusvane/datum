@@ -3,12 +3,6 @@ package com.argusvane.datum.web.openapi;
 /** Media types and header names the Datum endpoints share. */
 public final class DatumMediaTypes {
 
-    /** RFC 3161 request body (the timestamp authority endpoint). */
-    public static final String TIMESTAMP_QUERY = "application/timestamp-query";
-
-    /** RFC 3161 response body. */
-    public static final String TIMESTAMP_REPLY = "application/timestamp-reply";
-
     /** A PDF answer; carries {@link #PAGE_COUNT_HEADER}. */
     public static final String PDF = "application/pdf";
 

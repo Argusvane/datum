@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.argusvane.datum.starter.test.DatumTck;
 import com.argusvane.datum.tck.HostTarget;
 import com.argusvane.datum.tck.PasskeysContract;
+import com.argusvane.datum.webauthn.SoftwareAuthenticator;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;

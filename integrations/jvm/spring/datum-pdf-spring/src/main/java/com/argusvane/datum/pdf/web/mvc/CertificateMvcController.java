@@ -1,12 +1,8 @@
 package com.argusvane.datum.pdf.web.mvc;
 
 import com.argusvane.datum.pdf.api.PdfApi;
+import com.argusvane.datum.pdf.spring.openapi.PdfOperations;
 import com.argusvane.datum.springweb.mvc.DatumController;
-import io.swagger.v3.oas.annotations.Operation;
-import io.swagger.v3.oas.annotations.media.Content;
-import io.swagger.v3.oas.annotations.media.Schema;
-import io.swagger.v3.oas.annotations.responses.ApiResponse;
-import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -20,7 +16,7 @@ import org.springframework.web.bind.annotation.RestController;
  */
 @RestController
 @DatumController
-@Tag(name = "datum-pdf", description = "PDF: render, fill, sign and verify.")
+@PdfOperations.Group
 @RequestMapping("#{@datumPdfRoutes.api()}")
 public class CertificateMvcController {
 
@@ -31,23 +27,7 @@ public class CertificateMvcController {
     }
 
     @GetMapping("server/certificate")
-    @Operation(
-            operationId = "serverCertificate",
-            summary = "The server's PDF signing certificate chain",
-            description = "PEM, leaf first. 404 certificate.notFound when the server has no signing key.",
-            responses = {
-                @ApiResponse(
-                        responseCode = "200",
-                        description = "The chain (application/x-pem-file).",
-                        content = @Content(mediaType = "application/x-pem-file", schema = @Schema(type = "string"))),
-                @ApiResponse(
-                        responseCode = "404",
-                        description = "The server has no signing key (certificate.notFound).",
-                        content =
-                                @Content(
-                                        mediaType = "application/json",
-                                        schema = @Schema(ref = "#/components/schemas/ErrorsBody")))
-            })
+    @PdfOperations.ServerCertificate
     public ResponseEntity<byte[]> certificate(HttpServletRequest request) {
         return PdfMvcSupport.entity(api.certificate(PdfMvcSupport.view(request)));
     }

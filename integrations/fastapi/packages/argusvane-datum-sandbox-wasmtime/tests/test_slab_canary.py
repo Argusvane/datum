@@ -1,31 +1,17 @@
 """Slab canary: 16 threads x 200 Store + WasiConfig cycles with custom outputs, no corruption, no crosstalk.
 
 What it guards. wasmtime-py keeps the Python callbacks of a `WasiConfig`'s custom stdout and stderr in a process-wide
-table. On wasmtime 49.0.0 that table is a free list that is not thread safe, and wasmtime frees the entries on its own
-tokio threads, outside any Python lock, so a lock around output set-up and disposal does not help. The failure on 49.0.0
-(reproduced independently): with the GIL at a 1 microsecond switch interval, about 2,900 of 3,200 runs raised
-`TypeError: list indices must be integers or slices, not function` and 142 to 306 duplicate handles were handed out;
-81 to 177 runs received another run's bytes; and with a lock the table was still corrupt at the end (the free chain lost
-6 to 22 entries). On the free-threaded build the default interval already failed (15 to 40 duplicate handles, "'int'
-object is not callable" printed inside the callback glue). PR #344 replaced the table; the first release that
-ships it is 50.0.0 (`wasmtime>=50,<51`), where the same run is clean on both builds (82 of 82 cells).
+table, and wasmtime frees the entries on its own tokio threads, outside any Python lock, so a lock around output set-up
+and disposal cannot protect it: the table itself must be thread safe. The required wasmtime ships such a table (upstream
+PR #344), a `handles` mapping.
 
-Two tests, split because a probabilistic race must not be a strict expected failure:
-
-- the SHAPE test is deterministic: it reads the installed binding's output table and is `xfail(strict=True)` while
-  the table has the 49.x free-list shape, so it passes (and its marker must go) the day the floor is 50;
-- the STRESS test (16 threads x 200 cycles) is SKIPPED on the 49.x shape (a known-racy table: whether it fails
-  on a given run is chance) and runs, as a hard requirement, on any other shape: the development environment
-  carrying #344's table today, 50.0.0 later.
-
-The condition is structural, not the installed version. The stress test's deciding audit is behavioural: an exception in
-a run, a callback that received bytes that are not its own token (a duplicate handle shows up as that), a short or long
-total, an unraisable exception, a thread that died with an exception, anything the binding printed on the process's
-streams, and a thread left behind; a slab left corrupt is caught by a second round of sequential runs after the threads
-are gone. This test is the one place allowed to read a private module of the binding: a guarded
-read of `wasmtime._wasi.CUSTOM_OUTPUTS` decides the shape test's xfail and the stress test's skip and, when the table
-has #344's shape (a `handles` mapping), adds a direct audit that every handle the runs took was given back. Product code
-never reads it.
+The stress test's deciding audit is behavioural: an exception in a run, a callback that received bytes that are not its
+own token (a duplicate handle shows up as that), a short or long total, an unraisable exception, a thread that died with
+an exception, anything the binding printed on the process's streams, and a thread left behind; a table left corrupt is
+caught by a second round of sequential runs after the threads are gone. A direct audit then checks that every handle the
+runs took was given back. This test is the one place allowed to read a private module of the binding
+(`wasmtime._wasi.CUSTOM_OUTPUTS`), and a table of another shape fails it, so a new release cannot skip the audit
+silently. Product code never reads it.
 """
 
 import gc
@@ -50,34 +36,13 @@ WRITES: Final = 4
 VERSION: Final = metadata.version("wasmtime")
 
 
-def _output_table() -> object | None:
-    """Return the binding's private table of custom-output callbacks, or None when it is not where 49.x keeps it."""
-    try:
-        wasi = importlib.import_module("wasmtime._wasi")
-    except ImportError:
-        return None
-    table: object | None = getattr(wasi, "CUSTOM_OUTPUTS", None)
-    return table
-
-
-def _has_free_list_shape(table: object | None) -> bool:
-    """Whether the table is 49.x's free list: a `list` of handles or links and a `next` free index, no `handles`."""
-    return (
-        table is not None
-        and isinstance(getattr(table, "list", None), list)
-        and isinstance(getattr(table, "next", None), int)
-        and not hasattr(table, "handles")
-    )
-
-
-def _live_handles(table: object | None) -> int | None:
-    """Return how many handles #344's table holds (its `handles` mapping), or None for any other shape."""
+def _live_handles() -> int:
+    """Return how many handles the binding's private table of custom-output callbacks holds; any other shape fails."""
+    table: object = getattr(importlib.import_module("wasmtime._wasi"), "CUSTOM_OUTPUTS", None)
     handles = getattr(table, "handles", None)
-    return len(handles) if isinstance(handles, Sized) else None
+    assert isinstance(handles, Sized), f"wasmtime {VERSION} keeps no `handles` mapping of custom outputs to audit"
+    return len(handles)
 
-
-TABLE: Final = _output_table()
-OLD_TABLE: Final = _has_free_list_shape(TABLE)
 
 WAT_TEMPLATE: Final = """
 (module
@@ -173,33 +138,23 @@ def _hammer(engine: wasmtime.Engine, module: wasmtime.Module, linker: wasmtime.L
     return audit
 
 
-def test_the_free_list_shape_reading_tells_the_two_tables_apart() -> None:
-    """The structural condition reads 49.x's free list as old and #344's handle mapping as fixed; unknown is not old."""
+def test_a_table_without_a_handles_mapping_fails_the_audit(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The audit is required: a table of another shape, or none, is a failure and never a skipped check."""
 
-    class FreeList:
+    class OtherShape:
         def __init__(self) -> None:
             self.list: list[object] = []
             self.next = 0
 
-    class Handles:
-        def __init__(self) -> None:
-            self.handles: dict[int, object] = {}
-
-    assert _has_free_list_shape(FreeList()) is True
-    assert _has_free_list_shape(Handles()) is False
-    assert _has_free_list_shape(None) is False
-    assert _has_free_list_shape(object()) is False
-    assert _live_handles(Handles()) == 0
-    assert _live_handles(FreeList()) is None
+    wasi = importlib.import_module("wasmtime._wasi")
+    monkeypatch.setattr(wasi, "CUSTOM_OUTPUTS", OtherShape())
+    with pytest.raises(AssertionError, match="no `handles` mapping"):
+        _live_handles()
+    monkeypatch.delattr(wasi, "CUSTOM_OUTPUTS")
+    with pytest.raises(AssertionError, match="no `handles` mapping"):
+        _live_handles()
 
 
-@pytest.mark.xfail(OLD_TABLE, strict=True, reason=f"wasmtime {VERSION} has the thread-unsafe output table")
-def test_the_installed_binding_does_not_have_the_49x_free_list_output_table() -> None:
-    """The deterministic half of the canary: the custom-output table is not 49.x's thread-unsafe free list."""
-    assert not _has_free_list_shape(TABLE), "the binding keeps custom outputs in 49.x's free list"
-
-
-@pytest.mark.skipif(OLD_TABLE, reason=f"wasmtime {VERSION}: known-racy output table; the shape test pins it")
 def test_sixteen_threads_cycle_stores_with_custom_outputs_without_corruption(
     capfd: pytest.CaptureFixture[str],
 ) -> None:
@@ -208,7 +163,7 @@ def test_sixteen_threads_cycle_stores_with_custom_outputs_without_corruption(
     linker = wasmtime.Linker(engine)
     linker.define_wasi()
     gc.collect()
-    handles_before = _live_handles(TABLE)
+    handles_before = _live_handles()
     before = threading.active_count()
     clock = Clock(engine)
     try:
@@ -229,10 +184,9 @@ def test_sixteen_threads_cycle_stores_with_custom_outputs_without_corruption(
     seen = capfd.readouterr()
     assert (seen.out, seen.err) == ("", ""), "the binding printed a failed custom output on the process's streams"
     assert threading.active_count() <= before, "threads left behind"
-    if handles_before is not None:
-        # The direct audit, only on #344's shape: wasmtime gives entries back on its own threads, so allow a settle.
-        deadline = time.monotonic() + 2.0
-        while (_live_handles(TABLE) or 0) > handles_before and time.monotonic() < deadline:
-            gc.collect()
-            time.sleep(0.01)
-        assert _live_handles(TABLE) == handles_before, "every handle the runs took was given back"
+    # wasmtime gives entries back on its own threads, so allow a settle.
+    deadline = time.monotonic() + 2.0
+    while _live_handles() > handles_before and time.monotonic() < deadline:
+        gc.collect()
+        time.sleep(0.01)
+    assert _live_handles() == handles_before, "every handle the runs took was given back"

@@ -6,13 +6,6 @@ import com.argusvane.datum.timestamp.web.TsaEndpoint;
 import com.argusvane.datum.timestamp.web.TsaRoutes;
 import com.argusvane.datum.timestamp.web.mvc.TsaMvcController;
 import com.argusvane.datum.timestamp.web.webflux.TsaWebFluxHandlers;
-import io.swagger.v3.oas.annotations.Operation;
-import io.swagger.v3.oas.annotations.Parameter;
-import io.swagger.v3.oas.annotations.enums.ParameterIn;
-import io.swagger.v3.oas.annotations.media.Content;
-import io.swagger.v3.oas.annotations.media.Schema;
-import io.swagger.v3.oas.annotations.parameters.RequestBody;
-import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import org.springdoc.core.annotations.RouterOperation;
 import org.springdoc.core.annotations.RouterOperations;
 import org.springframework.beans.factory.ObjectProvider;
@@ -58,7 +51,6 @@ final class TsaWebConfiguration {
         // Springdoc reads annotation values literally, so the operations are annotated at the default path;
         // DatumTimestampOpenApiAutoConfiguration moves the document's path keys to the configured datum.tsa.path.
         private static final String PATH = "/tsa";
-        private static final String TEXT = "text/plain";
 
         /** A bean, because springdoc looks the handler class up in the context to read the operation's method. */
         @Bean
@@ -72,141 +64,17 @@ final class TsaWebConfiguration {
                     path = PATH,
                     method = org.springframework.web.bind.annotation.RequestMethod.POST,
                     beanClass = TsaWebFluxHandlers.class,
-                    beanMethod = "issue",
-                    operation =
-                            @Operation(
-                                    operationId = "issueTimestamp",
-                                    summary = "Issue an RFC 3161 timestamp token",
-                                    tags = "datum-tsa",
-                                    description =
-                                            "Takes a TimeStampReq (DER) and answers a TimeStampResp (DER): 200 with a token, 400 when the request is refused "
-                                                    + "and 503 when the server cannot issue one; both carry a PKIFailureInfo and a statusString. A client key is sent as a "
-                                                    + "bearer token or as the password of HTTP Basic authentication.",
-                                    requestBody =
-                                            @RequestBody(
-                                                    required = true,
-                                                    description = "A TimeStampReq, DER.",
-                                                    content =
-                                                            @Content(
-                                                                    mediaType = "application/timestamp-query",
-                                                                    schema =
-                                                                            @Schema(
-                                                                                    type = "string",
-                                                                                    format = "binary"))),
-                                    responses = {
-                                        @ApiResponse(
-                                                responseCode = "200",
-                                                description = "A TimeStampResp with a granted token.",
-                                                content =
-                                                        @Content(
-                                                                mediaType = "application/timestamp-reply",
-                                                                schema = @Schema(type = "string", format = "binary"))),
-                                        @ApiResponse(
-                                                responseCode = "400",
-                                                description =
-                                                        "A TimeStampResp with status rejection (the request is at fault).",
-                                                content =
-                                                        @Content(
-                                                                mediaType = "application/timestamp-reply",
-                                                                schema = @Schema(type = "string", format = "binary"))),
-                                        @ApiResponse(
-                                                responseCode = "401",
-                                                description =
-                                                        "A client key is needed (text/plain); WWW-Authenticate names Bearer and Basic.",
-                                                content =
-                                                        @Content(mediaType = TEXT, schema = @Schema(type = "string"))),
-                                        @ApiResponse(
-                                                responseCode = "403",
-                                                description =
-                                                        "The request carries a browser session cookie (text/plain).",
-                                                content =
-                                                        @Content(mediaType = TEXT, schema = @Schema(type = "string"))),
-                                        @ApiResponse(
-                                                responseCode = "413",
-                                                description =
-                                                        "The request is larger than datum.tsa.max-request-size (text/plain).",
-                                                content =
-                                                        @Content(mediaType = TEXT, schema = @Schema(type = "string"))),
-                                        @ApiResponse(
-                                                responseCode = "415",
-                                                description =
-                                                        "The Content-Type is not application/timestamp-query (text/plain).",
-                                                content =
-                                                        @Content(mediaType = TEXT, schema = @Schema(type = "string"))),
-                                        @ApiResponse(
-                                                responseCode = "429",
-                                                description =
-                                                        "Too many requests, or too many wrong keys from this address (text/plain).",
-                                                content =
-                                                        @Content(mediaType = TEXT, schema = @Schema(type = "string"))),
-                                        @ApiResponse(
-                                                responseCode = "503",
-                                                description = "A TimeStampResp: the server cannot issue a token now.",
-                                                content =
-                                                        @Content(
-                                                                mediaType = "application/timestamp-reply",
-                                                                schema = @Schema(type = "string", format = "binary")))
-                                    })),
+                    beanMethod = "issue"),
             @RouterOperation(
                     path = PATH + "/certificate",
                     method = org.springframework.web.bind.annotation.RequestMethod.GET,
                     beanClass = TsaWebFluxHandlers.class,
-                    beanMethod = "certificate",
-                    operation =
-                            @Operation(
-                                    operationId = "getTimestampCertificate",
-                                    summary = "The certificate tokens are signed with now",
-                                    tags = "datum-tsa",
-                                    description =
-                                            "The chain as PEM, the server's own certificate first; format=der answers that certificate alone. Public: a verifier needs it.",
-                                    parameters =
-                                            @Parameter(
-                                                    name = "format",
-                                                    in = ParameterIn.QUERY,
-                                                    description = "der for the server's certificate alone.",
-                                                    schema = @Schema(type = "string", allowableValues = "der")),
-                                    responses = {
-                                        @ApiResponse(
-                                                responseCode = "200",
-                                                description = "The certificate.",
-                                                content = {
-                                                    @Content(
-                                                            mediaType = "application/pem-certificate-chain",
-                                                            schema = @Schema(type = "string")),
-                                                    @Content(
-                                                            mediaType = "application/pkix-cert",
-                                                            schema = @Schema(type = "string", format = "binary"))
-                                                }),
-                                        @ApiResponse(
-                                                responseCode = "503",
-                                                description = "The server has no certificate it can use (text/plain).",
-                                                content = @Content(mediaType = TEXT, schema = @Schema(type = "string")))
-                                    })),
+                    beanMethod = "certificate"),
             @RouterOperation(
                     path = PATH + "/certificates",
                     method = org.springframework.web.bind.annotation.RequestMethod.GET,
                     beanClass = TsaWebFluxHandlers.class,
-                    beanMethod = "certificates",
-                    operation =
-                            @Operation(
-                                    operationId = "getTimestampCertificates",
-                                    summary = "Every certificate the server has signed with",
-                                    tags = "datum-tsa",
-                                    description =
-                                            "The one in use first, then the retired ones, each chain as PEM after comment lines naming it. Public.",
-                                    responses = {
-                                        @ApiResponse(
-                                                responseCode = "200",
-                                                description = "The certificates.",
-                                                content =
-                                                        @Content(
-                                                                mediaType = "application/x-pem-file",
-                                                                schema = @Schema(type = "string"))),
-                                        @ApiResponse(
-                                                responseCode = "503",
-                                                description = "The server has no certificate (text/plain).",
-                                                content = @Content(mediaType = TEXT, schema = @Schema(type = "string")))
-                                    }))
+                    beanMethod = "certificates")
         })
         RouterFunction<ServerResponse> datumTsaRouterFunction(
                 TsaRoutes routes, TsaWebFluxHandlers handlers, DatumRouteRegistry registry, DatumMethodRules methods) {

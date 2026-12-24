@@ -7,6 +7,7 @@ import com.argusvane.datum.springweb.webflux.WebFluxRequestViews;
 import com.argusvane.datum.ui.builder.Admission;
 import com.argusvane.datum.ui.builder.BuilderApi;
 import com.argusvane.datum.ui.builder.LocaleChanges;
+import com.argusvane.datum.ui.spring.openapi.BuilderOperations;
 import java.security.Principal;
 import java.util.function.Supplier;
 import org.springframework.http.HttpStatusCode;
@@ -25,6 +26,7 @@ import reactor.core.scheduler.Schedulers;
  * {@code DatumWebFluxExceptionHandler} answers them for the registered paths. A header sent on several lines is
  * read whole ({@link BuilderApi#header}), as the MVC controller reads it.
  */
+@BuilderOperations.Group
 public final class BuilderWebFluxHandlers {
 
     private final BuilderApi api;
@@ -43,6 +45,7 @@ public final class BuilderWebFluxHandlers {
         this.scheduler = scheduler;
     }
 
+    @BuilderOperations.CreateForm
     public Mono<ServerResponse> create(ServerRequest request) {
         String changes = BuilderApi.header(request.headers().header(LocaleChanges.HEADER));
         return write(
@@ -51,6 +54,7 @@ public final class BuilderWebFluxHandlers {
                 (admission, body, principal) -> api.create(admission, body, changes, principal));
     }
 
+    @BuilderOperations.SaveForm
     public Mono<ServerResponse> update(ServerRequest request) {
         String key = request.pathVariable("key");
         String ifMatch = BuilderApi.header(request.headers().header("If-Match"));
@@ -61,6 +65,7 @@ public final class BuilderWebFluxHandlers {
                 (admission, body, principal) -> api.update(admission, body, ifMatch, changes, principal));
     }
 
+    @BuilderOperations.SaveFormTranslations
     public Mono<ServerResponse> translations(ServerRequest request) {
         String key = request.pathVariable("key");
         String ifMatch = BuilderApi.header(request.headers().header("If-Match"));

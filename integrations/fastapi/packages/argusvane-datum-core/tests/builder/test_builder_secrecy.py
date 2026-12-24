@@ -23,7 +23,7 @@ from builder_support import (
 
 from datum_core.builder import Declined, LocaleChanges, Refused, Saved, Unavailable
 from datum_core.canonical import canonical_bytes, canonical_digest
-from datum_core.forms import DefinitionDraft, Served, SnapshotNotRecordedError
+from datum_core.forms import DefinitionDraft, Served
 from datum_core.hooks import HookFindings, HookProblem
 from datum_core.stores import catalog_etag
 from datum_sandbox.protocol import ProgramUnavailableError
@@ -334,7 +334,7 @@ def test_a_store_failure_after_the_save_is_logged_by_its_type_never_its_text(cap
         rig.translations.fail_write = RuntimeError(MARKER)
         moved = rig.save(definition(version="2", secret=True), changes=LocaleChanges(removed=("fr",)))
         rig.translations.fail_write = None
-        rig.snapshots.fail = SnapshotNotRecordedError(f"INSERT parameters {MARKER}")
+        rig.snapshots.fail = RuntimeError(f"INSERT parameters {MARKER}")
         recorded = rig.save(definition(version="3", secret=True))
         for outcome in (moved, recorded):
             assert isinstance(outcome, Saved)

@@ -5,7 +5,6 @@ Built on: the standard library `json` writes floats with `repr` and cannot order
 it stays a test-scope cross-check. Pydantic has no canonical form. The number formatter is `datum_sandbox.json`'s.
 """
 
-import hashlib
 from collections.abc import Callable, Iterable
 from json.encoder import encode_basestring
 from typing import cast
@@ -14,7 +13,7 @@ from datum_sandbox.json import BadDocumentError, RefusalReason, format_double, f
 
 type KeyOrder = Callable[[Iterable[str]], list[str]]
 
-__all__ = ["format_number", "jcs_bytes", "jcs_digest", "render"]
+__all__ = ["format_number", "jcs_bytes", "render"]
 
 
 def format_number(value: float) -> str:
@@ -97,8 +96,3 @@ def render(value: object, order: KeyOrder) -> bytes:
 def jcs_bytes(value: object) -> bytes:
     """RFC 8785 canonical UTF-8 bytes: every key by UTF-16 code unit."""
     return render(value, code_unit_order)
-
-
-def jcs_digest(value: object) -> str:
-    """SHA-256 (hex) over the JCS bytes."""
-    return hashlib.sha256(jcs_bytes(value)).hexdigest()

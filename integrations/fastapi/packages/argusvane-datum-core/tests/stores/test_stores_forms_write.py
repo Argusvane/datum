@@ -12,7 +12,6 @@ from datum_core.checks import W004
 from datum_core.forms import (
     DefinitionSnapshotStore,
     FileFormDefinitionRepository,
-    SnapshotNotRecordedError,
     TranslationCatalogStore,
     WritableFormDefinitionRepository,
 )
@@ -178,10 +177,3 @@ def test_the_etag_of_an_empty_catalog_is_the_canonical_hash_of_an_empty_object_a
     assert catalog_etag({}).endswith('"')
     assert len(catalog_etag({})) == 66
     assert catalog_etag({}) == '"' + hashlib.sha256(b"{}").hexdigest() + '"'
-
-
-# -- the snapshot store's own failure ----------------------------------------------------------------------------------
-def test_the_snapshot_failure_is_an_exception_a_store_raises_and_the_builder_alone_catches() -> None:
-    assert issubclass(SnapshotNotRecordedError, Exception)
-    assert not issubclass(SnapshotNotRecordedError, (KeyError, ValueError, OSError))
-    assert str(SnapshotNotRecordedError("the table is gone"))

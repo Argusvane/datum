@@ -2,7 +2,6 @@ package com.argusvane.datum.webauthn;
 
 import com.argusvane.datum.core.canonical.Jcs;
 import java.nio.charset.StandardCharsets;
-import java.util.HexFormat;
 import java.util.Map;
 import org.jspecify.annotations.Nullable;
 import tools.jackson.databind.JsonNode;
@@ -87,11 +86,6 @@ public final class SignedText {
     /** SHA-256 of the text's UTF-8 bytes: the challenge the engine signed. */
     public static byte[] digest(String text) {
         return WebAuthnVerifier.sha256(text.getBytes(StandardCharsets.UTF_8));
-    }
-
-    /** {@link #digest} as lowercase hex, as the use store keeps it. */
-    public static String digestHex(String text) {
-        return HexFormat.of().formatHex(digest(text));
     }
 
     /** A member of an object, or null when the node is not an object or has no such member. */

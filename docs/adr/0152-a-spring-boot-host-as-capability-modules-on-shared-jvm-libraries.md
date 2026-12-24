@@ -56,7 +56,8 @@ for the whole reactor, shared with the other hosts. The renderer and the builder
   A `LibraryBoundaryTest` in each library (the one rule is `LibraryBoundaryRules`) forbids
   every framework package (Spring, Quarkus, `jakarta.ws.rs`, `jakarta.enterprise`,
   `jakarta.servlet`, Vert.x, Reactor, springdoc, SmallRye, MicroProfile), every binding package
-  and `java.sql`; a `BindingBoundaryTest` in each binding forbids decisions.
+  and `java.sql`; a `BindingBoundaryTest` in each binding (the one rule is `BindingBoundaryRules`) forbids
+  decisions.
 - Each capability is a library with a `datum-<capability>-spring` binding. `datum-submissions`
   and `datum-pdf` take their sandbox from `datum-sandbox` and not from each other; `datum-pdf`
   keeps the `datum-submissions` dependency for `pdf.api` only, which judges `POST /pdf` answers
@@ -79,8 +80,9 @@ for the whole reactor, shared with the other hosts. The renderer and the builder
 
 Servlet MVC and WebFlux adapters sit behind optional dependencies and the one the application
 runs is activated; the starters bring no web starter. Every enabled endpoint is documented for
-springdoc (optional at runtime, one group per capability), generated from the one endpoint
-catalog.
+springdoc (optional at runtime, one group per capability): the routes, statuses and headers come
+from the one endpoint catalog, and the words from one annotation type per endpoint, which the
+MVC and the WebFlux method both carry.
 
 ### 4. Every endpoint is off until switched on
 
