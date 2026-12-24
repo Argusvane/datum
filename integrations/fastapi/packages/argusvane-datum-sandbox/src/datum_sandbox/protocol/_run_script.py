@@ -14,8 +14,9 @@ and prints the answer between the begin and end markers.
 The order is the hardening: the entry point and the registration function are captured before the globals are removed (a
 module that redefines `__datum_run` changes nothing), the globals are removed and the intrinsics frozen before the
 started marker, and every module is registered after it. A rule module therefore cannot reach stdin, `print` or `std` by
-name, nor print a verdict without the nonce; it can still import `qjs:std`, so it is host-trusted code, and the strict
-frame refuses anything it prints.
+name, nor print a verdict without the nonce. It can still import `qjs:std`, `qjs:os` and `qjs:bjson` (which reads
+bytecode QuickJS does not check), so it is host-trusted code; what it does stays in its own run's instance, and the
+strict frame refuses anything it prints.
 
 The PDF program registers no untrusted module, so its script is one line with no nonce frame (`PDF_RUN_SCRIPT`).
 """

@@ -27,8 +27,11 @@ import org.jspecify.annotations.Nullable;
  * @param pdfSlotsFree PDF slots free now
  * @param inFlight runs in flight now
  * @param warmUpMillis the last warm-up's wall time
- * @param stuckRuns runs this runtime cancelled past the backstop whose threads are still going
+ * @param stuckRuns runs this runtime cancelled (past the backstop, at a stop, or for an interrupted caller) whose
+ *     threads are still going
  * @param strayRuns runs the engine stopped whose threads are still alive past its grace, or -1 when the engine does not count them
+ * @param sandboxForm how the runs load the sandbox program ({@code compiled}, or {@code text} with the reason), when proved
+ * @param pdfForm the same of the PDF program, when proved
  * @param capture the failed-run capture's counts when it is enabled, else null (health then shows nothing of it)
  */
 public record SandboxStatus(
@@ -47,13 +50,15 @@ public record SandboxStatus(
         long warmUpMillis,
         int stuckRuns,
         int strayRuns,
+        @Nullable String sandboxForm,
+        @Nullable String pdfForm,
         FailedRunCapture.@Nullable Counts capture) {
 
     public SandboxStatus {
         java.util.Objects.requireNonNull(engine, "engine");
     }
 
-    /** A status with the capture off. */
+    /** A status with the capture off that does not say how the programs are loaded. */
     public SandboxStatus(
             State state,
             String reason,
@@ -86,6 +91,8 @@ public record SandboxStatus(
                 warmUpMillis,
                 stuckRuns,
                 strayRuns,
+                null,
+                null,
                 null);
     }
 
@@ -122,6 +129,12 @@ public record SandboxStatus(
         }
         if (pdfAbi != null) {
             details.put("pdfAbi", pdfAbi);
+        }
+        if (sandboxForm != null) {
+            details.put("sandboxProgram", sandboxForm);
+        }
+        if (pdfForm != null) {
+            details.put("pdfProgram", pdfForm);
         }
         if (pdfUnavailable != null) {
             details.put("pdfUnavailable", pdfUnavailable);

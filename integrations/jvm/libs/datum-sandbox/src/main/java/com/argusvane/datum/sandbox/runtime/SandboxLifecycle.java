@@ -118,7 +118,7 @@ final class SandboxLifecycle {
             runner.accepting(true);
             running = true;
             try {
-                prove(preloaded, unread);
+                prove(preloaded, unread, null);
             } catch (RuntimeException e) {
                 markDown(e);
                 if (settings.lifecycle().failFast()) {
@@ -246,7 +246,7 @@ final class SandboxLifecycle {
                 return status();
             }
             try {
-                prove(null, null);
+                prove(null, null, programs);
             } catch (RuntimeException e) {
                 if (state == SandboxStatus.State.UP && SandboxService.nothingJudged(e)) {
                     LOG.warn(
@@ -270,6 +270,8 @@ final class SandboxLifecycle {
                             now.warmUpMillis(),
                             now.stuckRuns(),
                             now.strayRuns(),
+                            now.sandboxForm(),
+                            now.pdfForm(),
                             now.capture());
                 }
                 markDown(e);
@@ -283,9 +285,13 @@ final class SandboxLifecycle {
      * A proof, and what it proved put in place, with the startup budget for every run on this thread until the ready
      * event's listeners have returned.
      */
-    private void prove(ProgramStore.@Nullable Programs preloaded, @Nullable RuntimeException unread) {
+    private void prove(
+            ProgramStore.@Nullable Programs preloaded,
+            @Nullable RuntimeException unread,
+            ProgramStore.@Nullable Programs before) {
         runner.proving(
-                (int) settings.lifecycle().startupBudget().toSeconds(), () -> up(proof.prove(preloaded, unread)));
+                (int) settings.lifecycle().startupBudget().toSeconds(),
+                () -> up(proof.prove(preloaded, unread, before)));
     }
 
     /** A proof passed: what it proved is put in place, the runtime is UP, and {@link SandboxReadyEvent} is published. */
@@ -390,6 +396,8 @@ final class SandboxLifecycle {
                 warmUpMillis,
                 runner.stuck(),
                 DatumSandbox.strayRunsOf(delegate),
+                up && loaded != null ? loaded.sandbox().form() : null,
+                up && loaded != null && pdf != null ? loaded.pdf().form() : null,
                 capture == null ? null : capture.counts());
     }
 }

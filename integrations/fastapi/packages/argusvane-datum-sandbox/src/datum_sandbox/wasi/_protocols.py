@@ -78,6 +78,9 @@ class GuestRuntime(Protocol):
     A wrapper around another runtime forwards `engine_info()`: the layer above reads it to decide what may run. A
     runtime may also say which pools it serves with a `pools` attribute (a set of pool names, see `served_pools`); one
     that does not say serves every pool its runs name.
+
+    Every guest of one runtime runs on one guest module: a run may read what an earlier run of the same runtime wrote in
+    that module's own binary form (the compiled programs of `datum_sandbox.protocol`).
     """
 
     def run(self, run: GuestRun, /) -> RunResult:

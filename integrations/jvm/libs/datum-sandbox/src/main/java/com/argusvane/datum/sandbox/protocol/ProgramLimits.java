@@ -103,6 +103,17 @@ public record ProgramLimits(
         return new Budget(pdfSeconds, pdfMemory, Math.min(pdfMemory, Budget.MAX_OUTPUT_CAP), Budget.STDERR_LIMIT);
     }
 
+    /**
+     * The budget of a program's compile ({@link ProgramCompiler}): a run's of the same program, with the room a compile
+     * takes (the sandbox program 7 MiB, the PDF program 19 MiB) whatever a validation may use. That room is the least
+     * {@code pdfMemory}, so it is within what every engine is sized for.
+     */
+    Budget compileBudget(Program.Kind kind) {
+        Budget run = kind == Program.Kind.PDF ? pdfBudget() : validationBudget();
+        return new Budget(
+                run.seconds(), Math.max(run.memoryBytes(), PDF_MEMORY.min()), run.stdoutCap(), run.stderrCap());
+    }
+
     /** Validation slots: the setting, or the CPUs this JVM may use when it is 0. */
     public int validationSlots() {
         return validationConcurrency > 0 ? validationConcurrency : cpus();

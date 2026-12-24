@@ -22,7 +22,6 @@ from datum_sandbox.protocol import (
     ProgramLimits,
     RuleModule,
     SandboxService,
-    program_run,
     run_script,
     run_stdin,
 )
@@ -136,12 +135,17 @@ def sandbox_run(
     body: str | None = None,
     program: Program | None = None,
     entry: Entry = Entry.RUN,
+    compiled: bool = False,
 ) -> RunResult:
-    """Run the sandbox as `SandboxService` does: the real `run.js` for these rules, the nonce and input on stdin."""
+    """Run the sandbox as `SandboxService` does: the real `run.js` for these rules, the nonce and input on stdin.
+
+    The program runs as its text, or with `compiled=True` as the start compiles it (one more run, made first).
+    """
     used = program or sandbox_program()
     text = body or json.dumps(payload if payload is not None else CONTEXT, ensure_ascii=False, separators=(",", ":"))
     script = run_script(freeze_snippet(), rules, entry).encode("utf-8")
-    return runtime.run(program_run(used.data, script, run_stdin(nonce, text.encode("utf-8")), run_budget))
+    code = service(runtime, program=used, compiled=compiled).code
+    return runtime.run(code.run(script, run_stdin(nonce, text.encode("utf-8")), run_budget))
 
 
 def service(
@@ -150,11 +154,18 @@ def service(
     program: Program | None = None,
     limits: ProgramLimits | None = None,
     probe: AbiProbe | None = None,
+    compiled: bool = True,
 ) -> SandboxService:
-    """Return a `SandboxService` over `runtime` with default host options (the real program unless one is given)."""
-    return SandboxService(
+    """Return a `SandboxService` over `runtime` with default host options (the real program unless one is given).
+
+    The program is compiled first, as a start compiles it, or with `compiled=False` run as its text.
+    """
+    made = SandboxService(
         runtime, program or sandbox_program(), freeze_snippet=freeze_snippet(), limits=limits, probe=probe
     )
+    if compiled:
+        made.compile(30)
+    return made
 
 
 _STAND_IN: Final = (

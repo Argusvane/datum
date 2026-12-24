@@ -2,6 +2,7 @@ package com.argusvane.datum.submissions.web;
 
 import com.argusvane.datum.sandbox.protocol.Frame;
 import com.argusvane.datum.sandbox.protocol.Program;
+import com.argusvane.datum.sandbox.protocol.ProgramCompiler;
 import com.argusvane.datum.sandbox.protocol.StrictJson;
 import com.argusvane.datum.sandbox.runtime.TestRuntime;
 import com.argusvane.datum.sandbox.wasi.GuestRun;
@@ -119,7 +120,7 @@ public class WebTestBeans {
         @Override
         public RunOutput run(GuestRun run) {
             byte[] stdin = run.stdinBytes();
-            if (Program.Kind.of(run) == Program.Kind.SANDBOX) {
+            if (Program.Kind.of(run) == Program.Kind.SANDBOX && !ProgramCompiler.isCompile(run)) {
                 String text = new String(stdin, StandardCharsets.UTF_8);
                 try {
                     JsonNode body = StrictJson.decode(text.substring(33));

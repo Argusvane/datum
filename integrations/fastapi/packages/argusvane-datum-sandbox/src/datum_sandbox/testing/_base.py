@@ -40,6 +40,9 @@ class ContractBase:
     """The engine's stop grace in seconds (`EngineSettings.stop_grace`): the longest a stop may take past the budget."""
     wall_margin: ClassVar[float] = 0.75
     """Slack in seconds on a wall-budget assertion: the clock tick and a loaded machine (measured when idle)."""
+    compiled: ClassVar[bool] = True
+    """Whether the Datum programs are compiled first, as a start does. A second binding with False holds the engine to
+    the same answers from the programs' text, which a host falls back to."""
 
     @pytest.fixture(scope="class")
     @classmethod

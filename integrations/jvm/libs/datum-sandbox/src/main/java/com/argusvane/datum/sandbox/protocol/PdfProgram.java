@@ -182,7 +182,7 @@ public final class PdfProgram implements PdfKernel {
                 : RunWatch.start(recorder, program, request.path("op").asString(""), RunScript.PDF, stdin);
         RunOutput output;
         try {
-            output = runtime.run(program, RunScript.PDF, RunScript.argv(Program.Kind.PDF), stdin, budget);
+            output = runtime.run(program, RunScript.PDF, RunScript.argv(program), stdin, budget);
         } catch (OutputCapExceededException e) {
             output = new RunOutput(Termination.OUTPUT_CAP, -1, null, null, null);
         } catch (RuntimeException e) {

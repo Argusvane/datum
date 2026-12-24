@@ -115,7 +115,7 @@ public interface SandboxHardeningContract extends RuntimeUnderTest {
     }
 
     private SandboxService realService(ProgramLimits limits) {
-        return service(ProgramRunner.on(runtime()), RuntimeTckAssets.sandboxProgram(), limits, new AbiProbe());
+        return service(ProgramRunner.on(runtime()), loaded(RuntimeTckAssets.sandboxProgram()), limits, new AbiProbe());
     }
 
     private static List<RuleModule> rule(String id, String source) {
@@ -131,11 +131,69 @@ public interface SandboxHardeningContract extends RuntimeUnderTest {
         return codes;
     }
 
+    /** The engine compiles the real program (an engine that cannot is held to the contract with {@link #compiled()} false). */
+    @Test
+    default void theProgramIsLoadedInTheFormThisContractNames() {
+        Program program = loaded(RuntimeTckAssets.sandboxProgram());
+        assertThat(program.compiled()).as(program.form()).isEqualTo(compiled());
+    }
+
+    /**
+     * Through {@code qjs:std} a module still cannot change {@code /app}, where a run's program is, and no name of the
+     * loader's is left for it; the next run answers as before.
+     */
+    @Test
+    default void aRuleModuleFindsNoWayBackToTheProgramOrItsLoader() {
+        SandboxService service = realService(ProgramLimits.defaults());
+        String leaked = "({ validators: [function () { return { errors: ['file', 'program', 'nonce', 'mark', 'bytes']"
+                + ".filter(function (n) { return n in globalThis; })"
+                + ".map(function (n) { return { code: 'leak.' + n, componentId: 'name', message: n }; }) }; }] })";
+        assertThat(codes(service.validate(context("Ada"), rule("leaked", leaked), false)))
+                .isEmpty();
+        for (String name :
+                List.of("datum-sandbox-program.js", "datum-sandbox-program.bc", "load.js", "run.js", "own.js")) {
+            String writes = "(import('qjs:std').then(function (m) { var f = m.open('/app/" + name + "', 'w'); "
+                    + "if (f) { f.puts('x'); f.close(); m.out.puts('WRITTEN'); m.out.flush(); } }), { validators: [] })";
+            assertThat(codes(service.validate(context("Ada"), rule("writes", writes), false)))
+                    .as(name)
+                    .isEmpty();
+        }
+        assertThat(codes(service.validate(context(""), List.of(), false))).containsExactly("required");
+    }
+
+    /**
+     * A module can import {@code qjs:bjson}, read the program's file and evaluate bytecode: run.js removes the global, not
+     * the module, so a rule module is host-trusted code. This one replaces the entry point in its own instance through
+     * bytecode it made there, then prints, which refuses its run; the next run is unaffected.
+     */
+    @Test
+    default void aRuleModuleThatUsesBjsonChangesOnlyItsOwnRun() {
+        SandboxService service = realService(ProgramLimits.defaults());
+        String source = "(import('qjs:bjson').then(function (b) { return import('qjs:std').then(function (m) { "
+                + "var held = m.loadFile('/app/datum-sandbox-program." + (compiled() ? "bc" : "js")
+                + "', { binary: true }); "
+                + "var made = b.write(m.evalScript('globalThis.__datum_run = function () { return 1; }; 7', "
+                + "{ compile_only: true }), b.WRITE_OBJ_BYTECODE); "
+                + "var ran = m.evalScript(b.read(made, 0, made.byteLength, b.READ_OBJ_BYTECODE), { eval_function: true }); "
+                + "if (held.byteLength > 0 && ran === 7) { m.out.puts('USED-BJSON'); m.out.flush(); } }); }), "
+                + "{ validators: [] })";
+        SandboxException used = catchThrowableOfType(
+                SandboxException.class, () -> service.validate(context("Ada"), rule("bjson", source), false));
+        if (compiled()) { // a guest module that cannot compile may have no bjson to import
+            assertThat(used)
+                    .as("it reached bjson, and what it printed refused its run")
+                    .isNotNull();
+            assertThat(used.reason()).isEqualTo(Reason.FRAME);
+        }
+        assertThat(codes(service.validate(context("Ada"), List.of(), false))).isEmpty();
+        assertThat(codes(service.validate(context(""), List.of(), false))).containsExactly("required");
+    }
+
     /** A program that is older than the floor is never used. */
     @Test
     default void aProgramBelowTheFloorIsRefused() {
         AbiProbe probe = new AbiProbe();
-        Program stale = fakeProgram("0.9.0");
+        Program stale = loaded(fakeProgram("0.9.0"));
         SandboxService service = service(ProgramRunner.on(runtime()), stale, ProgramLimits.defaults(), probe);
         for (int attempt = 0; attempt < 2; attempt++) {
             assertThatThrownBy(() -> service.validate(context("Ada"), List.of(), false))
@@ -156,14 +214,14 @@ public interface SandboxHardeningContract extends RuntimeUnderTest {
     @Test
     default void theProofIsKeptPerProgram() {
         AbiProbe probe = new AbiProbe();
-        Program good = fakeProgram(SandboxAbi.MIN);
+        Program good = loaded(fakeProgram(SandboxAbi.MIN));
         SandboxService service = service(ProgramRunner.on(runtime()), good, ProgramLimits.defaults(), probe);
         assertThat(codes(service.validate(context("Ada"), List.of(), false))).isEmpty();
         assertThat(probe.sandboxProved(good)).isTrue();
         assertThat(codes(service.validate(context("Ada"), List.of(), false))).isEmpty();
         // The program is replaced by an older one: proved again, and refused.
         SandboxService replaced =
-                service(ProgramRunner.on(runtime()), fakeProgram("0.9.0"), ProgramLimits.defaults(), probe);
+                service(ProgramRunner.on(runtime()), loaded(fakeProgram("0.9.0")), ProgramLimits.defaults(), probe);
         assertThatThrownBy(() -> replaced.validate(context("Ada"), List.of(), false))
                 .isInstanceOf(ProgramUnavailableException.class);
     }
@@ -290,7 +348,7 @@ public interface SandboxHardeningContract extends RuntimeUnderTest {
                 .build();
         SandboxService service = service(
                 ProgramRunner.on(runtime()),
-                fakeProgram(SandboxAbi.MIN, "\"x\".repeat(40 * 1024 * 1024)"),
+                loaded(fakeProgram(SandboxAbi.MIN, "\"x\".repeat(40 * 1024 * 1024)")),
                 roomy,
                 new AbiProbe());
         SandboxException e =

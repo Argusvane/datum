@@ -22,7 +22,7 @@ import enum
 import math
 import os
 from collections.abc import Callable, Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 from types import MappingProxyType
 from typing import Final
@@ -34,6 +34,9 @@ MIB: Final = 1024 * 1024
 #: The memory caps a runtime is built for (`datum.runtime.validation.memory` and `datum.runtime.pdf.memory` defaults).
 DEFAULT_VALIDATION_MEMORY: Final = 32 * MIB
 DEFAULT_PDF_MEMORY: Final = 256 * MIB
+
+COMPILE_MEMORY: Final = 32 * MIB
+"""The least memory a program's compile gets (the sandbox program takes 7 MiB, the PDF program 19 MiB)."""
 
 
 class PoolKind(enum.StrEnum):
@@ -148,6 +151,20 @@ class ProgramLimits:
             stderr_cap=STDERR_CAP,
             wait=self.pdf_wait,
             pool=PoolKind.PDF,
+        )
+
+    def compile_budget(self, pool: PoolKind, seconds: float) -> RunBudget:
+        """Return the budget of a program's compile at start: its pool's run budget, with room for a compile.
+
+        A compile takes longer and more memory than a run, so a time limit or a memory set low for the runs never fails
+        it: at least `seconds` (the start's own budget) and `COMPILE_MEMORY` bytes, the least `pdf_memory` and so within
+        what every engine is sized for.
+        """
+        budget = self.pdf_budget() if pool is PoolKind.PDF else self.validation_budget()
+        return replace(
+            budget,
+            wall_seconds=max(budget.wall_seconds, seconds),
+            memory_bytes=max(budget.memory_bytes, COMPILE_MEMORY),
         )
 
     def engine_limits(

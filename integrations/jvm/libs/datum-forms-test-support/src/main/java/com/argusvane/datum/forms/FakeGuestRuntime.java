@@ -3,6 +3,7 @@ package com.argusvane.datum.forms;
 import com.argusvane.datum.sandbox.protocol.Frame;
 import com.argusvane.datum.sandbox.protocol.HostOptions;
 import com.argusvane.datum.sandbox.protocol.Program;
+import com.argusvane.datum.sandbox.protocol.ProgramCompiler;
 import com.argusvane.datum.sandbox.protocol.ProgramLimits;
 import com.argusvane.datum.sandbox.protocol.ProgramRunner;
 import com.argusvane.datum.sandbox.protocol.RunScript;
@@ -86,6 +87,9 @@ public final class FakeGuestRuntime implements GuestRuntime {
     @Override
     public RunOutput run(GuestRun run) {
         byte[] stdin = run.stdinBytes();
+        if (ProgramCompiler.isCompile(run)) {
+            return framed(new String(stdin, StandardCharsets.UTF_8).substring(0, 32), "[compiled]");
+        }
         String text = new String(stdin, StandardCharsets.UTF_8);
         String nonce = text.substring(0, 32);
         ObjectNode body;
@@ -106,6 +110,10 @@ public final class FakeGuestRuntime implements GuestRuntime {
             }
             answer = handler.apply(body);
         }
+        return framed(nonce, answer);
+    }
+
+    private static RunOutput framed(String nonce, String answer) {
         String framed = Frame.marker(nonce, "started") + "\n" + Frame.marker(nonce, "begin") + "\n" + answer + "\n"
                 + Frame.marker(nonce, "end") + "\n";
         return RunOutput.exited(0, framed.getBytes(StandardCharsets.UTF_8), null);

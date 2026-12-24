@@ -214,8 +214,8 @@ class DatumEndpointTest {
                 .run(context -> {
                     assertThat(context).hasNotFailed();
                     assertThat(lines)
-                            .as("the proofs and the warm-up, traced through the bean")
-                            .hasSize(3);
+                            .as("the two compiles, the proofs and the warm-up, traced through the bean")
+                            .hasSize(5);
                     engine.terminate = com.argusvane.datum.sandbox.wasi.Termination.TRAP;
                     DatumSandbox sandbox = context.getBean(DatumSandbox.class);
                     org.assertj.core.api.Assertions.catchThrowable(() -> sandbox.sandbox()

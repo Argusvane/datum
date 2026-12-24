@@ -43,7 +43,7 @@ public interface GoldenVerdictsContract extends RuntimeUnderTest {
         ProgramLimits limits = ProgramLimits.defaults();
         return new SandboxService(
                 ProgramRunner.on(runtime()),
-                RuntimeTckAssets.sandboxProgram(),
+                loaded(RuntimeTckAssets.sandboxProgram()),
                 RuntimeTckAssets.scripts(),
                 limits,
                 HostOptions.defaults(),
@@ -66,11 +66,12 @@ public interface GoldenVerdictsContract extends RuntimeUnderTest {
                 RuntimeTckAssets.JSON.writeValueAsString(GoldenInputs.sorted(GoldenInputs.goldenCaseContext()));
         String nonce = Nonce.generate();
         Budget budget = ProgramLimits.defaults().validationBudget();
+        Program program = loaded(RuntimeTckAssets.sandboxProgram());
         RunOutput output = runtime()
                 .run(ProgramRunner.guestRun(
-                        RuntimeTckAssets.sandboxProgram(),
+                        program,
                         scripts.sandbox(List.of(), RunScript.Entry.RUN),
-                        RunScript.argv(Program.Kind.SANDBOX),
+                        RunScript.argv(program),
                         Nonce.stdin(nonce, context),
                         budget));
         byte[] answer = RunClassifier.sandboxAnswer(output, nonce, budget);

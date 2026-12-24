@@ -9,6 +9,7 @@ import com.argusvane.datum.sandbox.protocol.SandboxException;
 import com.argusvane.datum.sandbox.runtime.DatumSandbox.RunObserver;
 import com.argusvane.datum.sandbox.wasi.Budget;
 import com.argusvane.datum.sandbox.wasi.RunOutput;
+import com.argusvane.datum.sandbox.wasi.StrayBoundException;
 import com.argusvane.datum.sandbox.wasi.Termination;
 import java.time.Duration;
 import java.util.List;
@@ -70,7 +71,7 @@ final class GuardedRunner implements ProgramRunner {
     private volatile ThreadPoolExecutor pool;
 
     private final Set<Future<RunOutput>> inFlight = ConcurrentHashMap.newKeySet();
-    /** Runs cancelled past the backstop whose threads have not ended yet. */
+    /** Runs cancelled (past the backstop, at a stop, or for an interrupted caller) whose threads have not ended yet. */
     private final AtomicInteger stuck = new AtomicInteger();
     /**
      * The proof runs of this thread get the startup budget: a proof runs on the starting (or rechecking) thread and
@@ -164,7 +165,7 @@ final class GuardedRunner implements ProgramRunner {
         return inFlight.size();
     }
 
-    /** The runs cancelled past the backstop whose threads are still going. */
+    /** The runs cancelled (past the backstop, at a stop, or for an interrupted caller) whose threads are still going. */
     int stuck() {
         return stuck.get();
     }
@@ -264,8 +265,9 @@ final class GuardedRunner implements ProgramRunner {
         if (stuck.get() >= stuckLimit) {
             // A fault of the runtime (it did not stop its guests), so 503 server.unavailable, not the retryable
             // server.busy of slot exhaustion.
-            throw new ProgramUnavailableException("Every run slot's guest is still going after its cancel ("
-                    + stuck.get() + " stuck run(s)); no new run starts until they end.");
+            throw ProgramRunner.unavailable(
+                    new StrayBoundException("Every run slot's guest is still going after its cancel (" + stuck.get()
+                            + " stuck run(s)); no new run starts until they end."));
         }
         Tracked task = new Tracked(() -> runner.run(program, runScript, argv, stdin, budget), program.kind());
         // In flight before the pool thread can start it: a stop() that lands between the submit and the
@@ -377,7 +379,7 @@ final class GuardedRunner implements ProgramRunner {
                     phase.set(ENDED);
                     int left = stuck.decrementAndGet();
                     LOG.warn(
-                            "Datum runtime: a run cancelled past its budget has ended after all ({} still stuck).",
+                            "Datum runtime: a cancelled run counted as stuck has ended after all ({} still stuck).",
                             left);
                 }
                 ended.countDown();

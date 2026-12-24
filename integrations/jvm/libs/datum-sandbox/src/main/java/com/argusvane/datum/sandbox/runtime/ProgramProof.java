@@ -6,6 +6,8 @@ import com.argusvane.datum.sandbox.protocol.HostOptions;
 import com.argusvane.datum.sandbox.protocol.PdfKernel;
 import com.argusvane.datum.sandbox.protocol.PdfKernelDecorator;
 import com.argusvane.datum.sandbox.protocol.PdfProgram;
+import com.argusvane.datum.sandbox.protocol.Program;
+import com.argusvane.datum.sandbox.protocol.ProgramCompiler;
 import com.argusvane.datum.sandbox.protocol.ProgramLimits;
 import com.argusvane.datum.sandbox.protocol.RunLog;
 import com.argusvane.datum.sandbox.protocol.RunScript;
@@ -23,7 +25,8 @@ import org.slf4j.LoggerFactory;
 
 /**
  * One proof of the programs, on the starting or rechecking thread: the programs read (or the
- * ones the start already read), a fresh ABI gate, the sandbox service built over the {@link GuardedRunner} and handed to
+ * ones the start already read) and compiled for their runs to load ({@link ProgramCompiler}), a fresh ABI gate, the
+ * sandbox service built over the {@link GuardedRunner} and handed to
  * the decorators, its ABI proved, the PDF program proved likewise when the engine can run it, then the warm-up runs, each
  * of which must give the expected verdict. It throws on the first failure and changes nothing of the sandbox's state:
  * what it proved is {@link Proved}, for the lifecycle to put in place.
@@ -101,10 +104,14 @@ final class ProgramProof {
 
     /**
      * A proof of the programs the start already read ({@code preloaded}, or the failure of that read), or of what the store
-     * reads now when the start did not read them (a recheck passes neither). Run inside
+     * reads now when the start did not read them (a recheck passes neither). {@code before} is what the last proof on this
+     * runtime proved, at a recheck: its compiled programs stay in use when this compile gives none. Run inside
      * {@link GuardedRunner#proving}, so its runs get the startup budget.
      */
-    Proved prove(ProgramStore.@Nullable Programs preloaded, @Nullable RuntimeException unread) {
+    Proved prove(
+            ProgramStore.@Nullable Programs preloaded,
+            @Nullable RuntimeException unread,
+            ProgramStore.@Nullable Programs before) {
         if (!hasEngine) {
             throw new ProgramUnavailableException(
                     "There is no GuestRuntime: add datum-sandbox-endive (the submissions starter "
@@ -131,16 +138,15 @@ final class ProgramProof {
         // Built here over this runtime's guarded engine, then handed to the decorators (Datum's observation first), so
         // a decorator
         // sees the proof, the warm-ups and every run, and no decorator can build its sandbox over other parts.
-        Sandbox service = sandboxes.decorate(new SandboxService(
+        Program sandbox = ProgramCompiler.compile(
                 runner,
                 loaded.sandbox(),
-                new RunScript(loaded.freezeSnippet()),
+                before != null ? before.sandbox() : null,
                 limits,
-                hostOptions,
-                validationSlots,
-                probe,
-                runLog,
-                recorder));
+                recorder,
+                form -> service(loaded, form, new AbiProbe(), recorder).proveAbi());
+        Program pdf = null;
+        Sandbox service = sandboxes.decorate(service(loaded, sandbox, probe, recorder));
         service.proveAbi();
 
         PdfKernel pdfProgram = null;
@@ -157,7 +163,14 @@ final class ProgramProof {
                 // Built over the guarded engine and decorated as the sandbox is: a decorator sees the PDF program's ABI
                 // proof
                 // (its capabilities run) and every PDF run after it.
-                pdfProgram = pdfKernels.decorate(new PdfProgram(runner, loaded.pdf(), limits, probe, recorder));
+                pdf = ProgramCompiler.compile(
+                        runner,
+                        loaded.pdf(),
+                        before != null ? before.pdf() : null,
+                        limits,
+                        recorder,
+                        form -> new PdfProgram(runner, form, limits, new AbiProbe(), recorder).capabilities());
+                pdfProgram = pdfKernels.decorate(new PdfProgram(runner, pdf, limits, probe, recorder));
                 pdfProgram.capabilities();
             }
         }
@@ -171,6 +184,20 @@ final class ProgramProof {
             }
         }
         long millis = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - started);
-        return new Proved(loaded, service, pdfProgram, pdfReason, millis);
+        return new Proved(loaded.loadedAs(sandbox, pdf), service, pdfProgram, pdfReason, millis);
+    }
+
+    private SandboxService service(
+            ProgramStore.Programs loaded, Program sandbox, AbiProbe probe, @Nullable ProofRecorder recorder) {
+        return new SandboxService(
+                runner,
+                sandbox,
+                new RunScript(loaded.freezeSnippet()),
+                limits,
+                hostOptions,
+                validationSlots,
+                probe,
+                runLog,
+                recorder);
     }
 }

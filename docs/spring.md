@@ -203,7 +203,7 @@ documented safety clamps (see "Runtime and host options"): they keep their bound
 | `datum.runtime.allow-bytecode` | `false` | whether the context may start when the engine runs the programs as JVM bytecode (no native code for the platform, or no native runner it can use). `false` stops the start with `EngineBytecodeException`, whatever `fail-fast` says; `true` starts as before: a WARN, validation several times slower, the PDF routes 503, `engineMode: bytecode` on health. See [Engines](#engines) |
 | `datum.runtime.warm-up-runs` | `3` | smoke runs at start (a negative value stops the start) |
 | `datum.runtime.shutdown-grace` | `10s` | how long a shutdown waits for runs in flight (negative stops the start). The runtime stops after the web server's drain (its lifecycle phase is below `WebServerGracefulShutdownLifecycle`'s), and `stop()` is synchronous and bounded by this value, not by `spring.lifecycle.timeout-per-shutdown-phase` |
-| `datum.runtime.startup-budget` | `30s` | wall time of the proof runs at start and recheck |
+| `datum.runtime.startup-budget` | `30s` | wall time of the programs' compile and of the proof runs, at start and recheck |
 | `datum.runtime.stop-grace` / `max-strays` | `5s` / `0` | the engine's own settings (an `EngineSettings` bean of yours replaces both): how long a stopped run's thread is given to end and close its instance, and how many stopped runs may outlive that before new runs are refused; `0` strays is one per CPU, at least two. Raise the grace on a slow host or an engine with slow set-up; a negative value stops the start |
 | `datum.runtime.validation.time-limit` / `memory` / `concurrency` / `wait` | `5s` / `32MB` / `0` / `2s` | one validation run; `0` slots is one per CPU, up to 64; `wait` is the wait for a free slot before 503 `server.busy`. The same slots cover the kernel's inspect and check runs and the public copy of a definition, so a builder save, an inspection and a public definition read wait for one too |
 | `datum.runtime.pdf.time-limit` / `memory` / `concurrency` / `wait` | `15s` / `256MB` / `0` / `2s` | one PDF run; `0` slots is the smaller of 2 and the CPUs |
@@ -1000,7 +1000,7 @@ Neither replaces the other, because each finding keeps the words of the stage th
 (503, 500) sends fixed words or none, never the guest's text. `Retry-After` is sent with 429 `flood` and with 503
 `server.busy` only: a 503 `server.unavailable`, a failed run (`wasm.execution_error`, `outcome_too_large`,
 `definition.tooDeep` for a registered form) and `validator_unavailable` are answered without it, because a retry of a
-deterministic failure does not help. A run the host cancelled (a shutdown, an interrupted request thread) answers 503 `server.unavailable`. So does every new run refused while runs that would not stop fill their bound: the host's own count of runs its backstop cancelled and could not end (as many as there are slots, `stuckRuns` on health), and the engine's count of stopped runs that outlived `datum.runtime.stop-grace` (`datum.runtime.max-strays`, `strayRuns` on health). A runtime that could not stop its guests is a fault, not a queue to wait in, so neither carries `Retry-After`. The stuck run's own caller is answered as the budget stop it is: 503 `wasm.execution_error`. `server.busy` is only a slot wait that expired. The PDF routes and `POST /inspect` answer a failed run as a 503 too.
+deterministic failure does not help. A run the host cancelled (a shutdown, an interrupted request thread) answers 503 `server.unavailable`. So does every new run refused while runs that would not stop fill their bound: the host's own count of runs it cancelled and could not end, whether past its backstop, at a stop or for an interrupted request (as many as there are slots, `stuckRuns` on health), and the engine's count of stopped runs that outlived `datum.runtime.stop-grace` (`datum.runtime.max-strays`, `strayRuns` on health). A runtime that could not stop its guests is a fault, not a queue to wait in, so neither carries `Retry-After`. The stuck run's own caller is answered as the budget stop it is: 503 `wasm.execution_error`. `server.busy` is only a slot wait that expired. The PDF routes and `POST /inspect` answer a failed run as a 503 too.
 
 ## Using the engine without HTTP
 
@@ -1205,7 +1205,7 @@ Expose what you need (`management.endpoints.web.exposure.include=health,info,dat
   details under `components.datum.components.<check>`, so a health group can take one of them
   (`management.endpoint.health.group.readiness.include=readinessState,datum/runtime` keeps a TSA or passkey problem out of
   readiness). `management.health.datum.enabled=false` (or `management.health.defaults.enabled=false`) turns it off, and
-  `management.info.datum.enabled=false` turns off `info.datum`. The checks: `runtime` (state, `engine`, `engineRelease`, `engineMode`, `pdfCapable`, `engineNotes`, ABIs, slots and slots in use, runs in flight, `stuckRuns`, `strayRuns`, `pdfUnavailable` when a PDF cannot run, and `capture` with its `dropped` and `failed` counts while the failed-run capture is on), `pdf` (with `engine` and `engineMode`), `datum-tsa` (also
+  `management.info.datum.enabled=false` turns off `info.datum`. The checks: `runtime` (state, `engine`, `engineRelease`, `engineMode`, `pdfCapable`, `engineNotes`, ABIs, `sandboxProgram` and `pdfProgram` (how the runs load each program: `compiled`, or `text` with the reason), slots and slots in use, runs in flight, `stuckRuns`, `strayRuns`, `pdfUnavailable` when a PDF cannot run, and `capture` with its `dropped` and `failed` counts while the failed-run capture is on), `pdf` (with `engine` and `engineMode`), `datum-tsa` (also
   `serials: jdbc | memory (acknowledged)`), `datum-webauthn`. With `fail-fast=false` a runtime that could not start is
   DOWN with the reason. A capability that cannot work because of a permanent
   platform fact (an engine on bytecode, no PDF program) is UP with `available: false` and the reason, never DOWN: DOWN is for
@@ -1421,6 +1421,15 @@ Description and Action shown under [Configuration](#configuration).
 
 An application's own `GuestRuntime` bean wins (`@ConditionalOnMissingBean`), and the property is then not read; such a
 runtime overrides `engineInfo()` to say what it is (the default reports its class name and mode `unknown`).
+
+**Programs compiled once.** At start and at a recheck the host compiles each program in one run of the runtime
+(`op=compile` in the trace) and keeps the result in memory; every later run loads it in place of the program's text (ADR
+0185). A runtime must therefore run every guest on the same module. One whose guest module cannot compile needs nothing:
+its runs load the text, more slowly, and `sandboxProgram` in health says so. A stand-in runtime that answers runs itself,
+in a test for example, sees one extra run per program at start and at each recheck. It must answer that run with nothing (a
+clean exit, no output) to be given the text; any other answer fails the start or is tried again.
+`ProgramCompiler.isCompile(run)` tells which run it is. (This is QuickJS's own compiled form; the engine mode `bytecode`
+below is Endive running the engine as JVM bytecode.)
 
 **Bytecode.** An engine whose `EngineInfo` says mode `bytecode` (Endive with no native code for the platform, or with no
 runner it can use) stops the start unless `datum.runtime.allow-bytecode=true`. `DatumSandbox.start()` decides it on the

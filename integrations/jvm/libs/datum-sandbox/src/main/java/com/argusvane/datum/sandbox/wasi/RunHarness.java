@@ -77,7 +77,7 @@ import org.slf4j.LoggerFactory;
  * {@code spring.threads.virtual.enabled}: the stop interrupts a worker only during {@code _start} (above), and a native
  * downcall into the engine pins a virtual thread's carrier, so a virtual worker would hold a carrier for the whole run. A stopped run whose thread outlives the grace no longer
  * holds its caller's slot, so the harness counts such strays and refuses new runs with
- * {@link GuestUnavailableException} while there are {@link EngineSettings#maxStrays()} of them.
+ * {@link StrayBoundException} while there are {@link EngineSettings#maxStrays()} of them.
  *
  * <p>A run that asks to be timed ({@link GuestRun#timed()}) hands back {@link RunTimings}: its set-up, instantiation and
  * {@code _start}, each measured around the engine's own call, so the numbers mean the same whatever engine is behind
@@ -167,7 +167,7 @@ public final class RunHarness implements GuestRuntime, AutoCloseable {
                     label,
                     stray,
                     stopGrace.toSeconds());
-            throw new GuestUnavailableException(
+            throw new StrayBoundException(
                     "The runtime is refusing runs: " + stray + " stopped runs have not ended yet.");
         }
         FileSystem workspace = workspace(run);

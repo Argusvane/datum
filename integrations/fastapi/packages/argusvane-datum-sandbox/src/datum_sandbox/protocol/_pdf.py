@@ -29,7 +29,7 @@ import os
 from collections.abc import Callable, Mapping, Sequence
 from contextlib import AbstractContextManager, nullcontext
 from dataclasses import dataclass, field
-from typing import Final, Literal, Protocol, cast, final
+from typing import Final, Literal, Protocol, Self, cast, final
 
 from datum_sandbox.json import BadDocumentError, JsonValue, read
 from datum_sandbox.protocol._abi import (
@@ -40,6 +40,7 @@ from datum_sandbox.protocol._abi import (
     require_pdf_capabilities,
 )
 from datum_sandbox.protocol._classify import MAX_ANSWER_DEPTH, stderr_text
+from datum_sandbox.protocol._compile import ProgramCode
 from datum_sandbox.protocol._errors import (
     DatumError,
     ProgramUnavailableError,
@@ -48,9 +49,9 @@ from datum_sandbox.protocol._errors import (
     SandboxForkedError,
     StrayBoundError,
 )
-from datum_sandbox.protocol._limits import ProgramLimits
+from datum_sandbox.protocol._limits import PoolKind, ProgramLimits
 from datum_sandbox.protocol._protocol import Program, ProgramKind
-from datum_sandbox.protocol._run_script import PDF_RUN_SCRIPT, program_run
+from datum_sandbox.protocol._run_script import PDF_RUN_SCRIPT
 from datum_sandbox.protocol._watch import REFUSED, RunRecorder, clock, note_outcome, note_run, watched
 from datum_sandbox.wasi import (
     EngineBusyError,
@@ -58,6 +59,7 @@ from datum_sandbox.wasi import (
     EngineForkedError,
     EngineInfo,
     EngineStrayBoundError,
+    GuestRun,
     GuestRuntime,
     RunBudget,
     RunEnd,
@@ -500,7 +502,7 @@ class PdfKernelService:
     never by subclassing.
     """
 
-    __slots__ = ("_limits", "_pid", "_probe", "_program", "_recorder", "_runtime")
+    __slots__ = ("_code", "_limits", "_pid", "_probe", "_program", "_recorder", "_runtime")
 
     def __init__(
         self,
@@ -519,6 +521,7 @@ class PdfKernelService:
             raise ValueError(f"the PDF kernel service runs the PDF program, not the {program.kind} program")
         self._runtime = runtime
         self._program = program
+        self._code = ProgramCode(program)
         self._limits = limits or ProgramLimits()
         self._probe = probe or AbiProbe()
         self._recorder = recorder
@@ -549,6 +552,11 @@ class PdfKernelService:
             sha256=self._program.sha256,
             engine=self._engine_info,
         )
+
+    @property
+    def code(self) -> ProgramCode:
+        """The program as the runs load it: its text until `compile` has run."""
+        return self._code
 
     @property
     def limits(self) -> ProgramLimits:
@@ -616,6 +624,28 @@ class PdfKernelService:
         with self._watched("inspect"):
             return _inspected(self._call("inspect", request), "inspect")
 
+    def compile(self, seconds: float = 0.0, *, last: Self | None = None) -> None:
+        """Compile the program on this runtime, for the runs from here on to load; a runtime that cannot runs its text.
+
+        The run gets at least `seconds` (the start's budget). Raises `ProgramUnavailableError` when the program does not
+        compile, and as `prove_abi` when the run could not be made; the runs then go on loading what they did.
+
+        The runs go on loading what they did (`last`'s, when that service ran the same text on the same runtime) if the
+        compile is refused or stopped before it starts, twice: the program is proved between the two tries.
+        """
+        if last is not None and last._runtime is self._runtime and last._program.sha256 == self._program.sha256:
+            self._code = last._code
+        self._compile_once(seconds, again=False)
+        if not self._code.settled:
+            self.prove_abi()
+            self._compile_once(seconds, again=True)
+
+    def _compile_once(self, seconds: float, *, again: bool) -> None:
+        recorder = self._recorder
+        budget = self._limits.compile_budget(PoolKind.PDF, seconds)
+        with nullcontext() if recorder is None else self._watched("compile"):
+            self._code = ProgramCode.compile(self._code, budget, self._run, timed=recorder is not None, again=again)
+
     def prove_abi(self) -> None:
         """Prove the program answers for `PDF_ABI_MIN`, once per program SHA-256; a refusal is never remembered.
 
@@ -677,18 +707,18 @@ class PdfKernelService:
         """Run one request in the PDF pool and return the answer's bytes (not yet read)."""
         body = _request_json({**request, "abi": PDF_ABI_MIN, "op": op})
         budget = self._limits.pdf_budget()
-        result = self._run(body, budget)
+        script = PDF_RUN_SCRIPT.encode("utf-8")
+        result = self._run(self._code.run(script, body, budget, timed=self._recorder is not None))
         return _pdf_answer(result, budget)
 
-    def _run(self, stdin: bytes, budget: RunBudget) -> RunResult:
+    def _run(self, run: GuestRun) -> RunResult:
         recorder = self._recorder
-        run = program_run(self._program.data, PDF_RUN_SCRIPT.encode("utf-8"), stdin, budget, timed=recorder is not None)
         began = clock() if recorder is not None else 0.0
         try:
             result = self._runtime.run(run)
         except EngineBusyError as error:
             raise SandboxError(
-                SandboxFailure.BUSY, f"Every PDF slot stayed taken for {budget.wait:g} s ({error.reason})."
+                SandboxFailure.BUSY, f"Every PDF slot stayed taken for {run.budget.wait:g} s ({error.reason})."
             ) from None
         except EngineClosedError:
             raise SandboxError(

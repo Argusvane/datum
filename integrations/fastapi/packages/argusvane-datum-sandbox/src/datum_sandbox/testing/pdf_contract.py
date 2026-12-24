@@ -13,7 +13,7 @@ import base64
 import json
 from typing import Any, cast
 
-from datum_sandbox.protocol import PDF_ABI_MIN, PDF_RUN_SCRIPT, ProgramLimits, program_run
+from datum_sandbox.protocol import PDF_ABI_MIN, PDF_RUN_SCRIPT, PdfKernelService, ProgramLimits
 from datum_sandbox.testing._base import ContractBase
 from datum_sandbox.testing.fixtures import (
     PDF_FONTS,
@@ -65,14 +65,18 @@ class PdfRenderContract(ContractBase):
         """Each theme renders to the PDF whose SHA-256 `hashes.json` pins."""
         # A parity test, not a speed test: 60 s per render rather than the production 15 s, so a loaded runner
         # cannot fail it with a budget stop; the budget itself is proved by the budget cases.
-        pdf_budget = ProgramLimits(pdf_time_limit=60).pdf_budget()
-        program = pdf_program()
+        limits = ProgramLimits(pdf_time_limit=60)
+        pdf_budget = limits.pdf_budget()
+        kernel = PdfKernelService(runtime, pdf_program(), limits=limits)
+        if self.compiled:
+            kernel.compile()
+        assert kernel.code.compiled is self.compiled, kernel.code.describe()
         fonts = pdf_fonts()
         hashes = pdf_hashes()
         assert hashes, "the fixtures pin at least one document"
         for theme, want in hashes.items():
             result = runtime.run(
-                program_run(program.data, PDF_RUN_SCRIPT.encode("utf-8"), render_request(theme, fonts), pdf_budget)
+                kernel.code.run(PDF_RUN_SCRIPT.encode("utf-8"), render_request(theme, fonts), pdf_budget)
             )
             assert result.end is RunEnd.CLEAN, f"{theme}: {result.stderr.decode('utf-8', 'replace')}"
             answer = cast("dict[str, Any]", json.loads(result.stdout))

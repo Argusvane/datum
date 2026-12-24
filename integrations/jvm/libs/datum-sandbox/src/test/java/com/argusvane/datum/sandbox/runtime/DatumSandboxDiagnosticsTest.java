@@ -225,11 +225,11 @@ class DatumSandboxDiagnosticsTest {
         DatumSandbox traced = sandbox(settings().trace("all").build());
         traced.start();
         assertThat(lines)
-                .as("the ABI probe, the PDF capabilities and one warm-up")
-                .hasSize(3);
+                .as("each program's compile, the ABI probe, the PDF capabilities and one warm-up")
+                .hasSize(5);
         SandboxResult result = traced.sandbox().validate(context(MARKER), List.of(), true);
         assertThat(result.outcome().path("values").path("name").asString()).isEqualTo(MARKER);
-        assertThat(lines).hasSize(4);
+        assertThat(lines).hasSize(6);
 
         for (String line : lines) {
             assertThat(keys(line)).containsExactlyElementsOf(FIELDS);
@@ -245,8 +245,14 @@ class DatumSandboxDiagnosticsTest {
         assertThat(lines.stream()
                         .map(line -> field(line, "program") + ":" + field(line, "op"))
                         .toList())
-                .containsExactly("sandbox:abi", "pdf:capabilities", "sandbox:validate", "sandbox:validate");
-        String validation = lines.get(3);
+                .containsExactly(
+                        "sandbox:compile",
+                        "sandbox:abi",
+                        "pdf:compile",
+                        "pdf:capabilities",
+                        "sandbox:validate",
+                        "sandbox:validate");
+        String validation = lines.get(5);
         assertThat(field(validation, "abi")).isEqualTo("1.0.0");
         assertThat(field(validation, "engine")).isEqualTo(TestRuntime.class.getName());
         assertThat(field(validation, "mode")).isEqualTo("jffi");
@@ -257,12 +263,12 @@ class DatumSandboxDiagnosticsTest {
                 .as("a validation holds a slot")
                 .matches("[0-9]+\\.[0-9]");
         assertThat(field(validation, "stdinBytes"))
-                .isEqualTo(String.valueOf(spy.runs.get(3).stdin().remaining()));
+                .isEqualTo(String.valueOf(spy.runs.get(5).stdin().remaining()));
         assertThat(field(validation, "stdoutBytes"))
-                .isEqualTo(String.valueOf(spy.outputs.get(3).stdoutLength()));
+                .isEqualTo(String.valueOf(spy.outputs.get(5).stdoutLength()));
         assertThat(field(validation, "capture")).isEqualTo("-");
-        assertThat(field(lines.get(1), "abi")).isEqualTo("1.0.0");
-        assertThat(field(lines.get(1), "slotWaitMs"))
+        assertThat(field(lines.get(3), "abi")).isEqualTo("1.0.0");
+        assertThat(field(lines.get(3), "slotWaitMs"))
                 .as("the PDF probe takes no slot")
                 .isEqualTo("-");
         assertThat(spy.runs).as("every run asks the harness for its timings").allMatch(GuestRun::timed);

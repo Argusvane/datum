@@ -6,6 +6,8 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import com.argusvane.datum.sandbox.protocol.DefinitionDepth;
 import com.argusvane.datum.sandbox.protocol.Nonce;
 import com.argusvane.datum.sandbox.protocol.Program;
+import com.argusvane.datum.sandbox.protocol.ProgramCompiler;
+import com.argusvane.datum.sandbox.protocol.ProgramLimits;
 import com.argusvane.datum.sandbox.protocol.ProgramRunner;
 import com.argusvane.datum.sandbox.protocol.RunClassifier;
 import com.argusvane.datum.sandbox.protocol.RunScript;
@@ -130,7 +132,7 @@ class StackGuardIT {
     }
 
     /** A validation of one text field, its value and its visibleWhen rule as given, straight to the program. */
-    private static RunOutput validate(String nonce, String value, String visibleWhen) {
+    private static RunOutput validate(Program program, String nonce, String value, String visibleWhen) {
         RunScript scripts = RuntimeTckAssets.scripts();
         String rules = visibleWhen == null ? "" : ",\"rules\":{\"visibleWhen\":\"" + visibleWhen + "\"}";
         String context =
@@ -140,16 +142,28 @@ class StackGuardIT {
                         + "{\"id\":\"n\",\"type\":\"number\",\"configuration\":{}}]}},\"values\":{\"name\":" + value
                         + ",\"n\":3}}";
         return RUNTIME.run(ProgramRunner.guestRun(
-                RuntimeTckAssets.sandboxProgram(),
+                program,
                 scripts.sandbox(List.of(), RunScript.Entry.RUN),
-                RunScript.argv(Program.Kind.SANDBOX),
+                RunScript.argv(program),
                 Nonce.stdin(nonce, context),
                 VALIDATION_BUDGET));
     }
 
-    private static void assertValidationIsAFailedRun(String value) {
+    /** The program as its text, and compiled as a start compiles it: the stack holds the same of either. */
+    private static List<Program> bothForms() {
+        Program text = RuntimeTckAssets.sandboxProgram();
+        Program compiled = ProgramCompiler.compile(
+                ProgramRunner.on(RUNTIME),
+                text,
+                ProgramLimits.builder().validationSeconds(60).build(),
+                null);
+        assertThat(compiled.compiled()).as(compiled.form()).isTrue();
+        return List.of(text, compiled);
+    }
+
+    private static void assertValidationIsAFailedRun(Program program, String value) {
         String nonce = Nonce.generate();
-        RunOutput output = validate(nonce, value, null);
+        RunOutput output = validate(program, nonce, value, null);
         assertOverrun(output);
         assertThatThrownBy(() -> RunClassifier.sandboxAnswer(output, nonce, VALIDATION_BUDGET))
                 .isInstanceOfSatisfying(SandboxException.class, failed -> {
@@ -159,9 +173,9 @@ class StackGuardIT {
     }
 
     /** The validation's answer, which it must give: the run ended on its own, above the floor. */
-    private static String validationAnswer(String value, String visibleWhen) {
+    private static String validationAnswer(Program program, String value, String visibleWhen) {
         String nonce = Nonce.generate();
-        RunOutput output = validate(nonce, value, visibleWhen);
+        RunOutput output = validate(program, nonce, value, visibleWhen);
         assertThat(output.termination()).as(output.trapMessage()).isEqualTo(Termination.EXITED);
         return new String(RunClassifier.sandboxAnswer(output, nonce, VALIDATION_BUDGET), StandardCharsets.UTF_8);
     }
@@ -174,7 +188,9 @@ class StackGuardIT {
      */
     @Test
     void aValidationWhoseStackReachesTheFloorIsAFailedRunWithNoVerdict() {
-        assertValidationIsAFailedRun("[".repeat(253) + "]".repeat(253));
+        for (Program program : bothForms()) {
+            assertValidationIsAFailedRun(program, "[".repeat(253) + "]".repeat(253));
+        }
     }
 
     /**
@@ -186,14 +202,16 @@ class StackGuardIT {
     @Test
     void theDeepestInputsTheLimitsLetInAreAnswered() {
         int arrays = DefinitionDepth.MAX_DOCUMENT_DEPTH - 2;
-        assertThat(validationAnswer("[".repeat(arrays) + "]".repeat(arrays), null))
-                .contains("\"code\":\"text\",\"componentId\":\"name\"");
-        assertThat(validationAnswer("\"x\"", "(".repeat(10) + "n = 3" + ")".repeat(10)))
-                .contains("\"errors\":[]")
-                .contains("\"name\":\"x\"");
-        assertThat(validationAnswer("\"x\"", "(".repeat(99) + "n = 3" + ")".repeat(99)))
-                .contains("\"code\":\"formula.invalid\"")
-                .contains("The formula nests more than 10 levels deep.");
+        for (Program program : bothForms()) {
+            assertThat(validationAnswer(program, "[".repeat(arrays) + "]".repeat(arrays), null))
+                    .contains("\"code\":\"text\",\"componentId\":\"name\"");
+            assertThat(validationAnswer(program, "\"x\"", "(".repeat(10) + "n = 3" + ")".repeat(10)))
+                    .contains("\"errors\":[]")
+                    .contains("\"name\":\"x\"");
+            assertThat(validationAnswer(program, "\"x\"", "(".repeat(99) + "n = 3" + ")".repeat(99)))
+                    .contains("\"code\":\"formula.invalid\"")
+                    .contains("The formula nests more than 10 levels deep.");
+        }
     }
 
     @Test

@@ -14,6 +14,7 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Objects;
 import java.util.function.Function;
+import org.jspecify.annotations.Nullable;
 import tools.jackson.databind.JsonNode;
 
 /**
@@ -73,6 +74,19 @@ public final class ProgramStore {
         /** Whether the PDF program is there. */
         public boolean hasPdf() {
             return pdf != null;
+        }
+
+        /** The same programs in the form a proof loaded them in ({@code pdf} null: the one read here). */
+        Programs loadedAs(Program sandbox, @Nullable Program pdf) {
+            return new Programs(
+                    sandbox,
+                    freezeSnippet,
+                    sandboxAbi,
+                    sandboxSource,
+                    pdf != null ? pdf : this.pdf,
+                    pdfAbi,
+                    pdfSource,
+                    pdfUnavailable);
         }
     }
 

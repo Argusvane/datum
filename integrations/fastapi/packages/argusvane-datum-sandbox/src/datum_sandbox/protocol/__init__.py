@@ -20,6 +20,7 @@ from datum_sandbox.protocol._classify import (
     sandbox_answer,
     utf16_units,
 )
+from datum_sandbox.protocol._compile import is_compile
 from datum_sandbox.protocol._depth import (
     MAX_COMPONENT_DEPTH,
     MAX_DEFINITION_DEPTH,
@@ -173,6 +174,7 @@ __all__ = [
     "freeze_snippet",
     "guest_argv",
     "has_stray_output",
+    "is_compile",
     "is_failed",
     "is_nonce",
     "json_depth",
