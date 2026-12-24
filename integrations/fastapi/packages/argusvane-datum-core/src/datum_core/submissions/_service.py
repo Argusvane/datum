@@ -78,6 +78,7 @@ from datum_core.submissions._model import (
     SubmissionNote,
     SubmissionReceipt,
     ValidatedSubmission,
+    ValidationScope,
 )
 from datum_core.submissions._outcomes import (
     Accepted,
@@ -175,7 +176,9 @@ class _Judged:
     values: Mapping[str, JsonValue]
     digest: str
     report: dict[str, JsonValue]  # the dry run's trace; empty on any other call
+    outcome: Mapping[str, JsonValue]  # the sandbox's own, which names a page's components
     notes: tuple[SubmissionNote, ...] = ()
+    skipped: bool = False  # a check whose run gave no answers: the validators are not asked
 
 
 @dataclass(frozen=True, slots=True)
@@ -469,7 +472,7 @@ class SubmissionService:
         host_context = self._host_context_of(delivery.form_key, context)
         drawn = self._drawn_options(delivery.form_key, context, choice_options)
         settings = self._customized(delivery.form_key, stored, context, log_level)
-        source_items = self._source_items(stored, delivery)
+        source_items = self._source_items(stored, delivery, context)
         rules = self._rules(delivery.form_key, stored, context)
         result = sandbox_run(
             sandbox,
@@ -675,12 +678,16 @@ class SubmissionService:
             settings.log_level = log_level
         return settings
 
-    def _source_items(self, stored: StoredDefinition, delivery: Delivery) -> OptionSnapshot | None:
-        """Ask the sources of the form's sourced choices for their items; None when it has no such choice."""
+    def _source_items(
+        self, stored: StoredDefinition, delivery: Delivery, context: SubmissionContext
+    ) -> OptionSnapshot | None:
+        """Ask the sources of the form's sourced choices for the sender's items; None when it has no such choice."""
         sources = sourced_choices(stored.definition)
         if not sources or self._data_sources is None:
             return None if not sources else {}
-        found = self._data_sources.snapshot(sources, form_key=delivery.form_key, locale=delivery.locale)
+        found = self._data_sources.snapshot(
+            sources, form_key=delivery.form_key, locale=delivery.locale, principal=context.principal
+        )
         if isinstance(found, DataSourceUnavailable):
             raise _Stop(_unavailable_code("server.unavailable", None))
         return found
@@ -738,6 +745,12 @@ class SubmissionService:
             raise _Stop(_unavailable_code("validator_unavailable", None))
         raw_values = outcome.get("values")
         kept = dict(raw_values) if isinstance(raw_values, dict) else None
+        skipped = False
+        if kept is None and mode is SubmissionMode.VALIDATE:
+            # A run that blocked on another page gives no values; `reportFold` has it name the answers it judged.
+            submittable = outcome.get("submittable")
+            kept = dict(submittable) if isinstance(submittable, dict) else None
+            skipped = kept is None
         values: dict[str, JsonValue] = {} if kept is None else kept
         listed = outcome.get("errors")
         items = listed if isinstance(listed, list) else []
@@ -775,7 +788,9 @@ class SubmissionService:
                     notes=notes,
                 )
             )
-        return _Judged(values, digest, report, notes)
+        if skipped:
+            notes = (*notes, (None, "server.skipped", "info", None))
+        return _Judged(values, digest, report, outcome, notes, skipped)
 
     # -- validators ------------------------------------------------------------------------------------------------
     def _validated(
@@ -786,10 +801,15 @@ class SubmissionService:
         judged: _Judged,
         context: SubmissionContext,
     ) -> _Validated:
-        if not self._validators:
+        if not self._validators or judged.skipped:
             return _Validated((), judged.notes)
         candidate = ValidatedSubmission(
-            delivery.form_key, judged.values, judged.digest, delivery.version, delivery.locale
+            delivery.form_key,
+            judged.values,
+            judged.digest,
+            delivery.version,
+            delivery.locale,
+            _validation_scope(mode, scope, judged.outcome),
         )
         findings = HookFindings()
         for validator in self._validators:
@@ -797,6 +817,7 @@ class SubmissionService:
             if found is not None and not isinstance(found, HookFindings):  # pyright: ignore[reportUnnecessaryIsInstance]
                 raise _Stop(_unavailable_code("validator_unavailable", TypeError("not HookFindings")))
             findings = findings.merged(found)
+        findings = _findings_in_scope(findings, scope, judged.outcome)
         notes = (*judged.notes, *(_warning_note(warning) for warning in findings.warnings))
         if findings.errors:
             errors = tuple((p.field, p.code, p.message or None) for p in findings.errors)
@@ -937,10 +958,33 @@ def sandbox_run(
         run_input["journey"] = dict(scope.journey)
     if scope.page_id is not None:
         run_input["page"] = scope.page_id
+    if mode is SubmissionMode.VALIDATE:
+        # A check of one page usually blocks on a later one: the fold's `submittable` is what the validators then read.
+        run_input["reportFold"] = True
     try:
         return sandbox.validate(run_input, rules, real=mode is SubmissionMode.SUBMIT)
     except (DatumError, EngineBusyError, EngineClosedError) as error:
         raise _Stop(_unavailable(error)) from None
+
+
+def _validation_scope(mode: SubmissionMode, scope: JourneyScope, outcome: Mapping[str, JsonValue]) -> ValidationScope:
+    """Say what the validators judge: a delivery, a journey, or a page with the components the program named for it."""
+    if mode is not SubmissionMode.VALIDATE:
+        return ValidationScope("submission", scope.journey_id)
+    if scope.page_id is None:
+        return ValidationScope("journey", scope.journey_id)
+    listed = outcome.get("pageComponentIds")
+    ids = tuple(item for item in listed if isinstance(item, str)) if isinstance(listed, list) else None
+    return ValidationScope("page", scope.journey_id, scope.page_id, ids)
+
+
+def _findings_in_scope(findings: HookFindings, scope: JourneyScope, outcome: Mapping[str, JsonValue]) -> HookFindings:
+    """Keep the validators' findings that belong to the check, by the rule the program's own are held to."""
+
+    def held(problems: tuple[HookProblem, ...]) -> tuple[HookProblem, ...]:
+        return tuple(p for p in problems if in_scope({"componentId": p.field, "code": p.code}, scope, outcome))
+
+    return HookFindings(held(findings.errors), held(findings.warnings))
 
 
 def sourced_choices(definition: Mapping[str, JsonValue]) -> list[str]:

@@ -226,20 +226,19 @@ def default_handler_in_use() -> DatumCheck:
 # A capability's trust-state store in memory (E001) and the flag that acknowledges it (W009).
 # ---------------------------------------------------------------------------------------------------------------------
 def trust_store_refused(
-    capability: str, *, store: str, table: str, consequence: str, protocol: str, flag: str
+    capability: str, *, store: str, option: str, consequence: str, protocol: str, flag: str
 ) -> DatumCheck:
     """``datum.E001``: a trust-state store the start would keep in memory, with the memory-store policy's three parts.
 
-    The text is the store (`capability` has no SQL store for `store`, kept in `table`), the consequence (why the
-    in-memory one is refused) and the three ways out (an engine and the table, the application's own `protocol`, or the
-    `flag` that acknowledges a single instance). One check per store, so a start with two names both.
+    The text is the store (`capability` keeps `store` in memory), the consequence (why that is refused) and the two ways
+    out (the application's own `protocol`, passed to `Datum` as `option`, or the `flag` that acknowledges a single
+    instance). One check per store, so a start with two names both.
     """
     return DatumCheck(
         CheckLevel.ERROR,
         E001,
-        f"{capability} has no SQL store for {store} ({table}), and the in-memory one is refused because {consequence}",
-        f"Pass an engine and create the {table} table with your migration, provide your own"
-        f" {protocol}, or set {flag}=true to acknowledge a single instance.",
+        f"{capability} keeps {store} in memory, which is refused because {consequence}",
+        f"Pass your own {protocol} to Datum({option}=...), or set {flag}=true to acknowledge a single instance.",
     )
 
 
@@ -249,7 +248,7 @@ def trust_store_acknowledged(capability: str, *, store: str, flag: str) -> Datum
         CheckLevel.WARNING,
         W009,
         f"{capability} keeps {store} in memory, as {flag}=true acknowledges: it holds within this process only",
-        "run one instance, or give Datum a SQL store or your own to share it between instances and restarts",
+        "run one instance, or pass your own store to Datum to share it between instances and restarts",
     )
 
 

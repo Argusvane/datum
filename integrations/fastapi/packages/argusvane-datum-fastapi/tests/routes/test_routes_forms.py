@@ -17,7 +17,7 @@ from datum_fakes import (
     runtime_of,
     sandbox_of,
 )
-from fastapi import Depends, FastAPI
+from fastapi import Depends, FastAPI, Request
 from fastapi.testclient import TestClient
 
 from datum_core.forms import DataSourceRequest, DefinitionDraft
@@ -238,6 +238,38 @@ def test_a_data_source_that_fails_is_503_data_source_unavailable_with_no_retry_a
     assert code(reply) == "data_source.unavailable"
     assert "retry-after" not in reply.headers
     assert "down" not in reply.text  # the source's own words never reach the wire
+
+
+def test_a_shared_cache_may_not_keep_a_data_sources_items(client: TestClient) -> None:
+    assert client.get("/api/data-sources/countries").headers["cache-control"] == "private, no-cache"
+
+
+def caller(request: Request) -> str | None:
+    return request.headers.get("x-user")
+
+
+class Accounts:
+    """Each person's own account; an anonymous caller has none."""
+
+    def exists(self, source_id: str) -> bool:
+        return source_id == "accounts"
+
+    def items(self, request: DataSourceRequest) -> list[dict[str, str]]:
+        return [] if request.principal is None else [{"value": f"{request.principal}-1"}]
+
+
+def test_each_person_is_given_their_own_list_and_an_anonymous_caller_the_anonymous_one() -> None:
+    with TestClient(app_of(make_datum(data_sources=[Accounts()], principal=caller))) as client:
+        for user in ("ada", "grace", "ada"):
+            reply = client.get("/api/data-sources/accounts", headers={"X-User": user})
+            assert reply.json() == {"items": [{"value": f"{user}-1"}]}
+        assert client.get("/api/data-sources/accounts").json() == {"items": []}
+
+
+def test_a_principal_dependency_that_refuses_an_anonymous_caller_refuses_the_list_too() -> None:
+    with TestClient(app_of(make_datum(principal=refusing(401, "principal")))) as client:
+        reply = client.get("/api/data-sources/countries")
+    assert (reply.status_code, reply.json()) == (401, {"detail": "principal refused"})
 
 
 def test_data_sources_follow_their_own_switch() -> None:

@@ -7,6 +7,7 @@ and the translation store are in memory, so a second worker is an ERROR; one wor
 
 import json
 import logging
+import re
 from typing import Any, cast
 
 import pytest
@@ -21,7 +22,7 @@ from builder_support import (
 )
 
 from datum_core import Datum
-from datum_core.checks import E002, W004
+from datum_core.checks import E001, E002, W004, W009, trust_store_acknowledged, trust_store_refused
 from datum_core.health import ComponentHealth
 from datum_core.loggers import CHECKS
 from datum_core.stores import catalog_etag
@@ -345,3 +346,22 @@ def test_info_and_health_name_the_repository_that_runs_through_the_one_helper(ki
         assert datum.info()["capabilities"]["builder"]["repository"] == kind  # type: ignore[index]
         details = datum.health().components["stores.forms"].details
         assert details["store"] == kind
+
+
+# -- the ways out ------------------------------------------------------------------------------------------------------
+def test_no_check_of_a_memory_store_advises_a_sql_store_since_none_ships() -> None:
+    with pytest.raises(DatumConfigurationError) as raised:
+        e002_datum("repository").start()
+    (e002,) = raised.value.problems
+    found = {
+        W004: MemoryFormDefinitionRepository().check(),
+        E002: e002,
+        E001: trust_store_refused(
+            "datum.tsa", store="its log", option="tsa_log", consequence="x", protocol="TsaLog", flag="y"
+        ),
+        W009: trust_store_acknowledged("datum.tsa", store="its log", flag="y"),
+    }
+    for check_id, check in found.items():
+        assert check.id == check_id
+        assert "own" in str(check.hint)
+        assert not re.search(r"sql|engine|migration", str(check), re.IGNORECASE), check

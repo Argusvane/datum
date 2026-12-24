@@ -200,3 +200,37 @@ def test_a_configuration_error_inside_the_one_hop_is_raised_as_it_is(awaiter: Co
     with pytest.raises(DatumConfigurationError, match="not set up"):
         service.snapshot(["a"], form_key="contact", locale="en")
     service.close()
+
+
+# -- who asks ----------------------------------------------------------------------------------------------------------
+class Accounts:
+    """Each person's own accounts; anyone else has none."""
+
+    def exists(self, source_id: str) -> bool:
+        return source_id in {"accounts", "sites"}
+
+    def items(self, request: DataSourceRequest) -> list[dict[str, JsonValue]]:
+        return [] if request.principal is None else [{"value": f"{request.principal}-{request.source_id}"}]
+
+
+class AsyncAccounts(Accounts):
+    async def exists(self, source_id: str) -> bool:  # type: ignore[override]
+        return super().exists(source_id)
+
+    async def items(self, request: DataSourceRequest) -> list[dict[str, JsonValue]]:  # type: ignore[override]
+        return super().items(request)
+
+
+@pytest.mark.parametrize("asynchronous", [False, True])
+@pytest.mark.parametrize("ask", ["snapshot", "available"])
+def test_every_source_is_asked_for_the_person_given_and_no_answer_serves_another(
+    awaiter: CountingAwaiter, asynchronous: bool, ask: str
+) -> None:
+    service = DataSourceService([AsyncAccounts()], awaiter=awaiter) if asynchronous else DataSourceService([Accounts()])
+    for principal in ("ada", "grace", "ada"):
+        found = getattr(service, ask)(["accounts", "sites"], form_key=None, locale="en", principal=principal)
+        assert found == {
+            "accounts": [{"value": f"{principal}-accounts"}],
+            "sites": [{"value": f"{principal}-sites"}],
+        }
+    assert getattr(service, ask)(["accounts"], form_key=None, locale="en") == {"accounts": []}

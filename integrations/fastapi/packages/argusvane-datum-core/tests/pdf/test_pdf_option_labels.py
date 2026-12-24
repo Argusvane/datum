@@ -115,6 +115,17 @@ def test_every_print_carries_the_items_by_component_id_and_asks_each_source_once
     ]
 
 
+@pytest.mark.parametrize("op", ["render", "render_submission"])
+def test_a_source_is_asked_for_the_person_whose_answers_are_printed(op: str) -> None:
+    lists = Lists()
+    with started_pdf(NO_SEAL, form=FORM, data_sources=[lists]) as rig:
+        if op == "render":
+            rig.render(context=bus(principal="ada"))
+        else:
+            rig.render_submission(accepted_submission(principal="ada"))
+    assert [(ask.source_id, ask.principal) for ask in lists.asked] == [("countries", "ada"), ("sizes", "ada")]
+
+
 def test_a_signed_print_carries_them_too(tsa_pki: Any) -> None:
     with started_pdf(form=FORM, data_sources=[Lists()], signer=tsa_pki.rsa) as rig:
         rig.sign()

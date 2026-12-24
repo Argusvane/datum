@@ -291,13 +291,13 @@ class PdfService:
         return cast("Mapping[str, JsonValue]", stored.catalog) if stored is not None and stored.catalog else None
 
     def _source_items_of(
-        self, form_key: str, definition: Mapping[str, JsonValue], locale: str
+        self, form_key: str, definition: Mapping[str, JsonValue], locale: str, principal: object | None
     ) -> Mapping[str, Sequence[Mapping[str, JsonValue]]] | None:
         """Return the items of the sources the form's choices name; one that fails or is late is left out."""
         if self._data_sources is None:
             return None
         sources = [component.source_id for component in sourced_components(definition)]
-        return self._data_sources.available(sources, form_key=form_key, locale=locale)
+        return self._data_sources.available(sources, form_key=form_key, locale=locale, principal=principal)
 
     # -- what the service is built with ------------------------------------------------------------------------------
     @property
@@ -487,7 +487,8 @@ class PdfService:
             logger.warning("a PDF was to be signed and the server has no signing key (datum.pdf.signing)")
             return _unavailable(_UNAVAILABLE)
         if ask_sources:
-            job = replace(job, source_items=self._source_items_of(job.form_key, job.definition, job.locale))
+            items = self._source_items_of(job.form_key, job.definition, job.locale, job.principal)
+            job = replace(job, source_items=items)
         draft = PdfRequestDraft(
             op=job.op,
             form_key=job.form_key,

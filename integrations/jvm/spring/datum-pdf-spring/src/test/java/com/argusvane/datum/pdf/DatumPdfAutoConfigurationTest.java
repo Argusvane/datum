@@ -16,11 +16,13 @@ import java.nio.file.Path;
 import java.security.KeyStore;
 import java.security.cert.Certificate;
 import java.time.Clock;
+import java.util.Map;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
 import org.springframework.boot.autoconfigure.ssl.SslAutoConfiguration;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
+import org.springframework.core.env.MapPropertySource;
 
 /**
  * The PDF capability's wiring without a web stack or a real runtime: the service from {@code datum.pdf.*}, the signer
@@ -273,6 +275,41 @@ class DatumPdfAutoConfigurationTest {
                         .doesNotContain("s3cret");
             });
         }
+    }
+
+    /** Credentials that would leak stop the start as a configuration error that never shows them. */
+    @Test
+    void timestampCredentialsThatWouldLeakStopTheStartWithoutBeingShown() {
+        String[][] refused = {
+            {"https://tsa.example.org/tsa", "bearer-token=made-up\ntoken", "bearer token holds a line break"},
+            {"http://tsa.example.org/tsa", "bearer-token=made-up-token", "use an https URL"},
+            {"http://tsa.example.org/tsa", "basic-password=made-up-token", "use an https URL"},
+        };
+        for (String[] settings : refused) {
+            Map<String, Object> properties = Map.of(
+                    "datum.pdf.signing.tsa.url",
+                    settings[0],
+                    "datum.pdf.signing.tsa.basic-user",
+                    "anyone",
+                    "datum.pdf.signing.tsa." + settings[1].split("=")[0],
+                    settings[1].split("=")[1]);
+            runner.withInitializer(context -> context.getEnvironment()
+                            .getPropertySources()
+                            .addFirst(new MapPropertySource("test", properties)))
+                    .run(context -> {
+                        assertThat(context).hasFailed();
+                        java.io.StringWriter trace = new java.io.StringWriter();
+                        context.getStartupFailure().printStackTrace(new java.io.PrintWriter(trace));
+                        assertThat(trace.toString())
+                                .contains("DatumConfigurationException: datum.pdf.signing.tsa: The timestamp server")
+                                .contains(settings[2])
+                                .doesNotContain("made-up");
+                    });
+        }
+        runner.withPropertyValues(
+                        "datum.pdf.signing.tsa.url=http://localhost:9/tsa",
+                        "datum.pdf.signing.tsa.bearer-token=made-up-token")
+                .run(context -> assertThat(context).hasNotFailed());
     }
 
     @Test

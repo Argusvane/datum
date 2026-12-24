@@ -50,21 +50,19 @@ def test_the_default_stores_are_memory_stores_and_the_start_is_refused_with_one_
     assert any("its issue log" in problem.msg for problem in error.problems)
 
 
-def test_a_memory_serial_allocator_alone_is_refused_with_the_sql_store_text(tsa_pki: TsaPki) -> None:
+def test_a_memory_serial_allocator_alone_is_refused_with_the_ways_out(tsa_pki: TsaPki) -> None:
     error = refusal_of(datum_with(tsa_pki, tsa_log=ListLog(), tsa_serial_allocator=MemoryTsaSerialAllocator()))
     (problem,) = error.problems
     assert problem.id == E001
     text = f"{problem.msg} {problem.hint}"
     # the store
-    assert "datum.tsa has no SQL store for its serial allocator (datum_tsa_log)" in text
+    assert "datum.tsa keeps its serial allocator in memory" in text
     # the consequence
     assert "seeded from the clock" in text
     assert "unique only within this process" in text
     assert "RFC 3161 section 2.4.2" in text
-    # the three ways out
-    assert "create the datum_tsa_log table" in text
-    assert "with your migration" in text
-    assert "provide your own TsaSerialAllocator" in text
+    # the two ways out
+    assert "Pass your own TsaSerialAllocator to Datum(tsa_serial_allocator=...)" in text
     assert "datum.tsa.allow_memory_stores=true" in text
     assert "a single instance" in text
 
@@ -76,7 +74,7 @@ def test_a_memory_log_alone_is_refused_naming_the_log(tsa_pki: TsaPki) -> None:
     text = f"{problem.msg} {problem.hint}"
     assert "log" in problem.msg
     assert "serial allocator" not in problem.msg
-    assert "provide your own TsaLog" in text
+    assert "Pass your own TsaLog to Datum(tsa_log=...)" in text
     assert "datum.tsa.allow_memory_stores=true" in text
 
 

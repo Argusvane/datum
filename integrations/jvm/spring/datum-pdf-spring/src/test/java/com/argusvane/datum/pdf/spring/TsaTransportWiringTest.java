@@ -15,6 +15,7 @@ import com.argusvane.datum.timestamp.TsaKeyMaterial;
 import com.argusvane.datum.timestamp.store.InMemoryTsaLog;
 import com.argusvane.datum.timestamp.transport.JdkTsaTransport;
 import com.argusvane.datum.timestamp.transport.TsaTransport;
+import com.argusvane.datum.timestamp.transport.TsaTransportException;
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpServer;
 import com.sun.net.httpserver.HttpsConfigurator;
@@ -35,6 +36,7 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Date;
+import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import javax.net.ssl.KeyManagerFactory;
@@ -57,6 +59,10 @@ import org.springframework.boot.http.client.autoconfigure.imperative.ImperativeH
 import org.springframework.boot.restclient.RestClientCustomizer;
 import org.springframework.boot.restclient.autoconfigure.RestClientAutoConfiguration;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
+import org.springframework.http.client.ClientHttpRequestFactory;
+import org.springframework.http.client.JdkClientHttpRequestFactory;
+import org.springframework.http.client.SimpleClientHttpRequestFactory;
+import org.springframework.web.client.RestClient;
 
 /**
  * The timestamp client's HTTP: with Boot's REST client support the transport rides
@@ -224,6 +230,26 @@ class TsaTransportWiringTest {
                             .containsEntry("content-type", "application/timestamp-query")
                             .containsEntry("authorization", "Bearer sekret");
                 });
+    }
+
+    /** The JDK quotes a header value it refuses, which may be a credential: neither the message nor a cause repeats it. */
+    @Test
+    void aHeaderTheRequestFactoryRefusesIsNotRepeated() {
+        String url = "http://127.0.0.1:" + plain.getAddress().getPort() + "/tsa";
+        for (ClientHttpRequestFactory factory :
+                List.of(new JdkClientHttpRequestFactory(), new SimpleClientHttpRequestFactory())) {
+            TsaTransport transport = new RestClientTsaTransport(
+                    RestClient.builder().requestFactory(factory).build());
+            assertThatThrownBy(() -> transport.post(
+                            URI.create(url),
+                            new byte[] {1},
+                            Map.of("Authorization", "Bearer made-up-token\n"),
+                            Duration.ofSeconds(5)))
+                    .as(factory.getClass().getSimpleName())
+                    .isInstanceOf(TsaTransportException.class)
+                    .hasMessage("the request could not be made (IllegalArgumentException)")
+                    .hasNoCause();
+        }
     }
 
     @Test

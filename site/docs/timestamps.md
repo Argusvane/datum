@@ -47,7 +47,7 @@ A named server takes these settings. Spring Boot writes them with hyphens, FastA
 
 Two cases to know:
 
-- **FastAPI, plain `http`.** A bearer token, Basic credentials or user-info in the address are refused for an `http` address that is not loopback.
+- **Credentials over plain `http`.** A bearer token or Basic credentials set with an `http` address stop the start, unless the server is on the same machine. FastAPI refuses user-info in such an address too; Spring Boot never uses it. A bearer token with a line break in it stops the start as well.
 - **Your own `timestamper`.** Setting an address or a policy while also passing it raises `datum.I002` or `datum.W012`, because the timestamper issues the tokens and the settings go unused.
 
 ### In the page

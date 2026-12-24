@@ -215,6 +215,54 @@ class TimestampClientTest {
                 .isEqualTo("tsa.example");
     }
 
+    /** A secret mounted with its line break, or pasted with a typographic dash: refused at once, and never quoted. */
+    @Test
+    void aBearerTokenAHeaderCannotCarryIsRefusedWithoutBeingQuoted() {
+        for (String token :
+                List.of("made-up-token\n", "made-up\r\ntoken", "made-up\u2013token", "made-up\u0000token")) {
+            assertThatThrownBy(() -> new TimestampClient.Bearer(token))
+                    .isInstanceOf(IllegalArgumentException.class)
+                    .hasMessageContaining("bearer token")
+                    .hasMessageNotContaining("made-up")
+                    .hasNoCause();
+        }
+    }
+
+    @Test
+    void credentialsOverPlainHttpAreRefusedUnlessTheServerIsThisMachine() {
+        List<TimestampClient.Credentials> both = List.of(
+                new TimestampClient.Bearer("made-up-token"), new TimestampClient.Basic("anyone", "made-up-token"));
+        for (TimestampClient.Credentials credentials : both) {
+            for (String url : List.of(
+                    "http://tsa.example/tsa",
+                    "HTTP://tsa.example/tsa",
+                    "http://10.0.0.7/tsa",
+                    "http://127.0.0.1.tsa.example/tsa",
+                    "http://localhost.tsa.example/tsa",
+                    "http://[2001:db8::1]/tsa")) {
+                assertThatThrownBy(() -> new TimestampClient(URI.create(url), null, credentials))
+                        .as(url)
+                        .isInstanceOf(IllegalArgumentException.class)
+                        .hasMessageContaining(url)
+                        .hasMessageContaining("https")
+                        .hasMessageNotContaining("made-up");
+            }
+            for (String url : List.of(
+                    "http://127.0.0.1:318/tsa",
+                    "http://127.8.0.1/tsa",
+                    "http://LOCALHOST:318/tsa",
+                    "http://[::1]:318/tsa",
+                    "http://[0:0:0:0:0:0:0:1]/tsa",
+                    "https://tsa.example/tsa")) {
+                assertThat(new TimestampClient(URI.create(url), null, credentials).url())
+                        .isEqualTo(URI.create(url));
+            }
+        }
+        // With no credentials there is nothing to protect.
+        assertThat(new TimestampClient(URI.create("http://tsa.example/tsa")).url())
+                .isEqualTo(URI.create("http://tsa.example/tsa"));
+    }
+
     @Test
     void namesTheServerAndTheProblemWhenNoTimestampComes() {
         String base = "http://127.0.0.1:" + server.getAddress().getPort();

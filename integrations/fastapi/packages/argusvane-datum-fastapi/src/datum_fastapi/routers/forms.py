@@ -103,6 +103,8 @@ def forms(datum: "Datum", *, prefix: str = "/api", dependencies: Dependencies = 
         async def get_data_source_items(
             request: Request,
             id: str,  # noqa: A002 - the catalog's path parameter
+            *,
+            principal: Annotated[object, Depends(datum.principal)],
             negotiated: Annotated[str, Depends(datum.locale)],
             locale: str | None = None,
             form: str | None = None,
@@ -112,6 +114,7 @@ def forms(datum: "Datum", *, prefix: str = "/api", dependencies: Dependencies = 
                 form_key=form,
                 locale=locale or negotiated,
                 query=MappingProxyType({k: v for k, v in request.query_params.items() if k not in _OWN_QUERY}),
+                principal=principal,
             )
             outcome = await datum.async_data_sources.items(asked)
             if isinstance(outcome, Items):

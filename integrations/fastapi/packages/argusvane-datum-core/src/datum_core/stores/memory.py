@@ -41,7 +41,7 @@ __all__ = [
     "StoreFullError",
 ]
 
-_SQL_HINT = "give Datum a SQL engine (datum.sql) or your own store, or run one worker"
+_OWN_STORE_HINT = "pass your own store to Datum, or run one worker"
 
 
 def _require_plain_key(key: str) -> None:
@@ -56,7 +56,7 @@ def memory_store_check(store: str, what: str) -> DatumCheck:
         CheckLevel.WARNING,
         W004,
         f"{store} keeps {what} in this process's memory; a second worker or a restart does not see it",
-        _SQL_HINT,
+        _OWN_STORE_HINT,
     )
 
 

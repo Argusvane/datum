@@ -133,6 +133,15 @@ class CompositeDataSourceProvider:
         return len(self.providers)
 
 
+def _requests(
+    source_ids: Sequence[str], form_key: str | None, locale: str, principal: object | None
+) -> list[DataSourceRequest]:
+    """Name each source once, for the same form, locale and person."""
+    return [
+        DataSourceRequest(source_id, form_key, locale, principal=principal) for source_id in dict.fromkeys(source_ids)
+    ]
+
+
 async def _within(awaitable: Awaitable[object], seconds: float) -> object:
     async with asyncio.timeout(seconds):
         return await awaitable
@@ -178,15 +187,16 @@ class DataSourceService:
         return DataSourceNotFound()
 
     def snapshot(
-        self, source_ids: Sequence[str], *, form_key: str | None, locale: str
+        self, source_ids: Sequence[str], *, form_key: str | None, locale: str, principal: object | None = None
     ) -> OptionSnapshot | DataSourceUnavailable:
         """Ask every source of a validation's option snapshot under ONE deadline (this service's `timeout`).
 
-        A source no provider serves is left out (the program then refuses an answer that picks from it); a provider
+        `principal` is the person whose answers are checked, who may see other items than the next. A source no
+        provider serves is left out (the program then refuses an answer that picks from it); a provider
         that fails, an answer that is no list of objects, or the deadline makes the whole snapshot unavailable. An
         async provider with no awaiter raises `DatumConfigurationError`.
         """
-        asked = [DataSourceRequest(source_id, form_key, locale) for source_id in dict.fromkeys(source_ids)]
+        asked = _requests(source_ids, form_key, locale, principal)
         if not asked:
             return {}
         deadline = Deadline.after(self.timeout)
@@ -214,13 +224,15 @@ class DataSourceService:
                     return outcome
         return snapshot
 
-    def available(self, source_ids: Sequence[str], *, form_key: str | None, locale: str) -> OptionSnapshot:
+    def available(
+        self, source_ids: Sequence[str], *, form_key: str | None, locale: str, principal: object | None = None
+    ) -> OptionSnapshot:
         """Ask every source of a print together under ONE deadline (this service's `timeout`); it never raises.
 
         A PDF needs no source to be made, so one no provider serves, one that fails, whatever it raised, and one that
         is late are left out; a failure is logged.
         """
-        asked = [DataSourceRequest(source_id, form_key, locale) for source_id in dict.fromkeys(source_ids)]
+        asked = _requests(source_ids, form_key, locale, principal)
         if not asked:
             return {}
         deadline = Deadline.after(self.timeout)

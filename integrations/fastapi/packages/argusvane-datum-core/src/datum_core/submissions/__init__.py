@@ -39,6 +39,7 @@ from datum_core.submissions._model import (
     SubmissionNote,
     SubmissionReceipt,
     ValidatedSubmission,
+    ValidationScope,
 )
 from datum_core.submissions._outcomes import (
     Accepted,
@@ -108,5 +109,6 @@ __all__ = [
     "TooLarge",
     "Unavailable",
     "ValidatedSubmission",
+    "ValidationScope",
     "log_submission",
 ]

@@ -32,7 +32,6 @@ if TYPE_CHECKING:
 
 TSA: Final = "datum.tsa"
 _EXTRA_MODULES: Final = ("asn1crypto", "cryptography")
-_TABLE: Final = "datum_tsa_log"
 _FLAG: Final = "datum.tsa.allow_memory_stores"
 _SERIALS_CONSEQUENCE: Final = (
     "serials are seeded from the clock and unique only within this process, so a second instance, a restart after the"
@@ -165,13 +164,13 @@ def _clients(owner: TsaOwner) -> TsaClientStore:
     return SettingsTsaClientStore.from_settings(tsa)
 
 
-def _memory_stores(owner: TsaOwner) -> list[tuple[str, str, str]]:
-    """Name the TSA trust-state stores kept in memory: the store, the protocol that replaces it, the consequence."""
-    stores: list[tuple[str, str, str]] = []
+def _memory_stores(owner: TsaOwner) -> list[tuple[str, str, str, str]]:
+    """Name the TSA trust-state stores kept in memory: the store, its `Datum` option and protocol, the consequence."""
+    stores: list[tuple[str, str, str, str]] = []
     if isinstance(owner.tsa_serial_allocator, MemoryTsaSerialAllocator):
-        stores.append(("its serial allocator", "TsaSerialAllocator", _SERIALS_CONSEQUENCE))
+        stores.append(("its serial allocator", "tsa_serial_allocator", "TsaSerialAllocator", _SERIALS_CONSEQUENCE))
     if isinstance(owner.tsa_log, MemoryTsaLog):
-        stores.append(("its issue log", "TsaLog", _LOG_CONSEQUENCE))
+        stores.append(("its issue log", "tsa_log", "TsaLog", _LOG_CONSEQUENCE))
     return stores
 
 
@@ -181,7 +180,7 @@ def tsa_store_checks(owner: TsaOwner) -> list[DatumCheck]:
         return []
     acknowledged = owner.config.tsa.allow_memory_stores
     found: list[DatumCheck] = []
-    for store, protocol, consequence in _memory_stores(owner):
+    for store, option, protocol, consequence in _memory_stores(owner):
         if acknowledged:
             found.append(trust_store_acknowledged(TSA, store=store, flag=_FLAG))
         else:
@@ -189,7 +188,7 @@ def tsa_store_checks(owner: TsaOwner) -> list[DatumCheck]:
                 trust_store_refused(
                     TSA,
                     store=store,
-                    table=_TABLE,
+                    option=option,
                     consequence=consequence,
                     protocol=protocol,
                     flag=_FLAG,

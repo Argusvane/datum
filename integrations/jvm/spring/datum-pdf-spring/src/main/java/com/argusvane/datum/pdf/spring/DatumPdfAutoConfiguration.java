@@ -460,24 +460,29 @@ public final class DatumPdfAutoConfiguration {
         }
 
         private static TimestampClient timestampClient(PdfSettings.Tsa tsa, TsaTransport transport) {
-            TimestampClient.Credentials credentials = null;
-            if (tsa.bearerToken() != null && !tsa.bearerToken().isBlank()) {
-                credentials = new TimestampClient.Bearer(tsa.bearerToken());
-            } else if (tsa.basicUser() != null && !tsa.basicUser().isBlank()) {
-                credentials = new TimestampClient.Basic(
-                        tsa.basicUser(), tsa.basicPassword() == null ? "" : tsa.basicPassword());
-            }
             try {
                 return new TimestampClient(
                         serverUrl(tsa.url().strip()),
                         tsa.timeout(),
-                        credentials,
+                        credentials(tsa),
                         transport == null ? new JdkTsaTransport() : transport,
                         tsa.policy());
             } catch (IllegalArgumentException e) {
                 throw new DatumConfigurationException(
                         "datum.pdf.signing.tsa", "datum.pdf.signing.tsa: " + e.getMessage(), e);
             }
+        }
+
+        /** The credentials the settings give, a bearer token before Basic, or null for none. */
+        private static TimestampClient.Credentials credentials(PdfSettings.Tsa tsa) {
+            if (tsa.bearerToken() != null && !tsa.bearerToken().isBlank()) {
+                return new TimestampClient.Bearer(tsa.bearerToken());
+            }
+            if (tsa.basicUser() != null && !tsa.basicUser().isBlank()) {
+                return new TimestampClient.Basic(
+                        tsa.basicUser(), tsa.basicPassword() == null ? "" : tsa.basicPassword());
+            }
+            return null;
         }
 
         /** The URL, read. What cannot be is refused by its place: the JDK's own message, or its cause, would quote the text. */

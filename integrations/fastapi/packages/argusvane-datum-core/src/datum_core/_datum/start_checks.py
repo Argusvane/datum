@@ -142,7 +142,7 @@ def _builder_store_checks(owner: ChecksOwner, given_repository: FormDefinitionRe
             E002,
             f"the builder is on with in-memory stores ({', '.join(memory)}) and {workers} workers expected;"
             " a save on one worker is invisible on the others",
-            "give Datum shared stores (a SQL engine or your own), or set datum.workers_expected to 1",
+            "pass Datum your own stores, shared by every worker, or set datum.workers_expected to 1",
         )
     ]
 

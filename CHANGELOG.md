@@ -32,6 +32,11 @@ release across npm, Maven Central and PyPI. 0.1.0, 0.2.0, 0.3.0, 0.4.0 and 0.5.0
   checkboxes and a date's month show the stored answer after code writes one over a person's pick, on focus, when a list
   arrives late or changes, on a disabled field and after a change of language, and that radios and checkboxes keep focus
   when their list changes.
+- FastAPI: a data-source provider is told who is asking, in `DataSourceRequest.principal`: on the list route, when
+  answers are checked and when a PDF prints their labels. So a list can differ by person, and an answer picked from
+  someone else's list is refused.
+- FastAPI: a validator can read from `ValidatedSubmission.scope` whether it is judging a delivery, a whole journey or
+  one page.
 
 ### Changed
 
@@ -61,6 +66,9 @@ release across npm, Maven Central and PyPI. 0.1.0, 0.2.0, 0.3.0, 0.4.0 and 0.5.0
   that stores an answer. The builder text `variables.scope.ancestor` is gone, and `rules.note` no longer uses its
   `{ancestor}` slot, which a translation may keep.
 - Builder: Logic warns when a rule reads `ancestor.` something that never has an answer, and says what to write instead.
+- FastAPI: `GET /api/data-sources/{id}` now runs your `principal` dependency. **An app whose dependency refuses
+  anonymous callers now refuses them on this route too.** To keep giving lists to people who are not signed in, let the
+  dependency answer `None` for them.
 
 ### Removed
 
@@ -323,6 +331,15 @@ release across npm, Maven Central and PyPI. 0.1.0, 0.2.0, 0.3.0, 0.4.0 and 0.5.0
 - Form: a field whose design system loads after the 3 second limit is finished once it has loaded, so a disabled or
   read-only one is so on screen too and its help is read out. The line "Part of this form did not finish loading" goes
   once every part has loaded.
+- FastAPI: checking one page of a journey works when the application has its own `validators`. While a later required
+  page was still empty, they were handed no answers at all: a right page could be refused, or answered 503, and a wrong
+  answer could pass. They now get the answers given so far, and only what they say about that page is shown. On such a
+  check, answers of other pages may be missing, or may be ones the sandbox refused (a wrong type, out of range, an
+  option the person may not pick), so a validator should trust only the answers of `scope.component_ids` and check the
+  type of any other before using it. When there are no answers to hand over, the reply has a `server.skipped` note, as
+  on Spring Boot.
+- FastAPI: four start messages about stores kept in memory (`datum.W004`, `datum.W009`, `datum.E001`, `datum.E002`) no
+  longer advise a SQL engine, which Datum for FastAPI does not have. They say to pass your own store.
 
 ### Security
 
@@ -370,6 +387,15 @@ release across npm, Maven Central and PyPI. 0.1.0, 0.2.0, 0.3.0, 0.4.0 and 0.5.0
   its own row: a hidden one is left out, a file is its name, type and size, and an answer no field of the table answers
   for is listed under `withheld`. `get_answers` also no longer gives a journey page's own answer while it is hidden, nor
   `get_options` what is picked in a hidden choice. Forms without browser assistants (`agent` in `features`) are not affected.
+- Spring Boot, and any JVM host that uses `TimestampClient`: the credentials for a timestamp server
+  (`datum.pdf.signing.tsa.bearer-token`, or `basic-user` and `basic-password`) are no longer sent over plain `http` to
+  another machine. **An application set up that way now stops at start**: use an `https` address, or remove the
+  credentials. An `http` address on the same machine still works. FastAPI already did this.
+- Spring Boot, and any JVM host that uses `TimestampClient`: a bearer token with a line break in it (from a secret file
+  that ends in one, say) no longer reaches the log and the PDF's warnings. **The application now stops at start** with a
+  message that does not show the token; before, every PDF was sealed without its timestamp.
+- FastAPI: data source lists are sent with `Cache-Control: private, no-cache`, as on Spring Boot, so a proxy or a CDN
+  does not keep one person's list and give it to another.
 
 ## [0.5.0] - 2026-12-21
 

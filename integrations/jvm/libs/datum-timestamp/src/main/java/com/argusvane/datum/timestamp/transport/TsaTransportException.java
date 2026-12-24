@@ -39,8 +39,18 @@ public class TsaTransportException extends RuntimeException {
                 200, "it answered with more than " + TsaTransport.MAX_REPLY_BYTES + " bytes", cause);
     }
 
-    /** The request could not be made or completed, for the reason the failure gives. */
+    /**
+     * The request could not be made or completed, for the reason the failure gives. An {@link IllegalArgumentException},
+     * the failure itself or behind it, is named by its class only and is not kept as the cause: an HTTP client that
+     * refuses a header quotes its value, which may be a credential.
+     */
     public static TsaTransportException failed(Throwable cause) {
+        for (Throwable t = cause; t != null; t = t.getCause()) {
+            if (t instanceof IllegalArgumentException) {
+                return new TsaTransportException(
+                        0, "the request could not be made (" + t.getClass().getSimpleName() + ")");
+            }
+        }
         String reason = cause.getMessage() == null ? cause.getClass().getSimpleName() : cause.getMessage();
         return new TsaTransportException(0, reason, cause);
     }
