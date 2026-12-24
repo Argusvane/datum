@@ -16,7 +16,7 @@ import java.util.Random;
  *
  * <p>The guest gets no real wall clock and no real randomness: {@code clock_time_get} on the realtime clock reads
  * {@link #GUEST_TIME} on every run, the file times of {@code /app} are the same instant, and {@code random_get} reads the
- * same bytes on every run ({@link #guestRandom()}). So what a rule module that imports {@code qjs:os} or {@code qjs:std} reads
+ * same bytes on every run ({@link #guestRandom()}). So what a guest that holds {@code qjs:os} or {@code qjs:std} reads
  * of the date, of a file's times or of the entropy is the same for every submission, as the kernel's own {@code Date} and
  * {@code Math.random} (replaced by the run script) already are. QuickJS reads the realtime clock once at start, to seed
  * {@code Math.random} and its hash tables' seed, which so become fixed too: a fixed seed gives no less protection to its

@@ -500,7 +500,7 @@ def test_a_failed_run_is_captured_with_owner_only_modes_and_a_verdict_is_not(
     assert meta["program"]["kind"] == "sandbox"
     nonce = (kept / "stdin.bin").read_bytes()[:32].decode("ascii")
     assert nonce not in (kept / "meta.json").read_text(), "meta.json never holds the run's nonce"
-    assert (kept / "run.js").read_bytes().startswith(b"(function (std, print, evaluate)")
+    assert (kept / "run.js").read_bytes().startswith(b"(function (std, print)")
 
 
 def test_the_status_carries_the_capture_counters_while_it_is_on(directory: Path) -> None:

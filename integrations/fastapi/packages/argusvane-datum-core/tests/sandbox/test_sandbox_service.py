@@ -189,7 +189,7 @@ def test_validate_runs_the_protocol() -> None:
     assert run.program == PROGRAM.data
     assert run.budget == ProgramLimits().validation_budget()
     assert "  var entry = globalThis.__datum_run;" in run.script
-    assert 'register(evaluate("(\\n({ validators: [] })\\n)"));' in run.script
+    assert 'register(load("r@1", "(\\n({ validators: [] })\\n)"));' in run.script
     assert "/* the freeze snippet */" in run.script
 
 

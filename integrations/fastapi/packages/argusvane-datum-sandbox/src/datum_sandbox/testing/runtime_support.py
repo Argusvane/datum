@@ -188,6 +188,23 @@ def stand_in_program(abi: str = _ABI, answer: str = "JSON.stringify({ errors: []
     return Program(ProgramKind.SANDBOX, (_STAND_IN % {"abi": abi, "answer": answer}).encode("utf-8"))
 
 
+_HOST_ACCESS: Final = """
+(function (std, os) {
+  globalThis.hostWrite = function (text) { std.out.puts(text); std.out.flush(); };
+  globalThis.hostSleep = function (millis) { os.sleep(millis); };
+})(std, os);
+"""
+
+
+def program_with_host_access() -> Program:
+    """Return the real sandbox program with two globals added for a rule module: `hostWrite(text)`, `hostSleep(ms)`.
+
+    A rule module reaches neither stdout nor a host call. With this program it does, so the contracts can hold the
+    layers behind that: the frame, the output cap and the budget of a run that waits in the host.
+    """
+    return Program(ProgramKind.SANDBOX, sandbox_program().data + _HOST_ACCESS.encode("utf-8"))
+
+
 # -- output producers --------------------------------------------------------------------------------------------------
 
 LINE_BYTES: Final = 1024

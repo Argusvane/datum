@@ -1,10 +1,10 @@
 """The guest's clock and randomness: WASI `clock_time_get` and `random_get` answer from the run, never from the host.
 
-The sandbox program disables `Date` and `Math.random`, but a rule module can still `import('qjs:os')` (`os.now`) and
-QuickJS reads the clock itself: the pinned `qjs-wasi.wasm` calls `clock_time_get` at start (the monotonic clock for its
-time origin, the realtime clock to seed `Math.random`) and on every `Date.now`, `performance.now` and `os.now`. It does
-not import `random_get`. So the runtime shadows both imports, the way it shadows `poll_oneoff`, and every run reads the
-same values:
+The sandbox program disables `Date` and `Math.random` and a rule module can import nothing, but this does not rest on
+either: a guest with `os` could read `os.now`, and QuickJS reads the clock itself: the pinned `qjs-wasi.wasm` calls
+`clock_time_get` at start (the monotonic clock for its time origin, the realtime clock to seed `Math.random`) and on
+every `Date.now`, `performance.now` and `os.now`. It does not import `random_get`. So the runtime shadows both imports,
+the way it shadows `poll_oneoff`, and every run reads the same values:
 
 - each run has its own `GuestClock`, which starts at zero and moves only by the waits the guest's own `poll_oneoff`
   completed (an `os.sleep(300)` moves it by exactly 300 ms, a timer that fires by its own delay). The realtime clock

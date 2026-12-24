@@ -1,22 +1,23 @@
 """`SandboxHardeningContract`: the sandbox hardening on an engine, through `SandboxService` with the real program.
 
 The ABI gate (a stale program refused, a proof kept per program), a rule module that cannot forge an outcome,
-rebind the kernel or write outside the frame, rule sources evaluated as written and in order, thrown words, the
-output cap, the depth guard, the loop, memory and recursion stops, and the smoke run. The security suite's
-hardening rules and stale program (`host-check/`) are the shared inputs; the cases whose input is inline are
-ported from the same list.
+rebind the kernel, import, make code from text or write outside the frame, rule sources evaluated as written and in
+order, thrown words, the output cap, the depth guard, the loop, memory and recursion stops, and the smoke run. The
+security suite's hardening rules and stale program (`host-check/`) are the shared inputs; the cases whose input is
+inline are ported from the same list.
 """
 
 # ruff: noqa: S101 - a contract is assertions
 
 import contextlib
+import json
 import time
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Final
 
 import pytest
 
 from datum_sandbox.protocol import (
-    APP_PROGRAM,
+    APP_RUN_SCRIPT,
     REMOVED_GLOBALS,
     SANDBOX_ABI_MIN,
     AbiProbe,
@@ -31,16 +32,25 @@ from datum_sandbox.protocol import (
     SandboxResult,
     SandboxService,
 )
-from datum_sandbox.protocol._compile import APP_BYTECODE
 from datum_sandbox.testing._base import ContractBase
 from datum_sandbox.testing.fixtures import hardening_rules, stale_program
+from datum_sandbox.testing.guest_scripts import CODE_FROM_TEXT, OPEN_ROUTES
 from datum_sandbox.testing.runtime_capabilities import Capability, requires
-from datum_sandbox.testing.runtime_support import context, service, stand_in_program
-from datum_sandbox.wasi import EngineInfo, GuestRun, GuestRuntime, RunResult
+from datum_sandbox.testing.runtime_support import (
+    budget,
+    context,
+    program_with_host_access,
+    run_raw,
+    service,
+    stand_in_program,
+)
+from datum_sandbox.wasi import EngineInfo, GuestRun, GuestRuntime, RunEnd, RunResult
 
 if TYPE_CHECKING:
     from datum_sandbox.json import JsonValue
 
+IMPORT_REFUSED: Final = "no function filename for import()"
+"""What quickjs-ng says when code that names no file calls `import()`."""
 _ROOMY = ProgramLimits(validation_memory=512 * 1024 * 1024, validation_time_limit=20)
 
 
@@ -76,6 +86,36 @@ class _CountingRuntime:
         self.inner.close()
 
 
+class _WithoutBjson(_CountingRuntime):
+    """The engine with a guest module that has no `bjson`, as an own build may."""
+
+    before = b"delete globalThis.bjson;\n"
+
+    def run(self, run: GuestRun, /) -> RunResult:
+        files = {**run.app_files, APP_RUN_SCRIPT: self.before + run.app_files[APP_RUN_SCRIPT]}
+        return self.inner.run(GuestRun(app_files=files, argv=run.argv, stdin=run.stdin, budget=run.budget))
+
+
+class _KeepingTheFileName(_WithoutBjson):
+    """The engine with a guest module whose bytecode keeps the file name when it is asked to leave it out."""
+
+    before = (
+        b"(function (own) { globalThis.bjson = { read: own.read, write: own.write, "
+        b"READ_OBJ_BYTECODE: own.READ_OBJ_BYTECODE, WRITE_OBJ_BYTECODE: own.WRITE_OBJ_BYTECODE, "
+        b"WRITE_OBJ_STRIP_DEBUG: own.WRITE_OBJ_BYTECODE, WRITE_OBJ_STRIP_SOURCE: own.WRITE_OBJ_BYTECODE }; })(bjson);\n"
+    )
+
+
+class _KeepingTheFileNameWithoutStd(_KeepingTheFileName):
+    """That engine with no module named `qjs:std`: the run script's own import fails, though a rule's would not."""
+
+    before = _KeepingTheFileName.before + (
+        b"(function (own) { globalThis.std = Object.assign({}, own, { evalScript: function (code, how) { "
+        b"return own.evalScript(typeof code === 'string' ? code.replace('qjs:std', 'qjs:none') : code, how); "
+        b"} }); })(std);\n"
+    )
+
+
 class SandboxHardeningContract(ContractBase):
     """The hardening contract; every case goes through `SandboxService`."""
 
@@ -104,53 +144,157 @@ class SandboxHardeningContract(ContractBase):
         code = self._service(runtime).code
         assert code.compiled is self.compiled, code.describe()
 
-    def test_a_rule_module_finds_no_way_back_to_the_program_or_its_loader(self, runtime: GuestRuntime) -> None:
-        """Through `qjs:std` a module still cannot change `/app`, and no global of the loader is left.
-
-        A run's program is a file of its own `/app`, which is read-only; the next run answers as before.
-        """
-        sandbox = self._service(runtime)
-        names = "['file', 'program', 'nonce', 'mark', 'bytes'].filter(function (n) { return n in globalThis; })"
+    def test_a_rule_module_finds_nothing_of_the_loader(self, runtime: GuestRuntime) -> None:
+        """No name of the program's loader or of the run script is a global for a module to read."""
+        names = "['file', 'program', 'nonce', 'mark', 'bytes', 'bytecode', 'load', 'raw', 'input', 'register', 'entry']"
         leaked = (
             "({ validators: [function () { return { errors: "
             + names
+            + ".filter(function (n) { return n in globalThis; })"
             + ".map(function (n) { return { code: 'leak.' + n, componentId: 'name', message: n }; }) }; }] })"
         )
-        assert _codes(sandbox.validate(context(), _rule(leaked), real=False)) == []
-        for name in ("program.js", "program.bc", "load.js", "run.js", "own.js"):
-            writes = (
-                "(import('qjs:std').then(function (m) { "
-                f"var f = m.open('/app/{name}', 'w'); if (f) {{ f.puts('x'); f.close(); m.out.puts('WRITTEN'); "
-                "m.out.flush(); } }), { validators: [] })"
-            )
-            assert _codes(sandbox.validate(context(), _rule(writes, "writes"), real=False)) == [], name
-        assert _codes(sandbox.validate(context(""), real=False)) == ["required"]
+        assert _codes(self._service(runtime).validate(context(), _rule(leaked), real=False)) == []
 
-    def test_a_rule_module_that_uses_bjson_changes_only_its_own_run(self, runtime: GuestRuntime) -> None:
-        """A module can import `qjs:bjson`, read the program's file and evaluate bytecode; the next run is unaffected.
+    def test_a_guest_that_holds_std_and_bjson_changes_only_its_own_run(self, runtime: GuestRuntime) -> None:
+        """Behind what a rule module is refused: a guest with `std` and `bjson` still cannot reach another run.
 
-        `run.js` removes the `bjson` global, not the module, so a rule module is host-trusted code. This one replaces
-        the entry point in its own instance through bytecode it made there, then prints, which refuses its run.
+        The script runs beside the program in the form this binding names. It cannot write any file of `/app`, and what
+        it replaces through bytecode it made is its own instance's; the next runs answer as before.
         """
         sandbox = self._service(runtime)
-        source = (
-            "(import('qjs:bjson').then(function (b) { return import('qjs:std').then(function (m) { "
-            f"var held = m.loadFile('/app/{APP_BYTECODE if self.compiled else APP_PROGRAM}', {{ binary: true }}); "
-            "var made = b.write(m.evalScript('globalThis.__datum_run = function () { return 1; }; 7', "
-            "{ compile_only: true }), b.WRITE_OBJ_BYTECODE); "
-            "var ran = m.evalScript(b.read(made, 0, made.byteLength, b.READ_OBJ_BYTECODE), { eval_function: true }); "
-            "if (held.byteLength > 0 && ran === 7) { m.out.puts('USED-BJSON'); m.out.flush(); } }); }), "
-            "{ validators: [] })"
-        )
+        limit = budget(30, 64)
+        script = """
+var wrote = ['program.js', 'program.bc', 'load.js', 'run.js', 'own.js'].filter(function (name) {
+  var f = std.open('/app/' + name, 'w'); if (f) { f.puts('x'); f.close(); } return f !== null; });
+var ran = null;
+if (typeof bjson === 'object') {
+  var made = bjson.write(std.evalScript('globalThis.__datum_register = function () { return 1; }; 7',
+    { compile_only: true }), bjson.WRITE_OBJ_BYTECODE);
+  ran = std.evalScript(bjson.read(made, 0, made.byteLength, bjson.READ_OBJ_BYTECODE), { eval_function: true });
+}
+print(JSON.stringify([wrote, ran]));
+"""
+        result = runtime.run(sandbox.code.run(script.encode(), b"", limit))
+        assert result.end is RunEnd.CLEAN, result.stderr
         if self.compiled:
-            with pytest.raises(SandboxError) as used:
-                sandbox.validate(context(), _rule(source, "bjson"), real=False)
-            assert _failure(used) is SandboxFailure.FRAME, "it reached bjson, and what it printed refused its run"
-        else:  # a guest module that cannot compile may have no bjson to import
-            with contextlib.suppress(SandboxError):
-                sandbox.validate(context(), _rule(source, "bjson"), real=False)
+            assert result.stdout == b"[[],7]\n", "it used bjson, and wrote nothing"
+        else:  # a guest module that cannot compile may have no bjson
+            assert result.stdout in {b"[[],7]\n", b"[[],null]\n"}
         assert _codes(sandbox.validate(context(), real=False)) == []
         assert _codes(sandbox.validate(context(""), real=False)) == ["required"]
+
+    # -- a rule module imports nothing and makes no code from text -----------------------------------------------------
+
+    @pytest.mark.parametrize("module", ["qjs:std", "qjs:os", "qjs:bjson", "/app/run.js"])
+    def test_a_rule_module_that_imports_is_refused(self, runtime: GuestRuntime, module: str) -> None:
+        """`import()` is refused in a rule module, at its top level and in its validators, and fails its run."""
+        sandbox = self._service(runtime)
+        for source in (
+            f"(import('{module}'), {{ validators: [] }})",
+            f"({{ validators: [function () {{ import('{module}'); return {{ errors: [] }}; }}] }})",
+        ):
+            with pytest.raises(SandboxError) as refused:
+                sandbox.validate(context(), _rule(source, "imports"), real=False)
+            assert _failure(refused) is SandboxFailure.THREW, source
+            assert IMPORT_REFUSED in refused.value.stderr, source
+        assert _codes(sandbox.validate(context(), real=False)) == []
+
+    def test_no_kind_of_function_in_a_rule_module_can_import(self, runtime: GuestRuntime) -> None:
+        """A module that handles the refusal goes on, and got nothing: whatever function the `import()` is in.
+
+        Each place that did get a module throws, which would refuse the run.
+        """
+        tries = (
+            "function got() { throw new Error('IMPORTED'); } function refused() {} "
+            "var names = ['qjs:std', 'qjs:os', 'qjs:bjson']; "
+            "function each(from) { names.forEach(function (n) { from(n).then(got, refused); }); } "
+            "each(function (n) { return import(n); }); each((n) => import(n)); "
+            "each(async function (n) { return await import(n); }); each(async (n) => import(n)); "
+            "each(function (n) { return (function* () { yield import(n); })().next().value; }); "
+            "each(function (n) { return (async function* () { yield import(n); })().next(); }); "
+            "each(function (n) { return new (class { constructor() { this.p = import(n); } })().p; }); "
+            "each(function (n) { return new (class { p = import(n); })().p; }); "
+            "each(function (n) { return ({ get p() { return import(n); } }).p; }); "
+            "each(function (n) { return (function (m) { return import(m); }).bind(null, n)(); }); "
+            "each(function (n) { return Reflect.apply(function () { return import(n); }, null, []); }); "
+            "each(function (n) { return [n].map(function (m) { return import(m); })[0]; }); "
+            "each(function (n) { return Promise.resolve(n).then(function (m) { return import(m); }); }); "
+            "each(function (n) { return new Proxy({}, { get: function () { return import(n); } }).p; }); "
+            "each(function (n) { return import({ toString: function () { return n; } }); }); "
+        )
+        source = (
+            f"(function () {{ {tries} "
+            f"return {{ validators: [function () {{ {tries} return {{ errors: [] }}; }}] }}; }})()"
+        )
+        assert _codes(self._service(runtime).validate(context(), _rule(source, "handled"), real=False)) == []
+
+    def test_a_rule_module_cannot_make_code_from_text(self, runtime: GuestRuntime) -> None:
+        """No `eval`, no `Function`, and no constructor of one through any function a module can reach.
+
+        Such code would name a file, and so could import. The raw run shows that each route is real on this engine.
+        """
+        real = run_raw(runtime, f"print(JSON.stringify(std.evalScript({json.dumps(OPEN_ROUTES)})));", budget(30, 64))
+        assert json.loads(real.stdout) == list(CODE_FROM_TEXT), real.stderr
+        source = (
+            f"(function () {{ var top = {OPEN_ROUTES}; return {{ validators: [function () {{ "
+            f"return {{ errors: top.concat({OPEN_ROUTES}).map(function (n) {{ "
+            "return { code: 'open', componentId: 'name', message: n }; }) }; }] }; })()"
+        )
+        result = self._service(runtime).validate(context(), _rule(source, "text"), real=False)
+        assert result.outcome["errors"] == []
+
+    def test_a_guest_module_without_bjson_refuses_a_rule_module_and_runs_the_rest(self, runtime: GuestRuntime) -> None:
+        """Rules are never loaded in a form that could import: the run ends before its started marker, and says why."""
+        sandbox = service(_WithoutBjson(runtime), compiled=False)
+        with pytest.raises(SandboxError) as refused:
+            sandbox.validate(context(), _rule("({ validators: [] })"), real=False)
+        assert _failure(refused) is SandboxFailure.NO_OUTCOME
+        assert "this guest module cannot run rule modules: it has no bjson" in refused.value.stderr
+        assert _codes(sandbox.validate(context(""), real=False)) == ["required"]
+
+    def test_a_guest_module_that_leaves_the_file_name_in_refuses_every_run_with_a_rule_module(
+        self, runtime: GuestRuntime
+    ) -> None:
+        """The run script imports for itself before the first module: a guest that answers it judges nothing."""
+        with pytest.raises(SandboxError) as refused:
+            service(_KeepingTheFileName(runtime), compiled=False).validate(
+                context(), _rule("({ validators: [] })"), real=False
+            )
+        assert _failure(refused) is SandboxFailure.THREW
+        assert "lets rule modules import the engine's own modules" in refused.value.stderr
+
+    def test_an_import_that_fails_for_another_reason_refuses_every_run_with_a_rule_module(
+        self, runtime: GuestRuntime
+    ) -> None:
+        """Only the refusal for want of a file name proves the loader: a missing module proves nothing."""
+        with pytest.raises(SandboxError) as refused:
+            service(_KeepingTheFileNameWithoutStd(runtime), compiled=False).validate(
+                context(), _rule("({ validators: [] })"), real=False
+            )
+        assert _failure(refused) is SandboxFailure.THREW
+        assert "may let rule modules import the engine's own modules: " in refused.value.stderr
+
+    def test_a_syntax_error_names_its_rule_module_and_line(self, runtime: GuestRuntime) -> None:
+        """The line counts the parenthesis the source is wrapped in: the source's second line is line 3."""
+        rules = [RuleModule("good", "1", "({})"), RuleModule("house-rules", "2.1", "({ validators:\n  [1 1] })")]
+        with pytest.raises(SandboxError) as broken:
+            self._service(runtime).validate(context(), rules, real=False)
+        assert _failure(broken) is SandboxFailure.THREW
+        assert broken.value.stderr.startswith("SyntaxError: house-rules@2.1: ")
+        assert "<evalScript>:3:" in broken.value.stderr
+
+    def test_rule_modules_share_their_globals(self, runtime: GuestRuntime) -> None:
+        """Each module is a global script of the same instance: a later one reads what an earlier one defined."""
+        rules = [
+            RuleModule("first", "1", "(globalThis.limit = 7, { validators: [] })"),
+            RuleModule(
+                "second",
+                "1",
+                "({ validators: [function () { "
+                "return { errors: [{ code: 'limit.' + limit, componentId: 'name' }] }; }] })",
+            ),
+        ]
+        assert _codes(self._service(runtime).validate(context(), rules, real=False)) == ["limit.7"]
 
     # -- the ABI gate --------------------------------------------------------------------------------------------------
 
@@ -253,29 +397,27 @@ class SandboxHardeningContract(ContractBase):
         assert first["message"] == text
 
     def test_bytes_written_outside_the_frame_refuse_the_run(self, runtime: GuestRuntime) -> None:
-        """A module that reaches stdout through `qjs:std` after the frame is refused; so is blank-looking junk."""
-        sandbox = self._service(runtime)
-        stray = (
-            "(import('qjs:std').then(function (m) { m.out.puts('INJECTED-LINE\\n'); m.out.flush(); }), "
-            "{ validators: [] })"
-        )
+        """A module given stdout that writes after the frame is refused; so is blank-looking junk."""
+        sandbox = self._service(runtime, program=program_with_host_access())
+        stray = "(Promise.resolve().then(function () { hostWrite('INJECTED-LINE\\n'); }), { validators: [] })"
         with pytest.raises(SandboxError, match="outside its answer frame") as outside:
             sandbox.validate(context(), _rule(stray, "evil"), real=False)
         assert _failure(outside) is SandboxFailure.FRAME
-        blank = "(import('qjs:std').then(function (m) { m.out.puts('\\0\\0\\v'); m.out.flush(); }), { validators: [] })"
+        blank = "(Promise.resolve().then(function () { hostWrite('\\0\\0\\v'); }), { validators: [] })"
         with pytest.raises(SandboxError) as quiet:
             sandbox.validate(context(), _rule(blank, "blank"), real=False)
         assert _failure(quiet) is SandboxFailure.FRAME, "a NUL or a vertical tab after the frame refuses the run"
         assert _codes(sandbox.validate(context(), _rule("({ validators: [] })", "quiet"), real=False)) == []
 
     def test_the_security_suites_hardening_rules_each_meet_their_documented_end(self, runtime: GuestRuntime) -> None:
-        """The shared rule module by `name`: a stray line refuses the frame, a 40 MiB message hits the output cap."""
+        """The shared rule module by `name`: its import of `qjs:std` fails the run, a 40 MiB message hits the cap."""
         rules = _rule(hardening_rules(), "hardening")
         sandbox = self._service(runtime, limits=_ROOMY)
         assert _codes(sandbox.validate(context("fine"), rules, real=False)) == []
         with pytest.raises(SandboxError) as stray:
             sandbox.validate(context("datum-tck-stray"), rules, real=False)
-        assert _failure(stray) is SandboxFailure.FRAME
+        assert _failure(stray) is SandboxFailure.THREW
+        assert IMPORT_REFUSED in stray.value.stderr
         with pytest.raises(SandboxError) as huge:
             sandbox.validate(context("datum-tck-huge"), rules, real=False)
         assert _failure(huge) is SandboxFailure.OUTPUT_CAP
@@ -413,6 +555,4 @@ class SandboxHardeningContract(ContractBase):
 
 
 def _js_string(text: str) -> str:
-    import json  # noqa: PLC0415 - beside its only use
-
     return json.dumps(text)

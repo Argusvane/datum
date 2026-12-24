@@ -100,15 +100,19 @@ def check_order(script: str, snippet: str) -> None:
     capture_register = at("  var register = globalThis.__datum_register;")
     delete = at("    delete globalThis[name];")
     started = at('  print(mark("started"));')
-    registers = [n for n, line in enumerate(lines) if line.startswith("  register(evaluate(")]
+    registers = [n for n, line in enumerate(lines) if line.startswith("  register(load(")]
     answer = at("  var answer = entry(input);")
     begin = at('  print(mark("begin"));')
     printed = at("  print(answer);")
     end = at('  print(mark("end"));')
-    assert lines[0] == "(function (std, print, evaluate) {"  # std, print and eval captured as parameters
-    assert lines[-2] == "})(std, print, eval);"
-    assert capture_entry < capture_register < delete < first
-    assert first + len(snippet_lines) <= started < registers[0] < registers[1] < answer < begin < printed < end
+    loader = at("  var bytecode = globalThis.bjson;")
+    checked = at("""  load("import-check", "import('qjs:std')").then(function () {""")
+    assert lines[0] == "(function (std, print) {"  # std and print captured as parameters
+    assert lines[-2] == "})(std, print);"
+    assert capture_entry < capture_register < loader < delete < first
+    assert (
+        first + len(snippet_lines) <= started < checked < registers[0] < registers[1] < answer < begin < printed < end
+    )
 
 
 def _move(script: str, line: str, before: str) -> str:
@@ -130,12 +134,13 @@ MUTANTS: dict[str, Callable[[str, str], str]] = {
         s, "  var register = globalThis.__datum_register;", "  var mark"
     ),
     "a module registered before started": lambda s, _: _move(
-        s, next(line for line in s.split("\n") if line.startswith("  register(evaluate(")), '  print(mark("started"))'
+        s, next(line for line in s.split("\n") if line.startswith("  register(load(")), '  print(mark("started"))'
     ),
     "the freeze dropped": _drop_snippet,
     "the frame printed before the answer": lambda s, _: _move(s, '  print(mark("begin"));', "  var answer"),
-    "eval not captured": lambda s, _: s.replace(
-        "})(std, print, eval);", "})(std, print, function (t) { return eval(t); });"
+    "the loader captured after the freeze": lambda s, _: _move(s, "  var bytecode = globalThis.bjson;", "  var mark"),
+    "the import check after a module": lambda s, _: _move(
+        s, """  load("import-check", "import('qjs:std')").then(function () {""", "  var answer"
     ),
 }
 
@@ -204,14 +209,20 @@ TRICKY = [
 
 
 @pytest.mark.parametrize("source", TRICKY)
-def test_module_source_reaches_eval_unchanged(source: str) -> None:
+def test_module_source_reaches_the_loader_unchanged(source: str) -> None:
     script = run_script(freeze_snippet(), [RuleModule("m", "1", source)])
     assert script.isascii()
     assert "\u2028" not in script
     assert "\u2029" not in script
-    registration = next(line for line in script.split("\n") if line.startswith("  register(evaluate("))
-    literal = registration.removeprefix("  register(evaluate(").removesuffix("));")
+    registration = next(line for line in script.split("\n") if line.startswith("  register(load("))
+    literal = registration.removeprefix('  register(load("m@1", ').removesuffix("));")
     assert json.loads(literal) == "(\n" + source + "\n)"
+
+
+def test_a_run_without_modules_needs_no_loader() -> None:
+    script = run_script(freeze_snippet())
+    assert "bjson" not in script.replace('"bjson"', "")
+    assert "load(" not in script
 
 
 def test_modules_register_in_the_order_given() -> None:
@@ -253,7 +264,16 @@ const [script, stdin, program] = process.argv.slice(2).map((p) => fs.readFileSyn
 const out = [];
 const ctx = vm.createContext({});
 ctx.std = { in: { readAsString: () => stdin } };
-ctx.os = {}; ctx.scriptArgs = []; ctx.bjson = {}; ctx.performance = {};
+ctx.os = {}; ctx.scriptArgs = []; ctx.performance = {};
+// Stand-ins for the engine's compiled form: the text itself, evaluated as a global script.
+// The import() of the script's own check is refused in quickjs-ng's words for code that names no file.
+const refused = `Promise.reject(new Error("no function filename for import()"))`;
+ctx.std.evalScript = (code, options) =>
+  options.compile_only ? code.replace("import('qjs:std')", refused) : vm.runInContext(code.held, ctx);
+ctx.bjson = {
+  write: (held) => ({ held, byteLength: 1 }), read: (bytes) => bytes,
+  READ_OBJ_BYTECODE: 1, WRITE_OBJ_BYTECODE: 1, WRITE_OBJ_STRIP_SOURCE: 16, WRITE_OBJ_STRIP_DEBUG: 32,
+};
 ctx.print = (...args) => { out.push(args.join(" ")); };
 let error = null;
 try {
@@ -370,7 +390,7 @@ def test_a_mutated_run_js_lets_a_module_see_print(tmp_path: Path) -> None:
     """The behaviour check has teeth: register the module before the delete and it sees print and std."""
     nonce = new_nonce()
     script = run_script(freeze_snippet(), [RuleModule("probe", "1", SEEN)])
-    registration = next(line for line in script.split("\n") if line.startswith("  register(evaluate("))
+    registration = next(line for line in script.split("\n") if line.startswith("  register(load("))
     mutated = _move(script, registration, '  ["std"')
     files = {
         "harness.js": HARNESS,

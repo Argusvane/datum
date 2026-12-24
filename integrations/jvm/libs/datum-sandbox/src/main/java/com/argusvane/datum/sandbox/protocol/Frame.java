@@ -8,8 +8,8 @@ import org.jspecify.annotations.Nullable;
  * The answer frame of a sandbox run, strictly framed.
  *
  * <p>The whole of stdout is the frame: the started marker, the begin marker, the answer, the end marker,
- * each once and in that order, with nothing but whitespace around them. Anything else (a line a rule module
- * reached stdout with through {@code import('qjs:std')}, a second frame, a lone marker, another nonce's
+ * each once and in that order, with nothing but whitespace around them. Anything else (a line that code in the
+ * guest got to stdout, a second frame, a lone marker, another nonce's
  * markers) is not an answer and the run is refused: fail closed.
  *
  * <p>Read over bytes, so no guest byte is decoded before the frame is judged: the markers are ASCII, and the

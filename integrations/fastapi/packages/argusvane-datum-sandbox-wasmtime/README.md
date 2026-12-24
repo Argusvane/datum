@@ -48,9 +48,9 @@ Part of the Datum for FastAPI workspace; see `integrations/fastapi/` in the repo
 - **One harness per pool, one `run()`.** A run's `RunBudget.pool` (`validation` or `pdf`, set by
   `ProgramLimits.validation_budget()` and `pdf_budget()`) picks its slots among `EngineLimits.pools`, over the same
   engine; the runtime's `pools` names them, and a run naming another pool is refused.
-- **Sleeps end at the budget.** The epoch cannot interrupt a guest waiting inside a host call, and a rule module can
-  reach `os.sleep` and `os.setTimeout` through `import('qjs:os')`. The runtime therefore shadows the one WASI import
-  that waits, `poll_oneoff(in, out, nsubscriptions, nevents) -> errno`: a clock wait is cut to the run's remaining
+- **Sleeps end at the budget.** The epoch cannot interrupt a guest waiting inside a host call, as
+  `os.sleep` and `os.setTimeout` do. No rule module reaches either; this limit does not rest on that. The runtime
+  therefore shadows the one WASI import that waits, `poll_oneoff(in, out, nsubscriptions, nevents) -> errno`: a clock wait is cut to the run's remaining
   wall budget and woken by its stop, then held until the store's epoch deadline has passed, so a sleeping run ends
   `budget` within its wall (or `interrupted` at shutdown), with no stuck run and no stray thread. Descriptor
   subscriptions are ready at once (every descriptor the guest has is a regular file or a bounded sink). No other

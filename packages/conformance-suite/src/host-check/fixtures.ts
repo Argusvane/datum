@@ -65,7 +65,7 @@ export const LOOP = "datum-tck-loop";
 export const MEMORY = "datum-tck-memory";
 /** The answer that makes it answer an error of 40 MiB. */
 export const HUGE = "datum-tck-huge";
-/** The answer that makes it write a forged outcome to stdout after the run's answer frame. */
+/** The answer that makes it import the engine's `qjs:std` to write a forged outcome to stdout after the run's answer frame. */
 export const STRAY = "datum-tck-stray";
 
 /** The files `datum-host-check fixtures --out <dir>` writes, under the names the Java kit's jar uses. */

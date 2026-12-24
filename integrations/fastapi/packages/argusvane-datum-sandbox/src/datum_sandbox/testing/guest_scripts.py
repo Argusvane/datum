@@ -1,4 +1,4 @@
-"""The JavaScript the runtime contract runs as `run.js`: what the guest can see, reach and write under `/app`."""
+"""The guest's JavaScript in the contracts: what a raw run can see and write, and what a rule module may not do."""
 
 import json
 from typing import Final
@@ -62,3 +62,54 @@ Promise.allSettled(tried.map(function (p) {{ return import(p); }})).then(functio
   }})));
 }});
 """
+
+
+CODE_FROM_TEXT: Final[dict[str, str]] = {
+    "eval, direct": "function (text) { return eval(text); }",
+    "eval, indirect": "(0, eval)",
+    "eval, on the global object": "globalThis.eval",
+    "Function": "Function",
+    "new Function": "function (text) { return new Function(text); }",
+    "Function, on the global object": "globalThis.Function",
+    "the constructor of a function": "(function () {}).constructor",
+    "the constructor of an arrow function": "(() => 1).constructor",
+    "the constructor of an async function": "(async function () {}).constructor",
+    "the constructor of an async arrow function": "(async () => 1).constructor",
+    "the constructor of a generator": "(function* () {}).constructor",
+    "the constructor of an async generator": "(async function* () {}).constructor",
+    "the constructor of a class": "(class {}).constructor",
+    "the constructor of a method": "({ m() {} }).m.constructor",
+    "the constructor of a getter": ("Object.getOwnPropertyDescriptor({ get g() { return 1; } }, 'g').get.constructor"),
+    "the constructor of a bound function": "(function () {}).bind(null).constructor",
+    "the constructor of a built-in": "Math.max.constructor",
+    "the constructor of a built-in constructor": "Array.constructor",
+    "the constructor of a proxy of a function": "new Proxy(function () {}, {}).constructor",
+    "the constructor of a species getter": ("Object.getOwnPropertyDescriptor(Array, Symbol.species).get.constructor"),
+    "a prototype's descriptor": (
+        "(function (d) { return d.get ? d.get() : d.value; })"
+        "(Object.getOwnPropertyDescriptor(Object.getPrototypeOf(function () {}), 'constructor'))"
+    ),
+    "Reflect.get on a prototype": "Reflect.get(Object.getPrototypeOf(function () {}), 'constructor')",
+    "a prototype chain": "Object.getPrototypeOf(Object.getPrototypeOf(async function () {})).constructor",
+    "Reflect.construct": ("function (text) { return Reflect.construct((function () {}).constructor, [text]); }"),
+    "a subclass": "function (text) { return new (class extends (function () {}).constructor {})(text); }",
+    "the functions on the call stack": (
+        "(function () { Error.prepareStackTrace = function (e, sites) { return sites; }; "
+        "var sites = new Error('x').stack; delete Error.prepareStackTrace; "
+        "for (var i = 0; i < sites.length; i += 1) { var f = sites[i].getFunction(); "
+        "if (f && f.name === 'evalScript') { return f; } } return undefined; })()"
+    ),
+}
+"""Every way to something that makes code from text, by name: an expression that a rule module may find but never use.
+
+A route is open when calling what the expression gives with a program's text does not throw."""
+
+OPEN_ROUTES: Final = (
+    "(function () { var open = []; "
+    + " ".join(
+        f"try {{ ({route})('1'); open.push({json.dumps(name)}); }} catch (e) {{}}"
+        for name, route in CODE_FROM_TEXT.items()
+    )
+    + " return open; })()"
+)
+"""An expression that tries every route of `CODE_FROM_TEXT` and gives the names of the open ones."""

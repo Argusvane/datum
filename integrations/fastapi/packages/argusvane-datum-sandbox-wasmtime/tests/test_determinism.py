@@ -1,9 +1,9 @@
 """The guest's clock and randomness come from its run: every run reads the same clock and the same random bytes.
 
 QuickJS reads `clock_time_get` at start (its time origin, the seed of `Math.random`) and on every `Date.now`,
-`performance.now` and `os.now`; a rule module reaches `os` through `import('qjs:os')`. The run's clock starts at zero
-and moves only by the guest's own completed waits, so a sleep still takes its time and a timer still fires. Nothing here
-runs under xdist.
+`performance.now` and `os.now`. A rule module reaches none of them, and could count on none if it did. The run's clock
+starts at zero and moves only by the guest's own completed waits, so a sleep still takes its time and a timer still
+fires. Nothing here runs under xdist.
 """
 
 import json
@@ -31,7 +31,7 @@ READINGS = (
     " print(JSON.stringify([Date.now(), new Date().toISOString(), os.now(), performance.now(),"
     " Math.random(), Math.random()])); });"
 )
-"""What a rule module can read of time and chance, through `qjs:os` and the language."""
+"""What a guest can read of time and chance, through `qjs:os` and the language."""
 
 
 @pytest.fixture(scope="module")

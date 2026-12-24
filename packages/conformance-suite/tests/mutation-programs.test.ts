@@ -224,20 +224,22 @@ describe("a program without the text-function cap (RES-02)", () => {
   }, 120_000);
 });
 
-// ISO-04 and RES-19 are properties of the host the program runs on, so their negative controls change the host.
-describe("a host that does not freeze the kernel and the intrinsics (ISO-04)", () => {
-  it("fails ISO-04 where a plugin's patch of Array.prototype.push reaches the next run, and passes with the freeze", async () => {
+// ISO-04, ISO-09 and RES-19 are properties of the host the program runs on, so their negative controls change the host.
+describe("a host that does not freeze the kernel and the intrinsics (ISO-04, ISO-09)", () => {
+  it("fails ISO-04 where a plugin's patch of Array.prototype.push reaches the next run and ISO-09 where it makes code from text, and passes with the freeze", async () => {
     const { builtProgramText } = await import("./helpers/programs.js");
     const text = builtProgramText();
-    const frozen = await run(text, ["ISO-04"]);
+    const frozen = await run(text, ["ISO-04", "ISO-09"]);
     expect(statusOf(frozen, "ISO-04")).toBe("PASS");
+    expect(statusOf(frozen, "ISO-09")).toBe("PASS");
     const open = await runSuite({
       program: programFromText(text, "unfrozen.js", "file"),
-      only: ["ISO-04", "CTL-01"],
+      only: ["ISO-04", "ISO-09", "CTL-01"],
       gate: "full",
       freezeIntrinsics: false
     });
     expect(statusOf(open, "ISO-04")).toBe("FAIL");
+    expect(statusOf(open, "ISO-09")).toBe("FAIL");
     expect(statusOf(open, "CTL-01")).toBe("PASS");
   }, 120_000);
 });

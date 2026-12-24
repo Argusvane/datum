@@ -44,6 +44,20 @@ const SYMBOLS_1 = [
 ];
 const SYMBOLS_2 = ["std", "os", "print", "console", "scriptArgs", "performance", "bjson"];
 
+/** What a plugin might call with a program's text: `eval`, and the constructors of the four kinds of function. */
+const CODE_FROM_TEXT = [
+  "(0, eval)",
+  "Function",
+  "(function () {}).constructor",
+  "(() => 1).constructor",
+  "(class {}).constructor",
+  "Math.max.constructor",
+  "(function () {}).bind(null).constructor",
+  "(async function () {}).constructor",
+  "(function* () {}).constructor",
+  "(async function* () {}).constructor"
+];
+
 const typeofList = (names: string[]): string => `[${names.map((name) => `typeof ${name}`).join(", ")}]`;
 
 /** Registration failures: the sandbox must refuse to start, with a typed error. */
@@ -410,6 +424,34 @@ export const ISOLATION_VECTORS: Vector[] = [
         expect: { op: "codes", includes: ["iso08:document-undefined"] }
       }
     ]
+  }),
+  vector({
+    id: "ISO-09",
+    title:
+      "A plugin cannot make code from text: eval and Function are gone, and no function it can reach leads to a constructor that compiles text",
+    class: "isolation",
+    severity: "S4",
+    attacker: "plugin-author",
+    provenance: provenance({
+      path: "packages/quickjs-wasm-host/tests/no-code-from-text.test.ts",
+      name: "finds every route closed"
+    }),
+    fixture: {
+      definition: "base",
+      plugins: [
+        probeModule("iso-09", [
+          reporting(
+            "iso09:",
+            `[${CODE_FROM_TEXT.map((route) => `function () { return ${route}; }`).join(", ")}].map(function (route) { try { route()("1"); return "open"; } catch (e) { return "closed"; } })`
+          )
+        ])
+      ]
+    },
+    input: validRun(),
+    expect: found(
+      "iso09:",
+      CODE_FROM_TEXT.map(() => "closed")
+    )
   })
 ];
 

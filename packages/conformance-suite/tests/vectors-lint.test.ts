@@ -259,7 +259,8 @@ describe("the vector catalogue", () => {
       "ISO-05",
       "ISO-06",
       "ISO-07",
-      "ISO-08"
+      "ISO-08",
+      "ISO-09"
     ]);
   });
 

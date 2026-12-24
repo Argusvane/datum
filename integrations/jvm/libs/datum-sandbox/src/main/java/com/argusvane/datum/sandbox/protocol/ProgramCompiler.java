@@ -187,8 +187,11 @@ public final class ProgramCompiler {
                         && output.stdoutLength() == 0) {
                     end(watch, RunWatch.REFUSED);
                     LOG.warn(
-                            "Datum runtime: the runtime cannot compile the {} program: every run reads its text, which is slower.",
-                            word(program.kind()));
+                            "Datum runtime: the runtime cannot compile the {} program: every run reads its text, which is slower{}.",
+                            word(program.kind()),
+                            program.kind() == Program.Kind.PDF
+                                    ? ""
+                                    : ", and a run with a rule module is refused where the guest module has no bjson");
                     return new Attempt(program.onText("the runtime cannot compile it"), RunWatch.REFUSED);
                 }
                 end(watch, outcome);

@@ -16,7 +16,7 @@ from datum_sandbox.protocol import marker
 from datum_sandbox.testing.runtime_support import LINE_BYTES, STARTED, STDERR_PRODUCER, expected_prefix, program_parts
 from datum_sandbox.wasi import EngineInfo, GuestRun, RunBudget, RunEnd, RunResult
 
-_SANDBOX_SCRIPT = "(function (std, print, evaluate) {"
+_SANDBOX_SCRIPT = "(function (std, print) {"
 _LINES = re.compile(r"i < (\d+)")
 
 

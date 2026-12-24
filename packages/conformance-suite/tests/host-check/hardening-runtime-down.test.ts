@@ -188,6 +188,12 @@ describe("hardening (HRD-01..05)", () => {
     expect(stray.code).toBe(1);
     expect(stray.out).toContain('contains "forged"');
 
+    // A 200 may be the forged outcome itself, which has no errors: the run must be refused, as the case says.
+    const answered = await host();
+    const verdict = await check(["--endpoint", answered.url, "--capabilities", "hardening", "--only", "HRD-04"]);
+    expect(verdict.code).toBe(1);
+    expect(verdict.out).toMatch(/FAIL HRD-04[\s\S]*A host on the page's sandbox answers this run as usual/);
+
     const odd = await host({
       fault: hardened((name) => (name === "datum-tck-huge" ? { status: 422, code: "something.else" } : GOOD(name)))
     });

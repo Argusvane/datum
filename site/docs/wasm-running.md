@@ -168,7 +168,7 @@ For a PDF it is one line, because the entry point answers with a promise that se
 __datum_pdf(std.in.readAsString()).then((json) => print(json));
 ```
 
-A host that takes its answers seriously does not use the short validation script. It writes a framed one, with a nonce, so that nothing but the program can have printed the answer: see [The run protocol](/server-programs#the-run-protocol).
+A host that takes its answers seriously does not use the short validation script. A rule loaded that way has the engine's whole language, and can import the engine's own modules and print. Such a host writes a framed script, with a nonce, that freezes the language and keeps `import()` out of the rules, so that nothing but the program can have printed the answer: see [The run protocol](/server-programs#the-run-protocol).
 
 For every request:
 

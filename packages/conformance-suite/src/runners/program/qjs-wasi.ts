@@ -93,14 +93,14 @@ export interface RuleModuleSource {
   source: string;
 }
 
-/** A module's comment label: ASCII letters, digits, `_`, `.`, `@` and `-` only, so no line of the script can end in it. */
+/** A module's label, for its comment line and its syntax errors: ASCII letters, digits, `_`, `.`, `@` and `-` only, so no line of the script can end in it. */
 function label(module: RuleModuleSource): string {
   return `${module.id}@${module.version}`.replace(/[^A-Za-z0-9_.@-]/g, "");
 }
 
 /**
- * The module's source as an ASCII-only JSON string literal: every character, a lone surrogate included, reaches `eval`
- * unchanged, and U+2028 or U+2029 never end a script line. The parentheses make the source an expression; the line
+ * The module's source as an ASCII-only JSON string literal: every character, a lone surrogate included, reaches the
+ * loader unchanged, and U+2028 or U+2029 never end a script line. The parentheses make the source an expression; the line
  * feeds keep a trailing line comment from swallowing the closing one.
  */
 function literal(source: string): string {
@@ -111,8 +111,45 @@ function literal(source: string): string {
 }
 
 /**
+ * How a run with rule modules loads them, as the hosts do: `load(label, text)` evaluates a global script's text with no
+ * file name left in its code, which quickjs-ng refuses `import()` from.
+ */
+const RULE_LOADER = String.raw`  var bytecode = globalThis.bjson;
+  if (typeof bytecode !== "object" || typeof bytecode.read !== "function" || typeof bytecode.write !== "function"
+    || !(bytecode.READ_OBJ_BYTECODE > 0) || !(bytecode.WRITE_OBJ_BYTECODE > 0)
+    || !(bytecode.WRITE_OBJ_STRIP_DEBUG > 0) || !(bytecode.WRITE_OBJ_STRIP_SOURCE > 0)) {
+    throw new Error("this guest module cannot run rule modules: it has no bjson to keep import() out of their code");
+  }
+  var load = (function (evalScript, write, read, written, compiled, SyntaxError) {
+    return function (label, source) {
+      var code;
+      try { code = evalScript(source, { compile_only: true }); } catch (error) {
+        if (error instanceof SyntaxError) { error.message = label + ": " + error.message; }
+        throw error;
+      }
+      var bytes = write(code, written);
+      return evalScript(read(bytes, 0, bytes.byteLength, compiled), { eval_function: true });
+    };
+  })(std.evalScript, bytecode.write, bytecode.read,
+    bytecode.WRITE_OBJ_BYTECODE | bytecode.WRITE_OBJ_STRIP_DEBUG | bytecode.WRITE_OBJ_STRIP_SOURCE,
+    bytecode.READ_OBJ_BYTECODE, SyntaxError);`;
+
+/**
+ * The proof that `load` keeps `import()` out, queued before the first module. The run is refused if the `import()` is
+ * answered, or fails for another reason than the missing file name.
+ */
+const IMPORT_CHECK = String.raw`  load("import-check", "import('qjs:std')").then(function () {
+    print("import() answered");
+    throw new Error("this guest module lets rule modules import the engine's own modules");
+  }, function (error) {
+    if (error.message !== "no function filename for import()") {
+      throw new Error("this guest module may let rule modules import the engine's own modules: " + error.message);
+    }
+  });`;
+
+/**
  * The sandbox `run.js` for these rule modules, registered in the order given, calling `entry`. It reads stdin (the nonce,
- * a line feed, then the input), keeps `std`, `print`, `eval`, the entry point and the registration function in locals,
+ * a line feed, then the input), keeps `std`, `print`, the entry point, the registration function and the rule modules' loader in locals,
  * removes the {@link REMOVED_GLOBALS} (failing the run if one stays), evaluates the freeze snippet, prints the started
  * marker, registers each module, calls the entry point and prints the answer between the begin and end markers.
  *
@@ -138,10 +175,10 @@ export function runScript(
   }
   const registrations = modules.flatMap((module) => [
     `  // ${label(module)}`,
-    `  register(evaluate(${literal(module.source)}));`
+    `  register(load("${label(module)}", ${literal(module.source)}));`
   ]);
   const lines = [
-    "(function (std, print, evaluate) {",
+    "(function (std, print) {",
     '  "use strict";',
     "  var raw = std.in.readAsString();",
     "  var nonce = raw.slice(0, 32);",
@@ -152,6 +189,7 @@ export function runScript(
       : `  var entry = globalThis.__datum_${entry};`,
     "  var register = globalThis.__datum_register;",
     '  if (typeof entry !== "function" || typeof register !== "function") { throw new Error("no sandbox program"); }',
+    ...(modules.length > 0 ? RULE_LOADER.split("\n") : []),
     `  [${REMOVED_GLOBALS.map((name) => `"${name}"`).join(", ")}].forEach(function (name) {`,
     "    delete globalThis[name];",
     '    if (name in globalThis) { throw new Error("cannot remove " + name); }',
@@ -159,12 +197,13 @@ export function runScript(
     ...freezeLines,
     '  var mark = function (kind) { return "@@datum:" + nonce + ":" + kind + "@@"; };',
     '  print(mark("started"));',
+    ...(modules.length > 0 ? IMPORT_CHECK.split("\n") : []),
     ...registrations,
     "  var answer = entry(input);",
     '  print(mark("begin"));',
     "  print(answer);",
     '  print(mark("end"));',
-    "})(std, print, eval);"
+    "})(std, print);"
   ];
   return `${lines.join("\n")}\n`;
 }

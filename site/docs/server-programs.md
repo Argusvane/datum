@@ -224,20 +224,22 @@ Failures a host reports:
 
 ## The run protocol
 
-A sandbox run is one instance of the module, started with the program loaded first and a script that your host writes and then runs. The script is what keeps a rule from forging an answer. A host that runs the program unframed (the worked examples do) trusts every rule module it loads. A host that loads page-written rules does what follows.
+A sandbox run is one instance of the module, started with the program loaded first and a script that your host writes and then runs. The script is what keeps a rule from forging an answer. A host that runs the program unframed (the worked examples do) trusts every rule module it loads, and gives it the engine's whole language: they load a rule with a plain `eval`, so it has `eval` and `Function` too, and can import the engine's own modules. A host that loads page-written rules does what follows.
 
 1. **Make a nonce.** 16 random bytes from a secure source, written as 32 lowercase hex characters. A fresh one for every run.
 2. **Send it first on standard input.** Standard input is the nonce, one line feed, then the request JSON, in UTF-8.
 3. **The script reads it.** It splits the first 32 characters off, requires a line feed after them and lowercase hex in them, and throws `no run nonce` otherwise. It keeps the entry point (`__datum_run`, or `__datum_inspect`), the registration function (`__datum_register`) and the output function in local variables.
 4. **Remove the ambient globals.** It deletes `std`, `os`, `print`, `console`, `performance`, `scriptArgs`, `bjson`, `queueMicrotask`, `gc`, `navigator`, `argv0`, `execArgv`, `atob`, `btoa` and `DOMException` from the global scope, and fails the run if one stays. The later ones are what the servers' engine adds beyond the page's engine, so a rule reaches the same globals in both.
-5. **Freeze.** It freezes the program's own functions and the language's intrinsics, so a rule cannot rebind them.
+5. **Freeze.** It freezes the program's own functions and the language's intrinsics, so a rule cannot rebind them. The same step removes `eval` and `Function`, and every way a function leads to one, so a rule cannot make code from text.
 6. **Print the started marker.** `@@datum:<nonce>:started@@` on its own line.
-7. **Register each rule module.** Each module is evaluated as one expression and passed to the registration function. A module is a plain object; it can add `validators` and formula `functions`. Registration happens before the first run and a module that adds a function named like a built-in is refused.
+7. **Register each rule module.** Each module is evaluated as one expression and passed to the registration function. It is loaded with no file name in its code, and the engine refuses `import()` from such code: the script compiles the text, writes it as the engine's own bytecode without its debug information, reads that back and evaluates it. It took the functions for this before step 4. The script first loads an `import()` of its own the same way, and refuses the run unless the engine refuses that one with `no function filename for import()`. An engine module without the `bjson` functions cannot do this, so it refuses a run with a rule module. A module is a plain object; it can add `validators` and formula `functions`. Registration happens before the first run and a module that adds a function named like a built-in is refused.
 8. **Run.** It calls the entry point with the request text, then prints `@@datum:<nonce>:begin@@`, the answer, and `@@datum:<nonce>:end@@`, each on its own line.
 
 The host reads the whole of standard output and accepts it only if it is exactly this frame: the started marker, the begin marker, the answer and the end marker, each once and in that order, with nothing but whitespace (space, tab, line feed, carriage return) around them. A second frame, a lone marker, another nonce's markers, or any other byte means the run is refused. The answer is the text between begin and end, which you then parse as strict JSON. Read it as bytes, and decode only after the frame has passed.
 
-Rule modules cannot print a verdict, because they have no `print` and no nonce. A module that imports the engine's own `std` module can still reach standard output, so the frame is what refuses what it prints: rule modules are code your host trusts, not code a visitor supplied.
+Rule modules cannot print a verdict, because they have no `print` and no nonce, and they cannot import the engine's modules that have one. If something in a run did reach standard output, the frame refuses what it prints. Rule modules are still code your host trusts, not code a visitor supplied.
+
+A rule loaded this way has no line numbers. An error thrown while a module loads names the function and not the line; one that does not parse is reported on standard error with its id, its version and the line.
 
 The PDF program has no rule modules, so it needs no frame.
 

@@ -102,6 +102,7 @@ def test_a_runtime_that_cannot_compile_runs_the_text_and_the_status_and_the_log_
         assert f"sandbox program loaded as: {FELL_BACK}" in str(sandbox.explain())
     assert all(run.app_files[APP_PROGRAM] == sandbox_program().data for run in runtime.runs)
     assert "the runtime cannot compile the sandbox program: every run reads its text" in caplog.text
+    assert "a run with a rule module is refused where the guest module has no bjson" in caplog.text
 
 
 @pytest.mark.parametrize("end", [RunEnd.TRAP, RunEnd.MEMORY, RunEnd.BUDGET, RunEnd.OUTPUT_CAP])

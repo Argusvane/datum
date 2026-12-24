@@ -72,14 +72,14 @@ A host that embeds the engine in its own process can do the same. The Node.js se
 Only the page keeps its sandbox between runs, where the cost of a new one would be paid on every submit. Other things hold the line there:
 
 - The program is one closure, so its state has no name a rule module can reach.
-- The language's built-ins are frozen before any rule module loads.
+- The language's built-ins are frozen before any rule module loads, and `eval` and `Function` are gone.
 - Rule modules register once, before the first run, and the list is then sealed.
 
 The page's check is a preview, so this is not a server's exception. On a server, give every run an instance.
 
 ## 3. Hand the run nothing {#hand-the-run-nothing}
 
-The engine module is a WASI command, and a rule module can import the engine's own system module. So treat everything the runtime hands the instance as readable by a rule module: its arguments, its environment, its mounted folders and its streams.
+The engine module is a WASI command with system modules of its own. The Datum hosts keep rule modules from importing them; a script that loads a rule with a plain `eval` does not. Do not rest on either: treat everything the runtime hands the instance as readable by a rule module: its arguments, its environment, its mounted folders and its streams.
 
 - **No environment.** Pass none. Never inherit the server's.
 - **No inherited streams.** Wire standard input, output and error to buffers of the run's own. An inherited standard output lets a run write into your server's log.
@@ -164,7 +164,8 @@ Without a frame, the host takes whatever a run printed as its verdict. Any code 
 
 - **Send a fresh nonce** with every run: 16 bytes from a secure random source.
 - **Remove the ways to print** from the global scope before any rule module loads, and fail the run if one stays.
-- **Freeze the language's built-ins** before any rule module loads, so a module cannot change what a later check calls.
+- **Freeze the language's built-ins** before any rule module loads, so a module cannot change what a later check calls. The freeze also removes `eval` and `Function`.
+- **Keep `import()` out of rule modules**, so a module cannot reach the engine's own way to print. The run protocol says how, and how a run checks it.
 - **Take hold of the entry points first**, in local variables, and call those.
 - **Accept exactly one frame**: the started marker, the begin marker, the answer and the end marker, once each and in order, with only whitespace around them. Anything else refuses the run.
 
@@ -231,11 +232,12 @@ A run that gave no outcome judged nothing. Never let its submission through.
 
 ## 14. Treat rule modules as server code {#treat-rule-modules-as-server-code}
 
-A rule module runs inside the instance with the engine's whole language, and it can import the engine's own system module. The limits above bound what it can cost. They do not make it safe to run a module from someone you do not trust.
+On the Datum hosts a rule module runs inside the instance with no `eval`, no `Function` and no `import()`. That keeps out a mistake, or a dependency that does more than you thought. The limits above bound what it can cost. They do not make it safe to run a module from someone you do not trust.
 
 - **Deploy rule modules like code.** Review them, version them and ship them with the server. Never accept one from a request, from a form's author through the builder, or from a database row an editor can write.
 - **Register the same module on both sides.** The page's copy is for preview. The server's copy decides.
-- **Test each module before it ships.** `certifyWasmPlugin` loads a module in a sandbox and probes it: see [Loading the sandbox yourself](/validation#loading-the-sandbox-yourself).
+- **Bundle without `eval` and `Function`.** The name `Function` does not exist in a rule module. A library that builds functions from text does not work, and one that only reads `Function.prototype`, or finds the global object with `Function('return this')()`, does not load. [Bundling a library](/validation#bundling-a-library) has a shim for the second kind.
+- **Test each bundle before it ships.** `certifyWasmPlugin` loads a module in a sandbox and probes it, so a library that needs a missing name shows up there: see [Loading the sandbox yourself](/validation#loading-the-sandbox-yourself).
 - **Attack your host with its real modules.** `datum-security-check --plugins` registers them in every vector.
 - **Keep them free of time and chance.** A module that finds a way to a clock breaks the promise that the page and the server agree.
 
@@ -324,7 +326,7 @@ datum-host-check --endpoint https://forms.test.example --capabilities submission
 ```
 
 - **`datum-security-check`** sends the gate's attack vectors. Three classes are the ones this page is about: `isolation` (nothing ambient, built-ins that cannot be changed, a document no rule can read), `resource` (loops, allocation, oversized requests, runaway patterns, the answer cap) and `abi` (the version gate). With `--pdf`, the `output` class sends hostile answers through the PDF program.
-- **`datum-host-check --capabilities hardening`** needs a test deployment that registers the kit's hostile rule module. It checks that a loop is cut, that unbounded memory and an oversized answer are refused, and that stray output refuses the run.
+- **`datum-host-check --capabilities hardening`** needs a test deployment that registers the kit's hostile rule module. It checks that a loop is cut, that unbounded memory and an oversized answer are refused, and that a rule that tries to print an answer of its own refuses the run.
 - **`runtime-down`** checks that a runtime that could not prove its program answers 503 to every submission.
 - **Run both in CI**, after every build and after every update of the runtime.
 - **Read the skipped cases.** A pass means every case that ran behaved. It is not a penetration test.

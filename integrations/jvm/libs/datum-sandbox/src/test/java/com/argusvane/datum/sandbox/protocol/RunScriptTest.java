@@ -41,18 +41,31 @@ class RunScriptTest {
                             ? "var entry = globalThis.__datum_run;"
                             : "var entry = globalThis.__datum_inspect;");
             int captureRegister = script.indexOf("var register = globalThis.__datum_register;");
+            int captureLoader = script.indexOf("var bytecode = globalThis.bjson;");
+            int importCheck = script.indexOf("load(\"import-check\", \"import('qjs:std')\")");
             int delete = script.indexOf("delete globalThis[name]");
             int freeze = script.indexOf(FREEZE);
             int startedMark = script.indexOf("print(mark(\"started\"))");
-            int register = script.indexOf("register(evaluate(");
-            assertThat(List.of(read, captureEntry, captureRegister, delete, freeze, startedMark, register))
+            int register = script.indexOf("register(load(");
+            assertThat(List.of(
+                            read,
+                            captureEntry,
+                            captureRegister,
+                            captureLoader,
+                            delete,
+                            freeze,
+                            startedMark,
+                            importCheck,
+                            register))
                     .doesNotContain(-1);
             assertThat(read).isLessThan(captureEntry);
             assertThat(captureEntry).isLessThan(delete);
             assertThat(captureRegister).isLessThan(delete);
             assertThat(delete).isLessThan(freeze);
             assertThat(freeze).isLessThan(startedMark);
-            assertThat(startedMark).isLessThan(register);
+            assertThat(captureLoader).isBetween(captureRegister, delete);
+            assertThat(startedMark).isLessThan(importCheck);
+            assertThat(importCheck).isLessThan(register);
             assertThat(script.split("std\\.in\\.readAsString\\(\\)", -1)).hasSize(2);
             assertThat(script)
                     .contains(
@@ -61,14 +74,15 @@ class RunScriptTest {
             assertThat(RunScript.REMOVED_GLOBALS)
                     .as("the standard intrinsics stay, frozen")
                     .doesNotContain("DisposableStack", "AsyncDisposableStack", "SuppressedError");
-            assertThat(script.split("register\\(evaluate\\(", -1)).hasSize(3);
+            assertThat(script.split("register\\(load\\(", -1)).hasSize(3);
             assertThat(script).doesNotContain("__datum_register(");
-            // Nothing but the run's markers is printed, and only after the run.
+            // Nothing but the run's markers and its answer is printed, unless the import check is answered.
             assertThat(prints(script))
-                    .containsExactly("mark(\"started\")", "mark(\"begin\")", "answer", "mark(\"end\")");
+                    .containsExactly(
+                            "mark(\"started\")", "\"import() answered\"", "mark(\"begin\")", "answer", "mark(\"end\")");
             assertThat(script)
                     .contains("  var mark = function (kind) { return \"@@datum:\" + nonce + \":\" + kind + \"@@\"; };");
-            assertThat(script).endsWith("})(std, print, eval);\n");
+            assertThat(script).endsWith("})(std, print);\n");
         }
     }
 
@@ -76,7 +90,8 @@ class RunScriptTest {
     void inspectScriptCallsInspectAndRegistersNothing() {
         String script = SCRIPTS.sandbox(List.of(), RunScript.Entry.INSPECT);
         assertThat(script).contains("var entry = globalThis.__datum_inspect;");
-        assertThat(script).doesNotContain("register(evaluate(");
+        assertThat(script).doesNotContain("register(load(");
+        assertThat(script).as("no loader without a module").doesNotContain("globalThis.bjson", "import(");
     }
 
     /** A rule source cannot break out of its string, nor its comment, nor see a local. */
@@ -84,32 +99,31 @@ class RunScriptTest {
     void ruleSourceIsOneStringLiteral() throws Exception {
         String hostile = "1); print('forged'); (\n//   é \"quoted\" \\ back";
         String script = SCRIPTS.sandbox(List.of(new RuleModule("x", "1", hostile)), RunScript.Entry.RUN);
-        List<String> lines = script.lines()
-                .filter(line -> line.contains("register(evaluate("))
-                .toList();
+        List<String> lines =
+                script.lines().filter(line -> line.contains("register(load(")).toList();
         assertThat(lines).hasSize(1);
         String literal = lines.get(0)
-                .substring("  register(evaluate(".length(), lines.get(0).length() - "));".length());
+                .substring("  register(load(\"x@1\", ".length(), lines.get(0).length() - "));".length());
         assertThat(StrictJson.decode(literal).stringValue()).isEqualTo("(\n" + hostile + "\n)");
         assertThat(script).doesNotContain(" ");
     }
 
     /**
      * The script is ASCII: every character past it is an escape, so a lone surrogate, U+2028 or an astral character
-     * reaches evaluate exactly as the source has it.
+     * reaches the loader exactly as the source has it.
      */
     @Test
-    void theScriptIsAsciiAndASourceReachesEvaluateUnchanged() throws Exception {
+    void theScriptIsAsciiAndASourceReachesTheLoaderUnchanged() throws Exception {
         String source = "({ m: 'a\ud800b\udc00c\uD83D\uDE00 \u2028 \u00e9 \u0001\u001f\u007f/<>&\t\b\f\r\n\"\\' })";
         String script = SCRIPTS.sandbox(List.of(new RuleModule("x", "1", source)), RunScript.Entry.RUN);
         assertThat(script.chars().allMatch(c -> c < 0x80))
                 .as("only ASCII in the script")
                 .isTrue();
         String line = script.lines()
-                .filter(l -> l.contains("register(evaluate("))
+                .filter(l -> l.contains("register(load("))
                 .findFirst()
                 .orElseThrow();
-        String literal = line.substring("  register(evaluate(".length(), line.length() - "));".length());
+        String literal = line.substring("  register(load(\"x@1\", ".length(), line.length() - "));".length());
         assertThat(tools.jackson.databind.json.JsonMapper.builder()
                         .build()
                         .readTree(literal)
@@ -119,8 +133,8 @@ class RunScriptTest {
 
     @Test
     void ruleLabelsKeepOnlyAsciiWordCharacters() {
-        assertThat(RunScript.commentLabel("acme/rules x@2.0.0-beta+é")).isEqualTo("acmerulesx@2.0.0-beta");
-        assertThat(RunScript.commentLabel("a*/ evil @1")).isEqualTo("aevil@1");
+        assertThat(RunScript.label("acme/rules x@2.0.0-beta+é")).isEqualTo("acmerulesx@2.0.0-beta");
+        assertThat(RunScript.label("a*/ evil @1")).isEqualTo("aevil@1");
     }
 
     @Test
