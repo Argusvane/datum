@@ -5,6 +5,8 @@ import { join } from "node:path";
 import { beforeAll, describe, expect, it } from "vitest";
 import { parse as parseYaml } from "yaml";
 
+// @ts-expect-error plain .mjs script without typings
+import { compute } from "../../../.github/scripts/changed-areas.mjs";
 import { parseArgs } from "../src/args.js";
 import { runCli } from "../src/cli.js";
 import { VECTORS } from "../src/vectors/index.js";
@@ -147,6 +149,33 @@ describe(".github/workflows/ci.yml", () => {
       .filter((name) => name !== "ci-ok")
       .sort();
     expect([...(gate!.needs as string[])].sort()).toEqual(others);
+  });
+
+  it("starts a job when a composite action it uses, or one that action uses, is edited", () => {
+    const local = (steps: ReadonlyArray<Record<string, unknown>>): string[] =>
+      steps.flatMap((step) => {
+        const folder = /^\.\/(\.github\/actions\/[^/]+)$/.exec(String(step["uses"] ?? ""))?.[1];
+        if (folder === undefined) return [];
+        const action = parseYaml(read(`${folder}/action.yml`)) as { runs: { steps: Array<Record<string, unknown>> } };
+        return [`${folder}/action.yml`, ...local(action.runs.steps)];
+      });
+    // The area a job waits for: its own condition's, or that of the job it needs (the plugin rows wait for `packages`).
+    const areaOf = (name: string): string | undefined => {
+      const job = workflow.jobs[name] as Job;
+      const own = /needs\.changes\.outputs\.(\w+)/.exec(job.if ?? "")?.[1];
+      return own ?? (typeof job.needs === "string" && job.needs !== "changes" ? areaOf(job.needs) : undefined);
+    };
+    let checked = 0;
+    for (const [name, job] of Object.entries(workflow.jobs)) {
+      for (const file of local((job as Job).steps ?? [])) {
+        const on = (compute([file]) as Record<string, boolean>)[
+          areaOf(name)!.replace(/_([a-z])/g, (_, letter: string) => letter.toUpperCase())
+        ];
+        expect(on, `${name} uses ${file}, which its area does not list`).toBe(true);
+        checked += 1;
+      }
+    }
+    expect(checked).toBeGreaterThan(5);
   });
 
   it("runs the tree-wide guards on every push: the secret scan and the process-references guard wait on nothing", () => {

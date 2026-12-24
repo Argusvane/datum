@@ -38,7 +38,7 @@ import {
   snippet
 } from "../src/render-bindings";
 
-// The binding pages: Datum's own theme beside the eight reference bindings. What they print is what
+// The binding pages: Datum's own theme beside the nine reference bindings. What they print is what
 // kit:check measured (src/binding-facts.json), held here to the packages so it cannot drift; what
 // they publish of each design system's files is held to the spec (scripts/binding-assets-spec.mjs);
 // and what they say keeps the scope: one official theme, no accessibility claim for a design

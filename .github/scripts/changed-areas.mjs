@@ -90,12 +90,14 @@ export const AREAS = {
   submissions: [...SELF, ...SUBMISSIONS],
   // The suite's tests read the shared endpoint catalogue and fixtures, the JVM host-test-kit
   // sources, the generated agent-tools reference and the writer of the program banner the banner test reads.
+  // tests/docs-and-ci.test.ts reads the composite actions the jobs use.
   // The qjs-wasi runner's tests read the FastAPI host's engine pin, the script that fetches the module and its run script.
   conformanceSuite: [
     ...SELF,
     "packages/conformance-suite/",
     ...NPM_RELEASE,
     ...SUBMISSIONS,
+    ".github/actions/",
     "integrations/shared/",
     "integrations/jvm/libs/",
     "integrations/jvm/tck/",
@@ -164,6 +166,7 @@ export const AREAS = {
   datum: [
     ...SELF,
     ...WEB_COMPONENTS,
+    ".github/actions/install-datum/",
     "bindings/",
     // What says whether a test's browser or build is there (the kit's tests and the built files' import it).
     "packages/conformance-suite/tests/helpers/",
@@ -204,13 +207,7 @@ export const AREAS = {
     ...WEB_COMPONENT_ACTIONS
   ],
   // packages and plugin <package>: the plugin packages over the installed web components.
-  plugins: [
-    ...SELF,
-    "plugins/",
-    ...WEB_COMPONENTS,
-    ".github/actions/install-datum/",
-    ".github/actions/install-package/"
-  ]
+  plugins: [...SELF, "plugins/", ...WEB_COMPONENTS, ".github/actions/install-datum/"]
 };
 
 export const outputName = (area) => area.replace(/[A-Z]/g, (c) => `_${c.toLowerCase()}`);

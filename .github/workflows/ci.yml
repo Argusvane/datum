@@ -48,7 +48,7 @@ jobs:
   #   pdf_kernel              pdf-kernel (3 Node)               packages/pdf-kernel, + quickjs_wasm_host paths
   #   submissions             submissions (3 Node)              packages/submissions, + pdf_kernel paths
   #   conformance_suite       conformance-suite (3 Node)        packages/conformance-suite, + submissions paths, integrations/shared,
-  #                                                             integrations/jvm/{libs,tck}, docs/reference/agent-tools.md,
+  #                                                             integrations/jvm/{libs,tck}, docs/reference/agent-tools.md, .github/actions,
   #                                                             packages/datum/scripts/write-sandbox-program.ts, the npm release
   #                                                             (scripts/npm, packages/datum/notices/texts,
   #                                                             packages/datum/scripts/notices-lib.mjs, release-npm.yml)
@@ -379,9 +379,8 @@ jobs:
         uses: ./.github/actions/install-datum
 
       - name: Install the plugin package
-        uses: ./.github/actions/install-package
-        with:
-          directory: plugins/${{ matrix.package }}
+        run: npm ci
+        working-directory: plugins/${{ matrix.package }}
 
       - name: Run typecheck
         run: npm run typecheck
@@ -869,30 +868,8 @@ jobs:
             packages/pdf-kernel/package-lock.json
             engine/package-lock.json
 
-      # Every file: dependency ships TypeScript source, so installing each one's own
-      # dependencies is all the "build" the bundler needs to resolve them.
-      - name: Install engine dependencies
-        run: npm ci
-        working-directory: engine
-
-      # The sandbox module (datum-wasm.js) is built over the QuickJS host.
-      - name: Install quickjs-wasm-host dependencies
-        run: npm ci
-        working-directory: packages/quickjs-wasm-host
-
-      # The PDF module (datum-pdf.js) is built over the kernel's sources, and the build copies
-      # the kernel's bundled program beside the bundles (datum-pdf-program.js).
-      - name: Install pdf-kernel dependencies
-        run: npm ci
-        working-directory: packages/pdf-kernel
-
-      - name: Build the PDF program
-        run: npm run build:program
-        working-directory: packages/pdf-kernel
-
-      - name: Install packages/datum dependencies
-        run: npm ci
-        working-directory: packages/datum
+      - name: Install the web components
+        uses: ./.github/actions/install-datum
 
       - name: Run typecheck
         run: npm run typecheck
@@ -955,30 +932,8 @@ jobs:
             packages/pdf-kernel/package-lock.json
             engine/package-lock.json
 
-      # Every file: dependency ships TypeScript source, so installing each one's own
-      # dependencies is all the "build" the bundler needs to resolve them.
-      - name: Install engine dependencies
-        run: npm ci
-        working-directory: engine
-
-      # The sandbox module (datum-wasm.js) is built over the QuickJS host.
-      - name: Install quickjs-wasm-host dependencies
-        run: npm ci
-        working-directory: packages/quickjs-wasm-host
-
-      # The PDF module (datum-pdf.js) is built over the kernel's sources, and the build copies
-      # the kernel's bundled program beside the bundles (datum-pdf-program.js).
-      - name: Install pdf-kernel dependencies
-        run: npm ci
-        working-directory: packages/pdf-kernel
-
-      - name: Build the PDF program
-        run: npm run build:program
-        working-directory: packages/pdf-kernel
-
-      - name: Install packages/datum dependencies
-        run: npm ci
-        working-directory: packages/datum
+      - name: Install the web components
+        uses: ./.github/actions/install-datum
 
       - name: Run tests (shard ${{ matrix.shard }} of ${{ strategy.job-total }})
         run: npx vitest run --shard=${{ matrix.shard }}/${{ strategy.job-total }}
@@ -1004,46 +959,19 @@ jobs:
             packages/pdf-kernel/package-lock.json
             engine/package-lock.json
 
-      # Every file: dependency ships TypeScript source, so installing each one's own
-      # dependencies is all the "build" the bundler needs to resolve them.
-      - name: Install engine dependencies
-        run: npm ci
-        working-directory: engine
-
-      # The sandbox module (datum-wasm.js) is built over the QuickJS host.
-      - name: Install quickjs-wasm-host dependencies
-        run: npm ci
-        working-directory: packages/quickjs-wasm-host
-
-      # The PDF module (datum-pdf.js) is built over the kernel's sources, and the build copies
-      # the kernel's bundled program beside the bundles (datum-pdf-program.js).
-      - name: Install pdf-kernel dependencies
-        run: npm ci
-        working-directory: packages/pdf-kernel
-
-      - name: Build the PDF program
-        run: npm run build:program
-        working-directory: packages/pdf-kernel
-
-      - name: Install packages/datum dependencies
-        run: npm ci
-        working-directory: packages/datum
-
-      # The browser accessibility check (axe): the built renderer under headless Chromium
-      # (Playwright's), axe-core with colour contrast on, every variant of the Datum form, compared
-      # with the committed baseline.
-      - name: Build the embeddable bundles
-        run: npm run build
-        working-directory: packages/datum
+      - name: Build the web components
+        uses: ./.github/actions/build-datum
 
       - name: Install Playwright's Chromium
         run: npx playwright install --with-deps chromium
         working-directory: packages/datum
 
+      # The browser accessibility check (axe): the built renderer under headless Chromium
+      # (Playwright's), axe-core with colour contrast on, every variant of the Datum form, compared
+      # with the committed baseline.
       - name: Check the browser accessibility baseline
         run: npm run a11y:browser -- --check
         working-directory: packages/datum
-
 
   datum-visual-browser:
     needs: changes
@@ -1065,29 +993,11 @@ jobs:
             packages/pdf-kernel/package-lock.json
             engine/package-lock.json
 
-      # Every file: dependency ships TypeScript source, so installing each one's own
-      # dependencies is all the "build" the bundler needs to resolve them.
-      - name: Install engine dependencies
-        run: npm ci
-        working-directory: engine
+      - name: Build the web components
+        uses: ./.github/actions/build-datum
 
-      # The sandbox module (datum-wasm.js) is built over the QuickJS host.
-      - name: Install quickjs-wasm-host dependencies
-        run: npm ci
-        working-directory: packages/quickjs-wasm-host
-
-      # The PDF module (datum-pdf.js) is built over the kernel's sources, and the build copies
-      # the kernel's bundled program beside the bundles (datum-pdf-program.js).
-      - name: Install pdf-kernel dependencies
-        run: npm ci
-        working-directory: packages/pdf-kernel
-
-      - name: Build the PDF program
-        run: npm run build:program
-        working-directory: packages/pdf-kernel
-
-      - name: Install packages/datum dependencies
-        run: npm ci
+      - name: Install Playwright's Chromium
+        run: npx playwright install --with-deps chromium
         working-directory: packages/datum
 
       # Visual regression: the canonical fixture form under every
@@ -1095,14 +1005,6 @@ jobs:
       # committed baseline. A baseline written on another platform makes the check advisory
       # (text rasterises differently); the run uploads the PNGs and a signatures.json written
       # here, so a maintainer can commit the Linux one and make the check binding.
-      - name: Build the embeddable bundles
-        run: npm run build
-        working-directory: packages/datum
-
-      - name: Install Playwright's Chromium
-        run: npx playwright install --with-deps chromium
-        working-directory: packages/datum
-
       - name: Check the visual baseline
         run: npm run visual -- --check
         working-directory: packages/datum
@@ -1353,10 +1255,8 @@ jobs:
           npm run ${{ matrix.script || 'kit:check' }} -- --browser ${{ matrix.browser }} --skip types 2>&1 | tee "$RUNNER_TEMP/kit/${{ matrix.binding }}-${{ matrix.browser }}.log"
         working-directory: ${{ matrix.dir || format('bindings/{0}', matrix.binding) }}
 
-  # The marketing site has no file: dependency on the engine or the packages, so
-  # this is the one job that is just install, build and test. Deployment is pages.yml.
   # The marketing site has no file: dependency, but its live demo loads the built
-  # bundles: the composite action builds them first, the same way pages.yml does.
+  # bundles: the composite action builds them first, the same way pages.yml does (the deployment).
   site:
     needs: changes
     if: needs.changes.outputs.site == 'true'

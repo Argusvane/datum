@@ -60,8 +60,8 @@ layering on every build, so a demo built on them is a demo of the shipped files,
    - No `gh-pages` branch.
    - The Pages source must be set to "GitHub Actions" once in the repository settings.
    - The Pages and CI jobs build the bundles first through one composite action,
-     `.github/actions/build-datum`, which repeats the install chain of the `packages/datum` CI job
-     (workflow YAML cannot share steps between workflows).
+     `.github/actions/build-datum`, whose install chain is the action the `packages/datum` CI jobs use too
+     (`.github/actions/install-datum`; workflow YAML cannot share steps between workflows).
 8. **The live examples are docs pages.** The docs site (decision 1) carries them as native pages under `<base>docs/examples`, loading the same bundles from `public/demo/`; the marketing pages link there from the "Examples" sub-navigation beside the binding demos, and repeat nothing of them.
 9. **The base path is an environment variable**, `SITE_BASE`, read by `vite.config.ts` and
    passed by the workflow from a repository variable or the Pages configuration. The default is
